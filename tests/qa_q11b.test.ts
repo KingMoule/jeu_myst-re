@@ -45,6 +45,7 @@ import { defaultConfig } from '../server/config';
 import type { RealmHost } from '../server/realm';
 import { as, second } from './s33b-kit';
 import { SEED, clickPlace, hear, hero, reload, setPart, standAt } from './questkit';
+import { oneActs } from './s36-kit';
 
 const LOOP = 'q_looping_hand';
 const run = (g: Game) => g.p.quests!.a[ROUND_ID];
@@ -326,7 +327,7 @@ describe('what is owed', () => {
     let longest = 0;
     for (; w < 400 && paid.length < due0.length; w++) {
       toWeek(g, w);
-      const named = card(g).round!.owed.map((o) => o.name);
+      const named = card(g).owed!.map((o) => o.name);
       expect(named).toEqual(owedUniques(g).map((u) => u.name));
       const pct = Math.round(Math.min(PITY_CAP, OWED_ODDS + 0.05 * g.p.quests!.pity) * 100);
       expect(card(g).reward.join()).toContain(`a reward chest (${pct}% chance of a unique owed to you)`);
@@ -443,7 +444,7 @@ describe('what is owed', () => {
       g.p.xp.combat = xpForLevel(50);
       g.p.quests = { v: 1, a: {}, d: ['q_bread_bristles', 'q_palisade'], j: [], titles: [], seen: [], rc: {}, pity: 4, w: 1 };
     });
-    const names = (x: typeof a) => as(g, x, () => card(g).round!.owed.length);
+    const names = (x: typeof a) => as(g, x, () => card(g).owed!.length);
     expect([names(a), names(b)]).toEqual([11, 1]);
     for (const x of [a, b]) as(g, x, () => expect(accept(g, ROUND_ID)).toBe(true));
     as(g, a, () => (run(g).s = 3));
@@ -612,9 +613,9 @@ describe('through a realm server (port 0, the loop off)', () => {
 
   beforeAll(async () => {
     const home = join(root, 'home');
-    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
     await app.realmReady;
-    host = app.realm!;
+    host = oneActs(app.realm!);
     host.game.wallClock = () => 1_700_000_000_000;
     const adminKey = readFileSync(adminKeyFile((app.storage as unknown as { dataDir: string }).dataDir), 'utf8').trim();
     const body = JSON.stringify({ label: 'q11b' });

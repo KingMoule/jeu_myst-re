@@ -28,19 +28,23 @@ import { bindGame, PREDICT_WAIT } from '../src/net/realmview';
 import { act, entryKey, REFUSAL } from '../src/game/ops';
 import { PartyApi } from '../src/ui/partyapi';
 import { offer } from '../src/game/quests';
-import { BOOK_GOAL, QUEST } from '../src/data/quests';
+import { BOOK_GOAL, QUEST, REALM_CLOSED_QUESTS } from '../src/data/quests';
 import { GOAL_ORDER } from '../src/game/goals';
 const C4 = 'q_bread_bristles';
 const QUEST_C1 = 'q_palisade';
+/** How the realm knows the one player here (their client is `player` to itself). */
+const ME = 'p:1';
 import { checkName } from '../src/game/realm/wire';
+import { mailboxOf } from '../src/game/mail';
 import type { PlayerState } from '../src/game/state';
 import type { Item } from '../src/data/items';
+import { oneActs } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-realmops-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const configFor = (o: Partial<ServerConfig> = {}): ServerConfig => {
   const home = join(root, 'home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
 };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -130,10 +134,12 @@ describe('the panels through the realm server (S2.3)', () => {
   };
   const slotOf = (p: PlayerState, uid: string) => p.inv.findIndex((e) => e?.kind === 'item' && e.item.uid === uid);
 
+  // (the book's ops are tried on C4, which the realm does not offer yet: opened for this file)
+  beforeAll(() => void REALM_CLOSED_QUESTS.delete(C4));
   beforeAll(async () => {
-    app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+    app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
     await app.realmReady;
-    host = app.realm!;
+    host = oneActs(app.realm!);
     host.game.wallClock = () => 1_800_000_000_000;
     me = await invite(app, 'tester');
   }, 120_000);
@@ -211,9 +217,15 @@ describe('the panels through the realm server (S2.3)', () => {
     await flow();
     expect(g.action).toBeNull();
 
-    // ---- the vendor (the realm has none yet: one stands in the test's capital)
-    const fst = host.world.stations.find((s) => s.id === 'forge')!;
-    host.world.stations.push({ id: 'vendor', name: 'General Goods', x: fst.x, y: fst.y, bx: fst.bx, by: fst.by, w: fst.w, h: fst.h });
+    // ---- the capital's General Goods: a click on it walks there and opens it, then its ops pass
+    const shop = cg.world.stations.find((s) => s.id === 'vendor')!;
+    const openAt = async (st: typeof shop) => {
+      cg.clickWorld(st.bx + 0.5, st.by + 0.5);
+      for (let k = 0; k < 400 && cg.openStation?.id !== st.id; k++) await flow(4);
+      expect(cg.openStation?.id).toBe(st.id);
+      expect(Math.hypot(p.x - st.x - 0.5, p.y - st.y - 0.5)).toBeLessThan(3);
+    };
+    await openAt(shop);
     const gold0 = p.gold;
     const minnows = countMat(p.inv, 'food_minnow');
     expect((await ask(() => cg.buyFromVendor('food_minnow', 2))).ok).toBe(true);
@@ -224,6 +236,19 @@ describe('the panels through the realm server (S2.3)', () => {
     expect((await ask(() => cg.sellToVendor(capSlot))).ok).toBe(true);
     expect(p.gold).toBe(gold1 + vendorPrice(cap));
     expect(slotOf(p, cap.uid)).toBe(-1);
+    same();
+
+    // ---- the Contract Board: notices hang on it, a click opens it, a notice is filled there
+    const note = g.s.contracts.open.find((c) => !c.forYou)!;
+    expect(note, 'a notice on the board').toBeTruthy();
+    expect(cg.s.contracts.open.some((c) => c.id === note.id)).toBe(true);
+    addMat(p.inv, note.mat, note.qty);
+    g.emit('inv');
+    await flow();
+    await openAt(cg.world.stations.find((s) => s.id === 'contracts')!);
+    const purse = p.gold;
+    expect((await ask(() => act(cg, 'playerHandIn', note.id))).ok).toBe(true);
+    expect(p.gold).toBeGreaterThan(purse);
     same();
 
     // ---- equip and unequip
@@ -254,7 +279,7 @@ describe('the panels through the realm server (S2.3)', () => {
     const gold2 = p.gold;
     const ore = smelt.inputs[0].id;
     expect(await ask(() => expect(act(cg, 'marketBuy', ore, 5, 4)).toBe(0))).toMatchObject({ ok: true });
-    const mine = g.s.market.orders.filter((o) => o.owner === 'player');
+    const mine = g.s.market.orders.filter((o) => o.owner === ME);
     expect(mine.length).toBe(1);
     expect(mine[0]).toMatchObject({ side: 'buy', mat: ore, qty: 4, price: 5 });
     expect(p.gold).toBe(gold2 - 20);
@@ -262,7 +287,7 @@ describe('the panels through the realm server (S2.3)', () => {
     await flow(24);
     expect(cg.s.market.orders.some((o) => o.id === mine[0].id && o.owner === 'player')).toBe(true);
     expect((await ask(() => act(cg, 'cancelMyOrder', mine[0].id))).ok).toBe(true);
-    expect(g.s.market.orders.some((o) => o.owner === 'player')).toBe(false);
+    expect(g.s.market.orders.some((o) => o.owner === ME)).toBe(false);
     expect(p.gold).toBe(gold2);
     // a sell order from the bags
     addMat(p.inv, 'ore_tin' in MAT ? 'ore_tin' : ore, 3);
@@ -271,7 +296,7 @@ describe('the panels through the realm server (S2.3)', () => {
     const sellMat = 'ore_tin' in MAT ? 'ore_tin' : ore;
     expect((await ask(() => act(cg, 'marketSell', sellMat, 9, 3))).ok).toBe(true);
     expect(countMat(p.inv, sellMat)).toBe(0);
-    const so = g.s.market.orders.find((o) => o.owner === 'player' && o.side === 'sell')!;
+    const so = g.s.market.orders.find((o) => o.owner === ME && o.side === 'sell')!;
     expect(so).toMatchObject({ mat: sellMat, qty: 3 });
     expect((await ask(() => act(cg, 'cancelMyOrder', so.id))).ok).toBe(true);
     // gear listed and taken down
@@ -281,7 +306,7 @@ describe('the panels through the realm server (S2.3)', () => {
     await flow();
     expect((await ask(() => act(cg, 'listGear', slotOf(cg.p, trinket.uid), 250))).ok).toBe(true);
     const lst = g.s.market.listings.find((l) => l.item.uid === trinket.uid)!;
-    expect(lst).toMatchObject({ seller: 'player', price: 250 });
+    expect(lst).toMatchObject({ seller: ME, price: 250 });
     expect(slotOf(p, trinket.uid)).toBe(-1);
     expect((await ask(() => act(cg, 'delistMine', lst.id))).ok).toBe(true);
     expect(slotOf(p, trinket.uid)).toBeGreaterThanOrEqual(0);
@@ -323,7 +348,7 @@ describe('the panels through the realm server (S2.3)', () => {
     g.emit('gold');
     await flow();
     expect(await ask(() => act(cg, 'marketBuy', 'ore_copper', 50, 10))).toMatchObject({ ok: false, err: 'gold' });
-    expect(g.s.market.orders.some((o) => o.owner === 'player')).toBe(false);
+    expect(g.s.market.orders.some((o) => o.owner === ME)).toBe(false);
     host.world.stations.push({ ...host.world.stations.find((s) => s.id === 'market')!, id: 'vendor', name: 'General Goods' });
     expect(await ask(() => cg.buyFromVendor('food_trout', 10))).toMatchObject({ ok: false, err: 'said' }); // the game said why
     expect(toasts).toContain('Not enough gold');
@@ -382,15 +407,15 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(g.s.market.listings.filter((l) => l.item.uid === b.uid).length).toBe(1);
     // its listing bought by an adventurer, the proceeds in the mailbox: claimed five times, paid once
     const lst = g.s.market.listings.find((l) => l.item.uid === b.uid)!;
-    lst.seller = 'player';
-    g.s.market.mailbox.gold += 500;
+    lst.seller = ME;
+    mailboxOf(g).gold += 500;
     const gold1 = p.gold;
     const n = answers.length;
     for (let i = 0; i < 5; i++) act(cg, 'claimMailbox');
     for (let k = 0; k < 600 && answers.length < n + 5; k++) await sleep(2);
     await flow();
     expect(p.gold).toBe(gold1 + 500);
-    expect(g.s.market.mailbox.gold).toBe(0);
+    expect(mailboxOf(g).gold).toBe(0);
     // another seller's listing bought five times at once: one item, one price
     lst.seller = 'ag_y';
     const gold2 = p.gold;
@@ -480,19 +505,17 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(Math.hypot(cg.p.x - p.x, cg.p.y - p.y)).toBeLessThan(0.2);
     expect(PREDICT_WAIT).toBeGreaterThan(0);
     // the explored mask is the character's: the server's, mirrored to the client
-    expect(host.game.s.realm2?.explored).toBeTruthy();
-    expect(cg.s.realm2?.explored).toBe(host.game.s.realm2?.explored);
+    expect(host.game.actor.mine.realm2?.explored).toBeTruthy();
+    expect(cg.s.realm2?.explored).toBe(host.game.actor.mine.realm2?.explored);
     expect(v.gaps).toBe(0);
   }, 120_000);
 
   it('the Questbook through the server: take, pin and claim a quest; bad shapes refused; both sides agree', async () => {
     const g = host.game;
     const p = g.p;
-    // the book opens with goal `gear`; C4's stations stand in the test's capital (the realm has none of them yet)
+    // the book opens with goal `gear`; C4's stations stand in the capital
     p.goalsDone = [...new Set([...p.goalsDone, ...GOAL_ORDER.slice(0, GOAL_ORDER.findIndex((x) => x.id === BOOK_GOAL) + 1).map((x) => x.id)])];
-    const fst = host.world.stations.find((s) => s.id === 'forge')!;
-    for (const id of ['field', 'hearth', 'contracts'] as const)
-      if (!host.world.stations.some((s) => s.id === id)) host.world.stations.push({ id, name: id, x: fst.x, y: fst.y, bx: fst.bx, by: fst.by, w: fst.w, h: fst.h });
+    for (const id of ['field', 'hearth', 'contracts'] as const) expect(host.world.stations.some((s) => s.id === id), id).toBe(true);
     g.emit('goals');
     await flow();
     expect(offer(g).map((d) => d.id)).toContain(C4);
@@ -574,17 +597,17 @@ describe('the panels through the realm server (S2.3)', () => {
     g.emit('quests');
     await flow();
     const gold0 = p.gold;
-    const gear0 = p.inv.filter((e) => e?.kind === 'item').length + g.s.market.mailbox.items.length;
+    const gear0 = p.inv.filter((e) => e?.kind === 'item').length + mailboxOf(g).items.length;
     expect(await ask(() => act(cg, 'questClaim', QUEST_C1))).toMatchObject({ o: 'questClaim', ok: true });
     expect(p.gold).toBe(gold0 + QUEST[QUEST_C1].reward.gold!);
-    expect(p.inv.filter((e) => e?.kind === 'item').length + g.s.market.mailbox.items.length).toBe(gear0 + 1);
+    expect(p.inv.filter((e) => e?.kind === 'item').length + mailboxOf(g).items.length).toBe(gear0 + 1);
     expect(p.quests!.titles).toContain('Stakewright');
     expect(g.s.ledger.gearIn?.quest).toBeGreaterThan(0);
     await flow();
     quests();
     expect(JSON.stringify(cg.p.inv)).toBe(JSON.stringify(p.inv));
     expect(cg.p.gold).toBe(p.gold);
-    expect(cg.s.market.mailbox.items.length).toBe(g.s.market.mailbox.items.length);
+    expect(cg.s.market.mailbox.items.length).toBe(mailboxOf(g).items.length);
     // the book's wire shape is bounded: the whole quests block is a few hundred bytes
     expect(JSON.stringify(p.quests).length).toBeLessThan(1500);
   }, 120_000);
@@ -648,12 +671,12 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(await ask(() => api.accept())).toMatchObject({ o: 'partyAccept', ok: true });
     expect(P.playerParty?.members).toContain(a.id);
     await flow(24);
-    expect(api.view()?.members.map((m) => m.ref)).toEqual(P.view('player')!.members.map((m) => m.ref));
+    expect(api.view()?.members.map((m) => m.ref)).toEqual(P.view(ME)!.members.map((m) => (m.ref === ME ? 'player' : m.ref)));
     expect(api.invite()).toBeNull();
     // the adventurer leads a new pair: the player is handed the lead (the realm's side), then gives it back through the panel
     expect(await ask(() => api.setLeader(a.id))).toMatchObject({ ok: false, err: 'refused', msg: 'Only the party leader can do that.' });
-    expect(P.setLeader('player', a.id).ok).toBe(true);
-    expect(P.playerParty!.members[0]).toBe('player');
+    expect(P.setLeader(ME, a.id).ok).toBe(true);
+    expect(P.playerParty!.members[0]).toBe(ME);
     expect(await ask(() => api.setLeader(a.id))).toMatchObject({ o: 'partyLead', ok: true });
     expect(P.playerParty!.members[0]).toBe(a.id);
     expect(await ask(() => api.kick(a.id))).toMatchObject({ ok: false, err: 'refused', msg: 'Only the party leader can do that.' });
@@ -666,7 +689,7 @@ describe('the panels through the realm server (S2.3)', () => {
   it('after leaving, ops do nothing; the character, its name and its explored mask come back as they were', async () => {
     const g = host.game;
     const pid = me.id;
-    const explored = g.s.realm2!.explored!;
+    const explored = g.actor.mine.realm2!.explored!;
     // S2.4: the seat is in a party and holds a party and a guild offer when its player goes
     const P = g.sim.parties;
     const m = g.sim.addAgent(20);
@@ -693,7 +716,7 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(ws.readyState).toBeGreaterThanOrEqual(2);
     expect(host.op(pid, 'sellToVendor', [0])).toEqual({ err: 'not_in' });
     expect(host.op(pid, 'claimMailbox', [])).toEqual({ err: 'not_in' });
-    expect(g.s.realm2).toBeUndefined(); // the keeper has no map memory
+    expect([g.s.realm2, g.actor.mine.realm2]).toEqual([undefined, undefined]); // the keeper has no map memory
     // the name is taken by them: another player cannot have it
     await expect(host.join('someone-else', 'tester')).rejects.toBeInstanceOf(NameError);
     expect(host.player).toBeNull();
@@ -701,7 +724,7 @@ describe('the panels through the realm server (S2.3)', () => {
     const ch = await host.join(pid);
     expect(ch.name).toBe('Tester');
     expect(JSON.stringify({ ...ch, x: 0, y: 0 })).toBe(JSON.stringify({ ...JSON.parse(before), x: 0, y: 0 }));
-    expect(g.s.realm2?.explored).toBe(explored);
+    expect(g.actor.mine.realm2?.explored).toBe(explored);
     expect(unique(uids(ch, g.s.market.listings))).toBe(true);
     await host.leave(pid);
   }, 60_000);

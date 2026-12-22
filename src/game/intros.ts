@@ -3,6 +3,7 @@
 // under its title. Each shows once per station: the flags are saved (GameState.intros), and nothing in the sim reads
 // them. The card queue (IntroQueue) waits behind goal changes and toasts instead of stacking on them.
 import { dist } from '../core/util';
+import { mine } from './actor';
 import type { Game } from './game';
 import type { GameState } from './state';
 
@@ -47,7 +48,7 @@ export const INTROS: IntroDef[] = [
     card: 'An empty plot of your own. Claim it, build on it, and it keeps working while you rest.',
     sub: 'Claim the plot, then build. What stands here keeps working while you are away.',
     range: 7,
-    known: (g) => !!g.s.homestead,
+    known: (g) => !!mine(g).homestead,
   },
   {
     id: 'contracts',

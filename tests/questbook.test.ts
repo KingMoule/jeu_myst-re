@@ -8,8 +8,10 @@ import { migrate, newGame, unpackSave } from '../src/game/save';
 import { xpForLevel } from '../src/data/skills';
 import { GOAL_ORDER } from '../src/game/goals';
 import { BOOK_GOAL } from '../src/data/quests';
-import { accept, markSeen, markerSpec, pinQuest, readWelcome } from '../src/game/quests';
-import { bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questbookModel, questOp, rewardBits, waitLine } from '../src/ui/questbook';
+import { accept, claim, defOf, markSeen, markerSpec, pinQuest, readWelcome } from '../src/game/quests';
+import { WEEK_ID, WEEK_LEN, weekRiddle } from '../src/game/notices';
+import { ROUND_ID, longRound } from '../src/game/longround';
+import { Questbook, bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questbookModel, questOp, rewardBits, waitLine } from '../src/ui/questbook';
 
 const SEED = 4242;
 const T0 = 1_800_000_000_000;
@@ -196,5 +198,49 @@ describe('questbook: helpers', () => {
       ['questPin', [C4]],
     ]);
     expect(g.p.quests).toBeUndefined(); // nothing ran locally
+  });
+});
+
+describe('questbook: the reward toast of a claim', () => {
+  /** The book's own toasts (no DOM: the panel stays shut). */
+  const listen = (g: Game) => {
+    const said: string[] = [];
+    const el = { addEventListener() {}, classList: { contains: () => false } } as unknown as HTMLElement;
+    new Questbook(g, { toast: (t) => said.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el, () => false);
+    return said;
+  };
+  /** Notice `id` taken in week `w`, done, and claimed in week `later`. */
+  const claimLate = (g: Game, id: string, w: number, later: number) => {
+    g.s.time = w * WEEK_LEN + 100;
+    expect(accept(g, id)).toBe(true);
+    const run = g.p.quests!.a[id];
+    run.s = defOf(g, id)!.steps.length;
+    g.s.time = later * WEEK_LEN + 100;
+    const said = listen(g);
+    expect(claim(g, id)).toBe(true);
+    return said.filter((t) => t.startsWith('Reward: '));
+  };
+
+  it("the week's riddle claimed in a later week tells the gold paid, not the new week's", () => {
+    const g = pastGear('all');
+    g.p.xp.combat = xpForLevel(60);
+    accept(g, C4);
+    g.p.quests!.d.push(C4);
+    delete g.p.quests!.a[C4];
+    const gold = (w: number) => weekRiddle(g, w)!.def.reward.gold!;
+    let w = 1;
+    while (gold(w) === gold(w + 1)) w++;
+    const before = g.p.gold;
+    expect(claimLate(g, WEEK_ID, w, w + 1)).toEqual([`Reward: ${gold(w)}g`]);
+    expect(g.p.gold - before).toBe(gold(w));
+  });
+
+  it('the Long Round claimed in a later week tells its own xp', () => {
+    const g = pastGear('all');
+    for (const k of Object.keys(g.p.xp) as (keyof typeof g.p.xp)[]) g.p.xp[k] = xpForLevel(60);
+    let w = 1;
+    while (longRound(g, w)!.road.skill === longRound(g, w + 1)!.road.skill) w++;
+    const [bit] = rewardBits({ xp: longRound(g, w)!.def.reward.xp });
+    expect(claimLate(g, ROUND_ID, w, w + 1)).toEqual([`Reward: ${bit}`]);
   });
 });

@@ -6,12 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startServer, type ServerApp } from '../server/app';
 import { defaultConfig, type ServerConfig } from '../server/config';
+import { oneActs } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-qa31b-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const configFor = (): ServerConfig => {
   const home = join(root, 'home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true };
 };
 const status = async (app: ServerApp) => (await (await fetch(`${app.url}/status`)).json()) as Record<string, any>;
 
@@ -24,7 +25,7 @@ describe('QA S3.1b: the S2 realm host', () => {
   afterAll(() => app?.close());
 
   it('join, leave, join again: ticks never throw and /status shows strayP', async () => {
-    const host = app.realm!;
+    const host = oneActs(app.realm!);
     const ticks = (n: number) => {
       for (let k = 0; k < n; k++) host.tick();
     };

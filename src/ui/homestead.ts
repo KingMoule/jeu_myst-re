@@ -34,6 +34,8 @@ import {
   hasUpgrade,
   upgradeBlock,
 } from '../game/homestead';
+import { croftOwners, shownCroft, type CroftFace } from '../game/croftvisit';
+import { CROP } from '../data/crops';
 import { LORE_BY_CURIO, LORE_COLOR, SET_NAMES, SHELF_SKILLS, SHELF_SLOTS } from '../data/lore';
 import { SKILL_BY_ID } from '../data/skills';
 import { countMat } from '../game/inventory';
@@ -47,6 +49,8 @@ let pad = 0;
 let swapIn: string | null = null;
 
 export function homesteadTitle(g: Game): string {
+  const { owner } = shownCroft(g);
+  if (owner) return `${escapeHtml(owner)}'s croft`;
   const h = g.s.homestead;
   if (!h) return `${CROFT_NAME} <span class="sub">unclaimed</span>`;
   return `${CROFT_NAME} <span class="sub">Homestead ${homeLevel(g.s)}/${STRUCTS.reduce((n, s) => n + s.levels.length, 0)} · ${h.visits} visit${h.visits === 1 ? '' : 's'}</span>`;
@@ -323,8 +327,42 @@ function stallHtml(g: Game): string {
   return `${head}${goods.map((id) => `<div class="recipe"><span class="ic">${MAT[id].icon}</span><div style="flex:1">${MAT[id].name} <span class="dim">× ${haveForBuild(g, id)} · going rate about ${stallSuggest(g, id)}g</span></div><button data-stock="${id}">Set out</button></div>`).join('')}`;
 }
 
+/** S3.5b: whose croft to look at, when another's can be seen from here. */
+function whoHtml(g: Game): string {
+  const shown = shownCroft(g).owner;
+  const owners = croftOwners(g);
+  if (!owners.length && !shown) return '';
+  const btn = (name: string, label: string, on: boolean) => `<button data-croft="${name}" class="${on ? 'on' : ''}">${label}</button>`;
+  return `<div class="croft-who">${btn('', 'Your croft', !shown)}${owners.map((o) => btn(escapeHtml(o), escapeHtml(o), o === shown)).join('')}</div>`;
+}
+
+/** S3.5b: another's croft as a visitor sees it, to read only. */
+function visitHtml(face: CroftFace): string {
+  const h = face.home;
+  const row = (icon: string, body: string) => `<div class="recipe"><span class="ic">${icon}</span><div style="flex:1">${body}</div></div>`;
+  const head = (text: string) => `<div style="margin:8px 0 4px;color:#e8d8a8">${text}</div>`;
+  const structs = STRUCTS.map((s) => {
+    const lv = h.lv[s.id] ?? 0;
+    const pips = Array.from({ length: s.levels.length }, (_, i) => `<span style="color:${i < lv ? '#ffcf6a' : '#4a4030'}">◆</span>`).join('');
+    return row(s.icon, lv ? `<b>${s.levels[lv - 1].name}</b> ${pips}` : `<b>${s.levels[0].name}</b> <span class="dim">Not built</span>`);
+  }).join('');
+  const ups = UPGRADES.filter((u) => hasUpgrade(h, u.id)).map((u) => row(u.icon, `<b>${u.name}</b>`)).join('');
+  const beds = GARDEN_BEDS.map((_, i) => {
+    const plot = h.garden?.[i];
+    const crop = plot ? CROP[plot.crop] : undefined;
+    return row(crop ? MAT[crop.id].icon : '🟫', `Bed ${i + 1}: ${crop ? crop.name : '<span class="dim">Empty</span>'}`);
+  }).join('');
+  const yard = (h.hive ? row('🐝', '<b>Beehive</b>') : '') + (h.coop ? row('🐔', '<b>Hen Coop</b>') : '');
+  const st = h.stall;
+  const stall = st ? row(MAT[st.id].icon, `${st.n} ${MAT[st.id].name} at <b style="color:#ffd700">${st.price}g</b> each`) : row('🧺', '<span class="dim">Empty</span>');
+  return `<div class="croft-visit">${structs}${ups ? head('🛠 Croft upgrades') + ups : ''}${head('🌱 Garden')}${beds}${yard}${head('🧺 The gate stall')}${stall}<p class="dim fs-xs">${h.wall?.length ?? 0} on the wall · ${h.shelf?.length ?? 0} on the shelf</p></div>`;
+}
+
 export function homesteadHtml(g: Game): string {
-  if (!g.s.homestead) return unclaimedHtml(g);
+  const who = whoHtml(g);
+  const { owner, home } = shownCroft(g);
+  if (owner) return who + visitHtml({ owner, home: home! });
+  if (!g.s.homestead) return who + unclaimedHtml(g);
   const lv = (id: HomeStructId) => g.s.homestead!.lv[id] ?? 0;
   const tabs: [typeof tab, string, boolean][] = [
     ['build', '🔨 Build', true],
@@ -338,7 +376,7 @@ export function homesteadHtml(g: Game): string {
   if (!tabs.find((t) => t[0] === tab)![2]) tab = 'build';
   const bar = tabs.map(([id, label, on]) => `<button data-hstab="${id}" class="${tab === id ? 'on' : ''}" ${on ? '' : 'disabled'}>${label}</button>`).join(' ');
   const body = tab === 'garden' ? gardenHtml(g) : tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : tab === 'curios' ? curiosHtml(g) : tab === 'decor' ? decorHtml(g) : buildHtml(g);
-  return `<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:8px">${bar}</div>${body}`;
+  return `${who}<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:8px">${bar}</div>${body}`;
 }
 
 export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
@@ -347,6 +385,7 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
     if (b) b.onclick = () => (f(), refresh());
   };
   // S2.4: every action is an op (game/ops.ts `home*`): solo, a plain call; `?realm=server`, the server runs it
+  el.querySelectorAll<HTMLElement>('[data-croft]').forEach((b) => (b.onclick = () => (act(g, 'homeLook', b.dataset.croft || null), refresh())));
   on('#hs-claim', () => act(g, 'homeClaim'));
   on('#hs-rest', () => act(g, 'homeRest'));
   on('#hs-take', () => act(g, 'homeTakeDown'));

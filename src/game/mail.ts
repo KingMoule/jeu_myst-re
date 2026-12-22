@@ -82,6 +82,20 @@ export function awayRep(g: Game, ref: Ref, patronId: string, pts: number) {
   rep[patronId] = count(rep[patronId]) + pts;
 }
 
+/** The acting player is given `n` festival keepsakes (no import of seasons.ts here: it would load the sim's modules in a new order). */
+function addKeepsakes(g: Game, n: number) {
+  const own = (mine(g).season ??= {});
+  own.keepsakes = count(own.keepsakes) + n;
+}
+
+/** A festival keepsake for player `ref`: now, or (not in the game) as they join. */
+export function keepsakeFor(g: Game, ref: Ref) {
+  const pa = actorOf(g, ref);
+  if (pa) return g.withActor(pa, () => addKeepsakes(g, 1));
+  const m = awayOf(g, ref);
+  m.keepsakes = count(m.keepsakes) + 1;
+}
+
 /** A system line for player `ref`: now, or (not in the game) as they join. Word it so that it is true when they read it. */
 export function tellFor(g: Game, ref: Ref, text: string, color?: string) {
   const pa = actorOf(g, ref);
@@ -138,6 +152,7 @@ export function collectAway(g: Game) {
     playerRep(g, P.name, q);
   }
   for (const k of AWAY_STATS) if (count(m.stats?.[k])) countFor(g, ref, k, m.stats![k]!);
+  if (count(m.keepsakes)) addKeepsakes(g, m.keepsakes!);
   const notes = (m.notes ?? []).filter((t) => typeof t === 'string');
   for (const t of notes) g.system(t, '#e8b86a');
   if (!gold && !goods.length) return;
@@ -155,7 +170,7 @@ export function tellSeller(g: Game, l: Listing, buyer: string, why = ''): boolea
   const ps = actorOf(g, l.seller);
   if (!ps) return false;
   g.withActor(ps, () => {
-    g.say('', `${buyer} bought your [${l.item.name}] for ${l.price}g${why}.`, 'trade', '#ffd700');
+    g.say('', `${buyer} bought your [${l.item.name}] for ${l.price}g${why}.`, 'trade', '#ffd700', true);
     g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * (1 - LISTING_TAX))}g)`, '#ffd700');
   });
   return true;

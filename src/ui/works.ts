@@ -1,6 +1,7 @@
 import { escapeHtml } from '../core/util';
 import { MAT } from '../data/items';
 import { COURSE_NAMES, WORKS, workTotal } from '../data/works';
+import { mine, refOf } from '../game/actor';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { courseProgress, coursesDone, laidOn, myShare, plaque } from '../game/works';
@@ -14,8 +15,8 @@ export function worksHtml(g: Game): string {
     const done = coursesDone(g.s, w.id);
     const cp = courseProgress(g.s, w);
     const have = countMat(g.p.inv, w.block);
-    const share = myShare(g.s, w.id);
-    const marks = plaque(g.s, w.id, g.p.name)
+    const share = myShare(g.s, w.id, mine(g));
+    const marks = plaque(g.s, w.id, g.p.name, 3, mine(g), refOf(g))
       .map((m, i) => `<span${m.you ? ' style="color:#ffd75a"' : ''}>${i + 1}. ${escapeHtml(m.name)} ${m.n}</span>`)
       .join(' · ');
     const effect = done ? w.effect.replace('{v}', String(w.values[done - 1])) : `first course: ${w.effect.replace('{v}', String(w.values[0]))}`;

@@ -21,7 +21,8 @@ interface Kit {
   ui?: UI;
 }
 const kits = new WeakMap<Game, Kit>();
-const DIA_TIP = `<div class="nm" style="color:${PARTY_CHAT_COLOR}">◆ Party</div><div>You fight together and share the spoils: kill XP nearby, gold from elites, rolls on rare finds.</div><div class="dim">Up to 5. Open a member's card to ask to join, or invite anyone from theirs.</div>`;
+/** (R2-live: on a realm's page the adventurers' cards neither invite nor take a request to join.) */
+const diaTip = (g: Game) => `<div class="nm" style="color:${PARTY_CHAT_COLOR}">◆ Party</div><div>You fight together and share the spoils: kill XP nearby, gold from elites, rolls on rare finds.</div><div class="dim">Up to 5.${g.sim.mirrored ? '' : " Open a member's card to ask to join, or invite anyone from theirs."}</div>`;
 function kit(g: Game) {
   let k = kits.get(g);
   if (!k) {
@@ -46,7 +47,7 @@ function kit(g: Game) {
     const dia = (color: string) => {
       const ui = kits.get(g)?.ui;
       if (!ui) return `<span class="pty-dia" style="color:${color}" title="Party: you fight together and share the spoils">◆</span>`;
-      if (performance.now() - tipAt > 20000) ((tipId = ui.regTip(() => DIA_TIP)), (tipAt = performance.now()));
+      if (performance.now() - tipAt > 20000) ((tipId = ui.regTip(() => diaTip(g))), (tipAt = performance.now()));
       return `<span class="pty-dia" style="color:${color}" data-tip="${tipId}">◆</span>`;
     };
     k = { api, pending: new PendingConfirm(), report, say, redraw, dia };
@@ -354,6 +355,12 @@ export function mountPartyUI(g: Game, ui?: UI) {
  * Rebuilt only when what it shows changes, so a focused button keeps its focus.
  */
 export function renderProfileParty(g: Game, el: HTMLElement, agentId: string) {
+  // R2-live §8: the adventurers of a realm's page are not teamed up with
+  if (g.sim.mirrored) {
+    el.innerHTML = '';
+    el.style.display = 'none';
+    return;
+  }
   const { api, report, dia } = kit(g);
   const a = g.sim.byId(agentId);
   const grp = api.groupOf(agentId);

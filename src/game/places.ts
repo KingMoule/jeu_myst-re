@@ -118,6 +118,8 @@ import { currentSeason } from './seasons';
 import { UNIQUE } from '../data/uniques';
 import { makeUnique } from './sets';
 import { charOf, everyBelow, mine, refOf, someMine, type Actor, type PlayerWorld } from './actor';
+import { actCounts } from './quests';
+import { foeTile, poolState, poolTick, usePool } from './keepingpool';
 import type { Payee } from './shares';
 
 /**
@@ -209,7 +211,7 @@ function cleanOmen(o: unknown): OmenSave | null {
 /** What a click on a place did. */
 export type PlaceUse =
   | 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' | 'clear' | 'reveal' | 'bless' | 'read' | 'page' | 'rest'
-  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung' | 'look';
+  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung' | 'look' | 'sink' | 'haul';
 
 /** How close (tiles from the place's centre) the player must stand to use it, and to pin it on the map. */
 export const PLACE_REACH = 2.1;
@@ -294,7 +296,7 @@ export const harpWhole = (g: Game): boolean => placeStage(g, 'ww_harp') >= HARP_
 export const lanternLit = (g: Game): boolean => placeStage(g, 'mf_lantern') >= LANTERN_STAGES;
 
 /** How many tiles above its own a place's piece stands (a click there picks it too). */
-const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1 };
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1, pool: 1 };
 
 /** The place whose piece stands at tile (tx, ty), if any (the lookout is tall: its upper tiles count too). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {
@@ -311,6 +313,7 @@ export function placeSpent(g: Game, id: string): boolean {
   if (id.startsWith(REALM_PLACE_PREFIX)) return /_cairn_\d+$/.test(id) ? usedToday(g, 'gw_cairn') : false;
   if (omenReady(g, id)) return false;
   if (PLACE[id]?.kind === 'hive') return usedToday(g, id);
+  if (PLACE[id]?.kind === 'pool') return !!poolState(g, id).sunk && !poolState(g, id).days;
   if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge' || id === 'ww_harp' || id === 'mf_lantern') return usedToday(g, id);
   if (id === 'ar_beacon') return beaconLit(g) && usedToday(g, id);
   if (id === 'ww_sleeper') return placeStage(g, id) >= 2;
@@ -603,7 +606,8 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
     case 'forge': {
       const day = realmDay(g.now);
       if (save.d[site.id] === day) {
-        g.toast(`The coals have shown you all they will today. They brighten again in ${hoursLeft(g)}h.`, '#cccccc');
+        // (a click that feeds the fire for a quest, sent just after this, is not told it came for nothing)
+        if (!actCounts(g, 'use', site.id)) g.toast(`The coals have shown you all they will today. They brighten again in ${hoursLeft(g)}h.`, '#cccccc');
         return 'done';
       }
       save.d[site.id] = day;
@@ -703,6 +707,8 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       return useLantern(g, site, save);
     case 'hive':
       return useHive(g, site, save);
+    case 'pool':
+      return usePool(g, site, save);
   }
   return 'none';
 }
@@ -750,8 +756,8 @@ function useHive(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     const sting = Math.max(1, Math.round(g.stats.maxHp * BEE_STING));
     g.p.hp = Math.max(1, g.p.hp - sting);
     g.lastHurt = g.now;
-    g.float(g.p.x, g.p.y - 0.9, `-${sting}`, '#ff5555');
-    g.float(g.p.x, g.p.y - 1.4, 'Bzzz!', '#f0d080', true);
+    g.floatSeen(g.p.x, g.p.y - 0.9, `-${sting}`, '#ff5555');
+    g.floatSeen(g.p.x, g.p.y - 1.4, 'Bzzz!', '#f0d080', true);
     g.system(BEE_TALE.bare, '#ffb070');
     g.toast(`Stung! ${BEE_BARE.map(matList).join(', ')}. With ${matList(BEE_SMOKE)} for smoke, the bees would doze and give up their wax too.`, '#ffb070');
     g.emit('hurt');
@@ -1002,11 +1008,20 @@ function readOmen(g: Game, site: PlaceSite, om: Omen): PlaceUse {
 /** Goal marker spots of an overworld (goalmarker.ts, built once per world): the places by id, the first-tier
  * warrens ('warren') and the Hollow Stair's mouth ('stair'). */
 const SPOTS = new WeakMap<GameWorld, MarkerSpot[]>();
+/** A chunked realm's list is made again as its awake chunks change (`layoutRev`). */
+const SPOTS_REV = new WeakMap<GameWorld, number>();
 export function markerSpots(w: GameWorld): MarkerSpot[] {
   let spots = SPOTS.get(w);
-  if (spots) return spots;
+  if (spots && SPOTS_REV.get(w) === w.layoutRev) return spots;
   spots = [];
+  if (w.layoutRev !== undefined) SPOTS_REV.set(w, w.layoutRev);
   for (const p of w.places ?? []) spots.push({ kind: p.id, x: p.x + 0.5, y: p.y + 0.5, label: placeDef(p)?.name ?? p.name ?? p.id });
+  // a chunked realm's places whose chunk sleeps: about where they stand
+  if (w.placeSpot)
+    for (const d of PLACES) {
+      const at = (w.places ?? []).some((p) => p.id === d.id) ? null : w.placeSpot(d.id);
+      if (at) spots.push({ kind: d.id, x: at.x + 0.5, y: at.y + 0.5, label: d.name });
+    }
   for (const wr of w.warrens ?? []) if (wr.tier === 1) spots.push({ kind: 'warren', x: wr.x + 0.5, y: wr.y + 0.5, label: TRAP_TIER[1]?.name ?? 'Warren' });
   if (w.stations?.length) {
     const [ex, ey] = delveEntrance(w);
@@ -1133,6 +1148,7 @@ export function placesTick(g: Game, force = false) {
   g.eachPlayer(() => seePlaces(g, list));
   omensTick(g, rt, force);
   settleBoar(g, rt);
+  poolTick(g);
 }
 
 /** Is `a` one of the awake Old Rootgrubber's players: who woke him, or who has struck him? */
@@ -1294,8 +1310,7 @@ function realmOmen(g: Game, rt: PlacesRuntime, site: PlaceSite, kind: Omen['kind
 
 /** A click on the wallow: Old Rootgrubber heaves out of the bracken next to the player. */
 function wakeRootgrubber(g: Game, den: PlaceSite, rt: PlacesRuntime) {
-  const p = g.p;
-  const [ax, ay] = g.world.approachTile(den.x, den.y, p.x, p.y) ?? [den.x, den.y + 1];
+  const [ax, ay] = foeTile(g, den.x, den.y);
   const m = g.spawnLoose(ROOTGRUBBER, ROOTGRUBBER_LEVEL, ax + 0.5, ay + 0.5);
   m.place = 'gw_den';
   m.homeX = den.x + 0.5;
@@ -1306,7 +1321,7 @@ function wakeRootgrubber(g: Game, den: PlaceSite, rt: PlacesRuntime) {
   rt.wakes++;
   g.system('You poke a stick into the wallow. The bracken heaves. Old Rootgrubber, the biggest boar in the Greenwood, wakes in a foul temper!', '#ffb070');
   g.toast('Old Rootgrubber wakes!', '#ffb070');
-  g.float(m.x, m.y - 1.4, 'SNORT!', '#ffb070', true);
+  g.floatSeen(m.x, m.y - 1.4, 'SNORT!', '#ffb070', true);
   g.emit('sfx', 'rare');
 }
 

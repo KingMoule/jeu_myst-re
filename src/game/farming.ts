@@ -1,6 +1,7 @@
 import { CROP, CROPS, CROP_BY_SEED, PLOT_COUNT, PLOT_UNLOCKS, type CropDef } from '../data/crops';
 import { MAT } from '../data/items';
 import { levelForXp } from '../data/skills';
+import { mine } from './actor';
 import type { Game } from './game';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { cropLore, cropTuning, playerFieldLore } from './lore';
@@ -31,7 +32,7 @@ export function growth(p: PlotState, nowMs: number): number {
  * start: the plot's clock starts part of the way through the growing time (no saved field: just an earlier `at`).
  */
 export function sownAt(g: Game, c: CropDef, nowMs: number): number {
-  const hs = cropTuning(g.s, c.id).headStart;
+  const hs = cropTuning(g.s, c.id, mine(g)).headStart;
   return hs > 0 ? nowMs - Math.round(c.grow * 1000 * Math.min(0.5, hs)) : nowMs;
 }
 
@@ -40,7 +41,7 @@ export function sownAt(g: Game, c: CropDef, nowMs: number): number {
  * xp, with the player's crop lore applied. Rolls in the order the plain harvest always did, then the lore's extra.
  */
 export function rollHarvest(g: Game, c: CropDef): { q: number; seedBack: number; xp: number } {
-  const t = cropTuning(g.s, c.id);
+  const t = cropTuning(g.s, c.id, mine(g));
   const bonus = g.r.chance(Math.min(0.5, (g.level('cultivation') - c.level) * 0.02)) ? 1 : 0;
   let q = g.r.int(c.yield[0], c.yield[1]) + bonus;
   if (t.extra > 0 && g.r.chance(t.extra)) q++;

@@ -41,6 +41,7 @@ it('refuses an unmarked chore commit even if the title resembles a release', () 
 it.each(['SUCCESS', 'FAILURE'])('checks a rebased commit before attempting a merge (%s)', (conclusion) => {
   let sha = 'a';
   let moved = false;
+  let merged = false;
   const events = [];
   execFileSync.mockImplementation((_, args) => {
     switch (args[0]) {
@@ -57,20 +58,31 @@ it.each(['SUCCESS', 'FAILURE'])('checks a rebased commit before attempting a mer
       if (args[0] === 'merge-base') return result('', args[2] === 'HEAD' || moved ? 1 : 0);
       if (args[0] === 'commit') { sha = 'b'; moved = false; }
     } else if (cmd === 'gh') {
-      if (args[1] === 'list') return result('12');
-      if (args[1] === 'view') {
-        if (args.includes('state')) return result('MERGED');
+      const path = args.find((a) => a.startsWith('repos/')).replace('repos/{owner}/{repo}/', '');
+      const json = (v) => result(JSON.stringify(v));
+      const repo = { full_name: 'o/r' };
+      if (path.startsWith('pulls?')) return json([
+        { number: 11, head: { ref: 'feat/example', repo: { full_name: 'fork/r' } }, base: { repo } },
+        { number: 12, head: { ref: 'feat/example', repo }, base: { repo } },
+      ]);
+      if (path === 'pulls/12/merge') { events.push('merge ' + args.slice(-1)[0]); merged = true; }
+      else if (path === 'pulls/12' && !args.includes('PATCH')) return json({ merged, head: { sha }, base: { ref: 'main' } });
+      else if (path.startsWith('actions/runs?')) return json({ workflow_runs: [{ id: 7, name: 'Test & deploy' }] });
+      else if (path.endsWith('/status?per_page=100')) return json({ statuses: [] });
+      else if (path.startsWith('commits/')) {
+        expect(path).toBe(`commits/${sha}/check-runs?per_page=100`);
         events.push('check ' + sha);
+        const end = sha === 'a' ? 'success' : conclusion.toLowerCase();
         if (sha === 'a') moved = true;
-        return result(JSON.stringify(pr(sha, sha === 'a' ? build : { ...build, conclusion })));
+        return json({ total_count: 1, check_runs: [{ name: 'build', status: 'completed', conclusion: end,
+          app: { slug: 'github-actions' }, details_url: 'https://github.com/o/r/actions/runs/7/job/9' }] });
       }
-      if (args[1] === 'merge') events.push('merge ' + args.slice(-2).join(' '));
     }
     return result();
   });
   if (conclusion === 'FAILURE') expect(land).toThrow('exit 6');
   else land();
-  expect(events).toEqual(['check a', 'check b', ...(conclusion === 'SUCCESS' ? ['merge --match-head-commit b'] : [])]);
+  expect(events).toEqual(['check a', 'check b', ...(conclusion === 'SUCCESS' ? ['merge sha=b'] : [])]);
   const pushes = spawnSync.mock.calls.filter(([cmd, args]) => cmd === 'git' && args[0] === 'push');
   expect(pushes[0][1]).not.toContain('--force-with-lease');
   expect(pushes[1][1]).toContain('--force-with-lease=refs/heads/feat/example:a');

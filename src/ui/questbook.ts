@@ -26,7 +26,7 @@ import { KEEPSAKE, KEEPSAKES } from '../data/homestead';
 import { UNIQUE } from '../data/uniques';
 import { keepsakeEarned, mountedTrophies } from '../game/homestead';
 import { PITY_CAP, chaseOdds, chestSpec, claimedUniques, owedUniques, pityBonus } from '../game/questrewards';
-import { ROUND_ID, longRound } from '../game/longround';
+import { ROUND_GOAL, ROUND_ID, longRound } from '../game/longround';
 import { lastOnRoad } from '../game/roundseen';
 import { WEEK_ID, WEEK_LEN, noticeCycle, noticePosted, weekIndex } from '../game/notices';
 import { seasonAt } from '../game/seasons';
@@ -85,6 +85,7 @@ const SYS_NAME: Partial<Record<SysIcon, string>> = {
   ruins: 'Old-realm ruins',
   rift: 'Rifts',
   factor: "Factor's Counter",
+  croft: 'Your croft',
 };
 export const sysName = (s: SysIcon) => SYS_NAME[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -136,7 +137,7 @@ export interface QuestCard {
   zones: string[];
   clue?: string;
   nudges: string[];
-  /** Riddles: when the next hint unlocks ("Next hint after 14 more minutes with this riddle running."). */
+  /** Riddles, and errands with hints: when the next one unlocks ("A hint after 14 more minutes with this riddle taken."). */
   nextHint?: string;
   gloss: string[];
   steps: StepCard[];
@@ -154,8 +155,10 @@ export interface QuestCard {
   journal: string;
   /** The current step's goods can go to its stand-in here: the button's words (Quests Q1b). */
   handOver?: string;
-  /** The Long Round: its road and hand, who was last seen on the road, what its chest may pay (`withRound`). */
-  round?: { names: string; now: boolean; last: string | null; owed: OwedLine[] };
+  /** The Long Round: its road and hand, who was last seen on the road (`withBook`). */
+  round?: { names: string; now: boolean; last: string | null };
+  /** Q11c: what its chest may pay, on a card not yet done whose chest pays what is owed (`withBook`); [] when nothing is. */
+  owed?: OwedLine[];
   /** On the Notices tab: the time it has left, and the phone's shorter words. */
   notice?: { line: string; short: string };
 }
@@ -204,22 +207,29 @@ export function questCard(g: Game, v: QuestView): QuestCard {
   const w = waitLine(v);
   if (w && v.status === 'active') c.wait = w;
   if (v.handOver) c.handOver = v.handOver;
-  if (v.kind === 'riddle' && v.status === 'active' && def.nudges && v.nudges.length < def.nudges.length) {
+  if (v.kind !== 'rite' && v.status === 'active' && def.nudges && v.nudges.length < def.nudges.length) {
     const left = Math.max(1, Math.ceil((NUDGE_AT[v.nudges.length] - (run?.p ?? 0)) / 60));
-    c.nextHint = `${v.nudges.length ? 'Another hint' : 'A hint'} after ${left} more minute${left > 1 ? 's' : ''} with this riddle taken.`;
+    c.nextHint = `${v.nudges.length ? 'Another hint' : 'A hint'} after ${left} more minute${left > 1 ? 's' : ''} with this ${v.kind === 'riddle' ? 'riddle' : 'errand'} taken.`;
   }
   return c;
 }
 
-/** The Long Round's own lines on its card (any other card comes back as it is). Not in `questCard`: the HUD never needs them. */
-function withRound(g: Game, c: QuestCard, owed: OwedLine[]): QuestCard {
+/**
+ * What only the book shows on a card: what is owed, when its chest pays that (until the quest is done), and the Long
+ * Round's own lines. Any other card comes back as it is. Not in `questCard`: the HUD never needs them.
+ */
+function withBook(g: Game, c: QuestCard, owed: OwedLine[]): QuestCard {
+  const reward = defOf(g, c.id)!.reward;
+  if (c.status !== 'done' && chestSpec(reward.chest)?.owed) {
+    c.owed = owed;
+    c.reward = rewardBits(reward, g.p.quests?.pity ?? 0, owed.length);
+  }
   if (c.id !== ROUND_ID) return c;
   const run = g.p.quests?.a[c.id];
   const week = weekIndex(g.now);
   const r = longRound(g, run && !run.x ? weekIndex(run.t) : week);
   if (!r) return c;
-  c.round = { names: `${r.road.label}, then ${r.hand.label}`, now: r.week === week, last: lastOnRoad(g, r.road.id), owed };
-  c.reward = rewardBits(r.def.reward, g.p.quests?.pity ?? 0, owed.length);
+  c.round = { names: `${r.road.label}, then ${r.hand.label}`, now: r.week === week, last: lastOnRoad(g, r.road.id) };
   return c;
 }
 
@@ -272,7 +282,7 @@ export function hudArea(g: Game, id: string): HudArea | undefined {
 export function hudQuest(g: Game): HudQuest {
   const none: HudQuest = { place: 'none', icon: '', title: '' };
   if (!bookOpen(g)) return none;
-  const guided = !!currentGoal(g.p.goalsDone);
+  const guided = !!currentGoal(g.p.goalsDone, g.chunked);
   const h = questHud(g);
   if (h.questId) {
     const v = questView(g, h.questId)!;
@@ -308,7 +318,7 @@ export const bookBadge = (g: Game): string | null => (bookOpen(g) && (welcomeDue
 export function questbookModel(g: Game) {
   const L = questbookLists(g);
   const owed = owedUniques(g).map((u): OwedLine => ({ name: u.name, lore: u.lore }));
-  const card = (v: QuestView) => withRound(g, questCard(g, v), owed);
+  const card = (v: QuestView) => withBook(g, questCard(g, v), owed);
   const q = g.p.quests;
   const done = L.done.map(card);
   return {
@@ -329,7 +339,10 @@ export function questbookModel(g: Game) {
       places: (q?.j ?? []).map((id) => PLACE[id]?.name).filter((x): x is string => !!x),
     },
     hud: hudQuest(g),
-    notices: noticeCards(g),
+    // R2-live: on a realm's page no bounty walks, and a Long Round that waits on the Stair never opens
+    sighted: g.sim.mirrored,
+    roundShut: roundShut(g),
+    notices: g.sim.mirrored ? [] : noticeCards(g),
     board: noticeBoard(g, card),
   };
 }
@@ -344,11 +357,15 @@ export interface NoticeSlot {
   card?: QuestCard;
 }
 
+/** R2-live: a realm's page has no Stair to go down, and the Long Round waits on that. */
+const roundShut = (g: Game): boolean => g.sim.mirrored && !g.p.goalsDone.includes(ROUND_GOAL);
+
 /** Q11b: the week's riddle, the Long Round and the season's rite, posted now or still running from an earlier cycle. */
 export function noticeBoard(g: Game, card: (v: QuestView) => QuestCard): NoticeSlot[] {
   if (!bookOpen(g)) return [];
   const out: NoticeSlot[] = [];
   for (const id of [WEEK_ID, ROUND_ID, ...RITES.map((r) => r.id)]) {
+    if (id === ROUND_ID && roundShut(g)) continue;
     const v = questView(g, id);
     const taken = v?.status === 'active' || v?.status === 'ready';
     if (!v || (!taken && !noticePosted(g, id))) continue;
@@ -362,6 +379,8 @@ export function noticeBoard(g: Game, card: (v: QuestView) => QuestCard): NoticeS
           : [`From an earlier ${rite ? 'season' : 'week'} · it still pays`, 'It still pays'];
     else if (v.status === 'done') [line, short] = [rite ? `Done this season · next rite in ${t}` : `Done this week · next one in ${t}`, `Next one in ${t}`];
     else if (v.status === 'locked') [line, short] = shutLine(g, defOf(g, id)!);
+    // R2-live: on a realm's page a rite says how it stands, never when its season ends
+    if (rite && g.sim.mirrored && v.status !== 'locked') line = short = !taken ? (v.status === 'done' ? 'Done this season' : '') : noticeCycle(id, g.p.quests!.a[id].t) === noticeCycle(id, g.now) ? 'Yours to finish' : 'It still pays';
     out.push({ id, title: v.title, rite, line, short, card: taken || v.status === 'available' ? card(v) : undefined });
   }
   return out;
@@ -444,13 +463,14 @@ function stepsHtml(c: QuestCard): string {
   return rows.length ? `<ol class="q-steps">${rows.join('')}</ol>` : '';
 }
 
-/** The uniques owed to the player: each name, its lore line under it (the Journal, and the Long Round's card). */
+/** The uniques owed to the player: each name, its lore line under it (the Journal, and the card of a chest that pays them). */
 const owedHtml = (list: readonly OwedLine[]): string => list.map((u) => `<div class="q-page"><b>${esc(u.name)}</b><div class="q-journal">${esc(u.lore)}</div></div>`).join('');
 
 /** Under a card's head: a notice's time left (Notices tab), the Long Round's road and hand and who was last seen on it. */
 function headLines(c: QuestCard, phone: boolean): string {
   const out: string[] = [];
-  if (c.notice) out.push(`<div class="q-next fs-xs">${esc(phone ? c.notice.short : c.notice.line)}</div>`);
+  const left = c.notice && (phone ? c.notice.short : c.notice.line);
+  if (left) out.push(`<div class="q-next fs-xs">${esc(left)}</div>`);
   if (c.round) out.push(`<div class="q-sub">${!phone && c.round.now ? 'This week: ' : ''}${esc(c.round.names)}</div>`);
   if (c.round?.last) out.push(`<div class="q-sub dim fs-xs">${phone ? 'Last seen' : 'Last on this road'}: ${esc(c.round.last)}</div>`);
   return out.join('');
@@ -502,7 +522,7 @@ export function cardHtml(c: QuestCard, folded: boolean | null): string {
     : '';
   const steps = c.status === 'available' ? aheadOnly(c) : c.status === 'done' ? '' : stepsHtml(c);
   const reward = c.reward.length ? `<div class="q-reward"><span class="dim">Reward:</span> ${c.reward.map(esc).join(' · ')}</div>` : '';
-  const owed = !c.round || c.status === 'done' ? '' : c.round.owed.length ? `<div class="q-gloss">The chest may hold one of these:</div>${owedHtml(c.round.owed)}` : '<div class="q-gloss">Nothing is owed to you now, so the chest holds a piece of gear rolled for your level.</div>';
+  const owed = !c.owed ? '' : c.owed.length ? `<div class="q-gloss">The chest may hold one of these:</div>${owedHtml(c.owed)}` : '<div class="q-gloss">Nothing is owed to you now, so the chest holds a piece of gear rolled for your level.</div>';
   const journal = c.status === 'done' ? `<div class="q-journal">${esc(c.journal)}</div>` : '';
   const set = c.status === 'active' ? `<button class="small q-aside" data-qa="abandon" data-q="${c.id}" title="Back to Available. Your progress is kept.">Set aside</button>` : '';
   const acts = btns.length || set ? `<div class="q-acts">${btns.join('')}<span class="spacer"></span>${set}</div>` : '';
@@ -551,8 +571,8 @@ function journalHtml(m: QuestbookModel): string {
     parts.push(
       `<div class="sect title">Owed to you</div>${
         J.owed.length
-          ? `<div class="q-sub dim fs-xs">Uniques from quests you have finished, and do not have now. The chest of the Long Round may hold one. The board posts that notice from Combat 46.</div>${owedHtml(J.owed)}`
-          : '<div class="q-sub dim fs-xs">Nothing is owed to you. If a quest\'s chest comes up without its unique, the unique is kept in mind here.</div>'
+          ? `<div class="q-sub dim fs-xs">Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.</div>${owedHtml(J.owed)}`
+          : '<div class="q-sub dim fs-xs">Nothing is owed to you: you have every unique your finished quests can pay. If one leaves your hands, it is owed again.</div>'
       }`,
     );
   if (J.keepsakes.length)
@@ -575,7 +595,8 @@ export function bookTally(active: readonly { status: string }[]): string {
 
 /** The Notices tab: bounties, this week's riddle and round, this season's rite. `isFolded` is null on desktop only. */
 function noticesHtml(m: QuestbookModel, isFolded: (id: string) => boolean | null): string {
-  if (!m.notices.length && !m.board.length) return `<div class="q-empty dim">${EMPTY.notices}</div>`;
+  // (R2-live: a realm's page does not list what would be posted: bounties are not)
+  if (!m.notices.length && !m.board.length) return `<div class="q-empty dim">${m.sighted ? 'Nothing is pinned up right now.' : EMPTY.notices}</div>`;
   const phone = isFolded('') !== null;
   const slot = (s: NoticeSlot) =>
     s.card
@@ -653,7 +674,7 @@ export class Questbook {
   ) {
     this.el = el;
     g.on('quests', () => ((this.dirty = true), host.goalsDirty()));
-    g.on('quest', (kind: string, id: string) => this.feedback(kind, id));
+    g.on('quest', (kind: string, id: string, paid?: Reward) => this.feedback(kind, id, paid));
     el.addEventListener('click', (e) => this.click(e));
   }
 
@@ -771,7 +792,7 @@ export class Questbook {
         case 'pin': {
           const was = g.p.quests?.pin === id;
           questOp(g, 'questPin', was ? null : id);
-          if (!was) this.host.toast(currentGoal(g.p.goalsDone) ? 'Pinned: it shows under your goal.' : 'Pinned: it shows on screen.', BOOK_COLOR);
+          if (!was) this.host.toast(currentGoal(g.p.goalsDone, g.chunked) ? 'Pinned: it shows under your goal.' : 'Pinned: it shows on screen.', BOOK_COLOR);
           break;
         }
         case 'claim':
@@ -799,8 +820,8 @@ export class Questbook {
     }
   }
 
-  /** Feedback on every quest event: a toast, and the HUD line flashes when the quest is on it. */
-  private feedback(kind: string, id: string) {
+  /** Feedback on every quest event: a toast, and the HUD line flashes when the quest is on it. `paid`: what a claim paid. */
+  private feedback(kind: string, id: string, paid?: Reward) {
     const def = defOf(this.g, id);
     if (!def) return;
     const g = this.g;
@@ -825,9 +846,8 @@ export class Questbook {
         this.host.toast(`✔ ${def.title}: every step done. Claim your reward in the Questbook.`, BOOK_COLOR, 4500);
         break;
       case 'claim': {
-        // (once claimed, the round's def is the one posted now, maybe another week's: the chat line has said what was paid)
-        if (id === ROUND_ID) break;
-        const bits = rewardBits(def.reward, g.p.quests?.pity ?? 0).filter((b) => !b.includes('reward chest'));
+        // what was paid comes with the event: once claimed, a notice's def is the one posted now, maybe another week's
+        const bits = paid ? rewardBits(paid).filter((b) => !b.includes('reward chest')) : [];
         if (bits.length) this.host.toast(`Reward: ${bits.join(' · ')}`, '#ffd75a', 4000);
         break;
       }

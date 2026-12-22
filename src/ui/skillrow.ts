@@ -1,5 +1,6 @@
 // Skills panel rows: how far each skill is from its next level, readable without hovering (phones have no hover).
 import { fmtDuration } from '../core/util';
+import { SKILL_BY_ID, type SkillId } from '../data/skills';
 
 export interface LevelProgressLike {
   level: number;
@@ -69,7 +70,12 @@ export function xpRateLine(perHour: number, left: number, fmt: (n: number) => st
   return `${fmt(perHour)} xp/h lately`;
 }
 
-// ---- Polish: UI 2: a tap on a skill row pins it to the health frame (session only, never saved) ----
+// ---- Polish: UI 2: a tap on a skill row pins it to the health frame (saved in settings.hudSkill) ----
+
+/** The pin as saved: null (follow the last skill trained) when absent or not a skill this version knows. */
+export function savedPin(raw: unknown): SkillId | null {
+  return typeof raw === 'string' && Object.hasOwn(SKILL_BY_ID, raw) ? (raw as SkillId) : null;
+}
 
 /** The skill the health frame's XP bar follows: the pinned one, else the last skill trained. */
 export function hudSkill(pinned: string | null, last: string): string {

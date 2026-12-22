@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame, migrate } from '../src/game/save';
 import { SNAP_CAP, SNAP_EVERY, takeSnapshot } from '../src/game/history';
-import { ISSUE_CAP, fill, printIssue } from '../src/game/chronicle';
+import { ISSUE_CAP, fill, headName, printIssue } from '../src/game/chronicle';
 
 /** Seed for the game + sim RNGs so these long runs are reproducible. */
 const SEED = 1105;
@@ -63,6 +63,25 @@ describe('economy history & realm chronicle', () => {
     expect(g.s.history!.snaps.length).toBeGreaterThanOrEqual(before + 12);
     expect(g.s.chronicle!.issues.length).toBe(issues + 1);
     expect(g.chat.some((m) => m.text.includes(`issue #${g.s.chronicle!.no}`))).toBe(true);
+  });
+
+  it('a nameless party is capitalised in the headline, and only there', () => {
+    expect(headName('an absent wayfarer')).toBe('An Absent Wayfarer');
+    expect(headName('a departed stranger')).toBe('A Departed Stranger');
+    for (const n of ['Bryn', 'a bear', 'an absent wayfarer II']) expect(headName(n)).toBe(n);
+    const g = new Game(newGame('Tester', SEED), SEED);
+    printIssue(g, false);
+    // a big gathering leads the issue; each headline of that kind comes up over a few issues
+    const heads = new Set<string>();
+    for (let i = 0; i < 24; i++) {
+      g.s.time += 60;
+      g.s.contracts.gatherLog = [{ t: g.s.time, patron: 'pell', guests: 40, gifts: 90, top: 'an absent wayfarer' }];
+      const iss = printIssue(g, false);
+      heads.add(iss.headline);
+      expect(iss.stories.some((x) => x.includes('an absent wayfarer was toasted'))).toBe(true);
+    }
+    expect([...heads].some((h) => h.endsWith('; An Absent Wayfarer Toasted'))).toBe(true);
+    for (const h of heads) expect(h).not.toMatch(/absent wayfarer/);
   });
 
   it('fill() refuses missing or non-finite values', () => {

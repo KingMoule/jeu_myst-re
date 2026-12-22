@@ -1,6 +1,7 @@
 :root {
   --bg: rgba(18, 14, 11, 0.92);
   --bg2: rgba(32, 25, 19, 0.95);
+  --bg2-solid: rgb(32, 25, 19); /* under what sticks while the rest scrolls: nothing may read through it */
   --border: #6b5332;
   --border-hi: #b8925a;
   --text: #e8dcc4;
@@ -202,6 +203,8 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #chat .log .cplace { color: #e8d49a; border-bottom: 1px dotted #e8d49a99; cursor: pointer; }
 #chat .log .cplace:hover { color: #fff2c8; border-bottom-style: solid; }
 #chat .log .me { color: var(--gold); }
+#chat .log .plr { color: #fff; }
+#chat .log .pn { color: #8ff0b0; font-weight: 700; }
 #chat .log .trade { color: #f0c080; }
 #chat .log .sys { color: #b8b8b8; font-style: italic; }
 #chat .log .t { color: #8a7c60; font-size: var(--fs-xs); margin-right: 3px; }
@@ -213,7 +216,7 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 /* one header for every panel and station window: title, optional .sub line, close button on the right.
    It sticks to the top while the panel scrolls (with a backdrop once scrolled: .scrolled is set by the UI). */
 .panel h2 { position: sticky; top: calc(-1 * var(--panel-pad)); z-index: 2; margin: calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)) var(--sp-1); padding: var(--panel-pad) var(--panel-pad) var(--sp-3); font-size: var(--fs-xl); line-height: 1.25; display: flex; align-items: center; gap: var(--sp-4); white-space: nowrap; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-.panel.scrolled h2 { background: var(--bg2); box-shadow: 0 1px 0 var(--border), 0 4px 10px rgba(0,0,0,0.45); }
+.panel.scrolled h2 { background: var(--bg2-solid); box-shadow: 0 1px 0 var(--border), 0 4px 10px rgba(0,0,0,0.45); }
 .panel h2 .sub, .modal h2 .sub { font-size: var(--fs-sm); color: var(--dim); white-space: normal; flex: 0 1 auto; min-width: 0; }
 .panel h2 .x { margin-left: auto; flex: none; }
 /* close buttons: one square style */
@@ -272,9 +275,12 @@ button.skill[data-pin]:hover { background: #e8c26a12; }
 .lore-views { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .lore-views button { flex: auto; padding-inline: var(--sp-2); }
 .lore-unk { filter: brightness(0) invert(0.4); opacity: 0.7; }
+/* S3.5b: whose croft (the row wraps on a phone), and another's seen by a visitor */
+.croft-who { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.croft-visit { overflow-wrap: anywhere; }
 #realm { left: 50%; top: 60px; transform: translateX(-50%); width: 640px; max-height: calc(78 * var(--vh)); overflow-y: auto; }
 table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
-th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid var(--border); padding: 3px var(--sp-2); position: sticky; top: 0; background: var(--bg2); }
+th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid var(--border); padding: 3px var(--sp-2); position: sticky; top: 0; background: var(--bg2-solid); }
 td { padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid rgba(107,83,50,0.25); }
 tr.me td { color: var(--gold); }
 #realm th { top: calc(var(--hit) + var(--sp-3)); } /* below the sticky panel header */
@@ -329,6 +335,10 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 .toast { font-family: Georgia, serif; font-size: var(--fs-xl); text-shadow: 0 0 4px #000, 0 0 8px #000, 0 0 2px #000; animation: toast 3s forwards; white-space: nowrap; padding: 3px 34px; border-radius: 3px; background: linear-gradient(90deg, rgba(12, 9, 6, 0) 0%, rgba(12, 9, 6, 0.66) 20%, rgba(12, 9, 6, 0.66) 80%, rgba(12, 9, 6, 0) 100%); }
 @keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 8% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 
+/* not connected to the realm's server (linknotice.ts) */
+#linknotice { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 39; box-sizing: border-box; width: max-content; max-width: calc(calc(100 * var(--vw)) - 24px); padding: 7px 20px; font-family: Georgia, serif; font-size: var(--fs-lg); color: var(--gold); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
+#linknotice.on { opacity: 1; visibility: visible; }
+
 /* modal */
 .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 40; }
 /* dialogs: same title style as the panels, a little larger body text */
@@ -373,7 +383,7 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
   animation: age-fade 7s ease-in-out forwards;
 }
 @media (max-width: 600px) {
-  .age-banner { font-size: 17px; white-space: normal; text-align: center; width: calc(90 * var(--vw)); }
+  .age-banner { top: 62%; font-size: 17px; white-space: normal; text-align: center; width: calc(90 * var(--vw)); }
 }
 @keyframes age-fade {
   0% { opacity: 0; transform: translate(-50%, -40%); }
@@ -492,6 +502,12 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
      toast wraps only when it is longer than the phone, not at half its width */
   #toasts { top: 30%; z-index: 30; width: calc(92 * var(--vw)); }
   .toast { font-size: 15px; white-space: normal; text-align: center; max-width: calc(90 * var(--vw)); padding: 3px 22px; }
+  /* under the menu button, beside the map and the goal */
+  #linknotice { top: 150px; left: 8px; transform: none; max-width: calc(calc(100 * var(--vw)) - 148px); padding: 7px 12px; }
+  /* the goal / quest card is up (renderGoals sets display: block): toasts keep to the lane on its left, whatever its
+     height (148px = #hudright's 124px + 8px margin, 8px between, 8px on the left). Under a sheet: full width again */
+  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { left: 8px; width: calc(100 * var(--vw) - 148px); transform: none; }
+  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts .toast { max-width: 100%; padding: 3px 12px; overflow-wrap: anywhere; }
   #tip { max-width: calc(calc(100 * var(--vw)) - 16px); }
 
   /* panels become full-width bottom sheets */
@@ -509,14 +525,14 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #ui { --notice-space: max(calc(12 * var(--vh)), calc(58px + env(safe-area-inset-top))); }
   #inv.open ~ #station.open { left: 0; top: var(--notice-space); bottom: auto; max-height: calc(54 * var(--vh) - var(--notice-space) / 2); border-radius: 10px; z-index: 21; }
   #ui:has(#station.open) #inv.open { max-height: calc(46 * var(--vh) - var(--notice-space) / 2); }
-  .panel h2 { position: sticky; top: -10px; z-index: 2; background: var(--bg2); margin: -10px -12px var(--sp-4); padding: var(--sp-4) 12px; border-radius: 10px 10px 0 0; }
+  .panel h2 { position: sticky; top: -10px; z-index: 2; background: var(--bg2-solid); margin: -10px -12px var(--sp-4); padding: var(--sp-4) 12px; border-radius: 10px 10px 0 0; }
   .grid { grid-template-columns: repeat(8, minmax(0, 52px)); justify-content: center; }
   .grid .cell { width: auto; height: auto; aspect-ratio: 1; }
   .mk { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .mk .detail .row { flex-wrap: wrap; row-gap: var(--sp-2); }
   .tabs2 { flex-wrap: wrap; }
   /* the vault's actions stay in reach under a grid taller than the half-height sheet */
-  .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) -12px 0; padding: var(--sp-3) 12px var(--sp-1); background: var(--bg2); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
+  .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) -12px 0; padding: var(--sp-3) 12px var(--sp-1); background: var(--bg2-solid); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
   .mk .list { max-height: calc(34 * var(--vh)); }
   .book { grid-template-columns: 1fr; }
   .modal { padding: var(--sp-6); }
@@ -647,6 +663,19 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #ui:has(.panel.open) .toast { padding: 4px 10px; background: #18130af5; border: 1px solid #997549; font-size: var(--fs-md); overflow-wrap: anywhere; animation-name: toast-sheet; }
   @keyframes toast-sheet { 0%, 100% { opacity: 0; } 8%, 80% { opacity: 1; } }
   #ui:has(.panel.open) .toast:not(:last-child) { display: none; }
+}
+/* Phone on its side: height is what is short. The goal card is wider than the map (so shorter), as far as the centred
+   hotbar leaves room beside it (--gw: half the screen less half the bar, 147px, and two 8px gaps), and may use the column
+   down to the screen's edge; only a text longer than that scrolls. Toasts keep to the lane on its left. */
+@media (min-width: 540px) and (pointer: coarse) and (max-height: 500px) {
+  #ui { --gw: clamp(124px, 50 * var(--vw) - 163px, 204px); }
+  #hudright { width: var(--gw); max-height: calc(100 * var(--vh) - 16px); align-items: flex-end; }
+  #hudright > #mapbox { width: 124px; flex: none; }
+  /* a slightly smaller map: its 18px are another line of the goal */
+  #mapbox canvas#minimap { width: 96px; margin: 0 auto; }
+  #mapbox #daysky { left: 16px; }
+  #goals { flex: 0 1 auto; min-height: 0; max-height: none; box-sizing: border-box; line-height: 1.3; }
+  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { width: calc(100 * var(--vw) - 24px - var(--gw)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

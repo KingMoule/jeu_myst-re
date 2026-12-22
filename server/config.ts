@@ -62,6 +62,8 @@ export interface ServerConfig {
   runLogDir: string;
   /** S2.1: run the realm (Realm 2.0's authoritative `Game`, server/realm.ts) in the server. Off by default. */
   realm: boolean;
+  /** R2-live: the realm's adventurers (0: none); read only with `realm`. */
+  folk: number;
 }
 
 /** Environment variable for every key. */
@@ -90,9 +92,10 @@ export const ENV_KEYS: Record<keyof ServerConfig, string> = {
   repoDir: 'HM_REPO_DIR',
   runLogDir: 'HM_RUN_LOG_DIR',
   realm: 'HM_REALM',
+  folk: 'HM_FOLK',
 };
 const PATH_KEYS = new Set<keyof ServerConfig>(['dataDir', 'buildDir', 'backupDir', 'backupMirrorDir', 'releasesDir', 'repoDir', 'runLogDir']);
-const INT_KEYS = new Set<keyof ServerConfig>(['port', 'backupKeep', 'saveVersionsKeep', 'maxHeapMB', 'diskBudgetMB', 'logMaxMB', 'logKeep', 'updateEveryMin', 'releasesKeep']);
+const INT_KEYS = new Set<keyof ServerConfig>(['port', 'backupKeep', 'saveVersionsKeep', 'maxHeapMB', 'diskBudgetMB', 'logMaxMB', 'logKeep', 'updateEveryMin', 'releasesKeep', 'folk']);
 const BOOL_KEYS = new Set<keyof ServerConfig>(['trustProxy', 'realm']);
 
 /** The app folder: the parent of `server/` (sources, tests) and of `dist-server/` (the build). */
@@ -128,6 +131,7 @@ export function defaultConfig(home = homedir(), appRoot = APP_ROOT): ServerConfi
     repoDir: resolve(root, 'repo'),
     runLogDir: resolve(root, 'logs'),
     realm: false,
+    folk: 320,
   };
 }
 
@@ -246,5 +250,6 @@ export function validateConfig(c: ServerConfig, appRoot = APP_ROOT): string[] {
     if (isInside(appRoot, c[k])) errors.push(`${k} must be outside the app folder`);
     if (isInside(c.dataDir, c[k]) || isInside(c[k], c.dataDir)) errors.push(`${k} must not overlap the data folder`);
   }
+  if (c.folk < 0 || c.folk > 400) errors.push('folk must be 0..400');
   return errors;
 }

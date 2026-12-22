@@ -177,6 +177,8 @@ export interface BackupContext {
   log?: (line: string) => void;
   /** Writes what the running server holds in memory (pending saves) before the copy. */
   flush?: () => Promise<void>;
+  /** Tests: after each file is read. */
+  onRead?: (path: string) => unknown;
 }
 
 export interface BackupResult {
@@ -219,6 +221,32 @@ async function mirrorBackup(src: string, destDir: string, name: string, manifest
   }
 }
 
+/** Tries, and the wait between two (ms), for a realm's files to hold still while they are read. */
+const REALM_TRIES = 40;
+const REALM_WAIT_MS = 250;
+
+/**
+ * S3.6a: the files of the realm whose document is `state`, as one moment. A save writes `state` first, with a copy of everyone
+ * it may have traded with, then the characters: files read while `state` stays the same belong together, whoever is saving
+ * (this server, or another process: `npm run server:backup`). Read across two saves they would hold goods twice, or not at all.
+ */
+async function readRealm(dataDir: string, state: string, read: (path: string) => Promise<Buffer | null>): Promise<{ path: string; data: Buffer }[]> {
+  const folder = dirname(state) + '/';
+  for (let i = 0; i < REALM_TRIES; i++) {
+    if (i) await new Promise((ok) => setTimeout(ok, REALM_WAIT_MS));
+    const before = await read(state);
+    if (!before) continue;
+    const out = [{ path: state, data: before }];
+    // (listed again each time: someone new may have come)
+    for (const path of (await listData(dataDir, { secrets: false, versions: false })).files) {
+      const data = path !== state && path.startsWith(folder) ? await read(path) : null;
+      if (data) out.push({ path, data });
+    }
+    if ((await read(state))?.equals(before)) return out;
+  }
+  throw new Error(`${folder} was being saved all the while: try again`);
+}
+
 /**
  * One backup now: flush, copy the current files (not secrets, not `.versions`, not temp files) with a manifest,
  * rename the finished folder into place, mirror it when `backupMirrorDir` is set, then apply retention.
@@ -238,18 +266,27 @@ export async function backupNow(ctx: BackupContext, reason: BackupReason): Promi
   let bytes = 0;
   let name: string;
   try {
-    for (const path of files) {
-      let data: Buffer;
-      try {
-        data = await fsp.readFile(under(ctx.dataDir, path));
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue; // removed since the listing (a pruned version)
+    const read = async (path: string) => {
+      const data = await fsp.readFile(under(ctx.dataDir, path)).catch((e: NodeJS.ErrnoException) => {
+        if (e.code === 'ENOENT') return null; // removed since the listing (a pruned version)
         throw e;
-      }
+      });
+      await ctx.onRead?.(path);
+      return data;
+    };
+    const add = async (path: string, data: Buffer) => {
       await writeEntry(join(stage, 'data'), path, data);
       manifest.files.push({ path, bytes: data.length, sha256: sha256hex(data) });
       bytes += data.length;
+    };
+    const realms = files.filter((f) => /^realms\/[^/]+\/state\.json\.gz$/.test(f));
+    for (const state of realms) for (const f of await readRealm(ctx.dataDir, state, read)) await add(f.path, f.data);
+    for (const path of files) {
+      if (realms.some((r) => path.startsWith(dirname(r) + '/'))) continue;
+      const data = await read(path);
+      if (data) await add(path, data);
     }
+    manifest.files.sort((a, b) => (a.path < b.path ? -1 : 1));
     await fsp.writeFile(join(stage, 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
     name = await freeName(ctx.backupDir, createdAt, reason);
     await renameRetry(stage, join(ctx.backupDir, name));

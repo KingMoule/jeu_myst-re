@@ -24,6 +24,7 @@ import { MAX_FRAGMENTS } from '../server/wsock';
 import { Game } from '../src/game/game';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { SNAP_TILES, bindGame, clickIntent, type ViewMonster } from '../src/net/realmview';
+import { oneActs } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-realmws-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -31,7 +32,7 @@ let n = 0;
 const fresh = (tag = 'd') => join(root, `${tag}${++n}`);
 const configFor = (o: Partial<ServerConfig> = {}): ServerConfig => {
   const home = fresh('home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
 };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -137,9 +138,9 @@ describe('the realm over /ws (S2.2)', () => {
     let me: { id: string; key: string };
     let client: RealmClient;
     beforeAll(async () => {
-      app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+      app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
       await app.realmReady;
-      host = app.realm!;
+      host = oneActs(app.realm!);
       host.game.wallClock = () => 1_800_000_000_000;
       me = await invite(app, 'tester');
     }, 120_000);

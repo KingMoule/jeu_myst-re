@@ -1,6 +1,6 @@
 // Onboarding marker: where in the world the current guided goal points (a node to gather, a monster, a town station).
 // Pure: everything it needs comes in as plain data, so it is easy to test and cheap to call a few times a second.
-import { GOAL_ORDER, type Goal } from './goals';
+import { GOAL_ORDER, REALM_CLOSED_GOALS, goalOpen, goalText, type Goal } from './goals';
 import { ZONES } from '../data/monsters';
 
 /**
@@ -54,10 +54,32 @@ export interface MarkerSpot {
   label: string;
 }
 
-/** The goal the goals panel shows: the first one along the guided path not done whose prerequisite is done. */
-export function currentGoal(done: readonly string[]): Goal | undefined {
-  return GOAL_ORDER.find((x) => !done.includes(x.id) && (!x.requires || done.includes(x.requires)));
+/** What the page plays on, for the goals panel (it asks with no realm in hand): set by the realm world it builds. */
+export const pageGoals = { realm: false };
+
+/**
+ * The goal the goals panel shows: the first one along the guided path not done whose prerequisite is done. On the
+ * server's realm (`realm`) the goals its world cannot give yet are passed over (goals.ts REALM_CLOSED_GOALS).
+ */
+export function currentGoal(done: readonly string[], realm = pageGoals.realm): Goal | undefined {
+  const x = GOAL_ORDER.find((q) => !done.includes(q.id) && goalOpen(q, done, realm));
+  return x && goalText(x, realm);
 }
+
+/** How far along the path they are, as the goals panel counts it: on the realm only what its world can give. */
+export function goalCount(done: readonly string[], realm = pageGoals.realm): { done: number; of: number } {
+  const all = realm ? GOAL_ORDER.filter((q) => !REALM_CLOSED_GOALS.has(q.id)) : GOAL_ORDER;
+  return { done: realm ? all.filter((q) => done.includes(q.id)).length : done.length, of: all.length };
+}
+
+/** Seconds in the realm after which a character has arrived: a first connection is sent its first view well before. */
+const ARRIVING_S = 2;
+/**
+ * Is this character arriving for the first time (the realm's page greets them as one)? Asked of the first view a page is
+ * sent: they have done nothing and spent no time there yet, so the greeting comes once, whatever device they return on.
+ */
+export const justArrived = (p: { goalsDone: readonly string[]; stats: { gathered: number; kills: number; deaths: number; playSeconds: number } }): boolean =>
+  p.stats.playSeconds < ARRIVING_S && !p.goalsDone.length && !p.stats.gathered && !p.stats.kills && !p.stats.deaths;
 
 export interface MarkerWorld {
   px: number;

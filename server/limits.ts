@@ -27,6 +27,8 @@ export const RULES = {
   resync: { perS: 1, burst: 3 },
   /** S2.2: a realm socket's `ping`: 2 a second, burst 5. */
   wsPing: { perS: 2, burst: 5 },
+  /** L2: a player's chat lines: one every 2 s, four at once; beyond, the page says "Slow down". */
+  chat: { perS: 1 / 2, burst: 4 },
 } satisfies Record<string, Rule>;
 
 /** Body caps (bytes): checked on Content-Length and again while reading. */

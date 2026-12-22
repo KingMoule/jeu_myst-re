@@ -15,13 +15,14 @@ import { Game } from '../src/game/game';
 import { ledgerTotals, moneySupply, takeSnapshot } from '../src/game/history';
 import { countMat } from '../src/game/inventory';
 import { makeItem } from '../src/game/loot';
-import { AWAY_GEAR } from '../src/game/mail';
+import { AWAY_GEAR, mailboxOf } from '../src/game/mail';
 import { LISTING_TAX, MARKET_TAX } from '../src/game/market';
 import { act, OPS, opArgs, type OpDef } from '../src/game/ops';
 import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, listGear, marketBuy, marketSell } from '../src/game/playerops';
 import { migrate, newGame, saveJson } from '../src/game/save';
 import { as, fresh, heard, SEED, second, withKeeper } from './s33b-kit';
 import { agentOrder, type Away, bargains, clearBook, drift, fillBags, leave, purse, rejoin, stock, tradeAtPost } from './s34-kit';
+import { oneActs } from './s36-kit';
 
 // the wall clock and Math.random pinned: whole saves are compared
 let rnd = 1;
@@ -482,24 +483,19 @@ describe('QA S3.4a: a keeper over ten minutes', () => {
   }, 180_000);
 });
 
-describe('QA S3.4a: the S2 realm host', () => {
+describe('QA S3.4a: the realm host', () => {
   const root = mkdtempSync(join(tmpdir(), 'hm-qa-s34-'));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  it("still one actor whose `mine` is the realm's; the seat's orders and mailbox and an absent player's mail survive a restart; nobody in the seat can cancel another ref's order; the one it is for is paid once", async () => {
+  it("the seat's orders and mailbox and an absent player's mail survive a restart; nobody in the seat can cancel another ref's order; the one it is for is paid once", async () => {
     const errors: unknown[] = [];
     const open = async () => {
       const storage = await openStorage({ dataDir: join(root, 'data'), saveVersionsKeep: 2 });
-      const host = await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) });
+      const host = oneActs(await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) }));
       host.game.wallClock = () => 1797000000000;
       return { storage, host };
     };
-    const one = (h: RealmHost) => {
-      expect([h.game.roster.length, h.game.keeper]).toEqual([1, null]);
-      expect(h.game.actor.mine).toBe(h.game.s);
-    };
     let { storage, host } = await open();
-    one(host);
     const p = await host.join('p1', 'Tester');
     const toPost = (c: { x: number; y: number }, h: RealmHost) => {
       for (let i = 0; i < 40; i++) h.tick();
@@ -510,7 +506,7 @@ describe('QA S3.4a: the S2 realm host', () => {
     toPost(p, host);
     p.gold = 500;
     p.inv = p.inv.map(() => null);
-    host.game.giveMat('player', 'log_ash', 20);
+    host.game.giveMat('p:1', 'log_ash', 20);
     expect(host.op('p1', 'marketSell', ['log_ash', 6, 20]).err).toBeNull();
     expect(host.op('p1', 'marketBuy', ['hide', 2, 10]).err).toBeNull();
     const m = host.game.s.market;
@@ -519,27 +515,24 @@ describe('QA S3.4a: the S2 realm host', () => {
     const theirs = m.orders[m.orders.length - 1].id;
     host.game.credit('p:7', 48, 'market sale');
     host.game.giveMat('p:7', 'hide', 3);
-    m.mailbox.mats.bar_iron = 2;
+    mailboxOf(host.game).mats.bar_iron = 2;
     expect(host.op('p1', 'cancelMyOrder', [theirs]).err).toBe('gone');
     for (let i = 0; i < 40; i++) host.tick();
     await host.leave('p1');
     for (let i = 0; i < 20; i++) host.tick();
-    one(host);
-    const book = JSON.stringify([m.orders, m.away, m.mailbox, m.nextId]);
+    const book = JSON.stringify([m.orders, m.away, m.nextId]);
     await host.close();
     await storage.close();
 
     ({ storage, host } = await open());
     try {
-      one(host);
       const n = host.game.s.market;
-      expect(JSON.stringify([n.orders, n.away, n.mailbox, n.nextId])).toBe(book);
+      expect(JSON.stringify([n.orders, n.away, n.nextId])).toBe(book);
       const q = await host.join('p1');
-      one(host);
       expect(n.away).toEqual({ 'p:7': { gold: 48, mats: { hide: 3 }, items: [], sales: 1 } });
       toPost(q, host);
       expect(host.op('p1', 'cancelMyOrder', [theirs]).err).toBe('gone');
-      const mineIds = n.orders.filter((o) => o.owner === 'player').map((o) => o.id);
+      const mineIds = n.orders.filter((o) => o.owner === 'p:1').map((o) => o.id);
       expect(mineIds.length).toBe(2);
       for (const id of mineIds) expect([host.op('p1', 'cancelMyOrder', [id]).err, host.op('p1', 'cancelMyOrder', [id]).err]).toEqual([null, 'gone']);
       expect([q.gold, countMat(q.inv, 'log_ash')]).toEqual([500, 20]);

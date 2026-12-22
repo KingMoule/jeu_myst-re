@@ -984,7 +984,7 @@ export class World3D {
     if (!delve) this.ambience(dt);
     this.adapt(dt);
     if (this.host.world !== this.cur) this.resetWorld();
-    else if (!this.world && this.cur && this.cur.stations.length !== this.stationsSeen) this.buildStations();
+    else if (!this.world && this.cur && this.cur.stations.length + (this.cur.houses?.length ?? 0) !== this.stationsSeen) this.buildStations();
     if (!delve && this.world && this.shore?.world !== this.world) this.buildShore();
     // a chunked realm's water sheet follows the camera (the solo map's covers the whole map)
     if (!this.world) (this.water.position.set(camX, WATER_Y, camY), this.water.updateMatrix());
@@ -1548,9 +1548,10 @@ export class World3D {
     }
     this.built = [];
     this.smoke = [];
-    this.stationsSeen = this.cur!.stations.length;
+    const all = this.cur!.houses?.length ? [...this.cur!.houses, ...this.cur!.stations] : this.cur!.stations;
+    this.stationsSeen = all.length;
     const objs: THREE.Object3D[] = [];
-    for (const st of this.cur!.stations) {
+    for (const st of all) {
       const o = buildStation(st, this.host.look(st), this.host.facade(st));
       if (!o) continue;
       this.stations.add(still(o, true));

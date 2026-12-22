@@ -12,10 +12,12 @@
 //   d { k, time, key?, me?, add?, u?, kf?, del?, la?, lu?, ld?, ev?, w?, n? }   at SEND_HZ; `key: 1` every KEY_EVERY
 //                                                 sends: `kf` (every known monster's absolute position and health)
 //                                                 and the whole loot set again (the client drops what is not in them)
+//   L2: chat { x, w? } (a typed line; w: 1, a whisper that begins with a name)
 //   ack { s, ok, err?, msg? }   pong { t }
 //   S2.3: `gs` in snap and d (every MIRROR_EVERY sends): the realm's GameState the panels show, by key, as it changes
 //   (season, world boss, market, contracts, rift, the explored mask); `ch` in snap: the last chat lines
-//   [t, from, text, kind, color]; bye { reason: 'name', why } when a new character needs a name (or it was refused)
+//   [t, from, text, kind, color, flags?] (flags: realm/talk.ts); R2-live: a list of rows (a part of the market, the realm's roster) goes whole once,
+//   then as { d, u }, the rows gone and the rows new or changed (`partChange`, `takeGs`); bye { reason: 'name', why } when a new character needs a name (or it was refused)
 // Entities are the monsters within VIEW_R tiles of the player (kept until VIEW_LEAVE): `add` [id, kind, X, Y, hp,
 // maxHp, level, flags, face, look, extra] (X, Y in 1/Q tiles), `u` flat [id - previous id, mask, ...the masked values
 // in order] (a position as its change in 1/Q tiles), `del` [ids], `kf` flat [id, X, Y, hp] on keyframes. `extra`
@@ -24,7 +26,9 @@
 // the game's own events (toast, sfx, levelup, inv...) and the station opened. `w`: the realm's site state by key (plan
 // state, camps held, ruins, places, works); `n`: nodes' charges [x, y, charges, ...] as they change.
 // DOM-free (src/game).
-import type { Floater, Fx, Game, Monster, Projectile } from '../game';
+import type { Floater, Fx, Game, Monster, Projectile, Ref } from '../game';
+import { canTake } from '../shares';
+import { FolkEncoder } from './folkwire';
 import { MONSTER, type MonsterDef } from '../../data/monsters';
 
 export const PROTO = 1;
@@ -45,6 +49,24 @@ export const PATH_MAX = 64;
 export const NODE_EVERY = 5;
 /** The largest message a client may send (bytes). */
 export const MAX_UP = 16 * 1024;
+/** Brackets within brackets in a client's message at most (S3.6b; the page's own need a handful): past thousands, what copies or prints it overflows. */
+export const MAX_DEPTH = 16;
+/** Does this JSON text nest deeper than MAX_DEPTH? (Read before it is parsed; brackets inside strings do not count.) */
+export function tooDeep(text: string): boolean {
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (quoted) {
+      if (c === 92) i++; // (a backslash and what it escapes)
+      else if (c === 34) quoted = false;
+    } else if (c === 34) quoted = true;
+    else if (c === 91 || c === 123) {
+      if (++depth > MAX_DEPTH) return true;
+    } else if (c === 93 || c === 125) depth--;
+  }
+  return false;
+}
 /** S2.3: sends between looks at the mirrored GameState (1 s at SEND_HZ). */
 export const MIRROR_EVERY = 10;
 /** S2.3: a character's name: 2 to 16 letters, digits, spaces, `-` or `_`, with a letter. */
@@ -57,6 +79,16 @@ export function checkName(raw: unknown): { name: string } | { why: 'short' | 'ch
   if (name.length < 2 || name.length > NAME_MAX) return { why: 'short' };
   if (!/^[A-Za-z0-9_\- ]+$/.test(name) || !/[A-Za-z]/.test(name)) return { why: 'chars' };
   return { name };
+}
+
+/** L2: a name as an eye that skims takes it: no case, no spaces or dashes, and 0, 1 and l for the letters they pass for. */
+export const nameKey = (name: string) => name.toLowerCase().replace(/[ _-]/g, '').replace(/0/g, 'o').replace(/[1l]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't');
+/** Names that would read as the game's own voice: these, and any that begins with one of the second list. */
+const VOICES = new Set(['server', 'realm', 'the realm', 'mod', 'mods', 'gm', 'owner', 'host', 'staff', 'support', 'party', 'guild', 'everyone', 'nobody', 'you'].map(nameKey));
+const VOICE_STARTS = ['system', 'admin', 'moderator', 'game master', 'hollowmarch'].map(nameKey);
+export function realmVoice(name: string): boolean {
+  // (and with a number behind it: "Server 1")
+  return [name, name.replace(/[\d _-]+$/, '')].map(nameKey).some((k) => VOICES.has(k) || VOICE_STARTS.some((v) => k.startsWith(v)));
 }
 
 /** `upd` mask bits. */
@@ -174,7 +206,8 @@ export interface LookWire {
   w?: string;
 }
 
-const flagsOf = (m: Monster) => (m.target === 'player' ? F_TARGET_ME : m.target ? F_TARGET_OTHER : 0) | (m.boss ? F_BOSS : 0);
+/** `me`: the ref of the player whose view it is (S3.6). */
+const flagsOf = (m: Monster, me: Ref) => (m.target === me ? F_TARGET_ME : m.target ? F_TARGET_OTHER : 0) | (m.boss ? F_BOSS : 0);
 
 interface MonSent {
   x: number;
@@ -221,6 +254,52 @@ export function actionWire(g: Game): unknown[] | 0 {
 /** Player fields sent hot (every send) rather than in the character's patch. */
 const HOT_PLAYER = new Set(['x', 'y', 'hp']);
 
+// ---- R2-live: the lists of `gs` (docs/design/r2-live.md §6). Every row has a key: its first field, or its `id`.
+type Row = readonly unknown[] | { id: number };
+const rowKey = (r: Row) => (Array.isArray(r) ? r[0] : (r as { id: number }).id) as number;
+const inOrder = (l: readonly Row[]) => l.every((r, i) => !i || rowKey(l[i - 1]) < rowKey(r));
+/** A list's change since the one a page holds: the keys gone, the rows new or changed. */
+export interface PartChange {
+  d: number[];
+  u: Row[];
+}
+const changes = new WeakMap<object, { was: object; c: PartChange | null }>();
+
+/** What turns `was` into `now`; null: only the whole list will do (keys out of order, or no less to send). */
+export function partChange(was: readonly Row[], now: readonly Row[]): PartChange | null {
+  // (every viewer of a part nobody owns a row of asks for the same pair)
+  const known = changes.get(now);
+  if (known?.was === was) return known.c;
+  let c: PartChange | null = null;
+  if (inOrder(was) && inOrder(now)) {
+    const old = new Map(was.map((r) => [rowKey(r), r]));
+    const u: Row[] = [];
+    for (const r of now) {
+      const o = old.get(rowKey(r));
+      old.delete(rowKey(r));
+      if (o === undefined || JSON.stringify(o) !== JSON.stringify(r)) u.push(r);
+    }
+    if (old.size + u.length < now.length || (!old.size && !u.length)) c = { d: [...old.keys()], u };
+  }
+  changes.set(now, { was, c });
+  return c;
+}
+
+/** What a message says of the mirrored state, onto what the page holds of it (a changed list is a new array). */
+export function takeGs(gs: Record<string, unknown>, got: Record<string, unknown>): void {
+  for (const [k, v] of Object.entries(got)) {
+    const c = v as PartChange | null;
+    if (!Array.isArray(c?.d) || !Array.isArray(c.u)) {
+      gs[k] = v;
+      continue;
+    }
+    const rows = new Map(((gs[k] as Row[] | undefined) ?? []).map((r) => [rowKey(r), r]));
+    for (const id of c.d) rows.delete(id);
+    for (const r of c.u) rows.set(rowKey(r), r);
+    gs[k] = [...rows.values()].sort((a, b) => rowKey(a) - rowKey(b));
+  }
+}
+
 /** Options of an encoder (tests use smaller ones). */
 export interface EncoderOptions {
   radius?: number;
@@ -251,8 +330,12 @@ export class ViewEncoder {
   private inv: string[] = [];
   private site = new Map<string, string>();
   private gsSent = new Map<string, string>();
+  /** R2-live: the lists as last sent, by key. */
+  private gsPart = new Map<string, readonly Row[]>();
   private nodeSent = new Map<number, number>();
   private seenFx = new WeakSet<object>();
+  /** R2-live: the adventurers about the player (`fk`), on a realm that has some. */
+  private folk: FolkEncoder | null = null;
   private pathRef: unknown = null;
   private pathLenAtSend = 0;
   private pathSent = 0;
@@ -285,6 +368,7 @@ export class ViewEncoder {
     this.pkeys.clear();
     this.site.clear();
     this.gsSent.clear();
+    this.gsPart.clear();
     this.nodeSent.clear();
     this.pathRef = null;
     this.sinceKey = 0;
@@ -297,6 +381,8 @@ export class ViewEncoder {
     const me = this.meHot() ?? {};
     (me as Record<string, unknown>).full = full;
     const out: Record<string, unknown> = { k: ++this.seq, time: r3(g.now), me, ents: this.entities(false).add ?? [], loot: this.lootDiff(true).la ?? [] };
+    const fk = this.folkDiff(true, true);
+    if (fk) out.fk = fk;
     out.w = this.siteDiff() ?? {};
     out.n = this.nodeDiff() ?? [];
     if (this.more.mirror) out.gs = this.mirrorDiff() ?? {};
@@ -321,6 +407,8 @@ export class ViewEncoder {
     if (e.u) out.u = e.u;
     if (e.kf) out.kf = e.kf;
     if (e.del) out.del = e.del;
+    const fk = this.folkDiff(key);
+    if (fk) out.fk = fk;
     const l = this.lootDiff(key);
     if (l.la) out.la = l.la;
     if (l.lu) out.lu = l.lu;
@@ -341,10 +429,25 @@ export class ViewEncoder {
     return out;
   }
 
-  /** The mirrored GameState's keys that changed since sent (whole values: they are small, or change seldom). */
+  private folkDiff(all: boolean, whole = false) {
+    // (a realm with neither adventurers nor a second player: nobody to tell of)
+    if (!this.folk && !this.g.sim.folk && this.g.roster.length < 2) return null;
+    return (this.folk ??= new FolkEncoder(this.g)).diff(all, whole);
+  }
+
+  /** The mirrored GameState's keys that changed since sent (whole values: small, or seldom changed; lists by rows). */
   private mirrorDiff(): Record<string, unknown> | null {
     let out: Record<string, unknown> | null = null;
     for (const [k, v] of Object.entries(this.more.mirror!())) {
+      // (R2-live: a part the server keeps and never writes in: the same object is the same part)
+      if (Array.isArray(v) && Object.isFrozen(v)) {
+        const was = this.gsPart.get(k);
+        if (was === v) continue;
+        this.gsPart.set(k, v);
+        const c = was && partChange(was, v);
+        if (!c || c.d.length || c.u.length) (out ??= {})[k] = c ?? v;
+        continue;
+      }
       const j = JSON.stringify(v ?? null);
       if (this.gsSent.get(k) === j) continue;
       this.gsSent.set(k, j);
@@ -453,7 +556,7 @@ export class ViewEncoder {
       const x = Math.round(m.x * Q);
       const y = Math.round(m.y * Q);
       const hp = Math.round(m.hp);
-      const flags = flagsOf(m);
+      const flags = flagsOf(m, this.g.actor.ref);
       const ex = monsterExtra(m);
       const extra = ex ? tight(ex) : '';
       if (!known) {
@@ -499,6 +602,7 @@ export class ViewEncoder {
     const live = new Set<number>();
     for (const l of this.g.loot) {
       if (!l.entry && l.gold <= 0) continue;
+      if (!canTake(l, this.g.actor.ref)) continue; // (S3.6: another player's own loot is never sent)
       const known = this.lootSent.get(l.id);
       if (known === undefined && !this.near(l.x, l.y, this.radius)) continue;
       live.add(l.id);
@@ -523,7 +627,8 @@ export class ViewEncoder {
       this.seenFx.add(o);
       return true;
     };
-    for (const f of g.floaters as Floater[]) if (fresh(f) && this.near(f.x, f.y, r)) out.push(['f', r2(f.x), r2(f.y), f.text, f.color, f.big ? 1 : 0, f.small ? 1 : 0, r2(f.t)]);
+    // (S3.6b: another player's gains are theirs to read)
+    for (const f of g.floaters as Floater[]) if ((!f.of || f.of === g.actor.ref) && fresh(f) && this.near(f.x, f.y, r)) out.push(['f', r2(f.x), r2(f.y), f.text, f.color, f.big ? 1 : 0, f.small ? 1 : 0, r2(f.t)]);
     for (const f of g.fx as Fx[]) if (fresh(f) && this.near(f.x, f.y, r)) out.push(['x', f.kind, r2(f.x), r2(f.y), f.tag ?? 0, r2(f.t)]);
     for (const p of g.projectiles as Projectile[]) if (fresh(p) && this.near(p.x, p.y, r)) out.push(['p', r2(p.x), r2(p.y), r2(p.tx), r2(p.ty), r2(p.dur), p.color, p.kind, r2(p.t)]);
     return out;

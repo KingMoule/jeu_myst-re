@@ -17,7 +17,9 @@
 import type { RNG } from '../../core/rng';
 import { MAT } from '../../data/items';
 import { PLACE, REALM_PLACE_PREFIX } from '../../data/places';
+import { CROFT_NAME } from '../../data/homestead';
 import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS } from '../../data/realm2';
+import { pageGoals } from '../goalmarker';
 import { registerGameWorld, type RealmConfig } from '../realm';
 import { memoryOnly, newGame } from '../save';
 import type { GameState } from '../state';
@@ -28,6 +30,7 @@ import { CHUNK, DECOR_KINDS } from './chunk';
 import { realm2Anchors, tierOfBand, type RealmSite } from './content';
 import { geoMix } from './geo';
 import { CN } from './chunkstore';
+import { CROFT_HUB, realmCroft } from './croftsite';
 import { Guide } from './guide';
 import { RealmPlan, realm2Plan } from './plan';
 
@@ -52,7 +55,17 @@ const STATION_OF: Record<string, readonly [Station['id'], string]> = {
   lodge: ['lodge', 'Trophy Lodge'],
   tannery: ['tannery', 'Tannery'],
   mason_yard: ['yard', "Mason's Yard"],
+  vendor: ['vendor', 'General Goods'],
+  board: ['contracts', 'Contract Board'],
+  ledger: ['board', 'Realm Ledger'],
+  runestone: ['runestone', 'Runestone Circle'],
+  field: ['field', 'Tilled Field'],
+  // the outlying hubs' counters: the same book and the same goods as the capital's
+  factor: ['market', "Factor's Post"],
+  quartermaster: ['vendor', 'Quartermaster'],
 };
+
+const HOUSE: readonly [Station['id'], string] = ['house', ''];
 
 /** What woke and fell asleep in one `follow` (spawner indices into `spawners`). */
 export interface WakeChange {
@@ -68,7 +81,10 @@ export class RealmGameWorld implements GameWorld {
   readonly mapH: number;
   readonly nodes: GatherNode[] = [];
   readonly spawners: Spawner[] = [];
+  /** The hubs' stations met so far, the start hub's first (what looks for "the" Forge finds the capital's). */
   readonly stations: Station[] = [];
+  /** The townsfolk's houses met so far: drawn like the stations, no service, no name, never clicked. */
+  readonly houses: Station[] = [];
   readonly decor: Decor[] = [];
   readonly warrens: Warren[] = [];
   readonly warrenAt = new Map<number, Warren>();
@@ -82,6 +98,7 @@ export class RealmGameWorld implements GameWorld {
   readonly hidden: HiddenSite[] = [];
   readonly outpost: OutpostSite | null = null;
   readonly outposts: OutpostSite[] = [];
+  /** S3.5b: the plot of ground everyone's croft stands on (null while crofts are closed on the realm; no lane to it yet). */
   readonly croft: CroftSite | null = null;
   readonly croftLane: number[] = [];
   readonly outpostRoads: number[] = [];
@@ -101,6 +118,8 @@ export class RealmGameWorld implements GameWorld {
   /** Spawners (indices) of a regional elite slain before its chunk fell asleep -> when it comes back (game time). */
   private readonly awayUntil = new Map<number, number>();
   private readonly stationSites = new Set<string>();
+  /** How many of `stations` are the start hub's. */
+  private homeStations = 0;
   /** Rings and ruins already listed (by site id). */
   private readonly landmarkSites = new Set<string>();
   private stairAt: [number, number] | null = null;
@@ -128,9 +147,10 @@ export class RealmGameWorld implements GameWorld {
 
   constructor(
     readonly big: BigWorld,
-    start = HARNESS_START,
+    private readonly start = HARNESS_START,
   ) {
     this.seed = big.seed;
+    pageGoals.realm = true;
     this.mapW = big.mapW;
     this.mapH = big.mapH;
     const hub = big.plan.hub(start);
@@ -146,6 +166,12 @@ export class RealmGameWorld implements GameWorld {
         }
     this.startAt = { x: at[0] + 0.5, y: at[1] + 0.5, where: hub.name };
     this.guide = new Guide(big, start);
+    const c = start === CROFT_HUB ? realmCroft(big.plan) : null;
+    if (c) {
+      this.croft = c;
+      this.stations.push({ id: 'homestead', name: CROFT_NAME, bx: c.bx, by: c.by, w: c.w, h: c.h, x: c.gx, y: c.by + 4 });
+      this.homeStations++;
+    }
   }
 
   // ------------------------------------------------------------------ WorldLike (the big world's)
@@ -207,8 +233,9 @@ export class RealmGameWorld implements GameWorld {
   inOutpost(): boolean {
     return false;
   }
-  inCroft(): boolean {
-    return false;
+  inCroft(x: number, y: number): boolean {
+    const c = this.croft;
+    return !!c && x >= c.bx && x < c.bx + c.w && y >= c.by && y < c.by + c.h;
   }
   outpostAt(): OutpostSite | null {
     return null;
@@ -230,8 +257,10 @@ export class RealmGameWorld implements GameWorld {
   station(id: Station['id']): Station {
     return this.stations.find((s) => s.id === id)!;
   }
-  plotTile(): [number, number] | null {
-    return null;
+  /** Tile of plot `i` on the start hub's Tilled Field (the solo field's layout: the 3 left columns, 2 rows). */
+  plotTile(i: number): [number, number] | null {
+    const f = this.stations.find((s) => s.id === 'field');
+    return f ? [f.bx + (i % 3), f.by + Math.floor(i / 3)] : null;
   }
   /** Is the tile's chunk in memory (no read here makes one)? */
   ready(x: number, y: number): boolean {
@@ -405,8 +434,7 @@ export class RealmGameWorld implements GameWorld {
         if (k === undefined) {
           k = this.spawners.length;
           this.spawnerIndex.set(rs.idx, k);
-          const back = this.restoredElites.get(rs.idx);
-          this.restoredElites.delete(rs.idx);
+          const back = rs.respawn ? this.eliteBack(rs.idx) : undefined;
           this.spawners.push({ idx: k, def: rs.def, x: rs.x, y: rs.y, level: rs.level, max: rs.max, alive: 0, nextAt: back ?? 0, ...(rs.respawn ? { respawn: rs.respawn } : {}) });
         } else {
           this.spawners[k].alive = 0;
@@ -434,11 +462,14 @@ export class RealmGameWorld implements GameWorld {
       }
       this.awakeCampsOf.set(id, camps);
       for (const s of rec.sites) {
-        const st = s.kind === 'station' && s.rect && s.ref ? STATION_OF[s.ref] : undefined;
-        if (!st || this.stationSites.has(s.id)) continue;
+        const st = s.kind === 'house' ? HOUSE : s.kind === 'station' && s.ref ? STATION_OF[s.ref] : undefined;
+        if (!st || !s.rect || this.stationSites.has(s.id)) continue;
         this.stationSites.add(s.id);
-        const [bx, by, w, h] = s.rect!;
-        this.stations.push({ id: st[0], name: st[1], x: s.x, y: s.y, bx, by, w, h });
+        const [bx, by, w, h] = s.rect;
+        const site: Station = { id: st[0], name: st[1], x: s.x, y: s.y, bx, by, w, h };
+        if (s.kind === 'house') this.houses.push(site);
+        else if (s.hub === this.start) this.stations.splice(this.homeStations++, 0, site);
+        else this.stations.push(site);
       }
     }
     // the nodes, decor, camps and signposts of the awake chunks, chunk by chunk (in id order: the same lists whatever
@@ -472,12 +503,19 @@ export class RealmGameWorld implements GameWorld {
 
   /**
    * R1.9: a site of an awake chunk as the solo systems' furniture: a place (and its piece as decor), a ring or a ruin
-   * (listed once, their stones and pillars as decor), a beacon site or a work as a realm prop.
+   * (listed once, their stones and pillars as decor), a beacon site or a work as a realm prop; a hub's lamps, banners,
+   * trees and watchfire as decor.
    */
   private siteFurniture(s: RealmSite): void {
     const v = (x: number, y: number) => geoMix(geoMix(this.seed, 0x5701e), y * 2048 + x) % 3;
     const piece = !!s.pieces?.length;
     switch (s.kind) {
+      case 'decor':
+        this.decor.push({ x: s.x, y: s.y, kind: s.ref as Decor['kind'] });
+        return;
+      case 'prop':
+        if (s.ref === 'watchfire' && piece) this.decor.push({ x: s.x, y: s.y, kind: 'watchfire' });
+        return;
       case 'place': {
         const def = PLACE[s.ref ?? s.id];
         if (!def || !piece) return;
@@ -521,6 +559,19 @@ export class RealmGameWorld implements GameWorld {
         return;
       }
     }
+  }
+
+  /**
+   * When the elite of haunt `rid` comes back, by the realm's save (then forgotten there). It is found by its place, the
+   * chunk: the number in the chunk is the map's of the day it was saved, and a new map counts its haunts anew. A chunk
+   * of two elites goes by the number first.
+   */
+  private eliteBack(rid: number): number | undefined {
+    let key: number | undefined = this.restoredElites.has(rid) ? rid : undefined;
+    if (key === undefined) for (const k of this.restoredElites.keys()) if (k >> 8 === rid >> 8) key = k;
+    const back = key === undefined ? undefined : this.restoredElites.get(key);
+    if (key !== undefined) this.restoredElites.delete(key);
+    return back;
   }
 
   /**

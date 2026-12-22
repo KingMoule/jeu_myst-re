@@ -6,6 +6,9 @@ import { xpForLevel } from '../src/data/skills';
 import { UNIQUE } from '../src/data/uniques';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
+import { SOLO_REF } from '../src/game/actor';
+import { mailboxOf } from '../src/game/mail';
+import { listItem } from '../src/game/market';
 import { isSpecial, makeUnique } from '../src/game/sets';
 import { WEEK_ID } from '../src/game/notices';
 import { accept, questStatus, type QuestSave } from '../src/game/quests';
@@ -109,6 +112,33 @@ describe('what is owed', () => {
     expect(g.withActor(b, () => owed(g))).toEqual(['u_bramblecoat']);
     expect(JSON.stringify(g.s)).toBe(before);
     expect(owed(reload(g))).toEqual(mine);
+  });
+
+  it('one listed for sale is still theirs; sold, it is owed again; another\'s listing holds nothing for the player', () => {
+    const g = claimed('q_palisade');
+    const sell = (who: string) => listItem(g.s.market, g.now, who, who, item('u_bramblecoat'), 100);
+    const other = sell(g.s.agents[0].id);
+    expect(owed(g)).toEqual(['u_bramblecoat']);
+    const own = sell(SOLO_REF);
+    expect(owed(g)).toEqual([]);
+    expect(owed(reload(g))).toEqual([]);
+    g.s.market.listings = g.s.market.listings.filter((l) => l !== own);
+    expect(g.s.market.listings).toContain(other);
+    expect(owed(g)).toEqual(['u_bramblecoat']);
+  });
+
+  it('two players: a piece in one\'s own mailbox, or listed by them, is held by that player alone', () => {
+    const g = claimed('q_palisade');
+    const ch = newGame('Bryn', SEED).player;
+    const b = g.addActor('bryn', 'p:Bryn', ch);
+    ch.quests = { v: 1, a: {}, d: ['q_palisade'], j: [], titles: [], seen: [], rc: {}, pity: 0, w: 1 };
+    const both = () => [owed(g), g.withActor(b, () => owed(g))];
+    expect(both()).toEqual([['u_bramblecoat'], ['u_bramblecoat']]);
+    g.withActor(b, () => mailboxOf(g).items.push(item('u_bramblecoat')));
+    expect(both()).toEqual([['u_bramblecoat'], []]);
+    g.withActor(b, () => (mailboxOf(g).items.length = 0));
+    listItem(g.s.market, g.now, b.ref, 'Bryn', item('u_bramblecoat'), 100);
+    expect(both()).toEqual([['u_bramblecoat'], []]);
   });
 });
 

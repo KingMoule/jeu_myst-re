@@ -191,7 +191,7 @@ describe('the Notices tab', () => {
     expect([...page.matchAll(/<li>(?:<b>(\w+)<\/b>)?/g)].map((m) => m[1]).slice(0, 3)).toEqual(['Available', 'Notices', 'Pin']);
     expect(page).toContain('<li><b>Notices</b>: what comes and goes by the day, the week and the season.</li>');
   });
-  it('the panel: offers shown on the tab are marked seen when the book closes; a claimed round makes no "Reward:" toast (its def is already the posted week\'s), an authored quest still does', () => {
+  it('the panel: offers shown on the tab are marked seen when the book closes; a claimed round\'s "Reward:" toast tells what was paid (its def is already the posted week\'s), an authored quest has one too', () => {
     const g = reader();
     const toasts: string[] = [];
     const open = new Set<string>();
@@ -211,8 +211,11 @@ describe('the Notices tab', () => {
 
     const old = round(g);
     finish(g, ROUND_ID);
-    expect(toasts.some((t) => t.startsWith('Reward:'))).toBe(false);
     expect(old.def.reward.xp).toHaveLength(1);
+    const told = toasts.filter((t) => t.startsWith('Reward:'));
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain(`${old.def.reward.xp![0].n}`);
+    toasts.length = 0;
     g.p.quests!.a.q_drowned_asks.s = questView(g, 'q_drowned_asks')!.steps.length;
     expect(claim(g, 'q_drowned_asks')).toBe(true);
     expect(toasts.some((t) => t.startsWith('Reward:'))).toBe(true);
@@ -248,12 +251,12 @@ describe('what is owed', () => {
     expect(questbookModel(g).journal.owed).toEqual(due.map((u) => ({ name: u.name, lore: u.lore })));
     const owing = journal(g);
     expect(owing).toContain('<div class="sect title">Owed to you</div>');
-    expect(owing).toContain(`Uniques from quests you have finished, and do not have now. The chest of the Long Round may hold one. The board posts that notice from Combat ${ROUND_COMBAT}.`);
+    expect(owing).toContain('Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.');
     for (const u of due) expect(owing).toContain(row(u));
     due.forEach((u, i) => (g.p.inv[i] = { kind: 'item', item: makeUnique(new RNG(3), u, 50) }));
     const held = journal(g);
     expect(held).toContain('<div class="sect title">Owed to you</div>');
-    expect(held).toContain("Nothing is owed to you. If a quest's chest comes up without its unique, the unique is kept in mind here.");
+    expect(held).toContain('Nothing is owed to you: you have every unique your finished quests can pay. If one leaves your hands, it is owed again.');
     for (const u of due) expect(held).not.toContain(u.lore);
   });
   it('the round\'s card with nothing owed: "a reward chest" alone, and "Nothing is owed to you now, ..."; a done round has neither; the owed block is outside a folded card (bookHtml with folded true has no lore line, but has the road line)', () => {

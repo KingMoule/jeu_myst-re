@@ -1,6 +1,8 @@
 import { hash2, valueNoise } from '../core/rng';
 import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
+import { isPlayerRef, mine } from '../game/actor';
+import { othersOf } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
 import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, snapWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
@@ -184,9 +186,11 @@ export { strike };
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
+import { labelSpot } from './labelspot';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
+import { drawPoolGround, poolRope } from './keepingpool';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
 import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
@@ -208,15 +212,15 @@ const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 const HIDDEN_VOX: VoxelOpts = { maxHalf: 4 };
 /** Quests Q4: a hidden thing's slow glint, 0..1 (about six seconds a swell; `x` keeps two out of step). */
 const hiddenPulse = (t: number, x: number) => 0.5 + 0.5 * Math.sin(t * 1.1 + x);
-const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 }, hive: { maxHalf: 4 } };
+const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 }, hive: { maxHalf: 4 }, pool: { maxHalf: 2 } };
 /** The size of a place's ground shadow. */
-const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2 };
+const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2, pool: 1.0 };
 /** A landmark's omen motes (3D): per second while its threat is abroad (before the quality scale), and their colours. */
 const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
 /** The stockade's trunks: round-ish logs, a quarter tile thick. */
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
-import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
+import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, houseStyle, houseWindows, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, edgePoint, findTarget, type GoalTarget, type Rect } from '../game/goalmarker';
 import { markerSpec, shownTitle } from '../game/quests';
@@ -432,8 +436,17 @@ function drawSteamingWell(ctx: CanvasRenderingContext2D, ox: number, oy: number,
   ctx.fillRect(ox + W - 12, oy + 8, 3, 3);
 }
 
+/** The townsfolk's houses in the realm's hubs: plaster and timber under thatch, tile or slate. */
+const HOUSE_LOOKS = [
+  { roof: '#8a4a34', wall: '#c8b48e', trim: '#e8d8b0' },
+  { roof: '#5c6672', wall: '#b4a68c', trim: '#dcd0b4' },
+  { roof: '#94793e', wall: '#bfa87e', trim: '#e6d6a4' },
+  { roof: '#56683f', wall: '#b89c72', trim: '#e0c890' },
+  { roof: '#6e4a3a', wall: '#cdbfa2', trim: '#c0a070' },
+];
+
 /** A station's colours: an outpost's buildings have their own (keyed site_id). */
-const lookOf = (st: Station) => (st.site && BUILDING_LOOKS[st.site + '_' + st.id]) || BUILDING_LOOKS[st.id] || BUILDING_LOOKS.market;
+const lookOf = (st: Station) => (st.id === 'house' ? HOUSE_LOOKS[houseStyle(st) % HOUSE_LOOKS.length] : undefined) || (st.site && BUILDING_LOOKS[st.site + '_' + st.id]) || BUILDING_LOOKS[st.id] || BUILDING_LOOKS.market;
 
 /**
  * The Trophy Lodge's own touches (Talismanry): a curing-smoke chimney and a stag's antlers on the roof, an antler
@@ -1079,7 +1092,7 @@ export class Renderer implements Host3D {
       paintCrossing(ctx, crossX * TS, crossY * TS);
     drawStairwell(this.g, ctx, cx * CHUNK, cy * CHUNK, CHUNK);
     // buildings intersecting this chunk
-    for (const st of w.stations) {
+    for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {
       if (st.bx + st.w < cx * CHUNK || st.bx > (cx + 1) * CHUNK || st.by + st.h < cy * CHUNK || st.by > (cy + 1) * CHUNK) continue;
       const ox = (st.bx - cx * CHUNK) * TS;
       const oy = (st.by - cy * CHUNK) * TS;
@@ -1260,7 +1273,7 @@ export class Renderer implements Host3D {
       ctx.fillRect(ox + 3, oy + 1, 2, 2);
       ctx.fillRect(ox + W - 5, oy + 1, 2, 2);
     }
-    if (st.id === 'hearth') {
+    if (st.id === 'hearth' || (st.id === 'house' && houseSmokes(st))) {
       ctx.fillStyle = '#5a4030';
       ctx.fillRect(ox + 6, oy - 6, 6, 10);
     }
@@ -1971,6 +1984,8 @@ export class Renderer implements Host3D {
     // Quests Q4: a hidden thing the player's quest step looks for: dark, bubbling mud (and the chest in it once it shows)
     const hid = hiddenSites(g).filter((h) => inView(h.x, h.y));
     if (hid.length) this.onGround((gc, gs) => { for (const h of hid) if (h.id === 'dg_flagstone') this.flagstoneGround(gc, gs, h.x + 0.5, h.y + 0.5); else this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3); });
+    // the Keeping Pool: the black water under its frame
+    if (!g.delve) for (const p of g.world.places ?? []) if (placeDef(p)?.kind === 'pool' && inView(p.x, p.y)) this.onGround((gc, gs) => this.poolGround(gc, gs, p));
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
@@ -2075,6 +2090,7 @@ export class Renderer implements Host3D {
     // Keep the two rosters exclusive. An unbraced else here binds to the visibility test.
     if (!g.delve) {
       for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+      for (const a of othersOf(g)) if (inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
     } else {
       for (const al of delveAllies(g)) {
         const a = g.sim.byId(al.id);
@@ -2238,7 +2254,7 @@ export class Renderer implements Host3D {
       const site = this.hot as LandmarkSite;
       const i = g.world.ruins.indexOf(site);
       const by = ruinSearched(g, i) ? g.s.ruins?.by?.[ruinKey(site, i)] : undefined;
-      const line = ruinSearched(g, i) ? `${by ? `Picked over by ${by}` : 'Searched today'} · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h` : 'Click to search (once a day)';
+      const line = ruinSearched(g, i) ? `${by ? `Picked over by ${by}` : 'Searched today'} · new finds in ${Math.ceil(untilNextDay(g.now) / 3600)}h` : 'Click to search (once a day)';
       this.badge('Old-realm ruins', site.x + 0.5, site.y - 1.6, '#e8d8a8');
       this.badge(line, site.x + 0.5, site.y - 1.15, ruinSearched(g, i) ? '#a8a090' : '#cfc6b0');
     }
@@ -2434,7 +2450,8 @@ export class Renderer implements Host3D {
     if (k <= 0.01) return;
     const ctx = this.ctx;
     const p = this.scale / TS;
-    for (const st of this.g.world.stations) {
+    const w = this.g.world;
+    for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {
       if (st.bx + st.w < wx0 - 1 || st.bx > wx1 + 1 || st.by + st.h < wy0 - 1 || st.by > wy1 + 1) continue;
       const light = shopLight(st.bx, st.by, k, this.t);
       if (light < 0.01) continue;
@@ -2787,6 +2804,7 @@ export class Renderer implements Host3D {
       case 'harp':
       case 'lantern':
       case 'hive':
+      case 'pool':
         return this.drawPlace(kind, x, y);
       case 'stake': {
         // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it
@@ -2966,6 +2984,13 @@ export class Renderer implements Host3D {
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  /** The Keeping Pool's water (a ground mark, wide enough to show round the frame's feet). */
+  private poolGround(ctx: CanvasRenderingContext2D, s: number, p: PlaceSite) {
+    const [x, y] = [p.x + 0.5, p.y + 0.75];
+    const [sx, sy] = this.worldToScreen(x, y);
+    drawPoolGround(ctx, sx, sy, s * 0.95, this.decalMode ? this.groundRy(x, y, sy, 0.75) : s * 0.44, poolRope(this.g, p.id), this.t);
   }
 
   /** The Stilt Lantern once lit: a small green-gold light at its crook (a real light in 3D), stronger at night. */
@@ -3460,10 +3485,7 @@ export class Renderer implements Host3D {
         const label = `${gm.label} · ${Math.round(gm.dist)}m`;
         ctx.font = '11px sans-serif';
         const tw = ctx.measureText(label).width;
-        let lx = ex - Math.cos(ang) * 34;
-        let ly = ey - Math.sin(ang) * 26;
-        lx = Math.min(cw - tw / 2 - 6, Math.max(tw / 2 + 6, lx));
-        ly = Math.min(ch - 10, Math.max(14, ly));
+        const [lx, ly] = labelSpot(ex, ey, ang, tw / 2 + 2, 8, 19, cw, ch, this.hudRects());
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineWidth = 3;
@@ -3873,7 +3895,7 @@ export class Renderer implements Host3D {
     this.lantern(p.x + lx, p.y + ly, g.face, 0, twoHanded(held));
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
-    const fl = wornFlourish(g.s);
+    const fl = wornFlourish(mine(g));
     if (fl) {
       const [fx, fy] = this.worldToScreen(p.x, p.y + 0.05 - bob);
       drawFlourish(this.ctx, fl.id, fx, fy, this.scale, this.t, g.moving);
@@ -3926,12 +3948,14 @@ export class Renderer implements Host3D {
     else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
     this.shadow(a.x, a.y, 1);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
+    // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
+    const mate = !al && isPlayerRef(ag.id);
     if (pc) this.partyRing(a.x, a.y, pc);
     const body = this.agentBody(ag, a.look, !!a.gear.head, frame, face < 0);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
-    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || this.hl > 0);
+    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || mate || this.hl > 0);
     if (plain) this.labelStats.plain++;
     this.drawSprite(body, a.x, a.y + 0.05);
     this.hl = 0;
@@ -3954,15 +3978,15 @@ export class Renderer implements Host3D {
     if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames && this.advTagShows(a.x, a.y - 1.25, !!pc)) {
+    if (g.s.settings.showNames && this.advTagShows(a.x, a.y - 1.25, !!pc || mate)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
-      const rg = al ? undefined : this.roleGlyph(a.id);
+      const rg = al ? undefined : (this.roleGlyph(a.id) ?? (mate ? { t: '❖', c: PLAYER_NAME } : undefined));
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? ADV_NAME, trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc ? -150 : 0, rg);
+      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? -150 : 0, rg);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));

@@ -12,7 +12,8 @@
 //  2. roads: every tile within a road's width of its polyline (R1.1c) is road; over a river a bridge at a bridge
 //     crossing, else a ford (shallows); a causeway over a lake; the ferry keeps its open water between two jetties;
 //  3. hub stamps (a placeholder town footprint until R1.3's buildings): a paved yard inside a wobbly wall with four
-//     gates and the roads let through, blocks of houses, boardwalks over water; no wilds inside the safe square;
+//     gates and the roads let through, blocks of houses (whole or not at all), boardwalks over water; no wilds inside
+//     the safe square;
 //  4. decor by the land's look, from a density noise and `hash2(x, y)`;
 //  5. connectivity repair: decor is cleared, 2+ tiles inside the border, until every walkable pocket that can be joined
 //     touches a border portal or a road (islands and walled pockets stay as they are);
@@ -32,7 +33,8 @@ import { RNG, hash2 } from '../../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { REALM2_CELLS, REALM2_REGIONS } from '../../data/realm2';
 import { T, type GatherNode, type Warren } from '../world';
-import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, placeContent, tierOfBand, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
+import { stampCroft } from './croftsite';
+import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, clearVerges, placeContent, tierOfBand, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
 import { GEO_BIOMES, geoMix, type GeoBiome } from './geo';
 import { LAND_BIOMES_EXTRA, type LandBiome } from './lands';
 import type { RealmCore, RealmPlan, RouteEdge } from './plan';
@@ -154,6 +156,10 @@ interface HubStamp {
   cell: number;
   gate: number;
   seed: number;
+  /** The capital's cells roll for a gap; the small hubs keep every block that fits. */
+  gaps: boolean;
+  /** Per house cell asked for: does its block stand (houseStands)? */
+  blocks: Map<number, boolean>;
 }
 
 /** What every chunk of one core shares, built once: road buckets, the barrier field, hub stamps, the label cache. */
@@ -277,6 +283,8 @@ function chunkCore(plan: RealmPlan): ChunkCore {
       cell: capital ? 8 : 6,
       gate: capital ? 2 : 1,
       seed: geoMix(seed, 7700 + i),
+      gaps: capital,
+      blocks: new Map(),
     };
   });
   const ds = core.districts;
@@ -445,6 +453,9 @@ function roadBits(cc: ChunkCore, plan: RealmPlan, codes: readonly number[], x: n
   return bits;
 }
 
+/** Does a road lie on the tile (its paving hidden under a hub's yard or not)? */
+const onRoad = (cc: ChunkCore, plan: RealmPlan, x: number, y: number): boolean => roadBits(cc, plan, cc.roads[Math.floor(y / CHUNK) * CN + Math.floor(x / CHUNK)], x, y) !== 0;
+
 /** Road bits of a whole chunk: each segment walks only the tiles within its width (the same bits as roadBits). */
 function chunkRoadBits(cc: ChunkCore, plan: RealmPlan, codes: readonly number[], x0: number, y0: number): Uint8Array {
   const out = new Uint8Array(CC);
@@ -491,6 +502,39 @@ function hubWallAt(cc: ChunkCore, x: number, y: number): boolean {
     if (dx * dx + dy * dy < r * r) return true;
   }
   return false;
+}
+
+/** How far out a tile lies in a hub, as its wobbly wall reads it. */
+const hubR = (h: HubStamp, dx: number, dy: number, x: number, y: number) => Math.sqrt(dx * dx + dy * dy) + 2.4 * (vnoise(x / 7, y / 7, h.seed) - 0.5);
+
+/**
+ * Does the house block of a hub's cell (cxh, cyh) stand? All of it or none: a block that a street, a road, water or
+ * the hub's wall would cut is left out (a sliver of a house is no house), and so is one the capital's roll leaves as a gap. Pure:
+ * read from the plan's static core, kept per cell.
+ */
+function houseStands(cc: ChunkCore, plan: RealmPlan, h: HubStamp, cxh: number, cyh: number): boolean {
+  const key = cxh * 4099 + cyh;
+  const had = h.blocks.get(key);
+  if (had !== undefined) return had;
+  const mx = cxh * h.cell + h.cell / 2 - 1024;
+  const my = cyh * h.cell + h.cell / 2 - 1024;
+  const mr = Math.sqrt(mx * mx + my * my);
+  let ok = mr > h.innerR && mr < h.wallR - 3 && (!h.gaps || geoMix(h.seed, key) / 4294967296 < 0.62);
+  for (let iy = 1; iy < h.cell - 3 && ok; iy++)
+    for (let ix = 1; ix < h.cell - 2 && ok; ix++) {
+      const dx = cxh * h.cell + ix - 1024;
+      const dy = cyh * h.cell + iy - 1024;
+      const x = h.x + dx;
+      const y = h.y + dy;
+      if (Math.abs(dx) <= h.gate + 1 || Math.abs(dy) <= h.gate + 1 || hubR(h, dx, dy, x, y) >= h.wallR) ok = false;
+      else if (onRoad(cc, plan, x, y)) ok = false;
+      else {
+        const b = plan.geo.biomeAt(x, y);
+        if (b === 'sea' || b === 'lake' || b === 'river') ok = false;
+      }
+    }
+  h.blocks.set(key, ok);
+  return ok;
 }
 
 /** A tile after steps 1-4: kind, look, decor. */
@@ -547,7 +591,7 @@ function baseTile(cc: ChunkCore, plan: RealmPlan, bits: number, x: number, y: nu
   if (h) {
     const dx = x - h.x;
     const dy = y - h.y;
-    const r = Math.sqrt(dx * dx + dy * dy) + 2.4 * (vnoise(x / 7, y / 7, h.seed) - 0.5);
+    const r = hubR(h, dx, dy, x, y);
     const gate = (dx <= h.gate && dx >= -h.gate) || (dy <= h.gate && dy >= -h.gate);
     if (r < h.wallR) {
       t = wet ? T.BRIDGE : T.FLOOR;
@@ -558,23 +602,7 @@ function baseTile(cc: ChunkCore, plan: RealmPlan, bits: number, x: number, y: nu
       const cyh = Math.floor(uy / h.cell);
       const ix = ux - cxh * h.cell;
       const iy = uy - cyh * h.cell;
-      const mx = cxh * h.cell + h.cell / 2 - 1024;
-      const my = cyh * h.cell + h.cell / 2 - 1024;
-      const mr = Math.sqrt(mx * mx + my * my);
-      const street = dx <= h.gate + 1 && dx >= -h.gate - 1 ? true : dy <= h.gate + 1 && dy >= -h.gate - 1;
-      if (
-        !wet &&
-        !street &&
-        !road &&
-        ix >= 1 &&
-        ix < h.cell - 2 &&
-        iy >= 1 &&
-        iy < h.cell - 3 &&
-        mr > h.innerR &&
-        mr < h.wallR - 3 &&
-        geoMix(h.seed, cxh * 4099 + cyh) / 4294967296 < 0.62
-      )
-        t = T.WALL;
+      if (!wet && !road && ix >= 1 && ix < h.cell - 2 && iy >= 1 && iy < h.cell - 3 && houseStands(cc, plan, h, cxh, cyh)) t = T.WALL;
     } else if (r < h.wallR + 1.3) {
       if (!wet && !gate && !road) t = T.WALL;
     } else if (t === T.WALL && !road) t = groundOf(look, n, x, y, seed); // no barrier rock on a hub's ground
@@ -882,7 +910,10 @@ export function realm2Chunk(plan: RealmPlan, cx: number, cy: number): RealmChunk
   for (let k = 0; k < CC; k++) if (reach[k] && district[k] && walk(tiles, solid, k) && !hubWallAt(cc, x0 + (k % CHUNK), y0 + ((k / CHUNK) | 0))) area[k] = 1;
   placeNodes(cc, chunk, reach, bits, area);
   for (let k = 0; k < CC; k++) if (area[k] && !walk(tiles, solid, k)) area[k] = 0;
-  placeContent({ plan, seed: cc.seed, c: chunk, reach, roads: bits, area, tileAt: (x, y) => realm2TileAt(plan, x, y) });
+  const ctx = { plan, seed: cc.seed, c: chunk, reach, roads: bits, area, tileAt: (x: number, y: number) => realm2TileAt(plan, x, y), onRoad: (x: number, y: number) => x >= 0 && y >= 0 && x < CN * CHUNK && y < CN * CHUNK && onRoad(cc, plan, x, y) };
+  placeContent(ctx);
+  clearVerges(ctx);
+  stampCroft(ctx);
   return chunk;
 }
 

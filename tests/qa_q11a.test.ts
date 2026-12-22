@@ -13,7 +13,7 @@ import { SAVE_VERSION, type AgentState } from '../src/game/state';
 import { xpForLevel } from '../src/data/skills';
 import { BASE } from '../src/data/items';
 import { PLACES } from '../src/data/places';
-import { QUEST, QUESTS } from '../src/data/quests';
+import { QUEST, QUESTS, REALM_CLOSED_QUESTS } from '../src/data/quests';
 import { QUEST_BY_ID, QUEST_TALK } from '../src/data/questchat';
 import { addItem, addMat, countMat } from '../src/game/inventory';
 import { makeItem } from '../src/game/loot';
@@ -35,6 +35,7 @@ import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '..
 import { RNG } from '../src/core/rng';
 import { as, fresh, second } from './s33b-kit';
 import { SEED, clickPlace, hear, hero, reload, setPart } from './questkit';
+import { oneActs } from './s36-kit';
 
 const Q1 = 'q_smoke_first';
 const Q2 = 'q_twice_lost';
@@ -98,12 +99,12 @@ describe('old and damaged saves', () => {
     }
   });
 
-  it('a save with every quest of chapters 1 and 2 claimed is offered exactly the two and slice B\'s riddle (and its notices), once each', () => {
+  it('a save with every quest of chapters 1 and 2 claimed is offered exactly the two, slice B\'s riddle and slice C\'s two errands (and its notices), once each', () => {
     const g = hero(60);
     g.p.quests = { v: 1, a: {}, d: [...CH12], j: [], titles: [], seen: [], rc: {}, pity: 2, w: 1 };
     const b = reload(g);
     const notices = postedNotices(b).map((d) => d.id);
-    expect(offer(b).map((d) => d.id).filter((id) => !notices.includes(id))).toEqual([Q1, Q2, 'q_looping_hand']);
+    expect(offer(b).map((d) => d.id).filter((id) => !notices.includes(id))).toEqual([Q1, Q2, 'q_looping_hand', 'q_door_below', 'q_laid_table']);
     expect(b.p.quests!.pity).toBe(2);
   });
 
@@ -591,9 +592,11 @@ describe('through a realm server (port 0, the loop off)', () => {
     // (the harness realm has no Bee Tree or lantern: the two are offered here without their places)
     for (const [id] of sites) QUEST[id].sites = undefined;
     const home = join(root, 'home');
-    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+    // (the realm does not offer Q1 yet: opened here, so its ops are tried)
+    REALM_CLOSED_QUESTS.delete(Q1);
+    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
     await app.realmReady;
-    host = app.realm!;
+    host = oneActs(app.realm!);
     host.game.wallClock = () => 1_700_000_000_000;
     const adminKey = readFileSync(adminKeyFile((app.storage as unknown as { dataDir: string }).dataDir), 'utf8').trim();
     const body = JSON.stringify({ label: 'q11' });

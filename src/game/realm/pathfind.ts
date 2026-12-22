@@ -701,6 +701,13 @@ export interface RoadRoute {
   cost: number;
 }
 
+/** A place on a road: past its point `i`, `at` tiles from its start. */
+interface RoadSpot {
+  e: RouteEdge;
+  i: number;
+  at: number;
+}
+
 /** L2: the route graph over open edges (the plan's realm state), Dijkstra with a heap; ferries only when asked. */
 export class RoadNet {
   private readonly heap = new MinHeap();
@@ -755,6 +762,61 @@ export class RoadNet {
       v = u;
     }
     return { legs: legs.reverse(), cost: dist[b] };
+  }
+
+  /** Each open road within `reach` of a tile (roads share their paving near a fork), and the place on it nearest the tile. */
+  private spots(x: number, y: number, reach: number): RoadSpot[] {
+    const out: RoadSpot[] = [];
+    for (const e of this.plan.routes().edges) {
+      if (!e.open || e.kind === 'ferry') continue;
+      let best: RoadSpot | null = null;
+      let bd = reach * reach;
+      for (let i = 0; i + 1 < e.points.length; i++) {
+        const [ax, ay] = e.points[i];
+        const [bx, by] = e.points[i + 1];
+        if (Math.min(ax, bx) - reach > x || Math.max(ax, bx) + reach < x || Math.min(ay, by) - reach > y || Math.max(ay, by) + reach < y) continue;
+        const l2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+        const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2)) : 0;
+        const dx = ax + t * (bx - ax) - x;
+        const dy = ay + t * (by - ay) - y;
+        const d = dx * dx + dy * dy;
+        if (d <= bd) ((bd = d), (best = { e, i, at: e.cum[i] + t * Math.sqrt(l2) }));
+      }
+      if (best) out.push(best);
+    }
+    return out;
+  }
+
+  /**
+   * The shortest road from beside one tile to beside another, when both lie within `reach` of open roads and it is no
+   * longer than `most`: its points between the two in walking order (none if they share a stretch), and its length.
+   */
+  along(sx: number, sy: number, tx: number, ty: number, reach: number, most = Infinity): { points: (readonly [number, number])[]; len: number } | null {
+    const from = this.spots(sx, sy, reach);
+    const to = from.length ? this.spots(tx, ty, reach) : [];
+    let best: { points: (readonly [number, number])[]; len: number } | null = null;
+    const better = (len: number) => len <= most && (!best || len < best.len);
+    for (const a of from)
+      for (const b of to) {
+        if (a.e === b.e) {
+          const len = Math.abs(a.at - b.at);
+          if (better(len)) best = { points: a.i <= b.i ? a.e.points.slice(a.i + 1, b.i + 1) : a.e.points.slice(b.i + 1, a.i + 1).reverse(), len };
+          continue;
+        }
+        // (from either end of the one road to either end of the other)
+        for (const fromB of [false, true])
+          for (const toB of [false, true]) {
+            const ends = (fromB ? a.e.len - a.at : a.at) + (toB ? b.e.len - b.at : b.at);
+            if (!better(ends)) continue;
+            const r = this.route(fromB ? a.e.bi : a.e.ai, toB ? b.e.bi : b.e.ai);
+            const len = r ? ends + r.legs.reduce((n, l) => n + l.edge.len, 0) : Infinity;
+            if (!r || !better(len)) continue;
+            const head = fromB ? a.e.points.slice(a.i + 1) : a.e.points.slice(0, a.i + 1).reverse();
+            const tail = toB ? b.e.points.slice(b.i + 1).reverse() : b.e.points.slice(0, b.i + 1);
+            best = { points: [...head, ...r.legs.flatMap((l) => l.points), ...tail], len };
+          }
+      }
+    return best;
   }
 
   /** Open route nodes nearest a tile (straight distance), at most `k`. */

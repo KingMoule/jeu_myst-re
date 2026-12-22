@@ -15,6 +15,7 @@ import { currentSeason } from '../game/seasons';
 import { untilNextDay } from '../game/ruins';
 import type { PlaceSite } from '../game/world';
 import { fromMatrix } from './sprites';
+import { poolBadge, poolPiece } from './keepingpool';
 
 /** A watch platform on splayed legs, braced, with a ladder up the middle under a shingled roof (19 x 34 px). */
 export function lookoutRows(): string[] {
@@ -652,6 +653,8 @@ export function placeSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement 
       return lanternSprite(placeStage(g, site.id), Math.floor(t * 5 + site.x) & 1, liveOmen(g, site.id)?.kind ?? '');
     case 'hive':
       return beeTreeSprite(Math.floor(t * 4 + site.x), usedToday(g, site.id));
+    case 'pool':
+      return poolPiece(g, site, t);
     default:
       return denSprite(placeFound(g, site.id));
   }
@@ -713,6 +716,8 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
       if (stage === 1) return [def.name, `1/${LANTERN_STAGES} · its well wants ${LANTERN_OIL.qty} ${MAT[LANTERN_OIL.id].name} (you have ${countMat(g.p.inv, LANTERN_OIL.id)})`, '#cfc6b0'];
       return [def.name, `2/${LANTERN_STAGES} · the wick is ready. Click to light it`, '#cfc6b0'];
     }
+    case 'pool':
+      return poolBadge(g, site, def);
     case 'hive': {
       if (usedToday(g, site.id)) return [def.name, `${def.spent}${back()}`, spent];
       const have = countMat(g.p.inv, BEE_SMOKE.id);
@@ -754,7 +759,7 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
 }
 
 /** How high (tiles) a place's piece stands: badges go above it, the goal chevron over it. */
-const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65, lantern: 1.8, hive: 1.8 };
+const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65, lantern: 1.8, hive: 1.8, pool: 1.45 };
 export const placeHeight = (id: string) => HEIGHT[PLACE[id]?.kind ?? ''] ?? 0.55;
 
 /**

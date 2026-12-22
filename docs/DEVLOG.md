@@ -3396,7 +3396,99 @@
 - Gilded sigil road, 200 simulated weeks: a bid of 1.8x worth fills every week (median 14h), 1.5x fills 22 of 50, 1.2x never.
 - No save bump; simhash unchanged.
 
-## v0.209.1 — Polish: town art direction (Codex)
+## v0.209.1 — Server S3.5a: works, contests, loans and festivals by player (gameplay-programmer plans and reviews, swarm built, QA gate)
+- S3.5a: works, contests, loans and festival thanks belong to each player. What an absent player earned waits for them; contests end without loss, loan clocks pause. Solo unchanged: same simhash and save pins.
+- Built: wave 1, three Sonnet builders, 68 exact edits; wave 2, four builders, 39 tests.
+- Review: ACCEPT, 41 single-rule mutations, 38 killed at once, 3 gaps closed; a 3-player soak over 12 seeds and 48 festivals: no double pay, no lost keepsake, no minted gold.
+- QA gate: PASS; tests/qa_s35a.test.ts (17): 40 solo shapes to the same bytes, 126 contest and 64 festival leave/rejoin/restart scripts, a full loan term in 10 s visits, 3 x 4,000 random steps against a rules model; fixed: a damaged `warmBy` on a festival meant the generosity cap never bound (bad entries dropped on load); cost 0.03 ms p95 with 16 players; shots read in 3D, classic 2D and phone.
+- Tests: session pins hold their time zone (`pinZone`) and keep fractions to 9 digits (`coarse`, tests/tzpin.ts): GitHub's Node 22 on Linux differs from the recording PC in the local hour and in the last bit of some fractions. New pins that hash a session must use both.
+
+## v0.209.1 — Server S3.6a: a document, a number and a world for each character (engine-programmer plans, builds and reviews; QA gate)
+- S3.6a: each character has a document, a number and a world of their own; one atomic save holds the realm and everyone in it, and an S2 realm is split once, its old documents kept. QA killed the server 112 times and lost nothing beyond the last save. A damaged document now stops the split or that join instead of being replaced; a backup is one moment even while saves go on; one key holds at most 4 sockets. Still one seat, the flag still off, the solo game unchanged.
+- Built from seven exact patches (docs/design/s36a/) the plan's author wrote while prototyping; from S3.6b on a PLAN stops at pins, kernel and texts and the swarm builds.
+- Review: ACCEPT; 68 single-rule mutations, 67 killed, 1 equivalent, 16 gaps closed; four fixes (pre-v2 documents kept in v1/, a hanging old device freed its seat, a client that never closes no longer blocks the stop and its last save, the explored map of pre-v0.190 realms kept).
+- QA gate: PASS; 30 files, 290 tests; 112 real process kills (10 on the built server): gold, goods, items and the ledger identical every time, at most 1.1 s rolled back with 1 s saves; ticks p50/p95 0.80/1.25 ms against 0.79/1.18 on the base, three players warm 0.52/0.97; floods of ~9,000 intents/s and 7 MB/s: p95 1.2 ms, memory flat. QA fixed two high defects (an unreadable document at the split gave its goods to another character; a damaged document without older versions was replaced by a new one): the boot now stops and writes nothing.
+- After QA: a backup is one moment of the realm even while saves go on (`npm run server:backup`); at most 4 sockets per key.
+- Tests: scripts/realmkill.ts, scripts/realmsoak.ts, tests/qa_s36a.test.ts, tests/server-s36-review.test.ts.
+
+## v0.210.0 — Quests Q11c: chapter 3, slice C (narrative-designer, gameplay-programmer; swarm built)
+- "The Door Below the Door" (5 steps) and "A Table Laid for Strangers" (6 steps): the croft's harvest, hive, eggs and gate stall count for quests, also while away; errands with hints get the hint clock; a guest with a need eats on the spot; a card whose chest pays what is owed names it; a unique listed for sale is held, not owed.
+- Plan docs/design/quests3c-build.md, words docs/design/quests3c-text.md; 8 swarm tickets in 3 waves, no handback on a rule.
+- Review: ACCEPT, no src defect; 47 single-rule mutations, 37 killed, 8 gaps closed, 2 equivalent; both quests played from accept to claim by clicks and ops (tests/questplay3c.test.ts).
+- QA: PASS (tests/qa_q11c.test.ts, 19): reloads and absences in the middle of every step, set aside ten times, full bags, damaged books, two players, saves written by v0.208.0 and v0.209.0; one payment per claim; no gold loop (factor sell and buy back, 20 laps: -120g). QA's one finding fixed: the Journal's line on owed uniques is now true at every level.
+- Also: a panel's sticky header is opaque (a card's title read through it while scrolling); tests/chatbuy.test.ts holds the clock (the realm's population follows the minute, so its two sessions could differ: seen on GitHub).
+- No save bump; simhash unchanged.
+
+## v0.211.0 — The realm's launch: sixteen seats, front door, towns, adventurers, players who see one another
+- S3.6b: 16 players; a lost connection keeps its seat 15 s; an idle player gives a seat to one who waits after 10 min; ten errors in a row put a player out for a minute; revoked keys are out within a second.
+- Review: 62 mutations (59 killed, 3 equivalent). QA: PASS (46 kills of the server, at most 9.7 s of play lost, nothing paid twice).
+- After QA: room is made only for a join that happens; what a player gains floats for them alone (`Game.float`), damage and healing for those near (`floatSeen`); nested pings refused by depth.
+- Front door: the server's page carries `<meta name="hm-realm">` when its realm is on, so an invite link opens the realm; `?realm=off` gives the page's own game.
+- A page opened while the server starts waits for it (every 2 s, 3 minutes at most: `RealmClient.join`).
+- Towns: the capital has its vendor, Contract Board, runestones, ledger and field; every hub a Contract Board and a Factor's Post.
+- Goals and early quests that need something closed on the realm are skipped there.
+- R2-live (docs/design/r2-live.md): 320 adventurers by default (`folk`, `HM_FOLK`, 0 to 400) live on the realm: errands on real places, real fights and gathering in view of a player, a market behind them.
+- Parties, rifts, bosses, caravans, raids, Moots, outposts and crofts stay closed for them (src/data/realmclosed.ts) and nothing speaks of them.
+- The market travels by rows (9.5 -> 0.6 kB/s a player). A start of the adventurers that fails gives everything back.
+- Other players are drawn with a mark and the players' name colour (`othersOf`, net/folkview.ts); they are never counted as adventurers.
+- New script: scripts/realmduo.mjs (two players by their invite links).
+- Rehearsal: two players, 340 adventurers, tick p95 1.3 ms, 3-8 kB/s a player.
+- QA of the launch: PASS for a few friends (29 goals by script, trades and contracts paid once, kill -9 with nothing lost). Its findings, fixed here:
+- Players talk (S3.9, first slice): public lines and `/w Name text`, signed by the server; `/mute`, `/unmute` on the page; four lines at once, then one per 2 s. Text is cleaned (control, bidi, invisible), capped at 200, escaped on the page, never logged or stored. Names that read as the system or an adventurer are refused.
+- A notice while the connection is lost; nothing clicked meanwhile looks accepted, and an unsent line stays in the box.
+- The data folder's lock has a sign of life that dies with its process (a named pipe): a reused pid no longer blocks a start; an old unsigned lock from before the boot is dead. In doubt it refuses and says what to do.
+- Realm map: no aggressive haunt within 4 tiles of a road (Sallowmere at combat 15: 0 of 20 walkers arrived, now 20 of 20). Only the realm's map: the solo simhash is unchanged.
+- A click on a door is the door's; goals are counted without the closed ones; a first arrival is greeted as one; the talk filter covers bosses and teaming up.
+
+## v0.211.1 — The realm after its launch: roads, first look, greeting, elites
+- The page shows what it joined with at once (`bindGame` mirrors the snapshot applied before it): found places, searched ruins, laid blocks, market, contracts and the earlier chat looked empty until something of their kind changed. Display only.
+- Far clicks (40 steps or more) keep to the road and 9 tiles off camps, unless they start in or point at one; at most about 1.6 times the plain path. Walks that arrive, of 20: Brindlehollow to Sallowmere 2 -> 20, Hollin Cross to Scorchwell 10 -> 17, Beaconhold to Hollin Cross 16 -> 20.
+- The greeting comes once per character; no "while you were away" banner on the realm, after under 90 s away, or over a window.
+- One free tile each at the benches; elite timers are matched by chunk, so a map change cannot free the wrong one.
+- A Need whose poster can no longer pay comes down (7 of 42 at a realm's start could not).
+- QA: PASS (2,400 trips, page equals server; 16 players clicking far: p95 20 ms, was 15).
+
+## v0.212.0 — Polish: UI 4 (ui-ux-designer)
+- Four small fixes (docs/design/polish-ui4.md): the skill pinned to the health frame is kept in `settings.hudSkill` (optional, no save bump; replaces the "session-local pins" note of P6); phone toasts keep to the lane beside the goal/quest card; the off-screen marker's label is placed by its real width, clear of its arrow (`src/render/labelspot.ts`); Chronicle headlines capitalise a nameless party.
+- Checks: 31 test files, `qa.mjs` (desktop, phone, 2D fallback), shots at 360x800, 812x375, 3D and classic 2D without page errors; simhash and save pins unchanged. Not checked: 320 px wide phones, a real phone.
+
+## v0.212.0 — The Keeping Pool (world-builder; content, middle levels; swarm built)
+- The retrospective's first pick, a solo middle-levels item (docs/design/keeping-pool.md; no panel: one place, one session). A bog larder in the Mirefen: sink a bundle (hides, oak, vole haunches, moonbarley), haul it up 1-3 realm days later as leather, planks, jerky or brew. It never spoils; left the full count, the Peatmaw comes up with it. The first haul brings a parcel once.
+- Rules in `src/game/keepingpool.ts`, data in `src/data/keepingpool.ts`, look in `src/render/keepingpool.ts`; `PlaceDef.grove.step`, world gen step 30 on its own stream, 12 tiles off the roads so campsites stay put. Saved in the existing `places` maps, no save bump, simhash unchanged. Existing materials only.
+- QA gate: FAIL first (the Peatmaw came up on the player's own tile and had no leap), both fixed: `foeTile` in `src/game/keepingpool.ts` places it 1-2 tiles away, `behavior: 'leap'`, a blow 54.8 -> 36.5 before armour. Old Rootgrubber had the same spawn flaw and uses `foeTile` too; a place's own foe slides off whoever its leap hit (`src/game/behaviors.ts`).
+- Found by the full run: the solo world's pinned hash moves by the pool's one tile (tests/realmconfig.test.ts), the pool keeps the late places' 6 tiles off haunts where tests/monsters7.test.ts asked 8 of every place, and its solid tile bends paths on the seed of tests/s34c-save.test.ts, which opens that tile again so its pins hold as recorded.
+- Tests: tests/keepingpool.test.ts (14), tests/keepingpool-look.test.ts (5), tests/qa_pool.test.ts (8); world gen equal on 8 seeds but for the new tile; shots in 3D and classic 2D. Not checked: a real phone, the fight in 2D.
+
+## v0.212.0 — QA 13: a hunt across v0.207 to v0.210 (qa-tester)
+- 11 cross-system scenarios (tests/qa_q13.test.ts): asks, bids, listings and the gate stall in one absence, season and week turning together, reloads in the middle of a festival, a contest and orders, full bags, 30 days away. Gold and goods balance in all of them.
+- Fixed: a hunting contest outlasted by an absence is said to be called off, once (`src/game/ties.ts`); the season's wording for herb finds (`src/game/seasons.ts`). tests/s35-save.test.ts maps the new words back before hashing, its pins are unchanged. No save bump, simhash unchanged.
+- Bounties were covered only lightly.
+- Two tests depended on the machine: tests/qa_launch.test.ts failed at some hours of the day, on main too (a contract past its time, a Need whose poster was short of coin: who is on follows the clock; checked at all 24 hours now), and two timing budgets under load (market parts, chunk pass) now measure the fastest run.
+- tests/server-s36b-ws.test.ts failed on a slow GitHub runner: with a silence limit of 300 ms the first of four players was cut while the others joined. Two tests that are not about silence use `PATIENT` and wait for frames.
+
+## v0.213.0 — S3.5b: a croft for each player on the realm
+- One plot outside the capital's south wall; each player sees and keeps their own croft there, and can look in on those of players in the game (a face: nothing kept, waiting or earned is sent).
+- The gate stall sells to adventurers within 48 tiles, each owner paid for their own goods; time away is counted once at the join, a day at most.
+- The five croft goals and "A Table Laid for Strangers" are open on the realm, the quest in its own words there (no gatherings yet).
+- Closed for now: adventurers' visits on foot, buying at another player's stall, the crofts of absent players.
+- Plan "Build plan S3.5b" in docs/design/server-s3.md; review 42 single-rule mutations, all killed; QA: PASS (tests/qa_s35b.test.ts).
+- No save bump; both simhashes unchanged. An older build drops crofts (docs/SERVER.md).
+- A server that stops lets nobody in who was half way through the door (an hour's soak with 17 players found a stop that never ended).
+
+## v0.214.0 — ML3 slice 2: adventurers and the Undercroft goods (gameplay-programmer; owner priorities 4 and 5, linked loops)
+- The cuttings go round without the player now, and the player can join at any step: deep delvers find them, growers buy and raise them, alchemists and cooks buy the crop, delvers pack the tonic and the stew and use them up below (docs/design/ml3-cuttings2.md; `src/game/cuttings.ts`, four hooks in `sim.ts`, three in `dungeon.ts`). The six goods are at the end of `MATERIALS` / `RECIPES` and have a row on the trading post.
+- Bids on them are held to 1.4x worth. No save bump: price and belief rows are read by the save's own list of goods.
+- The sim moves on purpose: simhash ec3b6f94, core df4cd74e. The solo save pins were not recorded again: `tests/before-ml3.ts` takes the slice out for the five pinned files and every old pin holds.
+- QA: PASS. Goods conserved, same seed same realm, a save made on main loads cleanly, the goods trade at 0.9-1.4x worth. Fixed on its advice: no Needs for these goods (they paid past the cap), no demand on the shared realm while the Stair is closed there. The moved `qa-recent2` seed was staging luck (1 in 10 on both branches).
+- Not checked: a shot of the new trading post row.
+
+## v0.214.0 — Polish: UI 5 (ui-ux-designer)
+- Claim toasts tell what was paid, even for a notice claimed weeks late (the Long Round has its toast back): the `claim` event carries the reward.
+- Phone held sideways: a wider, shorter goal card; no goal scrolls at 844x390 (45 of 48 did), 5 at 740x360 and 667x375, 37 at 568x320.
+- The welcome-back report tells of a festival that closed and a contest called off (`src/ui/awayreport.ts`; it compares the save before and after, nothing new is saved).
+- Shots at 844x390, 667x375 (3D and classic 2D), 740x360 and a portrait phone without page errors. Not checked: a real phone.
+
+## v0.214.1 — Polish: town art direction (Codex)
 - Seven original signs in the roof batch and classic painter. Timber, stone, cut panes, brass caps and
   a road inlay at the solo crossing. Keep the existing building silhouettes, labels and interaction points.
 - Lamps, a small motion-sensitive night effect and staggered lighting for windows and thresholds.

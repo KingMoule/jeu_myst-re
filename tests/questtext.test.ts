@@ -102,7 +102,7 @@ describe('quest text: every card', () => {
     expect(QUESTS.map((q) => q.id)).toEqual([
       'q_bread_bristles', 'q_red_hour', 'q_drowned_asks', 'q_palisade',
       'q_threefold', 'q_ring_company', 'q_sleepers_count', 'q_masons_debt', 'q_kiln_letters', 'q_borrowed_beat',
-      'q_smoke_first', 'q_twice_lost', 'q_looping_hand',
+      'q_smoke_first', 'q_twice_lost', 'q_looping_hand', 'q_door_below', 'q_laid_table',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);

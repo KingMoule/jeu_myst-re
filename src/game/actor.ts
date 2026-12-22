@@ -7,7 +7,9 @@
 import type { Game, PlayerAction, Ref } from './game';
 import type { DelveRun } from './dungeon';
 import type { SkillId } from '../data/skills';
+import type { SeasonSave } from './seasons';
 import type { GameState, Mailbox, PlayerState, Stats } from './state';
+import type { WorksSave } from './works';
 import type { Station } from './world';
 
 /** The solo player's id and ref (the ref every `=== 'player'` test in the game means today). */
@@ -24,10 +26,18 @@ export const SOLO_REF = 'player';
  * `errors`, `sessions` and `away` are the realm's, on `g.s`), and `mailbox`, which has no key of its own in the solo save
  * (`g.s.market.mailbox`): always go through mail.ts `mailboxOf`. S3.4b: `contracts`, whose standing, titles, counts and
  * deliveries to the Moot are the player's; the board itself (`open`, `gear`, `needs`, the gatherings) is the realm's, on
- * `g.s`. Write through contracts.ts `contractsOf(mine(g))`, which makes a joiner's.
+ * `g.s`. Write through contracts.ts `contractsOf(mine(g))`, which makes a joiner's. S3.5a: `rivalry` (a rival's contest) and
+ * `favor` (a friend's loan), whole; and two that are only a part of their key: `works` is `{ mine }`, their own blocks
+ * (works.ts `myBlocks`), `season` their keepsakes and flourishes (seasons.ts `ownSeason`). The rest of those two keys (blocks
+ * laid, the plaque, the season, the festival) is the realm's: never `ensureWorks` / `ensureSeason` on a joiner's. S3.5b:
+ * `homestead`, whole: a croft each on the one plot of ground (homestead.ts).
  */
-export type PlayerWorldKey = 'ruins' | 'outpost' | 'realm2' | 'places' | 'tele' | 'contracts';
-export type PlayerWorld = Partial<Pick<GameState, PlayerWorldKey>> & { mailbox?: Mailbox };
+export type PlayerWorldKey = 'ruins' | 'outpost' | 'realm2' | 'places' | 'tele' | 'contracts' | 'rivalry' | 'favor' | 'homestead';
+export type PlayerWorld = Partial<Pick<GameState, PlayerWorldKey>> & {
+  mailbox?: Mailbox;
+  works?: Pick<WorksSave, 'mine'>;
+  season?: Pick<SeasonSave, 'keepsakes' | 'flair'>;
+};
 
 /** What a player who joins starts with: nothing searched, found or explored (every field is made on first use). */
 export function newPlayerWorld(): PlayerWorld {
@@ -46,9 +56,11 @@ export function mine(g: Game): PlayerWorld {
 /**
  * Is every player below the Hollow Stair? The realm halves' gate where the solo code tested `g.delve` (S3.3 P3: the
  * same value solo), read off each runtime without acting (no stray), allocation-free (adventurers' hot paths).
+ * S3.6: with nobody in the game, no: the realm goes on above ground.
  */
 export function everyBelow(g: Game): boolean {
   const list = g.roster;
+  if (!list.length) return false;
   for (let i = 0; i < list.length; i++) if (!list[i].rt.delve) return false;
   return true;
 }

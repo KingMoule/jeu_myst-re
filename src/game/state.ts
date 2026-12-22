@@ -265,6 +265,8 @@ export interface AwayMail extends Mailbox {
   notes?: string[];
   /** S3.4c: their counters (`PlayerState.stats`) that went up meanwhile, by how much. */
   stats?: Partial<Record<'caravans' | 'sponsored' | 'sponsorGold', number>>;
+  /** S3.5a: festival keepsakes they were thanked with meanwhile. */
+  keepsakes?: number;
 }
 
 export interface MarketState {
@@ -320,7 +322,7 @@ export interface GameState {
   agentCounter: number;
   /** Next item id number (`it_<seq>`, src/core/util.ts newId): realms with the same seed make the same ids. */
   idSeq?: number;
-  settings: { sound: boolean; showNames: boolean; volume?: number; /** The place's ambient sound (audio/ambience.ts; absent: on). */ ambience?: boolean; /** Music: the lute, a guest's song, the zone figures (audio/realm.ts; absent: on). */ music?: boolean; classic2d?: boolean; goalMarker?: boolean; /** Interface size (0/absent: auto; ui/uiscale.ts). */ uiScale?: number };
+  settings: { sound: boolean; showNames: boolean; volume?: number; /** The place's ambient sound (audio/ambience.ts; absent: on). */ ambience?: boolean; /** Music: the lute, a guest's song, the zone figures (audio/realm.ts; absent: on). */ music?: boolean; classic2d?: boolean; goalMarker?: boolean; /** Interface size (0/absent: auto; ui/uiscale.ts). */ uiScale?: number; /** The skill pinned to the health frame (ui/skillrow.ts; absent: the last skill trained). */ hudSkill?: string };
   /** Economy snapshots (optional; filled by migrate()/History for older saves). */
   history?: EconHistory;
   /** Realm Chronicle issues (optional; filled by migrate() for older saves). */

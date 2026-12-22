@@ -12,6 +12,7 @@ import { mountTouch } from './ui/touch';
 import { escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
+import { justArrived } from './game/goalmarker';
 import { pickAgent } from './game/profile';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 import { hookQuestCues } from './audio/questcues';
@@ -30,8 +31,11 @@ import { mountPerf, newPerf, recordFrame } from './ui/perf';
 import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
-import { browserEnv, connectServer, type ServerLink } from './net/server';
+import { browserEnv, connectServer, wantsRealm, type ServerLink } from './net/server';
+import { BYE_OTHER, BYE_TEXT } from './net/bye';
+import { LINK_LOST, mountLinkNotice } from './ui/linknotice';
 import { sendReportsTo } from './ui/report';
+import { awayLines, awayMark } from './ui/awayreport';
 import { arrivalNews, newsStore, pendingNews } from './ui/news';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -82,7 +86,8 @@ function loadingModal(text: string) {
     <div class="bar" style="margin-top:10px"><i style="width:0%;background:linear-gradient(#e8c060,#b08030);transition:width .15s"></i></div></div>`;
   document.body.appendChild(back);
   const fill = back.querySelector('.bar > i') as HTMLElement;
-  return { done: () => back.remove(), progress: (k: number) => (fill.style.width = `${Math.round(k * 100)}%`) };
+  const note = back.querySelector('p') as HTMLElement;
+  return { done: () => back.remove(), say: (t: string) => void (note.textContent = t), progress: (k: number) => (fill.style.width = `${Math.round(k * 100)}%`) };
 }
 
 /**
@@ -91,17 +96,24 @@ function loadingModal(text: string) {
  */
 const BIG_REALM = /[?&]realm=big\b/.test(location.search);
 /**
- * `?realm=server` (S2.2, hidden, dev only): on the home server's page with an invite key, and only when the server runs
- * its realm, the client becomes a view of the server's realm (src/net/realmview.ts): the static world built here from
- * the seed, monsters, loot and the character from the server, clicks and keys sent as intents. Nothing is saved here.
+ * The server's realm (S2.2), asked for in two ways: the home server's page carries the realm tag when its realm is on
+ * (an invite link is enough), or `?realm=server` in the address. `?realm=off` gives the page's own game with its saves.
+ * Only on the home server's page with an invite key: the client becomes a view of the server's realm
+ * (src/net/realmview.ts): the static world built here from the seed, monsters, loot and the character from the server,
+ * clicks and keys sent as intents. Nothing is saved here.
  */
-const SERVER_REALM = /[?&]realm=server\b/.test(location.search);
+const SERVER_REALM = wantsRealm(location.search, !!document.querySelector('meta[name="hm-realm"]'));
+
+/** `?realm=big&folk=<n>` (R2-live, dev only): that many adventurers on the dev realm, to see them without a server. */
+const FOLK = Number(/[?&]folk=(\d+)/.exec(location.search)?.[1] ?? 0);
 
 /** Load the dev realm's code behind a bar (left up while the Game wakes the chunks round the capital: `done`). */
-async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap'] }> {
+async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; people: (g: Game) => void }> {
   const modal = loadingModal('Raising the realm');
   await new Promise((r) => setTimeout(r, 30));
   const [h, rs, rm] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./ui/realmmap')]);
+  const folk = FOLK ? await import('./game/realm/folk') : null;
+  const people = (g: Game) => void folk?.startFolk(g, FOLK);
   const state = h.harnessState(name);
   modal.progress(0.6);
   await new Promise((r) => setTimeout(r, 30));
@@ -109,13 +121,13 @@ async function bootBigRealm(name: string): Promise<{ state: GameState; realm: Re
   const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
   // R1.8: the big world's own world map (the solo map stays the solo game's)
   const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
-  return { state, realm: h.harnessRealm(), done: modal.done, stream, map };
+  return { state, realm: h.harnessRealm(), done: modal.done, stream, map, people };
 }
 
 /** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
 async function bootServerRealm(
   net: ServerLink,
-): Promise<{ g: Game; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { onStop: ((r: string) => void) | null } }> {
+): Promise<{ g: Game; first: boolean; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
   let modal = loadingModal('Joining the realm');
   try {
     await new Promise((r) => setTimeout(r, 30));
@@ -132,19 +144,21 @@ async function bootServerRealm(
     // S2.3: a new character chooses a name (the server checks it is valid and not taken) and joins again
     for (let tries = 0; ; tries++) {
       try {
-        await client.connect();
+        // (a server that has just been started takes some seconds: the page waits for it)
+        await client.join(() => modal.say('The realm is waking up. This page opens it as soon as it is ready.'));
         break;
       } catch (e) {
         const why = String((e as Error)?.message ?? e);
         if (!why.startsWith('name:') || tries > 20) throw e;
         modal.done();
         const w = why.slice(5);
-        client.name = await nameModal(w === 'taken' ? 'Someone in this realm already goes by that name.' : w === 'chars' ? 'Use letters, digits, spaces or dashes.' : w === 'short' ? 'A name needs 2 to 16 characters.' : '');
+        client.name = await nameModal(w === 'taken' ? 'Someone in this realm already goes by that name.' : w === 'kept' ? 'The realm keeps that name for itself. Choose another.' : w === 'chars' ? 'Use letters, digits, spaces or dashes.' : w === 'short' ? 'A name needs 2 to 16 characters.' : '');
         modal = loadingModal('Joining the realm');
       }
     }
     modal.progress(0.4);
     const v = client.view;
+    const first = justArrived(v.player!); // (now: the realm's time runs while this page loads)
     const cfg = h.harnessRealm();
     const w = v.welcome!;
     if (w.realm.seed !== cfg.seed || w.realm.genVersion !== cfg.genVersion) throw new Error('realm mismatch');
@@ -174,7 +188,7 @@ async function bootServerRealm(
     };
     const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
     const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
-    return { g, stream, map, client };
+    return { g, stream, map, client, first };
   } finally {
     modal.done();
   }
@@ -212,7 +226,7 @@ async function boot() {
       const back = document.createElement('div');
       back.className = 'modal-back';
       back.innerHTML = `<div class="modal frame" style="text-align:center;min-width:260px"><h2 class="title">The realm is out of reach</h2><p class="dim">${escapeHtml(
-        why === 'full' ? 'Someone else is in the realm right now. Try again later.' : why === 'update' ? 'A new version is out: reload the page.' : 'The server could not open its realm. Try again later.',
+        BYE_TEXT[why] ?? 'The server could not open its realm. Try again later.',
       )}</p></div>`;
       document.body.appendChild(back);
       return;
@@ -228,6 +242,7 @@ async function boot() {
   }
   const away = fresh || big || remote ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
   const g = remote ? remote.g : new Game(state, undefined, big?.realm);
+  big?.people(g);
   big?.done();
 
   // ---- world catch-up
@@ -245,6 +260,7 @@ async function boot() {
     const mailBefore = g.s.market.mailbox.items.length + Object.keys(g.s.market.mailbox.mats).length;
     const ordersBefore = g.s.market.orders.filter((o) => o.owner === 'player').reduce((s, o) => s + o.qty, 0);
     const listingsBefore = g.s.market.listings.filter((l) => l.seller === 'player').length;
+    const mark = awayMark(g);
     await catchUpWithBar(g, away, 'Welcome back');
     const joined = g.s.agents.filter((a) => !agentsBefore.has(a.id)).length;
     const left = [...agentsBefore].filter((id) => !g.sim.byId(id)).length;
@@ -266,6 +282,7 @@ async function boot() {
         ${listingsBefore > listingsAfter ? `<li class="good">${listingsBefore - listingsAfter} of your listed items sold.</li>` : ''}
         ${gained > 0 ? `<li class="gold">You earned ${fmtGold(Math.round(gained))} from trading.</li>` : ''}
         ${mailAfter > mailBefore ? `<li>New items wait in your Trading Post mailbox.</li>` : ''}
+        ${awayLines(g, mark).map((l) => `<li${l.good ? ' class="good"' : ''}>${escapeHtml(l.text)}</li>`).join('')}
       </ul>
       <div class="title sect" style="margin-top:var(--sp-4)">Market movers</div>
       <table>${movers.map((x) => `<tr><td>${x.m.icon} ${x.m.name}</td><td>${x.before.toFixed(1)}g → ${x.after.toFixed(1)}g</td><td class="${x.ch > 0 ? 'good' : 'bad'}">${x.ch > 0 ? '+' : ''}${(x.ch * 100).toFixed(0)}%</td></tr>`).join('')}</table>
@@ -283,7 +300,14 @@ async function boot() {
   mountPartyUI(g, ui);
   mountGuildUI(g);
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
-  if (remote) remote.client.onStop = (r) => ui.toast(r === 'update' ? 'A new version is out: reload the page.' : r === 'elsewhere' ? 'The realm was opened in another tab.' : 'The realm closed the connection.', '#ff8080', 10000);
+  if (remote) {
+    // L2: while the page is not connected it says so; a last word stays (the world behind it no longer moves)
+    const { client } = remote;
+    const say = mountLinkNotice();
+    client.onLink = (up) => say(up ? null : LINK_LOST);
+    client.onStop = (r) => say(BYE_TEXT[r] ?? BYE_OTHER);
+    if (!client.live) say(LINK_LOST);
+  }
   if (net?.key) sendReportsTo((data) => net.report(data));
 
   ui.onAction('export', async () => {
@@ -334,7 +358,7 @@ async function boot() {
   });
 
   if (report) ui.modal(report, (m, close) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = close));
-  if (fresh) {
+  if (fresh || remote?.first) {
     g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own.`, '#ffd47a');
     ui.help();
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
@@ -447,8 +471,9 @@ async function boot() {
   // ---- after an update: the teaser notes since the version this browser last saw, once the welcome back is read
   // (never for a new character); a build with nothing to tell keeps the short "new age" banner
   const store = newsStore();
-  const news = pendingNews(store, APP_VERSION, g.s.lastVersion, fresh);
-  const notice = news ? null : versionNotice(g.s.lastVersion, APP_VERSION, fresh);
+  const news = pendingNews(store, APP_VERSION, g.s.lastVersion, fresh || !!remote?.first);
+  // (it speaks of an absence: never after seconds, nor on the server's realm, which keeps no such note of a visit)
+  const notice = news || remote || away <= 90 ? null : versionNotice(g.s.lastVersion, APP_VERSION, fresh);
   g.s.lastVersion = APP_VERSION;
   if (news) {
     const show = (): void => {
@@ -458,11 +483,15 @@ async function boot() {
     setTimeout(show, 900);
   }
   if (notice) {
-    const el = document.createElement('div');
-    el.className = 'age-banner';
-    el.textContent = notice;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 7000);
+    const show = (): void => {
+      if (document.querySelector('.modal-back')) return void setTimeout(show, 700); // (never over a window)
+      const el = document.createElement('div');
+      el.className = 'age-banner';
+      el.textContent = notice;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 7000);
+    };
+    show();
   }
 
   // ---- input

@@ -187,7 +187,23 @@ S1) -> R1/R2 -> S2 -> S3 -> launch (fresh start).
 - **Not yet**: the view protocol over `/ws` (S2.2), several players (S3: `RealmHost` keeps a players map; `Game.p` is
   the one acting player for now, see the TODOs in `server/realm.ts`).
 
+### Before the realm is switched on
+**Before the realm is switched on** (S3.6a, once per server): stop the server and copy its whole data folder somewhere safe: `npm run server:move -- export <new empty folder>`. That copy holds the admin key: keep it private.
+Then switch the realm on. If the folder holds a realm from an earlier version, its first start turns it into the new format (version 2); this is one-way: an older build refuses it, and goes on only with that copy. The old realm
+documents also stay in `realms/<id>/v1/`; never delete them. The first start is right when the log says `realm realm2: ready`. If it says `failed to boot`, nobody can play in the realm but the saved files are left as they were:
+start once more; if it comes back, put the copy back (`npm run server:move -- import <that folder> --force`: the present folder is moved aside, not deleted) or ask for help with the log. While the server runs, copy the data
+only with `npm run server:backup`, never by hand: a hand copy can hold two moments.
+
+**Crofts** (since vNEXT, S3.5b): going back to a build older than this one drops every player's croft at its first save, so copy the data folder first (`npm run server:move -- export <new empty folder>`).
+
+**Turning it on**: the owner puts `"realm": true` in `<home>/hollowmarch-server/config.json` and restarts the server.
+Starting takes about ten seconds, and a page already open waits for it (3 minutes at most). From then on an invite link
+opens the realm; the old game stays at `?realm=off`. `"folk"` (or `HM_FOLK`) sets how many adventurers live in the
+realm: 320 by default, 0 (none) to 400.
+
 ## S2.2: one player plays the server's realm (behind the same flag)
+As built at S2.2. Since vNEXT: 16 players, and the server's page opens the realm without `?realm=server` (`?realm=off`: the
+page's own game).
 - **Without the flag nothing changes**: no `upgrade` handler, `/ws` and `/api/session` stay 404s, the client never
   leaves solo or S1 server mode. With it, `server/realmws.ts` (lazy, like the realm) adds both.
 - **Transport**: `server/wsock.ts`, our own RFC 6455 subset on Node built-ins (no `ws` dependency: no install, nothing

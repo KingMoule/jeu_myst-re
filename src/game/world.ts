@@ -111,7 +111,7 @@ export interface Warren {
 }
 
 export interface Station {
-  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall' | 'homestead' | ScorchStationId;
+  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall' | 'homestead' | 'house' | ScorchStationId;
   name: string;
   x: number; // tile coords of the interaction point
   y: number;
@@ -578,6 +578,8 @@ export class World implements GameWorld {
     // 29. Quests Q4: the hidden things (the Sunk Chest), each at the foot of its host place (no RNG; placed last: it
     // stands on no tile, so nothing above moves, no path changes, and nothing that walks the places meets it)
     this.placeHidden();
+    // 30. The Keeping Pool: the later grove places, by step 28's rules on their own stream (last: nothing above moves)
+    this.placeGrovePlaces(new RNG((this.seed ^ 0x1d94b7) >>> 0), 30);
   }
 
   /**
@@ -1922,9 +1924,9 @@ export class World implements GameWorld {
    * with that node can host one. The late places' clearances, but closer to the roads (a road campsite near one may
    * move: campsites are not saved).
    */
-  private placeGrovePlaces(r: RNG) {
+  private placeGrovePlaces(r: RNG, step = 28) {
     for (const def of PLACES) {
-      if (!def.grove) continue;
+      if (!def.grove || (def.grove.step ?? 28) !== step) continue;
       const z = placeZone(def);
       const [lo, hi] = def.grove.r;
       const trees = this.nodes.filter((n) => n.def.id === def.grove!.node && this.zoneAt(n.x, n.y) === z);
@@ -1939,7 +1941,8 @@ export class World implements GameWorld {
         const d = Math.hypot(x - t.x, y - t.y);
         if (d < lo || d > reach) continue;
         // (in the woods, roads are never far: a grove place keeps GROVE_ROAD tiles off them, and 14 from the other places)
-        if (this.lateSpotOk(x, y, z, loose ? 2 : GROVE_ROAD, loose ? 10 : 14)) {
+        // (step 30's keep the late places' 12: every road campsite stays)
+        if (this.lateSpotOk(x, y, z, step === 30 ? 12 : loose ? 2 : GROVE_ROAD, loose ? 10 : 14)) {
           this.settlePlace(def.id, def.kind, x, y);
           break;
         }

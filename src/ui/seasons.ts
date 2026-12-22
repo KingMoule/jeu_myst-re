@@ -2,17 +2,20 @@ import { act } from '../game/ops';
 import { escapeHtml, fmtDuration } from '../core/util';
 import { MAT } from '../data/items';
 import { SEASONS } from '../data/seasons';
+import { mine } from '../game/actor';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
-import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue, seasonDef, seasonMods } from '../game/seasons';
+import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, festivalAt, festivalGoods, festivalTop, offerValue, ownSeason, seasonDef, seasonMods } from '../game/seasons';
 import { keepTogether } from './text';
 
 /** One-line HUD label under the minimap (tooltip lists the modifiers). */
 export function updateSeasonHud(g: Game, el: HTMLElement) {
   const { def, end } = currentSeason(g);
-  const fest = festivalAt(g.now);
+  // R2-live: a realm's page names the season, and says nothing of its turn or its feast
+  const sighted = g.sim.mirrored;
+  const fest = sighted ? null : festivalAt(g.now);
   const f = fest && activeFestival(g);
-  const text = f ? `${def.icon} ${def.fest.name} · ${Math.min(100, Math.floor((f.pts / FEST_GOAL) * 100))}% · ${keepTogether(fmtDuration(fest.end - g.now))}` :`${def.icon} ${def.name} · ${keepTogether(`${fmtDuration(end - g.now)} left`)}`;
+  const text = f ? `${def.icon} ${def.fest.name} · ${Math.min(100, Math.floor((f.pts / FEST_GOAL) * 100))}% · ${keepTogether(fmtDuration(fest.end - g.now))}` : sighted ? `${def.icon} ${def.name}` : `${def.icon} ${def.name} · ${keepTogether(`${fmtDuration(end - g.now)} left`)}`;
   if (el.textContent !== text) {
     el.textContent = text;
     el.style.color = def.color;
@@ -47,22 +50,24 @@ function festivalHtml(g: Game): string {
 export function seasonRealmHtml(g: Game): string {
   const { def, idx, end } = currentSeason(g);
   const next = seasonDef(idx + 1);
-  const ks = ensureSeason(g.s).keepsakes ?? 0;
+  const ks = ownSeason(g).keepsakes ?? 0;
+  // R2-live: a realm's page names the season, and says nothing of its turn or its feast
+  const sighted = g.sim.mirrored;
   return `<div class="season-realm" style="margin:4px 0 8px;border-left:3px solid ${def.color};padding-left:8px">
-    <b style="color:${def.color}">${def.icon} ${escapeHtml(def.name)}</b> <span class="dim">— ${fmtDuration(end - g.now)} left · then ${next.icon} ${escapeHtml(next.name)}</span>
+    <b style="color:${def.color}">${def.icon} ${escapeHtml(def.name)}</b>${sighted ? '' : ` <span class="dim">— ${fmtDuration(end - g.now)} left · then ${next.icon} ${escapeHtml(next.name)}</span>`}
     <div class="dim fs-xs" style="font-style:italic">${escapeHtml(def.flavor)}</div>
     <div class="fs-xs">${seasonMods(def).map((m) => `• ${escapeHtml(m)}`).join('<br>')}</div>
-    <div class="dim fs-xs">Seasonal find: <span style="color:${MAT[def.mat].color}">${MAT[def.mat].icon} ${escapeHtml(MAT[def.mat].name)}</span> (brewed at the Alembic into ${escapeHtml(MAT[def.tonic].name)})${ks ? ` · Festival keepsakes: ${ks}` : ''}</div>
-    ${festivalHtml(g)}
-    ${flourishHtml(g)}
+    <div class="dim fs-xs">Seasonal find: <span style="color:${MAT[def.mat].color}">${MAT[def.mat].icon} ${escapeHtml(MAT[def.mat].name)}</span> (brewed at the Alembic into ${escapeHtml(MAT[def.tonic].name)})${ks && !sighted ? ` · Festival keepsakes: ${ks}` : ''}</div>
+    ${sighted ? '' : festivalHtml(g)}
+    ${sighted ? '' : flourishHtml(g)}
   </div>`;
 }
 
 /** Festival flourishes: weave a spare keepsake into this season's cosmetic, and pick which one to wear. */
 function flourishHtml(g: Game): string {
-  const sv = ensureSeason(g.s);
+  const sv = ownSeason(g);
   const owned = sv.flair?.owned ?? [];
-  const free = keepsakesFree(g.s);
+  const free = keepsakesFree(mine(g));
   if (!owned.length && !free) return '';
   const def = currentSeason(g).def;
   const worn = sv.flair?.worn;

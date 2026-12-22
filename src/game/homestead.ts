@@ -46,6 +46,7 @@ import {
   HOMEFIRE,
   HOME_DOING,
   HOME_LINES,
+  POST_AWAY_QUEST,
   POST_BIG,
   POST_GAP,
   POST_LINES,
@@ -61,6 +62,7 @@ import {
   STALL_LINES,
   STALL_MAX,
   STALL_REACH,
+  STALL_REACH_REALM,
   STORE_KINDS,
   STORE_STACK,
   STRUCT,
@@ -83,14 +85,15 @@ import { CROP, CROP_BY_SEED, CROPS, SHADE_CROPS, type CropDef } from '../data/cr
 import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
-import { refOf } from './actor';
+import { SOLO_REF, actorOf, mine, refOf, someMine, type Actor, type PlayerWorld } from './actor';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
-import type { Game } from './game';
+import type { Game, Ref } from './game';
 import { growth, rollHarvest, sownAt } from './farming';
 import { cropLore, playerFieldLore } from './lore';
 import { free } from './hunters';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { avgPrice, bestBid, placeOrder } from './market';
+import { QUEST_COLOR, countingStep } from './quests';
 import { realmDay, untilNextDay } from './ruins';
 import type { AgentState, GameState, PlotState, Stats } from './state';
 import type { CroftSite } from './world';
@@ -120,7 +123,9 @@ import { campAtCroft } from './roadcamps';
  * at the player's price; an adventurer passing by buys when the price is at or under what they believe it is worth: the
  * gold moves from their purse to the player's, the produce into their bags; nothing is made).
  *
- * Saved (optional, created by the claim, repaired by migrate): `GameState.homestead`. The rest is runtime.
+ * Saved (optional, created by the claim, repaired by migrate): `GameState.homestead`; S3.5b: in the shared realm a croft each, in the
+ * player's own world. All of this module goes through `mine(g)`; what the realm does at the crofts runs once per owner, who acts
+ * (`eachCroft`, `hostOf`). The rest is runtime.
  */
 
 export interface HomesteadSave {
@@ -176,6 +181,11 @@ export interface HomesteadSave {
    * a piece; absent, the wall hangs the first earned it has room for. Free hooks still take earned pieces in order.
    */
   wall?: string[];
+  /**
+   * S3.5b (a player of the shared realm only, never solo): the realm's time when this document was written, so what the croft
+   * did without them is counted once, as they join (`crofterJoins`, which takes it off again).
+   */
+  left?: number;
 }
 
 /** Seconds a visitor has to walk home down the croft lane before the visit simply ends. */
@@ -194,7 +204,7 @@ const IDS = STRUCTS.map((s) => s.id);
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** Repair a loaded homestead (or leave none: unclaimed). */
-export function ensureHomestead(s: GameState): HomesteadSave | undefined {
+export function ensureHomestead(s: PlayerWorld): HomesteadSave | undefined {
   const h = s.homestead as HomesteadSave | undefined;
   if (h === undefined) return undefined;
   if (!h || typeof h !== 'object' || Array.isArray(h)) {
@@ -302,21 +312,28 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
     h.wall = [...new Set(raw.filter((x): x is string => typeof x === 'string' && !!WALL_PIECE[x]))].slice(0, TROPHY_SLOTS[TROPHY_SLOTS.length - 1]);
     if (!h.wall.length) delete h.wall;
   }
+  if (h.left !== undefined && !fin(h.left)) delete h.left;
   return h;
 }
 
 // ------------------------------------------------------------------ queries
 
 const croftOf = (g: Game): CroftSite | null => (g.delve ? null : g.world.croft ?? null);
-export const homestead = (g: Game): HomesteadSave | undefined => g.s.homestead;
-export const isClaimed = (g: Game): boolean => !!g.s.homestead;
-export const structLevel = (g: Game, id: HomeStructId): number => g.s.homestead?.lv[id] ?? 0;
+export const homestead = (g: Game): HomesteadSave | undefined => mine(g).homestead;
+export const isClaimed = (g: Game): boolean => !!mine(g).homestead;
+export const structLevel = (g: Game, id: HomeStructId): number => mine(g).homestead?.lv[id] ?? 0;
 /** The homestead's level: the sum of its structures' levels (0..12). */
-export function homeLevel(s: GameState): number {
+export function homeLevel(w: PlayerWorld): number {
   let n = 0;
-  for (const id of IDS) n += s.homestead?.lv[id] ?? 0;
+  for (const id of IDS) n += w.homestead?.lv[id] ?? 0;
   return n;
 }
+/**
+ * Q11c, S3.5b: the owner of the croft being looked at, if it is one's own: the acting player, once they have claimed one (the solo
+ * player: always, as before). Its stall's sales are their deeds for a quest, and a quest that needs a croft of one's own
+ * (`needs.croft`) is offered to them alone.
+ */
+export const croftOwner = (g: Game): Actor | undefined => (mine(g).homestead || g.actor.ref === SOLO_REF ? g.actor : undefined);
 /** Is the player at the croft (inside the fence, or just outside it)? */
 export function nearCroft(g: Game): boolean {
   const c = croftOf(g);
@@ -339,12 +356,12 @@ export function croftSpot(g: Game): { x: number; y: number } | null {
 
 export function claimCroft(g: Game): boolean {
   if (!croftOf(g)) return false;
-  if (g.s.homestead) return false;
+  if (mine(g).homestead) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
   if (g.p.gold < CLAIM_COST) return (g.toast(`The claim costs ${CLAIM_COST} gold.`, '#ff8080'), false);
   g.p.gold -= CLAIM_COST;
   g.ledger('out', 'homestead', CLAIM_COST);
-  g.s.homestead = { at: g.now, lv: {}, store: {}, ready: {}, visits: 0 };
+  mine(g).homestead = { at: g.now, lv: {}, store: {}, ready: {}, visits: 0 };
   g.system(CLAIM_LORE, '#e8d8a8');
   g.toast(`${CROFT_NAME} is yours!`, '#ffcf6a');
   g.emit('sfx', 'rare');
@@ -364,12 +381,12 @@ export function nextLevel(g: Game, id: HomeStructId) {
 
 /** A material in hand for building at the croft: the bags and the storehouse. */
 export function haveForBuild(g: Game, id: string): number {
-  return countMat(g.p.inv, id) + (g.s.homestead?.store[id] ?? 0);
+  return countMat(g.p.inv, id) + (mine(g).homestead?.store[id] ?? 0);
 }
 
 /** Why the next level can't be built now ('' when it can). */
 export function buildBlock(g: Game, id: HomeStructId): string {
-  if (!g.s.homestead) return 'Claim the croft first.';
+  if (!mine(g).homestead) return 'Claim the croft first.';
   const nx = nextLevel(g, id);
   if (!nx) return 'Fully built.';
   if (g.p.gold < nx.gold) return `Needs ${nx.gold} gold.`;
@@ -380,7 +397,7 @@ export function buildBlock(g: Game, id: HomeStructId): string {
 
 /** Take a material for building: from the bags first, then the storehouse. */
 function takeForBuild(g: Game, id: string, qty: number) {
-  const h = g.s.homestead!;
+  const h = mine(g).homestead!;
   const fromBag = Math.min(qty, countMat(g.p.inv, id));
   if (fromBag > 0) removeMat(g.p.inv, id, fromBag);
   const rest = qty - fromBag;
@@ -392,7 +409,7 @@ function takeForBuild(g: Game, id: string, qty: number) {
 
 /** Build (or raise) a structure one level: gold and materials are spent (sinks). */
 export function build(g: Game, id: HomeStructId, nowMs = g.wallClock()): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !STRUCT[id]) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
   const why = buildBlock(g, id);
@@ -428,7 +445,7 @@ export function build(g: Game, id: HomeStructId, nowMs = g.wallClock()): boolean
 export const storeKinds = (g: Game): number => STORE_KINDS[structLevel(g, 'storehouse')];
 /** How many more of a material the storehouse takes. */
 export function storeRoom(g: Game, id: string): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const cap = storeKinds(g);
   if (!h || !cap || !MAT[id]) return 0;
   if (h.store[id]) return STORE_STACK - h.store[id];
@@ -437,7 +454,7 @@ export function storeRoom(g: Game, id: string): number {
 
 /** Put up to `qty` of a material from the bags into the storehouse. Returns how many went in. */
 export function storeMat(g: Game, id: string, qty = Infinity): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !nearCroft(g)) return 0;
   const n = Math.min(qty, countMat(g.p.inv, id), storeRoom(g, id));
   if (!(n > 0)) return 0;
@@ -450,7 +467,7 @@ export function storeMat(g: Game, id: string, qty = Infinity): number {
 
 /** Store every material in the bags that fits (kinds already kept first). Returns how many went in. */
 export function storeAll(g: Game): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !nearCroft(g) || !storeKinds(g)) return 0;
   const ids = [...new Set(g.p.inv.filter((e) => e?.kind === 'mat').map((e) => (e as { id: string }).id))];
   ids.sort((a, b) => +!h.store[a] - +!h.store[b]);
@@ -463,7 +480,7 @@ export function storeAll(g: Game): number {
 
 /** Take up to `qty` of a material from the storehouse into the bags. Returns how many came out. */
 export function takeMat(g: Game, id: string, qty = Infinity): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !nearCroft(g) || !h.store[id]) return 0;
   const want = Math.min(qty, h.store[id]);
   const left = addMat(g.p.inv, id, want);
@@ -520,7 +537,7 @@ export interface RackView {
 }
 
 export function rackView(g: Game, nowMs = g.wallClock()): RackView | null {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const lv = structLevel(g, 'smokehouse');
   if (!h || !lv) return null;
   settleRack(h, nowMs);
@@ -555,7 +572,7 @@ export function hangBlock(g: Game, raw: string, nowMs = g.wallClock()): string {
 
 /** Hang up to `portions` of a raw good on the rack (from the bags, then the storehouse). Returns portions hung. */
 export function hangRack(g: Game, raw: string, portions = Infinity, nowMs = g.wallClock()): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !nearCroft(g)) return 0;
   const why = hangBlock(g, raw, nowMs);
   if (why) return (g.toast(why, '#ff8080'), 0);
@@ -574,7 +591,7 @@ export function hangRack(g: Game, raw: string, portions = Infinity, nowMs = g.wa
 
 /** Take down what is smoked (into the bags; Cooking xp for each portion). Returns portions taken. */
 export function takeDown(g: Game, nowMs = g.wallClock()): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !nearCroft(g)) return 0;
   settleRack(h, nowMs);
   let n = 0;
@@ -619,7 +636,7 @@ export function carterPrice(g: Game, id: string): number {
  */
 export function sendToPost(g: Game, nowMs = g.wallClock()): { sold: number; listed: number; gold: number } {
   const out = { sold: 0, listed: 0, gold: 0 };
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !nearCroft(g)) return out;
   settleRack(h, nowMs);
   const before = g.p.gold;
@@ -653,17 +670,17 @@ export function homefireBoon(level: number): string | null {
   for (const t of HOMEFIRE) if (level >= t.from) b = t.boon;
   return b;
 }
-export const homefireToday = (g: Game): boolean => g.s.homestead?.rest === realmDay(g.now);
+export const homefireToday = (g: Game): boolean => mine(g).homestead?.rest === realmDay(g.now);
 export const homefireIn = (g: Game): number => untilNextDay(g.now);
 
 /** Rest by the cottage's hearth: Homefire, once a realm day. */
 export function homefire(g: Game): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return false;
   if (!structLevel(g, 'cottage')) return (g.toast('Build the cottage first.', '#ff8080'), false);
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
   if (homefireToday(g)) return (g.toast('You have rested at your hearth today.', '#cccccc'), false);
-  const id = homefireBoon(homeLevel(g.s))!;
+  const id = homefireBoon(homeLevel(mine(g)))!;
   const b = BOONS[id];
   h.rest = realmDay(g.now);
   const list = (g.p.tonics ??= []).filter((t) => !t.id.startsWith('boon_home'));
@@ -680,13 +697,16 @@ export function homefire(g: Game): boolean {
 
 // ------------------------------------------------------------------ the trophy wall
 
-/** Has the player earned this trophy (from their real records)? */
-export function trophyEarned(s: GameState, id: TrophyId): boolean {
+/**
+ * Has the player earned this trophy (from their real records)? S3.5b: here and below, `s.player` is the acting player and `w` their
+ * own world (`mine(g)`: the GameState itself in the solo game and on a page).
+ */
+export function trophyEarned(s: GameState, id: TrophyId, w: PlayerWorld = s): boolean {
   const p = s.player;
   const st = p.stats;
   switch (id) {
     case 'tusk':
-      return !!s.places?.found.includes('gw_den');
+      return !!w.places?.found.includes('gw_den');
     case 'riftshard':
       return (st.rifts ?? 0) >= 1;
     case 'horn':
@@ -717,24 +737,24 @@ export function keepsakeEarned(s: GameState, id: string): boolean {
   return !!k && !!s.player.quests?.d.includes(k.quest);
 }
 /** Has the player earned this piece for the wall (a trophy or a keepsake)? */
-export const pieceEarned = (s: GameState, id: string): boolean => (KEEPSAKE[id] ? keepsakeEarned(s, id) : !!WALL_PIECE[id] && trophyEarned(s, id as TrophyId));
+export const pieceEarned = (s: GameState, id: string, w: PlayerWorld = s): boolean => (KEEPSAKE[id] ? keepsakeEarned(s, id) : !!WALL_PIECE[id] && trophyEarned(s, id as TrophyId, w));
 
 /** The wall's hooks at its level. */
-export const wallSlots = (s: GameState): number => TROPHY_SLOTS[s.homestead?.lv.trophywall ?? 0] ?? 0;
+export const wallSlots = (w: PlayerWorld): number => TROPHY_SLOTS[w.homestead?.lv.trophywall ?? 0] ?? 0;
 
 /**
  * What hangs on the wall: the pieces the player hung (`wall`, once they swapped one) that are earned, then the other
  * earned pieces in their usual order (trophies, then keepsakes), as many as the wall has hooks.
  */
-export function mountedTrophies(s: GameState): WallPiece[] {
-  const slots = wallSlots(s);
+export function mountedTrophies(s: GameState, w: PlayerWorld = s): WallPiece[] {
+  const slots = wallSlots(w);
   if (!slots) return [];
   const out: WallPiece[] = [];
-  const chosen = s.homestead?.wall;
-  if (chosen) for (const id of chosen) if (out.length < slots && pieceEarned(s, id)) out.push(WALL_PIECE[id]);
+  const chosen = w.homestead?.wall;
+  if (chosen) for (const id of chosen) if (out.length < slots && pieceEarned(s, id, w)) out.push(WALL_PIECE[id]);
   for (const t of WALL_PIECES) {
     if (out.length >= slots) break;
-    if ((!chosen || !chosen.includes(t.id)) && pieceEarned(s, t.id)) out.push(t);
+    if ((!chosen || !chosen.includes(t.id)) && pieceEarned(s, t.id, w)) out.push(t);
   }
   return out;
 }
@@ -744,12 +764,12 @@ export function mountedTrophies(s: GameState): WallPiece[] {
  * hooks). The wall keeps the player's order from then on. True when done.
  */
 export function swapMount(g: Game, outId: string, inId: string): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h?.lv.trophywall) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
-  const now = mountedTrophies(g.s).map((t) => t.id);
+  const now = mountedTrophies(g.s, mine(g)).map((t) => t.id);
   const i = now.indexOf(outId);
-  if (i < 0 || now.includes(inId) || !pieceEarned(g.s, inId)) return false;
+  if (i < 0 || now.includes(inId) || !pieceEarned(g.s, inId, mine(g))) return false;
   now[i] = inId;
   // the one taken down goes to the end of the player's order (a bigger wall hangs it again first)
   h.wall = [...now, outId];
@@ -760,16 +780,27 @@ export function swapMount(g: Game, outId: string, inId: string): boolean {
 }
 
 /** Game.recalc: the trophies on the wall make every lesson land a little easier. */
-export function applyHomestead(st: Stats, s: GameState): Stats {
-  if (!s.homestead?.lv.trophywall) return st;
-  st.xpGain += mountedTrophies(s).length * TROPHY_XP;
+export function applyHomestead(st: Stats, s: GameState, w: PlayerWorld = s): Stats {
+  if (!w.homestead?.lv.trophywall) return st;
+  st.xpGain += mountedTrophies(s, w).length * TROPHY_XP;
   return st;
 }
 
 // ------------------------------------------------------------------ visitors
 
-interface HomeRuntime {
+/** S3.5b: what every croft of a Game shares: the dice, the pace of the talk, and the visitors on their way (by adventurer). */
+interface HomeRealm {
   r: RNG;
+  nextChatAt: number;
+  /** Visitors who already looked round this visit; those walking home down the croft lane (Adventurers × map 6). */
+  done: Set<string>;
+  leaving: Set<string>;
+  /** Whose croft an adventurer set out for (a ref). */
+  host: Map<string, Ref>;
+}
+
+/** One owner's croft (S3.5b: by `Actor`, so a player who leaves takes it along). `r`, `nextChatAt`, `done`, `leaving`: the realm's. */
+interface HomeRuntime extends Omit<HomeRealm, 'host'> {
   /** The gate stall: the next live look (world time) and the offline seconds banked toward the next coarse one. */
   stallAt: number;
   stallCoarse: number;
@@ -785,25 +816,63 @@ interface HomeRuntime {
   admireCoarse: number;
   awayAdmired?: number;
   nextAt: number;
-  nextChatAt: number;
-  /** Visitors who already looked round this visit; those walking home down the croft lane (Adventurers × map 6). */
-  done: Set<string>;
-  leaving: Set<string>;
   coarse: number;
   /** Counters (tests / curiosity). */
   sent: number;
   arrivals: number;
   gifts: number;
 }
-const RUNTIME = new WeakMap<Game, HomeRuntime>();
+const REALM = new WeakMap<Game, HomeRealm>();
+const RUNTIME = new WeakMap<Actor, HomeRuntime>();
 
-export function homeRuntime(g: Game): HomeRuntime {
-  let rt = RUNTIME.get(g);
+function homeRealm(g: Game): HomeRealm {
+  let k = REALM.get(g);
+  if (!k) REALM.set(g, (k = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextChatAt: 0, done: new Set(), leaving: new Set(), host: new Map() }));
+  return k;
+}
+
+function runtimeOf(g: Game, a: Actor): HomeRuntime {
+  let rt = RUNTIME.get(a);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, admireAt: g.now + 40, admireCoarse: 0, postAt: 0, nextChatAt: 0, done: new Set(), leaving: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
-    RUNTIME.set(g, rt);
+    const k = homeRealm(g);
+    rt = {
+      r: k.r,
+      done: k.done,
+      leaving: k.leaving,
+      get nextChatAt() { return k.nextChatAt; },
+      set nextChatAt(t: number) { k.nextChatAt = t; },
+      nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, admireAt: g.now + 40, admireCoarse: 0, postAt: 0, coarse: 0, sent: 0, arrivals: 0, gifts: 0,
+    };
+    RUNTIME.set(a, rt);
   }
   return rt;
+}
+
+/** The acting player's croft at run time. */
+export function homeRuntime(g: Game): HomeRuntime {
+  g.stray();
+  return runtimeOf(g, g.actor);
+}
+
+const hasCroft = (w: PlayerWorld): boolean => !!w.homestead;
+
+/** Run `fn` as every player in the game who has a croft, in join order (S3.5b: the crofts' part of a realm phase). */
+function eachCroft(g: Game, fn: () => void) {
+  if (!g.world.croft || !someMine(g, hasCroft)) return;
+  for (const a of g.roster.slice()) if (a.mine.homestead) g.withActor(a, fn);
+}
+
+/** S3.5b: the player whose croft `a` is visiting, if they are in the game (a visit from before a reload: the solo player's). */
+export function hostOf(g: Game, a: AgentState): Actor | undefined {
+  const host = actorOf(g, homeRealm(g).host.get(a.id) ?? SOLO_REF);
+  return host?.mine.homestead ? host : undefined;
+}
+
+/** S3.5b: whose croft would `a` look in at? The one of theirs they are fondest of, among the owners in the game (a tie: who joined first). */
+export function pickHost(g: Game, a: AgentState): Actor | undefined {
+  let best: Actor | undefined;
+  for (const x of g.roster) if (x.mine.homestead && !x.rt.delve && (!best || affinity(a, x.ref) > affinity(a, best.ref))) best = x;
+  return best;
 }
 
 /** A walkable tile of the yard (inside the fence, off the structures), or null. */
@@ -827,17 +896,23 @@ function yardTile(g: Game, c: CroftSite, r: RNG): [number, number] | null {
  * often) idling in town walks out to the croft. Nothing happens before the claim or while nothing is built.
  */
 export function homesteadSimTick(g: Game) {
+  if (!g.sim.isQuiet) eachCroft(g, () => croftTick(g));
+}
+
+/** One owner's croft, live (they act). */
+function croftTick(g: Game) {
   const c = croftOf(g);
-  if (!c || g.sim.isQuiet || !g.s.homestead) return;
+  if (!c) return;
   stallTick(g, c);
   awayReport(g);
   admireTick(g, c);
-  if (!homeLevel(g.s)) return;
+  // (S3.5b: on the shared realm's map nobody walks out to visit yet: its adventurers' bodies are realm/folk.ts's)
+  if (g.chunked || !homeLevel(mine(g))) return;
   const rt = homeRuntime(g);
   guestTick(g, rt);
   if (g.now < rt.nextAt) return;
   // Homestead 5: a charming croft draws its friends out more often
-  rt.nextAt = g.now + rt.r.range(VISIT_GAP[0], VISIT_GAP[1]) / charmVisitMul(g.s.homestead);
+  rt.nextAt = g.now + rt.r.range(VISIT_GAP[0], VISIT_GAP[1]) / charmVisitMul(mine(g).homestead);
   const cand: { a: AgentState; w: number }[] = [];
   for (const a of g.s.agents) {
     if (!a.online || a.hp <= 0 || a.task.kind !== 'idle' || !g.world.inTown(a.x, a.y) || !free(g, a)) continue;
@@ -857,6 +932,7 @@ export function homesteadSimTick(g: Game) {
   a.task = { kind: 'idle', ref: HOME_REF, until: g.now + 300, tx: t[0], ty: t[1] };
   rt.done.delete(a.id);
   rt.leaving.delete(a.id);
+  homeRealm(g).host.set(a.id, refOf(g));
   rt.sent++;
 }
 
@@ -879,7 +955,7 @@ export function croftSay(g: Game, a: AgentState, text: string) {
 
 /** A line about something really standing at the croft (null when nothing fits). */
 export function visitLine(g: Game, r: RNG): string | null {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return null;
   const opts: string[] = [];
   const p = g.p.name;
@@ -895,7 +971,7 @@ export function visitLine(g: Game, r: RNG): string | null {
   if (growing) opts.push(...HOME_LINES.garden.map((t) => fill(t, { p, crop: CROP[growing.crop].name })));
   if (h.coop) opts.push(...COOP_VISIT_LINES.slice(0, h.coop.eggs ? 2 : 1).map((t) => fill(t, { p, n: h.coop!.eggs })));
   if (h.hive) opts.push(...HIVE_VISIT_LINES.slice(0, h.hive.combs ? 2 : 1).map((t) => fill(t, { p, n: h.hive!.combs })));
-  const mounts = mountedTrophies(g.s);
+  const mounts = mountedTrophies(g.s, mine(g));
   if (mounts.length) {
     const tr = mounts[Math.floor(r.next() * mounts.length)];
     opts.push(...HOME_LINES.trophywall.map((t) => fill(t, { p, s: name('trophywall'), t: tr.name, n: mounts.length })));
@@ -917,7 +993,7 @@ export function visitLine(g: Game, r: RNG): string | null {
 
 /** A close friend leaves a few spare goods from their own bags in the storehouse (a gift: nothing is made). */
 function leaveGift(g: Game, rt: HomeRuntime, a: AgentState): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !h.lv.storehouse || affinity(a, refOf(g)) < GIFT_MIN || g.now < (a.giftAt ?? 0) || !rt.r.chance(0.35)) return false;
   const spare = Object.keys(a.bag).filter((m) => MAT[m] && !MAT[m].heal && !MAT[m].buff && a.bag[m] >= 4 && storeRoom(g, m) > 0);
   if (!spare.length) return false;
@@ -935,11 +1011,18 @@ function leaveGift(g: Game, rt: HomeRuntime, a: AgentState): boolean {
   return true;
 }
 
-/** A visitor's idle step (task.ref HOME_REF): walk out through the gate, look round once, linger, move on. */
+/** A visitor's idle step (task.ref HOME_REF), at the croft they set out for; its owner gone from the game, the visit ends. */
 export function homeVisitAct(g: Game, a: AgentState) {
+  const host = hostOf(g, a);
+  if (!host) return void (a.task.until = 0);
+  g.withActor(host, () => visitStep(g, a));
+}
+
+/** Walk out through the gate, look round once, linger, move on (the owner acts). */
+function visitStep(g: Game, a: AgentState) {
   const c = croftOf(g);
   const art = g.sim.rt.get(a.id);
-  if (!c || !art || !g.s.homestead) {
+  if (!c || !art || !mine(g).homestead) {
     a.task.until = 0;
     return;
   }
@@ -982,7 +1065,7 @@ export function homeVisitAct(g: Game, a: AgentState) {
   }
   rt.done.add(a.id);
   rt.arrivals++;
-  const h = g.s.homestead;
+  const h = mine(g).homestead!;
   h.visits++;
   h.last = { name: a.name, t: g.now };
   a.task.until = g.now + rt.r.range(12, 30);
@@ -997,23 +1080,46 @@ export function homeVisitAct(g: Game, a: AgentState) {
 /** What the profile and the hover tag say a visitor is doing, or null. */
 export function homeDoing(g: Game, a: AgentState): string | null {
   if (a.task.ref !== HOME_REF || !g.world.croft) return null;
-  const rt = homeRuntime(g);
-  return rt.guest?.id === a.id ? GUEST_DOING : rt.leaving.has(a.id) ? LANE_DOING : HOME_DOING;
+  const host = hostOf(g, a);
+  return host && RUNTIME.get(host)?.guest?.id === a.id ? GUEST_DOING : homeRealm(g).leaving.has(a.id) ? LANE_DOING : HOME_DOING;
 }
 
 /** Offline catch-up: friends keep stopping by (counted only: no lines, no gifts). */
 export function homesteadCoarse(g: Game, step: number) {
-  if (!g.world.croft || !g.s.homestead) return;
+  eachCroft(g, () => croftCoarse(g, step));
+}
+
+/** One owner's croft, `step` seconds without them (they act). */
+function croftCoarse(g: Game, step: number) {
+  const h = mine(g).homestead;
+  if (!h) return;
   stallCoarse(g, step);
   admireCoarse(g, step);
-  if (!homeLevel(g.s)) return;
+  // (S3.5b: nobody visits on the shared realm's map yet, so nobody is counted)
+  if (g.chunked || !homeLevel(mine(g))) return;
   const rt = homeRuntime(g);
   // Homestead 5: charm brings friends by more often while the player is away too
-  rt.coarse += step * charmVisitMul(g.s.homestead);
+  rt.coarse += step * charmVisitMul(h);
   if (rt.coarse < COARSE_VISIT_EVERY) return;
   const n = Math.floor(rt.coarse / COARSE_VISIT_EVERY);
   rt.coarse -= n * COARSE_VISIT_EVERY;
-  g.s.homestead.visits += n;
+  h.visits += n;
+}
+
+/** S3.5b: at most this many realm seconds of an absence count for the stall and its passers-by (a day). */
+export const AWAY_MAX = 86400;
+
+/**
+ * S3.5b: the acting player has just joined the shared realm (`Game.addActor`): their croft's time without them, from the moment
+ * their document was written (`left`), is counted once, as a solo catch-up counts it: the stall sells to the adventurers' purses as
+ * they are now. Told at the first tick (`awayReport`). The rack, the hive, the coop and the beds go by the wall clock: nothing to do.
+ */
+export function crofterJoins(g: Game) {
+  const h = mine(g).homestead;
+  if (!h || h.left === undefined) return;
+  const gone = Math.min(AWAY_MAX, g.now - h.left);
+  delete h.left;
+  if (g.world.croft && gone > 0) croftCoarse(g, gone);
 }
 
 // ------------------------------------------------------------------ Homestead 2: the kitchen garden
@@ -1034,7 +1140,7 @@ export interface BedView {
 /** The garden beds and what grows in them (null before the claim or with no croft). */
 export function gardenView(g: Game, nowMs = g.wallClock()): BedView[] | null {
   const c = croftOf(g);
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!c || !h) return null;
   return GARDEN_BEDS.map((b, i) => {
     const plot = h.garden?.[i] ?? null;
@@ -1047,7 +1153,7 @@ export function gardenView(g: Game, nowMs = g.wallClock()): BedView[] | null {
 /** Seeds the player could sow in the garden now (in the bags or the storehouse, level allowing). */
 export function gardenSeeds(g: Game): CropDef[] {
   const l = g.level('cultivation');
-  const shaded = hasUpgrade(g.s.homestead, 'shadecover');
+  const shaded = hasUpgrade(mine(g).homestead, 'shadecover');
   const out = CROPS.filter((c) => c.level <= l && haveForBuild(g, c.seed) > 0);
   // ML3: the deep cuttings join the list once the beds are shaded
   if (shaded) for (const c of SHADE_CROPS) if (c.level <= l && haveForBuild(g, c.seed) > 0) out.push(c);
@@ -1056,7 +1162,7 @@ export function gardenSeeds(g: Game): CropDef[] {
 
 /** Sow a seed (from the bags, then the storehouse) in an empty bed. */
 export function sowBed(g: Game, i: number, seedId: string, nowMs = g.wallClock()): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const c = CROP_BY_SEED[seedId];
   if (!h || !c || i < 0 || i >= GARDEN_BEDS.length) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
@@ -1086,7 +1192,7 @@ export function sowAll(g: Game, seedId: string, nowMs = g.wallClock()): number {
 
 /** Harvest a ripe bed into the bags (Cultivation xp, sometimes a seed back). Returns the crops gathered. */
 export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const p = h?.garden?.[i];
   if (!h || !p) return 0;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
@@ -1112,6 +1218,7 @@ export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
   if (cr) g.float(cr.bx + b.x + 0.5, cr.by + b.y - 0.2, `+${q} ${c.name}${seed ? ' +1 seed' : ''}`, MAT[c.id].color);
   g.addXp('cultivation', hv.xp);
   playerFieldLore(g, cropLore(c.id), 1, cr ? cr.bx + b.x : g.p.x, cr ? cr.by + b.y : g.p.y);
+  g.act('harvest', c.id, q);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');
@@ -1142,7 +1249,7 @@ export function stallSuggest(g: Game, id: string): number {
 
 /** Put up to `qty` of a crop on the stall (bags first, then the storehouse). Returns how many went up. */
 export function stockStall(g: Game, id: string, qty = Infinity, price?: number): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h || !stallGood(id)) return 0;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
   if (h.stall && h.stall.id !== id) return (g.toast(`The stall is laid out with ${MAT[h.stall.id].name}.`, '#ff8080'), 0);
@@ -1159,7 +1266,7 @@ export function stockStall(g: Game, id: string, qty = Infinity, price?: number):
 
 /** Change the stall's price (whole gold, at least 1). */
 export function setStallPrice(g: Game, price: number): boolean {
-  const st = g.s.homestead?.stall;
+  const st = mine(g).homestead?.stall;
   if (!st || !fin(price)) return false;
   st.price = Math.max(1, Math.min(1e6, Math.round(price)));
   g.emit('homestead');
@@ -1168,7 +1275,7 @@ export function setStallPrice(g: Game, price: number): boolean {
 
 /** Take what is left on the stall back into the bags. Returns how many came back. */
 export function clearStall(g: Game): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const st = h?.stall;
   if (!h || !st || !nearCroft(g)) return 0;
   const left = addMat(g.p.inv, st.id, st.n);
@@ -1192,7 +1299,7 @@ export function stallWants(a: AgentState, st: { id: string; price: number }): bo
  * (a few for themselves, more the cheaper it is against their belief). Returns how many they took.
  */
 export function stallSale(g: Game, a: AgentState, r: RNG, live: boolean): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const st = h?.stall;
   if (!h || !st || !stallWants(a, st)) return 0;
   const belief = a.beliefs[st.id] ?? MAT[st.id].baseValue;
@@ -1222,32 +1329,35 @@ export function stallSale(g: Game, a: AgentState, r: RNG, live: boolean): number
     aw.n += n;
     aw.gold += gold;
   }
+  g.act('sell', id, n, 'stall'); // (Q11c H1: the sale is its owner's deed; S3.5b: they act)
   g.emit('homestead');
   return n;
 }
 
 /** Live: now and then someone passing near the gate (or visiting) looks over the stall. */
 function stallTick(g: Game, c: CroftSite) {
-  const st = g.s.homestead?.stall;
+  const st = mine(g).homestead?.stall;
   if (!st) return;
   const rt = homeRuntime(g);
   if (g.now < rt.stallAt) return;
   rt.stallAt = g.now + rt.r.range(STALL_GAP[0], STALL_GAP[1]);
   const gx = c.gx + 0.5;
   const gy = c.gy + 1;
-  const cand = g.s.agents.filter((a) => a.online && a.task.kind !== 'fight' && a.task.kind !== 'rift' && Math.hypot(a.x - gx, a.y - gy) <= STALL_REACH && stallWants(a, st));
+  // (S3.5b: the shared realm's capital is wider than the solo town, and its folk keep to their streets: word of a stall reaches further)
+  const reach = g.chunked ? STALL_REACH_REALM : STALL_REACH;
+  const cand = g.s.agents.filter((a) => a.online && a.task.kind !== 'fight' && a.task.kind !== 'rift' && Math.hypot(a.x - gx, a.y - gy) <= reach && stallWants(a, st));
   // Homestead 5: a charming croft makes passers-by likelier to stop
-  if (!cand.length || !rt.r.chance(Math.min(0.9, 0.6 + CHARM_STALL * croftCharm(g.s.homestead)))) return;
+  if (!cand.length || !rt.r.chance(Math.min(0.9, 0.6 + CHARM_STALL * croftCharm(mine(g).homestead)))) return;
   stallSale(g, cand[Math.floor(rt.r.next() * cand.length)], rt.r, true);
 }
 
 /** Offline: the realm's passers-by keep stopping at the stall (counted on the save; no lines). */
 function stallCoarse(g: Game, step: number) {
-  const st = g.s.homestead?.stall;
+  const st = mine(g).homestead?.stall;
   if (!st || !g.s.agents.length) return;
   const rt = homeRuntime(g);
   rt.stallCoarse += step;
-  while (rt.stallCoarse >= STALL_COARSE_EVERY && g.s.homestead?.stall) {
+  while (rt.stallCoarse >= STALL_COARSE_EVERY && mine(g).homestead?.stall) {
     rt.stallCoarse -= STALL_COARSE_EVERY;
     const a = g.s.agents[Math.floor(rt.r.next() * g.s.agents.length)];
     // Adventurers × map 9: a grower with saved seed swaps it for the produce when that suits them (as on a live round)
@@ -1285,7 +1395,11 @@ function awayReport(g: Game) {
   const aw = rt.away;
   if (!aw) return;
   rt.away = undefined;
-  if (aw.n > 0 && MAT[aw.id]) g.system(fill(POST_LINES.away[0], { crop: MAT[aw.id].name, n: aw.n, gold: aw.gold }), '#ffd700');
+  if (!(aw.n > 0) || !MAT[aw.id]) return;
+  g.system(fill(POST_LINES.away[0], { crop: MAT[aw.id].name, n: aw.n, gold: aw.gold }), '#ffd700');
+  // they counted for a quest's step that is not done yet (a step they finished has said so itself)
+  const q = countingStep(g, 'sell', aw.id, 'stall');
+  if (q) g.system(fill(POST_AWAY_QUEST, { quest: q.title, have: q.have, need: q.need }), QUEST_COLOR);
 }
 
 // ------------------------------------------------------------------ Homestead 3: a guest who stays the night
@@ -1303,7 +1417,7 @@ export const isNight = (nowMs: number): boolean => {
 const nightLeft = (nowMs: number): number => (isNight(nowMs) ? ((NIGHT_TO - dayPhase(nowMs)) * DAY_CYCLE_MS) / 1000 : 0);
 
 /** Tonight's guest at the croft (their agent id and the realm time they wake), or undefined. */
-export const croftGuest = (g: Game) => RUNTIME.get(g)?.guest;
+export const croftGuest = (g: Game) => RUNTIME.get(g.actor)?.guest;
 
 /** A friend who arrives after dark, with a hearth to sleep by, may stay till morning (one guest a night). */
 function maybeGuest(g: Game, rt: HomeRuntime, a: AgentState): boolean {
@@ -1324,7 +1438,7 @@ function guestTick(g: Game, rt: HomeRuntime) {
   if (!a || !a.online || a.hp <= 0 || a.task.ref !== HOME_REF) return void (rt.guest = undefined);
   if (g.now < gu.until) return;
   rt.guest = undefined;
-  const h = g.s.homestead!;
+  const h = mine(g).homestead!;
   h.guests = (h.guests ?? 0) + 1;
   a.task.until = g.now + rt.r.range(4, 10);
   rt.nextChatAt = 0;
@@ -1360,7 +1474,7 @@ export interface HiveView {
 }
 
 export function hiveView(g: Game, nowMs = g.wallClock()): HiveView | null {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h?.hive) return null;
   settleHive(h, nowMs);
   const secs = hiveSecs(sownBeds(h));
@@ -1370,7 +1484,7 @@ export function hiveView(g: Game, nowMs = g.wallClock()): HiveView | null {
 
 /** Why the hive can't be set up now ('' when it can). */
 export function hiveBlock(g: Game): string {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return 'Claim the croft first.';
   if (h.hive) return 'The hive is set up.';
   if (g.level('cultivation') < HIVE_LEVEL) return `Needs Cultivation ${HIVE_LEVEL}.`;
@@ -1382,7 +1496,7 @@ export function hiveBlock(g: Game): string {
 
 /** Set up the hive beside the garden (gold and materials spent: sinks); the dawnpetals lure a swarm in. */
 export function setupHive(g: Game, nowMs = g.wallClock()): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
   const why = hiveBlock(g);
@@ -1408,7 +1522,7 @@ export function setupHive(g: Game, nowMs = g.wallClock()): boolean {
 
 /** Take the combs into the bags (Cultivation xp each; some come with beeswax). Returns combs taken. */
 export function takeHoney(g: Game, nowMs = g.wallClock()): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h?.hive) return 0;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
   settleHive(h, nowMs);
@@ -1429,6 +1543,7 @@ export function takeHoney(g: Game, nowMs = g.wallClock()): number {
   g.addXp('cultivation', n * HIVE_XP);
   const c = croftOf(g);
   if (c) g.float(c.bx + HIVE_SPOT.x + 0.5, c.by + HIVE_SPOT.y - 0.4, `+${n} honeycomb${wax ? ` +${wax} wax` : ''}`, MAT.honeycomb.color);
+  g.act('harvest', 'honeycomb', n);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');
@@ -1478,7 +1593,7 @@ export interface CoopView {
 }
 
 export function coopView(g: Game, nowMs = g.wallClock()): CoopView | null {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h?.coop) return null;
   settleCoop(h, nowMs);
   const run = !!h.up?.includes('henrun');
@@ -1490,7 +1605,7 @@ export function coopView(g: Game, nowMs = g.wallClock()): CoopView | null {
 
 /** Why the coop can't be built now ('' when it can). */
 export function coopBlock(g: Game): string {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return 'Claim the croft first.';
   if (h.coop) return 'The coop is built.';
   if (g.level('cultivation') < COOP_LEVEL) return `Needs Cultivation ${COOP_LEVEL}.`;
@@ -1502,7 +1617,7 @@ export function coopBlock(g: Game): string {
 
 /** Build the coop in the yard's corner (gold and materials spent: sinks); the hearthroot tempts a few hens in. */
 export function buildCoop(g: Game, nowMs = g.wallClock()): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
   const why = coopBlock(g);
@@ -1528,7 +1643,7 @@ export function buildCoop(g: Game, nowMs = g.wallClock()): boolean {
 
 /** Collect the eggs into the bags (Cultivation xp each). Returns eggs collected. */
 export function collectEggs(g: Game, nowMs = g.wallClock()): number {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h?.coop) return 0;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
   settleCoop(h, nowMs);
@@ -1551,6 +1666,7 @@ export function collectEggs(g: Game, nowMs = g.wallClock()): number {
   if (n > 0) g.addXp('cultivation', n * COOP_XP);
   const c = croftOf(g);
   if (c) g.float(c.bx + COOP_SPOT.x + 0.5, c.by + COOP_SPOT.y - 0.4, `${n ? `+${n} egg${n === 1 ? '' : 's'}` : ''}${n && nf ? ' ' : ''}${nf ? `+${nf} feather${nf === 1 ? '' : 's'}` : ''}`, MAT.croft_egg.color);
+  if (n > 0) g.act('harvest', 'croft_egg', n);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');
@@ -1565,7 +1681,7 @@ export const hasUpgrade = (h: HomesteadSave | undefined, id: UpgradeId): boolean
 
 /** Why an upgrade can't be built now ('' when it can). */
 export function upgradeBlock(g: Game, id: UpgradeId): string {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const u = UPGRADE[id];
   if (!h) return 'Claim the croft first.';
   if (!u) return 'Unknown.';
@@ -1580,7 +1696,7 @@ export function upgradeBlock(g: Game, id: UpgradeId): string {
 
 /** Build an upgrade in place (gold and materials spent: sinks). The coop settles at the old pace first. */
 export function buildUpgrade(g: Game, id: UpgradeId, nowMs = g.wallClock()): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const u = UPGRADE[id];
   if (!h || !u) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
@@ -1636,7 +1752,7 @@ const offLimits = (rx: number, ry: number): boolean => OFF_LIMITS.has(rx * 100 +
 
 /** Why a decoration can't be set up on a spot now ('' when it can). */
 export function decorBlock(g: Game, id: string, pad: number): string {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const d = DECOR[id];
   if (!h) return 'Claim the croft first.';
   if (!d || pad < 0 || pad >= DECOR_PADS.length) return 'Unknown.';
@@ -1652,7 +1768,7 @@ export function decorBlock(g: Game, id: string, pad: number): string {
  * kindling (nothing comes back).
  */
 export function placeDecor(g: Game, id: string, pad: number): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const d = DECOR[id];
   if (!h || !d) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
@@ -1681,7 +1797,7 @@ export function placeDecor(g: Game, id: string, pad: number): boolean {
 
 /** Swap what stands on two spots (free: carried across the yard). */
 export function moveDecor(g: Game, from: number, to: number): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h?.decor || from === to || from < 0 || to < 0 || from >= DECOR_PADS.length || to >= DECOR_PADS.length || !h.decor[from]) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
   while (h.decor.length < DECOR_PADS.length) h.decor.push(null);
@@ -1696,7 +1812,7 @@ export function moveDecor(g: Game, from: number, to: number): boolean {
  * agents every ADMIRE_GAP realm seconds (cheap).
  */
 function admireTick(g: Game, c: CroftSite) {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h?.decor) return;
   const rt = homeRuntime(g);
   if (g.now < rt.admireAt) return;
@@ -1725,7 +1841,7 @@ function admireTick(g: Game, c: CroftSite) {
 
 /** Offline: passers-by keep stopping to admire the decorations (counted only; told once on return). */
 function admireCoarse(g: Game, step: number) {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h?.decor || !placedDecor(h).length) return;
   const rt = homeRuntime(g);
   rt.admireCoarse += step;

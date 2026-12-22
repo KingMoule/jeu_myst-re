@@ -1,11 +1,18 @@
 import { escapeHtml } from '../core/util';
 import { RARITY_COLORS } from '../data/items';
+import { PERSONALITIES } from '../data/names';
+import { CLOSED_PROFILE } from '../data/realmclosed';
+import { levelForXp } from '../data/skills';
 import type { Game } from '../game/game';
-import { agentProfile } from '../game/profile';
+import { agentProfile, wealthBracket } from '../game/profile';
+import { totalLevel, type AgentState } from '../game/state';
 import type { UI } from './ui';
 import { guildTagHtml } from './guildui';
 import { renderProfileParty } from './partyui';
 import { plural } from './text';
+
+/** What an adventurer is at, in a word (the Realm list's "Doing", and a sighted adventurer's card). */
+export const TASK_LABEL: Record<string, string> = { idle: 'In town', gather: 'Gathering', fight: 'Hunting', craft: 'Crafting', trade: 'Trading', rift: 'At the Rift', return: 'Travelling' };
 
 /** Adventurer profile panel: opened by clicking an adventurer in the world, the Realm list or chat. */
 export class ProfilePanel {
@@ -45,9 +52,10 @@ export class ProfilePanel {
     this.el.classList.add('open');
     this.el.innerHTML = `<h2 class="title"><span data-pname></span><button class="x" data-close>✕</button></h2>
       <div class="row pty-card" data-pparty></div>
-      <div data-pbody></div>
-      <div class="row pf-whisper"><input data-win maxlength="120" placeholder="Whisper ${escapeHtml(a.name)}…" /><button data-wsend>Whisper</button></div>`;
+      <div data-pbody></div>${this.g.sim.mirrored ? '' : `\n      <div class="row pf-whisper"><input data-win maxlength="120" placeholder="Whisper ${escapeHtml(a.name)}…" /><button data-wsend>Whisper</button></div>`}`;
     (this.el.querySelector('[data-close]') as HTMLElement).onclick = () => this.close();
+    // (R2-live: the adventurers of a realm's page are not talked to)
+    if (this.g.sim.mirrored) return this.render();
     const input = this.el.querySelector<HTMLInputElement>('[data-win]')!;
     const send = () => {
       const t = input.value.trim();
@@ -111,6 +119,17 @@ export class ProfilePanel {
     return out;
   }
 
+  /** R2-live §8: an adventurer on a realm's page. Only what the realm's list tells; nothing is made up for the rest. */
+  private renderSighted(a: AgentState) {
+    const guild = this.g.sim.guilds.guildOf(a.id);
+    const role = PERSONALITIES.find((p) => p.id === a.personality)?.label ?? a.personality;
+    (this.el.querySelector('[data-pname]') as HTMLElement).textContent = a.name;
+    (this.el.querySelector('[data-pbody]') as HTMLElement).innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name, a.id)}${role}${guild ? ` <span class="dim">of ${escapeHtml(guild.name)}</span>` : ''}</span><span class="spacer"></span><span>Combat <b>${levelForXp(a.xp.combat)}</b> · Total <b>${totalLevel(a.xp)}</b></span></div>
+      <div class="row pf-head"><span class="dim">Doing:</span> <span>${a.online ? (TASK_LABEL[a.task.kind] ?? '') : 'Offline'}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${wealthBracket(a.gold)}</span></div>
+      <div class="dim fs-xs">${plural(a.kills, 'kill')}</div>
+      <p class="dim">${CLOSED_PROFILE}</p>`;
+  }
+
   render() {
     const a = this.agentId ? this.g.sim.byId(this.agentId) : undefined;
     if (!a) {
@@ -120,9 +139,10 @@ export class ProfilePanel {
       this.el.querySelector<HTMLElement>('[data-pparty]')?.style.setProperty('display', 'none');
       return;
     }
-    const p = agentProfile(this.g, a);
     const party = this.el.querySelector<HTMLElement>('[data-pparty]');
     if (party) renderProfileParty(this.g, party, a.id);
+    if (this.g.sim.mirrored) return this.renderSighted(a);
+    const p = agentProfile(this.g, a);
     (this.el.querySelector('[data-pname]') as HTMLElement).textContent = p.name;
     const gear = p.gear
       .map((s) => {

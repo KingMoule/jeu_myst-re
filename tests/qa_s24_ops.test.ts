@@ -12,6 +12,7 @@ import { applySocial, socialOf } from '../src/game/socialview';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { PartyApi } from '../src/ui/partyapi';
+import { oneActs } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-qa-s24-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -25,7 +26,7 @@ describe('QA S2.4: the new ops on the realm host', () => {
 
   beforeAll(async () => {
     const storage = await openStorage({ dataDir: join(root, 'data'), saveVersionsKeep: 2 });
-    host = await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) });
+    host = oneActs(await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) }));
     host.game.wallClock = () => 1_800_000_000_000;
     await host.join('qa1', 'Qatester');
   }, 120_000);
@@ -83,13 +84,13 @@ describe('QA S2.4: the new ops on the realm host', () => {
     const answers = [0, 1, 2, 3].map(() => host.op('qa1', 'partyAccept', []));
     expect(answers.filter((r) => r.err === null).length).toBe(1);
     for (const r of answers.slice(1)) expect(r).toMatchObject({ err: 'refused', msg: 'That group has moved on.' });
-    expect(P.playerParty?.members).toContain('player');
+    expect(P.playerParty?.members).toContain('p:1');
 
     // the social mirror: small, the partymates' health, nothing of another player
-    const m = host.mirrorState() as { social: { party: { members: { ref: string }[] } }; guilds: unknown };
+    const m = host.mirrorState('qa1') as { social: { party: { members: { ref: string }[] } }; guilds: unknown };
     const sz = JSON.stringify(m.social).length;
     expect(sz).toBeLessThan(2000);
-    expect(m.social.party.members.map((x) => x.ref).sort()).toEqual([...p.members].sort());
+    expect(m.social.party.members.map((x) => x.ref).sort()).toEqual(p.members.map((r) => (r === 'p:1' ? 'player' : r)).sort());
 
     // a client game takes it, then a malformed one does not crash the party api
     const cg = new Game(newGame('Client', 7), 7);
@@ -102,12 +103,13 @@ describe('QA S2.4: the new ops on the realm host', () => {
     }
     expect(socialOf(cg)).toBeTruthy();
 
-    // a quick reconnect (join while the leave is saving) keeps the seat as it was; a real leave frees it
+    // a quick reconnect (join while the leave is saving) is the same character; the leave ended their part in the party
+    // (S3.6a: a leave is whole at once; S3.6b's grace keeps the seat through a dropped line)
     const leaving = host.leave('qa1');
     await host.join('qa1');
     await leaving;
     expect(host.player).toBe('qa1');
-    expect(P.playerParty?.members).toContain('player');
+    expect(P.playerParty).toBeNull();
     await host.leave('qa1');
     expect(host.player).toBeNull();
     expect(P.playerParty).toBeNull();
@@ -115,7 +117,7 @@ describe('QA S2.4: the new ops on the realm host', () => {
     expect(host.op('qa1', 'partyLeave', [])).toEqual({ err: 'not_in' });
     // the next player in the seat inherits nothing
     await host.join('qa2', 'Second');
-    const s2 = (host.mirrorState() as { social: { party: unknown; invite: unknown } }).social;
+    const s2 = (host.mirrorState('qa2') as { social: { party: unknown; invite: unknown } }).social;
     expect(s2.party).toBeNull();
     expect(s2.invite).toBeNull();
     for (let i = 0; i < 40; i++) host.tick();
@@ -145,7 +147,7 @@ describe('QA S2.4: the new ops on the realm host', () => {
     const hz = 20;
     for (let s = 0; s < 60; s++) {
       for (let t = 0; t < hz; t++) host.tick();
-      const m = host.mirrorState();
+      const m = host.mirrorState('qa3');
       const j = JSON.stringify(m.social);
       if (j !== last) (bytes += j.length), sends++, (last = j);
       const gj = JSON.stringify(m.guilds);

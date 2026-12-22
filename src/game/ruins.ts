@@ -168,7 +168,7 @@ export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'fa
     const h = Math.ceil(untilNextDay(g.now) / 3600);
     const by = save.by?.[k];
     // (a click that answered a riddle is not told it came for nothing)
-    if (!answered) g.toast(by ? `Already picked over today by ${by}. Come back in ${h}h.` : `You have already searched these ruins today. Come back in ${h}h.`, '#cccccc');
+    if (!answered) g.toast(by ? `Already picked over today by ${by}. New finds in ${h}h.` : `You have already searched these ruins today. New finds in ${h}h.`, '#cccccc');
     return 'done';
   }
   const res = rollRuin(g.s.seed, ruinSeedOf(site, i), day, site.z, save.dry);

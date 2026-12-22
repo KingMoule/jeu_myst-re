@@ -4,7 +4,9 @@
 // chunk, step))`) or on no stream at all, after the steps before it, 2+ tiles inside the chunk's border (the border
 // rule: the ring is steps 1-4 alone), on ground step 5 reached from a border portal or a road:
 //  7. hub stations: the stamp's house blocks become the hub's stations (forge, hearth, factor...), each with its door;
-//     the yard keeps the props (board, watchfire, well, ferry, field...). Placeholder buildings, no new tiles;
+//     the boards, runestones, field and any house without a block stand in the yard; the other blocks are the
+//     townsfolk's houses; lamps, banners and trees along the streets;
+//     the yard keeps the props (watchfire, well, ferry...). No new tiles;
 //  8. authored sites: band signposts by the forks and crossings of the route graph, the beacon sites of the Beacon Line
 //     (a brazier), the threshold and crossing works at their crossings; ids are their authored ids;
 //  9. landmarks per land (map2 §2.11): a stone ring, 2-4 ruin fields, 3-6 cairns at anchors the realm picks once for
@@ -41,7 +43,7 @@ import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { HURLER_HAUNTS, MONSTERS, NESTS, REALM2_MONSTERS, ZONES, type MonsterDef, type NestDef } from '../../data/monsters';
 import { REALM2_BEACONS, REALM2_CROSSINGS, REALM2_GUARDS, REALM2_LAIRS, REALM2_PLACES, REALM2_POCKETS, REALM2_REGIONS, REALM2_WORKS, type RealmPlaceDef, type RegionId } from '../../data/realm2';
 import { HIDDEN, hiddenSpot } from '../../data/places';
-import { T, type Camp, type Spawner } from '../world';
+import { T, type Camp, type Decor, type Spawner } from '../world';
 import { geoMix } from './geo';
 import type { BaseTile, RealmChunk } from './chunk';
 import type { RealmCore, RealmPlan } from './plan';
@@ -71,6 +73,8 @@ export const REALM2_CRAGS: Partial<Record<RegionId, { node: string; rate: number
 };
 /** A regional elite comes back this many seconds after its death (map2 §2.12 "respawns ~30 min"), not the spawner pace. */
 export const REGIONAL_RESPAWN = 1800;
+/** An attacking kind's haunt keeps this many tiles off every road (clearVerges). */
+export const VERGE = 4;
 /** Share of a land's ordinary spawners, where its signature monster's band fits, that are the signature kind. */
 export const SIGNATURE_SHARE = 0.3;
 /** ...and in a district that opens below its band (where the start roads leave their start districts): a sighting, not a herd. */
@@ -87,7 +91,7 @@ export const CALM_HERBS = 5;
 export const EARLY_HERB = 0.1;
 
 export type SiteKind =
-  | 'station' | 'prop' | 'donation' | 'signpost' | 'beacon' | 'threshold' | 'work' | 'ring' | 'ruin' | 'cairn'
+  | 'station' | 'prop' | 'donation' | 'house' | 'decor' | 'signpost' | 'beacon' | 'threshold' | 'work' | 'ring' | 'ruin' | 'cairn'
   // R1.9: a unique place (ref: its PLACES id), the Hollow Stair's entrance, a pocket's or world boss's lair (ref: the
   // pocket or the boss), Stillwater Hollow's calm heart, a crossing's guard camp (ref: the crossing)
   | 'place' | 'stair' | 'lair' | 'calm' | 'guard'
@@ -143,6 +147,8 @@ export interface ContentCtx {
   area: Uint8Array;
   /** Steps 1-4 of one tile (for the stations' check of the hub stamps). */
   tileAt: (x: number, y: number) => BaseTile;
+  /** Does a road cross the tile (a hub's yard hides its paving)? */
+  onRoad: (x: number, y: number) => boolean;
 }
 
 // ---------------------------------------------------------------------------------------------------------- helpers
@@ -195,13 +201,15 @@ interface Anchor {
 
 interface StationPlan {
   id: string;
-  kind: 'station' | 'prop' | 'donation';
+  kind: 'station' | 'prop' | 'donation' | 'house' | 'decor';
   hub: string;
   ref: string;
   x: number;
   y: number;
   region: number;
   rect?: [number, number, number, number];
+  /** The tiles it blocks (a building in the yard; a block's own tiles are wall already). */
+  pieces?: [number, number][];
 }
 
 /** R1.9's anchors (steps 17-20). */
@@ -260,12 +268,12 @@ function bucket<A extends { x: number; y: number }>(list: A[][], a: A): void {
 }
 
 /** Step 7's layout: every hub's stations by chunk, made once from the stamps' tiles. */
-function stationsOf(plan: RealmPlan, cc: ContentCore, tileAt: (x: number, y: number) => BaseTile): StationPlan[][] {
+function stationsOf(plan: RealmPlan, cc: ContentCore, ctx: Pick<ContentCtx, 'tileAt' | 'onRoad'>): StationPlan[][] {
   if (cc.stations) return cc.stations;
   const out: StationPlan[][] = [];
   for (let k = 0; k < 32 * 32; k++) out.push([]);
   plan.core.hubs.forEach((_, hi) => {
-    for (const s of hubStations(plan, hi, tileAt)) bucket(out, s);
+    for (const s of hubStations(plan, hi, ctx)) bucket(out, s);
   });
   cc.stations = out;
   return out;
@@ -285,7 +293,7 @@ export function realm2Anchors(plan: RealmPlan): { id: string; kind: SiteKind | '
 }
 
 /** Props that stand in a hub's yard rather than in a house. */
-const PROPS = new Set(['board', 'watchfire', 'well', 'ferry', 'jetty', 'field', 'croft']);
+const PROPS = new Set(['watchfire', 'well', 'ferry', 'jetty', 'croft']);
 
 /** A hub stamp's geometry, as chunk.ts step 3 lays it (house cells of `cell` tiles round a yard of radius innerR). */
 function stampGeometry(kind: string): { wallR: number; innerR: number; cell: number } {
@@ -301,11 +309,62 @@ const walkTile = (b: BaseTile) => {
 /** Solid decor codes (chunk.ts DECOR_KINDS: tree, pine, rock, deadtree, snowpine). */
 const SOLID_DECOR = [false, true, true, false, true, false, true, true, false, false];
 
-/** Station layout of one hub: its house blocks (checked tile by tile) take its stations, the yard its props. */
-function hubStations(plan: RealmPlan, hi: number, tileAt: (x: number, y: number) => BaseTile): StationPlan[] {
+/** Services that stand in the open yard, their footprint [w, h] and whether it blocks the way (a field is walked on). */
+const YARD_STATIONS: Record<string, readonly [number, number, boolean]> = {
+  board: [2, 1, true],
+  ledger: [2, 1, true],
+  runestone: [4, 2, true],
+  field: [6, 2, false],
+};
+
+/**
+ * The capital's plan (offsets of a building's top-left corner from its middle): the block a service takes (the Trading
+ * Post in the north-west, the Forge in the north-east... as the goals tell it), and the spots of what stands in the
+ * open. A block that is not there on a seed, or a spot a road crosses, gives way to the nearest one that does.
+ */
+const CAPITAL_BLOCKS: Record<string, readonly [number, number]> = {
+  market: [-15, -7],
+  forge: [9, -7],
+  workbench: [9, 9],
+  alembic: [9, -15],
+  bank: [-15, -15],
+  guild_hall: [-15, -23],
+  lodge: [-23, -15],
+  tannery: [9, -23],
+  mason_yard: [17, -7],
+};
+const CAPITAL_YARD: Record<string, readonly [number, number, number, number]> = {
+  board: [5, -6, 2, 1],
+  ledger: [-7, -6, 2, 1],
+  vendor: [5, 4, 4, 3],
+  hearth: [-8, 13, 5, 3],
+  runestone: [4, -13, 4, 2],
+  field: [-9, -13, 6, 2],
+};
+/** The capital's street furniture: lamps along the two streets, banners at the square's corners, trees by its houses. */
+const CAPITAL_DECOR: readonly (readonly [Decor['kind'], number, number])[] = [
+  ['lamp', -4, -4], ['lamp', 4, -4], ['lamp', 4, 3], ['lamp', -4, 9], ['lamp', 4, 10],
+  ['lamp', -4, -10], ['lamp', 3, -16], ['lamp', -4, -20], ['lamp', 4, 19], ['lamp', -4, 20],
+  ['lamp', -12, -2], ['lamp', 12, -3], ['lamp', 14, 5], ['lamp', -22, -4], ['lamp', 24, -3], ['lamp', -14, 5],
+  ['banner', -5, -5], ['banner', 8, -5], ['banner', -4, -26], ['banner', 4, -26], ['banner', -4, 26], ['banner', 4, 26],
+  ['tree', -9, -8], ['tree', 7, -9], ['tree', 7, 10], ['tree', -9, 18], ['tree', -21, -6], ['tree', 16, 14],
+  ['bush', -8, -4], ['bush', 9, 4], ['flower', 9, 6], ['flower', -5, -8], ['bush', 16, -8], ['flower', 7, -8],
+];
+/** Where the small hubs look first for a house, their board, their watchfire. */
+const SMALL_HOUSES: readonly (readonly [number, number])[] = [[-6, -6], [3, 4], [3, -6], [-6, 4]];
+const SMALL_LAMPS: readonly (readonly [number, number])[] = [[-3, -3], [3, -3], [3, 3], [-3, 3]];
+
+/**
+ * Step 7's layout of one hub. Its house blocks (checked tile by tile) take its services; a service left without a block
+ * gets a small house in the yard, and the boards, the runestones and the field stand there in the open: on paved
+ * ground off the streets and roads, a clear tile all round (so nothing closes a way), whole inside one chunk's ring.
+ * The blocks no service took are the townsfolk's houses. Lamps, banners and trees come last.
+ */
+function hubStations(plan: RealmPlan, hi: number, ctx: Pick<ContentCtx, 'tileAt' | 'onRoad'>): StationPlan[] {
+  const { tileAt, onRoad } = ctx;
   const h = plan.core.hubs[hi];
   const g = stampGeometry(h.kind);
-  const hseed = geoMix(plan.seed, 7700 + hi);
+  const capital = h.kind === 'capital';
   const cells: { cx: number; cy: number; mr: number }[] = [];
   const c0 = Math.floor((1024 - g.wallR) / g.cell);
   const c1 = Math.floor((1024 + g.wallR) / g.cell);
@@ -314,11 +373,16 @@ function hubStations(plan: RealmPlan, hi: number, tileAt: (x: number, y: number)
       const mx = cx * g.cell + g.cell / 2 - 1024;
       const my = cy * g.cell + g.cell / 2 - 1024;
       const mr = Math.sqrt(mx * mx + my * my);
-      if (mr <= g.innerR || mr >= g.wallR - 3 || geoMix(hseed, cx * 4099 + cy) / 4294967296 >= 0.62) continue;
+      if (mr <= g.innerR || mr >= g.wallR - 3) continue;
       cells.push({ cx, cy, mr });
     }
   cells.sort((a, b) => a.mr - b.mr || a.cy - b.cy || a.cx - b.cx);
   const houses: { rect: [number, number, number, number]; door: [number, number] }[] = [];
+  /** Tiles taken: buildings, their doorsteps, what stands in the yard. */
+  const taken = new Set<number>();
+  const take = (x: number, y: number, w: number, hh: number) => {
+    for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) taken.add((y + j) * 2048 + x + i);
+  };
   for (const cl of cells) {
     const bx = h.x + cl.cx * g.cell + 1 - 1024;
     const by = h.y + cl.cy * g.cell + 1 - 1024;
@@ -330,7 +394,37 @@ function hubStations(plan: RealmPlan, hi: number, tileAt: (x: number, y: number)
     const dy = by + hh;
     if (!ok || !walkTile(tileAt(dx, dy)) || !walkTile(tileAt(dx, dy + 1))) continue;
     houses.push({ rect: [bx, by, w, hh], door: [dx, dy] });
+    take(bx, by, w, hh + 2);
   }
+  const street = capital ? 3 : 1;
+  /** Is the w x hh footprint at (bx, by) free: paved, off the streets and roads, clear all round, inside one chunk's ring? */
+  const open = (bx: number, by: number, w: number, hh: number) => {
+    if (bx >> 6 !== (bx + w - 1) >> 6 || by >> 6 !== (by + hh) >> 6) return false;
+    if ((bx & 63) < RING + 1 || ((bx + w - 1) & 63) > CH - RING - 2 || (by & 63) < RING + 1 || ((by + hh) & 63) > CH - RING - 2) return false;
+    for (let y = by - 1; y <= by + hh + 1; y++)
+      for (let x = bx - 1; x <= bx + w; x++) {
+        if (taken.has(y * 2048 + x) || tileAt(x, y).tile !== T.FLOOR) return false;
+        if (x < bx || x >= bx + w || y < by || y >= by + hh) continue;
+        if (Math.abs(x - h.x) <= street || Math.abs(y - h.y) <= street || onRoad(x, y)) return false;
+      }
+    return true;
+  };
+  /** The free footprint nearest the wanted offset (by rings, row by row), taken. */
+  const yardSpot = (ox: number, oy: number, w: number, hh: number, R: number): [number, number] | null => {
+    for (let r = 0; r <= R; r++)
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !open(h.x + ox + dx, h.y + oy + dy, w, hh)) continue;
+          take(h.x + ox + dx, h.y + oy + dy, w, hh + 1);
+          return [h.x + ox + dx, h.y + oy + dy];
+        }
+    return null;
+  };
+  const tilesOf = (bx: number, by: number, w: number, hh: number) => {
+    const out: [number, number][] = [];
+    for (let y = by; y < by + hh; y++) for (let x = bx; x < bx + w; x++) out.push([x, y]);
+    return out;
+  };
   const yard: [number, number][] = [];
   for (const [ox, oy] of [
     [0, -3],
@@ -350,20 +444,66 @@ function hubStations(plan: RealmPlan, hi: number, tileAt: (x: number, y: number)
   }
   const out: StationPlan[] = [];
   const services = [...h.stations, ...(h.donation ? ['donation'] : [])];
-  let hn = 0;
+  const region = h.region;
+  const idOf = (s: string) => (s === 'donation' ? h.donation! : `${h.id}_${s}`);
+  const inHouse = (s: string) => !PROPS.has(s) && !YARD_STATIONS[s] && s !== 'donation';
+  // the services' blocks: the capital's by its plan, then any service left by the nearest block to the middle
+  const blockOf = new Map<string, (typeof houses)[number]>();
+  const freeHouses = houses.slice();
+  if (capital)
+    for (const s of services) {
+      const at = CAPITAL_BLOCKS[s];
+      const k = at ? freeHouses.findIndex((q) => q.rect[0] === h.x + at[0] && q.rect[1] === h.y + at[1]) : -1;
+      if (k >= 0) blockOf.set(s, freeHouses.splice(k, 1)[0]);
+    }
   let yn = 0;
+  let hn = 0;
   for (const s of services) {
-    const prop = PROPS.has(s);
-    const kind: StationPlan['kind'] = s === 'donation' ? 'donation' : prop ? 'prop' : 'station';
-    const id = s === 'donation' ? h.donation! : `${h.id}_${s}`;
-    if (!prop && s !== 'donation' && hn < houses.length) {
-      const hs = houses[hn++];
-      out.push({ id, kind, hub: h.id, ref: s, x: hs.door[0], y: hs.door[1], region: h.region, rect: hs.rect });
-    } else if (yn < yard.length) {
+    const id = idOf(s);
+    const inYard = YARD_STATIONS[s];
+    const plot = capital ? CAPITAL_YARD[s] : undefined;
+    // a yard house where the plan wants one, else a block, else a yard house wherever there is room
+    if (inHouse(s) && !plot && !blockOf.has(s) && freeHouses.length) blockOf.set(s, freeHouses.shift()!);
+    const b = blockOf.get(s);
+    if (b) {
+      out.push({ id, kind: 'station', hub: h.id, ref: s, x: b.door[0], y: b.door[1], region, rect: b.rect });
+      continue;
+    }
+    if (inYard || inHouse(s)) {
+      const w = plot?.[2] ?? inYard?.[0] ?? 3;
+      const hh = plot?.[3] ?? inYard?.[1] ?? 2;
+      const want = plot ?? (inYard ? [3, -4] : SMALL_HOUSES[hn++ % SMALL_HOUSES.length]);
+      const at = yardSpot(want[0], want[1], w, hh, capital ? 12 : 9);
+      if (at) {
+        // (a field is tended from its first column, as on the solo map)
+        const door: [number, number] = [at[0] + (s === 'field' ? 1 : w >> 1), at[1] + hh];
+        const solid = inYard?.[2] ?? true;
+        out.push({ id, kind: 'station', hub: h.id, ref: s, x: door[0], y: door[1], region, rect: [at[0], at[1], w, hh], ...(solid ? { pieces: tilesOf(at[0], at[1], w, hh) } : {}) });
+        continue;
+      }
+    }
+    if (s === 'watchfire') {
+      const at = yardSpot(-3, 3, 1, 1, 9);
+      if (at) {
+        out.push({ id, kind: 'prop', hub: h.id, ref: s, x: at[0], y: at[1], region, pieces: [at] });
+        continue;
+      }
+    }
+    if (yn < yard.length) {
       const [x, y] = yard[yn++];
-      out.push({ id, kind: kind === 'station' ? 'prop' : kind, hub: h.id, ref: s, x, y, region: h.region });
+      out.push({ id, kind: s === 'donation' ? 'donation' : 'prop', hub: h.id, ref: s, x, y, region });
     }
   }
+  freeHouses.forEach((q, n) => out.push({ id: `${h.id}_house_${n}`, kind: 'house', hub: h.id, ref: 'house', x: q.door[0], y: q.door[1], region, rect: q.rect }));
+  // what lights and greens the streets: walked through like the solo town's, but for the trees
+  const decor = capital ? CAPITAL_DECOR : SMALL_LAMPS.map(([x, y]) => ['lamp', x, y] as const);
+  decor.forEach(([kind, ox, oy], n) => {
+    const x = h.x + ox;
+    const y = h.y + oy;
+    if (kind === 'tree') {
+      if (open(x, y, 1, 1)) (take(x, y, 1, 1), out.push({ id: `${h.id}_decor_${n}`, kind: 'decor', hub: h.id, ref: kind, x, y, region, pieces: [[x, y]] }));
+    } else if (!taken.has(y * 2048 + x) && tileAt(x, y).tile === T.FLOOR && !onRoad(x, y)) (take(x, y, 1, 1), out.push({ id: `${h.id}_decor_${n}`, kind: 'decor', hub: h.id, ref: kind, x, y, region }));
+  });
   return out;
 }
 
@@ -859,8 +999,10 @@ export function placeContent(ctx: ContentCtx): void {
   const id = c.id;
 
   // 7. hub stations (no stream): their doors and yard spots, as the core laid them out
-  for (const s of stationsOf(plan, cc, ctx.tileAt)[id]) {
-    c.sites.push({ id: s.id, kind: s.kind, x: s.x, y: s.y, region: s.region, ref: s.ref, hub: s.hub, ...(s.rect ? { rect: s.rect } : {}) });
+  for (const s of stationsOf(plan, cc, ctx)[id]) {
+    c.sites.push({ id: s.id, kind: s.kind, x: s.x, y: s.y, region: s.region, ref: s.ref, hub: s.hub, ...(s.rect ? { rect: s.rect } : {}), ...(s.pieces && !s.rect ? { pieces: s.pieces } : {}) });
+    // (a building's tiles follow from its rect: its record does not list them)
+    for (const [px, py] of s.pieces ?? []) solid[(py - y0) * CH + px - x0] = 1;
     used.push({ x: s.x, y: s.y });
   }
 
@@ -1231,6 +1373,27 @@ export function placeContent(ctx: ContentCtx): void {
     });
     if (spot) c.sites.push({ id: def.id, kind: 'hidden', x: spot[0], y: spot[1], region: host.region, ref: def.host });
   }
+}
+
+/**
+ * The verges: no haunt of a kind that attacks on sight (nor a nest of one) within VERGE tiles of a road, in the chunk or
+ * out of it. Whoever keeps to the road meets the odd hunter who strayed, not each one on the way; a step off it is as
+ * wild as ever. Run once everything stands (the haunts left out still kept the other pieces off their ground), so
+ * nothing else of the map moves. Herds (aggro 0) and the regional elites stay.
+ */
+export function clearVerges(ctx: Pick<ContentCtx, 'c' | 'roads' | 'onRoad'>): void {
+  const { c, roads, onRoad } = ctx;
+  const byRoad = (x: number, y: number) => {
+    for (let dy = -VERGE; dy <= VERGE; dy++)
+      for (let dx = -VERGE; dx <= VERGE; dx++) {
+        const i = x + dx - c.cx * CH;
+        const j = y + dy - c.cy * CH;
+        if (i >= 0 && j >= 0 && i < CH && j < CH ? roads[j * CH + i] : onRoad(x + dx, y + dy)) return true;
+      }
+    return false;
+  };
+  c.spawners = c.spawners.filter((s) => s.kind === 'elite' || s.def.aggro === 0 || !byRoad(s.x, s.y));
+  c.spawners.forEach((s, n) => (s.idx = c.id * 256 + n));
 }
 
 /** FNV-1a over a chunk's content (spawners, warrens, camps, sites): goldens and determinism. */

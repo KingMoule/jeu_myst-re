@@ -20,6 +20,8 @@ export interface WorkDef {
 }
 
 export const COURSE_NAMES = ['footing', 'wall', 'crown'] as const;
+/** What every player in the game is told as course `c` of a work is finished. */
+export const COURSE_SAID = (def: WorkDef, c: number) => `The ${def.name}'s ${COURSE_NAMES[c]} is finished: ${def.effect.replace('{v}', String(def.values[c]))}.`;
 
 /** Blocks per course before the tier factor (1, 0.8, 0.6, 0.5 for tiers 1-4). */
 const BASE_COURSES = [40, 80, 140];

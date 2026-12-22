@@ -1453,9 +1453,10 @@ export function sponsorUnsold(g: Game, ref: Ref, mat: string, qty: number) {
   if (!(qty > 0) || !MAT[mat]) return;
   const pa = actorOf(g, ref);
   if (pa) {
-    const mats = g.withActor(pa, () => mailboxOf(g).mats);
-    mats[mat] = (mats[mat] ?? 0) + qty;
-    return;
+    return g.withActor(pa, () => {
+      const { mats } = mailboxOf(g);
+      mats[mat] = (mats[mat] ?? 0) + qty;
+    });
   }
   g.giveMat(ref, mat, qty);
   tellFor(g, ref, CARAVAN_SAID.unsold(OUTPOST_SHORT, `${qty} ${MAT[mat].name}`));

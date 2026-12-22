@@ -5,7 +5,8 @@
 Add the first ACK to SPRINT. Keep all art details, filenames, screenshots and logs private.
 
 ## Intake
-- P8 landed at 5bcb8b7 in #393. This phase follows it at the owner's request and includes #394.
+- P8 landed at 5bcb8b7 in #393. This phase integrates main through #404. Keep the pinned clock
+  fix in tests/chatbuy.test.ts from main. The first run on #395 straddled the 0.85 day phase.
   Verify the handoff ID and deployment on origin/main. Run `node scripts/studio.mjs` and use STUDIO.md.
 - Read ART_DIRECTION.md before changing town art. Keep the seven native cuts, shared shop painter,
   low-contrast solo inlay, light ramp and motion preference. Technical artist owns rendering. QA owns
@@ -23,7 +24,8 @@ Add the first ACK to SPRINT. Keep all art details, filenames, screenshots and lo
   (3 ms limit). Gameplay and benchmark files unchanged. Keep the threshold and the timing history.
   Further run measured 3.84 ms. On a clean detached e01077f without this patch it also missed at
   3.49 ms. The other 18 checks passed. These are separate runs, not an estimate of a patch delta.
-  Check the final PR report. Repeat under low load before opening any engine work.
+  A further attempt measured 3.27 ms. Owner accepted the GitHub gate for this one pre-existing
+  optional issue. Keep measuring under low load before opening any engine work.
 
 ## Open
 - Physical small screens, a listening pass, unprompted discovery and interrupted restore over two

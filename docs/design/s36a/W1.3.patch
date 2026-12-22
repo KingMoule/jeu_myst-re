@@ -1,0 +1,148 @@
+diff --git a/src/game/bonds.ts b/src/game/bonds.ts
+index 1681481..054e71c 100644
+--- a/src/game/bonds.ts
++++ b/src/game/bonds.ts
+@@ -5,7 +5,7 @@ import { RECIPES } from '../data/recipes';
+ import { levelForXp } from '../data/skills';
+ import type { Game, Monster, Ref } from './game';
+ import { itemPower, itemValue, makeItem, tierForIlvl } from './loot';
+-import { isPlayerRef, refOf } from './actor';
++import { KEEPER_REF, isPlayerRef, refOf } from './actor';
+ import type { Sim } from './sim';
+ import type { AgentGoal, AgentState } from './state';
+ 
+@@ -82,7 +82,7 @@ const bookable = (ref: string) => ref.length > 0 && !(ref.charCodeAt(0) >= 48 &&
+ 
+ /** Shift an adventurer's opinion of someone, keeping the memory bounded (weakest bonds are forgotten first). */
+ export function adjustBond(a: AgentState, ref: Ref, d: number) {
+-  if (ref === a.id || !Number.isFinite(d) || d === 0) return;
++  if (ref === a.id || ref === KEEPER_REF || !Number.isFinite(d) || d === 0) return; // (S3.6: nobody has an opinion of the keeper)
+   const b = (a.bonds ??= {});
+   const e = bondBooks.get(b);
+   if (e && bookable(ref)) {
+diff --git a/src/game/camps.ts b/src/game/camps.ts
+index ddea0c0..d1acf57 100644
+--- a/src/game/camps.ts
++++ b/src/game/camps.ts
+@@ -220,7 +220,9 @@ export function campTick(g: Game, dt: number) {
+     if (rt.live.has(c.i)) continue;
+     if (g.now < campBackAt(g.s, c.i)) continue;
+     spawnCamp(g, c);
+-    if (!g.delve && dist(g.p.x, g.p.y, c.x, c.y) < 30) g.toast(`The ${campKind(c).name} is held again.`, CAMP_COLOR);
++    g.eachPlayer(() => {
++      if (!g.delve && dist(g.p.x, g.p.y, c.x, c.y) < 30) g.toast(`The ${campKind(c).name} is held again.`, CAMP_COLOR);
++    });
+   }
+   rt.retask -= dt;
+   if (rt.retask > 0) return;
+diff --git a/src/game/realm/wire.ts b/src/game/realm/wire.ts
+index 08bdf22..46c4a35 100644
+--- a/src/game/realm/wire.ts
++++ b/src/game/realm/wire.ts
+@@ -24,7 +24,8 @@
+ // the game's own events (toast, sfx, levelup, inv...) and the station opened. `w`: the realm's site state by key (plan
+ // state, camps held, ruins, places, works); `n`: nodes' charges [x, y, charges, ...] as they change.
+ // DOM-free (src/game).
+-import type { Floater, Fx, Game, Monster, Projectile } from '../game';
++import type { Floater, Fx, Game, Monster, Projectile, Ref } from '../game';
++import { canTake } from '../shares';
+ import { MONSTER, type MonsterDef } from '../../data/monsters';
+ 
+ export const PROTO = 1;
+@@ -174,7 +175,8 @@ export interface LookWire {
+   w?: string;
+ }
+ 
+-const flagsOf = (m: Monster) => (m.target === 'player' ? F_TARGET_ME : m.target ? F_TARGET_OTHER : 0) | (m.boss ? F_BOSS : 0);
++/** `me`: the ref of the player whose view it is (S3.6). */
++const flagsOf = (m: Monster, me: Ref) => (m.target === me ? F_TARGET_ME : m.target ? F_TARGET_OTHER : 0) | (m.boss ? F_BOSS : 0);
+ 
+ interface MonSent {
+   x: number;
+@@ -453,7 +455,7 @@ export class ViewEncoder {
+       const x = Math.round(m.x * Q);
+       const y = Math.round(m.y * Q);
+       const hp = Math.round(m.hp);
+-      const flags = flagsOf(m);
++      const flags = flagsOf(m, this.g.actor.ref);
+       const ex = monsterExtra(m);
+       const extra = ex ? tight(ex) : '';
+       if (!known) {
+@@ -499,6 +501,7 @@ export class ViewEncoder {
+     const live = new Set<number>();
+     for (const l of this.g.loot) {
+       if (!l.entry && l.gold <= 0) continue;
++      if (!canTake(l, this.g.actor.ref)) continue; // (S3.6: another player's own loot is never sent)
+       const known = this.lootSent.get(l.id);
+       if (known === undefined && !this.near(l.x, l.y, this.radius)) continue;
+       live.add(l.id);
+diff --git a/src/game/seasons.ts b/src/game/seasons.ts
+index c3aaaac..2411483 100644
+--- a/src/game/seasons.ts
++++ b/src/game/seasons.ts
+@@ -6,7 +6,7 @@ import { addMat, canAddMat, countMat, removeMat } from './inventory';
+ import { ensureChronicle, type ChronicleIssue } from './chronicle';
+ import { adjustBond } from './bonds';
+ import type { Game, Monster, Ref } from './game';
+-import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
++import { KEEPER_REF, SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
+ import type { AgentState, GameState } from './state';
+ 
+ /**
+@@ -411,6 +411,7 @@ export function festivalGoods(def: SeasonDef): string[] {
+ export const offerValue = (mat: string) => Math.max(1, Math.round(MAT[mat].baseValue));
+ 
+ function addOffer(f: FestivalSave, who: string, pts: number) {
++  if (who === KEEPER_REF) return; // (S3.6: the keeper gives nothing)
+   f.pts += pts;
+   f.by[who] = (f.by[who] ?? 0) + pts;
+ }
+diff --git a/tests/s36-game.test.ts b/tests/s36-game.test.ts
+index b66bb4f..0b1f74f 100644
+--- a/tests/s36-game.test.ts
++++ b/tests/s36-game.test.ts
+@@ -1,9 +1,13 @@
+ // S3.6a (docs/design/server-s3.md "Build plan S3.6"): what the realm host needs of the Game: a keeper who also acts
+ // between the ticks, a realm with nobody in it, and a keeper nobody knows.
+ import { describe, expect, it } from 'vitest';
+-import { everyBelow } from '../src/game/actor';
++import { KEEPER_REF, everyBelow } from '../src/game/actor';
++import { adjustBond } from '../src/game/bonds';
+ import { Game } from '../src/game/game';
+ import { newGame } from '../src/game/save';
++import { playerOffer } from '../src/game/seasons';
++import { ViewEncoder } from '../src/game/realm/wire';
++import { openFest } from './s35-kit';
+ 
+ const SEED = 36;
+ const hosted = () => {
+@@ -23,6 +27,27 @@ describe('S3.6a: the keeper at rest', () => {
+     for (let i = 0; i < 100; i++) g.update(1 / 20);
+     expect(g.roster.length).toBe(0);
+   });
+-  it.todo('the keeper leaves no trace: no opinion of them, no offering in their name');
+-  it.todo("a view holds its player's own loot and free loot, never another player's");
++
++  it('the keeper leaves no trace: no opinion of them, no offering in their name', () => {
++    const g = hosted();
++    const w = g.s.agents[0] ?? g.sim.addAgent(5);
++    const before = JSON.stringify(w.bonds);
++    adjustBond(w, KEEPER_REF, 40);
++    expect(JSON.stringify(w.bonds)).toBe(before);
++    openFest(g);
++    playerOffer(g);
++    expect(g.s.season!.fest!.by).toEqual({});
++  });
++
++  it("a view holds its player's own loot and free loot, never another player's", () => {
++    const g = hosted();
++    const a = g.addActor('a', 'p:1', newGame('Ann', SEED).player);
++    const b = g.addActor('b', 'p:2', newGame('Bob', SEED).player);
++    const { x, y } = a.ch;
++    for (const [who, gold] of [[a, 11], [b, 22]] as const) g.withActor(who, () => g.dropLoot(x, y, null, gold));
++    g.dropLoot(x, y, null, 33);
++    delete g.loot[g.loot.length - 1].owner; // (free loot)
++    const seen = (who: typeof a) => g.withActor(who, () => (new ViewEncoder(g, () => ({})).snap().loot as number[][]).map((l) => l[4]));
++    expect([seen(a), seen(b)]).toEqual([[11, 33], [22, 33]]);
++  });
+ });

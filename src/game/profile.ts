@@ -238,8 +238,20 @@ export function whisperGossip(g: Game, a: AgentState, r: RNG): string {
   return fill(r.pick(WHISPER_GOSSIP), g, a);
 }
 
+/**
+ * On a realm: is this a click on a station's house or its door tile? It is the station's then, whoever stands there
+ * (benches are busy places): an adventurer beside the door, or one who steps off it, is clicked as ever.
+ */
+function onDoor(g: Game, wx: number, wy: number): boolean {
+  const tx = Math.floor(wx);
+  const ty = Math.floor(wy);
+  for (const s of g.world.stations) if (tx >= s.bx && tx < s.bx + s.w && ty >= s.by && (ty < s.by + s.h || (tx === s.x && ty === s.y))) return s.id !== 'homestead' || !g.world.walkable(tx, ty);
+  return false;
+}
+
 /** The online adventurer under a world-space click, unless a monster is the more obvious target. */
 export function pickAgent(g: Game, wx: number, wy: number): AgentState | null {
+  if (g.chunked && onDoor(g, wx, wy)) return null;
   for (const m of g.monsters) if (!m.dead && Math.hypot(m.x - wx, m.y - 0.3 * m.size - wy) / m.size < 0.6) return null;
   let best: AgentState | null = null;
   let bd = 0.55;

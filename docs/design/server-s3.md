@@ -120,6 +120,10 @@ overworld. Until S3.12 the server keeps the Stair's mouth closed.
    invites and exchanges never reach you). Player lines have **their own budget** and never use the adventurers' area
    budget; adventurers within 24 tiles of a `say` hear it, and one adventurer reply per player line is exempt from
    the area cap.
+   **First slice, built (L2)**: a line to everyone in the realm and `/w Name text` (`chat { x, w? }`, `RealmHost.talk`, `realm/talk.ts`), cleaned and
+   signed by the server, shown as plain text (`ui/playerline.ts`: no place names, items or clicks), 1 per 2 s with 4 at once, one "Slow down"; in
+   memory only (the last 40 lines), in no log. `/mute` and `/unmute` are the page's own list. The Game never hears a line. Left for S3.9: `say`,
+   `region` and `party`, the scope chip and tabs, block, the name that opens a card, adventurers who hear and answer.
 5. **Adventurers in view** (after R2.9): T0 adventurers within 48 tiles of each player, from `sim.areaEntities`.
 6. **Players against players: no harm, ever** (map2 §1; the owner leans co-op). No open-world fighting, no friendly
    fire, no loot from players. Competition goes through the game's own challenges (ties.ts): a **hunting contest** and a
@@ -1851,3 +1855,1032 @@ Roadmap lines for the scribe (S3.4's entries; nothing else):
   ("Build plan S3.4c" §7).`
 - `[ ] S3.7 also: the wagon per viewer: own share as a number, 'sponsor' only for its sponsor ("Build plan S3.4c" §7).`
 - `[ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).`
+
+## Build plan S3.5: `PlayerWorld` part 2 (gameplay, 2026-12-21)
+**Decision: split in two.** **S3.5a (this plan, first)**: the works, rival contests, friends' loans, the festivals with their keepsakes and
+flourishes, and the First Course goal. **S3.5b (its own PLAN, its own night)**: the homestead, whole: `homestead.ts` alone is 1,737 lines
+with a runtime of its own, and the croft's guests, the lore shelf, four goals, an intro, the wall's trophies ('tusk') and two views read it.
+S3.5a goes first: it closes Q10b's open end, it is one file per system, and nothing waits for the homestead (the server's map has no croft yet:
+every `home*` op answers `range`). S3.5b's rules are closed in outline in §7. S3.5a is ~260 changed `src` lines (kernel 127 of code).
+Stacked on S3.4c (de66350): patterns P1-P4 ("Build plan S3.3" §2) and R1-R6 ("Build plan S3.1b" §5) apply.
+
+**§0 Ruling: `dropOrphanNeeds`.** Nothing to build, in S3.5 or in S3.7. The game side was fixed and tested by S3.4b (quests.ts:683 leaves
+a Need alone unless it is the acting player's: `(n.to ?? SOLO_REF) !== refOf(g)`; tests/s34b-needs.test.ts). What is left is not a
+view: on the S2 host every character still plays under the one ref `player` (server/realm.ts `swapPlayer`), so to the game they are one
+person. It ends when each character gets its `p:<n>`: S3.6 (roadmap line in §9).
+
+**§1 Invariants, pinned before the first edit** (5caa4e1; all equal on the kernel, and on the prototype with every wave 1 text applied):
+- `tests/s35-save.test.ts`, a scripted solo session on the v1 fixture: courses finished by the player and by adventurers, the plaque topped, a
+  gift, a finished work's stone; contests declined, lapsed, won, lost, drawn, called off; loans declined, lapsed, repaid in parts, late, let
+  go, the lender gone; five festivals (short, met by the player, met by adventurers, closed while away), the generosity cap, every flourish
+  rule; a reload. `LEDGER`, `SCRIPT` always; `LIVE` with `S35_LIVE=1`. `S35_LOG=<file>` writes the lines: diff two of them.
+- simhash full `01db52c185ff4f9231f4851a8f3d45ffde274237`, `--core` `98775d57314816ffea689d683b4eb420e626b75a`.
+- No `SAVE_VERSION` bump: every new field is optional and never made in a solo game: a third element on a plaque row, `FestivalSave.warmBy` and
+  `.names`, `AwayMail.keepsakes`.
+- With a keeper and two players: zero stray reads from works, ties, favors, seasons and mail over 1,200 ticks, a contest, a loan let go and a
+  whole festival; coin drift 6e-11 (measured on the prototype).
+
+**§2 The fields** (line numbers: de66350)
+| Today | Read and written | Side | Why |
+|---|---|---|---|
+| `works.laid`, `works.benef`, the courses' effects | works.ts `lay` l.128, `laidOn`, `workValue`, `roadMul` l.91, `footingRest`; sim.ts:2031, outpost.ts:126, renderer | realm | one road, one yard, for everyone |
+| `works.marks` (the plaque) | `lay` l.128, `agentLay` l.201, `plaque` l.229 | realm; a player other than the solo one has a row `[name, blocks, ref]` | the stone keeps a mark when its owner is away |
+| `works.mine` | l.135, l.168, l.220, l.238; goals.ts:91 | **player** (`myBlocks(g)`; `mine(g).works?.mine`) | Q10b: my quest, my stone |
+| `rivalry` | ties.ts l.32, l.278-399; profile.ts:184 | **player**, whole key | their rival, their contest |
+| `favor`, and the due clock `Favors.last` | favors.ts l.60-259 | **player**, whole key; the clock per `Actor` (runtime) | their debt |
+| `season.idx`, `turns`, `fest` | seasons.ts `turn`, `festivalStep`, `playerOffer` l.388, `agentOffer` | realm; `fest.by` was by ref already | one calendar, one kiln |
+| `fest.warm` | `playerGenerous` l.443 | per player: `warm` is the solo player's, `warmBy[ref]` another's | one giver's cap must not use up another's |
+| `season.keepsakes`, `season.flair` | `closeFestival` l.596, l.498-525; ui/seasons.ts, renderer.ts:3819 | **player** (`ownSeason(g)`; `mine(g).season`) | what they were handed, what they wear |
+A joiner's `works` and `season` hold only their own half: never `ensureWorks` or `ensureSeason` on a joiner's record.
+
+**§3 The shared rules (closed)**
+- **Works**: a finished course is told to every player in the game and changes every player's stats. "Hauled the most stone" names the player
+  whose mark beats every adventurer's, in the game or away. *Away*: nothing waits and nothing is told; the mark stands, the count travels in
+  their document, and their next block brings the row up to that count (also if the plaque's 24 rows had pushed it off).
+- **Contests**: one per player. An adventurer's own rest (4 h) already keeps one rival from challenging two people at once. With several
+  players the sim's die is the same; the adventurer then challenges the player it holds the coldest grudge against among those free to be
+  asked (a tie: who joined first). *Away*: the contest stays in their document and its clock runs. Back in time, it goes on. Back too late, it
+  is called off at the join: no gold moves, one line (`CONTEST_OFF`). A lapsed offer goes without a word. As solo's absence, never a loss.
+- **Loans**: one per player; the offer goes to the first player in join order, among the adventurer's close friends, who is short of gold. *Away*: the due clock
+  stands still (it counts time in the game only, as solo). The lender gone meanwhile: the debt is forgotten and told at the first upkeep back.
+- **Festivals**: every player who gave `FEST_MIN` to a festival that met its goal is thanked with `FEST_TONICS` tonics and a keepsake (per head,
+  solo's faucet). *Away*: tonics and keepsake wait in `market.away[ref]` with one line (`FEST_SAID.thankedAway`). The realm's closing line is said
+  once; it says "You receive" only while one player is alone in the game, else each giver hears it on a line of their own. The Chronicle tells the
+  thanks of the three most generous players. Turn, opening and goal are toasted to every player.
+- **Whispers**: `Sim.queueLine(..., 'whisper', ref)` speaks to that player only, and to nobody if they left before it is said.
+
+**§4 The kernel** (this branch; 127 lines of code in `src`): actor.ts (types), state.ts (`AwayMail.keepsakes`), mail.ts (`keepsakeFor`, `collectAway`),
+game.ts (`giveKeepsake`, the join hook), sim.ts (`queueLine`'s `to`), ties.ts (`onJoin`, `over`), works.ts (`Mark`, `mark`, `rank`, `myBlocks`,
+`ensureOwnWorks`, `plaque` and `myShare` by viewer), seasons.ts (`ownSeason`, `ensureOwnSeason`, `FEST_TONICS`), texts (`FEST_SAID`,
+`CONTEST_OFF`, `LOAN_GONE`), `tests/s35-kit.ts`, four test files with one worked example each. **seasons.ts must not import mail.ts**: it closes an
+import circle through contracts.ts and gatherings.ts and the game does not load (seen); that is why `giveKeepsake` is a `Game` method.
+Cost: `ties.update` and the loan offers run every 5 s, off the scale path only: one pass over the players, and one opinion lookup per adventurer
+online and player (160 x 16 = 2,560 every 5 s). `challenged` runs on 0.2 % of those. Nothing per tick: `everyBelow` stops at the first
+player above ground.
+
+**§5 Wave 1: the systems** (three tickets, file-disjoint, together)
+Nobody edits: `actor.ts`, `state.ts`, `mail.ts`, `game.ts`, `sim.ts`, `profile.ts`, `src/data/*`, `server/*`, the kits (`tests/s33b-kit.ts`, `s34-kit.ts`,
+`s34c-kit.ts`, `s35-kit.ts`), `tests/s35-save.test.ts`. A pin that moves is a defect of the edit: report it, never re-pin.
+How to read the edits, in all three: in any order; in a block, lines with `-` go, lines with `+` come, the others only show the place
+(the file's own indentation is as printed two characters after the mark). Every quoted text occurs exactly once in the file as it is now; an
+edit without a block is a part of a line, leading spaces included. Nothing else in the files changes; no statement or rng draw is reordered.
+```
+Swarm ticket S3.5a-W1.1 · builder
+Worktree: C:\dev\wt-s35-playerworld2 (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.5" §3 "Works", §5
+Files (only these): src/game/works.ts, src/ui/works.ts, src/game/goals.ts
+Do: the 10 edits.
+  **src/game/works.ts**
+ 1. `import { SOLO_REF, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';` ->
+      `import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';`
+ 2. `  if (!v || g.delve) return 1;` -> `  if (!v || everyBelow(g)) return 1;`
+ 3.
+   -     for (const c of finished) g.system(`The ${def.name}'s ${COURSE_NAMES[c]} is finished: ${def.effect.replace('{v}', String(def.values[c]))}.`, '#e8d8a8');
+   -     if (after === 3) g.system(`The ${def.name} stands finished, for good.`, '#ffd27a');
+   -     g.recalc();
+   +     // (S3.5a: a course works for everyone, so every player is told and has their stats made again)
+   +     g.eachPlayer(() => {
+   +       for (const c of finished) g.system(`The ${def.name}'s ${COURSE_NAMES[c]} is finished: ${def.effect.replace('{v}', String(def.values[c]))}.`, '#e8d8a8');
+   +       if (after === 3) g.system(`The ${def.name} stands finished, for good.`, '#ffd27a');
+   +       g.recalc();
+   +     });
+ 4.
+   + /** S3.5a: the name of the player, in the game or away, whose mark beats every adventurer's on a work's plaque, if any. */
+   + export function toppedBy(g: Game, id: string): string | undefined {
+   +   const rows = g.s.works?.marks[id] ?? [];
+   +   const best = rows.find((r) => !r[2])?.[1] ?? 0;
+   +   const solo = actorOf(g, SOLO_REF);
+   +   const n = solo ? g.s.works?.mine[id] ?? 0 : 0;
+   +   const away = rows.find((r) => r[2]);
+   +   if (away && away[1] > n) return away[1] > best ? away[0] : undefined;
+   +   return solo && n > best ? charOf(g, solo).name : undefined;
+   + }
+   +
+     /** Fractional share of blocks owed to the works, per adventurer (runtime only: a reload loses a fraction of a block). */
+ 5.
+   -       // the player tops the plaque: someone notices
+   -       const mine = g.s.works?.mine[def.id] ?? 0;
+   -       const top = g.s.works?.marks[def.id]?.[0]?.[1] ?? 0;
+   -       if (mine > top) say(vars(pick(WORKS_CHAT.topped)).split('{player}').join(g.p.name));
+   +       // a player tops the plaque: someone notices
+   +       const top = toppedBy(g, def.id);
+   +       if (top) say(vars(pick(WORKS_CHAT.topped)).split('{player}').join(top));
+  **src/ui/works.ts**
+ 6.
+   + import { mine, refOf } from '../game/actor';
+     import type { Game } from '../game/game';
+ 7. `myShare(g.s, w.id);` -> `myShare(g.s, w.id, mine(g));`
+ 8.
+   -     const marks = plaque(g.s, w.id, g.p.name)
+   +     const marks = plaque(g.s, w.id, g.p.name, 3, mine(g), refOf(g))
+  **src/game/goals.ts**
+ 9.
+   + import { mine } from './actor';
+     import type { Game } from './game';
+ 10. `check: (g) => (g.s.works?.mine.wk_brindle_way ?? 0) >= 10 }` ->
+      `check: (g) => (mine(g).works?.mine.wk_brindle_way ?? 0) >= 10 }`
+Run: S35_LIVE=1 HM_TEST_WORKERS=1 npx vitest run tests/s35-save.test.ts tests/s35-works.test.ts tests/s35-keeper.test.ts tests/works.test.ts
+  tests/qa_q10b.test.ts
+Done when: they pass; grep "g\.s\.works?\.mine" src/game/works.ts shows one line, in toppedBy; tsc names none of the three files.
+
+Swarm ticket S3.5a-W1.2 · builder
+Worktree: C:\dev\wt-s35-playerworld2 (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.5" §3 "Contests", "Loans", §5
+Files (only these): src/game/ties.ts, src/game/favors.ts
+Do: the 31 edits.
+  **src/game/ties.ts**
+ 1. `import { mine, refOf } from './actor';` -> `import { mine, refOf, type Actor, type PlayerWorld } from './actor';`
+ 2. `DuelRecord, GameState, PlayerChallenge` -> `DuelRecord, PlayerChallenge`
+ 3.
+   - export function ensureRivalry(s: GameState): RivalrySave {
+   -   const r = (s.rivalry ??= { next: 0 });
+   + /** The contests of the player whose world this is (solo: the GameState). */
+   + export function ensureRivalry(w: Pick<PlayerWorld, 'rivalry'>): RivalrySave {
+   +   const r = (w.rivalry ??= { next: 0 });
+ 4. `    this.sim.queueLine(from.name, t, this.r.range(delay[0], delay[1]), kind);` ->
+      `    this.sim.queueLine(from.name, t, this.r.range(delay[0], delay[1]), kind, kind === 'whisper' ? refOf(this.g) : undefined);`
+ 5.
+   -     if (this.r.chance(0.002)) this.offerPlayer(a);
+   +     if (this.r.chance(0.002)) {
+   +       const pa = this.challenged(a);
+   +       if (pa) this.g.withActor(pa, () => this.offerPlayer(a));
+   +     }
+ 6.
+   -     const rv = ensureRivalry(this.g.s);
+   -     if (rv.cur?.from === a.id) rv.cur = undefined;
+   -     this.favors.onLeave(a.id);
+   +     this.g.eachPlayer(() => {
+   +       const rv = ensureRivalry(mine(this.g));
+   +       if (rv.cur?.from === a.id) rv.cur = undefined;
+   +       this.favors.onLeave(a.id);
+   +     });
+ 7.
+       // ------------------------------------------------------------ the player
+   +   /** S3.5a: whom this adventurer would challenge: of the players who can be asked, the one it holds the coldest grudge against. */
+   +   private challenged(a: AgentState): Actor | undefined {
+   +     const { roster, now } = this.g;
+   +     if (roster.length < 2) return roster[0];
+   +     let best: Actor | undefined;
+   +     let cold = GRUDGE;
+   +     for (const pa of roster) {
+   +       const rv = pa.mine.rivalry;
+   +       if (rv?.cur || (rv?.next ?? 0) > now || pa.rt.delve) continue;
+   +       const v = affinity(a, pa.ref);
+   +       if (v < cold || (!best && v === cold)) ((best = pa), (cold = v));
+   +     }
+   +     return best;
+   +   }
+   +
+   +   /** The acting player's offer or contest. */
+       get challenge(): PlayerChallenge | undefined {
+   -     return ensureRivalry(this.g.s).cur;
+   +     return ensureRivalry(mine(this.g)).cur;
+       }
+ 8. `  /** A rival of the player offers a short` -> `  /** A rival of the acting player offers a short`
+ 9.
+   -     const rv = ensureRivalry(g.s);
+   +     const rv = ensureRivalry(mine(g));
+         const now = g.now;
+ 10.
+   -     ensureRivalry(this.g.s).cur = undefined;
+   +     ensureRivalry(mine(this.g)).cur = undefined;
+ 11.
+   -   /** Live upkeep (every few seconds): offers expire, contests end. */
+   +   /** Live upkeep (every few seconds), of each player in the game. */
+       update() {
+   -     this.favors.update();
+   +     this.g.eachPlayer(() => (this.favors.update(), this.updateMine()));
+   +   }
+   +
+   +   /** The acting player's offers expire, their contests end. */
+   +   private updateMine() {
+         const g = this.g;
+   -     const rv = ensureRivalry(g.s);
+   +     const rv = ensureRivalry(mine(g));
+ 12.
+       coarseStep() {
+   -     this.favors.coarseStep();
+   -     const rv = ensureRivalry(this.g.s);
+   -     const c = rv.cur;
+   -     if (!c) return;
+   -     if (!this.sim.byId(c.from) || this.g.now >= (c.start === undefined ? c.expires : c.until ?? 0)) rv.cur = undefined;
+   +     this.g.eachPlayer(() => {
+   +       this.favors.coarseStep();
+   +       const rv = ensureRivalry(mine(this.g));
+   +       if (rv.cur && this.over(rv.cur)) rv.cur = undefined;
+   +     });
+       }
+  **src/game/favors.ts**
+ 13. `import { FAVOR_LINES } from '../data/bonds';` -> `import { FAVOR_LINES, LOAN_GONE } from '../data/bonds';`
+ 14. `import { refOf } from './actor';` -> `import { mine, refOf, type Actor, type PlayerWorld } from './actor';`
+ 15. `import type { AgentState, GameState }` -> `import type { AgentState }`
+ 16.
+   - export function ensureFavor(s: GameState): FavorSave {
+   -   const f = (s.favor ??= { next: 0 });
+   + /** The loan of the player whose world this is (solo: the GameState). */
+   + export function ensureFavor(w: Pick<PlayerWorld, 'favor'>): FavorSave {
+   +   const f = (w.favor ??= { next: 0 });
+ 17.
+   -   /** World time of the last live update (offline jumps never count toward the due time). */
+   -   private last = -1;
+   +   /** World time of each player's last live update (offline jumps and time out of the game never count toward the due time). */
+   +   private last = new WeakMap<Actor, number>();
+ 18. `    return ensureFavor(this.g.s).cur;` -> `    return ensureFavor(mine(this.g)).cur;`
+ 19. `    this.sim.queueLine(a.name, t, this.r.range(0.5, 1.5), 'whisper');` ->
+      `    this.sim.queueLine(a.name, t, this.r.range(0.5, 1.5), 'whisper', refOf(this.g));`
+ 20.
+   -   /** A close friend notices the player is short and offers a loan (answered from their profile). */
+   +   /** S3.5a: the sim's hook (a realm phase): the first player in join order, among this adventurer's close friends, who gets an offer. */
+       maybeOffer(a: AgentState, force = false): boolean {
+         const g = this.g;
+   -     const f = ensureFavor(g.s);
+   +     for (const pa of g.roster) {
+   +       if (g.roster.length > 1 && affinity(a, pa.ref) < FAVOR_MIN) continue;
+   +       if (g.withActor(pa, () => this.offer(a, force))) return true;
+   +     }
+   +     return false;
+   +   }
+   +
+   +   /** A close friend notices the acting player is short and offers a loan (answered from their profile). */
+   +   offer(a: AgentState, force = false): boolean {
+   +     const g = this.g;
+   +     const f = ensureFavor(mine(g));
+ 21.
+   -       ensureFavor(g.s).cur = undefined;
+   +       ensureFavor(mine(g)).cur = undefined;
+ 22.
+   -     this.last = g.now;
+   +     this.last.set(g.actor, g.now);
+         this.sim.recordDeed(a, `Lent ${gold}g to ${g.p.name}.`);
+ 23.
+   -     ensureFavor(this.g.s).cur = undefined;
+   +     ensureFavor(mine(this.g)).cur = undefined;
+ 24.
+         const g = this.g;
+   -     const f = ensureFavor(g.s);
+   +     const f = ensureFavor(mine(g));
+         const c = f.cur;
+         const a = c && this.sim.byId(c.from);
+         if (!c || !a || !c.accepted) return 0;
+ 25. `  /** Live upkeep: offers lapse; the due clock runs only while the player is here. */` ->
+      `  /** Live upkeep of the acting player's loan (ties.ts, for each player): offers lapse; the due clock runs only while they are here. */`
+ 26.
+   -     const f = ensureFavor(g.s);
+   -     const dt = this.last < 0 ? 0 : Math.max(0, Math.min(30, g.now - this.last));
+   -     this.last = g.now;
+   +     const f = ensureFavor(mine(g));
+   +     const last = this.last.get(g.actor);
+   +     const dt = last === undefined ? 0 : Math.max(0, Math.min(30, g.now - last));
+   +     this.last.set(g.actor, g.now);
+ 27. `  /** Offline: nothing counts against the player; unanswered offers simply lapse. */` ->
+      `  /** Offline: nothing counts against the acting player; unanswered offers simply lapse. */`
+ 28.
+   -     this.last = -1;
+   -     const f = ensureFavor(g.s);
+   +     this.last.delete(g.actor);
+   +     const f = ensureFavor(mine(g));
+ 29. `  /** The lender left the realm: the debt goes with them. */` ->
+      `  /** The acting player's lender left the realm: the debt goes with them. */`
+ 30.
+   -     const f = ensureFavor(this.g.s);
+   +     const f = ensureFavor(mine(this.g));
+ 31.
+   -     if (c.accepted) this.g.system(`${c.name} has left the realm; the ${c.gold}g you owed is forgotten.`, COLOR);
+   +     if (c.accepted) this.g.system(LOAN_GONE(c.name, c.gold), COLOR);
+Run: S35_LIVE=1 HM_TEST_WORKERS=1 npx vitest run tests/s35-save.test.ts tests/s35-ties.test.ts tests/bonds.test.ts tests/bonds2.test.ts
+  tests/bonds3.test.ts tests/bonds4.test.ts
+Done when: they pass; grep "ensureRivalry(g\.s\|ensureRivalry(this\.g\.s\|ensureFavor(g\.s\|ensureFavor(this\.g\.s" finds nothing; tsc names neither file.
+
+Swarm ticket S3.5a-W1.3 · builder
+Worktree: C:\dev\wt-s35-playerworld2 (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.5" §3 "Festivals", §5
+Files (only these): src/game/seasons.ts, src/ui/seasons.ts, src/render/renderer.ts
+Do: the 27 edits. (`mine` in ui/seasons.ts `festivalHtml` is a local number: leave it.)
+  **src/game/seasons.ts**
+ 1. `import { FEST_LINES, SEASONS,` -> `import { FEST_LINES, FEST_SAID, SEASONS,`
+ 2. `import type { Game, Monster } from './game';` -> `import type { Game, Monster, Ref } from './game';`
+ 3. `import { isMe, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';` ->
+      `import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';`
+ 4. `  if (g.delve || m.def.shape !== def.family` -> `  if (everyBelow(g) || m.def.shape !== def.family`
+ 5.
+   -   g.say('', `${def.name}: ${seasonMods(def).join(' · ')}. Lasts ${Math.round(SEASON_LEN / 86400)} days — Realm (R).`, 'system', def.color);
+   -   g.toast(`${def.icon} ${def.name} begins`, def.color);
+   +   g.eachPlayer(() => {
+   +     g.say('', `${def.name}: ${seasonMods(def).join(' · ')}. Lasts ${Math.round(SEASON_LEN / 86400)} days — Realm (R).`, 'system', def.color);
+   +     g.toast(`${def.icon} ${def.name} begins`, def.color);
+   +   });
+ 6.
+   -   addOffer(f, refOf(g), pts);
+   +   const ref = refOf(g);
+   +   addOffer(f, ref, pts);
+   +   if (ref !== SOLO_REF) (f.names ??= {})[ref] = g.p.name;
+ 7. `/** The player gave a lot: a few adventurers` ->
+      `/** The acting player gave a lot (each player FEST_WARM_MAX times a festival): a few adventurers`
+ 8.
+   -   if (pts < FEST_GENEROUS || (f.warm ?? 0) >= FEST_WARM_MAX) return;
+   -   f.warm = (f.warm ?? 0) + 1;
+   +   const ref = refOf(g);
+   +   const warm = (ref === SOLO_REF ? f.warm : f.warmBy?.[ref]) ?? 0;
+   +   if (pts < FEST_GENEROUS || warm >= FEST_WARM_MAX) return;
+   +   if (ref === SOLO_REF) f.warm = warm + 1;
+   +   else (f.warmBy ??= {})[ref] = warm + 1;
+ 9.
+   + /** S3.5a: who a giver is, by name: a player (in the game or not) or an adventurer. */
+   + function giverName(g: Game, f: FestivalSave, id: Ref): string {
+   +   const pa = actorOf(g, id);
+   +   return pa ? charOf(g, pa).name : g.sim.byId(id)?.name ?? f.names?.[id] ?? 'an absent wayfarer';
+   + }
+   +
+     /** A successful festival toasts its most generous hand; every fellow giver remembers it. */
+ 10.
+   -   const name = isMe(g, topId) ? g.p.name : g.sim.byId(topId)!.name;
+   +   const name = giverName(g, f, topId);
+ 11.
+   -   const sv = ensureSeason(g.s);
+       const def = currentSeason(g).def;
+   -   const fl = (sv.flair ??= { owned: [] });
+   +   const fl = (ownSeason(g).flair ??= { owned: [] });
+ 12. `  if (keepsakesFree(g.s) <= 0) return` -> `  if (keepsakesFree(mine(g)) <= 0) return`
+ 13.
+   -   const fl = ensureSeason(g.s).flair;
+   +   const fl = ownSeason(g).flair;
+ 14.
+   -   g.toast(`${def.icon} ${def.fest.name}: offering complete`, def.color);
+   +   g.eachPlayer(() => g.toast(`${def.icon} ${def.fest.name}: offering complete`, def.color));
+ 15.
+   -   g.toast(`${def.icon} Festival: ${def.fest.name}`, def.color);
+   +   g.eachPlayer(() => g.toast(`${def.icon} Festival: ${def.fest.name}`, def.color));
+ 16.
+   - /** Who gets thanked: top adventurers (by points, at least FEST_MIN) and the player if they gave enough. */
+   + /** S3.5a: the players who are thanked, in the game or not: all who gave FEST_MIN or more, most generous first. */
+   + export function thankedPlayers(f: FestivalSave): { ref: Ref; pts: number }[] {
+   +   return Object.entries(f.by)
+   +     .filter(([id, p]) => isPlayerRef(id) && p >= FEST_MIN)
+   +     .sort((x, y) => y[1] - x[1])
+   +     .map(([ref, pts]) => ({ ref, pts }));
+   + }
+   +
+   + /** Who else gets thanked: top adventurers (by points, at least FEST_MIN). */
+ 17.
+   -   const mine = f.by[refOf(g)] ?? 0;
+   +   const thanked = f.ok ? thankedPlayers(f) : [];
+   +   const tonic = MAT[def.tonic].name;
+ 18. `the player gets two and a keepsake` -> `each player who gave enough gets FEST_TONICS and a keepsake`
+ 19.
+   -     if (mine >= FEST_MIN) {
+   -       const sv = ensureSeason(g.s);
+   -       sv.keepsakes = (sv.keepsakes ?? 0) + 1;
+   -       g.giveMat(refOf(g), def.tonic, 2);
+   -       stories.push(`Thanks — ${g.p.name} gave ${Math.round(mine)} and was handed a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s.`);
+   +     for (const t of thanked) {
+   +       g.giveKeepsake(t.ref, FEST_SAID.thankedAway(def.fest.name, def.fest.keepsake, tonic));
+   +       g.giveMat(t.ref, def.tonic, FEST_TONICS);
+         }
+   +     for (const t of thanked.slice(0, 3)) stories.push(`Thanks — ${giverName(g, f, t.ref)} gave ${Math.round(t.pts)} and was handed a ${def.fest.keepsake} and two ${tonic}s.`);
+ 20.
+   -   g.say('', `${def.icon} ${def.fest.name} ends: ${f.ok ? 'the offering was met' : 'the offering fell short'} (${Math.round(f.pts)}/${FEST_GOAL}).${f.ok && mine >= FEST_MIN ? ` You receive a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s — weave it into a flourish (Realm, R).` : ''}`, 'event', def.color);
+   +   // the realm's line is said once: it can only speak to "you" while one player is alone in the game
+   +   const said = FEST_SAID.thanked(def.fest.keepsake, tonic);
+   +   const here = thanked.filter((t) => actorOf(g, t.ref));
+   +   const alone = g.roster.length === 1 && here.length === 1;
+   +   g.say('', `${def.icon} ${def.fest.name} ends: ${f.ok ? 'the offering was met' : 'the offering fell short'} (${Math.round(f.pts)}/${FEST_GOAL}).${alone ? ` ${said}` : ''}`, 'event', def.color);
+   +   if (!alone) for (const t of here) g.withActor(actorOf(g, t.ref)!, () => g.system(said, def.color));
+  **src/ui/seasons.ts**
+ 21.
+   + import { mine } from '../game/actor';
+     import type { Game } from '../game/game';
+ 22. `currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue,` ->
+      `currentSeason, festivalAt, festivalGoods, festivalTop, offerValue, ownSeason,`
+ 23. `  const ks = ensureSeason(g.s).keepsakes ?? 0;` -> `  const ks = ownSeason(g).keepsakes ?? 0;`
+ 24.
+   -   const sv = ensureSeason(g.s);
+   +   const sv = ownSeason(g);
+       const owned = sv.flair?.owned ?? [];
+ 25. `  const free = keepsakesFree(g.s);` -> `  const free = keepsakesFree(mine(g));`
+  **src/render/renderer.ts**
+ 26.
+   + import { mine } from '../game/actor';
+     import type { Fx, Game, Monster } from '../game/game';
+ 27. `    const fl = wornFlourish(g.s);` -> `    const fl = wornFlourish(mine(g));`
+Run: S35_LIVE=1 HM_TEST_WORKERS=1 npx vitest run tests/s35-save.test.ts tests/s35-festival.test.ts tests/seasons.test.ts tests/seasons2.test.ts
+  tests/seasons3.test.ts tests/qa12.test.ts tests/domfree.test.ts
+Done when: they pass; grep "g\.delve\|isMe" src/game/seasons.ts finds nothing; seasons.ts does not import mail.ts; tsc names none of the three files.
+```
+
+**§6 Wave 2: the tests** (after wave 1 is judged; four tickets, one file each, together)
+Common to the four: turn each `it.todo` into a test of the same title that asserts everything the title says; the first test stays as it is, and
+is the shape to copy; never `src/`, never a kit. `a` is `g.actor` (ref `player`), `b` is `second(g)` (ref `p:Bryn`), a third is `second(g, 'Cade')`.
+Texts and numbers are imported (`CONTEST_OFF`, `LOAN_GONE`, `FEST_SAID`, `FEST_*`, `OFFER_TTL`, `CONTEST_LEN`, `FAVOR_*`, `workTotal`), never typed. `heard(g)` after the
+staging gives `{ ref, text }` of every line and toast. `leave` gives the document, `rejoin` a NEW actor: use the new one. A title that cannot be
+made true is a finding: leave the `it.todo`, say what happened. Done when: no `it.todo` left, the file passes twice in a row, tsc is clean.
+```
+Swarm ticket S3.5a-W2.1 · builder · Files: tests/s35-works.test.ts (8) · Plan §3 "Works"
+  Hints: lays(g, x, n) carries and lays; after it, g.p is a again. The goal: GOALS.find((q) => q.id === 'firstcourse')!.check, called inside as(g, x, ...)
+  (it reads the acting player). A course: g.s.works!.laid[WAY] = laidOn needed - 2 (courseProgress gives have and need), then lays(g, a, 2); stats made again:
+  x.rt.stats is another object. An adventurer's course: stock(w, 0, { blk_field: 20 }), inRealm(g, () => agentLay(g, w, 'blk_field', 10, (t) =>
+  said.push(t))); WORKS_CHAT.topped has two forms, both with the player's name. A namesake: w.name = 'Bryn' before agentLay. A finished work:
+  laid[WAY] = workTotal(WORK[WAY]); one lay takes at most MARK_MAX. A load: new Game(migrate(JSON.parse(saveJson(g.s))), SEED); staged rows ['X', 3, 'player'] and
+  ['Y', 2, 5] lose their third element and ['Z', 'q', 'p:Z'] goes. ensureOwnWorks({ works: { mine: {...} } } as any) works in place.
+Swarm ticket S3.5a-W2.2 · builder · Files: tests/s35-ties.test.ts (12) · Plan §3 "Contests", "Loans", "Whispers"
+  Hints: feels(g, i, gold, { player: -30, 'p:Bryn': -50 }) stages adventurer i (use 2, 3, 4); a grudge that challenges is GRUDGE (bonds.ts) or colder, a friend who
+  lends is FAVOR_MIN or warmer. An offer without dice: as(g, x, () => g.sim.ties.offerPlayer(w, true)), g.sim.ties.favors.offer(f, true). The sim's own choice: vi.spyOn(
+  g.sim.ties.r, 'chance').mockImplementation((p) => p === 0.002), inRealm(g, () => g.sim.ties.tick(w)), mockRestore(); w.duelAt = undefined before
+  the same adventurer challenges again; loans: inRealm(g, () => g.sim.ties.favors.maybeOffer(f, true)). Their purse: purse(g, x, 5) to be short of gold,
+  500 for a wager above 0. Time: upkeep(g, seconds). After a rejoin the first upkeep only starts the due clock: 10 seconds take 5 off `left`. Score:
+  charOf(g, x).stats.kills and w.kills. Leaving the realm: inRealm(g, () => (g.sim as unknown as { removeAgent(a: AgentState): void }).removeAgent(w)) (their gold leaves by the
+  ledger: compare drift(g)). Whispers: g.on('chat', (m) => m.kind
+  === 'whisper' && out.push(g.actor.ref)), then 30 x g.update(0.1).
+Swarm ticket S3.5a-W2.3 · builder · Files: tests/s35-festival.test.ts (10) · Plan §3 "Festivals"
+  Hints: openFest(g) (its return is the season), offers(g, x, pts) (a multiple of the good's value: read g.s.season!.fest!.by[ref] for the exact points),
+  closeFest(g) or closeFest(g, true). FEST_GOAL in one offering meets the goal. Tonics: countMat(charOf(g, x).inv, def.tonic). The closing line:
+  text.includes(`${def.fest.name} ends`). Keepsakes: keepsakesFree(x.mine) for a joiner, keepsakesFree(g.s) for a. The toast of the most generous is
+  queued: spy on g.sim.queueLine. The Chronicle: g.s.chronicle!.issues[0].stories, thanks start with 'Thanks'. The cap: offers of FEST_GENEROUS;
+  g.s.season!.fest!.warm and .warmBy. Flourishes: as(g, x, () => weaveFlourish(g)), wornFlourish(x.mine).
+Swarm ticket S3.5a-W2.4 · builder · Files: tests/s35-keeper.test.ts (5) · Plan §1
+  Hints: withKeeper() gives { g, a, b, k }; everything under watch(g, ...). Opinions: for each adventurer, adjustBond(w, i % 2 ? a.ref : b.ref, i % 4 < 2 ? -40 :
+  45); purse(g, x, 5). To be offered both without waiting: 40 x inRealm(g, () => g.sim.agents.forEach((w) => w.online && g.sim.ties.tick(w))), then as(g, x, ...)
+  acceptChallenge() and favors.accept(); if a player got none, offer it as in s35-ties.test.ts. Late, then let go: upkeep(g, FAVOR_DUE + FAVOR_FORGIVE + 10).
+  d0 = drift(g) after the last purse or stock. The 1,200 updates run once; timeout 120 s. k.mine stays {}.
+```
+The orchestrator commits each wave after judging it.
+
+**§7 S3.5b in outline: the homestead** (its PLAN starts here, with pins of its own: claim, every structure, garden, hive, coop, rack, stall sales
+and swaps, guests, admirers, the wall and the shelf, live and after an absence)
+- **The key `homestead` moves whole** into `PlayerWorldKey`. A plot each: the ground on the map is one place, and each player sees and works their own croft there.
+- Readers to move to `mine(g)`: homestead.ts, croftguests.ts, lore.ts:359-430 (the shelf), goals.ts:77, 81, 87, 89, 93, intros.ts:50, quests.ts:855,
+  audio/hearing.ts:261, render/homestead.ts:1016, renderer.ts:1539, ui/homestead.ts, ui/questbook.ts:151, ops.ts:195-236, save.ts:146 (solo only).
+- **'tusk'** (`trophyEarned`, homestead.ts:689): `s.places` becomes the owner's own (`mine(g).places`); the other trophies read the owner's character.
+  Functions that take `GameState` take the owner's world and character: `(w: PlayerWorld, p: PlayerState)`.
+- **Runtime** (`HomeRuntime`): the rng stream, visitors on the lane and the chat pace stay the realm's; `stallAt`, `admireAt`, `postAt`, the guest and the reports for the
+  return go per actor. An adventurer who walks out visits one player's croft, chosen before they leave: that one gets the gift, the line and the count.
+- **Away**: the rack, hive and coop run on the wall clock already, so they need nothing. A stall sells to adventurers only while its owner is in the game; at the join the absence is
+  counted once, coarsely, as solo's catch-up does, and told by the reports that exist. Gold from it is an adventurer's gold: never minted.
+- Not before the server's map has a croft: a second player's homestead cannot be met in play until then, so S3.5b may slip behind S3.6.
+
+**§8 Client, wire and server, for later. S3.6**: the player document carries `rivalry`, `favor`, `works: { mine }` and `season: { keepsakes, flair }`,
+repaired at the join with `ensureOwnWorks`, `ensureOwnSeason` and `sanitizeTies` / `sanitizeFavors({ time, agents, rivalry, favor })` (both read the
+realm's clock and adventurers); the realm document keeps the other halves and no `mine`. At the first boot the S2 realm's `works.mine`, keepsakes, contest and loan
+become the owner character's, with their row on the plaque; `fest.by.player` and `fest.warm` get their ref. Until then that host has one actor whose
+`mine` is `g.s`, and all this stays shared there. A deleted character's plaque rows stay (a name in stone), their `away` entry goes.
+**S3.7**: `siteState()` sends `works` and `mirrorState()` sends `season` (server/realm.ts:545-570) from `g.s`: per viewer, `works.mine` theirs, their
+own row left out of `marks` (else the client's `plaque` shows it twice) and the refs of the others dropped; `season` with their keepsakes and flair, `fest.by[ref]` -> `player`. The five
+buttons of ui/profile.ts call `ties` and `favors` directly: they need ops (accept, decline, lend, refuse, repay). **S3.11**: on the scale path
+`ties.tick` never runs, so nobody is challenged or lent gold there. **S3.9**: needs.ts:464, quests.ts:714 and `Sim.whisper`'s answers still whisper without a `to`.
+
+**§9 Checks after each wave** (test-runner, one vitest process at a time, `HM_TEST_WORKERS=1` while another worktree tests, never the full suite,
+never `--changed`, never port 8787):
+1. `npm run typecheck`
+2. `S35_LIVE=1 S34C_LIVE=1 S34B_LIVE=1 S34_LIVE=1 S33B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s35-save.test.ts tests/s35-works.test.ts
+   tests/s35-ties.test.ts tests/s35-festival.test.ts tests/s35-keeper.test.ts tests/s34c-save.test.ts tests/s34c-mail.test.ts tests/s34c-keeper.test.ts
+   tests/s34b-save.test.ts tests/s34b-needs.test.ts tests/s34b-keeper.test.ts tests/s34-save.test.ts tests/s34-away.test.ts tests/s34-keeper.test.ts
+   tests/s33b-save.test.ts tests/s33b-keeper.test.ts tests/s33-save.test.ts tests/s33-keeper.test.ts tests/actor.test.ts tests/s31b-tick.test.ts
+   tests/works.test.ts tests/qa_q10b.test.ts tests/bonds.test.ts tests/bonds2.test.ts tests/bonds3.test.ts tests/bonds4.test.ts
+   tests/seasons.test.ts tests/seasons2.test.ts tests/seasons3.test.ts tests/qa12.test.ts tests/chronicle.test.ts tests/economy.test.ts
+   tests/scenarios.test.ts tests/savediet.test.ts tests/server-realm.test.ts tests/server-realmops.test.ts tests/domfree.test.ts` (in the background)
+3. `npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237`
+4. `npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a`
+5. `DIAG=1 HM_TEST_WORKERS=2 npx vitest run tests/diag.test.ts`, after wave 1 only: no price or gold rule changed, so a `NaN` or a new ledger tag is the finding.
+6. `npm run build` · 7. `npm run server:build` · 8. one shot of the Realm panel and the Mason's Yard, no page error (ui and renderer imports moved).
+If the branch is rebased on a main whose own simhash moved, take 3, 4 and the `LIVE` pins from that main first.
+**QA attacks**: a giver leaving in the tick the festival closes, and rejoining twice (one keepsake); three players and one rival, the challenged one
+leaving before the whisper; a loan accepted, then leave and rejoin every 10 s for its whole term (the clock must still reach its end: each join costs up to 5 s of it);
+the realm saved with an absent giver, loaded, joined; damaged `marks` rows, `warmBy`, `names`, `keepsakes`; a solo save of each shape loaded, played
+and saved without a new key; a player renamed between two lays (one row, the new name).
+
+**Risks and what is left**: tonics and keepsakes are a faucet per giver, by design per head, watched by S3.14. `fest.by` lets one player meet the whole
+goal alone, as solo. A plaque full of players shows fewer adventurers (24 rows kept, 3 shown). A player can wait out a lost contest by leaving the game: no gold
+moves, as solo's absence allows today; if it is abused, the fix is a rule for S3.6's leave, not a penalty here.
+Roadmap lines for the scribe (S3.5's entries; nothing else):
+- S3.5's own line becomes: `[ ] S3.5 (gameplay): PlayerWorld part 2, in two steps: S3.5a works, contests, loans, festivals; S3.5b homestead.`
+- `[x] S3.5a (gameplay): each player's own blocks on the works (Q10b), contests, loans, festival thanks, keepsakes and flourishes; what an absent
+  player earned waits for them.` (once released)
+- `[ ] S3.5b (gameplay, own PLAN): the homestead by player, with the lore shelf, the croft goals and the 'tusk' trophy reading the owner's own
+  places (rules: docs/design/server-s3.md "Build plan S3.5" §7). May follow S3.6.` (replaces the lines "goal and lore-shelf checks" and "the 'tusk' trophy")
+- the Q10b follow-up (`works.mine` per player): `[x]` with S3.5a; on the live server it shows once S3.6 splits the player document.
+- `dropOrphanNeeds`: `[x]` in the game since S3.4b; `[ ] S3.6 also: each character its own ref, which ends one player's login dropping another's role Needs;
+  the split of works, season, rivalry and favor between the two documents ("Build plan S3.5" §8).`
+- `[ ] S3.7 also: works and season per viewer; ops for a contest's and a loan's buttons ("Build plan S3.5" §8).`
+- `[ ] S3.9 also: thanks and answers whispered to one player (queueLine's to) in needs, quests and Sim.whisper.`
+- `[ ] S3.11 also: contests and loans on the scale path (ties.tick is not run there).`
+
+## Build plan S3.6: the realm host with many players (engine, 2026-12-21)
+**Decision: four parts, one night each.** The documents first, with the door still open to one player: they decide whether a crash can lose or double
+anything, and everything after stands on them. Then the seats, then the housekeeping, then the load. Each part is releasable alone; the realm flag stays off.
+Stacked on S3.5a (a6e1927): P1-P4 ("Build plan S3.3" §2) and R1-R6 ("Build plan S3.1b" §5) apply.
+
+**§1 The state today** (lines: a6e1927)
+*What the S2 host does for its one player*: `server/realm.ts` boots the realm (`start` l.328, `realmState` l.404), lets in one player (`join` l.433, "one player
+at a time until S3"), and swaps the character under the Game's only actor (`swapPlayer` l.501). Ops and intents: `runOp` l.588, `runIntent` l.636; walks: `walk` l.714,
+`pathWork` l.723; the tick: l.754; saves: `save` l.843 every 60 s, at a leave (l.482) and at the close (l.872), `state` and then the player's document. `server/realmws.ts`: ticket and upgrade l.213,
+`hello` l.140, `bye full` l.152, one view per socket (`join` l.105), sent from `onTick` l.89; a second device of the same player takes over (`elsewhere`).
+*What is per actor already*: runtimes, `withActor` / `addActor` / `removeActor` / `useKeeper` (game.ts l.633-685) and the phased tick (S3.1); targets, shares and
+loot by ref (S3.2); ruins, moon, outposts, explored, places (S3.3); orders, mail, standing, commissions, Needs, wagons, `market.away` (S3.4); works, contests, loans, seasons (S3.5a).
+*What still assumes one player on the server path*:
+| Where | What |
+|---|---|
+| realm.ts `join`, `swapPlayer`, `player`, `playerId` | one seat; every character plays as `player`, on `g.s`: the second character inherits the first one's orders, mail, standing, debts |
+| realm.ts `RealmDoc.world` l.77, `PlayerDoc` l.93 | the player's half (mailbox, ruins, places, contracts...) is in the realm's document; theirs holds only the character and the explored map |
+| realm.ts `save` l.843 | two writes with a crash between them: goods on both sides, or on neither (S3.4b §10) |
+| realm.ts `join` | a saved world is used unrepaired: a damaged part throws in a realm phase and stops the tick for everyone |
+| realm.ts `points` l.419, `listen` l.522, `takeEvents` l.537, `touches`, toasts, `chatTail` l.572 | the acting player, one event list, one counter, one chat |
+| realm.ts `runIntent` 'loot', wire.ts `lootDiff` l.495, `flagsOf` l.177 | any loot can be seen and taken; "targets me" is `player` |
+| realm.ts `siteState` l.545, `mirrorState` l.556 | `g.s` as it is: with two players, one would read the other's mail and standing |
+| realmws.ts `onTick`, `hello`, `MAX_SOCKETS` 16 l.35 | `realm.player`; 16 sockets for 16 seats leaves none for a second device |
+| actor.ts `everyBelow` | true for an empty roster; a realm without players is one from S3.6a on |
+| camps.ts `campTick` l.223 | the "held again" line read `g.p` in a realm phase (found by the pins) |
+| camps.ts `clearCamp` | pays the acting player only (S3.6b) |
+| `parties.invite`, `guilds.invite` | one slot for the realm (S3.10) |
+
+**§2 The parts**
+| Part | Done when | Tests | Closes (roadmap) |
+|---|---|---|---|
+| **S3.6a documents and refs** (§4-§8) | each character is `p:<n>` with a world of their own in their own document; the owner's S2 realm comes up as its character with everything they owned; a crash at any step of a save gives back one moment of the realm and of everyone in it; still one seat | the S2 fixture, a crash at every write step of a session, one viewer's wire pinned, `scripts/realmsoak.ts` | S3.6 follow-up `adjustBond`/`addOffer`; loot visibility; own world and `ensureX` at the join; `everyBelow`; QA: the first player leaving; `mailbox`, `tele`, `away`, orders left under `player`; the split of contracts, works, season, rivalry, favor; `sponsorCargo`; `dropOrphanNeeds`; from S3.7: the market, contracts, wagon, works and season per viewer |
+| **S3.6b seats** | 16 players in one realm, the 17th gets `bye full`; one player's error, flood or lost connection touches nobody else | 4 real sockets, one hostile; a drop and return within the grace keeps party and cooldowns; an actor that throws is put out and the tick goes on | the first half of S3.6's own line; chat by kind |
+| **S3.6c housekeeping** | nothing of a restart, a deleted character or a hoarder is left in the realm | a restart in the middle of a rift; the `it.fails` of qa_s33b becomes `it`; a deletion leaves no ref | the rift boss's own health; answered omens; the far outpost flag; the deleted character; the cap on resting orders; faucets per head |
+| **S3.6d load** | 16 scripted clients (8 apart, 8 together): tick p95 at most 10 ms, or the finding that says why | `scripts/realmload.ts`, a save and restart with 16 in, one hour of soak | the second half of S3.6's own line; the roster loops |
+**S3.6b's rules, closed**: `MAX_PLAYERS` 16, `MAX_SOCKETS` 48. Chat: each seat has its own tail (event, trade and world lines to all, system lines to the one they are for); today's
+tail shows a joiner the last player's lines. Path work in turn, one piece per seat. Each per-actor phase, op and view in its own `try`: ten errors in a row put that
+player out (parked and saved), never the realm. A lost connection keeps the seat 15 s (party, cooldowns, action), with the character still in the world; `leave` stays whole and at once.
+An idle player is put out only when somebody waits for a seat (10 min without an intent). A revoked key closes its socket. A gameplay ticket: `clearCamp` pays each player who fought.
+**S3.6c's rules, closed**: 40 resting orders per player (the game's own `refused` with words); a deletion is an admin command on a character who is not in: orders and listings
+cancelled, crates and mail gone, commissions back on the board, name and number kept as a tombstone (a number is never used twice); faucets: each seat's `tele.p.gold`, sums and per hour, no names.
+**Moved, with the reason**: the Contract Board station -> world-builder, before go-live (map work). Other players on the wire, interest, bandwidth, the window on the market -> S3.7. Party and
+guild invitations per player -> S3.10. Player reads left in the Stair's own code -> S3.12. The journal -> S3.8. The homestead -> S3.5b: add `homestead` to `openPlayer` and `mirrorFor` then.
+
+**§3 The documents** (`server/realmdocs.ts`; under `realms/<id>/`, each write atomic: temp file, then rename, older versions kept)
+| Document | Version 2 | Written |
+|---|---|---|
+| `state` | `v id seed genVersion plan timers rng world` as in version 1, but `world` holds nothing of a player's own; new: `seq` (the save's number), `next` (the next public number), `carry` (the whole document of everyone in the realm, and of those who left and are not on disk yet) | every save, first |
+| `players/<pid>` | `v id n seq character saveVersion world`. `world` is their `PlayerWorld`: `mailbox tele ruins outpost places contracts works season rivalry favor realm2`, only the keys they have; `places` without stones | every save, after `state`, from the same moment |
+| `names` | `v next who: { pid: { n, name } }` | when a character is new, or its entry changed; before they sit down |
+| `damaged/<pid>` | their document as it was read | at a join that had to leave a part out |
+| `v1/state`, `v1/names`, `v1/players/<pid>` | the documents of an S2 realm as they were (review) | once, at the boot that splits it, before the split is saved. Nothing removes them |
+- **One write is the save.** Everything is serialised in one turn, and `state` carries the realm *and* everyone who may have traded with it. The players' documents that follow are copies.
+  At a boot the greater `seq` of the carried and the own document is the character. A crash before the rename of `state`: the last save, for all. After it: this save, for all, whichever documents followed.
+- A leave takes the player out in memory at once, parks their document (`seq` + 1) and saves. If the disk fails they stay parked: carried by every save, and given back to them if they return.
+- A realm that `failed` writes nothing more: it goes back to its last save as a whole.
+- **Refs**: `p:<n>`, never reused; the player id stays in the server. A document that names another character is refused; so is any newer version (nothing is overwritten).
+- **The join repairs** (`openPlayer`): `ruins outpost places contracts rivalry favor` and the character go through save.ts `migrate` in a solo-shaped GameState, so a solo migration covers the server's players too;
+  the others through their own `ensure`. A part that cannot be repaired is left out, logged and kept in `damaged/`; a character that cannot be read is not let in, and nothing is written over them.
+- **From an S2 realm** (`splitV1`, at the boot): what the realm kept for "the player" goes to the character with the most play time (a tie: the lower id): mailbox, standing, commissions, ruins, places, works,
+  season, contests, debts, telemetry. Orders, listings, sponsored crates, bonds, marks, guild and rift records read `p:<n>`. Other characters keep character and map. The result is on disk in one write before anyone plays; before it the
+  documents are untouched version 1 and the split runs again to the same result. A realm from before v0.190 kept the explored map in `world.realm2`: it goes to the same character. The realm keeps the days on which an *adventurer* had been at a ruin first; those no longer close the ruin to a player.
+- **One way**: an S2 build refuses version 2. Copy the data folder before the first start of this build with the flag on (one line for the launch guide). With the flag off no realm document is read or written.
+- The next version: add step 2 to the document's `*_MIGRATIONS`, never edit step 1; `tests/fixtures/realm-v1.json` stays, and S3.8 adds a `realm-v2.json` written by this build.
+
+**The windows left open until S3.8's journal**
+1. What happened since the last save (at most 60 s) is lost in a crash, for the realm and everyone alike: nothing is doubled, nobody loses against another. An acknowledged op can be among it.
+2. Folders put together by hand (a copy made with the Explorer while the server runs, a `state` with newer `players/`, or a damaged newest version of one document): the greater `seq` wins per character, and the two sides may disagree about goods.
+3. A name reserved by a character who never got in stays theirs. No goods.
+
+**§4 S3.6a: the pins** (first commit; computed on a6e1927, equal on the kernel and on the finished part)
+- `tests/fixtures/realm-v1.json`: a realm the S2 host wrote: Wick, who played, traded, sponsored and searched; Bryn, ten minutes in.
+- `tests/server-s36-pins.test.ts`: every message Wick's client is sent over eight scenes (snapshot, rest, Trading Post, ruin, place, fight, walk, coming back), as hashes. `S36_LOG=<file>` writes them out: diff two.
+- simhash full `01db52c185ff4f9231f4851a8f3d45ffde274237`, `--core` `98775d57314816ffea689d683b4eb420e626b75a`. No `SAVE_VERSION` bump: no solo field is new.
+- Measured on the finished part: the 26 files of §7 step 2 pass (234 tests), both hashes, the soak (60 s, 5 players, 3 seats, 14 restarts: not a coin moved).
+
+**§5 The kernel** (second commit; 128 lines of code without comments)
+`server/realmdocs.ts` (shapes, versions, the three migration tables, `refFor`, `OWN_CONTRACTS`; bodies `todo`), `server/seats.ts` whole (`MAX_PLAYERS` = 1, `Seat`, `RealmFull`, `Seats`: the table, the parked, the lock, `carry`),
+`server/viewer.ts` (`asPlayer`), game.ts `restKeeper`, actor.ts `everyBelow` (empty realm: false), four skeleton test files with one worked example each.
+Three rules a reviewer should hold on to: **between ticks the keeper acts**, so host code that forgets `as(pid, ...)` reads the keeper and never another player; **the lock covers only the way in** (`enter`
+runs joins of one character in order; a leave is synchronous in memory, so there is nothing to lock); **a seat and its actor are made in one turn**, so no tick and no save sees half a player.
+
+**§6 The waves**
+The texts are in `docs/design/s36a/<ticket>.patch`: exact edits with context, cut from a finished and tested prototype, checked to apply in this order on the kernel and to give that prototype back byte for byte.
+In every ticket: `git apply --check` the patch, then `git apply` it, in the worktree; read the result once against the ticket's "Look at". A hunk that does not apply (a restack moved the lines): make that edit by hand from
+its context if the `-` lines still stand as printed; if they do not, stop and report the hunk. Change nothing else, re-pin nothing.
+Nobody edits: `server/seats.ts`, `src/game/actor.ts`, `src/game/game.ts`, `src/game/save.ts`, `src/game/state.ts`, `tests/server-s36-pins.test.ts`, `tests/fixtures/*`, `docs/*`, `package.json`.
+
+**Wave 1** (three together; the S2 host still runs, every existing test stays green)
+```
+Swarm ticket S3.6a-W1.1 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §3, §6
+Files (only these): server/realmdocs.ts, server/storage.ts, tests/server-s36-docs.test.ts
+Do: apply docs/design/s36a/W1.1.patch. The bodies of realmdocs.ts; `Storage.listDocs(folder)`; the file's seven todo tests.
+Look at: `splitV1` checks the shape of all it reads (raw data); `openPlayer` never changes `d`.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/server-s36-docs.test.ts tests/server-storage.test.ts
+Done when: both pass; no `todo` left in realmdocs.ts; `npm run typecheck` clean.
+```
+```
+Swarm ticket S3.6a-W1.2 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §1, §6
+Files (only these): server/viewer.ts
+Do: apply docs/design/s36a/W1.2.patch: `sitesFor(g)`, `mirrorFor(g)` and their parts.
+Look at: read only: nothing in this file assigns to `g`, `g.s` or `g.actor.mine`.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/server-s36-view.test.ts (the example; the rest is W3.1)
+Done when: `npm run typecheck` clean.
+```
+```
+Swarm ticket S3.6a-W1.3 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §1, §6
+Files (only these): src/game/realm/wire.ts, src/game/bonds.ts, src/game/seasons.ts, src/game/camps.ts, tests/s36-game.test.ts
+Do: apply docs/design/s36a/W1.3.patch: a view's own flag and loot; no bond with and no offering from the keeper; the camp's line to each player near it; two todo tests.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/s36-game.test.ts tests/server-s36-pins.test.ts tests/bonds.test.ts tests/seasons3.test.ts tests/roadcamps.test.ts
+  then both simhash (§7, 3 and 4).
+Done when: all pass with the pins and hashes as they are.
+```
+**Wave 2** (alone; the switch. Until wave 3 the older host tests do not compile: expected)
+```
+Swarm ticket S3.6a-W2.1 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §3, §5, §6
+Files (only these): server/realm.ts, server/realmws.ts, scripts/realmhost.ts, tests/s36-kit.ts
+Do: apply docs/design/s36a/W2.1.patch: the host on seats and version 2 documents, one view per seat, the kit's `oneActs` and `wealth`.
+Look at: in `writeAll` everything is serialised before the first `await`, and `state` is written first; `leave` has no `await`;
+  every read of `g.p`, `g.path`, `g.actor.mine` in realm.ts is inside `withActor` or `as`.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/server-s36-pins.test.ts · npx vite-node scripts/realmhost.ts --minutes 1 --warm none (last line: `restart: realm identical`)
+Done when: both as said; `npx tsc --noEmit` clean; `npx tsc -p tsconfig.server.json` names only tests/qa_s24_ops, tests/qa_s33b, tests/server-realm (or their siblings of wave 3).
+```
+**Wave 3** (three together)
+```
+Swarm ticket S3.6a-W3.1 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §3, §6
+Files (only these): tests/server-s36-host.test.ts, tests/server-s36-view.test.ts, scripts/realmsoak.ts (new)
+Do: apply docs/design/s36a/W3.1.patch: the split, the crash at every step, seats, a failing disk, two viewers; the soak over real sockets (port 0).
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/server-s36-host.test.ts tests/server-s36-view.test.ts · npx vite-node scripts/realmsoak.ts --secs 30
+Done when: all pass, no todo left, the soak ends with `soak: ok`.
+```
+```
+Swarm ticket S3.6a-W3.2 · data-clerk
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §6
+Files (only these): tests/server-realm.test.ts, tests/server-realmops.test.ts, tests/server-realmws.test.ts, tests/qa_s24_ops.test.ts, tests/qa_q10_server.test.ts, tests/qa_q10b.test.ts
+Do: apply docs/design/s36a/W3.2.patch: `oneActs(host)`, the ref `p:1` for `player`, a player's own state read from `actor.mine`.
+Tests: HM_TEST_WORKERS=1 npx vitest run <the six files> (in the background: about 3 min)
+Done when: all pass.
+```
+```
+Swarm ticket S3.6a-W3.3 · data-clerk
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §6
+Files (only these): tests/qa_s31b_server.test.ts, tests/qa_s33b.test.ts, tests/qa_s34.test.ts, tests/qa_s34b.test.ts, tests/qa_s34c.test.ts, tests/qa_s35a.test.ts
+Do: apply docs/design/s36a/W3.3.patch: the same for each file's "realm host" block. The `it.fails` of qa_s33b stays (S3.6c).
+Tests: HM_TEST_WORKERS=1 npx vitest run <the six files> -t "ealm host"
+Done when: all pass.
+```
+
+**§7 The QA gate** (one process at a time; ports 0 only)
+1. `npm run typecheck` · 2. `HM_TEST_WORKERS=1 npx vitest run tests/server-s36-docs.test.ts tests/server-s36-host.test.ts tests/server-s36-view.test.ts tests/server-s36-pins.test.ts tests/s36-game.test.ts
+   tests/server-storage.test.ts tests/server-realm.test.ts tests/server-realmops.test.ts tests/server-realmws.test.ts tests/qa_s24_ops.test.ts tests/qa_q10_server.test.ts tests/qa_q10b.test.ts
+   tests/qa_s31b_server.test.ts tests/qa_s33b.test.ts tests/qa_s34.test.ts tests/qa_s34b.test.ts tests/qa_s34c.test.ts tests/qa_s35a.test.ts tests/s34b-keeper.test.ts tests/s35-keeper.test.ts
+   tests/s33b-keeper.test.ts tests/roadcamps.test.ts tests/bonds.test.ts tests/seasons3.test.ts tests/domfree.test.ts tests/actor.test.ts` (in the background)
+3. `npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237`
+4. `npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a`
+5. `npx vite-node scripts/realmsoak.ts --secs 120 --players 5 --seats 3 --seed 7` · 6. `npm run build` · 7. `npm run server:build` · 8. `git diff <base> -- src` shows six files, none of them save.ts or state.ts.
+**QA attacks**: CODEX_HANDOFF's open priority: two devices of one character, one write each through a connection cut in the middle, then a restart; a kill (not a close) of the server process while it saves; the fixture with Bryn
+joining before Wick; two characters with the same play time; a `names` document missing, or from an older backup; a document renamed to another player's id; a name differing only in capitals; `maxPlayers: 2` with both at one site.
+
+**§8 Risks and what is left**
+- The split runs once on the owner's test server when the flag goes on with this build: the copy of the data folder comes first.
+- A quick reconnect is a full leave and join until S3.6b's grace: party, cooldowns and the action under way end (the S2 host kept them).
+- `state` grows by one document per player in the realm; S3.6d measures it with 16. `mirrorFor` and `asPlayer` stringify each key per viewer about once a second: S3.6d too.
+- With one seat, errors in the tick still count against the whole realm (ten in a row: `failed`, back to the last save): S3.6b, before a second player is let in.
+
+**The review of S3.6a** (after the three waves; judged on single-rule mutations of realm.ts, seats.ts, realmdocs.ts, viewer.ts, realmws.ts, wsock.ts, wire.ts, bonds.ts and seasons.ts, one at a time)
+- Fixed: the documents from before version 2 were pruned after five saves (now `v1/`, kept for good); an old device that never answers its `bye` could keep the seat of a character whose next device was cut while coming in
+  (nobody else could play until a restart); a client that never closes its own side kept the server from stopping, and so from its last save (older than S3.6a); the explored map of a realm from before v0.190.
+- `tests/server-s36-review.test.ts` holds a test for each rule no test killed. `tests/fixtures/realm-v0188.json` and `-v0190.json` were written by those versions' own host.
+- One mutation is equivalent: the boot raising `seq` over a character's own document (their join does it too, before anything of theirs is written).
+- The soak's tick p95 (13 ms) is chunk making: the soak starts with `warm: 'none'` and restarts every few seconds, so its windows are the first ~100 ticks, one new chunk (12-18 ms) in each of about eight. S3.5a's host with one player
+  does the same (13.4-13.8 ms). With the server's own full warm-up: p95 1.2 (S3.5a, one player), 1.5 (this, three); after the first 100 ticks 0.5 on both. The save's serialising is 0.2 ms, a join 1-10 ms outside the tick. S3.6d must measure warm.
+- `tests/server-s36-pins.test.ts` hashes raw fractions. At the restack, first run it as it is (it must pass on this PC), then: add `import { coarse } from './tzpin';`, make the hash line
+  `const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)))).digest('hex').slice(0, 16);` and the values of `PINS`: snap `1 b9bc006c39bd69b3`, rest `20 39b1f4050f02cc99` (the same), post `95 90660a24389d05fa`,
+  ruin `84 8b55c988c3bf8a9e`, place `84 70b7122c7e9627c8`, fight `183 c0443a132b651c68`, walk `61 07e022d5791e9673`, back `41 086db190e22d1769` (recorded before the restack, on the same frames as the old ones).
+  `expect(got).toEqual(PINS)` stays; no `pinZone()` (it passes in UTC, Tokyo and Los Angeles).
+
+**§9 Roadmap lines for the scribe** (nothing else)
+- S3.6's own line becomes: `[ ] S3.6 (engine), in four parts ("Build plan S3.6" §2): S3.6a documents and refs; S3.6b seats; S3.6c housekeeping; S3.6d load.`
+- `[x] S3.6a (engine): one document per character with their own world and number, one atomic save for the realm and everyone in it, an S2 realm split at the boot; one seat still.` (once released), with `[x]` for: the
+  `adjustBond` / `addOffer` follow-up; loot visibility; `ensureX` at the join; `everyBelow`; QA the first player leaving (its S3.12 half stays); the split of contracts; `sponsorCargo`; `dropOrphanNeeds`; the Q10b line on the server; S3.7's "market mirror per viewer" line.
+- `[ ] S3.6b (engine): 16 seats, bye full, chat per seat and by kind, path work in turn, errors per player, 15 s of grace, idle players, revoked keys; gameplay: clearCamp pays each player who fought.`
+- `[ ] S3.6c (engine): the rift boss's own health, answered omens, the far outpost's flag, 40 resting orders per player, deleting a character, faucets per head in /status.` (replaces those lines)
+- `[ ] S3.6d (engine): scripts/realmload.ts with 16 clients, idle monster stepping, staggered sends, roster loops if the profile says so.` (replaces the perf line)
+- `[ ] S3.10 also: parties.invite and guilds.invite are one slot for the whole realm.` · `[ ] S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).`
+- With the review: `[ ] S3.6d also: measure with the full warm-up (scripts/realmsoak.ts starts cold: its p95 is chunk making, not players).`
+- `[ ] S3.6b also: a connection that vanishes without a close (a phone out of reach) keeps its seat until the ping times out; the grace starts there.`
+- With QA: `[ ] S3.6b also: MAX_SOCKETS 48 keeps the cap of 4 per key; a client that floods (over 1,000 messages refused in 10 s) is closed, not only ignored; a character whose document cannot be read hears a last word
+  ("your character cannot be opened, tell the host", no retry) in place of "starting" every few seconds, and the log says it once.`
+- `[ ] S3.10 also: names that look alike (I and l, O and 0) and the names of the realm's adventurers are refused to a new character (checkName; nobody already named is renamed).`
+- `[ ] S3.8 also: a last window, folders put together by hand ("Build plan S3.6" §3, 2).`
+- `[ ] Launch guide: the paragraph "Before the realm is switched on" of docs/SERVER.md, step by step with the owner.`
+
+**DEVLOG note**: S3.6a: each character has a document, a number and a world of their own; one atomic save holds the realm and everyone in it, and an S2 realm is split once, its old documents kept.
+QA killed the server 112 times and lost nothing beyond the last save. A damaged document now stops the split or that join instead of being replaced; a backup is one moment even while saves go on; one key holds at most 4 sockets.
+Still one seat, the flag still off, the solo game unchanged.
+
+**The paragraph for docs/SERVER.md**
+> **Before the realm is switched on** (S3.6a, once per server): stop the server and copy its whole data folder somewhere safe: `npm run server:move -- export <new empty folder>`. That copy holds the admin key: keep it private.
+> Then switch the realm on. If the folder holds a realm from an earlier version, its first start turns it into the new format (version 2); this is one-way: an older build refuses it, and goes on only with that copy. The old realm
+> documents also stay in `realms/<id>/v1/`; never delete them. The first start is right when the log says `realm realm2: ready`. If it says `failed to boot`, nobody can play in the realm but the saved files are left as they were:
+> start once more; if it comes back, put the copy back (`npm run server:move -- import <that folder> --force`: the present folder is moved aside, not deleted) or ask for help with the log. While the server runs, copy the data
+> only with `npm run server:backup`, never by hand: a hand copy can hold two moments.
+
+## Build plan S3.6b: seats (engine, 2026-12-21)
+
+Up to sixteen players at once: each hears their own chat, walks in turn, keeps their seat through a short cut, and answers for their own errors. Flag off by default as before; saved shapes and `SAVE_VERSION` unchanged;
+the solo game unchanged (both simhash). One release, not two: the switch from 1 seat to 16 is one constant, set in the last wave. **If the night ends early, stop after wave 2**: with `MAX_PLAYERS` still 1 the server is correct
+(grace, floods, revoked keys, last words all work for one player).
+
+**§1 What the kernel holds** (committed; nobody edits it but W3.2, one constant)
+- `src/game/game.ts`: `onActorError`, `guarded`, the `catch` of `withActor`; `say(..., own)` and `ChatMsg.own`. `server/seats.ts`: the constants, `newSeat`, `strike`, `isOut`, `heardBy`, `BrokenCharacter`, `OutReason`.
+- `server/realm.ts`: `graceMs`, `idleMs`, `onOut` (declared), `chatTail(pid)`. `server/app.ts`: `deps.realmLimits` (tests: the ping and the silence).
+- Pins: `tests/server-s36b-pins.test.ts` (one player on the host), the solo pin of `tests/s36b-camps.test.ts`; `tests/server-s36-pins.test.ts` as it was. **A pin that moves is a defect: report both values, change neither.**
+
+**§2 The rules**
+- **Errors.** An error raised while the game has player P act in the middle of other work (P's phase of the tick, a blow dealt to P, P's share of a kill) is P's: it ends there, the work around it goes on.
+  While another player's op, intent, view or join has P act, it ends there too and is in the log with P's id, but **strikes nobody**: no client can put another player out. An error of an op, an
+  intent or a frame of P's view is P's too, and the op or intent is answered `bad`. An error of the realm's own phases is the realm's (ten ticks in a row: `failed`, as before).
+  Ten in a row of one kind put P out: parked and saved as they are, last word `broken`, no join for 60 s (`BENCH_MS`). In ticks, several in one tick are one, and a tick without one starts the count again; an op or an
+  intent that works clears its kind; frames that work clear theirs after 10 s of it (`VIEW_CLEAR_MS`); **a snapshot that works clears nothing** (else a view that breaks once a second would reconnect for ever).
+  A view that throws closes its socket with `error`, which the page comes back from; after ten the seat is gone, and the next page hears `broken`. One log line per player per 10 s.
+  A player is only ever put out between ticks (`showOut`), never inside one.
+- **What is not undone**: an op that throws half way keeps what it did before the throw, as in S2. The error ends the work of that player only; it is not a transaction.
+- **Chat.** `event`, `trade` and `world` lines are everyone's, whoever set them off; the rest is the acting player's; a line marked `own` is only ever theirs ("You slew...", the seller's receipt, "You claimed..."). Said by the realm: everyone's,
+  except a whisper to nobody in particular, which nobody hears. A whisper set off by a player is addressed to them, even when it is said later. A seat keeps its last 40 lines; a newcomer reads the last 40 that everyone heard.
+- **Walks.** One piece per player in turn; the budget per tick is the same; whoever was served goes to the end of the queue, and the next tick goes on from there.
+- **Connections.** Closed by the page with code 1000: a goodbye, the seat is free at once. Any other end (tab closed, network cut, no pong) keeps the seat `GRACE_MS` (15 s): the character stays in the world, ticks and is saved, and coming
+  back is the same character object. A phone that vanishes is noticed when the ping times out (45 to 60 s), and the grace starts there: at most 75 s. A newer device takes over at once, whatever the old one does later.
+- **A full realm.** The 17th hears `full`, unless somebody has sent no op or intent for 10 min: the longest idle gives the seat up (`idle`). Pings do not count as being there. Nobody is put out while nobody waits.
+- **Last words** (final: the page does not come back by itself): `broken`, `idle`, `flood`, `revoked`, with `full`, `update`, `elsewhere`... as before. `starting` and `error` are not final.
+- **Floods.** More than 1,000 messages refused within 10 s on one socket: `flood`, the socket is closed and the seat free at once. (Such a client can come back; its buckets are still empty, so it is closed again at the next 1,000.)
+- **Keys.** Once a second of realm time: a revoked player is out, connected or in the grace; a device whose key was replaced (`rekey`) hears `revoked`, and the seat waits for nobody.
+- **A character that cannot be opened** (unreadable, newer, another's id, `addActor` throws): `broken`, no retry, one line of the realm's per character and reason; the storage says a damaged document once
+  (two lines) until it is whole again: three lines, however often they ask. A disk error (it has a `code`) stays `starting`.
+- **Camps** (gameplay). A cleared camp's winners are, as today, those with at least 15 % of all the damage, best first, and the coin and goods are drawn for each in that order. What changes: *every* winner who is a player in the game is paid
+  as the acting player is today (a whole cache of their own at the banner that only they can take, a 60 % chance of gear rolled with their own magic find, `stats.camps` + 1, the camp act, toast and line). A winner who has left the game
+  is "a stranger" in the line and is paid nothing. The trophy goes to the top fighter only; if they have left, there is none. Solo: the same draws in the same order, the same words: the pin.
+  Sixteen players at one camp make at most six caches (15 % each): no more coin than six adventurers would get.
+
+**§3 The swarm.** Every patch was applied in this order on the kernel, typechecked, then taken back. Together they passed the older realm tests, and a throwaway run of real sockets (thrower, flooder, vanished phone, rekey, idle).
+Apply with `git apply <patch>`; it must apply cleanly. **If a rule of a test title does not hold, stop and report both values**: never bend the test, never change the patch.
+
+```
+Swarm ticket S3.6b-W1.1 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6b" §2
+Files (only these): server/realm.ts
+Do: apply docs/design/s36b/W1.1.patch (seats that hear, wait, strike and leave; walks in turn; `drop`, `makeRoom`, `putOut`, `view`). Nothing else.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/server-s36b-pins.test.ts tests/server-s36-pins.test.ts tests/server-s36-host.test.ts tests/server-s36-view.test.ts
+Done when: all pass with no pin changed.
+```
+```
+Swarm ticket S3.6b-W1.2 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2 "Camps" and "Chat"
+Files (only these): src/game/camps.ts, src/game/elites.ts, src/game/mail.ts, src/game/questboard.ts, src/game/sim.ts, tests/s36b-camps.test.ts
+Do: apply docs/design/s36b/W1.2.patch, then write the five `it.todo` of tests/s36b-camps.test.ts under their exact titles. Two players and a keeper: `withKeeper()` of tests/s33b-kit.ts; `clear(g, zone, share)` is in the file: give it the
+  refs of `a` and `b`. A drop's owner is `loot.owner`. "Has left": `g.removeActor(b.id)` after the shares are set and before the last blow (write that case without `clear`, member by member).
+Look at: src/game/camps.ts `clearCamp`, `dropTrophy`; src/game/game.ts `lootOwner`; tests/monsters4.test.ts (a leader made elite)
+Tests: npx tsc --noEmit · HM_TEST_WORKERS=1 npx vitest run tests/s36b-camps.test.ts tests/monsters4.test.ts tests/roadcamps.test.ts tests/domfree.test.ts · npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237 · npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a
+Done when: no todo left, the solo pin and both hashes unchanged.
+```
+```
+Swarm ticket S3.6b-W1.3 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2 "Last words", "Connections"
+Files (only these): src/net/realmclient.ts, src/net/bye.ts (new), src/main.ts, tests/s36b-client.test.ts
+Do: apply docs/design/s36b/W1.3.patch, then write the four `it.todo` of tests/s36b-client.test.ts under their exact titles with the file's `client()`. For "after a snapshot" call `ws.onmessage` with a snap taken from a real encoder, or replace
+  `c.view.apply` by a no-op first; a reconnection is an entry in `later`.
+Tests: npx tsc --noEmit · HM_TEST_WORKERS=1 npx vitest run tests/s36b-client.test.ts
+Done when: no todo left. The words of bye.ts are the plan's: do not reword them.
+```
+```
+Swarm ticket S3.6b-W1.4 · data-clerk
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §3
+Files (only these): tests/qa_q10_server.test.ts, tests/qa_q10b.test.ts, tests/qa_q11a.test.ts, tests/qa_q11b.test.ts, tests/server-realmws.test.ts, tests/server-realmops.test.ts, tests/server-s36-review.test.ts, scripts/realmkill.ts
+Do: apply docs/design/s36b/W1.4.patch: these tests were written for one seat and no grace, and now say so (`maxPlayers: 1, graceMs: 0`); q11a and q11b get `oneActs` (without it they fail since S3.6a: see §5); q10b's flood is 900 messages, under the closing limit.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/qa_q11a.test.ts tests/qa_q11b.test.ts -t "realm server" · HM_TEST_WORKERS=1 npx vitest run tests/server-s36-review.test.ts tests/server-realmops.test.ts tests/qa_q10_server.test.ts
+Done when: all pass.
+```
+```
+Swarm ticket S3.6b-W1.5 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2 "Errors"
+Files (only these): tests/s36b-guard.test.ts
+Do: write the six `it.todo` under their exact titles, on the kernel as it is. `g.guarded = true` before `g.update`, false after, as the host does. A blow: replace `g.hurtPlayer` by one that throws when `g.actor` is the victim, with a monster beside them
+  (tests/s33b-kit.ts, `bossNear`, shows how to stage one). The keeper's phase: `g.useKeeper` is done by `withKeeper()`; make `g.sim.update` throw.
+Tests: npx tsc --noEmit · HM_TEST_WORKERS=1 npx vitest run tests/s36b-guard.test.ts tests/actor.test.ts
+Done when: no todo left.
+```
+**Wave 2** (after wave 1 is judged)
+```
+Swarm ticket S3.6b-W2.1 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2 "Connections", "Floods", "Keys", "Last words"
+Files (only these): server/realmws.ts, server/auth.ts, tests/qa_s36a.test.ts
+Do: apply docs/design/s36b/W2.1.patch (how a socket ends decides between `leave` and `drop`; floods; keys asked again each second; `auth.holds`; the abuse test now expects the flooder closed at the 1,001st). Nothing else.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/server-realmws.test.ts tests/server-realmops.test.ts tests/server-s36-review.test.ts tests/qa_q10b.test.ts tests/server-auth.test.ts tests/server-s36b-ws.test.ts · HM_TEST_WORKERS=1 npx vitest run tests/qa_s36a.test.ts (in the background: about 3 min)
+Done when: all pass.
+```
+```
+Swarm ticket S3.6b-W2.2 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2
+Files (only these): tests/server-s36b-seats.test.ts
+Do: write the 16 `it.todo` under their exact titles with the file's `two()` (its clock: `w.clock.t += 15_000`, then `w.host.tick()`). An error in a tick: `Object.defineProperty(seat.actor.rt, 'path', { get: () => { throw new Error('bad path'); }, configurable: true })`, `seat` from
+  `(host as any).seats.in.get(pid)`; a good tick: put a plain array there again. An op that throws: replace `run` of one entry of `OPS` (src/game/ops.ts) and put it back in `finally`. An unreadable character: write the document with `openStorage` before `open`.
+  Goods: `wealth` of tests/s36-kit.ts; an owner's saved files: as tests/server-s36-host.test.ts reads them.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/server-s36b-seats.test.ts
+Done when: no todo left.
+```
+**Wave 3** (after wave 2 is judged)
+```
+Swarm ticket S3.6b-W3.1 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2
+Files (only these): tests/server-s36b-ws.test.ts
+Do: write the 15 `it.todo` under their exact titles with the file's helpers (`serve`, `party`, `page`, `phone`, `admin`; delete the `void phone;` line). The realm's clock and the sockets are real time here: wait with `until` and `w.run`, never a bare sleep where something must *have* happened.
+  Revoke and rekey: POST /api/admin/players/<id>/revoke and /rekey with body {}; the new key is after `#k=` in the link. Give each file-damaging or restart case its own server and home; close every page at the end of its test.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/server-s36b-ws.test.ts (in the background), three times in a row
+Done when: no todo left, three runs without a failure.
+```
+```
+Swarm ticket S3.6b-W3.2 · data-clerk
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2
+Files (only these): server/seats.ts, scripts/realmsoak.ts
+Do: apply docs/design/s36b/W3.2.patch (`MAX_PLAYERS` 16; the soak takes `--grace` and up to 26 players).
+Tests: npx tsc -p tsconfig.server.json · npx tsc --noEmit · npx vite-node scripts/realmsoak.ts --secs 40 --players 17 --seats 16 · HM_TEST_WORKERS=1 npx vitest run tests/server-realm.test.ts tests/server-s36-host.test.ts
+Done when: `soak: ok` and all pass.
+```
+Nobody touches: src/game/save.ts, src/game/state.ts, src/game/game.ts, server/realmdocs.ts, server/wsock.ts, the pins. The specialist reviews the whole diff once, after wave 3.
+
+**§4 The QA gate** (one process at a time; port 0 only)
+1. `npm run typecheck` · 2. (new) `HM_TEST_WORKERS=1 npx vitest run tests/server-s36b-pins.test.ts tests/server-s36b-seats.test.ts tests/server-s36b-ws.test.ts tests/s36b-guard.test.ts tests/s36b-camps.test.ts tests/s36b-client.test.ts`
+3. (older) `HM_TEST_WORKERS=1 npx vitest run tests/server-s36-pins.test.ts tests/server-s36-host.test.ts tests/server-s36-docs.test.ts tests/server-s36-view.test.ts tests/server-s36-review.test.ts tests/s36-game.test.ts tests/server-realm.test.ts
+   tests/server-realmops.test.ts tests/server-realmws.test.ts tests/server-auth.test.ts tests/qa_s36a.test.ts tests/qa_s31b_server.test.ts tests/qa_q10_server.test.ts tests/qa_q10b.test.ts tests/qa_q11a.test.ts tests/qa_q11b.test.ts
+   tests/monsters4.test.ts tests/roadcamps.test.ts tests/bonds.test.ts tests/actor.test.ts tests/domfree.test.ts tests/s33b-keeper.test.ts tests/s34b-keeper.test.ts tests/s35-keeper.test.ts` (in the background)
+4. both simhash commands of W1.2 · 5. `npx vite-node scripts/realmsoak.ts --secs 180 --players 17 --seats 16 --seed 7`, then `--players 5 --seats 2 --grace 0 --seed 8` · 6. `npx vite-node scripts/realmkill.ts` · 7. `npm run build`, `npm run server:build`
+
+| Attack, over real sockets | With | Must hold |
+|---|---|---|
+| A thrower: one player's phase, op or view throws every time | 2, 4, 16 | out within 12 ticks (tick), 10 ops, 10 frames; the others: a frame every second tick, no bye; `state` running; the thrower's `wealth` unchanged; at most 2 log lines in 10 s |
+| A thrower whose error is raised by *another's* deed (a kill they share in) | 2 | the killer is paid and keeps playing; the strike is the thrower's |
+| A flooder: 10,000 intents, then again after coming back | 4 | closed at 1,001 refused, each time; the others' ops answered in under 1 s; no tick over budget because of it (`status().paths`, `tickStatus()`) |
+| A long walk each, all at once | 16 | nobody waits more than 16 pieces for their first step; path work per tick within `PATH_BUDGET_MS` plus one piece |
+| A vanished phone (no pong, no close), server defaults | 2 | in the world 45 to 75 s, then saved and free; never two of them; back from a second phone at any moment of it: at once, the same character |
+| Cut in the middle of a trade, back within 15 s and after 15 s | 2, 4 | `wealth` of the folder after a close equals before; one order, not two |
+| The 17th, with nobody idle, then with one idle 10 min (`idleMs` short) | 17 | `full`; then the idle one out, saved whole; never 17 players in `status()` |
+| Two 17ths at the same moment for one idle seat | 18 | one is in, one hears `full` |
+| Two devices of one player swapping 20 times in 10 s | 2 | one seat, never a grace, never a `leave` between |
+| Revoke in play, revoke in the grace, rekey in play | 4 | out within 1 s; the character whole; the others untouched |
+| Restart with everyone in | 16 | all `closing`; after it every `wealth`, number and name the same |
+| Chat: 16 players each sell, get gear, whisper | 16 | nobody reads another's system, loot, whisper or receipt line, live or in the first snapshot |
+
+**§5 Risks, limits, open questions**
+- **The riskiest rule** is "an error ends with its player": it swallows an exception in the middle of the simulation. If the blame is wrong, a realm bug hides behind a player, or a player is put out for it. Held by: the keeper's errors
+  never swallowed (guard test), the log line that names the player, and the pins (nothing is caught when nothing throws). In the solo game `onActorError` is null and no error is ever caught.
+- **On the release tree as it is** (a88c51b), `tests/qa_q11a.test.ts` and `tests/qa_q11b.test.ts` each fail one test in their "through a realm server" block: written for the S2 host, they read `host.game.p` and lack `oneActs`. W1.4 has the fix (a test fault, not the host's).
+- `closing` is final for the page: after a server restart or update nobody comes back by themselves. Recommendation: not here; a line for S3.8 (retry with a longer wait).
+- A player in the grace can be hit and die, as one standing still. Recommendation: keep it (15 s; the alternative is an escape by pulling the plug).
+- A whisper that needs an answer from a player who has left is dropped. The party's and guild's lines said by the realm still go to everyone (S3.10).
+- `raids.ts` still pays only the acting player and names the others "a stranger": the same rule as the camps', its own small ticket.
+- The bench is in memory: a restart lets a broken character try again at once. Wanted: a new build may have fixed it.
+
+**§6 Roadmap lines for the scribe** (nothing else)
+- `[x] S3.6b (engine): ...` with its two "also" lines, once released. · `[ ] S3.6b also (gameplay): a raid driven off pays each player who defended (raids.ts, the rule of the camps in "Build plan S3.6b" §2).`
+- `[ ] S3.8 also: pages come back by themselves after a server restart ("closing" is final today).` · `[ ] S3.10 also: party and guild lines said by the realm reach only their members.`
+
+**DEVLOG note**: S3.6b: sixteen seats. Each player hears their own chat, long walks are planned in turn, a cut connection keeps the seat 15 s, an idle player gives theirs up only to somebody waiting.
+An error now ends with the player it belongs to: ten in a row put them out, saved, and the realm plays on. Floods, revoked keys and characters that cannot be opened get a clear last word.
+A cleared camp pays every player who did their share. The flag is still off; the solo game unchanged.
+
+**The review of S3.6b** (after the three waves)
+- **Two titles that did not hold.** The view: the title was wrong (the tenth socket hears `error`, the next page `broken`; a real page goes from one to the other by itself). It hid a real fault: a view that breaks only in its once-a-second
+  part never made ten in a row, since the frames between cleared the count, and the page would have come back for ever. The damaged document: the server was wrong; `storage.ts` now says it once.
+- **Fixed, found by reading**: (1) A's op that throws while acting as B struck B: a hostile client that finds such an op could put B out. (2) A second socket of a player that never says hello counted as "another device": the first one's
+  goodbye, cut or flood left a seat with nobody in it (from S3.6a). (3) `sponsorUnsold` used a value that a swallowed error leaves `undefined`: it would have been the realm's error at every tick. It was the only such use of `withActor`'s value
+  (`favors.ts` treats it as no).
+- **Interpretations, all kept**: "as if they were there" is a whole cache, not the same dice; the next join is a re-`addActor`; "one piece a tick" with a clock that goes one step a look; "character whole" but for the time played; sockets
+  that never say hello fill the 48. The whisper test proves the addressing only: the realm runs no sim yet (R2).
+- **Left as it is**: when the realm's own data make *every* player's phase throw, each is put out and may come back after 60 s, and the realm keeps running (with one player it cannot be told from theirs). The sign is several
+  "is put out" lines at one second. `[ ] S3.6c also: count the players put out in /status.`
+- **Mutations**: 62 single-rule ones on realm.ts, realmws.ts, seats.ts, auth.ts, storage.ts, camps.ts, realmclient.ts, `withActor`, `say` and the `own` lines. Seven gaps closed with tests: coming back counts as being there; the flood's ten seconds;
+  a flood while the character loads; a first snapshot that throws; the log speaks again of a document damaged anew; "You slew" and the receipt read by their player only. Three are equivalent: the `touches` of an op that throws
+  (realmws.ts touches the view after every op); `s.last` in `onMessage` (wsock.ts reads nothing after its close); `elsewhere` in `end` (a newer device has already marked the older `gone`).
+
+**After the QA of S3.6b** (three minors, fixed)
+- **Room is made only for someone who can come in**: `RealmHost.join` makes it (not the socket), after `canEnter` has found a good name or a character that opens. Nobody idle long enough: `full` at once, nothing read.
+- **Floating words are private by default**: `Game.float` marks them as the acting player's (`Floater.of`) and the encoder sends them to nobody else. `floatSeen` is for what happens to a body in sight (damage, healing, evaded, what a monster is
+  about to do), never for a gain. New code that names coin, goods, gear or xp uses `float`. Toasts and sounds already went to the acting player alone; effects (`addFx`) carry a kind and a size, never a gain.
+- **A message nested deeper than 16 (`MAX_DEPTH`) is `bad`** before it is parsed, without a line in the log; a `pong` gives back a number or 0, never the client's own text.
+
+## Build plan S3.5b: a croft each (gameplay, 2026-12-22)
+The kernel (§1 to §4) is built on `feat/s35b` and closed by one switch; the waves of §6 are for the swarm. Outline: "Build plan S3.5" §7.
+
+**§1 Where a croft stands: one plot, everyone's own croft on it**
+- **Chosen**: one fenced plot (9 x 7, the solo croft's) in the capital's safe yard, outside its south wall, 9 tiles east and 36 south of the hub's middle (`src/game/realm/croftsite.ts`). Each player sees and works *their own* croft there.
+- **Why it is the simplest that is safe**: no op names a croft. Every read and write goes through `mine(g)`, the acting player's own world, so there is no id a wrong or hostile client could change to reach another's. The four structure slots
+  and the fence always block their tiles, built or not (the solo rule), so the ground is the same for all sixteen: walking, prediction and the adventurers' paths need nothing.
+- **Refused**: *sixteen plots* (a public address per croft means a check in every op; sixteen times the ground, solids and light; plots of the absent; and what of the 17th character?). *An instance* (a second world per player: S3.12's work, for the
+  Stair; the croft would lose the town, its passers-by and its visitors).
+- **The cost**: two players in the yard at once see each other among different buildings. Accepted: the ground agrees. To see another's croft one looks at it on purpose (§3).
+- **The map** (`stampCroft`, last step of a chunk, no stream): trees on the plot go; a gathering node on it moves to the nearest open ground *under its own id*; nothing else of the chunk moves, and only chunk (8, 16) changes. No `genVersion` bump
+  (a realm document of another one is refused): a player saved on a tile that is now fence is put back on open ground by the join, as after any map change (W2.3 proves it).
+- **The switch**: `REALM_OPEN.croft` (`src/data/realmclosed.ts`), `false` until W3. Closed: no plot, no station, chunk bytes as before, every croft op `range`, no new key on the wire. Read when a chunk or a world is made. Tests flip it before they
+  make a realm, and put it back.
+
+**§2 What moved, and where** (kernel, built)
+| What | Where |
+|---|---|
+| `homestead`, whole | `PlayerWorldKey`; solo: `g.s.homestead` as ever |
+| Functions of a GameState | take the owner's world too, `w: PlayerWorld = s`: `trophyEarned`, `pieceEarned`, `mountedTrophies`, `applyHomestead`, `loreTuning`, `cropTuning`, `warrenTuning`. Only a world: `homeLevel`, `wallSlots`, `shelfSlots`, `shelfOf`, `setComplete`, `completeSets` |
+| Dice, chat pace, visitors on their way, whose croft each is off to | one a Game (`HomeRealm`) |
+| Next look at the stall and at the decorations, tonight's guest, reports for the return | one a player (`homeRuntime(g)`: the acting player's), by `Actor` |
+| `homesteadSimTick`, `homesteadCoarse` | once per owner in the game, who acts (`eachCroft`) |
+| A visit, a guest's stop at the stall, a grower's round | one host, picked as they set out: who they are fondest of (`pickHost`; a tie: who joined first). Host gone: the walk ends |
+| `croftOwner(g)` (quests, `needs.croft`) | the acting player once they have a croft (solo: always) |
+
+- **One ruling of Q11c changed**: a player *without* a croft who acts can no longer sell from another's stall (`stallSale` answers 0); the crofts' tick still credits the owner. The title in `tests/croftacts.test.ts` says so.
+- On the realm's map (`g.chunked`) the sim runs the crofts as its last part (`'crofts'`): the stall and the admirers. Nobody walks out to visit yet, so no guest, gift or visit is counted there. A stall is heard of `STALL_REACH_REALM` = 48 tiles from
+  the gate, not 14 (measured, 320 adventurers over 10 min: nobody within 24, 2 to 5 within 32, 5 to 18 within 48).
+- **The time without them**: the document says when it was written (`HomesteadSave.left`, realm time, put on the copy by `RealmHost.playerDoc`; never on the live croft, the wire or a solo save). `crofterJoins` (from `Game.addActor`) counts from there
+  once, a day at most, as a solo catch-up does; gold comes out of the adventurers' purses. A clock behind `left` counts nothing. Rack, hive, coop and beds run on the wall clock.
+
+**§3 Ops, wire, page** (kernel, built)
+- The `home*` ops, `swapWall`, `setOnShelf`, `takeFromShelf`: as they were, on the acting player's croft. `near` is now `atOwnCroft`: at the plot and not looking at another's (else `range`).
+- **New op** `homeLook [name?]` (at the plot): look at the croft of a player *in the game*, by name; no name: one's own again. A step away, or their leaving, ends it.
+- **Wire** (`mirrorFor`): `gs.homestead`: one's own, whole, absent until the claim. `gs.crofts`: only when the realm has the plot; `null` away from it, else `CroftVisits { owners: string[]; face: CroftFace | null }`.
+- **`CroftFace { owner, home: HomesteadSave }`**: levels, upgrades, beds, decorations, stall (goods, price), shelf, what hangs (`wall`), whether a hive and a coop stand. Never the storehouse, the rack, what is ready, the goods in hive or coop, who came, or what was sold.
+- **Page**: `mirror()` puts both in place and emits `homestead` when either changed. `mine(g)` is `g.s` there, so every panel already reads one's own croft. For the waves, from `src/game/croftvisit.ts`: `shownCroft(g): { owner: string | null; home: HomesteadSave | undefined }` (what stands on the plot to be seen; `owner` null: one's own), `croftOwners(g): readonly string[]`.
+
+**§4 Save and migration**
+- No version bump: `PLAYER_DOC_VERSION` 2, `REALM_DOC_VERSION` 2, `SAVE_VERSION` as it is. A document without `homestead` is a player who has claimed nothing. `throughSave` repairs the key with the solo `ensureHomestead`; one that is no object is left out and named in `lost`
+  (the host keeps the document aside). The realm's own document never holds the key.
+- Going back to v0.211.0 after W3 would drop crofts at the next save of each player (that build does not know the key). So: no way back past W3 without the backup taken before it.
+
+**§5 What stays closed at first** (after W3, on the realm)
+Visits on foot, overnight guests, gifts and growers' rounds (no lane on the realm's map, `croftLane` is empty); barter at the stall; the croft camp; buying from another player's stall; the crofts of players who are not in the game; and
+`q_laid_table` unless W3.1's check passes.
+
+**§6 The waves** (file-disjoint inside a wave; one vitest at a time, `HM_TEST_WORKERS=2`; nobody flips the switch in `src/` before W3)
+
+```
+Swarm ticket S3.5b-W1.1 · builder · the croft drawn is the one shown
+Plan: "Build plan S3.5b" §3
+Files: src/render/homestead.ts (croftDrawables only), tests/s35b-draw.test.ts (new)
+Do: in croftDrawables replace `const h = g.s.homestead;` by `const shown = shownCroft(g); const h = shown.home;` (import from '../game/croftvisit').
+  `mounts`: `shown.owner ? (h.wall ?? []) : mountedTrophies(g.s).map((t) => t.id)`. `guest`: only when `!shown.owner`. The rest of the
+  function already reads `h` (decorSpots(h), readyCount(h), h.garden): leave it. No name tag on the ground: whose croft it is stands in the window's title (W1.2).
+Tests (tellCroftVisits stages a face on a solo Game): "own croft: the same number of drawables as before"; "a face of a bare croft over one's own built one: pegs, no
+  structure"; "back to null: one's own again"; "a face draws no guest".
+Run: npm run typecheck; HM_TEST_WORKERS=2 npx vitest run tests/s35b-draw.test.ts tests/homestead.test.ts tests/homestead5.test.ts
+Done when: green, and `g.s.homestead` is gone from the file.
+```
+```
+Swarm ticket S3.5b-W1.2 · builder · the croft's window: whose croft, and a visitor's view
+Plan: §3
+Files: src/ui/homestead.ts, src/ui/style.css (new rules `.croft-who`, `.croft-visit` only, beside the croft panel's), tests/s35b-panel.test.ts (new)
+Do: (a) at the head of homesteadHtml, when croftOwners(g).length or shownCroft(g).owner: a row `<div class="croft-who">` with one button per croft: "Your croft" (data-croft="")
+  and each owner's name (escaped, data-croft="<name>"), the one shown marked `on`. bindHomestead: a click calls act(g, 'homeLook', name) or act(g, 'homeLook') for one's own.
+  (b) when shownCroft(g).owner: under the row only a new `visitHtml(g, face)`: each structure's name and level (or "Not built"), the upgrades, the beds (crop name, or "Empty"), the stall
+  (goods, count, price each), how many pieces hang and how many curios are on the shelf. No button but the row's. (c) homesteadTitle while visiting: `${owner}'s croft`.
+  English copy exactly as given here. Solo and with nobody else there: the HTML is byte for byte today's.
+Tests: "solo: the window's HTML is unchanged" (sha1 taken before the edit); "two owners: three buttons, the shown one on"; "visiting: no data-act or input besides the row";
+  "a name with < is escaped"; "a click sends homeLook with the name, 'Your croft' without".
+Run: npm run typecheck; HM_TEST_WORKERS=2 npx vitest run tests/s35b-panel.test.ts tests/s24-homestead-ops.test.ts tests/homestead.test.ts
+Done when: green; phone width: the row wraps (a shot at 390 px, by shot-checker, with a staged face).
+```
+```
+Swarm ticket S3.5b-W2.1 · builder · the page against a real host
+Needs: W1. Plan: §3
+Files: tests/server-s35b-page.test.ts (new; pattern: tests/server-s36-view.test.ts and the page kit it uses)
+Do: tests only, REALM_OPEN.croft set true before the host opens and false in afterEach. A source fault: report it, do not edit src.
+Tests: "a claim by op reaches the page's g.s.homestead, and the page emits 'homestead' once"; "homeLook: shownCroft gives the other's face; one's own g.s.homestead untouched";
+  "the other builds while looked at: the face follows"; "a step away: shownCroft is one's own"; "the page's walkable() equals the host's on the plot and 2 tiles round it".
+Run: HM_TEST_WORKERS=2 npx vitest run tests/server-s35b-page.test.ts tests/server-s35b-homes.test.ts
+```
+```
+Swarm ticket S3.5b-W2.2 · builder · the stall on a peopled realm
+Plan: §2
+Files: tests/server-s35b-stall.test.ts (new; pattern: tests/server-r2live.test.ts, `open(dir, { folk: 40 })`)
+Do: tests only, the switch as in W2.1. Beliefs and purses may be set on the adventurers; their places too (within 48 tiles of the gate).
+Tests: "a stocked stall sells to an adventurer in reach, none beyond it"; "two owners: each is paid for their own goods, coin drift 0 over 20 min"; "leave 6 h of realm time, come back:
+  sold once, told once, the purses paid it"; "a restart between leave and join: the same"; "o.errors stays []; status().folk.errors stays 0". Each test its own limit (60 s).
+```
+```
+Swarm ticket S3.5b-W2.3 · builder · a document of v0.211.0, and one saved on the fence
+Plan: §1, §4
+Files: tests/server-s35b-old.test.ts (new)
+Do: tests only. Build the v0.211.0 documents with tests/s36-kit.ts (layOut(v1), open, join both, close, switch closed): that is v0.211.0's shape. Then reopen with the switch true.
+Tests: "every key of both player documents and of the realm's is as it was, but for seq, times and play time"; "`wealth` equal"; "a player saved on a tile now fence or slot is on walkable
+  ground after the join"; "closed again after a claim (a build without the switch): the croft stays in the document whole, ops answer range". A failing title: report it.
+```
+```
+Swarm ticket S3.5b-W3.1 · builder · open it (last; alone; after the QA of W1 and W2)
+Files: src/data/realmclosed.ts, src/game/goals.ts (REALM_CLOSED_GOALS, REALM_HINTS and their comment), src/data/quests.ts (REALM_CLOSED_QUESTS), tests/server-s35b-homes.test.ts,
+  tests/l2-folk.test.ts, tests/realm2chunk.test.ts, tests/s35b-open.test.ts (new)
+Do: REALM_OPEN.croft = true. Out of REALM_CLOSED_GOALS: claim, raise, kitchen, skep, coop. REALM_HINTS.claim: 'Thistledown Croft, an overgrown plot outside the south wall, has no owner yet. Walk out to
+  it and buy the claim (<CLAIM_COST> gold).' CLOSED_TALK: `\bcroft` stays (no adventurer walks there yet). REALM_CLOSED_QUESTS: q_laid_table leaves only if the test below plays it to its end by ops; else it stays, say why.
+  The "closed, as shipped" test sets the switch false itself. realm2chunk goldens: none may move (chunk 8,16 is not in the list); one that does: STOP.
+Tests: "each of the five goals is met by ops alone on a host"; "q_laid_table by ops on a host, start to claim"; "a new player's goal line goes on past the claim if they skip it".
+Run: npm run typecheck; the files above; both simhash commands (unchanged); npm run build; npm run server:build
+```
+
+Review of W1 and W2 (2026-12-22): ACCEPT. A visitor's window lists what is built (unbuilt upgrades left out), "Empty" for a bare stall, counts for the wall and the shelf, and names
+the hive and the coop (added at the review). 42 rules changed one at a time, all caught, after tests were added for: the face's exact contents, every croft op while looking, looking at oneself,
+a looker at one's stall and one's guest being nobody else's, the day's cap, the gate's width. W3.1 as built (`feat/s35b-open`) differs from its ticket twice: `\bcroft` leaves CLOSED_TALK (the filter
+also stops the queued lines of real sales at a gate stall, and trade talk of croft eggs); a claim not bought stays the goal shown, as in solo, and holds back no other goal.
+
+**§7 QA attacks** (after W2; on a host with 2 and 16 players)
+| Attack | Must hold |
+|---|---|
+| Every croft op with another's names, indices and goods, visiting or not | the other croft byte for byte the same |
+| 16 claims in one tick; 16 stalls for 30 min | drift 0; each paid for their own goods; no tick over budget |
+| Look at A while A builds, sells out, leaves, comes back | the face follows or ends; nothing private in any frame (search the raw frames for the storehouse's goods) |
+| Leave and join 50 times in a minute with a full stall | no more sold than one absence of the same length |
+| Clock set back, realm document older than the player's | nothing counted, nothing lost |
+
+**§8 Risks**
+- Realm time stands still while the server is off: an absence spent with the server down counts nothing at the stall. Kept: the same rule as every other realm timer.
+- The join runs up to 96 stall looks at once for a day away; each is a draw and a price check (cheap).
+- `croftVisitsFor` builds a face at each mirror of a visitor only.
+
+**§9 Roadmap lines for the scribe**
+- `[ ] S3.5b waves W1 to W3 ("Build plan S3.5b" §6).` · `[ ] Crofts on the realm, later: a lane from the south gate, so adventurers visit, stay the night and barter at the stall; buying at another player's stall; the crofts of absent players.`

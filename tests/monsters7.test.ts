@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLACE } from '../src/data/places';
 import { AFFIXES, BASE, MAT, MATERIALS } from '../src/data/items';
 import { BEHAVIOR_HINTS, HALF_HINT, MONSTER, MONSTERS, NESTS, NEST_SHARE, NEST_SHARE_OUTER, ZONES, monsterStats, nestShare } from '../src/data/monsters';
 import { CHAT } from '../src/data/names';
@@ -235,7 +236,8 @@ describe('Monsters 7: the outer zones’ bestiary', () => {
         }
         // clear of camps, places, landmarks and nodes
         for (const c of w.camps) expect(Math.hypot(c.x - s.x, c.y - s.y), at).toBeGreaterThanOrEqual(10);
-        for (const p of w.places) expect(Math.hypot(p.x - s.x, p.y - s.y), at).toBeGreaterThanOrEqual(8);
+        // (a place of world gen step 30 comes after the haunts, by the late places' own rule: 6 tiles off any of them)
+        for (const p of w.places) expect(Math.hypot(p.x - s.x, p.y - s.y), at).toBeGreaterThanOrEqual(PLACE[p.id].grove?.step === 30 ? 6 : 8);
         for (const p of [...w.rings, ...w.ruins]) expect(Math.hypot(p.x - s.x, p.y - s.y), at).toBeGreaterThanOrEqual(6);
         for (const nd of w.nodes) expect(Math.max(Math.abs(nd.x - s.x), Math.abs(nd.y - s.y)), at).toBeGreaterThan(1);
         // a siltcoil keeps to the water's edge

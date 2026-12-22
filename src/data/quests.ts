@@ -60,14 +60,14 @@ export type SysIcon =
   | 'trapping' | 'field' | 'hearth' | 'contracts' | 'camp' | 'party' | 'logging' | 'workbench' | 'adventurers'
   | 'market' | 'place' | 'crag' | 'yard' | 'hones' | 'elites' | 'works' | 'alembic' | 'caravans' | 'worldboss'
   | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans' | 'tannery'
-  | 'ruins' | 'rift' | 'factor';
+  | 'ruins' | 'rift' | 'factor' | 'croft';
 
 export const SYS_ICON: Record<SysIcon, string> = {
   trapping: '🐾', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🔧',
   adventurers: '🧑', market: '⚖', place: '🗺', crag: '⛰', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
   alembic: '⚗', caravans: '🛒', worldboss: '🐉', dungeon: '🕳', enchanting: '✨', fishing: '🎣', mining: '⛏',
   forge: '🔨', combat: '⚔', talismans: '🦴', tannery: '🧵',
-  ruins: '🏺', rift: '🌀', factor: '💰',
+  ruins: '🏺', rift: '🌀', factor: '💰', croft: '🏡',
 };
 
 /** Who gives the quest (where it starts: Q2 shows "Found at ..."). */
@@ -137,6 +137,11 @@ export interface RoleDef {
   why: string;
   /** Adventurers picked first when any fit: makers (crafters, merchants, masons) or fighters. */
   like?: 'maker' | 'fighter';
+  /**
+   * Q11c: the holder eats what they are given, where they stand (quests.ts `roleServed`): no walk to the stockade, and
+   * the lines `eatPost`, `eatThanks` and `eaten` of ROLE_LINES in place of `post`, `thanks` and `used`.
+   */
+  eats?: true;
 }
 
 /**
@@ -174,6 +179,22 @@ export const ROLE_LINES = {
   used: [
     '{goods} laid into {why} at {o}. {p} brought them, if anyone asks.',
     'Done at {o}: {why} stands on what {p} brought.',
+  ],
+  /** A role that eats what it is given (RoleDef.eats): the Need posted, the thanks (a whisper), and the plate empty. */
+  eatPost: [
+    'Pinned a Need at {at}: {goods}, for {why}. I have the coin. What I do not have is an oven.',
+    '{goods} wanted, for {why}. My Need is up at {at}, and I will not be fussy.',
+    'My Need is up at {at}: {goods}, for {why}. I would bake them myself, but I have met my baking.',
+  ],
+  eatThanks: [
+    '{goods}, {p}? Thank you. I had made my peace with bread and a cold corner.',
+    'You are a good neighbour, {p}. {goods}, still sticky, and not one bite missing.',
+    'Thank you, {p}. {goods}, and I had planned on nothing at all today.',
+  ],
+  eaten: [
+    '{goods}, gone. {p} brought them, and I am not sorry.',
+    'So that was {why}. Thank {p}, and mind the honey on my sleeve.',
+    'If {p} asks, I ate slowly. {goods}, and I did not eat slowly.',
   ],
 };
 
@@ -219,7 +240,8 @@ export interface QuestDef {
   band: [number, number];
   /** The Combat level it is offered from (the book's first page is offered as soon as the book opens). */
   offerAt?: number;
-  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number] };
+  /** `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
+  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number]; croft?: true };
   /** Place or station ids it uses: not offered in a realm that lacks one of them. */
   sites?: string[];
   /** Where it starts, as the card says it ("Found at the Old Lookout"). Every quest in QUESTS has one. */
@@ -242,7 +264,7 @@ export interface QuestDef {
 export const BOOK_GOAL = 'gear';
 /** At most this many quests run at once. */
 export const MAX_ACTIVE = 8;
-/** Minutes of play with a riddle running before its first and second nudge. */
+/** Seconds of play with it running before the first and second nudge of a quest that has them (riddles; errands since Q11c). */
 export const NUDGE_AT = [20 * 60, 60 * 60] as const;
 /** The book's one-time welcome page. */
 export const QUEST_WELCOME = 'The guided goals carry on in the goal bar. Quests are extra roads; take them when you like.';
@@ -256,7 +278,8 @@ export const QUEST_WELCOME = 'The guided goals carry on in the goal bar. Quests 
  *   q_palisade        C1  chain (Mirefen, Sallowmere Stockade)
  * Chapter 2 (Q9): q_threefold R3, q_ring_company R4, q_sleepers_count R5, q_masons_debt C5, q_kiln_letters C2,
  * q_borrowed_beat C3. The rites and the riddle templates are data/questrites.ts.
- * Chapter 3 (Q11): q_smoke_first (chain), q_twice_lost (riddle), q_looping_hand (riddle).
+ * Chapter 3 (Q11): q_smoke_first (chain), q_twice_lost (riddle), q_looping_hand (riddle), q_door_below (chain),
+ * q_laid_table (chain).
  * The fairness lint is tests/questtext.test.ts: read its rules before you write a clue.
  */
 export const QUESTS: QuestDef[] = [
@@ -849,7 +872,187 @@ export const QUESTS: QuestDef[] = [
     reward: { gold: 460, chest: { slots: ['offhand'], chase: 'u_cairnward', odds: 0.05 }, title: 'Reader of Stones' },
     journal: 'You set a piece of a door down where the doors had stood, as the sky went red. The low light filled its letters one by one. Pell has filed the line, with your name in the margin.',
   },
+  {
+    id: 'q_door_below',
+    kind: 'chain',
+    title: 'The Door Below the Door',
+    giver: { place: 'ar_forge' },
+    found: 'Found at the Banked Forge',
+    zones: [2, 3],
+    band: [34, 46],
+    needs: { goals: ['embers', 'stair', 'outpost'] },
+    sites: ['ar_forge', 'forge', 'scorch_factor'],
+    gloss: [
+      'Ruins: Old-realm ruins stand in the Mirefen and the Ashen Reach. Each gives up one search a day.',
+      'Factor: trades in Scorchwell Redoubt, in the Ashen Reach, and only in goods on the board there.',
+      'Sigil: a key, broken at the Hollow Stair for one descent. If you fall, the next try needs a new one.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
+    clue: 'The embers show Edda Coalhand selling a door. Not the wood of it: the way through. Find what is left of the frame, learn what the Reach pays for things, cut the key again, and walk where it opens. Then come back after dark and tell her fire what was behind it.',
+    nudges: [
+      'A Forge can set a piece of an old doorway into a key, so keep one if the ruins give it up. What the fire likes to be fed is carried by beasts in the same land as the fire, and its card says how it feels in the hand.',
+      'The key is a Gloam Sigil. The fire wants 4 Cinder Cores, at Night: beasts of the Ashen Reach drop them, and the factor at Scorchwell sells them.',
+    ],
+    steps: [
+      {
+        text: 'Search 2 Old-realm ruins that nobody has picked over today.',
+        sys: 'ruins',
+        goal: { act: 'search', id: 'ruin', n: 2 },
+        mark: 'zone',
+      },
+      {
+        text: 'Sell 6 goods to the factor at the Factor\'s Counter in Scorchwell Redoubt.',
+        sys: 'factor',
+        goal: { act: 'sell', n: 6, extra: 'factor' },
+        mark: { station: 'scorch_factor' },
+      },
+      {
+        text: 'Carve a Gloam Sigil at the Forge, or buy one on the Trading Post.',
+        sys: 'forge',
+        goal: { any: [{ act: 'craft', id: 'sigil_gloam', n: 1 }, { act: 'buy', id: 'sigil_gloam', n: 1, extra: 'book' }] },
+        mark: { station: 'forge' },
+      },
+      {
+        text: 'Break it at the Hollow Stair, and walk 3 floors of the Gloamwell Deeps.',
+        sys: 'dungeon',
+        goal: { act: 'delve', id: 'gloamwell', n: 3 },
+        mark: { spot: 'stair' },
+      },
+      {
+        text: 'After dark, feed the Banked Forge 4 things the Reach\'s beasts leave behind, still warm.',
+        sys: 'place',
+        goal: { act: 'use', id: 'ar_forge', n: 1 },
+        when: { part: ['Night'] },
+        where: { site: 'ar_forge', r: 4 },
+        holding: [{ id: 'cinder', qty: 4 }],
+        take: true,
+        miss: {
+          time: 'The coals keep their pictures to themselves in this light. This story is one for after dark.',
+          items: 'The coals lean toward your pack, then sink. They want four, and every one of them still warm.',
+        },
+        mark: { spot: 'ar_forge' },
+      },
+    ],
+    reward: { gold: 720, xp: [{ skill: 'smithing', n: 1200 }], chest: { owed: true }, keepsake: 'ks_lintel_rubbing', title: 'Doorwright' },
+    journal: 'The coals took all four, and the picture came back: Edda at her anvil, a stranger with a chipped key, and blue light on a stair going down. She never asked what was at the bottom. Now her fire knows.',
+  },
+  {
+    id: 'q_laid_table',
+    kind: 'chain',
+    title: 'A Table Laid for Strangers',
+    giver: { board: true },
+    found: 'Found at the Contract Board',
+    zones: [0, 1],
+    band: [20, 32],
+    needs: { goals: ['skep'], croft: true },
+    sites: ['hearth', 'homestead'],
+    gloss: [
+      'Gate stall: at your croft. It holds one kind of goods at a time, sold to passers-by at your price.',
+      'Gathering: a patron hosts one by the Contract Board now and then. The chat says when.',
+      'Need: something an adventurer is short of, posted on the Contract Board.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
+    clue: 'A notice in a neat hand: "Somebody once meant to lay a table at Thistledown for whoever came by, and never got past the brambles. You have. Grow it, bake it, sell the spare at the gate, do a neighbour a good turn, and keep a plate for whoever asks."',
+    nudges: [
+      'Bees fill their combs faster beside sown beds, and they carry on while you are away. Nobody stops at a gate for a price they would not pay in town. A neighbour is anyone with a notice up.',
+      'A Honeycake takes 2 honeycombs and 1 Moonbarley. Price the stall a little under the Trading Post. With no gathering on, fill any Need on the Contract Board.',
+    ],
+    steps: [
+      {
+        text: 'Harvest 6 Moonbarley, from your croft\'s garden or the Tilled Field.',
+        sys: 'field',
+        goal: { act: 'harvest', id: 'crop_moonbarley', n: 6 },
+        mark: { station: 'field' },
+      },
+      {
+        text: 'Take 8 honeycombs from the hive at your croft. Bees work faster beside sown beds.',
+        sys: 'croft',
+        goal: { act: 'harvest', id: 'honeycomb', n: 8 },
+        mark: { station: 'homestead' },
+      },
+      {
+        text: 'Bake 4 Honeycakes at the Hearth: three to give, and one to see if they are any good.',
+        sys: 'hearth',
+        goal: { act: 'cook', id: 'food_honeycake', n: 4 },
+        mark: { station: 'hearth' },
+      },
+      {
+        text: 'Sell 4 crops, combs or eggs from the stall at your croft\'s gate.',
+        sys: 'croft',
+        goal: { act: 'sell', n: 4, extra: 'stall' },
+        mark: { station: 'homestead' },
+      },
+      {
+        text: 'Bring a gift to a patron\'s gathering, or fill an adventurer\'s Need on the Contract Board.',
+        sys: 'contracts',
+        goal: { any: [{ act: 'give', n: 1, extra: 'gathering' }, { act: 'contract', n: 1, extra: 'need' }] },
+        mark: { station: 'contracts' },
+      },
+      {
+        text: 'Share 3 Honeycakes with {guest}, whose Need is pinned to the Contract Board.',
+        sys: 'adventurers',
+        goal: { any: [{ act: 'give', id: 'food_honeycake', n: 3, extra: 'role' }, { act: 'give', id: 'food_honeycake', n: 3, extra: 'cook' }] },
+        role: {
+          key: 'guest',
+          standIn: 'cook',
+          alone: 'Share 3 Honeycakes with the cook at the Hearth, who feeds everybody and sits down last.',
+          why: 'a supper in company',
+          eats: true,
+        },
+        mark: { station: 'hearth' },
+      },
+    ],
+    reward: {
+      gold: 420,
+      xp: [{ skill: 'cultivation', n: 700 }, { skill: 'cooking', n: 500 }],
+      chest: true,
+      keepsake: 'ks_table_card',
+      title: 'Good Neighbour',
+    },
+    journal: 'Barley from the rows, honey from the hive, a coin box at the gate, and three cakes gone to whoever asked. Thistledown has its table now. The card still says "whoever comes by", and people do.',
+  },
 ];
+
+/**
+ * Quests that cannot be finished on the server's realm yet (a chunked world): no warren to snare at, no road camp, no
+ * stockade, stair, caravan, colossus or beacon fire there. Never offered there, and what waits on one opens without it.
+ * Take an id out when its systems arrive (goals.ts REALM_CLOSED_GOALS goes with it): nothing is saved.
+ */
+export const REALM_CLOSED_QUESTS = new Set(['q_bread_bristles', 'q_smoke_first', 'q_palisade', 'q_sleepers_count', 'q_kiln_letters', 'q_borrowed_beat', 'q_door_below']);
 
 /** By id (no prototype: a damaged save's run named `constructor` is an unknown quest, not a crash). */
 export const QUEST: Record<string, QuestDef> = Object.assign(Object.create(null), Object.fromEntries(QUESTS.map((q) => [q.id, q])));
+
+/** What a quest says on the server's realm where its solo words name something that realm has not got yet; the rest is the quest's own. */
+interface RealmWords {
+  gloss?: string[];
+  nudges?: [string, string];
+  /** By step number. */
+  steps?: Record<number, string>;
+}
+const REALM_WORDS: Record<string, RealmWords> = {
+  // (no patrons' gatherings there yet)
+  q_laid_table: {
+    gloss: [
+      'Gate stall: at your croft. It holds one kind of goods at a time, sold to passers-by at your price.',
+      'Need: something an adventurer is short of, posted on the Contract Board.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
+    nudges: [
+      'Bees fill their combs faster beside sown beds, and they carry on while you are away. Nobody stops at a gate for a price they would not pay in town. A neighbour is anyone with a notice up.',
+      'A Honeycake takes 2 honeycombs and 1 Moonbarley. Price the stall a little under the Trading Post. Any Need on the Contract Board will do for the good turn.',
+    ],
+    steps: { 4: 'Fill an adventurer\'s Need on the Contract Board.' },
+  },
+};
+/** QUEST as the server's realm words it (quests.ts `defOf`): the same goals, sites and rewards. */
+export const REALM_QUEST: Record<string, QuestDef> = Object.assign(
+  Object.create(null),
+  QUEST,
+  Object.fromEntries(
+    Object.entries(REALM_WORDS).map(([id, w]) => {
+      const q = QUEST[id];
+      return [id, { ...q, gloss: w.gloss ?? q.gloss, nudges: w.nudges ?? q.nudges, steps: q.steps.map((st, i) => (w.steps?.[i] ? { ...st, text: w.steps[i] } : st)) }];
+    }),
+  ),
+);

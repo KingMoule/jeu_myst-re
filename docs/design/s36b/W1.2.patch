@@ -1,0 +1,138 @@
+diff --git a/src/game/camps.ts b/src/game/camps.ts
+index 272ad27..a801dfa 100644
+--- a/src/game/camps.ts
++++ b/src/game/camps.ts
+@@ -7,7 +7,7 @@ import { UNIQUES } from '../data/uniques';
+ import { campActId } from '../data/quests';
+ import { ELITE_FANG, FANG_CHANCE } from '../data/talismans';
+ import { burrowed, guarding } from './behaviors';
+-import { isMe } from './actor';
++import { actorOf, charOf } from './actor';
+ import { applyElite, rollEliteMods } from './elites';
+ import { randomDrop } from './loot';
+ import { itemColor, makeUnique } from './sets';
+@@ -315,7 +315,10 @@ function clearCamp(g: Game, i: number, l: CampLive) {
+     }
+   const total = [...l.credit.values()].reduce((s, v) => s + v, 0) || 1;
+   const winners = [...l.credit.entries()].filter(([, v]) => v / total >= MIN_SHARE).sort((a, b) => b[1] - a[1]);
+-  const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
++  const nameOf = (id: Ref) => {
++    const pa = actorOf(g, id);
++    return pa ? charOf(g, pa).name : g.sim.byId(id)?.name ?? 'a stranger';
++  };
+   const zn = campWhere(g, c);
+   const lead = l.members.find((m) => m.leader) ?? l.members[0];
+   const fallen = lead?.elite ? `${lead.name}, the elite ${k.leaderName},` : k.leaderName;
+@@ -326,16 +329,20 @@ function clearCamp(g: Game, i: number, l: CampLive) {
+   for (const [id] of winners) {
+     const gold = Math.round((lead?.gold ?? 10) * g.r.range(1.5, 2.5));
+     const qty = g.r.int(k.cache.min, k.cache.max);
+-    if (isMe(g, id)) {
+-      const bx = c.x + 0.5;
+-      const by = c.y + 1.2;
+-      g.dropLoot(bx, by, null, gold);
+-      g.dropLoot(bx + g.r.range(-0.4, 0.4), by + 0.2, { kind: 'mat', id: k.cache.mat, qty }, 0);
+-      if (g.r.chance(0.6)) g.dropLoot(bx + g.r.range(-0.5, 0.5), by + 0.3, { kind: 'item', item: randomDrop(g.r, c.level + 2, g.stats.magicFind, 0.6) }, 0);
+-      g.p.stats.camps = (g.p.stats.camps ?? 0) + 1;
+-      g.act('camp', campActId(k.zone));
+-      g.toast(`Camp cleared: ${k.name}! ${k.leaderName}'s cache lies by the banner.`, CAMP_COLOR);
+-      g.say('', `${k.leaderName}'s cache: ${gold}g and ${qty} ${MAT[k.cache.mat].name}, by the camp's banner.`, 'loot', CAMP_COLOR);
++    // S3.6b: every player who did their share is paid as an adventurer is, a whole cache each, theirs alone (`lootOwner`)
++    const pa = actorOf(g, id);
++    if (pa) {
++      g.withActor(pa, () => {
++        const bx = c.x + 0.5;
++        const by = c.y + 1.2;
++        g.dropLoot(bx, by, null, gold);
++        g.dropLoot(bx + g.r.range(-0.4, 0.4), by + 0.2, { kind: 'mat', id: k.cache.mat, qty }, 0);
++        if (g.r.chance(0.6)) g.dropLoot(bx + g.r.range(-0.5, 0.5), by + 0.3, { kind: 'item', item: randomDrop(g.r, c.level + 2, g.stats.magicFind, 0.6) }, 0);
++        g.p.stats.camps = (g.p.stats.camps ?? 0) + 1;
++        g.act('camp', campActId(k.zone));
++        g.toast(`Camp cleared: ${k.name}! ${k.leaderName}'s cache lies by the banner.`, CAMP_COLOR);
++        g.say('', `${k.leaderName}'s cache: ${gold}g and ${qty} ${MAT[k.cache.mat].name}, by the camp's banner.`, 'loot', CAMP_COLOR);
++      });
+     } else {
+       const a = g.sim.byId(id);
+       if (!a) continue;
+@@ -356,10 +363,13 @@ function dropTrophy(g: Game, c: Camp, k: CampKind, lead: Monster, top: Ref): Ite
+   const r = campRng(g, c.i, 1);
+   if (!def || !r.chance(CAMP_TROPHY_CHANCE)) return null;
+   const it = makeUnique(r, def, Math.max(def.minIlvl, lead.level + 1));
+-  if (isMe(g, top)) {
+-    g.dropLoot(c.x + 0.5, c.y + 1.6, { kind: 'item', item: it }, 0);
+-    g.toast(`${k.leaderName}'s trophy: ${it.name}!`, itemColor(it));
+-    g.say('', `${lead.name} dropped its camp's trophy: [${it.name}].`, 'loot', itemColor(it));
++  const pa = actorOf(g, top);
++  if (pa) {
++    g.withActor(pa, () => {
++      g.dropLoot(c.x + 0.5, c.y + 1.6, { kind: 'item', item: it }, 0);
++      g.toast(`${k.leaderName}'s trophy: ${it.name}!`, itemColor(it));
++      g.say('', `${lead.name} dropped its camp's trophy: [${it.name}].`, 'loot', itemColor(it));
++    });
+     return it;
+   }
+   const a = g.sim.byId(top);
+diff --git a/src/game/elites.ts b/src/game/elites.ts
+index 78af41d..7ed1858 100644
+--- a/src/game/elites.ts
++++ b/src/game/elites.ts
+@@ -167,7 +167,7 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
+       // its fang, for the Trophy Lodge (Talismanry 2)
+       if (g.r.chance(FANG_CHANCE)) g.dropLoot(m.x + g.r.range(-0.4, 0.4), m.y + 0.4, { kind: 'mat', id: ELITE_FANG, qty: 1 }, 0);
+       const who = isMe(g, killer) ? 'You slew' : 'You helped slay';
+-      g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR);
++      g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR, true);
+       g.p.stats.eliteKills = (g.p.stats.eliteKills ?? 0) + 1;
+       g.sim.reactToPlayerElite(m);
+     });
+diff --git a/src/game/mail.ts b/src/game/mail.ts
+index 3bec90c..7b5d2ab 100644
+--- a/src/game/mail.ts
++++ b/src/game/mail.ts
+@@ -170,7 +170,7 @@ export function tellSeller(g: Game, l: Listing, buyer: string, why = ''): boolea
+   const ps = actorOf(g, l.seller);
+   if (!ps) return false;
+   g.withActor(ps, () => {
+-    g.say('', `${buyer} bought your [${l.item.name}] for ${l.price}g${why}.`, 'trade', '#ffd700');
++    g.say('', `${buyer} bought your [${l.item.name}] for ${l.price}g${why}.`, 'trade', '#ffd700', true);
+     g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * (1 - LISTING_TAX))}g)`, '#ffd700');
+   });
+   return true;
+diff --git a/src/game/questboard.ts b/src/game/questboard.ts
+index 393fb18..02280b8 100644
+--- a/src/game/questboard.ts
++++ b/src/game/questboard.ts
+@@ -405,7 +405,10 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
+   if (!by) return;
+   const line = claimer ? fill(g.sim.r.pick(BOUNTY_CLAIM_LINES), { mob: m.name, kind: m.def.name.toLowerCase(), zone }) : undefined;
+   logClaim(g, { band: mark.band, slot: mark.slot, by, at: Math.round(g.now), shared: sharers.map(nameOf).filter((x) => x), ...(line ? { line } : {}), ...(paid ? { paid } : {}) });
+-  g.say('', fill(BOUNTY_EVENT, { who: isMe(g, killer) ? 'You' : by, mob: m.name, zone }), 'event', BOUNTY_COLOR);
++  // (S3.6b: the player who claimed it reads "You", every other player their name)
++  const told = (who: string, own: boolean) => g.say('', fill(BOUNTY_EVENT, { who, mob: m.name, zone }), 'event', BOUNTY_COLOR, own);
++  if (isMe(g, killer)) g.eachPlayer(() => told(isMe(g, killer) ? 'You' : by, true));
++  else told(by, false);
+   // for the sound layer (audio/questcues.ts): who claimed it (the player, or paid a share) and where it fell
+   g.emit('bounty', isMe(g, killer) || paid > 0, m.x, m.y);
+   // the claimer speaks through the chat director (a real kill); a sharer may answer
+diff --git a/src/game/sim.ts b/src/game/sim.ts
+index 2e3300b..c82431e 100644
+--- a/src/game/sim.ts
++++ b/src/game/sim.ts
+@@ -1090,6 +1090,8 @@ export class Sim {
+    */
+   queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' | 'event' = 'world', to?: Ref) {
+     if (this.quiet || !text) return;
++    // (S3.6b: a whisper set off by a player is theirs)
++    if (kind === 'whisper' && to === undefined && isPlayerRef(this.g.actor.ref)) to = this.g.actor.ref;
+     this.replyQueue.push({ at: this.g.now + delay, from, text, kind, to });
+   }
+ 
+@@ -1114,7 +1116,7 @@ export class Sim {
+     }
+     const now = g.now;
+     this.bonds.onWhisper(a, text);
+-    this.replyQueue.push({ at: now + this.r.range(2, 6), from: a.name, text: whisperReply(g, a, text, this.r), kind: 'whisper' });
++    this.replyQueue.push({ at: now + this.r.range(2, 6), from: a.name, text: whisperReply(g, a, text, this.r), kind: 'whisper', to: g.actor.ref });
+     // sometimes the whisper becomes public gossip (driven by this real event)
+     if (this.r.chance(0.2)) this.replyQueue.push({ at: now + this.r.range(15, 40), from: a.name, text: whisperGossip(g, a, this.r), kind: 'world' });
+   }

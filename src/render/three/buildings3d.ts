@@ -44,11 +44,15 @@ const CHIMNEYS: Record<string, { dx: number; h: number; color: string }> = {
   tannery: { dx: -0.69, h: 0.35, color: '#4a3a2a' },
 };
 
+/** Which look a townsfolk's house wears (by where it stands), and whether its hearth is lit. */
+export const houseStyle = (st: Station): number => ((st.bx * 31 + st.by * 17) >>> 1) & 0xff;
+export const houseSmokes = (st: Station): boolean => houseStyle(st) % 2 === 0;
+
 /** The chimney of a house, with its top in three.js space (smoke rises from there), or null. */
 export function chimneyOf(st: Station): { x: number; z: number; top: number; h: number; color: string } | null {
   // (the well has no chimney: its steam rises off the water, white)
   if (st.id === WELL) return { x: st.bx + st.w / 2, z: st.by + st.h / 2, top: WELL_RING * VS, h: 0, color: '#e8eef0' };
-  const c = CHIMNEYS[st.id];
+  const c = CHIMNEYS[st.id === 'house' && houseSmokes(st) ? 'hearth' : st.id];
   if (!c) return null;
   const { wall, rise } = houseDims(st);
   const Hw = wall * VS;

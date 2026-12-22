@@ -55,10 +55,23 @@ export function browserEnv(): NetEnv {
   };
 }
 
+/** `?solo` in the address: this device's own game. */
+const SOLO_RE = /[?&]solo(?:[=&]|$)/;
+
+/**
+ * Whether this page asks for the server's realm: `?realm=server`, or a page carrying `<meta name="hm-realm">` (the
+ * server runs its realm) with no `realm=` in the address. Any other `realm=` value (`off`) and `?solo` say no.
+ */
+export function wantsRealm(search: string, hasRealmMeta: boolean): boolean {
+  if (SOLO_RE.test(search)) return false;
+  const asked = /[?&]realm=([^&]*)/.exec(search);
+  return asked ? asked[1] === 'server' : hasRealmMeta;
+}
+
 /** Server mode, or null (solo: the Pages build, `?solo`). Moves a `#k=` key into storage and out of the address. */
 export function connectServer(env: NetEnv): ServerLink | null {
   if (!env.hasMeta()) return null;
-  if (/[?&]solo(?:[=&]|$)/.test(env.location.search)) return null;
+  if (SOLO_RE.test(env.location.search)) return null;
   const hash = env.location.hash.replace(/^#/, '');
   const parts = hash ? hash.split('&') : [];
   const k = parts.find((p) => p.startsWith('k='));

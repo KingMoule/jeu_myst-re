@@ -26,3 +26,17 @@ describe('right HUD column', () => {
     }
   });
 });
+
+describe('phone toasts', () => {
+  it('keep to the lane left of the goal card while it is up and no sheet is open', () => {
+    const rule = css.split('\n').find((l) => l.includes('#goals[style*="block"]) ~ #toasts {')) ?? '';
+    expect(rule).toContain('#ui:not(:has(.panel.open))');
+    // the lane ends 8px before the right column: its width and right margin, plus 8px between and 8px on the left
+    const col = blocks('#hudright').find((b) => /right: 8px/.test(b) && /width: 124px/.test(b));
+    expect(col).toBeTruthy();
+    expect(rule).toContain(`100 * var(--vw) - ${124 + 8 + 8 + 8}px`);
+    // what the rule leans on: the card is shown by an inline display, and the toasts follow the column in the page
+    expect(ui).toContain("el.style.display = 'block'");
+    expect(ui.indexOf('<div id="toasts"')).toBeGreaterThan(ui.indexOf('<div id="hudright">'));
+  });
+});

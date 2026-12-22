@@ -158,7 +158,7 @@ export interface HubDef {
 export const REALM2_HUBS: readonly HubDef[] = [
   {
     id: 'brindlehollow', name: 'Brindlehollow', mark: '1', kind: 'capital', start: true, size: 128,
-    services: ['forge', 'workbench', 'hearth', 'alembic', 'market', 'bank', 'guild_hall', 'lodge', 'tannery', 'mason_yard', 'field', 'croft', 'board'],
+    services: ['forge', 'workbench', 'hearth', 'alembic', 'market', 'bank', 'guild_hall', 'lodge', 'tannery', 'mason_yard', 'field', 'croft', 'board', 'vendor', 'runestone', 'ledger'],
     residents: [
       { name: 'Pellmund', archetype: 'mason', trade: 'mason', need: 'st_fenslate' },
       { name: 'SaltyKettle', archetype: 'crafter', trade: 'cook', need: 'fish_pike' },
@@ -167,7 +167,7 @@ export const REALM2_HUBS: readonly HubDef[] = [
   },
   {
     id: 'sallowmere', name: 'Sallowmere', mark: '2', kind: 'village', start: true, size: 32,
-    services: ['hearth', 'workbench', 'field', 'ferry'],
+    services: ['hearth', 'workbench', 'field', 'ferry', 'vendor'],
     residents: [
       { name: 'Fenric', archetype: 'gatherer', trade: 'fisher', need: 'bar_copper' },
       { name: 'LilPebble', archetype: 'casual', trade: 'newcomer', escort: 'drowned_barrow' },
@@ -175,7 +175,7 @@ export const REALM2_HUBS: readonly HubDef[] = [
   },
   {
     id: 'gullwick', name: 'Gullwick', mark: '3', kind: 'village', start: true, size: 32,
-    services: ['hearth', 'forge', 'jetty'],
+    services: ['hearth', 'forge', 'jetty', 'vendor'],
     residents: [
       { name: 'Morwenna', archetype: 'crafter', trade: 'cook', need: 'herb_dawnpetal' },
       { name: 'TideTinker', archetype: 'gatherer', trade: 'cliff miner', need: 'food_minnow' },

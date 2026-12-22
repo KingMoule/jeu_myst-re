@@ -1,3 +1,4 @@
+import { mine } from './actor';
 import type { Game } from './game';
 import { countMat } from './inventory';
 import { beaconLit, lanternLit, placeFound } from './places';
@@ -21,6 +22,8 @@ export interface Goal {
   check: (g: Game) => boolean;
 }
 
+/** Blocks a player lays on the Brindle Waystone for the First Course (said in its hint). */
+export const FIRST_COURSE_BLOCKS = 10;
 const HERBS = ['herb_dawnpetal', 'herb_mirewort', 'herb_emberthistle', 'herb_rimebell'];
 const TALISMAN_SLOTS = ['ring', 'amulet'] as const;
 const lvl = (g: Game, s: Parameters<Game['level']>[0]) => g.level(s);
@@ -74,23 +77,23 @@ export const GOALS: Goal[] = [
   // Caravans 3: call a caravan of your own from the Trading Post's caravan board and see its cargo to the stockade
   { id: 'sponsor', title: 'Caravan Patron', hint: "Open the Caravan tab at the Trading Post (or the stockade's factor), pay the drovers and pick a cargo the realm wants. Walk with your wagon until it reaches Sallowmere Stockade.", reward: 90, requires: 'caravan', after: 'caravan', check: (g) => (g.p.stats.sponsored ?? 0) >= 1 },
   // Homestead 1: a plot of your own outside the walls, once you can saw planks, smelt bars and hold your own (Combat 10)
-  { id: 'claim', title: 'A Place of Your Own', hint: `Thistledown Croft, an overgrown plot outside the walls, has no owner. Walk out to it and buy the claim (${CLAIM_COST} gold).`, reward: 60, requires: 'c10', after: 'c10', check: (g) => !!g.s.homestead },
+  { id: 'claim', title: 'A Place of Your Own', hint: `Thistledown Croft, an overgrown plot outside the walls, has no owner. Walk out to it and buy the claim (${CLAIM_COST} gold).`, reward: 60, requires: 'c10', after: 'c10', check: (g) => !!mine(g).homestead },
   // Leatherwork: the hides piling up from the hunt go to the Tannery, after the Lodge's first carvings
   { id: 'tan', title: 'Hides to Leather', hint: 'Rough Hide cures into leather at the Tannery, outside the north wall. Cure some Barktan Leather: 3 Rough Hide and a Pine Log for the bark make 2.', reward: 40, requires: 'smelt', after: 'virtue', check: (g) => (g.p.xp.leatherwork ?? 0) > 0 },
   { id: 'satchel', title: 'Room to Carry', hint: 'Sew a Hide Satchel onto your pack at the Tannery (6 Barktan Leather, 2 Pine Planks, Leatherwork 2): eight more slots in your bags.', reward: 60, requires: 'tan', after: 'tan', check: (g) => g.p.inv.length >= INV_SIZE + PACK_STEP },
-  { id: 'raise', title: 'Raise the Rafters', hint: 'Build something on your croft: planks from the Workbench, bars from the Forge, hides from the hunt. A storehouse, a smokehouse, a cottage or a trophy wall.', reward: 80, requires: 'claim', after: 'claim', check: (g) => Object.values(g.s.homestead?.lv ?? {}).some((v) => (v ?? 0) > 0) },
+  { id: 'raise', title: 'Raise the Rafters', hint: 'Build something on your croft: planks from the Workbench, bars from the Forge, hides from the hunt. A storehouse, a smokehouse, a cottage or a trophy wall.', reward: 80, requires: 'claim', after: 'claim', check: (g) => Object.values(mine(g).homestead?.lv ?? {}).some((v) => (v ?? 0) > 0) },
   // Monsters 6: the Greenwood's kites teach the dive: a marked ring, then a window to strike while it is grounded
   { id: 'pinion', title: 'Feathers in the Wind', hint: 'Bramblekites nest out in the Greenwood. When one circles you and marks a ring, step out of it, then strike while it is on the ground. Bring home 3 Kite Pinions.', reward: 30, requires: 'slime', after: 'rootgrubber', check: (g) => countMat(g.p.inv, 'kite_pinion') >= 3 },
   // Gathering 2: every kind of node keeps its own lore (lore.ts); thirty harvests of one kind earn its first rank
   { id: 'lore', title: 'Knowing the Grain', hint: 'Every kind of tree, vein, water and herb keeps its own lore, apart from your skill. Harvest one kind 30 times (the Pine Trees outside town will do) to earn its first rank: see the Lore tab in Skills.', reward: 25, requires: 'chop', after: 'plank', check: (g) => bestLoreRank(g.p) >= 1 },
   // Homestead 2: the croft's kitchen garden, once something stands on it
-  { id: 'kitchen', title: 'Kitchen Garden', hint: 'The old beds in your croft are tilled again. Sow seeds there (the General Goods sells them) and come back to harvest when they ripen. Spare produce can go on a stall by the gate.', reward: 60, requires: 'raise', after: 'raise', check: (g) => (g.s.homestead?.grown ?? 0) >= 1 },
+  { id: 'kitchen', title: 'Kitchen Garden', hint: 'The old beds in your croft are tilled again. Sow seeds there (the General Goods sells them) and come back to harvest when they ripen. Spare produce can go on a stall by the gate.', reward: 60, requires: 'raise', after: 'raise', check: (g) => (mine(g).homestead?.grown ?? 0) >= 1 },
   // Homestead 3: a beehive beside the garden (the garden's blooms speed the bees)
-  { id: 'skep', title: 'Keeper of the Skep', hint: 'Set up a beehive beside your croft\'s garden (Garden tab: planks, dawnpetals and a little gold, Cultivation 8). The bees fill combs while you are away, faster when the beds are sown. Take the honey once.', reward: 80, requires: 'kitchen', after: 'kitchen', check: (g) => (g.s.homestead?.honey ?? 0) >= 1 },
+  { id: 'skep', title: 'Keeper of the Skep', hint: 'Set up a beehive beside your croft\'s garden (Garden tab: planks, dawnpetals and a little gold, Cultivation 8). The bees fill combs while you are away, faster when the beds are sown. Take the honey once.', reward: 80, requires: 'kitchen', after: 'kitchen', check: (g) => (mine(g).homestead?.honey ?? 0) >= 1 },
   // Stonewright 2: the first shared work, at the Mason's Yard (works.ts)
-  { id: 'firstcourse', title: 'First Course', hint: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard east of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good, and even a finished work takes your stone.", reward: 50, requires: 'mine', after: 'satchel', check: (g) => (g.s.works?.mine.wk_brindle_way ?? 0) >= 10 },
+  { id: 'firstcourse', title: 'First Course', hint: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard east of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good, and even a finished work takes your stone.", reward: 50, requires: 'mine', after: 'satchel', check: (g) => (mine(g).works?.mine.wk_brindle_way ?? 0) >= FIRST_COURSE_BLOCKS },
   // Homestead 4: a hen coop in the yard's corner (the garden's rows feed the hens)
-  { id: 'coop', title: 'Straw and Feathers', hint: 'Build a hen coop in your croft\'s yard (Garden tab: planks, hearthroot and some gold, Cultivation 10). The hens lay while you are away, faster when the beds are sown. Collect the eggs once.', reward: 90, requires: 'skep', after: 'skep', check: (g) => (g.s.homestead?.eggs ?? 0) >= 1 },
+  { id: 'coop', title: 'Straw and Feathers', hint: 'Build a hen coop in your croft\'s yard (Garden tab: planks, hearthroot and some gold, Cultivation 10). The hens lay while you are away, faster when the beds are sown. Collect the eggs once.', reward: 90, requires: 'skep', after: 'skep', check: (g) => (mine(g).homestead?.eggs ?? 0) >= 1 },
 ];
 
 /** GOALS in the order the guided path shows them: each goal, then those slotted in `after` it (in list order). */
@@ -105,3 +108,34 @@ export const GOAL_ORDER: Goal[] = (() => {
   for (const x of GOALS) if (!x.after || !ids.has(x.after)) put(x);
   return out;
 })();
+
+/**
+ * Goals that cannot be done on the server's realm yet (a chunked world): no warren, stockade or caravan there,
+ * and the Hollow Stair, the rifts, the colossi and the Last Beacon's fire are not open. Never shown as the next goal
+ * there, and what follows one opens without it. Take an id out when its system arrives: nothing is saved.
+ */
+export const REALM_CLOSED_GOALS: ReadonlySet<string> = new Set([
+  'snare', 'stair', 'outpost', 'caravan', 'sponsor', 'rift', 'colossus', 'heartbrew', 'beacon',
+]);
+
+/** Hints that name a direction of the solo town, as the realm's capital needs them said. */
+const REALM_HINTS: Readonly<Record<string, string>> = {
+  fish: 'Find water beyond the town walls and fish it. Catch 5 Raw Minnows.',
+  seeds: 'Plant Hearthroot Seeds on the Tilled Field by the north street (General Goods sells more). Crops grow while you are away.',
+  claim: `Thistledown Croft, an overgrown plot outside the south wall, has no owner yet. Walk out to it and buy the claim (${CLAIM_COST} gold).`,
+  talisman: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, on the west side of town.',
+  tan: 'Rough Hide cures into leather at the Tannery, by the north gate. Cure some Barktan Leather: 3 Rough Hide and a Pine Log for the bark make 2.',
+  firstcourse: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard on the east side of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good.",
+};
+const REALM_GOALS: ReadonlyMap<string, Goal> = new Map(GOALS.filter((x) => REALM_HINTS[x.id]).map((x) => [x.id, { ...x, hint: REALM_HINTS[x.id] }]));
+/** A goal as its realm tells it. */
+export const goalText = (x: Goal, realm: boolean): Goal => (realm && REALM_GOALS.get(x.id)) || x;
+
+const BY_ID = new Map(GOALS.map((x) => [x.id, x]));
+/** Can this goal be worked on: open on this realm, its prerequisite done (a closed one counts as its own prerequisite)? */
+export function goalOpen(x: Goal, done: readonly string[], realm: boolean): boolean {
+  if (realm && REALM_CLOSED_GOALS.has(x.id)) return false;
+  let need = x.requires;
+  while (realm && need && REALM_CLOSED_GOALS.has(need) && !done.includes(need)) need = BY_ID.get(need)?.requires;
+  return !need || done.includes(need);
+}

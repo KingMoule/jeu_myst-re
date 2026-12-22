@@ -9,6 +9,7 @@ import { agentKnowsRecipe, qtyName, type HandInResult } from './contracts';
 import { countMat, removeMat } from './inventory';
 import { itemValue, makeItem, tierForIlvl } from './loot';
 import { avgPrice, bestAsk } from './market';
+import { UNDERCROFT_IDS } from './cuttings';
 import { isBroken } from './repair';
 import { craftInputWants, isMason } from './sim';
 import type { AgentState, GameState } from './state';
@@ -220,7 +221,7 @@ function suppliesNeed(g: Game, a: AgentState): Need | null {
   // (minnows and trout are always on the General Goods shelf: no shortage of those)
   const id = tier >= 3 && (a.bag[food] ?? 0) < 3 ? food : a.gold > 150 && !(a.bag[pot] ?? 0) ? pot : null;
   if (!id || buyable(g, id, unitPrice(g, id))) return null;
-  return goods(g, a, 'supplies', id, id === food ? 6 : 3, zoneFor(cl));
+  return goods(g, a, 'supplies', id, id === food ? 6 : 3, g.chunked ? 'the road' : zoneFor(cl)); // (R2-live: the realm has other lands)
 }
 
 /** A crafter's input (a mason's stone too) they hold too little of and nobody sells at a fair price. */
@@ -231,7 +232,7 @@ function inputsNeed(g: Game, r: RNG, a: AgentState, open: Need[]): Need | null {
   let bestV = 0;
   for (const id in want) {
     const have = a.bag[id] ?? 0;
-    if (!MAT[id] || have * 2 >= want[id] || open.some((n) => n.by === a.id && n.mat === id)) continue;
+    if (!MAT[id] || UNDERCROFT_IDS.includes(id) || have * 2 >= want[id] || open.some((n) => n.by === a.id && n.mat === id)) continue;
     const unit = unitPrice(g, id);
     if (buyable(g, id, unit)) continue;
     const v = (want[id] - have) * unit * r.range(0.7, 1.3);
@@ -307,6 +308,23 @@ function postLine(g: Game, n: Need): string {
       return `Out of ${MAT[n.mat!].name} before I head back to ${n.why}. ${pay} for ${needTitle(n)} at ${at}.`;
     default:
       return `Short of ${MAT[n.mat!].name} for my ${n.why}. Paying ${pay} for ${needTitle(n)} at ${at}.`;
+  }
+}
+
+/**
+ * The realm's: a notice its poster can no longer pay comes down (nobody brings goods to an empty purse). Judged live and
+ * at the realm's start (`dropBroke`), not over the coarse hours, where a purse empties and fills from step to step.
+ */
+const broke = (g: Game, a: AgentState, n: Need): boolean => g.chunked && !(a.gold >= playerPay(n, g.now));
+
+/** Every notice nobody could be paid for, down (the realm's start: the hours before it have emptied some purses). */
+export function dropBroke(g: Game) {
+  const N = ensureNeeds(g.s);
+  for (let i = N.open.length - 1; i >= 0; i--) {
+    const a = g.sim.byId(N.open[i].by);
+    if (!a || !broke(g, a, N.open[i])) continue;
+    N.open.splice(i, 1);
+    N.gone++;
   }
 }
 
@@ -500,8 +518,8 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
     const n = N.open[i];
     const a = g.sim.byId(n.by);
     // (a quest role's stays while its player is in the game; an absent player's runs out like any other)
-    if (n.q && a && (now < n.expiresAt || actorOf(g, n.to ?? SOLO_REF))) continue;
-    if (!a || now >= n.expiresAt || settled(a, n)) {
+    if (n.q && a && !(announce && broke(g, a, n)) && (now < n.expiresAt || actorOf(g, n.to ?? SOLO_REF))) continue;
+    if (!a || now >= n.expiresAt || settled(a, n) || (announce && broke(g, a, n))) {
       N.open.splice(i, 1);
       if (a && now >= n.expiresAt) N.expired++;
       else N.gone++;

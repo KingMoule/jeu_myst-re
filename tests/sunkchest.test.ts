@@ -7,7 +7,7 @@ import { Game } from '../src/game/game';
 import { WORLD_SEED, newGame } from '../src/game/save';
 import { MAP_H, MAP_W, TOWN_X, TOWN_Y, World } from '../src/game/world';
 import { HIDDEN, HIDDEN_DEF, PLACE, PLACES } from '../src/data/places';
-import { QUEST } from '../src/data/quests';
+import { QUEST, REALM_CLOSED_QUESTS } from '../src/data/quests';
 import { xpForLevel } from '../src/data/skills';
 import { GOAL_ORDER } from '../src/game/goals';
 import { abandon, accept, questStatus } from '../src/game/quests';
@@ -103,9 +103,9 @@ describe('Q4: the Sunk Chest in the solo world', () => {
     const w = new World(WORLD_SEED);
     expect(w.hidden).toHaveLength(1);
     expect(w.places.some((p) => p.id === ID)).toBe(false);
-    // the Bee Tree (step 28) is still the last place and the last decor piece
-    expect(w.places[w.places.length - 1].id).toBe('gw_beetree');
-    expect(w.decor[w.decor.length - 1].kind).toBe('hive');
+    // the Bee Tree (step 28) is still the last place and the last decor piece before it (the Keeping Pool is step 30)
+    expect(w.places.filter((p) => p.id !== 'mf_pool').at(-1)!.id).toBe('gw_beetree');
+    expect(w.decor.filter((d) => d.kind !== 'pool').at(-1)!.kind).toBe('hive');
     const bare = new World(WORLD_SEED);
     bare.hidden = [];
     expect(campSites(bare)).toEqual(campSites(w));
@@ -234,6 +234,8 @@ describe('Q4: the Sunk Chest on the Realm 2.0 map (content step 21)', () => {
     expect(h.host).toBe('mf_lantern');
     expect(w.walkable(h.x, h.y)).toBe(true);
     expect(hiddenSites(g)).toEqual([]);
+    // (the realm does not offer this quest yet: opened here, so its chest is tried)
+    REALM_CLOSED_QUESTS.delete(C1);
     expect(accept(g, C1)).toBe(true);
     g.p.quests!.a[C1].s = QUEST[C1].steps.length - 1;
     expect(hiddenAt(g, h.x, h.y)).toBe(h);

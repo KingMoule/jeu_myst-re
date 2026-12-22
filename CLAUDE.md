@@ -93,7 +93,7 @@ updated checkout if the handoff ID changed. See `docs/WORKFLOW.md` for the studi
 - `/dev-cloud` — starts the cloud scheduled task immediately (`.claude/skills/dev-cloud/SKILL.md`).
 Cloud sessions follow `docs/SESSION_PROTOCOL.md` (concurrency guard, SINGLE/NIGHT modes, parallel subagents).
 The work is split like a game studio in three tiers (owner decisions, 2026-12-15 and 2026-12-20; `docs/WORKFLOW.md`):
-the lead session is the orchestrator (Fable 5.2); the role subagents in `.claude/agents/` (game designer, gameplay
+the lead session is the orchestrator (Opus 5.6, high effort; owner decision 2026-12-21, Fable 5.2 before); the role subagents in `.claude/agents/` (game designer, gameplay
 programmer, world builder, narrative designer, technical artist, UI/UX designer, sound designer, engine programmer,
 QA tester, live-ops; Opus 5.6, high effort) decide the architecture and judge the result, with a critics panel
 (`critic-*`); swarms of Sonnet 5.6 / Haiku executors (`builder`, `data-clerk`) build from their plans and others do the
