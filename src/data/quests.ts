@@ -60,14 +60,14 @@ export type SysIcon =
   | 'trapping' | 'field' | 'hearth' | 'contracts' | 'camp' | 'party' | 'logging' | 'workbench' | 'adventurers'
   | 'market' | 'place' | 'crag' | 'yard' | 'hones' | 'elites' | 'works' | 'alembic' | 'caravans' | 'worldboss'
   | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans' | 'tannery'
-  | 'ruins' | 'rift' | 'factor';
+  | 'ruins' | 'rift' | 'factor' | 'croft';
 
 export const SYS_ICON: Record<SysIcon, string> = {
   trapping: '🐾', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🔧',
   adventurers: '🧑', market: '⚖', place: '🗺', crag: '⛰', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
   alembic: '⚗', caravans: '🛒', worldboss: '🐉', dungeon: '🕳', enchanting: '✨', fishing: '🎣', mining: '⛏',
   forge: '🔨', combat: '⚔', talismans: '🦴', tannery: '🧵',
-  ruins: '🏺', rift: '🌀', factor: '💰',
+  ruins: '🏺', rift: '🌀', factor: '💰', croft: '🏡',
 };
 
 /** Who gives the quest (where it starts: Q2 shows "Found at ..."). */
@@ -137,6 +137,11 @@ export interface RoleDef {
   why: string;
   /** Adventurers picked first when any fit: makers (crafters, merchants, masons) or fighters. */
   like?: 'maker' | 'fighter';
+  /**
+   * Q11c: the holder eats what they are given, where they stand (quests.ts `roleServed`): no walk to the stockade, and
+   * the lines `eatPost`, `eatThanks` and `eaten` of ROLE_LINES in place of `post`, `thanks` and `used`.
+   */
+  eats?: true;
 }
 
 /**
@@ -174,6 +179,22 @@ export const ROLE_LINES = {
   used: [
     '{goods} laid into {why} at {o}. {p} brought them, if anyone asks.',
     'Done at {o}: {why} stands on what {p} brought.',
+  ],
+  /** A role that eats what it is given (RoleDef.eats): the Need posted, the thanks (a whisper), and the plate empty. */
+  eatPost: [
+    'Pinned a Need at {at}: {goods}, for {why}. I have the coin. What I do not have is an oven.',
+    '{goods} wanted, for {why}. My Need is up at {at}, and I will not be fussy.',
+    'My Need is up at {at}: {goods}, for {why}. I would bake them myself, but I have met my baking.',
+  ],
+  eatThanks: [
+    '{goods}, {p}? Thank you. I had made my peace with bread and a cold corner.',
+    'You are a good neighbour, {p}. {goods}, still sticky, and not one bite missing.',
+    'Thank you, {p}. {goods}, and I had planned on nothing at all today.',
+  ],
+  eaten: [
+    '{goods}, gone. {p} brought them, and I am not sorry.',
+    'So that was {why}. Thank {p}, and mind the honey on my sleeve.',
+    'If {p} asks, I ate slowly. {goods}, and I did not eat slowly.',
   ],
 };
 
@@ -219,7 +240,8 @@ export interface QuestDef {
   band: [number, number];
   /** The Combat level it is offered from (the book's first page is offered as soon as the book opens). */
   offerAt?: number;
-  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number] };
+  /** `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
+  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number]; croft?: true };
   /** Place or station ids it uses: not offered in a realm that lacks one of them. */
   sites?: string[];
   /** Where it starts, as the card says it ("Found at the Old Lookout"). Every quest in QUESTS has one. */
@@ -242,7 +264,7 @@ export interface QuestDef {
 export const BOOK_GOAL = 'gear';
 /** At most this many quests run at once. */
 export const MAX_ACTIVE = 8;
-/** Minutes of play with a riddle running before its first and second nudge. */
+/** Seconds of play with it running before the first and second nudge of a quest that has them (riddles; errands since Q11c). */
 export const NUDGE_AT = [20 * 60, 60 * 60] as const;
 /** The book's one-time welcome page. */
 export const QUEST_WELCOME = 'The guided goals carry on in the goal bar. Quests are extra roads; take them when you like.';

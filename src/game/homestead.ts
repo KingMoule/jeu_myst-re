@@ -83,7 +83,7 @@ import { CROP, CROP_BY_SEED, CROPS, SHADE_CROPS, type CropDef } from '../data/cr
 import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
-import { refOf } from './actor';
+import { SOLO_REF, actorOf, refOf, type Actor } from './actor';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
 import type { Game } from './game';
 import { growth, rollHarvest, sownAt } from './farming';
@@ -317,6 +317,13 @@ export function homeLevel(s: GameState): number {
   for (const id of IDS) n += s.homestead?.lv[id] ?? 0;
   return n;
 }
+/**
+ * Q11c: whose croft it is. Its stall's sales are this player's deeds for a quest, and a quest that needs a croft of one's
+ * own (`needs.croft`) is offered to them alone. Until S3.5b the croft is the realm's one `g.s.homestead`: the solo
+ * player's; a player who joins (`p:<n>`) has none. With a croft each, S3.5b changes this function and no caller: the
+ * player whose croft is being looked at (docs/design/quests3c-build.md §3).
+ */
+export const croftOwner = (g: Game): Actor | undefined => actorOf(g, SOLO_REF);
 /** Is the player at the croft (inside the fence, or just outside it)? */
 export function nearCroft(g: Game): boolean {
   const c = croftOf(g);

@@ -23,6 +23,7 @@ import { HUB_NAMES, NEED_HUB, postRoleNeed, roleNeed, rolePay, withdrawRoleNeed 
 import { isMason } from './sim';
 import { sendToStockade } from './outpost';
 import { playerTitle, qtyName } from './contracts';
+import { croftOwner } from './homestead';
 import { OUTPOST_SHORT } from '../data/outpost';
 import { placeFound } from './places';
 import { GOAL_TARGETS, currentGoal, type GoalTargetSpec } from './goalmarker';
@@ -211,6 +212,7 @@ function needsMet(g: Game, def: QuestDef): boolean {
   if (n?.goals && !n.goals.every((x) => g.p.goalsDone.includes(x))) return false;
   if (n?.quests && !n.quests.every((x) => done.includes(x))) return false;
   if (n?.skill && g.level(n.skill[0]) < n.skill[1]) return false;
+  if (n?.croft && croftOwner(g) !== g.actor) return false;
   if (g.level('combat') < (def.offerAt ?? def.band[0] - 3)) return false;
   // (a notice is the whole realm's: its place counts wherever the player is, a chunked realm's sleeping ones too)
   return !def.sites || def.sites.every((s) => (isNotice(def.id) ? !!realmPlace(g, s) : siteExists(g, s)));
@@ -365,6 +367,30 @@ export function stepCount(g: Game, def: QuestDef, run: QuestRun): { have: number
     return { have: placeFound(g, c.found) ? 1 : 0, need: 1 };
   };
   return one(st.goal);
+}
+
+/** The first running quest whose current step asks for this act and passes `ok`: its def and its run. */
+function asking(g: Game, kind: ActKind, id: string, extra: string | undefined, ok: (st: StepDef, run: QuestRun) => boolean): [QuestDef, QuestRun] | null {
+  const a = g.p.quests?.a;
+  for (const qid in a) {
+    const run = a[qid];
+    const def = run.x ? undefined : defOf(g, qid);
+    const st = def?.steps[run.s];
+    if (st && actBranch(st.goal, kind, id, extra, run.who) && ok(st, run)) return [def!, run];
+  }
+  return null;
+}
+
+/**
+ * Q11c: would this act count for a running quest now: its step asks for it, and the hour, the place and the goods hold?
+ * For a click that also has words of its own ("the coals have shown you all"): ask **before** the act is sent.
+ */
+export const actCounts = (g: Game, kind: ActKind, id: string, extra?: string): boolean => !!asking(g, kind, id, extra, (st) => !missWhy(g, st));
+
+/** Q11c: the running quest whose step has begun to count this act and is not done yet: its title and how far it is. */
+export function countingStep(g: Game, kind: ActKind, id: string, extra?: string): { title: string; have: number; need: number } | null {
+  const x = asking(g, kind, id, extra, (_, run) => run.c > 0);
+  return x && { title: x[0].title, ...stepCount(g, x[0], x[1]) };
 }
 
 /** The wall-clock day part now. */

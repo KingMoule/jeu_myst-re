@@ -156,6 +156,8 @@ export interface QuestCard {
   handOver?: string;
   /** The Long Round: its road and hand, who was last seen on the road, what its chest may pay (`withRound`). */
   round?: { names: string; now: boolean; last: string | null; owed: OwedLine[] };
+  /** Q11c: what its chest may pay, on a card not yet done whose chest pays what is owed (`withOwed`); [] when nothing is. */
+  owed?: OwedLine[];
   /** On the Notices tab: the time it has left, and the phone's shorter words. */
   notice?: { line: string; short: string };
 }

@@ -303,6 +303,8 @@ export const POST_LINES = {
   ],
   away: ["While you were away, passers-by bought {n} {crop} at your gate stall (+{gold}g in the honesty box)."],
 };
+/** After POST_LINES.away: those sales counted for a quest's step ({quest} its title, {have} of {need}). */
+export const POST_AWAY_QUEST = 'Those sales count toward "{quest}": {have} of {need}.';
 /** Live: realm seconds between two post notices about the stall, and the sale size that earns one. */
 export const POST_GAP = 240;
 export const POST_BIG = 5;
