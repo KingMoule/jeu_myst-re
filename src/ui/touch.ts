@@ -30,12 +30,16 @@ export interface TouchHooks {
   root: HTMLElement;
   /** what a left click on the world does */
   tapWorld(x: number, y: number): void;
+  /** A long press on the world: true when it was handled (else it is a tap). */
+  longWorld?(x: number, y: number): boolean;
   setMove(x: number, y: number): void;
   getZoom(): number;
   setZoom(z: number): void;
   showTip(id: string, x: number, y: number): void;
   hideTip(): void;
   toggleMap(): void;
+  /** A realm's page only: the fingerpost's list of the town one stands in. */
+  places?(): void;
 }
 
 /**
@@ -147,7 +151,7 @@ export function mountTouch(h: TouchHooks) {
     const g = classifyGesture(p.x - start.x, p.y - start.y, performance.now() - start.t);
     start = null;
     if (dragging) return stopStick();
-    if (e.type === 'touchend' && g !== 'drag') h.tapWorld(p.x, p.y);
+    if (e.type === 'touchend' && g !== 'drag' && !(g === 'long' && h.longWorld?.(p.x, p.y))) h.tapWorld(p.x, p.y);
   };
   canvas.addEventListener('touchend', end, { passive: false });
   canvas.addEventListener('touchcancel', end, { passive: false });
@@ -222,6 +226,17 @@ export function mountTouch(h: TouchHooks) {
     b.setAttribute('aria-label', 'Map');
     b.innerHTML = '🗺<span class="lb">Map</span>';
     b.onclick = () => h.toggleMap();
+    menubar.appendChild(b);
+  }
+  if (menubar && h.places) {
+    const b = document.createElement('button');
+    b.id = 'btn-places';
+    b.className = 'touch-only';
+    b.style.display = 'none'; // (only inside a town: fingerpost.ts shows it there)
+    b.title = 'Places';
+    b.setAttribute('aria-label', 'Places');
+    b.innerHTML = '📍<span class="lb">Places</span>';
+    b.onclick = () => h.places!();
     menubar.appendChild(b);
   }
   const chat = root.querySelector('#chat') as HTMLElement | null;

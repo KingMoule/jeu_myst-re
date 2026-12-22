@@ -19,6 +19,8 @@ import { COMPANY, CROWD, LIVE_OUT, LIVE_R, PLANS_PER_TICK, type Act, type Body, 
 import type { RealmSite } from './content';
 import type { RealmGameWorld } from './harness';
 import type { DistrictInfo, HubInfo, RealmPlan } from './plan';
+import { GROUNDS, townOf } from './town';
+import { townWays, type TownWays } from './townways';
 
 /** Each body is looked after once in this many ticks (a second at the realm's 20 Hz). */
 const SLOTS = 20;
@@ -44,6 +46,14 @@ const SQUARE_R = 5;
 const SETTLE_S = 900;
 /** The capital's stations a craft errand goes to. */
 const BENCHES: readonly string[] = ['forge', 'workbench', 'hearth', 'alembic', 'lodge', 'tannery'];
+/** A drawn town: at most this many at one station's door; the next in line wait at the nearest meeting spot. */
+const AT_COUNTER = 3;
+/** ...so many of them, a minute at most (s): the others, and whoever is not called up by then, do without the counter. */
+const IN_LINE = 3;
+const LINE_S = 60;
+/** Home is within this many tiles of a meeting spot, on the paving of a street or square. */
+const MEET_R = 2;
+const PAVING: readonly number[] = (['cobble', 'sett', 'earth', 'gravel', 'steps', 'plank'] as const).map((g) => GROUNDS.indexOf(g));
 
 /** A spawner of level `l` suits an adventurer of combat level `cl`. */
 const suits = (l: number, cl: number) => l >= cl - 8 && l <= cl + 1;
@@ -55,6 +65,19 @@ const working = (act: Act) => act === 'fight' || act === 'gather';
 interface Spot {
   at: [number, number];
   yields: string;
+}
+
+/** A meeting spot of a drawn town and the tiles about it where one may stand (their middles). */
+interface Meet {
+  x: number;
+  y: number;
+  tiles: [number, number][];
+}
+
+/** A station of a drawn town: the tiles about its door, and where the next in line wait. */
+interface Counter {
+  tiles: readonly [number, number][];
+  meet: Meet;
 }
 
 /** What a district holds for the errands. */
@@ -94,6 +117,19 @@ export class Folk implements FolkLink {
   /** The walkable tiles about each bench and about the market's door (their middles): whoever comes chooses one. */
   private readonly benches: readonly (readonly [number, number][])[];
   private readonly stalls: readonly [number, number][];
+  /** The meeting spots of the capital's plan (none: a hub without one). */
+  private readonly meets: readonly Meet[];
+  /** A drawn town's counters, by each of their standing tiles (the very arrays an errand is sent to). */
+  private readonly counters = new Map<[number, number], Counter>();
+  /** The counter a body's errand is at. */
+  private readonly bound = new WeakMap<Body, Counter>();
+  /** 0: it has a place at its counter; above: its number in the line. A new errand is a new Body and holds nothing. */
+  private readonly turnOf = new WeakMap<Body, number>();
+  private numbers = 0;
+  /** When a body joined its counter's line. */
+  private readonly lineAt = new WeakMap<Body, number>();
+  /** The drawn towns (their hub, the ways through and round them). */
+  private readonly towns: readonly { x: number; y: number; ways: TownWays }[];
   /** When each fighter last had a monster in hand, or tried elsewhere. */
   private readonly foeAt = new WeakMap<Body, number>();
   /** Seconds of real work not yet taken off a coarse step. */
@@ -111,11 +147,50 @@ export class Folk implements FolkLink {
     this.w = g.world as RealmGameWorld;
     this.r = new RNG((g.s.seed ^ Math.floor(g.s.time) ^ 0x0f01c) >>> 0);
     this.capital = this.w.big.plan.hubs().find((h) => h.woven && h.kind === 'capital')!;
+    this.towns = this.w.big.plan.hubs().flatMap((h) => {
+      const t = townOf(h.id);
+      return t ? [{ x: h.x, y: h.y, ways: townWays(t) }] : [];
+    });
     const h = this.capital;
     const stations = this.w.big.sitesIn(h.x - h.safe, h.y - h.safe, h.x + h.safe, h.y + h.safe).filter((s) => s.kind === 'station');
-    this.benches = stations.filter((s) => BENCHES.includes(s.ref ?? '')).map((s) => this.standing(s)).filter((l) => l.length);
+    const benches = stations.filter((s) => BENCHES.includes(s.ref ?? '')).map((s) => ({ s, tiles: this.standing(s) })).filter((b) => b.tiles.length);
+    this.benches = benches.map((b) => b.tiles);
     const door = stations.find((s) => s.ref === 'market');
     this.stalls = door ? this.standing(door, SQUARE_R) : [];
+    this.meets = this.meetings();
+    if (this.meets.length) {
+      for (const b of benches) this.counter(b.s, b.tiles);
+      if (door) this.counter(door, this.stalls);
+    }
+  }
+
+  /** A drawn town's meeting spots, each with its free paving: no seat of a resident's, no door, no stand. */
+  private meetings(): Meet[] {
+    const h = this.capital;
+    const town = townOf(h.id);
+    if (!town) return [];
+    const { seats, plots, props, meet } = town.plan;
+    const kept = new Set<string>();
+    const keep = (p: readonly [number, number] | null | undefined) => p && kept.add(`${p[0]},${p[1]}`);
+    for (const s of Object.values(seats)) for (const p of [...s.work, s.rain, ...s.dusk, s.night]) keep(p);
+    for (const p of plots) keep(p.door);
+    for (const p of props) keep(p.stand);
+    const out: Meet[] = [];
+    for (const [mx, my] of Object.values(meet)) {
+      const tiles: [number, number][] = [];
+      for (let dy = my - MEET_R; dy <= my + MEET_R; dy++)
+        for (let dx = mx - MEET_R; dx <= mx + MEET_R; dx++)
+          if (PAVING.includes(town.cell(dx, dy)) && !kept.has(`${dx},${dy}`) && this.w.walkable(h.x + dx, h.y + dy)) tiles.push([h.x + dx + 0.5, h.y + dy + 0.5]);
+      if (tiles.length) out.push({ x: h.x + mx, y: h.y + my, tiles });
+    }
+    return out;
+  }
+
+  private counter(s: RealmSite, tiles: readonly [number, number][]) {
+    let meet = this.meets[0];
+    for (const m of this.meets) if (dist(s.x, s.y, m.x, m.y) < dist(s.x, s.y, meet.x, meet.y)) meet = m;
+    const c: Counter = { tiles, meet };
+    for (const t of tiles) this.counters.set(t, c);
   }
 
   /** The middles of the walkable tiles within `r` of a station, its door's own left free. */
@@ -144,8 +219,12 @@ export class Folk implements FolkLink {
       }
   }
 
-  /** Worked example: a spot from a plan's hub, asked of the map, with an answer that always stands. */
-  home(_a: AgentState): [number, number] {
+  /**
+   * A drawn town: the paving by one of its meeting spots, nobody else's tile while one is free (two rolls, whatever is
+   * found). A hub without a plan: a spot of its yard asked of the map, with an answer that always stands.
+   */
+  home(a: AgentState): [number, number] {
+    if (this.meets.length) return this.untaken(a, this.r.pick(this.meets).tiles);
     const h = this.capital;
     for (let i = 0; i < 60; i++) {
       const x = Math.floor(h.x + this.r.range(-14, 14));
@@ -218,6 +297,7 @@ export class Folk implements FolkLink {
       b.live = false;
       b = this.errand(a);
     }
+    if (this.turnOf.get(b)) this.turn(a, b);
     const d = this.nearest(a);
     if (!b.live && d <= LIVE_R) {
       // (no ground to stand on: they stay far, unseen)
@@ -444,7 +524,58 @@ export class Folk implements FolkLink {
     a.task = { kind: act, until: this.g.now + 600 };
     this.still(this.g.sim.runtimeOf(a), a.id);
     this.bodies.set(a.id, b);
+    const c = this.counters.get(at);
+    if (c) this.bound.set(b, c);
     return b;
+  }
+
+  /** Places taken at a counter, the ones walking up from the line included. */
+  private held(c: Counter): number {
+    let n = 0;
+    for (const b of this.bodies.values()) if (this.bound.get(b) === c && this.turnOf.get(b) === 0) n++;
+    return n;
+  }
+
+  /** Is anyone in this counter's line before number `n`? */
+  private ahead(c: Counter, n: number): boolean {
+    for (const b of this.bodies.values()) {
+      const m = this.turnOf.get(b);
+      if (m && m < n && this.bound.get(b) === c) return true;
+    }
+    return false;
+  }
+
+  /** One in line, looked at once a second: a place free and nobody before them, they walk up. */
+  private turn(a: AgentState, b: Body) {
+    const c = this.bound.get(b)!;
+    if (this.g.now - this.lineAt.get(b)! >= LINE_S) return this.aside(a, b);
+    if (this.held(c) >= AT_COUNTER || this.ahead(c, this.turnOf.get(b)!)) return;
+    this.turnOf.set(b, 0);
+    this.walkTo(a, b, this.untaken(a, c.tiles));
+  }
+
+  /** No place at the counter for them now: they do what they came for at one of the town's meeting spots instead. */
+  private aside(a: AgentState, b: Body) {
+    this.bound.delete(b);
+    this.turnOf.delete(b);
+    b.apart = true;
+    this.walkTo(a, b, this.untaken(a, this.r.pick(this.meets).tiles));
+  }
+
+  /** How many wait in this counter's line. */
+  private line(c: Counter): number {
+    let n = 0;
+    for (const b of this.bodies.values()) if (this.turnOf.get(b) && this.bound.get(b) === c) n++;
+    return n;
+  }
+
+  /** The same errand, another spot of it. */
+  private walkTo(a: AgentState, b: Body, at: [number, number]) {
+    b.x = at[0];
+    b.y = at[1];
+    b.way = this.way(a.x, a.y, at[0], at[1]);
+    b.stuck = 0;
+    this.g.sim.runtimeOf(a).path = [];
   }
 
   /** Nothing left in hand: no path, no monster (it forgets them too), no node. */
@@ -459,7 +590,10 @@ export class Folk implements FolkLink {
     rt.target = null;
   }
 
-  /** The points from a to b: a long way goes by the open roads (every 24 tiles of them), a short one straight. */
+  /**
+   * The points from a to b: a long way goes by the open roads (every 24 tiles of them), a short one straight. Where a
+   * drawn town lies in it, the town leads: by its gates and streets, or round it.
+   */
   private way(ax: number, ay: number, bx: number, by: number): [number, number][] {
     const out: [number, number][] = [];
     if (dist(ax, ay, bx, by) > 64) {
@@ -479,7 +613,21 @@ export class Folk implements FolkLink {
       if (legs) for (const leg of legs) for (let d = 0; d < leg.len; d += 24) out.push(plan.pointAlong(leg, d));
     }
     out.push([bx, by]);
+    for (const t of this.towns) this.byTown(t, ax, ay, out);
     return out;
+  }
+
+  /** Lay a way anew where it meets a drawn town: the roads' own points there are its business, not every 24th of them. */
+  private byTown(t: { x: number; y: number; ways: TownWays }, ax: number, ay: number, way: [number, number][]) {
+    const raw = way.splice(0);
+    for (let i = 0; i < raw.length; i++) {
+      const p = raw[i];
+      const last = i === raw.length - 1;
+      if (!last && t.ways.near(p[0] - t.x, p[1] - t.y)) continue;
+      t.ways.lead(ax - t.x, ay - t.y, p[0] - t.x, p[1] - t.y, t.x + 0.5, t.y + 0.5, way);
+      way.push(p);
+      [ax, ay] = p;
+    }
   }
 
   /** Out of every player's sight: along the way, no path and no wall; then their time there. */
@@ -503,13 +651,29 @@ export class Folk implements FolkLink {
         left = 0;
       }
     }
-    if (!b.way.length) this.arrive(b);
+    if (!b.way.length) this.arrive(a, b);
   }
 
-  private arrive(b: Body) {
+  /** At the end of the way: the work begins, unless its counter is full, when they step over to wait (false). */
+  private arrive(a: AgentState, b: Body): boolean {
+    const n = this.turnOf.get(b);
+    // (in line: `turn` calls them up)
+    if (n) return false;
+    const c = this.bound.get(b);
+    if (c && n === undefined) {
+      if (this.held(c) >= AT_COUNTER || this.ahead(c, Infinity)) {
+        if (this.line(c) >= IN_LINE) return this.aside(a, b), false;
+        this.turnOf.set(b, ++this.numbers);
+        this.lineAt.set(b, this.g.now);
+        this.walkTo(a, b, this.untaken(a, c.meet.tiles));
+        return false;
+      }
+      this.turnOf.set(b, 0);
+    }
     b.phase = 'work';
     b.stuck = 0;
     b.until = this.g.now + (b.act === 'trade' ? this.r.range(20, 60) : b.act === 'idle' ? this.r.range(30, 90) : this.r.range(120, 420));
+    return true;
   }
 
   /** A tick of a body near a player: walk the path, then work, or plan the next hop. */
@@ -541,12 +705,10 @@ export class Folk implements FolkLink {
     while (b.way.length > 1 && dist(a.x, a.y, b.way[0][0], b.way[0][1]) < 3) b.way.shift();
     if (b.way.length === 1 && dist(a.x, a.y, b.way[0][0], b.way[0][1]) < 0.5) b.way.shift();
     if (!b.way.length) {
-      this.arrive(b);
       // (at the market, within a player's hearing: their trade, once)
-      if (b.act === 'trade' && this.stalls.length) g.sim.tradeAtPost(a);
+      if (this.arrive(a, b) && b.act === 'trade' && this.stalls.length) g.sim.tradeAtPost(a);
       return;
     }
-    if (this.plans >= PLANS_PER_TICK) return;
     let [x, y] = b.way[0];
     const d = dist(a.x, a.y, x, y);
     if (d > 36) {
@@ -554,7 +716,12 @@ export class Folk implements FolkLink {
       y = a.y + ((y - a.y) / d) * 30;
     }
     const s = this.snap(x, y, 5);
-    const path = s && this.plan(a, s);
+    // (most legs are open ground: a plan is for the ones that are not)
+    let path = s && this.straight(a, s);
+    if (!path) {
+      if (this.plans >= PLANS_PER_TICK) return;
+      path = (s && this.plan(a, s)) ?? (b.stuck === 2 ? this.around(a, b.way[0]) : null);
+    }
     if (!path) {
       b.wait = 2;
       if (++b.stuck >= 3) this.errand(a);
@@ -570,6 +737,36 @@ export class Folk implements FolkLink {
   private plan(a: AgentState, to: [number, number]): [number, number][] | null {
     this.plans++;
     return this.w.big.findPathLocal(a.x, a.y, to[0], to[1], 3000, 16);
+  }
+
+  /** The tiles of the straight line to a tile, one step after another as a plan's; null when something stands on it. */
+  private straight(a: AgentState, to: readonly [number, number]): [number, number][] | null {
+    const w = this.w;
+    const ax = Math.floor(a.x);
+    const ay = Math.floor(a.y);
+    const dx = to[0] - ax;
+    const dy = to[1] - ay;
+    const m = Math.max(Math.abs(dx), Math.abs(dy));
+    // (looked at first, laid after: one that is not clear may be asked for again each tick)
+    let px = ax;
+    let py = ay;
+    for (let s = 1; s <= m; s++) {
+      const x = Math.floor(ax + (dx * s) / m + 0.5);
+      const y = Math.floor(ay + (dy * s) / m + 0.5);
+      if (!w.walkable(x, y) || (x !== px && y !== py && (!w.walkable(x, py) || !w.walkable(px, y)))) return null;
+      px = x;
+      py = y;
+    }
+    const out: [number, number][] = [];
+    for (let s = 1; s <= m; s++) out.push([Math.floor(ax + (dx * s) / m + 0.5), Math.floor(ay + (dy * s) / m + 0.5)]);
+    return out;
+  }
+
+  /** Two plans failed (a river lies across, its bridge out of their reach): once, the map's own way to that point. */
+  private around(a: AgentState, to: readonly [number, number]): [number, number][] | null {
+    this.plans = PLANS_PER_TICK;
+    const s = this.snap(to[0], to[1], 5);
+    return s && this.w.findPath(a.x, a.y, s[0], s[1], 6000);
   }
 
   private awake(x: number, y: number): boolean {

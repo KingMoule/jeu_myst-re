@@ -24,6 +24,10 @@ import { lookStandIns, ShaderWarm } from './shaderwarm';
 import { GrassTufts, TUFT_DRY, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftKind, tuftZoomK, type TuftGround } from './grass';
 import { GroundLayer } from './groundlayer';
 import { MergedTown } from './townmerge';
+import { KitTown, TOWN_REACH } from './kittown';
+import { kitMaterial, movePort, portOpen } from './kit/material';
+import { kitSheet } from './kit/sheet';
+import { townGround } from '../townground';
 import { windowGlow, type Daylight } from '../daylight';
 import { shopLight } from '../towncraft';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
@@ -959,6 +963,13 @@ export class World3D {
       }),
     );
     for (const tinted of [false, true]) this.warm.looks.push(this.poolMesh(speckCanvas(), tinted, 1).mesh);
+    // the terrain's shadow casters: positions only, so another shadow shader; a town without a raised block near it would
+    // first need it at a bluff, in play
+    const cast = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)), this.casters.material);
+    cast.layers.set(CASTER_LAYER);
+    cast.castShadow = true;
+    cast.frustumCulled = cast.visible = false;
+    this.warm.looks.push(still(cast));
   }
 
   /** Ground-layer canvas point for a world point, in the mark being painted (paintGround). */
@@ -1010,6 +1021,7 @@ export class World3D {
     this.adapt(dt);
     if (this.host.world !== this.cur) this.resetWorld();
     else if (!this.world && this.cur) this.raiseStations();
+    if (this.cur?.towns || this.kitTown) this.raiseTown();
     if (!delve && this.world && this.shore?.world !== this.world) this.buildShore();
     // a chunked realm's water sheet follows the camera (the solo map's covers the whole map)
     if (!this.world) (this.water.position.set(camX, WATER_Y, camY), this.water.updateMatrix());
@@ -1081,6 +1093,7 @@ export class World3D {
     ts.target.position.set(camX + 0.3, 0, camY + 0.6);
     this.water.visible = !delve;
     this.fadeOccluders(camX, camY, dt);
+    this.lookThrough(camX, camY, zoom, dt);
     this.lightWindows(day ? windowGlow(day.night) : 0);
     this.waterTex.offset.set(this.time * 0.012, this.time * 0.007);
     // shore foam (off at the lowest quality); the sky in the water dims after dark; lava glows brighter at night
@@ -1205,7 +1218,7 @@ export class World3D {
   stats() {
     const r = this.gl.info.render;
     const t = this.grass.mesh;
-    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, marks: this.ground.patches, markPixels: this.ground.pixels, shades: this.shadeN, frost: this.frostU.value, rain: this.rainSheet.count, snow: this.snowSheet.count, clouds: this.clouds.mesh.visible };
+    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, marks: this.ground.patches, markPixels: this.ground.pixels, shades: this.shadeN, frost: this.frostU.value, rain: this.rainSheet.count, snow: this.snowSheet.count, clouds: this.clouds.mesh.visible, town: this.kitTown?.ready ? this.kitTown.vertices : 0 };
   }
 
   end() {
@@ -1285,6 +1298,7 @@ export class World3D {
 
   /** House windows glow after dusk (`k` from render/daylight windowGlow), dimmed with a faded house. */
   private lightWindows(k: number) {
+    this.kitTown?.light(k, this.time);
     const town = this.town;
     if (!town) return;
     town.showGlow(k > 0.01);
@@ -1301,6 +1315,14 @@ export class World3D {
     this.also.on = on;
     this.also.x = x;
     this.also.y = y;
+  }
+
+  /** In a planned town the player behind a house is seen through a round opening in it (kit/material.ts). */
+  private lookThrough(px: number, py: number, zoom: number, dt: number) {
+    const hid = !this.delve && !!this.kitTown?.hidden(px, py);
+    if (!hid && !portOpen()) return;
+    const [sx, sy] = this.project(px, py, 0.55), r = this.gl.getPixelRatio();
+    movePort(hid, dt, sx * r, sy * r, this.v.z * 0.5 + 0.5, TS * zoom * r, this.ch * r);
   }
 
   private fadeOccluders(px: number, py: number, dt: number) {
@@ -1501,6 +1523,7 @@ export class World3D {
       const decorAt = w.decorAt.bind(w);
       const sand = (x: number, y: number) => ready(x, y) && w.tile(x, y) === T.SAND;
       const near: [number, number, number, number][] = [];
+      const towns = (w.towns ?? []).map((p) => townGround(p.plan, [p.x, p.y]));
       const g = {
         tuftGround: true as const,
         mapW: w.mapW,
@@ -1515,6 +1538,8 @@ export class World3D {
           }
           const k = tuftKind(w.tile(x, y));
           if (!k || !w.walkable(x, y) || decorAt(x, y)) return 0;
+          // in a planned town they grow on its greens only: not on yards, not in the streets
+          for (const p of towns) { const s = p.tile(x, y); if (s && s !== 'grass') return 0; }
           for (const r of near) if (x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3]) return 0;
           for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (sand(x + dx, y + dy)) return TUFT_DRY;
           return k;
@@ -1589,6 +1614,11 @@ export class World3D {
     const w = this.world;
     this.pools = w ? lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H) : [];
     if (!w) this.shore = null;
+    this.kitTown?.dispose();
+    this.kitTown = null;
+    // the kit's one picture goes to the graphics card with the world, not with the first town in sight
+    if (this.cur.towns?.length) this.gl.initTexture(kitSheet());
+    for (const t of this.cur.towns ?? []) townGround(t.plan, [t.x, t.y]);
     this.buildStations();
   }
 
@@ -1606,7 +1636,28 @@ export class World3D {
     this.placeStations(all, all.map((st) => this.raise(st)));
   }
 
+  /** The planned town near the view (one at a time: hubs lie far apart), and the material every such town wears. */
+  private kitTown: KitTown | null = null;
+  private kitMat: THREE.Material | null = null;
+
+  /** A planned town comes up a few milliseconds a frame before it is in sight, or at once when one arrives inside it. */
+  private raiseTown() {
+    let t = this.kitTown;
+    if (t && !KitTown.near(t, this.camX, this.camY, TOWN_REACH + 20)) (t.dispose(), (t = this.kitTown = null));
+    if (!t) for (const p of this.cur?.towns ?? []) if (KitTown.near(p, this.camX, this.camY)) {
+      t = this.kitTown = new KitTown(p.plan, p.x, p.y, (this.kitMat ??= kitMaterial()));
+      this.stations.add(t.group);
+      break;
+    }
+    if (t && !t.ready) t.step(RAISE_MS, KitTown.near(t, this.camX, this.camY, 30));
+  }
+  /** How high the name of a planned town's building hangs, or undefined for any other station. */
+  plotTop(st: Station): number | undefined {
+    return st.plot ? this.kitTown?.top(st.plot) : undefined;
+  }
+
   private raise(st: Station) {
+    if (st.plot) return null; // drawn with its town
     return buildStation(st, this.host.look(st), this.host.facade(st));
   }
 
@@ -1642,6 +1693,7 @@ export class World3D {
 
   private placeStations(all: Station[], raised: (THREE.Object3D | null)[]) {
     for (const c of [...this.stations.children]) {
+      if (c === this.kitTown?.group) continue;
       this.stations.remove(c);
       c.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -2323,6 +2375,7 @@ export class World3D {
     for (const [k, c] of this.looseSmoke) if (this.time - c.seen > 0.5) this.looseSmoke.delete(k);
     for (const c of this.smoke) this.puff(c, dt);
     for (const c of this.looseSmoke.values()) this.puff(c, dt);
+    if (this.kitTown) for (const c of this.kitTown.smoke) this.puff(c, dt);
     const night = this.day?.night ?? 0;
     this.moths(night);
     const want = night > 0.35 ? Math.round(36 * Math.min(1, (night - 0.35) / 0.4)) : 0;

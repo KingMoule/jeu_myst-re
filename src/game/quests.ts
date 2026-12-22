@@ -26,7 +26,7 @@ import { playerTitle, qtyName } from './contracts';
 import { croftOwner } from './homestead';
 import { OUTPOST_SHORT } from '../data/outpost';
 import { placeFound } from './places';
-import { GOAL_TARGETS, currentGoal, type GoalTargetSpec } from './goalmarker';
+import { GOAL_TARGETS, currentGoal, pageGoals, type GoalTargetSpec } from './goalmarker';
 import { seasonDef, seasonIndex } from './seasons';
 import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
@@ -1091,10 +1091,17 @@ export function questHud(g: Game): QuestHud {
 }
 
 /**
- * The one world marker, cheap enough for every frame (the renderer): the guided goal's target while one remains, else
- * the pinned quest's current step mark (a 'none' mark shows no marker; a 'zone' one points at its land from outside). `key` changes when the target does.
+ * The one world marker, cheap enough for every frame (the renderer): the way the fingerpost is showing, else the guided
+ * goal's target while one remains, else the pinned quest's current step mark (a 'none' mark shows no marker; a 'zone'
+ * one points at its land from outside). `key` changes when the target does.
  */
 export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | null {
+  const way = pageGoals.way;
+  return way ? { key: `way:${way.station}`, spec: { station: way.station } } : ownMarker(g);
+}
+
+/** The marker the goal or the pinned quest asks for, whatever way is being shown (the fingerpost's list reads it). */
+export function ownMarker(g: Game): { key: string; spec?: GoalTargetSpec } | null {
   const goal = currentGoal(g.p.goalsDone, g.chunked);
   if (goal) return { key: goal.id, spec: GOAL_TARGETS[goal.id] };
   const q = g.p.quests;

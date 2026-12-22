@@ -22,6 +22,7 @@ import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSit
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
 import { markExplored } from './realm/explored';
+import { arrivalSpot } from './realm/arrival';
 import { Sim } from './sim';
 import { roadMul } from './works';
 import { History } from './history';
@@ -568,17 +569,11 @@ export class Game {
     pruneCampTimers(s, this.world.camps.length); // timers of camps the map no longer has
     this.recalc();
     restoreDelveSave(this);
-    // Validate position (the map may change across versions)
-    const home = this.world.startAt ?? { x: TOWN_X + 0.5, y: TOWN_Y + 0.5 };
-    if (!this.world.walkable(Math.floor(s.player.x), Math.floor(s.player.y))) {
-      s.player.x = home.x;
-      s.player.y = home.y;
-    }
-    for (const a of s.agents)
-      if (!this.world.walkable(Math.floor(a.x), Math.floor(a.y))) {
-        a.x = home.x;
-        a.y = home.y;
-      }
+    // Validate position (the map may change across versions); where a town is drawn, each to a tile of their own
+    const walks = (c: { x: number; y: number }) => this.world.walkable(Math.floor(c.x), Math.floor(c.y));
+    const taken = new Set([s.player, ...s.agents].filter(walks).map((c) => this.world.idx(Math.floor(c.x), Math.floor(c.y))));
+    if (!walks(s.player)) Object.assign(s.player, arrivalSpot(this.world, SOLO_REF, taken));
+    for (const a of s.agents) if (!walks(a)) Object.assign(a, arrivalSpot(this.world, a.id, taken));
     for (const sp of this.world.spawners) for (let i = 0; i < sp.max; i++) this.spawnMonster(sp.idx);
     // a chunked realm wakes the ring round the player at once (the boot), then a chunk a tick as they walk
     if (this.chunked) this.followWorld(Infinity);

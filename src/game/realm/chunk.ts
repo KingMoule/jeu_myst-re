@@ -32,12 +32,13 @@
 import { RNG, hash2 } from '../../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { REALM2_CELLS, REALM2_REGIONS } from '../../data/realm2';
-import { T, type GatherNode, type Warren } from '../world';
-import { stampCroft } from './croftsite';
+import { CROFT_H, CROFT_W, T, type GatherNode, type Warren } from '../world';
+import { CROFT_AT, CROFT_HUB, stampCroft } from './croftsite';
 import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, clearVerges, placeContent, tierOfBand, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
 import { GEO_BIOMES, geoMix, type GeoBiome } from './geo';
 import { LAND_BIOMES_EXTRA, type LandBiome } from './lands';
 import type { RealmCore, RealmPlan, RouteEdge } from './plan';
+import { CELL_EDGE, CELL_PROP, GROUNDS, insideTown, townOf, type Town } from './town';
 
 /** Tiles on a generation chunk's side (map2 §2.1: one macro cell). */
 export const CHUNK = 64;
@@ -53,11 +54,15 @@ const L_SEA = LOOK_INDEX.sea;
 const L_LAKE = LOOK_INDEX.lake;
 const L_RIVER = LOOK_INDEX.river;
 
-/** Decor kinds of `RealmChunk.decor` (0: none; append only). The solid ones block the tile. */
-export const DECOR_KINDS = ['', 'tree', 'pine', 'bush', 'rock', 'reed', 'deadtree', 'snowpine', 'flower', 'crystal'] as const;
+/**
+ * Decor kinds of `RealmChunk.decor` (0: none; append only). The solid ones block the tile. `prop`: something solid of a
+ * hand-drawn town stands there, a building, its wall or a prop (its plan says what, and the renderer draws it from
+ * there: hence plain ground under it, not `T.WALL`, whose rock every view would raise): nothing ever clears it.
+ */
+export const DECOR_KINDS = ['', 'tree', 'pine', 'bush', 'rock', 'reed', 'deadtree', 'snowpine', 'flower', 'crystal', 'prop'] as const;
 export type ChunkDecor = (typeof DECOR_KINDS)[number];
 const D: Record<ChunkDecor, number> = Object.fromEntries(DECOR_KINDS.map((k, i) => [k, i])) as Record<ChunkDecor, number>;
-const DECOR_SOLID = DECOR_KINDS.map((k) => k === 'tree' || k === 'pine' || k === 'rock' || k === 'deadtree' || k === 'snowpine');
+const DECOR_SOLID = DECOR_KINDS.map((k) => k === 'tree' || k === 'pine' || k === 'rock' || k === 'deadtree' || k === 'snowpine' || k === 'prop');
 
 /** The grid of the geography (geo.ts): a node every G tiles. */
 const G = 8;
@@ -160,7 +165,34 @@ interface HubStamp {
   gaps: boolean;
   /** Per house cell asked for: does its block stand (houseStands)? */
   blocks: Map<number, boolean>;
+  /** Its hand-drawn plan, if it has one: the grid is the ground and nothing above but x, y and safe is read. */
+  town?: Town;
+  /** Over the safe square: 1 where nothing wild is rolled (the town, TOWN_REACH tiles round it, the starters' spots, the crofts' plot). */
+  tame?: Uint8Array;
 }
+
+/** No wild node or den within this many tiles of a town's outline. */
+const TOWN_REACH = 3;
+/** Nor within this many of a starter's spot: it finds its place free, with a clear tile all round. */
+const STARTER_REACH = 1;
+/** The tile kind each ground of a town is laid with (GROUNDS' order; `own`, the first, is the land's). */
+const TOWN_TILE: readonly T[] = GROUNDS.map((g) => {
+  switch (g) {
+    case 'own':
+    case 'grass':
+    case 'yard':
+    case 'bed':
+      return T.GRASS;
+    case 'earth':
+      return T.ROAD;
+    case 'plank':
+      return T.BRIDGE;
+    case 'water':
+      return T.WATER;
+    default:
+      return T.FLOOR;
+  }
+});
 
 /** What every chunk of one core shares, built once: road buckets, the barrier field, hub stamps, the label cache. */
 interface ChunkCore {
@@ -274,7 +306,19 @@ function chunkCore(plan: RealmPlan): ChunkCore {
   const hubs: HubStamp[] = core.hubs.map((h, i) => {
     const capital = h.kind === 'capital';
     const small = h.kind === 'outpost';
+    const town = townOf(h.id);
+    let tame: Uint8Array | undefined;
+    if (town) {
+      const w = 2 * h.safe;
+      tame = new Uint8Array(w * w);
+      for (let j = 0; j < w; j++) for (let k = 0; k < w; k++) if (insideTown(town, k - h.safe, j - h.safe, TOWN_REACH)) tame[j * w + k] = 1;
+      for (const { at } of town.plan.starters) for (let j = -STARTER_REACH; j <= STARTER_REACH; j++) for (let k = -STARTER_REACH; k <= STARTER_REACH; k++) tame[(at[1] + j + h.safe) * w + at[0] + k + h.safe] = 1;
+      // (the plot's nodes would only be pushed off it, against the town or a starter)
+      if (h.id === CROFT_HUB) for (let j = -1; j <= CROFT_H; j++) for (let k = -1; k <= CROFT_W; k++) tame[(CROFT_AT.y + j + h.safe) * w + CROFT_AT.x + k + h.safe] = 1;
+    }
     return {
+      town,
+      tame,
       x: h.x,
       y: h.y,
       safe: h.safe,
@@ -493,11 +537,15 @@ function hubAt(cc: ChunkCore, x: number, y: number): HubStamp | null {
   return null;
 }
 
-/** Inside a hub's wall (and the 2 tiles round it)? The open ground between the wall and the safe square's edge is wild. */
+/** Inside a hub's wall (and the 2 tiles round it; a drawn town's `tame` ground)? The open ground between the wall and the safe square's edge is wild. */
 function hubWallAt(cc: ChunkCore, x: number, y: number): boolean {
   for (const h of cc.hubs) {
     const dx = x - h.x;
     const dy = y - h.y;
+    if (h.tame) {
+      if (dx >= -h.safe && dy >= -h.safe && dx < h.safe && dy < h.safe && h.tame[(dy + h.safe) * 2 * h.safe + dx + h.safe]) return true;
+      continue;
+    }
     const r = h.wallR + 3;
     if (dx * dx + dy * dy < r * r) return true;
   }
@@ -588,7 +636,17 @@ function baseTile(cc: ChunkCore, plan: RealmPlan, bits: number, x: number, y: nu
   // 3. hub stamps
   const h = hubAt(cc, x, y);
   let decor = 0;
-  if (h) {
+  if (h?.town) {
+    // a drawn town: its grid, whatever the land and the roads say; its `own` ground is the land's, roads and all
+    const cell = h.town.cell(x - h.x, y - h.y);
+    if (cell >= CELL_EDGE && cell !== CELL_PROP) (t = T.GRASS), (decor = D.prop);
+    else if (cell) {
+      const laid = TOWN_TILE[h.town.ground(x - h.x, y - h.y)];
+      if (!wet) t = laid;
+      else if (laid !== T.WATER) t = T.BRIDGE; // (water the plan draws stays whatever water the land has there)
+      if (cell === CELL_PROP) decor = D.prop;
+    } else if (t === T.WALL) t = groundOf(look, n, x, y, seed);
+  } else if (h) {
     const dx = x - h.x;
     const dy = y - h.y;
     const r = hubR(h, dx, dy, x, y);
@@ -674,7 +732,7 @@ function repair(tiles: Uint8Array, solid: Uint8Array, decor: Uint8Array, roads: 
     const j = (k / CHUNK) | 0;
     if (i < BORDER_RING || j < BORDER_RING || i >= CHUNK - BORDER_RING || j >= CHUNK - BORDER_RING) return false;
     const t = tiles[k];
-    return solid[k] === 1 && DECOR_SOLID[decor[k]] && t !== T.WATER && t !== T.DEEP && t !== T.WALL && t !== T.LAVA;
+    return solid[k] === 1 && DECOR_SOLID[decor[k]] && decor[k] !== D.prop && t !== T.WATER && t !== T.DEEP && t !== T.WALL && t !== T.LAVA;
   };
   let pending = false;
   for (let k = 0; k < CC && !pending; k++) if (!reach[k] && walk(tiles, solid, k)) pending = true;

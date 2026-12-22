@@ -20,6 +20,7 @@ const SEED = 4242;
 /** A realm that lived a while, at the start of a fresh bounty slot, targets posted. */
 function liveRealm(seed = SEED): Game {
   const g = new Game(newGame('Tester', seed), seed);
+  g.wallClock = () => Date.UTC(2026, 11, 22, 18); // night camps follow the real clock: dusk between two runs made them differ
   g.sim.catchUp(3 * 3600, { step: 600 });
   g.s.time = (bountySlot(g.now) + 1) * BOUNTY_SLOT + 5;
   g.update(0.05);

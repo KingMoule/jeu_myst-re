@@ -402,7 +402,9 @@ describe('realm2 plan: lookups', () => {
   it('lookups are deterministic and order-free (golden hash); a fresh build lays the same roads', () => {
     const a = fingerprint(plan);
     expect(fingerprint(realm2Plan(SEED))).toBe(a);
-    expect(a).toBe('501c1597');
+    // (re-pinned for the road join: Brindlehollow's eight roads go through its gates; tests/townroads.test.ts says what else moved: nothing;
+    // and once more for the wall's last line: against v0.214.4, 8 of 149 roads, no point further than 55 tiles from the hub)
+    expect(a).toBe('a4728669');
     // the same tiles asked backwards give the same answers
     const fresh = realm2Plan(SEED);
     for (let y = 2040; y >= 0; y -= 37)

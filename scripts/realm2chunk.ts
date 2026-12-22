@@ -43,6 +43,7 @@ const DECOR_COL: Record<string, [number, number, number]> = {
   snowpine: [70, 100, 90],
   flower: [230, 210, 90],
   crystal: [170, 220, 240],
+  prop: [150, 96, 60],
 };
 const NODE_COL: Record<string, [number, number, number]> = {
   logging: [70, 200, 70],

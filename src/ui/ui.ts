@@ -20,6 +20,7 @@ import { plural, urgentSummary } from './text';
 import { snareTipHtml } from './trapping';
 import { loreTabHtml, type LoreView } from './lore';
 import { FerryBox } from './ferrydialog';
+import { Fingerpost } from './fingerpost';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
 import { collectorPrice, curioSkill, nearCollector, shelfBlock } from '../game/lore';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
@@ -125,6 +126,8 @@ export class UI {
   private skillsTab: 'skills' | 'lore' = 'skills';
   private loreView: LoreView = 'all';
   private ferry = new FerryBox();
+  /** A drawn town's list of its services (fingerpost.ts). */
+  fingerpost!: Fingerpost;
   private vaultTab = 0;
   private patronsOpen = false;
   private lastSkill = 'combat';
@@ -162,6 +165,7 @@ export class UI {
     watchIconLabels(document.body);
     this.profile = new ProfilePanel(this, g);
     this.enchant = new EnchantPanel(this, g);
+    this.fingerpost = new Fingerpost(this, g);
     this.book = new Questbook(
       g,
       {
@@ -524,7 +528,7 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ context menu
-  private ctxMenu(x: number, y: number, items: [string, () => void][]) {
+  ctxMenu(x: number, y: number, items: [string, () => void][]) {
     const el = $('#ctx');
     el.innerHTML = '';
     for (const [label, fn] of items) {
@@ -540,8 +544,8 @@ export class UI {
     this.hideTip();
     el.style.display = 'block';
     const z = uiScale();
-    el.style.left = Math.min(window.innerWidth / z - 160, x / z) + 'px';
-    el.style.top = Math.min(window.innerHeight / z - items.length * 28 - 10, y / z) + 'px';
+    el.style.left = Math.max(4, Math.min(window.innerWidth / z - el.offsetWidth - 10, x / z)) + 'px';
+    el.style.top = Math.max(4, Math.min(window.innerHeight / z - el.offsetHeight - 10, y / z)) + 'px';
   }
   hideCtx() {
     $('#ctx').style.display = 'none';
@@ -610,6 +614,7 @@ export class UI {
     this.introTick(dt);
     if (this.panelTimer <= 0) {
       this.panelTimer = 0.25;
+      this.fingerpost.update();
       if (this.dirty.inv && $('#inv').classList.contains('open')) this.renderInv();
       if (this.dirty.char && $('#char').classList.contains('open')) this.renderChar();
       if (this.dirty.skills && $('#skills').classList.contains('open')) this.renderSkills();
@@ -1953,7 +1958,7 @@ export class UI {
     panel.focus({ preventScroll: true });
     bind?.(panel, close);
     const title = panel.querySelector('h1,h2')?.textContent?.trim();
-    if (title && !panel.hasAttribute('aria-labelledby')) panel.setAttribute('aria-label', title);
+    if (title && !panel.hasAttribute('aria-labelledby') && !panel.hasAttribute('aria-label')) panel.setAttribute('aria-label', title);
     return close;
   }
 
@@ -2027,10 +2032,10 @@ export class UI {
     this.modal(
       `<h1 class="title">How to play</h1>
       <p class="touch-help"><span class="kbd">Tap</span> move, attack, gather, talk to buildings · <span class="kbd">Drag</span> walk · <span class="kbd">Pinch</span> zoom<br>
-      <span class="kbd">Long-press</span> an item for its menu · <span class="kbd">Tap</span> any icon to see its details · bottom bar: techniques, eat, draught</p>
+      <span class="kbd">Long-press</span> an item for its menu · <span class="kbd">Tap</span> any icon to see its details · bottom bar: techniques, eat, draught${this.g.chunked ? ' · <span class="kbd">Places</span> in the menu: where everything is, in town' : ''}</p>
       <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
-      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
+      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close${this.g.chunked ? ' · <span class="kbd">F</span> where everything is, in town' : ''}</p>
       ${this.g.chunked ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
       Bags full? Store your hoard in the town Vault.

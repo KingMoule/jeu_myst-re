@@ -115,6 +115,16 @@ describe('the plan and the ground agree', () => {
     }
   }, 60_000);
 
+  it("a drawn town's services are pointed at by their doors before anyone has been there", () => {
+    const far = world(atHub('gullwick'));
+    const h = far.big.plan.hubs().find((q) => q.id === 'brindlehollow')!;
+    const met = buildHarnessWorld(cfg, HARNESS_START);
+    met.followPoints([[h.x, h.y]], Infinity);
+    const here = met.stations.filter((s) => s.id !== 'homestead' && Math.abs(s.x - h.x) <= h.safe && Math.abs(s.y - h.y) <= h.safe);
+    expect(here.length).toBeGreaterThan(8);
+    for (const s of here) expect(far.stationNear(s.id, h.x, h.y), s.id).toMatchObject({ x: s.x, y: s.y, name: s.name });
+  }, 60_000);
+
   it('siteOpen: the stations of open hubs, the croft, the places of open lands; nothing else', () => {
     const w = world(atHub('gullwick'));
     for (const id of STATIONS) expect(w.siteOpen(id), id).toBe(true);

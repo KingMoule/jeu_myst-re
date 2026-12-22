@@ -7,6 +7,8 @@
 //     the boards, runestones, field and any house without a block stand in the yard; the other blocks are the
 //     townsfolk's houses; lamps, banners and trees along the streets;
 //     the yard keeps the props (watchfire, well, ferry...). No new tiles;
+//     a hub with a drawn town (town.ts) takes its stations, homes, props and lamps from the plan instead, and no
+//     signpost or work stands in it or 3 tiles round it; after step 16 its starter nodes stand outside its gates;
 //  8. authored sites: band signposts by the forks and crossings of the route graph, the beacon sites of the Beacon Line
 //     (a brazier), the threshold and crossing works at their crossings; ids are their authored ids;
 //  9. landmarks per land (map2 §2.11): a stone ring, 2-4 ruin fields, 3-6 cairns at anchors the realm picks once for
@@ -43,8 +45,10 @@ import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { HURLER_HAUNTS, MONSTERS, NESTS, REALM2_MONSTERS, ZONES, type MonsterDef, type NestDef } from '../../data/monsters';
 import { REALM2_BEACONS, REALM2_CROSSINGS, REALM2_GUARDS, REALM2_LAIRS, REALM2_PLACES, REALM2_POCKETS, REALM2_REGIONS, REALM2_WORKS, type RealmPlaceDef, type RegionId } from '../../data/realm2';
 import { HIDDEN, hiddenSpot } from '../../data/places';
+import type { Rect, XY } from '../../data/towns/types';
 import { T, type Camp, type Decor, type Spawner } from '../world';
 import { geoMix } from './geo';
+import { insideTown, townOf, type Town } from './town';
 import type { BaseTile, RealmChunk } from './chunk';
 import type { RealmCore, RealmPlan } from './plan';
 
@@ -113,6 +117,8 @@ export interface RealmSite {
   hub?: string;
   /** A station's building (bx, by, w, h). */
   rect?: readonly [number, number, number, number];
+  /** A home of a drawn town: its plot's id in the plan. */
+  plot?: string;
   /** Its solid pieces (standing stones, pillars, a cairn, a brazier). */
   pieces?: [number, number][];
 }
@@ -208,6 +214,7 @@ interface StationPlan {
   y: number;
   region: number;
   rect?: [number, number, number, number];
+  plot?: string;
   /** The tiles it blocks (a building in the yard; a block's own tiles are wall already). */
   pieces?: [number, number][];
 }
@@ -304,9 +311,11 @@ function stampGeometry(kind: string): { wallR: number; innerR: number; cell: num
 
 const walkTile = (b: BaseTile) => {
   const t = b.tile;
-  return t !== T.WATER && t !== T.DEEP && t !== T.WALL && t !== T.LAVA && !SOLID_DECOR[b.decor];
+  return t !== T.WATER && t !== T.DEEP && t !== T.WALL && t !== T.LAVA && !SOLID_DECOR[b.decor] && b.decor !== TOWN_PROP;
 };
-/** Solid decor codes (chunk.ts DECOR_KINDS: tree, pine, rock, deadtree, snowpine). */
+/** A drawn town's solid prop (chunk.ts DECOR_KINDS): in the way like the rest, but no glade ever clears it. */
+const TOWN_PROP = 10;
+/** Solid decor codes a glade may clear (chunk.ts DECOR_KINDS: tree, pine, rock, deadtree, snowpine). */
 const SOLID_DECOR = [false, true, true, false, true, false, true, true, false, false];
 
 /** Services that stand in the open yard, their footprint [w, h] and whether it blocks the way (a field is walked on). */
@@ -355,6 +364,33 @@ const SMALL_HOUSES: readonly (readonly [number, number])[] = [[-6, -6], [3, 4], 
 const SMALL_LAMPS: readonly (readonly [number, number])[] = [[-3, -3], [3, -3], [3, 3], [-3, 3]];
 
 /**
+ * Step 7's layout of a hub with a drawn town: each service at its plot's door or its prop's stand (the croft at its
+ * gate), a house behind every other door, the other props and the lamps. No pieces: the plan's ground blocks already.
+ * A `rect` may reach into the next chunk: the site lives in its door's.
+ */
+function townStations(plan: RealmPlan, hi: number, town: Town): StationPlan[] {
+  const h = plan.core.hubs[hi];
+  const { plots, props, gates, lamps } = town.plan;
+  const rectOf = ([x, y, w, hh]: Rect): [number, number, number, number] => [h.x + x, h.y + y, w, hh];
+  const at = (id: string, kind: StationPlan['kind'], ref: string, [x, y]: XY | Rect): StationPlan => ({ id: `${h.id}_${id}`, kind, hub: h.id, ref, x: h.x + x, y: h.y + y, region: h.region });
+  const out: StationPlan[] = [];
+  for (const s of h.stations) {
+    const plot = plots.find((p) => p.service === s);
+    const prop = props.find((p) => p.service === s);
+    const door = plot?.door ?? prop?.stand;
+    const rect = plot?.rect ?? prop?.rect;
+    const gate = s === 'croft' ? gates.find((g) => g.id === 'croft') : undefined;
+    if (door && rect) out.push({ ...at(s, 'station', s, door), rect: rectOf(rect) });
+    else if (gate) out.push(at(s, 'prop', s, gate.at));
+  }
+  for (const p of plots) if (p.door && !p.service) out.push({ ...at(`house_${p.id}`, 'house', 'house', p.door), rect: rectOf(p.rect), plot: p.id });
+  // (a tree is decor, as the renderer draws one; a gate's leaf only blocks its ground: it is no place)
+  for (const p of props) if (!p.service && p.kind !== 'leaf') out.push(at(p.id, p.kind === 'tree' ? 'decor' : 'prop', p.kind, p.rect));
+  lamps.forEach((l, n) => out.push(at(`decor_${n}`, 'decor', 'lamp', l)));
+  return out;
+}
+
+/**
  * Step 7's layout of one hub. Its house blocks (checked tile by tile) take its services; a service left without a block
  * gets a small house in the yard, and the boards, the runestones and the field stand there in the open: on paved
  * ground off the streets and roads, a clear tile all round (so nothing closes a way), whole inside one chunk's ring.
@@ -363,6 +399,8 @@ const SMALL_LAMPS: readonly (readonly [number, number])[] = [[-3, -3], [3, -3], 
 function hubStations(plan: RealmPlan, hi: number, ctx: Pick<ContentCtx, 'tileAt' | 'onRoad'>): StationPlan[] {
   const { tileAt, onRoad } = ctx;
   const h = plan.core.hubs[hi];
+  const town = townOf(h.id);
+  if (town) return townStations(plan, hi, town);
   const g = stampGeometry(h.kind);
   const capital = h.kind === 'capital';
   const cells: { cx: number; cy: number; mr: number }[] = [];
@@ -1000,7 +1038,7 @@ export function placeContent(ctx: ContentCtx): void {
 
   // 7. hub stations (no stream): their doors and yard spots, as the core laid them out
   for (const s of stationsOf(plan, cc, ctx)[id]) {
-    c.sites.push({ id: s.id, kind: s.kind, x: s.x, y: s.y, region: s.region, ref: s.ref, hub: s.hub, ...(s.rect ? { rect: s.rect } : {}), ...(s.pieces && !s.rect ? { pieces: s.pieces } : {}) });
+    c.sites.push({ id: s.id, kind: s.kind, x: s.x, y: s.y, region: s.region, ref: s.ref, hub: s.hub, ...(s.rect ? { rect: s.rect } : {}), ...(s.plot ? { plot: s.plot } : {}), ...(s.pieces && !s.rect ? { pieces: s.pieces } : {}) });
     // (a building's tiles follow from its rect: its record does not list them)
     for (const [px, py] of s.pieces ?? []) solid[(py - y0) * CH + px - x0] = 1;
     used.push({ x: s.x, y: s.y });
@@ -1048,6 +1086,8 @@ export function placeContent(ctx: ContentCtx): void {
     if (!spot) continue;
     const x = x0 + spot[0];
     const y = y0 + spot[1];
+    // (a roadside in a drawn town, or 3 tiles round it, is no place for a signpost or a work)
+    if (core.hubs.some((h) => { const town = townOf(h.id); return !!town && insideTown(town, x - h.x, y - h.y, 3); })) continue;
     c.sites.push({ id: a.id, kind: a.kind, x, y, region: a.region, ...(a.ref ? { ref: a.ref } : {}), ...(pieces.length ? { pieces } : {}) });
     used.push({ x, y });
   }
@@ -1270,6 +1310,22 @@ export function placeContent(ctx: ContentCtx): void {
       respawn: REGIONAL_RESPAWN,
     });
   }
+
+  // the drawn towns' starters (no stream): nodes that always stand outside a gate, where the seed's ground lets them
+  for (const h of core.hubs)
+    for (const s of townOf(h.id)?.plan.starters ?? []) {
+      const i = h.x + s.at[0] - x0;
+      const j = h.y + s.at[1] - y0;
+      const k = j * CH + i;
+      if (!inner(i, j) || roadAt(k) || nodeAt[k] || c.nodes.length >= 255) continue;
+      const def = NODE_DEFS.find((d) => d.id === s.node)!;
+      // a shoal in water beside a reached bank, a herb on open land; a tree, a vein or a crag blocks, so it cuts no path
+      if (def.skill === 'fishing') {
+        if (tiles[k] !== T.WATER || ![k - 1, k + 1, k - CH, k + CH].some((b) => reach[b])) continue;
+      } else if (def.skill === 'herbalism' ? !walk(k) : !stand(i, j)) continue;
+      nodeAt[k] = 1;
+      c.nodes.push({ idx: id * 256 + c.nodes.length, def, x: x0 + i, y: y0 + j, charges: def.charges[1], respawnAt: 0, users: 0 });
+    }
 
   // 17-20 (R1.9, no stream: the anchors decide): the unique places, the pockets' hearts, the lairs, the guards
   const extra = cc.extras[id];

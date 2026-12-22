@@ -10,6 +10,7 @@ import { BORDER_RING, CHUNK, DECOR_KINDS, chunkHash, chunkLabels, chunkWalkable,
 import { RealmChunkWorld } from '../src/game/realm/chunkworld';
 import { GEO_BIOMES } from '../src/game/realm/geo';
 import { RealmPlan, realm2Plan } from '../src/game/realm/plan';
+import { cellBlocks, insideTown, townOf } from '../src/game/realm/town';
 import { T } from '../src/game/world';
 // timing budgets get slack on shared CI runners (main's deploy failed on noisy timings)
 const CI_SLACK = process.env.CI ? 3 : 1;
@@ -21,8 +22,9 @@ const ALL: RegionId[] = REALM2_REGIONS.map((r) => r.id);
 /** 16 chunks: hubs (capital, starts), crossings (bridge, ferry, ford, pass, stair), barrier rock, coast, open sea, snow, slag, fen. */
 // R1.3 re-pinned these: its node rates per tier and its content (solid pieces, glades) change the nodes and the solid
 // and decor bytes; the terrain bytes (tiles, look, district) are R1.2's, pinned below.
+// The capital's chunk (8,15) again with town ticket 5: its houses and wall are plain ground with a solid `prop`, not T.WALL.
 const GOLDEN: [number, number, string][] = [
-  [8, 15, '9fa430fd'],
+  [8, 15, '158bc708'],
   [8, 23, '40bbc5a7'],
   [26, 15, '8d15f51a'],
   [11, 15, '585473fb'],
@@ -41,8 +43,13 @@ const GOLDEN: [number, number, string][] = [
 ];
 // The realm's towns (before any realm was released) re-pinned the hub chunks (8,15 8,23 26,15 7,6 19,2 18,23) in both
 // lists: a house block stands whole or not at all, and the yards' buildings block their tiles.
+// Brindlehollow's hand-drawn ground (docs/design/town/layout.md §5, ticket 3) re-pinned 8,15 alone in both lists: streets,
+// buildings and props from the plan's grid. Its stations, homes and starters from the plan (ticket 4) re-pinned the first
+// list's 8,15 once more: no station piece blocks a tile and the Croft Gate starters stand. TERRAIN's 8,15 is pinned again
+// too, for the plan's revision merged after ticket 3's pin (narrower lanes, taller fronts); ticket 4 moves no terrain.
+// Its first list's 8,15 again for the plan's carts and oaks (solid) and the beginners' nodes round its gates.
 /** R1.2's terrain bytes of the same chunks (tiles, look, district), unchanged by R1.3's content. */
-const TERRAIN = ['65daa6fb', 'bee246f7', '882a563f', '2b03987e', 'f7f95b0f', 'bf46d709', 'cc93b9ec', 'c956f0d6', '506f1f55', 'f7995cd0', '986f5b8d', 'a286c8bb', '0dcb3b47', 'f4eaedc5', '38e51bd5', '604bef43'];
+const TERRAIN = ['8ef57cd1', 'bee246f7', '882a563f', '2b03987e', 'f7f95b0f', 'bf46d709', 'cc93b9ec', 'c956f0d6', '506f1f55', 'f7995cd0', '986f5b8d', 'a286c8bb', '0dcb3b47', 'f4eaedc5', '38e51bd5', '604bef43'];
 const terrainHash = (c: RealmChunk) => {
   let h = 0x811c9dc5;
   for (const arr of [c.tiles, c.look, c.district]) for (let k = 0; k < arr.length; k++) h = Math.imul(h ^ arr[k], 16777619) >>> 0;
@@ -89,7 +96,7 @@ describe('realm2 chunks: the chunk pass (R1.2)', () => {
   });
 
   it('the border rule: the 2-tile ring of a chunk is the per-tile steps 1-4, so shared edges agree', () => {
-    const solid = DECOR_KINDS.map((k) => k === 'tree' || k === 'pine' || k === 'rock' || k === 'deadtree' || k === 'snowpine');
+    const solid = DECOR_KINDS.map((k) => k === 'tree' || k === 'pine' || k === 'rock' || k === 'deadtree' || k === 'snowpine' || k === 'prop');
     const pairs: [number, number, number, number][] = [
       [11, 15, 12, 15],
       [18, 12, 18, 13],
@@ -196,15 +203,74 @@ describe('realm2 chunks: the chunk pass (R1.2)', () => {
         else expect([T.ROAD, T.BRIDGE, T.FLOOR, T.WATER, T.DEEP, T.WALL, T.LAVA]).not.toContain(t);
         // (R1.3: nodes may grow on the hub's ground outside its wall, as the solo world's starter nodes do)
         const wallR = (k: string) => (k === 'capital' ? 34 : k === 'outpost' ? 9 : 12) + 3;
-        expect(plan.hubs().some((h) => (n.x - h.x) * (n.x - h.x) + (n.y - h.y) * (n.y - h.y) < wallR(h.kind) * wallR(h.kind)), `node in a hub ${n.x},${n.y}`).toBe(false);
+        expect(plan.hubs().some((h) => (townOf(h.id) ? insideTown(townOf(h.id)!, n.x - h.x, n.y - h.y, 3) : (n.x - h.x) * (n.x - h.x) + (n.y - h.y) * (n.y - h.y) < wallR(h.kind) * wallR(h.kind))), `node in a hub ${n.x},${n.y}`).toBe(false);
       });
       expect(ids.size).toBe(c.nodes.length);
-      for (let k = 0; k < CHUNK * CHUNK; k++) if (c.tiles[k] === T.ROAD || c.tiles[k] === T.BRIDGE) expect(c.decor[k]).toBe(0);
+      for (let k = 0; k < CHUNK * CHUNK; k++) if (c.tiles[k] === T.ROAD || c.tiles[k] === T.BRIDGE) expect(['', 'prop']).toContain(DECOR_KINDS[c.decor[k]]);
     }
     // the land's ground and band pick the kinds: the capital's chunks carry tier 1 wood and copper
     const cap = realm2Chunk(plan, 8, 14);
     expect(cap.nodes.some((n) => n.def.id === 'tree_pine')).toBe(true);
   });
+
+  // (a chunk's `solid` also holds its stations' pieces, laid by content.ts: what the ground itself blocks is read here)
+  for (const seed of [SEED, 2, 42])
+    it(`seed ${seed}: a drawn town's ground is its plan's, tile for tile, across the chunk lines`, () => {
+      const p = realm2Plan(seed);
+      const h = p.hub('brindlehollow')!;
+      const town = townOf(h.id)!;
+      const made = new Map<number, RealmChunk>();
+      const roads = new Set<string>();
+      for (const e of p.routes().edges)
+        e.points.forEach(([x, y], i) => {
+          const [x1, y1] = e.points[i + 1] ?? [x, y];
+          if (Math.max(Math.abs(x - h.x), Math.abs(y - h.y)) < 90) for (let v = Math.min(y, y1) - 3; v <= Math.max(y, y1) + 3; v++) for (let u = Math.min(x, x1) - 3; u <= Math.max(x, x1) + 3; u++) roads.add(`${u},${v}`);
+        });
+      const bad: string[] = [];
+      const seen = { marked: 0, planks: 0, props: 0 };
+      for (let dy = -64; dy < 64; dy++)
+        for (let dx = -64; dx < 64; dx++) {
+          const [x, y] = [h.x + dx, h.y + dy];
+          const id = (y >> 6) * 32 + (x >> 6);
+          if (!made.has(id)) made.set(id, realm2Chunk(p, x >> 6, y >> 6));
+          const c = made.get(id)!;
+          const k = (y & 63) * CHUNK + (x & 63);
+          const cell = town.cell(dx, dy);
+          const [tile, decor] = [c.tiles[k], DECOR_KINDS[c.decor[k]]];
+          const say = (what: string) => bad.push(`${dx},${dy} (cell ${cell}, tile ${tile}, decor ${decor}): ${what}`);
+          // nothing is repaired in it, or cleared for a glade: the chunk is the per-tile ground
+          const b = realm2TileAt(p, x, y);
+          if (b.tile !== tile || (cell && b.decor !== c.decor[k])) say('not the per-tile ground');
+          const wet = !!p.geo.waterAt(x, y);
+          if (!cell) {
+            if (tile === T.WALL) say('barrier rock');
+            if (tile === T.BRIDGE && !roads.has(`${x},${y}`)) say('planks where the plan paves nothing');
+            continue;
+          }
+          seen.marked++;
+          const ground = tile === T.WALL || tile === T.WATER || tile === T.DEEP || tile === T.LAVA || decor === 'prop';
+          if (ground !== cellBlocks(cell)) say('blocks or not');
+          if (decor && decor !== 'prop') say('wild decor');
+          if (decor === 'prop') {
+            seen.props++;
+            if (tile === T.WALL) say('a prop is no wall');
+          }
+          if (cellBlocks(cell) && !c.solid[k] && tile !== T.WALL) say('walked through');
+          if (!cellBlocks(cell) && wet !== (tile === T.BRIDGE)) say('planks over water, and only there');
+          if (tile === T.BRIDGE) seen.planks++;
+        }
+      expect(bad.slice(0, 12)).toEqual([]);
+      expect(seen.marked).toBeGreaterThan(4300);
+      expect(seen.props).toBeGreaterThan(40);
+      if (seed === 2) expect(seen.planks).toBeGreaterThan(0);
+      // nothing wild in it or 3 tiles round it, nor against a starter but the starter itself
+      for (const c of made.values())
+        for (const n of [...c.nodes, ...c.warrens, ...c.camps, ...c.spawners]) {
+          const [dx, dy] = [n.x - h.x, n.y - h.y];
+          if ('def' in n && town.plan.starters.some((q) => q.node === n.def.id && q.at[0] === dx && q.at[1] === dy)) continue;
+          expect(insideTown(town, dx, dy, 3) || town.plan.starters.some((q) => Math.max(Math.abs(q.at[0] - dx), Math.abs(q.at[1] - dy)) <= 1), `${dx},${dy}`).toBe(false);
+        }
+    });
 
   it('p95 <= 15 ms a chunk with the label cache warm (cold reported)', () => {
     const list: [number, number][] = [];

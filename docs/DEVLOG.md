@@ -3525,3 +3525,15 @@
 - QA: PASS after two fixes. Pinning a far riddle froze the realm page (the zone arrow's search generated chunks across the realm: 45 frames in 6 s, worst 3.3 s; now 864, worst 12 ms): it asks the plan (`farZoneAt`), open lands only. Peopling a new realm no longer names a first solver for a riddle that was not posted.
 - Open: a zone arrow aims at the nearest land of the family, not the quest's own; q_masons_debt step 1 has no mark until a slate crag is awake.
 - Solo unchanged, both simhashes equal. No save change.
+
+## v0.215.0 — The town where everyone starts (world-builder, technical-artist, UI/UX; swarm built)
+- Town slice A (docs/design/town/): Brindlehollow, the realm server's capital, rebuilt from a hand-drawn plan held as data in `src/data/towns/`; the solo map keeps its town.
+- From the plan: ground, walls, five open gates with the realm's roads joined to them, services, homes, lamps and beginners' nodes (62 more starters, so none is scarcer than before). Goal arrows lead through the right gate.
+- A character or adventurer saved where a house now stands wakes on a street (`game/realm/arrival.ts`).
+- Building kit in both views: twelve building types, walls and edges, props, painted ground (kit.md).
+- Adventurers walk by the gates and streets (`game/realm/townways.ts`); at most three wait in a counter's line, a minute at most, the others do the errand at a meeting spot.
+- UI: the fingerpost's list of places (F; Places on a phone), what a click means in a drawn town, names in a crowded square. The context menu is placed by its real size.
+- Tests: `tests/town*.test.ts`, `kit*.test.ts`, `fingerpost.test.ts` and more cases in the realm, label and crowd tests; capital pins re-taken. `qa_q10` depended on the hour of the real clock: its wall clock is pinned.
+- Next town, two lines: a plan file in `src/data/towns/` listed in `TOWN_PLANS` (index.ts), which fills the world's `towns`; its own house form and looks in `render/three/kit/`, classic view in `render/kit2d.ts`.
+- Not in it: the residents (slice B), the other towns (slice D). Known: on seed 2 the river covers the croft gate (`it.fails` in townwalk).
+- Measures (the owner's PC, forty adventurers in the square, 4 runs of 60 s each, v0.214.3 -> town): median frame 3.0 -> 3.1 ms at night, 2.8 -> 3.0 by day; longest frame (median of runs) 18.7 -> 18.2 and 12.3 -> 12.8; worst single night frame 25.5 -> 36.5 (realm tick and garbage collection, in both); first long frame on load 0.57 -> 0.72 s; no shader compiled in play. Given-up walks of 340 adventurers in 20 min: 48 with the wall alone, 0 now. Not measured: weak cards, a real phone.

@@ -20,13 +20,15 @@ afterAll(() => {
 });
 const hash = (v: unknown) => createHash('sha1').update(coarse(v)).digest('hex').slice(0, 16);
 
-/** S36_PRINT=1 prints the table. */
+/** S36_PRINT=1 prints the table. (near, far, walk re-pinned for the drawn capital, docs/design/town, end of wave 4: they set out from other ground;
+ * the paths are as long as on v0.214.4, 6 and 347 tiles, in as many pieces. far, walk again for Bridge Gate's two
+ * open leaves: the way steps round one, still 347 tiles; without them the older pins hold.) */
 const PINS: Record<string, string> = {
   heard: 'b23d43b52bc3bd57',
   tail: '40 bf6ff3dceba9391b',
-  near: '6 e2eb298491eb5cd9',
-  far: '347 6d60985c8b316275',
-  walk: '3d62ca95eb1c0bdb',
+  near: '6 d144a4dd1a86e883',
+  far: '347 d59eee56c6b2584c',
+  walk: 'eaa9ee466ec4e334',
   stop: '[]',
   paths: '{"queued":0,"planned":2,"pieces":8,"deferred":0}',
 };

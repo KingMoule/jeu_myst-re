@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { GOALS } from '../src/game/goals';
-import { GOAL_TARGETS, avoidRects, currentGoal, edgePoint, findGoalTarget, type MarkerWorld } from '../src/game/goalmarker';
+import { GOAL_TARGETS, avoidRects, covered, currentGoal, edgePoint, findGoalTarget, type MarkerWorld } from '../src/game/goalmarker';
 import { markerSpots } from '../src/game/places';
 import { NODE_DEF } from '../src/data/items';
 
@@ -86,6 +86,17 @@ describe('goal marker', () => {
     const [x, y] = avoidRects(200, 200, 50, 10, hud, 10);
     expect(y).toBeGreaterThanOrEqual(60 - 4);
     expect(x).toBeGreaterThan(50);
+  });
+
+  it('knows a door under a HUD panel, whose arrow then stops beside the panel on the way there', () => {
+    const map = [{ x: 1075, y: 10, w: 195, h: 245 }];
+    expect(covered(1120, 220, map, 6)).toBe(true);
+    expect(covered(1072, 220, map, 6)).toBe(true); // its edge
+    expect(covered(1000, 220, map, 6)).toBe(false);
+    const [x, y] = avoidRects(640, 340, 1120, 220, map, 18);
+    expect(x).toBeGreaterThan(1040);
+    expect(x).toBeLessThanOrEqual(1075 - 18);
+    expect((340 - y) / (x - 640)).toBeCloseTo(120 / 480, 5); // on the line to the door
   });
 
   it('shows XP drops as small, rate-limited floaters', () => {

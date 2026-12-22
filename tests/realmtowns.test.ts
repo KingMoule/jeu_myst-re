@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { REALM2_HUBS } from '../src/data/realm2';
 import { Game } from '../src/game/game';
 import { GOAL_ORDER, REALM_CLOSED_GOALS } from '../src/game/goals';
-import { GOAL_TARGETS, currentGoal, findTarget } from '../src/game/goalmarker';
+import { GOAL_TARGETS, currentGoal, findTarget, throughGate, type GoalTarget } from '../src/game/goalmarker';
 import { OPS, opAt } from '../src/game/ops';
 import { markerSpots } from '../src/game/places';
 import { plant } from '../src/game/farming';
@@ -15,6 +15,9 @@ import { RITES } from '../src/data/questrites';
 import { QUEST, REALM_CLOSED_QUESTS } from '../src/data/quests';
 import { xpForLevel } from '../src/data/skills';
 import { T } from '../src/game/world';
+import { BRINDLEHOLLOW } from '../src/data/towns/brindlehollow';
+import { CELL_EDGE, cellBlocks, townOf } from '../src/game/realm/town';
+import { colourTile } from '../src/render/realmlooks';
 
 const w = buildHarnessWorld(harnessRealm());
 /** The world's furniture round a hub (its chunks awake). */
@@ -70,10 +73,63 @@ describe('the realm towns', () => {
     const list = (order: string[]) => {
       const x = buildHarnessWorld(harnessRealm());
       for (const id of order) wake(x, id);
-      return JSON.stringify([...x.stations, ...x.houses].map((s) => [s.id, s.name, s.x, s.y, s.bx, s.by, s.w, s.h].join()).sort());
+      return JSON.stringify([...x.stations, ...x.houses].map((s) => [s.id, s.name, s.x, s.y, s.bx, s.by, s.w, s.h, s.plot].join()).sort());
     };
     expect(list(['sallowmere', 'brindlehollow'])).toBe(list(['brindlehollow', 'sallowmere']));
   }, 60_000);
+
+  it('the capital is told as its plan: where it stands, and which plot or prop each service and home is', () => {
+    const h = wake(w, 'brindlehollow');
+    expect(w.towns).toEqual([{ plan: BRINDLEHOLLOW, x: h.x, y: h.y }]);
+    const all = [...w.stations, ...w.houses];
+    const here = (s: { x: number; y: number }) => Math.max(Math.abs(s.x - h.x), Math.abs(s.y - h.y)) < 60;
+    const mine = all.filter((s) => here(s) && s.id !== 'homestead');
+    // a board, the stones and the field look as in any hub; all the rest is the plan's, each once, where it says
+    expect(mine.filter((s) => !s.plot).map((s) => s.id).sort()).toEqual(['board', 'field', 'runestone']);
+    const drawn = mine.filter((s) => s.plot);
+    expect(new Set(drawn.map((s) => s.plot)).size).toBe(drawn.length);
+    expect(drawn.map((s) => s.plot)).toEqual(expect.arrayContaining(BRINDLEHOLLOW.plots.filter((p) => p.door).map((p) => p.id)));
+    for (const s of drawn) {
+      const q = BRINDLEHOLLOW.plots.find((p) => p.id === s.plot) ?? BRINDLEHOLLOW.props.find((p) => p.id === s.plot)!;
+      expect([s.bx - h.x, s.by - h.y, s.w, s.h], s.plot).toEqual([...q.rect]);
+      expect([s.x - h.x, s.y - h.y], s.plot).toEqual([...('door' in q ? q.door! : q.stand!)]);
+    }
+    expect(all.filter((s) => s.plot && !here(s))).toEqual([]);
+    // newcomers stand where it has them arrive
+    expect([w.startAt.x - 0.5 - h.x, w.startAt.y - 0.5 - h.y]).toEqual([...BRINDLEHOLLOW.arrive]);
+  });
+
+  it('what stands in the capital blocks the way and raises no rock: plain ground, listed as no decor, brown on the map', () => {
+    const h = wake(w, 'brindlehollow');
+    const town = townOf('brindlehollow')!;
+    let blocks = 0;
+    for (let y = -41; y <= 45; y++)
+      for (let x = -48; x <= 51; x++) {
+        const c = town.cell(x, y);
+        if (c < CELL_EDGE) continue;
+        blocks++;
+        expect(cellBlocks(c) && !w.walkable(h.x + x, h.y + y), `${x},${y}`).toBe(true);
+        expect(w.tile(h.x + x, h.y + y), `${x},${y}`).not.toBe(T.WALL);
+        expect(w.decorAt(h.x + x, h.y + y)).toBe('prop');
+      }
+    expect(blocks).toBeGreaterThan(1000);
+    expect(w.decor.some((d) => (d.kind as string) === 'prop')).toBe(false);
+    const rgb = colourTile(Uint8Array.from({ length: 4096 }, () => T.GRASS | (10 << 4)), new Uint8Array(4096));
+    expect(rgb[0]).toBeGreaterThan(rgb[1]);
+  });
+
+  it('the goal arrow leaves the capital by a gate, and only from inside its walls', () => {
+    const h = wake(w, 'brindlehollow');
+    const at = (x: number, y: number): GoalTarget => ({ x: h.x + x + 0.5, y: h.y + y + 0.5, kind: 'node', label: 'Pine', ref: 'tree_pine', dist: 0 });
+    const from = (t: GoalTarget, x: number, y: number) => throughGate(t, h.x + x + 0.5, h.y + y + 0.5, w.gates, (a, b) => w.inWalls(a, b));
+    const gate = (id: string) => BRINDLEHOLLOW.gates.find((g) => g.id === id)!.at;
+    const [bx, by] = gate('bridge');
+    expect(from(at(70, -2), 0, 0)).toMatchObject({ x: h.x + bx + 0.5, y: h.y + by + 0.5, label: 'Pine' });
+    expect(from(at(70, -2), 60, 0)).toEqual(at(70, -2)); // outside the wall, on the hub's safe ground still
+    expect(w.inTown(h.x + 53, h.y)).toBe(true);
+    expect(w.inWalls(h.x + 53, h.y)).toBe(false);
+    expect(from(at(5, 5), 0, 0)).toEqual(at(5, 5));
+  });
 
   it('the vendor, board, runestone and field answer from their doorsteps, and the board has notices', () => {
     const g = new Game(harnessState('Tester', 7), 7, harnessRealm());

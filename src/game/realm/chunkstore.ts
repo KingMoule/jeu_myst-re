@@ -2,7 +2,7 @@
 // generation chunk (chunk.ts `realm2Chunk`) lives here as a bit-packed record, made lazily on first ask:
 //  - tile kind and decor in one byte, look and the solid bit in another, the district labels through a palette (0, 1,
 //    2, 4 or 8 bits a tile: most chunks hold one or two districts), a walk bitset under the realm's runtime mask, nodes
-//    packed in 4 bytes and spawners in 8 (R1.3's content; its few warrens, camps and sites kept as they are), and the
+//    packed in 4 bytes and spawners in 8 (R1.3's content; its sites as text, its few warrens and camps as they are), and the
 //    pathfinding portals once a path asks for them (pathfind.ts). Record sizes: scripts/realm2warm.ts (budget 20 kB);
 //  - a byte budget (the client's LRU; the server keeps every chunk, ~13 MB) evicts the least recently used records
 //    that are not awake; an evicted chunk is made again on its next ask, byte for byte the same (the chunk is pure);
@@ -37,10 +37,9 @@ const SPAWN_KINDS: readonly SpawnerKind[] = ['common', 'signature', 'nest', 'hur
 export const NODE_OBJ_BYTES = 72;
 /** Estimated bytes of one live spawner object (11 fields). */
 export const SPAWNER_OBJ_BYTES = 104;
-/** Estimated bytes of the content kept as objects: a warren, a camp, a site (plus 40 a piece). */
+/** Estimated bytes of the content kept as objects: a warren, a camp. */
 const WARREN_BYTES = 56;
 const CAMP_BYTES = 72;
-const SITE_BYTES = 200;
 
 /** The pathfinding data of one chunk (pathfind.ts builds it): its portals and the costs between them. */
 export interface ChunkNav {
@@ -81,10 +80,11 @@ export interface ChunkRecord {
   readonly spawnPack: Uint8Array;
   /** Live spawners (runtime state) while held; null when asleep. */
   spawners: RealmSpawner[] | null;
-  /** R1.3's warrens, camps and sites, as the chunk made them (a few a chunk, no runtime state). */
+  /** R1.3's warrens and camps, as the chunk made them (a few a chunk, no runtime state). */
   readonly warrens: Warren[];
   readonly camps: RealmCamp[];
-  readonly sites: RealmSite[];
+  /** Its sites as text (`recSites` reads them: a town's chunk holds 70, asked for only when the awake ring moves). */
+  readonly sitePack: string;
   nav: ChunkNav | null;
   /** Last use (the LRU clock). */
   stamp: number;
@@ -97,8 +97,7 @@ BLOCK[T.WATER] = BLOCK[T.DEEP] = BLOCK[T.WALL] = BLOCK[T.LAVA] = 1;
 /** Bytes of a chunk's record: packed tiles, labels, walk bits, nodes and spawners, the content objects, portals. */
 export function recordBytes(r: ChunkRecord): number {
   let b = r.td.byteLength + r.ls.byteLength + r.dpal.byteLength + r.dk.byteLength + r.walk.byteLength + r.nodePack.byteLength + r.spawnPack.byteLength;
-  b += r.warrens.length * WARREN_BYTES + r.camps.length * CAMP_BYTES;
-  for (const s of r.sites) b += SITE_BYTES + (s.pieces?.length ?? 0) * 40;
+  b += r.warrens.length * WARREN_BYTES + r.camps.length * CAMP_BYTES + r.sitePack.length;
   if (r.nav) b += r.nav.tile.byteLength + r.nav.side.byteLength + r.nav.dist.byteLength;
   return b + 128; // the record object and its fields
 }
@@ -390,7 +389,7 @@ export class ChunkStore {
 }
 
 /** A chunk's record before the runtime mask (no walk bits, no live state): what `packChunk` makes and `adopt` takes. */
-export type PackedChunk = Pick<ChunkRecord, 'id' | 'cx' | 'cy' | 'td' | 'ls' | 'dpal' | 'dbits' | 'dk' | 'regionBits' | 'nodePack' | 'spawnPack' | 'warrens' | 'camps' | 'sites'>;
+export type PackedChunk = Pick<ChunkRecord, 'id' | 'cx' | 'cy' | 'td' | 'ls' | 'dpal' | 'dbits' | 'dk' | 'regionBits' | 'nodePack' | 'spawnPack' | 'warrens' | 'camps' | 'sitePack'>;
 
 /**
  * Make chunk `id` (cy * 32 + cx) and pack it (the record's bytes, plain data and typed arrays: it crosses to and from a
@@ -446,7 +445,12 @@ export function packChunk(plan: RealmPlan, id: number): PackedChunk {
     spawnPack[o + 6] = s.region;
     spawnPack[o + 7] = kind;
   });
-  return { id, cx, cy, td, ls, dpal: Uint8Array.from(pal), dbits, dk, regionBits, nodePack, spawnPack, warrens: c.warrens, camps: c.camps, sites: c.sites };
+  return { id, cx, cy, td, ls, dpal: Uint8Array.from(pal), dbits, dk, regionBits, nodePack, spawnPack, warrens: c.warrens, camps: c.camps, sitePack: c.sites.length ? JSON.stringify(c.sites) : '' };
+}
+
+/** A record's sites, as the chunk made them (read anew on each ask). */
+export function recSites(r: Pick<ChunkRecord, 'sitePack'>): RealmSite[] {
+  return r.sitePack ? (JSON.parse(r.sitePack) as RealmSite[]) : [];
 }
 
 /** Tile kind of a record's local tile k. */

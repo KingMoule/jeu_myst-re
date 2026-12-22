@@ -35,7 +35,9 @@ export const LAMP = [
 ];
 
 /** A town street lamp: iron post, glass lantern. */
-export function lampSprite(): HTMLCanvasElement {
+/** `odd`: the one lamp of a planned town that burns green-gold (the last of its plan's lamps). */
+export function lampSprite(odd = false): HTMLCanvasElement {
+  if (odd) return fromMatrix('prop:lamp:odd', LAMP, { k: '#564439', p: '#2a2420', g: '#6f8a2e', G: '#b4d454', L: '#c9e668', W: '#f2ffc8' });
   return fromMatrix('prop:lamp', LAMP, { k: '#564439', p: '#2a2420', g: '#aa6734', G: '#f7c374', L: '#ffd27a', W: '#fff4cf' });
 }
 

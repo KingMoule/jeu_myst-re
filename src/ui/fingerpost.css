@@ -1,0 +1,25 @@
+/* The fingerpost's list (fingerpost.ts; docs/design/town/ui.md §1): a dialog on desktop, a sheet on phones. */
+.modal.fingerpost { --fp-pad: 20px; width: 460px; padding: 0 var(--fp-pad) var(--fp-pad); overscroll-behavior: contain; }
+.modal.fingerpost h2 {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-4);
+  margin: 0 calc(-1 * var(--fp-pad)) var(--sp-3); padding: var(--sp-5) var(--fp-pad) var(--sp-3);
+  background: var(--bg2-solid); box-shadow: 0 1px 0 var(--border);
+}
+.fingerpost h2 .x { margin-left: auto; flex: none; }
+.fingerpost .recipe { min-height: 36px; padding-top: 1px; padding-bottom: 1px; font-size: var(--fs-md); line-height: 1.2; cursor: pointer; scroll-margin-top: 64px; }
+.fingerpost .recipe.locked { cursor: default; }
+.fingerpost .fp-main { flex: 1; min-width: 0; }
+.fingerpost .fp-goal { color: var(--gold); font-size: var(--fs-xs); margin-left: var(--sp-3); }
+.fingerpost .recipe button { flex: none; scroll-margin-top: 72px; }
+.fingerpost .fp-here { flex: none; }
+
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  .modal-back:has(.fingerpost) { align-items: flex-end; }
+  .modal.fingerpost {
+    --fp-pad: 12px; width: 100%; max-width: none; max-height: calc(72 * var(--vh));
+    border-radius: 10px 10px 0 0; padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .fingerpost .recipe { min-height: 52px; }
+}
+
+@media (max-height: 500px) { .modal.fingerpost { max-height: calc(88 * var(--vh)); } }

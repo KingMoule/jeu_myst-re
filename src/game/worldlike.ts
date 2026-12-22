@@ -2,6 +2,8 @@
 // ask of the map. Today's solo `World` (world.ts) implements it; the big chunked world (R1.4, `BigWorld`) will too.
 // Types only: no code, so world.ts can import it without a cycle. The ZONES / zoneAt audit: docs/design/r1-audit.md.
 import type { RNG } from '../core/rng';
+import type { TownPlan } from '../data/towns/types';
+import type { MarkerGate } from './goalmarker';
 import type { Camp, CroftSite, Decor, GatherNode, HiddenSite, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from './world';
 
 /** A level band: the lowest and highest monster level of the ground (solo: its zone's ZONES min/max). */
@@ -95,6 +97,11 @@ export interface GameWorld extends WorldLike {
   hazeAt?(x: number, y: number): boolean;
   /** A chunked realm only: bumped when the furniture lists change (the renderers re-bin decor and houses). */
   readonly layoutRev?: number;
+  /** A chunked realm only: the hubs with a hand-drawn plan (src/data/towns). Their ground, houses, walls and props are drawn from it. */
+  readonly towns?: readonly PlannedTown[];
+  /** With `towns`: their gates, and whether a point is inside their walls (`inTown` counts the safe ground outside too). The goal arrow reads them. */
+  readonly gates?: readonly MarkerGate[];
+  inWalls?(x: number, y: number): boolean;
   /** The realm's hubs: houses that are no station (drawn like one, id 'house'). */
   readonly houses?: readonly Station[];
   /**
@@ -132,6 +139,13 @@ export interface GameWorld extends WorldLike {
    * search): `zoneAt` makes the tile's chunk, seconds of work over the whole realm.
    */
   farZoneAt?(x: number, y: number): number;
+}
+
+/** A planned town where it stands: the plan's offsets count from the hub's middle tile (x, y). */
+export interface PlannedTown {
+  readonly plan: TownPlan;
+  readonly x: number;
+  readonly y: number;
 }
 
 /** A realm prop's state, as a hover badge and a click show it. */

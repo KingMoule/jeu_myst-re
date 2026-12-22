@@ -118,16 +118,16 @@ export const REALM_CLOSED_GOALS: ReadonlySet<string> = new Set([
   'snare', 'stair', 'outpost', 'caravan', 'sponsor', 'rift', 'colossus', 'heartbrew', 'beacon',
 ]);
 
-/** Hints that name a direction of the solo town, as the realm's capital needs them said. */
-const REALM_HINTS: Readonly<Record<string, string>> = {
+/** Hints that name a place of the solo town, as the realm's capital needs them said (data/towns/brindlehollow.ts). */
+export const GOAL_TEXT_REALM: Readonly<Record<string, string>> = {
   fish: 'Find water beyond the town walls and fish it. Catch 5 Raw Minnows.',
   seeds: 'Plant Hearthroot Seeds on the Tilled Field by the north street (General Goods sells more). Crops grow while you are away.',
   claim: `Thistledown Croft, an overgrown plot outside the south wall, has no owner yet. Walk out to it and buy the claim (${CLAIM_COST} gold).`,
-  talisman: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, on the west side of town.',
-  tan: 'Rough Hide cures into leather at the Tannery, by the north gate. Cure some Barktan Leather: 3 Rough Hide and a Pine Log for the bark make 2.',
+  talisman: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, up on Highside in the north-west of town.',
+  tan: 'Rough Hide cures into leather at the Tannery, at the end of Sawyers\' Way, past the Workbench. Cure some Barktan Leather: 3 Rough Hide and a Pine Log for the bark make 2.',
   firstcourse: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard on the east side of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good.",
 };
-const REALM_GOALS: ReadonlyMap<string, Goal> = new Map(GOALS.filter((x) => REALM_HINTS[x.id]).map((x) => [x.id, { ...x, hint: REALM_HINTS[x.id] }]));
+const REALM_GOALS: ReadonlyMap<string, Goal> = new Map(GOALS.filter((x) => GOAL_TEXT_REALM[x.id]).map((x) => [x.id, { ...x, hint: GOAL_TEXT_REALM[x.id] }]));
 /** A goal as its realm tells it. */
 export const goalText = (x: Goal, realm: boolean): Goal => (realm && REALM_GOALS.get(x.id)) || x;
 

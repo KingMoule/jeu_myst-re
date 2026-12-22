@@ -1,5 +1,5 @@
 // L2, the realm's first morning (what QA found at the launch gate): a click on a door is the door's, talk of what is
-// closed, the goals counted, a first arrival. The road to Sallowmere is in qa_launch.test.ts and realm2content.test.ts.
+// closed, the goals counted, a first arrival; and the adventurers in the streets of a drawn town. The road to Sallowmere is in qa_launch.test.ts and realm2content.test.ts.
 import { describe, expect, it } from 'vitest';
 import { THREADS } from '../src/data/chatbank';
 import { MATERIALS } from '../src/data/items';
@@ -10,7 +10,12 @@ import { Game } from '../src/game/game';
 import { goalCount, justArrived } from '../src/game/goalmarker';
 import { GOALS, REALM_CLOSED_GOALS } from '../src/game/goals';
 import { pickAgent } from '../src/game/profile';
+import { startFolk, type Folk } from '../src/game/realm/folk';
+import type { Act, Body } from '../src/game/realm/folkkit';
+import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
+import { GROUNDS, townOf } from '../src/game/realm/town';
 import { newGame } from '../src/game/save';
+import type { AgentState } from '../src/game/state';
 import { newHoverHit, pickHover } from '../src/render/hover';
 import { peopled } from './r2live-kit';
 
@@ -108,5 +113,184 @@ describe('the goals panel and a first arrival', () => {
     expect(justArrived({ ...p, goalsDone: ['chop'] })).toBe(false);
     // (nor when they come back, having only looked round: the greeting is said once)
     expect(justArrived({ ...p, stats: { ...p.stats, playSeconds: 3 } })).toBe(false);
+  });
+});
+
+// ------------------------------------------------------------------ a drawn town's adventurers (town ticket 6)
+
+/** The bodies' own private turns. */
+type Turns = {
+  errand(a: AgentState): Body;
+  send(a: AgentState, act: Act, at: [number, number], yields: string): Body;
+  stall(a: AgentState): [number, number];
+  bound: WeakMap<Body, object>;
+  turnOf: WeakMap<Body, number>;
+  stalls: [number, number][];
+};
+const turns = (f: Folk) => f as unknown as Turns;
+const DT = 0.05;
+/** `n` adventurers of seed 1122, all online and staying so. */
+function folk(n: number, seed = 1122) {
+  const cfg = harnessRealm();
+  const g = new Game(harnessState('Probe', seed), seed, cfg, buildHarnessWorld(cfg));
+  g.wallClock = () => 1_800_000_000_000;
+  const f = startFolk(g, n);
+  g.s.agents.forEach((a, i) => {
+    a.quitAt = 1e12;
+    g.sim.setOnline(a, i < n);
+    g.sim.schedule(a, g.now + 1e9);
+  });
+  g.s.nextAgentAt = 1e12;
+  return { g, f };
+}
+/** Seconds of the bodies alone; `each` once a second. */
+function live(g: Game, f: Folk, seconds: number, each?: () => void) {
+  for (let i = 1; i <= seconds / DT; i++) {
+    g.s.time += DT;
+    f.tick(DT);
+    if (each && i % 20 === 0) each();
+  }
+}
+/** At each counter: how many stand at work about its door, and how many are in its line. */
+function counters(g: Game, f: Folk) {
+  const at = new Map<object, { work: number; line: number }>();
+  for (const a of g.sim.online()) {
+    const b = f.body(a);
+    const c = b && turns(f).bound.get(b);
+    if (!c) continue;
+    const n = at.get(c) ?? { work: 0, line: 0 };
+    at.set(c, n);
+    if (turns(f).turnOf.get(b!)) n.line++;
+    else if (b!.phase === 'work') n.work++;
+  }
+  return [...at.values()];
+}
+
+describe('the adventurers of a drawn town', () => {
+  const town = townOf('brindlehollow')!;
+  const PAVED = ['cobble', 'sett', 'earth', 'gravel', 'steps', 'plank'];
+
+  it('come home to the paving by a meeting spot: never a seat, a door or a stand, always reachable, two rolls a time', () => {
+    const { g, f } = folk(8);
+    const h = f.w.big.plan.hub('brindlehollow')!;
+    const { seats, plots, props, meet } = town.plan;
+    const kept = [...Object.values(seats).flatMap((s) => [...s.work, s.rain, ...s.dusk, ...(s.night ? [s.night] : [])]), ...plots.flatMap((p) => (p.door ? [p.door] : [])), ...props.flatMap((p) => (p.stand ? [p.stand] : []))];
+    const no = new Set(kept.map(([x, y]) => `${x},${y}`));
+    let rolls = 0;
+    const next = f.r.next.bind(f.r);
+    f.r.next = () => (rolls++, next());
+    const seen = new Set<string>();
+    const a = g.s.agents[0];
+    for (let i = 0; i < 200; i++) {
+      // (every other time with its bodies all about: the rolls are the same)
+      if (i === 100) f.bodies.clear();
+      rolls = 0;
+      const [x, y] = f.home(a);
+      expect(rolls).toBe(2);
+      const dx = Math.floor(x) - h.x;
+      const dy = Math.floor(y) - h.y;
+      expect(PAVED).toContain(GROUNDS[town.cell(dx, dy)]);
+      expect(no.has(`${dx},${dy}`), `${dx},${dy}`).toBe(false);
+      expect(Object.values(meet).some(([mx, my]) => Math.max(Math.abs(mx - dx), Math.abs(my - dy)) <= 2)).toBe(true);
+      expect(g.world.walkable(Math.floor(x), Math.floor(y))).toBe(true);
+      seen.add(`${x},${y}`);
+    }
+    expect(seen.size).toBeGreaterThan(60);
+    const from = f.w.startAt;
+    for (const k of seen) {
+      const [x, y] = k.split(',').map(Number);
+      expect(g.world.findPath(from.x, from.y, x, y, 20000), k).not.toBeNull();
+    }
+  });
+
+  it('three trade at the market door, three wait by the nearest meeting spot and walk up in the order they came, the others trade at a meeting spot', () => {
+    const { g, f } = folk(8);
+    const t = turns(f);
+    const h = f.w.big.plan.hub('brindlehollow')!;
+    const [mx, my] = town.plan.meet.cartmarket;
+    f.bodies.clear();
+    const list = g.sim.online().slice(0, 8);
+    // (all eight at the door's ground at once, their errand the market)
+    for (const a of list) {
+      const at = t.stall(a);
+      [a.x, a.y] = at;
+      t.send(a, 'trade', at, '');
+    }
+    const first = new Map<string, Body>(list.map((a) => [a.id, f.body(a)!]));
+    // (each one's number in the line, and the numbers in the order they were called up)
+    const number = new Map<string, number>();
+    const called: number[] = [];
+    const served = new Set<string>();
+    let apart = 0;
+    live(g, f, 300, () => {
+      const up: number[] = [];
+      for (const a of list) {
+        const b = f.body(a)!;
+        if (b !== first.get(a.id)) continue;
+        const n = t.turnOf.get(b);
+        if (n) {
+          number.set(a.id, n);
+          expect(b.phase).toBe('go');
+          expect(Math.max(Math.abs(Math.floor(b.x) - h.x - mx), Math.abs(Math.floor(b.y) - h.y - my))).toBeLessThanOrEqual(2);
+          continue;
+        }
+        if (n === 0 && number.has(a.id)) {
+          up.push(number.get(a.id)!);
+          number.delete(a.id);
+        }
+        if (b.phase === 'work' && !served.has(a.id)) {
+          served.add(a.id);
+          if (b.apart) apart++;
+          expect(t.stalls.some(([x, y]) => x === b.x && y === b.y)).toBe(!b.apart);
+          if (b.apart) expect(Object.values(town.plan.meet).some(([x, y]) => Math.max(Math.abs(Math.floor(b.x) - h.x - x), Math.abs(Math.floor(b.y) - h.y - y)) <= 2)).toBe(true);
+        }
+      }
+      called.push(...up.sort((x, y) => x - y));
+      for (const c of counters(g, f)) expect(c.work).toBeLessThanOrEqual(3);
+    });
+    expect(served.size).toBe(8);
+    expect(called).toEqual([1, 2, 3]);
+    expect(apart).toBe(2);
+  });
+
+  it('forty over twenty minutes: never more than three at a counter, none stuck, as many errands as before the plan', () => {
+    let errands = 0;
+    let waited = 0;
+    for (const seed of [1122, 7, 42, 99, 2024, 5]) {
+      const { g, f } = folk(40, seed);
+      const errand = turns(f).errand.bind(f);
+      turns(f).errand = (a) => (errands++, errand(a));
+      const still = new Map<string, { b: Body; x: number; y: number; n: number }>();
+      const line = new Map<Body, number>();
+      live(g, f, 1200, () => {
+        for (const c of counters(g, f)) expect(c.work).toBeLessThanOrEqual(3);
+        for (const a of g.sim.online()) {
+          const b = f.body(a)!;
+          if (turns(f).turnOf.get(b)) {
+            line.set(b, (line.get(b) ?? 0) + 1);
+            waited = Math.max(waited, line.get(b)!);
+            continue;
+          }
+          if (b.phase !== 'go') continue;
+          const p = still.get(a.id);
+          if (p && p.b === b && Math.abs(p.x - a.x) < 1 && Math.abs(p.y - a.y) < 1) expect(++p.n, `${a.id} stands on its way`).toBeLessThan(15);
+          else still.set(a.id, { b, x: a.x, y: a.y, n: 0 });
+        }
+      });
+    }
+    // (in line a minute at most, looked at once a second)
+    expect(waited).toBeLessThanOrEqual(62);
+    // before the plan (v0.214.4) six seeds make 933 errands on average: 48 seeds measured in sets of six, 905 to 975 a set
+    // (with the plan 937, 925 to 952). These six gave 905 there, the lowest set of all: too low a mark to measure by.
+    expect(Math.abs(errands - 933) / 933, `${errands} errands`).toBeLessThanOrEqual(0.05);
+  });
+
+  it('two runs of one seed agree', () => {
+    const run = () => {
+      const { g, f } = folk(40);
+      live(g, f, 300);
+      return g.sim.online().map((a) => [a.id, a.x, a.y, f.body(a)!.act, f.body(a)!.until]);
+    };
+    expect(run()).toEqual(run());
   });
 });

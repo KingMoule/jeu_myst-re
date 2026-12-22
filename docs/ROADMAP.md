@@ -121,6 +121,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
+  - [x] Town slice A: the starting town rebuilt from a drawn plan (docs/design/town/) — v0.215.0: ground, walls, gates, services, homes, the building kit, streets for adventurers, the fingerpost.
+  - [ ] Town slice B1: the first residents (docs/design/town/people.md, 14 tickets P1-P14; voice.md).
+  - [ ] Town slice B2: supper at dusk, tally, parcels, Pell (people.md Part II).
+  - [ ] Town slice D: the other towns, one at a time (towns.md, decisions.md D1-D7); the first ticket is a crowd per hub.
+  - [ ] Town: adventurers at the meeting spots only stand: give them something to do (P8).
+  - [ ] Realm, low priority: on seed 2 the river covers the croft gate (13,42 from the hub), so no path home. Every realm runs on seed 1122, where it is fine; `tests/townwalk.test.ts` keeps it as `it.fails`.
   - [x] ML3 slice 2 (v0.214.0): adventurers find, raise, brew and trade the Undercroft goods (docs/design/ml3-cuttings2.md; what is not in it: its last section).
   - [ ] ML3 slice 2 follow-ups (QA): most tonics are drunk on ordinary hunts (64 of 91) and a packed stew is eaten in any fight: keep both for the Stair when `deepest` >= 8; watch the rimebell price (3.4x worth on two seeds, 2.6x before); open the demand on the shared realm with its Stair.
   - [x] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that

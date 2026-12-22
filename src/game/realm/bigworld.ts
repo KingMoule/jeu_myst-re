@@ -13,7 +13,7 @@ import { T, type GatherNode, type Warren } from '../world';
 import type { Band, WorldLike } from '../worldlike';
 import { CHUNK, LOOKS, type RealmChunk } from './chunk';
 import { realm2LevelAt, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
-import { CN, ChunkStore, recDistrict, recNodeIndex, recWalk, type ChunkRecord, type WarmUpOptions, type WarmUpReport } from './chunkstore';
+import { CN, ChunkStore, recDistrict, recNodeIndex, recSites, recWalk, type ChunkRecord, type WarmUpOptions, type WarmUpReport } from './chunkstore';
 import { RealmPlan, NO_BAND, REALM2_GEN_VERSION } from './plan';
 import { RoadNet, buildNav, chunkWindow, l1Pieces, l1Search, octile, refineAll, tileAStar, type AbstractPath, type Path, type Rect, type RoadRoute } from './pathfind';
 
@@ -187,7 +187,7 @@ export class BigWorld implements WorldLike {
       look[k] = r.ls[k] & 31;
       solid[k] = r.ls[k] >> 7;
     }
-    return { cx, cy, id: r.id, tiles, solid, look, decor, district, nodes: this.store.nodes(r), spawners: this.store.spawners(r), warrens: r.warrens, camps: r.camps, sites: r.sites };
+    return { cx, cy, id: r.id, tiles, solid, look, decor, district, nodes: this.store.nodes(r), spawners: this.store.spawners(r), warrens: r.warrens, camps: r.camps, sites: recSites(r) };
   }
 
   /** The look (index into chunk.ts LOOKS) of a tile; -1 off the map. */
@@ -537,7 +537,7 @@ export class BigWorld implements WorldLike {
   }
 
   sitesIn(x0: number, y0: number, x1: number, y1: number): RealmSite[] {
-    return this.contentIn(x0, y0, x1, y1, (r) => r.sites);
+    return this.contentIn(x0, y0, x1, y1, recSites);
   }
 
   private contentIn<E extends { x: number; y: number }>(x0: number, y0: number, x1: number, y1: number, list: (r: ChunkRecord) => readonly E[]): E[] {

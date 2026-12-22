@@ -13,7 +13,8 @@ import { escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
 import { justArrived } from './game/goalmarker';
-import { pickAgent } from './game/profile';
+import { MENU_REACH, actTown, clickAt, pickTown, touchPad, townMenuLabel, type ClickUi } from './game/townpick';
+import { townOpts } from './render/hover';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 import { hookQuestCues } from './audio/questcues';
 import { hookRiddleNews, riddleNewsHeard } from './ui/riddlenews';
@@ -549,6 +550,9 @@ async function boot() {
       case 'h':
         ui.help();
         break;
+      case 'f':
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) (e.preventDefault(), ui.fingerpost.key());
+        break;
       case 'enter':
         if (e.target instanceof HTMLElement && e.target.closest('button, [role="button"], a[href], input, select, textarea')) return;
         document.getElementById('chat')?.classList.remove('idle'); // the idle strip hides the input: wake it first
@@ -568,35 +572,50 @@ async function boot() {
     keys.clear();
     updateKeys();
   });
-  const tapWorld = (x: number, y: number) => {
+  // (a town's fingerpost is a sign: read at once from anywhere, no walk and no intent)
+  const clickUi: ClickUi = { post: (x, y) => ui.fingerpost.tap(x, y), profile: (id) => ui.profile.open(id) };
+  /** True when it opened a list, which has taken the focus. */
+  const tapWorld = (x: number, y: number, touch = false): boolean => {
     ui.hideCtx();
     const [wx, wy] = renderer.screenToWorld(x, y);
-    const ag = pickAgent(g, wx, wy);
-    // (a looker at the croft's gate stall: the click barters with them; anyone else: their profile)
-    if (ag) return void (g.clickAgent(ag.id) || ui.profile.open(ag.id));
-    g.clickWorld(wx, wy);
+    return clickAt(g, wx, wy, townOpts(g, !!renderer.three, touch ? touchPad(renderer.zoom) : 0), clickUi);
+  };
+  /** A right-click or a long press where a drawn town has more than one thing: a menu of them. True when it opened. */
+  const menuWorld = (x: number, y: number, touch = false): boolean => {
+    ui.hideCtx();
+    const [wx, wy] = renderer.screenToWorld(x, y);
+    const hits = pickTown(g, wx, wy, townOpts(g, !!renderer.three, touch ? touchPad(renderer.zoom) : 0, MENU_REACH));
+    if (hits.length < 2) return false;
+    ui.ctxMenu(x, y, hits.map((hit): [string, () => void] => {
+      const h = { ...hit }; // (the list is reused by the next pointer move)
+      return [townMenuLabel(g, h), () => actTown(g, h, clickUi)];
+    }));
+    return true;
   };
   canvas.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
-    tapWorld(e.clientX, e.clientY);
+    // (the press would otherwise take the focus back from the list it opened)
+    if (tapWorld(e.clientX, e.clientY)) e.preventDefault();
   });
   mountTouch({
     canvas,
     root: ui.root,
-    tapWorld,
+    tapWorld: (x, y) => tapWorld(x, y, true),
+    longWorld: (x, y) => menuWorld(x, y, true),
     setMove: (x, y) => ((g.keys.x = x), (g.keys.y = y)),
     getZoom: () => renderer.zoom,
     setZoom: (z) => (renderer.zoom = z),
     showTip: (id, x, y) => ui.showTip(id, x, y),
     hideTip: () => ui.hideTip(),
     toggleMap: () => ui.toggleMap(),
+    places: g.chunked ? () => ui.fingerpost.places() : undefined,
   });
   canvas.addEventListener('mousemove', (e) => {
     const [wx, wy] = renderer.screenToWorld(e.clientX, e.clientY);
     renderer.hover = { wx, wy };
   });
   canvas.addEventListener('mouseleave', () => (renderer.hover = null));
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('contextmenu', (e) => (e.preventDefault(), menuWorld(e.clientX, e.clientY)));
   canvas.addEventListener(
     'wheel',
     (e) => {
