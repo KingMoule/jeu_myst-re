@@ -26,11 +26,11 @@ export function guildsTabHtml(g: Game): string {
     .sort((a, b) => b.tl - a.tl)
     .map(
       ({ gd, tl }, i) =>
-        `<tr class="${gd === mine ? 'me' : ''}"><td class="dim">${i + 1}</td><td><span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span> ${gName(gd)}<div class="dim fs-xs">led by ${escapeHtml(G.nameOf(gd.leader))}</div></td><td style="text-align:right">${gd.members.length}</td><td style="text-align:right">${tl.toLocaleString()}</td><td style="text-align:right">${gd.renown}</td><td style="text-align:right">${gd.laurels ?? 0}</td><td style="text-align:right">${gd.questsDone ?? 0}</td><td style="text-align:right">${gd.crowns ?? 0}</td><td style="text-align:right" class="gold">${fmtG(gd.bank)}</td></tr>`,
+        `<tr class="${gd === mine ? 'me' : ''}"><td class="dim">${i + 1}</td><td><span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span> ${gName(gd)}<div class="dim fs-xs">led by ${escapeHtml(G.nameOf(gd.leader))}</div></td><td style="text-align:right">${gd.members.length}</td><td style="text-align:right">${tl.toLocaleString()}</td><td style="text-align:right">${gd.renown}</td><td style="text-align:right">${gd.laurels ?? 0}</td><td style="text-align:right">${gd.questsDone ?? 0}</td>${g.sim.mirrored ? '' : `<td style="text-align:right">${gd.crowns ?? 0}</td>`}<td style="text-align:right" class="gold">${fmtG(gd.bank)}</td></tr>`,
     )
     .join('');
   const table = G.list.length
-    ? `<div class="tscroll"><table><tr><th>#</th><th>Guild</th><th>Members</th><th>Total lv</th><th>Renown</th><th title="Weekly contests won">🏆</th><th title="Guild quests completed">⚑</th><th title="World bosses where the guild dealt the most damage">👑</th><th>Bank</th></tr>${rows}</table></div>`
+    ? `<div class="tscroll"><table><tr><th>#</th><th>Guild</th><th>Members</th><th>Total lv</th><th>Renown</th><th title="Weekly contests won">🏆</th><th title="Guild quests completed">⚑</th>${g.sim.mirrored ? '' : '<th title="World bosses where the guild dealt the most damage">👑</th>'}<th>Bank</th></tr>${rows}</table></div>`
     : `<p class="dim">No guild has been founded yet.</p>`;
   let me: string;
   if (mine) {
@@ -41,7 +41,7 @@ export function guildsTabHtml(g: Game): string {
       ${charterHtml(g, mine)}${questHtml(g, mine)}${hallHtml(g, mine)}</div>`;
   } else {
     const tl = totalLevel(g.p.xp);
-    me = `<div class="card"><div class="dim fs-xs">${tl >= INVITE_TOTAL_LEVEL ? 'Guild leaders may invite you while you adventure.' : `Guilds start recruiting adventurers at total level ${INVITE_TOTAL_LEVEL}.`}</div>
+    me = `<div class="card"><div class="dim fs-xs">${g.sim.mirrored ? 'Found a guild of your own: adventurers of the realm may ask to join it.' : tl >= INVITE_TOTAL_LEVEL ? 'Guild leaders may invite you while you adventure.' : `Guilds start recruiting adventurers at total level ${INVITE_TOTAL_LEVEL}.`}</div>
       <div class="row" style="margin-top:4px;gap:6px"><input data-gname maxlength="24" placeholder="Guild name" style="flex:1" /><button data-gfound>Found (${PLAYER_FOUND_FEE}g)</button></div><div data-gerr class="bad fs-xs"></div></div>`;
   }
   return me + feudHtml(g) + contestHtml(g) + questBoardHtml(g) + `<div class="title sect">Guilds</div>` + table;

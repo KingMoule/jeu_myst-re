@@ -95,6 +95,8 @@ export interface GameWorld extends WorldLike {
   hazeAt?(x: number, y: number): boolean;
   /** A chunked realm only: bumped when the furniture lists change (the renderers re-bin decor and houses). */
   readonly layoutRev?: number;
+  /** The realm's hubs: houses that are no station (drawn like one, id 'house'). */
+  readonly houses?: readonly Station[];
   /**
    * A chunked realm only: keep the chunks round (x, y) awake (called by `Game` every tick). Returns the spawners
    * that just woke (to fill) and those that fell asleep (their monsters leave), or null when nothing changed.

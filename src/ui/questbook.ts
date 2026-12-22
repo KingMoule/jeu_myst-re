@@ -26,7 +26,7 @@ import { KEEPSAKE, KEEPSAKES } from '../data/homestead';
 import { UNIQUE } from '../data/uniques';
 import { keepsakeEarned, mountedTrophies } from '../game/homestead';
 import { PITY_CAP, chaseOdds, chestSpec, claimedUniques, owedUniques, pityBonus } from '../game/questrewards';
-import { ROUND_ID, longRound } from '../game/longround';
+import { ROUND_GOAL, ROUND_ID, longRound } from '../game/longround';
 import { lastOnRoad } from '../game/roundseen';
 import { WEEK_ID, WEEK_LEN, noticeCycle, noticePosted, weekIndex } from '../game/notices';
 import { seasonAt } from '../game/seasons';
@@ -282,7 +282,7 @@ export function hudArea(g: Game, id: string): HudArea | undefined {
 export function hudQuest(g: Game): HudQuest {
   const none: HudQuest = { place: 'none', icon: '', title: '' };
   if (!bookOpen(g)) return none;
-  const guided = !!currentGoal(g.p.goalsDone);
+  const guided = !!currentGoal(g.p.goalsDone, g.chunked);
   const h = questHud(g);
   if (h.questId) {
     const v = questView(g, h.questId)!;
@@ -339,7 +339,10 @@ export function questbookModel(g: Game) {
       places: (q?.j ?? []).map((id) => PLACE[id]?.name).filter((x): x is string => !!x),
     },
     hud: hudQuest(g),
-    notices: noticeCards(g),
+    // R2-live: on a realm's page no bounty walks, and a Long Round that waits on the Stair never opens
+    sighted: g.sim.mirrored,
+    roundShut: roundShut(g),
+    notices: g.sim.mirrored ? [] : noticeCards(g),
     board: noticeBoard(g, card),
   };
 }
@@ -354,11 +357,15 @@ export interface NoticeSlot {
   card?: QuestCard;
 }
 
+/** R2-live: a realm's page has no Stair to go down, and the Long Round waits on that. */
+const roundShut = (g: Game): boolean => g.sim.mirrored && !g.p.goalsDone.includes(ROUND_GOAL);
+
 /** Q11b: the week's riddle, the Long Round and the season's rite, posted now or still running from an earlier cycle. */
 export function noticeBoard(g: Game, card: (v: QuestView) => QuestCard): NoticeSlot[] {
   if (!bookOpen(g)) return [];
   const out: NoticeSlot[] = [];
   for (const id of [WEEK_ID, ROUND_ID, ...RITES.map((r) => r.id)]) {
+    if (id === ROUND_ID && roundShut(g)) continue;
     const v = questView(g, id);
     const taken = v?.status === 'active' || v?.status === 'ready';
     if (!v || (!taken && !noticePosted(g, id))) continue;
@@ -372,6 +379,8 @@ export function noticeBoard(g: Game, card: (v: QuestView) => QuestCard): NoticeS
           : [`From an earlier ${rite ? 'season' : 'week'} · it still pays`, 'It still pays'];
     else if (v.status === 'done') [line, short] = [rite ? `Done this season · next rite in ${t}` : `Done this week · next one in ${t}`, `Next one in ${t}`];
     else if (v.status === 'locked') [line, short] = shutLine(g, defOf(g, id)!);
+    // R2-live: on a realm's page a rite says how it stands, never when its season ends
+    if (rite && g.sim.mirrored && v.status !== 'locked') line = short = !taken ? (v.status === 'done' ? 'Done this season' : '') : noticeCycle(id, g.p.quests!.a[id].t) === noticeCycle(id, g.now) ? 'Yours to finish' : 'It still pays';
     out.push({ id, title: v.title, rite, line, short, card: taken || v.status === 'available' ? card(v) : undefined });
   }
   return out;
@@ -460,7 +469,8 @@ const owedHtml = (list: readonly OwedLine[]): string => list.map((u) => `<div cl
 /** Under a card's head: a notice's time left (Notices tab), the Long Round's road and hand and who was last seen on it. */
 function headLines(c: QuestCard, phone: boolean): string {
   const out: string[] = [];
-  if (c.notice) out.push(`<div class="q-next fs-xs">${esc(phone ? c.notice.short : c.notice.line)}</div>`);
+  const left = c.notice && (phone ? c.notice.short : c.notice.line);
+  if (left) out.push(`<div class="q-next fs-xs">${esc(left)}</div>`);
   if (c.round) out.push(`<div class="q-sub">${!phone && c.round.now ? 'This week: ' : ''}${esc(c.round.names)}</div>`);
   if (c.round?.last) out.push(`<div class="q-sub dim fs-xs">${phone ? 'Last seen' : 'Last on this road'}: ${esc(c.round.last)}</div>`);
   return out.join('');
@@ -585,7 +595,8 @@ export function bookTally(active: readonly { status: string }[]): string {
 
 /** The Notices tab: bounties, this week's riddle and round, this season's rite. `isFolded` is null on desktop only. */
 function noticesHtml(m: QuestbookModel, isFolded: (id: string) => boolean | null): string {
-  if (!m.notices.length && !m.board.length) return `<div class="q-empty dim">${EMPTY.notices}</div>`;
+  // (R2-live: a realm's page does not list what would be posted: bounties are not)
+  if (!m.notices.length && !m.board.length) return `<div class="q-empty dim">${m.sighted ? 'Nothing is pinned up right now.' : EMPTY.notices}</div>`;
   const phone = isFolded('') !== null;
   const slot = (s: NoticeSlot) =>
     s.card
@@ -781,7 +792,7 @@ export class Questbook {
         case 'pin': {
           const was = g.p.quests?.pin === id;
           questOp(g, 'questPin', was ? null : id);
-          if (!was) this.host.toast(currentGoal(g.p.goalsDone) ? 'Pinned: it shows under your goal.' : 'Pinned: it shows on screen.', BOOK_COLOR);
+          if (!was) this.host.toast(currentGoal(g.p.goalsDone, g.chunked) ? 'Pinned: it shows under your goal.' : 'Pinned: it shows on screen.', BOOK_COLOR);
           break;
         }
         case 'claim':

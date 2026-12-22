@@ -35,6 +35,8 @@ export interface StartOptions {
     realmView?: import('../src/game/realm/wire').EncoderOptions;
     /** S2.2: how long a realm socket may wait before its hello (tests: shorter). */
     realmHelloMs?: number;
+    /** S3.6b: the realm sockets' limits (tests: a ping and a silence of milliseconds). */
+    realmLimits?: Partial<import('./wsock').WsLimits>;
   };
 }
 
@@ -154,7 +156,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     }
     if (api) return handleApi(req, res, pathname, ctx, 'public');
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
-    await serveStatic(req, res, config.buildDir, pathname);
+    await serveStatic(req, res, config.buildDir, pathname, config.realm);
   };
   /** The admin endpoint: admin routes only, JSON only. */
   const handleAdmin = async (req: IncomingMessage, res: ServerResponse) => {
@@ -201,12 +203,12 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   // when the flag is on: without it the server never loads the game code.
   if (config.realm) {
     const { RealmHost } = await import('./realm');
-    const begun = RealmHost.begin({ storage, log, onError: (e) => reports.serverError(e), ...opts.deps?.realm });
+    const begun = RealmHost.begin({ storage, log, onError: (e) => reports.serverError(e), folk: config.folk, ...opts.deps?.realm });
     realm = begun.host;
     realmReady = begun.ready.catch(() => {}); // logged by the host; its state says `failed`
     // S2.2: the realm's `/ws` and its tickets (`POST /api/session`); without the flag neither exists
     const { realmSockets } = await import('./realmws');
-    sockets = realmSockets({ realm, auth, buckets: ctx.buckets, version: VERSION, now, log, encoder: opts.deps?.realmView, helloMs: opts.deps?.realmHelloMs });
+    sockets = realmSockets({ realm, auth, buckets: ctx.buckets, version: VERSION, now, log, encoder: opts.deps?.realmView, helloMs: opts.deps?.realmHelloMs, limits: opts.deps?.realmLimits });
     ctx.routes!.push(...sockets.routes);
     const live = sockets;
     server.on('upgrade', (req, socket, head) => {

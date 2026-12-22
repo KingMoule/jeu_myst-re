@@ -168,7 +168,8 @@ The server adds a tag to the page it serves; the game sees it and runs in server
 has the tag and stays solo). A player opens their invite link once: the key leaves the address bar and stays in that
 browser. The game keeps saving on the device as before, and also sends its save to the server (at most every 10 s),
 so the same link on a second device continues the same game. When two devices save over each other, the newest save
-on the server wins and the other device says so. `http://localhost:8787/?solo` plays solo on the server's address
+on the server wins and the other device says so. That is the page's own game: with the realm on, an invite link opens the
+realm instead (up to 16 players) and `?realm=off` gives the page's own game. `http://localhost:8787/?solo` plays solo on the server's address
 (debugging).
 
 ## Reports to GitHub
@@ -207,6 +208,7 @@ the file.
 | Updates | every 5 min from `https://github.com/<repo>.git` (0: off) | `HM_UPDATE_EVERY_MIN`, `HM_UPDATE_ORIGIN` |
 | Releases, the supervisor's clone, its logs | `<home>/hollowmarch-server/releases` (3 kept), `repo`, `logs` | `HM_RELEASES_DIR`, `HM_RELEASES_KEEP`, `HM_REPO_DIR`, `HM_RUN_LOG_DIR` |
 | The realm (S2.1, `realm.ts`) | off | `HM_REALM=1` or `"realm": true` |
+| The realm's adventurers (only with the realm) | 320 (0: none, 400 at most) | `HM_FOLK` or `"folk"` |
 
 Precedence: defaults, then the config file, then environment variables. The config file is JSON with the same keys
 as `ServerConfig` in `server/config.ts` (`port`, `host`, `dataDir`, `buildDir`, `backupDir`, `backupKeep`,

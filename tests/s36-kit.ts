@@ -112,9 +112,9 @@ export function wealth(t: { state: Record<string, any>; people: { character: Rec
 
 /** What the socket of `pid` would send: `snap` once, then one `frame` after every second tick. */
 export function viewer(host: RealmHost, pid: string) {
-  const h = host as unknown as { siteState(pid: string): Record<string, unknown>; mirrorState(pid: string): Record<string, unknown>; chatTail(n?: number): unknown[]; touches: number; touchesOf?(pid: string): number };
+  const h = host as unknown as { siteState(pid: string): Record<string, unknown>; mirrorState(pid: string): Record<string, unknown>; chatTail(pid: string): unknown[]; touches: number; touchesOf?(pid: string): number };
   const touches = () => (h.touchesOf ? h.touchesOf(pid) : h.touches);
-  const enc = new ViewEncoder(host.game, () => h.siteState(pid), {}, { mirror: () => h.mirrorState(pid), chat: () => h.chatTail() });
+  const enc = new ViewEncoder(host.game, () => h.siteState(pid), {}, { mirror: () => h.mirrorState(pid), chat: () => h.chatTail(pid) });
   let touched = touches();
   let sends = 0;
   return {

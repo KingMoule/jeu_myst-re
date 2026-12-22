@@ -1,0 +1,144 @@
+diff --git a/scripts/realmkill.ts b/scripts/realmkill.ts
+index 6a38132..20acebd 100644
+--- a/scripts/realmkill.ts
++++ b/scripts/realmkill.ts
+@@ -41,7 +41,7 @@ if (process.argv.includes('--child')) {
+     log: (l) => console.log(l),
+     deps: {
+       storage: { failAt: (s, name) => step(`${s} ${name.replace(/p_\w+/, 'x')}`), now: () => (step('before-temp'), Date.now()) },
+-      realm: { warm: 'none', saveEveryS: SAVE_S },
++      realm: { warm: 'none', saveEveryS: SAVE_S, graceMs: 0 },
+     },
+   });
+   armed = true;
+@@ -155,7 +155,7 @@ async function play(port: number, r: RNG, firstId: number, dead: () => boolean):
+ /** Starts the server on the folder the dead one left, and counts everything in it. */
+ async function count(dir: string) {
+   const lines: string[] = [];
+-  const app = await startServer(cfgFor(dir, true), { log: (l) => lines.push(l), deps: { realm: { warm: 'none', loop: false, maxPlayers: 2 } } });
++  const app = await startServer(cfgFor(dir, true), { log: (l) => lines.push(l), deps: { realm: { warm: 'none', loop: false, maxPlayers: 2, graceMs: 0 } } });
+   await app.realmReady;
+   const h = app.realm!;
+   const up = h.state;
+diff --git a/tests/qa_q10_server.test.ts b/tests/qa_q10_server.test.ts
+index a8aa4ef..8e49e78 100644
+--- a/tests/qa_q10_server.test.ts
++++ b/tests/qa_q10_server.test.ts
+@@ -78,7 +78,7 @@ describe('Q10: phase 2 quests through the realm server (port 0)', () => {
+   const same = () => expect(JSON.stringify(cg.p.quests)).toBe(JSON.stringify(host.game.p.quests));
+ 
+   beforeAll(async () => {
+-    app = await startServer(configFor(), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
++    app = await startServer(configFor(), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
+     await app.realmReady;
+     host = oneActs(app.realm!);
+     host.game.wallClock = () => 1_700_000_000_000;
+diff --git a/tests/qa_q10b.test.ts b/tests/qa_q10b.test.ts
+index f22aa21..5e27e87 100644
+--- a/tests/qa_q10b.test.ts
++++ b/tests/qa_q10b.test.ts
+@@ -242,7 +242,7 @@ describe('Q10b gate: the quest ops of a realm server', () => {
+   let key = '';
+   const acks: { s: number; ok: boolean; err?: string; msg?: string }[] = [];
+   const boot = async () => {
+-    app = await startServer(config(), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
++    app = await startServer(config(), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
+     await app.realmReady;
+     host = oneActs(app.realm!);
+     host.game.wallClock = () => 1_700_000_000_000;
+@@ -341,7 +341,7 @@ describe('Q10b gate: the quest ops of a realm server', () => {
+     const ws = (client as unknown as { ws: WebSocket }).ws;
+     const t0 = Date.now();
+     const kinds = [`{"o":"questSeen","a":[["${WEEK_ID}"]]}`, `{"o":"questAbandon","a":["${WEEK_ID}"]}`, `{"o":"questAccept","a":["${WEEK_ID}"]}`, '{"o":"questAccept","a":["constructor"]}'];
+-    for (let k = 0; k < 2000; k++) ws.send(`{"t":"op","s":${++seq},"d":${kinds[k % kinds.length]}}`);
++    for (let k = 0; k < 900; k++) ws.send(`{"t":"op","s":${++seq},"d":${kinds[k % kinds.length]}}`);
+     await sleep(600);
+     const ran = count().ok + count().refused - n0;
+     expect(ran).toBeGreaterThan(0);
+diff --git a/tests/qa_q11a.test.ts b/tests/qa_q11a.test.ts
+index 30dfd22..ee1d67b 100644
+--- a/tests/qa_q11a.test.ts
++++ b/tests/qa_q11a.test.ts
+@@ -29,6 +29,7 @@ import { startServer, VERSION, type ServerApp } from '../server/app';
+ import { adminKeyFile } from '../server/auth';
+ import { defaultConfig } from '../server/config';
+ import type { RealmHost } from '../server/realm';
++import { oneActs } from './s36-kit';
+ import { RealmClient, type RealmClientEnv } from '../src/net/realmclient';
+ import { bindGame } from '../src/net/realmview';
+ import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
+@@ -591,9 +592,9 @@ describe('through a realm server (port 0, the loop off)', () => {
+     // (the harness realm has no Bee Tree or lantern: the two are offered here without their places)
+     for (const [id] of sites) QUEST[id].sites = undefined;
+     const home = join(root, 'home');
+-    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
++    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
+     await app.realmReady;
+-    host = app.realm!;
++    host = oneActs(app.realm!);
+     host.game.wallClock = () => 1_700_000_000_000;
+     const adminKey = readFileSync(adminKeyFile((app.storage as unknown as { dataDir: string }).dataDir), 'utf8').trim();
+     const body = JSON.stringify({ label: 'q11' });
+diff --git a/tests/qa_q11b.test.ts b/tests/qa_q11b.test.ts
+index 7ee8666..3270f83 100644
+--- a/tests/qa_q11b.test.ts
++++ b/tests/qa_q11b.test.ts
+@@ -43,6 +43,7 @@ import { startServer, VERSION, type ServerApp } from '../server/app';
+ import { adminKeyFile } from '../server/auth';
+ import { defaultConfig } from '../server/config';
+ import type { RealmHost } from '../server/realm';
++import { oneActs } from './s36-kit';
+ import { as, second } from './s33b-kit';
+ import { SEED, clickPlace, hear, hero, reload, setPart, standAt } from './questkit';
+ 
+@@ -612,9 +613,9 @@ describe('through a realm server (port 0, the loop off)', () => {
+ 
+   beforeAll(async () => {
+     const home = join(root, 'home');
+-    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
++    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
+     await app.realmReady;
+-    host = app.realm!;
++    host = oneActs(app.realm!);
+     host.game.wallClock = () => 1_700_000_000_000;
+     const adminKey = readFileSync(adminKeyFile((app.storage as unknown as { dataDir: string }).dataDir), 'utf8').trim();
+     const body = JSON.stringify({ label: 'q11b' });
+diff --git a/tests/server-realmops.test.ts b/tests/server-realmops.test.ts
+index 3cc9e93..37ec800 100644
+--- a/tests/server-realmops.test.ts
++++ b/tests/server-realmops.test.ts
+@@ -135,7 +135,7 @@ describe('the panels through the realm server (S2.3)', () => {
+   const slotOf = (p: PlayerState, uid: string) => p.inv.findIndex((e) => e?.kind === 'item' && e.item.uid === uid);
+ 
+   beforeAll(async () => {
+-    app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
++    app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
+     await app.realmReady;
+     host = oneActs(app.realm!);
+     host.game.wallClock = () => 1_800_000_000_000;
+diff --git a/tests/server-realmws.test.ts b/tests/server-realmws.test.ts
+index 28d9eaa..0234f6d 100644
+--- a/tests/server-realmws.test.ts
++++ b/tests/server-realmws.test.ts
+@@ -138,7 +138,7 @@ describe('the realm over /ws (S2.2)', () => {
+     let me: { id: string; key: string };
+     let client: RealmClient;
+     beforeAll(async () => {
+-      app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
++      app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
+       await app.realmReady;
+       host = oneActs(app.realm!);
+       host.game.wallClock = () => 1_800_000_000_000;
+diff --git a/tests/server-s36-review.test.ts b/tests/server-s36-review.test.ts
+index c57ad88..3058edf 100644
+--- a/tests/server-s36-review.test.ts
++++ b/tests/server-s36-review.test.ts
+@@ -285,7 +285,7 @@ describe('S3.6a: two players over sockets', () => {
+   beforeAll(async () => {
+     app = await startServer(
+       { ...defaultConfig(home, join(home, 'app')), port: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), realm: true },
+-      { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 2 } } },
++      { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 2, graceMs: 0 } } },
+     );
+     await app.realmReady;
+     host = app.realm!;

@@ -1,0 +1,74 @@
+diff --git a/src/main.ts b/src/main.ts
+index 7ba48af..bf7c428 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -31,6 +31,7 @@ import { activeCaravan, startCaravan, toStockade } from './game/caravans';
+ import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
+ import { tele, teleError } from './game/telemetry';
+ import { browserEnv, connectServer, type ServerLink } from './net/server';
++import { BYE_OTHER, BYE_TEXT } from './net/bye';
+ import { sendReportsTo } from './ui/report';
+ import { arrivalNews, newsStore, pendingNews } from './ui/news';
+ 
+@@ -212,7 +213,7 @@ async function boot() {
+       const back = document.createElement('div');
+       back.className = 'modal-back';
+       back.innerHTML = `<div class="modal frame" style="text-align:center;min-width:260px"><h2 class="title">The realm is out of reach</h2><p class="dim">${escapeHtml(
+-        why === 'full' ? 'Someone else is in the realm right now. Try again later.' : why === 'update' ? 'A new version is out: reload the page.' : 'The server could not open its realm. Try again later.',
++        BYE_TEXT[why] ?? 'The server could not open its realm. Try again later.',
+       )}</p></div>`;
+       document.body.appendChild(back);
+       return;
+@@ -283,7 +284,7 @@ async function boot() {
+   mountPartyUI(g, ui);
+   mountGuildUI(g);
+   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
+-  if (remote) remote.client.onStop = (r) => ui.toast(r === 'update' ? 'A new version is out: reload the page.' : r === 'elsewhere' ? 'The realm was opened in another tab.' : 'The realm closed the connection.', '#ff8080', 10000);
++  if (remote) remote.client.onStop = (r) => ui.toast(BYE_TEXT[r] ?? BYE_OTHER, '#ff8080', 10000);
+   if (net?.key) sendReportsTo((data) => net.report(data));
+ 
+   ui.onAction('export', async () => {
+diff --git a/src/net/bye.ts b/src/net/bye.ts
+new file mode 100644
+index 0000000..f1f463c
+--- /dev/null
++++ b/src/net/bye.ts
+@@ -0,0 +1,12 @@
++// S3.6b: the words for the realm server's last word. Apart from realmclient.ts, which only the realm's page loads.
++/** What the page says of a `bye` the player should understand (any other: `BYE_OTHER`). */
++export const BYE_TEXT: Record<string, string> = {
++  update: 'A new version is out: reload the page.',
++  elsewhere: 'The realm was opened in another tab.',
++  full: 'The realm is full right now. Try again in a little while.',
++  broken: 'The realm cannot open your character right now. Nothing was deleted: tell the person who runs the server.',
++  idle: 'You were away and another player needed the seat. Reload the page to come back.',
++  flood: 'This page sent too much at once and was disconnected. Reload the page to come back.',
++  revoked: 'Your invite link no longer works. Ask the person who runs the server for a new one.',
++};
++export const BYE_OTHER = 'The realm closed the connection.';
+diff --git a/src/net/realmclient.ts b/src/net/realmclient.ts
+index 3c17a63..b46026c 100644
+--- a/src/net/realmclient.ts
++++ b/src/net/realmclient.ts
+@@ -20,7 +20,7 @@ export interface RealmClientEnv {
+ }
+ 
+ /** A `bye` the client does not reconnect after. */
+-const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'closing', 'name']);
++const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'closing', 'name', 'broken', 'idle', 'flood']);
+ 
+ export class RealmClient {
+   readonly view = new RealmView();
+@@ -113,10 +113,10 @@ export class RealmClient {
+     this.onStop?.(reason);
+   }
+ 
+-  /** Closes for good (no reconnect). */
++  /** Closes for good (no reconnect). S3.6b: code 1000 says goodbye: the server gives the seat back at once. Any other end keeps it a while. */
+   close() {
+     this.stopped = true;
+-    this.ws?.close();
++    this.ws?.close(1000);
+     this.ws = null;
+   }
+ 

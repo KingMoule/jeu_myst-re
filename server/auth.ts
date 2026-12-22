@@ -64,6 +64,8 @@ const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
 export interface Auth {
   /** The player for an `X-HM-Key` value, or null (missing, malformed, unknown or revoked). */
   authPlayer(key: unknown): Player | null;
+  /** S3.6b: is this still the key (its hash) of a player who may play? An open socket is asked again every second. */
+  holds(id: string, keyHash: string): boolean;
   /** True for the admin key (`X-HM-Admin`). */
   isAdminKey(key: unknown): boolean;
   createInvite(label: string, linkBase: string): Promise<{ player: Player; link: string }>;
@@ -138,6 +140,10 @@ export async function openAuth(
         seenDirty = true;
       }
       return p;
+    },
+    holds(id, keyHash) {
+      const p = byId.get(id);
+      return !!p && !p.revokedAt && p.keyHash === keyHash;
     },
     isAdminKey(key) {
       return typeof key === 'string' && ADMIN_KEY.test(key) && sameDigest(sha256(key), adminHash);

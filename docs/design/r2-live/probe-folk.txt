@@ -1,0 +1,129 @@
+// probe prototype: bodies on the realm's map
+import { RNG } from '../src/core/rng';
+import { dist } from '../src/core/util';
+import { NODE_DEFS } from '../src/data/items';
+import { levelForXp } from '../src/data/skills';
+import type { Game, Monster } from '../src/game/game';
+import type { RealmGameWorld } from '../src/game/realm/harness';
+import type { AgentState } from '../src/game/state';
+import { RECIPES } from '../src/data/recipes';
+export type Act = 'fight' | 'gather' | 'craft' | 'trade' | 'idle';
+export interface Body { act: Act; phase: 'go' | 'work'; x: number; y: number; until: number; way: [number, number][]; live: boolean; wait: number; yields: string; stuck: number }
+export const LIVE_R = 64, LIVE_OUT = 72, PLANS = 2, CROWD = 14;
+export class FolkP {
+  bodies = new Map<string, Body>();
+  r: RNG; plans = 0; slot = 0; stat = { plans: 0, failed: 0, errands: 0, kills: 0, live: 0, blows: 0, routeMs: 0, pull: 0 };
+  hubs; w: RealmGameWorld;
+  constructor(readonly g: Game) {
+    this.w = g.world as RealmGameWorld; this.r = new RNG(g.s.seed ^ 0x0f01c);
+    this.hubs = this.w.big.plan.hubs().filter((h) => h.woven);
+  }
+  yard(): [number, number] { const h = this.hubs.find((h) => h.kind === 'capital')!; for (let i = 0; i < 60; i++) { const x = Math.floor(h.x + this.r.range(-14, 14)), y = Math.floor(h.y + this.r.range(-14, 14)); if (this.w.walkable(x, y)) return [x + 0.5, y + 0.5]; } return [this.w.startAt.x, this.w.startAt.y]; }
+  near(a: AgentState): number { let b = 1e9; for (const p of this.g.roster) b = Math.min(b, Math.max(Math.abs(p.ch.x - a.x), Math.abs(p.ch.y - a.y))); return b; }
+  snap(x: number, y: number, r: number): [number, number] | null {
+    x = Math.floor(x); y = Math.floor(y);
+    for (let k = 0; k <= r; k++) for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === k && this.w.walkable(x + dx, y + dy)) return [x + dx, y + dy];
+    return null;
+  }
+  way(ax: number, ay: number, bx: number, by: number): [number, number][] {
+    const t0 = performance.now();
+    const out: [number, number][] = [];
+    if (dist(ax, ay, bx, by) > 64) {
+      const ns = this.w.big.plan.routes().nodes; let n = -1, m = -1, nd = 1e9, md = 1e9;
+      for (const k of ns) { if (!k.open) continue; const d = dist(ax, ay, k.x, k.y), e = dist(bx, by, k.x, k.y); if (d < nd) (nd = d), (n = k.index); if (e < md) (md = e), (m = k.index); }
+      if (n >= 0 && m >= 0 && n !== m) {
+        const legs = this.w.big.plan.routeBetween(ns[n].id, ns[m].id);
+        if (legs) for (const l of legs) for (let d = 0; d < l.len; d += 24) out.push(this.w.big.plan.pointAlong(l, d));
+      }
+    }
+    out.push([bx, by]); this.stat.routeMs += performance.now() - t0;
+    return out;
+  }
+  errand(a: AgentState): Body {
+    const g = this.g, r = this.r, p = a.personality, cl = levelForXp(a.xp.combat); this.stat.errands++;
+    const fw = p === 'grinder' ? 0.75 : p === 'hunter' ? 0.6 : p === 'casual' ? 0.35 : p === 'merchant' ? 0.2 : 0.1;
+    const cw = p === 'crafter' ? 0.55 : p === 'merchant' ? 0.25 : p === 'hunter' ? 0.15 : 0.08;
+    const old = this.bodies.get(a.id); const roll = r.next();
+    let act: Act = old && (old.act === 'fight' || old.act === 'gather') && r.chance(0.35) ? 'trade' : r.chance(0.08) ? 'idle' : roll < fw ? 'fight' : roll < fw + cw ? 'craft' : 'gather';
+    let at: [number, number] | null = null, yields = '';
+    if (act === 'gather') { const s = r.pick(['logging', 'mining', 'fishing', 'herbalism'] as const); const l = levelForXp(a.xp[s]); const ds = NODE_DEFS.filter((n) => n.skill === s && n.level <= l); yields = ds[Math.max(0, ds.length - 1 - r.int(0, 1))]?.yields ?? ''; }
+    if (act === 'fight' || act === 'gather') {
+      // beside a player first, if their ground suits and is not crowded
+      if (r.chance(0.6) && g.roster.length) {
+        const q = r.pick(g.roster).ch;
+        if (g.sim.grid.near(q.x, q.y, 64).length < CROWD) at = this.ground(act, q.x, q.y, 60, cl, yields);
+        if (at) this.stat.pull++;
+      }
+      if (!at) {
+        const ds = this.w.big.plan.districts().filter((d) => !d.pocket && this.w.big.plan.regions()[d.region].woven && d.band[0] <= cl + 2 && d.band[1] >= cl - 6);
+        const d = ds.length ? r.pick(ds) : null;
+        if (d) at = this.ground(act, d.centre[0], d.centre[1], 48, cl, yields) ?? [d.centre[0], d.centre[1]];
+      }
+      if (!at) act = 'idle';
+    }
+    if (!at) at = this.yard();
+    const b: Body = { act, phase: 'go', x: at[0], y: at[1], until: 0, way: this.way(a.x, a.y, at[0], at[1]), live: old?.live ?? false, wait: 0, yields, stuck: 0 };
+    a.task = { kind: act, until: g.now + 600 };
+    this.bodies.set(a.id, b); return b;
+  }
+  ground(act: Act, x: number, y: number, R: number, cl: number, yields: string): [number, number] | null {
+    const l: { x: number; y: number }[] = act === 'fight' ? this.w.big.spawnersIn(x - R, y - R, x + R, y + R).filter((s) => s.level <= cl + 1 && s.level >= cl - 8 && s.kind !== 'elite') : this.w.big.nodesIn(x - R, y - R, x + R, y + R).filter((n) => n.def.yields === yields);
+    if (!l.length) return null; const s = this.r.pick(l); return this.snap(s.x, s.y, 3);
+  }
+  tick(dt: number) {
+    const on = this.g.sim.online(); this.plans = 0; this.slot = (this.slot + 1) % 20; let live = 0;
+    for (let i = 0; i < on.length; i++) {
+      const a = on[i]; let b = this.bodies.get(a.id);
+      if (i % 20 === this.slot) {
+        b ??= this.errand(a);
+        const d = this.near(a); const rt = this.g.sim.stats(a) && this.g.sim.rt.get(a.id)!;
+        if (!b.live && d <= LIVE_R) { const s = this.snap(a.x, a.y, 6); if (s) { a.x = s[0] + 0.5; a.y = s[1] + 0.5; b.live = true; rt.path = []; } }
+        else if (b.live && d > LIVE_OUT) { b.live = false; rt.path = []; rt.target = null; rt.node = null; }
+        if (!b.live) this.far(a, b, 1);
+        this.g.sim.grid.move(a);
+      }
+      if (b?.live) { live++; this.liveStep(a, b, dt); }
+    }
+    this.stat.live = live;
+  }
+  far(a: AgentState, b: Body, dt: number) {
+    if (b.phase === 'work') { if (this.g.now >= b.until) this.errand(a); return; }
+    let left = 4 * dt;
+    while (left > 0 && b.way.length) { const [x, y] = b.way[0]; const d = dist(a.x, a.y, x, y); if (d <= left) { a.x = x; a.y = y; b.way.shift(); left -= d; } else { a.x += ((x - a.x) / d) * left; a.y += ((y - a.y) / d) * left; left = 0; } }
+    if (!b.way.length) this.arrive(b);
+  }
+  arrive(b: Body) { b.phase = 'work'; b.until = this.g.now + (b.act === 'trade' ? this.r.range(20, 60) : b.act === 'idle' ? this.r.range(30, 90) : this.r.range(120, 420)); }
+  plan(a: AgentState, x: number, y: number): boolean {
+    if (this.plans >= PLANS) return false; this.plans++; this.stat.plans++;
+    const p = this.w.big.findPathLocal(a.x, a.y, x, y, 3000, 16); const rt = this.g.sim.rt.get(a.id)!;
+    if (p) rt.path = p; else this.stat.failed++; return !!p;
+  }
+  liveStep(a: AgentState, b: Body, dt: number) {
+    const g = this.g, sim = g.sim as any, rt = sim.rt.get(a.id)!;
+    if (a.hp < rt.stats.maxHp) a.hp = Math.min(rt.stats.maxHp, a.hp + (rt.stats.regen + rt.stats.maxHp * (rt.target ? 0.003 : 0.02)) * dt);
+    if (rt.path.length) { const [x, y] = rt.path[0]; const d = dist(a.x, a.y, x + 0.5, y + 0.5), s = 4 * (1 + rt.stats.moveSpeed / 100) * dt; if (d <= s) { a.x = x + 0.5; a.y = y + 0.5; rt.path.shift(); } else { a.x += ((x + 0.5 - a.x) / d) * s; a.y += ((y + 0.5 - a.y) / d) * s; } }
+    if (b.wait > 0) b.wait -= dt;
+    if (b.phase === 'go') {
+      if (rt.path.length || b.wait > 0) return;
+      while (b.way.length && dist(a.x, a.y, b.way[0][0], b.way[0][1]) < 3) b.way.shift();
+      if (!b.way.length) return this.arrive(b);
+      let [x, y] = b.way[0]; const d = dist(a.x, a.y, x, y); if (d > 36) { x = a.x + ((x - a.x) / d) * 30; y = a.y + ((y - a.y) / d) * 30; }
+      if (this.plans >= PLANS) return; const s = this.snap(x, y, 5);
+      if (!s || !this.plan(a, s[0], s[1])) { b.wait = 2; if (++b.stuck > 3) this.errand(a); } else b.stuck = 0;
+      return;
+    }
+    if (g.now >= b.until) { rt.target = null; rt.node = null; this.errand(a); return; }
+    if (b.act === 'fight') {
+      if (a.hp < rt.stats.maxHp * 0.35 && !sim.agentEat(a)) { rt.target = null; this.errand(a); return; }
+      if (rt.target && !rt.target.dead) { const t = rt.target; this.stat.blows++; sim.attack(a, rt, t, dt); if (t.dead) this.stat.kills++; return; }
+      rt.target = null; if (b.wait > 0) return; b.wait = 1.5; const cl = levelForXp(a.xp.combat); let best: Monster | null = null, bd = 10;
+      for (const m of g.monsters) { if (m.dead || m.boss || m.elite || m.level > cl + 2 || (m.target && m.target !== a.id)) continue; const d = dist(a.x, a.y, m.x, m.y); if (d < bd) (bd = d), (best = m); }
+      if (best) rt.target = best;
+    } else if (b.act === 'gather') {
+      if (rt.node && rt.node.charges > 0) return sim.doGather(a, rt, dt);
+      rt.node = null; if (b.wait > 0) return; b.wait = 2;
+      let n = null, nd = 1e9; for (const k of this.w.nodesIn(a.x - 14, a.y - 14, a.x + 14, a.y + 14)) if (k.charges > 0 && k.def.yields === b.yields) { const d = dist(a.x, a.y, k.x, k.y); if (d < nd) (nd = d), (n = k); }
+      const ap = n && this.w.approachTile(n.x, n.y, a.x, a.y); if (n && ap && this.plan(a, ap[0], ap[1])) { rt.node = n; rt.timer = 0; }
+    }
+  }
+}

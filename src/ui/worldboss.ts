@@ -34,6 +34,8 @@ export function updateWorldBossHud(g: Game, el: HTMLElement, rift: HTMLElement) 
 
 /** Small block for the Realm panel: the live boss or the next one, plus the last few kills. */
 export function worldBossRealmHtml(g: Game): string {
+  // R2-live: no world bosses on a realm's page
+  if (g.sim.mirrored) return '';
   const wb = activeWorldBoss(g);
   let head: string;
   if (wb) head = `<b style="color:${WB_COLOR}">${escapeHtml(wb.def.name)}</b>, ${escapeHtml(wb.def.epithet)}, is awake in ${ZONES[wb.def.zone].name} — ${Math.round((Math.max(0, wb.boss.hp) / wb.boss.maxHp) * 100)}% health, leaves in ${fmtDuration(wb.leavesAt - g.now)}.`;

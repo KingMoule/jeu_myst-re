@@ -35,7 +35,7 @@ import { MAT } from '../data/items';
 import { PLACE } from '../data/places';
 import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID } from '../data/skills';
-import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
+import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, REALM_CLOSED_QUESTS, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
 /** One quest the player has taken (or shelved): its step, the step's count, when it was taken. */
 export interface QuestRun {
@@ -209,8 +209,10 @@ function siteExists(g: Game, id: string): boolean {
 function needsMet(g: Game, def: QuestDef): boolean {
   const n = def.needs;
   const done = g.p.quests?.d ?? [];
+  const shut = (id: string) => g.chunked && REALM_CLOSED_QUESTS.has(id);
+  if (shut(def.id)) return false;
   if (n?.goals && !n.goals.every((x) => g.p.goalsDone.includes(x))) return false;
-  if (n?.quests && !n.quests.every((x) => done.includes(x))) return false;
+  if (n?.quests && !n.quests.every((x) => done.includes(x) || shut(x))) return false;
   if (n?.skill && g.level(n.skill[0]) < n.skill[1]) return false;
   if (n?.croft && croftOwner(g) !== g.actor) return false;
   if (g.level('combat') < (def.offerAt ?? def.band[0] - 3)) return false;
@@ -1065,7 +1067,7 @@ export interface QuestHud {
 }
 
 export function questHud(g: Game): QuestHud {
-  const guided = !!currentGoal(g.p.goalsDone);
+  const guided = !!currentGoal(g.p.goalsDone, g.chunked);
   const pin = g.p.quests?.pin;
   const v = pin ? questView(g, pin) : null;
   if (!v || (v.status !== 'active' && v.status !== 'ready')) return guided ? { slot: 'goal', marker: 'goal' } : { slot: 'none', marker: 'none' };
@@ -1083,7 +1085,7 @@ export function questHud(g: Game): QuestHud {
  * the pinned quest's current step mark (a 'none' mark shows no marker; a 'zone' one points at its land from outside). `key` changes when the target does.
  */
 export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | null {
-  const goal = currentGoal(g.p.goalsDone);
+  const goal = currentGoal(g.p.goalsDone, g.chunked);
   if (goal) return { key: goal.id, spec: GOAL_TARGETS[goal.id] };
   const q = g.p.quests;
   const run = q?.pin ? q.a[q.pin] : undefined;

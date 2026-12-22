@@ -34,7 +34,7 @@ const until = async (test: () => boolean, ms = 8000) => {
 // ------------------------------------------------------------------ a server, its invites, a client made of raw bytes
 const configFor = (o: Partial<ServerConfig> = {}): ServerConfig => {
   const home = fresh('home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), backupDir: join(home, 'backups'), ...o };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), backupDir: join(home, 'backups'), ...o };
 };
 const invite = (app: ServerApp, label: string) =>
   new Promise<{ id: string; key: string }>((ok, fail) => {
@@ -146,7 +146,7 @@ async function grown(deps: NonNullable<StartOptions['deps']>['realm'] = {}, o: P
   await app.close();
   await layOut(cfg.dataDir, closedRealm(wick.id, bryn.id, post));
   const start = async () => {
-    app = await startServer({ ...cfg, realm: true }, { log: (l) => lines.push(l), deps: { realm: { warm: 'none', ...deps } } });
+    app = await startServer({ ...cfg, realm: true }, { log: (l) => lines.push(l), deps: { realm: { warm: 'none', maxPlayers: 1, graceMs: 0, ...deps } } });
     await app.realmReady;
     return app;
   };
@@ -755,15 +755,19 @@ describe('QA S3.6a: abuse beside a seated player', () => {
     const flood = Buffer.concat(Array.from({ length: 10_000 }, () => one));
     const t0 = Date.now();
     foe.s.write(flood);
-    await until(() => app.sockets!.stats().dropped > 9_800);
+    // (S3.6b: at the 1,001st refused it is closed, with its last word, and its seat is free)
+    expect(await until(() => foe.closed)).toBe(true);
     const took = Date.now() - t0;
-    expect(app.sockets!.stats().dropped).toBeGreaterThan(9_800);
+    expect(app.sockets!.stats().dropped).toBe(1001);
+    expect(foe.got('bye')).toEqual([{ reason: 'flood' }]);
+    await until(() => !host.seated(w.bryn.id));
     await alive();
+    const foe2 = await Device.join(app, w.bryn.key);
     // a message of 5 MB: closed at its header
     const big = Buffer.concat([Buffer.from([0x81, 0xff]), Buffer.alloc(8), Buffer.alloc(5 * 1024 * 1024 + 4, 65)]);
     big.writeBigUInt64BE(BigInt(5 * 1024 * 1024), 2);
-    foe.s.write(big);
-    expect(await until(() => foe.closed)).toBe(true);
+    foe2.s.write(big);
+    expect(await until(() => foe2.closed)).toBe(true);
     await until(() => !host.seated(w.bryn.id));
     // many sockets that never say a whole hello
     const slow: Device[] = [];
@@ -775,13 +779,13 @@ describe('QA S3.6a: abuse beside a seated player', () => {
       slow.push(d);
     }
     for (let i = 0; i < 60; i++) slow.push(await Device.open(app, 'nothing'));
-    expect(app.sockets!.stats().sockets).toBeLessThanOrEqual(16);
+    expect(app.sockets!.stats().sockets).toBeLessThanOrEqual(48);
     await alive();
     const st = host.tickStatus();
     console.log(`flood taken in ${took} ms; tick p50 ${st.p50Ms} p95 ${st.p95Ms} max ${st.maxMs}, overruns ${st.overruns}, dropped steps ${st.dropped}, sockets ${app.sockets!.stats().sockets}`);
     expect(st.p50Ms).toBeLessThan(25); // (two seconds of ticks: the slowest are the ones that make a cold chunk)
     expect(host.state).toBe('running');
-    for (const d of [me, foe, ...slow]) d.s.destroy();
+    for (const d of [me, foe, foe2, ...slow]) d.s.destroy();
     await app.close();
     expect(w.lines.filter((l) => /error/i.test(l))).toEqual([]);
   }, 60_000);

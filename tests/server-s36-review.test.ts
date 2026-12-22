@@ -284,8 +284,8 @@ describe('S3.6a: two players over sockets', () => {
   const home = fresh();
   beforeAll(async () => {
     app = await startServer(
-      { ...defaultConfig(home, join(home, 'app')), port: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), realm: true },
-      { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 2 } } },
+      { ...defaultConfig(home, join(home, 'app')), port: 0, folk: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), realm: true },
+      { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 2, graceMs: 0 } } },
     );
     await app.realmReady;
     host = app.realm!;

@@ -1,5 +1,5 @@
 import { act } from '../game/ops';
-import { ProfilePanel } from './profile';
+import { ProfilePanel, TASK_LABEL } from './profile';
 import { latestNews, newsPanel } from './news';
 import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
@@ -32,10 +32,10 @@ import { placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
-import { GOALS } from '../game/goals';
 import { INTRO, IntroQueue, introNear, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
-import { currentGoal } from '../game/goalmarker';
+import { playerLineHtml } from './playerline';
+import { currentGoal, goalCount } from '../game/goalmarker';
 import { countMat, freeSlots } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { durability, isBroken, maxDurability, playerRepairCost, playerRepairables } from '../game/repair';
@@ -64,6 +64,7 @@ import { reportModal } from './report';
 import { Questbook, bookBadge, hudQuest, hudQuestHtml } from './questbook';
 import { bookOpen, shownTitle } from '../game/quests';
 import { moonLine } from '../game/ruins';
+import { folkWhere } from '../net/folkview';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 // Keep the old button out of renderSkills' closure scope. Otherwise each
@@ -270,6 +271,14 @@ export class UI {
       e.stopPropagation();
       if (e.key === 'Enter') {
         const t = input.value.trim();
+        // L2: on the server's realm the line goes to its players, who read it from there
+        if (this.g.realmTalk) {
+          const did = t ? this.g.realmTalk.typed(t) : null;
+          if (did === 'unsent') return; // (it stays in the box)
+          if (did === 'redraw') this.rebuildChat();
+          input.value = '';
+          return input.blur();
+        }
         const w = /^\/w(?:hisper)?\s+(\S+)\s+(.+)$/i.exec(t);
         const wa = w && this.g.s.agents.find((a) => a.name.toLowerCase() === w[1].toLowerCase());
         if (w && wa) this.g.sim.whisper(wa, w[2]);
@@ -539,6 +548,7 @@ export class UI {
   private chatLine(m: ChatMsg): string {
     const mins = Math.floor((this.g.now % 86400) / 60);
     const ts = `<span class="t">${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}</span>`;
+    if (m.plr) return playerLineHtml(m, this.g.p.name, ts);
     const txt = placesHtml(m.text).replace(/\[([^\]]+)\]/g, `<b style="color:${m.color ?? '#fff'}">[$1]</b>`);
     if (m.kind === 'system' || m.kind === 'event' || m.kind === 'loot') return `<div class="sys" style="${m.color ? `color:${m.color};font-style:normal` : ''}">${ts}${txt}</div>`;
     if (m.kind === 'whisper') return `<div class="wh">${ts}${m.out ? `To <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>` : `<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span> whispers`}: ${txt}</div>`;
@@ -548,12 +558,15 @@ export class UI {
     return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}${guildTagHtml(this.g, m.from)}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
   }
   private passes(m: ChatMsg) {
-    if (this.chatFilter === 'all' || m.kind === 'whisper') return true;
+    if (this.g.realmTalk?.mutes(m)) return false;
+    if (this.chatFilter === 'all' || m.kind === 'whisper' || m.plr) return true;
     if (this.chatFilter === 'trade') return m.kind === 'trade';
     return m.kind === 'loot' || m.kind === 'event';
   }
   appendChat(m: ChatMsg) {
-    const w = chatLineWeight(m.kind, m.from === this.g.p.name, m.out);
+    if (this.g.realmTalk?.mutes(m)) return;
+    // (a player's line wakes the box, as one's own does)
+    const w = chatLineWeight(m.plr && m.kind === 'world' ? 'me' : m.kind, m.from === this.g.p.name, m.out);
     if (w === 'important' || this.passes(m)) noteChatLine(this.chatIdle, w);
     if (!this.passes(m)) return;
     const log = $('#chatlog');
@@ -692,7 +705,8 @@ export class UI {
     // rift
     const R = g.s.rift;
     const rb = $('#rift');
-    if (R.active) {
+    // (R2-live: no rifts on a realm's page)
+    if (R.active && !g.sim.mirrored) {
       rb.style.display = 'block';
       const d = Math.hypot(p.x - R.x, p.y - R.y);
       const dir = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][Math.round((Math.atan2(R.y - p.y, R.x - p.x) / (Math.PI * 2)) * 8 + 8) % 8];
@@ -768,8 +782,9 @@ export class UI {
       return;
     }
     el.style.display = 'block';
+    const count = goalCount(g.p.goalsDone);
     const html = next
-      ? `<div class="g-title">🎯 ${next.title}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${g.p.goalsDone.length}/${GOALS.length} done</div>${quest}`
+      ? `<div class="g-title">🎯 ${next.title}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${count.done}/${count.of} done</div>${quest}`
       : quest;
     if (html !== this.goalsHtml) {
       el.innerHTML = html;
@@ -1135,13 +1150,12 @@ export class UI {
     const el = $('#realm');
     const agents = g.s.agents;
     const label: Record<string, string> = { grinder: 'Fighter', hunter: 'Hunter', gatherer: 'Gatherer', crafter: 'Artisan', merchant: 'Merchant', casual: 'Wanderer' };
-    const taskLabel: Record<string, string> = { idle: 'In town', gather: 'Gathering', fight: 'Hunting', craft: 'Crafting', trade: 'Trading', rift: 'At the Rift', return: 'Travelling' };
     let body = '';
     if (this.realmTab === 'online') {
       const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
       body = `${seasonRealmHtml(g)}${worldBossRealmHtml(g)}<table><tr><th>Name</th><th>Combat</th><th>Total</th><th class="nx">Style</th><th>Doing</th><th>Where</th></tr>
         <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td class="nx">—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr>
-        ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span class="alink" data-agent="${a.id}" title="Group: tap to ask to join" style="color:${g.sim.parties.colorOf(a.id)};text-decoration:none">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim nx">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : a.task.ref === 'gathering' ? 'At a gathering' : taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
+        ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${!g.sim.mirrored && g.sim.parties.colorOf(a.id) ? ` <span class="alink" data-agent="${a.id}" title="Group: tap to ask to join" style="color:${g.sim.parties.colorOf(a.id)};text-decoration:none">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim nx">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : a.task.ref === 'gathering' ? 'At a gathering' : TASK_LABEL[a.task.kind] ?? ''}</td><td class="dim">${g.sim.mirrored ? escapeHtml(folkWhere(g, a.id)) : ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {
       const all = [
         ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, deep: a.deepest ?? 0, me: false, online: a.online })),
@@ -1424,7 +1438,8 @@ export class UI {
   private grandHtml(): string {
     const g = this.g;
     const gc = g.s.contracts.grand;
-    if (!gc) return '';
+    // (R2-live: the Moot does not sit on a realm's page)
+    if (!gc || g.sim.mirrored) return '';
     const left = Math.max(0, grandEndsAt(gc) - g.now);
     const lines = gc.lines
       .map((l) => {
@@ -1446,6 +1461,8 @@ export class UI {
   /** The patron gathering announced or under way, with gift buttons. */
   private gatheringHtml(): string {
     const g = this.g;
+    // (R2-live: no gatherings, and none to sponsor, on a realm's page)
+    if (g.sim.mirrored) return '';
     const G = currentGathering(g.s);
     const C = g.s.contracts;
     if (!G) {
@@ -1540,7 +1557,8 @@ export class UI {
       const sec = patronSecret(p.id);
       const fav = patronFavourite(g.s, p.id);
       const worn = g.s.contracts.title === p.id && t >= TITLE_TIER;
-      const perk = TITLE_PERKS[p.id] ? perkText(p.id) : '';
+      // (R2-live: the host's perk is about gatherings, which a realm's page does not have)
+      const perk = TITLE_PERKS[p.id] && !(g.sim.mirrored && TITLE_PERKS[p.id] === 'host') ? perkText(p.id) : '';
       const ptip = perk
         ? this.regTip(() => `<div class="nm" style="color:#ffcf6a">${escapeHtml(p.title)}</div><div>Title perk: ${escapeHtml(perk)}.</div><div class="dim">${t >= TITLE_TIER ? 'Yours: it applies whether or not you wear the title.' : `Earned at ${REP_TIERS[TITLE_TIER].name} with ${escapeHtml(p.name)}.`}</div>`)
         : '';
@@ -1950,7 +1968,8 @@ export class UI {
       : '';
     // Dungeon 5.0: ask adventurers along (friends and guildmates from anywhere, others nearby)
     const going = invitedAllies(g);
-    const cands = inviteCandidates(g);
+    // (R2-live: the adventurers of a realm's page are not asked along)
+    const cands = g.sim.mirrored ? [] : inviteCandidates(g);
     const who = (a: AgentState, state: string) =>
       `<div class="row" style="gap:6px;margin:2px 0" data-ally="${a.id}"><span style="color:#9fd8ff">${escapeHtml(a.name)}</span><span class="dim fs-xs">Lv ${g.sim.combatLevel(a)} · ${escapeHtml(opinionLabel(affinity(a, 'player')))}</span><span class="spacer"></span>${state}</div>`;
     const allyHtml =
@@ -2007,10 +2026,10 @@ export class UI {
       <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
       <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
-      <p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>
+      ${this.g.chunked ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
       Bags full? Store your hoard in the town Vault.
-      The world keeps living while you are away. Your progress is saved automatically in this browser.</p>
+      The world keeps living while you are away. Your progress is saved automatically ${this.g.chunked ? 'by the realm\'s server' : 'in this browser'}.</p>
       <div class="row"><span class="spacer"></span><button class="primary" data-ok>Got it</button></div>`,
       (m, close) => (($('[data-ok]', m) as HTMLElement).onclick = close),
     );

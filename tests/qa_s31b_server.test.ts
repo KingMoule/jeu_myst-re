@@ -12,7 +12,7 @@ const root = mkdtempSync(join(tmpdir(), 'hm-qa31b-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const configFor = (): ServerConfig => {
   const home = join(root, 'home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true };
 };
 const status = async (app: ServerApp) => (await (await fetch(`${app.url}/status`)).json()) as Record<string, any>;
 

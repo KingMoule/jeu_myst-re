@@ -194,7 +194,14 @@ documents also stay in `realms/<id>/v1/`; never delete them. The first start is 
 start once more; if it comes back, put the copy back (`npm run server:move -- import <that folder> --force`: the present folder is moved aside, not deleted) or ask for help with the log. While the server runs, copy the data
 only with `npm run server:backup`, never by hand: a hand copy can hold two moments.
 
+**Turning it on**: the owner puts `"realm": true` in `<home>/hollowmarch-server/config.json` and restarts the server.
+Starting takes about ten seconds, and a page already open waits for it (3 minutes at most). From then on an invite link
+opens the realm; the old game stays at `?realm=off`. `"folk"` (or `HM_FOLK`) sets how many adventurers live in the
+realm: 320 by default, 0 (none) to 400.
+
 ## S2.2: one player plays the server's realm (behind the same flag)
+As built at S2.2. Since vNEXT: 16 players, and the server's page opens the realm without `?realm=server` (`?realm=off`: the
+page's own game).
 - **Without the flag nothing changes**: no `upgrade` handler, `/ws` and `/api/session` stay 404s, the client never
   leaves solo or S1 server mode. With it, `server/realmws.ts` (lazy, like the realm) adds both.
 - **Transport**: `server/wsock.ts`, our own RFC 6455 subset on Node built-ins (no `ws` dependency: no install, nothing

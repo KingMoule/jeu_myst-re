@@ -111,7 +111,7 @@ export interface Warren {
 }
 
 export interface Station {
-  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall' | 'homestead' | ScorchStationId;
+  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall' | 'homestead' | 'house' | ScorchStationId;
   name: string;
   x: number; // tile coords of the interaction point
   y: number;

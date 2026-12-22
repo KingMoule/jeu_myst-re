@@ -120,6 +120,10 @@ overworld. Until S3.12 the server keeps the Stair's mouth closed.
    invites and exchanges never reach you). Player lines have **their own budget** and never use the adventurers' area
    budget; adventurers within 24 tiles of a `say` hear it, and one adventurer reply per player line is exempt from
    the area cap.
+   **First slice, built (L2)**: a line to everyone in the realm and `/w Name text` (`chat { x, w? }`, `RealmHost.talk`, `realm/talk.ts`), cleaned and
+   signed by the server, shown as plain text (`ui/playerline.ts`: no place names, items or clicks), 1 per 2 s with 4 at once, one "Slow down"; in
+   memory only (the last 40 lines), in no log. `/mute` and `/unmute` are the page's own list. The Game never hears a line. Left for S3.9: `say`,
+   `region` and `party`, the scope chip and tabs, block, the name that opens a card, adventurers who hear and answer.
 5. **Adventurers in view** (after R2.9): T0 adventurers within 48 tiles of each player, from `sim.areaEntities`.
 6. **Players against players: no harm, ever** (map2 §1; the owner leans co-op). No open-world fighting, no friendly
    fire, no loot from players. Competition goes through the game's own challenges (ties.ts): a **hunting contest** and a
@@ -2564,3 +2568,185 @@ Still one seat, the flag still off, the solo game unchanged.
 > documents also stay in `realms/<id>/v1/`; never delete them. The first start is right when the log says `realm realm2: ready`. If it says `failed to boot`, nobody can play in the realm but the saved files are left as they were:
 > start once more; if it comes back, put the copy back (`npm run server:move -- import <that folder> --force`: the present folder is moved aside, not deleted) or ask for help with the log. While the server runs, copy the data
 > only with `npm run server:backup`, never by hand: a hand copy can hold two moments.
+
+## Build plan S3.6b: seats (engine, 2026-12-21)
+
+Up to sixteen players at once: each hears their own chat, walks in turn, keeps their seat through a short cut, and answers for their own errors. Flag off by default as before; saved shapes and `SAVE_VERSION` unchanged;
+the solo game unchanged (both simhash). One release, not two: the switch from 1 seat to 16 is one constant, set in the last wave. **If the night ends early, stop after wave 2**: with `MAX_PLAYERS` still 1 the server is correct
+(grace, floods, revoked keys, last words all work for one player).
+
+**§1 What the kernel holds** (committed; nobody edits it but W3.2, one constant)
+- `src/game/game.ts`: `onActorError`, `guarded`, the `catch` of `withActor`; `say(..., own)` and `ChatMsg.own`. `server/seats.ts`: the constants, `newSeat`, `strike`, `isOut`, `heardBy`, `BrokenCharacter`, `OutReason`.
+- `server/realm.ts`: `graceMs`, `idleMs`, `onOut` (declared), `chatTail(pid)`. `server/app.ts`: `deps.realmLimits` (tests: the ping and the silence).
+- Pins: `tests/server-s36b-pins.test.ts` (one player on the host), the solo pin of `tests/s36b-camps.test.ts`; `tests/server-s36-pins.test.ts` as it was. **A pin that moves is a defect: report both values, change neither.**
+
+**§2 The rules**
+- **Errors.** An error raised while the game has player P act in the middle of other work (P's phase of the tick, a blow dealt to P, P's share of a kill) is P's: it ends there, the work around it goes on.
+  While another player's op, intent, view or join has P act, it ends there too and is in the log with P's id, but **strikes nobody**: no client can put another player out. An error of an op, an
+  intent or a frame of P's view is P's too, and the op or intent is answered `bad`. An error of the realm's own phases is the realm's (ten ticks in a row: `failed`, as before).
+  Ten in a row of one kind put P out: parked and saved as they are, last word `broken`, no join for 60 s (`BENCH_MS`). In ticks, several in one tick are one, and a tick without one starts the count again; an op or an
+  intent that works clears its kind; frames that work clear theirs after 10 s of it (`VIEW_CLEAR_MS`); **a snapshot that works clears nothing** (else a view that breaks once a second would reconnect for ever).
+  A view that throws closes its socket with `error`, which the page comes back from; after ten the seat is gone, and the next page hears `broken`. One log line per player per 10 s.
+  A player is only ever put out between ticks (`showOut`), never inside one.
+- **What is not undone**: an op that throws half way keeps what it did before the throw, as in S2. The error ends the work of that player only; it is not a transaction.
+- **Chat.** `event`, `trade` and `world` lines are everyone's, whoever set them off; the rest is the acting player's; a line marked `own` is only ever theirs ("You slew...", the seller's receipt, "You claimed..."). Said by the realm: everyone's,
+  except a whisper to nobody in particular, which nobody hears. A whisper set off by a player is addressed to them, even when it is said later. A seat keeps its last 40 lines; a newcomer reads the last 40 that everyone heard.
+- **Walks.** One piece per player in turn; the budget per tick is the same; whoever was served goes to the end of the queue, and the next tick goes on from there.
+- **Connections.** Closed by the page with code 1000: a goodbye, the seat is free at once. Any other end (tab closed, network cut, no pong) keeps the seat `GRACE_MS` (15 s): the character stays in the world, ticks and is saved, and coming
+  back is the same character object. A phone that vanishes is noticed when the ping times out (45 to 60 s), and the grace starts there: at most 75 s. A newer device takes over at once, whatever the old one does later.
+- **A full realm.** The 17th hears `full`, unless somebody has sent no op or intent for 10 min: the longest idle gives the seat up (`idle`). Pings do not count as being there. Nobody is put out while nobody waits.
+- **Last words** (final: the page does not come back by itself): `broken`, `idle`, `flood`, `revoked`, with `full`, `update`, `elsewhere`... as before. `starting` and `error` are not final.
+- **Floods.** More than 1,000 messages refused within 10 s on one socket: `flood`, the socket is closed and the seat free at once. (Such a client can come back; its buckets are still empty, so it is closed again at the next 1,000.)
+- **Keys.** Once a second of realm time: a revoked player is out, connected or in the grace; a device whose key was replaced (`rekey`) hears `revoked`, and the seat waits for nobody.
+- **A character that cannot be opened** (unreadable, newer, another's id, `addActor` throws): `broken`, no retry, one line of the realm's per character and reason; the storage says a damaged document once
+  (two lines) until it is whole again: three lines, however often they ask. A disk error (it has a `code`) stays `starting`.
+- **Camps** (gameplay). A cleared camp's winners are, as today, those with at least 15 % of all the damage, best first, and the coin and goods are drawn for each in that order. What changes: *every* winner who is a player in the game is paid
+  as the acting player is today (a whole cache of their own at the banner that only they can take, a 60 % chance of gear rolled with their own magic find, `stats.camps` + 1, the camp act, toast and line). A winner who has left the game
+  is "a stranger" in the line and is paid nothing. The trophy goes to the top fighter only; if they have left, there is none. Solo: the same draws in the same order, the same words: the pin.
+  Sixteen players at one camp make at most six caches (15 % each): no more coin than six adventurers would get.
+
+**§3 The swarm.** Every patch was applied in this order on the kernel, typechecked, then taken back. Together they passed the older realm tests, and a throwaway run of real sockets (thrower, flooder, vanished phone, rekey, idle).
+Apply with `git apply <patch>`; it must apply cleanly. **If a rule of a test title does not hold, stop and report both values**: never bend the test, never change the patch.
+
+```
+Swarm ticket S3.6b-W1.1 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6b" §2
+Files (only these): server/realm.ts
+Do: apply docs/design/s36b/W1.1.patch (seats that hear, wait, strike and leave; walks in turn; `drop`, `makeRoom`, `putOut`, `view`). Nothing else.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/server-s36b-pins.test.ts tests/server-s36-pins.test.ts tests/server-s36-host.test.ts tests/server-s36-view.test.ts
+Done when: all pass with no pin changed.
+```
+```
+Swarm ticket S3.6b-W1.2 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2 "Camps" and "Chat"
+Files (only these): src/game/camps.ts, src/game/elites.ts, src/game/mail.ts, src/game/questboard.ts, src/game/sim.ts, tests/s36b-camps.test.ts
+Do: apply docs/design/s36b/W1.2.patch, then write the five `it.todo` of tests/s36b-camps.test.ts under their exact titles. Two players and a keeper: `withKeeper()` of tests/s33b-kit.ts; `clear(g, zone, share)` is in the file: give it the
+  refs of `a` and `b`. A drop's owner is `loot.owner`. "Has left": `g.removeActor(b.id)` after the shares are set and before the last blow (write that case without `clear`, member by member).
+Look at: src/game/camps.ts `clearCamp`, `dropTrophy`; src/game/game.ts `lootOwner`; tests/monsters4.test.ts (a leader made elite)
+Tests: npx tsc --noEmit · HM_TEST_WORKERS=1 npx vitest run tests/s36b-camps.test.ts tests/monsters4.test.ts tests/roadcamps.test.ts tests/domfree.test.ts · npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237 · npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a
+Done when: no todo left, the solo pin and both hashes unchanged.
+```
+```
+Swarm ticket S3.6b-W1.3 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2 "Last words", "Connections"
+Files (only these): src/net/realmclient.ts, src/net/bye.ts (new), src/main.ts, tests/s36b-client.test.ts
+Do: apply docs/design/s36b/W1.3.patch, then write the four `it.todo` of tests/s36b-client.test.ts under their exact titles with the file's `client()`. For "after a snapshot" call `ws.onmessage` with a snap taken from a real encoder, or replace
+  `c.view.apply` by a no-op first; a reconnection is an entry in `later`.
+Tests: npx tsc --noEmit · HM_TEST_WORKERS=1 npx vitest run tests/s36b-client.test.ts
+Done when: no todo left. The words of bye.ts are the plan's: do not reword them.
+```
+```
+Swarm ticket S3.6b-W1.4 · data-clerk
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §3
+Files (only these): tests/qa_q10_server.test.ts, tests/qa_q10b.test.ts, tests/qa_q11a.test.ts, tests/qa_q11b.test.ts, tests/server-realmws.test.ts, tests/server-realmops.test.ts, tests/server-s36-review.test.ts, scripts/realmkill.ts
+Do: apply docs/design/s36b/W1.4.patch: these tests were written for one seat and no grace, and now say so (`maxPlayers: 1, graceMs: 0`); q11a and q11b get `oneActs` (without it they fail since S3.6a: see §5); q10b's flood is 900 messages, under the closing limit.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/qa_q11a.test.ts tests/qa_q11b.test.ts -t "realm server" · HM_TEST_WORKERS=1 npx vitest run tests/server-s36-review.test.ts tests/server-realmops.test.ts tests/qa_q10_server.test.ts
+Done when: all pass.
+```
+```
+Swarm ticket S3.6b-W1.5 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2 "Errors"
+Files (only these): tests/s36b-guard.test.ts
+Do: write the six `it.todo` under their exact titles, on the kernel as it is. `g.guarded = true` before `g.update`, false after, as the host does. A blow: replace `g.hurtPlayer` by one that throws when `g.actor` is the victim, with a monster beside them
+  (tests/s33b-kit.ts, `bossNear`, shows how to stage one). The keeper's phase: `g.useKeeper` is done by `withKeeper()`; make `g.sim.update` throw.
+Tests: npx tsc --noEmit · HM_TEST_WORKERS=1 npx vitest run tests/s36b-guard.test.ts tests/actor.test.ts
+Done when: no todo left.
+```
+**Wave 2** (after wave 1 is judged)
+```
+Swarm ticket S3.6b-W2.1 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2 "Connections", "Floods", "Keys", "Last words"
+Files (only these): server/realmws.ts, server/auth.ts, tests/qa_s36a.test.ts
+Do: apply docs/design/s36b/W2.1.patch (how a socket ends decides between `leave` and `drop`; floods; keys asked again each second; `auth.holds`; the abuse test now expects the flooder closed at the 1,001st). Nothing else.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/server-realmws.test.ts tests/server-realmops.test.ts tests/server-s36-review.test.ts tests/qa_q10b.test.ts tests/server-auth.test.ts tests/server-s36b-ws.test.ts · HM_TEST_WORKERS=1 npx vitest run tests/qa_s36a.test.ts (in the background: about 3 min)
+Done when: all pass.
+```
+```
+Swarm ticket S3.6b-W2.2 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2
+Files (only these): tests/server-s36b-seats.test.ts
+Do: write the 16 `it.todo` under their exact titles with the file's `two()` (its clock: `w.clock.t += 15_000`, then `w.host.tick()`). An error in a tick: `Object.defineProperty(seat.actor.rt, 'path', { get: () => { throw new Error('bad path'); }, configurable: true })`, `seat` from
+  `(host as any).seats.in.get(pid)`; a good tick: put a plain array there again. An op that throws: replace `run` of one entry of `OPS` (src/game/ops.ts) and put it back in `finally`. An unreadable character: write the document with `openStorage` before `open`.
+  Goods: `wealth` of tests/s36-kit.ts; an owner's saved files: as tests/server-s36-host.test.ts reads them.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/server-s36b-seats.test.ts
+Done when: no todo left.
+```
+**Wave 3** (after wave 2 is judged)
+```
+Swarm ticket S3.6b-W3.1 · builder
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2
+Files (only these): tests/server-s36b-ws.test.ts
+Do: write the 15 `it.todo` under their exact titles with the file's helpers (`serve`, `party`, `page`, `phone`, `admin`; delete the `void phone;` line). The realm's clock and the sockets are real time here: wait with `until` and `w.run`, never a bare sleep where something must *have* happened.
+  Revoke and rekey: POST /api/admin/players/<id>/revoke and /rekey with body {}; the new key is after `#k=` in the link. Give each file-damaging or restart case its own server and home; close every page at the end of its test.
+Tests: npx tsc -p tsconfig.server.json · HM_TEST_WORKERS=1 npx vitest run tests/server-s36b-ws.test.ts (in the background), three times in a row
+Done when: no todo left, three runs without a failure.
+```
+```
+Swarm ticket S3.6b-W3.2 · data-clerk
+Worktree: C:\dev\wt-s36b-seats (shared: no commit) · Plan: §2
+Files (only these): server/seats.ts, scripts/realmsoak.ts
+Do: apply docs/design/s36b/W3.2.patch (`MAX_PLAYERS` 16; the soak takes `--grace` and up to 26 players).
+Tests: npx tsc -p tsconfig.server.json · npx tsc --noEmit · npx vite-node scripts/realmsoak.ts --secs 40 --players 17 --seats 16 · HM_TEST_WORKERS=1 npx vitest run tests/server-realm.test.ts tests/server-s36-host.test.ts
+Done when: `soak: ok` and all pass.
+```
+Nobody touches: src/game/save.ts, src/game/state.ts, src/game/game.ts, server/realmdocs.ts, server/wsock.ts, the pins. The specialist reviews the whole diff once, after wave 3.
+
+**§4 The QA gate** (one process at a time; port 0 only)
+1. `npm run typecheck` · 2. (new) `HM_TEST_WORKERS=1 npx vitest run tests/server-s36b-pins.test.ts tests/server-s36b-seats.test.ts tests/server-s36b-ws.test.ts tests/s36b-guard.test.ts tests/s36b-camps.test.ts tests/s36b-client.test.ts`
+3. (older) `HM_TEST_WORKERS=1 npx vitest run tests/server-s36-pins.test.ts tests/server-s36-host.test.ts tests/server-s36-docs.test.ts tests/server-s36-view.test.ts tests/server-s36-review.test.ts tests/s36-game.test.ts tests/server-realm.test.ts
+   tests/server-realmops.test.ts tests/server-realmws.test.ts tests/server-auth.test.ts tests/qa_s36a.test.ts tests/qa_s31b_server.test.ts tests/qa_q10_server.test.ts tests/qa_q10b.test.ts tests/qa_q11a.test.ts tests/qa_q11b.test.ts
+   tests/monsters4.test.ts tests/roadcamps.test.ts tests/bonds.test.ts tests/actor.test.ts tests/domfree.test.ts tests/s33b-keeper.test.ts tests/s34b-keeper.test.ts tests/s35-keeper.test.ts` (in the background)
+4. both simhash commands of W1.2 · 5. `npx vite-node scripts/realmsoak.ts --secs 180 --players 17 --seats 16 --seed 7`, then `--players 5 --seats 2 --grace 0 --seed 8` · 6. `npx vite-node scripts/realmkill.ts` · 7. `npm run build`, `npm run server:build`
+
+| Attack, over real sockets | With | Must hold |
+|---|---|---|
+| A thrower: one player's phase, op or view throws every time | 2, 4, 16 | out within 12 ticks (tick), 10 ops, 10 frames; the others: a frame every second tick, no bye; `state` running; the thrower's `wealth` unchanged; at most 2 log lines in 10 s |
+| A thrower whose error is raised by *another's* deed (a kill they share in) | 2 | the killer is paid and keeps playing; the strike is the thrower's |
+| A flooder: 10,000 intents, then again after coming back | 4 | closed at 1,001 refused, each time; the others' ops answered in under 1 s; no tick over budget because of it (`status().paths`, `tickStatus()`) |
+| A long walk each, all at once | 16 | nobody waits more than 16 pieces for their first step; path work per tick within `PATH_BUDGET_MS` plus one piece |
+| A vanished phone (no pong, no close), server defaults | 2 | in the world 45 to 75 s, then saved and free; never two of them; back from a second phone at any moment of it: at once, the same character |
+| Cut in the middle of a trade, back within 15 s and after 15 s | 2, 4 | `wealth` of the folder after a close equals before; one order, not two |
+| The 17th, with nobody idle, then with one idle 10 min (`idleMs` short) | 17 | `full`; then the idle one out, saved whole; never 17 players in `status()` |
+| Two 17ths at the same moment for one idle seat | 18 | one is in, one hears `full` |
+| Two devices of one player swapping 20 times in 10 s | 2 | one seat, never a grace, never a `leave` between |
+| Revoke in play, revoke in the grace, rekey in play | 4 | out within 1 s; the character whole; the others untouched |
+| Restart with everyone in | 16 | all `closing`; after it every `wealth`, number and name the same |
+| Chat: 16 players each sell, get gear, whisper | 16 | nobody reads another's system, loot, whisper or receipt line, live or in the first snapshot |
+
+**§5 Risks, limits, open questions**
+- **The riskiest rule** is "an error ends with its player": it swallows an exception in the middle of the simulation. If the blame is wrong, a realm bug hides behind a player, or a player is put out for it. Held by: the keeper's errors
+  never swallowed (guard test), the log line that names the player, and the pins (nothing is caught when nothing throws). In the solo game `onActorError` is null and no error is ever caught.
+- **On the release tree as it is** (a88c51b), `tests/qa_q11a.test.ts` and `tests/qa_q11b.test.ts` each fail one test in their "through a realm server" block: written for the S2 host, they read `host.game.p` and lack `oneActs`. W1.4 has the fix (a test fault, not the host's).
+- `closing` is final for the page: after a server restart or update nobody comes back by themselves. Recommendation: not here; a line for S3.8 (retry with a longer wait).
+- A player in the grace can be hit and die, as one standing still. Recommendation: keep it (15 s; the alternative is an escape by pulling the plug).
+- A whisper that needs an answer from a player who has left is dropped. The party's and guild's lines said by the realm still go to everyone (S3.10).
+- `raids.ts` still pays only the acting player and names the others "a stranger": the same rule as the camps', its own small ticket.
+- The bench is in memory: a restart lets a broken character try again at once. Wanted: a new build may have fixed it.
+
+**§6 Roadmap lines for the scribe** (nothing else)
+- `[x] S3.6b (engine): ...` with its two "also" lines, once released. · `[ ] S3.6b also (gameplay): a raid driven off pays each player who defended (raids.ts, the rule of the camps in "Build plan S3.6b" §2).`
+- `[ ] S3.8 also: pages come back by themselves after a server restart ("closing" is final today).` · `[ ] S3.10 also: party and guild lines said by the realm reach only their members.`
+
+**DEVLOG note**: S3.6b: sixteen seats. Each player hears their own chat, long walks are planned in turn, a cut connection keeps the seat 15 s, an idle player gives theirs up only to somebody waiting.
+An error now ends with the player it belongs to: ten in a row put them out, saved, and the realm plays on. Floods, revoked keys and characters that cannot be opened get a clear last word.
+A cleared camp pays every player who did their share. The flag is still off; the solo game unchanged.
+
+**The review of S3.6b** (after the three waves)
+- **Two titles that did not hold.** The view: the title was wrong (the tenth socket hears `error`, the next page `broken`; a real page goes from one to the other by itself). It hid a real fault: a view that breaks only in its once-a-second
+  part never made ten in a row, since the frames between cleared the count, and the page would have come back for ever. The damaged document: the server was wrong; `storage.ts` now says it once.
+- **Fixed, found by reading**: (1) A's op that throws while acting as B struck B: a hostile client that finds such an op could put B out. (2) A second socket of a player that never says hello counted as "another device": the first one's
+  goodbye, cut or flood left a seat with nobody in it (from S3.6a). (3) `sponsorUnsold` used a value that a swallowed error leaves `undefined`: it would have been the realm's error at every tick. It was the only such use of `withActor`'s value
+  (`favors.ts` treats it as no).
+- **Interpretations, all kept**: "as if they were there" is a whole cache, not the same dice; the next join is a re-`addActor`; "one piece a tick" with a clock that goes one step a look; "character whole" but for the time played; sockets
+  that never say hello fill the 48. The whisper test proves the addressing only: the realm runs no sim yet (R2).
+- **Left as it is**: when the realm's own data make *every* player's phase throw, each is put out and may come back after 60 s, and the realm keeps running (with one player it cannot be told from theirs). The sign is several
+  "is put out" lines at one second. `[ ] S3.6c also: count the players put out in /status.`
+- **Mutations**: 62 single-rule ones on realm.ts, realmws.ts, seats.ts, auth.ts, storage.ts, camps.ts, realmclient.ts, `withActor`, `say` and the `own` lines. Seven gaps closed with tests: coming back counts as being there; the flood's ten seconds;
+  a flood while the character loads; a first snapshot that throws; the log speaks again of a document damaged anew; "You slew" and the receipt read by their player only. Three are equivalent: the `touches` of an op that throws
+  (realmws.ts touches the view after every op); `s.last` in `onMessage` (wsock.ts reads nothing after its close); `elsewhere` in `end` (a newer device has already marked the older `gone`).
+
+**After the QA of S3.6b** (three minors, fixed)
+- **Room is made only for someone who can come in**: `RealmHost.join` makes it (not the socket), after `canEnter` has found a good name or a character that opens. Nobody idle long enough: `full` at once, nothing read.
+- **Floating words are private by default**: `Game.float` marks them as the acting player's (`Floater.of`) and the encoder sends them to nobody else. `floatSeen` is for what happens to a body in sight (damage, healing, evaded, what a monster is
+  about to do), never for a gain. New code that names coin, goods, gear or xp uses `float`. Toasts and sounds already went to the acting player alone; effects (`addFx`) carry a kind and a size, never a gain.
+- **A message nested deeper than 16 (`MAX_DEPTH`) is `bad`** before it is parsed, without a line in the log; a `pong` gives back a number or 0, never the client's own text.

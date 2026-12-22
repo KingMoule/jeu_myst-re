@@ -14,6 +14,8 @@ import { BUY_BARGAIN, ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
+import type { Act, FolkLink } from './realm/folkkit';
+import { CLOSED_TALK } from '../data/realmclosed';
 import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
@@ -77,13 +79,13 @@ const SKIN = ['#f1c6a5', '#e0ac85', '#c68863', '#8d5a3b', '#5c3a24', '#f5d5b8'];
 const FOODS = ['food_minnow', 'food_trout', 'food_pike', 'food_glow'];
 /** Every gathering skill (data-driven: new gathering skills join automatically). */
 // cultivation is tended on the Tilled Field (doFarm) and trapping is done at warrens (doTrap), not from nodes
-const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering' && s.id !== 'cultivation' && s.id !== 'trapping').map((s) => s.id);
+export const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering' && s.id !== 'cultivation' && s.id !== 'trapping').map((s) => s.id);
 /**
  * Stonewright: a few gatherers and crafters keep a small mason's interest (a fixed hash of their id, no rng drawn, so
  * old saves get theirs too), and anyone who has grown into the craft keeps it. They now and then cut stone at the crags
  * instead of their usual nodes; craftOnce dresses it into blocks and hones, and the bag sale puts the rest on the book.
  */
-const MASON_SKILLS: SkillId[] = [...GATHER_SKILLS, 'stonewright'];
+export const MASON_SKILLS: SkillId[] = [...GATHER_SKILLS, 'stonewright'];
 export function isMason(a: AgentState): boolean {
   if (levelForXp(a.xp.stonewright ?? 0) >= 10) return true;
   if (a.personality !== 'gatherer' && a.personality !== 'crafter') return false;
@@ -662,6 +664,16 @@ export class Sim {
   readonly wheel = new SessionWheel();
   /** Scale path: the online adventurers on the S1 interest cells (agentgrid.ts). */
   readonly grid = new AgentGrid();
+  /** R2-live: the bodies of a chunked realm's adventurers (realm/folk.ts `startFolk`); null in the solo game and on a page. */
+  folk: FolkLink | null = null;
+  /** R2-live: a page of the realm: the adventurers are the server's (`mirrorAgents`), told in short. Never on the server. */
+  mirrored = false;
+  /** R2-live: an error of an adventurer's or of a part of `realmUpdate`, once per place and message (the host logs it). */
+  onFolkError: ((where: string, e: unknown) => void) | null = null;
+  /** R2-live: when each part of `realmUpdate` that threw may run again (game time). */
+  private partRest = new Map<string, number>();
+  /** R2-live: the errors already told to `onFolkError` (place and message). */
+  private folkSeen = new Set<string>();
   /** Scale path, T2 (R2.1: everyone online is T2 until R2.3's tiers): round-robin coarse steps, by realm order. */
   private farDue = 0;
   private farLast = -1;
@@ -706,6 +718,7 @@ export class Sim {
       range: (a, b) => this.r.range(a, b),
       chance: (p) => this.r.chance(p),
       side: chatR,
+      closed: g.chunked ? (text) => this.closedLine(text) : undefined,
       queue: (from, text, delay, partyColor) => {
         if (partyColor === undefined) this.queueLine(from, text, delay);
         else if (!this.quiet && text) this.replyQueue.push({ at: g.now + delay, from, text, kind: 'party', color: partyColor });
@@ -864,6 +877,12 @@ export class Sim {
    * the realm rather than queueing at the gate. Fresh level-1 hands stay on the Greenwood paths near the walls.
    */
   placeArrival(a: AgentState) {
+    // R2-live: on a chunked realm they arrive at home (the zone number is the solo map's: none here)
+    if (this.folk) {
+      [a.x, a.y] = this.folk.home(a);
+      this.grid.move(a);
+      return 0;
+    }
     const cl = this.combatLevel(a);
     const z = this.r.pick(this.zonesFor(cl));
     const t = cl < 5 ? this.g.world.randomTileInZone(this.r, z, { x: TOWN_X, y: TOWN_Y, rad: 26 }) : this.g.world.randomTileInZone(this.r, z);
@@ -989,6 +1008,10 @@ export class Sim {
 
   /** Put an agent somewhere random in town, on a walkable tile (not inside a building or wall). */
   private placeInTown(a: AgentState, rad: number) {
+    if (this.folk) {
+      [a.x, a.y] = this.folk.home(a);
+      return this.grid.move(a);
+    }
     for (let i = 0; i < 30; i++) {
       const x = TOWN_X + this.r.range(-rad, rad);
       const y = TOWN_Y + this.r.range(-rad, rad);
@@ -1079,9 +1102,22 @@ export class Sim {
   // ---------------------------------------------------------------- chat
   private chat(a: AgentState, kind: keyof typeof CHAT, vars: Record<string, string | number> = {}, force = false, channel: 'world' | 'trade' = 'world', prio = force ? Prio.Rare : channel === 'trade' ? Prio.Need : Prio.Ambient) {
     if (this.quiet || !this.director.allow(a, prio, force, channel)) return;
+    let text = this.chatLine(kind, a, vars);
+    // R2-live: drawn again, at most 4 times, else not said
+    for (let i = 0; i < 4 && this.closedLine(text); i++) text = this.chatLine(kind, a, vars);
+    if (this.closedLine(text)) return;
+    this.g.say(a.name, text, channel);
+  }
+
+  /** R2-live: does this line speak of what is closed on a chunked realm? Such a line is not said there. */
+  private closedLine(text: string): boolean {
+    return this.g.chunked && CLOSED_TALK.test(text);
+  }
+
+  private chatLine(kind: keyof typeof CHAT, a: AgentState, vars: Record<string, string | number>): string {
     let text = pickChatLine(kind, a.personality, (l) => this.r.pick(l), this.recentChat);
     for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(String(v));
-    this.g.say(a.name, text, channel);
+    return text;
   }
 
   /**
@@ -1090,6 +1126,8 @@ export class Sim {
    */
   queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' | 'event' = 'world', to?: Ref) {
     if (this.quiet || !text) return;
+    // (S3.6b: a whisper set off by a player is theirs)
+    if (kind === 'whisper' && to === undefined && isPlayerRef(this.g.actor.ref)) to = this.g.actor.ref;
     this.replyQueue.push({ at: this.g.now + delay, from, text, kind, to });
   }
 
@@ -1114,7 +1152,7 @@ export class Sim {
     }
     const now = g.now;
     this.bonds.onWhisper(a, text);
-    this.replyQueue.push({ at: now + this.r.range(2, 6), from: a.name, text: whisperReply(g, a, text, this.r), kind: 'whisper' });
+    this.replyQueue.push({ at: now + this.r.range(2, 6), from: a.name, text: whisperReply(g, a, text, this.r), kind: 'whisper', to: g.actor.ref });
     // sometimes the whisper becomes public gossip (driven by this real event)
     if (this.r.chance(0.2)) this.replyQueue.push({ at: now + this.r.range(15, 40), from: a.name, text: whisperGossip(g, a, this.r), kind: 'world' });
   }
@@ -1590,20 +1628,219 @@ export class Sim {
     this.closeRift(true);
   }
 
-  // ---------------------------------------------------------------- main loop
-  update(dt: number) {
+  // ---------------------------------------------------------------- R2-live: a chunked realm (docs/design/r2-live.md §3)
+  /** The realm's first adventurers, and six quiet hours of their trade behind them (startFolk). */
+  people() {
+    this.seedPopulation();
+    this.catchUp(6 * 3600);
+  }
+
+  /**
+   * `update` for a chunked realm: only what works on its map; the rest is closed there. Each part is guarded on its own
+   * (`part`), so no error of one reaches the tick.
+   */
+  private realmUpdate(dt: number) {
+    this.part('replies', this.sayQueued, dt);
+    this.part('sessions', this.realmSessions, dt);
+    this.part('arrivals', this.arrive, dt);
+    this.part('guilds', this.realmGuilds, dt);
+    this.part('market', this.realmMarket, dt);
+    this.part('idle', this.idleChatter, dt);
+    this.part('steps', this.farTick, dt);
+    this.part('history', this.realmHistory, dt);
+  }
+
+  /** Run one part of `realmUpdate` (a method: no closure per tick). One that throws rests for a minute. */
+  private part(name: string, fn: (this: Sim, dt: number) => void, dt: number) {
+    if (this.g.now < (this.partRest.get(name) ?? 0)) return;
+    const quiet = this.quiet;
+    try {
+      fn.call(this, dt);
+    } catch (e) {
+      this.partRest.set(name, this.g.now + 60);
+      this.folkError(name, e);
+    } finally {
+      this.quiet = quiet;
+    }
+  }
+
+  /** Tell the host of an error, once per place and message. */
+  private folkError(where: string, e: unknown) {
+    const key = where + (e instanceof Error ? e.message : String(e));
+    if (this.folkSeen.has(key)) return;
+    if (this.folkSeen.size >= 200) this.folkSeen.clear();
+    this.folkSeen.add(key);
+    this.onFolkError?.(where, e);
+  }
+
+  /** An adventurer's own error costs that adventurer an hour offline, nobody else anything. */
+  private benchAdventurer(a: AgentState, e: unknown) {
+    if (this.index.get(a.id) === a) {
+      this.setOnline(a, false);
+      this.schedule(a, this.g.now + 3600);
+    }
+    this.folkError('adventurer', e);
+  }
+
+  private realmSessions() {
+    const now = this.g.now;
+    const target = this.onlineTarget();
+    const onlineNow = this.onlineCount();
+    const due = this.wheel.due(now);
+    if (due.length > 1) due.sort((x, y) => this.orderOf(x) - this.orderOf(y));
+    for (const a of due) {
+      try {
+        this.session(a, now, target, onlineNow);
+      } catch (e) {
+        this.benchAdventurer(a, e);
+      }
+    }
+  }
+
+  private realmGuilds(dt: number) {
+    this.guilds.update(dt);
+  }
+
+  /** The market's beat (every 5 s, as `update`'s): the book, its talk, contracts and needs. */
+  private realmMarket(dt: number) {
+    this.marketTick -= dt;
+    if (this.marketTick > 0) return;
+    this.marketTick = 5;
+    this.expireBook();
+    this.marketChatter();
+    this.bondChatter();
+    this.ties.update();
+    this.merchants.tick();
+    this.boardTick();
+  }
+
+  private realmHistory() {
+    this.g.history.tick();
+  }
+
+  /** Queued replies whose moment has come. */
+  private sayQueued() {
     const g = this.g;
     const now = g.now;
-    // queued replies
     for (let i = this.replyQueue.length - 1; i >= 0; i--) {
       const q = this.replyQueue[i];
       if (now >= q.at) {
         const pa = actorOf(g, q.to);
-        if (pa) g.withActor(pa, () => g.say(q.from, q.text, q.kind ?? 'world', q.color));
-        else if (!q.to) g.say(q.from, q.text, q.kind ?? 'world', q.color);
+        // (R2-live: a closed line is dropped here; a player's own words never pass through this queue)
+        if (!this.closedLine(q.text)) {
+          if (pa) g.withActor(pa, () => g.say(q.from, q.text, q.kind ?? 'world', q.color));
+          else if (!q.to) g.say(q.from, q.text, q.kind ?? 'world', q.color);
+        }
         this.replyQueue.splice(i, 1);
       }
     }
+  }
+
+  /** New blood: one arrival when the realm's timer is due and there is room. */
+  private arrive() {
+    const g = this.g;
+    const now = g.now;
+    if (now > g.s.nextAgentAt) {
+      g.s.nextAgentAt = now + this.r.range(600, 1500);
+      if (this.roomForArrival()) {
+        const a = this.newcomer();
+        this.setOnline(a, true);
+        this.schedule(a, now + a.sessionLen);
+        const z = this.placeArrival(a);
+        if (lv(a, 'cultivation') >= HOMESTEAD_LEVEL) g.say('', `${a.name}, a grower from the outlying farms, has settled in the realm.`, 'event', '#c8e07a');
+        else if (this.combatLevel(a) >= 9) g.say('', `${a.name} has entered the realm for the first time, a seasoned wanderer sighted in ${this.folk ? g.world.placeName!(a.x, a.y) : ZONES[z].name}.`, 'event', '#9fd0ff');
+        else g.say('', `${a.name} has entered the realm for the first time.`, 'event', '#9fd0ff');
+        if (this.r.chance(0.6)) {
+          this.chat(a, 'newPlayer', {}, true);
+          const vet = this.r.pick(this.online().filter((x) => x !== a));
+          if (vet) {
+            const at = now + this.r.range(3, 9);
+            let text = this.welcomeLine(a);
+            for (let i = 0; i < 4 && this.closedLine(text); i++) text = this.welcomeLine(a);
+            if (!this.closedLine(text)) this.replyQueue.push({ at, from: vet.name, text });
+          }
+        }
+      }
+    }
+  }
+
+  private welcomeLine(a: AgentState): string {
+    return this.r.pick(CHAT.welcomeNew).split('{p}').join(a.name);
+  }
+
+  /** Orders past their time leave the book; their owners' beliefs take the hint. */
+  private expireBook() {
+    const g = this.g;
+    const expired = expireOrders(g.s.market, g.settlement, g.now);
+    for (const o of expired) {
+      const a = this.byId(o.owner);
+      if (!a) continue;
+      a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.9 : 1.1) ** placements(o));
+    }
+  }
+
+  /** The adventurers' part in the boards: contracts and needs. */
+  private boardTick() {
+    const g = this.g;
+    const posted = g.s.contracts.nextId;
+    if (tickContracts(g.s, g.roster).length || posted !== g.s.contracts.nextId) g.emit('contracts');
+    agentsTakeContracts(g, this.r, 0.006, true);
+    needsTick(g, 5, true); // adventurers' needs: post, raise, fill (needs.ts)
+  }
+
+  private idleChatter(dt: number) {
+    if (this.r.chance(dt / 40)) {
+      const on = this.online();
+      if (on.length) this.chat(this.r.pick(on), 'idle');
+    }
+  }
+
+  /**
+   * A page of the realm: the adventurers are the server's. `list` is who is in it (net/folkview.ts); the indexes
+   * follow. A page runs no sessions, so the wheel stays empty.
+   */
+  mirrorAgents(list: AgentState[]) {
+    this.mirrored = true;
+    this.g.s.agents = list;
+    this.index.clear();
+    this.names.clear();
+    this.grid.clear();
+    this.onl = [];
+    this.onlOps.length = 0;
+    for (const a of list) {
+      this.index.set(a.id, a);
+      this.names.set(a.name, (this.names.get(a.name) ?? 0) + 1);
+      this.order.set(a, this.nextOrder++);
+      if (this.scaled && a.online) {
+        this.grid.put(a);
+        this.onl.push(a);
+      }
+    }
+    for (const id of this.rt.keys()) if (!this.index.has(id)) this.rt.delete(id);
+  }
+
+  // ---------------------------------------------------------------- R2-live: the bodies' doors (realm/folk.ts)
+  runtimeOf(a: AgentState): Runtime {
+    return this.runtime(a);
+  }
+  liveFight(a: AgentState, rt: Runtime, m: Monster, dt: number) {
+    this.attack(a, rt, m, dt);
+  }
+  /** Only with a charged `rt.node` (else `doGather` would look over the whole map for one). */
+  liveGather(a: AgentState, rt: Runtime, dt: number) {
+    this.doGather(a, rt, dt);
+  }
+  liveEat(a: AgentState): boolean {
+    return this.agentEat(a);
+  }
+
+  // ---------------------------------------------------------------- main loop
+  update(dt: number) {
+    if (this.folk) return this.realmUpdate(dt);
+    const g = this.g;
+    const now = g.now;
+    // queued replies
+    this.sayQueued();
     // sessions: log in / log out
     const target = this.onlineTarget();
     const onlineNow = this.onlineCount();
@@ -1618,23 +1855,7 @@ export class Sim {
         this.session(a, now, target, onlineNow);
       }
     // new blood
-    if (now > g.s.nextAgentAt) {
-      g.s.nextAgentAt = now + this.r.range(600, 1500);
-      if (this.roomForArrival()) {
-        const a = this.newcomer();
-        this.setOnline(a, true);
-        this.schedule(a, now + a.sessionLen);
-        const z = this.placeArrival(a);
-        if (lv(a, 'cultivation') >= HOMESTEAD_LEVEL) g.say('', `${a.name}, a grower from the outlying farms, has settled in the realm.`, 'event', '#c8e07a');
-        else if (this.combatLevel(a) >= 9) g.say('', `${a.name} has entered the realm for the first time, a seasoned wanderer sighted in ${ZONES[z].name}.`, 'event', '#9fd0ff');
-        else g.say('', `${a.name} has entered the realm for the first time.`, 'event', '#9fd0ff');
-        if (this.r.chance(0.6)) {
-          this.chat(a, 'newPlayer', {}, true);
-          const vet = this.r.pick(this.online().filter((x) => x !== a));
-          if (vet) this.replyQueue.push({ at: now + this.r.range(3, 9), from: vet.name, text: this.r.pick(CHAT.welcomeNew).split('{p}').join(a.name) });
-        }
-      }
-    }
+    this.arrive();
     this.updateRift();
     this.parties.update(dt);
     this.guilds.update(dt);
@@ -1649,12 +1870,7 @@ export class Sim {
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
       this.marketTick = 5;
-      const expired = expireOrders(g.s.market, g.settlement, now);
-      for (const o of expired) {
-        const a = this.byId(o.owner);
-        if (!a) continue;
-        a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.9 : 1.1) ** placements(o));
-      }
+      this.expireBook();
       // (the scale path's T2 adventurers do their upkeep in their coarse step)
       if (!this.scaled)
         for (const a of this.agents) {
@@ -1668,18 +1884,12 @@ export class Sim {
       this.bondChatter();
       this.ties.update();
       this.merchants.tick();
-      const posted = g.s.contracts.nextId;
-      if (tickContracts(g.s, g.roster).length || posted !== g.s.contracts.nextId) g.emit('contracts');
-      agentsTakeContracts(g, this.r, 0.006, true);
-      needsTick(g, 5, true); // adventurers' needs: post, raise, fill (needs.ts)
+      this.boardTick();
       tickGatherings(g, 5, false);
       if (tickGranary(g, this.r)) g.emit('field');
     }
     // idle chatter
-    if (this.r.chance(dt / 40)) {
-      const on = this.online();
-      if (on.length) this.chat(this.r.pick(on), 'idle');
-    }
+    this.idleChatter(dt);
     // agents
     // (scale path: T2 adventurers stand still between the sim's own placements, which keep the grid; R2.3's live ones
     // re-bin after their update)
@@ -1740,19 +1950,34 @@ export class Sim {
       else hi = mid;
     }
     const quiet = this.quiet;
-    this.quiet = true;
-    for (let i = lo; k > 0; i++, k--) {
-      const a = on[i % on.length];
-      this.farLast = this.orderOf(a);
-      if (a.online) this.coarseStep(a, step);
+    try {
+      for (let i = lo; k > 0; i++, k--) {
+        const a = on[i % on.length];
+        this.farLast = this.orderOf(a);
+        if (!a.online) continue;
+        try {
+          // R2-live: what a player near them can see happen is said; the rest is not
+          this.quiet = !this.folk?.live(a);
+          this.coarseStep(a, step);
+        } catch (e) {
+          if (!this.folk) throw e;
+          this.benchAdventurer(a, e);
+        }
+      }
+    } finally {
+      this.quiet = quiet;
     }
-    this.quiet = quiet;
   }
 
   /** One coarse step of an online adventurer (the offline catch-up's, and T2's on the scale path). */
   private coarseStep(a: AgentState, step: number) {
-    this.abstractAct(a, step);
-    delveCoarse(this.g, a, this.r, step);
+    // R2-live: the step books the act the body is out doing; one at work near a player is paid by real blows and nodes
+    // instead, and the time so paid since the last step comes off this one
+    const f = this.folk;
+    const rest = f ? step - f.paid(a) : step;
+    if (rest > 0 && !f?.working(a)) this.abstractAct(a, rest, f?.act(a));
+    // (the Hollow Stair is closed on a chunked realm)
+    if (!this.g.chunked) delveCoarse(this.g, a, this.r, step);
     this.upkeep(a, step);
     this.agentMendKit(a, KIT_COARSE_BELOW);
     this.repairGear(a, 0.6);
@@ -2472,7 +2697,8 @@ export class Sim {
     // perf 3c: the targets are shared by everyone at the post in the same instant, see priceView)
     driftBeliefs(a.beliefs, priceView(m, now, 3600, MAT_IDS, MAT_SEASONAL));
     // a granary order they can fill from the bag beats selling those crops on the post
-    const order = agentFillGranary(g, a);
+    // (R2-live: the Granary is closed on a chunked realm)
+    const order = g.chunked ? null : agentFillGranary(g, a);
     if (order?.title) {
       // the season's call is news: the realm hears who answered it
       this.recordDeed(a, `Answered the Granary's call "${order.title}": ${order.qty} ${MAT[order.mat].name}.`);
@@ -2597,7 +2823,7 @@ export class Sim {
       if (el >= 16 && a.gold > 600) want('mote_radiant', el >= 30 && a.gold > 2500 ? 2 : 1);
     }
     // growers hold back the crop an open granary order wants; merchants buy the goods to deliver
-    const gw = agentGranaryWant(g, a, lv(a, 'cultivation'));
+    const gw = (g.chunked ? null : agentGranaryWant(g, a, lv(a, 'cultivation')));
     if (gw) {
       needs[gw.mat] = Math.max(needs[gw.mat] ?? 0, gw.qty);
       maxPay[gw.mat] = Math.max(maxPay[gw.mat] ?? 0, gw.pay);
@@ -3052,34 +3278,42 @@ export class Sim {
         g.s.nextAgentAt = now + this.r.range(600, 1500);
         if (this.roomForArrival()) this.newcomer();
       }
-      if (now >= g.s.rift.opensAt) this.coarseRift();
-      worldBossCoarse(g);
-      bountyCoarse(g);
-      caravanCoarse(g);
-      raidCoarse(g);
-      campCoarse(g, step);
-      seasonCoarse(g);
-      festivalCoarse(g);
+      // R2-live: what a chunked realm keeps closed never runs there, the boot's catch-up included
+      if (!g.chunked) {
+        if (now >= g.s.rift.opensAt) this.coarseRift();
+        worldBossCoarse(g);
+        bountyCoarse(g);
+        caravanCoarse(g);
+        raidCoarse(g);
+        campCoarse(g, step);
+        seasonCoarse(g);
+        festivalCoarse(g);
+      }
       this.guilds.coarse(step);
-      travelCoarse(g, step);
-      placesCoarse(g, step);
-      outpostCoarse(g, step);
-      haulCoarse(g, step);
-      homesteadCoarse(g, step);
-      roadCampCoarse(g, step);
-      croftWalkCoarse(g);
+      if (!g.chunked) {
+        travelCoarse(g, step);
+        placesCoarse(g, step);
+        outpostCoarse(g, step);
+        haulCoarse(g, step);
+        homesteadCoarse(g, step);
+        roadCampCoarse(g, step);
+        croftWalkCoarse(g);
+      }
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s, g.roster);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
       needsTick(g, step, false);
-      tickGatherings(g, step, true);
-      tickGranary(g, this.r, false);
+      if (!g.chunked) {
+        tickGatherings(g, step, true);
+        tickGranary(g, this.r, false);
+      }
       g.history?.tick(true);
       yield Math.min(1, (t + step) / seconds);
     }
     for (const a of this.agents) {
-      this.placeInTown(a, 6);
+      // (R2-live: the solo town is not on a chunked map; its adventurers are already where `startFolk` put them)
+      if (!g.chunked) this.placeInTown(a, 6);
       a.hp = this.stats(a).maxHp;
       a.task = { kind: 'idle', until: 0 };
       // a catch-up in the middle of a session (a tab back from the background) must not leave a live walk behind:
@@ -3140,12 +3374,14 @@ export class Sim {
     }
   }
 
-  private abstractAct(a: AgentState, dt: number) {
+  private abstractAct(a: AgentState, dt: number, force?: Act) {
     const p = a.personality;
     const roll = this.r.next();
+    // ('trade' and 'idle' force nothing: the step rolls its own act, folkkit.ts)
+    const act = force === 'trade' || force === 'idle' ? undefined : force;
     const fightW = p === 'grinder' ? 0.75 : p === 'hunter' ? 0.6 : p === 'casual' ? 0.35 : p === 'merchant' ? 0.2 : 0.1;
     const craftW = p === 'crafter' ? 0.55 : p === 'merchant' ? 0.25 : p === 'hunter' ? 0.15 : 0.08;
-    if (roll < fightW) {
+    if (act ? act === 'fight' : roll < fightW) {
       const cl = lv(a, 'combat');
       const st = this.stats(a);
       const zoneMonsters = zoneMonstersFor(cl);
@@ -3191,7 +3427,7 @@ export class Sim {
         this.g.ledger('out', 'death', lost);
         if (wearAll(a.gear, DEATH_WEAR).length) this.restat(a);
       }
-    } else if (roll < fightW + craftW) {
+    } else if (act ? act === 'craft' : roll < fightW + craftW) {
       this.agentEnchantTick(a);
       let n = Math.floor(dt / 3);
       let again = false;

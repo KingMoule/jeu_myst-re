@@ -673,7 +673,9 @@ export class RealmMap {
       const h = p.hub;
       const here = this.plan.safeAt(g.p.x, g.p.y) && this.plan.nearestHub(g.p.x, g.p.y, true)?.id === h.id;
       const road = this.roadTo(h);
-      const c = hubCard(this.plan, h, lvl, road, here);
+      // (R2-live: no caravans on a realm's page, so no rides and nobody asking for an escort)
+      const sighted = g.sim.mirrored;
+      const c = hubCard(this.plan, h, lvl, road, here, sighted);
       const target = this.w.guide.pin?.hub === h.id;
       const dz = DANGER[c.danger];
       html = `<div class="rm-card-head"><div><div class="rm-card-name">${esc(c.name)}</div><div class="rm-card-sub">${esc(c.kind)}${c.start ? ' · start' : ''}</div></div>
@@ -686,9 +688,9 @@ export class RealmMap {
         ${c.needs.length ? `<div class="rm-sect">Residents ask</div><ul class="rm-needs">${c.needs.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
         <div class="rm-actions">
           <button class="primary" data-dest ${!c.woven || c.here ? 'disabled' : ''}>${target ? 'Clear destination' : 'Set as destination'}</button>
-          <button data-ride disabled title="Caravan rides are not running in this realm yet">Ride here</button>
+          ${sighted ? '' : '<button data-ride disabled title="Caravan rides are not running in this realm yet">Ride here</button>'}
         </div>
-        <div class="rm-foot" aria-live="polite">${esc(this.notice?.hub === h.id ? this.notice.text : target ? 'Your destination: follow the gold arrow.' : c.woven && !c.here ? 'Rides are not running yet: walk the roads.' : '')}</div>`;
+        <div class="rm-foot" aria-live="polite">${esc(this.notice?.hub === h.id ? this.notice.text : target ? 'Your destination: follow the gold arrow.' : c.woven && !c.here && !sighted ? 'Rides are not running yet: walk the roads.' : '')}</div>`;
     } else if (p.kind === 'crossing') {
       const t = crossingText(p.id, p.open, lvl);
       const dz = t.danger === null ? null : DANGER[t.danger];

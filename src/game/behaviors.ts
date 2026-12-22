@@ -429,7 +429,7 @@ export function behaviorTakenMul(g: Game, m: Monster, src: Ref): number {
   if (shellShut(g.now, m)) {
     if (g.now >= (m.guardFxAt ?? 0)) {
       m.guardFxAt = g.now + 0.7;
-      g.float(m.x, m.y - 1.1 * m.size, 'glances off the shell', '#d8e0b0', false, true);
+      g.floatSeen(m.x, m.y - 1.1 * m.size, 'glances off the shell', '#d8e0b0', false, true);
     }
     return SHELL_MUL;
   }
@@ -438,7 +438,7 @@ export function behaviorTakenMul(g: Game, m: Monster, src: Ref): number {
     // lost in its own smoke (Monsters 7): the blow finds it only half the time
     if (g.now >= (m.guardFxAt ?? 0)) {
       m.guardFxAt = g.now + 1.2;
-      g.float(m.x, m.y - 1.1 * m.size, 'lost in the smoke', '#c8c0b8', false, true);
+      g.floatSeen(m.x, m.y - 1.1 * m.size, 'lost in the smoke', '#c8c0b8', false, true);
     }
     return SMOKE_SHROUD;
   }
@@ -487,7 +487,7 @@ function mendTick(g: Game, m: Monster): boolean {
         o.hp += heal;
         m.mends = (m.mends ?? 0) + 1;
         g.addFx('heal', o.x, o.y);
-        g.float(o.x, o.y - 0.9 * o.size, '+' + Math.round(heal), '#8fe08a', false, true);
+        g.floatSeen(o.x, o.y - 0.9 * o.size, '+' + Math.round(heal), '#8fe08a', false, true);
       }
     }
     return false;
@@ -499,7 +499,7 @@ function mendTick(g: Game, m: Monster): boolean {
   }
   m.mendCast = g.now + MEND_CAST;
   g.addFx('mendcast', m.x, m.y);
-  g.float(m.x, m.y - 1, 'mending…', '#8fe08a', false, true);
+  g.floatSeen(m.x, m.y - 1, 'mending…', '#8fe08a', false, true);
   return true;
 }
 
@@ -507,7 +507,7 @@ function dive(g: Game, m: Monster) {
   m.burrowUntil = g.now + BURROW_TIME;
   m.flash = 0;
   g.addFx('dig', m.x, m.y);
-  g.float(m.x, m.y - 1, 'burrows!', '#d9b27a', false, true);
+  g.floatSeen(m.x, m.y - 1, 'burrows!', '#d9b27a', false, true);
 }
 
 /** Come up out of the ground; with a quarry in reach, the first swing comes at once and hits harder. */
@@ -519,7 +519,7 @@ export function surface(g: Game, m: Monster) {
   if (m.target) {
     m.atkTimer = 0;
     m.ambushHit = true;
-    g.float(m.x, m.y - 1, 'Erupts!', '#ff9a4a', true);
+    g.floatSeen(m.x, m.y - 1, 'Erupts!', '#ff9a4a', true);
   }
 }
 
@@ -562,14 +562,14 @@ export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean, dea
     if (m.def.behavior === 'root') wake(g, m);
     else {
       m.lurk = false;
-      g.float(m.x, m.y - 1, 'Revealed!', '#c8e0ff', false, true);
+      g.floatSeen(m.x, m.y - 1, 'Revealed!', '#c8e0ff', false, true);
     }
   }
   if (fresh && m.def.behavior === 'pack') callPack(g, m, src);
   if (m.mendCast !== undefined) {
     m.mendCast = undefined;
     m.mendAt = g.now + MEND_EVERY / 2;
-    g.float(m.x, m.y - 1, 'interrupted!', '#ffd27a', false, true);
+    g.floatSeen(m.x, m.y - 1, 'interrupted!', '#ffd27a', false, true);
   }
   if (m.def.behavior === 'thorns') prick(g, m, src);
   if (m.def.behavior === 'shellup') shellCount(g, m);
@@ -590,7 +590,7 @@ export function callPack(g: Game, m: Monster, src: Ref): number {
     if (dist(o.x, o.y, m.x, m.y) > PACK_RANGE) continue;
     o.target = src;
     o.lurk = false;
-    g.float(o.x, o.y - 0.9 * o.size, '!', '#ffcc66');
+    g.floatSeen(o.x, o.y - 0.9 * o.size, '!', '#ffcc66');
     n++;
   }
   if (n) g.addFx('howl', m.x, m.y);
@@ -610,7 +610,7 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
   m.target = ref;
   m.atkTimer = 0;
   m.ambushHit = true;
-  g.float(m.x, m.y - 1, 'Ambush!', '#ff7a3d', true);
+  g.floatSeen(m.x, m.y - 1, 'Ambush!', '#ff7a3d', true);
 }
 
 /**
@@ -672,13 +672,13 @@ export function behaviorTick(g: Game, m: Monster, dt: number): boolean {
       m.fleeUntil = undefined;
       m.hp = Math.min(m.maxHp, m.hp + m.maxHp * FLEE_MEND);
       m.atkTimer = Math.max(m.atkTimer, 0.6);
-      g.float(m.x, m.y - 1, 'mended', '#8fe08a', false, true);
+      g.floatSeen(m.x, m.y - 1, 'mended', '#8fe08a', false, true);
       return false;
     }
     if (m.target && !m.fled && m.hp > 0 && m.hp < m.maxHp * FLEE_AT) {
       m.fled = true;
       m.fleeUntil = g.now + FLEE_TIME;
-      g.float(m.x, m.y - 1, 'flees!', '#ffe08a');
+      g.floatSeen(m.x, m.y - 1, 'flees!', '#ffe08a');
       return true;
     }
   }
@@ -807,7 +807,7 @@ function leapTick(g: Game, m: Monster): boolean {
   m.leapFromX = m.leapFromY = undefined;
   m.face = Math.sign(t.x - m.x) || m.face;
   markHazard(g, m);
-  g.float(m.x, m.y - 0.9 * m.size, 'crouches…', '#ffb36a', false, true);
+  g.floatSeen(m.x, m.y - 0.9 * m.size, 'crouches…', '#ffb36a', false, true);
   return true;
 }
 
@@ -828,7 +828,7 @@ function land(g: Game, m: Monster) {
   } else {
     m.windedUntil = g.now + WINDED_TIME;
     m.atkTimer = Math.max(m.atkTimer, WINDED_TIME);
-    g.float(m.x, m.y - 0.9 * m.size, 'winded!', '#c8e0ff', false, true);
+    g.floatSeen(m.x, m.y - 0.9 * m.size, 'winded!', '#c8e0ff', false, true);
   }
 }
 
@@ -1100,7 +1100,7 @@ function hurlTick(g: Game, m: Monster): boolean {
   m.face = Math.sign(lane.ux) || m.face;
   m.atkTimer = Math.max(m.atkTimer, HURL_WIND + HURL_REST + 0.3);
   markHazard(g, m);
-  g.float(m.x, m.y - 1.9 * m.size, 'heaves…', '#ffb36a', false, true);
+  g.floatSeen(m.x, m.y - 1.9 * m.size, 'heaves…', '#ffb36a', false, true);
   return true;
 }
 
@@ -1170,7 +1170,7 @@ function floatOnPlayer(g: Game, ref: Ref, text: string, color: string): boolean 
   const a = g.byRef.get(ref);
   if (!a) return false;
   const c = charOf(g, a);
-  g.float(c.x, c.y - 1.3, text, color, true);
+  g.floatSeen(c.x, c.y - 1.3, text, color, true);
   return true;
 }
 
@@ -1236,7 +1236,7 @@ function swoopTick(g: Game, m: Monster, dt: number): boolean {
     m.skyAt = now;
     m.skyA = Math.atan2(m.y - t.y, m.x - t.x);
     m.swoopX = m.swoopY = m.swoopOff = m.swoopFromX = m.swoopFromY = undefined;
-    g.float(m.x, m.y - 0.9 * m.size, 'takes wing!', '#e9d29a', false, true);
+    g.floatSeen(m.x, m.y - 0.9 * m.size, 'takes wing!', '#e9d29a', false, true);
     return true;
   }
   if (m.swoopOff !== undefined) {
@@ -1283,7 +1283,7 @@ function swoopTick(g: Game, m: Monster, dt: number): boolean {
     m.swoopFromX = m.swoopFromY = undefined;
     m.face = Math.sign(t.x - m.x) || m.face;
     markHazard(g, m);
-    g.float(m.x, m.y - 0.9 * m.size - SKY_H, 'screeches!', '#ffb36a', false, true);
+    g.floatSeen(m.x, m.y - 0.9 * m.size - SKY_H, 'screeches!', '#ffb36a', false, true);
   }
   return true;
 }
@@ -1310,7 +1310,7 @@ function stoop(g: Game, m: Monster) {
     m.windedUntil = g.now + WINDED_TIME;
     m.atkTimer = Math.max(m.atkTimer, WINDED_TIME);
     m.swoopAt = g.now + WINDED_TIME + cd;
-    g.float(m.x, m.y - 0.9 * m.size, 'grounded!', '#c8e0ff', false, true);
+    g.floatSeen(m.x, m.y - 0.9 * m.size, 'grounded!', '#c8e0ff', false, true);
   }
 }
 
@@ -1381,7 +1381,7 @@ function webTick(g: Game, m: Monster): boolean {
   m.webSpat = false;
   m.face = Math.sign(t.x - m.x) || m.face;
   markHazard(g, m);
-  g.float(m.x, m.y - 0.9 * m.size, 'rears…', '#e6e8d6', false, true);
+  g.floatSeen(m.x, m.y - 0.9 * m.size, 'rears…', '#e6e8d6', false, true);
   return true;
 }
 
@@ -1426,14 +1426,14 @@ function wake(g: Game, m: Monster, ref?: Ref) {
   if (ref) m.target = ref;
   m.atkTimer = Math.max(m.atkTimer, 0.4);
   g.addFx('dig', m.x, m.y);
-  g.float(m.x, m.y - 1.1 * m.size, `${m.def.name} wakes!`, '#c8a46a', true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, `${m.def.name} wakes!`, '#c8a46a', true);
   startRoots(g, m);
 }
 
 function startRoots(g: Game, m: Monster) {
   m.rootOff = g.now + ROOT_WIND;
   markHazard(g, m);
-  g.float(m.x, m.y - 1.1 * m.size, 'roots stir…', '#c8a46a', false, true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, 'roots stir…', '#c8a46a', false, true);
 }
 
 /** The ring closes: whoever is still inside is held fast and struck. */
@@ -1549,7 +1549,7 @@ function dragTick(g: Game, m: Monster, dt: number): boolean {
   m.dragOff = now + DRAG_WIND;
   m.face = Math.sign(t.x - m.x) || m.face;
   markHazard(g, m);
-  g.float(m.x, m.y - 0.9 * m.size, 'churns the silt…', '#d8c46a', false, true);
+  g.floatSeen(m.x, m.y - 0.9 * m.size, 'churns the silt…', '#d8c46a', false, true);
   return true;
 }
 
@@ -1586,7 +1586,7 @@ function snap(g: Game, m: Monster) {
   } else {
     m.windedUntil = g.now + WINDED_TIME;
     m.atkTimer = Math.max(m.atkTimer, WINDED_TIME);
-    g.float(m.x, m.y - 0.9 * m.size, 'gulps silt!', '#c8e0ff', false, true);
+    g.floatSeen(m.x, m.y - 0.9 * m.size, 'gulps silt!', '#c8e0ff', false, true);
   }
 }
 
@@ -1642,7 +1642,7 @@ function smokeTick(g: Game, m: Monster): boolean {
   m.smokeOff = now + SMOKE_WIND;
   m.face = Math.sign(t.x - m.x) || m.face;
   markHazard(g, m);
-  g.float(m.x, m.y - 0.9 * m.size, 'draws a breath…', '#c8c0b8', false, true);
+  g.floatSeen(m.x, m.y - 0.9 * m.size, 'draws a breath…', '#c8c0b8', false, true);
   return true;
 }
 
@@ -1656,7 +1656,7 @@ function belch(g: Game, m: Monster) {
   m.smokeAt = now + SMOKE_CD * (m.elite?.atkMul ?? 1);
   markHazard(g, m);
   g.addFx('puff', m.x, m.y, S.r.toFixed(2));
-  g.float(m.x, m.y - 0.9 * m.size, 'belches smoke!', '#c8c0b8', false, true);
+  g.floatSeen(m.x, m.y - 0.9 * m.size, 'belches smoke!', '#c8c0b8', false, true);
   for (const ref of victims(g, (x, y) => inSmoke(S, x, y))) caught(g, ref, m, 'smoke');
 }
 
@@ -1696,7 +1696,7 @@ function splitTick(g: Game, m: Monster): boolean {
     return true;
   }
   const low = m.hp < m.maxHp * SPLIT_WARN;
-  if (low && !m.cracked && m.target && m.hp > 0) g.float(m.x, m.y - 1.1 * m.size, 'cracks…', '#bfe0ff', false, true);
+  if (low && !m.cracked && m.target && m.hp > 0) g.floatSeen(m.x, m.y - 1.1 * m.size, 'cracks…', '#bfe0ff', false, true);
   m.cracked = low;
   return false;
 }
@@ -1738,7 +1738,7 @@ export function splitApart(g: Game, m: Monster, killer: Ref) {
     h.atkTimer = SPLIT_FORM + 0.4;
     h.face = s;
   }
-  if (isPlayerRef(killer)) g.float(m.x, m.y - 1.1 * m.size, 'It splits!', '#bfe0ff', true);
+  if (isPlayerRef(killer)) g.floatSeen(m.x, m.y - 1.1 * m.size, 'It splits!', '#bfe0ff', true);
   else caught(g, killer, m, 'split');
 }
 
@@ -1822,7 +1822,7 @@ function chargeTick(g: Game, m: Monster, dt: number): boolean {
         m.windedUntil = now + CHARGE_STUN;
         m.atkTimer = Math.max(m.atkTimer, CHARGE_STUN);
         g.addFx('slam', m.x + L.ux * 0.45, m.y + L.uy * 0.45, '0.7');
-        g.float(m.x, m.y - 0.9 * m.size, 'Stunned!', '#c8e0ff', true);
+        g.floatSeen(m.x, m.y - 0.9 * m.size, 'Stunned!', '#c8e0ff', true);
       } else m.atkTimer = Math.max(m.atkTimer, CHARGE_REST);
     }
     return true;
@@ -1862,7 +1862,7 @@ function chargeTick(g: Game, m: Monster, dt: number): boolean {
   m.face = Math.sign(lane.ux) || m.face;
   m.atkTimer = Math.max(m.atkTimer, CHARGE_WIND + 0.3);
   markHazard(g, m);
-  g.float(m.x, m.y - 0.9 * m.size, lane.fast ? 'paws hard…' : 'paws the ground…', '#ffb36a', false, true);
+  g.floatSeen(m.x, m.y - 0.9 * m.size, lane.fast ? 'paws hard…' : 'paws the ground…', '#ffb36a', false, true);
   return true;
 }
 
@@ -1974,7 +1974,7 @@ function rallyTick(g: Game, m: Monster, dt: number): boolean {
   m.rallySpots = spots;
   m.atkTimer = Math.max(m.atkTimer, RALLY_WIND + 0.3);
   markHazard(g, m);
-  g.float(m.x, m.y - 1.1 * m.size, 'sounds the rally horn…', '#ffd27a', false, true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, 'sounds the rally horn…', '#ffd27a', false, true);
   return true;
 }
 
@@ -1991,7 +1991,7 @@ function breakCall(g: Game, m: Monster) {
   m.rallyHurt = undefined;
   m.rallyAt = g.now + RALLY_STAGGER;
   m.atkTimer = Math.max(m.atkTimer, RALLY_STAGGER);
-  g.float(m.x, m.y - 1.1 * m.size, 'Horn broken!', '#ffd27a', true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, 'Horn broken!', '#ffd27a', true);
 }
 
 /** The call is answered: its kin come running from the marked spots, after its quarry (they keep to its haunt). */
@@ -2018,7 +2018,7 @@ function callKin(g: Game, m: Monster) {
     g.addFx('dig', s.x, s.y);
   }
   g.addFx('howl', m.x, m.y);
-  if (spots.length) g.float(m.x, m.y - 1.1 * m.size, `${def.name}s answer the horn!`, '#ffd27a', true);
+  if (spots.length) g.floatSeen(m.x, m.y - 1.1 * m.size, `${def.name}s answer the horn!`, '#ffd27a', true);
 }
 
 /** A kin that answered a call: once nobody is left to fight, it slips away after RALLY_MELT (no spoils). */
@@ -2114,7 +2114,7 @@ function volleyTick(g: Game, m: Monster): boolean {
   m.face = Math.sign(t.x - m.x) || m.face;
   m.atkTimer = Math.max(m.atkTimer, VOLLEY_WIND + (echo ? VOLLEY_ECHO : 0) + 0.3);
   markHazard(g, m);
-  g.float(m.x, m.y - 0.9 * m.size, echo ? 'curls up tight…' : 'curls up…', '#ffb36a', false, true);
+  g.floatSeen(m.x, m.y - 0.9 * m.size, echo ? 'curls up tight…' : 'curls up…', '#ffb36a', false, true);
   return true;
 }
 
@@ -2231,7 +2231,7 @@ function surgeTick(g: Game, m: Monster): boolean {
   m.surge = wave;
   m.atkTimer = Math.max(m.atkTimer, SURGE_WIND + 0.3);
   markHazard(g, m);
-  g.float(m.x, m.y - 1.1 * m.size, wave.back ? 'drums hard on the shingle…' : 'drums on the shingle…', '#9fe0ff', false, true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, wave.back ? 'drums hard on the shingle…' : 'drums on the shingle…', '#9fe0ff', false, true);
   return true;
 }
 
@@ -2330,7 +2330,7 @@ function sweepTick(g: Game, m: Monster): boolean {
   m.face = Math.sign(t.x - m.x) || m.face;
   m.atkTimer = Math.max(m.atkTimer, wind + 0.3);
   markHazard(g, m);
-  g.float(m.x, m.y - 1.1 * m.size, wide ? 'rears, antlers wide…' : 'lowers its antlers…', '#ffd27a', false, true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, wide ? 'rears, antlers wide…' : 'lowers its antlers…', '#ffd27a', false, true);
   return true;
 }
 
@@ -2370,7 +2370,7 @@ function thornTick(g: Game, m: Monster): boolean {
   m.thornCoats = (m.thornCoats ?? 0) + 1;
   if (m.thornCoats % THORN_BURST_EVERY === 0) m.thornBurst = true;
   markHazard(g, m);
-  g.float(m.x, m.y - 1.1 * m.size, m.thornBurst ? 'bristles, thorns swelling…' : 'bristles…', '#b6e07a', false, true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, m.thornBurst ? 'bristles, thorns swelling…' : 'bristles…', '#b6e07a', false, true);
   return false;
 }
 
@@ -2436,7 +2436,7 @@ function shellCount(g: Game, m: Monster) {
   if (m.dead || m.hp <= 0 || shellShut(g.now, m) || g.world.safeAt(m.x, m.y)) return;
   m.shellHits = (m.shellHits ?? 0) + 1;
   if (m.shellHits === SHELL_EVERY - 1) {
-    g.float(m.x, m.y - 1.1 * m.size, 'its shell creaks…', '#d8e0b0', false, true);
+    g.floatSeen(m.x, m.y - 1.1 * m.size, 'its shell creaks…', '#d8e0b0', false, true);
     return;
   }
   if (m.shellHits < SHELL_EVERY) return;
@@ -2446,7 +2446,7 @@ function shellCount(g: Game, m: Monster) {
   m.shellSnap = m.shellShuts % SNAP_EVERY === 0 || undefined;
   markHazard(g, m);
   g.addFx('guard', m.x, m.y, 'R');
-  g.float(m.x, m.y - 1.1 * m.size, m.shellSnap ? 'shell shut, jaws working…' : 'shell shut!', '#e8f0c0', false, true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, m.shellSnap ? 'shell shut, jaws working…' : 'shell shut!', '#e8f0c0', false, true);
 }
 
 function shellTick(g: Game, m: Monster): boolean {
@@ -2512,7 +2512,7 @@ function lungeTick(g: Game, m: Monster): boolean {
   m.lungeY = t.y;
   m.burrowUntil = m.lungeOff + 1; // out of sight (a stirring in the water) until it bursts
   markHazard(g, m);
-  g.float(m.x, m.y - 1.1 * m.size, m.lungeWide ? 'sinks deep, the water heaves…' : 'sinks…', '#bfe0e8', false, true);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, m.lungeWide ? 'sinks deep, the water heaves…' : 'sinks…', '#bfe0e8', false, true);
   return true;
 }
 

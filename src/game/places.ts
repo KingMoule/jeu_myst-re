@@ -752,8 +752,8 @@ function useHive(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     const sting = Math.max(1, Math.round(g.stats.maxHp * BEE_STING));
     g.p.hp = Math.max(1, g.p.hp - sting);
     g.lastHurt = g.now;
-    g.float(g.p.x, g.p.y - 0.9, `-${sting}`, '#ff5555');
-    g.float(g.p.x, g.p.y - 1.4, 'Bzzz!', '#f0d080', true);
+    g.floatSeen(g.p.x, g.p.y - 0.9, `-${sting}`, '#ff5555');
+    g.floatSeen(g.p.x, g.p.y - 1.4, 'Bzzz!', '#f0d080', true);
     g.system(BEE_TALE.bare, '#ffb070');
     g.toast(`Stung! ${BEE_BARE.map(matList).join(', ')}. With ${matList(BEE_SMOKE)} for smoke, the bees would doze and give up their wax too.`, '#ffb070');
     g.emit('hurt');
@@ -1004,11 +1004,20 @@ function readOmen(g: Game, site: PlaceSite, om: Omen): PlaceUse {
 /** Goal marker spots of an overworld (goalmarker.ts, built once per world): the places by id, the first-tier
  * warrens ('warren') and the Hollow Stair's mouth ('stair'). */
 const SPOTS = new WeakMap<GameWorld, MarkerSpot[]>();
+/** A chunked realm's list is made again as its awake chunks change (`layoutRev`). */
+const SPOTS_REV = new WeakMap<GameWorld, number>();
 export function markerSpots(w: GameWorld): MarkerSpot[] {
   let spots = SPOTS.get(w);
-  if (spots) return spots;
+  if (spots && SPOTS_REV.get(w) === w.layoutRev) return spots;
   spots = [];
+  if (w.layoutRev !== undefined) SPOTS_REV.set(w, w.layoutRev);
   for (const p of w.places ?? []) spots.push({ kind: p.id, x: p.x + 0.5, y: p.y + 0.5, label: placeDef(p)?.name ?? p.name ?? p.id });
+  // a chunked realm's places whose chunk sleeps: about where they stand
+  if (w.placeSpot)
+    for (const d of PLACES) {
+      const at = (w.places ?? []).some((p) => p.id === d.id) ? null : w.placeSpot(d.id);
+      if (at) spots.push({ kind: d.id, x: at.x + 0.5, y: at.y + 0.5, label: d.name });
+    }
   for (const wr of w.warrens ?? []) if (wr.tier === 1) spots.push({ kind: 'warren', x: wr.x + 0.5, y: wr.y + 0.5, label: TRAP_TIER[1]?.name ?? 'Warren' });
   if (w.stations?.length) {
     const [ex, ey] = delveEntrance(w);
@@ -1308,7 +1317,7 @@ function wakeRootgrubber(g: Game, den: PlaceSite, rt: PlacesRuntime) {
   rt.wakes++;
   g.system('You poke a stick into the wallow. The bracken heaves. Old Rootgrubber, the biggest boar in the Greenwood, wakes in a foul temper!', '#ffb070');
   g.toast('Old Rootgrubber wakes!', '#ffb070');
-  g.float(m.x, m.y - 1.4, 'SNORT!', '#ffb070', true);
+  g.floatSeen(m.x, m.y - 1.4, 'SNORT!', '#ffb070', true);
   g.emit('sfx', 'rare');
 }
 

@@ -16,7 +16,8 @@ const dirTo = (fx: number, fy: number, tx: number, ty: number) => DIRS[Math.roun
  * warning while an ambush is telegraphed.
  */
 export function updateCaravanHud(g: Game, el: HTMLElement, above: HTMLElement[]) {
-  const cv = g.delve ? null : activeCaravan(g);
+  // (R2-live: no caravans on a realm's page)
+  const cv = g.delve || g.sim.mirrored ? null : activeCaravan(g);
   const d = cv ? Math.hypot(g.p.x - cv.x, g.p.y - cv.y) : Infinity;
   const share = cv ? playerShare(cv) : 0;
   if (!cv || (d > CARAVAN_HUD_RANGE && share <= 0)) {
@@ -47,7 +48,7 @@ export function updateCaravanHud(g: Game, el: HTMLElement, above: HTMLElement[])
 }
 
 /** Caravans 3: the caravan board shows once the stockade is found (a tab of the Trading Post and the factor). */
-export const caravanBoardOpen = (g: Game): boolean => outpostFound(g, OUTPOST_ID);
+export const caravanBoardOpen = (g: Game): boolean => !g.sim.mirrored && outpostFound(g, OUTPOST_ID);
 
 const g1 = (n: number) => `${Math.round(n * 10) / 10}g`;
 

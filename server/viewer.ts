@@ -9,9 +9,12 @@ import { SPONSOR_REF, sponsorOwner } from '../src/game/caravans';
 import { isFor, newContracts, type ContractsState } from '../src/game/contracts';
 import type { Game, Ref } from '../src/game/game';
 import { newMailbox } from '../src/game/mail';
+import type { RosterRow } from '../src/game/realm/folkkit';
 import { seasonIndex, type SeasonSave } from '../src/game/seasons';
 import { socialView } from '../src/game/socialview';
+import { totalLevel } from '../src/game/state';
 import type { WorksSave } from '../src/game/works';
+import { marketParts } from './marketwire';
 import { OWN_CONTRACTS } from './realmdocs';
 
 /** `v` with the viewer's ref read as `player` wherever it stands alone (a key or a whole string), as their client knows them. */
@@ -92,16 +95,35 @@ function seasonFor(v: SeasonSave, own: PlayerWorld, me: Ref): SeasonSave {
   return out;
 }
 
+const lists = new WeakMap<Game, { min: number; rows: readonly RosterRow[] }>();
+
+/** R2-live (docs/design/r2-live.md §5): who is in the realm (`gs.folk`), made once a minute of game time for everyone. */
+function folkList(g: Game): readonly RosterRow[] {
+  const min = Math.floor(g.now / 60);
+  let l = lists.get(g);
+  if (l?.min !== min) {
+    const folk = g.sim.folk!;
+    const rows = g.s.agents.map(
+      (a): RosterRow => [Number(a.id.slice(1)), a.name, a.personality, g.sim.combatLevel(a), totalLevel(a.xp), Math.round(a.gold), a.kills, a.deepest ?? 0, a.online ? 1 : 0, folk.body(a)?.act ?? 'idle', folk.where(a)],
+    );
+    lists.set(g, (l = { min, rows: Object.freeze(rows) }));
+  }
+  return l.rows;
+}
+
 /** The mirrored GameState (`RealmHost.mirrorState`), key by key as the client's Game keeps it. */
 export function mirrorFor(g: Game): Record<string, unknown> {
   const s = g.s;
   const own = g.actor.mine;
   const me = g.actor.ref;
+  // (never `away`: what waits for others)
+  const market = { ...without(s.market, 'away'), mailbox: own.mailbox ?? newMailbox() };
+  // R2-live: with adventurers the book, the board and the trades go by parts (marketwire.ts)
+  if (g.sim.folk) Object.assign(market, { orders: [], listings: [], history: {} });
   const v: Record<string, unknown> = {
     season: s.season || own.season ? seasonFor(s.season ?? { idx: seasonIndex(s.time), turns: 0 }, own, me) : null,
     worldBoss: s.worldBoss ?? null,
-    // (never `away`: what waits for others)
-    market: { ...without(s.market, 'away'), mailbox: own.mailbox ?? newMailbox() },
+    market,
     contracts: contractsFor(s.contracts, own, me),
     rift: s.rift,
     realm2: own.realm2 ?? null,
@@ -109,5 +131,6 @@ export function mirrorFor(g: Game): Record<string, unknown> {
     social: socialView(g),
   };
   for (const k of Object.keys(v)) v[k] = asPlayer(v[k], me);
+  if (g.sim.folk) Object.assign(v, marketParts(g, me), { folk: folkList(g) });
   return v;
 }

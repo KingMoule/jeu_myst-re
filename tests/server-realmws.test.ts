@@ -32,7 +32,7 @@ let n = 0;
 const fresh = (tag = 'd') => join(root, `${tag}${++n}`);
 const configFor = (o: Partial<ServerConfig> = {}): ServerConfig => {
   const home = fresh('home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
 };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -138,7 +138,7 @@ describe('the realm over /ws (S2.2)', () => {
     let me: { id: string; key: string };
     let client: RealmClient;
     beforeAll(async () => {
-      app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+      app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
       await app.realmReady;
       host = oneActs(app.realm!);
       host.game.wallClock = () => 1_800_000_000_000;

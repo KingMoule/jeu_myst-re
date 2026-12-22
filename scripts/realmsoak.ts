@@ -2,7 +2,7 @@
 // players than seats, who trade at the Trading Post, lose their connection in the middle of it, come back from a second
 // device, wait for a seat, while the server saves, closes and starts again on the same folder. After every start the
 // realm and its characters must own exactly what they owned before; no error line; nobody holds two seats.
-//   npx vite-node scripts/realmsoak.ts [--secs 60] [--players 4] [--seats 2] [--seed 1]
+//   npx vite-node scripts/realmsoak.ts [--secs 60] [--players 4] [--seats 2] [--grace 1500] [--seed 1]
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -20,7 +20,7 @@ const arg = (k: string, d: number) => {
   const i = process.argv.indexOf(`--${k}`);
   return i >= 0 ? Number(process.argv[i + 1]) : d;
 };
-const [secs, players, seats, seed] = [arg('secs', 60), arg('players', 4), arg('seats', 2), arg('seed', 1)];
+const [secs, players, seats, graceMs, seed] = [arg('secs', 60), arg('players', 4), arg('seats', 2), arg('grace', 1500), arg('seed', 1)];
 const home = mkdtempSync(join(tmpdir(), 'hm-soak-'));
 const cfg = { ...defaultConfig(home, join(home, 'app')), port: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), realm: true };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
@@ -29,7 +29,7 @@ const r = new RNG(seed);
 let app: ServerApp;
 
 const start = async () => {
-  app = await startServer(cfg, { log: (l) => void (/error/i.test(l) && bad.push(l)), deps: { realm: { warm: 'none', maxPlayers: seats, saveEveryS: 3 } } });
+  app = await startServer(cfg, { log: (l) => void (/error/i.test(l) && bad.push(l)), deps: { realm: { warm: 'none', maxPlayers: seats, graceMs, saveEveryS: 3 } } });
   await app.realmReady;
 };
 const invite = (label: string) =>
@@ -56,7 +56,11 @@ const onDisk = async (ids: string[]) => {
 
 try {
   await start();
-  const who = await Promise.all(Array.from({ length: players }, (_, i) => invite(`soak${i}`)));
+  const who: { id: string; key: string }[] = [];
+  for (let i = 0; i < players; i++) {
+    who.push(await invite(`soak${i}`));
+    if (i > 3) await sleep(550); // (the admin calls are limited: 2 a second)
+  }
   const device = (i: number) => {
     const c = new RealmClient(
       {
@@ -67,7 +71,7 @@ try {
       },
       VERSION,
     );
-    c.name = `Soaker ${'ABCDEFGH'[i]}`;
+    c.name = `Soaker ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]}`;
     return c;
   };
   const on: (RealmClient | null)[] = who.map(() => null);

@@ -97,6 +97,8 @@ export interface ChatHost {
   queue(from: string, text: string, delay: number, partyColor?: string): void;
   /** chat9: a separate rng for lines that must not move the sim's own draws (purchases); the host's methods otherwise. */
   readonly side?: ChatRng;
+  /** R2-live: does a line speak of what this realm does not offer? A thread with one such turn is never begun (no answer is left hanging). */
+  closed?(text: string): boolean;
 }
 
 const areaKey = (x: number, y: number) => Math.floor(x / AREA) * 4096 + Math.floor(y / AREA);
@@ -187,7 +189,8 @@ export class ChatDirector {
     if (now - (this.areaThread.get(k) ?? -1e9) < THREAD_GAP) return false;
     if (now - a.lastChat < AGENT_GAP / 3 || !this.allow(a, Prio.Need)) return false;
     const all = THREADS[cause].threads;
-    const pool = only ? only.map((i) => all[i]).filter(Boolean) : all;
+    let pool = only ? only.map((i) => all[i]).filter(Boolean) : all;
+    if (this.h.closed) pool = pool.filter((t) => !t.some((l) => this.h.closed!(l)));
     const fresh = pool.filter((t) => !this.recentThreads.includes(t[0]));
     const t = this.h.pick(fresh.length ? fresh : pool);
     this.recentThreads.push(t[0]);

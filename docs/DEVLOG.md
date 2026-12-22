@@ -3418,3 +3418,24 @@
 - QA: PASS (tests/qa_q11c.test.ts, 19): reloads and absences in the middle of every step, set aside ten times, full bags, damaged books, two players, saves written by v0.208.0 and v0.209.0; one payment per claim; no gold loop (factor sell and buy back, 20 laps: -120g). QA's one finding fixed: the Journal's line on owed uniques is now true at every level.
 - Also: a panel's sticky header is opaque (a card's title read through it while scrolling); tests/chatbuy.test.ts holds the clock (the realm's population follows the minute, so its two sessions could differ: seen on GitHub).
 - No save bump; simhash unchanged.
+
+## v0.211.0 — The realm's launch: sixteen seats, front door, towns, adventurers, players who see one another
+- S3.6b: 16 players; a lost connection keeps its seat 15 s; an idle player gives a seat to one who waits after 10 min; ten errors in a row put a player out for a minute; revoked keys are out within a second.
+- Review: 62 mutations (59 killed, 3 equivalent). QA: PASS (46 kills of the server, at most 9.7 s of play lost, nothing paid twice).
+- After QA: room is made only for a join that happens; what a player gains floats for them alone (`Game.float`), damage and healing for those near (`floatSeen`); nested pings refused by depth.
+- Front door: the server's page carries `<meta name="hm-realm">` when its realm is on, so an invite link opens the realm; `?realm=off` gives the page's own game.
+- A page opened while the server starts waits for it (every 2 s, 3 minutes at most: `RealmClient.join`).
+- Towns: the capital has its vendor, Contract Board, runestones, ledger and field; every hub a Contract Board and a Factor's Post.
+- Goals and early quests that need something closed on the realm are skipped there.
+- R2-live (docs/design/r2-live.md): 320 adventurers by default (`folk`, `HM_FOLK`, 0 to 400) live on the realm: errands on real places, real fights and gathering in view of a player, a market behind them.
+- Parties, rifts, bosses, caravans, raids, Moots, outposts and crofts stay closed for them (src/data/realmclosed.ts) and nothing speaks of them.
+- The market travels by rows (9.5 -> 0.6 kB/s a player). A start of the adventurers that fails gives everything back.
+- Other players are drawn with a mark and the players' name colour (`othersOf`, net/folkview.ts); they are never counted as adventurers.
+- New script: scripts/realmduo.mjs (two players by their invite links).
+- Rehearsal: two players, 340 adventurers, tick p95 1.3 ms, 3-8 kB/s a player.
+- QA of the launch: PASS for a few friends (29 goals by script, trades and contracts paid once, kill -9 with nothing lost). Its findings, fixed here:
+- Players talk (S3.9, first slice): public lines and `/w Name text`, signed by the server; `/mute`, `/unmute` on the page; four lines at once, then one per 2 s. Text is cleaned (control, bidi, invisible), capped at 200, escaped on the page, never logged or stored. Names that read as the system or an adventurer are refused.
+- A notice while the connection is lost; nothing clicked meanwhile looks accepted, and an unsent line stays in the box.
+- The data folder's lock has a sign of life that dies with its process (a named pipe): a reused pid no longer blocks a start; an old unsigned lock from before the boot is dead. In doubt it refuses and says what to do.
+- Realm map: no aggressive haunt within 4 tiles of a road (Sallowmere at combat 15: 0 of 20 walkers arrived, now 20 of 20). Only the realm's map: the solo simhash is unchanged.
+- A click on a door is the door's; goals are counted without the closed ones; a first arrival is greeted as one; the talk filter covers bosses and teaming up.

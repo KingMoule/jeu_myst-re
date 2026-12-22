@@ -203,6 +203,8 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #chat .log .cplace { color: #e8d49a; border-bottom: 1px dotted #e8d49a99; cursor: pointer; }
 #chat .log .cplace:hover { color: #fff2c8; border-bottom-style: solid; }
 #chat .log .me { color: var(--gold); }
+#chat .log .plr { color: #fff; }
+#chat .log .pn { color: #8ff0b0; font-weight: 700; }
 #chat .log .trade { color: #f0c080; }
 #chat .log .sys { color: #b8b8b8; font-style: italic; }
 #chat .log .t { color: #8a7c60; font-size: var(--fs-xs); margin-right: 3px; }
@@ -329,6 +331,10 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #toasts { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); pointer-events: none; }
 .toast { font-family: Georgia, serif; font-size: var(--fs-xl); text-shadow: 0 0 4px #000, 0 0 8px #000, 0 0 2px #000; animation: toast 3s forwards; white-space: nowrap; padding: 3px 34px; border-radius: 3px; background: linear-gradient(90deg, rgba(12, 9, 6, 0) 0%, rgba(12, 9, 6, 0.66) 20%, rgba(12, 9, 6, 0.66) 80%, rgba(12, 9, 6, 0) 100%); }
 @keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 8% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+/* not connected to the realm's server (linknotice.ts) */
+#linknotice { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 39; box-sizing: border-box; width: max-content; max-width: calc(calc(100 * var(--vw)) - 24px); padding: 7px 20px; font-family: Georgia, serif; font-size: var(--fs-lg); color: var(--gold); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
+#linknotice.on { opacity: 1; visibility: visible; }
 
 /* modal */
 .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 40; }
@@ -493,6 +499,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
      toast wraps only when it is longer than the phone, not at half its width */
   #toasts { top: 30%; z-index: 30; width: calc(92 * var(--vw)); }
   .toast { font-size: 15px; white-space: normal; text-align: center; max-width: calc(90 * var(--vw)); padding: 3px 22px; }
+  /* under the menu button, beside the map and the goal */
+  #linknotice { top: 150px; left: 8px; transform: none; max-width: calc(calc(100 * var(--vw)) - 148px); padding: 7px 12px; }
   #tip { max-width: calc(calc(100 * var(--vw)) - 16px); }
 
   /* panels become full-width bottom sheets */

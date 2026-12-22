@@ -225,7 +225,7 @@ export function techniqueTuning(g: Game) {
 export function slowMonster(g: Game, m: Monster, pct: number, dur: number) {
   m.slowUntil = g.now + dur;
   m.slowPct = pct;
-  g.float(m.x, m.y - 1.1, 'Slowed', '#9fd0ff');
+  g.floatSeen(m.x, m.y - 1.1, 'Slowed', '#9fd0ff');
 }
 
 /** Movement multiplier for a monster (1 = normal). */
@@ -238,7 +238,7 @@ export function onTechnique(g: Game, abId: string, target: Monster | null, hit: 
   if (abId === 'rend' && target && !target.dead && hasAttune(g, 'string_pin')) slowMonster(g, target, 50, 4);
   if (abId === 'rend' && target && !target.dead && hasAttune(g, 'string_mark')) {
     target.markUntil = g.now + 6;
-    g.float(target.x, target.y - 1.3, 'Marked', '#ff9a6a');
+    g.floatSeen(target.x, target.y - 1.3, 'Marked', '#ff9a6a');
   }
   if (abId === 'sweep' && hasAttune(g, 'rod_frost')) for (const m of hit) if (!m.dead) slowMonster(g, m, 40, 3);
   if (hasAttune(g, 'rod_ward')) rt(g).wardUntil = g.now + 3;
@@ -265,7 +265,7 @@ export function attuneHitMul(g: Game, m: Monster, basic: boolean): number {
   }
   if (basic && a.has('rod_static') && ++s.basics % 4 === 0) {
     mul *= 2.2;
-    g.float(m.x, m.y - 1.2, 'Storm!', '#9fd0ff');
+    g.floatSeen(m.x, m.y - 1.2, 'Storm!', '#9fd0ff');
   }
   return mul;
 }

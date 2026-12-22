@@ -27,7 +27,7 @@ let n = 0;
 const fresh = (tag = 'd') => join(root, `${tag}${++n}`);
 const configFor = (o: Partial<ServerConfig> = {}): ServerConfig => {
   const home = fresh('home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
 };
 const status = async (app: ServerApp) => (await (await fetch(`${app.url}/status`)).json()) as Record<string, any>;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

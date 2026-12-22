@@ -21,10 +21,11 @@
 // S2.3: the panels' ops (`op`: craft, trade, equip, stash, market... src/game/ops.ts), checked and run on the realm's
 // Game; the realm's GameState the panels show (`mirror`: season, world boss, market, contracts, the explored mask); a
 // name chosen at first join (unique in the realm: `realms/<id>/names`); the explored mask saved with the character.
-// Not yet (S3): several players at once.
+// S3.6b: up to MAX_PLAYERS of them: each hears their own chat, walks in turn, and answers for their own errors.
 import { performance } from 'node:perf_hooks';
 import { Game, type ChatMsg } from '../src/game/game';
-import { FORWARD_EVENTS, VIEW_R, checkName, type Intent } from '../src/game/realm/wire';
+import { L_OUT, L_PLAYER, addressee, cleanLine } from '../src/game/realm/talk';
+import { FORWARD_EVENTS, VIEW_R, checkName, nameKey, realmVoice, type Intent } from '../src/game/realm/wire';
 import { OPS, opArgs, opAt, opSame, type OpDef } from '../src/game/ops';
 import { freeSeat } from '../src/game/socialops';
 import { MAT } from '../src/data/items';
@@ -32,6 +33,7 @@ import { RealmPlan } from '../src/game/realm/plan';
 import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
 import { CN } from '../src/game/realm/chunkstore';
 import { HARNESS_START, RealmGameWorld } from '../src/game/realm/harness';
+import { startFolk } from '../src/game/realm/folk';
 import type { PathPlan } from '../src/game/realm/bigworld';
 import { memoryOnly, migrate, newGame, saveJson } from '../src/game/save';
 import { SAVE_VERSION, type GameState, type PlayerState } from '../src/game/state';
@@ -40,7 +42,27 @@ import { canTake } from '../src/game/shares';
 import { newId, nextIdSeq } from '../src/core/util';
 import type { RealmConfig } from '../src/game/realm';
 import { DataFormatError, type Storage } from './storage';
-import { MAX_PLAYERS, Seats, type Seat } from './seats';
+import {
+  BENCH_MS,
+  BrokenCharacter,
+  CHAT_KEEP,
+  ERROR_LOG_MS,
+  GRACE_MS,
+  IDLE_MS,
+  MAX_PLAYERS,
+  RealmFull,
+  STRIKES,
+  VIEW_CLEAR_MS,
+  Seats,
+  heardBy,
+  isOut,
+  newSeat,
+  strike,
+  type Line,
+  type OutReason,
+  type Seat,
+  type StrikeKind,
+} from './seats';
 import { mirrorFor, sitesFor } from './viewer';
 import {
   NAMES_DOC_VERSION,
@@ -77,10 +99,15 @@ export const MAX_TICK_ERRORS = 10;
 export const ACT_RANGE = VIEW_R;
 /** Events kept for a player between two sends (beyond: the oldest go). */
 export const MAX_EVENTS = 256;
+/** Adds to a list that keeps its last `max`. */
+const keep = <T>(list: T[], v: T, max: number) => {
+  list.push(v);
+  if (list.length > max) list.splice(0, list.length - max);
+};
 
 /** S2.3: a join that needs a name first (a new character), or whose name cannot be taken. */
 export class NameError extends Error {
-  constructor(readonly why: 'name' | 'short' | 'chars' | 'taken') {
+  constructor(readonly why: 'name' | 'short' | 'chars' | 'taken' | 'kept') {
     super(`name: ${why}`);
   }
 }
@@ -116,6 +143,11 @@ export interface RealmOptions {
   now?: () => number;
   /** S3.6a: players at once (MAX_PLAYERS by default). */
   maxPlayers?: number;
+  /** R2-live: the realm's adventurers (`startFolk`); 0 or undefined: none. */
+  folk?: number;
+  /** S3.6b: GRACE_MS and IDLE_MS (tests: shorter; a grace of 0: a lost connection leaves at once). */
+  graceMs?: number;
+  idleMs?: number;
   /** Start the fixed-rate loop once booted (default true; tests call `tick()` themselves). */
   loop?: boolean;
   /** A tick or a save failed (the server files it as a server report). */
@@ -163,6 +195,8 @@ export interface RealmStatus {
   intents: { ok: number; refused: number };
   /** S2.3: ops taken and refused since boot. */
   ops: { ok: number; refused: number };
+  /** R2-live: adventurers in the realm, online, near a player; their errors since boot. */
+  folk: { all: number; online: number; live: number; errors: number };
 }
 
 const DOC_SEGMENT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -196,6 +230,7 @@ export class RealmHost {
   private overruns = 0;
   private dropped = 0;
   private tickErrors = 0;
+  private folkErrors = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private nextAt = 0;
   private lastSaveAt = 0;
@@ -207,6 +242,13 @@ export class RealmHost {
   readonly afterTick = new Set<(tick: number) => void>();
   private readonly sendDurations = new Float64Array(TICK_WINDOW);
   private sendCount = 0;
+  /** S3.6b: the server ends a player's stay (the sockets say why, and close); called before they leave. */
+  onOut: ((pid: string, why: OutReason) => void) | null = null;
+  /** S3.6b: the last lines everyone heard (what a newcomer reads), and until when who was put out for errors stays out. */
+  private readonly lines: Line[] = [];
+  private readonly bench = new Map<string, number>();
+  /** The game's update is under way (`onActorError`). */
+  private ticking = false;
   private readonly intents = { ok: 0, refused: 0 };
   /** S2.3: ops taken and refused since boot. */
   private readonly opsCount = { ok: 0, refused: 0 };
@@ -284,8 +326,15 @@ export class RealmHost {
       world.interest = () => this.points();
       this.game = new Game(s, (cfg.seed ^ Math.floor(s.time)) >>> 0, cfg, world);
       this.game.restKeeper(s.player);
+      this.game.onActorError = (a, e) => {
+        const seat = this.seats.in.get(a.id);
+        // (in a tick: theirs. While somebody else's op, view or join has them act: said in the log, never a strike, or a
+        // hostile client that finds an op that throws as another player could put that player out)
+        if (seat) this.struck(seat, this.ticking ? 'tick' : null, e, this.ticking ? 'tick' : "in another's turn");
+      };
       if (doc) this.game.r.state = doc.rng;
       this.listen(this.game);
+      this.people();
       this.boot.ms = performance.now() - t0;
       const m = process.memoryUsage();
       log(
@@ -307,6 +356,40 @@ export class RealmHost {
       );
       throw e;
     }
+  }
+
+  /** R2-live (docs/design/r2-live.md §7): the realm's adventurers, when asked for; if they cannot begin, it runs without them. */
+  private people(): void {
+    const n = this.o.folk;
+    if (!n) return;
+    const g = this.game;
+    // a realm peopled for the first time: the whole of its state as it was, should the peopling fail half way (players'
+    // orders, listings, contracts and the clock are in it)
+    const before = g.s.agents.length ? null : structuredClone({ ...g.s, player: undefined });
+    g.sim.onFolkError = (where, e) => {
+      this.folkErrors++;
+      this.o.log(`error: realm ${where}: ${(e as Error)?.message ?? e}`);
+      this.o.onError?.(e);
+    };
+    try {
+      startFolk(g, n);
+    } catch (e) {
+      g.sim.folk = null;
+      if (before) {
+        const s = g.s as unknown as Record<string, unknown>;
+        for (const k of Object.keys(s)) if (!(k in before)) delete s[k];
+        Object.assign(s, before, { player: s.player });
+      }
+      this.o.log(`error: realm ${this.id}: its adventurers could not begin: ${(e as Error)?.message ?? e}`);
+      return;
+    }
+    this.o.log(`realm ${this.id}: ${g.s.agents.length} adventurers (${g.sim.onlineCount()} online)`);
+  }
+
+  private folkStatus(): RealmStatus['folk'] {
+    const sim = this.game?.sim;
+    const on = sim?.folk ? sim.online() : [];
+    return { all: this.game?.s.agents.length ?? 0, online: on.length, live: on.filter((a) => sim.folk!.live(a)).length, errors: this.folkErrors };
   }
 
   /**
@@ -435,7 +518,7 @@ export class RealmHost {
     return out;
   }
 
-  /** The first player in the realm, if any. TODO(S3.6b): for the tests and tools of one player; goes with them. */
+  /** The first player in the realm, if any (the tests and tools of one player). */
   get player(): string | null {
     return this.seats.in.keys().next().value ?? null;
   }
@@ -464,12 +547,56 @@ export class RealmHost {
   join(pid: string, name?: string): Promise<PlayerState> {
     if (!DOC_SEGMENT.test(pid)) return Promise.reject(new Error('bad player id'));
     if (this.state !== 'running') return Promise.reject(new Error(`the realm is ${this.state}`));
-    return this.seats.enter(pid, () => this.enter(pid, name));
+    if ((this.bench.get(pid) ?? 0) > this.now()) return Promise.reject(new BrokenCharacter('put out for errors a moment ago'));
+    this.bench.delete(pid);
+    const enter = () => this.seats.enter(pid, () => this.enter(pid, name).catch((e) => Promise.reject(this.opening(e))));
+    if (!this.seats.full(pid)) return enter();
+    // S3.6b: a full realm: somebody idle gives their seat up, but only to someone who can really take it
+    if (!this.idlest()) return Promise.reject(new RealmFull());
+    return this.canEnter(pid, name).then(
+      () => {
+        if (this.state === 'running' && this.seats.full(pid)) this.makeRoom(); // (none any more: `enter` says full)
+        return enter();
+      },
+      (e) => Promise.reject(this.opening(e)),
+    );
+  }
+
+  /** S3.6b: would `enter` let them in? Throws what it would: no name or a bad one, a document that cannot be opened. Changes nothing. */
+  private async canEnter(pid: string, name?: string): Promise<void> {
+    const doc = this.seats.parked.get(pid) ?? (await this.readOwn(`players/${pid}`))?.doc;
+    if (doc) openPlayer(migratePlayerDoc(JSON.parse(JSON.stringify(doc)), pid), this.game.s);
+    else this.newName(pid, name);
+  }
+
+  /** S2.3: a new character needs a name, valid and not taken by another player of the realm. L2: nor one that reads as the game's voice or as an adventurer. */
+  private newName(pid: string, name?: string): string {
+    if (name === undefined) throw new NameError('name');
+    const c = checkName(name);
+    if ('why' in c) throw new NameError(c.why);
+    const low = c.name.toLowerCase();
+    if (Object.entries(this.names.who).some(([id, e]) => id !== pid && e.name.toLowerCase() === low)) throw new NameError('taken');
+    if (realmVoice(c.name)) throw new NameError('kept');
+    const key = nameKey(c.name);
+    if (this.game.s.agents.some((a) => nameKey(a.name) === key)) throw new NameError('taken');
+    return c.name;
+  }
+
+  /** S3.6b: why a join failed: a name, a realm that stops or a disk (its errors have a code) as it is; anything else is the character itself. */
+  private opening(e: unknown): unknown {
+    if (e instanceof NameError || e instanceof RealmFull || e instanceof BrokenCharacter) return e;
+    if (this.state !== 'running' || (e as NodeJS.ErrnoException)?.code) return e;
+    return new BrokenCharacter((e as Error)?.message ?? String(e));
   }
 
   private async enter(pid: string, name?: string): Promise<PlayerState> {
     const here = this.seats.in.get(pid);
-    if (here) return charOf(this.game, here.actor);
+    if (here) {
+      // (back within the grace, or on another device: they never left)
+      here.lostAt = null;
+      here.heardAt = this.now();
+      return charOf(this.game, here.actor);
+    }
     const parked = this.seats.parked.get(pid);
     const read = parked ? null : await this.readOwn(`players/${pid}`);
     const g = this.game;
@@ -496,16 +623,11 @@ export class RealmHost {
       // (a realm restored from an older copy: its next item id must be past the ones they carry)
       g.s.idSeq = nextIdSeq([ch, world.mailbox], g.s.idSeq);
     } else {
-      // S2.3: a new character needs a name, valid and not taken by another player of the realm
-      if (name === undefined) throw new NameError('name');
-      const c = checkName(name);
-      if ('why' in c) throw new NameError(c.why);
-      const low = c.name.toLowerCase();
-      if (Object.entries(this.names.who).some(([id, e]) => id !== pid && e.name.toLowerCase() === low)) throw new NameError('taken');
-      n = this.register(pid, c.name);
-      this.names.who[pid].name = c.name; // (a name asked for before, if they never got in)
+      const named = this.newName(pid, name);
+      n = this.register(pid, named);
+      this.names.who[pid].name = named; // (a name asked for before, if they never got in)
       await this.saveNames();
-      ch = newCharacter(c.name, this.world.startAt, () => newId());
+      ch = newCharacter(named, this.world.startAt, () => newId());
     }
     if (this.state !== 'running') throw new Error(`the realm is ${this.state}`);
     if (!this.world.walkable(Math.floor(ch.x), Math.floor(ch.y))) {
@@ -513,7 +635,7 @@ export class RealmHost {
       ch.y = this.world.startAt.y;
     }
     // (the seat first: what the Game says as they join is theirs)
-    const seat: Seat = { id: pid, n, actor: null as unknown as Actor, events: [], touches: 0, toasts: 0 };
+    const seat: Seat = newSeat(pid, n, this.now(), this.lines);
     const held = JSON.stringify(g.s.market.away ?? null);
     this.seats.in.set(pid, seat);
     try {
@@ -549,7 +671,12 @@ export class RealmHost {
     if (!seat) return Promise.resolve();
     const g = this.game;
     // S2.4: the party they are in and the offers made to them end with their stay
-    g.withActor(seat.actor, () => freeSeat(g));
+    try {
+      g.withActor(seat.actor, () => freeSeat(g));
+    } catch (e) {
+      // (whatever is wrong with them, they leave, and what they own is parked)
+      this.o.log(`error: realm ${this.id}: ${pid} leaves: ${(e as Error)?.message ?? e}`);
+    }
     this.seq++;
     this.seats.parked.set(pid, this.playerDoc(seat));
     this.jobs = this.jobs.filter((j) => j.pid !== pid);
@@ -558,10 +685,82 @@ export class RealmHost {
     return this.save('leave');
   }
 
+  /** S3.6b: their connection is gone and they did not say goodbye: the seat waits for them (GRACE_MS), then `tick` lets them go. */
+  drop(pid: string): Promise<void> {
+    const seat = this.seats.in.get(pid);
+    if (!seat) return Promise.resolve();
+    if ((this.o.graceMs ?? GRACE_MS) <= 0) return this.leave(pid);
+    seat.lostAt ??= this.now();
+    return Promise.resolve();
+  }
+
+  /** S3.6b: somebody waits for a seat: the one who has done nothing for longest gives theirs up, if that is long enough. True: there is one now. */
+  makeRoom(): boolean {
+    const idle = this.idlest();
+    if (!idle) return false;
+    this.o.log(`realm ${this.id}: ${idle.id} did nothing for a while and gives their seat up`);
+    this.putOut(idle.id, 'idle');
+    return true;
+  }
+
+  /** The seat that has done nothing for longest, if that is long enough to give it up. */
+  private idlest(): Seat | null {
+    let idle: Seat | null = null;
+    for (const s of this.seats.in.values()) if (!idle || s.heardAt < idle.heardAt) idle = s;
+    return idle && this.now() - idle.heardAt >= (this.o.idleMs ?? IDLE_MS) ? idle : null;
+  }
+
+  /** S3.6b: the server ends their stay: their sockets hear why, then they leave as anyone does (parked, saved). */
+  putOut(pid: string, why: OutReason) {
+    this.onOut?.(pid, why);
+    void this.leave(pid).catch(() => {}); // (a save that failed is in the log, and they stay parked)
+  }
+
+  /** S3.6b: after a tick, never inside one: who is out for errors, and whose connection has been gone too long. */
+  private showOut() {
+    const t = this.now();
+    for (const s of this.seats.in.values()) {
+      if (isOut(s)) {
+        this.o.log(`error: realm ${this.id}: ${s.id} is put out after ${STRIKES} errors in a row; the character is saved as it is`);
+        this.bench.set(s.id, t + BENCH_MS);
+        this.putOut(s.id, 'broken');
+      } else if (s.lostAt !== null && t - s.lostAt >= (this.o.graceMs ?? GRACE_MS)) void this.leave(s.id).catch(() => {});
+    }
+  }
+
+  /** S3.6b: an error of this player's: counted against them (`what`; null: not), logged and reported now and then. Never the realm's. */
+  private struck(seat: Seat, what: StrikeKind | null, e: unknown, where: string) {
+    if (what) strike(seat, what, this.tickCount);
+    const t = this.now();
+    if (what === 'view') seat.viewAt = t;
+    if (t - seat.loggedAt < ERROR_LOG_MS) return;
+    seat.loggedAt = t;
+    this.o.log(`error: realm ${where}: ${(e as Error)?.message ?? e} (${seat.id})`);
+    this.o.onError?.(e);
+  }
+
+  /**
+   * S3.6b: a frame of a player's view, made with them acting; null when it failed (the socket closes, and the error is counted
+   * against them). Frames that work clear the count after VIEW_CLEAR_MS, a snapshot (`whole`) never: a view whose every tenth frame
+   * breaks would close the page and take it back for ever.
+   */
+  view<T>(pid: string, fn: () => T, whole = false): T | null {
+    const seat = this.seats.in.get(pid);
+    if (!seat) return null;
+    try {
+      const r = this.as(pid, fn);
+      if (!whole && this.now() - seat.viewAt >= VIEW_CLEAR_MS) seat.strikes.view = 0;
+      return r;
+    } catch (e) {
+      this.struck(seat, 'view', e, 'view');
+      return null;
+    }
+  }
+
   // ------------------------------------------------------------------ S2.2: intents and events
   /**
-   * The game's events that the players' views forward: what happens while a player acts is theirs, what the realm says
-   * (the keeper acting) is everyone's.
+   * The game's events that the players' views forward: what happens while a player acts is theirs, what the realm does
+   * (the keeper acting) is everyone's. Chat goes by its kind too (seats.ts `heardBy`).
    */
   private listen(g: Game) {
     const each = (fn: (s: Seat) => void) => {
@@ -571,14 +770,21 @@ export class RealmHost {
         if (s) fn(s);
       }
     };
-    const push = (e: unknown[]) =>
-      each((s) => {
-        s.events.push(e);
-        if (s.events.length > MAX_EVENTS) s.events.splice(0, s.events.length - MAX_EVENTS);
-      });
+    const push = (e: unknown[]) => each((s) => keep(s.events, e, MAX_EVENTS));
     for (const name of FORWARD_EVENTS) g.on(name, (...a: unknown[]) => push(['e', name, ...a.map((v) => (v === undefined ? 0 : v))]));
     for (const name of ['inv', 'equip', 'levelup', 'gold', 'xp', 'death'] as const) g.on(name, () => each((s) => s.touches++));
-    g.on('chat', (m: ChatMsg) => push(['c', m.from, m.text, m.kind, m.color ?? 0]));
+    g.on('chat', (m: ChatMsg) => {
+      const who = heardBy(m, g.actor === g.keeper);
+      if (who === 'none') return;
+      const line: Line = [m.t, m.from, m.text, m.kind, m.color ?? 0];
+      const hear = (s: Seat) => {
+        keep(s.events, ['c', ...line.slice(1)] as unknown[], MAX_EVENTS);
+        keep(s.chat, line, CHAT_KEEP);
+      };
+      if (who === 'them') return each(hear);
+      keep(this.lines, line, CHAT_KEEP);
+      for (const s of this.seats.in.values()) hear(s);
+    });
     g.on('toast', () => each((s) => s.toasts++));
     // the station opened (by its door tile) or closed
     g.on('station', (st: { x: number; y: number } | null) => push(st ? ['o', st.x, st.y] : ['o']));
@@ -614,9 +820,41 @@ export class RealmHost {
     return this.as(pid, () => mirrorFor(this.game));
   }
 
-  /** The last chat lines (a snapshot gives them to a view that joins). */
-  chatTail(n = 40): unknown[] {
-    return this.game.chat.slice(-n).map((m) => [m.t, m.from, m.text, m.kind, m.color ?? 0]);
+  /**
+   * L2: a line this player typed, signed with their character's name: everyone in the realm reads it, or (`whisper`) only the
+   * player whose name it begins with. The Game never hears it (nobody answers, nothing of it is saved or logged).
+   * The answer: null when it was passed on, else why not (`msg`: the name it is about).
+   */
+  talk(pid: string, raw: unknown, whisper: boolean): OpAnswer {
+    const seat = this.seats.in.get(pid);
+    if (!seat || this.state !== 'running') return { err: 'not_in' };
+    seat.heardAt = this.now();
+    const line = cleanLine(raw);
+    if (!line) return { err: 'empty' };
+    const from = charOf(this.game, seat.actor).name;
+    const hear = (s: Seat, name: string, text: string, kind: string, flags: number) => {
+      keep(s.events, ['c', name, text, kind, 0, flags], MAX_EVENTS);
+      keep(s.chat, [this.game.now, name, text, kind, 0, flags], CHAT_KEEP);
+    };
+    if (!whisper) {
+      keep(this.lines, [this.game.now, from, line, 'world', 0, L_PLAYER], CHAT_KEEP);
+      for (const s of this.seats.in.values()) hear(s, from, line, 'world', L_PLAYER);
+      return { err: null };
+    }
+    const a = addressee(line, Object.entries(this.names.who).map(([id, e]) => ({ id, name: e.name })));
+    if (!a) return { err: 'nobody', msg: line.split(' ')[0] };
+    if (a.to.id === pid) return { err: 'self' };
+    const to = this.seats.in.get(a.to.id);
+    // (one whose connection is gone would never read it: their page shows the lines of a stay once)
+    if (!to || to.lostAt !== null) return { err: 'offline', msg: a.to.name };
+    hear(to, from, a.text, 'whisper', L_PLAYER);
+    hear(seat, a.to.name, a.text, 'whisper', L_PLAYER | L_OUT);
+    return { err: null };
+  }
+
+  /** The last lines this player heard, and before they came the ones everyone did (a snapshot gives them to a new view). */
+  chatTail(pid: string): Line[] {
+    return this.seats.in.get(pid)?.chat ?? [];
   }
 
   /**
@@ -626,7 +864,18 @@ export class RealmHost {
    */
   op(pid: string, name: unknown, args: unknown, x?: unknown): OpAnswer {
     const seat = this.seats.in.get(pid);
-    const r = seat && this.state === 'running' ? this.game.withActor(seat.actor, () => this.runOp(seat, name, args, x)) : { err: 'not_in' };
+    let r: OpAnswer = { err: 'not_in' };
+    if (seat && this.state === 'running') {
+      seat.heardAt = this.now();
+      try {
+        r = this.game.withActor(seat.actor, () => this.runOp(seat, name, args, x));
+        seat.strikes.op = 0;
+      } catch (e) {
+        this.struck(seat, 'op', e, `op ${String(name).slice(0, 40)}`);
+        seat.touches++; // (whatever it did, their patch goes out)
+        r = { err: 'bad' };
+      }
+    }
     if (r.err) this.opsCount.refused++;
     else this.opsCount.ok++;
     return r;
@@ -645,15 +894,7 @@ export class RealmHost {
     const action = g.action;
     const toasts = seat.toasts;
     const touches = seat.touches;
-    let ret: unknown;
-    try {
-      ret = def.run(g, ...args);
-    } catch (e) {
-      this.o.log(`error: realm op ${name}: ${(e as Error)?.message ?? e}`);
-      this.o.onError?.(e);
-      seat.touches++;
-      return { err: 'bad' };
-    }
+    const ret = def.run(g, ...args); // (what it throws, `op` answers)
     // whatever it did, the character's patch goes out with the next send
     seat.touches++;
     if (def.ok) {
@@ -674,7 +915,17 @@ export class RealmHost {
    */
   intent(pid: string, it: Intent): string | null {
     const seat = this.seats.in.get(pid);
-    const r = seat && this.state === 'running' ? this.game.withActor(seat.actor, () => this.runIntent(pid, it)) : 'not_in';
+    let r: string | null = 'not_in';
+    if (seat && this.state === 'running') {
+      seat.heardAt = this.now();
+      try {
+        r = this.game.withActor(seat.actor, () => this.runIntent(pid, it));
+        seat.strikes.op = 0;
+      } catch (e) {
+        this.struck(seat, 'op', e, `intent ${it.t}`);
+        r = 'bad';
+      }
+    }
     if (r) this.intents.refused++;
     else this.intents.ok++;
     return r;
@@ -766,35 +1017,44 @@ export class RealmHost {
     return true;
   }
 
-  /** Path work within the budget: plan the queued walks, then refine their pieces onto the walker's path. */
+  /**
+   * Path work within the budget: plan the queued walks, then refine their pieces onto the walker's path. S3.6b: in turn, one
+   * piece each: whoever has had theirs goes to the end of the queue, and the next tick begins where this one stopped.
+   */
   private pathWork() {
     if (!this.jobs.length) return;
     const t0 = performance.now();
     const budget = this.o.pathBudgetMs ?? PATH_BUDGET_MS;
     while (this.jobs.length && performance.now() - t0 < budget) {
-      const j = this.jobs[0];
-      const walker = this.seats.in.get(j.pid)!.actor; // (a leave takes their jobs with it)
-      if (!j.plan) {
-        const c = charOf(this.game, walker);
-        j.plan = this.big.planPath(c.x, c.y, j.tx, j.ty);
-        this.paths.planned++;
-        if (!j.plan) {
-          this.jobs.shift();
-          continue;
-        }
+      const j = this.jobs.shift()!;
+      const seat = this.seats.in.get(j.pid)!; // (a leave takes their jobs with it)
+      try {
+        if (this.pathPiece(j, seat.actor)) this.jobs.push(j);
+      } catch (e) {
+        this.struck(seat, 'tick', e, 'walk');
       }
-      const piece = j.plan.next();
-      if (piece) {
-        this.paths.pieces++;
-        if (!j.started) {
-          walker.rt.path = piece.slice();
-          walker.rt.action = null;
-          j.started = true;
-        } else for (const t of piece) walker.rt.path.push(t);
-      }
-      if (j.plan.done) this.jobs.shift();
     }
     if (this.jobs.length) this.paths.deferred++;
+  }
+
+  /** The next piece of a walk (planned first if it is not yet). True: there is more of it. */
+  private pathPiece(j: PathJob, walker: Actor): boolean {
+    if (!j.plan) {
+      const c = charOf(this.game, walker);
+      j.plan = this.big.planPath(c.x, c.y, j.tx, j.ty);
+      this.paths.planned++;
+      if (!j.plan) return false;
+    }
+    const piece = j.plan.next();
+    if (piece) {
+      this.paths.pieces++;
+      if (!j.started) {
+        walker.rt.path = piece.slice();
+        walker.rt.action = null;
+        j.started = true;
+      } else for (const t of piece) walker.rt.path.push(t);
+    }
+    return !j.plan.done;
   }
 
   // ------------------------------------------------------------------ the tick
@@ -802,7 +1062,13 @@ export class RealmHost {
   tick(): number {
     const t0 = performance.now();
     this.pathWork();
-    this.game.update(this.dt);
+    this.ticking = this.game.guarded = true; // (from here on an error in a player's part is that player's: `onActorError`)
+    try {
+      this.game.update(this.dt);
+    } finally {
+      this.ticking = this.game.guarded = false;
+    }
+    this.showOut();
     const ms = performance.now() - t0;
     this.durations[this.tickCount % TICK_WINDOW] = ms;
     this.tickCount++;
@@ -999,6 +1265,7 @@ export class RealmHost {
       paths: { queued: this.jobs.length, ...this.paths },
       intents: { ...this.intents },
       ops: { ...this.opsCount },
+      folk: this.folkStatus(),
     };
   }
 }

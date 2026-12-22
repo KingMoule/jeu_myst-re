@@ -1,7 +1,8 @@
 import { hash2, valueNoise } from '../core/rng';
 import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
-import { mine } from '../game/actor';
+import { isPlayerRef, mine } from '../game/actor';
+import { othersOf } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
 import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, snapWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
@@ -216,7 +217,7 @@ const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
 /** The stockade's trunks: round-ish logs, a quarter tile thick. */
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
-import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
+import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, houseStyle, houseWindows, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, edgePoint, findTarget, type GoalTarget, type Rect } from '../game/goalmarker';
 import { markerSpec, shownTitle } from '../game/quests';
@@ -432,8 +433,17 @@ function drawSteamingWell(ctx: CanvasRenderingContext2D, ox: number, oy: number,
   ctx.fillRect(ox + W - 12, oy + 8, 3, 3);
 }
 
+/** The townsfolk's houses in the realm's hubs: plaster and timber under thatch, tile or slate. */
+const HOUSE_LOOKS = [
+  { roof: '#8a4a34', wall: '#c8b48e', trim: '#e8d8b0' },
+  { roof: '#5c6672', wall: '#b4a68c', trim: '#dcd0b4' },
+  { roof: '#94793e', wall: '#bfa87e', trim: '#e6d6a4' },
+  { roof: '#56683f', wall: '#b89c72', trim: '#e0c890' },
+  { roof: '#6e4a3a', wall: '#cdbfa2', trim: '#c0a070' },
+];
+
 /** A station's colours: an outpost's buildings have their own (keyed site_id). */
-const lookOf = (st: Station) => (st.site && BUILDING_LOOKS[st.site + '_' + st.id]) || BUILDING_LOOKS[st.id] || BUILDING_LOOKS.market;
+const lookOf = (st: Station) => (st.id === 'house' ? HOUSE_LOOKS[houseStyle(st) % HOUSE_LOOKS.length] : undefined) || (st.site && BUILDING_LOOKS[st.site + '_' + st.id]) || BUILDING_LOOKS[st.id] || BUILDING_LOOKS.market;
 
 /**
  * The Trophy Lodge's own touches (Talismanry): a curing-smoke chimney and a stag's antlers on the roof, an antler
@@ -1075,7 +1085,7 @@ export class Renderer implements Host3D {
       }
     drawStairwell(this.g, ctx, cx * CHUNK, cy * CHUNK, CHUNK);
     // buildings intersecting this chunk
-    for (const st of w.stations) {
+    for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {
       if (st.bx + st.w < cx * CHUNK || st.bx > (cx + 1) * CHUNK || st.by + st.h < cy * CHUNK || st.by > (cy + 1) * CHUNK) continue;
       const ox = (st.bx - cx * CHUNK) * TS;
       const oy = (st.by - cy * CHUNK) * TS;
@@ -1240,7 +1250,7 @@ export class Renderer implements Host3D {
       ctx.fillRect(ox + 3, oy + 1, 2, 2);
       ctx.fillRect(ox + W - 5, oy + 1, 2, 2);
     }
-    if (st.id === 'hearth') {
+    if (st.id === 'hearth' || (st.id === 'house' && houseSmokes(st))) {
       ctx.fillStyle = '#5a4030';
       ctx.fillRect(ox + 6, oy - 6, 6, 10);
     }
@@ -2055,6 +2065,7 @@ export class Renderer implements Host3D {
     // Keep the two rosters exclusive. An unbraced else here binds to the visibility test.
     if (!g.delve) {
       for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+      for (const a of othersOf(g)) if (inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
     } else {
       for (const al of delveAllies(g)) {
         const a = g.sim.byId(al.id);
@@ -2414,7 +2425,8 @@ export class Renderer implements Host3D {
     if (k <= 0.01) return;
     const ctx = this.ctx;
     const p = this.scale / TS;
-    for (const st of this.g.world.stations) {
+    const w = this.g.world;
+    for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {
       if (st.bx + st.w < wx0 - 1 || st.bx > wx1 + 1 || st.by + st.h < wy0 - 1 || st.by > wy1 + 1) continue;
       for (const w of houseWindows(st)) {
         const [sx, sy] = this.worldToScreen(st.bx + w.x / TS, st.by + w.y / TS);
@@ -3885,12 +3897,14 @@ export class Renderer implements Host3D {
     else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
     this.shadow(a.x, a.y, 1);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
+    // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
+    const mate = !al && isPlayerRef(ag.id);
     if (pc) this.partyRing(a.x, a.y, pc);
     const body = this.agentBody(ag, a.look, !!a.gear.head, frame, face < 0);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
-    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || this.hl > 0);
+    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || mate || this.hl > 0);
     if (plain) this.labelStats.plain++;
     this.drawSprite(body, a.x, a.y + 0.05);
     this.hl = 0;
@@ -3913,15 +3927,15 @@ export class Renderer implements Host3D {
     if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames && this.advTagShows(a.x, a.y - 1.25, !!pc)) {
+    if (g.s.settings.showNames && this.advTagShows(a.x, a.y - 1.25, !!pc || mate)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
-      const rg = al ? undefined : this.roleGlyph(a.id);
+      const rg = al ? undefined : (this.roleGlyph(a.id) ?? (mate ? { t: '❖', c: PLAYER_NAME } : undefined));
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? ADV_NAME, trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc ? -150 : 0, rg);
+      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? -150 : 0, rg);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));

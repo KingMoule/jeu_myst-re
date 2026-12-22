@@ -13,14 +13,18 @@
  * land woven, a beacon lit) apply to the client's world as they come, and a click's walk starts at once along a path
  * planned here (predicted) until the server's own path arrives.
  */
-import type { Floater, Fx, Game, GroundLoot, Monster, Projectile } from '../game/game';
+import { FolkView } from './folkview';
+import { joinMarket } from './marketview';
+import { RealmTalk, pageStore } from './realmtalk';
+import type { ChatMsg, Floater, Fx, Game, GroundLoot, Monster, Projectile } from '../game/game';
 import { MONSTER, type MonsterDef } from '../data/monsters';
 import { RECIPE } from '../data/recipes';
 import type { GameState, PlayerState } from '../game/state';
 import type { InvEntry } from '../data/items';
 import { OPS, REFUSAL, opExpect, type OpDef } from '../game/ops';
 import { applySocial } from '../game/socialview';
-import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, type Intent, type LookWire } from '../game/realm/wire';
+import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, takeGs, type Intent, type LookWire } from '../game/realm/wire';
+import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
@@ -91,6 +95,8 @@ export class RealmView {
   readonly sites: Record<string, unknown> = {};
   /** Node charges by tile (y * mapW + x is the binding's business: here "x,y"). */
   readonly nodes = new Map<string, number>();
+  /** R2-live: the realm's adventurers (`fk`, and the list in `gs.folk`). */
+  readonly folk = new FolkView();
   /** Server time of the last state message, and the local clock (s) it arrived at. */
   time = 0;
   recvAt = 0;
@@ -158,6 +164,15 @@ export class RealmView {
     this.onPending?.(this.pending.size);
   }
 
+  /** L2: the connection is gone: no answer to what was sent will come (the next snapshot shows what became of it; a line said does not). */
+  unanswered() {
+    if (!this.pending.size) return;
+    const line = [...this.pending.values()].some((p) => p.o === 'chat');
+    this.pending.clear();
+    this.onPending?.(0);
+    if (line) this.onOpAnswer?.('chat', false, 'lost');
+  }
+
   private stamp(d: { k: number; time: number }) {
     if (this.seq && d.k !== this.seq + 1) {
       this.gaps++;
@@ -180,9 +195,15 @@ export class RealmView {
     this.hot(hot);
     for (const a of d.ents) this.add(a);
     for (const l of d.loot) this.putLoot(l);
+    // (none told of: nobody is about, whoever was before)
+    this.folk.apply(d.fk ?? { all: 1 }, d.time);
     Object.assign(this.sites, d.w);
     this.putNodes(d.n);
-    if (d.gs) Object.assign(this.gs, d.gs);
+    if (d.gs) {
+      // the whole of it: what it does not name is gone (a market's parts, the roster of a realm that has none now)
+      for (const k of Object.keys(this.gs)) if (!(k in d.gs)) delete this.gs[k];
+      takeGs(this.gs, d.gs);
+    }
     if (d.ch) this.chatTail = d.ch;
     // a fresh snapshot: whatever was pending went with the old socket (its outcome, if any, is in this state)
     if (this.pending.size) {
@@ -214,6 +235,7 @@ export class RealmView {
     for (const a of d.add ?? []) this.add(a);
     if (d.u) this.upd(d.u);
     for (const id of d.del ?? []) this.monsters.delete(id);
+    if (d.fk) this.folk.apply(d.fk, d.time);
     for (const l of d.la ?? []) this.putLoot(l);
     for (const l of d.lu ?? []) this.putLoot(l);
     for (const id of d.ld ?? []) this.loot.delete(id);
@@ -223,7 +245,7 @@ export class RealmView {
     }
     if (d.n) this.putNodes(d.n);
     if (d.gs) {
-      Object.assign(this.gs, d.gs);
+      takeGs(this.gs, d.gs);
       this.onChange?.('gs');
     }
     for (const e of d.ev ?? []) this.onEvent?.(e);
@@ -421,6 +443,10 @@ export function clickIntent(g: Game, view: RealmView, wx: number, wy: number): I
 export interface IntentSink {
   send(it: Intent): void;
   op?(o: string, a: unknown[], x?: Record<number, string>): boolean;
+  /** L2: a typed line, false when the socket is down; whether what is sent arrives; each frame. */
+  chat?(line: string, whisper: boolean): boolean;
+  readonly live?: boolean;
+  beat?(): void;
 }
 
 /** The character without its hot fields (position, health), as text: what the guard compares. */
@@ -526,6 +552,9 @@ export function bindGame(
       if (v === null || v === undefined) delete s[k];
       else s[k] = v;
     }
+    // R2-live: the market's parts, and who is in the realm
+    joinMarket(g.s, view.gs);
+    view.folk.roster(g, view.gs.folk);
     // S2.4: the guild tab's indexes follow the server's guilds; the party frame reads the server's social view
     if ('guilds' in view.gs) g.sim.guilds.reindex();
     if ('social' in view.gs) applySocial(g, view.gs.social);
@@ -542,6 +571,20 @@ export function bindGame(
       g.emit('world');
     }
   };
+  // L2: the chat box. A line of the server's: [_, from, text, kind, color, flags] (flags: typed by a player)
+  const talk = new RealmTalk(g, (line, whisper) => sink.chat?.(line, whisper) ?? false, pageStore());
+  g.realmTalk = talk;
+  const hear = (c: unknown[]) => {
+    const flags = Number(c[5]) || 0;
+    const [from, text, kind] = [String(c[1] ?? ''), String(c[2] ?? ''), c[3] as ChatMsg['kind']];
+    if (!(flags & L_PLAYER)) return g.say(from, text, kind, (c[4] as string) || undefined);
+    const m: ChatMsg = { t: g.now, from, text, kind, plr: true };
+    if (flags & L_OUT) m.out = true;
+    g.chat.push(m);
+    if (g.chat.length > 200) g.chat.shift();
+    g.emit('chat', m);
+  };
+  const down = () => sink.live === false;
   let chatDone = false;
   view.onChange = (what) => {
     if (what === 'snap') {
@@ -552,7 +595,7 @@ export function bindGame(
       // the chat so far, once (a reconnect's snapshot does not repeat it)
       if (!chatDone) {
         chatDone = true;
-        for (const c of view.chatTail) g.say(String(c[1] ?? ''), String(c[2] ?? ''), c[3] as never, (c[4] as string) || undefined);
+        for (const c of view.chatTail) hear(c);
       }
     }
     if (what === 'player') fromServer(true);
@@ -578,7 +621,8 @@ export function bindGame(
   };
   const methods = g as unknown as Record<string, (...a: unknown[]) => unknown>;
   for (const [name, def] of Object.entries(OPS) as [string, OpDef][]) if (def.method) methods[name] = (...a: unknown[]) => g.remoteOp!(name, a);
-  view.onOpAnswer = (_o, ok, err, msg) => {
+  view.onOpAnswer = (o, ok, err, msg) => {
+    if (o === 'chat') return talk.answered(ok, err, msg);
     if (ok) return;
     // the game's own words already came as a toast ('said'); any other refusal gets one here
     if (err !== 'said') g.toast(msg || REFUSAL[err ?? ''] || REFUSAL.refused, '#ff8080');
@@ -599,7 +643,7 @@ export function bindGame(
         g.projectiles.push({ x: e[1], y: e[2], tx: e[3], ty: e[4], dur: e[5], color: e[6], kind: e[7], t: e[8] || 0 } as Projectile);
         break;
       case 'c':
-        g.say(e[1] as string, e[2] as string, e[3] as never, (e[4] as string) || undefined);
+        hear(e);
         break;
       case 'o': {
         const st = e.length > 1 ? g.world.stations.find((s) => s.x === e[1] && s.y === e[2]) ?? null : null;
@@ -617,6 +661,7 @@ export function bindGame(
   let predictUntil = 0;
   let lastSp = 4.4;
   g.clickWorld = (wx: number, wy: number) => {
+    if (down()) return; // (L2: nothing starts that the server will not hear of; the page's notice says why)
     g.openStation = null;
     g.emit('station', null);
     const it = clickIntent(g, view, wx, wy);
@@ -665,6 +710,7 @@ export function bindGame(
   };
 
   const step = (dt: number) => {
+    sink.beat?.();
     const now = view.serverNow();
     g.s.time = Math.max(g.s.time, now);
     const me = view.me;
@@ -711,6 +757,8 @@ export function bindGame(
         py += (ey - py) * PULL;
       }
     }
+    // L2: not connected: everyone stands (what was walked ahead is taken back, no key starts anything)
+    if (down()) (g.path = []), (predictUntil = 0);
     // the walk between messages, at the server's pace
     g.moving = false;
     if (g.path.length) {
@@ -743,7 +791,7 @@ export function bindGame(
     g.potionCdUntil = me.pc;
     g.buffs.trance = me.tr;
     g.invuln = me.iv ? 0.1 : 0;
-    g.action = actionOf(me.ac);
+    g.action = down() ? null : actionOf(me.ac);
     // S2.3: the guard, now and then (a refusal runs it at once)
     if ((guardT -= dt) <= 0) {
       guardT = GUARD_EVERY;
@@ -751,7 +799,7 @@ export function bindGame(
     }
     // held movement keys: a short walk ahead, a few times a second
     keyT -= dt;
-    if ((g.keys.x || g.keys.y) && keyT <= 0) {
+    if ((g.keys.x || g.keys.y) && keyT <= 0 && !down()) {
       keyT = KEY_EVERY;
       const l = Math.hypot(g.keys.x, g.keys.y);
       sink.send({ t: 'walk', x: Math.floor(px + (g.keys.x / l) * KEY_STEP), y: Math.floor(py + (g.keys.y / l) * KEY_STEP) });
@@ -765,6 +813,7 @@ export function bindGame(
       list.push(m);
     }
     g.monsters = list;
+    view.folk.step(g, rt, dt);
     g.loot = [...view.loot.values()].filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // the chunks round the player (the client's own static world), and the server's node charges on them
     g.world.follow?.(px, py);

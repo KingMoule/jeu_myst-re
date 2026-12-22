@@ -2,6 +2,7 @@
 // realm host on port 0 (temp folders, the realm loop off, the test ticks it). A chapter 2 quest is taken, set aside,
 // resumed and claimed through ops with both copies agreeing; the notices (the week's riddle, the season's rite) through
 // the same ops (D7, fixed in Q10b), and what those ops refuse.
+import { REALM_CLOSED_QUESTS } from '../src/data/quests';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
@@ -29,7 +30,7 @@ const root = mkdtempSync(join(tmpdir(), 'hm-q10-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const configFor = (): ServerConfig => {
   const home = join(root, 'home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true };
 };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 function admin(app: ServerApp, path: string, body: unknown): Promise<any> {
@@ -78,7 +79,7 @@ describe('Q10: phase 2 quests through the realm server (port 0)', () => {
   const same = () => expect(JSON.stringify(cg.p.quests)).toBe(JSON.stringify(host.game.p.quests));
 
   beforeAll(async () => {
-    app = await startServer(configFor(), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+    app = await startServer(configFor(), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
     await app.realmReady;
     host = oneActs(app.realm!);
     host.game.wallClock = () => 1_700_000_000_000;
@@ -230,6 +231,8 @@ describe('Q10: phase 2 quests through the realm server (port 0)', () => {
     // questAccept: not posted now, or its `needs` not met
     expect(await op('questAccept', outOfSeason)).toMatchObject(notOnOffer);
     const done = p.quests!.d;
+    // (the realm does not offer that page yet and does not wait for it: opened here, so the gate itself is tried)
+    REALM_CLOSED_QUESTS.delete('q_bread_bristles');
     p.quests!.d = done.filter((x) => x !== 'q_bread_bristles');
     expect(await op('questAccept', inSeason)).toMatchObject(notOnOffer);
     p.quests!.d = done;

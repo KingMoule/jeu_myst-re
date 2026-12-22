@@ -1,5 +1,6 @@
 import { escapeHtml, fmtDuration, fmtGold } from '../core/util';
 import { MAT, MATERIALS } from '../data/items';
+import { CLOSED_ECON, CLOSED_TALK } from '../data/realmclosed';
 import type { Game } from '../game/game';
 import { SNAP_EVERY, ensureHistory, moneySupply, priceSeries } from '../game/history';
 import { ensureChronicle } from '../game/chronicle';
@@ -13,6 +14,8 @@ let ledgerOpen = false;
 const short = (v: number) => (Math.abs(v) >= 1e6 ? `${Math.round(v / 1e5) / 10}m` : Math.abs(v) >= 1e4 ? `${Math.round(v / 1e3)}k` : Math.abs(v) >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v * 10) / 10));
 
 export function econHtml(g: Game, ledgerTable: string): string {
+  // R2-live §8: a realm's page is told neither the snapshots nor the ledger
+  if (g.sim.mirrored) return `<p class="dim">${CLOSED_ECON}</p>`;
   const h = ensureHistory(g.s);
   const traded = MATERIALS.filter((m) => h.snaps.some((s) => s.prices[m.id] !== undefined));
   if (!traded.some((m) => m.id === selMat)) selMat = traded[0]?.id ?? '';
@@ -40,6 +43,7 @@ export function econHtml(g: Game, ledgerTable: string): string {
 }
 
 export function bindEcon(el: HTMLElement, g: Game, rerender: () => void) {
+  if (g.sim.mirrored) return;
   const h = ensureHistory(g.s);
   const snaps = h.snaps;
   const times = snaps.map((s) => s.t);
@@ -84,8 +88,11 @@ export function bindEcon(el: HTMLElement, g: Game, rerender: () => void) {
 
 export function chronicleHtml(g: Game): string {
   const c = ensureChronicle(g.s);
+  // R2-live: a realm's page promises no issue, and prints nothing of what is closed there
+  const sighted = g.sim.mirrored;
+  const told = (t: string) => !sighted || !CLOSED_TALK.test(t);
   if (!c.issues.length)
-    return `<p class="dim">The scribes of the Realm Chronicle are still gathering news. The first issue goes to press ${c.nextAt > g.now ? `in about ${fmtDuration(c.nextAt - g.now)}` : 'soon'}.</p>`;
+    return `<p class="dim">The scribes of the Realm Chronicle are still gathering news.${sighted ? '' : ` The first issue goes to press ${c.nextAt > g.now ? `in about ${fmtDuration(c.nextAt - g.now)}` : 'soon'}.`}</p>`;
   const next = c.nextAt > g.now ? `<div class="dim fs-xs" style="margin-bottom:6px">Next issue in about ${fmtDuration(c.nextAt - g.now)}.</div>` : '';
   return (
     next +
@@ -93,8 +100,8 @@ export function chronicleHtml(g: Game): string {
       .map(
         (iss, i) => `<div class="card chron${i === 0 ? ' latest' : ''}" style="padding:var(--sp-4) 10px;background:rgba(0,0,0,${i === 0 ? 0.25 : 0.12})">
         <div class="dim fs-xs" style="display:flex;justify-content:space-between"><span>THE REALM CHRONICLE · No. ${iss.no}${iss.away ? ' · Special edition' : ''}</span><span>${fmtDuration(Math.max(0, g.now - iss.t))} ago · covers ${fmtDuration(Math.max(60, iss.t - iss.from))}</span></div>
-        <div class="title" style="font-size:var(${i === 0 ? '--fs-xl' : '--fs-lg'});margin:var(--sp-1) 0 var(--sp-2)">${escapeHtml(iss.headline)}</div>
-        ${iss.stories.map((s) => `<div class="fs-sm" style="margin:2px 0">${escapeHtml(s)}</div>`).join('')}
+        ${told(iss.headline) ? `<div class="title" style="font-size:var(${i === 0 ? '--fs-xl' : '--fs-lg'});margin:var(--sp-1) 0 var(--sp-2)">${escapeHtml(iss.headline)}</div>` : ''}
+        ${iss.stories.filter(told).map((s) => `<div class="fs-sm" style="margin:2px 0">${escapeHtml(s)}</div>`).join('')}
       </div>`,
       )
       .join('')

@@ -1,0 +1,37 @@
+import { performance } from 'node:perf_hooks';
+import { Game } from '../src/game/game';
+import { buildHarnessWorld, harnessRealm, harnessState, RealmGameWorld } from '../src/game/realm/harness';
+import { BigWorld } from '../src/game/realm/bigworld';
+import { RealmPlan } from '../src/game/realm/plan';
+import { newGame } from '../src/game/save';
+import { FolkP } from './folkp';
+const cfg0 = harnessRealm(); const N = 320;
+const cfg = { ...cfg0, pop: { ...cfg0.pop, cap: 400, p0: N, lod: { ...cfg0.pop.lod, farStep: 120 } } };
+const plan = new RealmPlan({ seed: cfg.seed, mapW: cfg.mapW, mapH: cfg.mapH, chunk: cfg.chunk, genVersion: cfg.genVersion });
+const big = new BigWorld(plan, cfg); const w = new RealmGameWorld(big);
+const g = new Game(harnessState('Probe', 7), 7, cfg, w); const sim = g.sim as any;
+let tt = performance.now();
+const pts = [plan.hub('brindlehollow')!]; for (const d of plan.districts()) if (plan.regions()[d.region].woven && d.band[0] <= 12) pts.push({ x: d.centre[0], y: d.centre[1] } as any);
+const A = pts.slice(0, 4);
+for (let i = 1; i < A.length; i++) { const s = newGame('P' + i, i); s.player.x = A[i].x + 0.5; s.player.y = A[i].y + 0.5; g.addActor('p' + i, 'p:' + i, s.player); }
+w.interest = () => g.roster.map((a) => [a.ch.x, a.ch.y]);
+for (let i = 0; i < 60; i++) g.update(0.05);
+const base: number[] = []; for (let i = 0; i < 2000; i++) { const t = performance.now(); g.update(0.05); base.push(performance.now() - t); }
+const st = (n: string, m: number[]) => { m = [...m].sort((a, b) => a - b); console.log(n, 'mean', (m.reduce((a, b) => a + b, 0) / m.length).toFixed(2), 'p95', m[Math.floor(m.length * .95)].toFixed(2), 'p99', m[Math.floor(m.length * .99)].toFixed(2), 'max', m.at(-1)!.toFixed(1)); };
+console.log('setup ms', (performance.now() - tt).toFixed(0), 'chunks', big.store.size); st('4 players, no adventurers', base);
+sim.seedPopulation(); sim.catchUp(3600); for (const a of g.s.agents) { a.x = w.startAt.x; a.y = w.startAt.y; }
+const f = new FolkP(g); sim.placeInTown = (a: any) => { [a.x, a.y] = f.yard(); sim.grid.move(a); };
+let kills = 0; const ok = sim.onAgentKill.bind(sim); sim.onAgentKill = (i: any, m: any) => { kills++; ok(i, m); };
+const hurt: any = {}; const die = sim.agentDie.bind(sim); let deaths = 0; sim.agentDie = (a: any, b: any) => { deaths++; die(a, b); f.bodies.delete(a.id); };
+sim.updateRift = () => {}; const errs: any = {}; let chat = 0; const lines: string[] = []; g.on('chat', (m: any) => { chat++; lines.push(m.from + ': ' + m.text); });
+const tot: number[] = [], fo: number[] = [], si: number[] = []; const T = Number(process.argv[2] ?? 600); const gu = g.roster.map((a) => a.ch);
+for (let i = 0; i < T * 20; i++) {
+  for (const a of g.roster) { a.ch.hp = 1e4; }
+  const t = performance.now(); g.update(0.05); const t1 = performance.now();
+  try { sim.update(0.05); } catch (e: any) { errs[e.stack.slice(0, 300)] = 1; } const t2 = performance.now();
+  try { f.tick(0.05); } catch (e: any) { errs[e.stack.slice(0, 400)] = 1; } const t3 = performance.now();
+  tot.push(t3 - t); si.push(t2 - t1); fo.push(t3 - t2);
+  if (i % 2400 === 2399) console.log((i + 1) / 20, 's online', sim.onlineCount(), JSON.stringify(f.stat), 'near players', JSON.stringify(gu.map((p: any) => sim.grid.near(p.x, p.y, 48).length)));
+}
+st('total', tot); st('coarse sim', si); st('bodies', fo); console.log('kills', kills, 'deaths', deaths, 'chat', chat, 'errs', JSON.stringify(errs), 'chunks', big.store.size, 'plan ctr', JSON.stringify(big.counters));
+console.log(lines.slice(-12).join('\n'));

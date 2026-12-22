@@ -204,6 +204,9 @@ const SERVICE_NAMES: Record<string, string> = {
   mason_yard: "Mason's yard",
   quartermaster: 'Quartermaster',
   tannery: 'Tannery',
+  vendor: 'General goods',
+  runestone: 'Runestone circle',
+  ledger: 'Realm ledger',
   watchfire: 'Watchfire',
   well: 'Well',
   workbench: 'Workbench',
@@ -235,13 +238,13 @@ export interface HubCard {
   here: boolean;
 }
 
-export function hubCard(plan: Pick<RealmPlan, 'regions' | 'districts'>, h: HubInfo, level: number, road: { tiles: number; minutes: number } | null, here: boolean): HubCard {
+export function hubCard(plan: Pick<RealmPlan, 'regions' | 'districts'>, h: HubInfo, level: number, road: { tiles: number; minutes: number } | null, here: boolean, noEscorts = false): HubCard {
   const region = plan.regions()[h.region];
   const land = region?.name ?? 'the March';
   const needs: string[] = [];
   for (const r of h.residents) {
     if (r.need) needs.push(`${r.name}, ${r.trade}, asks for ${itemName(r.need)}`);
-    else if (r.escort) {
+    else if (r.escort && !noEscorts) {
       const d = plan.districts().find((x) => x.id === r.escort);
       const where = d ? `${plan.regions()[d.region]?.name ?? 'the wilds'} (${bandText(d.band)})` : prettyId(r.escort);
       needs.push(`${r.name}, ${r.trade}, seeks an escort to ${where}`);
