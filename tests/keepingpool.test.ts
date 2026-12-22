@@ -1,13 +1,14 @@
 // The Keeping Pool (docs/design/keeping-pool.md): found, used, worth it, back again, saved.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MAT } from '../src/data/items';
 import { PEATMAW_LEVEL, POOL_BUNDLES, POOL_KNOT, POOL_KNOT_GOLD, POOL_RIPE } from '../src/data/keepingpool';
 import { PLACE } from '../src/data/places';
+import { levelForXp } from '../src/data/skills';
 import { poolBadge } from '../src/render/keepingpool';
 import { Game } from '../src/game/game';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
-import { peatmaw, poolState } from '../src/game/keepingpool';
-import { placeSpent, placeStage, placesTick, usePlace } from '../src/game/places';
+import { foeTile, peatmaw, poolState } from '../src/game/keepingpool';
+import { placeSpent, placeStage, placesTick, rootgrubber, usePlace } from '../src/game/places';
 import { campSites } from '../src/game/roadcamps';
 import { WORLD_SEED, migrate, newGame } from '../src/game/save';
 import { TOWN_X, TOWN_Y, World, type PlaceSite } from '../src/game/world';
@@ -216,6 +217,75 @@ describe('the Keeping Pool', () => {
     g.p.hp = 0;
     placesTick(g, true);
     expect(peatmaw(g)).toBeNull();
+  });
+
+  it('foes come up beside the player, never under them: Rootgrubber too, from any side, and by a hemmed-in pool', () => {
+    const g = game();
+    const away = (x: number, y: number) => Math.hypot(x + 0.5 - g.p.x, y + 0.5 - g.p.y);
+    for (const id of [ID, 'gw_den']) {
+      const s = g.world.places.find((p) => p.id === id)!;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!g.world.walkable(s.x + dx, s.y + dy)) continue;
+          Object.assign(g.p, { x: s.x + dx + 0.5, y: s.y + dy + 0.5 });
+          const [x, y] = foeTile(g, s.x, s.y);
+          expect(g.world.walkable(x, y)).toBe(true);
+          expect(away(x, y), `${id} ${dx},${dy}`).toBeGreaterThanOrEqual(1);
+          expect(away(x, y), `${id} ${dx},${dy}`).toBeLessThanOrEqual(2.3);
+        }
+    }
+    const den = g.world.places.find((p) => p.id === 'gw_den')!;
+    standBy(g, den);
+    g.p.xp.combat = 9000;
+    expect(usePlace(g, den)).toBe('wake');
+    const boar = rootgrubber(g)!;
+    expect(Math.hypot(boar.x - g.p.x, boar.y - g.p.y)).toBeGreaterThanOrEqual(1);
+    // only the player's own tile and one behind them are open: it comes up behind them; with nothing else, on theirs
+    const s = site(g);
+    Object.assign(g.p, { x: s.x + 0.5, y: s.y + 1.5 });
+    const open = [[s.x, s.y + 1], [s.x, s.y + 2]];
+    vi.spyOn(g.world, 'walkable').mockImplementation((x, y) => open.some((o) => o[0] === x && o[1] === y));
+    expect(foeTile(g, s.x, s.y)).toEqual(open[1]);
+    open.pop();
+    expect(foeTile(g, s.x, s.y)).toEqual(open[0]);
+    vi.restoreAllMocks();
+  });
+
+  it('the Peatmaw is fair: its mark can be walked out of, and a level 15 with no gear can walk away from it', () => {
+    const woken = () => {
+      const { g, s } = ready(0);
+      g.p.xp.combat = 0;
+      while (levelForXp(g.p.xp.combat) < 15) g.p.xp.combat += 100;
+      g.p.equip = {};
+      g.recalc();
+      expect(usePlace(g, s)).toBe('sink');
+      g.s.time += DAY * POOL_RIPE;
+      // (only the Peatmaw: nothing else of the fen joins in)
+      for (const sp of g.world.spawners) if (Math.hypot(sp.x - s.x, sp.y - s.y) < 40) sp.max = 0;
+      g.monsters = g.monsters.filter((m) => Math.hypot(m.x - s.x, m.y - s.y) > 40);
+      g.p.hp = g.stats.maxHp;
+      expect(usePlace(g, s)).toBe('haul');
+      return { g, m: peatmaw(g)! };
+    };
+    /** Hesitate 3 s, then walk west for 8. */
+    const { g } = woken();
+    for (let i = 0; i < 20 * 11; i++) {
+      g.keys = { x: i < 60 ? 0 : -1, y: 0 };
+      g.action = null;
+      g.update(1 / 20);
+    }
+    expect(g.p.stats.deaths).toBe(0);
+    expect(g.p.hp).toBeGreaterThan(g.stats.maxHp * 0.4);
+    // the leap: from its mark there is a full crouch to leave, and it lands on nobody, winded
+    const { g: h, m } = woken();
+    for (let i = 0; i < 20 * 10 && m.leapX === undefined; i++) h.update(1 / 20);
+    expect(m.leapX).toBeDefined();
+    for (let i = 0; i < 20 * 3 && m.leapX !== undefined; i++) {
+      h.keys = { x: i < 8 ? 0 : -1, y: 0 }; // 0.4 s to notice
+      h.action = null;
+      h.update(1 / 20);
+    }
+    expect(m.windedUntil ?? 0).toBeGreaterThan(h.now);
   });
 
   it('per player: a second character of the realm has a pool of their own (as tests/qa_s33b.test.ts does)', () => {

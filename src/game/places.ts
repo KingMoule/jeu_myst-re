@@ -119,7 +119,7 @@ import { UNIQUE } from '../data/uniques';
 import { makeUnique } from './sets';
 import { charOf, everyBelow, mine, refOf, someMine, type Actor, type PlayerWorld } from './actor';
 import { actCounts } from './quests';
-import { poolState, poolTick, usePool } from './keepingpool';
+import { foeTile, poolState, poolTick, usePool } from './keepingpool';
 import type { Payee } from './shares';
 
 /**
@@ -1310,8 +1310,7 @@ function realmOmen(g: Game, rt: PlacesRuntime, site: PlaceSite, kind: Omen['kind
 
 /** A click on the wallow: Old Rootgrubber heaves out of the bracken next to the player. */
 function wakeRootgrubber(g: Game, den: PlaceSite, rt: PlacesRuntime) {
-  const p = g.p;
-  const [ax, ay] = g.world.approachTile(den.x, den.y, p.x, p.y) ?? [den.x, den.y + 1];
+  const [ax, ay] = foeTile(g, den.x, den.y);
   const m = g.spawnLoose(ROOTGRUBBER, ROOTGRUBBER_LEVEL, ax + 0.5, ay + 0.5);
   m.place = 'gw_den';
   m.homeX = den.x + 0.5;

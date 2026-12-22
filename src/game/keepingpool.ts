@@ -127,10 +127,32 @@ export function peatmaw(g: Game): Monster | null {
   return m && !m.dead ? m : null;
 }
 
-/** It comes up on the player's side of the pool, after whoever hauled. */
+/**
+ * Where a place's foe comes up (the Peatmaw, Old Rootgrubber): the open tile round the piece at (x, y) nearest to 1.5
+ * tiles from the acting player, never within a tile of them (they would stand on it). Hemmed in, an open tile round the
+ * player instead; failing that too, the tile the player clicks from. No rng.
+ */
+export function foeTile(g: Game, x: number, y: number): [number, number] {
+  const p = g.p;
+  const round = (cx: number, cy: number) => {
+    let best: [number, number] | null = null;
+    let bd = Infinity;
+    for (let dy = 1; dy >= -1; dy--)
+      for (let dx = -1; dx <= 1; dx++) {
+        const d = dist(p.x, p.y, cx + dx + 0.5, cy + dy + 0.5);
+        if (d < 1 || Math.abs(d - 1.5) >= bd || !g.world.walkable(cx + dx, cy + dy)) continue;
+        bd = Math.abs(d - 1.5);
+        best = [cx + dx, cy + dy];
+      }
+    return best;
+  };
+  return round(x, y) ?? round(Math.floor(p.x), Math.floor(p.y)) ?? g.world.approachTile(x, y, p.x, p.y) ?? [x, y + 1];
+}
+
+/** It comes up beside whoever hauled, and after them. */
 function wakePeatmaw(g: Game, site: PlaceSite) {
   if (peatmaw(g)) return;
-  const [ax, ay] = g.world.approachTile(site.x, site.y, g.p.x, g.p.y) ?? [site.x, site.y + 1];
+  const [ax, ay] = foeTile(g, site.x, site.y);
   const m = g.spawnLoose(PEATMAW, PEATMAW_LEVEL, ax + 0.5, ay + 0.5);
   m.place = site.id;
   m.homeX = site.x + 0.5;

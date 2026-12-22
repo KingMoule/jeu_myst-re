@@ -68,9 +68,10 @@ export const PEATMAW: MonsterDef = {
   zone: 2,
   levelOffset: 0,
   hpMul: 1.6,
-  dmgMul: 1.05,
+  dmgMul: 0.7,
   speed: 1.7,
   aggro: 8,
+  behavior: 'leap',
   drops: [
     { id: 'hide', chance: 1, min: 1, max: 2 },
     { id: 'essence', chance: 0.6, min: 1, max: 2 },
