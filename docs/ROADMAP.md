@@ -1108,13 +1108,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.117.0 — Render perf 6b: the ground-mark canvas (re-uploaded every frame) was tagged sRGB, which sends its upload
   down the browser's slow conversion path: it was the frame-rate limit everywhere. Untagged, with the colours decoded
   in its shader (`decodeSrgbMap`): headless far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129.
-- [ ] Render perf 6c: terrain chunk textures are sRGB-tagged too (uploaded once per chunk: check the hitch when chunks
-  stream in, `worst` frame).
+- [x] vNEXT — Render perf 6c / 7c: hitches. Shaders compiled ahead (`three/shaderwarm.ts`), chunks built ahead of the view in a
+  3 ms budget, towns raised a few houses a frame; zooming out to 1.25: longest frame 58 -> 13 ms.
 - [x] v0.214.2 — Render perf 7a: the canvas over the whole view for ground marks is gone (up to 2794x1231, repainted and sent
   every frame): contact shades are one instanced draw, each other mark sits in a small patch (`three/groundlayer.ts`).
   Adaptive quality judges the middle frame and climbs back. `scripts/realmprof.mjs` measures frames and GPU time.
 - [ ] Render perf 7b: measure old against new while another program loads the graphics card (only the ground-layer switch
-  was measured there); the realm page steps at 30 Hz, so figures move every second frame at 60 fps.
+  was measured there).
+- [ ] Render perf 7d: entering the Hollow Stair still holds one frame of about 0.35 s; placing a town (atlas and merge) 5 ms;
+  a grass window 3-4 ms.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.207.2 — R2.1 local p95 follow-up. Keep periodic live scans off far agents, speed up large order edits and
   release unused index entries. Manual retention and phone stress probes in docs/QUALITY.md.

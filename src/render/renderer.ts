@@ -869,7 +869,8 @@ export class Renderer implements Host3D {
     const c = document.createElement('canvas');
     c.width = st.w * TS + FACADE_PAD_X * 2;
     c.height = st.h * TS + FACADE_PAD_TOP + FACADE_PAD_BOTTOM;
-    this.drawBuilding(c.getContext('2d')!, st, FACADE_PAD_X, FACADE_PAD_TOP);
+    // (in main memory: the 3D view reads its pixels right back, which took 10 ms when a town came into view)
+    this.drawBuilding(c.getContext('2d', { willReadFrequently: true })!, st, FACADE_PAD_X, FACADE_PAD_TOP);
     return c;
   }
 
@@ -1048,7 +1049,8 @@ export class Renderer implements Host3D {
     const c = document.createElement('canvas');
     c.width = CHUNK * TS;
     c.height = CHUNK * TS;
-    const ctx = c.getContext('2d')!;
+    // the 3D view's is read back once and never shown: kept in main memory
+    const ctx = c.getContext('2d', ground3d ? { willReadFrequently: true } : undefined)!;
     const w = this.g.world;
     const tileAt = (x: number, y: number) => w.tile(x, y);
     if (w.lookAt) this.paintChunked(ctx, cx, cy, ground3d);

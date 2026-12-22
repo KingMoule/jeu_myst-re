@@ -20,6 +20,7 @@ import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
 import { SwingTrails } from './trails';
+import { lookStandIns, ShaderWarm } from './shaderwarm';
 import { GrassTufts, TUFT_DRY, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftKind, tuftZoomK, type TuftGround } from './grass';
 import { GroundLayer } from './groundlayer';
 import { MergedTown } from './townmerge';
@@ -71,6 +72,13 @@ const FOV = 30;
 const BOTTOM = -0.5;
 /** Terrain chunks kept loaded beyond the ones in view (recently seen ones, for panning back). */
 const MAX_CHUNKS = 64;
+/** Milliseconds of terrain chunks built in a frame (after the first one), and how many at most. */
+const CHUNK_MS = 3;
+/** Milliseconds of a town's houses built in a frame while it comes into reach. */
+const RAISE_MS = 2;
+const CHUNKS_A_FRAME = 3;
+/** One chunk just outside the view is built every this many frames, so a walk or a zoom finds them ready. */
+const AHEAD_EVERY = 4;
 const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear filtering
 /** Ripples alive at once (one draw call): fishing spots, fish rising, wakes, rain rings and puddles. */
 export const RIPPLES = 128;
@@ -616,12 +624,22 @@ function skyEnvironment(gl: THREE.WebGLRenderer): THREE.Texture {
   return env;
 }
 
+/** A see-through model's material, and a loot beam's. */
+const ghostMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
+const beamMaterial = (alphaMap: THREE.Texture) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, alphaMap, fog: false });
+
+function speckCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1;
+  return c;
+}
+
 function upscaled(src: HTMLCanvasElement, k: number): HTMLCanvasElement {
   if (k === 1) return src;
   const c = document.createElement('canvas');
   c.width = src.width * k;
   c.height = src.height * k;
-  const x = c.getContext('2d')!;
+  const x = c.getContext('2d', { willReadFrequently: true })!; // in main memory: sent once to the 3D view, never shown itself
   x.imageSmoothingEnabled = false;
   x.drawImage(src, 0, 0, c.width, c.height);
   return c;
@@ -783,6 +801,8 @@ export class World3D {
    */
   private fewMax = FEW;
   private frameNo = 0;
+  /** Every look's shader, compiled ahead of its first use (shaderwarm.ts). */
+  private warm: ShaderWarm;
   /** Ground layer pixels per tile: 2D ground marks (rings, telegraphs, stair props) are painted at this scale. */
   readonly decalPpt = 22;
   /** The ground marks of the frame, each in its own small patch (groundlayer.ts). */
@@ -849,7 +869,7 @@ export class World3D {
     this.gl = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.gl.shadowMap.enabled = true;
-    this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.gl.shadowMap.type = THREE.PCFShadowMap; // (three.js turns the old "soft" one into this at its first shadow pass: shaders made before it would be made twice)
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.gl.toneMappingExposure = 1.05;
     if (!this.gl.extensions.has('WEBGL_multi_draw')) this.fewMax = 1;
@@ -919,6 +939,18 @@ export class World3D {
     this.scene.add(still(this.ground.mesh));
     this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.trails.mesh), this.grass.mesh);
     this.scene.add(this.rainSheet.mesh, this.snowSheet.mesh, this.clouds.mesh);
+    // asking the driver for a shader's messages waits for it: only while developing
+    this.gl.debug.checkShaderErrors = import.meta.env.DEV;
+    const white = new THREE.CanvasTexture(speckCanvas());
+    white.colorSpace = THREE.SRGBColorSpace;
+    this.warm = new ShaderWarm(
+      lookStandIns({
+        sprite: this.spriteMat, sway: this.swayMat(0.1), ghost: ghostMaterial(), beam: beamMaterial(white),
+        ghostSway: withSway(ghostMaterial(), { uSway: { value: 0 }, uWind: this.windU.uWind }),
+        ground: [this.groundMaterial(white, false), this.groundMaterial(white, true)],
+      }),
+    );
+    for (const tinted of [false, true]) this.warm.looks.push(this.poolMesh(speckCanvas(), tinted, 1).mesh);
   }
 
   /** Ground-layer canvas point for a world point, in the mark being painted (paintGround). */
@@ -967,7 +999,7 @@ export class World3D {
     if (!delve) this.ambience(dt);
     this.adapt(dt);
     if (this.host.world !== this.cur) this.resetWorld();
-    else if (!this.world && this.cur && this.cur.stations.length + (this.cur.houses?.length ?? 0) !== this.stationsSeen) this.buildStations();
+    else if (!this.world && this.cur) this.raiseStations();
     if (!delve && this.world && this.shore?.world !== this.world) this.buildShore();
     // a chunked realm's water sheet follows the camera (the solo map's covers the whole map)
     if (!this.world) (this.water.position.set(camX, WATER_Y, camY), this.water.updateMatrix());
@@ -995,7 +1027,8 @@ export class World3D {
       this.haze.near = d * 1.25;
       this.haze.far = d * 3.2;
     }
-    this.scene.fog = delve ? null : this.haze;
+    else ((this.haze.near = 1e6), (this.haze.far = 2e6)); // none below ground, without the other shaders a missing one asks for
+    this.scene.fog = this.haze;
     // the sun follows the camera, shadows cover the view
     const span = Math.ceil(Math.max(cw, ch) / ppt / 2 + 6);
     if (span !== this.shadowSpan) {
@@ -1058,7 +1091,7 @@ export class World3D {
     this.viewRect();
     this.sky(dt, d, night);
     // grass tufts over the view (placed again only when the view leaves their window); none below ground
-    this.grass.update(delve ? null : (this.world ?? this.tuftGround()), this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0)));
+    this.grass.update(delve ? null : (this.world ?? this.tuftGround()), this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * (this.tuftK = tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0), this.tuftK)));
   }
 
   /**
@@ -1206,6 +1239,7 @@ export class World3D {
       for (const [k, t] of old) this.dropChunk(k, t.mesh);
     }
     if (this.castersDirty) this.rebuildCasters();
+    if (!this.warm.done) this.warm.step(this.scene, () => this.gl.compile(this.scene, this.camera), () => this.gl.info.programs!.every((p) => (p as unknown as { isReady(): boolean }).isReady()));
     this.gl.render(this.scene, this.camera);
   }
 
@@ -1315,14 +1349,30 @@ export class World3D {
     this.camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.frustumM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     this.chunksInView = 0;
-    for (let cy = cy0; cy <= cy1; cy++)
-      for (let cx = cx0; cx <= cx1; cx++) {
-        this.chunkBox.min.set(cx * CHUNK - 1, -2, cy * CHUNK - 1);
-        this.chunkBox.max.set((cx + 1) * CHUNK + 1, 4, (cy + 1) * CHUNK + 1);
-        if (!this.frustum.intersectsBox(this.chunkBox)) continue;
-        this.chunksInView++;
+    // the nearest chunk still to build of the ring just outside the view
+    let ahead: [number, number] | null = null;
+    let aheadD = Infinity;
+    const mapX = Math.ceil(this.host.world.mapW / CHUNK) - 1;
+    const mapY = Math.ceil(this.host.world.mapH / CHUNK) - 1;
+    for (let cy = Math.max(0, cy0 - 1); cy <= Math.min(mapY, cy1 + 1); cy++)
+      for (let cx = Math.max(0, cx0 - 1); cx <= Math.min(mapX, cx1 + 1); cx++) {
         const k = cy * 1000 + cx;
         const t = this.terrain.get(k);
+        this.chunkBox.min.set(cx * CHUNK - 1, -2, cy * CHUNK - 1);
+        this.chunkBox.max.set((cx + 1) * CHUNK + 1, 4, (cy + 1) * CHUNK + 1);
+        if (cx < cx0 || cx > cx1 || cy < cy0 || cy > cy1 || !this.frustum.intersectsBox(this.chunkBox)) {
+          this.chunkBox.min.addScalar(-CHUNK);
+          this.chunkBox.max.addScalar(CHUNK);
+          if (!this.frustum.intersectsBox(this.chunkBox)) continue;
+          this.chunksInView++; // kept like those in view, or it would be built again and again
+          if (t) t.used = this.frameNo;
+          else if (this.host.chunkReady?.(cx, cy) ?? true) {
+            const d = Math.hypot(cx + 0.5 - mx, cy + 0.5 - my);
+            if (d < aheadD) ((aheadD = d), (ahead = [cx, cy]));
+          }
+          continue;
+        }
+        this.chunksInView++;
         if (t) t.used = this.frameNo;
         else if (this.host.chunkReady?.(cx, cy) ?? true) want.push([cx, cy, Math.hypot(cx + 0.5 - mx, cy + 0.5 - my)]);
         // a chunked realm's ground still on its way (R1.7): it stands in until its chunk is here
@@ -1333,18 +1383,26 @@ export class World3D {
     // frame (at least one), so zooming out stays smooth; the rest stand in flat until their turn
     const first = this.terrain.size === 0;
     const t0 = performance.now();
+    const missing: [number, number, number][] = [];
+    if (!want.length && ahead && this.frameNo - this.lastBuilt >= AHEAD_EVERY) this.addChunk(ahead[0], ahead[1]);
     for (const [cx, cy] of want) {
-      if (!first && built > 0 && (built >= 3 || performance.now() - t0 > 6)) break;
+      if (!first && built > 0 && (built >= CHUNKS_A_FRAME || performance.now() - t0 > CHUNK_MS)) break;
       built++;
-      const { mesh, caster } = this.buildChunk(cx, cy);
-      this.scene.add(still(mesh));
-      this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo, caster });
-      this.terrainRev++;
-      if (caster) this.castersDirty = true;
+      this.addChunk(cx, cy);
     }
-    const missing = want.slice(built);
+    for (let i = built; i < want.length; i++) missing.push(want[i]);
     for (const w of wait) missing.push(w);
     this.standIns(missing);
+  }
+
+  private lastBuilt = 0;
+  private addChunk(cx: number, cy: number) {
+    this.lastBuilt = this.frameNo;
+    const { mesh, caster } = this.buildChunk(cx, cy);
+    this.scene.add(still(mesh));
+    this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo, caster });
+    this.terrainRev++;
+    if (caster) this.castersDirty = true;
   }
 
   private standIns(missing: [number, number, number][]) {
@@ -1415,6 +1473,8 @@ export class World3D {
 
   /** Terrain chunks built so far (a chunked realm's grass is placed again as more of its ground comes). */
   private terrainRev = 0;
+  /** The share of the grass tufts kept at this zoom (grass.ts tuftZoomK). */
+  private tuftK = 0;
   private tufts: { g: TuftGround & { rev: number }; w: GameWorld; at: number; nx: number; ny: number; moves: number; near: [number, number, number, number][] } | null = null;
 
   /**
@@ -1436,9 +1496,13 @@ export class World3D {
         mapW: w.mapW,
         mapH: w.mapH,
         rev: 0,
+        holes: false,
         tile: (x: number, y: number) => w.tile(x, y),
         kind: (x: number, y: number) => {
-          if (!ready(x, y)) return 0;
+          if (!ready(x, y)) {
+            g.holes = true;
+            return 0;
+          }
           const k = tuftKind(w.tile(x, y));
           if (!k || !w.walkable(x, y) || decorAt(x, y)) return 0;
           for (const r of near) if (x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3]) return 0;
@@ -1462,7 +1526,8 @@ export class World3D {
       t.at = -1;
     }
     const rev = t.moves * 1e6 + this.terrainRev;
-    if (t.g.rev !== rev && this.time - t.at > 0.5) ((t.at = this.time), (t.g.rev = rev));
+    // (ground that comes where none was missing changes nothing: the ring built ahead of the view)
+    if (t.g.rev !== rev && (t.at < 0 || t.g.holes) && this.time - t.at > 0.5) ((t.at = this.time), (t.g.rev = rev));
     return t.g;
   }
 
@@ -1517,8 +1582,49 @@ export class World3D {
     this.buildStations();
   }
 
-  /** The houses of the map's stations (again when a chunked realm's awake ring finds a hub's: their count changes). */
+  /** Every station and house of the map, in the order they are drawn. */
+  private allStations(): Station[] {
+    const w = this.cur!;
+    return w.houses?.length ? [...w.houses, ...w.stations] : w.stations;
+  }
+
+  /** The houses of the map's stations, at once (another world). */
   private buildStations() {
+    const all = this.allStations();
+    this.stationsSeen = all.length;
+    this.raising = null;
+    this.placeStations(all, all.map((st) => this.raise(st)));
+  }
+
+  private raise(st: Station) {
+    return buildStation(st, this.host.look(st), this.host.facade(st));
+  }
+
+  /** The houses being built again a few a frame, before they replace the ones that stand. */
+  private raising: { all: Station[]; objs: (THREE.Object3D | null)[] } | null = null;
+
+  /**
+   * A chunked realm's awake ring found a hub's stations (their count changed): the houses are built again, a few
+   * milliseconds of them a frame (a town took 25 ms at once), then all replaced together.
+   */
+  private raiseStations() {
+    const n = this.cur!.stations.length + (this.cur!.houses?.length ?? 0);
+    if (n !== this.stationsSeen) {
+      this.stationsSeen = n;
+      this.raising = { all: this.allStations().slice(), objs: [] };
+    }
+    const q = this.raising;
+    if (!q) return;
+    const t0 = performance.now();
+    while (q.objs.length < q.all.length) {
+      q.objs.push(this.raise(q.all[q.objs.length]));
+      if (performance.now() - t0 > RAISE_MS) return;
+    }
+    this.raising = null;
+    this.placeStations(q.all, q.objs);
+  }
+
+  private placeStations(all: Station[], raised: (THREE.Object3D | null)[]) {
     for (const c of [...this.stations.children]) {
       this.stations.remove(c);
       c.traverse((o) => {
@@ -1528,11 +1634,10 @@ export class World3D {
     }
     this.built = [];
     this.smoke = [];
-    const all = this.cur!.houses?.length ? [...this.cur!.houses, ...this.cur!.stations] : this.cur!.stations;
-    this.stationsSeen = all.length;
     const objs: THREE.Object3D[] = [];
-    for (const st of all) {
-      const o = buildStation(st, this.host.look(st), this.host.facade(st));
+    for (let i = 0; i < all.length; i++) {
+      const st = all[i];
+      const o = raised[i];
       if (!o) continue;
       this.stations.add(still(o, true));
       objs.push(o);
@@ -1566,6 +1671,13 @@ export class World3D {
     this.shore = { world: w, tex };
     this.foamU.uShore.value = tex;
     this.foamU.uWaterOn.value.x = 1;
+  }
+
+  private groundMaterial(map: THREE.Texture, lava: boolean) {
+    const mat = new THREE.MeshLambertMaterial({ map, vertexColors: true });
+    mat.onBeforeCompile = lava ? this.lavaCompile : this.groundCompile;
+    mat.customProgramCacheKey = () => (lava ? 'lava-ground' : 'ground');
+    return mat;
   }
 
   /** A terrain chunk's mesh, and its blocks' triangles (positions) for the shadow casters, if it has any. */
@@ -1652,16 +1764,8 @@ export class World3D {
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
     geo.setAttribute('frost', new THREE.Float32BufferAttribute(frost, 1));
-    const mat = new THREE.MeshLambertMaterial({ map, vertexColors: true });
-    if (anyLava) {
-      geo.setAttribute('lava', new THREE.Float32BufferAttribute(lava, 1));
-      mat.onBeforeCompile = this.lavaCompile;
-      mat.customProgramCacheKey = () => 'lava-ground';
-    } else {
-      mat.onBeforeCompile = this.groundCompile;
-      mat.customProgramCacheKey = () => 'ground';
-    }
-    const mesh = new THREE.Mesh(geo, mat);
+    if (anyLava) geo.setAttribute('lava', new THREE.Float32BufferAttribute(lava, 1));
+    const mesh = new THREE.Mesh(geo, this.groundMaterial(map, anyLava));
     mesh.receiveShadow = true;
     // its blocks cast through the shared caster mesh (one shadow draw call for all the loaded terrain)
     mesh.castShadow = false;
@@ -1737,7 +1841,7 @@ export class World3D {
   private ghost(geo: THREE.BufferGeometry, alpha: number, tint?: THREE.Color, shadow = false) {
     let g = this.ghosts[this.ghostN];
     if (!g) {
-      const plain = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
+      const plain = ghostMaterial();
       g = Object.assign(new THREE.Mesh(geo, plain), { plain, sway: null, swayU: { value: 0 } }) as Ghost;
       g.receiveShadow = true;
       this.ghosts.push(g);
@@ -1748,7 +1852,7 @@ export class World3D {
     // swaying foliage (a tree over the player's feet) keeps swaying in step with the instanced trees it left: the
     // same bend and gusts (its own sway strength, the shared wind), and a swaying shadow
     const k: number = geo.userData.sway ?? 0;
-    if (k && !g.sway) g.sway = withSway(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }), { uSway: g.swayU, uWind: this.windU.uWind });
+    if (k && !g.sway) g.sway = withSway(ghostMaterial(), { uSway: g.swayU, uWind: this.windU.uWind });
     g.swayU.value = k;
     const mat = k ? g.sway! : g.plain;
     g.material = mat;
@@ -1775,8 +1879,7 @@ export class World3D {
     }
     let m = this.beams[this.beamN];
     if (!m) {
-      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, alphaMap: this.beamFade, fog: false });
-      m = new THREE.Mesh(this.beamGeo, mat);
+      m = new THREE.Mesh(this.beamGeo, beamMaterial(this.beamFade!));
       m.renderOrder = 3;
       this.beams.push(m);
       this.scene.add(m);
@@ -2042,6 +2145,12 @@ export class World3D {
   }
 
   private makePools(disc: HTMLCanvasElement, tinted: boolean, cap: number): LightPools {
+    const p = this.poolMesh(disc, tinted, cap);
+    this.scene.add(p.mesh);
+    return p;
+  }
+
+  private poolMesh(disc: HTMLCanvasElement, tinted: boolean, cap: number): LightPools {
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const alpha = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
     alpha.setUsage(THREE.DynamicDrawUsage);
@@ -2070,7 +2179,7 @@ export class World3D {
       m.setColorAt(0, new THREE.Color(1, 1, 1));
       m.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     }
-    this.scene.add(still(m));
+    still(m);
     return { mesh: m, alpha, n: 0, tinted, cap };
   }
 

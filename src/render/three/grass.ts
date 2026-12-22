@@ -25,7 +25,14 @@ export const TUFT_LEAN = 1;
  * Tufts kept when zoomed far out (`viewTiles`: tiles in view): they are a few pixels tall there, and a wide view holds
  * thousands (~150 triangles each). Stepped, so a zoom in progress rebuilds them only at a few thresholds.
  */
-export function tuftZoomK(viewTiles: number): number {
+export function tuftZoomK(viewTiles: number, was = 0): number {
+  // a view near a step keeps the share it has: its tile count wavers by a few per cent as the camera moves, and the
+  // tufts thinned and thickened with every pace
+  if (was && (zoomShare(viewTiles / STEP_SLACK) === was || zoomShare(viewTiles * STEP_SLACK) === was)) return was;
+  return zoomShare(viewTiles);
+}
+const STEP_SLACK = 1.07;
+function zoomShare(viewTiles: number): number {
   return viewTiles <= 1500 ? 1 : viewTiles <= 2600 ? 0.75 : viewTiles <= 4000 ? 0.5 : 0.35;
 }
 
@@ -91,6 +98,8 @@ export interface TuftGround {
   readonly mapW: number;
   readonly mapH: number;
   readonly rev: number;
+  /** Set by `kind` when it met ground still on its way: only then does ground that comes later change the tufts. */
+  holes: boolean;
   kind(x: number, y: number): number;
   tile(x: number, y: number): number;
 }
@@ -277,6 +286,7 @@ export class GrassTufts {
   private place(w: World | TuftGround, density: number) {
     this.builds++;
     const ground = 'tuftGround' in w ? w : null;
+    if (ground) ground.holes = false;
     const mask = ground ? null : tuftMask(w as World);
     const p = this.at;
     let n = 0;

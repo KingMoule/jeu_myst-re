@@ -2,14 +2,16 @@
 // `npm run prof` stages a solo scene and finds slow functions; this one finds slow FRAMES: how they spread, what the
 // graphics card spends on them, and which part of the view costs it (interleaved A/B switches).
 // Usage: node scripts/realmprof.mjs --url http://127.0.0.1:8896 [--keyfile <file with an invite key>] [--query '?realm=off']
-//   [--zooms 2.5,1.6,1.25] [--secs 3] [--settle 4] [--cap] [--day 0.8] [--at x,y] [--walk] [--dir 1,0] [--rounds 1]
+//   [--zooms 2.5,1.6,1.25] [--secs 3] [--settle 4] [--cap] [--day 0.8] [--at x,y] [--zoomed] [--walk] [--dir 1,0] [--rounds 1]
 //   [--ab shadow,marks,...] [--q 3] [--top 0] [--out prefix] [--eval "js"] [--size 1920x1000]
-//   [--trace 12]
+//   [--trace 12] [--chrome trace.json] [--profile dir]
+// --zoomed also measures the 1.5 s right after each zoom step. --walk walks towards --dir while it measures.
 // --cap keeps the browser's own frame cap (a player's case): the display's rate, which the first line printed gives (it
 // was 60, 75 or 144 Hz on the same PC); without it frames run as fast as they can, which fills the
 // graphics queue: a frame then waits inside whatever GL call comes next, so blame the GPU time, not that call.
 // --ab name,... (name+name: both at once): measures "all on" and each switch in turn, `rounds` times over (the PC's own noise averages out).
-// --trace ms: after each zoom, the frames longer than this with what ran in them (chunks, grass, uploads, compiles...).
+// --trace ms: after each zoom, the frames longer than this with what ran in them (chunks, grass, uploads, compiles...);
+// with --top, their CPU profile too. --chrome also saves the browser's own trace (what its GPU process did meanwhile).
 // "own": milliseconds of 3D engine time per frame of this browser's GPU process alone (Windows' counters). It is the
 // number to compare on a PC where other programs draw too: the timer query's span holds their work as well.
 // The key is read from the file and never printed. One browser, runs under a minute: be kind to who plays on this PC.
@@ -93,7 +95,7 @@ const TRACE = `(() => {
   };
   wrap(g, 'update', 'step'); wrap(R, 'render', 'overlay'); wrap(window.__ui, 'update', 'ui');
   wrap(R, 'buildChunk', 'chunkArt'); wrap(R, 'pumpRealm', 'pump'); wrap(R, 'binDecor', 'binDecor'); wrap(R, 'flushLabels', 'labels'); wrap(R, 'drawMinimap', 'minimap');
-  wrap(t, 'begin', 'begin'); wrap(t, 'end', 'end'); wrap(t, 'buildChunk', 'chunkMesh'); wrap(t, 'standIns', 'standIns'); wrap(t, 'rebuildCasters', 'casters'); wrap(t, 'tuftGround', 'tuftGround'); wrap(t, 'buildStations', 'stations');
+  wrap(t, 'begin', 'begin'); wrap(t, 'end', 'end'); wrap(t, 'buildChunk', 'chunkMesh'); wrap(t, 'standIns', 'standIns'); wrap(t, 'rebuildCasters', 'casters'); wrap(t, 'tuftGround', 'tuftGround'); wrap(t, 'buildStations', 'stations'); wrap(t, 'raise', 'raiseHouse'); wrap(t, 'placeStations', 'placeTown');
   wrap(t.grass, 'place', 'grass'); wrap(t.mixed, 'makeRoom', 'mixedRoom'); wrap(t.mixed, 'copyIn', 'mixedCopy'); wrap(t.gl, 'render', 'draw');
   const c = t.gl.getContext();
   for (const k of ['texImage2D', 'texSubImage2D', 'generateMipmap', 'texStorage2D']) wrap(c, k, 'texture');
