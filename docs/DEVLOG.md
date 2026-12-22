@@ -3369,3 +3369,10 @@
 - QA gate: PASS. §8 lists green (W1 201, W2 88, W3 284 tests), both simhash values unchanged, both builds; tests/qa_q11a.test.ts (27); shots read in 3D, classic 2D and phone; reader on/off leaves the save and both rngs identical; sim tick cost within noise.
 - Fixed on the way: a saved quest run with id `constructor` crashed the load (pre-existing; `QUEST` has no prototype now).
 - Not checked: the sound by ear, a real phone, a human solving the riddle; on the server the test realm lacks the quests' places (ops ran with `sites` lifted).
+
+## v0.208.1 — Seven playthrough profiles (Codex)
+- Keyboard and touch paths through the skills panel. Filter by unfinished progress or unfound curios.
+  Wrap long next-rank lines. Retain focus and scroll during live refresh. No new saved state.
+- Share dialog focus, keyboard traversal and cancellation. Enter activates a focused control.
+- Add production browser checks to quick and extended QA, plus state and sale replay tests.
+  See docs/PLAYTEST_P6.md for observations, limits and follow-up assignments.
