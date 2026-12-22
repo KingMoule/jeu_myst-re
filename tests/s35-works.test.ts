@@ -1,10 +1,10 @@
 // S3.5a: the realm's works, each player's own blocks and the plaque (docs/design/server-s3.md "Build plan S3.5" §1, §2). Staging:
 // tests/s35-kit.ts. Q10b's case is the first test: a quest or goal counts the blocks of the player it belongs to.
 import { describe, expect, it } from 'vitest';
-import { COURSE_NAMES, MASON_LAY_SHARE, WORK, WORKS_CHAT, workTotal } from '../src/data/works';
+import { COURSE_NAMES, COURSE_SAID, MASON_LAY_SHARE, WORK, WORKS_CHAT, workTotal } from '../src/data/works';
 import { SOLO_REF, charOf } from '../src/game/actor';
 import { Game } from '../src/game/game';
-import { GOALS } from '../src/game/goals';
+import { FIRST_COURSE_BLOCKS, GOALS } from '../src/game/goals';
 import { migrate, saveJson } from '../src/game/save';
 import { MARK_MAX, agentLay, courseProgress, coursesDone, ensureOwnWorks, ensureWorks, laidOn, myShare, plaque, toppedBy, workValue } from '../src/game/works';
 import { SEED, as, fresh, heard, second } from './s33b-kit';
@@ -28,13 +28,15 @@ describe('S3.5a the works by player', () => {
     expect(a.ref).toBe(SOLO_REF);
   });
 
-  it('the First Course goal is done by the player who laid its 10 blocks, not by the one who watched', () => {
+  it('the First Course goal is done by the player who laid its 10 blocks, not by one a block short', () => {
     const g = fresh();
     const a = g.actor;
     const b = second(g);
     const goal = GOALS.find((q) => q.id === 'firstcourse')!;
     for (const x of [a, b]) charOf(g, x).goalsDone.push(goal.requires!);
-    expect(lays(g, b, 10)).toBe(10); // the title's count (goals.ts exports none)
+    expect(goal.hint).toContain(`lay ${FIRST_COURSE_BLOCKS} blocks`);
+    lays(g, a, FIRST_COURSE_BLOCKS - 1);
+    expect(lays(g, b, FIRST_COURSE_BLOCKS)).toBe(FIRST_COURSE_BLOCKS);
     expect([as(g, a, () => goal.check(g)), as(g, b, () => goal.check(g))]).toEqual([false, true]);
     for (const x of [a, b]) as(g, x, () => g.checkGoals());
     expect([a, b].map((x) => charOf(g, x).goalsDone.includes(goal.id))).toEqual([false, true]);
@@ -84,11 +86,10 @@ describe('S3.5a the works by player', () => {
     g.s.works!.laid[WAY] = courseProgress(g.s, def).need - 2;
     const before = [a, b, c].map((x) => x.rt.stats);
     const out = heard(g);
-    const told = () => out.filter((l) => l.text.includes(def.name) && l.text.includes(COURSE_NAMES[0]));
+    const told = () => out.filter((l) => l.text === COURSE_SAID(def, 0));
     expect(lays(g, b, 2)).toBe(2);
     expect(coursesDone(g.s, WAY)).toBe(1);
     expect(told().map((l) => l.ref)).toEqual([a.ref, b.ref, c.ref]);
-    for (const l of told()) expect(l.text).toContain(def.effect.replace('{v}', String(def.values[0])));
     [a, b, c].forEach((x, i) => expect(x.rt.stats).not.toBe(before[i]));
     lays(g, b, 1);
     expect(told()).toHaveLength(3);

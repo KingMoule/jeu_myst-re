@@ -1,7 +1,8 @@
 // S3.5a: the works, contests, loans and festivals in realm phases with a keeper (docs/design/server-s3.md "Build plan S3.5" §1): nothing
 // reads a player by accident. Pattern: tests/s34c-keeper.test.ts (its `watch`).
 import { describe, expect, it } from 'vitest';
-import { COURSE_NAMES, WORK } from '../src/data/works';
+import { FEST_SAID } from '../src/data/seasons';
+import { COURSE_SAID, WORK } from '../src/data/works';
 import { KEEPER_REF, charOf, type Actor } from '../src/game/actor';
 import { GRUDGE, adjustBond, affinity } from '../src/game/bonds';
 import { FAVOR_DUE, FAVOR_FORGIVE, FAVOR_MIN } from '../src/game/favors';
@@ -159,11 +160,7 @@ describe('S3.5a realm phases with a keeper', () => {
     const bad = watch(g, () => void inRealm(g, () => agentLay(g, w, def.block, 10, () => {})));
     expect(laidOn(g.s, WAY)).toBeGreaterThanOrEqual(def.courses[0]);
     const told = said.filter((l) => l.text.includes(def.name));
-    expect(told.map((l) => l.ref)).toEqual([a.ref, b.ref]);
-    for (const l of told) {
-      expect(l.text).toContain(`${def.name}'s ${COURSE_NAMES[0]}`);
-      expect(l.text).toContain(def.effect.replace('{v}', String(def.values[0])));
-    }
+    expect(told).toEqual([a, b].map((x) => ({ ref: x.ref, text: COURSE_SAID(def, 0) })));
     // (the course counts for both: their stats were made again)
     expect(a.rt.stats).not.toBe(before[0]);
     expect(b.rt.stats).not.toBe(before[1]);
@@ -260,14 +257,8 @@ describe('S3.5a realm phases with a keeper', () => {
       closeFest(g);
     });
     expect(g.s.season!.fest).toMatchObject({ done: true, ok: true });
-    for (const x of [a, b]) {
-      const mineShown = shown.filter((l) => l.ref === x.ref).map((l) => l.text);
-      // the turn once; the opening and the goal, once each
-      expect(mineShown.filter((t) => t.includes(def.name))).toHaveLength(1);
-      const fest = mineShown.filter((t) => t.includes(def.fest.name));
-      expect(fest).toHaveLength(2);
-      expect(new Set(fest).size).toBe(2);
-    }
+    // the turn, the opening and the goal, once each and nothing else
+    for (const x of [a, b]) expect(shown.filter((l) => l.ref === x.ref).map((l) => l.text)).toEqual([FEST_SAID.begins(def), FEST_SAID.opens(def), FEST_SAID.met(def)]);
     expect(shown.filter((l) => l.ref === KEEPER_REF)).toEqual([]);
     expect(k.mine).toEqual({});
     expect(bad).toEqual([]);

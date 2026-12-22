@@ -329,7 +329,7 @@ function announce(g: Game, def: SeasonDef, away: boolean) {
   g.say('', `${def.icon} ${away ? 'While you were away, the season turned' : 'The season turns'}: ${def.name}. ${def.flavor}`, 'event', def.color);
   g.eachPlayer(() => {
     g.say('', `${def.name}: ${seasonMods(def).join(' · ')}. Lasts ${Math.round(SEASON_LEN / 86400)} days — Realm (R).`, 'system', def.color);
-    g.toast(`${def.icon} ${def.name} begins`, def.color);
+    g.toast(FEST_SAID.begins(def), def.color);
   });
   g.emit('season', def.id);
 }
@@ -572,7 +572,7 @@ export function wearFlourish(g: Game, id: string | null): boolean {
 function goalMet(g: Game, def: SeasonDef) {
   if (g.sim.isQuiet) return;
   g.say('', `${def.icon} ${def.fest.name}: the offering is complete! Contributors will be thanked when the festival ends.`, 'event', def.color);
-  g.eachPlayer(() => g.toast(`${def.icon} ${def.fest.name}: offering complete`, def.color));
+  g.eachPlayer(() => g.toast(FEST_SAID.met(def), def.color));
 }
 
 /** Hook from Sim.tradeAtPost: an adventurer at the post may offer some of the season's goods from their bag. */
@@ -617,7 +617,7 @@ function openFestival(g: Game, idx: number, quiet: boolean) {
   if (quiet) return;
   const def = seasonDef(idx);
   g.say('', `${def.icon} ${def.fest.name} begins in town! ${def.fest.purpose} Offer ${SKILL_BY_ID[def.skill].name.toLowerCase()} goods at the festival board — Realm (R).`, 'event', def.color);
-  g.eachPlayer(() => g.toast(`${def.icon} Festival: ${def.fest.name}`, def.color));
+  g.eachPlayer(() => g.toast(FEST_SAID.opens(def), def.color));
 }
 
 /** S3.5a: the players who are thanked, in the game or not: all who gave FEST_MIN or more, most generous first. */
@@ -657,9 +657,9 @@ function closeFestival(g: Game, f: FestivalSave, quiet: boolean) {
       g.giveKeepsake(t.ref, FEST_SAID.thankedAway(def.fest.name, def.fest.keepsake, tonic));
       g.giveMat(t.ref, def.tonic, FEST_TONICS);
     }
-    for (const t of thanked.slice(0, 3)) stories.push(`Thanks — ${giverName(g, f, t.ref)} gave ${Math.round(t.pts)} and was handed a ${def.fest.keepsake} and two ${tonic}s.`);
+    for (const t of thanked.slice(0, 3)) stories.push(`${FEST_SAID.thanksStory}${giverName(g, f, t.ref)} gave ${Math.round(t.pts)} and was handed a ${def.fest.keepsake} and two ${tonic}s.`);
     const toasted = toastGenerous(g, f, def, quiet);
-    if (toasted) stories.push(`Toasted — ${toasted}, the most generous hand of all.`);
+    if (toasted) stories.push(`${FEST_SAID.toastedStory}${toasted}, the most generous hand of all.`);
   } else stories.push(`Fell short — the town will try again next ${def.name.replace(/^The /, '')}.`);
   const c = ensureChronicle(g.s);
   const t = Math.round(g.now);

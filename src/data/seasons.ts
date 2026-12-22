@@ -52,6 +52,13 @@ export interface FestivalDef {
 export const FEST_SAID = {
   thanked: (keepsake: string, tonic: string) => `You receive a ${keepsake} and two ${tonic}s — weave it into a flourish (Realm, R).`,
   thankedAway: (fest: string, keepsake: string, tonic: string) => `${fest} met its goal while you were away: the town kept a ${keepsake} and two ${tonic}s for you.`,
+  /** The toasts of a season's turn, its festival's opening and the goal met. */
+  begins: (def: SeasonDef) => `${def.icon} ${def.name} begins`,
+  opens: (def: SeasonDef) => `${def.icon} Festival: ${def.fest.name}`,
+  met: (def: SeasonDef) => `${def.icon} ${def.fest.name}: offering complete`,
+  /** How the Chronicle's stories of a giver thanked and of the most generous hand start. */
+  thanksStory: 'Thanks — ',
+  toastedStory: 'Toasted — ',
 };
 /** Adventurer reactions to festival generosity. Only ever said on a real offering or festival close. */
 export const FEST_LINES = {

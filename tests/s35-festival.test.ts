@@ -162,8 +162,8 @@ describe('S3.5a festivals by player', () => {
     expect(queued.mock.calls.filter((c) => toasts.includes(c[1]))).toHaveLength(1);
     queued.mockRestore();
     const stories = g.s.chronicle!.issues[0].stories;
-    expect(stories.find((t) => t.startsWith('Thanks'))).toContain(gone.ch.name);
-    expect(stories.find((t) => t.startsWith('Toasted'))).toContain(gone.ch.name);
+    expect(stories.find((t) => t.startsWith(FEST_SAID.thanksStory))).toContain(gone.ch.name);
+    expect(stories.find((t) => t.startsWith(FEST_SAID.toastedStory))).toContain(gone.ch.name);
     expect(() => rejoin(g, gone)).not.toThrow();
   });
 
@@ -202,7 +202,7 @@ describe('S3.5a festivals by player', () => {
     offers(g, c, FEST_MIN * 4);
     offers(g, d, FEST_MIN);
     closeFest(g);
-    const thanks = g.s.chronicle!.issues[0].stories.filter((t) => t.startsWith('Thanks'));
+    const thanks = g.s.chronicle!.issues[0].stories.filter((t) => t.startsWith(FEST_SAID.thanksStory));
     expect(thanks).toHaveLength(3);
     [b, a, c].forEach((p, i) => expect(thanks[i]).toContain(charOf(g, p).name));
     expect(thanks.join(' ')).not.toContain(charOf(g, d).name);
@@ -218,14 +218,12 @@ describe('S3.5a festivals by player', () => {
     g.on('toast', (text: string) => toasts.push({ ref: g.actor.ref, text }));
     const to = (p: Actor) => toasts.filter((t) => t.ref === p.ref).map((t) => t.text);
     const def = openFest(g);
-    expect(to(a)).toEqual([expect.stringContaining(def.name), expect.stringContaining(def.fest.name)]);
+    expect(to(a)).toEqual([FEST_SAID.begins(def), FEST_SAID.opens(def)]);
     expect(to(b)).toEqual(to(a));
     offers(g, a, FEST_GOAL);
     offers(g, b, FEST_MIN * 2);
-    expect(to(a)).toHaveLength(3);
-    expect(to(a)[2]).toContain(def.fest.name);
+    expect(to(a)).toEqual([FEST_SAID.begins(def), FEST_SAID.opens(def), FEST_SAID.met(def)]);
     expect(to(b)).toEqual(to(a));
-    expect(new Set(to(a)).size).toBe(3);
     expect(toasts).toHaveLength(6);
   });
 

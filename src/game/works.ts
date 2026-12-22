@@ -1,5 +1,5 @@
 import { MAT } from '../data/items';
-import { BENEFACTOR_DAILY, BENEFACTOR_DAY, BENEFACTOR_MAX, BENEFACTOR_PRICE_CAP, BENEFACTOR_SPEND, COURSE_NAMES, MASON_LAY_SHARE, WORK, WORKS, WORKS_CHAT, workTotal, type WorkDef } from '../data/works';
+import { BENEFACTOR_DAILY, BENEFACTOR_DAY, BENEFACTOR_MAX, BENEFACTOR_PRICE_CAP, BENEFACTOR_SPEND, COURSE_NAMES, COURSE_SAID, MASON_LAY_SHARE, WORK, WORKS, WORKS_CHAT, workTotal, type WorkDef } from '../data/works';
 import { bestAsk, placeOrder } from './market';
 import { countMat, removeMat } from './inventory';
 import { T } from './world';
@@ -194,7 +194,7 @@ function lay(g: Game, def: WorkDef, n: number, who: 'player' | string): { laid: 
   if (finished.length) {
     // (S3.5a: a course works for everyone, so every player is told and has their stats made again)
     g.eachPlayer(() => {
-      for (const c of finished) g.system(`The ${def.name}'s ${COURSE_NAMES[c]} is finished: ${def.effect.replace('{v}', String(def.values[c]))}.`, '#e8d8a8');
+      for (const c of finished) g.system(COURSE_SAID(def, c), '#e8d8a8');
       if (after === 3) g.system(`The ${def.name} stands finished, for good.`, '#ffd27a');
       g.recalc();
     });
