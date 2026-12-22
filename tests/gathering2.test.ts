@@ -366,6 +366,9 @@ describe('Gathering 2: lore and curios', () => {
     expect(g.p.stats.sales).toBe(sales + 1);
     expect(countMat(g.p.inv, 'cur_geode')).toBe(2);
     expect(sellToCollector(g, 'cur_geode', Infinity)).toBe(price * 2);
+    for (let i = 0; i < 20; i++) expect(sellToCollector(g, 'cur_geode', Infinity)).toBe(0);
+    expect(countMat(g.p.inv, 'cur_geode')).toBe(0);
+    expect(g.p.gold).toBe(gold + price * 3);
     expect(sellToCollector(g, 'log_pine', 1)).toBe(0);
     expect(g.s.ledger.goldIn.collector).toBe(price * 3);
   });

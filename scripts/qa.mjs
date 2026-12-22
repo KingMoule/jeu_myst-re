@@ -124,6 +124,7 @@ async function phoneStress(page) {
   const cpuRate = 4;
   try {
     await session.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
+    await page.evaluate(() => { window.qaOpeners = []; });
     for (let batch = 0; batch <= 4; batch++) {
       if (batch) {
         await page.evaluate(async () => {
@@ -132,7 +133,9 @@ async function phoneStress(page) {
           for (let i = 0; i < 25; i++) {
             ui.toggle('skills', true);
             ui.renderSkills();
-            document.querySelector('[data-ferry]').click();
+            const opener = document.querySelector('[data-ferry]');
+            window.qaOpeners.push(new WeakRef(opener));
+            opener.click();
             document.querySelector('.ferry-box [data-close]').click();
             ui.closeAll();
             if (document.querySelector('.ferry-box')) throw Error('dialog still mounted');
@@ -142,13 +145,20 @@ async function phoneStress(page) {
         });
       }
       await session.send('HeapProfiler.collectGarbage');
+      const retained = await page.evaluate(() => window.qaOpeners.filter(ref => {
+        const button = ref.deref();
+        return button && !button.isConnected;
+      }).length);
+      // Allow a recent focus transition, but never a chain of detached launchers.
+      assert(retained <= 2, 'detached launchers survived collection: ' + retained);
       const { nodes, jsEventListeners } = await session.send('Memory.getDOMCounters');
       const { usedSize } = await session.send('Runtime.getHeapUsage');
-      samples.push({ cycles: batch * 25, nodes, jsEventListeners, heapBytes: usedSize });
+      samples.push({ cycles: batch * 25, retained, nodes, jsEventListeners, heapBytes: usedSize });
     }
     return { cpuRate, samples };
   } finally {
     await session.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await page.evaluate(() => { delete window.qaOpeners; });
     await session.detach();
   }
 }

@@ -66,6 +66,17 @@ import { bookOpen, shownTitle } from '../game/quests';
 import { moonLine } from '../game/ruins';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+// Keep the old button out of renderSkills' closure scope. Otherwise each
+// replacement's handlers can retain the previous generation of controls.
+function skillFocusSelector(panel: HTMLElement): string | undefined {
+  const active = document.activeElement;
+  if (!active || !panel.contains(active)) return;
+  for (const attr of ['data-pin', 'data-sk', 'data-close', 'data-lore-view', 'data-ferry']) {
+    const value = active.getAttribute(attr);
+    if (value !== null) return `[${attr}="${CSS.escape(value)}"]`;
+  }
+}
+
 function hudText(selector: string, value: string) {
   const el = $(selector);
   if (el.textContent !== value) el.textContent = value;
@@ -1089,10 +1100,7 @@ export class UI {
         : `${rows}
       <ul class="sk-how fs-xs">${SKILL_HOWTO.map(([k, v]) => `<li><b>${k}</b> ${keyHints(v)}</li>`).join('')}</ul>`;
     // Live XP updates replace the markup. Restore only the control that already had focus.
-    const active = document.activeElement;
-    const key = active && el.contains(active)
-      ? ['data-pin', 'data-sk', 'data-close', 'data-lore-view', 'data-ferry'].find(attr => active.hasAttribute(attr))
-      : undefined;
+    const focus = skillFocusSelector(el);
     const top = el.scrollTop;
     el.innerHTML = `<h2 class="title">Skills <span class="sub">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${tabs}${body}`;
     el.scrollTop = top;
@@ -1105,7 +1113,7 @@ export class UI {
         this.renderSkills();
       };
     });
-    if (key) el.querySelector<HTMLElement>(`[${key}="${active!.getAttribute(key)}"]`)?.focus({ preventScroll: true });
+    if (focus) el.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
     const box = el.querySelector<HTMLButtonElement>('[data-ferry]');
     if (box) box.onclick = () => { this.hideTip(); this.ferry.open(this, g); };
     el.querySelectorAll<HTMLElement>('[data-pin]').forEach(

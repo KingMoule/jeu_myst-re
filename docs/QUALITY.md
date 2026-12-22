@@ -10,8 +10,8 @@ contexts and a fake clipboard. They do not rebuild or open the owner's browser p
 
 | Command | Scope |
 | --- | --- |
-| `node scripts/qa.mjs --quick` | Production smoke test, fallback view and restore failure/retry. Runs in the build job before publishing. |
-| `node scripts/qa.mjs` | Also WebGL desktop and touch emulation at 360 px. |
+| `node scripts/qa.mjs --quick` | Production smoke test, fallback view, keyboard routes, dialog cancellation and restore failure/retry. Runs in the build job before publishing. |
+| `node scripts/qa.mjs` | Also WebGL desktop, touch emulation at 360 px and rotation between 320×568 and 812×375. See PLAYTEST_P6.md. |
 | `node scripts/qa.mjs --stress` | Also 100 open/close cycles on the phone, with Chromium CPU throttled 4×. |
 | `node scripts/qa.mjs --baseline reports/before.json` | As above, also shows percentage change in startup and mean frame interval by configuration. |
 | `npm run shot` | Dev-server views and staging for manual review. A page or console error exits nonzero. |
@@ -51,6 +51,9 @@ The isolated memory probe warms both market indexes and drops the market. Three 
 three samples were collected. Investigate repeated retention with heap snapshots. GC timing varies.
 In the browser stress report compare DOM nodes, listeners and heap bytes after warm-up. Look for steady
 growth over several runs. The game remains active during sampling, so absolute counts can vary.
+The retained field counts detached box launchers still reachable via weak references after collection.
+The stress check tolerates up to two recent controls. A growing chain indicates a focus or handler leak.
+Never capture the previous active element inside a callback retained by its replacement.
 
 On GitHub use **Extended quality checks** (manual dispatch, read-only, no deploy). It runs the scale suite with
 `SCALE=1`, storage and release tests, and the three browser cases. The artifact contains the metrics JSON only.
