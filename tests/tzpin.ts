@@ -13,3 +13,16 @@ export function pinZone(offsetHours = -5): void {
     return shifted(this).getUTCMinutes();
   });
 }
+
+const coarseNum = (x: number) => Number(x.toPrecision(9));
+/**
+ * JSON for a pin that must hold on every machine: fractions keep 9 significant digits, in numbers and inside strings
+ * (the lines a session logs). `Math.pow`, `exp` and `log` may differ in the last bit between Node versions and systems.
+ */
+export function coarse(v: unknown): string {
+  return JSON.stringify(v, (_k, x) =>
+    typeof x === 'number' && !Number.isInteger(x) ? coarseNum(x)
+    : typeof x === 'string' ? x.replace(/-?\d+\.\d{7,}(e-?\d+)?/g, (m) => String(coarseNum(Number(m))))
+    : x,
+  );
+}

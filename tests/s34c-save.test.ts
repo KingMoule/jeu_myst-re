@@ -12,7 +12,7 @@ import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { pinZone } from './tzpin';
+import { coarse, pinZone } from './tzpin';
 import { RNG } from '../src/core/rng';
 import { MATERIALS, MAT } from '../src/data/items';
 import { OUTPOST_ID, SCORCH_ID } from '../src/data/outpost';
@@ -277,9 +277,17 @@ describe('S3.4c the solo caravans keep their bytes', () => {
     const L = ledgerTotals(g.s);
     const round = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
     const p = g.p;
-    const state = [p.gold, p.inv, p.xp, p.stats, p.goalsDone, g.s.market.mailbox, g.s.market.orders.filter((o) => OWNERS.includes(o.owner)), g.s.contracts.gear, g.s.agents.map((x) => [x.gold, x.bag, x.deeds, x.gear]), log];
-    expect([{ in: round(g.s.ledger.goldIn), out: round(g.s.ledger.goldOut), gin: L.gin, gout: L.gout, supply: moneySupply(g.s) }, sha1(JSON.stringify(state))]).toEqual([LEDGER, SCRIPT]);
+    const parts = {
+      player: [p.gold, p.inv, p.xp, p.stats, p.goalsDone], mail: g.s.market.mailbox, orders: g.s.market.orders.filter((o) => OWNERS.includes(o.owner)), gear: g.s.contracts.gear,
+      agents: g.s.agents.map((x) => [x.gold, x.bag, x.deeds, x.gear]), log,
+    };
+    const state = [p.gold, p.inv, p.xp, p.stats, p.goalsDone, parts.mail, parts.orders, parts.gear, parts.agents, log];
+    if (process.env.S34C_PARTS) console.log(JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, sha1(coarse(v)).slice(0, 12)]))), sha1(JSON.stringify(state)));
+    // every machine: fractions to 9 digits, one hash per part so a failure names it
+    expect([{ in: round(g.s.ledger.goldIn), out: round(g.s.ledger.goldOut), gin: L.gin, gout: L.gout, supply: moneySupply(g.s) }, Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, sha1(coarse(v)).slice(0, 12)]))]).toEqual([LEDGER, PARTS]);
     if (!process.env.S34C_LIVE) return;
+    // the recording machine (Windows, Node 24): the exact bytes
+    expect(sha1(JSON.stringify(state))).toBe(SCRIPT);
     live(g, log);
     expect(Number(log[log.length - 1])).toBeGreaterThan(0.3);
     expect([sha1(saveJson(g.s)), sha1(log.join('\n')), sha1(JSON.stringify(g.s.ledger))]).toEqual(LIVE);
@@ -298,4 +306,6 @@ const LEDGER = {
   supply: 281631.9740587265,
 };
 const SCRIPT = '176400644b2164e09000475054b2b5a5a69e3e22';
+// the same session's parts with fractions to 9 digits, recorded in a run where SCRIPT held
+const PARTS = { player: '6123f2b4aecc', mail: '982012f6c9d3', orders: '97d170e1550e', gear: '829a0b78714b', agents: '8e6b020534e8', log: 'c3d50d8e82d3' };
 const LIVE = ['5b16f9287d4cf3bb0abe767d86829123f88483fd', 'fabe5c93f161feeaf982e2fa144516bf86530e84', '26e0565b277d0743dac76805d2dc9c10ba71116e'];
