@@ -3395,3 +3395,10 @@
 - QA gate: PASS; tests/qa_q11b.test.ts (35); pins pass in UTC and Asia/Tokyo; tick within noise of main; shots read in 3D, classic 2D and phone.
 - Gilded sigil road, 200 simulated weeks: a bid of 1.8x worth fills every week (median 14h), 1.5x fills 22 of 50, 1.2x never.
 - No save bump; simhash unchanged.
+
+## v0.209.1 — Polish: town art direction (Codex)
+- Seven original signs in the roof batch and classic painter. Timber, stone, cut panes, brass caps and
+  a road inlay at the solo crossing. Keep the existing building silhouettes, labels and interaction points.
+- Lamps, a small motion-sensitive night effect and staggered lighting for windows and thresholds.
+- Added a visual guide and regression checks for pixel bounds, geometry batching, fades and lighting.
+  No new dependencies, gameplay, networking or save changes.
