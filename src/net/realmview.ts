@@ -530,7 +530,7 @@ export function bindGame(
   // the server's node charges onto the client's own nodes (again now and then: a chunk that wakes brings fresh ones);
   // the ones far behind are forgotten (the server sends them again when they are near)
   let nodeSeq = -1;
-  let nodeTick = 0;
+  let nodeT = 0;
   const applyNodes = () => {
     const far = VIEW_LEAVE + 16;
     for (const [k, c] of view.nodes) {
@@ -539,6 +539,8 @@ export function bindGame(
         view.nodes.delete(k);
         continue;
       }
+      // (ground not in memory yet: looking would make its chunk on this frame; the entry is kept and tried again)
+      if (g.world.ready && !g.world.ready(x, y)) continue;
       const n = g.world.nodeOn(x, y);
       if (n) n.charges = c;
     }
@@ -772,25 +774,31 @@ export function bindGame(
     // the walk between messages, at the server's pace
     g.moving = false;
     if (g.path.length) {
-      const [tx, ty] = g.path[0];
-      const cx = tx + 0.5;
-      const cy = ty + 0.5;
-      const d = Math.hypot(cx - px, cy - py);
-      const stepLen = (predicting ? lastSp : me.sp) * dt;
-      if (d <= stepLen) {
-        px = cx;
-        py = cy;
-        g.path.shift();
-      } else {
-        px += ((cx - px) / d) * stepLen;
-        py += ((cy - py) / d) * stepLen;
+      // (what is left of a step past a tile's centre goes on towards the next: nothing is lost, however long the step)
+      let left = (predicting ? lastSp : me.sp) * dt;
+      while (left > 0 && g.path.length) {
+        const [tx, ty] = g.path[0];
+        const cx = tx + 0.5;
+        const cy = ty + 0.5;
+        const d = Math.hypot(cx - px, cy - py);
         if (Math.abs(cx - px) > 0.05) g.face = Math.sign(cx - px);
+        if (d <= left) {
+          px = cx;
+          py = cy;
+          g.path.shift();
+          left -= d;
+        } else {
+          px += ((cx - px) / d) * left;
+          py += ((cy - py) / d) * left;
+          left = 0;
+        }
       }
       g.moving = true;
     } else {
-      // standing: settle on the server's spot
-      px += (me.x - px) * Math.min(1, dt * 8);
-      py += (me.y - py) * Math.min(1, dt * 8);
+      // standing: settle on the server's spot (8/30 of the gap in a thirtieth of a second, however it is cut into steps)
+      const settle = 1 - Math.pow(1 - 8 / 30, dt * 30);
+      px += (me.x - px) * settle;
+      py += (me.y - py) * settle;
       g.face = me.f || g.face;
       g.moving = me.mv === 1 && Math.hypot(me.x - px, me.y - py) > 0.05;
     }
@@ -827,7 +835,10 @@ export function bindGame(
     g.loot = [...view.loot.values()].filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // the chunks round the player (the client's own static world), and the server's node charges on them
     g.world.follow?.(px, py);
-    if (view.nodes.size && (view.seq !== nodeSeq || ++nodeTick % 30 === 0)) {
+    nodeT += dt;
+    const nodesDue = nodeT >= 1;
+    if (nodesDue) nodeT -= 1;
+    if (view.nodes.size && (view.seq !== nodeSeq || nodesDue)) {
       nodeSeq = view.seq;
       applyNodes();
     }

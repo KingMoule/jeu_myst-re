@@ -218,8 +218,13 @@ export class FolkView {
             break;
           }
       r.target = target;
-      const W = g.world.mapW;
-      r.node = s.doing === 3 ? (g.world.nodeOn(s.to % W, Math.floor(s.to / W)) ?? null) : null;
+      r.node = null;
+      if (s.doing === 3) {
+        const x = s.to % g.world.mapW;
+        const y = Math.floor(s.to / g.world.mapW);
+        // (ground not in memory yet: looking would make its chunk on this frame; a later step looks again)
+        if (!g.world.ready || g.world.ready(x, y)) r.node = g.world.nodeOn(x, y) ?? null;
+      }
       if (s.doing === 2) {
         r.timer -= dt;
         if (r.timer <= 0) r.timer = r.stats.atkInterval;
