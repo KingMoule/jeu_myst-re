@@ -71,8 +71,9 @@ class Device {
     s.on('error', () => {});
     s.on('close', () => (this.closed = true));
   }
-  static async open(app: ServerApp, t: string): Promise<Device> {
-    const s = netConnect(app.port, '127.0.0.1');
+  /** `hung`: it never closes its own side, whatever the server says or does short of a reset. */
+  static async open(app: ServerApp, t: string, hung = false): Promise<Device> {
+    const s = netConnect({ port: app.port, host: '127.0.0.1', allowHalfOpen: hung });
     const d = new Device(s);
     await new Promise((ok) => s.once('connect', ok));
     s.write(`GET /ws?t=${t} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`);
@@ -80,8 +81,8 @@ class Device {
     return d;
   }
   /** Connected, and in the realm (or told why not). */
-  static async join(app: ServerApp, key: string, name?: string): Promise<Device> {
-    const d = await Device.open(app, await ticket(app, key));
+  static async join(app: ServerApp, key: string, name?: string, hung = false): Promise<Device> {
+    const d = await Device.open(app, await ticket(app, key), hung);
     d.send({ t: 'hello', d: { proto: PROTO, build: VERSION, ...(name ? { name } : {}) } });
     await until(() => d.got('snap').length > 0 || d.got('bye').length > 0 || d.closed);
     return d;
@@ -535,6 +536,77 @@ describe('QA S3.6a: the end of a realm', () => {
     const st = (await read(dir, 'state'))!;
     expect([st.rev, st.doc.carry[WICK].character.gold]).toEqual([3, 1234]); // (laid, split, `last`)
   }, 30_000);
+});
+
+describe('QA S3.6a: the fixes of the review', () => {
+  it('after 20 saves with both in, the documents from before the split are still the ones the old build wrote', async () => {
+    const dir = await laid(v1());
+    const o = await open(dir, { maxPlayers: 2 });
+    for (const pid of [WICK, BRYN]) await o.host.join(pid);
+    for (let i = 0; i < 20; i++) await o.host.save('periodic');
+    await o.close();
+    expect(readdirSync(join(dir, 'realms/realm2/state.versions')).includes('1.json.gz')).toBe(false); // (its own older versions are long gone)
+    const was = v1();
+    expect((await read(dir, 'v1/state'))!.doc).toEqual(was.state);
+    expect((await read(dir, 'v1/names'))!.doc).toEqual(was.names);
+    for (const pid of [WICK, BRYN]) expect((await read(dir, `v1/players/${pid}`))!.doc).toEqual(was.players[pid]);
+  }, 30_000);
+
+  it('an old device that hangs: the second has the seat at once, the first is told and dropped in a few seconds, its writes count once; a second cut on its way in leaves the seat free', async () => {
+    const w = await grown();
+    const app = await w.start();
+    const all = wealth(await onDiskOf(app, w));
+    const old = await Device.join(app, w.wick.key, undefined, true);
+    expect((await old.ask('marketSell', ['log_ash', 901, 7])).ok).toBe(true);
+    const t0 = Date.now();
+    const two = await Device.join(app, w.wick.key);
+    const seated = Date.now() - t0;
+    expect(two.got('snap')).toHaveLength(1);
+    expect(seated).toBeLessThan(2000);
+    expect(old.got('bye')).toEqual([{ reason: 'elsewhere' }]);
+    old.s.write(old.op('marketSell', ['log_ash', 902, 7]));
+    expect(await until(() => app.sockets!.stats().sockets === 1, 4000)).toBe(true); // (the server lets go of it by itself)
+    old.s.destroy();
+    expect(app.realm!.game.s.market.orders.filter((o) => o.price > 900).map((o) => [o.price, o.qty])).toEqual([[901, 7]]);
+    // again, the new one cut in the middle of its hello's answer: the seat is another player's right after
+    two.s.destroy();
+    await until(() => app.realm!.player === null);
+    const hung = await Device.join(app, w.wick.key, undefined, true);
+    const cut = await Device.open(app, await ticket(app, w.wick.key));
+    cut.send({ t: 'hello', d: { proto: PROTO, build: VERSION } });
+    await until(() => hung.got('bye').length > 0);
+    cut.s.destroy();
+    expect(await until(() => app.realm!.player === null, 4000)).toBe(true);
+    const other = await Device.join(app, w.bryn.key);
+    expect([other.got('bye'), other.got('snap').length]).toEqual([[], 1]);
+    for (const d of [hung, other]) d.s.destroy();
+    await app.close();
+    expect(wealth(await onDisk(w.cfg.dataDir, [w.wick.id, w.bryn.id]))).toBe(all);
+    expect(w.lines.filter((l) => /error/i.test(l))).toEqual([]);
+  }, 40_000);
+
+  it('a stop with clients that hang (playing, closing first, deaf, before their hello, in the middle of a frame): it ends, with the last trade saved', async () => {
+    const w = await grown();
+    const app = await w.start();
+    const me = await Device.join(app, w.wick.key, undefined, true);
+    const closing = await Device.open(app, await ticket(app, w.bryn.key), true);
+    closing.s.write(Buffer.from([0x88, 0x82, 0, 0, 0, 0, 3, 232])); // (its own close frame, and then nothing)
+    const mute = await Device.open(app, await ticket(app, w.bryn.key), true);
+    const half = await Device.open(app, await ticket(app, w.bryn.key), true);
+    half.s.write(frame('{"t":"hello"}').subarray(0, 6));
+    expect((await me.ask('marketSell', ['log_ash', 901, 7])).ok).toBe(true);
+    me.s.pause(); // (and reads nothing more)
+    const t0 = Date.now();
+    await app.close();
+    const took = Date.now() - t0;
+    expect(took).toBeLessThan(6000); // (main.ts gives up, unsaved, after ten seconds)
+    const d = await onDisk(w.cfg.dataDir, [w.wick.id, w.bryn.id]);
+    expect(d.state.market.orders.filter((o: any) => o.price === 901)).toMatchObject([{ owner: 'p:2', qty: 7 }]);
+    expect(existsSync(join(w.cfg.dataDir, 'server.lock'))).toBe(false);
+    expect(w.lines.filter((l) => /error/i.test(l))).toEqual([]);
+    for (const x of [me, closing, mute, half]) x.s.destroy();
+    console.log(`stop with four hung clients: ${took} ms`);
+  }, 40_000);
 });
 
 // ------------------------------------------------------------------ 4. identity
