@@ -654,6 +654,12 @@ async function boot() {
     acc = catching ? 0 : acc + dt;
     const tu = performance.now();
     let steps = 0;
+    if (remote) {
+      // the shared realm's page only shows the server's: it moves once with every frame drawn, by the time that passed
+      if (dt > 0) g.update(dt);
+      steps = 1;
+      acc = 0;
+    }
     while (acc >= FIXED_DT) {
       g.update(FIXED_DT);
       acc -= FIXED_DT;

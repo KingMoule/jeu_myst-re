@@ -258,4 +258,32 @@ describe('tufts when zoomed out', () => {
       last = k;
     }
   });
+
+  it('keeps its share of tufts while the view wavers round a zoom step', () => {
+    // the tile count of a view moves by a few per cent as the camera pans: the share must not follow it
+    for (const step of [1500, 2600, 4000]) {
+      let k = tuftZoomK(step);
+      const first = k;
+      for (let i = 0; i < 50; i++) expect((k = tuftZoomK(step * (1 + 0.05 * Math.sin(i)), k))).toBe(first);
+      expect(tuftZoomK(step * 1.2, k)).toBeLessThan(first); // a real zoom still changes it
+      expect(tuftZoomK(step * 0.8, tuftZoomK(step * 1.2))).toBe(first);
+    }
+  });
+
+  it('tells when it was placed over ground still on its way', () => {
+    let ready = false;
+    const g = { tuftGround: true as const, mapW: 100, mapH: 100, rev: 0, holes: false, tile: () => T.GRASS, kind: () => (ready ? 1 : ((g.holes = true), 0)) };
+    const t = new GrassTufts(new THREE.MeshBasicMaterial());
+    t.update(g, 20, 20, 40, 40, 0.5);
+    expect(g.holes).toBe(true);
+    expect(t.mesh.count).toBe(0);
+    ready = true;
+    g.rev++;
+    t.update(g, 20, 20, 40, 40, 0.5);
+    expect(g.holes).toBe(false);
+    expect(t.mesh.count).toBeGreaterThan(0);
+    const n = t.builds;
+    for (let i = 0; i < 5; i++) t.update(g, 20, 20, 40, 40, 0.5);
+    expect(t.builds).toBe(n);
+  });
 });

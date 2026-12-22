@@ -386,7 +386,7 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   const roofH = Math.floor(Hpx * 0.55);
   const top = FACADE_PAD_TOP + roofH - 2;
   const crop = upscale(facade, FACADE_PAD_X, top, W * TS, Hpx - roofH + 2);
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(W, Hw), new THREE.MeshLambertMaterial({ map: tex(crop) }));
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(W, Hw), frontMaterial(tex(crop)));
   front.position.set(cx, Hw / 2, z1 + 0.003);
   // its texture moves into the town's facade atlas (atlasFronts)
   front.userData.facade = true;
@@ -430,7 +430,7 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   }
   rg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   rg.computeVertexNormals();
-  const roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: roofPattern(), vertexColors: true, side: THREE.DoubleSide }));
+  const roof = new THREE.Mesh(rg, roofMaterial(roofPattern()));
   g.add(roof);
   // gable ends
   const gab = new THREE.BufferGeometry();
@@ -457,7 +457,7 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
     solid.box(1.3, 0.16, 0.34, shadeHex(L.roof, -0.5), x0 + 1.4, ridge + 0.08, zm);
     for (let k = 0; k < 4; k++) solid.box(0.12, 0.1, 0.38, shadeHex(L.wall, 0.1), x0 + 0.92 + k * 0.32, ridge + 0.17, zm);
   }
-  const merged = solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const merged = solid.mesh(solidMaterial());
   if (merged) g.add(merged);
   g.traverse((o3) => {
     o3.castShadow = true;
@@ -469,8 +469,7 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   // drives their opacity with the night (materials tagged `glow`, kept out of the occluder fade)
   const wallTopPx = roofH - 2;
   const wallPx = Hpx - roofH + 2;
-  const pane = new THREE.MeshBasicMaterial({ color: '#e0902e', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const halo = new THREE.MeshBasicMaterial({ color: '#ff9a3c', map: haloTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const { pane, halo } = glowMaterials();
   pane.userData.glow = 1;
   halo.userData.glow = 1;
   pane.visible = halo.visible = false;
@@ -522,6 +521,15 @@ function lodgeAntlers(solid: Parts, cx: number, ridge: number, zm: number, bone:
     solid.add(new THREE.BoxGeometry(0.04, 0.24, 0.04).rotateZ(-side * 0.35), bone, cx + side * 0.4, ridge + 0.47, z);
   }
 }
+
+// A house's materials (shaderwarm.ts compiles their shaders ahead with these same makers).
+export const frontMaterial = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map });
+export const roofMaterial = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide });
+export const solidMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+export const glowMaterials = () => ({
+  pane: new THREE.MeshBasicMaterial({ color: '#e0902e', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  halo: new THREE.MeshBasicMaterial({ color: '#ff9a3c', map: haloTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+});
 
 let haloTex: THREE.CanvasTexture | null = null;
 /** A soft round falloff (white; the material tints it). */
