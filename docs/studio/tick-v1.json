@@ -1,0 +1,21 @@
+{
+  "id": "tick-v1",
+  "topic": "live-timing",
+  "owner": "engine-programmer",
+  "rule": "Preserve solo ordering, price-time ties, live-only scans and the 3 ms p95 limit.",
+  "why": "Recurring expensive updates can be hidden by a good mean.",
+  "source": "docs/QUALITY.md",
+  "files": [
+    "src/game/sim.ts",
+    "src/game/market.ts",
+    "src/game/allies.ts",
+    "src/game/questboard.ts"
+  ],
+  "checks": [
+    "tests/pop2scale.test.ts",
+    "tests/marketindex.test.ts",
+    "scripts/retention.ts"
+  ],
+  "result": "On #392 the single-worker optional run measured 2.38 ms p95. All three isolated memory probes cleared.",
+  "open": "Rerun after S3.4a before opening another optimization ticket."
+}

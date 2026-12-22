@@ -17,7 +17,10 @@ You write the paperwork of one release, from the notes in your brief and `git di
   `NEWS` (0-2 lines, each at most 90 characters, emoji only if the brief has them). "no news" = no entry. You may
   propose a line in your report; you never invent one in the file: the orchestrator approves teasers.
 - docs/SPRINT.md, docs/CRITICS.md: the lines the brief dictates, in the format at the top of each file.
-Write `vNEXT`, never a number: the release names it. Commit with `docs: release notes`.
+- When briefed with an approved durable decision, add its own docs/studio/<id>.json per docs/STUDIO.md.
+  Never edit old decisions. Hand back if owner, reason, evidence or supersession is unclear.
+  Run `node scripts/studio.mjs` to validate the register. This step alone needs no version or teaser.
+Write `vNEXT`, never a number, for versioned releases. The release names it. Commit with `docs: release notes`.
 
 ## Hand back
 The notes contradict the diff; an item is not found in the roadmap; a news line is over 90 characters or names a

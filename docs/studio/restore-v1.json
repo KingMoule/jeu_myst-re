@@ -1,0 +1,17 @@
+{
+  "id": "restore-v1",
+  "topic": "restore",
+  "owner": "qa-tester",
+  "rule": "Never stop automatic saves or reload until the replacement is durably written.",
+  "why": "A failed write must leave the current session recoverable.",
+  "source": "docs/QUALITY.md",
+  "files": [
+    "src/main.ts",
+    "src/game/save.ts"
+  ],
+  "checks": [
+    "scripts/qa.mjs"
+  ],
+  "result": "#392 quick browser QA rejected bad input and a refused write, then restored on retry.",
+  "open": "Test interrupted restore with concurrent writes on two devices."
+}
