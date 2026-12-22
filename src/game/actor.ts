@@ -55,9 +55,11 @@ export function mine(g: Game): PlayerWorld {
 /**
  * Is every player below the Hollow Stair? The realm halves' gate where the solo code tested `g.delve` (S3.3 P3: the
  * same value solo), read off each runtime without acting (no stray), allocation-free (adventurers' hot paths).
+ * S3.6: with nobody in the game, no: the realm goes on above ground.
  */
 export function everyBelow(g: Game): boolean {
   const list = g.roster;
+  if (!list.length) return false;
   for (let i = 0; i < list.length; i++) if (!list[i].rt.delve) return false;
   return true;
 }

@@ -693,6 +693,20 @@ export class Game {
     return k;
   }
 
+  /**
+   * S3.6 (the realm host, once, before anyone joins): the keeper `ch` also acts between the ticks, and the character
+   * this Game was made with is no longer in it: every player comes in through `addActor`, with a ref and a world of their
+   * own, and acts only inside `withActor`. Code that forgets it reads the keeper, never another player.
+   */
+  restKeeper(ch: PlayerState): Actor {
+    const first = this.actor;
+    const k = this.useKeeper(ch);
+    this.actor = k;
+    this.s.player = ch;
+    this.removeActor(first.id);
+    return k;
+  }
+
   /** Every player in join order, each as the acting one (a per-actor phase of `update`). */
   private eachActor(fn: (this: Game, dt: number) => void, dt: number) {
     for (const a of this.players.values()) {
