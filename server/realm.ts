@@ -245,7 +245,7 @@ export class RealmHost {
     const { log, storage } = this.o;
     const t0 = performance.now();
     try {
-      const read = await storage.readDoc(`realms/${this.id}/state`);
+      const read = await this.readOwn('state');
       const from = (read?.doc as { v?: unknown } | undefined)?.v ?? 1;
       const doc = read ? migrateRealmDoc(read.doc) : null;
       if (doc && (doc.seed !== this.config.seed >>> 0 || doc.genVersion !== this.config.genVersion))
@@ -258,6 +258,7 @@ export class RealmHost {
         if (from === 1) await this.splitRealm(doc);
         await this.unpack(doc);
       }
+      await this.readmit(doc);
 
       const cfg = this.config;
       const tp = performance.now();
@@ -306,13 +307,9 @@ export class RealmHost {
     const { storage, log } = this.o;
     const docs: PlayerDoc[] = [];
     for (const pid of await storage.listDocs(`realms/${this.id}/players`)) {
-      const read = await storage.readDoc(`realms/${this.id}/players/${pid}`);
-      try {
-        if (read) docs.push(migratePlayerDoc(read.doc, pid));
-      } catch (e) {
-        if (e instanceof DataFormatError) throw e;
-        log(`error: realm ${this.id}: ${pid}: ${(e as Error).message}`);
-      }
+      // (one that cannot be read stops the boot, all documents as they were: it could be the one who played, and the split is for good)
+      const read = await this.readOwn(`players/${pid}`);
+      if (read) docs.push(migratePlayerDoc(read.doc, pid));
     }
     const heir = pickHeir(docs);
     if (heir) {
@@ -333,6 +330,35 @@ export class RealmHost {
       this.seq = Math.max(this.seq, seq, Number(d.seq) || 0);
       if (!own || (Number(d.seq) || 0) > seq) this.seats.parked.set(pid, d);
     }
+    const n = this.seats.parked.size;
+    if (n) this.o.log(`realm ${this.id}: ${n} character(s) taken from the realm's own document (theirs is older or not there)`);
+  }
+
+  /** A document of this realm; null when there is none. One that is there and cannot be read throws: nobody starts anew over it. */
+  private async readOwn(name: string) {
+    const full = `realms/${this.id}/${name}`;
+    const read = await this.o.storage.readDoc(full);
+    const at = full.lastIndexOf('/');
+    if (!read && (await this.o.storage.listDocs(full.slice(0, at))).includes(full.slice(at + 1))) throw new Error(`${full} is damaged and has no older version`);
+    return read;
+  }
+
+  /** S3.6a: characters the register does not know (it was lost, or is an older copy) are in it again before anyone new asks for a name. */
+  private async readmit(doc: RealmDoc | null) {
+    const { storage, log } = this.o;
+    const lost: PlayerDoc[] = [];
+    for (const pid of await storage.listDocs(`realms/${this.id}/players`)) {
+      if (this.names.who[pid]) continue;
+      try {
+        const raw = doc?.carry[pid] ?? (await storage.readDoc(`realms/${this.id}/players/${pid}`))?.doc;
+        if (raw) lost.push(migratePlayerDoc(JSON.parse(JSON.stringify(raw)), pid));
+      } catch (e) {
+        log(`error: realm ${this.id}: ${pid} is not in the register: ${(e as Error).message}`);
+      }
+    }
+    // (those who have a number first: the others take what is free)
+    for (const d of lost.sort((a, b) => (b.n ? 1 : 0) - (a.n ? 1 : 0))) this.register(d.id, String(d.character?.name ?? ''), d.n);
+    if (lost.length) log(`realm ${this.id}: ${lost.length} character(s) put back in the register`);
   }
 
   /** S3.6a: the public number of a player: the register's, else `n` if it is free, else the next one. */
@@ -429,7 +455,7 @@ export class RealmHost {
     const here = this.seats.in.get(pid);
     if (here) return charOf(this.game, here.actor);
     const parked = this.seats.parked.get(pid);
-    const read = parked ? null : await this.o.storage.readDoc(`realms/${this.id}/players/${pid}`);
+    const read = parked ? null : await this.readOwn(`players/${pid}`);
     const g = this.game;
     let ch: PlayerState;
     let world: Actor['mine'] = {};
@@ -904,13 +930,13 @@ export class RealmHost {
       this.timer = null;
       // a boot in progress stops at its next slice (the storage must not close under its reads)
       await this.booting?.catch(() => {});
-      const was = this.state;
-      if (was === 'running' || was === 'failed') {
+      // a failed realm keeps its last good save (and its state: nothing more is written): only a running one is saved
+      if (this.state === 'running') {
         this.state = 'stopping';
-        // a failed realm keeps its last good save: only a running one is written
-        if (was === 'running') await this.save('close').catch(() => {});
-        else await this.saving?.catch(() => {});
+        await this.save('close').catch(() => {});
       }
+      // (who left during that save has asked for another: it ends before the storage closes)
+      while (this.nextSave ?? this.saving) await (this.nextSave ?? this.saving)!.catch(() => {});
       this.state = 'stopped';
     })());
   }
