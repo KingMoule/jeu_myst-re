@@ -484,10 +484,12 @@ describe('parcels and the supper, the bodies\' side (slice B2, ticket B2-12)', (
     const crafts = () => (own(s.f).send(a, 'craft', bench(s, 'workbench'), ''), come(s, a, 'craft', bench(s, 'workbench')));
     sent.mockClear();
     crafts();
-    hour(s.g, 0.9);
-    expect(s.g.residentAt('courier')).toBeNull();
+    // (he is out at Night too since the first hour's changes: nobody in his place stands for a rain that keeps him in)
+    const found = s.g.residentAt.bind(s.g);
+    s.g.residentAt = (key) => (key === 'courier' ? null : found(key));
     come(s, a, 'trade', near);
     expect(sent).not.toHaveBeenCalled();
+    s.g.residentAt = found;
     const board = (s.f as unknown as { desks: Map<string, { tiles: [number, number][] }> }).desks.get('contracts')!.tiles[0];
     come(s, a, 'idle', board);
     expect(sent).toHaveBeenCalledTimes(1);
