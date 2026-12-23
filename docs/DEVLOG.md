@@ -3730,8 +3730,25 @@
 - Tests: `band-*`, `qa_band`, `qa_company`, `server-r2live`.
 - Left: pay at levels 40 and 55 is not proven; watch it in play data.
 
+## v0.237.0 — Keys taught one at a time; who and what is readable at night and in a crowd (UI, technical artist, QA)
+- No wall of keys at the start (Help keeps it). Ten one-time tips (`game/keyhints.ts`) come through the intro cards, with touch words on a phone; the one to eat when hurt takes the place of any other. Solo keeps them in the save, the shared realm in the browser; a character past the first goals sees none.
+- The Trading Post goal asks for a look at a good's price (op `lookPrice`, stat `priced`), no longer a walk past it.
+- Tests: `keyhints`, first hours, `qa_welcome`; `server-s36-pins` re-pinned for the new op.
+- Left: `keyhints.ts` a young character on a browser where someone else saw a tip still gets the rest; Q takes a draught before food when it heals more; C, R and J are in Help only.
+- Names: whoever matters gives way last (you, your target, your party and company mates, then the rest); mates' names lie over station signs, which fade there. A name that was hidden no longer blinks. The one under the pointer is named first, in a crowd too.
+- Foes stand out from the ground at night; a sign gives way to a goal's mark and to a player or target behind it.
+- Party names hidden near signs: 8 to 9% of the time before, none now. No frame cost found (both page orders averaged, 1,000 people in view).
+- Left: other parties' names still yield to signs; frame time with a moving camera and in classic 2D not measured.
+
 ## v0.238.0 — Quests, phase 4: the four quests that end the threads (narrative, gameplay, QA)
 - Four more quests (`data/questweb.ts`): The Shell Side Out (from Combat 37), The Cold Note, Star Under the Hammer and A Light Past the Wall; monster lore, company, brewing and the wardens' hours are steps in them. A lamp stays lit on the Old Lookout for who ended it.
 - Named beasts count as elites and leaders; goods for the wardens are taken at the Contract Board too, said on the card.
 - Tests: `qa_questweb` plays all four on a host with restarts, wrong hours, refusals and a death.
 - Left: on a season's first Dusk, or a finished mark's day, the wardens gather elsewhere than the card says (the Board still works); the Shell's hunt is hard at 37 by the bots' figures.
+
+## v0.239.0 — Homes: where the adventurers' savings go on the shared realm (design, QA)
+- An adventurer with money to spare keeps a house (`game/homes.ts`, `pop.homes`; not in solo): bids for goods that go cheap, used up there, and has work done on it. News of a house reaches the chat.
+- Gate, 72 h, fresh seeds (1717, 1818): gold in for 1 out 1.05 (1.54 without), all gold 11.3M (41.5M), median purse 2.15k (2.16k), goods at the bottom price 24 to 28 (55 to 57). Tick +0.7 ms on a 5 s step.
+- A house leaves beginners' goods alone, and makers carry them to the Post while under five are there: the mend kit of tier 2 is absent 1% of the time.
+- Spec and measures: `docs/design/realm-purse.md`. Tests: `homes`.
+- Watch: `pot_wrath` 1.41 times dearer (.78 to 1.09 of worth); copper and iron bars fewer than a beginner wants half of the time.

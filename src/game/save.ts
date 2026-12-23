@@ -1,3 +1,4 @@
+import { sanitizeHome } from './homes';
 import { sanitizeTies } from './ties';
 import { sanitizeFavors } from './favors';
 import { aimsMend } from './aims';
@@ -240,6 +241,7 @@ export function migrate(raw: any): GameState {
     if (a.deepest !== undefined && !(typeof a.deepest === 'number' && a.deepest >= 0 && Number.isFinite(a.deepest))) delete a.deepest;
     // bonds/goals (optional): drop anything malformed rather than letting NaN spread
     if (a.bonds) for (const k of Object.keys(a.bonds)) if (!Number.isFinite(a.bonds[k])) delete a.bonds[k];
+    sanitizeHome(a);
     if (a.goal && (typeof a.goal !== 'object' || !(a.goal.kind === 'gear' ? a.goal.gold > 0 : a.goal.qty > 0))) delete a.goal;
   }
   sanitizeMerchants(raw);

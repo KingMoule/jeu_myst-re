@@ -433,7 +433,7 @@ export function embersView(g: Game, site: PlaceSite): string[] {
 function giveGoods(g: Game, gold: number, goods: readonly { id: string; qty: number }[], what: string, site: PlaceSite) {
   g.credit(refOf(g), gold, 'places');
   g.ledger('in', 'places', gold);
-  for (const it of goods) g.giveMat(refOf(g), it.id, it.qty);
+  for (const it of goods) g.giveFound('places', it.id, it.qty);
   const list = goods.map((it) => `${it.qty} ${MAT[it.id].name}`).join(', ');
   g.toast(`${what}: ${fmtGold(gold)}, ${list}.`, '#ffcf6a');
   g.float(site.x + 0.5, site.y - 0.4, `+${gold}g`, '#ffd47a');
@@ -457,7 +457,7 @@ function seasonGift(g: Game, save: PlacesSave, id: string): boolean {
   const ss = (save.ss ??= {});
   if (ss[id] === se.idx) return false;
   ss[id] = se.idx;
-  g.giveMat(refOf(g), gift.id, gift.qty);
+  g.giveFound('places', gift.id, gift.qty);
   g.system(gift.text, se.def.color);
   g.toast(`A ${se.def.name.replace(/^The /, '')} offering: ${gift.qty} ${MAT[gift.id].name}.`, se.def.color);
   g.emit('inv');
@@ -543,7 +543,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       mark(save, site.id, true);
       g.credit(refOf(g), CACHE_GOLD, 'places');
       g.ledger('in', 'places', CACHE_GOLD);
-      for (const it of CACHE_GOODS) g.giveMat(refOf(g), it.id, it.qty);
+      for (const it of CACHE_GOODS) g.giveFound('places', it.id, it.qty);
       g.system(PLACE_LORE[site.id], '#e8d8a8');
       const goods = CACHE_GOODS.map((it) => `${it.qty} ${MAT[it.id].name}`).join(', ');
       g.toast(`In the poacher's sack: ${fmtGold(CACHE_GOLD)}, ${goods}.`, '#ffcf6a');
@@ -615,7 +615,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       setStage(save, site.id, stage + 1);
       g.system(SHRINE_TALE[stage], '#cfe0d0');
       if (stage + 1 < SHRINE_STAGES) {
-        g.giveMat(refOf(g), SHRINE_HERBS.id, SHRINE_HERBS.qty);
+        g.giveFound('places', SHRINE_HERBS.id, SHRINE_HERBS.qty);
         g.toast(`You clear the reeds (${stage + 1}/${SHRINE_STAGES}). ${SHRINE_HERBS.qty} ${MAT[SHRINE_HERBS.id].name} came up tangled in the roots. The rest will have to wait for another day.`, '#9fd0c8');
         g.emit('inv');
         g.emit('sfx', 'pickup');
@@ -776,12 +776,13 @@ function useHive(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
   const smoked = countMat(g.p.inv, BEE_SMOKE.id) >= BEE_SMOKE.qty;
   if (smoked) {
     removeMat(g.p.inv, BEE_SMOKE.id, BEE_SMOKE.qty);
-    for (const it of BEE_SMOKED) g.giveMat(refOf(g), it.id, it.qty);
+    g.ledgerGoods('out', 'places', BEE_SMOKE.id, BEE_SMOKE.qty);
+    for (const it of BEE_SMOKED) g.giveFound('places', it.id, it.qty);
     g.system(BEE_TALE.smoke, '#f0d080');
     g.toast(`You smoke the bees out with ${matList(BEE_SMOKE)}: ${BEE_SMOKED.map(matList).join(', ')}.`, MAT.honeycomb.color);
     g.addFx('heal', site.x + 0.5, site.y + 0.5);
   } else {
-    for (const it of BEE_BARE) g.giveMat(refOf(g), it.id, it.qty);
+    for (const it of BEE_BARE) g.giveFound('places', it.id, it.qty);
     const sting = Math.max(1, Math.round(g.stats.maxHp * BEE_STING));
     g.p.hp = Math.max(1, g.p.hp - sting);
     g.lastHurt = g.now;
@@ -830,6 +831,7 @@ function useBeacon(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
       return 'need';
     }
     removeMat(g.p.inv, want.id, want.qty);
+    g.ledgerGoods('out', 'places', want.id, want.qty);
     g.emit('inv');
     if (stage === 1) {
       setStage(save, site.id, 2);
@@ -925,6 +927,7 @@ function useHarp(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     return 'need';
   }
   removeMat(g.p.inv, HARP_STRING.id, HARP_STRING.qty);
+  g.ledgerGoods('out', 'places', HARP_STRING.id, HARP_STRING.qty);
   g.emit('inv');
   save.d[site.id] = day;
   setStage(save, site.id, stage + 1);
@@ -981,6 +984,7 @@ function useLantern(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
       return 'need';
     }
     removeMat(g.p.inv, LANTERN_OIL.id, LANTERN_OIL.qty);
+    g.ledgerGoods('out', 'places', LANTERN_OIL.id, LANTERN_OIL.qty);
     g.emit('inv');
   }
   save.d[site.id] = day;

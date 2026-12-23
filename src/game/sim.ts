@@ -34,6 +34,7 @@ import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOr
 import { restoreRiftBoss } from './shares';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
+import { homeOrders, homeUses, homeVisit, shelfWants, type HomeWork } from './homes';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
@@ -212,6 +213,10 @@ const MAT_IDS = MATERIALS.map((m) => m.id);
 // feathers and the draught steeped from them likewise come only from the croft's coop)
 const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight', ...STONE_IDS, ...LATE_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
+/** A house's goods are spoken of from this many. */
+const HOUSE_TELL = 5;
+/** The realm hears of a house that became something more, wherever its owner is: at most one in so long (seconds). */
+const HOUSE_NEWS = 1200;
 /** Perf 4c: at most this many crafts of one material recipe per pick in the offline crafting loop. */
 export const CRAFT_BATCH = 4;
 /** How many times running the bag holds `rcp`'s inputs (1 when the recipe makes one of its own inputs). */
@@ -739,6 +744,8 @@ export class Sim {
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
+  /** The catch-up itself: nobody is there, whoever it is about. */
+  private away = false;
   get isQuiet() {
     return this.quiet;
   }
@@ -1407,6 +1414,10 @@ export class Sim {
     // N6: two adventurers who really traded sometimes talk it over (a thread the chat director paces)
     if (b && s && b.online && s.online && !this.quiet && this.r.chance(0.35)) this.director.thread('trade', b, s, { mat: MAT[mat].name, qty: _q, price: Math.max(1, Math.round(price)), goods: goodsName(mat, _q), sort: mat.split('_')[0] }, TRADE_DONE);
     this.merchants.onTrade(mat, price, _q, buyer, seller, b, s);
+    if (b?.home?.want) {
+      const n = homeUses(this.g, b, mat, _q);
+      if (n >= HOUSE_TELL && b.online && !this.quiet && this.r.chance(0.05)) this.chat(b, 'household', { goods: goodsName(mat, n) });
+    }
     if (price * _q >= BIG_TRADE) {
       if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
       if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
@@ -1418,6 +1429,31 @@ export class Sim {
       if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN && Math.round(worth) > Math.round(price)) this.director.bought('bargain', b, goodsName(mat, _q), Math.round(price * _q), Math.round(price), Math.round(worth), 0.6, s ?? undefined);
       else this.director.bought('good', b, goodsName(mat, _q), Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12);
     }
+  }
+
+  /** Work on their house: a deed when it has become something more, and now and then a word about the bill. */
+  private homeDone(a: AgentState, w: HomeWork | null) {
+    if (!w) return;
+    if (w.name) {
+      this.recordDeed(a, `Built up ${w.name}.`);
+      this.homeNews(a, w.name.replace('their', 'my'));
+    } else if (w.paid >= 200 && this.r.chance(0.1)) this.chat(a, 'homeWork', { gold: w.paid });
+  }
+
+  private homeSaid = -Infinity;
+  /** Their own word on the realm's chat, near a player or not. Kept back only by the chat's pace, and while nobody is there to hear (catch-up). */
+  private homeNews(a: AgentState, home: string) {
+    const now = this.g.now;
+    if (!a.online || this.away || now - this.homeSaid < HOUSE_NEWS) return;
+    const quiet = this.quiet;
+    this.quiet = false;
+    try {
+      this.chat(a, 'homeUp', { home });
+    } finally {
+      this.quiet = quiet;
+    }
+    const l = this.lastLine;
+    if (l.at === now && l.from === a.name && l.ok) this.homeSaid = now;
   }
 
   receiveItem(a: AgentState, it: Item) {
@@ -3208,7 +3244,7 @@ export class Sim {
       if (surplus <= 0) continue;
       const bid = bestBid(m, mat);
       const belief = a.beliefs[mat];
-      if (belief <= vendorFloor(mat) * 1.05 && (!bid || bid.price < vendorFloor(mat))) {
+      if (belief <= vendorFloor(mat) * 1.05 && (!bid || bid.price < vendorFloor(mat)) && !(this.folk && shelfWants(g, mat))) {
         // not worth the market: dump to the vendor
         // (Economy 9: a whole day's haul of one good is paid down past the first units; vendorglut.ts)
         const v = vendorTake(a, mat, vendorFloor(mat), surplus, now);
@@ -3233,6 +3269,7 @@ export class Sim {
         else if (!isPlayerRef(ask.owner) && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
       }
     }
+    if (this.folk) homeOrders(g, a, needs);
     // buy needs (Gathering 3, perf: the key list, as above; nothing below adds to or takes from `needs`)
     const needMats = Object.keys(needs);
     for (let ni = 0; ni < needMats.length; ni++) {
@@ -3266,6 +3303,8 @@ export class Sim {
       a.gold -= price * q;
       placeOrder(m, S, now, a.id, 'buy', mat, price, q, true, true);
     }
+    // (the shared realm) the house of whoever has money to spare (homes.ts)
+    if (this.folk) this.homeDone(a, homeVisit(g, a, ROLL_MATS, needs, absent));
     // gear shopping
     if (a.gold > 100 && this.r.chance(0.6)) {
       const budget = a.gold * 0.45;
@@ -3675,7 +3714,7 @@ export class Sim {
     if (g.delve) return withOverworld(g, () => this.catchUp(seconds, opts));
     const away = seconds;
     seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
-    this.quiet = true;
+    this.quiet = this.away = true;
     for (const p of [...this.parties.list]) this.parties.disband(p);
     g.history?.beginCatchUp();
     const step = opts.step ?? Math.max(120, seconds / 1200);
@@ -3761,7 +3800,7 @@ export class Sim {
     g.s.rift.opensAt = g.now + this.r.range(420, 900);
     if (this.riftBoss) this.riftBoss.dead = true;
     this.riftBoss = null;
-    this.quiet = false;
+    this.quiet = this.away = false;
     g.history?.endCatchUp(seconds);
     // play data: here, not in catchUp(), so the boot's stepped catch-up records it too
     teleCaughtUp(g, away);

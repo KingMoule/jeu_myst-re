@@ -8,7 +8,7 @@ import { stepSeeks } from './places';
 import type { Game } from './game';
 import type { GameState } from './state';
 import type { LandmarkSite } from './world';
-import { everyBelow, mine, refOf, type Actor } from './actor';
+import { everyBelow, mine, type Actor } from './actor';
 
 /**
  * Landmarks 3: the old realm's ruins and the moon over the standing stones.
@@ -179,13 +179,13 @@ export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'fa
   save.n++;
   g.p.gold += res.gold;
   g.ledger('in', 'ruins', res.gold);
-  g.giveMat(refOf(g), res.mat, res.qty);
+  g.giveFound('ruins', res.mat, res.qty);
   g.addFx('levelup', site.x + 0.5, site.y + 0.5);
   g.float(site.x + 0.5, site.y - 0.4, `+${res.gold}g`, '#ffd47a');
   if (res.relic) {
     save.dry = 0;
     save.relics++;
-    g.giveMat(refOf(g), 'ruin_relic', 1);
+    g.giveFound('ruins', 'ruin_relic', 1);
     g.toast(`Under a fallen lintel: a ${MAT.ruin_relic.name}!`, '#ffcf6a');
     g.say('', `You unearth a [${MAT.ruin_relic.name}] in the old-realm ruins.`, 'loot', '#ffcf6a');
     g.emit('sfx', 'rare');

@@ -29,6 +29,26 @@ export interface RealmPace {
   leadMax: number;
 }
 
+/** What adventurers with money to spare want for their homes (docs/design/realm-purse.md; homes.ts). */
+export interface RealmHomes {
+  /** Gold they keep by them: only one with more than this thinks of the house. */
+  purse: number;
+  /** A visit to the Post: goods tried at random, bids at most; a bid is `over` x what the good goes for, at most `price` x its worth (nothing dearer is asked for); its share of the purse, its units at most. */
+  tries: number;
+  kinds: number;
+  price: number;
+  over: number;
+  share: number;
+  qty: number;
+  /** The first good they try is one for the cellar or the stove (`CELLAR`). */
+  cellar: boolean;
+  /** Work on the house: this often (s, about), for this part of what they have over `purse`, at most `first` or as much as was put in before; under `least` they wait. */
+  every: number;
+  part: number;
+  first: number;
+  least: number;
+}
+
 /** Population rules (population2.md §11): the most adventurers, the first ones, their lifetime in days. */
 export interface RealmPop {
   cap: number;
@@ -36,6 +56,8 @@ export interface RealmPop {
   life: readonly [number, number];
   lod: RealmLod;
   pace: RealmPace;
+  /** Absent (the solo realm): no homes, and nothing drawn for them. */
+  homes?: RealmHomes;
 }
 
 export interface RealmConfig {

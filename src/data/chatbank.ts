@@ -36,6 +36,7 @@ export const CHAT_SLOTS: Record<ChatKind, string[]> = {
   swooped: ['mob'], webbed: ['mob'], rooted: ['mob'], dragged: ['mob'], smoked: ['mob'], splitwisp: ['mob'],
   repairBill: ['gold'],
   mendKit: ['kit'],
+  household: ['goods'], homeWork: ['gold'], homeUp: ['home'],
 };
 
 /** Extra lines per kind, drawn together with today's `CHAT[kind]`. */
@@ -75,6 +76,9 @@ export const BANK: Partial<Record<ChatKind, string[]>> = {
   splitwisp: ['killed a {mob}. then two {mob}s. fun', 'the {mob} split and doubled my work', 'one {mob} becomes two, count them', 'mind the {mob}, it divides when it dies', 'I only wanted one {mob}', 'a {mob} in two parts is still a {mob}'],
   mendKit: ['{kit} saved me the walk home', 'stitched and riveted in the mud with a {kit}. back to it', 'always carry a {kit}, trust me', 'my gear was hanging by a thread. one {kit} later, fine'],
   repairBill: ['{gold}g at the smith, my wallet cries', 'fixing my gear cost {gold}g today', 'smith took {gold}g and gave me back my armor', 'repairs: {gold}g. worth it, I suppose', '{gold}g to mend. fighting is not cheap', 'I paid {gold}g for a bit of stitching, honestly'],
+  household: ['bought {goods} for the house. someone has to use them', '{goods} went home with me today', 'the house eats more than I do: {goods} this time', 'thank you to whoever sold me {goods}, the house needed them'],
+  homeWork: ['new shutters, new door, {gold}g lighter', '{gold}g for work on the house. next time I learn to do it myself', 'saved up, spent {gold}g on the house, slept well', 'my purse is {gold}g lighter and my walls are straighter'],
+  homeUp: ['all those hours of work, and there it stands: {home}', 'never thought I would own {home}', 'the last nail is in. {home}, all mine', 'if you had told me I would have {home} one day'],
   welcomeNew: ['welcome {p}, the hearth is warm', 'hello {p}, ask if you get lost', 'hey {p}, stay near the town first', 'welcome {p}! gather a little before you fight', 'good to see you, {p}', 'hi {p}, the smith is just by the gate'],
 };
 

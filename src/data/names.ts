@@ -83,5 +83,8 @@ export const CHAT = {
   splitwisp: ['killed a {mob} and now there are two of them', 'that {mob} just cracked in half on me. both halves still bite', 'heads up: a {mob} splits in two when it dies', 'two little {mob}s for the price of one. great'],
   repairBill: ['{gold}g to mend my kit. the smith eats well tonight', 'repair bill was {gold}g... ouch', 'why does armor cost {gold}g to fix but nothing to break', 'note to self: dying is expensive. {gold}g in repairs'],
   mendKit: ['patched my gear up with a {kit}, no walk back to town', 'a {kit} out here beats the smith any day', 'used a {kit} in the field. good as... well, better', 'glad I packed a {kit}, my armor was falling apart'],
+  household: ['{goods} for the house, cheap as they come', 'got {goods} in for the house. shelves are full again', 'nobody wants {goods}? my house does', '{goods}, all used up at home before I sat down'],
+  homeWork: ['paid the carpenters {gold}g. the roof is worth it', '{gold}g into the house again. I like coming home to it', 'the builders had {gold}g off me today, and I am not even sorry', 'what is gold for, if not a dry floor? {gold}g for mine'],
+  homeUp: ['it took a while, but I have {home} now', 'look at me, {home}!', 'I started with a bedroll. now it is {home}', 'come by some time, I have {home} these days'],
   welcomeNew: ['welcome {p}!', 'hi {p}, kill slimes first', '{p} go chop some pines and sell em', 'welcome! dont go to mirefen yet {p}'],
 };
