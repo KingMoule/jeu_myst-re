@@ -34,6 +34,7 @@ import { realm2Anchors, tierOfBand, type RealmSite } from './content';
 import { geoMix } from './geo';
 import { CN, recSites, type PackedChunk } from './chunkstore';
 import { CROFT_HUB, realmCroft } from './croftsite';
+import { calmGround } from './firstwalks';
 import { exploredMask, isExplored } from './explored';
 import { Guide } from './guide';
 import { RealmPlan, adoptCore, realm2Plan, type HubInfo } from './plan';
@@ -241,6 +242,10 @@ export class RealmGameWorld implements GameWorld {
   safeAt(x: number, y: number): boolean {
     return this.big.safeAt(x, y);
   }
+  calmAt(x: number, y: number): boolean {
+    return calmGround(this.big.plan, x, y);
+  }
+
   dangerAt(x: number, y: number): number {
     return this.big.dangerAt(x, y);
   }

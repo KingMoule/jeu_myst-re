@@ -1101,7 +1101,7 @@ export class Game {
     };
     // (a Realm 2.0 regional elite is what it is, named, never a rolled one: chunked realms only, solo has none)
     if (sp.def.regional) makeRegional(m);
-    else maybeElite(this.r, m, this.chunked ? REALM2_ELITE_CHANCE : undefined);
+    else maybeElite(this.r, m, this.chunked ? REALM2_ELITE_CHANCE : undefined, this.world.calmAt?.(sp.x, sp.y));
     seasonalMonster(this, m);
     initBehavior(m);
     sp.alive++;

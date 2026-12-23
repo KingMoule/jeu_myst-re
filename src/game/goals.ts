@@ -37,6 +37,8 @@ const has = (id: string) => (g: Game) => countMat(g.p.inv, id);
 const FIRST_LOGS = 6;
 /** The first vein's worth: ten bars, which teach enough Smithing for a Copper Sword and leave the bars for it. */
 const FIRST_ORE = 20;
+/** Fights won, the first three slimes included, before the woods are asked for: Combat 2, and the habit of eating. */
+const FIRST_FIGHTS = 12;
 /** Cooking xp of one Grilled Minnow (recipes.ts cook_1): the first meal is counted in fish, not in levels. */
 const MINNOW_XP = 10;
 /** Gear of the player's own forging, worn or in the bags. */
@@ -72,11 +74,13 @@ export const GOALS: Goal[] = [
   // First hours 2: more of the realm in the first hour (skills, the market, the Greenwood's places), small rewards
   { id: 'sell', title: 'A Little Coin', hint: "Sell something you don't need: General Goods pays at once, the Trading Post pays better when a buyer bites.", reward: 15, requires: 'post', after: 'post', check: (g) => (g.p.stats.sales ?? 0) >= 1 || g.p.stats.goldEarned >= 5000 },
   { id: 'plank', title: 'Plank by Plank', hint: 'Saw Pine Logs into planks at the Workbench (east side of town). Make 3 Pine Planks.', reward: 20, requires: 'chop', after: 'slime', check: (g) => countMat(g.p.inv, 'plank_pine') >= 3 || lvl(g, 'woodcraft') >= 2, count: has('plank_pine'), of: 3 },
-  // Kilncraft: the first errand that ends at a fire, close to town, between the first blade and the woods
+  // (a fighting lesson before the woods: at Combat 1 a boar wins, and nobody has yet asked them to use what they forged)
+  { id: 'steel', title: 'Breaking It In', hint: `Click your new sword in your bags to wear it, then try it on the slimes outside town. Defeat ${FIRST_FIGHTS} monsters in all, and press Q (or click the 🍗 slot) to eat when hurt.`, reward: 25, requires: 'smelt', after: 'smelt', check: (g) => g.p.stats.kills >= FIRST_FIGHTS, count: (g) => g.p.stats.kills, of: FIRST_FIGHTS },
+  // Kilncraft: the first errand that ends at a fire, close to town, between the first blade's lesson and the woods
   ...whenKiln<Goal>([
-    { id: 'fire', title: 'By the Colour of It', hint: "Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln in the Mason's Yard.", reward: 30, requires: 'brew', after: 'smelt', check: (g) => (g.p.kiln?.n ?? 0) >= 1 },
+    { id: 'fire', title: 'By the Colour of It', hint: "Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln in the Mason's Yard.", reward: 30, requires: 'brew', after: 'steel', check: (g) => (g.p.kiln?.n ?? 0) >= 1 },
   ]),
-  { id: 'lookout', title: 'A View of the Greenwood', hint: 'Climb the Old Lookout in the woods outside town and see what the forest is hiding.', reward: 25, requires: 'cook', after: 'smelt', check: (g) => placeFound(g, 'gw_lookout') },
+  { id: 'lookout', title: 'A View of the Greenwood', hint: 'Climb the Old Lookout in the woods outside town and see what the forest is hiding. A red rag on a stake means something out there hunts: stay on this side of it.', reward: 25, requires: 'cook', after: 'steel', check: (g) => placeFound(g, 'gw_lookout') },
   { id: 'cache', title: "The Poacher's Sack", hint: 'Someone hid a sack in a hollow stump in the Greenwood. Find it before anyone else does.', reward: 20, requires: 'lookout', after: 'lookout', check: (g) => placeFound(g, 'gw_cache') },
   { id: 'seeds', title: 'Seeds in the Ground', hint: 'Plant Hearthroot Seeds on the Tilled Field north of town (General Goods sells more). Crops grow while you are away.', reward: 20, requires: 'cook', after: 'cache', check: (g) => (g.p.plots ?? []).some(Boolean) || lvl(g, 'cultivation') >= 2 },
   { id: 'snare', title: 'Snares and Warrens', hint: 'Set a snare at a Thistlehog Warren in the Greenwood. It fills with catches even while you are away.', reward: 20, requires: 'cook', after: 'seeds', check: (g) => (g.p.snares ?? []).length > 0 || lvl(g, 'trapping') >= 2 },
@@ -153,8 +157,9 @@ export const GOAL_TEXT_REALM: Readonly<Record<string, string>> = {
   brew: 'Brew a Mending Tonic from Dawnpetals at the Alembic, in the north-east of town. By day, Dorcas Venn is at its door.',
   smelt: 'Smelt your Copper Ore into bars at the Forge in Bell Yard, east of the well: 8 teach you enough to forge a Copper Sword from 2 more. By day, Hilde Toll is at its door.',
   fish: 'Fish the stream outside Levels Gate, south-west of town. Catch 5 Raw Minnows.',
-  lookout: 'Click your new sword in your bags to wear it, and keep food on you: press Q (or click the 🍗 slot) when hurt. Then climb the Old Lookout, in the woods south-east of town.',
-  cache: "Someone hid a sack in a hollow stump, north-east of town. Bandits camp close by: go round them, and eat when hurt.",
+  steel: `Click your new sword in your bags to wear it, then try it on the slimes outside the walls. Defeat ${FIRST_FIGHTS} monsters in all, and press Q (or click the 🍗 slot) to eat when hurt.`,
+  lookout: 'Keep food on you and climb the Old Lookout, in the woods south-east of town. A red rag on a stake means something out there hunts: stay on this side of it.',
+  cache: "Someone hid a sack in a hollow stump, north-east of town. Bandits camp in those woods, past the red rags: keep to this side, and eat when hurt.",
   seeds: 'Plant Hearthroot Seeds on the Tilled Field by the north street (General Goods sells more). Crops grow while you are away.',
   claim: `Thistledown Croft, an overgrown plot outside the south wall, has no owner yet. Walk out to it and buy the claim (${CLAIM_COST} gold).`,
   talisman: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, up on Highside in the north-west of town.',

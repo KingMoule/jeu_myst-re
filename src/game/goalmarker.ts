@@ -21,6 +21,7 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   herbs: { node: 'herb_dawnpetal' },
   brew: { station: 'alembic' },
   quaff: { monster: true, near: 'tree_pine' },
+  steel: { monster: true, near: 'tree_pine' },
   mine: { node: 'rock_copper' },
   smelt: { station: 'forge' },
   disenchant: { station: 'runestone' },

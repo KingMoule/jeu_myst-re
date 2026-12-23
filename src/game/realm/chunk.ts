@@ -37,6 +37,7 @@ import { CROFT_H, CROFT_W, T, type GatherNode, type Warren } from '../world';
 import { CROFT_AT, CROFT_HUB, stampCroft } from './croftsite';
 import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, clearVerges, placeContent, tierOfBand, warmContent, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
 import { placeFirstHaunts } from './firsthaunts';
+import { settleWalks } from './firstwalks';
 import { stampFirstLands } from './firstlands';
 import { GEO_BIOMES, geoMix, type GeoBiome } from './geo';
 import { LAND_BIOMES_EXTRA, type LandBiome } from './lands';
@@ -992,6 +993,7 @@ export function realm2Chunk(plan: RealmPlan, cx: number, cy: number): RealmChunk
   clearVerges(ctx);
   stampCroft(ctx);
   stampFirstLands(ctx);
+  settleWalks(ctx);
   return chunk;
 }
 

@@ -93,9 +93,11 @@ export function applyElite(m: Monster, mods: EliteModId[], title: string) {
 }
 
 /** Maybe promote a spawn; returns true if it became an elite. */
-export function maybeElite(r: RNG, m: Monster, chance = ELITE_CHANCE): boolean {
+export function maybeElite(r: RNG, m: Monster, chance = ELITE_CHANCE, calm = false): boolean {
   if (!shouldBeElite(r, m.level, m.def, chance)) return false;
   const { mods, title } = rollEliteMods(r);
+  // (on ground where none may rise the roll is still made, so everyone else's luck stays as it was)
+  if (calm) return false;
   applyElite(m, mods, title);
   return true;
 }

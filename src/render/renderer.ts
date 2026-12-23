@@ -256,7 +256,8 @@ import { landNear } from '../game/firstlands';
 import { sackAt, sackRun, type SackSwing } from '../game/firstlands/sack';
 import { waysideBubble, type BubbleMemory } from '../game/townanswers/wayside';
 import { TOWN_BODIES, tradeOf } from '../data/townsfolk';
-import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
+import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, ragSprite, signpostSprite } from './props';
+import { ragNear } from '../game/rags';
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
@@ -2654,6 +2655,12 @@ export class Renderer implements Host3D {
     // the nearest first land says its name and its line with no mouse on it, on every device
     const near = g.chunked ? landNear(g) : null;
     if (near && near !== under) this.placePlate(near);
+    // a red rag on a stake says what lives past it, likewise
+    const rag = g.delve ? null : ragNear(g);
+    if (rag) {
+      this.badge(rag.title, rag.x + 0.5, rag.y - 0.95, '#ff9a86');
+      this.badge(rag.line, rag.x + 0.5, rag.y - 0.5, '#cfc6b0');
+    }
     if (hid.length) this.hiddenMarks(hid);
     // Quests Q4: a hidden thing under the cursor: dark mud out of its hours, then itself
     if (this.hover && this.pick.kind === 'gather' && this.hot && (g.world.hidden ?? []).includes(this.hot as HiddenSite)) {
@@ -3520,6 +3527,8 @@ export class Renderer implements Host3D {
       }
       case 'signpost':
         return this.drawSprite(signpostSprite(v === 1), cx, by - 0.15, 1, 1, undefined, THIN);
+      case 'rag':
+        return this.drawSprite(ragSprite(), cx, by - 0.15, 1, 1, undefined, THIN);
       case 'menhir': {
         this.shadow(cx, by - 0.1, 0.8);
         this.drawSprite(menhirSprite(v), cx, by - 0.05);

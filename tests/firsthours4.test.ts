@@ -164,9 +164,9 @@ describe('First hours 4: two new landmarks, placed last', () => {
       // (and First hours 6's grove places, step 28, after those)
       const LAST = w.places.filter((p) => PLACE[p.id].last || PLACE[p.id].grove).length;
       expect(w.places.slice(0, w.places.length - LAST).slice(-LATE.length).map((p) => p.id)).toEqual(LATE.map((d) => d.id));
-      // (Outpost 2's walls, step 26, are built after them: left out here)
+      // (Outpost 2's walls, step 26, and the first walks' rags, step 31, are built after them: left out here)
       const o2 = w.outposts.slice(1);
-      const dec = w.decor.filter((d) => !o2.some((o) => d.x >= o.bx - 2 && d.x <= o.bx + o.w + 1 && d.y >= o.by - 1 && d.y <= o.by + o.h + 1));
+      const dec = w.decor.filter((d) => d.kind !== 'rag' && !o2.some((o) => d.x >= o.bx - 2 && d.x <= o.bx + o.w + 1 && d.y >= o.by - 1 && d.y <= o.by + o.h + 1));
       expect(dec.slice(0, dec.length - LAST).slice(-LATE.length).map((d) => d.kind)).toEqual(LATE.map((d) => d.kind));
       expect(w.places.slice(0, 4).map((p) => p.id)).toEqual(['gw_lookout', 'gw_cairn', 'gw_cache', 'gw_den']);
       // strip them from a copy: the campsites (built from the finished world) do not change

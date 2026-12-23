@@ -161,7 +161,10 @@ describe('S3.3b solo places keep their bytes', () => {
     // holds as recorded: nothing else moved.)
     const now = /^!Old Rootgrubber is down! It had (\w+) gear under it: yours now\.$/;
     expect(log.filter((l) => now.test(l))).toHaveLength(1);
-    const then = log.map((l) => l.replace(now, '!Old Rootgrubber is down! It drops $1 gear.'));
+    // (and the goal "Breaking It In", new since, is paid on the way to them)
+    const steel = /Breaking It In/;
+    expect(log.filter((l) => steel.test(l))).toHaveLength(2); // (its toast and its line)
+    const then = log.filter((l) => !steel.test(l)).map((l) => l.replace(now, '!Old Rootgrubber is down! It drops $1 gear.'));
     expect(sha1(JSON.stringify([g.s.places, g.p.tonics, then]))).toBe(SCRIPT);
     if (!process.env.S33B_LIVE) return;
     live(g, log);

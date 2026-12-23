@@ -6,6 +6,8 @@ import { TRAP_TIERS } from '../data/trapping';
 import { HIDDEN, PLACES, hiddenSpot, placeZone, type PlaceKind } from '../data/places';
 import { CROFT_NAME, STRUCTS } from '../data/homestead';
 import { OUTPOST_ID, SCORCH_HOUSES, SCORCH_ID } from '../data/outpost';
+import { SOLO_WALKS, WALK_ROOM } from '../data/firstwalks';
+import { clearWalks } from './firstwalks';
 import type { Band, GameWorld } from './worldlike';
 
 export const MAP_W = 200;
@@ -233,7 +235,7 @@ const SCORCH_SPEC: StockadeSpec = {
 export type Decor = {
   x: number;
   y: number;
-  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar' | 'stake' | 'watchfire' | 'firebowl' | PlaceKind;
+  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar' | 'stake' | 'watchfire' | 'firebowl' | 'rag' | PlaceKind;
   /** A small per-piece variant (landmark stones and pillars come in a few shapes; see STAKE_* for the palisade). */
   v?: number;
 };
@@ -582,6 +584,9 @@ export class World implements GameWorld {
     this.placeHidden();
     // 30. The Keeping Pool: the later grove places, by step 28's rules on their own stream (last: nothing above moves)
     this.placeGrovePlaces(new RNG((this.seed ^ 0x1d94b7) >>> 0), 30);
+    // 31. The first walks: what hunts keeps off the foot of the three places the first goals name, and red rags stand
+    // where the open ground ends (no RNG; placed last: only a few haunts and one camp move, each with its number)
+    this.settleWalks();
   }
 
   /**
@@ -1770,6 +1775,33 @@ export class World implements GameWorld {
         placed++;
       }
     }
+  }
+
+  /** Step 31 (data/firstwalks.ts SOLO_WALKS; the rules: firstwalks.ts). Haunts of one land change places, so the road's campsites stay where they were; no camp moves. */
+  private settleWalks() {
+    // (another seed's places stand elsewhere: the same rules, round them)
+    const at = (id: string) => this.places.find((p) => p.id === id);
+    const walks = { ...SOLO_WALKS, feet: SOLO_WALKS.feet.filter((f) => at(f.id)).map((f) => ({ id: f.id, at: [at(f.id)!.x - TOWN_X, at(f.id)!.y - TOWN_Y] as const })) };
+    const camped = this.campSites();
+    const near = (list: readonly { x: number; y: number }[], x: number, y: number, r: number) => list.some((a) => Math.hypot(a.x - x, a.y - y) < r);
+    const rags = clearWalks({
+      walks,
+      town: { x: TOWN_X, y: TOWN_Y },
+      spawners: this.spawners.filter((s) => s.def.behavior !== 'hurl'),
+      camps: this.camps,
+      reach: 40,
+      campOk: () => false,
+      // (no nearer the town, nor by another place; a nest keeps 10 tiles off a camp; the deep wood's snagroots stay there)
+      swapOk: (s, q) => q.def.id !== 'snagroot' && Math.hypot(q.x - TOWN_X, q.y - TOWN_Y) >= Math.hypot(s.x - TOWN_X, s.y - TOWN_Y) && !near(this.places, q.x, q.y, 9)
+        && !((s.def.nests || q.def.nests) && (near(this.camps, q.x, q.y, 10) || near(this.camps, s.x, s.y, 10))) && s.def.zone === q.def.zone && this.zone[this.idx(s.x, s.y)] === this.zone[this.idx(q.x, q.y)],
+      ragOk: (x, y) => !!this.reach[this.idx(x, y)] && this.openAround(x, y, 1) && !this.nearRoad(x, y, 1) && !near(this.nodes, x, y, 1.5) && !near(this.decor, x, y, 1.5) && !near(this.spawners, x, y, 2) && !near(this.camps, x, y, 5) && !near(this.places, x, y, 3) && !(this.croft && Math.hypot(this.croft.gx - x, this.croft.gy - y) < 14) && !near(camped, x, y, 4.5),
+    });
+    for (const { x, y } of rags) this.decor.push({ x, y, kind: 'rag' });
+  }
+
+  /** No named beast rises at the foot of the first places (Game.spawnMonster). */
+  calmAt(x: number, y: number): boolean {
+    return (this.places ?? []).some((p) => SOLO_WALKS.feet.some((f) => f.id === p.id) && Math.hypot(p.x - x, p.y - y) < WALK_ROOM.named.foot);
   }
 
   /** Open ground for a place: walkable ground of zone `z` with room around it, clear of what else stands there. */

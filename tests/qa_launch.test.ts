@@ -160,6 +160,7 @@ describe('a new character on the realm', () => {
       lore: () => { while (p.me((g) => g.p.lore?.n.tree_pine ?? 0) < 30) p.gather('tree_pine', 'log_pine', 4); }, // (harvests, not logs: a harvest may give two)
       fish: () => p.gather('fish_minnow', 'fish_minnow', 5),
       cook: () => p.craft(making('food_minnow'), 5),
+      steel: () => p.hunt(9, 2), // (the slimes the hint speaks of; three were won before)
       lookout: () => p.place('gw_lookout'),
       cache: () => p.place('gw_cache'),
       cairn: () => p.place('gw_cairn'),
@@ -273,7 +274,7 @@ describe('a new character on the realm', () => {
       expect(p.me((g) => g.p.goalsDone), goal.id).toContain(goal.id);
     }
     // the first path to its end, and to the second land; what is left is far places, a purse and levels
-    expect(done).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'fire', 'lookout', 'cairn', 'cache', 'seeds', 'lore', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire']);
+    expect(done).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'steel', 'fire', 'lookout', 'cairn', 'cache', 'seeds', 'lore', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire']);
     expect(currentGoal(p.me((g) => g.p.goalsDone), true)!.id).toBe('ferryman');
     // the Questbook opened on the way, with something on offer
     expect(p.me((g) => offer(g)).length).toBeGreaterThan(0);
