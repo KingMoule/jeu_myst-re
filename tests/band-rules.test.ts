@@ -150,6 +150,9 @@ describe('company: band-rules', () => {
     expect(wholeFor({ regional: true, level: 30 }, 25)).toBe(true);
     expect(wholeFor({ regional: true, level: 30 }, 24)).toBe(false);
     expect(wholeFor({ regional: false, level: 30 }, 30)).toBe(false);
+    // (one blow is not a fight: under a tenth of the company's blows goes by the weight)
+    expect(wholeFor({ regional: true, level: 30 }, 28, 0.04)).toBe(false);
+    expect(wholeFor({ regional: true, level: 30 }, 28, 0.1)).toBe(true);
   });
 
   it('nextStep: at 0, 8, 24.9, 25, 60', () => {

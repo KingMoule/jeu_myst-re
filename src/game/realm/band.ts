@@ -848,7 +848,10 @@ export class Band implements BandLink {
       if (!n) continue;
       const dealt = (r: Ref) => m.contrib.get(r) ?? 0;
       const all = active.reduce((sum, x) => sum + dealt(x.a.id), you ? dealt(o.ref) : 0);
-      const of = (r: Ref, lv: number) => (wholeFor({ regional: !!m.def.regional, level: m.level }, lv) ? 1 : weightOf(n, all > 0 ? dealt(r) / all : undefined));
+      const of = (r: Ref, lv: number) => {
+        const part = all > 0 ? dealt(r) / all : undefined;
+        return wholeFor({ regional: !!m.def.regional, level: m.level }, lv, n > 1 ? part : 1) ? 1 : weightOf(n, part);
+      };
       out ??= new Map();
       out.set(o.ref, you ? of(o.ref, levelForXp(ch.xp.combat)) : 0);
       for (const x of o.mates) out.set(x.a.id, active.includes(x) ? of(x.a.id, levelForXp(x.a.xp.combat)) : 0);

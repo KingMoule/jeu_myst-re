@@ -74,9 +74,11 @@ export function weightOf(n: number, part = 1 / Math.max(n, 1)): number {
   return n < 2 ? 1 : part + (1 - part) * OTHERS;
 }
 
-/** Is somebody of level `lv` paid whole for it (§2.5): a named beast less than 6 levels over them? All else goes by the weight. */
-export function wholeFor(m: { regional: boolean; level: number }, lv: number): boolean {
-  return m.regional && m.level - lv < 6;
+/** Under this part of their company's blows, somebody has not fought a named beast: one blow and a seat in the grass pays by the weight. */
+export const TOKEN = 0.1;
+/** Is somebody of level `lv` who struck `part` of their company's blows paid whole for it (§2.5): a named beast less than 6 levels over them? All else goes by the weight. */
+export function wholeFor(m: { regional: boolean; level: number }, lv: number, part = 1): boolean {
+  return m.regional && m.level - lv < 6 && part >= TOKEN;
 }
 
 const STEPS: readonly [at: number, name: string][] = [[8, 'warm'], [25, 'friend'], [60, 'devoted']];

@@ -81,6 +81,8 @@ From the *yes* to the parting, **in every phase** (coming, walking, fighting, si
 | One beast pays in all | 1 | 1.30 | 1.60 | *1.90* | *2.20* |
 
 **Your own part whole, and 30% of the others'** (2026-12-23, after the gate): the weight of each is `part + 0.3 x (1 - part)`, `part` what they struck of all the company struck (`OTHERS`, `weightOf`). The beast you brought down alone is all yours, as if you had come alone; of the one she brought down beside you 30% is yours. It was one flat weight (0.65, 0.42) whoever had struck: a mate is slower than a player, so a player gave up 35% of their own beasts for 65% of the few she felled.
+**A named beast less than 6 levels over somebody pays them whole only if they struck a tenth of the company's blows** (2026-12-23, `TOKEN`): one blow and a seat in the grass goes by the weight.
+
 **A ground feeds a company as it feeds one**: the next beast of a spawner comes `n` times sooner after a kill that paid `n` of a company (`game.ts` `killMonster`; elites of the land never). On the real grounds beasts are what is short, not blows: two people on them struck down 3 to 16% more than one, not twice as many.
 
 **At a beast a company is one player** (`shares.ts` `sidesPaid`, `band.ts` `pay`): all its blows are summed, and today's rule for players (`killPayees`) says what share that party has earned. Each of the company gets **weight x share**.
