@@ -3658,7 +3658,7 @@
 - QA hunt on v0.224-v0.227, solo: Beasts, fittings, saved rows, export and import, the first goals hold (`tests/qa_n1223.test.ts`). Fixed: a damaged save with a list in place of `places`, `outpost`, `ruins` or `season` lost what was written there at every reload, and paid Rootgrubber's hoard again. The Hot Meal goal says how much fish it takes.
 - Not checked: the frame cost of the new looks, the fence and camp at night in classic 2D, a phone.
 
-## vNEXT — Smaller saves, third slice; a sure find that stays found (engine, QA, gameplay)
+## v0.228.1 — Smaller saves, third slice; a sure find that stays found (engine, QA, gameplay)
 - Save diet 2, third slice (owner priority 3): `saveGame` writes the Trading Post's price series as text, one a material (`market.histRows`, src/game/save.ts). 6-day realm: the series 293k -> 57k raw, the save 609k -> 491k packed (-19%); save and load times as before. Lossless; a series that does not fit stays plain. Exports and the realm's documents stay plain. Core simhash unchanged.
 - A build from before loads such a save without its price history (charts, averages) and hands the rows over; back on the new build both are joined.
 - Old Rootgrubber's sure weapon goes into the bags (or the mail): on the ground, a reload before the pickup lost it for good.
