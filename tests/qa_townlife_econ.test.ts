@@ -47,8 +47,12 @@ function live(phase = 0, near = true, folk = 320) {
 }
 /** Somebody of the realm hands Kit a parcel. */
 function sent(g: Game, k: number): ParcelSave {
-  const on = g.sim.online().filter((a) => a.gold >= 600);
-  for (let i = 0; i < on.length; i++) if (sendParcel(g, on[(k * 7 + i) % on.length], townWire(g).posts!)) return rows(g)[rows(g).length - 1];
+  // (one in three has something to send, by the minute; how many are online follows the hour of this machine's time zone:
+  // when those of this minute have all sent, the next minute has others)
+  for (let wait = 0; wait < 15; wait++, g.s.time += 60) {
+    const on = g.sim.online().filter((a) => a.gold >= 600);
+    for (let i = 0; i < on.length; i++) if (sendParcel(g, on[(k * 7 + i) % on.length], townWire(g).posts!)) return rows(g)[rows(g).length - 1];
+  }
   throw new Error('nobody sends');
 }
 
