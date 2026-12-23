@@ -132,10 +132,10 @@ describe('last on the road', () => {
     g.sim.rewardAgentKill(g.s.agents[0], 20, 10, 1, [], 'Dire Wolf');
     expect(stamps(g)).toEqual(NOBODY);
   });
-  it('g.sim.catchUp(3 * 86400, { step: 600 }) does not throw and leaves only names of g.s.agents on the four roads', () => {
+  it('g.sim.catchUp(3 * 86400, { step: 600 }) does not throw and leaves only names of g.s.agents on the five roads', () => {
     const g = hero(60);
     expect(() => g.sim.catchUp(3 * 86400, { step: 600 })).not.toThrow();
-    expect(ROUND_ROADS).toHaveLength(4);
+    expect(ROUND_ROADS).toHaveLength(5);
     const names = g.s.agents.map((a) => a.name);
     const seen = stamps(g).filter((n): n is string => n !== null);
     expect(seen.length, 'somebody walked a road').toBeGreaterThan(0);

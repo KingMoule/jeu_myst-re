@@ -72,7 +72,7 @@ export function longRound(g: Game, week: number): LongRound | null {
   return r;
 }
 
-/** The quest one road and one hand make (exported for the text lint, which reads all sixteen). */
+/** The quest one road and one hand make (exported for the text lint, which reads every pair). */
 export const roundDef = (road: RoundRoad, hand: RoundRow, xp: number): QuestDef => ({
   id: ROUND_ID,
   kind: 'chain',

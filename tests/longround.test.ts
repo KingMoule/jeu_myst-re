@@ -50,12 +50,12 @@ describe('the week picks the road and the hand', () => {
     for (let seed = 1; seed <= 200; seed++) expect(roundRoad(seed, 39, later)!.id, `seed ${seed}`).toBe(roundRoad(seed, 39, FOUR)!.id);
   });
 
-  it('the hand: the same for the same seed and week whatever the order of the rows; over the 200 seeds 7919, 2 * 7919, ... and 104 weeks each of ROUND_HANDS comes more than 4,500 times, and each of the 16 pairs of a road and a hand more than 1,100 times: the road says nothing of the hand', () => {
+  it('the hand: the same for the same seed and week whatever the order of the rows; over the 200 seeds 7919, 2 * 7919, ... and 104 weeks from week 4 each of ROUND_HANDS comes about a fifth of the time, and so does each pair of a road and a hand of its share: the road says nothing of the hand', () => {
     const hands: Record<string, number> = {};
     const pairs: Record<string, number> = {};
     for (let n = 1; n <= 200; n++) {
       const seed = n * 7919;
-      for (let w = 0; w < 104; w++) {
+      for (let w = 4; w < 108; w++) {
         const hand = roundHand(seed, w)!.id;
         expect(roundHand(seed, w, [...ROUND_HANDS].reverse())!.id, `seed ${seed} week ${w}`).toBe(hand);
         const pair = `${roundRoad(seed, w)!.id}+${hand}`;
@@ -63,9 +63,11 @@ describe('the week picks the road and the hand', () => {
         pairs[pair] = (pairs[pair] ?? 0) + 1;
       }
     }
-    for (const h of ROUND_HANDS) expect(hands[h.id], h.id).toBeGreaterThan(4500);
+    // 20,800 draws from week 4 on (every row is in by then): five hands, about a fifth each (4,160); 25 pairs, about
+    // a twenty-fifth each (832)
+    for (const h of ROUND_HANDS) expect(hands[h.id], h.id).toBeGreaterThan(3600);
     expect(Object.keys(pairs)).toHaveLength(ROUND_ROADS.length * ROUND_HANDS.length);
-    for (const [pair, n] of Object.entries(pairs)) expect(n, pair).toBeGreaterThan(1100);
+    for (const [pair, n] of Object.entries(pairs)) expect(n, pair).toBeGreaterThan(700);
   });
 });
 
@@ -75,7 +77,7 @@ describe('the quest it makes', () => {
     expect(roundXp(500)).toBe(roundXp(120));
   });
 
-  it('all 16 pairs (`roundDef(road, hand, 0)`): kind chain, board giver, no `sites`, no `zones`, no `who`, 3 steps with the hand\'s last, 2 or more systems, clue <= 280, journal <= 220, each gloss <= 100 and shaped "Word: ... .", each step text <= 100, no emoji, no dash (copy the regexes of tests/questtext.test.ts); each label <= 18 characters', () => {
+  it('all 25 pairs (`roundDef(road, hand, 0)`): kind chain, board giver, no `sites`, no `zones`, no `who`, 3 steps with the hand\'s last, 2 or more systems, clue <= 280, journal <= 220, each gloss <= 100 and shaped "Word: ... .", each step text <= 100, no emoji, no dash (copy the regexes of tests/questtext.test.ts); each label <= 18 characters', () => {
     const emoji = /[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\u{FE0F}\u{200D}]/u;
     const dash = /\u2014|\u2013/;
     let pairs = 0;
@@ -103,7 +105,8 @@ describe('the quest it makes', () => {
         for (const r of [road, hand]) expect(r.label.length, r.label).toBeLessThanOrEqual(MAX.label);
         pairs++;
       }
-    expect(pairs).toBe(16);
+    expect(pairs).toBe(ROUND_ROADS.length * ROUND_HANDS.length);
+    expect(pairs).toBe(25);
   });
   it('every id a step asks for exists: MAT for craft, cook, brew and buy; `delve` the biome of one of SIGILS with `from` 10, after a step that asks for that very sigil, carved or bought; `camp` campActId(4), the zone of a CAMP_KIND; `search` RUIN_ACT; station marks are ids of g.world.stations', () => {
     const g = hero(60);
