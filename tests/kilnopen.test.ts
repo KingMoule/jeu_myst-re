@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LATE_IDS } from '../src/data/aims';
 import { MAT, MATERIALS } from '../src/data/items';
+import { BLUE_BANK } from '../src/data/kiln';
 import { PLAYER_RECIPES, RECIPE, RECIPES } from '../src/data/recipes';
 import { SKILLS, xpForLevel } from '../src/data/skills';
 import { clayCut, cutUnder, withClay } from '../src/game/kiln';
@@ -50,7 +51,14 @@ describe('Kilncraft is open', () => {
       expect(g.world.walkable(c.x, c.y)).toBe(true);
       expect(cutUnder(g, c.x, c.y)).toMatchObject({ x: c.x, y: c.y });
     }
-    expect(cuts.some((c) => c.clay === 'clay_blue')).toBe(true);
+    // the fen's, and the one before it, in the pool west of the croft
+    const blue = cuts.filter((c) => c.clay === 'clay_blue');
+    expect(blue.map((c) => [c.x, c.y])).toEqual([[37, 100], [70, 90]]);
+    const near = blue[1];
+    expect([near.node.x, near.node.y]).toEqual([...BLUE_BANK]);
+    expect(g.world.zoneAt(near.x, near.y)).toBe(1);
+    expect(g.world.findPath(100, 103, near.x, near.y)!.length).toBeLessThan(60);
+    expect(Math.min(...g.world.stations.map((s) => Math.hypot(s.x - near.x, s.y - near.y)))).toBeGreaterThan(5);
     expect(withClay(g, { spot: 'clay' }, []).map((s) => s.kind)).toEqual(['clay']);
     expect(withClay(g, { spot: 'stair' }, [])).toEqual([]);
   });

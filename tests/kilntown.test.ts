@@ -1,6 +1,9 @@
 // The Kiln in Brindlehollow (docs/design/skills-next.md §3.5): the plot `axle_3` on the realm, closed and open. Both
 // states are loaded here, each on fresh modules (the closed one as tests/before-kiln.ts has it), and laid side by side.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { buildKit } from '../src/render/three/kit/kit';
+import { VS } from '../src/render/three/consts';
+import { forgeHearth } from '../src/render/three/kit/types/forge';
 
 async function load(open: boolean) {
   vi.resetModules();
@@ -69,6 +72,27 @@ describe('the Kiln on Axle Street', () => {
     expect(lit.hub.services).toEqual([...shut.hub.services, 'kiln']);
     const body = lit.bodies.find((b) => b.id === 'axle_3')!;
     expect([body.spec.type, body.spec.service, body.spec.opt?.mark, body.spec.opt?.add]).toEqual(['forge', true, '#c4683f', ['sign', 'stores']]);
+  });
+
+  it('stands with a cold hearth, its fire the player\'s own; the smithy\'s burns as ever', () => {
+    const body = (id: string) => lit.bodies.find((b) => b.id === id)!;
+    const kiln = body('axle_3');
+    const as = (own: boolean) => buildKit({ ...kiln.spec, kiln: own }, kiln.w, kiln.h);
+    const [cold, fire] = [buildKit(kiln.spec, kiln.w, kiln.h), as(false)];
+    expect(cold.panes).toEqual(as(true).panes);
+    expect(cold.smoke).toBeNull();
+    // one pane, its halo and its pool fewer; the walls and roofs are the same
+    expect([fire.panes.length - cold.panes.length, fire.halos.length - cold.halos.length]).toEqual([18, 36]);
+    // where the renderer lights it: the middle of that pane, and the pot of the stack
+    const h = forgeHearth(kiln.w, kiln.h);
+    const pane = fire.panes.slice(-18);
+    const mid = (o: number) => (Math.min(...pane.filter((_, i) => i % 3 === o)) + Math.max(...pane.filter((_, i) => i % 3 === o))) / 2;
+    expect(mid(0)).toBeCloseTo(h.x, 5);
+    expect(mid(2)).toBeCloseTo(h.z, 1);
+    expect(fire.smoke).toEqual([expect.closeTo(h.x, 5), expect.closeTo(h.top * VS, 5), expect.closeTo(h.topZ, 5)]);
+    const smithy = lit.bodies.find((b) => b.spec.type === 'forge' && b !== kiln)!;
+    expect(smithy.spec.kiln).toBeUndefined();
+    expect(buildKit(smithy.spec, smithy.w, smithy.h).smoke).not.toBeNull();
   });
 
   it('is one station more and one house less on the realm', () => {

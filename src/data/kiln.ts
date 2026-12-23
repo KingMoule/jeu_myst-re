@@ -78,6 +78,12 @@ export const bankSlots = (level: number): number => BANK_PLACES.reduce((n, s) =>
 /** Lumps a cut holds for each player, and the seconds after the last one dug until it is full again. */
 export const CUT_HOLDS = 32;
 export const CUT_REFILL = 300;
+/**
+ * The solo map's shoal in the pool west of Thistledown Croft, where the wood runs down to the Mirefen: blue clay, though
+ * the ground is still the wood's. (The fen's own cut, at (37,100), lies among beasts of 25 and more; here a player of
+ * Combat 12 comes and goes.) No water on the shared realm has this tile.
+ */
+export const BLUE_BANK = [70, 89] as const;
 /** The two clays: xp and seconds a lump, and the Kilncraft level to dig it. */
 export const CLAYS = {
   clay_red: { level: 1, xp: 10, time: 2.4 },

@@ -29,6 +29,7 @@ import { bandOf, setBand, type BandMirror } from '../game/realm/bandkit';
 import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
 import { cutUnder } from '../game/kiln';
+import { CUT_HOLDS, CUT_REFILL } from '../data/kiln';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { tellCroftVisits, type CroftVisits } from '../game/croftvisit';
@@ -102,6 +103,8 @@ export class RealmView {
   readonly sites: Record<string, unknown> = {};
   /** Node charges by tile (y * mapW + x is the binding's business: here "x,y"). */
   readonly nodes = new Map<string, number>();
+  /** Kilncraft: what this player dug of the clay cuts, as `GameState.clay` has it (`cl`; an older server tells of none). */
+  clay: NonNullable<GameState['clay']> = {};
   /** R2-live: the realm's adventurers (`fk`, and the list in `gs.folk`). */
   readonly folk = new FolkView();
   /** Server time of the last state message, and the local clock (s) it arrived at. */
@@ -200,6 +203,7 @@ export class RealmView {
     this.monsters.clear();
     this.loot.clear();
     this.nodes.clear();
+    this.clay = {};
     const { full, ...hot } = d.me;
     this.player = full;
     this.hot(hot);
@@ -209,6 +213,7 @@ export class RealmView {
     this.folk.apply(d.fk ?? { all: 1 }, d.time);
     Object.assign(this.sites, d.w);
     this.putNodes(d.n);
+    if (d.cl) this.putClay(d.cl);
     if (d.gs) {
       // the whole of it, onto nothing: what it does not name is gone (a market's parts, the roster of a realm that has none now)
       for (const k of Object.keys(this.gs)) delete this.gs[k];
@@ -250,6 +255,7 @@ export class RealmView {
       this.onChange?.('sites');
     }
     if (d.n) this.putNodes(d.n);
+    if (d.cl) this.putClay(d.cl);
     if (d.gs) {
       takeGs(this.gs, d.gs);
       this.onChange?.('gs');
@@ -407,6 +413,11 @@ export class RealmView {
 
   private putNodes(n: number[]) {
     for (let i = 0; i + 2 < n.length; i += 3) this.nodes.set(`${n[i]},${n[i + 1]}`, n[i + 2]);
+  }
+
+  private putClay(n: number[]) {
+    for (const k in this.clay) if (this.time - this.clay[k][1] >= CUT_REFILL) delete this.clay[k];
+    for (let i = 0; i + 2 < n.length; i += 3) this.clay[n[i]] = [CUT_HOLDS - n[i + 1], n[i + 2]];
   }
 
   /** The server's time now, as best known (the last message's, advanced by the local clock, at most 0.5 s). */
@@ -900,6 +911,7 @@ export function bindGame(
       nodeSeq = view.seq;
       applyNodes();
     }
+    g.s.clay = view.clay;
     // visuals age as the solo game ages them
     for (const f of g.floaters) f.t += dt;
     g.floaters = g.floaters.filter((f) => f.t < 1.2);

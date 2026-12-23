@@ -3,16 +3,16 @@
  * five ops at the Kiln (ops.ts `kiln*`). Numbers: data/kiln.ts. The fire: kilnfire.ts. Adventurers: kilnfolk.ts.
  */
 import { MAT } from '../data/items';
-import { BANK_LOG, BANK_SECS, bankSlots, CLAYS, CUT_HOLDS, CUT_REFILL, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARES, type ClayId, type Ware } from '../data/kiln';
+import { BANK_LOG, BANK_SECS, bankSlots, BLUE_BANK, CLAYS, CUT_HOLDS, CUT_REFILL, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARES, type ClayId, type Ware } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
-import { refOf } from './actor';
+import { mine } from './actor';
 import type { Game } from './game';
 import type { GoalTargetSpec, MarkerSpot } from './goalmarker';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { fireAt, kilnWind, type Fire } from './kilnfire';
 import { campNight } from './roadcamps';
 import { seasonAt } from './seasons';
-import type { KilnSave, PlayerState } from './state';
+import type { GameState, KilnSave, PlayerState } from './state';
 import type { GatherNode } from './world';
 import type { GameWorld } from './worldlike';
 
@@ -30,14 +30,14 @@ const SIDES = [[0, 1], [1, 0], [-1, 0], [0, -1]] as const;
 
 /**
  * The cut of a fishing node of tier 1 or 2: the first walkable tile of S, E, W, N beside it; null for other nodes, where
- * no side is walkable, and while Kilncraft is closed. Blue at tier 2 or on fen ground (family 2), else red. Pure.
+ * no side is walkable, and while Kilncraft is closed. Blue at tier 2, on fen ground (family 2) and at BLUE_BANK, else red. Pure.
  */
 export function clayCut(world: Pick<GameWorld, 'walkable' | 'zoneAt'>, node: GatherNode): ClayCut | null {
   if (!KILN_OPEN || node.def.skill !== 'fishing' || node.def.tier > 2) return null;
   for (const [dx, dy] of SIDES) {
     const x = node.x + dx;
     const y = node.y + dy;
-    if (world.walkable(x, y)) return { x, y, clay: node.def.tier === 2 || world.zoneAt(node.x, node.y) === 2 ? 'clay_blue' : 'clay_red', node };
+    if (world.walkable(x, y)) return { x, y, clay: node.def.tier === 2 || world.zoneAt(node.x, node.y) === 2 || (node.x === BLUE_BANK[0] && node.y === BLUE_BANK[1]) ? 'clay_blue' : 'clay_red', node };
   }
   return null;
 }
@@ -70,21 +70,22 @@ export function withClay(g: Pick<Game, 'world' | 'p'>, spec: GoalTargetSpec, spo
   return best ? [...spots, { kind: 'clay', x: best.x + 0.5, y: best.y + 0.5, label: 'Red Clay' }] : spots;
 }
 
-/** What each player has dug of each cut, and the moment of their last lump. */
-const DUG = new WeakMap<GatherNode, Map<string, { n: number; at: number }>>();
-
-/** The lumps this player has dug since the cut was last full (the stock is theirs alone). */
-function dugOf(g: Game, node: GatherNode): number {
-  const d = DUG.get(node)?.get(refOf(g));
-  return d && g.now - d.at < CUT_REFILL ? d.n : 0;
+/**
+ * What this player has dug of the node's cut since it was last full, and when they dug their last lump; undefined: it is
+ * full. The stock is theirs alone: kept with their own world by the node's tile (`GameState.clay`), so it outlives the
+ * chunk's sleep, a restart and a reload.
+ */
+export function clayDug(g: Game, node: GatherNode): readonly [n: number, at: number] | undefined {
+  const d = mine(g).clay?.[node.y * g.world.mapW + node.x];
+  return d && g.now - d[1] < CUT_REFILL ? d : undefined;
 }
 
 /**
  * Lumps this player may still dig at the node's cut: CUT_HOLDS, less what they dug; full again CUT_REFILL seconds of
- * game time after their last lump. Runtime only (a WeakMap by node, then by `refOf(g)`): never saved.
+ * game time after their last lump.
  */
 export function clayLeft(g: Game, node: GatherNode): number {
-  return CUT_HOLDS - dugOf(g, node);
+  return CUT_HOLDS - (clayDug(g, node)?.[0] ?? 0);
 }
 
 /** Seconds a lump takes this player: CLAYS time, with `(level - clay's level) * 0.012`, at most 0.45, off, over `1 + stats.gatherSpeed / 100`. */
@@ -104,13 +105,14 @@ export function digClay(g: Game, node: GatherNode): string {
   if (!cut) return 'gone';
   const clay = CLAYS[cut.clay];
   if (g.level('kilncraft') < clay.level) return 'locked';
-  const dug = dugOf(g, node);
+  const dug = clayDug(g, node)?.[0] ?? 0;
   if (dug >= CUT_HOLDS) return 'empty';
   if (!canAddMat(g.p.inv, cut.clay, 1)) return 'bags';
   addMat(g.p.inv, cut.clay, 1);
-  let by = DUG.get(node);
-  if (!by) DUG.set(node, (by = new Map()));
-  by.set(refOf(g), { n: dug + 1, at: g.now });
+  const own = (mine(g).clay ??= {});
+  // (the cuts that have filled since are forgotten: what is kept is what one can dig in CUT_REFILL seconds)
+  for (const k in own) if (g.now - own[k][1] >= CUT_REFILL) delete own[k];
+  own[node.y * g.world.mapW + node.x] = [dug + 1, g.now];
   g.addXp('kilncraft', clay.xp);
   g.p.stats.gathered++;
   g.act('gather', cut.clay, 1);
@@ -316,6 +318,20 @@ export function kilnClear(g: Game): string {
   }
   g.emit('inv');
   return 'ok';
+}
+
+/**
+ * Repairs a loaded record of the clay dug (save.ts; `now` is the save's `time`): only whole counts and sound moments stay,
+ * a moment in the future is now, cuts that are full again are left out; nothing left: gone.
+ */
+export function clayMend(s: Pick<GameState, 'clay'>, now: number): void {
+  const out: NonNullable<GameState['clay']> = {};
+  for (const [k, d] of Object.entries(isObj(s.clay) ? s.clay : {}) as [string, unknown][]) {
+    if (!/^\d+$/.test(k) || !Array.isArray(d) || !isNum(d[0]) || !isNum(d[1]) || d[0] < 1 || !(now - d[1] < CUT_REFILL)) continue;
+    out[k] = [Math.min(CUT_HOLDS, Math.floor(d[0])), Math.min(now, d[1])];
+  }
+  if (Object.keys(out).length) s.clay = out;
+  else delete s.clay;
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

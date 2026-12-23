@@ -35,6 +35,7 @@ import { canTake } from '../shares';
 import { FolkEncoder } from './folkwire';
 import { MONSTER, type MonsterDef } from '../../data/monsters';
 import type { TownWire } from '../townkit';
+import { CUT_HOLDS, CUT_REFILL } from '../../data/kiln';
 
 export const PROTO = 1;
 /** State messages a second (the realm ticks at REALM_HZ). */
@@ -403,6 +404,8 @@ export class ViewEncoder {
   private gsPart = new Map<string, readonly Row[]>();
   private townSent: TownWire | null = null;
   private nodeSent = new Map<number, number>();
+  /** Kilncraft: the player's own record of each cut dug, as last sent (kiln.ts makes a new one for every lump). */
+  private claySent = new Map<string, readonly [number, number]>();
   private seenFx = new WeakSet<object>();
   /** R2-live: the adventurers about the player (`fk`), on a realm that has some. */
   private folk: FolkEncoder | null = null;
@@ -441,6 +444,7 @@ export class ViewEncoder {
     this.gsPart.clear();
     this.townSent = null;
     this.nodeSent.clear();
+    this.claySent.clear();
     this.pathRef = null;
     this.sinceKey = 0;
     this.markSeen();
@@ -456,6 +460,8 @@ export class ViewEncoder {
     if (fk) out.fk = fk;
     out.w = this.siteDiff() ?? {};
     out.n = this.nodeDiff() ?? [];
+    const cl = this.clayDiff();
+    if (cl) out.cl = cl;
     if (this.more.mirror) out.gs = this.mirrorDiff() ?? {};
     if (this.more.chat) out.ch = this.more.chat();
     return out;
@@ -492,6 +498,8 @@ export class ViewEncoder {
       if (w) out.w = w;
       const n = this.nodeDiff();
       if (n) out.n = n;
+      const cl = this.clayDiff();
+      if (cl) out.cl = cl;
     }
     if (this.more.mirror && this.seq % MIRROR_EVERY === 0) {
       const gs = this.mirrorDiff();
@@ -738,6 +746,26 @@ export class ViewEncoder {
       (out ??= {})[k] = v ?? null;
     }
     return out;
+  }
+
+  /**
+   * The clay cuts in the area this player has dug since sent, flat: the shoal's tile (y * mapW + x), the lumps left, when the last
+   * one was dug (the page fills the cut again by itself, CUT_REFILL later). An older page does not read it.
+   */
+  private clayDiff(): number[] | null {
+    const own = this.g.actor.mine.clay;
+    if (!own) return null;
+    for (const k of this.claySent.keys()) if (!own[k]) this.claySent.delete(k);
+    const out: number[] = [];
+    const W = this.g.world.mapW;
+    for (const k in own) {
+      const d = own[k];
+      const at = Number(k);
+      if (this.claySent.get(k) === d || this.g.now - d[1] >= CUT_REFILL || !this.near(at % W, Math.floor(at / W), this.radius)) continue;
+      this.claySent.set(k, d);
+      out.push(at, CUT_HOLDS - d[0], r2(d[1]));
+    }
+    return out.length ? out : null;
   }
 
   /** Nodes in the area whose charges changed since sent (all of them the first time they are in the area). */

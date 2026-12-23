@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CUT_HOLDS, WARE } from '../src/data/kiln';
+import { CUT_HOLDS, CUT_REFILL, WARE } from '../src/data/kiln';
 import { xpForLevel } from '../src/data/skills';
 import { startServer, VERSION, type ServerApp } from '../server/app';
 import { adminKeyFile } from '../server/auth';
@@ -15,7 +15,7 @@ import { RealmHost } from '../server/realm';
 import { openStorage, type Storage } from '../server/storage';
 import { Game } from '../src/game/game';
 import { addMat, countMat } from '../src/game/inventory';
-import { clayCut, clayLeft, type ClayCut } from '../src/game/kiln';
+import { clayCut, clayLeft, digClay, type ClayCut } from '../src/game/kiln';
 import { fireAt } from '../src/game/kilnfire';
 import { act, opAt, OPS } from '../src/game/ops';
 import { buildHarnessWorld, HARNESS_START, harnessRealm, harnessState } from '../src/game/realm/harness';
@@ -23,6 +23,7 @@ import { newGame } from '../src/game/save';
 import type { PlayerState } from '../src/game/state';
 import type { GatherNode } from '../src/game/world';
 import type { GameWorld } from '../src/game/worldlike';
+import { VIEW_LEAVE, ViewEncoder } from '../src/game/realm/wire';
 import { RealmClient, type RealmClientEnv } from '../src/net/realmclient';
 import { bindGame, clickIntent } from '../src/net/realmview';
 import { as, CLOCK, oneActs } from './s36-kit';
@@ -210,6 +211,48 @@ describe('kilnplay on a host', () => {
     }
   }, 180_000);
 
+  it('a cut dug out stays so while its chunk sleeps and over a restart, and is full 300 s after the last lump', async () => {
+    let h = await openHost('asleep');
+    try {
+      let a = await h.host.join('p1', 'Potter');
+      let b = await h.host.join('p2', 'Other');
+      settle(h.host);
+      const home = [a.x, a.y];
+      const cut = redCut(h.host.world, a.x, a.y);
+      const dig = (pid: string, n: number) => as(h.host, pid, (g) => {
+        for (let i = 0; i < n; i++) (g.p.inv.fill(null), expect(digClay(g, h.host.world.nodeOn(cut.node.x, cut.node.y)!)).toBe('ok'));
+      });
+      const left = () => ['p1', 'p2'].map((pid) => as(h.host, pid, (g) => clayLeft(g, h.host.world.nodeOn(cut.node.x, cut.node.y)!)));
+      dig('p1', CUT_HOLDS);
+      dig('p2', 5);
+      const at = h.host.game.now;
+      const node = h.host.world.nodeOn(cut.node.x, cut.node.y)!;
+      expect(left()).toEqual([0, CUT_HOLDS - 5]);
+
+      // both far away: the chunk sleeps, and what wakes is a new shoal
+      const away = h.host.world.towns![0];
+      for (const p of [a, b]) [p.x, p.y] = [away.x + 400.5, away.y + 0.5];
+      tick(h.host, () => !h.host.world.nodes.includes(node), [a, b]);
+      until(h.host, Math.floor(at) + 90, [a, b]);
+      for (const p of [a, b]) [p.x, p.y] = home;
+      settle(h.host);
+      expect(h.host.world.nodeOn(cut.node.x, cut.node.y)).not.toBe(node);
+      expect(left()).toEqual([0, CUT_HOLDS - 5]);
+
+      await h.close();
+      h = await openHost('asleep');
+      a = await h.host.join('p1');
+      b = await h.host.join('p2');
+      settle(h.host);
+      expect(left()).toEqual([0, CUT_HOLDS - 5]);
+      expect(as(h.host, 'p1', (g) => digClay(g, h.host.world.nodeOn(cut.node.x, cut.node.y)!))).toBe('empty');
+      tick(h.host, () => h.host.game.now >= at + CUT_REFILL, [a, b], 8000);
+      expect(left()).toEqual([CUT_HOLDS, CUT_HOLDS]);
+    } finally {
+      await h.close();
+    }
+  }, 240_000);
+
   it('a host killed and restored in mid-fire: the same second, the same result', async () => {
     let h = await openHost('restart');
     try {
@@ -335,6 +378,53 @@ describe('kilnplay: the page and the server', () => {
     expect(countMat(cg.p.inv, 'clay_red')).toBe(countMat(p.inv, 'clay_red'));
     cg.stopAction();
     await flowTo(() => !cg.action);
+  }, 120_000);
+
+  it('the page knows what is left of a cut in view, told once, and fills it again by itself', async () => {
+    const g = host.game;
+    const p = g.p;
+    const cut = redCut(host.world, p.x, p.y);
+    const mine = () => clayLeft(cg, cg.world.nodeOn(cut.node.x, cut.node.y)!);
+    const dig = (n: number) => {
+      for (let i = 0; i < n; i++) (p.inv.fill(null), expect(digClay(g, cut.node)).toBe('ok'));
+    };
+    const enc = new ViewEncoder(g, () => ({}));
+    const told = () => Array.from({ length: 10 }, () => enc.delta().cl).filter(Boolean);
+    delete g.actor.mine.clay;
+    expect(enc.snap().cl).toBeUndefined();
+    expect(told()).toEqual([]);
+
+    dig(3);
+    const key = cut.node.y * host.world.mapW + cut.node.x;
+    const at = g.actor.mine.clay![key][1];
+    expect(told()).toEqual([[key, CUT_HOLDS - 3, Math.round(at * 100) / 100]]);
+    // (again to one who joins again)
+    expect(enc.snap().cl).toHaveLength(3);
+    await flowTo(() => mine() === CUT_HOLDS - 3);
+    dig(CUT_HOLDS - 3);
+    await flowTo(() => mine() === 0);
+
+    // out of the view nothing is said of it; back in it, it is
+    const home = [p.x, p.y];
+    told();
+    p.x += VIEW_LEAVE * 2;
+    const own = g.actor.mine.clay!;
+    own[key] = [30, own[key][1]];
+    expect(told()).toEqual([]);
+    [p.x, p.y] = home;
+    expect(told()).toHaveLength(1);
+    own[key] = [CUT_HOLDS, own[key][1]];
+
+    // no word when it is full again: the page counts for itself, by the realm's clock
+    expect(client.view.clay[key]?.[0]).toBeGreaterThan(0);
+    const was = own[key][1];
+    own[key] = [CUT_HOLDS, g.now - CUT_REFILL + 1];
+    await flowTo(() => client.view.clay[key]?.[1] !== was && mine() === CUT_HOLDS);
+    expect(clayLeft(g, cut.node)).toBe(CUT_HOLDS);
+    // a server that tells of none, and a page that reads none: as before
+    client.view.clay = {};
+    cg.update(1 / 60);
+    expect(mine()).toBe(CUT_HOLDS);
   }, 120_000);
 
   it('gathering with an aim: its good, xp and time, on the page and on the server', async () => {

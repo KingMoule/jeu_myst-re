@@ -3,7 +3,7 @@ import { FUELS, WARE } from '../src/data/kiln';
 import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
 import { addMat, countMat } from '../src/game/inventory';
-import { clayCut, clayLeft, digClay, digTime, kilnBank, kilnClear, kilnDraw, kilnFeed, kilnMend, kilnSet, startHeat } from '../src/game/kiln';
+import { clayCut, clayLeft, clayMend, digClay, digTime, kilnBank, kilnClear, kilnDraw, kilnFeed, kilnMend, kilnSet, startHeat } from '../src/game/kiln';
 import { fireAt, kilnWind } from '../src/game/kilnfire';
 import { campNight } from '../src/game/roadcamps';
 import { migrate, newGame } from '../src/game/save';
@@ -411,6 +411,26 @@ describe('kiln', () => {
       expect(fire(a)).toMatchObject({ done: true, off: 0, trueFired: true });
     }
     expect(fire(loaded)).toEqual(fire(g));
+  });
+
+  it('what was dug is saved, kept to the last 300 s, and mended', () => {
+    const g = game();
+    const [one, two] = g.world.nodes.flatMap((n) => clayCut(g.world, n) ?? []).filter((c) => c.clay === 'clay_red');
+    g.p.inv.fill(null);
+    for (let i = 0; i < 4; i++) digClay(g, one.node);
+    const s = migrate(JSON.parse(JSON.stringify(g.s)));
+    expect(clayLeft(new Game(s, 1), one.node)).toBe(28);
+    g.s.time = T0 + 301;
+    digClay(g, two.node);
+    expect(Object.keys(g.s.clay!)).toHaveLength(1);
+
+    const mended = (clay: unknown) => {
+      const o = { clay } as Parameters<typeof clayMend>[0];
+      clayMend(o, T0);
+      return o.clay;
+    };
+    expect(mended({ 5: [3.5, T0 - 10], 6: [99, T0 + 1000], 7: [4, T0 - 300], 8: ['x', T0], 9: null, x: [1, T0], 10: [0, T0] })).toEqual({ 5: [3, T0 - 10], 6: [32, T0] });
+    for (const bad of [[], 'x', 5, null, {}]) expect(mended(bad)).toBeUndefined();
   });
 
   it('digClay: 32 lumps a player, full again 300 s after the last; locked, bags; two players at one cut', () => {

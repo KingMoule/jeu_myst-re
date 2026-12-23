@@ -265,12 +265,12 @@ export const hearthGlow = (heat: number, night: number, t: number): number => Ma
 
 const PUFFS = 6;
 
-/** The mouth's glow (by `heat`, thirds of a degree); (sx, sy): the mouth on the screen; `t`: seconds. */
-export function drawKilnFire(ctx: CanvasRenderingContext2D, sx: number, sy: number, s: number, heat: number, t: number): void {
+/** The mouth's glow (by `heat`, thirds of a degree); (sx, sy): the mouth on the screen; `t`: seconds; `wide`: how many of the yard kiln's mouths wide the hearth is. */
+export function drawKilnFire(ctx: CanvasRenderingContext2D, sx: number, sy: number, s: number, heat: number, t: number, wide = 1): void {
   if (heat <= 0) return;
   const b = band(heat);
   const k = Math.min(1, heat / 300);
-  const u = s / 16;
+  const u = (s / 16) * wide;
   const flick = 0.88 + Math.sin(t * 9) * 0.08 + Math.sin(t * 23) * 0.04;
   const alpha = ctx.globalAlpha;
   const op = ctx.globalCompositeOperation;

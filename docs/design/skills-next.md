@@ -153,6 +153,8 @@ Level 10 in about 50 minutes at the act, 15 in 2 h 20, 20 in 4 h 20 (walks not c
 ### 3.5 Solo and realm: the ground
 - **Clay cuts are not world generation.** `clayCut(world, node)` is pure: for a fishing node of tier 1 or 2, the first walkable tile of S, E, W, N beside it, else none. No node, no solid, no genVersion.
   The clay is **blue** at a Trout Run (tier 2) or on fen ground (`world.zoneAt(node) === 2`), else red. The second is needed: **the solo map has no Trout Run at all** (counted: 6 Shallows, one of them in the fen).
+  That one, its cut at (37,100), lies among beasts of 25 and more, so a second bank is blue by name (`BLUE_BANK`): the shoal at (70,89), its cut at (70,90), by the Tollbrook Mill-race just west of Thistledown Croft. 46 steps from town; no node moved.
+- **What was dug is the player's own** (`GameState.clay`, by the shoal's tile: lumps, when the last one was; entries over 300 s old are dropped at the next lump and on load). It outlives the chunk's sleep and a restart; the page is told `[tile, left, when]` of a cut in view when it changes (`cl`).
 - **Settled, realm seed 1122: red clay is near the capital, no map change is asked for.** Four Shallows lie together south-west of the walls, their cuts at (-28,61), (-34,59), (-38,59), (-44,61) from the town's middle.
   Paths: 33 tiles from the Croft Gate, 36 from the Levels Gate, 57 from the well, 81 from the Kiln: 13 s from the well, 18 s to the Kiln at a beginner's pace of 4.4 tiles a second. The pines by the Croft Gate are on the way.
   Every one of the 24 nearest shoals has a cut. The nearest blue: a Trout Run at (233,29), 197 tiles from the Kiln: a level 15 errand.

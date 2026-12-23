@@ -2,7 +2,7 @@ import { sanitizeTies } from './ties';
 import { sanitizeFavors } from './favors';
 import { aimsMend } from './aims';
 import { ensureEdge } from './hones';
-import { kilnMend } from './kiln';
+import { clayMend, kilnMend } from './kiln';
 import { BAIT, SNARE_KIT } from '../data/trapping';
 import { sanitizeAttuneSave } from './attune';
 import { itemPower, makeItem } from './loot';
@@ -202,6 +202,7 @@ export function migrate(raw: any): GameState {
   ensureEdge(raw.player);
   // Kilncraft and the gathering aims (both optional): repaired here, made by their first use
   if (raw.player.kiln !== undefined) kilnMend(raw.player, raw.time);
+  if (raw.clay !== undefined) clayMend(raw, raw.time);
   if (raw.player.aims !== undefined) aimsMend(raw.player);
   // lore of the gathering nodes and the curios found (optional): repaired here, created by the first harvest
   if (raw.player.lore !== undefined) sanitizeLore(raw.player);

@@ -403,6 +403,8 @@ export interface GameState {
   outpost?: OutpostSave;
   /** Thistledown Croft, the player's homestead: claimed once, built up over time (optional; homestead.ts). */
   homestead?: HomesteadSave;
+  /** The clay cuts the player dug in the last CUT_REFILL seconds (optional; kiln.ts): the shoal's tile (y * mapW + x) -> lumps dug, when the last one was. */
+  clay?: Record<string, [n: number, at: number]>;
   /** S3.6c (a shared realm only): the threat each landmark last stirred for ([event, when it passed, or 0]), by place id. Optional. */
   omens?: Record<string, [string, number]>;
   /** Caravans 3: the cargo of the player's sponsored wagon while it is on the road, so a reload mid-trip gives it back
