@@ -104,6 +104,7 @@ describe('the arrow', () => {
   it('a tonic wants a scratch first: a beast to get it from, and nothing once hurt', () => {
     const g = fresh();
     g.p.goalsDone = upTo('quaff');
+    addMat(g.p.inv, 'pot_heal_1', 1);
     expect(markerSpec(g)).toMatchObject({ key: 'quaff', spec: { monster: true } });
     // from inside the town no beast is in sight: the arrow leads to the pines they live under
     const w = { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: [] };

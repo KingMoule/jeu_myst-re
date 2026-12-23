@@ -155,6 +155,33 @@ function townHover(g: Game, h: TownHit, out: HoverHit): HoverHit {
   return set(out, 'friend', null);
 }
 
+/** A tree as drawn: its size in tiles (height as worldToScreen's `h`). */
+export type TreeSize = (id: string) => { w: number; h: number };
+type ToScreen = (x: number, y: number, h?: number) => readonly [number, number];
+
+/**
+ * The standing tree whose drawn trunk or crown covers the screen point (sx, sy), the ground under that point being
+ * (wx, wy): a tree is taller than its tile, so its upper half hangs over the ground (or the vein) behind it. The one in
+ * front wins; null when none covers the point.
+ */
+export function treeOver(world: Game['world'], wx: number, wy: number, sx: number, sy: number, toScreen: ToScreen, size: TreeSize): Game['world']['nodes'][number] | null {
+  const tx = Math.floor(wx);
+  const ty = Math.floor(wy);
+  for (let y = ty + 3; y >= ty; y--)
+    for (let x = tx - 1; x <= tx + 1; x++) {
+      const n = world.nodeOn(x, y);
+      if (!n || n.charges <= 0 || n.def.skill !== 'logging') continue;
+      const { w, h } = size(n.def.id);
+      const [fx, fy] = toScreen(x + 0.5, y + 0.95);
+      const [rx] = toScreen(x + 0.5 + w / 2, y + 0.95);
+      const [, top] = toScreen(x + 0.5, y + 0.95, h);
+      const up = (fy - sy) / (fy - top);
+      // (narrower towards the tip)
+      if (up >= 0 && up <= 1 && Math.abs(sx - fx) <= (rx - fx) * (1 - 0.6 * up)) return n;
+    }
+  return null;
+}
+
 /**
  * What a click at (wx, wy) would act on, in the order of townpick.ts' clickAt then Game.clickWorld: in a drawn town what
  * pickTown puts first; else an adventurer (its profile; not over a monster), a delve door, a monster, ground loot, a

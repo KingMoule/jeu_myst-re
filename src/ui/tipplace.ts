@@ -7,6 +7,24 @@
 export const TIP_GAP = 16;
 export const TIP_MARGIN = 8;
 
+/** A menu opened by a click keeps this far from it, and takes no click for this long (ms): the second of a double-click. */
+export const MENU_GAP = 12;
+export const MENU_CALM = 250;
+
+/**
+ * Where a menu opened at (px, py) goes: beside the pointer, below it or above, never under it, so that a second click in
+ * the same place cannot hit a line of it. It flips to the left at the right edge, and on a window too narrow for either
+ * side it goes wholly below the pointer or above.
+ */
+export function placeMenu(px: number, py: number, w: number, h: number, vw: number, vh: number): { left: number; top: number } {
+  const right = px + MENU_GAP, left = px - MENU_GAP - w, below = py + MENU_GAP, above = py - MENU_GAP - h;
+  const inX = (x: number) => Math.max(TIP_MARGIN, Math.min(x, vw - w - TIP_MARGIN));
+  const inY = (y: number) => Math.max(TIP_MARGIN, Math.min(y, vh - h - TIP_MARGIN));
+  if (right + w + TIP_MARGIN <= vw) return { left: right, top: inY(py) };
+  if (left >= TIP_MARGIN) return { left, top: inY(py) };
+  return { left: inX(px - w / 2), top: below + h + TIP_MARGIN <= vh || above < TIP_MARGIN ? below : above };
+}
+
 export function placeTip(px: number, py: number, w: number, h: number, vw: number, vh: number): { left: number; top: number } {
   const maxLeft = vw - w - TIP_MARGIN;
   let left = px + TIP_GAP;

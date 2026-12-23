@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeTip, TIP_GAP, TIP_MARGIN } from '../src/ui/tipplace';
+import { placeMenu, placeTip, TIP_GAP, TIP_MARGIN } from '../src/ui/tipplace';
 
 describe('placeTip', () => {
   it('sits right of the pointer when it fits', () => {
@@ -21,5 +21,19 @@ describe('placeTip', () => {
   });
   it('never goes off the left edge even when wider than the window', () => {
     expect(placeTip(50, 100, 500, 80, 390, 844).left).toBe(TIP_MARGIN);
+  });
+});
+
+describe('placeMenu', () => {
+  it('is on screen and never under the pointer, wherever the click was: desktop, small window, phone', () => {
+    for (const [vw, vh] of [[1366, 768], [800, 500], [390, 844], [320, 568]])
+      for (const [w, h] of [[165, 90], [220, 170], [250, 215]])
+        for (let px = 1; px < vw; px += 7)
+          for (let py = 1; py < vh; py += 7) {
+            const { left, top } = placeMenu(px, py, w, h, vw, vh);
+            const under = px >= left && px <= left + w && py >= top && py <= top + h;
+            expect(under, `${vw}x${vh} ${w}x${h} at ${px},${py}`).toBe(false);
+            expect(left >= 0 && top >= 0 && left + w <= vw && top + h <= vh, `on screen, ${vw}x${vh} ${w}x${h} at ${px},${py}`).toBe(true);
+          }
   });
 });

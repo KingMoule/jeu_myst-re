@@ -1262,6 +1262,9 @@ export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | nu
     const short = ([mat, n]: readonly [string, number]) => g.craftHave(mat) < n;
     if (short(feed.needs) && (!feed.or || short(feed.or))) return { key: `${own.key}:feed`, spec: { node: feed.node } };
   }
+  // the tonic was sold or thrown away: what makes another, first
+  if (own.key === 'quaff' && !g.p.inv.some((e) => e?.kind === 'mat' && e.id.startsWith('pot_') && MAT[e.id]?.heal))
+    return g.craftHave('herb_dawnpetal') >= 2 || g.action?.type === 'craft' ? { key: 'quaff:brew', spec: { station: 'alembic' } } : { key: 'quaff:feed', spec: { node: 'herb_dawnpetal' } };
   // (a draught wants a scratch first: once hurt, nothing more to walk to)
   if (own.key === 'quaff' && g.p.hp < g.stats.maxHp) return { key: own.key };
   return own;

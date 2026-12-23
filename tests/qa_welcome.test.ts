@@ -133,13 +133,14 @@ describe('the arrow with empty bags and no coin', () => {
     expect(goalGoods(g)).toEqual([['log_pine', goal('chop').of]]);
   });
 
-  // DEFECT: the only tonic sold or thrown away: the arrow still leads to a slime, and nothing says to brew another
-  it.fails('the tonic goal with the tonic gone leads to what makes another, not to a slime', () => {
+  it('the tonic goal with the tonic gone leads to what makes another, not to a slime', () => {
     const g = new Game(newGame('Orla', SEED), SEED);
     stripped(g, 0);
     g.p.goalsDone = ['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew'];
     expect(currentGoal(g.p.goalsDone, false)!.id).toBe('quaff');
     expect(markerSpec(g)!.spec).toEqual({ node: 'herb_dawnpetal' });
+    addMat(g.p.inv, 'herb_dawnpetal', 2);
+    expect(markerSpec(g)!.spec).toEqual({ station: 'alembic' });
     addMat(g.p.inv, 'pot_heal_1', 1);
     expect(markerSpec(g)!.spec).toMatchObject({ monster: true });
   });

@@ -39,7 +39,7 @@ import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroH
 import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
 import { compareGear, deltaParts, pickCompareTarget } from './tooltipcompare';
-import { placeTip } from './tipplace';
+import { MENU_CALM, placeMenu, placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
@@ -666,12 +666,14 @@ export class UI {
   // ------------------------------------------------------------------ context menu
   ctxMenu(x: number, y: number, items: [string, () => void][]) {
     const el = $('#ctx');
+    const since = performance.now();
     el.innerHTML = '';
     for (const [label, fn] of items) {
       const d = document.createElement('div');
       d.textContent = label;
       d.onclick = (e) => {
         e.stopPropagation();
+        if (performance.now() - since < MENU_CALM) return; // (the second of a double-click, never meant for a line of it)
         this.hideCtx();
         fn();
       };
@@ -680,8 +682,9 @@ export class UI {
     this.hideTip();
     el.style.display = 'block';
     const z = uiScale();
-    el.style.left = Math.max(4, Math.min(window.innerWidth / z - el.offsetWidth - 10, x / z)) + 'px';
-    el.style.top = Math.max(4, Math.min(window.innerHeight / z - el.offsetHeight - 10, y / z)) + 'px';
+    const at = placeMenu(x / z, y / z, el.offsetWidth, el.offsetHeight, window.innerWidth / z, window.innerHeight / z);
+    el.style.left = at.left + 'px';
+    el.style.top = at.top + 'px';
   }
   hideCtx() {
     $('#ctx').style.display = 'none';
