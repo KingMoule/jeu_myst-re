@@ -3746,7 +3746,7 @@
 - Tests: `qa_questweb` plays all four on a host with restarts, wrong hours, refusals and a death.
 - Left: on a season's first Dusk, or a finished mark's day, the wardens gather elsewhere than the card says (the Board still works); the Shell's hunt is hard at 37 by the bots' figures.
 
-## vNEXT — Homes: where the adventurers' savings go on the shared realm (design, QA)
+## v0.239.0 — Homes: where the adventurers' savings go on the shared realm (design, QA)
 - An adventurer with money to spare keeps a house (`game/homes.ts`, `pop.homes`; not in solo): bids for goods that go cheap, used up there, and has work done on it. News of a house reaches the chat.
 - Gate, 72 h, fresh seeds (1717, 1818): gold in for 1 out 1.05 (1.54 without), all gold 11.3M (41.5M), median purse 2.15k (2.16k), goods at the bottom price 24 to 28 (55 to 57). Tick +0.7 ms on a 5 s step.
 - A house leaves beginners' goods alone, and makers carry them to the Post while under five are there: the mend kit of tier 2 is absent 1% of the time.
