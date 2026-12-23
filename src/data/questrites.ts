@@ -217,6 +217,8 @@ export interface RiddleSite {
   hint: string;
   /** What it may ask for. */
   items: { item: string; via: string[]; hint: string }[];
+  /** The first week it may be drawn in. Every row added after the first release needs one, a week still to come. */
+  since?: number;
 }
 
 export const RIDDLE_SITES: RiddleSite[] = [
@@ -290,6 +292,51 @@ export const RIDDLE_SITES: RiddleSite[] = [
       { item: 'herb_mirewort', via: ['a bitter leaf from the reeds', 'a green thing that drinks the fen'], hint: 'a herb of the marsh' },
       { item: 'pot_heal_2', via: ['a draught that closes a wound', 'medicine in a small bottle'], hint: 'brewed from the marsh herb' },
     ],
+  },
+  // The middle levels' rows: stone, snares, the field and the kitchen.
+  {
+    place: 'gw_lookout',
+    band: [14, 30],
+    via: ['to the top of the longest ladder in the Greenwood', 'up where the whole Greenwood lies below you'],
+    hint: 'a high watch platform in the Greenwood',
+    items: [
+      { item: 'blk_slate', via: ['a dark slab that rings when you set it down', 'marsh stone cut true enough to build on'], hint: 'dressed at the Mason\'s Yard from the dark stone of the Mirefen crags' },
+      { item: 'st_fieldstone', via: ['a grey lump with the lichen still on it', 'a chip of whatever the ram last ran into'], hint: 'prised off a Greenwood crag, or left by a ram' },
+    ],
+    since: 3,
+  },
+  {
+    place: 'gw_cache',
+    band: [14, 30],
+    via: ['to the dead tree where a poacher hid his sack', 'where a felled tree left an empty cup of wood'],
+    hint: 'what is left of a felled tree in the Greenwood, empty inside',
+    items: [
+      { item: 'crop_moonbarley', via: ['a pale grain that ripens on clear nights', 'an ear of grain the moon looks after'], hint: 'grown from seed in a Tilled Field' },
+      { item: 'trap_mirevole', via: ['dark meat that smells of peat', 'lean meat from a snare set in the marsh'], hint: 'caught in a snare in the Mirefen' },
+    ],
+    since: 3,
+  },
+  {
+    place: 'mf_skiff',
+    band: [18, 36],
+    via: ['to the boat that waits for a man who never came back', 'where bare boards float with nobody to row them'],
+    hint: 'a small boat left on the water in the Mirefen',
+    items: [
+      { item: 'food_harvestpie', via: ['a supper of roots and pale grain under a crust', 'half a field baked under one golden lid'], hint: 'baked at the Hearth from two crops' },
+      { item: 'log_oak', via: ['timber from the tree that drops acorns', 'a log a marsh stag carried off on its antlers'], hint: 'felled in the Mirefen, or taken from a stag' },
+    ],
+    since: 3,
+  },
+  {
+    place: 'mf_pool',
+    band: [28, 44],
+    via: ['where a rope goes down into black peat water', 'to the still water that gives back what it is lent'],
+    hint: 'a black pool in the Mirefen with a rope hung over it',
+    items: [
+      { item: 'trap_emberpelt', via: ['a red fur that stays warm for days', 'a coat that singes careless fingers'], hint: 'caught in a snare in the Ashen Reach' },
+      { item: 'crop_cinderpepper', via: ['a red pod best picked with gloves', 'a fruit you eat once and regret'], hint: 'grown from seed in a Tilled Field' },
+    ],
+    since: 3,
   },
 ];
 

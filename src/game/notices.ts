@@ -81,7 +81,7 @@ export function weekRiddle(g: Game, week: number): WeekRiddle | null {
   if (!m) CACHE.set(g, (m = new Map()));
   if (m.has(week)) return m.get(week)!;
   if (m.size > 8) m.clear();
-  const sites = RIDDLE_SITES.filter((s) => PLACE[s.place] && realmPlace(g, s.place));
+  const sites = RIDDLE_SITES.filter((s) => (s.since ?? 0) <= week && PLACE[s.place] && realmPlace(g, s.place));
   let out: WeekRiddle | null = null;
   if (sites.length) {
     const h = hash(`${g.s.seed}|rq_week|${week}`);
