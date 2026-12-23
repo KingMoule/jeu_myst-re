@@ -113,7 +113,7 @@ describe('monster lore: the notes (A1)', () => {
     const m = foe(g, 'siltcoil');
     for (let k = 0; k < 200; k++) noteBeast(g, m);
     expect(toasts).toEqual([
-      '📜 A new page in your notes: Siltcoil.',
+      '📜 A new page in your notes: Siltcoil. Read them under Skills, Lore, Beasts.',
       '📜 Siltcoil: Practised. You know where it lives now.',
       '📜 Siltcoil: Seasoned. You know its goods by name.',
       '📜 Siltcoil: Steeped. Nothing about it is news to you.',
@@ -219,6 +219,10 @@ describe('monster lore: the notes (A1)', () => {
     expect(draw).not.toHaveBeenCalled();
     expect(g.p.beastDry).toBeUndefined();
     expect(carryChance(g.p, def.id)).toBeCloseTo(0.01);
+    // a chunked realm has fewer elites: a dry one counts ten times as much there
+    g.p.beastDry = { siltcoil: 10 };
+    expect([carryChance(g.p, def.id), carryChance(g.p, def.id, true)]).toEqual([expect.closeTo(0.02), expect.closeTo(0.11)]);
+    delete g.p.beastDry;
     draw.mockReturnValueOnce(0.999).mockReturnValueOnce(0.999);
     expect([rollCarried(g, m), rollCarried(g, m)]).toEqual([null, null]);
     expect(draw).toHaveBeenCalledTimes(2);

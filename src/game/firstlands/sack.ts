@@ -163,7 +163,7 @@ export const sack: LandHandler = {
     const post = best ? `. Best: ${best.n}, ${best.name}` : '';
     return { text: `${run ? `${run} clean in a row` : def.hint}${post}`, spent: false };
   },
-  acts: () => [{ act: 'step', label: 'Step up', cost: '', gain: `${SACK.boonAt} clean swings in a row: Light Feet` }],
+  acts: () => [{ act: 'step', label: 'Step up', cost: '', gain: `${SACK.boonAt} clean swings in a row: Light Feet (+${BOONS[SACK.boon].buff.value} evasion, ${BOONS[SACK.boon].buff.dur / 60} minutes)` }],
   run(g, _def, _act, site) {
     markFound(g, ID);
     if (sackRun(g) === null) {

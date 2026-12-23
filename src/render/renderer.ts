@@ -23,6 +23,7 @@ import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
 import { currentGathering } from '../game/gatherings';
 import { activeWorldBoss, telegraphs } from '../game/worldboss';
+import { drawPools } from './stairpools';
 import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveAnchors, delveGround, delveLabels, delveProps, drawDelveDark, drawStairwell, type PropHost } from './delve';
 import { floorPalette, nearAt } from '../game/dungeon';
 import { itemColor } from '../game/sets';
@@ -949,6 +950,9 @@ export class Renderer implements Host3D {
   groundSteps(cx: number, cy: number) {
     return this.chunkSteps(cx, cy, true);
   }
+  floor() {
+    return this.g.delve?.floor ?? null;
+  }
   overview(): HTMLCanvasElement | undefined {
     return soloMap(this.g.world) ? this.minimapBase : undefined;
   }
@@ -1249,6 +1253,7 @@ export class Renderer implements Host3D {
     const crossX = TOWN_X + 0.5 - cx * CHUNK, crossY = TOWN_Y + 0.5 - cy * CHUNK;
     if (!this.g.delve && soloMap(w) && crossX > -2 && crossY > -2 && crossX < CHUNK + 2 && crossY < CHUNK + 2)
       paintCrossing(ctx, crossX * TS, crossY * TS);
+    if (this.g.delve) drawPools(this.g.delve.floor, ctx, cx * CHUNK, cy * CHUNK, CHUNK, ground3d);
     drawStairwell(this.g, ctx, cx * CHUNK, cy * CHUNK, CHUNK);
     // buildings intersecting this chunk
     for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {
@@ -2066,6 +2071,7 @@ export class Renderer implements Host3D {
     if (this.three) this.three.windOverride = this.windOverride;
     this.frameDt = dt;
     this.calm = !!this.reducedMotion && this.reducedMotion.matches;
+    if (this.three) this.three.calm = this.calm;
     this.farZo += (zoomOut(this.zoom) - this.farZo) * Math.min(1, dt * 6);
     this.syncWorld();
     this.binDecor();

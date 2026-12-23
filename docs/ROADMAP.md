@@ -3,6 +3,9 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
+- [ ] (critics 2026-12-23, must-have; game-designer then gameplay-programmer) Scarcity draws hands in solo too: 39-49 of 152 goods sit above 2.7x base and as many under 0.45x after 3 days; the big realm's rule (work goes where goods are dear, `sim.ts` `gatherSkill` and the hunt's pick) only runs with `folk`. Several seeds, economy gate; moves the simhash.
+- [ ] (critics 2026-12-23; game-designer) Purses inflate: 13.7M gold in against 6.5M out over 72 h (seed 7), the median purse 1.1k at 6 h, 18.4k at 72 h. Try a steeper upkeep above about 10k.
+- [ ] (critics 2026-12-23; game-designer) The works run out: all four stood finished after 3 days on two seeds. A small seasonal repair that keeps their effect, so there is always something to build.
 - [ ] Monster lore (docs/design/monster-lore.md): release A (the hunter's notes) shipped in v0.226.0; release B (drop tables, favoured gear, carried uniques, hearsay) after A is live, through its gate (§4.5).
 - [ ] **Owner request (2026-12-19): quests and a questbook after the intro goals** (spec: docs/design/quests.md;
   panel REWORK x4, must-haves answered in its "Critics" section; Producer to decide). Some quests complicated with
@@ -141,7 +144,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     post (move UNDERCROFT_MATS / UNDERCROFT_RECIPES into MATERIALS / RECIPES, simhash moves on purpose); the
     two crop sprites; a goal or chat line on the
     first cutting; the Lantern Stew / tonic in delvers' kit.
-- [ ] (v0.221.1: worn gear as rows; v0.225.0: beliefs, vend and spec as rows, 3.8 kB raw an adventurer; v0.228.1: the price series as rows; next: orders ~40, bags ~30, listings ~25, deeds ~14) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
+- [ ] (v0.221.1: worn gear as rows; v0.225.0: beliefs, vend and spec as rows, 3.8 kB raw an adventurer; v0.228.1: the price series as rows; v0.230.0: adventurers' orders as rows; next: deeds 8.8% of the packed save, xp 5.5%, bags 4.3%) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:
   the play-data market digest now covers ~2 h of trades.
@@ -1032,7 +1035,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.129.1 — Water 2e: the sun's glare on water dimmed (it washed a pond under it out to a pale, icy sheet), bluer
   shallows, softer wash lines, more opaque shallows; the lakebed close to the sand again (no dark/pale checkerboard of
   wet and dry shore tiles at night).
-- [ ] Water 3: underground pools in the Hollow Stair (the water sheet is hidden below ground); waterfalls where a
+- [ ] Water 3 (v0.230.0: the pools of the Hollow Stair): waterfalls where a
   river drops between heights, if the map ever gets them.
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
 - [x] v0.38.0 — Trapping 3.0: warren raids, Hearthroot Mash sink, rare critter goods demand.

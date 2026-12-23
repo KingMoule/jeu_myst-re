@@ -53,14 +53,14 @@ describe('Q10b: the notices of a chunked realm', () => {
     expect(places.size).toBeGreaterThan(3);
   });
   // placeSpot('mf_shrine', true) is the tile of the awake place in b's world.places; every RIDDLE_SITES place but
-  // ar_beacon has a spot; 'ar_beacon', 'nope' and 'constructor' give null.
+  // ar_beacon and mf_pool (not on the big map) has a spot; 'ar_beacon', 'nope' and 'constructor' give null.
   it('W1.3: placeSpot finds a sleeping place, its exact tile, and nothing for a place the realm lacks', () => {
     const a = mk();
     expect(a.world.places.map((p) => p.id)).not.toContain('mf_shrine');
     expect(a.world.placeSpot!('mf_shrine')).not.toBeNull();
     const awake = atShrine().world.places.find((p) => p.id === 'mf_shrine')!;
     expect(a.world.placeSpot!('mf_shrine', true)).toEqual({ x: awake.x, y: awake.y });
-    for (const s of RIDDLE_SITES) if (s.place !== 'ar_beacon') expect(a.world.placeSpot!(s.place), s.place).not.toBeNull();
+    for (const s of RIDDLE_SITES) if (s.place !== 'ar_beacon' && s.place !== 'mf_pool') expect(a.world.placeSpot!(s.place), s.place).not.toBeNull();
     for (const id of ['ar_beacon', 'nope', 'constructor']) {
       expect(a.world.placeSpot!(id), id).toBeNull();
       expect(a.world.placeSpot!(id, true), id).toBeNull();

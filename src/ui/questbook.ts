@@ -343,6 +343,7 @@ export function questbookModel(g: Game) {
     sighted: g.sim.mirrored,
     roundShut: roundShut(g),
     notices: g.sim.mirrored ? [] : noticeCards(g),
+    combat: g.level('combat'),
     board: noticeBoard(g, card),
   };
 }
@@ -402,6 +403,7 @@ export function noticeCards(g: Game) {
     const shareLeft = c ? Math.max(0, c.at + BOUNTY_SHARE - g.now) : 0;
     const modLabel = mod.label.toLowerCase();
     return {
+      level: b.level,
       title: `Wanted: ${b.name}`,
       what: `${articleFor(modLabel) === 'an' ? 'An' : 'A'} ${modLabel} ${MONSTER[b.kind]?.name.toLowerCase() ?? 'beast'} in ${ZONES[BOUNTY_BAND[b.band].zone].name} (level ${b.level}). ${mod.desc}`,
       pay: `${b.gold}g and a rare-or-better spoil; a second spoil if you take it without dying. ${spoilWord(b.mod)} Anyone who struck it in the last ${Math.round(BOUNTY_SHARE / 60)} minutes before it falls gets a share.`,
@@ -594,6 +596,9 @@ export function bookTally(active: readonly { status: string }[]): string {
 }
 
 /** The Timed tab (id `notices`): bounties, this week's riddle and round, this season's rite. `isFolded` is null on desktop only. */
+/** Combat levels over the player's at which a bounty is still told in full. */
+const BOUNTY_REACH = 15;
+
 function noticesHtml(m: QuestbookModel, isFolded: (id: string) => boolean | null): string {
   // (R2-live: a realm's page does not list what would be posted: bounties are not)
   if (!m.notices.length && !m.board.length) return `<div class="q-empty dim">${m.sighted ? 'Nothing is pinned up right now.' : EMPTY.notices}</div>`;
@@ -602,8 +607,13 @@ function noticesHtml(m: QuestbookModel, isFolded: (id: string) => boolean | null
     s.card
       ? cardHtml({ ...s.card, notice: s }, isFolded(s.id))
       : `<div class="q-card"><div class="q-head"><span class="q-name">${esc(s.title)}</span></div><div class="q-next dim fs-xs">${esc(phone ? s.short : s.line)}</div></div>`;
+  // far above the player: one line for all of them, so what they can take comes first
+  const far = m.notices.filter((n) => n.level > m.combat + BOUNTY_REACH && n.claimedBy !== 'you' && !n.paid);
+  const farLine = far.length
+    ? `<div class="q-card"><div class="q-next dim fs-xs">${far.length === 1 ? 'One more is' : `${far.length} more are`} for stronger hunters: level ${far.map((n) => n.level).sort((a, b) => a - b).join(', ')}.</div></div>`
+    : '';
   const part = (title: string, html: string) => (html ? `<div class="sect title">${title}</div>${html}` : '');
-  return `<div class="q-sub dim fs-xs">What the board posts for a while. When one goes, another takes its place.</div>${part('Bounties', m.notices.map(noticeHtml).join(''))}${part(
+  return `<div class="q-sub dim fs-xs">What the board posts for a while. When one goes, another takes its place.</div>${part('Bounties', m.notices.filter((n) => !far.includes(n)).map(noticeHtml).join('') + farLine)}${part(
     'This week',
     m.board.filter((s) => !s.rite).map(slot).join(''),
   )}${part('This season', m.board.filter((s) => s.rite).map(slot).join(''))}`;

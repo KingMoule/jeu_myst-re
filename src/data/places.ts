@@ -293,6 +293,8 @@ export const ROOTGRUBBER_LEVEL = 7;
 /** Gold and the gear piece's item level when it falls (on top of the ordinary kill rewards). */
 export const ROOTGRUBBER_GOLD = 30;
 export const ROOTGRUBBER_ILVL = 8;
+/** Its rarity at the least: rare. */
+export const ROOTGRUBBER_RARITY = 2;
 
 /** The lookout's view: real things seen from the top ({dir}: a compass word). */
 export const LOOKOUT_VIEW = {

@@ -47,3 +47,11 @@ builds a world first.
 - 05:30 session (10:34 UTC): one combined release: two rows for the weekly round, the works' looks and night marks, a QA hunt on v0.224-v0.227. ACK P5-e01077f read again, nothing new for the cloud. No open player report.
 - Same session, second release: the price series as rows, the great boar's weapon. The slate ticket found no defect: measure a roadmap line again before planning on it.
 - Lesson: the pull request's checks took about 9 minutes tonight (not 30): two releases fit in an hour.
+- 07:30 session (12:34 UTC): ACK P5-e01077f read again, nothing new for the cloud. No open player report. One combined release: riddles for the middle levels, pools on the Stair, the fourth save slice, a QA hunt, the critics' small fixes.
+
+## Retrospective (night of Dec 22 -> 23)
+- Shipped: goals 1 to 3 in the first hour, then late drops, the works that give back, a rounder weekly round, four save slices, and from the local session the first lands, the beasts' goods and the larger realm.
+- Slipped: Perf 4e and the Keeping Pool for adventurers (goal 4): save slices were surer in an hour. The critics sat only now, for the first time since v0.203.0.
+- The panel (newcomer 4, arpg 4, sim 3.5): the hunt and the first lands work; the economy after three days of a realm is the weak point.
+- Next sprint: the economy first, as one design: hands where goods are dear, purses, works that never run out.
+- Lessons: a reworded toast moves five or six pinned sessions: add the old wording to `tests/before-names.ts` in the same commit and run every `*-save` and `*-pins` file at once. Three swarms and three critics together push four cores to a load of 17, and tests with a 30 s limit then fail by the clock: run those alone before believing them.

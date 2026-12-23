@@ -1,3 +1,4 @@
+import { plural } from '../data/caravans';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
 import { agentFit, agentLay, benefactorTick, benefactorWork, catchMul, regrowMul, roadMul, tierCatchMul } from './works';
 import { BENEFACTOR_BANK, BENEFACTOR_CHANCE, BENEFACTOR_GOLD, WORKS } from '../data/works';
@@ -2737,7 +2738,7 @@ export class Sim {
       this.recordDeed(a, `Snared a ${y.tier.rareCritter}.`);
       if (this.r.chance(0.5)) this.chat(a, 'traprare', { critter: y.tier.rareCritter, good: MAT[y.tier.rareGood].name });
     } else if (y.kitWorn && this.r.chance(0.3)) this.chat(a, 'trapworn', { kit: MAT[y.kitWorn].name });
-    else if (this.r.chance(0.07)) this.chat(a, 'trapline', { qty: y.qty, good: MAT[y.tier.good].name, critter: y.tier.critter });
+    else if (this.r.chance(0.07)) this.chat(a, 'trapline', { qty: y.qty, good: MAT[y.tier.good].name, critter: y.tier.critter, critters: plural(y.tier.critter) });
     if (this.bagCount(a) > 60) a.task.until = 0;
     // walk the line: move to another side of the warren now and then
     if (this.r.chance(0.3) && a.task.ty !== undefined) {

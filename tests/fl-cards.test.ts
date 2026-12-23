@@ -177,7 +177,7 @@ describe('Ticket H, a waysider card', () => {
     const m = waysideAnswer(k.g, 'cutter');
     expect(m.rows.map((r) => r.id)).toEqual(['pine', 'logs', 'load']);
     expect(m.rows[1].sub).toContain('6 Pine Planks');
-    expect(m.rows[2].sub).toContain('Light Load, 15 minutes');
+    expect(m.rows[2].sub).toMatch(/Light Load.*15 minutes/);
     const near = k.g.world.nodes.filter((n) => n.def.yields === 'log_pine' && n.charges > 0 && Math.hypot(n.x + 0.5 - k.g.p.x, n.y + 0.5 - k.g.p.y) <= 40);
     expect(m.facts.pine!.n).toBe(Math.max(...near.map((n) => n.charges)));
     expect(m.facts.load).toEqual({ qty: 12, mat: 'log_pine' });

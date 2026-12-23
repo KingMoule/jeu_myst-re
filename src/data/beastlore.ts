@@ -44,8 +44,9 @@ export const beastAt = (def: MonsterDef): readonly number[] =>
 export const RARE_ROW = 0.05;
 /** A first drop is news (toast, sound) when it is worth this many of the kind's mean kill, coin and goods. */
 export const FANFARE = 2;
-/** `carry`: the chance on each paid elite able to hold it, and what each such elite since the last one adds. */
-export const CARRY_ODDS = { elite: [0.01, 0.001], named: [0.03, 0.01] } as const;
+/** `carry`: the chance on each paid elite able to hold it, and what each such elite since the last one adds
+ *  (`realmElite`: a chunked realm, where one beast in 80 is an elite, not one in 25 or so). */
+export const CARRY_ODDS = { elite: [0.01, 0.001], realmElite: [0.01, 0.01], named: [0.03, 0.01] } as const;
 
 /** Practised: how often, in words. */
 export const howOften = (chance: number): string => (chance >= 0.4 ? 'often' : chance >= 0.15 ? 'now and then' : chance >= RARE_ROW ? 'seldom' : 'rarely');

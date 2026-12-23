@@ -184,7 +184,9 @@ const RANK_NEWS = ['', '', 'You know where it lives now.', 'You know its goods b
 
 function announceRank(g: Game, def: MonsterDef, rank: number) {
   const name = nameOf(def);
-  g.toast(rank === 1 ? `📜 A new page in your notes: ${name}.` : `📜 ${name}: ${LORE_RANK_NAMES[rank]}. ${RANK_NEWS[rank]}`, LORE_COLOR);
+  // (the very first page: where the notes are)
+  const first = Object.keys(g.p.beasts ?? {}).length === 1;
+  g.toast(rank === 1 ? `📜 A new page in your notes: ${name}.${first ? ' Read them under Skills, Lore, Beasts.' : ''}` : `📜 ${name}: ${LORE_RANK_NAMES[rank]}. ${RANK_NEWS[rank]}`, LORE_COLOR);
   if (rank >= 3) g.emit('sfx', 'levelup');
 }
 
@@ -273,15 +275,15 @@ export function rollCarried(g: Game, m: Monster): Item | null {
   if (!u || m.level + 1 < u.minIlvl) return null;
   const p = g.p;
   const dry = p.beastDry?.[kind] ?? 0;
-  if (g.r.chance(carryOdds(m.def, dry))) return makeUnique(g.r, u, m.level + 1);
+  if (g.r.chance(carryOdds(m.def, dry, g.chunked))) return makeUnique(g.r, u, m.level + 1);
   (p.beastDry ??= {})[kind] = Math.min(DRY_MAX, dry + 1);
   return null;
 }
 
 /** The chance the next elite of the kind (a named beast: the next kill) leaves its unique: CARRY_ODDS and `beastDry`. 0: none. */
-export function carryChance(p: PlayerState, kind: string): number {
+export function carryChance(p: PlayerState, kind: string, realm = false): number {
   const def = MONSTER[kind];
-  return def ? carryOdds(def, p.beastDry?.[kind] ?? 0) : 0;
+  return def ? carryOdds(def, p.beastDry?.[kind] ?? 0, realm) : 0;
 }
 
 const DRY_MAX = 1000;
@@ -289,17 +291,18 @@ const DRY_MAX = 1000;
 /** Its unique is its signature: rolled, dropped and told by regionals.ts at a flat chance, never by `rollCarried`. */
 const ownWay = (def: MonsterDef): boolean => !!def.carry && UNIQUE[def.carry]?.regional === def.id;
 
-function carryOdds(def: MonsterDef, dry: number): number {
+/** `realm`: a chunked realm, where elites are rare and a dry one counts for more. */
+function carryOdds(def: MonsterDef, dry: number, realm: boolean): number {
   if (!def.carry) return 0;
   if (ownWay(def)) return SIGNATURE_CHANCE;
-  const [base, step] = def.regional ? CARRY_ODDS.named : CARRY_ODDS.elite;
+  const [base, step] = def.regional ? CARRY_ODDS.named : realm ? CARRY_ODDS.realmElite : CARRY_ODDS.elite;
   return Math.min(1, base + step * dry);
 }
 
 const ordinal = (n: number): string => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 
 /** A box of a kind's page: what it hides goes in only when it is named. */
-function boxOf(p: PlayerState, def: MonsterDef, rank: number, what: BeastBox['what'], id: string, row?: DropRow): BeastBox {
+function boxOf(p: PlayerState, def: MonsterDef, rank: number, what: BeastBox['what'], id: string, row?: DropRow, realm = false): BeastBox {
   const known = named(p, def, rank, id, what, row?.chance);
   const unique = what === 'unique' ? UNIQUE[id] : undefined;
   const base = what === 'good' ? undefined : BASE[unique?.base ?? id];
@@ -322,7 +325,7 @@ function boxOf(p: PlayerState, def: MonsterDef, rank: number, what: BeastBox['wh
   if (rank >= 3 && !known && DROP_HINTS[id]) box.hint = DROP_HINTS[id];
   if (unique && rank >= 3) box.note = def.regional ? 'It carries this itself' : 'Only its elites carry it';
   // (the unique's odds as they stand today: Steeped only)
-  if (unique && rank >= 4) box.often = oddsWords(carryOdds(def, p.beastDry?.[def.id] ?? 0));
+  if (unique && rank >= 4) box.often = oddsWords(carryOdds(def, p.beastDry?.[def.id] ?? 0, realm));
   return box;
 }
 
@@ -349,7 +352,7 @@ export function beastPage(g: Game, kind: string): BeastPage | null {
   if (!rank) return null;
   const boxes = def.drops.map((d) => boxOf(p, def, rank, 'good', d.id, d));
   for (const id of def.lean ?? []) boxes.push(boxOf(p, def, rank, 'gear', id));
-  if (def.carry) boxes.push(boxOf(p, def, rank, 'unique', def.carry));
+  if (def.carry) boxes.push(boxOf(p, def, rank, 'unique', def.carry, undefined, g.chunked));
   const page: BeastPage = {
     kind,
     name: nameOf(def),

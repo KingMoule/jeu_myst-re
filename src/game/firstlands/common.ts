@@ -1,5 +1,6 @@
 // What the first lands' handlers share. A handler never touches another place's fields.
 import { MAT } from '../../data/items';
+import { qtyName } from '../contracts';
 import { countMat, removeMat } from '../inventory';
 import { refOf } from '../actor';
 import type { Game } from '../game';
@@ -25,8 +26,8 @@ export function markFound(g: Game, id: string): boolean {
   save.found.push(id);
   return true;
 }
-/** "4 Raw Minnow". */
-export const goods = (id: string, qty: number): string => `${qty} ${MAT[id].name}`;
+/** "4 Raw Minnows". */
+export const goods = (id: string, qty: number): string => qtyName(id, qty);
 export const carried = (g: Game, id: string): number => countMat(g.p.inv, id);
 /** Takes goods the row's `why` has already looked for; told in the ledger as `matOut.firstlands`, at base value. */
 export function take(g: Game, id: string, qty: number): void {
