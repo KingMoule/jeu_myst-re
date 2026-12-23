@@ -683,6 +683,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #mapbox canvas#minimap { width: 96px; margin: 0 auto; }
   #mapbox #daysky { left: 16px; }
   #goals { flex: 0 1 auto; min-height: 0; max-height: none; box-sizing: border-box; line-height: 1.3; }
+  /* the event banners keep to the toasts' lane too: across the whole screen they covered the goal card */
+  #rift, #wboss, #cvhud { left: 8px; width: calc(100 * var(--vw) - 24px - var(--gw)); box-sizing: border-box; transform: none; }
   #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { width: calc(100 * var(--vw) - 24px - var(--gw)); }
 }
 
