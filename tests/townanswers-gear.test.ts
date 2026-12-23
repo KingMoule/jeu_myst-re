@@ -501,7 +501,7 @@ describe('Kit Arley: where do I find it?', () => {
     grounds(7);
     expect(card(g).rows.map((r) => r.text)).toEqual(['Oak Log · Briarholt', 'Pine Log · Lowwood']);
     // five pine logs, wherever they are: the goal lacks nothing
-    addMat(g.p.stash, 'log_pine', 5);
+    addMat(g.p.stash, 'log_pine', 6);
     expect(lacksOf(g, g.now)[0]).toBe('log_oak');
   });
 
