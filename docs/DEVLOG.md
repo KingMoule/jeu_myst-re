@@ -3760,3 +3760,10 @@
 - Solo hashes: full `417bc2c44781913fe29c40275cee5b0c1525eec2`, core `d7d6c4d40b7262eb5b499f81e40c41999dc063de`. Older pins hold with `tests/before-walks.ts`; `server-s36-pins` re-pinned, the old pins hold without the change.
 - Tests: `firstwalks`; `keepingpool` looks at nine rolls of the dice, not one.
 - Left: at 390 px the goal card hides the rag's levels; the Poacher's Sack in solo passes a level 13 camp by design; the rag is dim at night, its words carry the warning.
+
+## vNEXT — Sound 9: the road, the works and the kiln's fire (sound, QA)
+- Caravans (wheels, harness, an ox bell as one draws near) and lit roadside fires are heard by distance and side; a building site answers each delivery with a few strokes. Caravans and camps are solo's; the shared realm has the weir-keeper's fire.
+- The kiln's fire says its state by its note, and every act and turn there sounds: it can be tended with the picture hidden.
+- Unknown sound kinds are ignored, and a test keeps the kinds the game sends and the kinds the page knows equal.
+- Phones: small sounds yield first, a fight's warnings never; 22 to 24% fewer audio nodes in the busiest minute, everywhere about 10% less audio time, same loudness.
+- Left: nobody has listened yet (the ox bell, the kiln's rising and falling notes first); no real phone tried; caravan arrival seen in tests only.
