@@ -135,11 +135,14 @@ describe('QA: gear rows', () => {
     g.s.player.stash![0] = makeItem(r, BASES[0].id, 2, 9, 4) as never;
     const [a, b] = [JSON.parse(saveJson(g.s)), JSON.parse(storedJson(g.s))];
     const b0 = structuredClone(b);
-    // (what they remember and the price series have rows of their own: tests/memrows.test.ts, tests/histrows.test.ts)
+    // (what they remember, the price series and their orders have rows of their own: tests/memrows, histrows and orderrows)
     for (const x of [a, b]) for (const ag of x.agents) for (const k of ['gear', 'gearRows', 'beliefs', 'vend', 'spec', 'memRows']) delete ag[k];
     expect(migrate(structuredClone(b0)).market.history).toEqual(a.market.history);
     delete b.memKeys;
+    expect(migrate(structuredClone(b0)).market.orders).toEqual(a.market.orders);
     delete b.market.histRows;
+    delete b.market.orderRows;
+    a.market.orders = b.market.orders;
     a.market.history = {};
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
     expect(b.market.listings.length).toBeGreaterThan(0);

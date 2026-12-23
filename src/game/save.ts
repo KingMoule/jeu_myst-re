@@ -34,7 +34,7 @@ import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
 import { newInventory, addMat } from './inventory';
-import { SAVE_VERSION, STASH_TAB_COST, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState, type Trade } from './state';
+import { SAVE_VERSION, STASH_TAB_COST, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState, type Order, type Trade } from './state';
 import { TOWN_X, TOWN_Y } from './world';
 import { sanitizeMerchants } from './merchants';
 import { CROP, PLOT_COUNT } from '../data/crops';
@@ -698,6 +698,43 @@ function pushNum(n: number): string {
   return out + DIGITS[n];
 }
 
+/** A time (its whole seconds not before `sec`) as text: the head and the pieces of its fraction. Undefined when it does not fit. */
+function timeToText(t: number, sec: number): string | undefined {
+  const s = Math.floor(t);
+  if (!(s >= sec && s < 1e12)) return undefined;
+  let frac = '';
+  let pieces = 0;
+  for (let f = t - s; f > 0; pieces++) {
+    if (pieces === FRAC_MOST) return undefined;
+    const n = Math.floor(f * FRAC_ONE);
+    f = f * FRAC_ONE - n;
+    frac += DIGITS[Math.floor(n / (BASE93 * BASE93))] + DIGITS[Math.floor(n / BASE93) % BASE93] + DIGITS[n % BASE93];
+  }
+  return pushNum((s - sec) * 4 + pieces) + frac;
+}
+
+/** Reads a text of numbers (pushNum) and times (timeToText); past its end or at an unknown character: NaN, which no check of the callers lets through. */
+function textReader(text: string) {
+  let at = 0;
+  const digit = () => DIGIT_AT.get(text[at++]) ?? NaN;
+  const num = () => {
+    let n = 0;
+    for (let unit = 1; ; unit *= MORE) {
+      const d = digit();
+      if (!(d >= LAST)) return n + d * unit;
+      n += (d - LAST) * unit;
+    }
+  };
+  /** Whole seconds since the time before, and the fraction. */
+  const time = (): [number, number] => {
+    const head = num();
+    let frac = 0;
+    for (let i = 0, unit = FRAC_ONE; i < head % 4; i++, unit *= FRAC_ONE) frac += ((digit() * BASE93 + digit()) * BASE93 + digit()) / unit;
+    return [Math.floor(head / 4), frac];
+  };
+  return { more: () => at < text.length, num, time };
+}
+
 /** A price series as text; undefined when it does not fit. */
 function seriesToText(h: unknown): string | undefined {
   if (!Array.isArray(h)) return undefined;
@@ -710,19 +747,12 @@ function seriesToText(h: unknown): string | undefined {
     for (const k in b) keys += k;
     const { t, p, q } = b;
     if (typeof t !== 'number' || typeof p !== 'number') return undefined;
-    const s = Math.floor(t);
     const c = Math.round(p * 100);
-    if (keys !== 'tpq' || !(s >= sec && s < 1e12) || !(c >= 0 && c < 1e12) || c / 100 !== p || !(Number.isSafeInteger(q) && q >= 0)) return undefined;
-    let frac = '';
-    let pieces = 0;
-    for (let f = t - s; f > 0; pieces++) {
-      if (pieces === FRAC_MOST) return undefined;
-      const n = Math.floor(f * FRAC_ONE);
-      f = f * FRAC_ONE - n;
-      frac += DIGITS[Math.floor(n / (BASE93 * BASE93))] + DIGITS[Math.floor(n / BASE93) % BASE93] + DIGITS[n % BASE93];
-    }
-    out += pushNum((s - sec) * 4 + pieces) + frac + pushNum(c >= cents ? (c - cents) * 2 : (cents - c) * 2 - 1) + pushNum(q);
-    sec = s;
+    if (keys !== 'tpq' || !(c >= 0 && c < 1e12) || c / 100 !== p || !(Number.isSafeInteger(q) && q >= 0)) return undefined;
+    const time = timeToText(t, sec);
+    if (time === undefined) return undefined;
+    out += time + pushNum(c >= cents ? (c - cents) * 2 : (cents - c) * 2 - 1) + pushNum(q);
+    sec = Math.floor(t);
     cents = c;
   }
   return out;
@@ -731,24 +761,12 @@ function seriesToText(h: unknown): string | undefined {
 /** The price series of a text; empty when it is damaged. */
 function seriesFromText(text: string): Trade[] {
   const h: Trade[] = [];
-  let at = 0;
-  // (past the end or an unknown character: NaN, which no check below lets through)
-  const digit = () => DIGIT_AT.get(text[at++]) ?? NaN;
-  const num = () => {
-    let n = 0;
-    for (let unit = 1; ; unit *= MORE) {
-      const d = digit();
-      if (!(d >= LAST)) return n + d * unit;
-      n += (d - LAST) * unit;
-    }
-  };
+  const { more, num, time } = textReader(text);
   let sec = 0;
   let cents = 0;
-  while (at < text.length) {
-    const head = num();
-    sec += Math.floor(head / 4);
-    let frac = 0;
-    for (let i = 0, unit = FRAC_ONE; i < head % 4; i++, unit *= FRAC_ONE) frac += ((digit() * BASE93 + digit()) * BASE93 + digit()) / unit;
+  while (more()) {
+    const [ds, frac] = time();
+    sec += ds;
     const step = num();
     cents += step % 2 ? -(step + 1) / 2 : step / 2;
     const q = num();
@@ -786,12 +804,100 @@ function historyFromRows(m: unknown) {
   m.history = history;
 }
 
-/** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear (GEAR_FIELD) and memory (MEM_FIELD) and the price series (HIST_FIELD) as rows. */
+/**
+ * The stored save's fifth diet: the adventurers' open orders, in one field `orderRows` of the market, by material id: a
+ * text per material, its orders in book order, each as (pushNum, timeToText):
+ * - its id's step from the order before (the first: from 0);
+ * - when it was created, from the order before (the first: from 0);
+ * - its owner's number (`a12`: 12);
+ * - its price in hundredths, doubled, plus one for a sell order;
+ * - the quantity.
+ * An order that does not fit (another owner, a price finer than a hundredth, a part of a unit, another key) stays in
+ * `orders` as it is. The book is in the order of its ids, and that is how the two are put together again; a book that
+ * is not stays plain altogether.
+ *
+ * An order holds its owner's gold or goods, so nothing may get lost: the orders of players (and what is up for them, as
+ * a caravan's) are never rows. A build from before these rows shows a book without the adventurers' orders, plays on
+ * and hands `orderRows` over, texts that need nothing else of the save to be read: the next build that knows them puts
+ * the orders back, and those grown stale meanwhile expire and are refunded as ever.
+ */
+const ORDER_FIELD = 'orderRows';
+const ORDER_KEYS = 'id,owner,side,mat,price,qty,created';
+const AGENT_OWNER = /^a(0|[1-9]\d{0,8})$/;
+
+/** The market (from historyToRows) with its adventurers' orders as rows (a copy). */
+function ordersToRows(m: unknown): unknown {
+  if (!isRow(m) || !Array.isArray(m.orders)) return m;
+  const texts = new Map<string, { text: string; id: number; sec: number }>();
+  const plain: unknown[] = [];
+  let top = -Infinity;
+  for (const o of m.orders) {
+    if (!isRow(o) || !Number.isSafeInteger(o.id) || !(o.id > top)) return m;
+    top = o.id;
+    const who = typeof o.owner === 'string' ? AGENT_OWNER.exec(o.owner) : null;
+    const c = Math.round(o.price * 100);
+    let time: string | undefined;
+    if (who && o.id > 0 && (o.side === 'buy' || o.side === 'sell') && typeof o.mat === 'string' && Object.hasOwn(MAT, o.mat) && c > 0 && c < 1e12 && c / 100 === o.price && Number.isSafeInteger(o.qty) && o.qty > 0 && typeof o.created === 'number' && Object.keys(o).join() === ORDER_KEYS) {
+      const was = texts.get(o.mat) ?? { text: '', id: 0, sec: 0 };
+      time = timeToText(o.created, was.sec);
+      if (time !== undefined) {
+        was.text += pushNum(o.id - was.id) + time + pushNum(Number(who[1])) + pushNum(c * 2 + (o.side === 'sell' ? 1 : 0)) + pushNum(o.qty);
+        was.id = o.id;
+        was.sec = Math.floor(o.created);
+        texts.set(o.mat, was);
+      }
+    }
+    if (time === undefined) plain.push(o);
+  }
+  if (!texts.size) return m;
+  return { ...m, orders: plain, [ORDER_FIELD]: Object.fromEntries([...texts].map(([mat, x]) => [mat, x.text])) };
+}
+
+/** One material's orders put behind `into`; from the first damaged one on, the rest of the text is left out. */
+function ordersFromText(mat: string, text: string, into: Order[]) {
+  const { more, num, time } = textReader(text);
+  let id = 0;
+  let sec = 0;
+  while (more()) {
+    const step = num();
+    const [ds, frac] = time();
+    const who = num();
+    const c = num();
+    const qty = num();
+    id += step;
+    sec += ds;
+    if (!(step > 0 && Number.isSafeInteger(id) && sec < 1e12 && frac < 1 && who < 1e9 && c > 1 && c < 2e12 && qty > 0 && Number.isSafeInteger(qty))) return;
+    into.push({ id, owner: `a${who}`, side: c % 2 ? 'sell' : 'buy', mat, price: Math.floor(c / 2) / 100, qty, created: sec + frac });
+  }
+}
+
+/** The rows' orders back in the book, each in its place among those written plain (or placed since by an older build). */
+function ordersFromRows(m: unknown) {
+  if (!isRow(m)) return;
+  const rows = m[ORDER_FIELD];
+  delete m[ORDER_FIELD];
+  if (!isRow(rows)) return;
+  const back: Order[] = [];
+  for (const mat of Object.keys(rows)) if (Object.hasOwn(MAT, mat) && typeof rows[mat] === 'string') ordersFromText(mat, rows[mat], back);
+  if (!back.length) return;
+  back.sort((a, b) => a.id - b.id);
+  const orders: unknown[] = [];
+  let i = 0;
+  // (an entry without a readable id keeps its place; sanitizeMarket judges it)
+  for (const o of Array.isArray(m.orders) ? m.orders : []) {
+    while (i < back.length && back[i].id < o?.id) orders.push(back[i++]);
+    orders.push(o);
+  }
+  while (i < back.length) orders.push(back[i++]);
+  m.orders = orders;
+}
+
+/** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear (GEAR_FIELD), memory (MEM_FIELD) and orders (ORDER_FIELD) and the price series (HIST_FIELD) as rows. */
 export const storedJson = (s: GameState): string => saveJson(s, true);
 
 /**
  * The state as JSON with its number rows (see KEYS_FIELD): what exportSave and the home server's realm write.
- * `stored` (storedJson): the adventurers' gear and memory and the price series as rows too. `migrate()` reads both.
+ * `stored` (storedJson): the adventurers' gear, memory and orders and the price series as rows too. `migrate()` reads both.
  */
 export function saveJson(s: GameState, stored = false): string {
   matKeys ??= MATERIALS.map((m) => m.id);
@@ -803,7 +909,7 @@ export function saveJson(s: GameState, stored = false): string {
       const copy = { ...a, beliefs: toRow(a.beliefs, true) };
       return stored ? memToRows(gearToRows(copy)) : copy;
     }),
-    ...(stored ? { market: historyToRows(s.market) } : undefined), // (`market` keeps its place)
+    ...(stored ? { market: ordersToRows(historyToRows(s.market)) } : undefined), // (`market` keeps its place)
     history: h && Array.isArray(h.snaps) ? { ...h, snaps: h.snaps.map((sn) => ({ ...sn, prices: toRow(sn.prices, false) })) } : h,
     [KEYS_FIELD]: matKeys,
     ...(stored ? { [MEM_KEYS]: keysMark(matKeys) } : undefined),
@@ -811,7 +917,7 @@ export function saveJson(s: GameState, stored = false): string {
   return JSON.stringify(view);
 }
 
-/** Number rows back into keyed maps, gear, memory and price rows into theirs (saveJson's encoding; a save without rows is left as it is). */
+/** Number rows back into keyed maps, gear, memory, price and order rows into theirs (saveJson's encoding; a save without rows is left as it is). */
 function decodeRows(raw: any) {
   if (!raw || typeof raw !== 'object') return;
   const k = raw[KEYS_FIELD];
@@ -827,6 +933,7 @@ function decodeRows(raw: any) {
       memFromRows(a, memKeys);
     }
   historyFromRows(raw.market);
+  ordersFromRows(raw.market);
   const snaps = raw.history?.snaps;
   if (Array.isArray(snaps)) for (const sn of snaps) if (sn && Array.isArray(sn.prices)) sn.prices = fromRow(sn.prices, keys);
 }
