@@ -87,6 +87,43 @@ describe('Thrumgill', () => {
   });
 });
 
+describe('Old Clatterjack', () => {
+  /** His wave about to roll (it comes from the east, the player's side), and the blows it lands. */
+  const drums = () => {
+    const s = setup('old_clatterjack', 2);
+    while (!s.m.surge) (Object.assign(s.m, { x: s.x, y: s.y }), step(s.g));
+    const W = s.m.surge;
+    while (s.g.now < W.off) step(s.g);
+    const log: number[] = [];
+    s.g.monsterStrike = (_m, _r, dmg) => void log.push(dmg);
+    return { ...s, W, log };
+  };
+  it('the wave strikes whoever runs into its front as surely as whoever stands (each once)', () => {
+    let struck = 0;
+    for (let i = 0; i < 20; i++) {
+      const { g, m, W, log, x, y } = drums();
+      for (let d = 1.2 + i * 0.05; m.surge === W; d += 4.4 * 0.05) {
+        if (!log.length) Object.assign(g.p, { x: x + d, y: y + 1 });
+        step(g);
+      }
+      struck += log.length;
+    }
+    expect(struck).toBe(20);
+  });
+  it('leaves dry whoever waits in the lee, beside the band or behind its start, and then steps in after it has gone by', () => {
+    // [where they wait, when (the front so far) they step, where to]
+    const ways: [number, number, number, number, number][] = [[-1, 0, 2, 1.5, 0], [2, 4, 1, 2, 1], [6.5, 0, -4, 4.5, 0], [2, -4, -1, 2, 0]];
+    for (const [ax, ay, when, bx, by] of ways) {
+      const { g, m, W, log, x, y } = drums();
+      while (m.surge === W) {
+        Object.assign(g.p, W.at < when ? { x: x + ax, y: y + ay } : { x: x + bx, y: y + by });
+        step(g);
+      }
+      expect(log).toEqual([]);
+    }
+  });
+});
+
 describe("the realm's page", () => {
   /** A page at the side of the creature `id`, on the server's word alone, stepped until `on`. */
   async function page(id: string, on: (m: Monster) => boolean) {

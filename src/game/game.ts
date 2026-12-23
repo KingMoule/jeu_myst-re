@@ -355,7 +355,7 @@ export interface Volley {
 /**
  * Realm 2.0: a surger's wave (behaviors.ts). Its maker braced at (x, y); the wave rolls along (ux, uy) from `from` to
  * `to` tiles (measured from that spot), its front at `at`, after the drumming ends at `off`. It sweeps a band `half`
- * tiles to either side, striking each of `hit` once, but breaks round its maker: the lee behind it (`lee` tiles to
+ * tiles to either side, judging everyone it comes past once (`hit`: struck, or dry), but breaks round its maker: the lee behind it (`lee` tiles to
  * either side, SURGE_LEE_LEN deep) stays dry. `back`: the backwash that rolls the other way once this one is spent.
  */
 export interface Wave {

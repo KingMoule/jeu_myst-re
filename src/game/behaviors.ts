@@ -351,6 +351,8 @@ export const SURGE_SPEED = 7;
 export const SURGE_BACK = 5.5;
 export const SURGE_PAST = 3.5;
 export const SURGE_HALF = 3.5;
+/** How far (tiles) from its maker a wave minds who it has come past (nobody farther gets into the band while it rolls). */
+const SURGE_NEAR = 16;
 /** The dry lee behind its maker: this deep (tiles), and surgeLee to either side (its shell's breadth). */
 export const SURGE_LEE_LEN = 3;
 export const surgeLee = (m: Monster) => 0.45 + 0.4 * m.size;
@@ -2357,22 +2359,25 @@ function surgeTick(g: Game, m: Monster): boolean {
   return true;
 }
 
-/** The wave rolls on: whoever its front passed this frame, in its band and out of the lee, is struck (once a wave). */
+/**
+ * The wave rolls on: whoever its front has come past, in its band and out of the lee, is struck. Each is judged once,
+ * the first time they are behind it (`hit`: struck, or dry), so running into it is no way through and stepping into the
+ * band once it has gone by is safe.
+ */
 function rollWave(g: Game, m: Monster, W: Wave) {
-  const a0 = W.at;
-  const a1 = Math.min(W.to, Math.max(a0, W.from + (g.now - W.off) * SURGE_SPEED));
+  const a1 = Math.min(W.to, Math.max(W.at, W.from + (g.now - W.off) * SURGE_SPEED));
   W.at = a1;
-  const hit = victims(g, (x, y) => {
-    const [a, l] = waveFrame(W, x, y);
-    return a >= a0 && a <= a1 && Math.abs(l) <= W.half && !inLee(W, x, y) && !g.world.safeAt(x, y);
-  });
+  const hit = victims(g, (x, y) => dist(W.x, W.y, x, y) <= SURGE_NEAR && waveFrame(W, x, y)[0] <= a1);
   const dmg = m.dmg * (m.surges === 1 && !W.wash ? SURGE_FIRST_MUL : SURGE_MUL);
   let struck = false;
   for (const ref of hit) {
     if (W.hit.includes(ref)) continue;
     W.hit.push(ref);
     const p = g.posOf(ref);
-    if (p) g.addFx('slam', p.x, p.y, '0.5');
+    if (!p || g.world.safeAt(p.x, p.y) || inLee(W, p.x, p.y)) continue;
+    const [a, l] = waveFrame(W, p.x, p.y);
+    if (a < W.from || Math.abs(l) > W.half) continue;
+    g.addFx('slam', p.x, p.y, '0.5');
     floatOnPlayer(g, ref, 'Swept!', '#9fe0ff');
     g.monsterStrike(m, ref, dmg, false);
     struck = true;
