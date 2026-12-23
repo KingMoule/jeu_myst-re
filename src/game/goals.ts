@@ -34,7 +34,7 @@ export const GOALS: Goal[] = [
   { id: 'slime', title: 'Pest Control', hint: 'Click a monster to attack it. Slimes near town are harmless. Defeat 3 monsters.', reward: 20, requires: 'chop', check: (g) => g.p.stats.kills >= 3 },
   { id: 'post', title: 'The Trading Post', hint: 'Visit the Trading Post in town (north-west building). Adventurers trade everything there.', reward: 10, requires: 'slime', check: (g) => g.nearStation('market', g.chunked ? 4.5 : 3) },
   { id: 'fish', title: 'Gone Fishing', hint: 'Fish at the pond south-west of town. Catch 5 Raw Minnows.', reward: 20, requires: 'post', check: (g) => countMat(g.p.inv, 'fish_minnow') >= 5 || lvl(g, 'fishing') >= 3 },
-  { id: 'cook', title: 'Hot Meal', hint: 'Cook your fish at the Hearth (south-west building).', reward: 20, requires: 'fish', check: (g) => lvl(g, 'cooking') >= 2 },
+  { id: 'cook', title: 'Hot Meal', hint: 'Cook fish at the Hearth (south-west building) until Cooking level 2: about 11 Minnows.', reward: 20, requires: 'fish', check: (g) => lvl(g, 'cooking') >= 2 },
   // side path (alchemy): unlocks after the Hearth goal and runs alongside the main path
   { id: 'herbs', title: 'Green Fingers', hint: 'Pick wild Dawnpetal patches outside town. Gather 5 herbs.', reward: 20, requires: 'cook', check: (g) => HERBS.reduce((s, id) => s + countMat(g.p.inv, id), 0) >= 5 || lvl(g, 'herbalism') >= 3 },
   { id: 'brew', title: 'First Brew', hint: 'Brew a Mending Tonic from Dawnpetals at the Alembic in town.', reward: 30, requires: 'herbs', check: (g) => lvl(g, 'alchemy') >= 2 },
