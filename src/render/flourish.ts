@@ -1,8 +1,9 @@
 /**
  * Festival flourishes: small seasonal accents drawn around the player (cosmetic only, see game/seasons.ts).
  * (sx, sy) is the player's feet on screen, s the tile size in pixels, t the renderer clock in seconds.
+ * `solid`: the 3D view, where the name stands lower over the head.
  */
-export function drawFlourish(ctx: CanvasRenderingContext2D, id: string, sx: number, sy: number, s: number, t: number, moving: boolean) {
+export function drawFlourish(ctx: CanvasRenderingContext2D, id: string, sx: number, sy: number, s: number, t: number, moving: boolean, solid = false) {
   const px = Math.max(1, Math.round(s / 14));
   const dot = (x: number, y: number, c: string, k = 1) => {
     ctx.fillStyle = c;
@@ -10,13 +11,15 @@ export function drawFlourish(ctx: CanvasRenderingContext2D, id: string, sx: numb
   };
   ctx.save();
   if (id === 'sapwake') {
-    // Garland Crown: a slowly turning ring of leaves and sap beads above the head
-    const cy = sy - s * 1.08;
+    // Garland Crown: a slowly turning ring of leaves and sap beads above the head; in 3D it is worn round the hair,
+    // clear of the name, and the head hides its far side
+    const cy = sy - s * (solid ? 0.68 : 1.08);
     for (let i = 0; i < 8; i++) {
       const a = t * 0.9 + (i / 8) * Math.PI * 2;
       const x = sx + Math.cos(a) * s * 0.26;
       const y = cy + Math.sin(a) * s * 0.07;
       const front = Math.sin(a) > 0;
+      if (solid && !front && Math.abs(Math.cos(a)) < 0.8) continue;
       ctx.globalAlpha = front ? 1 : 0.55;
       dot(x, y, i % 2 ? '#e8c24a' : front ? '#8fdc6a' : '#5a9a40', i % 2 ? 1 : 1.5);
     }

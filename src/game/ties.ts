@@ -1,5 +1,5 @@
 import type { RNG } from '../core/rng';
-import { CONTEST_OFF, TIE_LINES } from '../data/bonds';
+import { CHALLENGE_LEFT, CONTEST_LEFT, CONTEST_OFF, TIE_LINES } from '../data/bonds';
 import { levelForXp, type SkillId } from '../data/skills';
 import { FRIEND, GRUDGE, adjustBond, affinity } from './bonds';
 import { mine, refOf, type Actor, type PlayerWorld } from './actor';
@@ -282,10 +282,21 @@ export class Ties {
   onLeave(a: AgentState) {
     for (const o of this.g.s.agents) if (o.debt?.to === a.id) delete o.debt;
     this.g.eachPlayer(() => {
-      const rv = ensureRivalry(mine(this.g));
-      if (rv.cur?.from === a.id) rv.cur = undefined;
+      this.rivalLeft(a.id);
       this.favors.onLeave(a.id);
     });
+  }
+
+  /** The acting player's offer or contest from someone who left the realm ends, and they are told (in a catch-up, as an absence tells it). */
+  private rivalLeft(id: string) {
+    const rv = ensureRivalry(mine(this.g));
+    const c = rv.cur;
+    if (c?.from !== id) return;
+    rv.cur = undefined;
+    const quiet = this.sim.isQuiet;
+    if (c.start !== undefined) this.g.system((quiet ? CONTEST_OFF : CONTEST_LEFT)(c.name), '#ff9f7a');
+    else if (!quiet) this.g.system(CHALLENGE_LEFT(c.name), '#ff9f7a');
+    this.g.emit('challenge');
   }
 
   /** Who owes this adventurer money. */
@@ -378,7 +389,7 @@ export class Ties {
     const c = rv.cur;
     if (!c) return;
     const a = this.sim.byId(c.from);
-    if (!a) return void (rv.cur = undefined);
+    if (!a) return this.rivalLeft(c.from);
     if (c.start === undefined) {
       if (g.now >= c.expires) {
         rv.cur = undefined;

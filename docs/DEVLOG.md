@@ -3571,3 +3571,12 @@
 - One talk or one hand-over serves one quest (the one pressed); two parcels in the bag each serve their own. What an orders' fill brings while away counts for a step (`AwayMail.fills`).
 - A riddle keeps its answer: no countdown tells its hour, and nobody names its goods, before a hint shown has (`hourHidden`, `goodTold`; goods still kept back from a sale as `Want.quiet`). Older riddles too.
 - Tests: `questtown2`, `questown`, `qa_quests2`, `qa_q2gate`, `marketgroups`. Two older tests took a riddle as "any quest": now an ordinary one, or a riddle with its hints out. Both solo simhashes unchanged.
+
+## vNEXT — A frost notice, sellers who answer, a look batch and solo QA (gameplay-programmer, technical-artist, qa-tester)
+- Bounties 4 (owner priorities 1 and 4; late game): a fourth band in the Whitewold (wraith, troll, stalker; base 22 x 62 = 1364g). `BOUNTY_AFFIX`: the target's affix weighs the gold (0.8 to 1.1) and the spoil's rarity bonus (0.3 to 1.5), both averaging 1; every notice stays under the fair value of §8. The notices of t1-t3 are the same. The claimer's tale can speak of the affix (`BOUNTY_TALES`).
+- Chat 8: the seller of a bargain, when online and within 16 tiles, sometimes answers the buyer (side rng, budgets only read, one per seller per 240 s).
+- Economy: bounty gold 0.22% -> 0.48% of the gold in (diag, one seed); over 4 seeds of 3 days it rises about 45%, adventurers' median gold -5% to +3%, no direction.
+- Both simhashes move on purpose: full ec3b6f94 -> a590bb71, `--core` df4cd74e -> 4840dca7. The old save pins hold with the band taken out (`tests/before-t4.ts`).
+- Look: the Keeping Pool is black water at night in 3D; dusk over snow is pale gold and lilac, not salmon (`overSnow`, by the share of snow in view); the Warden's seal is pixel art on the stairwell's grid; the Garland Crown sits round the hair, clear of the name. No new draw calls or materials. Shots before and after in 3D and 2D, phone after.
+- QA of solo play after v0.211-v0.217: the realm releases broke nothing found. Fixed: quests with sites vanished from the book down the Hollow Stair (`siteExists` asked the delve's map); a rival who leaves the realm in a contest is told; `migrate` repairs a damaged market or mailbox; the welcome-back report tells of more of a good already in the mailbox. A guard test for sound kinds.
+- Open: the cuttings chain stalls after 2-3 days of catch-up (one realm): the tonic is capped at 322g while its rimebell trades at 200-230g. Not checked: the sound, a real phone.

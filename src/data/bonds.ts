@@ -31,6 +31,10 @@ export const BOND_LINES = {
 export const LOAN_GONE = (lender: string, gold: number) => `${lender} has left the realm; the ${gold}g you owed is forgotten.`;
 /** S3.5a: told to a player who joins after their hunting contest ended without them (or their rival left the realm). */
 export const CONTEST_OFF = (rival: string) => `Your hunting contest with ${rival} was called off while you were away. No gold changed hands.`;
+/** The rival left the realm in the middle of a hunting contest, the player there to see it. */
+export const CONTEST_LEFT = (rival: string) => `${rival} has left the realm: your hunting contest is called off. No gold changed hands.`;
+/** The same rival's challenge was not answered yet. */
+export const CHALLENGE_LEFT = (rival: string) => `${rival} has left the realm; their challenge goes with them.`;
 /** Chat lines for challenges between rivals, friendly loans and contests with the player (ties.ts). Real events only. */
 export const TIE_LINES = {
   /** A rival issues a challenge. {f} = rival, {what} = bout name, {stake} = " for 40g" or "". */

@@ -74,9 +74,10 @@ export const poolPiece = (g: Game, site: PlaceSite, t: number) => poolSprite(poo
 /**
  * The black water under the frame, a ground mark (Renderer.onGround): (sx, sy) its centre and (rx, ry) its radii on
  * the canvas `ctx`, `t` seconds. A wet moss rim round black peat water; the water tells the rope's state (a drifting
- * glint, one slow ring, or quick rings and bubbles).
+ * glint, one slow ring, or quick rings and bubbles). The ground layer is unlit: `night` (0..1, 3D only; classic 2D tints
+ * the whole view) sinks its peat brown to black under a small cold sheen.
  */
-export function drawPoolGround(ctx: CanvasRenderingContext2D, sx: number, sy: number, rx: number, ry: number, rope: PoolRope, t: number) {
+export function drawPoolGround(ctx: CanvasRenderingContext2D, sx: number, sy: number, rx: number, ry: number, rope: PoolRope, t: number, night = 0) {
   const disc = (fill: string, k: number, dx = 0, dy = 0) => {
     ctx.fillStyle = fill;
     ctx.beginPath();
@@ -92,9 +93,10 @@ export function drawPoolGround(ctx: CanvasRenderingContext2D, sx: number, sy: nu
     ctx.stroke();
   };
   ctx.save();
-  disc('rgba(62,74,38,0.55)', 1);
-  disc('rgba(14,11,8,0.92)', 0.84);
-  disc('rgba(92,66,34,0.35)', 0.5, -0.2 * rx, -0.2 * ry);
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * night);
+  disc(`rgba(${mix(62, 22)},${mix(74, 32)},${mix(38, 26)},0.55)`, 1);
+  disc(`rgba(${mix(14, 3)},${mix(11, 5)},${mix(8, 9)},${0.92 + 0.06 * night})`, 0.84);
+  disc(`rgba(${mix(92, 58)},${mix(66, 78)},${mix(34, 112)},${0.35 - 0.15 * night})`, 0.5 - 0.2 * night, -0.2 * rx, -0.2 * ry);
   ctx.lineWidth = Math.max(1, rx * 0.025);
   if (rope === 'slack') {
     const a = (t * 0.35) % (Math.PI * 2);

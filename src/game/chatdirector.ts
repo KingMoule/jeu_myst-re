@@ -17,11 +17,13 @@
  *  - purchases (chat9): a buyer speaks about what they really just bought (a fill on the post, a bargain, a gear
  *    listing); one per area per `BUY_GAP` s, each buyer at most once per `BUY_AGENT_GAP` s. These draw from the host's
  *    `side` rng and only READ the shared budgets, so they never move the sim's rng or what adventurers do.
+ *    A bargain that was really said is sometimes answered by the seller of that fill, if near (Chat 8): same rng, shared
+ *    budgets only READ, each seller at most once per `ANSWER_GAP` s.
  *  - the player's quests (Q11): one line when a quest is taken or claimed, per area per `QUEST_GAP` s; like the purchases,
  *    they draw from `side` and only READ the shared budgets.
  * Dropped lines are counted (`dropped`). Runtime only: nothing here is saved. DOM-free.
  */
-import { BUY_TALK, DEED_TALK, NEED_GATHER_TALK, PARTY_DEEDS, PLAYER_TALK, THREADS, type AnswerTone, type BuyCause, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
+import { BUY_TALK, DEED_TALK, NEED_GATHER_TALK, PARTY_DEEDS, PLAYER_TALK, SELLER_ANSWER, THREADS, type AnswerTone, type BuyCause, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
 import type { AgentState } from './state';
 
 export const AGENT_GAP = 45;
@@ -52,6 +54,12 @@ export const THREAD_RECENT = 8;
 export const BUY_GAP = 45;
 /** chat9: one purchase line per buyer per this many seconds. */
 export const BUY_AGENT_GAP = 240;
+/** Chat 8: chance that the seller of a bargain answers the buyer's line. */
+export const SELLER_ANSWERS = 0.4;
+/** Chat 8: how far (tiles) the seller may stand from the buyer: whoever reads the one reads the other. */
+export const ANSWER_NEAR = AREA / 2;
+/** Chat 8: one such answer per seller per this many seconds. */
+export const ANSWER_GAP = 240;
 /** Needs follow-up: silence an area needs between two need-gather lines. */
 export const NEED_GATHER_GAP = 45;
 /** chat9: a fill at or below this share of the buyer's belief is a bargain. */
@@ -125,8 +133,10 @@ export class ChatDirector {
 
   private areaBuy = new Map<number, number>();
   private buyAt = new Map<string, number>();
-  /** chat9: purchase lines that were said (diag). */
+  private answerAt = new Map<string, number>();
+  /** chat9: purchase lines that were said, and the sellers' answers (diag). */
   buyLines = 0;
+  sellerLines = 0;
   /** Needs follow-up: the Need each adventurer last spoke of (one line per Need), and the lines said (diag). */
   private gatherNeedOf = new Map<string, number>();
   private areaGather = new Map<number, number>();
@@ -336,8 +346,9 @@ export class ChatDirector {
    * (the speaker's last line, the area's last line) and keep their own (`BUY_GAP` per area, `BUY_AGENT_GAP` per buyer),
    * and draw from the host's `side` rng: the sim's rng, `a.lastChat` and the other causes' budgets are untouched.
    * `odds` is the chance to speak once the budgets allow it. Slots: good/gear {item} {gold}; bargain {item} {each} {worth}.
+   * `seller`: the adventurer who sold in this fill, who may answer a bargain (`sellerAnswer`).
    */
-  bought(cause: BuyCause, a: AgentState, item: string, gold: number, each: number, worth: number, odds: number): boolean {
+  bought(cause: BuyCause, a: AgentState, item: string, gold: number, each: number, worth: number, odds: number, seller?: AgentState): boolean {
     const now = this.h.now;
     if (this.h.quiet || !a.online) return false;
     if (now - (this.buyAt.get(a.id) ?? -1e9) < BUY_AGENT_GAP || now - a.lastChat < PLAYER_QUIET) return false;
@@ -352,9 +363,30 @@ export class ChatDirector {
     const pool = pers && r.chance(0.4) ? pers : bank.any;
     let text = r.pick(pool);
     text = text.split('{item}').join(item).split('{gold}').join(String(gold)).split('{each}').join(String(each)).split('{worth}').join(String(worth));
-    this.h.queue(a.name, text, r.range(1, 3));
+    const at = r.range(1, 3);
+    this.h.queue(a.name, text, at);
     this.said++;
     this.buyLines++;
+    // (a line the realm will not say leaves nothing to answer)
+    if (cause === 'bargain' && seller && !this.h.closed?.(text)) this.sellerAnswer(seller, a, each, at, r);
+    return true;
+  }
+
+  /**
+   * Chat 8: `s` really sold what `b` just called a bargain (their line is said in `after` s); if near and free, `s` may
+   * answer it once, a turn later. Only READS the shared budgets and draws from `r` (the side rng), like the line itself.
+   */
+  sellerAnswer(s: AgentState, b: AgentState, each: number, after: number, r: ChatRng): boolean {
+    const now = this.h.now;
+    if (s === b || !s.online || Math.hypot(s.x - b.x, s.y - b.y) > ANSWER_NEAR) return false;
+    if (now - (this.answerAt.get(s.id) ?? -1e9) < ANSWER_GAP || now - s.lastChat < PLAYER_QUIET) return false;
+    if (now - (this.areaLast.get(areaKey(s.x, s.y)) ?? -1e9) < AREA_GAP[Prio.Reply] || !r.chance(SELLER_ANSWERS)) return false;
+    this.answerAt.set(s.id, now);
+    const pers = SELLER_ANSWER.byPers[s.personality];
+    const text = r.pick(pers && r.chance(0.4) ? pers : SELLER_ANSWER.any).split('{b}').join(b.name).split('{each}').join(String(each));
+    this.h.queue(s.name, text, after + r.range(TURN_DELAY[0], TURN_DELAY[1]));
+    this.said++;
+    this.sellerLines++;
     return true;
   }
 

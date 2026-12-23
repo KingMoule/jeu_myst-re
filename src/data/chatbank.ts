@@ -446,6 +446,23 @@ export const BUY_TALK: Record<BuyCause, { slots: string[]; any: string[]; byPers
   },
 };
 
+/**
+ * Chat 8: the seller of that very fill, standing near, answers a `bargain` line once. Slots {b} (the buyer) {each} (what
+ * was paid per unit, before the tax). `any` suits everyone; `byPers` adds a voice per personality.
+ */
+export const SELLER_ANSWER: { slots: string[]; any: string[]; byPers: Partial<Record<Personality, string[]>> } = {
+  slots: ['b', 'each'],
+  any: ['that was mine, {b}. enjoy it before I regret it', '{each}g each and it is off my back. fair deal, {b}', 'oh, so it was you, {b}. put it to good use', 'you are welcome, {b}. I think'],
+  byPers: {
+    grinder: ['{each}g in hand beats carrying it, {b}'],
+    gatherer: ['plenty more where that came from, {b}'],
+    crafter: ['make something good out of it, {b}'],
+    merchant: ['laugh now, {b}. I still made my {each}g each', 'sold is sold, {b}. next time I read the book first'],
+    casual: ['wait, it was worth how much, {b}??'],
+    hunter: ['{each}g each buys arrows, {b}. we both win'],
+  },
+};
+
 // ---------------------------------------------------------------- the picker with the repetition guard
 /** How many recent templates (realm-wide) are kept out of the draw. */
 export const CHAT_RECENT = 30;

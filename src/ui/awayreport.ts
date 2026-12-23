@@ -5,6 +5,7 @@ import { CONTEST_OFF } from '../data/bonds';
 import { MAT } from '../data/items';
 import { FEST_GOAL, FEST_MIN, FEST_TONICS, seasonDef } from '../game/seasons';
 import { refOf } from '../game/actor';
+import { mailboxOf } from '../game/mail';
 
 /** What was running when the player left (taken before the catch-up). */
 export interface AwayMark {
@@ -12,6 +13,8 @@ export interface AwayMark {
   rival?: string;
   /** Season index of the last festival already closed (-1: none). */
   fest: number;
+  /** Goods and gear waiting in the Trading Post mailbox. */
+  mail: number;
 }
 
 export interface AwayLine {
@@ -19,14 +22,21 @@ export interface AwayLine {
   good?: boolean;
 }
 
+/** How many goods and pieces of gear wait in the mailbox (each unit counts: more of the same is news too). */
+function mailCount(g: Game): number {
+  const box = mailboxOf(g);
+  return Object.values(box.mats).reduce((n, q) => n + q, box.items.length);
+}
+
 export function awayMark(g: Game): AwayMark {
   const c = g.s.rivalry?.cur;
   const f = g.s.season?.fest;
-  return { rival: c?.start !== undefined ? c.name : undefined, fest: f?.done ? f.idx : -1 };
+  return { rival: c?.start !== undefined ? c.name : undefined, fest: f?.done ? f.idx : -1, mail: mailCount(g) };
 }
 
 export function awayLines(g: Game, before: AwayMark): AwayLine[] {
   const out: AwayLine[] = [];
+  if (mailCount(g) > before.mail) out.push({ text: 'New items wait in your Trading Post mailbox.' });
   if (before.rival && g.s.rivalry?.cur?.start === undefined) out.push({ text: CONTEST_OFF(before.rival) });
   const f = g.s.season?.fest;
   if (f?.done && f.idx !== before.fest) {

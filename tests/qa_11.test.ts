@@ -173,7 +173,7 @@ describe('QA11: shared bounty pay', () => {
     const gA = g.p.gold;
     const u0 = unaccounted(g);
     expect(() => g.hitMonster(m, m.hp + 1e6, 'player')).not.toThrow();
-    const gold = bountyGold(BOUNTY_BANDS[0]);
+    const gold = bountyGold(BOUNTY_BANDS[0], m.elite!.mods[0]);
     expect(g.p.gold - gA).toBe(gold);
     expect(charOf(g, b).gold).toBe(gB);
     const c = ensureBounties(g.s).claims[0];

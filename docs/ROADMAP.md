@@ -888,16 +888,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] The dungeon portal ring is a smooth ellipse among pixel art; snap it to the pixel grid. — v0.207.4: the stairwell is pixel art painted into the ground art.
 - [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square). (Look 3: low value)
 - [x] Optional: `ICE.crackAmt` 0.3 -> 0.45 if ice cracks read too faint. — v0.207.4: cracks read fine in a local look, kept at 0.3
-- [ ] Dusk: soften the orange on snow (it turns salmon).
+- [x] (vNEXT) Dusk: soften the orange on snow (it turns salmon).
 - [ ] Big realm: ragged seams between land shades (straight seams between grass shades today).
 - [ ] Big realm: shore foam is missing for about 5 s after arriving (also on main before Look 3).
-- [ ] The Warden's seal is still a smooth ellipse among pixel art.
+- [x] (vNEXT) The Warden's seal is still a smooth ellipse among pixel art.
 - [ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).
 - [x] (v0.212.0) Chronicle: the headline "…; an absent wayfarer Toasted" needs a capital or a name.
 - [x] (v0.214.0) Phone, landscape: the goal card clips its last line (it scrolls); a shorter card there.
 - [ ] Phone: keep the rift and boss banners left of the goal card in landscape; 6 of 48 goals still scroll at 390x844 (trim their hints).
 - [x] (v0.212.0) Polish: the off-screen quest marker's arrow covers part of its label (QA Q11b, not from that branch).
-- [ ] Polish (3D): the Garland Crown's leaf ring is hidden behind the player's name (also on main; QA S3.5a).
+- [x] (vNEXT) Polish (3D): the Garland Crown's leaf ring is hidden behind the player's name (also on main; QA S3.5a).
 
 
 
@@ -1136,7 +1136,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.51.1 — QA on homesteaders, eaten food, starter kits, goal marker (tests/qa15.test.ts).
 - [x] v0.57.1 — Seeded item-id counter (`GameState.idSeq`, `it_<n>` ids): same-seed realms are fully identical.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
-- [ ] `migrate` repairs a damaged market or mailbox (today the readers tolerate it).
+- [x] (vNEXT) `migrate` repairs a damaged market or mailbox (today the readers tolerate it).
 - [ ] Tests: pins that hash a long session (s33-save, s33b-save, s34-save, s34b-save and the qa_* whole-save shapes) pass on GitHub today; move them to pinZone()/coarse() (tests/tzpin.ts) when one next fails there.
 - [ ] Tests: about 35 test files compare two sessions of one seed without holding g.wallClock (list: git grep -l "same seed\|determinis" -- tests, minus those with wallClock, useFakeTimers or pinZone); hold it when one is next touched.
 
@@ -1198,13 +1198,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
 - [x] (v0.212.0) The Keeping Pool, a place for the middle levels (docs/design/keeping-pool.md).
 - [ ] Leapers: every leaper slides off a player who stands still, as a place's own foe does (it may move the simhash).
-- [ ] The Keeping Pool, look: at night in 3D the water beside a lantern reads as a brown disc, not a black hole (technical-artist).
+- [x] (vNEXT) The Keeping Pool, look: at night in 3D the water beside a lantern reads as a brown disc, not a black hole (technical-artist).
 - [ ] The Keeping Pool, next: adventurers use it (moves the simhash, needs a coarse offline version); a `REALM2_PLACES` row; an Ashen Reach pool with its own bundles.
-- [ ] QA 13 follow-up: a rival who leaves the realm during a contest ends it silently (`Ties.onLeave`): give it a line. (v0.214.0: festivals and contests are in the welcome-back report.)
+- [x] (vNEXT) QA 13 follow-up: a rival who leaves the realm during a contest ends it silently (`Ties.onLeave`): give it a line. (v0.214.0: festivals and contests are in the welcome-back report.)
 - [ ] QA 13 follow-up (homestead owner): the stall's "sold while you were away" line lives in memory only; a reload before the first tick loses it (the gold is safe).
 - [ ] (critics 2026-12-20, editor) Content lane: solo middle levels (bands t2/t3) until Realm 2.0 has a playable gate; land B stays at its pair.
 - [ ] (critics 2026-12-20, arpg) Reedback Snapper: shut the shell on health lost per cycle (or blows at least 2 s apart), not every third blow; Gristlejaw gets one signature drop before R1.3 places it.
-- [ ] (critics 2026-12-20, arpg) Bounties: pay and rarity weighted by the target's affix; a t4 band for the frost zone. (editor: no more bookkeeping rules; a short tale on the card from the claimer.)
-- [ ] (critics 2026-12-20, sim) Chat 8: an online seller answers a buyer's "bargain" thanks once (own side rng, behind BUY_AGENT_GAP).
+- [x] (vNEXT) (critics 2026-12-20, arpg) Bounties: pay and rarity weighted by the target's affix; a t4 band for the frost zone. (editor: no more bookkeeping rules; a short tale on the card from the claimer.)
+- [x] (vNEXT) (critics 2026-12-20, sim) Chat 8: an online seller answers a buyer's "bargain" thanks once (own side rng, behind BUY_AGENT_GAP).
 - [x] (v0.212.0) (critics 2026-12-20, editor) The pinned skill on the health frame is saved in settings (survives a reload).
 - [x] v0.205.2 Polish (shots 2026-12-20): fit the phone quest card under the minimap and fade complete labels at the viewport edge.
+- [ ] (QA, v0.218) Cuttings chain: Undercroft tonic and stew stall after 2-3 days of catch-up, ~20 unfilled bids each; the tonic's cap (`UNDERCROFT_CAP`, 322g) is under what its rimebell makes it cost (200-230g for one worth 62). Another herb or a higher worth (game-designer; check more seeds first).
+- [ ] Notices: a few words on a bounty's card hinting that a harder affix has a better spoil (ui-ux-designer).
+- [ ] Graphics: audit the other unlit ground marks for a glow at night in 3D (reuse the pool's `night` mix).

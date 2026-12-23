@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RealmHost } from '../server/realm';
 import { openStorage } from '../server/storage';
 import { RNG } from '../src/core/rng';
-import { CONTEST_OFF, LOAN_GONE } from '../src/data/bonds';
+import { CHALLENGE_LEFT, CONTEST_LEFT, CONTEST_OFF, LOAN_GONE } from '../src/data/bonds';
 import { MAT } from '../src/data/items';
 import { FEST_SAID, SEASONS } from '../src/data/seasons';
 import { COURSE_SAID, WORK, workTotal } from '../src/data/works';
@@ -479,7 +479,7 @@ describe('QA S3.5a: three players at random against a plain model of the rules',
     /** World time of the last upkeep in the game (the due clock). */
     clock?: number;
   }
-  const TOLD = /^The hunting contest|^You won the hunting|won the hunting contest,|was called off while you were away|has left the realm; the|has written off|^You receive a|while you were away: the town kept/;
+  const TOLD = /^The hunting contest|^You won the hunting|won the hunting contest,|was called off while you were away|has left the realm; the|has left the realm: your hunting|has written off|^You receive a|while you were away: the town kept/;
 
   for (const seed of [1, 2, 3])
     it(`4,000 steps (seed ${seed}): stone, festivals, contests, loans, rivals leaving the realm, doors and restarts: every purse, count, keepsake, tonic and line is the model's; coin follows the ledger`, () => {
@@ -689,7 +689,8 @@ describe('QA S3.5a: three players at random against a plain model of the rules',
           // here: the contest is off without a word, the debt forgotten with one; away: at the join, at the first upkeep
           for (const q of ps) {
             if (!q.a) continue;
-            if (q.contest?.from === w.id) q.contest = undefined;
+            // (told since the QA of v0.217: a contest under way, or a challenge not answered yet)
+            if (q.contest?.from === w.id) say(q, (q.contest.until !== undefined ? CONTEST_LEFT : CHALLENGE_LEFT)(w.name)), (q.contest = undefined);
             if (q.loan?.from === w.id) q.loan.left !== undefined && say(q, LOAN_GONE(q.loan.name, q.loan.gold)), (q.loan = undefined);
           }
           gone(g, w);

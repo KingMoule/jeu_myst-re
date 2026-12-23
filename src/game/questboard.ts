@@ -14,6 +14,7 @@ import { dist } from '../core/util';
 import { ELITE_MOD, eliteFirstName, type EliteModId } from '../data/elites';
 import { MONSTER, ZONES, monsterStats } from '../data/monsters';
 import {
+  BOUNTY_AFFIX,
   BOUNTY_BANDS,
   BOUNTY_BAND,
   BOUNTY_CLAIM_LINES,
@@ -31,6 +32,7 @@ import {
   BOUNTY_SHARE_LINES,
   BOUNTY_SHARER_CUT,
   BOUNTY_SLOT,
+  BOUNTY_TALES,
   type BountyBand,
 } from '../data/questboard';
 import { isMe, isPlayerRef, refOf } from './actor';
@@ -94,7 +96,10 @@ export const BOUNTY_REF = 'bounty';
 const slotRng = (seed: number, slot: number, band: number) => new RNG((seed ^ Math.imul(slot + 7, 0x2c1b3c6d) ^ Math.imul(band + 1, 0x297a2d39)) >>> 0);
 
 export const bandTop = (b: BountyBand) => ZONES[b.zone].maxLevel;
-export const bountyGold = (b: BountyBand) => BOUNTY_GOLD_PER_LEVEL * bandTop(b);
+/** What a band's notice pays: its base, or with `mod` the gold on the notice of a target with that affix. */
+export const bountyGold = (b: BountyBand, mod?: EliteModId) => Math.round(BOUNTY_GOLD_PER_LEVEL * bandTop(b) * (mod ? BOUNTY_AFFIX[mod].gold : 1));
+/** The claimer's line about a kill: one of the common ones or of the affix's own (one draw of `r`). */
+const claimLine = (r: RNG, mod: EliteModId) => r.pick([...BOUNTY_CLAIM_LINES, ...BOUNTY_TALES[mod]]);
 
 /** The bounty a band posts for a slot (pure). */
 export function bountyFor(seed: number, slot: number, bandIdx: number): Bounty {
@@ -104,7 +109,7 @@ export function bountyFor(seed: number, slot: number, bandIdx: number): Bounty {
   const mod = r.pick(BOUNTY_MODS);
   const name = `${eliteFirstName((a) => r.pick(a))} the ${r.pick(ELITE_MOD[mod].epithets)}`;
   const level = bandTop(b);
-  return { band: b.id, slot, kind, mod, name, level, gold: bountyGold(b), startsAt: slot * BOUNTY_SLOT, endsAt: (slot + 1) * BOUNTY_SLOT };
+  return { band: b.id, slot, kind, mod, name, level, gold: bountyGold(b, mod), startsAt: slot * BOUNTY_SLOT, endsAt: (slot + 1) * BOUNTY_SLOT };
 }
 
 export const bountySlot = (t: number) => Math.floor(Math.max(0, t) / BOUNTY_SLOT);
@@ -338,12 +343,12 @@ function logClaim(g: Game, c: BountyClaim) {
   if (s.claims.length > BOUNTY_LOG) s.claims.length = BOUNTY_LOG;
 }
 
-/** Pay the player their part: gold, a rare-floor roll, and a second roll for a kill without dying. */
-function payPlayer(g: Game, m: Monster, gold: number, second: boolean): number {
+/** Pay the player their part: gold, a rare-floor roll (`loot`: its rarity bonus, by the target's affix), and a second roll for a kill without dying. */
+function payPlayer(g: Game, m: Monster, gold: number, loot: number, second: boolean): number {
   g.credit(refOf(g), gold, 'bounty');
   g.ledger('in', 'bounty', gold);
   for (let n = second ? 2 : 1; n > 0; n--) {
-    let it = randomDrop(g.r, m.level + 1, g.stats.magicFind, 1);
+    let it = randomDrop(g.r, m.level + 1, g.stats.magicFind, loot);
     if (it.rarity < 2) it = makeItem(g.r, it.base, it.tier, it.ilvl, 2);
     g.dropLoot(m.x + g.r.range(-0.6, 0.6), m.y + g.r.range(-0.6, 0.6), { kind: 'item', item: it }, 0);
   }
@@ -364,7 +369,9 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
   if (!band || claimOf(g.s, mark.band, mark.slot)) return;
   const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : isPlayerRef(id) ? nameOfActor(g, id) : g.sim.byId(id)?.name ?? '');
   const zone = ZONES[band.zone].name;
-  const gold = bountyGold(band);
+  // the pay and the spoil of the notice as posted (what its card shows)
+  const { mod, gold } = bountyFor(g.s.seed, mark.slot, BOUNTY_BANDS.indexOf(band));
+  const loot = BOUNTY_AFFIX[mod].loot;
   const sharers = [...mark.hits.entries()].filter(([id, t]) => id !== killer && g.now - t <= BOUNTY_SHARE).map(([id]) => id);
   let paid = 0;
   const tell = (v: number, own: boolean) => {
@@ -377,14 +384,14 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
     for (const { a } of pay)
       g.withActor(a, () => {
         const own = a.ref === killer;
-        const v = payPlayer(g, m, own ? gold : Math.round(gold * BOUNTY_SHARER_CUT), false);
+        const v = payPlayer(g, m, own ? gold : Math.round(gold * BOUNTY_SHARER_CUT), loot, false);
         if (own || !paid) paid = v;
         tell(v, own);
       });
   } else {
     const second = g.p.stats.deaths === mark.deaths;
-    if (isMe(g, killer)) paid = payPlayer(g, m, gold, second);
-    else if (sharers.includes(refOf(g))) paid = payPlayer(g, m, Math.round(gold * BOUNTY_SHARER_CUT), false);
+    if (isMe(g, killer)) paid = payPlayer(g, m, gold, loot, second);
+    else if (sharers.includes(refOf(g))) paid = payPlayer(g, m, Math.round(gold * BOUNTY_SHARER_CUT), loot, false);
     if (paid) tell(paid, isMe(g, killer));
   }
   const agentPay = (a: AgentState, share: number) => {
@@ -403,7 +410,7 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
   }
   const by = nameOf(killer);
   if (!by) return;
-  const line = claimer ? fill(g.sim.r.pick(BOUNTY_CLAIM_LINES), { mob: m.name, kind: m.def.name.toLowerCase(), zone }) : undefined;
+  const line = claimer ? fill(claimLine(g.sim.r, mod), { mob: m.name, kind: m.def.name.toLowerCase(), zone }) : undefined;
   logClaim(g, { band: mark.band, slot: mark.slot, by, at: Math.round(g.now), shared: sharers.map(nameOf).filter((x) => x), ...(line ? { line } : {}), ...(paid ? { paid } : {}) });
   // (S3.6b: the player who claimed it reads "You", every other player their name)
   const told = (who: string, own: boolean) => g.say('', fill(BOUNTY_EVENT, { who, mob: m.name, zone }), 'event', BOUNTY_COLOR, own);
@@ -498,6 +505,6 @@ function coarseHunt(g: Game, bt: Bounty, i: number) {
   });
   const claimer = hunters[0].a;
   sim.recordDeed(claimer, `Claimed the bounty on ${bt.name}.`);
-  const line = fill(r.pick(BOUNTY_CLAIM_LINES), { mob: bt.name, kind: def.name.toLowerCase(), zone });
+  const line = fill(claimLine(r, bt.mod), { mob: bt.name, kind: def.name.toLowerCase(), zone });
   logClaim(g, { band: bt.band, slot: bt.slot, by: claimer.name, at: Math.round(Math.min(g.now, bt.endsAt)), shared: hunters.slice(1).map((h) => h.a.name), line, offline: true });
 }

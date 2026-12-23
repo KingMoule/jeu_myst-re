@@ -280,7 +280,6 @@ async function boot() {
     const goldBefore = g.p.gold;
     const pricesBefore = Object.fromEntries(MATERIALS.map((m) => [m.id, avgPrice(g.s.market, m.id, g.now, 3600)]));
     const agentsBefore = new Set(g.s.agents.map((a) => a.id));
-    const mailBefore = g.s.market.mailbox.items.length + Object.keys(g.s.market.mailbox.mats).length;
     const ordersBefore = g.s.market.orders.filter((o) => o.owner === 'player').reduce((s, o) => s + o.qty, 0);
     const listingsBefore = g.s.market.listings.filter((l) => l.seller === 'player').length;
     const mark = awayMark(g);
@@ -295,7 +294,6 @@ async function boot() {
     const ordersAfter = g.s.market.orders.filter((o) => o.owner === 'player').reduce((s, o) => s + o.qty, 0);
     const listingsAfter = g.s.market.listings.filter((l) => l.seller === 'player').length;
     const gained = g.p.gold - goldBefore;
-    const mailAfter = g.s.market.mailbox.items.length + Object.keys(g.s.market.mailbox.mats).length;
     report = `<h1 class="title">Welcome back, ${escapeHtml(g.p.name)}</h1>
       <p style="text-align:center" class="dim">You were away for ${fmtDuration(away)}. The realm did not wait.</p>
       <ul>
@@ -304,7 +302,6 @@ async function boot() {
         ${ordersBefore > ordersAfter ? `<li class="good">Your market orders moved: ${ordersBefore - ordersAfter} units traded.</li>` : ''}
         ${listingsBefore > listingsAfter ? `<li class="good">${listingsBefore - listingsAfter} of your listed items sold.</li>` : ''}
         ${gained > 0 ? `<li class="gold">You earned ${fmtGold(Math.round(gained))} from trading.</li>` : ''}
-        ${mailAfter > mailBefore ? `<li>New items wait in your Trading Post mailbox.</li>` : ''}
         ${awayLines(g, mark).map((l) => `<li${l.good ? ' class="good"' : ''}>${escapeHtml(l.text)}</li>`).join('')}
       </ul>
       <div class="title sect" style="margin-top:var(--sp-4)">Market movers</div>

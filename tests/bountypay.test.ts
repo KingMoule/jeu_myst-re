@@ -93,7 +93,7 @@ describe('S3 follow-up: a shared bounty pays every paid player', () => {
     // Bryn deals a good third of its health (the second player grows the elite), Wick lands the killing blow
     while ((m.contrib.get('p:Bryn') ?? 0) < m.maxHp * 0.35) g.hitMonster(m, m.maxHp * 0.1, 'p:Bryn');
     g.hitMonster(m, m.hp + 1e6, 'player');
-    const gold = bountyGold(BOUNTY_BANDS[0]);
+    const gold = bountyGold(BOUNTY_BANDS[0], m.elite!.mods[0]);
     expect(charOf(g, solo).gold - gA).toBe(gold);
     expect(charOf(g, b).gold - gB).toBe(Math.round(gold * BOUNTY_SHARER_CUT));
     const c = ensureBounties(g.s).claims[0];
@@ -108,7 +108,7 @@ describe('S3 follow-up: a shared bounty pays every paid player', () => {
     while ((m.contrib.get('p:Bryn') ?? 0) < m.maxHp * 0.4) g.hitMonster(m, m.maxHp * 0.1, 'p:Bryn');
     const a = g.sim.agents.find((x) => x.online) ?? g.sim.agents[0];
     g.hitMonster(m, m.hp + 1e6, a.id);
-    const gold = bountyGold(BOUNTY_BANDS[0]);
+    const gold = bountyGold(BOUNTY_BANDS[0], m.elite!.mods[0]);
     expect(charOf(g, b).gold - gB).toBe(Math.round(gold * BOUNTY_SHARER_CUT));
     const c = ensureBounties(g.s).claims[0];
     expect(c).toMatchObject({ band: 't1', by: a.name });

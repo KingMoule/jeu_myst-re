@@ -72,6 +72,25 @@ export function daylight(phase: number): Daylight {
   };
 }
 
+/** The low sun over snow: a pale gold, its shade a soft lilac (the plain dusk turned the white ground salmon). */
+const SNOW_LOW = { sunColor: '#ffcba4', sky: '#cbb4c4', fog: '#c4aeb4' };
+
+/** How warm a low sun is, 0 (day, night) .. 1 (sunset), read from its colour. */
+function lowSun(sunColor: string): number {
+  const c = parseInt(sunColor.slice(1), 16);
+  return Math.min(1, Math.max(0, ((c >> 16) - (c & 255) - 60) / 100));
+}
+
+/** Softens the orange of dawn and dusk where the view is snow (`k` 0..1, its share of the ground), in place. */
+export function overSnow(d: Daylight, k: number): Daylight {
+  const w = k > 0.01 ? Math.min(1, k) * lowSun(d.sunColor) : 0;
+  if (w <= 0.01) return d;
+  d.sunColor = lerpHex(d.sunColor, SNOW_LOW.sunColor, w);
+  d.sky = lerpHex(d.sky, SNOW_LOW.sky, w);
+  d.fog = lerpHex(d.fog, SNOW_LOW.fog, w);
+  return d;
+}
+
 /**
  * How brightly house windows glow for a `night` amount: dark by day, a first warm hint at dusk, full after dark.
  * Smoothstep-eased so it follows the cycle without a pop.

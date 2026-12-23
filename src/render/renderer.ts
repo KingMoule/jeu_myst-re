@@ -45,7 +45,7 @@ import { VS } from './three/consts';
 import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
-import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
+import { dayPhase, daylight, lerpHex, overSnow, windowGlow, type Daylight } from './daylight';
 import { townGround } from './townground';
 import { paintTownGround } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
@@ -1995,6 +1995,7 @@ export class Renderer implements Host3D {
     const s = this.scale;
     const three = this.three;
     const day = g.delve ? null : daylight(this.dayOverride ?? dayPhase(g.wallClock()));
+    if (three && day) overSnow(day, this.snowShare(dt));
     this.night = day?.night ?? 0;
     this.fullMoon = !g.delve && (this.moonOverride ?? isFullMoon(g.wallClock()));
     this.residents.update(g, this.t);
@@ -2473,6 +2474,23 @@ export class Renderer implements Host3D {
       ctx.fillStyle = lg;
       ctx.fillRect(0, 0, cw, ch);
     }
+  }
+
+  /** The share of snow and ice on the ground in view, eased (a few seconds) as the view moves; -1 until first looked at. */
+  private snowK = -1;
+  private snowShare(dt: number): number {
+    let n = 0;
+    const w = this.g.world;
+    const x0 = Math.floor(this.camX);
+    const y0 = Math.floor(this.camY);
+    for (let y = -6; y <= 6; y += 3)
+      for (let x = -10; x <= 10; x += 5) {
+        const t = w.tile(x0 + x, y0 + y);
+        if (t === T.SNOW || t === T.ICE) n++;
+      }
+    const k = Math.min(1, n / 18); // (a wood or a pond on the snow does not bring the orange back)
+    this.snowK = this.snowK < 0 ? k : this.snowK + (k - this.snowK) * Math.min(1, dt * 1.2);
+    return this.snowK;
   }
 
   /** Classic 2D has no lights: dusk and night tint the world instead (warm, then moonlit blue). */
@@ -3306,7 +3324,7 @@ export class Renderer implements Host3D {
   private poolGround(ctx: CanvasRenderingContext2D, s: number, p: PlaceSite) {
     const [x, y] = [p.x + 0.5, p.y + 0.75];
     const [sx, sy] = this.worldToScreen(x, y);
-    drawPoolGround(ctx, sx, sy, s * 0.95, this.decalMode ? this.groundRy(x, y, sy, 0.75) : s * 0.44, poolRope(this.g, p.id), this.t);
+    drawPoolGround(ctx, sx, sy, s * 0.95, this.decalMode ? this.groundRy(x, y, sy, 0.75) : s * 0.44, poolRope(this.g, p.id), this.t, this.three ? this.night : 0);
   }
 
   /** The Stilt Lantern once lit: a small green-gold light at its crook (a real light in 3D), stronger at night. */
@@ -4278,7 +4296,7 @@ export class Renderer implements Host3D {
     const fl = wornFlourish(mine(g));
     if (fl) {
       const [fx, fy] = this.worldToScreen(p.x, p.y + 0.05 - bob);
-      drawFlourish(this.ctx, fl.id, fx, fy, this.scale, this.t, g.moving);
+      drawFlourish(this.ctx, fl.id, fx, fy, this.scale, this.t, g.moving, !!this.three);
     }
     const ppc = g.sim.parties.colorOf('player');
     if (ppc) this.partyRing(p.x, p.y, ppc);
