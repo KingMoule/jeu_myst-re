@@ -548,18 +548,20 @@ describe('the card, the HUD line and the marker', () => {
     expect(questHud(g)).toMatchObject({ questLine: 'Quest: Smoke First: claim your reward', marker: 'none' });
     expect(where(g)).toBeNull();
   });
-  it('The Half-Cut Notch: the marker shows its land only, and the card counts down to Dawn', () => {
+  it('The Half-Cut Notch: the marker shows its land only; the card counts down to Dawn once a hint has named it', () => {
     const g = take(Q2, 24);
     pinQuest(g, Q2);
     expect(markerSpec(g)!.spec).toEqual({ zone: [2] });
+    // (a riddle keeps its answer: no countdown tells its hour before a hint shown has)
+    expect(questView(g, Q2)!.nudges).toEqual([]);
+    expect(questView(g, Q2)!.waitPart).toBeUndefined();
+    run(g, Q2).p = 1e6;
     const v = questView(g, Q2)!;
+    expect(v.nudges).toHaveLength(2);
     expect(v.waitPart).toBe('Dawn');
     expect(v.waitMs).toBeGreaterThan(0);
-    expect(v.nudges).toEqual([]);
     setPart(g, 'Dawn');
     expect(questView(g, Q2)!.waitMs).toBe(0);
-    run(g, Q2).p = 1e6;
-    expect(questView(g, Q2)!.nudges).toHaveLength(2);
   });
 });
 
