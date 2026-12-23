@@ -65,7 +65,7 @@ import { playerFill } from './needs';
 import { isNotice } from './notices';
 import { playerRepairAll, playerRepairCost, playerRepairables, repairEverything } from './repair';
 import { playerOffer, wearFlourish, weaveFlourish } from './seasons';
-import { deliverBlocks } from './works';
+import { deliverBlocks, deliverFittings } from './works';
 import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, listGear, marketBuy, marketSell, sellCommonGear, sortBags } from './playerops';
 import { BOONS } from '../data/items';
 import { MARK_IDS, MARKS, PERSON, POT_BOON, type MarkId, type PersonId } from '../data/townsfolk';
@@ -282,6 +282,7 @@ export const OPS = {
   playerRepairAll: { args: [], run: (g: Game) => playerRepairAll(g), at: VENDOR, sent: 0 },
   sellToCollector: { args: ['id', 'all'], run: (g: Game, id: string, n: number) => sellToCollector(g, id, n), at: VENDOR, ok: truthy, sent: 0 },
   deliverBlocks: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => deliverBlocks(g, id, n), ok: truthy, sent: 0 },
+  deliverFittings: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => deliverFittings(g, id, n), ok: truthy, sent: 0 },
   pickAttunement: { args: ['enum:sword|bow|staff', 'id'], run: (g: Game, f: WeaponFamily, id: string) => pickAttunement(g, f, id), ok: okWord, sent: 'ok' },
   resetAttunements: { args: ['enum:sword|bow|staff'], run: (g: Game, f: WeaponFamily) => resetAttunements(g, f), ok: (r: boolean) => (r ? null : 'gold'), sent: true },
   pickGatherAttunement: { args: ['enum:hew|wild', 'id'], run: (g: Game, k: GatherGroup, id: string) => pickGatherAttunement(g, k, id), ok: okWord, sent: 'ok' },

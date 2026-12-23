@@ -2,18 +2,24 @@
 // heard, withKeeper) and tests/s34-kit.ts (purse, leave, rejoin, drift, inRealm): blocks laid at the Yard, an adventurer who
 // likes or loathes given players, the clock of a festival. No assertions here.
 import { MAT } from '../src/data/items';
-import { WORK } from '../src/data/works';
+import { WORK, WORKS, workTotal } from '../src/data/works';
 import { charOf, type Actor } from '../src/game/actor';
 import { adjustBond, affinity } from '../src/game/bonds';
 import type { Game } from '../src/game/game';
 import { addMat } from '../src/game/inventory';
 import { FEST_LEN, SEASON_LEN, ensureSeason, festivalCoarse, festivalGoods, offerValue, playerOffer, seasonCoarse, seasonDef, seasonIndex, seasonTick } from '../src/game/seasons';
 import type { AgentState } from '../src/game/state';
-import { deliverBlocks } from '../src/game/works';
+import { deliverBlocks, ensureWorks } from '../src/game/works';
 import { TOWN_X, TOWN_Y } from '../src/game/world';
 import { inRealm } from './s34-kit';
 
 export const WAY = 'wk_brindle_way';
+
+/** ML4: every other work that takes the Way's stone has all its blocks, so an adventurer's fieldstone goes to the Way. */
+export function onlyTheWay(g: Game): Game {
+  for (const w of WORKS) if (w.id !== WAY && w.block === WORK[WAY].block) ensureWorks(g.s).laid[w.id] = workTotal(w);
+  return g;
+}
 
 /** Player `a` carries `n` of a work's blocks to the Yard and lays them. The number laid. */
 export function lays(g: Game, a: Actor, n: number, id = WAY): number {

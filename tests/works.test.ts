@@ -43,8 +43,8 @@ describe("Mason's Yard", () => {
 });
 
 describe('Stonewright works', () => {
-  it('the launch works: two, tiers 1 and 2, three courses each', () => {
-    expect(WORKS.map((w) => w.id)).toEqual(['wk_brindle_way', 'wk_fen_footing']);
+  it('the launch works: tiers 1 and 2, three courses each (ML4 added two working works after them)', () => {
+    expect(WORKS.map((w) => w.id)).toEqual(['wk_brindle_way', 'wk_fen_footing', 'wk_greenwood_millrace', 'wk_mire_fence']);
     expect(WORK.wk_brindle_way.courses).toEqual([40, 80, 140]);
     expect(WORK.wk_fen_footing.courses).toEqual([32, 64, 112]);
   });
@@ -131,6 +131,8 @@ describe('Stonewright works', () => {
 
   it('adventurers lay blocks, the plaque ranks them (the player merged in), stable after a save round-trip', () => {
     const g = game('Plaque');
+    // the mill-race takes fieldstone too: stand it full of blocks so this plaque test sees the waystone alone
+    g.s.works = { laid: { wk_greenwood_millrace: workTotal(WORK.wk_greenwood_millrace) }, marks: {}, mine: {} };
     const [a, b] = g.s.agents;
     a.bag.blk_field = 20;
     b.bag.blk_field = 20;

@@ -1,6 +1,7 @@
 // TODO(R1.3): work sites read solo World lists (stations, decor, nodes); the big world has them per chunk
 import type { GameWorld } from '../game/worldlike';
 import { T } from '../game/world';
+import { worksIn } from '../game/works';
 
 /**
  * Stonewright works in the world (docs/design/stonewright.md ticket 5): each work's site rises course by course. The stage
@@ -63,6 +64,34 @@ const FOOTING: string[][] = [
   ['..SS..............SS..', '.SSsd............SSsd.', '.Ssdd............Ssdd.', 'SSSSSSSSSSSSSSSSSSSSSs', 'dddddddddddddddddddddd', ...FEN_WALL, ...FEN_FOOT],
 ];
 
+/* ---- Warren Fence (fenslate and iron, ML4): a low slate sill, posts set in it, iron wire strung from post to post. */
+const FENCE_SILL = ['SSSSSSSSSSSSSSSSSSSSSs', 'ddmmddddddddddddmddmmd'];
+const FENCE_POSTS = 'ww........ww........ww';
+const FENCE_WIRE = 'wwggggggggwwggggggggww';
+
+const FENCE: string[][] = [
+  // 0: two stakes and the first slabs of the sill
+  ['W....................W', 'w....................w', 'wSSSs...SSSs....SSSs.w', 'ddmddddddddddddddmdddd'],
+  // 1: the sill laid, the posts' stumps in it
+  ['WW........WW........WW', FENCE_POSTS, FENCE_POSTS, ...FENCE_SILL],
+  // 2: the posts at height, one wire strung
+  ['WW........WW........WW', FENCE_POSTS, FENCE_POSTS, FENCE_POSTS, FENCE_POSTS, FENCE_WIRE, FENCE_POSTS, FENCE_POSTS, ...FENCE_SILL],
+  // 3: the crown: three wires, barbs between them, the posts capped
+  [
+    'WW........WW........WW',
+    'WW........WW........WW',
+    FENCE_WIRE,
+    'ww..g..g..ww..g..g..ww',
+    FENCE_POSTS,
+    FENCE_WIRE,
+    'ww..g..g..ww..g..g..ww',
+    FENCE_POSTS,
+    FENCE_WIRE,
+    FENCE_POSTS,
+    ...FENCE_SILL,
+  ],
+];
+
 export interface WorkLook {
   /** Matrices per stage (0-3). */
   stages: string[][];
@@ -82,6 +111,17 @@ export const WORK_LOOKS: Record<string, WorkLook> = {
     stages: FOOTING,
     pal: { s: '#6a7676', S: '#8a9898', d: '#4a5454', k: '#535e5e', m: '#4f6a3a', w: '#5a4028', W: '#a8835a', g: '#c9923a' },
     half: 6,
+  },
+  // ML4: the working works wear the same course-by-course stages in their own stone and timber
+  wk_greenwood_millrace: {
+    stages: FOOTING,
+    pal: { s: '#a8a08c', S: '#c8c0aa', d: '#7c7460', k: '#857c68', m: '#4a7a8a', w: '#7a5634', W: '#c9a070', g: '#c9923a' },
+    half: 5,
+  },
+  wk_mire_fence: {
+    stages: FENCE,
+    pal: { s: '#5e6a6a', S: '#7e8c8c', d: '#424c4c', k: '#4b5656', m: '#4f6a3a', w: '#6a4a30', W: '#a8835a', g: '#b4b8c4' },
+    half: 1,
   },
 };
 
@@ -146,6 +186,12 @@ export function workSites(w: GameWorld): WorkSite[] {
   if (yard) place('wk_brindle_way', yard.x, yard.y + 1, 0, true);
   const o = w.outpost;
   if (o) place('wk_fen_footing', o.gx + 4, o.gy + 2, 1, false);
+  // ML4: a work with a zone stands by the first thing it works on there (any region): a node of its kind, or a warren
+  for (const def of worksIn(w)) {
+    if (def.zone === undefined || !WORK_LOOKS[def.id]) continue;
+    const at = def.kind === 'regrow' ? w.nodes.find((n) => n.def.skill === def.of && w.zoneAt(n.x, n.y) === def.zone) : w.warrens.find((r) => w.zoneAt(r.x, r.y) === def.zone);
+    if (at) place(def.id, Math.floor(at.x), Math.floor(at.y), 1, false);
+  }
   SITES.set(w, out);
   return out;
 }

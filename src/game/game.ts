@@ -24,7 +24,7 @@ import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
 import { markExplored } from './realm/explored';
 import { arrivalSpot } from './realm/arrival';
 import { Sim } from './sim';
-import { roadMul } from './works';
+import { regrowMul, roadMul } from './works';
 import { History } from './history';
 import { GOALS, goalOpen } from './goals';
 import { onAct, tickQuests } from './quests';
@@ -2505,7 +2505,7 @@ export class Game {
           this.addFx('chip', n.x + 0.5, n.y + 0.9, n.def.id);
           const spare = lt.spare ? 1 - (1 - gt.spare) * (1 - lt.spare) : gt.spare;
           if (!(spare && this.r.chance(spare))) n.charges--;
-          if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3) * lt.respawnMul;
+          if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3) * lt.respawnMul * regrowMul(this, n.def.skill, n.x, n.y);
           playerHarvest(this, n);
           this.act('gather', n.def.yields, dbl);
           this.emit('inv');
