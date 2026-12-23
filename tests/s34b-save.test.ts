@@ -7,7 +7,6 @@
 // LIVE (S34B_LIVE=1 only: any later ticket that touches the sim moves it) is the whole save, every line and the ledger after two
 // hours away and three live minutes by the board. A failure on this branch means solo changed: never re-pin to pass.
 import './before-ml3'; // the pins are older than ML3 slice 2
-import './before-t4'; // and older than Bounties 4 and Chat 8
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
