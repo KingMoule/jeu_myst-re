@@ -299,7 +299,7 @@ describe('Where to find it', () => {
     let asked = '';
     for (const d of QUESTS) {
       for (let s = 0; s < d.steps.length && !asked; s++) {
-        k.g.p.quests = { ...newQuestSave(), a: { [d.id]: { s, c: 0, t: k.g.now } as QuestRun } };
+        k.g.p.quests = { ...newQuestSave(), a: { [d.id]: { s, c: 0, t: k.g.now, p: 1e9 } as QuestRun } }; // (p: a riddle names its goods once its hints are out)
         asked = wantsOf(k.g, k.g.now).find((x) => gathered.has(x.mat) && x.mat !== 'log_pine' && x.mat !== 'ore_iron')?.mat ?? '';
       }
       if (asked) break;

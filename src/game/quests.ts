@@ -1079,7 +1079,7 @@ export function claim(g: Game, id: string): boolean {
     r.title ? `the title ${r.title}` : '',
   ].filter(Boolean);
   g.system(`Quest reward: ${def.title}${bits.length ? ` (${bits.join(', ')})` : ''}.`, QUEST_COLOR);
-  if (ks) g.system(`${/^(The|An?|\w+'s) /.test(ks.name) ? '' : 'The '}${ks.name} is yours: hang it on the trophy wall at your croft, where it counts like a trophy.`, QUEST_COLOR);
+  if (ks) g.system(`${/^(The|An?|Tib's) /.test(ks.name) ? '' : 'The '}${ks.name} is yours: hang it on the trophy wall at your croft, where it counts like a trophy.`, QUEST_COLOR);
   g.toast(`Quest complete: ${def.title}`, QUEST_COLOR);
   // (with the reward paid: a notice claimed late is another week's by now, and so is its def)
   g.emit('quest', 'claim', id, r);
