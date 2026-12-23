@@ -198,3 +198,11 @@ const WELL_PAL = { S: '#7d7468', s: '#6a6258', j: '#48423b', ...WELL_HOLE };
 const WELL_PAL_DEEP = { S: '#554e46', s: '#474139', j: '#2e2a25', ...WELL_HOLE };
 
 export const stairwellSprite = (deep: boolean) => fromMatrix(deep ? 'delve:well:deep' : 'delve:well', STAIRWELL, deep ? WELL_PAL_DEEP : WELL_PAL);
+
+/** The warden's seal over a shut way down: a ring and two bars locked by a bright boss (a quarter; mirrored both ways). */
+const SEAL_QUARTER = ['.....vvVVVV', '..vvVV.....', '.vVV.v.....', 'vV....vv...', 'VV......vV.', 'Vp.......Vp'];
+export function sealRows(): string[] {
+  const top = SEAL_QUARTER.map((r) => r + [...r].reverse().join(''));
+  return [...top, ...top.slice().reverse()];
+}
+export const sealSprite = () => fromMatrix('delve:seal', sealRows, { v: '#8a5ccc', V: '#c88cff', p: '#f2deff' }, 'rgba(30,12,48,0.85)');

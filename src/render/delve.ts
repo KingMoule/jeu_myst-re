@@ -7,7 +7,7 @@
 import type { Game } from '../game/game';
 import { DELVE_NAME, DT_FLOOR, DT_ROCK, DT_WALL, biomeLabel, delveEntrance } from '../game/dungeon';
 import type { VoxelOpts } from './three/voxel';
-import { ARCH_H, CHEST_HALF, CHEST_LID_BACK, STEPS, STEP_HALF, archSprite, chestBoxSprite, chestLidSprite, chestSprite, menhirSprite, stairwellSprite, stepSprite, stepY } from './delveprops';
+import { ARCH_H, CHEST_HALF, CHEST_LID_BACK, STEPS, STEP_HALF, archSprite, chestBoxSprite, chestLidSprite, chestSprite, menhirSprite, sealSprite, stairwellSprite, stepSprite, stepY } from './delveprops';
 
 export { DT_FLOOR, DT_WALL };
 export const DELVE_TILE_COLORS: Record<number, string> = {
@@ -113,16 +113,15 @@ export function delveGround(g: Game, ctx: CanvasRenderingContext2D, w2s: W2S, s:
     const [sx, sy] = w2s(dx + 0.5, dy + 0.5);
     if (run.stairsOpen) pitGlow(ctx, sx, sy, s, t);
     else {
-      // a warden's seal
-      ctx.strokeStyle = `rgba(200,140,255,${(0.55 + Math.sin(t * 4) * 0.2).toFixed(3)})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + s * 0.05, s * 0.6, s * 0.34, 0, 0, Math.PI * 2);
-      ctx.moveTo(sx - s * 0.42, sy - s * 0.18);
-      ctx.lineTo(sx + s * 0.42, sy + s * 0.28);
-      ctx.moveTo(sx + s * 0.42, sy - s * 0.18);
-      ctx.lineTo(sx - s * 0.42, sy + s * 0.28);
-      ctx.stroke();
+      // a warden's seal, on the pixel grid of the stairwell under it
+      const spr = sealSprite();
+      const [ax, ay] = w2s(dx + 0.5 - spr.width / 32, dy + 0.5 - spr.height / 32);
+      const [bx, by] = w2s(dx + 0.5 + spr.width / 32, dy + 0.5 + spr.height / 32);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.75 + Math.sin(t * 4) * 0.2;
+      ctx.drawImage(spr, ax, ay, bx - ax, by - ay);
+      ctx.restore();
     }
   }
   const [cx, cy] = f.chest;
