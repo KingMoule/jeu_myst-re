@@ -117,6 +117,17 @@ A named beast: xp and gold by the same rule with 1 for the weight (alone on it: 
 
 (This table was by hand, with the flat weight and beasts without end; the gate below replaced it.) So **"one each" carries the pay**: two at level 10 must split at least a third of the time to reach 1.0. Respawns (20 to 45 s) pull down, food saved pulls up: only a run can tell.
 **The gate** (ticket B4.1; the switch stays off until it passes): 30-minute runs at levels 10, 20, 40, with one and two mates, 5 seeds, against a lone player on the same ground **with food and potions**, the **forming time included** (from the press to the first blow). Counted per hour for the player: xp, gold, **pieces of gear, specials**. Every mean between **1.0** and **1.35**; the floor is judged at level 10 for two first. Only the weights move, 0.05 at a time.
+**What it said** (2026-12-23, `scripts/bandgate.ts`, 160 adventurers). The flat weights failed on seeds 611-614: at level 10 0.67-0.75 of a lone player's xp for two, 0.49-0.54 for three. The rule above was made on those seeds and judged on fresh ones, 621-625 (mean of the five, their spread in brackets):
+| Level | Mates | xp | gold | gear |
+|---|---|---|---|---|
+| 10 | 1 | 1.02 (0.99-1.07) | 1.00 (0.98-1.03) | 1.03 (0.69-1.61) |
+| 10 | 2 | 1.06 (0.99-1.11) | 1.03 (0.99-1.09) | 1.15 (0.81-1.80) |
+| 20 | 1 | 1.18 (0.79-1.60) | 1.21 (0.79-1.70) | **0.89** (0.66-1.48) |
+| 20 | 2 | 1.08 (0.50-1.65) | 1.12 (0.55-1.67) | **0.87** (0.46-1.39) |
+| 40 | 1 | 1.15 (0.82-1.59) | 1.14 (0.88-1.45) | 1.18 (0.81-1.61) |
+| 40 | 2 | 1.01 (0.75-1.58) | 1.02 (0.91-1.28) | 1.17 (0.60-1.62) |
+
+Gear at level 20 misses the floor. A run finds about 40 pieces, so a mean of five is good to 0.15, and gear goes by the same weight as the gold beside it: read as chance, not proven. Specials (0 to 3 a run) are too few to judge. **At level 40 every mate fell** (15 of 15; the six that were timed after 4 to 6 minutes): they come with ten meals, eat them in two minutes in a raiders' camp and fight on without (`band.ts` `hurt`).
 **The realm**: 12 places (§2.7), taken all day at 1.35, give 12 x 0.35 x 2,200 = 9,300 g/h, **+3.2%** of the 288,000 that come in: the worst case. No new source: `monster gold`.
 
 ### 2.6 A named beast, and what is remembered
