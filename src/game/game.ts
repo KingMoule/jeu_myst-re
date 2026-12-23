@@ -960,8 +960,9 @@ export class Game {
     const L = dir === 'in' ? this.s.ledger.goldIn : this.s.ledger.goldOut;
     L[reason] = (L[reason] ?? 0) + g;
   }
-  /** Goods made (`matIn`) or used up (`matOut`) for `reason`, at base value. */
+  /** Goods made (`matIn`) or used up (`matOut`) for `reason`, at base value: a shared realm's bookkeeping (a solo save keeps the lines it always had). */
   ledgerGoods(dir: 'in' | 'out', reason: string, mat: string, qty: number) {
+    if (!this.chunked) return;
     const L = dir === 'in' ? (this.s.ledger.matIn ??= {}) : (this.s.ledger.matOut ??= {});
     L[reason] = (L[reason] ?? 0) + MAT[mat].baseValue * qty;
   }

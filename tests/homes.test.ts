@@ -45,9 +45,10 @@ describe('homes', () => {
     const a = someone(g, 10000);
     a.bag.log_pine = 7;
     homeVisit(g, a, PINE, CELLAR);
+    // (a little over what it goes for; the book's prices go by 0.1)
     const [bid, more] = ordersBy(g.s.market, a.id);
     expect(more).toBeUndefined();
-    expect(bid).toMatchObject({ mat: 'log_pine', side: 'buy', price: expect.closeTo(MAT.log_pine.baseValue * 0.35 * R().over, 6) });
+    expect(bid).toMatchObject({ mat: 'log_pine', side: 'buy', price: Math.floor(MAT.log_pine.baseValue * 0.35 * R().over * 10) / 10 });
     expect(bid.qty).toBe(a.home!.want!.log_pine);
     expect(bid.qty * bid.price).toBeLessThanOrEqual(10000 * R().share);
     const sunk = g.s.ledger.matOut?.homes ?? 0;
@@ -152,13 +153,18 @@ describe('homes', () => {
 });
 
 describe('the ledger', () => {
-  it('has a line for goods a player buys at the counter', () => {
-    const g = new Game(newGame('Buyer'), 3);
-    g.p.gold = 1000;
-    const st = g.vendorStock()[0];
-    g.buyFromVendor(st.id, 2);
-    expect(g.s.ledger.matIn).toEqual({ vendor: 2 * MAT[st.id].baseValue });
-    g.giveFound('places', 'log_pine', 3);
-    expect(g.s.ledger.matIn!.places).toBe(3 * MAT.log_pine.baseValue);
+  it('has a line on a shared realm for goods a player buys at the counter or takes from a place; a solo save has none', () => {
+    const act = (g: Game) => {
+      g.p.gold = 1000;
+      const st = g.vendorStock()[0];
+      g.buyFromVendor(st.id, 2);
+      g.giveFound('places', 'log_pine', 3);
+      return { vendor: 2 * MAT[st.id].baseValue, places: 3 * MAT.log_pine.baseValue };
+    };
+    const g = realm();
+    expect(g.withActor(g.actor, () => act(g))).toEqual(g.s.ledger.matIn);
+    const solo = new Game(newGame('Buyer'), 3);
+    act(solo);
+    expect(solo.s.ledger.matIn).toBeUndefined();
   });
 });

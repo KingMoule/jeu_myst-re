@@ -1,4 +1,5 @@
 // What the first lands' handlers share. A handler never touches another place's fields.
+import { MAT } from '../../data/items';
 import { qtyName } from '../contracts';
 import { countMat, removeMat } from '../inventory';
 import { refOf } from '../actor';
@@ -31,7 +32,8 @@ export const carried = (g: Game, id: string): number => countMat(g.p.inv, id);
 /** Takes goods the row's `why` has already looked for; told in the ledger as `matOut.firstlands`, at base value. */
 export function take(g: Game, id: string, qty: number): void {
   removeMat(g.p.inv, id, qty);
-  g.ledgerGoods('out', 'firstlands', id, qty);
+  const L = (g.s.ledger.matOut ??= {});
+  L.firstlands = (L.firstlands ?? 0) + MAT[id].baseValue * qty;
   g.emit('inv');
 }
 /** Gives goods (ledger `matIn.firstlands`): what does not fit waits in the Trading Post's mailbox, so nothing is ever lost. */
