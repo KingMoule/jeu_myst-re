@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COOP_COST, HIVE_COST, STALL_REACH_REALM, STRUCT } from '../src/data/homestead';
 import { QUEST, REALM_QUEST } from '../src/data/quests';
+import { WEB_QUESTS } from '../src/data/questweb';
 import { REALM_OPEN } from '../src/data/realmclosed';
 import { RECIPES } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
@@ -167,11 +168,11 @@ describe('A Table Laid for Strangers on a host', () => {
     expect(rest).toEqual(rest0);
     expect(steps.map((s) => ({ ...s, text: '' }))).toEqual(s0.map((s) => ({ ...s, text: '' })));
     expect([gloss!.length, nudges!.length]).toEqual([g0!.length - 1, n0!.length]);
-    // (two more only tell where this world has its blue clay: questweb.test.ts)
-    const CLAY = ['q_not_even_the_smell', 'q_held_to_straw'];
+    // (those of questweb.ts only tell where this world has a thing: questweb.test.ts)
+    const WEB = WEB_QUESTS.map((q) => q.id);
     const bare = ({ nudges: _n, steps: st, ...q }: (typeof QUEST)[string]) => ({ ...q, steps: st.map((x) => ({ ...x, text: '' })) });
-    for (const id of CLAY) expect(bare(REALM_QUEST[id]), id).toEqual(bare(QUEST[id]));
-    for (const id in QUEST) if (id !== TABLE && !CLAY.includes(id)) expect(REALM_QUEST[id], id).toBe(QUEST[id]);
+    for (const id of WEB) expect(bare(REALM_QUEST[id]), id).toEqual(bare(QUEST[id]));
+    for (const id in QUEST) if (id !== TABLE && !WEB.includes(id)) expect(REALM_QUEST[id], id).toBe(QUEST[id]);
     const o = await host();
     expect(defOf(o.host.game, TABLE)).toBe(REALM_QUEST[TABLE]);
     await o.close();
