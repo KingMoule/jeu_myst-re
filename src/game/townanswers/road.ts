@@ -17,8 +17,10 @@ import type { Game } from '../game';
 import { countMat } from '../inventory';
 import { realmDay, untilNextDay } from '../ruins';
 import { BOWL, POT_FULL, ROWS_MAX, bowlsIn, compass, farWord, townWire, type BeastState, type CardRow, type HauntRow, type SeatAnswer } from '../townkit';
+import { atGoal, beginner } from './common';
 import type { Camp } from '../world';
 import { TOO_STRONG, goalGoods, goalNeed, hourFacts, keptBack, levelText, markFacts, markRow, newsOf, roadTo, tooStrong, wantedOf, wantsOf, wayText } from './common';
+import { parcelFacts, parcelRow, tallyFacts, tallyRow } from './tasks';
 
 /** A row of the wardens' slate: a chip with a word goes beside it. */
 export interface BeastRowModel extends CardRow {
@@ -58,18 +60,25 @@ function sighted(g: Game): { id: string; state: BeastState; title: string; haunt
 }
 
 /**
- * The wardens. Rows: `beastRows` without the fallen, three at most (the chip's word is the card's to add, from `state`).
+ * The wardens. Rows: `tallyRow`, then `beastRows` without the fallen, three in all (the chip's word is the card's to add,
+ * from `state`).
  * Facts (`FactsOf<'gate_wardens'>`): `danger` { beast } when the first row (up or due back) is marked too strong; else `up`
  * { beast, dir: compass(...) from the player, far: farWord(roadTo) } when the first row is up; `due` { beast } for the first one due back; `clear` {} when the wire names beasts and none is up or due back;
  * `mine` { beast } when the newest `beast` news row (`newsOf`) has the player's name in `who`; `camp` { camp: campKind(c).name }
  * for the camp of `g.world.awakeCamps?.()` nearest to the player, 120 tiles away at most, with `campBackAt(g.s, c.i) <= now`.
+ * A beginner: no row, `danger` or `due` of a beast too strong, no `camp`; `fair` {} when no row is left.
  * Then `markFacts` of the gate (`gateBroken`, `gateWorn`, `gateMending`, `gateWhole`, mine: `mendMine`) and of the lamps
- * (`lampsWorn`, `lampsMending`, `lampsWhole`, mine: `mendMine`), and `hourFacts`. `mark`: `markRow(g, 'lamps')`.
+ * (`lampsWorn`, `lampsMending`, `lampsWhole`, mine: `mendMine`), `tallyFacts` and `hourFacts`. `mark`: `markRow(g, 'lamps')`.
  */
 export function wardens(g: Game, now: number): SeatAnswer {
-  const rows = beastRows(g).filter((r) => r.state !== 0).slice(0, ROWS_MAX);
+  const tally = tallyRow(g, now);
+  const rows: CardRow[] = [...(tally ? [tally] : []), ...beastRows(g).filter((r) => r.state !== 0)].slice(0, ROWS_MAX);
   const facts: FactsOf<'gate_wardens'> = {};
-  const all = sighted(g);
+  // a beginner hears of what they can fight, and of nothing else: no beast too strong, no warning
+  const starting = beginner(g);
+  if (starting) rows.splice(0, rows.length, ...rows.filter((r) => !r.danger));
+  if (starting && !rows.some((r) => r !== tally)) facts.fair = {};
+  const all = sighted(g).filter((b) => !starting || !tooStrong(g, b.haunt[2]));
   // (the slate's first row and the first of these are the same: the fallen come last)
   const first = all[0];
   if (first?.state) {
@@ -92,10 +101,10 @@ export function wardens(g: Game, now: number): SeatAnswer {
     held = c;
     near = d;
   }
-  if (held) facts.camp = { camp: campKind(held).name };
+  if (held && !starting) facts.camp = { camp: campKind(held).name };
   const gate = markFacts(g, 'gate', now, { broken: 'gateBroken', worn: 'gateWorn', mending: 'gateMending', sound: 'gateWhole', mine: 'mendMine' });
   const lamps = markFacts(g, 'lamps', now, { worn: 'lampsWorn', mending: 'lampsMending', sound: 'lampsWhole', mine: 'mendMine' });
-  return { rows, mark: markRow(g, 'lamps'), facts: { ...facts, ...gate, ...lamps, ...hourFacts(g, now) } };
+  return { rows, mark: markRow(g, 'lamps'), facts: { ...facts, ...gate, ...lamps, ...tallyFacts(g, now), ...hourFacts(g, now) } };
 }
 
 /**
@@ -151,16 +160,17 @@ export function groundRows(g: Game, mat: string): CardRow[] {
 }
 
 /**
- * Kit. Rows: for each of `lacksOf`'s goods that has a ground, its nearest ground not marked too strong (else its nearest),
- * the text `<material name> · <district>`; the marked ones after all the others, three at most.
+ * Kit. Rows: `parcelRow`; then for each of `lacksOf`'s goods that has a ground, its nearest ground not marked too strong
+ * (else its nearest), the text `<material name> · <district>`; the marked ones after all the others, three rows in all.
  * Facts (`FactsOf<'courier'>`): `nothing` {} when nothing is lacking; `nowhere` { mat } when the first good lacking has no
  * ground; else, of the first row: `hard` { mat, dir } when it is marked; `goal` { mat, dir, far } when its good is the
  * current goal's and its ground starts at level 1; else `found` { mat, dir, far }. Before the snapshot told the grounds
- * (`grounds` absent): no row, only the hour. Then `hourFacts`. No `mark`. (`have`, `lastPin`, `slate` are the card's to
+ * (`grounds` absent): no ground row. Then `parcelFacts` and `hourFacts`. No `mark`. (`have`, `lastPin`, `slate` are the card's to
  * add: townvoice.ts `Memory`.)
  */
 export function kit(g: Game, now: number): SeatAnswer {
-  const rows: CardRow[] = [];
+  const parcel = parcelRow(g, now);
+  const rows: CardRow[] = parcel ? [parcel] : [];
   const facts: FactsOf<'courier'> = {};
   const { grounds } = townWire(g);
   if (grounds) {
@@ -172,7 +182,7 @@ export function kit(g: Game, now: number): SeatAnswer {
     });
     // (a stable sort: on each side of it the goods keep their order)
     found.sort((a, b) => Number(!!a.row.danger) - Number(!!b.row.danger));
-    for (const { mat, row } of found.slice(0, ROWS_MAX)) rows.push({ ...row, text: `${MAT[mat].name} · ${row.text}` });
+    for (const { mat, row } of found.slice(0, ROWS_MAX - rows.length)) rows.push({ ...row, text: `${MAT[mat].name} · ${row.text}` });
     const first = found[0];
     if (!mats.length) facts.nothing = {};
     else if (!grounds[mats[0]]?.length) facts.nowhere = { mat: mats[0] };
@@ -184,7 +194,7 @@ export function kit(g: Game, now: number): SeatAnswer {
       else facts.found = told;
     }
   }
-  return { rows, facts: { ...facts, ...hourFacts(g, now) } };
+  return { rows, facts: { ...facts, ...parcelFacts(g, now, parcel), ...hourFacts(g, now) } };
 }
 
 /**
@@ -212,11 +222,14 @@ export function pinAct(g: Game, x: number, y: number, name: string, lo: number, 
  *    The pot full, whatever is carried: icon '🐟', text `The pot is full. Not one fish more.`, no act.
  * 3. id `pot:by`, when `by` has names: icon '📜', text `On the slate: Bram, Ash, Maelis_77` (all five), no act.
  * Facts (`FactsOf<'innkeeper'>`): `had` {} (today's bowl eaten); `empty` {} at no bowl; `low` {} under five; else `bowls` { n }.
- * `hurt` {} when `g.p.hp < g.stats.maxHp / 2`. Then `hourFacts`. No `mark`.
+ * `hurt` {} when `g.p.hp < g.stats.maxHp / 2`. `catch` {} at the goal `cook`, with fish for it. Then `hourFacts`. No `mark`.
+ * A beginner: no button that cannot be pressed for want of goods (an empty pot is said without one, `pot:give` is left out,
+ * and then `emptyNew` for `empty`).
  */
 export function ressa(g: Game, now: number): SeatAnswer {
   const [pts, by] = townWire(g).pot;
   const bowls = bowlsIn(pts);
+  const starting = beginner(g);
   const had = g.p.town?.bowl === realmDay(now);
   const { value, dur } = BOONS[POT_BOON].buff;
   const eat: CardRow = {
@@ -224,14 +237,24 @@ export function ressa(g: Game, now: number): SeatAnswer {
     sub: `+${value} health a second for ${dur / 60} minutes`, act: { label: 'Eat a bowl', op: 'potEat', args: [] },
   };
   if (had) eat.why = `You have had yours today. The next in ${fmtDuration(untilNextDay(now))}.`;
-  else if (!bowls) eat.why = 'Nothing in it yet.';
-  const rows: CardRow[] = [eat, giveRow(g, now, pts)];
+  else if (!bowls) {
+    eat.why = 'Nothing in it yet.';
+    if (starting) {
+      delete eat.act;
+      delete eat.why;
+      eat.sub = `A bowl gives ${eat.sub}`;
+    }
+  }
+  const give = giveRow(g, now, pts);
+  const idle = starting && !!give.why;
+  const rows: CardRow[] = idle ? [eat] : [eat, give];
   if (by.length) rows.push({ id: 'pot:by', icon: '📜', text: `On the slate: ${by.join(', ')}` });
   const facts: FactsOf<'innkeeper'> = {};
   if (had) facts.had = {};
-  else if (!bowls) facts.empty = {};
+  else if (!bowls) facts[idle ? 'emptyNew' : 'empty'] = {};
   else if (bowls < 5) facts.low = {};
   else facts.bowls = { n: bowls };
+  if (atGoal(g, 'cook') && countMat(g.p.inv, 'fish_minnow')) facts.catch = {};
   if (g.p.hp < g.stats.maxHp / 2) facts.hurt = {};
   return { rows, facts: { ...facts, ...hourFacts(g, now) } };
 }

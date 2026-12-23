@@ -96,3 +96,14 @@ Five roofs nearly vanish at night: the light and the outline must name the town 
 ## Rulings on quests2.md (lead, 2026-12-22)
 All eight quests are accepted; built after B2's runner (`talk`, `haul`, seats) with the three clarifications of its §6. T1 (the town's reading cards and the
 public names page) is accepted. The Undercroft and guild deeds stay out. A critic reads the riddles before they are built.
+
+## Rulings on B2 (lead, 2026-12-22)
+- The tally ships first and alone (B2-1, 3, 8, 10, 9). The four rulings of people.md §10 stand.
+- Pell is the eighth seat: the plan's author gives Pell a place; no plot id, door or road changes.
+- A critic reads the texts and riddles of B2-7 before B2-14.
+- B2 lives on feat/town-b2 and is not merged into feat/town-people before B1 is released.
+- Pell's lists (B2-6, B2-16) always hold the places a riddle can name that are no hub: `Old-realm ruins` and `Hollow Stair`.
+- A saved tally with a damaged day comes back with none waiting, as its comment in save.ts says (B2-3 corrects the code).
+- `q_light_kept` as written in B2-7 stands: four facts at most a riddle, so no hour for Dorcas; it also asks for the goal `lantern`. B2-14 adds the
+  keepsakes `ks_green_glass` "Green Glass" and `ks_old_hinge` "Old Hinge".
+- Kit's counter for senders (B2-12): the board, and any counter within 8 tiles of Kit while Kit is out: the board alone has a visitor every two hours.

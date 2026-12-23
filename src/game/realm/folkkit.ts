@@ -3,6 +3,7 @@
 // strikes and gathers; the wire (folkwire.ts) tells each page who stands about them, and who is in the realm.
 // Types and constants only: the solo bundle carries no code of it. DOM-free.
 import type { AgentState } from '../state';
+import type { SupperFolk } from '../supper';
 import type { NewsKind, NewsRow, Owed, OwedKind } from '../townkit';
 import type { Station } from '../world';
 
@@ -38,7 +39,7 @@ export interface Body {
   yields: string;
   /** Their deaths when the errand began: one more, and it is over (they woke at home). */
   deaths: number;
-  /** They found no place at the counter: at work they stand at a meeting spot, tools away. */
+  /** They found no place at the counter: at work they stand at a meeting spot, tools away. (So does a guest at the supper.) */
   apart?: boolean;
   /** Town (docs/design/town/people.md §3): the counter work they still owe, in steps (the next errand takes it over). */
   owed?: Owed;
@@ -48,8 +49,8 @@ export interface Body {
   at?: Station['id'];
 }
 
-/** What the Sim asks of the bodies (`Sim.folk`; null: no adventurers here, or the solo game). */
-export interface FolkLink {
+/** What the Sim asks of the bodies (`Sim.folk`; null: no adventurers here, or the solo game); `sup`: the town's supper does. */
+export interface FolkLink extends SupperFolk {
   /** Once a tick, after the Sim's own update. */
   tick(dt: number): void;
   /** A walkable spot in a hub's yard: where they log in, wake after a death and arrive. */

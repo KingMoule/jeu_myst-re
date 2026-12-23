@@ -12,8 +12,11 @@ import type { Game } from '../game/game';
 import { townOf } from '../game/realm/town';
 import { whereIs, type Whereabouts } from '../game/realm/townsfolk';
 import { seasonAt } from '../game/seasons';
+import { scrollsOf } from '../game/townanswers/quests';
 import { residentsTown, townWire, type TownWire } from '../game/townkit';
 import { fromMatrix, type Palette } from './sprites';
+import { Supper } from './supper';
+import type { HeldKind } from './weapons';
 import { NO_MARKS, type TownMarks } from './townmarks';
 
 interface Look {
@@ -22,6 +25,8 @@ interface Look {
   stand: string[];
   step: string[];
   pal: Palette;
+  /** What is drawn in the hand when it is not the body's `tool` as it stands. */
+  holds?: HeldKind;
   /** The hand that holds the tool: tiles ahead of the middle, tiles up (as on screen), tiles in front. */
   hand: [ahead: number, up: number, front: number];
   /** The way they look while they stand. */
@@ -197,6 +202,30 @@ const LOOKS: Record<string, Look> = {
     pal: { h: '#3a2418', s: '#b87a50', e: EYE, r: '#ec2f2a', R: '#b01c1e', t: '#e6d8b8', T: '#6a4a30', p: '#6a7a52', y: '#e0b04a', B: '#4a2c1a' },
     hand: [0.36, 0.7, 0.2], side: 1, beat: 3,
   },
+  // stooped, bald but for two tufts, an ink-violet gown to the ground, a long straw-yellow scarf, his book hugged tight
+  registrar: {
+    rows: [
+      '.......ssss...',
+      '......ssSSss..',
+      '......sSSsss..',
+      '.....wssssssw.',
+      '.....wseYseYw.',
+      '......ssssss..',
+      '...vyyyyyyyy..',
+      '..vyyYyyyyyv..',
+      '.vvyyvvvvvvvv.',
+      '.vdyyvvvvvvvv.',
+      '.vdyyvvvvvvsv.',
+      '.vdyyvvvvvvss.',
+      '.vdyYvvvvvvv..',
+      '..vyyvdvvvvv..',
+      '..vyyvdvvvvv..',
+    ],
+    stand: ['..vrrvdvvdvv..', '..vvvvdvvdvvv.', '.vvvvvdvvdvvv.', '.VVVVVVVVVVVV.'],
+    step: ['..vrrvdvvdvv..', '.vvvvvdvvdvv..', '.vvvvdvvvvdvv.', 'VVVVVVVVVVVV..'],
+    pal: { s: '#eec6a0', S: '#fbe3c8', w: '#e4e2dc', e: EYE, Y: '#cfe0ea', v: '#4a3f9a', V: '#7c70c8', d: '#332a70', y: '#ecc85a', r: '#b8862e' },
+    holds: 'tome', hand: [0.34, 0.4, 0.3], side: 1, beat: 0.7,
+  },
   // round, a cream cap, a big orange apron
   innkeeper: {
     rows: [
@@ -240,6 +269,8 @@ export const scrollSprite = (): HTMLCanvasElement =>
 export interface Resident {
   readonly seat: SeatId;
   readonly body: TownBody;
+  /** What is drawn in their hand. */
+  readonly tool: HeldKind;
   /** Drawn: not indoors, and the residents are shown at all. */
   out: boolean;
   /** Where their feet are, in world tiles. */
@@ -262,27 +293,45 @@ export class Residents {
   clock: number | null = null;
   /** Testing: the marks' stages set by hand; null: as the wire tells them. */
   stages: TownMarks | null = null;
+  /** The evening in the Hearth's yard (supper.ts); its `look` by hand for tests. */
+  readonly supper = new Supper();
   /** The marks' stages of this frame. */
   marks: TownMarks = NO_MARKS;
-  /** The seats with a quest to give this player, or a step to take from them: a scroll over their head (slice B2 fills it). */
+  /** The seats with a quest to give this player, or a step to take from them: a scroll over their head (`scrollsOf`). */
   scrolls: ReadonlySet<SeatId> = new Set();
+  /** The game whose 'quests' is heard, and the picture's second the scrolls were last asked at. */
+  private listening: Game | null = null;
+  private asked = -Infinity;
   private told: TownWire | null = null;
   private heard: TownMarks = NO_MARKS;
   readonly list: readonly Resident[] = TOWN_BODIES.map(({ seat, body }) => {
     const l = LOOKS[body.key];
-    return { seat, body, out: false, x: 0, y: 0, moving: false, face: l?.side ?? 1, spr: null, hand: l?.hand ?? [0.3, 0.3, 0.12], swing: 0, top: l ? (l.rows.length + l.stand.length) / 16 : 1 };
+    return { seat, body, tool: l?.holds ?? body.tool, out: false, x: 0, y: 0, moving: false, face: l?.side ?? 1, spr: null, hand: l?.hand ?? [0.3, 0.3, 0.12], swing: 0, top: l ? (l.rows.length + l.stand.length) / 16 : 1 };
   });
   private readonly at: Whereabouts = { x: 0, y: 0, moving: false, fx: 0, fy: 1, home: true };
 
   /** Places everybody for a frame; `t`: the picture's own seconds. Nothing is made here: it runs every frame. */
   update(g: Game, t: number) {
     const town = this.on && !g.delve ? residentsTown(g) : null, drawn = town && townOf(TOWNSFOLK_HUB);
+    this.supper.update(town, town ? townWire(g).supper : undefined, g.now, t);
     if (!town || !drawn) {
       this.marks = NO_MARKS;
       for (const r of this.list) r.out = false;
       return;
     }
     const wire = townWire(g), wall = this.clock ?? g.wallClock(), season = seasonAt(g.now).def.id, gather = wire.gather;
+    // (once a second, and at once when a quest moves; no player, no quests)
+    if (g.p) {
+      if (g !== this.listening) {
+        this.listening = g;
+        this.asked = -Infinity;
+        g.on('quests', () => (this.asked = -Infinity));
+      }
+      if (Math.abs(t - this.asked) >= 1) {
+        this.asked = t;
+        this.scrolls = scrollsOf(g) as ReadonlySet<SeatId>;
+      }
+    }
     if (wire !== this.told) (this.told = wire), (this.heard = Object.fromEntries(wire.marks.map(([id, , stage]) => [id, stage])));
     this.marks = this.stages ?? this.heard;
     for (let i = 0; i < this.list.length; i++) {

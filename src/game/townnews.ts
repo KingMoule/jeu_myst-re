@@ -3,8 +3,9 @@
 // the bodies' (`FolkLink.tell`: a realm without adventurers has none). DOM-free, part of the solo bundle, where nothing calls it.
 import { MARK_LINES } from '../data/townlines';
 import { MARKS, type MarkId } from '../data/townsfolk';
-import type { Game } from './game';
+import type { Game, Ref } from './game';
 import { realmDay } from './ruins';
+import { noteGiver } from './supper';
 import { folkPot, markGive, newTown, potGive, stageOf } from './townwork';
 
 const MARK_COLOR = '#e8d8a8';
@@ -26,13 +27,17 @@ export function markTurned(g: Game, id: MarkId, to: 'whole' | 'worn', who: reado
  * Up to `n` goods for the pot or a mark (which takes only its own): how many it took, for the caller to take from the bags
  * and count in the ledger. Told (the caps are `tell`'s); a mark that turns is told too, whoever gave last. It turns when it
  * is whole for the first time; later, when it goes from worn to sound, and then only this giver is named (the names kept are
- * the first mending's). `folk`: an adventurer (what they may give, and their bowl: townwork.ts).
+ * the first mending's). `folk`: an adventurer (what they may give, and their bowl: townwork.ts). `ref`: who gives (a player's
+ * `refOf(g)`, an adventurer's id), noted for the supper when the pot takes something; none: not noted.
  */
-export function giveToTown(g: Game, to: MarkId | 'pot', mat: string, n: number, name: string, folk = false): number {
+export function giveToTown(g: Game, to: MarkId | 'pot', mat: string, n: number, name: string, folk = false, ref?: Ref): number {
   const town = (g.s.town ??= newTown());
   if (to === 'pot') {
-    const took = folk ? folkPot(town, mat, n, name).took : potGive(town, mat, n, name);
-    if (took) g.sim.folk?.tell('gave', to, mat, [name], took);
+    const took = folk ? folkPot(town, mat, n, name).took : potGive(town, mat, n, name, realmDay(g.now));
+    if (took) {
+      if (ref) noteGiver(town, ref, name);
+      g.sim.folk?.tell('gave', to, mat, [name], took);
+    }
     return took;
   }
   const was = town.marks?.[to];

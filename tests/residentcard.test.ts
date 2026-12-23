@@ -1,7 +1,9 @@
 // A resident's card (docs/design/town/ui.md §4, ticket U4, first half): its html, the buttons behind it (`Desk`), and
 // the card itself on a stand-in element (there is no DOM in the tests).
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAT } from '../src/data/items';
+import { QUEST, QUESTS, REALM_QUEST, type QuestDef } from '../src/data/quests';
 import { RECIPES } from '../src/data/recipes';
 import { SEATS, TOWNSFOLK, type SeatId } from '../src/data/townsfolk';
 import { escapeHtml } from '../src/core/util';
@@ -9,13 +11,18 @@ import { DAY_CYCLE_MS, dayPhase } from '../src/render/daylight';
 import type { Game } from '../src/game/game';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { ensureNeeds } from '../src/game/needs';
+import { newQuestSave } from '../src/game/quests';
 import { REFUSAL } from '../src/game/ops';
 import { DAWN_AT, NIGHT_AT, whereIs } from '../src/game/realm/townsfolk';
 import { townOf } from '../src/game/realm/town';
 import { seasonAt } from '../src/game/seasons';
 import { townAnswer } from '../src/game/townanswers';
-import { BOWL, setTownWire, type CardModel, type TownWire } from '../src/game/townkit';
-import { ASK_MS, DONE_MS, DOUBLE_MS, ResidentCard, SHOW_MS, WAIT_MS, answerHtml, cardHtml, deskOf, lineHtml } from '../src/ui/townsfolk';
+import { BOWL, PARCEL_LIFE, WEIGH_COST, WEIGH_MAT, setTownWire, type CardModel, type CardQuest, type CardRow, type TownWire } from '../src/game/townkit';
+import { weigh, weighLists } from '../src/game/weigh';
+import { realmDay } from '../src/game/ruins';
+import { Renderer } from '../src/render/renderer';
+import { Residents } from '../src/render/townsfolk';
+import { ASK_MS, DONE_MS, DOUBLE_MS, ResidentCard, SHOW_MS, WAIT_MS, answerHtml, bindAnswer, cardHtml, deskOf, lineHtml } from '../src/ui/townsfolk';
 import { madeOf, noteCraft, noteStore, takeStored } from '../src/ui/deeds';
 import { echoAnswers } from '../src/net/opecho';
 import type { UI } from '../src/ui/ui';
@@ -99,6 +106,7 @@ describe('the card: its html', () => {
 
   it('three rows at most, then the thin one; a button that cannot be pressed says why', () => {
     const { g } = town();
+    g.p.goalsDone = ['gear']; // (past the beginning: tests/townbeginner.test.ts)
     wire(g, { pot: [0, ['Bram']], marks: [['gate', 0, 0, []], ['lamps', 3, 0, []], ['awnings', 3, 0, []]] });
     let disabled = 0;
     for (const seat of SEATS) {
@@ -433,6 +441,7 @@ class Fake {
   tabIndex = 0;
   focused = 0;
   onclick: ((e: unknown) => void) | null = null;
+  onchange: ((e: unknown) => void) | null = null;
   onkeydown: ((e: unknown) => void) | null = null;
   handlers: Record<string, (e?: unknown) => void> = {};
   readonly kids = new Map<string, Fake>();
@@ -636,6 +645,9 @@ describe('the card', () => {
     expect(pins).toEqual([{ x: ground.x + 40, y: ground.y, name: 'The Cut', band: [1, 5] }]);
     expect(k.sent).toEqual([]);
     expect(deskOf(k.g, 'courier').acts.pin).toMatchObject({ mat: 'ore_copper', name: 'The Cut' });
+    // a parcel's pin takes its place on the ground: nobody asks after the copper any more
+    deskOf(k.g, 'courier').press({ id: 'parcel', icon: '', text: '', act: { label: 'Pin the way', op: 'pin', args: [1, 2, 'Sallowmere', 1, 5] } }, 0, 'go', 0);
+    expect(deskOf(k.g, 'courier').acts.pin).toBeUndefined();
     k.foot('data-foot');
     expect([k.card.isOpen, k.went]).toEqual([false, [ground]]);
   });
@@ -725,5 +737,468 @@ describe('what the page remembers of your own acts', () => {
     g.on('op', (...a: unknown[]) => heard.push(a));
     view.onOpAnswer!('townSell', false, 'first');
     expect(heard).toEqual(['townSell', ['townSell', false, 'first', undefined, 1]]);
+  });
+});
+
+describe('slice B2 on the card (ticket B2-10)', () => {
+  /** Two quests of the wardens': one to take on and answer, one whose answer is a riddle's (whom to ask). */
+  const CARD: QuestDef = {
+    id: 'q_test_card', kind: 'chain', title: '<b>Toll</b>', giver: { person: 'gate_wardens' }, band: [1, 9], clue: 'Who <b>takes</b> the toll?',
+    steps: [{ text: 'Tell the wardens who.', sys: 'adventurers', goal: { act: 'talk', id: 'gate_wardens', n: 1, extra: 'wat' }, choices: [{ id: 'jaw', label: 'Gristlejaw' }, { id: 'wat', label: 'Wat' }, { id: 'no', label: 'Nobody <b>' }], mark: 'none' }],
+    reward: { gold: 10 }, journal: 'Done.',
+  };
+  const GUESS: QuestDef = {
+    id: 'q_test_guess', kind: 'riddle', title: 'Whom', giver: { person: 'courier' }, band: [1, 9],
+    steps: [{ text: 'Ask the one.', sys: 'adventurers', goal: { act: 'talk', id: 'vault_clerk', n: 1 }, guess: true, mark: 'none' }],
+    reward: { gold: 10 }, journal: 'Done.',
+  };
+  beforeAll(() => {
+    for (const d of [CARD, GUESS]) (QUESTS.push(d), (QUEST[d.id] = REALM_QUEST[d.id] = d));
+  });
+  afterAll(() => {
+    for (const d of [CARD, GUESS]) (QUESTS.splice(QUESTS.indexOf(d), 1), delete QUEST[d.id], delete REALM_QUEST[d.id]);
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  /** `town()` with the Questbook open. */
+  const booked = () => {
+    const k = town();
+    k.g.p.goalsDone = ['gear'];
+    return k;
+  };
+  const model = (g: Game, seat: SeatId, rows: CardRow[] = [], quest?: CardQuest): CardModel => ({ ...townAnswer(g, seat, g.now), rows, quest });
+  /** Presses a button of `answerHtml`'s box, as the browser would. */
+  const box = (m: CardModel, g: Game) => {
+    const el = {} as HTMLElement;
+    bindAnswer(el, m, deskOf(g, m.seat), () => {}, () => {}, () => 0);
+    return (dataset: Record<string, string>, row: string, detail = 1) => el.onclick!({ target: { closest: () => ({ dataset, disabled: false, closest: () => ({ dataset: { row } }) }) }, detail } as unknown as PointerEvent);
+  };
+
+  it('a row with `bar` [7, 12] draws role="progressbar" aria-valuenow="7" aria-valuemax="12"; one without draws none', () => {
+    const { g } = town();
+    const row: CardRow = { id: 'tally', icon: '⚔', text: 'Hedge <Bandits>: 7 of 12', bar: [7, 12] };
+    const html = answerHtml(model(g, 'gate_wardens', [row]));
+    for (const part of ['role="progressbar"', 'aria-valuenow="7"', 'aria-valuemax="12"', 'aria-label="Hedge &lt;Bandits&gt;: 7 of 12"', 'width:58%']) expect(html).toContain(part);
+    expect(answerHtml(model(g, 'gate_wardens', [{ ...row, bar: undefined }]))).not.toContain('progressbar');
+  });
+
+  it('the quest row stands between the greeting and the answer: scroll, title, text, a button an answer; three answers wrap at 390 px and each is 44 px high; a name with <b> comes out escaped', () => {
+    const k = booked();
+    expect(townAnswer(k.g, 'gate_wardens', k.g.now).quest).toMatchObject({ id: 'q_test_card', title: '<b>Toll</b>' });
+    expect(townAnswer(k.g, 'trader', k.g.now).quest).toBeUndefined();
+    const quest: CardQuest = { id: 'q', title: '<b>Toll</b>', text: 'Who <b>?', acts: ['Gristlejaw', 'Wat', '<b>'].map((label) => ({ label, op: 'townTalk' as const, args: ['gate_wardens', 'q', label], ...(label === 'Wat' && { why: 'Not <yet>.' }) })) };
+    const m = model(k.g, 'gate_wardens', [{ id: 'beast:x', icon: '💀', text: 'Somebody' }], quest);
+    const html = answerHtml(m);
+    expect(ids(html)).toEqual(['quest:q', 'beast:x']);
+    const frame = cardHtml(m);
+    expect(frame.indexOf('tf-line')).toBeLessThan(frame.indexOf('tf-answer'));
+    expect(html).toContain('<span class="ic">📜</span>');
+    expect([...html.matchAll(/class="primary" data-do="quest" data-act="(\d)"/g)].map((x) => x[1])).toEqual(['0', '1', '2']);
+    expect(html).not.toContain('<b>');
+    expect(html).toContain('&lt;b&gt;Toll&lt;/b&gt;');
+    expect(reasons(html)).toEqual(['Not &lt;yet&gt;.']);
+    const css = readFileSync(new URL('../src/ui/townsfolk.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.tf-acts \{[^}]*flex-wrap: wrap/);
+    expect(css).toMatch(/pointer: coarse\) \{\s*\.tf-answer button[^}]*min-height: 44px/);
+    // no quest, no row
+    expect(answerHtml(model(k.g, 'gate_wardens'))).toBe('');
+  });
+
+  it("the quest row's buttons go through the desk: sent once, waiting, a refusal in the realm's words; a double click keeps no choice", () => {
+    const k = booked();
+    k.page();
+    k.atStation('gate_wardens');
+    const offered = townAnswer(k.g, 'gate_wardens', k.g.now);
+    const press = box(offered, k.g);
+    press({ do: 'quest', act: '0' }, 'quest:q_test_card');
+    press({ do: 'quest', act: '0' }, 'quest:q_test_card');
+    expect(k.sent).toEqual([['questAccept', ['q_test_card']]]);
+    const desk = deskOf(k.g, 'gate_wardens');
+    expect(answerHtml(offered, desk)).toMatch(/data-do="quest"[^>]* disabled/);
+    k.g.emit('op', 'questAccept', false, 'refused', 'Set one aside first.', 0);
+    expect(answerHtml(offered, desk)).toContain('Set one aside first.');
+    expect(answerHtml(offered, desk)).not.toContain('disabled');
+    // (the quest row gone, the words stay)
+    expect(answerHtml(model(k.g, 'gate_wardens'), desk)).toContain('Set one aside first.');
+    press({ do: 'quest', act: '0' }, 'quest:q_test_card', 2);
+    expect(k.sent).toHaveLength(1);
+  });
+
+  it('with no server the runner answers at once: taken on, then the choices; greeted again, no other word is added', () => {
+    const k = booked();
+    const at = k.g.residentAt(TOWNSFOLK.gate_wardens.bodies[0].key)!;
+    k.stand(at.x, at.y);
+    const desk = deskOf(k.g, 'gate_wardens');
+    desk.ask(townAnswer(k.g, 'gate_wardens', k.g.now).quest!, 0, 0);
+    let m = townAnswer(k.g, 'gate_wardens', k.g.now);
+    expect([m.quest!.acts.map((a) => a.op), desk.sent, desk.done, desk.reply]).toEqual([['townTalk', 'townTalk', 'townTalk'], undefined, undefined, 'fresh']);
+    // a finger's double tap falls on the choices the first one brought: it is no choice
+    desk.ask(m.quest!, 1, DOUBLE_MS - 1);
+    expect(townAnswer(k.g, 'gate_wardens', k.g.now).quest).toEqual(m.quest);
+    desk.ask(m.quest!, 1, DOUBLE_MS);
+    m = townAnswer(k.g, 'gate_wardens', k.g.now);
+    expect(m.quest!.acts.map((a) => a.op)).toEqual(['questClaim']);
+  });
+
+  it('a scroll over whoever scrollsOf names, none for a riddle that asks whom to ask, and it gives way to the plate', () => {
+    // a canvas that keeps the size it is given and forgets the rest
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: (_, key) => (w: number, h: number) => (key === 'createImageData' ? { data: new Uint8ClampedArray(w * h * 4) } : { addColorStop() {} }), set: () => true }) }) });
+    const k = booked();
+    const residents = new Residents();
+    residents.on = true;
+    residents.update(k.g, 1);
+    expect([...residents.scrolls].sort()).toEqual(['courier', 'gate_wardens']);
+    // asked once a second...
+    k.g.p.goalsDone = [];
+    residents.update(k.g, 1.5);
+    expect(residents.scrolls.size).toBe(2);
+    residents.update(k.g, 2);
+    expect(residents.scrolls.size).toBe(0);
+    // ...and at once when a quest moves
+    k.g.p.goalsDone = ['gear'];
+    k.g.p.quests = { a: { q_test_guess: { s: 0, c: 0, t: k.g.now } }, d: ['q_test_card'], rc: {}, titles: [] } as unknown as NonNullable<Game['p']['quests']>;
+    k.g.emit('quests');
+    residents.update(k.g, 2.1);
+    expect([...residents.scrolls]).toEqual([]);
+    k.g.p.quests = undefined;
+    k.g.emit('quests');
+    residents.update(k.g, 2.2);
+    const warden = residents.list.find((r) => r.seat === 'gate_wardens' && r.out)!;
+    const drawn = (named: number) => {
+      const at: number[] = [];
+      const self = { residents, t: 0, zoom: 2.5, reducedMotion: null, labelAlpha: new Map([[warden.body.key, named]]), ctx: { drawImage: (_: unknown, _x: number, y: number) => void at.push(y) }, worldToScreen: (x: number, y: number) => [x * 40, y * 40] };
+      (Renderer.prototype as unknown as { flushScrolls(): void }).flushScrolls.call(self);
+      return at;
+    };
+    const [bare, named] = [drawn(0), drawn(1)];
+    // (one a seat: two wardens, one card)
+    expect(bare).toHaveLength(2);
+    expect(Math.max(...bare.map((y, i) => y - named[i]))).toBeGreaterThan(20);
+  });
+
+  const HUBS = [['sallowmere', 'Sallowmere', 568, 1516, 676, 8], ['gullwick', 'Gullwick', 1688, 980, 1776, 24]] as TownWire['posts'];
+  const tallyRun = (g: Game, n: number) => void (g.p.town = { tally: { day: realmDay(g.now), left: 0, run: { mob: 'bandit', lv: 20, n } } });
+
+  it('done: "Tally taken · 12 Hedge Bandits", "12 Hedge Bandits tallied · 80g", "Yours · 64g on delivery"; the replies tallyPaid { gold } and parcelTaken { dest }; a reply only after the realm said yes', () => {
+    const k = town();
+    k.page();
+    const press = (seat: SeatId, row: CardRow) => {
+      const desk = deskOf(k.g, seat);
+      desk.press(row, 0, 'go', 0);
+      desk.tick(100);
+      expect([desk.done, desk.reply]).toEqual([undefined, undefined]);
+      return desk;
+    };
+    const done = (desk: ReturnType<typeof deskOf>, row: CardRow) => {
+      k.answer(row.act!.op);
+      desk.tick(200);
+      desk.tick(200 + SHOW_MS);
+      return answerHtml(model(k.g, desk.seat, [row]), desk);
+    };
+    const take: CardRow = { id: 'tally', icon: '⚔', text: '12 Hedge Bandits', act: { label: 'Take the tally', op: 'tallyTake', args: [] } };
+    let desk = press('gate_wardens', take);
+    tallyRun(k.g, 0);
+    expect(done(desk, take)).toContain('✓ Tally taken · 12 Hedge Bandits<');
+    expect(desk.reply).toBeUndefined();
+
+    tallyRun(k.g, 12);
+    const pay: CardRow = { id: 'tally', icon: '⚔', text: '12 of 12', act: { label: 'Hand it in · 80g', op: 'tallyPay', args: [] } };
+    expect(answerHtml(model(k.g, 'gate_wardens', [pay]))).toMatch(/<button class="primary" data-do="go"[^>]*>Hand it in · 80g</);
+    expect(answerHtml(model(k.g, 'gate_wardens', [take]))).not.toContain('class="primary"');
+    desk = press('gate_wardens', pay);
+    delete k.g.p.town!.tally!.run;
+    k.g.p.gold += 80;
+    expect(done(desk, pay)).toContain('✓ 12 Hedge Bandits tallied · 80g<');
+    expect(desk.reply).toEqual({ did: 'tallyPaid', slots: { gold: '80' } });
+
+    wire(k.g, { posts: HUBS, parcels: [[7, 'Bram', 'sallowmere', 64, Math.floor(k.g.now), 0, 0]] });
+    const take7: CardRow = { id: 'parcel', icon: '📦', text: 'A parcel', act: { label: 'Take it', op: 'parcelTake', args: [7] } };
+    desk = press('courier', take7);
+    k.g.p.town = { parcel: { day: realmDay(k.g.now), n: 1, id: 7 } };
+    expect(done(desk, take7)).toContain('✓ Yours · 64g on delivery<');
+    expect(desk.reply).toEqual({ did: 'parcelTaken', slots: { dest: 'Sallowmere' } });
+  });
+
+  it('the refusals in words: missing "Not twelve yet.", gone "Somebody was first.", had, locked, blocked', () => {
+    const k = town();
+    k.page();
+    const said = (seat: SeatId, op: 'tallyPay' | 'tallyTake' | 'parcelTake', err: string) => {
+      const row: CardRow = { id: op, icon: '⚔', text: 'Row', act: { label: 'Go', op, args: op === 'parcelTake' ? [7] : [] } };
+      const desk = deskOf(k.g, seat);
+      desk.press(row, 0, 'go', 0);
+      k.answer(op, err);
+      return desk.note!.text;
+    };
+    expect(said('gate_wardens', 'tallyPay', 'missing')).toBe('Not twelve yet.');
+    expect(said('gate_wardens', 'tallyTake', 'blocked')).toBe(REFUSAL.blocked);
+    expect(said('gate_wardens', 'tallyTake', 'none')).toBe(REFUSAL.refused);
+    expect(said('courier', 'parcelTake', 'gone')).toBe('Somebody was first.');
+    expect(said('courier', 'parcelTake', 'had')).toMatch(/^Three today\. The next in .+\.$/);
+    expect(said('courier', 'parcelTake', 'locked')).toBe('Its road is too hard for you yet.');
+    expect(said('courier', 'parcelTake', 'blocked')).toBe(REFUSAL.blocked);
+  });
+
+  it('the parcel last carried is gone: before its day was out, the next opening says wentTo { dest } (Gullwick: sawSea), after it parcelBack { who }', () => {
+    vi.stubGlobal('document', { createElement: () => new Fake(), activeElement: null, addEventListener() {} });
+    const k = town();
+    k.page();
+    k.atStation('courier');
+    const ui = { root: { appendChild() {} }, profile: { isOpen: false, close() {} }, chatFocused: false, openStation() {}, hideTip() {}, clearOf() {}, underFrame() {} } as unknown as UI;
+    const card = new ResidentCard(ui, k.g, () => 0);
+    const line = () => (card.el as unknown as Fake).querySelector('.tf-line').innerHTML;
+    /** Seen in hand on one opening, gone by the next one, `later` seconds after it was handed over. */
+    const carried = (to: string, later: number) => {
+      wire(k.g, { posts: HUBS, parcels: [[7, 'Bram', to, 64, Math.floor(k.g.now), 1, 0]] });
+      k.g.p.town = { parcel: { day: realmDay(k.g.now), n: 1, id: 7 } };
+      card.open('courier');
+      card.close();
+      // (not while its row is there)
+      expect(deskOf(k.g, 'courier').acts.parcel).toMatchObject({ id: 7, to });
+      wire(k.g, { posts: HUBS });
+      k.g.s.time += later;
+      deskOf(k.g, 'courier').said.at = undefined;
+      deskOf(k.g, 'courier').said.once.length = 0;
+      deskOf(k.g, 'courier').said.hook = undefined;
+      card.open('courier');
+      const said = line();
+      card.close();
+      expect(deskOf(k.g, 'courier').acts.parcel).toBeUndefined();
+      return said;
+    };
+    expect(carried('sallowmere', 60)).toContain('Sallowmere. You went.');
+    expect(carried('gullwick', 60)).toContain('The sea.');
+    expect(carried('sallowmere', PARCEL_LIFE)).toContain('Bram has the coin again.');
+  });
+});
+
+describe("Pell's three lists (ticket B2-16)", () => {
+  const facts: QuestDef['facts'] = [{ kind: 'place', v: 'Old-realm ruins' }, { kind: 'part', v: 'Dusk' }, { kind: 'item', v: MAT.ore_copper.name }];
+  const riddle = (id: string, title: string): QuestDef => ({
+    id, kind: 'riddle', title, giver: { person: 'registrar' }, band: [1, 9], facts,
+    steps: [{ text: 'Go.', sys: 'adventurers', goal: { act: 'talk', id: 'vault_clerk', n: 1 }, mark: 'none' }],
+    reward: { gold: 10 }, journal: 'Done.',
+  });
+  const DEFS = [riddle('q_test_one', '<b>One</b>'), riddle('q_test_two', 'Two')];
+  const [ONE, TWO] = ['weigh:q_test_one', 'weigh:q_test_two'];
+  const NOTHING = 'Name a place, an hour or a thing first.';
+  beforeAll(() => {
+    for (const d of DEFS) (QUESTS.push(d), (QUEST[d.id] = REALM_QUEST[d.id] = d));
+  });
+  afterAll(() => {
+    for (const d of DEFS) (QUESTS.splice(QUESTS.indexOf(d), 1), delete QUEST[d.id], delete REALM_QUEST[d.id]);
+  });
+  beforeEach(() => void vi.stubGlobal('document', { createElement: () => new Fake(), activeElement: null, addEventListener() {} }));
+  afterEach(() => void vi.unstubAllGlobals());
+
+  /** `town()` with these riddles running and Copper Ore in the Vault. */
+  const running = (...quests: string[]) => {
+    const k = town();
+    k.g.p.goalsDone = ['gear'];
+    k.g.p.quests = { ...newQuestSave(), a: Object.fromEntries(quests.map((q) => [q, { s: 0, c: 0, t: k.g.now }])) } as NonNullable<Game['p']['quests']>;
+    addMat(k.g.p.stash, 'ore_copper', 3);
+    return k;
+  };
+  /** Pell's card, open on a realm's page. `realm` does what was sent, as the server would, and says yes. */
+  const staged = (...quests: string[]) => {
+    const k = running(...quests);
+    k.page();
+    k.atStation('registrar');
+    let now = 100_000;
+    const ui = { root: { appendChild() {} }, profile: { isOpen: false, close() {} }, chatFocused: false, openStation() {}, hideTip() {}, clearOf() {}, underFrame() {} } as unknown as UI;
+    const card = new ResidentCard(ui, k.g, () => now);
+    const el = card.el as unknown as Fake;
+    const answerEl = el.querySelector('.tf-answer');
+    const pass = (ms: number) => {
+      for (let t = 0; t < ms; t += 250) ((now += 250), card.update(0.25));
+    };
+    // (the lists are not written at the choice, tests/qa_townlife_page.test.ts: the html has it at the next second's redraw)
+    const choose = (row: string, pick: string, value: string) => (answerEl.onchange!({ target: { dataset: { pick }, value, closest: () => ({ dataset: { row } }) } }), pass(1000));
+    const click = (row: string, detail = 1) => answerEl.onclick!({ target: { closest: () => ({ dataset: { do: 'go' }, disabled: false, closest: () => ({ dataset: { row } }) }) }, detail });
+    const realm = () => {
+      const [quest, place, part, item] = k.sent[k.sent.length - 1][1] as string[];
+      expect(weigh(k.g, quest, { place, part, item })).toBe('ok');
+      k.answer('weigh');
+    };
+    card.open('registrar');
+    return { ...k, card, pass, choose, click, realm, answerEl, html: () => answerEl.innerHTML, line: () => el.querySelector('.tf-line').innerHTML };
+  };
+  /** One row of the answer's html. */
+  const rowOf = (html: string, row: string) => html.split('<div class="recipe').find((h) => h.includes(`data-row="${row}"`))!;
+  const lists = (html: string) =>
+    [...html.matchAll(/<select data-pick="(\w+)" aria-label="([^"]*)">(.*?)<\/select>/g)].map(([, pick, label, options]) => ({
+      pick, label,
+      options: [...options.matchAll(/<option value="([^"]*)"( selected)?>([^<]*)</g)].map((o) => o[3]),
+      empty: /^<option value="">/.test(options),
+      chosen: /value="([^"]*)" selected/.exec(options)?.[1] ?? '',
+    }));
+  /** A riddle's button (his card holds a quest's row too). */
+  const button = (html: string) => /<button[^>]*>([^<]*)<\/button>/.exec(rowOf(html, ONE))![1];
+
+  it('three lists under the words, each with its empty choice first, then exactly what `weighLists` returns, in its order', () => {
+    const k = staged('q_test_one');
+    const all = weighLists(k.g);
+    const got = lists(k.html());
+    expect(got.map((l) => l.pick)).toEqual(['place', 'part', 'item']);
+    expect(got.map((l) => l.options)).toEqual([['A place', ...all.places], ['An hour', ...all.parts], ['A thing', ...all.items]].map((o) => o.map(escapeHtml)));
+    expect(got.every((l) => l.empty && l.chosen === '')).toBe(true);
+    expect(got[0].label).toBe('A place: &lt;b&gt;One&lt;/b&gt;: what do you make of it?');
+    expect(k.html()).not.toContain('<b>');
+    // the button stands after them
+    const row = rowOf(k.html(), ONE);
+    expect(row.indexOf('<button')).toBeGreaterThan(row.lastIndexOf('</select>'));
+  });
+
+  it('nothing named: the button is disabled, says why, and sends nothing; one name is enough', () => {
+    const k = staged('q_test_one');
+    expect(button(k.html())).toBe('Weigh it');
+    expect(reasons(rowOf(k.html(), ONE))).toEqual([NOTHING]);
+    k.click(ONE);
+    expect(k.sent).toEqual([]);
+    k.choose(ONE, 'part', 'Dawn');
+    expect(rowOf(k.html(), ONE)).not.toContain('disabled');
+    k.choose(ONE, 'part', '');
+    expect(reasons(rowOf(k.html(), ONE))).toEqual([NOTHING]);
+  });
+
+  it('a choice survives a redraw; a list that has the keyboard is not written over; the next opening starts empty', () => {
+    const k = staged('q_test_one');
+    k.choose(ONE, 'place', 'Hollow Stair');
+    addMat(k.g.p.inv, 'hide', 1);
+    k.pass(1250);
+    expect(k.html()).toContain(`>${MAT.hide.name}</option>`);
+    expect(lists(k.html())[0].chosen).toBe('Hollow Stair');
+    // (a list has the keyboard: it may be open)
+    (document as unknown as { activeElement: unknown }).activeElement = { tagName: 'SELECT', dataset: { pick: 'item' }, closest: () => ({ dataset: { row: ONE } }) };
+    k.answerEl.contains = () => true;
+    const before = k.html();
+    addMat(k.g.p.inv, 'fish_minnow', 1);
+    k.pass(2000);
+    expect(k.html()).toBe(before);
+    // (nor by a choice made in it: the next letter typed goes on with the name)
+    k.choose(ONE, 'item', MAT.ore_copper.name);
+    expect(k.html()).toBe(before);
+    (document as unknown as { activeElement: unknown }).activeElement = null;
+    k.pass(1250);
+    expect(lists(k.html()).map((l) => l.chosen)).toEqual(['Hollow Stair', '', MAT.ore_copper.name]);
+    expect(k.html()).toContain(`>${MAT.fish_minnow.name}</option>`);
+    k.card.close();
+    k.card.open('registrar');
+    expect(lists(k.html()).map((l) => l.chosen)).toEqual(['', '', '']);
+  });
+
+  it('a name no longer offered shows as not named, and is not sent', () => {
+    const k = staged('q_test_one');
+    addMat(k.g.p.inv, 'hide', 1);
+    k.g.s.market.history = {};
+    k.pass(1250);
+    k.choose(ONE, 'item', MAT.hide.name);
+    k.choose(ONE, 'part', 'Dusk');
+    removeMat(k.g.p.inv, 'hide', 1);
+    k.click(ONE);
+    expect(k.sent).toEqual([['weigh', ['q_test_one', '', 'Dusk', '']]]);
+  });
+
+  it('free, then with a price on the button; without the essence it says so; a double click weighs once', () => {
+    const k = staged('q_test_one');
+    k.choose(ONE, 'part', 'Dusk');
+    expect(button(k.html())).toBe('Weigh it');
+    k.click(ONE);
+    k.click(ONE, 2);
+    expect(k.sent).toEqual([['weigh', ['q_test_one', '', 'Dusk', '']]]);
+    expect(k.html()).toMatch(/<button data-do="go"[^>]* disabled/);
+    k.realm();
+    k.pass(250);
+    k.pass(DONE_MS);
+    expect(button(k.html())).toBe(`Weigh it · ${WEIGH_COST} ${MAT[WEIGH_MAT].name}s`);
+    expect(reasons(rowOf(k.html(), ONE))[0]).toContain('You do not carry that.');
+    // the choice is still there
+    expect(lists(k.html())[1].chosen).toBe('Dusk');
+  });
+
+  it("done: the count alone, and Pell's line for none, one, two and all", () => {
+    const k = staged('q_test_one');
+    addMat(k.g.p.inv, WEIGH_MAT, 10 * WEIGH_COST);
+    const cases: [place: string, part: string, item: string, done: string, line: RegExp][] = [
+      ['Hollow Stair', '', '', '✓ 0 of 3 right<', /None of it/],
+      ['Hollow Stair', 'Dusk', '', '✓ 1 of 3 right<', /One is right/],
+      ['Old-realm ruins', 'Dusk', '', '✓ 2 of 3 right<', /(2|[Tt]wo) are (right|sound)/],
+      ['Old-realm ruins', 'Dusk', MAT.ore_copper.name, '✓ All of it is right<', /All of it\./],
+    ];
+    for (const [place, part, item, done, line] of cases) {
+      k.choose(ONE, 'place', place);
+      k.choose(ONE, 'part', part);
+      k.choose(ONE, 'item', item);
+      k.click(ONE);
+      k.realm();
+      k.pass(250);
+      expect(k.html()).toContain(done);
+      expect(k.html()).not.toContain('<select');
+      expect(k.line()).toMatch(line);
+      k.pass(DONE_MS);
+      expect(lists(k.html()).map((l) => l.chosen)).toEqual([place, part, item]);
+    }
+  });
+
+  it('the same answer twice in a row is still noticed, once the state shows it', () => {
+    const k = running('q_test_one');
+    k.page();
+    addMat(k.g.p.inv, WEIGH_MAT, 3 * WEIGH_COST);
+    const desk = deskOf(k.g, 'registrar');
+    desk.pick(ONE, 'part', 'Dusk');
+    const press = (at: number) => desk.press({ id: ONE, icon: '⚖️', text: 'One', ...desk.weighing(ONE) }, 0, 'go', at);
+    for (const at of [1000, 9000]) {
+      press(at);
+      k.answer('weigh');
+      // (the yes alone: what `said` holds may be the last time's)
+      desk.tick(at + 10);
+      expect(desk.done).toBeUndefined();
+      expect(weigh(k.g, 'q_test_one', { place: '', part: 'Dusk', item: '' })).toBe('ok');
+      expect(desk.tick(at + 20)).toBe(true);
+      expect(desk.done!.text).toBe('✓ 1 of 3 right');
+      expect(desk.reply).toEqual({ did: 'one', slots: {} });
+      desk.done = desk.reply = undefined;
+    }
+    expect(countMat(k.g.p.inv, WEIGH_MAT)).toBe(2 * WEIGH_COST);
+    // the state never shows it: no count is named
+    press(20_000);
+    k.answer('weigh');
+    desk.tick(20_010);
+    desk.tick(20_010 + SHOW_MS);
+    expect([desk.done!.text, desk.reply]).toEqual(['✓ Weighed', undefined]);
+  });
+
+  it('a refusal is written under its row, and the choices stay', () => {
+    const k = staged('q_test_one');
+    k.choose(ONE, 'part', 'Dusk');
+    k.click(ONE);
+    k.answer('weigh', 'missing');
+    k.pass(250);
+    expect(rowOf(k.html(), ONE)).toContain(REFUSAL.missing);
+    expect(k.html()).not.toContain('✓');
+    expect(lists(k.html())[1].chosen).toBe('Dusk');
+  });
+
+  it('two riddles, two rows, each with its own lists and choices', () => {
+    const k = staged('q_test_one', 'q_test_two');
+    k.choose(ONE, 'part', 'Dawn');
+    k.choose(TWO, 'part', 'Night');
+    k.choose(TWO, 'place', 'Hollow Stair');
+    expect(lists(rowOf(k.html(), ONE)).map((l) => l.chosen)).toEqual(['', 'Dawn', '']);
+    expect(lists(rowOf(k.html(), TWO)).map((l) => l.chosen)).toEqual(['Hollow Stair', 'Night', '']);
+    k.click(TWO);
+    expect(k.sent).toEqual([['weigh', ['q_test_two', 'Hollow Stair', 'Night', '']]]);
+  });
+
+  it('the keys pressed in a list stay there; on a phone the lists and the button are tall enough', () => {
+    const k = staged('q_test_one');
+    let stopped = 0;
+    const key = (tagName: string, name: string) => k.answerEl.onkeydown!({ key: name, repeat: false, target: { tagName }, preventDefault() {}, stopPropagation: () => void stopped++ });
+    key('SELECT', 'ArrowDown');
+    key('SELECT', 'Escape');
+    key('BUTTON', 'ArrowDown');
+    expect(stopped).toBe(1);
+    const css = readFileSync(new URL('../src/ui/townsfolk.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/max-width: 700px[^{]*\{[\s\S]*\.tf-picks select, \.tf-answer \.tf-picks button \{ min-height: 44px/);
+    expect(css).toMatch(/\.tf-picks \{[^}]*flex-wrap: wrap/);
   });
 });

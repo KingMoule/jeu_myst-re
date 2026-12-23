@@ -4,6 +4,7 @@ description: Hollowmarch critic, first-time player lens: the first minutes, clar
 tools: Read, Grep, Glob, Bash
 model: claude-opus-5-6
 effort: high
+autoCompactWindow: 200000
 color: yellow
 ---
 

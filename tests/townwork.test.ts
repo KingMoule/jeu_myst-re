@@ -2,8 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { MAT } from '../src/data/items';
 import { FAIR_MATS, MARK_IDS, POT_TAKES, type MarkId } from '../src/data/townsfolk';
+import type { Game } from '../src/game/game';
+import { realmDay } from '../src/game/ruins';
 import { BOWL, POT_FULL, POT_KEPT, bowlsIn, type PlayerTown, type TownSave } from '../src/game/townkit';
-import { FOLK_GIFT, NAMES_KEPT, NAMES_WHILE, fairStep, folkPot, markGive, markWear, newTown, potEat, potGive, potWorth, stageOf } from '../src/game/townwork';
+import { giveToTown } from '../src/game/townnews';
+import { FOLK_GIFT, NAMES_KEPT, NAMES_WHILE, fairStep, folkPot, markGive, markWear, newTown, potEat, potGive, potWorth, slateOf, stageOf } from '../src/game/townwork';
 
 describe('a new town', () => {
   it('starts as people.md says: an empty pot, the gate at 0, the awnings and the lamps at a third', () => {
@@ -39,10 +42,10 @@ describe('the pot', () => {
     expect(potGive(t, 'fish_glow', 1, 'Bo')).toBe(0);
     expect(t.pot.by).toEqual(['Ada']);
   });
-  it('the last five givers, newest first, each once', () => {
+  it('the last eight givers, newest first, each once', () => {
     const t = newTown();
-    for (const who of ['a', 'b', 'c', 'd', 'e', 'f', 'c']) potGive(t, 'fish_minnow', 1, who);
-    expect(t.pot.by).toEqual(['c', 'f', 'e', 'd', 'b']);
+    for (const who of ['x', 'y', 'z', 'a', 'b', 'c', 'd', 'e', 'f', 'c']) potGive(t, 'fish_minnow', 1, who);
+    expect(t.pot.by).toEqual(['c', 'f', 'e', 'd', 'b', 'a', 'z', 'y']);
   });
   it('two bowls in one day: the second is refused, the next day it is given', () => {
     const t = newTown();
@@ -252,5 +255,77 @@ describe('a damaged record', () => {
     t.marks.gate.pts = NaN;
     markWear(t, 10);
     expect(t.marks.gate.pts).toBe(16);
+  });
+});
+
+describe('the slate and the last mender (slice B2, ticket B2-2)', () => {
+  it('a player gives, then 30 adventurers: the slate is the player, then the seven newest: 8 names, each once', () => {
+    const t = newTown();
+    potGive(t, 'fish_minnow', 1, 'p', 4);
+    for (let i = 1; i <= 30; i++) folkPot(t, 'fish_minnow', 1, `a${i}`);
+    expect(slateOf(t, 4)).toEqual(['p', 'a30', 'a29', 'a28', 'a27', 'a26', 'a25', 'a24']);
+  });
+  it('seven players in a day: the six newest are kept, two places stay for adventurers; the next realm day the first gift starts a new list, and with no gift today no player goes first', () => {
+    const t = newTown();
+    for (const who of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']) potGive(t, 'fish_minnow', 1, who, 4);
+    for (const who of ['a1', 'a2', 'a3', 'a4', 'a5']) folkPot(t, 'fish_minnow', 1, who);
+    const kept = ['p7', 'p6', 'p5', 'p4', 'p3', 'p2'];
+    expect([t.pot.players, t.pot.day]).toEqual([kept, 4]);
+    expect(slateOf(t, 4)).toEqual([...kept, 'a5', 'a4']);
+    expect(slateOf(t, 5)).toEqual(['a5', 'a4', 'a3', 'a2', 'a1', 'p7', 'p6', 'p5']);
+    potGive(t, 'fish_minnow', 1, 'p8', 5);
+    expect([t.pot.players, t.pot.day]).toEqual([['p8'], 5]);
+    expect(slateOf(t, 5)).toEqual(['p8', 'a5', 'a4', 'a3', 'a2', 'a1', 'p7', 'p6']);
+  });
+  it('a player among the players is not said again among `by`', () => {
+    const t = newTown();
+    potGive(t, 'fish_minnow', 1, 'Ada', 4);
+    folkPot(t, 'fish_minnow', 1, 'Bo');
+    potGive(t, 'fish_minnow', 1, 'Cy', 4);
+    potGive(t, 'fish_minnow', 1, 'Ada', 4);
+    expect(t.pot.players).toEqual(['Ada', 'Cy']);
+    expect(slateOf(t, 4)).toEqual(['Ada', 'Cy', 'Bo']);
+    // a gift the pot does not take names nobody
+    expect(potGive(t, 'bar_iron', 1, 'Dee', 4)).toBe(0);
+    expect(slateOf(t, 4)).toEqual(['Ada', 'Cy', 'Bo']);
+  });
+  it('a damaged slate is read for the names it has, and a gift puts it right', () => {
+    const bad: unknown[] = [undefined, null, NaN, -5, 'lots', 7, [], {}, [1, null, {}]];
+    for (const v of bad) {
+      const t = { ...newTown(), pot: { pts: 0, by: v, players: v, day: 4 } } as unknown as TownSave;
+      expect(slateOf(t, 4)).toEqual([]);
+      potGive(t, 'fish_minnow', 1, 'Ada', 4);
+      expect(slateOf(t, 4)).toEqual(['Ada']);
+      expect(slateOf({ ...newTown(), pot: v } as unknown as TownSave, 4)).toEqual([]);
+    }
+  });
+  it('markGive writes `last` at every gift that is taken, before and after the first mending, a player\'s or an adventurer\'s; one refused (whole) does not', () => {
+    const t = newTown();
+    markGive(t, 'gate', 1, 'Ada', false, 1);
+    expect(t.marks.gate.last).toBe('Ada');
+    markGive(t, 'gate', 2, 'Bo', true, 1);
+    expect(t.marks.gate.last).toBe('Bo');
+    markGive(t, 'gate', 100, 'Cy', false, 1);
+    expect(t.marks.gate.last).toBe('Cy');
+    expect(markGive(t, 'gate', 1, 'Dee', false, 1)).toBe(0);
+    expect(markGive(t, 'gate', 0, 'Dee', false, 1)).toBe(0);
+    expect(t.marks.gate.last).toBe('Cy');
+    for (let day = 1; day <= 6; day++) markWear(t, day);
+    expect(markGive(t, 'gate', 1, 'Eve', false, 6)).toBe(1);
+    expect(t.marks.gate.last).toBe('Eve');
+    expect(markGive(t, 'gate', 1, 'Fay', true, 6)).toBe(1);
+    expect(t.marks.gate.last).toBe('Fay');
+  });
+  it('giveToTown to the pot notes the giver for the supper with their ref, an adventurer with their id; to a mark it does not', () => {
+    const g = { s: {}, now: 3 * 86400 + 5, sim: { folk: null } } as unknown as Game;
+    expect(giveToTown(g, 'gate', 'bar_iron', 1, 'Ada', false, 'p1')).toBe(1);
+    expect(g.s.town!.supper).toBeUndefined();
+    expect(giveToTown(g, 'pot', 'fish_minnow', 1, 'Ada', false, 'p1')).toBe(1);
+    expect(giveToTown(g, 'pot', 'fish_minnow', 1, 'Bo', true, 'a7')).toBe(1);
+    expect(giveToTown(g, 'pot', 'fish_minnow', 1, 'Cy', true)).toBe(1);
+    expect(giveToTown(g, 'pot', 'bar_iron', 1, 'Dee', false, 'p2')).toBe(0);
+    expect(g.s.town!.supper!.givers).toEqual([['p1', 'Ada'], ['a7', 'Bo']]);
+    // only a player's gift is on the day's list
+    expect([g.s.town!.pot.players, g.s.town!.pot.day]).toEqual([['Ada'], realmDay(g.now)]);
   });
 });

@@ -21,7 +21,7 @@ import { MONSTER, type MonsterDef } from '../data/monsters';
 import { RECIPE } from '../data/recipes';
 import type { GameState, PlayerState } from '../game/state';
 import type { InvEntry } from '../data/items';
-import { OPS, REFUSAL, opExpect, type OpDef } from '../game/ops';
+import { OPS, REFUSAL, opExpect, refusalOf, type OpDef } from '../game/ops';
 import { applySocial } from '../game/socialview';
 import { setTownWire, type TownWire } from '../game/townkit';
 import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, takeGs, type Intent, type LookWire } from '../game/realm/wire';
@@ -647,7 +647,7 @@ export function bindGame(
     if (o === 'chat') return talk.answered(ok, err, msg);
     if (ok) return;
     // the game's own words already came as a toast ('said'); any other refusal gets one here
-    if (err !== 'said') g.toast(msg || REFUSAL[err ?? ''] || REFUSAL.refused, '#ff8080');
+    if (err !== 'said') g.toast(msg || refusalOf(g, o, err ?? ''), '#ff8080', 'op', o);
     guard();
   };
   // the server checks the goals (a local check would pay a reward the server never paid)

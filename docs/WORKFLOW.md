@@ -120,10 +120,27 @@ Executor -> its ticket's author -> orchestrator, never sideways and never by gue
 tried and the verbatim error. Two hand-backs on one ticket mean the plan is wrong: back to the role, not a third try.
 A sonnet builder that fails a ticket twice on ability, not ambiguity: the role builds that piece.
 
+## Tokens (measured 2026-12-22; owner request)
+Two days of the lead session and its 161 agents, in list prices: writing context to the cache 48 %, reading it back 30 %,
+output 22 %. By tier: Opus 90 %, the Sonnet swarm 10 % (77 of the agents). Waking a big agent after its 5-minute cache
+had expired: 118 times, 26 M tokens, about 17 % of everything. The instruction files are a small part. So, in order:
+1. **Specialists plan and judge, the swarm builds.** A specialist that types the feature itself costs several builders.
+   PLAN ends with tickets; the BUILD exception stays small.
+2. **A new agent rather than waking a big one.** Within 5 minutes, or for a one-line question: SendMessage. Later, and
+   above about 80k tokens: a fresh agent with the file paths, the commit and the defect. Decisions live in the plan
+   file, so nothing is lost. An agent does one ticket, not a day.
+3. **Small contexts.** Search before reading, read the lines needed, filter every log (`| grep`, `| tail`), at most
+   one or two pictures. Roles compact at 200k (`autoCompactWindow`), executors do not load CLAUDE.md (`omitClaudeMd`).
+4. **The cheapest tier that can do it.** `Explore` always with `model: haiku`; tests, shots and paperwork go to the chores.
+5. **Do not break the lead's cache**: no change of model or effort, no MCP server added in mid-session.
+6. **Short briefs, short reports**: common rules in one file that the brief names; reports under 120 words.
+Measure again with `python -I scripts/usage.py <session folder> [since]` after a week and correct this section.
+Facts: code.claude.com/docs/en/ memory, sub-agents, prompt-caching, costs.
+
 ## Sizing and budget
-- Owner's PC (local): at most 2 tier-1 agents and 6 swarm agents at once, one feature swarm at a time, and at most
-  2 processes running tests or shots (`test-runner` and `shot-checker` are never run in parallel; builders test
-  only their own file with `HM_TEST_WORKERS=2`). Never the full suite, never port 8787.
+- Owner's PC (local): as many agents as there is independent work (owner, 2026-12-22: "prends plus d'agents"), but at
+  most 2 heavy commands at once for all of them (tests, builds, benches, shots: one shared low-priority queue) and one
+  browser. Never the full suite, never port 8787.
 - Cloud: 2 feature swarms, up to 8 swarm agents, 3 tier-1 agents; time box in docs/SESSION_PROTOCOL.md.
 - Tier 1 is called for decisions only: one PLAN and one REVIEW per feature is the norm. Batch small polish items
   into one PLAN. Panel: editor + 2 lenses, in parallel, only when docs/TEAM.md says it sits.
@@ -131,3 +148,5 @@ A sonnet builder that fails a ticket twice on ability, not ambiguity: the role b
   open logs, PNG sets or whole source files that an executor can summarise.
 - Git: every branch is cut from origin/main (`wt.mjs add`); never build on unmerged sibling work; cherry-pick only
   your own commits. Releases are serial: one `release-clerk` at a time.
+
+**Tests before a release (2026-12-23).** `scripts/release.mjs prepare` runs the affected tests on this computer only up to 120 files; above that it is nearly the whole suite, and the pull request's six machines run all of it before the merge. Builders and testers still run the named tests of what they touched.

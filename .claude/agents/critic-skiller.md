@@ -4,6 +4,7 @@ description: Hollowmarch critic, progression and skilling lens: pacing, goals at
 tools: Read, Grep, Glob, Bash
 model: claude-opus-5-6
 effort: high
+autoCompactWindow: 200000
 color: yellow
 ---
 

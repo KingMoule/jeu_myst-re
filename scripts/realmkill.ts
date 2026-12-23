@@ -24,7 +24,7 @@ const arg = (k: string, d: string) => {
 };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const SAVE_S = 1;
-const cfgFor = (home: string, realm: boolean): ServerConfig => ({ ...defaultConfig(home, join(home, 'app')), port: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), backupDir: join(home, 'backups'), realm });
+const cfgFor = (home: string, realm: boolean): ServerConfig => ({ ...defaultConfig(home, join(home, 'app')), port: 0, folk: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), backupDir: join(home, 'backups'), realm });
 
 // ------------------------------------------------------------------ the server that dies
 if (process.argv.includes('--child')) {

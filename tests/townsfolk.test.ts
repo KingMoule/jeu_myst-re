@@ -18,8 +18,10 @@ const same = (a: XY, b: XY) => a[0] === b[0] && a[1] === b[1];
 const frontOf = ([x, y]: XY) => plan.plots.find((p) => p.service && x >= p.rect[0] && x < p.rect[0] + p.rect[2] && y === p.rect[1] + p.rect[3])?.service;
 
 describe('the cast on the plan', () => {
-  it('seven seats, eight bodies: each has its spots and its home, a name of two words, a patron the board knows', () => {
-    expect([SEATS.length, TOWN_BODIES.length]).toEqual([7, 8]);
+  it('each has its spots and its home, a name of two words, a patron the board knows', () => {
+    // (a new seat goes last: the order of TOWN_BODIES gives the places round a gathering)
+    expect(SEATS).toEqual(['trader', 'vault_clerk', 'apothecary', 'smith', 'gate_wardens', 'courier', 'innkeeper', 'registrar']);
+    expect(new Set(TOWN_BODIES.map((b) => b.body.key)).size).toBe(TOWN_BODIES.length);
     for (const seat of SEATS) {
       const d = TOWNSFOLK[seat];
       expect(d.id).toBe(`tf_${seat}`);

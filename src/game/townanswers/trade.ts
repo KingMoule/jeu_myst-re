@@ -11,7 +11,7 @@ import { canAddMat, countMat, freeSlots } from '../inventory';
 import { mailboxOf } from '../mail';
 import { MARKET_TAX, avgPrice, bestAsk, bestBid, ordersFor } from '../market';
 import { ROWS_MAX, each, type CardRow, type PriceEvent, type SeatAnswer } from '../townkit';
-import { goldWord, hourFacts, keptBack, markFacts, markRow, wantsOf } from './common';
+import { beginner, goldWord, hourFacts, keptBack, markFacts, markRow, wantsOf } from './common';
 
 /** A good Sabeth would sell: `q` at the best bid `price` (`net` of tax), against General Goods' `shop`. */
 interface Sale {
@@ -88,7 +88,7 @@ function madeOf(g: Game, mat: string, q: number, net: number): { items: string; 
  *
  * Facts (`FactsOf<'trader'>`): with rows, `sell` { price: each(price), mat, shop: each(shop), qty: q, n: how many goods
  * had a gain }, and `craft` { items: '6 Iron Bars', gold: goldWord(worth) } when the first row has the sub-row. No row:
- * `empty` {} when no free goods are carried, else `shop` { shop: each(shop), mat } for the good the shop pays most for
+ * `empty` {} (a beginner: `emptyNew`) when no free goods are carried, else `shop` { shop: each(shop), mat } for the good the shop pays most for
  * (shop x free) if any free good has a bid, else `nobid` {}. `filled` { gold } when `mailboxOf(g).gold >= 1`. `bow` {}
  * when the worn weapon's base is a bow (`BASE[it.base].weapon`). Then `...markFacts(g, 'awnings', now, { worn: 'clothWorn',
  * mending: 'clothMending', sound: 'clothWhole', mine: 'clothMine' })`, `...hourFacts(g, now)`, and last `hour` and `dusk`
@@ -136,7 +136,7 @@ export function sabeth(g: Game, now: number): SeatAnswer {
     };
   });
   if (!rows.length) {
-    if (!atShop) facts.empty = {};
+    if (!atShop) facts[beginner(g) ? 'emptyNew' : 'empty'] = {};
     else if (bids) facts.shop = { shop: each(atShop.shop), mat: atShop.mat };
     else facts.nobid = {};
   }
@@ -188,7 +188,8 @@ export function priceEvents(g: Game, now: number): PriceEvent[] {
 
 /**
  * Linus: the notices, needs and quest steps the Vault and the bags can fill now, quests first, then the best paid. Goods
- * are counted once: what the first row takes, the next can no longer use. Of gear he says nothing (B1).
+ * are counted once: what the first row takes, the next can no longer use. Of gear he says nothing (B1). No row: `nothing`,
+ * a beginner: `nothingNew`.
  */
 export function linus(g: Game, now: number): SeatAnswer {
   const rows: CardRow[] = [];
@@ -218,7 +219,7 @@ export function linus(g: Game, now: number): SeatAnswer {
     }
     rows.push(row);
   }
-  if (!n) facts.nothing = {};
+  if (!n) facts[beginner(g) ? 'nothingNew' : 'nothing'] = {};
   else if (n === 1) facts.one = {};
   else facts.many = { n };
   const free = freeSlots(g.p.stash);

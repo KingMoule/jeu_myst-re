@@ -1,14 +1,16 @@
 // What the residents say to nobody in particular (docs/design/town/voice.md §4, banks of kind `b`), over their heads.
 // The page makes it alone, from what it already has (the town's news, the book, the hour, who is at the Hearth): nothing
 // is sent, nothing saved, and none of it goes to the chat. Time is cut into slots of the realm's clock; a slot has one speaker at most, drawn by a
-// hash so that two players side by side hear the same one. The words: src/game/townvoice.ts.
+// hash so that two players side by side hear the same one. The words: src/game/townvoice.ts. At supper, the reading
+// (src/game/supper.ts `supperWords`) comes before all that.
 import { hash2 } from '../core/rng';
 import type { Facts } from '../data/townlines';
 import { SEATS, type SeatId } from '../data/townsfolk';
 import type { Game } from '../game/game';
+import { supperWords } from '../game/supper';
 import { newsOf } from '../game/townanswers/common';
 import { priceEvents } from '../game/townanswers/trade';
-import { townWire, type CardLine } from '../game/townkit';
+import { NEWS_LIFE, townWire, type CardLine } from '../game/townkit';
 import { bubbleFor, newsFacts, priceFacts } from '../game/townvoice';
 import { RESIDENT_NAME } from './crowdlod';
 import { dayPhase, timeOfDay } from './daylight';
@@ -52,9 +54,18 @@ export interface SpeechMemory {
 }
 export const speechMemory = (): SpeechMemory => ({ seat: null, at: 0, lines: new Map(), told: new Map() });
 
+/** When this page heard that the week's riddle was answered (the realm's event 'questRealm'), in game time. */
+const SOLVED = new WeakMap<Game, number>();
+/** Hears it, once a game. */
+export function hearRiddle(g: Game): void {
+  if (SOLVED.has(g)) return;
+  SOLVED.set(g, -Infinity);
+  g.on('questRealm', (kind: string) => void (kind === 'solve' && SOLVED.set(g, g.now)));
+}
+
 /**
  * The news of the last ten minutes, newest first, then the prices that moved, the most striking first, then what is only
- * so now: Linus on his locks (his Dusk, which a gathering takes him from), the wardens' Night, the room at the Hearth.
+ * so now: the week's riddle just answered by an adventurer (Pell), Linus on his locks (his Dusk, which a gathering takes him from), the wardens' Night, the room at the Hearth.
  */
 export function townEvents(g: Game, now: number): TownEvent[] {
   const out: TownEvent[] = [];
@@ -64,6 +75,7 @@ export function townEvents(g: Game, now: number): TownEvent[] {
   }
   for (const e of priceEvents(g, now)) out.push({ key: `${e.kind}:${e.mat}`, tellers: priceFacts(e) });
   const so = (seat: SeatId, key: string, slots: Record<string, number>) => void out.push({ key, tellers: [{ seat, facts: { [key]: slots } }], low: true });
+  if (now - (SOLVED.get(g) ?? -Infinity) < NEWS_LIFE) out.push({ key: 'riddle', tellers: [{ seat: 'registrar', facts: { weekDone: {} } }] });
   const { part } = timeOfDay(dayPhase(g.wallClock()));
   const { gather, heads } = townWire(g);
   if (part === 'Dusk' && !gather) so('vault_clerk', 'locks', {});
@@ -118,6 +130,19 @@ export function chooseSpeech(slot: number, near: readonly SeatId[], read: () => 
     }
   }
   return null;
+}
+
+/**
+ * Ressa's part of a slot of the reading: no silent draw, no rest between her own lines; she is noted as the last to
+ * speak, so her rest runs from the last of them. The draw is the slot's number: the same for every page, and two tables
+ * in a row are never told in the same words.
+ */
+function readSupper(slot: number, words: Facts, mem: SpeechMemory): { seat: SeatId; line: CardLine[] } | null {
+  const said = bubbleFor('innkeeper', words, slot);
+  if (!said) return null;
+  mem.seat = 'innkeeper';
+  mem.at = slot * SPEECH_SLOT;
+  return { seat: 'innkeeper', line: said.line };
 }
 
 /** A line cut at the spaces into `lines` of `wide` characters at most; what does not fit ends in "…". */
@@ -190,14 +215,17 @@ export class TownSpeech {
     let out = false;
     for (let i = 0; i < list.length; i++) out ||= list[i].out;
     if (!out) return null;
+    hearRiddle(g);
     const slot = Math.floor(g.now / SPEECH_SLOT);
     const late = g.now - slot * SPEECH_SLOT >= SPEECH_SHOWN;
     if (slot !== this.slot) {
       this.slot = slot;
       this.bubbles.length = 0;
-      if (!late && !silentSlot(slot) && !this.covered()) {
+      // (the supper's names are read in their own slots, silent ones too)
+      const words = late ? null : supperWords(townWire(g).supper, slot * SPEECH_SLOT, SPEECH_SLOT);
+      if (!late && (words || !silentSlot(slot)) && !this.covered()) {
         const near = SEATS.filter((seat) => list.every((r) => r.seat !== seat || this.hears(g, r, host, cw, ch)));
-        const said = chooseSpeech(slot, near, () => townEvents(g, g.now), this.mem);
+        const said = words && near.includes('innkeeper') ? readSupper(slot, words, this.mem) : chooseSpeech(slot, near, () => townEvents(g, g.now), this.mem);
         if (said) {
           let at = list.findIndex((r) => r.seat === said.seat);
           for (const part of said.line) this.bubbles.push({ body: at++, lines: wrapSpeech(`"${part.text}"`), wide: 0, font: '', lift: 0 });

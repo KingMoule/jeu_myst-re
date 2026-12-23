@@ -4,7 +4,7 @@
 // townwork.ts's.
 //
 // `prepareTown` once at the boot (it reads the open lands' ground: ~100 ms), `townTick` after every tick of the game
-// (server/realm.ts), which costs a few comparisons but for the ticks something changed in. The wire is frozen, and a part of
+// (server/realm.ts), which does something once a second: the parcels, the supper, then the wire if anything changed. The wire is frozen, and a part of
 // it that reads as before is the same object as before: a view sends the parts that are not (wire.ts `townChange`).
 import { FAIR_MATS, MARK_IDS, type MarkId } from '../../data/townsfolk';
 import type { XY } from '../../data/towns/types';
@@ -12,18 +12,21 @@ import { DAY_CYCLE_MS } from '../../render/daylight';
 import { charOf } from '../actor';
 import type { Game } from '../game';
 import { avgPrice } from '../market';
+import { parcelRows, parcelsTick } from '../parcels';
 import { realmDay } from '../ruins';
 import { seasonAt } from '../seasons';
-import { NEWS_KEEP, NEWS_LIFE, residentsTown, setTownWire, type BeastState, type GroundRow, type HauntRow, type TownWire } from '../townkit';
+import { holdSupper, serveSupper } from '../supper';
+import { NEWS_KEEP, NEWS_LIFE, SUPPER_READ, bowlsIn, residentsTown, setTownWire, supperLook, type BeastState, type GroundRow, type HauntRow, type HuntRow, type PostRow, type SupperWire, type TownWire } from '../townkit';
 import { markTurned } from '../townnews';
-import { fairStep, markWear, newTown, stageOf } from '../townwork';
+import { fairStep, markWear, newTown, slateOf, stageOf } from '../townwork';
 import { coursesDone } from '../works';
 import type { PlannedTown } from '../worldlike';
 import type { BigWorld } from './bigworld';
 import { CHUNK } from './chunk';
 import { CN } from './chunkstore';
 import type { RealmGameWorld } from './harness';
-import { DUSK_AT } from './townsfolk';
+import { huntsFrom, postsFrom, type Lair } from './townreach';
+import { DUSK_AT, NIGHT_AT } from './townsfolk';
 
 /** Grounds told of for one good. */
 export const GROUNDS_MOST = 3;
@@ -45,6 +48,9 @@ const bigOf = (g: Game): BigWorld | undefined => (g.world as Partial<RealmGameWo
 interface Found {
   grounds: Record<string, GroundRow[]>;
   haunts: Record<string, HauntRow>;
+  /** Where a tally is hunted and where a parcel goes (townreach.ts). */
+  hunts: Record<string, HuntRow[]>;
+  posts: PostRow[];
   /** The beasts' own spawners by the realm's id (chunk * 256 + n), as `savedTimers` names them. */
   lairs: [id: string, rid: number][];
 }
@@ -60,7 +66,7 @@ function readLands(big: BigWorld, town: PlannedTown): Found {
   const { plan } = big;
   const regions = plan.regions();
   const from = plan.node(town.plan.hub);
-  const out: Found = { grounds: {}, haunts: {}, lairs: [] };
+  const out: Found = { grounds: {}, haunts: {}, hunts: {}, posts: [], lairs: [] };
   if (!from) return out;
   // the tiles by road to every route node an open road reaches
   const ends: [x: number, y: number, len: number][] = [];
@@ -77,6 +83,7 @@ function readLands(big: BigWorld, town: PlannedTown): Found {
   const open = (x: number, y: number) => big.walkable(x, y) || big.walkable(x, y + 1) || big.walkable(x + 1, y) || big.walkable(x - 1, y) || big.walkable(x, y - 1);
   // by district and good, where it stands
   const held = new Map<number, Map<string, [number, number][]>>();
+  const packs: Lair[] = [];
   const districts = plan.districts();
   const chunks = new Set<number>();
   for (let y = 8; y < CN * CHUNK; y += 16)
@@ -97,7 +104,13 @@ function readLands(big: BigWorld, town: PlannedTown): Found {
       else goods.set(n.def.yields, [[n.x, n.y]]);
     }
     for (const s of big.spawnersIn(x0, y0, x0 + CHUNK, y0 + CHUNK)) {
-      if (s.kind !== 'elite' || !s.def.regional || !regions[s.region].woven) continue;
+      if (!regions[s.region].woven) continue;
+      if (s.kind !== 'elite') {
+        const d = districts[plan.districtAt(s.x, s.y)];
+        if (d && !d.pocket) packs.push({ id: s.def.id, level: s.level, x: s.x, y: s.y, d: d.index });
+        continue;
+      }
+      if (!s.def.regional) continue;
       out.haunts[s.def.id] = [s.x, s.y, s.level, Math.round(road(s.x, s.y))];
       out.lairs.push([s.def.id, s.idx]);
     }
@@ -115,10 +128,14 @@ function readLands(big: BigWorld, town: PlannedTown): Found {
     if (rows.length > GROUNDS_MOST) rows.length = GROUNDS_MOST;
   }
   out.lairs.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  out.hunts = huntsFrom(packs, road, (d) => plan.regionName(districts[d].region));
+  out.posts = postsFrom(big, town);
   return out;
 }
 
-const NONE: Found = { grounds: {}, haunts: {}, lairs: [] };
+const NONE: Found = { grounds: {}, haunts: {}, hunts: {}, posts: [], lairs: [] };
+/** What the plan alone decides: in the snapshot only. */
+const STILL = ['grounds', 'haunts', 'hunts', 'posts'] as const satisfies readonly (keyof TownWire & keyof Found)[];
 function found(g: Game): Found {
   const st = stateOf(g);
   const big = bigOf(g);
@@ -143,9 +160,9 @@ interface State {
   lands: string;
   found: Found;
   wire: TownWire | null;
-  /** The grounds and haunts are in the wire already (null: they are to be told). */
+  /** The lands of STILL that are in the wire already (null: they are to be told). */
   told: Found | null;
-  /** The minute of the last tick, and the wire's stamp: when, and of what. */
+  /** The minute last told, when the town last had its second, and what the wire was made of. */
   min: number;
   madeAt: number;
   seen: string;
@@ -157,9 +174,12 @@ interface State {
   /** The Waystone's courses as last looked at (-1: not yet), and the day the last of them was finished (not saved: a restart forgets it). */
   courses: number;
   courseDay: number;
-  /** After an error nothing is tried before this. */
-  restUntil: number;
+  /** The Dusk whose supper is on or over, whether it was held, what the pages are told of it, and when its names are read (Infinity: they were, or never will be). */
+  supper: { dusk: number; held: boolean; wire?: SupperWire; readAt: number };
+  /** After an error a part of the second is not tried before this. */
+  rest: Record<Part, number>;
 }
+type Part = 'parcels' | 'supper' | 'wire';
 const STATES = new WeakMap<Game, State | null>();
 
 /** The realm's own (null: no town with residents here). */
@@ -169,14 +189,16 @@ function stateOf(g: Game): State | null {
     const town = bigOf(g) ? residentsTown(g) : null;
     st = town && {
       town, hearth: town.plan.plots.find((p) => p.service === 'hearth')?.door ?? town.plan.arrive, lands: '', found: NONE, wire: null, told: null,
-      min: -1, madeAt: -Infinity, seen: '', dusk: NaN, gather: undefined, unknown: [], courses: -1, courseDay: NaN, restUntil: -Infinity,
+      min: -1, madeAt: -Infinity, seen: '', dusk: NaN, gather: undefined, unknown: [], courses: -1, courseDay: NaN,
+      supper: { dusk: NaN, held: false, readAt: Infinity }, rest: { parcels: -Infinity, supper: -Infinity, wire: -Infinity },
     };
     STATES.set(g, st);
   }
   return st;
 }
 
-/** Before anyone plays: the open lands are read and the first wire is made. Without it the wire has no grounds nor haunts. */
+/** Before anyone plays: the open lands are read and the first wire is made. Without it the wire has nothing of STILL,
+ * and with no `posts` no parcel can be taken: it comes before the first page, op and tick. */
 export function prepareTown(g: Game): void {
   const st = stateOf(g);
   if (!st) return;
@@ -194,10 +216,10 @@ const frozen = <T>(v: T): T => {
   return v;
 };
 
-/** What `gather` hangs on: the Dusk that begins next or is on (its number), and when it began, in game time. */
+/** What `gather` and the supper hang on: the last Dusk begun, or the next from DUSK_LEAD_MS before it (its number), and when it begins, in game time. */
 function duskOf(g: Game): { n: number; at: number } {
-  const wall = g.wallClock() + DUSK_LEAD_MS;
-  const n = Math.floor(wall / DAY_CYCLE_MS - DUSK_AT);
+  const wall = g.wallClock();
+  const n = Math.floor((wall + DUSK_LEAD_MS) / DAY_CYCLE_MS - DUSK_AT);
   return { n, at: g.now - (wall - (n + DUSK_AT) * DAY_CYCLE_MS) / 1000 };
 }
 
@@ -271,21 +293,24 @@ export function makeTownWire(g: Game, minute = true): TownWire {
   const news = (g.sim.folk?.news ?? []).filter((r) => g.now - r.t < NEWS_LIFE).slice(-NEWS_KEEP);
   const now: TownWire = {
     beasts: was && !minute ? was.beasts : beastsOf(g, st),
-    pot: [Math.floor(town.pot.pts + 1e-6), town.pot.by.slice(0, 5)],
+    pot: [Math.floor(town.pot.pts + 1e-6), slateOf(town, realmDay(g.now))],
     marks: MARK_IDS.map((id) => {
       const m = town.marks[id];
-      return [id, Math.floor(m.pts + 1e-6), stageOf(id, m.pts), m.names.slice(0, 8).map(([name]) => name)];
+      const names = m.names.slice(0, 8).map(([name]) => name);
+      return m.last ? [id, Math.floor(m.pts + 1e-6), stageOf(id, m.pts), names, m.last] : [id, Math.floor(m.pts + 1e-6), stageOf(id, m.pts), names];
     }),
     heads: was && !minute ? was.heads : headsOf(g, st),
     news: news.map((r) => ({ ...r, t: Math.round(r.t), who: r.who.slice() })),
     fair: was && !minute ? was.fair : Object.fromEntries(FAIR_MATS.filter((m) => town.fair[m] !== undefined).map((m) => [m, Math.round(town.fair[m] * 100) / 100])),
   };
   if (st.gather) now.gather = st.gather;
+  if (town.parcels?.length) now.parcels = parcelRows(g);
+  if (st.supper.wire) now.supper = st.supper.wire;
   // (told before they were read, a page would take a good to grow nowhere)
-  if (st.lands) (now.grounds = st.found.grounds), (now.haunts = st.found.haunts);
+  if (st.lands) for (const k of STILL) (now as unknown as Record<string, unknown>)[k] = st.found[k];
   let same = !!was && Object.keys(now).length === Object.keys(was).length;
   for (const k of was ? (Object.keys(now) as (keyof TownWire)[]) : []) {
-    const known = st.told === st.found && (k === 'grounds' || k === 'haunts');
+    const known = st.told === st.found && (STILL as readonly string[]).includes(k);
     if (known || JSON.stringify(now[k]) === JSON.stringify(was![k])) (now as unknown as Record<string, unknown>)[k] = was![k];
     else same = false;
   }
@@ -309,37 +334,77 @@ function minuteOf(g: Game): void {
 }
 
 /**
- * After each tick of the realm's game (the keeper acting): the minute's wear and prices, and a new wire when it is due: once a
- * minute, a second at most after a gift, a bowl, a mark or a row of news, and as a Dusk is about to begin. An error rests the
- * town a minute and is thrown on (the caller says it in the log): the last wire stands.
+ * The evening at the Hearth: held as a Dusk begins (not in its lead), told until Night, its names read SUPPER_READ seconds in,
+ * once. A server started in the midst of a Dusk holds it if nobody has (else it tells of the evening again, without a name), and
+ * reads it if that hour has not gone by. A realm nobody ever gave in has no record of its town, and an evening makes none.
+ */
+function supperTick(g: Game, st: State): void {
+  const { n, at } = duskOf(g);
+  const s = st.supper;
+  if (g.now < at || g.now >= at + ((NIGHT_AT - DUSK_AT) * DAY_CYCLE_MS) / 1000) return void (s.wire = undefined);
+  if (s.dusk !== n) st.supper = { dusk: n, held: false, readAt: g.now < at + SUPPER_READ ? at + SUPPER_READ : Infinity };
+  const eve = st.supper;
+  if (!eve.held) {
+    const began = Math.floor(at);
+    const { town } = g.s;
+    eve.wire = (town && holdSupper(g, n, began)) ?? { at: began, look: supperLook(bowlsIn(town?.pot.pts ?? 0)), names: [] };
+    eve.held = true;
+  }
+  if (g.now < eve.readAt) return;
+  eve.readAt = Infinity;
+  serveSupper(g, { x: st.town.x + st.hearth[0] + 0.5, y: st.town.y + st.hearth[1] + 0.5 });
+}
+
+/** The minute's wear and prices, and a new wire when it is due. */
+function wireTick(g: Game, st: State): void {
+  const min = Math.floor(g.now / 60);
+  const minute = min !== st.min;
+  if (minute) {
+    st.min = min;
+    minuteOf(g);
+    if (st.lands) found(g);
+  }
+  const { town } = g.s;
+  const courses = coursesDone(g.s, WAYSTONE);
+  if (st.courses >= 0 && courses > st.courses) st.courseDay = realmDay(g.now);
+  st.courses = courses;
+  const news = g.sim.folk?.news;
+  let seen = `${town ? `${town.pot.pts} ${town.pot.by[0]} ${MARK_IDS.map((id) => town.marks[id].pts).join()}` : ''} ${news?.[news.length - 1]?.id ?? 0} ${courses} ${st.supper.wire?.at}`;
+  for (const p of town?.parcels ?? []) seen += ` ${p.id}${p.who ? 't' : ''}`;
+  const dusk = duskOf(g);
+  dateMarks(g, st, dusk);
+  if (!minute && seen === st.seen && dusk.n === st.dusk) return;
+  st.seen = seen;
+  if (dusk.n !== st.dusk) (st.dusk = dusk.n), (st.gather = gatherAt(g, st, dusk));
+  setTownWire(g, makeTownWire(g, minute));
+}
+
+const PARTS: readonly [Part, (g: Game, st: State) => void][] = [
+  ['parcels', (g, st) => parcelsTick(g, st.found.posts)],
+  ['supper', supperTick],
+  ['wire', wireTick],
+];
+
+/**
+ * After each tick of the realm's game (the keeper acting), once a second: the parcels, the supper, then the wire, which is new
+ * once a minute, a second at most after a gift, a bowl, a mark, a parcel or a row of news, and as a Dusk is about to begin.
+ * An error in one of the three rests that one a minute (the last wire stands), and is thrown on once the others are done (the
+ * caller says it in the log).
  */
 export function townTick(g: Game): void {
   const st = stateOf(g);
-  if (!st || g.now < st.restUntil) return;
-  try {
-    const min = Math.floor(g.now / 60);
-    const minute = min !== st.min;
-    if (!minute && g.now - st.madeAt < 1) return;
-    st.madeAt = g.now;
-    if (minute) {
-      st.min = min;
-      minuteOf(g);
-      if (st.lands) found(g);
+  if (!st || (g.now - st.madeAt < 1 && Math.floor(g.now / 60) === Math.floor(st.madeAt / 60))) return;
+  st.madeAt = g.now;
+  const errors: unknown[] = [];
+  for (const [part, work] of PARTS) {
+    if (g.now < st.rest[part]) continue;
+    try {
+      work(g, st);
+    } catch (e) {
+      st.rest[part] = g.now + 60;
+      errors.push(e);
     }
-    const { town } = g.s;
-    const courses = coursesDone(g.s, WAYSTONE);
-    if (st.courses >= 0 && courses > st.courses) st.courseDay = realmDay(g.now);
-    st.courses = courses;
-    const news = g.sim.folk?.news;
-    const seen = `${town ? `${town.pot.pts} ${town.pot.by[0]} ${MARK_IDS.map((id) => town.marks[id].pts).join()}` : ''} ${news?.[news.length - 1]?.id ?? 0} ${courses}`;
-    const dusk = duskOf(g);
-    dateMarks(g, st, dusk);
-    if (!minute && seen === st.seen && dusk.n === st.dusk) return;
-    st.seen = seen;
-    if (dusk.n !== st.dusk) (st.dusk = dusk.n), (st.gather = gatherAt(g, st, dusk));
-    setTownWire(g, makeTownWire(g, minute));
-  } catch (e) {
-    st.restUntil = g.now + 60;
-    throw e;
   }
+  if (errors.length > 1) throw new AggregateError(errors, errors.map((e) => (e as Error)?.message ?? e).join('; '));
+  if (errors.length) throw errors[0];
 }

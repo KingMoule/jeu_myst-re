@@ -16,10 +16,11 @@ import { currentGoal } from '../goalmarker';
 import { FIRST_COURSE_BLOCKS } from '../goals';
 import { countMat } from '../inventory';
 import { playerPay } from '../needs';
-import { activeRuns } from '../quests';
+import { activeRuns, bookOpen } from '../quests';
 import { realmDay } from '../ruins';
 import { seasonAt } from '../seasons';
 import { NEWS_LIFE, fitTier, markLacks, townWire, type CardRow, type NewsRow } from '../townkit';
+import { lastMended } from './tasks';
 
 /** Goods somebody wants from the acting player. */
 export interface Want {
@@ -157,6 +158,14 @@ export function goalGoods(g: Game): Goods {
 /** How many of a good the current goal asks for. */
 export const goalNeed = (g: Game, mat: string): number => goalGoods(g).reduce((n, [id, qty]) => (id === mat ? n + qty : n), 0);
 
+/**
+ * A player in their first hours: the Questbook has not opened yet. Their cards leave out what they can do nothing about (a
+ * gift of goods they lack, a beast that would kill them); later it is shown, with its reason.
+ */
+export const beginner = (g: Game): boolean => !bookOpen(g);
+/** Is this the goal the panel shows? */
+export const atGoal = (g: Game, id: string): boolean => currentGoal(g.p.goalsDone, g.chunked)?.id === id;
+
 /** A beast or a ground this far over the player's Combat level is marked, and warned of. */
 export const tooStrong = (g: Game, level: number): boolean => level > g.level('combat') + 5;
 export const TOO_STRONG = 'Too strong for you yet';
@@ -181,18 +190,22 @@ export const levelText = (lo: number, hi = lo): string => (lo === hi ? `Lv ${lo}
 /** News of the last ten minutes, newest first, that `ok` keeps. */
 export const newsOf = (g: Game, now: number, ok: (r: NewsRow) => boolean): NewsRow[] => townWire(g).news.filter((r) => now - r.t < NEWS_LIFE && ok(r)).reverse();
 
-/** A keeper's fourth, thin row. Undefined before the server told of the mark. */
+/** A keeper's fourth, thin row, with who mended it last. Undefined before the server told of the mark. */
 export function markRow(g: Game, id: MarkId): CardRow | undefined {
   const m = townWire(g).marks.find((x) => x[0] === id);
   if (!m) return undefined;
   const { label, unit, mat, whole } = MARKS[id];
   const row: CardRow = { id: `mark:${id}`, icon: MAT[mat].icon, text: `${label}: ${m[1]} of ${whole} ${unit}` };
+  const last = lastMended(g, id);
+  if (last) row.sub = last;
   const lacks = markLacks(id, m[1]);
   if (!lacks) return row;
   // never a quest's goods, the current goal's or the belt's
   const carried = countMat(g.p.inv, mat);
   const quests = wantsOf(g, g.now).filter((w) => w.kind === 'quest');
   const n = Math.max(0, Math.min(lacks, carried - keptBack(g, quests)(mat) - goalNeed(g, mat)));
+  // (a beginner is not asked for what they cannot give)
+  if (n <= 0 && beginner(g)) return undefined;
   row.act = { label: n > 0 ? `Give ${n}` : 'Give', op: 'markGive', args: [id, n] };
   if (n <= 0) row.why = carried ? 'You carry none to spare.' : `You carry no ${qtyName(mat, 2).slice(2)}.`;
   return row;

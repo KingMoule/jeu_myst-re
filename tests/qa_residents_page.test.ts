@@ -49,6 +49,7 @@ describe('a card never lies', () => {
 
   it("the wardens' tiles by road are counted from where the player stands, as the road's chip counts them", () => {
     const { g, t, stand } = town();
+    g.p.goalsDone = ['gear']; // (a beginner is not told of a beast too strong)
     setTownWire(g, { beasts: [['gristlejaw', 1]], haunts: { gristlejaw: [t.x + 144, t.y, 14, 147] }, pot: [0, []], marks: [], heads: 0, news: [], fair: {} });
     const tiles = () => Number(/(\d+) tiles by road/.exec(townAnswer(g, 'gate_wardens', g.now).rows[0].sub!)![1]);
     stand(0, 0);

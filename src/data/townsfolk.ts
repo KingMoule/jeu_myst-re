@@ -7,7 +7,7 @@ import type { Station } from '../game/world';
 export const TOWNSFOLK_HUB = 'brindlehollow';
 
 /** A resident's seat: one question, one card, one bank of words. The gate wardens are two bodies in one seat. */
-export type SeatId = 'trader' | 'vault_clerk' | 'apothecary' | 'smith' | 'gate_wardens' | 'courier' | 'innkeeper';
+export type SeatId = 'trader' | 'vault_clerk' | 'apothecary' | 'smith' | 'gate_wardens' | 'courier' | 'innkeeper' | 'registrar';
 
 /** What a resident carries: never a weapon. (The renderer draws them: ticket P11 widens `HeldKind` of render/weapons.ts.) */
 export type TradeTool = 'scales' | 'keys' | 'pestle' | 'hammer' | 'lantern' | 'book' | 'satchel' | 'ladle';
@@ -68,8 +68,17 @@ export const TOWNSFOLK: Readonly<Record<SeatId, TownsfolkDef>> = {
     id: 'tf_innkeeper', name: 'Mother Ressa', trade: 'innkeeper', place: 'Wagon Row', question: "What's in the pot?",
     bodies: [{ key: 'innkeeper', name: 'Mother Ressa', tool: 'ladle' }], station: 'hearth', patron: 'ressa',
   },
+  // (slice B2; new seats go last: the order of TOWN_BODIES gives the places round a gathering)
+  registrar: {
+    id: 'tf_registrar', name: 'Archivist Pell', trade: 'archivist', place: 'Highside', question: 'Am I close?',
+    bodies: [{ key: 'registrar', name: 'Archivist Pell', tool: 'book' }], station: 'guildhall', patron: 'pell',
+  },
 };
 export const SEATS = Object.keys(TOWNSFOLK) as SeatId[];
+
+/** Whom a quest may name: a giver, a stand-in, somebody to talk to. Every one has a seat. */
+export type PersonId = SeatId;
+export const PERSON: Readonly<Record<PersonId, TownsfolkDef>> = TOWNSFOLK;
 
 /** Every body, with its seat, in a fixed order (the hash of who is late and the places round a gathering follow it). */
 export const TOWN_BODIES: readonly { seat: SeatId; body: TownBody }[] = SEATS.flatMap((seat) => TOWNSFOLK[seat].bodies.map((body) => ({ seat, body })));

@@ -4,6 +4,8 @@ import type { SkillId } from './skills';
 import type { Slot } from './items';
 import type { GoalTargetSpec } from '../game/goalmarker';
 import type { DayPart } from '../render/daylight';
+import type { MarkId, PersonId } from './townsfolk';
+import { TOWN_QUESTS } from './questtown';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
@@ -12,7 +14,7 @@ import type { DayPart } from '../render/daylight';
 export type ActKind =
   | 'kill' | 'camp' | 'boss' | 'gather' | 'craft' | 'cook' | 'brew' | 'eat' | 'quaff' | 'use' | 'search' | 'lay'
   | 'delve' | 'buy' | 'sell' | 'contract' | 'caravan' | 'give' | 'plant' | 'harvest' | 'enchant' | 'carve' | 'party'
-  | 'raid' | 'rift';
+  | 'raid' | 'rift' | 'talk' | 'haul';
 
 /**
  * An act's id and `extra`, by kind (a step's Cond matches the id, and the extra when it names one):
@@ -40,6 +42,9 @@ export type ActKind =
  * - raid: a warren defended, for each player with a fair share of the raiders (raids.ts); no id, no extra.
  * - rift: a Rift guardian brought down, for each player with a share of it (sim.ts onRiftBossKilled); no id, no extra.
  *   `use` 'ruin': a click within reach of any old-realm ruins, searched today or not (ruins.ts RUIN_ACT).
+ * - talk (docs/design/town/people.md §8): a resident spoken to about a quest, on their card, standing by their person
+ *   (quests.ts `talkTo`, never sent by merely opening the card): a PersonId; extra the answer picked (Choice.id), if any.
+ * - haul: a parcel or a return bag brought to its hub (parcels.ts): the hub's id.
  */
 export const campActId = (zone: number) => `camp_${zone}`;
 
@@ -71,15 +76,31 @@ export const SYS_ICON: Record<SysIcon, string> = {
 };
 
 /** Who gives the quest (where it starts: Q2 shows "Found at ..."). */
-export type Giver = { place: string } | { station: string } | { factor: string } | { tale: true } | { board: true };
+/** `person`: a resident of the starting town (people.md §9): offered only in a realm where they live. */
+export type Giver = { place: string } | { station: string } | { factor: string } | { tale: true } | { board: true } | { person: PersonId };
 
 /** A fact a riddle's clue encodes, of a kind the game shows (the lint in tests/questtext.test.ts reads them). */
 export interface Fact {
-  kind: 'place' | 'part' | 'season' | 'moon' | 'item';
+  /** `who`: a resident, by the name on their card. */
+  kind: 'place' | 'part' | 'season' | 'moon' | 'item' | 'who';
   /** The display name as the game shows it ("Wayfarer's Cairn", "Dusk", an item's tooltip name). */
   v: string;
   /** The words in the clue that point at it ("a green thing from the water's edge"); the lint finds them there. */
   via?: string;
+}
+
+/**
+ * An answer a `talk` step offers on the card (people.md §9): a button each. The one the goal's branch names as `extra` is
+ * right, and is offered at that branch's person; one no branch names is a wrong answer, offered at every person of the step
+ * and met with `miss.answer`: nothing is lost by it.
+ */
+export interface Choice {
+  id: string;
+  label: string;
+  /** Remembered with the player once the quest is done (`QuestSave.ch`), for `needs.choice`. */
+  keep?: true;
+  /** With `keep`: it may still be picked after the quest is done with another answer. */
+  later?: true;
 }
 
 export interface StepDef {
@@ -96,12 +117,18 @@ export interface StepDef {
   holding?: { id: string; qty: number }[];
   take?: true;
   /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. */
-  miss?: { time?: string; place?: string; items?: string; some?: string };
+  miss?: { time?: string; place?: string; items?: string; some?: string; answer?: string };
+  /** A `talk` step's answers. */
+  choices?: Choice[];
+  /** A `give` to a keeper: the goods go into this mark of the town (or the common pot), with the player's name; what it cannot take the keeper holds, and says so. */
+  into?: MarkId | 'pot';
   mark?: GoalTargetSpec | 'zone' | 'none';
   /**
    * Q11 H11: a guess at a wrong place is answered. On a step that asks for a `use` at a named place: a `use` of any
    * other named place, with every good of `holding` in the bags, says `miss.place` (quests.ts `strayWord`). Set only
    * where `miss.place` was written to be read anywhere; chapters 1 and 2 keep their silence.
+   * On a `talk` step: whom to ask is the riddle. Every resident's card offers to be asked, none carries a scroll, and
+   * the wrong one answers with `miss.place`.
    */
   guess?: true;
   /**
@@ -155,10 +182,20 @@ export interface StandIn {
   /** Their station (World.stations id) and, for an outpost's building, its site. */
   station: string;
   site?: 'outpost' | 'scorchwell';
+  /** A resident: found by their person or their station in their own town (Game.nearSeat), nowhere else. */
+  person?: PersonId;
 }
 export const STAND_INS: Record<string, StandIn> = {
   factor: { name: 'the factor', station: 'market', site: 'outpost' },
   cook: { name: 'the cook', station: 'hearth' },
+  trader: { name: 'Sabeth', station: 'market', person: 'trader' },
+  vault_clerk: { name: 'Linus', station: 'vault', person: 'vault_clerk' },
+  apothecary: { name: 'Dorcas', station: 'alembic', person: 'apothecary' },
+  smith: { name: 'Hilde', station: 'forge', person: 'smith' },
+  gate_wardens: { name: 'the wardens', station: 'contracts', person: 'gate_wardens' },
+  courier: { name: 'Kit', station: 'contracts', person: 'courier' },
+  innkeeper: { name: 'Ressa', station: 'hearth', person: 'innkeeper' },
+  registrar: { name: 'Pell', station: 'guildhall', person: 'registrar' },
 };
 /** A role holder away this long (world seconds: offline, or in a rift) gives the role up to another. */
 export const ROLE_AWAY = 600;
@@ -240,8 +277,8 @@ export interface QuestDef {
   band: [number, number];
   /** The Combat level it is offered from (the book's first page is offered as soon as the book opens). */
   offerAt?: number;
-  /** `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
-  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number]; croft?: true };
+  /** `choice`: an answer kept from an earlier quest (Choice.keep). `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
+  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number]; croft?: true; choice?: [quest: string, choice: string] };
   /** Place or station ids it uses: not offered in a realm that lacks one of them. */
   sites?: string[];
   /** Where it starts, as the card says it ("Found at the Old Lookout"). Every quest in QUESTS has one. */
@@ -1011,6 +1048,8 @@ export const QUESTS: QuestDef[] = [
     },
     journal: 'Barley from the rows, honey from the hive, a coin box at the gate, and three cakes gone to whoever asked. Thistledown has its table now. The card still says "whoever comes by", and people do.',
   },
+  // the town's residents' quests (data/questtown.ts), last
+  ...TOWN_QUESTS,
 ];
 
 /**

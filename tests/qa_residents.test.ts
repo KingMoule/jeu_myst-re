@@ -357,7 +357,7 @@ describe('saves', () => {
       await o.host.join(pid);
       expect(has(o.host, pid, 'fish_minnow')).toBe(n - 12);
       expect(as(o.host, pid, (g) => g.p.town)).toEqual({ bowl: day });
-      expect(o.host.game.s.town!.pot).toEqual({ pts: 12 * MAT.fish_minnow.baseValue - BOWL, by: [name] });
+      expect(o.host.game.s.town!.pot).toEqual({ pts: 12 * MAT.fish_minnow.baseValue - BOWL, by: [name], players: [name], day }); // (B2: the slate keeps the day's players)
       expect(o.errors).toEqual([]);
       await o.close();
     }, 60_000);

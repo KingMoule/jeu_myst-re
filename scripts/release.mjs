@@ -29,6 +29,7 @@ const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const opt = (n, d) => (args.includes(n) ? Number(args[args.indexOf(n) + 1]) : d);
 const DRY = flag('--dry-run');
+const LOCAL_TESTS = 120;
 
 function die(code, msg) { console.error(msg); process.exit(code); }
 function git(...a) { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
@@ -150,7 +151,11 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
   // Before the bump: a changed package.json makes vitest's --changed run every test file.
   if (checks) {
     run('typecheck', 'npm run typecheck');
-    run('affected tests', 'npx vitest run --changed origin/main --passWithNoTests', workers);
+    // Above LOCAL_TESTS files it is nearly the whole suite, which the pull request runs on six machines before it may merge.
+    const listed = sh('npx vitest list --changed origin/main --filesOnly --passWithNoTests');
+    const files = listed.out.split('\n').filter((l) => /\.test\.[jt]s\s*$/.test(l)).length;
+    if (listed.ok && files > LOCAL_TESTS) console.log(`left to GitHub: ${files} affected test files (more than ${LOCAL_TESTS})`);
+    else run('affected tests', 'npx vitest run --changed origin/main --passWithNoTests', workers);
     run('build', 'npx vite build');
   }
   if (!clean()) die(1, 'Worktree changed during checks. Inspect before retrying.');

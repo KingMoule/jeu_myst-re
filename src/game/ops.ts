@@ -10,6 +10,7 @@
 // S2.4 (docs/design/s24-ops.md): the homestead's, the guild's and the party's panels as ops too (`home*`, `guild*`,
 // `party*`); a croft op needs the player at their croft (`near`), and the guild's founding and joining wait for S3.2.
 // DOM-free (the server imports it).
+import { fmtDuration } from '../core/util';
 import { MAT, SLOTS, type InvEntry, type Slot } from '../data/items';
 import { DECORS, STRUCTS, UPGRADES, type HomeStructId, type UpgradeId } from '../data/homestead';
 import type { Game } from './game';
@@ -57,7 +58,7 @@ import { atOwnCroft, lookAtCroft } from './croftvisit';
 import { HALL, type HallLine } from './guilds';
 import type { PartyResult } from './parties';
 import { guildAccept, guildDecline, guildLeave, partyAccept, partyDecline } from './socialops';
-import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, wearTitle } from './quests';
+import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, talkTo, wearTitle } from './quests';
 import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
 import { playerFill } from './needs';
@@ -67,11 +68,14 @@ import { playerOffer, wearFlourish, weaveFlourish } from './seasons';
 import { deliverBlocks } from './works';
 import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, listGear, marketBuy, marketSell, sellCommonGear, sortBags } from './playerops';
 import { BOONS } from '../data/items';
-import { MARK_IDS, MARKS, POT_BOON, type MarkId, type SeatId } from '../data/townsfolk';
+import { MARK_IDS, MARKS, PERSON, POT_BOON, type MarkId, type PersonId } from '../data/townsfolk';
+import { parcelTake } from './parcels';
+import { tallyPay, tallyTake } from './tally';
+import { weigh } from './weigh';
 import { PATRON_BY_ID, playerRep } from './contracts';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { ordersFor, placeOrder } from './market';
-import { realmDay } from './ruins';
+import { realmDay, untilNextDay } from './ruins';
 import { beltPlan } from './townanswers/gear';
 import { MARK_STANDING } from './townkit';
 import { giveToTown } from './townnews';
@@ -138,7 +142,7 @@ const HALL_LINES = oneOf(HALL.map((h) => h.id));
 // done at the person or at their station in their town (`Game.nearSeat`). What a card showed may be gone by now, so each
 // looks again, then takes and gives at once: 'ok', or a refusal code with nothing changed.
 
-const byResident = (seat: SeatId) => (g: Game) => g.nearSeat(seat);
+const byResident = (seat: PersonId) => (g: Game) => g.nearSeat(seat);
 
 /** Goods given away for good, at base value (ledger `matOut`). */
 function sunk(g: Game, key: 'pot' | 'marks', mat: string, n: number) {
@@ -203,7 +207,7 @@ function putInPot(g: Game, mat: string, qty: number): string {
   if (!potWorth(mat)) return 'bad';
   const n = Math.min(qty, countMat(g.p.inv, mat));
   if (!n) return 'missing';
-  const took = giveToTown(g, 'pot', mat, n, g.p.name);
+  const took = giveToTown(g, 'pot', mat, n, g.p.name, false, refOf(g));
   if (!took) return 'full';
   removeMat(g.p.inv, mat, took);
   sunk(g, 'pot', mat, took);
@@ -386,6 +390,13 @@ export const OPS = {
   potGive: { args: ['mat', 'qty'], run: putInPot, near: byResident('innkeeper'), ok: okWord, sent: 'ok' },
   potEat: { args: [], run: eatBowl, near: byResident('innkeeper'), ok: okWord, sent: 'ok' },
   markGive: { args: [oneOf(MARK_IDS), 'qty'], run: mendMark, ok: okWord, sent: 'ok' },
+  // slice B2 (until their tickets land each refuses; no button sends them)
+  tallyTake: { args: [], run: (g: Game) => tallyTake(g), near: byResident('gate_wardens'), ok: okWord, sent: 'ok' },
+  tallyPay: { args: [], run: (g: Game) => tallyPay(g), near: byResident('gate_wardens'), ok: okWord, sent: 'ok' },
+  parcelTake: { args: ['idx'], run: (g: Game, id: number) => parcelTake(g, id), near: byResident('courier'), ok: okWord, sent: 'ok' },
+  weigh: { args: ['quest', 'text', 'text', 'text'], run: (g: Game, q: string, place: string, part: string, item: string) => weigh(g, q, { place, part, item }), near: byResident('registrar'), ok: okWord, sent: 'ok' },
+  // (by the person themselves: `talkTo` looks)
+  townTalk: { args: [oneOf(Object.keys(PERSON)), 'quest', 'text?'], run: (g: Game, who: PersonId, q: string, c?: string | null) => talkTo(g, who, q, c || undefined), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },
 } satisfies Record<string, OpDef>;
 
 export type OpName = keyof typeof OPS;
@@ -522,3 +533,17 @@ export const REFUSAL: Record<string, string> = {
   full: 'The pot is full.',
   whole: 'That is whole already.',
 };
+
+/** The refusals of the town's cards that need words of their own. */
+function ownWords(g: Game, op: string, code: string): string | undefined {
+  if (op === 'tallyTake' || op === 'tallyPay') return code === 'missing' ? 'Not twelve yet.' : code === 'none' ? REFUSAL.refused : undefined;
+  // (the riddle was solved, dropped or made ready since the card was drawn)
+  if (op === 'weigh') return code === 'none' ? 'There is nothing left to weigh in that one.' : undefined;
+  if (op !== 'parcelTake') return undefined;
+  if (code === 'gone') return 'Somebody was first.';
+  if (code === 'had') return `Three today. The next in ${fmtDuration(untilNextDay(g.now))}.`;
+  return code === 'locked' ? 'Its road is too hard for you yet.' : undefined;
+}
+
+/** What a refused op tells the player, in a card and in a toast alike. */
+export const refusalOf = (g: Game, op: string, code: string): string => ownWords(g, op, code) || REFUSAL[code] || REFUSAL.refused;

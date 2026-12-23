@@ -1,6 +1,6 @@
 // Where the residents of a drawn town are at any moment (docs/design/town/people.md §4, §7): a pure function of the town's
 // plan, the wall clock and the season. The server and every page ask it with the same clock, so nothing is sent and nothing
-// ticks. Ticket P2. DOM-free; part of the page's bundle, and asked for eight bodies every frame.
+// ticks. Ticket P2. DOM-free; part of the page's bundle, and asked for every body every frame.
 import { TOWN_BODIES, type SeatId } from '../../data/townsfolk';
 import type { XY } from '../../data/towns/types';
 import { DAY_CYCLE_MS, dayPhase } from '../../render/daylight';

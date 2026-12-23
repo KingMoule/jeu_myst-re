@@ -230,10 +230,11 @@ export const BRINDLEHOLLOW: TownPlan = {
     smith: { home: '1', work: [[14, -2]], rain: [14, -3], dusk: [[18, -3], [-4, 17]] },
     gate_warden_1: { home: 'p', work: [[44, -2]], rain: [45, -2], dusk: [[-34, 21]], night: [44, -2] },
     gate_warden_2: { home: 'p', work: [[47, -2]], rain: [47, -2], dusk: [[-33, 22]], night: [47, -2] },
-    courier: { home: 'y', work: [[-18, -1], [23, 2], [-3, 0]], rain: [-17, -3], dusk: [[-3, 16]] },
+    courier: { home: 'y', work: [[-18, -1], [23, 2], [-3, 0]], rain: [-17, -3], dusk: [[-3, 16]], night: [-3, 0] },
     innkeeper: { home: 'l', work: [[-5, 15]], rain: [-5, 15], dusk: [[-5, 16]], night: [-5, 15] },
-    // not in B1: their spots are kept free
-    registrar: { home: 'R', work: [[1, -20]], rain: [9, -24], dusk: [[-11, 16]] },
+    // (a tile aside from every way to the counters)
+    registrar: { home: 'R', work: [[2, -20]], rain: [9, -24], dusk: [[-11, 16]] },
+    // nobody yet: their spots are kept free
     joiner: { home: 'k', work: [[15, 13]], rain: [15, 12], dusk: [[28, 8]] },
     field_warden: { home: 'x', work: [[6, -14]], rain: [8, -12], dusk: [[7, 24]] },
     shopkeeper: { home: 'o', work: [[-7, -2]], rain: [-7, -2], dusk: [[-2, -3]] },

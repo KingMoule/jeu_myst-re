@@ -11,11 +11,25 @@
 .tf-answer .tf-two { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 .tf-answer .tf-mark { font-size: var(--fs-sm); padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
 .tf-answer .tf-mark .ic { font-size: var(--fs-lg); }
+.tf-answer .bar { height: 8px; margin: var(--sp-2) 0; }
+.tf-answer .bar > i { background: linear-gradient(#e8d898, #8a7a3a); }
+/* the quest row: its buttons on their own line, as many lines as they need */
+.tf-answer .tf-quest { flex-wrap: wrap; }
+.tf-answer .tf-title { font-family: Georgia, serif; color: var(--gold); }
+.tf-answer .tf-acts { display: flex; flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.tf-answer .tf-acts button { max-width: 100%; white-space: normal; }
+/* what a resident answered about a quest, under its words */
+.tf-answer .tf-said { margin-top: var(--sp-2); padding-left: var(--sp-3); border-left: 2px solid var(--gold); font-size: var(--fs-sm); line-height: 1.35; }
+/* a riddle's three lists and their button: side by side while they fit, stacked when they do not */
+.tf-answer .tf-weigh { flex-wrap: wrap; }
+.tf-answer .tf-picks { display: flex; flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.tf-answer .tf-picks select { flex: 1 1 130px; min-width: 0; max-width: 100%; }
 
 @media (pointer: coarse) {
-  .tf-answer button, #resident .tf-foot button { min-height: 44px; }
+  .tf-answer button, .tf-answer select, #resident .tf-foot button { min-height: 44px; }
 }
 
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #resident { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: calc(86 * var(--vh)); z-index: 20; }
+  .tf-answer .tf-picks select, .tf-answer .tf-picks button { min-height: 44px; }
 }

@@ -3555,3 +3555,13 @@
 - First frame on load in the town: 313-356 -> 75-96 ms, behind the loading bar (town, ground and shaders made in slices). Back from underground: 55-84 -> 12-36 ms; the last picture is held a few frames (151 ms at most), then the view cuts. Same picture before and after.
 - Residents: roads counted from where the player stands, by the pin's own measure; a belt filled in part is not called full.
 - QA: PASS, 10 realm loads, 4 solo, 22 quick returns, 10 minutes of town sound without growth. Open: a slow shader driver could hold the picture up to 2 s (world3d.ts, by reading); a realm load still blocks 1.0-1.3 s behind the bar; nobody has judged the hammer over a long evening.
+
+## v0.218.0 — The evenings and errands of the starting town, and a kinder first hour (gameplay, UI/UX, narrative, art; swarm built)
+- Town slice B2 (docs/design/town/people.md Part II), realm only: the supper at Dusk (`game/supper.ts`, furniture and seats in one place, `game/supperyard.ts`, drawn by `render/supper.ts`), the wardens' tally (`game/tally.ts`), Kit's parcels and return bags with the fee in escrow (`game/parcels.ts`), Pell's weighing (`game/weigh.ts`), three quests given by residents.
+- A full supper takes a player's gift: adventurers leave 20 bowls, a full evening is 24 (`SUPPER_FULL`). Parcel fees on their way count in the realm's coin.
+- A resident's answer, a miss or a refusal is said on the open card, no toast; "Take it on" shows the next step.
+- First hour (critic-newcomer, 3/5): goals name the person who helps, no dead ends on a beginner's cards, two misleading lines, Kit out at Night, fewer words.
+- Tests: `supper`, `supperyard`, `tally`, `parcels`, `weigh`, `questpeople`, `qa_townlife`, `qa_townlife_econ`, `qa_townlife_page` and more cases in the town tests. Three older tests leaned on chance (what an adventurer carries, spent fishing spots) and no longer do. Both solo simhashes unchanged.
+- QA: rules and saves PASS after one fix; economy after two (drift 0.00 over 3 h, 100 parcels balanced); page after six (seats inside tables, a wrong answer half hidden, lists redrawn while typing). Server tick 0.56 -> 0.59 ms; snapshot +4 kB; supper drawn for 0.1-0.3 ms.
+- Not in it: the residents' eight further quests (quests2.md, next), other towns (waiting for the owner's try).
+- Workflow: tokens measured (docs/WORKFLOW.md "Tokens"), one `AGENTS.md` for Claude and Codex, tests split over six machines in CI (27 -> about 7 minutes, 455 files counted), tasks offered to Codex (`docs/CODEX_TASKS.md`).

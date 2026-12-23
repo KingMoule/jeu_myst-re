@@ -151,7 +151,7 @@ describe('wrapSpeech', () => {
     for (const l of [...over, ...wrapSpeech('x'.repeat(80))]) expect(l.length).toBeLessThanOrEqual(SPEECH_WIDE);
   });
   it('every bubble the residents have fits, with long names in it', () => {
-    const slots = { who: 'Bramblethorn_42', item: 'Runed Steel Longsword', mat: 'fish_trout', price: '128.5g', was: '99.5g', beast: 'the Lamp-Eater', mob: 'Hedge Bandit', n: 24 };
+    const slots = { who: 'Bramblethorn_42', item: 'Runed Steel Longsword', mat: 'fish_trout', price: '128.5g', was: '99.5g', beast: 'the Lamp-Eater', mob: 'Hedge Bandit', n: 24, who2: 'Maelis_the_Second' };
     for (const [seat, banks] of Object.entries(LINES))
       for (const [trigger, bank] of Object.entries(banks as Record<string, { kind: string; says: string }>)) {
         if (bank.kind !== 'b') continue;
@@ -281,5 +281,114 @@ describe('TownSpeech', () => {
     for (let i = 0; i < 50; i++) expect(speech.step(g, residents.list, host, 1000, 700)).toBeNull(), (g.s.time += 1);
     expect(priceEvents).not.toHaveBeenCalled();
     expect(covered).not.toHaveBeenCalled();
+  });
+});
+
+describe('Ressa at supper (slice B2, ticket B2-11)', () => {
+  const FIVE = ['Bram', 'Maelis', 'Corin', 'Tansy', 'Orrel'];
+  /** A page with the smith three tiles from Ressa, something for him to tell, and that supper on the wire. */
+  function supper(names = FIVE) {
+    const p = page();
+    const ressa = p.by('innkeeper'), smith = p.by('smith');
+    [smith.x, smith.y] = [ressa.x + 3, ressa.y];
+    p.beside('innkeeper');
+    const wire = (slot: number, into = 1, began = 1003) => {
+      p.g.s.time = slot * SPEECH_SLOT + into;
+      setTownWire(p.g, { beasts: [], pot: [0, []], marks: [], heads: 9, news: [row(p.g.now)], fair: {}, supper: { at: began, look: 2, names } });
+    };
+    /** Who is up, and what, or null. */
+    const step = (speech: TownSpeech) => {
+      const up = speech.step(p.g, p.residents.list, p.host, 1000, 700);
+      return up && { who: up.map((b) => p.residents.list[b.body].seat), text: up.map((b) => b.lines.join(' ')).join(' ') };
+    };
+    return { ...p, wire, step };
+  }
+  const bare = (text: string) => FIVE.reduce((t, name) => t.replace(name, '_'), text);
+
+  it('a supper of five names that began at 1003: she alone, in the slots of 1068, 1080, 1092 and 1104; two pages hear the same; then the draw goes on', () => {
+    const { wire, step } = supper();
+    const a = new TownSpeech(() => false), b = new TownSpeech(() => false);
+    const heard: string[] = [];
+    for (const t of [1068, 1080, 1092, 1104]) {
+      wire(t / SPEECH_SLOT);
+      const up = step(a)!;
+      expect(up.who, `${t}`).toEqual(['innkeeper']);
+      expect(step(b)).toEqual(up);
+      heard.push(up.text);
+    }
+    expect(heard[0]).toMatch(/Bram.*Maelis|Maelis.*Bram/);
+    expect(heard[1]).toMatch(/Corin.*Tansy|Tansy.*Corin/);
+    expect(bare(heard[1])).not.toBe(bare(heard[0]));
+    expect(heard[2]).toBe(`"This one's Orrel's doing. Lift your cups."`);
+    expect(heard[3]).toBe(`"${LINES.innkeeper.full.says}"`);
+    // as before: silent slots are silent, and she rests from her last line as from any other (the crowd is hers to tell)
+    let spoke = 0;
+    for (let slot = 1116 / SPEECH_SLOT; slot * SPEECH_SLOT < 1104 + SEAT_REST; slot++) {
+      wire(slot);
+      const up = step(a);
+      if (silentSlot(slot)) expect(up).toBeNull();
+      if (!up) continue;
+      expect(up.who).toEqual(['smith']);
+      spoke++;
+    }
+    expect(spoke).toBeGreaterThan(0);
+  });
+  it('a silent slot does not stop the reading, and two tables running are not told alike', () => {
+    let quiet = 0;
+    const names = [...FIVE, 'Wenna'];
+    const { wire, step } = supper(names);
+    for (let first = 100; first < 160; first++) {
+      const speech = new TownSpeech(() => false);
+      let last = '';
+      for (let slot = first; slot < first + 3; slot++) {
+        wire(slot, 1, first * SPEECH_SLOT - 60);
+        const text = names.reduce((t, name) => t.replace(name, '_'), step(speech)!.text.replace(/\s+/g, ' '));
+        expect(text, `${slot}`).not.toBe(last);
+        last = text;
+        if (silentSlot(slot)) quiet++;
+      }
+    }
+    expect(quiet).toBeGreaterThan(0);
+  });
+  it('out of earshot, or a window open: nothing, and nothing is said later instead', () => {
+    const { g, wire, step, beside, by } = supper();
+    const first = 1068 / SPEECH_SLOT;
+    const speech = new TownSpeech(() => false);
+    beside('innkeeper', -(SPEECH_RANGE + 1));
+    for (let slot = first; slot < first + 2; slot++) {
+      wire(slot);
+      expect(step(speech)).toBeNull();
+      // walking in during the slot brings nothing
+      beside('innkeeper');
+      g.s.time += 1;
+      expect(step(speech)).toBeNull();
+      beside('innkeeper', -(SPEECH_RANGE + 1));
+    }
+    // the next slot has its own words, not the missed ones
+    beside('innkeeper');
+    wire(first + 2);
+    expect(step(speech)!.text).toContain("Orrel's doing");
+
+    let shut = true;
+    const later = new TownSpeech(() => shut);
+    wire(first);
+    expect(step(later)).toBeNull();
+    shut = false;
+    g.s.time += 1;
+    expect(step(later)).toBeNull();
+    wire(first + 1);
+    expect(step(later)!.text).toMatch(/Corin/);
+    // a page that comes to the slot once its line would be down says nothing
+    wire(first, SPEECH_SHOWN);
+    expect(step(new TownSpeech(() => false))).toBeNull();
+
+    // whoever she is too far from hears the town as ever: the smith by himself
+    by('smith').x = by('innkeeper').x + 40;
+    beside('smith');
+    let slot = first;
+    while (silentSlot(slot)) slot++;
+    expect(slot).toBeLessThan(first + 4);
+    wire(slot);
+    expect(step(new TownSpeech(() => false))!.who).toEqual(['smith']);
   });
 });

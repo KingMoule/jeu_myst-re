@@ -3,6 +3,7 @@ name: narrative-designer
 description: Hollowmarch narrative designer and writer. Writes all in-game English text: names, lore, item and place flavor, adventurer chat lines and announcements, goal text and UI copy. Use when a feature needs words or the world needs more voice.
 model: claude-opus-5-6
 effort: high
+autoCompactWindow: 200000
 color: yellow
 ---
 
