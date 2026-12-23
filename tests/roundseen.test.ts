@@ -11,6 +11,7 @@ import { WEEK_LEN } from '../src/game/notices';
 import { accept } from '../src/game/quests';
 import { newGame } from '../src/game/save';
 import { WB_STAY, spawnWorldBoss } from '../src/game/worldboss';
+import { applyElite } from '../src/game/elites';
 import { ROAD_CAMP_ZONE, ROAD_DEPTH, SIGIL_ROAD, lastOnRoad, seenOnRoad } from '../src/game/roundseen';
 import { SEED, hero, reload } from './questkit';
 import { ROUND_ROADS } from '../src/data/questround';
@@ -114,6 +115,17 @@ describe('last on the road', () => {
     clearCamp(alone, ROAD_CAMP_ZONE, SOLO_REF);
     expect(stamps(alone)).toEqual(NOBODY);
   });
+  it('an elite stamps `edge` with the adventurer who struck it down; one the player fells alone stamps nothing', () => {
+    for (const byAgent of [true, false]) {
+      const g = hero(60);
+      const a = g.s.agents[0];
+      const m = g.spawnLoose(g.monsters.find((x) => !x.def.regional && !x.boss)!.def, 20, g.p.x + 2, g.p.y);
+      applyElite(m, ['hardened'], 'X the Stubborn');
+      for (let k = 0; k < 30 && !m.dead; k++) g.hitMonster(m, 1e9, byAgent ? a.id : SOLO_REF);
+      expect(m.dead).toBe(true);
+      expect(lastOnRoad(g, 'edge')).toBe(byAgent ? a.name : null);
+    }
+  });
   it('a Rift guardian and a colossus stamp `giant` with an adventurer who had a share: g.s.rift.contrib = { [agent.id]: 600 } then g.sim.onRiftBossKilled(m) (tests/s32-rift.test.ts `riftBoss`); an ordinary kill (rewardAgentKill without `boss`) does not', () => {
     const rift = hero(60);
     const a = rift.s.agents[0];
@@ -132,10 +144,10 @@ describe('last on the road', () => {
     g.sim.rewardAgentKill(g.s.agents[0], 20, 10, 1, [], 'Dire Wolf');
     expect(stamps(g)).toEqual(NOBODY);
   });
-  it('g.sim.catchUp(3 * 86400, { step: 600 }) does not throw and leaves only names of g.s.agents on the four roads', () => {
+  it('g.sim.catchUp(3 * 86400, { step: 600 }) does not throw and leaves only names of g.s.agents on the five roads', () => {
     const g = hero(60);
     expect(() => g.sim.catchUp(3 * 86400, { step: 600 })).not.toThrow();
-    expect(ROUND_ROADS).toHaveLength(4);
+    expect(ROUND_ROADS).toHaveLength(5);
     const names = g.s.agents.map((a) => a.name);
     const seen = stamps(g).filter((n): n is string => n !== null);
     expect(seen.length, 'somebody walked a road').toBeGreaterThan(0);

@@ -8,9 +8,10 @@ import { BEAST_TUNING } from '../data/beastlore';
 import { isMe } from './actor';
 import { noteDrop, rollCarried } from './beastlore';
 import { makeItem, randomDrop } from './loot';
+import { seenOnRoad } from './roundseen';
 import { rollSpecialDrop } from './sets';
 import type { Game, Monster, Ref } from './game';
-import { forPlayersNear, type Payee } from './shares';
+import { PAY_MIN_SHARE, forPlayersNear, type Payee } from './shares';
 
 /** Runtime elite data attached to a Monster (monsters are not saved, so neither is this). */
 export interface EliteInfo {
@@ -146,6 +147,21 @@ export function eliteLoot(r: RNG, level: number, magicFind: number, lean?: reado
   return out;
 }
 
+/** The Long Round's card (roundseen.ts): the adventurer who struck the elite down, else the one with the biggest share. No rng. */
+function seenOnElites(g: Game, m: Monster, killer: Ref) {
+  let a = g.sim.byId(killer);
+  if (!a) {
+    let total = 0;
+    for (const v of m.contrib.values()) total += v;
+    let top = total * PAY_MIN_SHARE;
+    for (const [ref, v] of m.contrib) {
+      const other = v >= top ? g.sim.byId(ref) : undefined;
+      if (other) (a = other), (top = v);
+    }
+  }
+  if (a) seenOnRoad(g, 'edge', a.name);
+}
+
 /**
  * Death hook: volatile burst, extra loot and the announcement. Called from Game.killMonster with the paid players
  * (shares.ts `killPayees`; solo: the player, or nobody). The burst hurts every player within 2.5 tiles; each payee
@@ -154,6 +170,7 @@ export function eliteLoot(r: RNG, level: number, magicFind: number, lean?: reado
 export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]) {
   const e = m.elite;
   if (!e) return;
+  seenOnElites(g, m, killer);
   if (e.mods.includes('volatile')) {
     g.addFx('quake', m.x, m.y);
     const dmg = m.dmg * 1.4;

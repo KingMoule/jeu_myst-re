@@ -246,12 +246,13 @@ export const COARSE_STONE_EVERY = 600;
 export const CAIRN_TIERS = [60, 240];
 
 export function ensurePlaces(s: Pick<PlayerWorld, 'places'>): PlacesSave {
-  if (!s.places || typeof s.places !== 'object') s.places = { found: [], seen: [], d: {}, stones: 0 };
+  // (a list is damage too: what is written on it by name is lost when it is saved, and a once-only find would pay again)
+  if (!s.places || typeof s.places !== 'object' || Array.isArray(s.places)) s.places = { found: [], seen: [], d: {}, stones: 0 };
   const p = s.places;
   const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && placeIdOk(x)))] : []);
   p.found = ids(p.found);
   p.seen = ids(p.seen);
-  if (!p.d || typeof p.d !== 'object') p.d = {};
+  if (!p.d || typeof p.d !== 'object' || Array.isArray(p.d)) p.d = {};
   for (const k in p.d) if (!placeIdOk(k) || !Number.isFinite(p.d[k])) delete p.d[k];
   if (!(Number.isFinite(p.stones) && p.stones >= 0)) p.stones = 0;
   p.stones = Math.floor(p.stones);

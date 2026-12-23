@@ -1,5 +1,5 @@
 // Q11b QA (quests chapter 3, slice B: "The Long Round", "The Looping Hand", uniques owed, the Notices tab, the claim's
-// chat line). What the author's tests leave out: the sixteen rounds by real deeds with a save and an absence between the
+// chat line). What the author's tests leave out: every round by real deeds with a save and an absence between the
 // steps, a resting bid that fills while the player is away, the draw pinned (it may never change), a chest on full bags,
 // the eleven uniques paid one by one, hostile books, every ruin and wrong place by real clicks, the HUD line and marker
 // of each step, two witnesses against one, and the round's id through a realm server (port 0) that does not post it.
@@ -18,6 +18,7 @@ import { SOLO_REF } from '../src/game/actor';
 import { campRuntime, spawnCamp } from '../src/game/camps';
 import { CV_MUSTER, activeCaravan, caravanRuntime, slotStart } from '../src/game/caravans';
 import { beginDelve, descend, leaveDelve } from '../src/game/dungeon';
+import { applyElite } from '../src/game/elites';
 import { FACTOR_GOODS, factorSell } from '../src/game/factor';
 import { Game } from '../src/game/game';
 import { findTarget } from '../src/game/goalmarker';
@@ -35,6 +36,7 @@ import { abandon, accept, claim, defOf, markerSpec, offer, pinQuest, questHud, q
 import { newGame, saveJson } from '../src/game/save';
 import { SAVE_VERSION } from '../src/game/state';
 import { WB_STAY, spawnWorldBoss } from '../src/game/worldboss';
+import { deliverBlocks } from '../src/game/works';
 import { BOOK_TABS, bookHtml, hudQuest, questbookModel } from '../src/ui/questbook';
 import { RealmClient, type RealmClientEnv } from '../src/net/realmclient';
 import { bindGame } from '../src/net/realmview';
@@ -59,7 +61,7 @@ function weekOf(g: Game, road: string, hand: string, from = 0): number {
 /** Past the goals, able in every craft, down to checkpoint 10. */
 function veteran(raw?: ReturnType<typeof newGame>): Game {
   const g = hero(60, raw);
-  for (const k of ['smithing', 'cooking', 'alchemy'] as const) g.p.xp[k] = xpForLevel(55);
+  for (const k of ['smithing', 'cooking', 'alchemy', 'stonewright'] as const) g.p.xp[k] = xpForLevel(55);
   g.p.deepest = 12;
   g.p.checkpoint = 10;
   g.p.gold = 20_000;
@@ -118,6 +120,21 @@ function guardian(g: Game) {
   g.s.rift.contrib = { [SOLO_REF]: 600 };
   g.sim.onRiftBossKilled(m);
 }
+function elites(g: Game, n: number) {
+  const def = g.monsters.find((x) => !x.def.regional && !x.boss)!.def;
+  for (let i = 0; i < n; i++) {
+    const m = g.spawnLoose(def, 20, g.p.x + 2, g.p.y);
+    applyElite(m, ['hardened'], 'X the Stubborn');
+    for (let k = 0; k < 30 && !m.dead; k++) g.hitMonster(m, 1e9, SOLO_REF);
+  }
+}
+function blocks(g: Game, n: number) {
+  const st = g.world.stations.find((s) => s.id === 'yard')!;
+  const [x, y] = g.world.approachTile(st.x, st.y, g.p.x, g.p.y)!;
+  standAt(g, x, y);
+  addMat(g.p.inv, 'blk_field', n);
+  expect(deliverBlocks(g, 'wk_brindle_way', n)).toBe(n);
+}
 const DEEDS: Record<string, ((g: Game, bought: boolean) => void)[]> = {
   thorn: [(g, b) => (b ? buy : make)(g, 'sigil_thorn', 1), (g) => stairs(g, 'sigil_thorn')],
   gilt: [(g, b) => (b ? buy : make)(g, 'sigil_gilt', 1), (g) => stairs(g, 'sigil_gilt')],
@@ -159,11 +176,13 @@ const DEEDS: Record<string, ((g: Game, bought: boolean) => void)[]> = {
     },
   ],
   wagon: [(g) => g.act('caravan', 'far')],
+  edge: [(g, b) => (b ? buy : make)(g, 'hone_slate', 2), (g) => elites(g, 3)],
+  stone: [(g) => blocks(g, 6)],
 };
 
 afterEach(() => void vi.restoreAllMocks());
 
-describe('the Long Round, sixteen ways', () => {
+describe('the Long Round, every pair', () => {
   const PAIRS = ROUND_ROADS.flatMap((r) => ROUND_HANDS.map((h) => [r.id, h.id] as const));
 
   it.each(PAIRS)('%s then %s: taken, done by the real deeds (saved and loaded between), paid once, never again that week', (road, hand) => {
@@ -263,14 +282,28 @@ describe('the Long Round, sixteen ways', () => {
     expect(questStatus(g, ROUND_ID)).toBe('ready');
   }, 60_000);
 
+  /** The rows of the first release: a row added later (`since`) is judged by the next test. */
+  const FIRST_ROADS = ROUND_ROADS.filter((r) => !r.since);
+  const FIRST_HANDS = ROUND_HANDS.filter((r) => !r.since);
   it('the draw is pinned: a change to it would change the round players are walking', () => {
-    const line = (seed: number) => Array.from({ length: 16 }, (_, w) => `${roundRoad(seed, w)!.id}+${roundHand(seed, w)!.id}`).join(' ');
+    const line = (seed: number) => Array.from({ length: 16 }, (_, w) => `${roundRoad(seed, w, FIRST_ROADS)!.id}+${roundHand(seed, w, FIRST_HANDS)!.id}`).join(' ');
     expect({ [SEED]: line(SEED), 1337: line(1337) }).toMatchInlineSnapshot(`
       {
         "1337": "gilt+factor thorn+factor rime+factor giant+ruins thorn+factor rime+factor thorn+need rime+ruins gilt+ruins giant+ruins thorn+wagon rime+factor gilt+factor giant+wagon thorn+ruins rime+factor",
         "4242": "thorn+wagon rime+wagon gilt+wagon thorn+factor giant+need gilt+ruins giant+wagon thorn+factor gilt+need giant+ruins gilt+ruins thorn+ruins rime+ruins gilt+factor thorn+wagon rime+factor",
       }
     `);
+  });
+  it('the rows added later change no week before 3, in any realm, and are drawn after it', () => {
+    const roads = new Set<string>();
+    const hands = new Set<string>();
+    for (let seed = 1; seed <= 500; seed++)
+      for (let w = 0; w < 30; w++) {
+        const now = [roundRoad(seed, w)!.id, roundHand(seed, w)!.id];
+        if (w < 3) expect(now, `seed ${seed} week ${w}`).toEqual([roundRoad(seed, w, FIRST_ROADS)!.id, roundHand(seed, w, FIRST_HANDS)!.id]);
+        else (roads.add(now[0]), hands.add(now[1]));
+      }
+    expect([roads.has('edge'), hands.has('stone')]).toEqual([true, true]);
   });
   it('never the same road twice running over a thousand years, in any realm', () => {
     for (const seed of [0, 1, SEED, 2 ** 31, 2 ** 32 - 1]) {

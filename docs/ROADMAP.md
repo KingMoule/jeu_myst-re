@@ -56,7 +56,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Server S3: when a raid pays each defender through `withActor`, check that the `raid` act goes with it.
   - [ ] Server: play "Smoke First" and "The Half-Cut Notch" by real clicks once the realm has their places.
   - [x] v0.210.0 — Quests Q11c (chapter 3, slice C): "The Door Below the Door" and "A Table Laid for Strangers"; the croft's harvest, hive, eggs and gate stall count for quests, also while away; hints on errands; a unique listed for sale is not owed.
-  - [ ] The Long Round: a fifth road and a fifth hand (rows with `since`, a week still to come).
+  - [x] (v0.228.0) The Long Round: a fifth road and a fifth hand (rows with `since`, drawn from a realm's week 3).
   - [x] (v0.214.0) Questbook: the claim toast of the week's riddle reads the new week's reward when an old one is claimed late (the chat line is right).
   - [ ] Server: post the Long Round once the chunked realm has Scorchwell and its caravans.
   - [ ] Questbook: should Available leave the notices to their own tab (quests3.md H9)? Ask after players have used the new tab.
@@ -119,7 +119,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
   - [x] (v0.225.0) ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
     effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).
-  - [ ] ML4 follow-ups: more slate on the market (the fence gets no block for days; also ML5's wish); the fence's wire is slab-like in 3D; seed 4242 starts no hauler trip in 10 minutes (cause unknown); a mill-race seen up close in 2D.
+  - [ ] ML4 follow-ups: more slate on the market (the fence gets no block for days; also ML5's wish); seed 4242 starts no hauler trip in 10 minutes (cause unknown). (v0.228.0: the fence's wire and the mill-race's looks.)
   - [ ] Economy (game-designer): miretan leather hardly trades (3-20 lots in 30 days on v0.223.0, sometimes none): the hands that cure it use it themselves.
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
@@ -1214,7 +1214,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.205.2 Polish (shots 2026-12-20): fit the phone quest card under the minimap and fade complete labels at the viewport edge.
 - [ ] (QA, v0.218) Cuttings chain: Undercroft tonic and stew stall after 2-3 days of catch-up, ~20 unfilled bids each; the tonic's cap (`UNDERCROFT_CAP`, 322g) is under what its rimebell makes it cost (200-230g for one worth 62). Another herb or a higher worth (game-designer; check more seeds first).
 - [ ] Notices: a few words on a bounty's card hinting that a harder affix has a better spoil (ui-ux-designer).
-- [ ] Graphics: audit the other unlit ground marks for a glow at night in 3D (reuse the pool's `night` mix).
+- [x] (v0.228.0) Graphics: audit the other unlit ground marks for a glow at night in 3D (`render/nightink.ts`).
+- [ ] (QA, v0.228.0) Old Rootgrubber's first hoard is unsaved ground loot, but the den is marked found at the kill: a reload before the pickup loses the sure weapon for good (places.ts `firstBoar`; design call: into the bags when there is room, or mark it at the pickup).
 - [x] (v0.227.0) The first lands (docs/design/first-lands.md): fights by size near the town, twelve places, three people outside the walls, four quests.
 - [ ] First lands, next: the other six quests of the plan; what its "Watch after release" list shows; the lake's far bank.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.

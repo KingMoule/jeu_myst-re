@@ -126,6 +126,32 @@ export const ROUND_ROADS: RoundRoad[] = [
     ],
     journal: 'Two great things fell, and you had a hand in both.',
   },
+  {
+    id: 'edge',
+    label: 'Elites',
+    skill: 'stonewright',
+    clue: 'Elites have thick hides and long memories. Get two Slate Hones for your blade, then fell three of them.',
+    gloss: [
+      'Slate Hone: whets your weapon for a while. The edge counts double against elites.',
+      'Elite: a monster with a name of its own, stronger than its kin and better paid.',
+    ],
+    steps: [
+      {
+        text: "Bind 2 Slate Hones at the Mason's Yard, or buy them on the Trading Post.",
+        sys: 'hones',
+        goal: { any: [{ act: 'craft', id: 'hone_slate', n: 2 }, { act: 'buy', id: 'hone_slate', n: 2, extra: 'book' }] },
+        mark: { station: 'yard' },
+      },
+      {
+        text: 'Fell 3 elites or camp leaders, anywhere in the realm.',
+        sys: 'elites',
+        goal: { any: [{ act: 'kill', n: 3, extra: 'elite' }, { act: 'kill', n: 3, extra: 'leader' }, { act: 'kill', n: 3, extra: 'regional' }] },
+        mark: 'none',
+      },
+    ],
+    journal: 'Three elites fell, and your whetstone is thinner for it.',
+    since: 3,
+  },
 ];
 
 export const ROUND_HANDS: RoundRow[] = [
@@ -188,5 +214,21 @@ export const ROUND_HANDS: RoundRow[] = [
       },
     ],
     journal: 'A wagon came home that might not have.',
+  },
+  {
+    id: 'stone',
+    label: "Mason's Yard",
+    clue: "After that, lay six blocks on one of the realm's works. Any stone will do, if it is square.",
+    gloss: ["Work: a thing the whole realm builds, course by course. Blocks are laid from the Mason's Yard."],
+    steps: [
+      {
+        text: "Lay 6 stone blocks of any kind on the realm's works, from the Mason's Yard.",
+        sys: 'works',
+        goal: { act: 'lay', n: 6 },
+        mark: { station: 'yard' },
+      },
+    ],
+    journal: 'Six more blocks stand where the realm needed them.',
+    since: 3,
   },
 ];

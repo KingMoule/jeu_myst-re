@@ -70,7 +70,7 @@ export const COARSE_VISIT_EVERY = 300;
 const IDS = [OUTPOST_ID, SCORCH_ID];
 
 export function ensureOutpost(s: Pick<GameState, 'outpost'>): OutpostSave {
-  if (!s.outpost || typeof s.outpost !== 'object') s.outpost = { seen: [], found: [], tally: 0 };
+  if (!s.outpost || typeof s.outpost !== 'object' || Array.isArray(s.outpost)) s.outpost = { seen: [], found: [], tally: 0 };
   const o = s.outpost;
   const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && IDS.includes(x)))] : []);
   o.seen = ids(o.seen);

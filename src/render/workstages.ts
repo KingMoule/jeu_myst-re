@@ -17,7 +17,12 @@ export function workStage(courses: number): 0 | 1 | 2 | 3 {
 }
 
 /** Shared palette keys: s/S/d stone (mid, light, dark), k a joint, m moss, w/W a stake (and its head), g a carved mark. */
-export type StagePalette = Record<'s' | 'S' | 'd' | 'k' | 'm' | 'w' | 'W' | 'g', string>;
+export type StagePalette = Record<'s' | 'S' | 'd' | 'k' | 'm' | 'w' | 'W' | 'g', string> & {
+  /** Running water: its body, its lit streaks, its foam (the mill-race alone). */
+  a?: string;
+  A?: string;
+  f?: string;
+};
 
 /* ---- Brindle Waystone (fieldstone): a stepped base, a coursed shaft, a capped top carved with the brindle mark. */
 const WAY_PLINTH = ['SSSSSSSSSSSSSs', 'sssskssssksssd', 'ddmddddddddmmd'];
@@ -64,10 +69,43 @@ const FOOTING: string[][] = [
   ['..SS..............SS..', '.SSsd............SSsd.', '.Ssdd............Ssdd.', 'SSSSSSSSSSSSSSSSSSSSSs', 'dddddddddddddddddddddd', ...FEN_WALL, ...FEN_FOOT],
 ];
 
+/*
+ * ---- Mill-race (fieldstone and pine, ML4): the Fen Footing's masonry in two cheeks with a planked sluice between them,
+ * dry until the crown lets the brook through. Its water runs the model's whole depth, so 3D shows a channel from above.
+ */
+const RACE_FOOT = ['SSSSSSw........wSSSSSs', 'ssskssw........wsksssd', 'kkkkkkw........wkkkkkk', 'sksssswkkkkkkkkwssskss', 'ddmmddddddddddddddmmdd'];
+const RACE_WALL = ['.SSSSSW........WSSSSs.', '.sskssw........wsskss.', '.ssksdw........wsskss.', '.kkkkkw........wkkkkk.'];
+
+const RACE: string[][] = [
+  FOOTING[0],
+  // 1: the two footings, the sluice's planks set between them, the bed laid
+  ['W....................W', 'w....................w', 'w.....W........W.....w', 'w.....w........w.....w', ...RACE_FOOT],
+  // 2: the cheeks at height, a slab waiting on one; the channel still dry
+  ['..SSSs................', '..sssd................', ...RACE_WALL, ...RACE_FOOT],
+  // 3: the crown: coping and bollards, and the brook running through and over the sill
+  [
+    '..SS..............SS..',
+    '.SSsd.W........W.SSsd.',
+    '.Ssdd.w........w.Ssdd.',
+    'SSSSSSw........wSSSSSs',
+    'ddddddwAAAAAAAAwdddddd',
+    '.SSSSSwaAaaaAaawSSSSs.',
+    '.ssksswaAaaaAaawsskss.',
+    '.ssksdwaaaAaaaawsskss.',
+    '.kkkkkwaaaAaaAawkkkkk.',
+    'SSSSSSwaAaaaaAawSSSSSs',
+    'sssksswaAaaAaaawsksssd',
+    'kkkkkkwaaaaAaaawkkkkkk',
+    'skssssfAffAfAffssskssd',
+    'ddmmddffffffffffddmmdd',
+  ],
+];
+
 /* ---- Warren Fence (fenslate and iron, ML4): a low slate sill, posts set in it, iron wire strung from post to post. */
 const FENCE_SILL = ['SSSSSSSSSSSSSSSSSSSSSs', 'ddmmddddddddddddmddmmd'];
 const FENCE_POSTS = 'ww........ww........ww';
 const FENCE_WIRE = 'wwggggggggwwggggggggww';
+const FENCE_BARBS = 'ww..g..g..ww..g..g..ww';
 
 const FENCE: string[][] = [
   // 0: two stakes and the first slabs of the sill
@@ -81,10 +119,10 @@ const FENCE: string[][] = [
     'WW........WW........WW',
     'WW........WW........WW',
     FENCE_WIRE,
-    'ww..g..g..ww..g..g..ww',
+    FENCE_BARBS,
     FENCE_POSTS,
     FENCE_WIRE,
-    'ww..g..g..ww..g..g..ww',
+    FENCE_BARBS,
     FENCE_POSTS,
     FENCE_WIRE,
     FENCE_POSTS,
@@ -92,12 +130,40 @@ const FENCE: string[][] = [
   ],
 ];
 
+/**
+ * The fence in 3D: a wire one sprite pixel high is a bar as thick as a rail there, so the posts stand alone (the sprite
+ * without its `g`) and the wire is a second model at a third of the size, strung between them.
+ */
+const WIRE_FINE = 3;
+function fenceWire(rows: string[]): string[] {
+  const w = rows[0].length * WIRE_FINE;
+  const out = Array.from({ length: rows.length * WIRE_FINE }, () => new Array<string>(w).fill('.'));
+  rows.forEach((row, y) => {
+    if (row !== FENCE_WIRE) return;
+    const barbs = rows[y + 1] === FENCE_BARBS;
+    for (let x = 3; x < w - 3; x++) {
+      // between two posts (10 pixels apart) the wire hangs a hair lower in the middle
+      const u = ((x - 3) % (10 * WIRE_FINE)) / (10 * WIRE_FINE);
+      const at = y * WIRE_FINE + 1 + (u > 0.3 && u < 0.7 ? 1 : 0);
+      out[at][x] = 'g';
+      // a barb: a short twist standing up from the wire
+      if (barbs && (x - 3) % 10 === 5) out[at - 1][x] = out[at + 1][x + 1] = 'g';
+    }
+  });
+  return out.map((r) => r.join(''));
+}
+
+/** The same rows without their wire. */
+const bare = (rows: string[]) => rows.map((r) => r.replace(/g/g, '.'));
+
 export interface WorkLook {
   /** Matrices per stage (0-3). */
   stages: string[][];
   pal: StagePalette;
   /** Voxel depth (half-thickness in pixels; 3D). */
   half: number;
+  /** 3D: per stage, the rows drawn instead of `stages`, and its fine wire (null: none), `WIRE_FINE` pixels to one. */
+  solid?: { stages: string[][]; wire: (string[] | null)[]; fine: number; pal: Record<string, string> };
 }
 
 /** Each work's look by id (works without one are not drawn). */
@@ -114,14 +180,15 @@ export const WORK_LOOKS: Record<string, WorkLook> = {
   },
   // ML4: the working works wear the same course-by-course stages in their own stone and timber
   wk_greenwood_millrace: {
-    stages: FOOTING,
-    pal: { s: '#a8a08c', S: '#c8c0aa', d: '#7c7460', k: '#857c68', m: '#4a7a8a', w: '#7a5634', W: '#c9a070', g: '#c9923a' },
+    stages: RACE,
+    pal: { s: '#a8a08c', S: '#c8c0aa', d: '#7c7460', k: '#857c68', m: '#5f7a3c', w: '#7a5634', W: '#c9a070', g: '#c9923a', a: '#3a78a4', A: '#6fa8c8', f: '#c4dce4' },
     half: 5,
   },
   wk_mire_fence: {
     stages: FENCE,
     pal: { s: '#5e6a6a', S: '#7e8c8c', d: '#424c4c', k: '#4b5656', m: '#4f6a3a', w: '#6a4a30', W: '#a8835a', g: '#b4b8c4' },
     half: 1,
+    solid: { stages: FENCE.map(bare), wire: FENCE.map((m) => (m.includes(FENCE_WIRE) ? fenceWire(m) : null)), fine: WIRE_FINE, pal: { g: '#8d929e' } },
   },
 };
 
