@@ -3566,7 +3566,7 @@
 - Not in it: the residents' eight further quests (quests2.md, next), other towns (waiting for the owner's try).
 - Workflow: tokens measured (docs/WORKFLOW.md "Tokens"), one `AGENTS.md` for Claude and Codex, tests split over six machines in CI (27 -> about 7 minutes, 455 files counted), tasks offered to Codex (`docs/CODEX_TASKS.md`).
 
-## vNEXT — Eight quests by the residents (narrative, gameplay, UI/UX; swarm built)
+## v0.219.0 — Eight quests by the residents (narrative, gameplay, UI/UX; swarm built)
 - docs/design/town/quests2.md: four riddles and four chains given in person, over trades, places, hours and people, with prerequisites; reading cards (a letter, a ledger, a rubbing) open from the resident's card; the town keeps the names of those who did one.
 - One talk or one hand-over serves one quest (the one pressed); two parcels in the bag each serve their own. What an orders' fill brings while away counts for a step (`AwayMail.fills`).
 - A riddle keeps its answer: no countdown tells its hour, and nobody names its goods, before a hint shown has (`hourHidden`, `goodTold`; goods still kept back from a sale as `Want.quiet`). Older riddles too.
