@@ -1,3 +1,4 @@
+import type { AgentHome } from './homes';
 import type { RuinsSave } from './ruins';
 import type { PlacesSave } from './places';
 import type { QuestRealmSave } from './notices';
@@ -208,6 +209,8 @@ export interface AgentState {
   /** The vendor's memory of this seller's recent dumps: units per good (`#gear` for items), faded to world time `t`
    * (vendorglut.ts). Optional. */
   vend?: { t: number; l: Record<string, number> };
+  /** On a shared realm: the home they keep (homes.ts). Optional. */
+  home?: AgentHome;
 }
 
 /** A friendly loan: `gold` still owed to adventurer `to` (of `lent` borrowed at world time `t`). */
@@ -352,6 +355,8 @@ export interface Ledger {
   matOut?: Record<string, number>;
   /** Gear that enters the realm from a faucet other than monster drops, at its fair value (optional; `quest`: reward chests). */
   gearIn?: Record<string, number>;
+  /** Goods a player takes from a place or buys at the store's counter, at base value (optional; e.g. `places`, `vendor`). */
+  matIn?: Record<string, number>;
 }
 
 export interface GameState {

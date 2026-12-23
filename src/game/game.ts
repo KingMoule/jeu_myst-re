@@ -960,6 +960,16 @@ export class Game {
     const L = dir === 'in' ? this.s.ledger.goldIn : this.s.ledger.goldOut;
     L[reason] = (L[reason] ?? 0) + g;
   }
+  /** Goods made (`matIn`) or used up (`matOut`) for `reason`, at base value. */
+  ledgerGoods(dir: 'in' | 'out', reason: string, mat: string, qty: number) {
+    const L = dir === 'in' ? (this.s.ledger.matIn ??= {}) : (this.s.ledger.matOut ??= {});
+    L[reason] = (L[reason] ?? 0) + MAT[mat].baseValue * qty;
+  }
+  /** Goods the acting player takes from a place: theirs (what does not fit waits in the mailbox), with their ledger line. */
+  giveFound(reason: string, mat: string, qty: number) {
+    this.giveMat(refOf(this), mat, qty);
+    this.ledgerGoods('in', reason, mat, qty);
+  }
   credit(owner: Ref, gold: number, _reason: string) {
     // S3.1b (sweep rule R4, the worked example): a player's ref pays that player, as the acting one; S3.4a: the ref of
     // a player who is not in the game is paid into the mail the realm holds for them (mail.ts), here and just below
@@ -1992,6 +2002,7 @@ export class Game {
     this.p.gold -= cost;
     this.ledger('out', 'vendor', cost);
     addMat(this.p.inv, id, qty);
+    this.ledgerGoods('in', 'vendor', id, qty);
     this.emit('inv');
     this.emit('gold');
     this.act('buy', id, qty, 'vendor');

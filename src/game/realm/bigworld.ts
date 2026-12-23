@@ -46,6 +46,8 @@ const REALM2_POP: RealmPop = {
   life: [10, 60],
   lod: { on: true, live: 64, liveOut: 80, near: 128, nearOut: 144, liveCap: 1200, nearCap: 4000, nearStep: 15, farStep: 120 },
   pace: { on: true, leadMin: 3, leadMax: 12 },
+  // docs/design/realm-purse.md: what gatherers and crafters saved up had nothing to go to
+  homes: { purse: 2000, tries: 6, kinds: 3, price: 0.6, over: 1.15, share: 0.02, qty: 200, cellar: true, every: 4 * 3600, part: 0.4, first: 5000, least: 100 },
 };
 
 /** The server realm's config (map2 §9: 2048 x 2048 in 64-tile chunks, genVersion 1). */

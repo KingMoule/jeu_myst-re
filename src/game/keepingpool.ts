@@ -76,6 +76,7 @@ export function usePool(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     }
     const b = st.next;
     removeMat(g.p.inv, b.put.id, b.put.qty);
+    g.ledgerGoods('out', 'places', b.put.id, b.put.qty);
     n[id] = (stageOf(g, id) >= POOL_KNOT ? POOL_KNOT : 0) + POOL_BUNDLES.indexOf(b) + 1;
     save.d[id] = realmDay(g.now);
     g.system(b.sink, '#d8c090');
@@ -91,7 +92,7 @@ export function usePool(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
   const knot = stageOf(g, id) >= POOL_KNOT;
   n[id] = POOL_KNOT;
   delete save.d[id];
-  g.giveMat(refOf(g), b.out.id, st.qty);
+  g.giveFound('places', b.out.id, st.qty);
   g.addXp(b.skill, b.xp * st.days);
   g.system(b.haul, '#d8c090');
   g.toast(`Hauled up: ${matList({ id: b.out.id, qty: st.qty })}.`, MAT[b.out.id].color);
@@ -99,7 +100,7 @@ export function usePool(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     g.system(POOL_TALE.knot, '#e8d8a8');
     g.credit(refOf(g), POOL_KNOT_GOLD, 'places');
     g.ledger('in', 'places', POOL_KNOT_GOLD);
-    for (const it of POOL_KNOT_GOODS) g.giveMat(refOf(g), it.id, it.qty);
+    for (const it of POOL_KNOT_GOODS) g.giveFound('places', it.id, it.qty);
     g.toast(`In the waxed parcel: ${fmtGold(POOL_KNOT_GOLD)}, ${POOL_KNOT_GOODS.map(matList).join(', ')}.`, '#ffcf6a');
   }
   if (st.ripe) wakePeatmaw(g, site);

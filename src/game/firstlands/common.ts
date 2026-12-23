@@ -1,5 +1,4 @@
 // What the first lands' handlers share. A handler never touches another place's fields.
-import { MAT } from '../../data/items';
 import { qtyName } from '../contracts';
 import { countMat, removeMat } from '../inventory';
 import { refOf } from '../actor';
@@ -32,13 +31,12 @@ export const carried = (g: Game, id: string): number => countMat(g.p.inv, id);
 /** Takes goods the row's `why` has already looked for; told in the ledger as `matOut.firstlands`, at base value. */
 export function take(g: Game, id: string, qty: number): void {
   removeMat(g.p.inv, id, qty);
-  const L = (g.s.ledger.matOut ??= {});
-  L.firstlands = (L.firstlands ?? 0) + MAT[id].baseValue * qty;
+  g.ledgerGoods('out', 'firstlands', id, qty);
   g.emit('inv');
 }
-/** Gives goods: what does not fit waits in the Trading Post's mailbox, so nothing is ever lost. */
+/** Gives goods (ledger `matIn.firstlands`): what does not fit waits in the Trading Post's mailbox, so nothing is ever lost. */
 export function give(g: Game, id: string, qty: number): void {
-  g.giveMat(refOf(g), id, qty);
+  g.giveFound('firstlands', id, qty);
 }
 /** A number of the player's own for the day, 0 to n - 1: no rng, the same whenever it is asked. */
 export function dayRoll(g: Game, id: string, n: number): number {

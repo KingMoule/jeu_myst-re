@@ -1,0 +1,164 @@
+// The adventurers' homes on a shared realm (docs/design/realm-purse.md; src/game/homes.ts).
+import { describe, expect, it } from 'vitest';
+import { MAT, MATERIALS } from '../src/data/items';
+import { Game } from '../src/game/game';
+import { HOME_NAMES, homeRank, homeUses, homeVisit } from '../src/game/homes';
+import { moneySupply } from '../src/game/history';
+import { ordersBy, placeOrder } from '../src/game/market';
+import { soloRealm } from '../src/game/realm';
+import { migrate, newGame, saveJson } from '../src/game/save';
+import type { AgentState } from '../src/game/state';
+import { peopled } from './r2live-kit';
+
+const PINE = [MAT.log_pine];
+/** Their own wants: nothing for the cellar, or nothing at all, is bid for the house. */
+const CELLAR = { frost_shard: 1, cinder: 1 };
+const ALL = { ...CELLAR, log_pine: 1 };
+let made: Game | null = null;
+/** One realm for the file; each test takes adventurers nobody else used, with an empty book for the good it plays with. */
+const realm = () => (made ??= peopled(60));
+let at = 0;
+function someone(g: Game, gold: number): AgentState {
+  const a = g.s.agents[at++];
+  Object.assign(a, { gold, bag: {}, home: undefined });
+  g.s.market.orders = g.s.market.orders.filter((o) => o.owner !== a.id && o.mat !== 'log_pine');
+  delete g.s.market.history.log_pine;
+  // (they trade at their vendor's floor: cheap)
+  g.s.market.history.log_pine = [{ t: g.now, p: MAT.log_pine.baseValue * 0.35, q: 50 }];
+  return a;
+}
+const R = () => realm().realm.pop.homes!;
+
+describe('homes', () => {
+  it('are the shared realm\'s only: the solo game has none, and a visit there does nothing', () => {
+    expect(soloRealm().pop.homes).toBeUndefined();
+    const g = new Game(newGame('Solo'), 5);
+    const a = g.s.agents[0];
+    a.gold = 1e6;
+    const dice = g.sim.r.state;
+    expect(homeVisit(g, a, PINE, {})).toBeNull();
+    expect([a.gold, a.home, g.sim.r.state]).toEqual([1e6, undefined, dice]);
+  });
+
+  it('bid for goods that go cheap, and use up what comes, never what was theirs', () => {
+    const g = realm();
+    const a = someone(g, 10000);
+    a.bag.log_pine = 7;
+    homeVisit(g, a, PINE, CELLAR);
+    const [bid, more] = ordersBy(g.s.market, a.id);
+    expect(more).toBeUndefined();
+    expect(bid).toMatchObject({ mat: 'log_pine', side: 'buy', price: expect.closeTo(MAT.log_pine.baseValue * 0.35 * R().over, 6) });
+    expect(bid.qty).toBe(a.home!.want!.log_pine);
+    expect(bid.qty * bid.price).toBeLessThanOrEqual(10000 * R().share);
+    const sunk = g.s.ledger.matOut?.homes ?? 0;
+    const b = someone(g, 10);
+    g.s.market.orders.push(bid);
+    b.bag.log_pine = 0;
+    placeOrder(g.s.market, g.settlement, g.now, b.id, 'sell', 'log_pine', 1, 5, true);
+    expect(a.bag.log_pine).toBe(7);
+    expect(a.home!.want!.log_pine).toBe(bid.qty);
+    expect(g.s.ledger.matOut!.homes - sunk).toBeCloseTo(5 * MAT.log_pine.baseValue, 6);
+    // nothing more on order: what they buy next is theirs
+    a.home!.want = {};
+    expect(homeUses(g, a, 'log_pine', 5)).toBe(0);
+    expect(a.bag.log_pine).toBe(7);
+  });
+
+  it('nothing for who has little, for what they want themselves, for what is dear or not in the realm', () => {
+    const g = realm();
+    homeVisit(g, someone(g, R().purse), PINE, CELLAR);
+    homeVisit(g, someone(g, 10000), PINE, ALL);
+    homeVisit(g, someone(g, 10000), PINE, CELLAR, new Set(['log_pine']));
+    expect(g.s.agents.slice(at - 3, at).flatMap((a) => ordersBy(g.s.market, a.id))).toEqual([]);
+    // (near the most they pay for it: that much, no more)
+    const c = someone(g, 10000);
+    g.s.market.history.log_pine = [{ t: g.now, p: MAT.log_pine.baseValue * 0.59, q: 50 }];
+    homeVisit(g, c, PINE, CELLAR);
+    expect(ordersBy(g.s.market, c.id)[0].price).toBeCloseTo(MAT.log_pine.baseValue * R().price, 6);
+    const a = someone(g, 10000);
+    g.s.market.history.log_pine = [{ t: g.now, p: MAT.log_pine.baseValue, q: 50 }];
+    homeVisit(g, a, PINE, CELLAR);
+    expect(ordersBy(g.s.market, a.id)).toEqual([]);
+  });
+
+  it('go through rime shards and cinders before anything else, where those lie about cheap', () => {
+    const g = realm();
+    const a = someone(g, 10000);
+    for (const id in CELLAR) g.s.market.history[id] = [{ t: g.now, p: MAT[id].baseValue * 0.35, q: 50 }];
+    homeVisit(g, a, PINE, {});
+    expect(Object.keys(a.home!.want!).sort()).toEqual([expect.stringMatching(/^(cinder|frost_shard)$/), 'log_pine']);
+  });
+
+  it('are worked on every few hours, a step at a time, and the gold leaves the realm by its own line', () => {
+    const g = realm();
+    const a = someone(g, 1e6);
+    homeVisit(g, a, PINE, ALL);
+    expect(a.gold).toBe(1e6);
+    const was = moneySupply(g.s, g);
+    const out = g.s.ledger.goldOut.homes ?? 0;
+    const bills: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      g.s.time = Math.max(g.s.time, a.home!.next);
+      bills.push(homeVisit(g, a, PINE, ALL)!.paid);
+      expect(homeVisit(g, a, PINE, ALL)).toBeNull();
+    }
+    expect(bills).toEqual([5000, 5000, 10000, 20000, 40000, 80000]);
+    expect(a.home!.v).toBe(160000);
+    expect(g.s.ledger.goldOut.homes - out).toBe(160000);
+    expect(was - moneySupply(g.s, g)).toBeCloseTo(160000, 3);
+    // one who has only a little to spare pays a share of that
+    const b = someone(g, R().purse + 1000);
+    b.home = { v: 50000, next: 0 };
+    expect(homeVisit(g, b, PINE, ALL)!.paid).toBe(400);
+    expect(b.gold).toBeGreaterThan(R().purse);
+  });
+
+  it('are named as they grow', () => {
+    expect([0, 4999, 5000, 24999, 25000, 1e9].map(homeRank)).toEqual([-1, -1, 0, 0, 1, HOME_NAMES.length - 1]);
+    const g = realm();
+    const a = someone(g, 1e6);
+    a.home = { v: 0, next: 0 };
+    expect(homeVisit(g, a, PINE, ALL)).toEqual({ paid: 5000, name: HOME_NAMES[0][1] });
+  });
+
+  it('are saved, and a damaged one is mended or dropped; a state from before has none and loads', () => {
+    const g = realm();
+    const [a, b, c, d] = [0, 1, 2, 3].map(() => someone(g, 5000));
+    a.home = { v: 6000, next: 50, want: { log_pine: 4 } };
+    b.home = { v: NaN, next: 0 };
+    c.home = { v: 1, next: 2, want: { log_pine: -1, nothing: 5, log_oak: 2 } };
+    const raw = JSON.parse(saveJson({ ...g.s, player: newGame('Keeper').player }));
+    raw.agents.find((x: AgentState) => x.id === b.id).home = 'gone';
+    const s = migrate(raw);
+    const home = (x: AgentState) => s.agents.find((y) => y.id === x.id)!.home;
+    expect(home(a)).toEqual(a.home);
+    expect(home(b)).toBeUndefined();
+    expect(home(c)).toEqual({ v: 1, next: 2, want: { log_oak: 2 } });
+    expect(home(d)).toBeUndefined();
+  });
+
+  it('a realm lives with them: bids are filled, homes are built, no purse or price breaks', () => {
+    const g = peopled(60, { seed: 11 });
+    for (const a of g.s.agents) a.gold += 20000;
+    for (let i = 0; i < 8 * 360; i++) g.update(10);
+    expect(g.s.ledger.goldOut.homes).toBeGreaterThan(0);
+    expect(g.s.ledger.matOut!.homes).toBeGreaterThan(0);
+    expect(g.s.agents.some((a) => a.deeds?.some((x) => /^Built up a room of their own/.test(x.text)))).toBe(true);
+    for (const a of g.s.agents) {
+      expect(Number.isFinite(a.gold) && a.gold >= 0).toBe(true);
+      for (const m of MATERIALS) expect(a.beliefs[m.id]).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('the ledger', () => {
+  it('has a line for goods a player buys at the counter', () => {
+    const g = new Game(newGame('Buyer'), 3);
+    g.p.gold = 1000;
+    const st = g.vendorStock()[0];
+    g.buyFromVendor(st.id, 2);
+    expect(g.s.ledger.matIn).toEqual({ vendor: 2 * MAT[st.id].baseValue });
+    g.giveFound('places', 'log_pine', 3);
+    expect(g.s.ledger.matIn!.places).toBe(3 * MAT.log_pine.baseValue);
+  });
+});
