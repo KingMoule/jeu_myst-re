@@ -3739,3 +3739,9 @@
 - Foes stand out from the ground at night; a sign gives way to a goal's mark and to a player or target behind it.
 - Party names hidden near signs: 8 to 9% of the time before, none now. No frame cost found (both page orders averaged, 1,000 people in view).
 - Left: other parties' names still yield to signs; frame time with a moving camera and in classic 2D not measured.
+
+## vNEXT — Quests, phase 4: the four quests that end the two threads (narrative, gameplay, QA)
+- Four more quests (`data/questweb.ts`): The Shell Side Out (from Combat 37), A Light Past the Wall and the two that lead to them; monster lore, company, brewing and the wardens' hours are steps in them. A lamp stays lit on the Old Lookout for who ended it.
+- Named beasts count as elites and leaders; goods for the wardens are taken at the Contract Board too, said on the card.
+- Tests: `qa_questweb` plays all four on a host with restarts, wrong hours, refusals and a death.
+- Left: on a season's first Dusk, or a finished mark's day, the wardens gather elsewhere than the card says (the Board still works); the Shell's hunt is hard at 37 by the bots' figures.
