@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { avgPrice, bestBid, expireOrders, newMarket, placeOrder, priceView, takeOrder, type Settlement } from '../src/game/market';
 import { RECIPES } from '../src/data/recipes';
+import { AIM_ROWS } from '../src/game/kilnfolk';
 import { levelForXp, xpForLevel } from '../src/data/skills';
 import { agentKnowsRecipe } from '../src/game/contracts';
 import { Game } from '../src/game/game';
@@ -34,7 +35,7 @@ describe('cached known recipes (perf 3c)', () => {
   it('follows level-ups and patron standing like a full scan', () => {
     const g = new Game(newGame('Known'));
     const a = g.s.agents[0];
-    const scan = () => RECIPES.filter((r) => levelForXp(a.xp[r.skill]) >= r.level && agentKnowsRecipe(a, r));
+    const scan = () => RECIPES.filter((r) => levelForXp(a.xp[r.skill]) >= r.level && agentKnowsRecipe(a, r) && !AIM_ROWS.has(r)); // (the aims' rows are made through kilnfolk.ts aimRow only)
     expect(knownRecipes(a).list).toEqual(scan());
     for (const sk of [...new Set(RECIPES.map((r) => r.skill))]) {
       a.xp[sk] = xpForLevel(Math.min(60, levelForXp(a.xp[sk]) + 25));

@@ -135,7 +135,8 @@ export interface AgentProfile {
 
 /** Everything the profile panel shows, computed from real agent state. */
 export function agentProfile(g: Game, a: AgentState): AgentProfile {
-  const skills = SKILLS.map((s) => ({ id: s.id, name: s.name, icon: s.icon, lvl: levelForXp(a.xp[s.id] ?? 0) }));
+  // (Kilncraft once they have some, as `totalLevel` counts it)
+  const skills = SKILLS.filter((s) => s.id !== 'kilncraft' || a.xp.kilncraft > 0).map((s) => ({ id: s.id, name: s.name, icon: s.icon, lvl: levelForXp(a.xp[s.id] ?? 0) }));
   return {
     id: a.id,
     name: a.name,

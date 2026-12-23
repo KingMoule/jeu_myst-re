@@ -88,6 +88,36 @@ export interface PlayerState {
   beastDry?: Record<string, number>;
   /** The Questbook (quests.ts): made on the first write once goal `gear` is done (or by the v1 -> v2 migration). */
   quests?: QuestSave;
+  /** Kilncraft: the fire, the banked batches, the hands' memory (game/kiln.ts). Optional; made at the first batch. */
+  kiln?: KilnSave;
+  /** What they are after at each kind of node: NODE_DEFS id -> NODE_AIMS id (game/aims.ts). Optional; absent = the plain catch. */
+  aims?: Record<string, string>;
+}
+
+/**
+ * The Kiln of one player (docs/design/skills-next.md §3.6). `at`, `h`, `q`, `o`, `f` are the tended fire as it was at the
+ * last throw (or the lighting): one log burns at a time, so that is the whole fire (game/kilnfire.ts `fireAt`).
+ */
+export interface KilnSave {
+  /** The ware on the tended fire ('' none). */
+  w: string;
+  /** That moment: a whole second of game time. */
+  at: number;
+  /** Heat then, in thirds of a degree. */
+  h: number;
+  /** Seconds held in the colour, and seconds off it since the first one held, up to then. */
+  q?: number;
+  o?: number;
+  /** The log thrown then: its place in data/kiln.ts FUELS, plus one. */
+  f?: 1 | 2 | 3;
+  /** Banked batches, oldest first: the ware, and the moment it is done. */
+  b?: [ware: string, done: number][];
+  /** The last tended fire drawn: when, and its heat then in thirds. */
+  e?: [at: number, heat: number];
+  /** True firings by ware. */
+  t?: Record<string, number>;
+  /** Batches drawn, tended or banked. */
+  n?: number;
 }
 
 /** A set snare: warren index in World.warrens and the real time (ms) it started filling. */
@@ -373,6 +403,8 @@ export interface GameState {
   outpost?: OutpostSave;
   /** Thistledown Croft, the player's homestead: claimed once, built up over time (optional; homestead.ts). */
   homestead?: HomesteadSave;
+  /** The clay cuts the player dug in the last CUT_REFILL seconds (optional; kiln.ts): the shoal's tile (y * mapW + x) -> lumps dug, when the last one was. */
+  clay?: Record<string, [n: number, at: number]>;
   /** S3.6c (a shared realm only): the threat each landmark last stirred for ([event, when it passed, or 0]), by place id. Optional. */
   omens?: Record<string, [string, number]>;
   /** Caravans 3: the cargo of the player's sponsored wagon while it is on the road, so a reload mid-trip gives it back
@@ -495,6 +527,8 @@ export function applyTonics(st: Stats, tonics: ActiveTonic[] | undefined, now: n
  */
 const TOTALS = new WeakMap<SkillXp, { lo: Float64Array; hi: Float64Array; t: number }>();
 const SKILL_IDS = SKILLS.map((k) => k.id);
+/** Kilncraft counts in a total only once it has some xp: a new skill's "level 1" would move guilds and shopping. */
+const KILN_AT = SKILL_IDS.indexOf('kilncraft');
 export function totalLevel(xp: SkillXp): number {
   let c = TOTALS.get(xp);
   if (c) {
@@ -508,10 +542,15 @@ export function totalLevel(xp: SkillXp): number {
   // the sum levelForXp gives, skill by skill (whole numbers: the order does not matter)
   let t = 0;
   for (let i = 0; i < SKILL_IDS.length; i++) {
+    if (i === KILN_AT && !(xp.kilncraft > 0)) {
+      c.lo[i] = -Infinity;
+      c.hi[i] = Number.MIN_VALUE;
+      continue;
+    }
     const l = levelForXp(xp[SKILL_IDS[i]]);
     t += l;
     // level 1 is every xp under level 2's; NaN or a non-number never passes the band test and is worked out again
-    c.lo[i] = l <= 1 ? -Infinity : xpForLevel(l);
+    c.lo[i] = l <= 1 ? (i === KILN_AT ? Number.MIN_VALUE : -Infinity) : xpForLevel(l);
     c.hi[i] = l >= MAX_LEVEL ? Infinity : xpForLevel(l + 1);
   }
   c.t = t;

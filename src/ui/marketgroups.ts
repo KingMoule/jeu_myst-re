@@ -1,19 +1,21 @@
 // The goods on the Trading Post's Materials list, by group. The order book takes every material (playerops.ts
 // `marketBuy`), so every material stands in one group: tests/marketgroups.test.ts finds one that is left out.
 import { CURIO_IDS } from '../data/lore';
+import { whenKiln } from '../data/kilnopen';
 
 export const MARKET_GROUPS: readonly (readonly [title: string, ids: readonly string[]])[] = [
-  ['Logs', ['log_pine', 'log_oak', 'log_ash', 'log_iron']],
+  ['Logs', ['log_pine', 'log_oak', 'log_ash', 'log_iron', ...whenKiln(['resin_pine', 'log_pitch', 'burl_oak'])]],
   ['Ore', ['ore_copper', 'ore_iron', 'ore_cobalt', 'ore_star']],
   ['Stone', ['st_fieldstone', 'st_fenslate']],
-  ['Fish', ['fish_minnow', 'fish_trout', 'fish_pike', 'fish_glow']],
+  ['Fish', ['fish_minnow', 'fish_trout', 'fish_pike', 'fish_glow', ...whenKiln(['fish_perch', 'fish_bream'])]],
   ['Herbs', ['herb_dawnpetal', 'herb_mirewort', 'herb_emberthistle', 'herb_rimebell']],
   ['Bars', ['bar_copper', 'bar_iron', 'bar_cobalt', 'bar_star']],
   ['Planks', ['plank_pine', 'plank_oak', 'plank_ash', 'plank_iron']],
   ['Blocks', ['blk_field', 'blk_slate']],
-  ['Leather', ['leather_barktan', 'leather_miretan', 'leather_smoke', 'leather_rime']],
-  ['Hones and mending', ['hone_field', 'hone_slate', 'kit_mend_1', 'kit_mend_2', 'kit_mend_3']],
-  ['Food', ['food_minnow', 'food_trout', 'food_pike', 'food_glow', 'food_rootstew', 'food_harvestpie', 'food_gourdfeast', 'food_fenjerky']],
+  ...whenKiln<readonly [string, readonly string[]]>([['Clay and ware', ['clay_red', 'clay_blue', 'ware_flask', 'ware_crock', 'ware_crucible', 'ware_flask_glazed', 'ware_crucible_blue']]]),
+  ['Leather', ['leather_barktan', 'leather_miretan', 'leather_smoke', 'leather_rime', ...whenKiln(['bark_oak'])]],
+  ['Hones and mending', ['hone_field', 'hone_slate', 'kit_mend_1', 'kit_mend_2', 'kit_mend_3', ...whenKiln(['kit_mend_0', 'hone_burl'])]],
+  ['Food', ['food_minnow', 'food_trout', 'food_pike', 'food_glow', 'food_rootstew', 'food_harvestpie', 'food_gourdfeast', 'food_fenjerky', ...whenKiln(['food_perch', 'food_bream'])]],
   ['Healing draughts', ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4']],
   ['Tonics', ['pot_swift', 'pot_bark', 'pot_wrath', 'pot_sage', 'pot_ward', 'pot_heartbrew', 'pot_pepperfire', 'pot_quillguard', 'pot_emberhide', 'pot_owlsight', 'pot_tracker', 'pot_hushwing', 'pot_webmend']],
   ['Monster parts', ['hide', 'essence', 'cinder', 'frost_shard', 'rift_ember', 'kite_pinion', 'weaver_silk', 'coil_skin', 'soot_scute']],

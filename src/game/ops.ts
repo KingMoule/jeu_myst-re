@@ -63,6 +63,8 @@ import { guildAccept, guildDecline, guildLeave, partyAccept, partyDecline } from
 import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, talkTo, wearTitle } from './quests';
 import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
+import { setAim } from './aims';
+import { kilnBank, kilnClear, kilnDraw, kilnFeed, kilnSet } from './kiln';
 import { playerFill } from './needs';
 import { isNotice } from './notices';
 import { playerRepairAll, playerRepairCost, playerRepairables, repairEverything } from './repair';
@@ -125,6 +127,7 @@ const MARKET: OpDef['at'] = [['market'], 4.5];
 const RUNES: OpDef['at'] = [['runestone'], 4.5];
 const BOARD: OpDef['at'] = [['contracts'], 4.5];
 const FACTOR: OpDef['at'] = [['scorch_factor'], 4.5];
+const KILN: OpDef['at'] = [['kiln'], 4.5];
 const okWord = (r: unknown) => (r === 'ok' ? null : typeof r === 'string' ? r : 'refused');
 const okFlag = (r: { ok: boolean } | null | undefined) => (r && r.ok ? null : 'said');
 const msgOf = (r: { msg?: string; text?: string } | null | undefined) => r?.msg ?? r?.text;
@@ -401,6 +404,13 @@ export const OPS = {
   tallyTake: { args: [], run: (g: Game) => tallyTake(g), near: byResident('gate_wardens'), ok: okWord, sent: 'ok' },
   tallyPay: { args: [], run: (g: Game) => tallyPay(g), near: byResident('gate_wardens'), ok: okWord, sent: 'ok' },
   parcelTake: { args: ['idx', 'id?'], run: (g: Game, id: number, hub?: string | null) => parcelTake(g, id, hub), near: byResident('courier'), ok: okWord, sent: 'ok' },
+  // ---- Kilncraft (kiln.ts) and what one is after at a node (aims.ts); closed: 'bad' or 'range', nothing changes
+  kilnSet: { args: ['mat'], run: kilnSet, at: KILN, ok: okWord, sent: 'ok' },
+  kilnBank: { args: ['mat'], run: kilnBank, at: KILN, ok: okWord, sent: 'ok' },
+  kilnFeed: { args: ['mat'], run: kilnFeed, at: KILN, ok: okWord, sent: 'ok' },
+  kilnDraw: { args: [], run: kilnDraw, at: KILN, ok: okWord, sent: 'ok' },
+  kilnClear: { args: [], run: kilnClear, at: KILN, ok: okWord, sent: 'ok' },
+  setAim: { args: ['id', 'mat'], run: setAim, ok: okWord, sent: 'ok' },
   weigh: { args: ['quest', 'text', 'text', 'text'], run: (g: Game, q: string, place: string, part: string, item: string) => weigh(g, q, { place, part, item }), near: byResident('registrar'), ok: okWord, sent: 'ok' },
   // a button of a first land's card (`landAct` looks: near enough, the goods there, the act open)
   landAct: { args: [oneOf(FIRST_LANDS.map((l) => l.id)), 'text'], run: (g: Game, id: string, a: string) => landAct(g, id, a), ...trueOr, sent: true },
@@ -547,6 +557,12 @@ export const REFUSAL: Record<string, string> = {
   empty: 'The pot is empty.',
   full: 'The pot is full.',
   whole: 'That is whole already.',
+  burning: 'The last log is still catching.',
+  cold: 'Nothing stands in the kiln.',
+  lit: 'The kiln is already at work.',
+  rung: 'It has rung. Draw it.',
+  raw: 'It has not rung yet.',
+  shelf: 'No room for another banked batch.',
 };
 
 /** The refusals of the town's cards that need words of their own. */

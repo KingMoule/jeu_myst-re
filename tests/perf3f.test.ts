@@ -7,6 +7,7 @@ import { PATRONS, REP_TIERS, SECRET_TIER, agentKnowsRecipe, agentRepOf, repTier 
 import { Game } from '../src/game/game';
 import { gatheringRecipe } from '../src/game/gatherings';
 import { CONTEST_PER_LEVEL, contestPoints } from '../src/game/guilds';
+import { AIM_ROWS, aimRow } from '../src/game/kilnfolk';
 import { affixPool } from '../src/game/loot';
 import { avgPrice, bestAsk, bestBid, cancelOrder, expireOrders, newMarket, ordersBy, placeOrder, takeOrder, type Settlement } from '../src/game/market';
 import { durability, maxDurability, restore, wearItem } from '../src/game/repair';
@@ -20,12 +21,14 @@ import { totalLevel, type AgentState, type MarketState } from '../src/game/state
 
 // (a Tannery pack for the player's bags, added later, was never the adventurers' to sew: agentKnowsRecipe)
 const oldKnows = (a: AgentState, r: Recipe) => !r.outBags && (!r.patron || repTier(agentRepOf(a, r.patron)) >= SECRET_TIER);
+// (and the aims' rows, made through kilnfolk.ts aimRow only, stand outside the list)
+const LISTED = RECIPES.filter((r) => !AIM_ROWS.has(r));
 const oldLv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
 
 /** pickRecipe as it was before perf 3e/3f: every check on every known recipe, then filter-then-sort. */
 function oldPickRecipe(g: Game, a: AgentState): Recipe | null {
   const sim = g.sim as unknown as { r: RNG; baitGlut(a: AgentState, r: Recipe): boolean; lossDish(r: Recipe): boolean };
-  const list = RECIPES.filter((r) => oldLv(a, r.skill) >= r.level && oldKnows(a, r));
+  const list = LISTED.filter((r) => oldLv(a, r.skill) >= r.level && oldKnows(a, r));
   const ok = list.filter((r) => r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !sim.baitGlut(a, r) && !sim.lossDish(r));
   if (!ok.length) return null;
   const opts = ok.sort((x, y) => y.level - x.level);
@@ -38,7 +41,7 @@ function oldPickRecipe(g: Game, a: AgentState): Recipe | null {
 
 /** tradeAtPost's crafter shopping list as it was before perf 3f. */
 function oldCraftInputWants(a: AgentState, m: MarketState, now: number, sb: Recipe | undefined, needs: Record<string, number>, maxPay: Record<string, number>, priceCap: Record<string, number>) {
-  const opts = RECIPES.filter((r) => oldLv(a, r.skill) >= r.level && oldKnows(a, r)).sort((x, y) => y.level - x.level);
+  const opts = LISTED.filter((r) => oldLv(a, r.skill) >= r.level && oldKnows(a, r)).sort((x, y) => y.level - x.level);
   const bySkill = new Map<string, Recipe[]>();
   for (const r of opts) {
     if (r.inputs.some((i) => ['ruin_relic', 'honeycomb', 'beeswax', 'croft_egg', 'hen_feather'].includes(i.id))) continue; // (and Homestead 3's honey and wax, Homestead 4's eggs, Homestead 5's feathers) // Landmarks 4: finds nobody can stock for stay off the list
@@ -137,7 +140,8 @@ describe('perf 3f: same results as before', () => {
   it('totalLevel (cached per xp record) equals the sum of levels as xp moves both ways', () => {
     const r = new RNG(14);
     const xp = Object.fromEntries(SKILLS.map((s) => [s.id, 0])) as Record<SkillId, number>;
-    const sum = () => SKILLS.reduce((s, k) => s + levelForXp(xp[k.id]), 0);
+    // (Kilncraft counts once it has some xp)
+    const sum = () => SKILLS.reduce((s, k) => s + (k.id === 'kilncraft' && !(xp.kilncraft > 0) ? 0 : levelForXp(xp[k.id])), 0);
     for (let i = 0; i < 5000; i++) {
       const s = r.pick(SKILLS).id;
       const roll = r.next();
@@ -223,7 +227,7 @@ describe('perf 3f: same results as before', () => {
       gNew.sim.r.state = state;
       gOld.sim.r.state = state;
       const got = pick(a);
-      const want = oldPickRecipe(gOld, b);
+      const want = aimRow(b, oldPickRecipe(gOld, b)); // (an aim's row in its place when that pays better)
       expect(got?.id).toBe(want?.id);
       expect(gNew.sim.r.state).toBe(gOld.sim.r.state);
       if (got) picked++;

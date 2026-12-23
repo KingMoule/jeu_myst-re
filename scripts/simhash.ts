@@ -4,7 +4,10 @@
 // An optimisation that must not change behaviour keeps the hash. Run: npx vite-node scripts/simhash.ts
 // Opt-in pinned check (perf 4d): `--expect <hash>` (or SIMHASH_EXPECT=<hash>) exits with code 1 when the hash differs,
 // e.g. the hash main prints, checked on a branch of pure optimisations.
+// `--without late` leaves out every key and list entry of Kilncraft and the gathering aims (data/aims.ts LATE_IDS): what
+// is left of a run is the rest of the realm, to lay beside a build from before them (docs/design/skills-next.md, Gate A).
 import { createHash } from 'crypto';
+import { LATE_IDS } from '../src/data/aims';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 // deterministic run: Math.random seeded too (some code paths may use it)
@@ -34,9 +37,11 @@ for (let i = 0; i < 30 * 60 * live; i++) g.update(1 / 30);
 // the game does. It also leaves out the save's format number (`version`): a SAVE_VERSION bump changes how a save is
 // written, not what the realm does.
 const core = process.argv.includes('--core');
+const late = new Set(opt('--without', '') === 'late' ? [...LATE_IDS, 'kilncraft'] : []);
 const h = createHash('sha1')
   .update(JSON.stringify(g.s, function (this: unknown, k, v) {
-    if (k === 'tele') return undefined;
+    if (k === 'tele' || late.has(k)) return undefined;
+    if (late.size && Array.isArray(v)) v = v.filter((x) => !late.has(x));
     if (core && this === g.s && k === 'version') return undefined;
     if (core && ((this === g.s.market && k === 'history') || (this === g.s.history && k === 'snaps'))) return undefined;
     return v;

@@ -1,6 +1,7 @@
 // A resident's card (docs/design/town/ui.md §4): their question, one line, the answer's rows with their buttons, the
 // station's door. The answers come from townanswers.ts, the words from townvoice.ts. `answerHtml` / `bindAnswer` and the
 // `Desk` behind them are the rows' alone, shared with the station's slate. Loaded the first time somebody is met.
+import { cardIcon } from './maticon';
 import { escapeHtml, fmtGold } from '../core/util';
 import { hash2 } from '../core/rng';
 import { REALM2_HUBS } from '../data/realm2';
@@ -695,7 +696,7 @@ function rowHtml(row: CardRow, state: AnswerState, rid: string, mark: boolean): 
     buttons = armed ? `<span class="tf-two">${button('pay', `Pay ${fmtGold(act.cost!)}`, ' class="primary"')}${button('no', 'Not now')}</span>` : state.gift?.id === row.id && !off ? button('free', state.gift.ask, ' class="primary"') : button('go', act.label, act.op === 'tallyPay' ? ' class="primary"' : '');
   }
   if (weighing) buttons = `<span class="tf-picks">${listsHtml(weighing, row.text)}${buttons}</span>`;
-  return `<div class="recipe${mark ? ' tf-mark' : ''}${weighing ? ' tf-weigh' : ''}" data-row="${escapeHtml(row.id)}"><span class="ic">${escapeHtml(row.icon)}</span><div class="tf-main"><div>${escapeHtml(row.text)}</div>${barHtml(row)}${row.sub ? `<div class="fs-xs dim">${escapeHtml(row.sub)}</div>` : ''}${row.danger ? `<div class="fs-xs bad">${escapeHtml(row.danger)}</div>` : ''}${reason ? `<div class="fs-xs bad" id="${rid}">${escapeHtml(reason)}</div>` : ''}</div>${buttons}</div>`;
+  return `<div class="recipe${mark ? ' tf-mark' : ''}${weighing ? ' tf-weigh' : ''}" data-row="${escapeHtml(row.id)}"><span class="ic">${cardIcon(row.icon)}</span><div class="tf-main"><div>${escapeHtml(row.text)}</div>${barHtml(row)}${row.sub ? `<div class="fs-xs dim">${escapeHtml(row.sub)}</div>` : ''}${row.danger ? `<div class="fs-xs bad">${escapeHtml(row.danger)}</div>` : ''}${reason ? `<div class="fs-xs bad" id="${rid}">${escapeHtml(reason)}</div>` : ''}</div>${buttons}</div>`;
 }
 
 const doneHtml = (d: NonNullable<AnswerState['done']>, mark: boolean): string =>

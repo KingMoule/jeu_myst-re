@@ -1,4 +1,6 @@
-export type SkillId = 'combat' | 'logging' | 'mining' | 'fishing' | 'smithing' | 'cooking' | 'woodcraft' | 'herbalism' | 'alchemy' | 'enchanting' | 'cultivation' | 'trapping' | 'talismanry' | 'leatherwork' | 'stonewright';
+import { whenKiln } from './kilnopen';
+
+export type SkillId = 'combat' | 'logging' | 'mining' | 'fishing' | 'smithing' | 'cooking' | 'woodcraft' | 'herbalism' | 'alchemy' | 'enchanting' | 'cultivation' | 'trapping' | 'talismanry' | 'leatherwork' | 'stonewright' | 'kilncraft';
 
 export interface SkillDef {
   id: SkillId;
@@ -7,6 +9,8 @@ export interface SkillDef {
   kind: 'combat' | 'gathering' | 'crafting';
   desc: string;
 }
+
+const KILNCRAFT: SkillDef = { id: 'kilncraft', name: 'Kilncraft', icon: '🏺', kind: 'crafting', desc: 'Cut wet clay where the bank is bare beside the water, and fire it at the Kiln by the colour of the flame. Other trades use the ware up: a flask, a crock or a crucible makes their goods go further.' };
 
 export const SKILLS: SkillDef[] = [
   { id: 'combat', name: 'Combat', icon: '⚔', kind: 'combat', desc: 'Raises health, damage and unlocks new techniques.' },
@@ -24,9 +28,10 @@ export const SKILLS: SkillDef[] = [
   { id: 'talismanry', name: 'Talismanry', icon: '🧿', kind: 'crafting', desc: 'Carve monster trophies into rings and amulets at the Trophy Lodge outside the west gate. Every talisman keeps its trophy\'s virtue, stronger in a skilled hand.' },
   { id: 'leatherwork', name: 'Leatherwork', icon: '🧵', kind: 'crafting', desc: 'Cure hides into leather at the Tannery outside the north wall, then stitch light gear from it. Every piece keeps the grain of its cut (evasion, a keen eye, a quick step or a skinner\'s touch), stronger in a skilled hand. Packs sewn there make room in your bags.' },
   { id: 'stonewright', name: 'Stonewright', icon: '🧱', kind: 'crafting', desc: 'Cut raw stone from the crags of the wilds and dress it into blocks at the Mason\'s Yard. Lay blocks on the realm\'s works, or bind one into a hone to put an edge on your weapon.' },
+  ...whenKiln([KILNCRAFT]),
 ];
 
-export const SKILL_BY_ID: Record<SkillId, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<
+export const SKILL_BY_ID: Record<SkillId, SkillDef> = Object.fromEntries([...SKILLS, KILNCRAFT].map((s) => [s.id, s])) as Record<
   SkillId,
   SkillDef
 >;

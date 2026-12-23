@@ -35,6 +35,12 @@ import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, 
 import { collectorPrice, curioSkill, nearCollector, shelfBlock } from '../game/lore';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
 import { bindWorks, worksHtml } from './works';
+import { bindKiln, kilnHtml } from './kiln';
+import { patchHtml } from './patch';
+import { matIcon } from './maticon';
+import { sfx } from '../audio/sfx';
+import { KILN_OPEN } from '../data/kilnopen';
+import { aimOf, aimsAt } from '../game/aims';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from './tannery';
 import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
@@ -96,6 +102,36 @@ function hudText(selector: string, value: string) {
   const el = $(selector);
   if (el.textContent !== value) el.textContent = value;
 }
+
+/**
+ * The chips over the action bar while gathering (docs/design/skills-next.md §4): the plain catch, then the node's aims, a
+ * locked one with its level. '' where there is nothing to choose (and while Kilncraft is closed: `aimsAt` has nothing).
+ */
+export function aimChipsHtml(g: Game): string {
+  const a = g.action;
+  if (a?.type !== 'gather') return '';
+  const def = a.node.def;
+  const aims = aimsAt(def.id);
+  if (!aims.length) return '';
+  const on = aimOf(g.p, def).yields;
+  const lvl = g.level(def.skill);
+  const chip = (id: string, level: number) =>
+    `<button data-aim="${id}"${id === on ? ' class="on" aria-pressed="true"' : ''}${lvl < level ? ' disabled' : ''}>${MAT[id].name}${lvl < level ? ` <span class="fs-xs">Lv ${level}</span>` : ''}</button>`;
+  return `<span class="aim-for">${SKILL_BY_ID[def.skill].name} for:</span>${chip(def.yields, def.level)}${aims.map((x) => chip(x.id, x.level)).join('')}`;
+}
+
+/** `ask`, let through at most once a second of `clock` (ms); false when it is held back. */
+export function onceASecond(ask: (heat: number) => boolean, clock: () => number): (heat: number) => boolean {
+  let last = -Infinity;
+  return (heat) => {
+    const t = clock();
+    if (t - last < 1000) return false;
+    last = t;
+    return ask(heat);
+  };
+}
+// the Kiln's window asks for its fire's breath on every redraw, and bags or buttons redraw it between two seconds
+if (KILN_OPEN) sfx.kilnFire = onceASecond(sfx.kilnFire.bind(sfx), () => performance.now());
 
 const cellX = (it: Item) => (it.uniqueId ? ' uq' : it.setId ? ' st' : '');
 
@@ -273,7 +309,7 @@ export class UI {
       <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)" role="button" aria-label="Open map"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
       <div id="goals" class="frame"></div>
     </div>
-    <div id="actionbar"></div>
+    <div id="actionbar"></div>${KILN_OPEN ? '<div id="aimbar"></div>' : ''}
     <div id="hotbar" class="frame"></div>
     <div id="chat" class="frame">
       <div class="tabs"><button data-cf="all" class="on">All</button><button data-cf="trade">Trade</button><button data-cf="loot">Loot</button></div>
@@ -658,7 +694,7 @@ export class UI {
     const curio = lore
       ? `<div class="fs-xs" style="color:${LORE_COLOR};margin-top:4px">A curio from ${lore.from}. Set it on the curio shelf under your croft's trophy wall, or sell it to the collector at General Goods (${collectorPrice(id)}g).</div>`
       : '';
-    return `<div class="nm" style="color:${m.color}">${m.icon} ${m.name}</div><div class="dim">${lore ? `Curio · ${SKILL_BY_ID[curioSkill(id) ?? 'logging'].name}` : `Tier ${m.tier} material`}</div><hr>
+    return `<div class="nm" style="color:${m.color}">${matIcon(m.id)} ${m.name}</div><div class="dim">${lore ? `Curio · ${SKILL_BY_ID[curioSkill(id) ?? 'logging'].name}` : `Tier ${m.tier} material`}</div><hr>
       <div>${m.desc}</div>${heal}${curio}${sourcesLine(sourcesOf(this.g.p, id))}<hr>
       <div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, this.g.now) * 10) / 10)} · Vendor: ${this.g.matVendorPrice(id)}g</div>${keyHints(extra)}`;
   }
@@ -771,6 +807,11 @@ export class UI {
       this.fieldTimer -= dt;
       if (this.fieldTimer <= 0) ((this.fieldTimer = 1), (this.dirty.station = true));
     }
+    // the Kiln's fire too: drawn here and now, so two of its seconds are never under one apart
+    if (this.kilnShown()) {
+      this.fieldTimer -= dt;
+      if (this.fieldTimer <= 0) ((this.fieldTimer = 1), this.renderStation());
+    }
   }
 
   private realmTimer = 0;
@@ -878,11 +919,27 @@ export class UI {
     else if (a?.type === 'craft') at = `Crafting ${recipeMakes(a.recipe)}: ${a.left} left`;
     else if (a?.type === 'attack') at = `Fighting ${a.monster.name} (Lv ${a.monster.level})`;
     hudText('#actionbar', at);
+    if (KILN_OPEN) this.aimBar();
     this.realmTimer -= 0.1;
     if (this.realmTimer <= 0 && $('#realm').classList.contains('open')) {
       this.realmTimer = 2;
       this.renderRealm();
     }
+  }
+
+  private aimHtml = '';
+  /** What a gatherer is after: the chips are written again only when what they say changes. */
+  private aimBar() {
+    const g = this.g;
+    const html = aimChipsHtml(g);
+    if (html === this.aimHtml) return;
+    this.aimHtml = html;
+    const el = $('#aimbar');
+    el.innerHTML = html;
+    const a = g.action;
+    if (a?.type !== 'gather') return;
+    const node = a.node.def.id;
+    el.querySelectorAll<HTMLElement>('[data-aim]').forEach((b) => (b.onclick = () => void act(g, 'setAim', node, b.dataset.aim!)));
   }
 
   private renderHotbar: () => void;
@@ -976,7 +1033,7 @@ export class UI {
         if (!e) return `<div class="cell" data-i="${i}"></div>`;
         if (e.kind === 'mat') {
           const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].edge ? 'Click: hone your weapon · ' : MAT[e.id].mend ? 'Click: mend your worn gear · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
-          return `<div class="cell" draggable="true" data-i="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
+          return `<div class="cell" draggable="true" data-i="${i}" data-tip="${tip}">${matIcon(e.id)}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
         return `<div class="cell r${e.item.rarity}${cellX(e.item)}" draggable="true" data-i="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
@@ -1403,6 +1460,9 @@ export class UI {
       return;
     }
     this.stationKind = st.id;
+    this.kilnDrawn = this.kilnLit = false;
+    // (a resident's "Make it" at the yard is on its own tab, not the Kiln's)
+    if (this.asked?.kind === 'yard') this.yardTab = 'yard';
     // its first opening: a plain-word line under the title, and no card for it any more (the window says it now)
     this.introSub = takePanelIntro(this.g.s, st.id) ? st.id : null;
     this.introQ.drop(st.id);
@@ -1439,7 +1499,50 @@ export class UI {
     if (kind === 'runestone') return this.enchant.render();
     if (kind === 'scorch_factor') return bindFactor(this.stationShell(factorTitle(), factorHtml(this.g)), this.g, () => (this.dirty.station = true));
     if (kind === 'field') return bindField(this.stationShell(fieldTitle(g), fieldHtml(g)), g, () => (this.dirty.station = true));
+    if (this.kilnShown()) return this.renderKiln();
     this.renderCrafting(kind as StationId);
+  }
+
+  /** Solo has no Kiln of its own: it is the second tab of the Mason's Yard (`Game.nearStation`). The tab last chosen. */
+  private yardTab: 'yard' | 'kiln' = 'yard';
+  private yardTabs(): string {
+    if (!KILN_OPEN || this.g.chunked || this.stationKind !== 'yard') return '';
+    const tab = (id: 'yard' | 'kiln') => `<button data-yt="${id}" class="${this.yardTab === id ? 'on' : ''}">${STATION_NAMES[id]}</button>`;
+    return `<div class="tabs2">${tab('yard')}${tab('kiln')}</div>`;
+  }
+  private bindYardTabs(el: HTMLElement) {
+    el.querySelectorAll<HTMLElement>('[data-yt]').forEach((b) => (b.onclick = () => ((this.yardTab = b.dataset.yt as 'yard' | 'kiln'), this.hideTip(), this.renderStation())));
+  }
+  private kilnShown(): boolean {
+    return KILN_OPEN && (this.stationKind === 'kiln' || (this.stationKind === 'yard' && this.yardTab === 'kiln' && !this.g.chunked));
+  }
+
+  /** The Kiln's window stands in the shell (it is drawn again in place), and a ware was on its fire when it was drawn. */
+  private kilnDrawn = false;
+  private kilnLit = false;
+  /** The Kiln's window (ui/kiln.ts), in the station window's shell. */
+  private renderKiln() {
+    const g = this.g;
+    const lp = levelProgress(g.p.xp.kilncraft ?? 0);
+    const title = `${STATION_NAMES[this.stationKind as StationId]} <span class="sub">${SKILL_BY_ID.kilncraft.name} ${g.level('kilncraft')} · ${Math.floor(lp.pct * 100)}%</span>`;
+    const body = this.yardTabs() + kilnHtml(g);
+    let el: HTMLElement;
+    if (this.kilnDrawn) {
+      el = $('#station');
+      const focus = document.activeElement as HTMLButtonElement | null;
+      const held = !!focus && el.contains(focus);
+      patchHtml(el, this.shellHtml(title, body));
+      // the button in hand is gone or resting (the fire was lit, it rang, it was drawn): on to the next thing to press
+      if (held && (!focus.isConnected || focus.disabled)) (el.querySelector<HTMLElement>('.kiln button:not(:disabled):not([data-kclear])') ?? el.querySelector<HTMLElement>('.kiln'))?.focus({ preventScroll: true });
+    } else el = this.stationShell(title, body);
+    this.kilnDrawn = true;
+    // a fire just lit is what to look at: the button that lit it stands far below the mouth
+    const lit = !!g.p.kiln?.w;
+    const area = lit && !this.kilnLit ? el.querySelector('.body') : null;
+    if (area) area.scrollTop = 0;
+    this.kilnLit = lit;
+    bindKiln(el, g, () => (this.dirty.station = true));
+    this.bindYardTabs(el);
   }
 
   /** The open station, when it is one of the stockade's out in the fen (outpost.ts): its windows go by its own names. */
@@ -1448,12 +1551,19 @@ export class UI {
     return st?.site === 'outpost' ? st : null;
   }
 
+  /** What stands in the station window: its header, and `body` under the lines every station can have. */
+  private shellHtml(title: string, body: string): string {
+    // (the yard's own line is about its stone, not about the Kiln on its second tab)
+    return `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${this.introSubHtml(this.kilnShown() ? 'kiln' : this.stationKind)}${body}</div>`;
+  }
+
   private stationShell(title: string, body: string) {
+    this.kilnDrawn = false;
     const el = $('#station');
     el.dataset.kind = this.stationKind ?? '';
     this.slateDrawn = '';
-    this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : this.stationKind === 'contracts' ? this.boardTab : ''}`, () => {
-      el.innerHTML = `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${this.introSubHtml(this.stationKind)}${body}</div>`;
+    this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : this.stationKind === 'contracts' ? this.boardTab : this.stationKind === 'yard' && KILN_OPEN ? this.yardTab : ''}`, () => {
+      el.innerHTML = this.shellHtml(title, body);
     });
     ($('[data-close]', el) as HTMLElement).onclick = () => this.openStation(null);
     return el;
@@ -1530,11 +1640,12 @@ export class UI {
     const lp = levelProgress(g.p.xp[skill]);
     const el = this.stationShell(
       `${this.outpostStation()?.name ?? STATION_NAMES[st]} <span class="sub">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
-      `${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${escapeHtml(recipeMakes(busy.recipe))} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
+      `${KILN_OPEN ? this.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${escapeHtml(recipeMakes(busy.recipe))} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (noteCraft(g, b.dataset.c!), g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
     if (st === 'yard') bindWorks(el, (id, n, fit) => (act(g, fit ? 'deliverFittings' : 'deliverBlocks', id, n), (this.dirty.station = true)));
+    if (KILN_OPEN) this.bindYardTabs(el);
     el.querySelectorAll<HTMLElement>('[data-rc]').forEach((b) => {
       const w = b.dataset.rc!;
       b.onclick = () => (g.recarveTalisman(w === 'ring' || w === 'amulet' ? w : +w, b.dataset.rt!), (this.dirty.station = true));
@@ -1546,7 +1657,7 @@ export class UI {
   private renderVendor() {
     const g = this.g;
     const stock = g.vendorStock()
-      .map((s) => `<div class="recipe"><span class="ic">${MAT[s.id].icon}</span><div style="flex:1">${MAT[s.id].name} <span class="dim">${MAT[s.id].heal ? `(heals ${MAT[s.id].heal})` : `(${MAT[s.id].desc})`}</span></div><span class="gold">${s.price}g</span><button data-b="${s.id}" data-n="1">Buy 1</button><button data-b="${s.id}" data-n="10">Buy 10</button></div>`)
+      .map((s) => `<div class="recipe"><span class="ic">${matIcon(s.id)}</span><div style="flex:1">${MAT[s.id].name} <span class="dim">${MAT[s.id].heal ? `(heals ${MAT[s.id].heal})` : `(${MAT[s.id].desc})`}</span></div><span class="gold">${s.price}g</span><button data-b="${s.id}" data-n="1">Buy 1</button><button data-b="${s.id}" data-n="10">Buy 10</button></div>`)
       .join('');
     const rItems = playerRepairables(g);
     const rcost = playerRepairCost(g, rItems);
@@ -1572,7 +1683,7 @@ export class UI {
       .map((id) => {
         const n = countMat(g.p.inv, id);
         const tip = this.regTip(() => this.matTip(id));
-        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[id].icon}</span><div style="flex:1">${MAT[id].name} <span class="dim">× ${n}</span></div><span class="gold">${collectorPrice(id)}g</span><button data-coll="${id}" data-n="1">Sell 1</button>${n > 1 ? `<button data-coll="${id}">Sell all</button>` : ''}</div>`;
+        return `<div class="recipe" data-tip="${tip}"><span class="ic">${matIcon(id)}</span><div style="flex:1">${MAT[id].name} <span class="dim">× ${n}</span></div><span class="gold">${collectorPrice(id)}g</span><button data-coll="${id}" data-n="1">Sell 1</button>${n > 1 ? `<button data-coll="${id}">Sell all</button>` : ''}</div>`;
       })
       .join('');
     return `<div style="margin:12px 0 4px;color:${LORE_COLOR}">🔍 ${COLLECTOR_NAME}, collector of oddments</div>
@@ -1593,7 +1704,7 @@ export class UI {
         if (!e) return `<div class="cell"></div>`;
         if (e.kind === 'mat') {
           const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">Click: take to bags</div>`));
-          return `<div class="cell" draggable="true" data-s="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
+          return `<div class="cell" draggable="true" data-s="${i}" data-tip="${tip}">${matIcon(e.id)}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: take to bags</div>`));
         return `<div class="cell r${e.item.rarity}${cellX(e.item)}" draggable="true" data-s="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
@@ -1651,7 +1762,7 @@ export class UI {
         const have = countMat(g.p.inv, l.mat);
         const full = l.got >= l.qty;
         const tip = this.regTip(() => this.matTip(l.mat));
-        return `<div class="row fs-sm" data-tip="${tip}" style="gap:6px;margin:2px 0"><span>${MAT[l.mat].icon}</span><span style="flex:1">${escapeHtml(MAT[l.mat].name)} <span class="${full ? 'good' : 'dim'}">${fmtNum(l.got)} / ${fmtNum(l.qty)}</span> <span class="dim fs-xs">(in bags: ${fmtNum(have)})</span></span>
+        return `<div class="row fs-sm" data-tip="${tip}" style="gap:6px;margin:2px 0"><span>${matIcon(l.mat)}</span><span style="flex:1">${escapeHtml(MAT[l.mat].name)} <span class="${full ? 'good' : 'dim'}">${fmtNum(l.got)} / ${fmtNum(l.qty)}</span> <span class="dim fs-xs">(in bags: ${fmtNum(have)})</span></span>
           ${gc.done || full ? '' : `<button data-gd="${l.mat}" ${have > 0 ? 'class="primary"' : 'disabled'}>Deliver</button>`}</div>`;
       })
       .join('');
@@ -1689,7 +1800,7 @@ export class UI {
         const q = Math.min(have, room);
         const tip = this.regTip(() => this.matTip(m));
         const prev = q > 0 ? `+${playerGiftRep(g.s, G, m, q)} standing, +${fmtGold(playerGiftThanks(g.s, G, m, q))}` : '';
-        return `<div class="row fs-sm" data-tip="${tip}" style="gap:6px;margin:2px 0"><span>${MAT[m].icon}</span><span style="flex:1">${escapeHtml(MAT[m].name)}${m === k.special ? ' <span class="fs-xs" style="color:#ffd47a">prized</span>' : ''} <span class="dim fs-xs">(in bags: ${fmtNum(have)})</span> <span class="good fs-xs">${prev}</span></span>
+        return `<div class="row fs-sm" data-tip="${tip}" style="gap:6px;margin:2px 0"><span>${matIcon(m)}</span><span style="flex:1">${escapeHtml(MAT[m].name)}${m === k.special ? ' <span class="fs-xs" style="color:#ffd47a">prized</span>' : ''} <span class="dim fs-xs">(in bags: ${fmtNum(have)})</span> <span class="good fs-xs">${prev}</span></span>
           <button data-gg="${m}" ${open && near && q > 0 ? '' : 'disabled'}>Give${q > 0 ? ` ${q}` : ''}</button></div>`;
       })
       .join('');
@@ -1839,7 +1950,7 @@ export class UI {
           : c.from
             ? ` <span class="fs-xs" title="${escapeHtml(`To ${c.why ?? 'help'}`)}" style="color:#e8a86a;border:1px solid #e8a86a55;border-radius:3px;padding:0 3px">Urgent</span>`
             : '';
-        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim fs-xs">for ${escapeHtml(c.patron)}</span> <span class="fs-xs" style="color:${pt.color}">${pt.name}</span></div>
+        return `<div class="recipe" data-tip="${tip}"><span class="ic">${matIcon(c.mat)}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim fs-xs">for ${escapeHtml(c.patron)}</span> <span class="fs-xs" style="color:${pt.color}">${pt.name}</span></div>
           <div class="fs-xs"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · ${left < 300 ? `<span class="warn">expires in ${fmtDuration(left)}</span>` : `<span class="dim">expires in ${fmtDuration(left)}</span>`}${c.from && c.why ? ` · <span style="color:#e8a86a">to ${escapeHtml(c.why)}</span>` : ''}${this.rivalHtml(c.patron, contractRep(c))}</div></div>
           <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim fs-xs">+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp</div></div>
           <button data-ct="${c.id}" ${ok ? 'class="primary"' : 'disabled'}>Deliver</button></div>`;
@@ -1935,7 +2046,7 @@ export class UI {
     else if (mk.tab === 'caravan') body = caravanBoardHtml(g);
     else {
       body = `<div class="title sect">Buy & sell orders</div><table><tr><th>Side</th><th>Material</th><th>Qty left</th><th>Price</th><th></th></tr>${
-        myOrders.map((o) => `<tr><td class="${o.side === 'buy' ? 'good' : 'bad'}">${o.side.toUpperCase()}</td><td>${MAT[o.mat].icon} ${MAT[o.mat].name}</td><td>${o.qty}</td><td>${o.price}g</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">No open orders.</td></tr>'
+        myOrders.map((o) => `<tr><td class="${o.side === 'buy' ? 'good' : 'bad'}">${o.side.toUpperCase()}</td><td>${matIcon(o.mat)} ${MAT[o.mat].name}</td><td>${o.qty}</td><td>${o.price}g</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">No open orders.</td></tr>'
       }</table><div class="title sect">Equipment listings</div><table><tr><th>Item</th><th>Price</th><th>Listed</th><th></th></tr>${
         myListings.map((l) => `<tr><td style="color:${itemColor(l.item)}" data-tip="${this.regTip(() => this.itemTip(l.item))}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td>${fmtGold(l.price)}</td><td class="dim">${fmtDuration(g.now - l.created)} ago</td><td><button data-delist="${l.id}">Remove</button></td></tr>`).join('') || `<tr><td colspan="4" class="dim">${keyHints('Nothing listed. Right-click gear in your bags to list it.')}</td></tr>`
       }</table>`;
@@ -1990,7 +2101,7 @@ export class UI {
               const old = avgPrice(m, id, g.now - 3600, 3600);
               const ch = old ? ((now - old) / old) * 100 : 0;
               const have = countMat(g.p.inv, id);
-              return `<tr class="click ${mk.mat === id ? 'me' : ''}" data-mat="${id}"><td>${MAT[id].icon} ${MAT[id].name}${have ? ` <span class="dim">(${have})</span>` : ''}</td><td style="text-align:right">${lastPrice(m, id).toFixed(1)}g</td><td style="text-align:right" class="${ch > 1 ? 'good' : ch < -1 ? 'bad' : 'dim'}">${ch > 0 ? '+' : ''}${ch.toFixed(0)}%</td></tr>`;
+              return `<tr class="click ${mk.mat === id ? 'me' : ''}" data-mat="${id}"><td>${matIcon(id)} ${MAT[id].name}${have ? ` <span class="dim">(${have})</span>` : ''}</td><td style="text-align:right">${lastPrice(m, id).toFixed(1)}g</td><td style="text-align:right" class="${ch > 1 ? 'good' : ch < -1 ? 'bad' : 'dim'}">${ch > 0 ? '+' : ''}${ch.toFixed(0)}%</td></tr>`;
             })
             .join(''),
       )
@@ -2009,7 +2120,7 @@ export class UI {
     if (!mk.sellP) mk.sellP = bb ? bb.price : Math.round(avgPrice(m, id, g.now) * 10) / 10;
     const have = countMat(g.p.inv, id);
     const vol = (m.history[id] ?? []).filter((t) => t.t > g.now - 3600).reduce((s, t) => s + t.q, 0);
-    const detail = `<div class="row"><span style="font-size:22px">${MAT[id].icon}</span><div><div class="title fs-lg" data-tip="${this.regTip(() => this.matTip(id))}">${MAT[id].name}</div><div class="dim fs-xs">Avg (1h) ${avgPrice(m, id, g.now).toFixed(1)}g · traded last hour: ${vol} · you have ${have}</div></div></div>
+    const detail = `<div class="row"><span style="font-size:22px">${matIcon(id)}</span><div><div class="title fs-lg" data-tip="${this.regTip(() => this.matTip(id))}">${MAT[id].name}</div><div class="dim fs-xs">Avg (1h) ${avgPrice(m, id, g.now).toFixed(1)}g · traded last hour: ${vol} · you have ${have}</div></div></div>
       <canvas class="chart" id="chart" width="420" height="120"></canvas>
       <div class="book"><div><div class="bad">Sellers (asks)</div><table>${agg(asks).map(([p, q]) => `<tr><td>${p}g</td><td style="text-align:right">${q}</td></tr>`).join('') || '<tr><td class="dim">none</td></tr>'}</table></div>
       <div><div class="good">Buyers (bids)</div><table>${agg(bids).map(([p, q]) => `<tr><td>${p}g</td><td style="text-align:right">${q}</td></tr>`).join('') || '<tr><td class="dim">none</td></tr>'}</table></div></div>

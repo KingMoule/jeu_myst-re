@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MATERIALS } from '../src/data/items';
+import { LATE_IDS } from '../src/data/aims';
+import { MAT, MATERIALS } from '../src/data/items';
 import { RNG } from '../src/core/rng';
 import { Game } from '../src/game/game';
 import { SAVE_KEY, exportSave, importSave, loadGame, migrate, newGame, packSave, saveGame, saveJson, setSaveStorage, storedJson, unpackSave } from '../src/game/save';
@@ -156,7 +157,14 @@ describe('memory rows', () => {
     expect(json).not.toContain('memRows');
     const s = load(json);
     expect(s.agents.length).toBe(8);
-    expect(createHash('sha1').update(memory(s)).digest('hex')).toBe(fx.memory);
+    // (that version did not know Kilncraft's goods: each is believed at its worth, and the rest is what it read)
+    const known = structuredClone(s);
+    for (const a of known.agents)
+      for (const id of LATE_IDS) {
+        expect(a.beliefs[id], id).toBe(MAT[id].baseValue);
+        delete a.beliefs[id];
+      }
+    expect(createHash('sha1').update(memory(known)).digest('hex')).toBe(fx.memory);
     const now = packSave(storedJson(s));
     expect(now.length).toBeLessThan(packed.length);
     expect(saveJson(load(unpackSave(now)))).toBe(saveJson(load(json)));

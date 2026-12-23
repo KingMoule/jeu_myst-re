@@ -204,6 +204,7 @@ const SERVICE_NAMES: Record<string, string> = {
   guild_hall: 'Guild hall',
   hearth: 'Hearth',
   jetty: 'Jetty',
+  kiln: 'Kiln',
   lodge: 'Trophy lodge',
   market: 'Market',
   mason_yard: "Mason's yard",

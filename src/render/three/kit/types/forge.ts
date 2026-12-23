@@ -1,6 +1,9 @@
 import type { KitDef } from '../kit';
 import { barrel, doorstep } from '../things';
 
+/** The hearth of a forge W x D from its corner: the middle of its fire (x, z on the ground, `h` over it) and the pot of its stack (`topZ`, `top`), in tiles. */
+export const forgeHearth = (W: number, D: number) => ({ x: W / 2 + 0.82, z: D - 0.75, h: 0.23, topZ: D - 1.55, top: 3.65 });
+
 /**
  * Half a house, half an open bay on posts, its fire and anvil in front of the roof edge where they can be seen; one
  * thick stack.
@@ -45,14 +48,19 @@ export const forge: KitDef = {
     }
 
     // the thick stack, and the hearth at its foot with the fire facing the street
-    const fx = hw + 0.82, fz = zr + 0.75;
+    // (the Kiln's burns only while the player's own fire does: here it stands cold, and the renderer lights it, kilnFire)
+    const fx = hw + 0.82, fz = zr + 0.75, cold = !!spec.kiln;
     k.chimney(fx, zr - 0.05, 0, 3.35, L.stone, 0.38);
     k.box(fx - 0.66, 0, zr + 0.2, fx + 0.66, 0.92, fz, L.stone);
     k.face('mouth', [k.p(fx - 0.54, 0.02, fz + 0.012), k.p(fx + 0.54, 0.02, fz + 0.012), k.p(fx + 0.54, 0.88, fz + 0.012), k.p(fx - 0.54, 0.88, fz + 0.012)]);
+    if (cold) k.solid([k.p(fx - 0.38, 0.03, fz + 0.016), k.p(fx + 0.38, 0.03, fz + 0.016), k.p(fx + 0.38, 0.44, fz + 0.016), k.p(fx - 0.38, 0.44, fz + 0.016)], '#1d1414');
     const fire = [k.p(fx - 0.3, 0.08, fz + 0.02), k.p(fx + 0.3, 0.08, fz + 0.02), k.p(fx + 0.3, 0.4, fz + 0.02), k.p(fx - 0.3, 0.4, fz + 0.02)];
-    for (const i of [0, 1, 2, 0, 2, 3]) k.panes.push(...fire[i]);
-    k.halo([k.p(fx - 1.2, -0.45, fz + 0.04), k.p(fx + 1.2, -0.45, fz + 0.04), k.p(fx + 1.2, 1.35, fz + 0.04), k.p(fx - 1.2, 1.35, fz + 0.04)]);
-    k.pool(fx, D, 0.9);
+    if (cold) k.smoke = null;
+    else {
+      for (const i of [0, 1, 2, 0, 2, 3]) k.panes.push(...fire[i]);
+      k.halo([k.p(fx - 1.2, -0.45, fz + 0.04), k.p(fx + 1.2, -0.45, fz + 0.04), k.p(fx + 1.2, 1.35, fz + 0.04), k.p(fx - 1.2, 1.35, fz + 0.04)]);
+      k.pool(fx, D, 0.9);
+    }
 
     // the anvil on its stump, the quenching trough, a barrel
     const ax = hw + 1.98, az = D - 0.4;

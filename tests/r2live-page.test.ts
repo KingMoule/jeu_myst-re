@@ -90,7 +90,7 @@ function riftBanner(g: Game): El {
   const before = globalThis.document;
   vi.stubGlobal('document', { querySelector: (s: string) => els.get(s) ?? (els.set(s, new El()), els.get(s)), createElement: () => new El() });
   g.s.rift = { ...g.s.rift, active: true, bossName: 'The Maw', level: 9, x: g.p.x + 5, y: g.p.y, zone: 1, bossHp: 50, bossMaxHp: 100, closesAt: g.now + 600 };
-  const ui = { g, root: { querySelector: (s: string) => globalThis.document.querySelector(s) }, r: { drawMinimap: () => {}, pinging: false, dayOverride: null }, hudSkillId: 'combat', hudHp: 1, hudXp: 0, hudXpKey: '', xpGain: false, zoneHtml: '', mapTimer: 100, realmTimer: 100, menu: { sync: () => {} }, renderHotbar: () => {}, realmMap: null };
+  const ui = { g, root: { querySelector: (s: string) => globalThis.document.querySelector(s) }, r: { drawMinimap: () => {}, pinging: false, dayOverride: null }, hudSkillId: 'combat', hudHp: 1, hudXp: 0, hudXpKey: '', xpGain: false, zoneHtml: '', mapTimer: 100, realmTimer: 100, menu: { sync: () => {} }, renderHotbar: () => {}, aimBar: () => {}, realmMap: null };
   (UI.prototype as unknown as { updateHud(): void }).updateHud.call(ui);
   vi.stubGlobal('document', before);
   return els.get('#rift')!;

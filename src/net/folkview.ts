@@ -5,6 +5,7 @@
 import { RNG } from '../core/rng';
 import { BASE, type Rarity } from '../data/items';
 import type { Personality } from '../data/names';
+import { KILN_OPEN } from '../data/kilnopen';
 import { SKILLS, levelForXp, xpForLevel } from '../data/skills';
 import type { Game, Monster } from '../game/game';
 import { makeItem } from '../game/loot';
@@ -102,11 +103,13 @@ function tell(a: AgentState, [, name, personality, combat, total, gold, kills, d
   a.name = name;
   a.personality = personality as Personality;
   // combat is told; the rest of the total is spread evenly over the other skills
-  const others = SKILLS.length - 1;
+  // (Kilncraft is left out: `state.ts` totalLevel counts it only for those who have some)
+  const others = SKILLS.length - (KILN_OPEN ? 2 : 1);
   const rest = Math.max(others, total - combat);
   let i = 0;
   for (const s of SKILLS) {
     if (s.id === 'combat') a.xp[s.id] = xpForLevel(combat);
+    else if (s.id === 'kilncraft') a.xp[s.id] = 0;
     else a.xp[s.id] = xpForLevel(Math.floor(rest / others) + (i++ < rest % others ? 1 : 0));
   }
   a.gold = gold;

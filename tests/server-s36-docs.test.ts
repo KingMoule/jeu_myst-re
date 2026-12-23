@@ -67,7 +67,8 @@ describe('S3.6a: the split and the repairs', () => {
     const back = openPlayer(heir, { time: docs.state.world.time, agents: docs.state.world.agents });
     expect(back.lost).toEqual([]);
     expect(JSON.parse(JSON.stringify(back.world))).toEqual(w);
-    expect(JSON.stringify(back.character)).toBe(JSON.stringify(heir.character));
+    // (a character from before Kilncraft gains it at nothing)
+    expect(JSON.stringify(back.character)).toBe(JSON.stringify({ ...heir.character, xp: { ...heir.character.xp, kilncraft: 0 } }));
   });
 
   it('any key of the S2 world damaged in any way: the split and the join still work, and touch nothing else', () => {

@@ -1,6 +1,7 @@
 // Brindlehollow, the capital of the server's realm: its plan, tile by tile (docs/design/town/layout.md §2 says why it is
 // so; tests/townplan.test.ts holds it to its rules: doors, walking distances, what a roof hides). Edit the grid and the
 // lists together: the test fails when they disagree.
+import { KILN_OPEN } from '../kilnopen';
 import type { TownPlan } from './types';
 
 export const BRINDLEHOLLOW: TownPlan = {
@@ -147,7 +148,9 @@ export const BRINDLEHOLLOW: TownPlan = {
     { id: 'quiet_3', key: 'x', rect: [20, 21, 4, 4], storeys: 1, type: 'row', door: [22, 25], quarter: 'The Backs', street: 'Quiet Street' },
     { id: 'axle_1', key: '1', rect: [31, -8, 4, 5], storeys: 1.5, type: 'house', door: [33, -3], quarter: 'Downwind', street: 'Axle Street' },
     { id: 'axle_2', key: '3', rect: [35, -7, 4, 5], storeys: 1.5, type: 'row', door: [37, -2], quarter: 'Downwind', street: 'Axle Street' },
-    { id: 'axle_3', key: '4', rect: [39, -8, 4, 5], storeys: 1.5, type: 'house', door: [41, -3], quarter: 'Downwind', street: 'Axle Street' },
+    { id: 'axle_3', key: '4', rect: [39, -8, 4, 5], storeys: 1.5, type: 'house', door: [41, -3], quarter: 'Downwind', street: 'Axle Street',
+      // the Kiln, once Kilncraft is open (skills-next.md 3.5): the plot stands where it did, so no ground tile moves
+      ...(KILN_OPEN ? ({ type: 'forge', service: 'kiln' } as const) : {}) },
     { id: 'bridge_gatehouse', key: 'p', rect: [45, -6, 3, 4], storeys: 2, type: 'gatehouse', door: [46, -2], quarter: 'Downwind', street: 'Axle Street' },
     { id: 'bridge_tower', key: 'z', rect: [45, 4, 3, 3], storeys: 2, type: 'tower', door: null, quarter: 'Downwind', street: 'Axle Street' },
     { id: 'wheelwrights', key: 'k', rect: [31, 4, 5, 4], storeys: 1, type: 'cottage', door: [33, 8], quarter: 'Downwind', street: 'Stair Street' },

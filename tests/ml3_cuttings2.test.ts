@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LATE_IDS } from '../src/data/aims';
 import { Game } from '../src/game/game';
 import { exportSave, importSave, migrate, newGame, saveJson } from '../src/game/save';
 import { MAT, MATERIALS, UNDERCROFT_MATS } from '../src/data/items';
@@ -69,8 +70,10 @@ describe('ML3 slice 2: older saves', () => {
     g.sim.catchUp(3600);
     // as v0.210.0 wrote it: the shorter material list, and rows no longer than it
     const raw = JSON.parse(saveJson(g.s));
-    const n = MATERIALS.length - IDS.length;
-    expect(raw.matKeys.slice(n)).toEqual(IDS);
+    // (Kilncraft's goods came after them: that build knew neither)
+    const late = [...IDS, ...LATE_IDS];
+    const n = MATERIALS.length - late.length;
+    expect(raw.matKeys.slice(n)).toEqual(late);
     raw.matKeys.length = n;
     for (const a of raw.agents) a.beliefs.length = n;
     for (const s of raw.history.snaps) if (s.prices.length > n) s.prices.length = n;
@@ -79,7 +82,7 @@ describe('ML3 slice 2: older saves', () => {
     const s = migrate(raw);
     s.agents.forEach((a, i) => {
       keys.forEach((k, j) => expect(a.beliefs[k]).toBe(rows[i][j]));
-      for (const id of IDS) expect(a.beliefs[id]).toBe(MAT[id].baseValue);
+      for (const id of late) expect(a.beliefs[id]).toBe(MAT[id].baseValue);
     });
     // it plays on, and saves and loads with the longer list
     const back = new Game(s, SEED);

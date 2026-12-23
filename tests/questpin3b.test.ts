@@ -1,5 +1,6 @@
 // Q11c's pin: the game beside slice C as it stood before it (docs/design/quests3c-build.md §6). Nobody edits it, its
 // session or its fixture. If it is red, the change is wrong, not the pin.
+import './before-kiln'; // the pins are older than Kilncraft
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';

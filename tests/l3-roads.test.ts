@@ -153,18 +153,21 @@ describe('the realm\'s Needs', () => {
     expect(N.open.length).toBeGreaterThan(1);
     expect(poor()).toEqual([]);
     const n = N.open.find((x) => !x.q)!;
-    g.sim.byId(n.by)!.gold = 0;
-    for (let i = 0; i < 6 * 20; i++) o.host.tick(); // (the board is looked over every 5 s)
+    // (broke for all of it: at some hours of the day they sell something just then, and can pay again)
+    for (let i = 0; i < 6 * 20; i++) (g.sim.byId(n.by)!.gold = 0), o.host.tick(); // (the board is looked over every 5 s)
     expect(N.open.some((x) => x.id === n.id)).toBe(false);
     await o.close();
   }, 60_000);
 
   it('a crowded realm still has notices up: several goods, and a new one is left to the players for a while', async () => {
-    // (a realm's people are rolled from the day it opens: one day for all runs, or the board stands at 3 to 6 by the date)
-    const day = vi.spyOn(Date, 'now').mockReturnValue(CLOCK);
+    // (how many are in the game goes by the hour on the wall, where the machine stands: noon there for all runs, or the
+    // board stands at 3 to 6 by the hour and the time zone)
+    const noon = new Date(CLOCK).setHours(12, 0, 0, 0);
+    const day = vi.spyOn(Date, 'now').mockReturnValue(noon);
     const o = await open(join(root, 'm'), { folk: 320 });
     day.mockRestore();
     const g = o.host.game;
+    g.wallClock = () => noon;
     const N = ensureNeeds(g.s);
     for (let i = 0; i < 20 * 240; i++) o.host.tick();
     expect(N.open.length).toBeGreaterThanOrEqual(4);

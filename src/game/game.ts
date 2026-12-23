@@ -6,6 +6,10 @@ import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
 import { BASE, EVASION_CAP, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
+import { KILN_OPEN } from '../data/kilnopen';
+import { CLAYS } from '../data/kiln';
+import { aimOf, type Catch } from './aims';
+import { clayCut, cutUnder, digClay, digTime, type ClayCut } from './kiln';
 import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
 import { HORN_DROP } from '../data/talismans';
 import { RECARVE_TROPHIES, makeTalisman, recarve, recarveBlock, recarveCost, talismanOf } from './talismanry';
@@ -485,6 +489,8 @@ export interface ChatMsg {
 
 export type PlayerAction =
   | { type: 'gather'; node: GatherNode; timer: number }
+  /** Clay dug at the node's cut (kiln.ts `clayCut`): the player stands on the cut's tile. */
+  | { type: 'dig'; node: GatherNode; timer: number }
   | { type: 'attack'; monster: Monster }
   | { type: 'station'; station: Station }
   /** `at`: when the way to them was last looked for (game time). `met`: their card is open, one walks along with them. */
@@ -1600,6 +1606,12 @@ export class Game {
       this.path = [];
       return true;
     }
+    // a clay cut beside a shoal? (Kilncraft; null while it is closed)
+    const cut = cutUnder(this, tx, ty);
+    if (cut) {
+      this.startDig(cut);
+      return true;
+    }
     // station? (the croft's yard is walked on: only its fence and its structures open its window)
     const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !this.world.walkable(tx, ty)));
     if (st) {
@@ -1626,13 +1638,24 @@ export class Game {
     } else this.path = [];
   }
 
-  gatherTime(node: GatherNode, lvl: number, speedPct: number) {
-    return (node.def.time * (1 - Math.min(0.45, (lvl - node.def.level) * 0.012))) / (1 + speedPct / 100);
+  /** Walks onto a clay cut's tile and digs there, lump after lump (kiln.ts). */
+  startDig(cut: ClayCut) {
+    this.action = { type: 'dig', node: cut.node, timer: 0 };
+    if (Math.floor(this.p.x) === cut.x && Math.floor(this.p.y) === cut.y) this.path = [];
+    else if (!this.walkTo(cut.x, cut.y)) {
+      this.toast("Can't reach that.", '#ff8080');
+      this.action = null;
+    }
+  }
+
+  /** `what`: the catch being taken there (aims.ts): its time, and the level the speed bonus counts from. */
+  gatherTime(node: GatherNode, lvl: number, speedPct: number, what: Pick<Catch, 'level' | 'time'> = node.def) {
+    return (what.time * (1 - Math.min(0.45, (lvl - what.level) * 0.012))) / (1 + speedPct / 100);
   }
   /** The player's time for one harvest of a node: gear, tonics, gathering attunements and lore (the action bar's pace). */
   playerGatherTime(node: GatherNode) {
     const gt = gatherTuning(playerGatherSet(this.p), node.def.skill);
-    return this.gatherTime(node, this.level(node.def.skill), this.stats.gatherSpeed + gt.speed + loreTuning(this.s, node.def, this.actor.mine).speed);
+    return this.gatherTime(node, this.level(node.def.skill), this.stats.gatherSpeed + gt.speed + loreTuning(this.s, node.def, this.actor.mine).speed, aimOf(this.p, node.def));
   }
 
   useAbility(i: number) {
@@ -1845,6 +1868,8 @@ export class Game {
   }
 
   nearStation(id: Station['id'], range = 3.2): boolean {
+    // the solo world has no Kiln of its own: it stands in the Mason's Yard
+    if (id === 'kiln' && KILN_OPEN && !this.chunked) id = 'yard';
     // any station of that kind counts: the town's, or the outpost's (its Factor's Post, sutler and cookhouse)
     // (delve floors have no stations)
     for (const st of this.world.stations) if (st.id === id && dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= range) return true;
@@ -2066,7 +2091,7 @@ export class Game {
 
   craftStart(recipeId: string, count: number) {
     const rcp = RECIPE[recipeId];
-    if (!rcp) return;
+    if (!rcp || rcp.station === 'kiln') return; // (ware is fired by the ops of kiln.ts, never made in a queue)
     if (this.level(rcp.skill) < rcp.level) return this.toast(`Requires ${SKILL_BY_ID[rcp.skill].name} ${rcp.level}`, '#ff8080');
     if (!playerKnowsRecipe(mine(this), rcp)) return this.toast('A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
     if (!this.nearStation(rcp.station)) return this.toast('You must stand at the station.', '#ff8080');
@@ -2511,7 +2536,8 @@ export class Game {
           this.action = null;
           break;
         }
-        if (!canAddMat(p.inv, n.def.yields, 1)) {
+        const c = aimOf(p, n.def); // what they are after there: the plain catch unless they chose another
+        if (!canAddMat(p.inv, c.yields, 1)) {
           this.toast('Your bags are full!', '#ff7070');
           this.action = null;
           break;
@@ -2521,16 +2547,16 @@ export class Game {
         const gt = gatherTuning(playerGatherSet(this.p), n.def.skill);
         // Gathering 2: what the player knows of this kind of node, and the curio shelf's row for its trade (lore.ts)
         const lt = loreTuning(this.s, n.def, this.actor.mine);
-        const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed + gt.speed + lt.speed);
+        const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed + gt.speed + lt.speed, c);
         if (a.timer >= need) {
           a.timer = 0;
           let dbl = (this.r.chance((this.stats.gatherYield + gt.yieldPct + lt.yieldPct) / 100) ? 2 : 1) + powerHarvestBonus(this);
           if (gt.heart && this.r.chance(gt.heart)) dbl += 3;
-          addMat(p.inv, n.def.yields, dbl);
-          seasonalGather(this, 'player', n.def.skill, n.def.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
+          addMat(p.inv, c.yields, dbl);
+          seasonalGather(this, 'player', n.def.skill, c.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
           this.p.stats.gathered += dbl;
           teleGather(this, n.def.id, dbl);
-          this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
+          this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[c.yields].name}`, MAT[c.yields].color);
           if (gt.find && this.r.chance(gt.find)) {
             const f = nextTierFind(n);
             if (canAddMat(p.inv, f, 1)) {
@@ -2539,17 +2565,36 @@ export class Game {
               this.float(n.x + 0.5, n.y - 0.7, `Found ${MAT[f].name}!`, '#ffd27a');
             }
           }
-          this.addXp(n.def.skill, Math.round(n.def.xp * gt.xpMul * lt.xpMul));
+          this.addXp(n.def.skill, Math.round(c.xp * gt.xpMul * lt.xpMul));
           this.emit('sfx', 'gather', n.def.skill);
           this.addFx('chip', n.x + 0.5, n.y + 0.9, n.def.id);
           const spare = lt.spare ? 1 - (1 - gt.spare) * (1 - lt.spare) : gt.spare;
           if (!(spare && this.r.chance(spare))) n.charges--;
           if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3) * lt.respawnMul * regrowMul(this, n.def.skill, n.x, n.y);
           playerHarvest(this, n);
-          this.act('gather', n.def.yields, dbl);
+          this.act('gather', c.yields, dbl);
           this.emit('inv');
           this.checkGoals();
         }
+        break;
+      }
+      case 'dig': {
+        if (this.path.length) break;
+        const cut = clayCut(this.world, a.node);
+        if (!cut || dist(p.x, p.y, cut.x + 0.5, cut.y + 0.5) > 1.2) {
+          this.action = null;
+          break;
+        }
+        this.face = Math.sign(a.node.x + 0.5 - p.x) || this.face;
+        a.timer += dt;
+        if (a.timer < digTime(this, cut.clay)) break;
+        a.timer = 0;
+        const did = digClay(this, a.node);
+        if (did === 'ok') break;
+        if (did === 'empty') this.toast('This cut is dug out. It fills again by itself.', '#cccccc');
+        else if (did === 'locked') this.toast(`Requires Kilncraft level ${CLAYS[cut.clay].level}`, '#ff8080');
+        else if (did === 'bags') this.toast('Your bags are full!', '#ff7070');
+        this.action = null;
         break;
       }
       case 'craft': {

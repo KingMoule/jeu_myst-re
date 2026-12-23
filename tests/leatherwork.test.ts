@@ -55,8 +55,8 @@ describe('leatherwork: data', () => {
     expect(SKILL_BY_ID.leatherwork.kind).toBe('crafting');
     expect(STATION_NAMES.tannery).toBe('Tannery');
     const tan = RECIPES.filter((r) => r.station === 'tannery');
-    // (+2: ML2's stitcher's roll, a mending kit; the cure of a sloughed coil, monster lore)
-    expect(tan.length).toBe(LEATHER_TIERS.length + LEATHER_PATTERNS.length + PACKS.length + 2);
+    // (+3: ML2's stitcher's roll, a mending kit; the leather cured in bark, Kilncraft; the cure of a sloughed coil, monster lore)
+    expect(tan.length).toBe(LEATHER_TIERS.length + LEATHER_PATTERNS.length + PACKS.length + 3);
     expect(new Set(tan.map((r) => r.id)).size).toBe(tan.length);
     for (const r of tan) {
       expect(r.skill).toBe('leatherwork');

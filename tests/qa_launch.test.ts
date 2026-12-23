@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { RealmHost } from '../server/realm';
 import { RECIPES } from '../src/data/recipes';
 import { MAT } from '../src/data/items';
+import { WARE } from '../src/data/kiln';
 import { xpForLevel, type SkillId } from '../src/data/skills';
 import { BANK_BY_PERSONALITY } from '../src/data/chatbank';
 import { CLOSED_TALK } from '../src/data/realmclosed';
@@ -15,6 +16,8 @@ import type { Game } from '../src/game/game';
 import { COOP_COST, HIVE_COST, STRUCT } from '../src/data/homestead';
 import { currentGoal } from '../src/game/goalmarker';
 import { addMat, countMat } from '../src/game/inventory';
+import { clayCut } from '../src/game/kiln';
+import { fireAt } from '../src/game/kilnfire';
 import { ensureNeeds } from '../src/game/needs';
 import { markerSpots } from '../src/game/places';
 import { offer } from '../src/game/quests';
@@ -83,6 +86,17 @@ function hands(h: RealmHost, pid: string) {
     }
     expect(have(mat), mat).toBeGreaterThanOrEqual(want);
   };
+  /** Red clay, from the nearest cut in the bank. */
+  const dig = (n: number) => {
+    const [x, y] = me((g) => [g.p.x, g.p.y]);
+    const near = h.world.nodesIn(Math.floor(x - 90), Math.floor(y - 90), Math.ceil(x + 90), Math.ceil(y + 90));
+    const cut = near.map((q) => clayCut(h.world, q)).filter((c) => c?.clay === 'clay_red').sort((a, b) => D(a!.x, a!.y) - D(b!.x, b!.y))[0]!;
+    expect(cut, `a cut near ${x},${y}`).toBeTruthy();
+    if (D(cut.x, cut.y) > 40) go(cut.x, cut.y, 4);
+    expect(h.intent(pid, { t: 'dig', x: cut.x, y: cut.y })).toBeNull();
+    until(() => have('clay_red') >= n || me((g) => !g.action), 200);
+    expect(have('clay_red')).toBeGreaterThanOrEqual(n);
+  };
   const kill = (id: number) => {
     const m = h.game.monsters.find((q) => q.id === id)!;
     until(() => {
@@ -116,7 +130,7 @@ function hands(h: RealmHost, pid: string) {
   };
   const level = (sk: SkillId, l: number) => me((g) => ((g.p.xp[sk] = Math.max(g.p.xp[sk], xpForLevel(l))), g.recalc()));
   const give = (id: string, q: number) => me((g) => addMat(g.p.inv, id, q));
-  return { v, me, D, until, go, station, op, have, gather, kill, hunt, craft, place, level, give };
+  return { v, me, D, until, go, station, op, have, gather, dig, kill, hunt, craft, place, level, give };
 }
 const making = (mat: string) => RECIPES.find((r) => r.outMat?.id === mat)!.id;
 
@@ -152,6 +166,20 @@ describe('a new character on the realm', () => {
       },
       herbs: () => p.gather('herb_dawnpetal', 'herb_dawnpetal', 5),
       brew: () => p.craft(making('pot_heal_1'), 1),
+      fire: () => {
+        p.dig(8);
+        p.gather('tree_pine', 'log_pine', 8);
+        p.station('kiln');
+        expect(p.op('kilnSet', 'ware_flask')).toBeNull();
+        // (by the words alone: a log whenever it is low or sinking)
+        const rung = p.until(() => {
+          const f = p.me((g) => fireAt(g.p.kiln!, WARE.ware_flask, g.level('kilncraft'), g.now));
+          if (!f.done && !f.burning && (f.cue === 'low' || f.cue === 'sinking')) expect(p.op('kilnFeed', 'log_pine')).toBeNull();
+          return f.done;
+        }, 200);
+        expect(rung, 'the ware rings').toBe(true);
+        expect(p.op('kilnDraw')).toBeNull();
+      },
       quaff: () => (p.me((g) => (g.p.hp = 20)), h.intent(WICK, { t: 'quaff' })),
       mine: () => p.gather('rock_copper', 'ore_copper', 20),
       smelt: () => (p.craft(making('bar_copper'), 10), p.craft('smith_sword_1', 1)),
@@ -240,7 +268,7 @@ describe('a new character on the realm', () => {
       expect(p.me((g) => g.p.goalsDone), goal.id).toContain(goal.id);
     }
     // the first path to its end, and to the second land; what is left is far places, a purse and levels
-    expect(done).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'lookout', 'cairn', 'cache', 'seeds', 'lore', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire']);
+    expect(done).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'fire', 'lookout', 'cairn', 'cache', 'seeds', 'lore', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire']);
     expect(currentGoal(p.me((g) => g.p.goalsDone), true)!.id).toBe('ferryman');
     // the Questbook opened on the way, with something on offer
     expect(p.me((g) => offer(g)).length).toBeGreaterThan(0);

@@ -1,3 +1,4 @@
+import { whenKiln } from './kilnopen';
 import type { SkillId } from './skills';
 
 export type Slot = 'weapon' | 'offhand' | 'head' | 'chest' | 'legs' | 'hands' | 'feet' | 'ring' | 'amulet';
@@ -244,6 +245,31 @@ export const UNDERCROFT_MATS: MaterialDef[] = [
 ];
 
 MATERIALS.push(...UNDERCROFT_MATS);
+
+/** Kilncraft (data/kiln.ts, docs/design/skills-next.md §3.3): two clays and the ware fired from them. */
+export const KILN_MATS: MaterialDef[] = [
+  { id: 'clay_red', name: 'Red Clay', icon: '🟥', tier: 1, baseValue: 2, color: '#b0563a', desc: 'Cut wet from the bank, with a thumbprint already in it. It remembers whatever you press on it.' },
+  { id: 'clay_blue', name: 'Blue Clay', icon: '🟦', tier: 2, baseValue: 8, color: '#6a86a0', desc: 'Dense, cold and blue as a bruise. The fen has been sieving it for longer than there has been a town.' },
+  { id: 'ware_flask', name: 'Clay Flask', icon: '🍶', tier: 1, baseValue: 6, color: '#c4683f', desc: 'Thin-walled, fired to cherry, with a rag for a stopper. It loses nothing a tin pot would drink.' },
+  { id: 'ware_crock', name: 'Hearth Crock', icon: '🏺', tier: 1, baseValue: 7, color: '#a85a34', desc: 'A squat pot with a heavy lid. What goes in stays in, steam and all.' },
+  { id: 'ware_crucible', name: 'Red Crucible', icon: '⚱️', tier: 1, baseValue: 7, color: '#d07038', desc: 'Rings when you flick it. It holds the last of the metal that a ladle would leave behind.' },
+  { id: 'ware_flask_glazed', name: 'Glazed Flask', icon: '🍶', tier: 2, baseValue: 22, color: '#7fb0a8', desc: 'Pine resin burnt to glass over blue clay. Nothing gets out, not even the smell.' },
+  { id: 'ware_crucible_blue', name: 'Blue Crucible', icon: '⚱️', tier: 2, baseValue: 21, color: '#6f8fb0', desc: 'Fired to straw, where red clay would slump. Iron runs out of it clean and leaves nothing on the wall.' },
+];
+/** The gathering aims' goods (data/aims.ts, §4), then what is made of them (ticket 1.1 adds the other three, in the plan's order). */
+export const AIM_MATS: MaterialDef[] = [
+  { id: 'fish_perch', name: 'Raw Silt Perch', icon: '🐠', tier: 1, baseValue: 6, color: '#b8a860', desc: 'Lies in the mud with one eye out. It takes a slow hook and a slower hand.' },
+  { id: 'fish_bream', name: 'Raw Fen Bream', icon: '🐟', tier: 2, baseValue: 13, color: '#8a9a70', desc: 'Broad as a plate and about as clever. The trout are glad when you take one.' },
+  { id: 'resin_pine', name: 'Pine Resin', icon: '🟠', tier: 1, baseValue: 7, color: '#e0982e', desc: 'Bled slowly from a cut in the bark. It glues, it glazes, and it never quite leaves your hands.' },
+  { id: 'log_pitch', name: 'Pitchwood', icon: '🌲', tier: 1, baseValue: 11, color: '#7a4a22', desc: 'The heart of an old pine, heavy with pitch. It burns low, long and stubborn.' },
+  { id: 'bark_oak', name: 'Oak Bark', icon: '🍂', tier: 2, baseValue: 14, color: '#7a5030', desc: 'Stripped in long curls, bitter enough to pucker leather. Tanners ask for it by the armful.' },
+  { id: 'burl_oak', name: 'Oak Burl', icon: '🌰', tier: 2, baseValue: 20, color: '#9a6a3a', desc: 'A knot the tree grew around some old hurt. The grain runs every way at once and will not split.' },
+  { id: 'food_perch', name: 'Pan-Fried Perch', icon: '🍳', tier: 1, baseValue: 11, heal: 45, color: '#d8b060', desc: 'Crisp at the edges, sweet in the middle, and gone in four bites. Restores a little health.' },
+  { id: 'food_bream', name: 'Fen Bream, Baked', icon: '🐟', tier: 2, baseValue: 22, heal: 100, color: '#c89858', desc: 'Baked whole on a hot stone with its own fat for sauce. Restores health.' },
+  { id: 'kit_mend_0', name: 'Pitch-and-Cord Wrap', icon: '🧰', tier: 1, baseValue: 38, mend: { pct: 15, bestPct: 25, best: 'arms' }, color: '#a87a40', desc: 'Cord, hide and warm resin, wound tight. Mends a seventh of every worn piece, a quarter of weapons and shields.' },
+  { id: 'hone_burl', name: 'Burl-Set Hone', icon: '🔪', tier: 3, baseValue: 52, edge: { value: 8, dur: 480 }, color: '#8a6a4a', desc: 'Slate bedded in a burl that fits the palm. It draws an edge that sings: +8% damage for 8 minutes, twice that against elites and bosses.' },
+];
+MATERIALS.push(...whenKiln([...KILN_MATS, ...AIM_MATS]));
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
 

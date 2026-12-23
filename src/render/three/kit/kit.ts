@@ -42,6 +42,8 @@ export interface KitSpec {
   turn?: 0 | 1 | 2 | 3;
   /** A place where the player does something. Only these get a counter, an awning and a hanging sign. */
   service?: boolean;
+  /** The Kiln: a forge whose fire is the player's own (forge.ts). */
+  kiln?: boolean;
   opt?: { storeys?: Storeys; door?: 'left' | 'right'; add?: readonly Add[]; /** The hanging sign's mark. */ mark?: string;
     /** An open gate's great leaves: how far each (at x = 0, at x = W) has swung out from across the way, in degrees. Left out: small ones, folded back along the wall. */
     leaves?: readonly [number, number];

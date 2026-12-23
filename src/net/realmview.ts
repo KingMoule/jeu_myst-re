@@ -28,6 +28,8 @@ import { F_BOSS, F_DUE_S, F_DUE_SHIFT, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAV
 import { bandOf, setBand, type BandMirror } from '../game/realm/bandkit';
 import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
+import { cutUnder } from '../game/kiln';
+import { CUT_HOLDS, CUT_REFILL } from '../data/kiln';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { tellCroftVisits, type CroftVisits } from '../game/croftvisit';
@@ -101,6 +103,8 @@ export class RealmView {
   readonly sites: Record<string, unknown> = {};
   /** Node charges by tile (y * mapW + x is the binding's business: here "x,y"). */
   readonly nodes = new Map<string, number>();
+  /** Kilncraft: what this player dug of the clay cuts, as `GameState.clay` has it (`cl`; an older server tells of none). */
+  clay: NonNullable<GameState['clay']> = {};
   /** R2-live: the realm's adventurers (`fk`, and the list in `gs.folk`). */
   readonly folk = new FolkView();
   /** Server time of the last state message, and the local clock (s) it arrived at. */
@@ -199,6 +203,7 @@ export class RealmView {
     this.monsters.clear();
     this.loot.clear();
     this.nodes.clear();
+    this.clay = {};
     const { full, ...hot } = d.me;
     this.player = full;
     this.hot(hot);
@@ -208,6 +213,7 @@ export class RealmView {
     this.folk.apply(d.fk ?? { all: 1 }, d.time);
     Object.assign(this.sites, d.w);
     this.putNodes(d.n);
+    if (d.cl) this.putClay(d.cl);
     if (d.gs) {
       // the whole of it, onto nothing: what it does not name is gone (a market's parts, the roster of a realm that has none now)
       for (const k of Object.keys(this.gs)) delete this.gs[k];
@@ -249,6 +255,7 @@ export class RealmView {
       this.onChange?.('sites');
     }
     if (d.n) this.putNodes(d.n);
+    if (d.cl) this.putClay(d.cl);
     if (d.gs) {
       takeGs(this.gs, d.gs);
       this.onChange?.('gs');
@@ -408,6 +415,11 @@ export class RealmView {
     for (let i = 0; i + 2 < n.length; i += 3) this.nodes.set(`${n[i]},${n[i + 1]}`, n[i + 2]);
   }
 
+  private putClay(n: number[]) {
+    for (const k in this.clay) if (this.time - this.clay[k][1] >= CUT_REFILL) delete this.clay[k];
+    for (let i = 0; i + 2 < n.length; i += 3) this.clay[n[i]] = [CUT_HOLDS - n[i + 1], n[i + 2]];
+  }
+
   /** The server's time now, as best known (the last message's, advanced by the local clock, at most 0.5 s). */
   serverNow(): number {
     return this.time + Math.min(0.5, Math.max(0, this.clock() - this.recvAt));
@@ -455,9 +467,10 @@ export function clickIntent(g: Game, view: RealmView, wx: number, wy: number): I
     !!placeAt(g, tx, ty) ||
     !!campFireAt(g, wx, wy) ||
     // (a resident in the open or on a service's front row: the server asks in the same order, a door tile first)
-    !!g.residentUnder(wx, wy) ||
-    w.stations.some((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !w.walkable(tx, ty)));
+    !!g.residentUnder(wx, wy);
   if (site) return { t: 'use', x: wx, y: wy };
+  if (cutUnder(g, tx, ty)) return { t: 'dig', x: tx, y: ty };
+  if (w.stations.some((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !w.walkable(tx, ty)))) return { t: 'use', x: wx, y: wy };
   return { t: 'walk', x: tx, y: ty };
 }
 
@@ -752,6 +765,10 @@ export function bindGame(
         const n = g.world.nodeOn(a[1] as number, a[2] as number);
         return n ? { type: 'gather', node: n, timer: a[3] as number } : null;
       }
+      case 'dig': {
+        const n = g.world.nodeOn(a[1] as number, a[2] as number);
+        return n ? { type: 'dig', node: n, timer: a[3] as number } : null;
+      }
       case 'station': {
         const st = g.world.stations.find((s) => s.x === a[1] && s.y === a[2]);
         return st ? { type: 'station', station: st } : null;
@@ -894,6 +911,7 @@ export function bindGame(
       nodeSeq = view.seq;
       applyNodes();
     }
+    g.s.clay = view.clay;
     // visuals age as the solo game ages them
     for (const f of g.floaters) f.t += dt;
     g.floaters = g.floaters.filter((f) => f.t < 1.2);

@@ -62,6 +62,7 @@ const STATION_OF: Record<string, readonly [Station['id'], string]> = {
   lodge: ['lodge', 'Trophy Lodge'],
   tannery: ['tannery', 'Tannery'],
   mason_yard: ['yard', "Mason's Yard"],
+  kiln: ['kiln', 'Kiln'],
   vendor: ['vendor', 'General Goods'],
   board: ['contracts', 'Contract Board'],
   ledger: ['board', 'Realm Ledger'],

@@ -33,6 +33,7 @@ const SERVICE: Record<string, { look: LookName; mark: string; add?: Add[]; door?
   bank: { look: 'vault', mark: '#7ea6e6', add: [] },
   forge: { look: 'forge', mark: '#ef8a3a' },
   mason_yard: { look: 'mason', mark: '#d6cfc4', add: ['sign'] },
+  kiln: { look: 'forge', mark: '#c4683f', add: ['sign', 'stores'] },
   workbench: { look: 'bench', mark: '#a9bd6c', add: ['sign', 'awning'] },
   tannery: { look: 'tannery', mark: '#c98a55', add: ['stores'] },
   hearth: { look: 'hearth', mark: '#efae4b' },
@@ -68,7 +69,7 @@ const known = (name: string | undefined): name is LookName => !!name && name in 
 export function plotSpec(p: Plot, n: number): KitSpec {
   const s = p.service ? SERVICE[p.service] : undefined, named = NAMED[p.id], by = BY_TYPE[p.type];
   const look: KitLook = known(p.look) ? LOOKS[p.look] : s ? LOOKS[s.look] : named ? LOOKS[named.look] : by ? LOOKS[by] : homeLook(QUARTER[p.quarter] ?? 'wellside', n);
-  return { type: p.type, look, seed: seedOf(p.id), service: !!p.service, opt: { storeys: p.storeys, add: s?.add ?? named?.add, mark: s?.mark, door: s?.door } };
+  return { type: p.type, look, seed: seedOf(p.id), service: !!p.service, ...(p.service === 'kiln' && { kiln: true }), opt: { storeys: p.storeys, add: s?.add ?? named?.add, mark: s?.mark, door: s?.door } };
 }
 
 const inside = ([x, y, w, h]: Rect, a: number, b: number) => a >= x && b >= y && a < x + w && b < y + h;

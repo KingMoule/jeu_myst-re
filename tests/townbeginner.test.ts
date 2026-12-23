@@ -23,7 +23,7 @@ const me = <T>(fn: (g: Game) => T): T => as(o.host, WICK, fn);
 const card = (seat: SeatId): CardModel => me((g) => townAnswer(g, seat, g.now));
 const rowsOf = (m: CardModel) => [...m.rows, ...(m.mark ? [m.mark] : [])];
 const said = (seat: SeatId, facts: Facts, hash = 0): string => greet(seat, facts, { last: [], once: [] }, 0, 1, 'Wick', hash).map((l) => l.text).join(' ');
-const PATH = ['chop', 'slime', 'post', 'sell', 'plank', 'lore', 'fish', 'cook', 'lookout', 'cache', 'seeds', 'herbs', 'brew', 'quaff', 'cairn', 'mine', 'smelt'];
+const PATH = ['chop', 'slime', 'post', 'sell', 'plank', 'lore', 'fish', 'cook', 'lookout', 'cache', 'seeds', 'herbs', 'brew', 'fire', 'quaff', 'cairn', 'mine', 'smelt'];
 /** A new character again, at this goal, with these goods and nothing else. */
 const at = (goal: string, goods: Record<string, number> = {}) =>
   me((g) => {

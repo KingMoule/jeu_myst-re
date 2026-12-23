@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LATE_IDS } from '../src/data/aims';
 import { MAT, MATERIALS, UNDERCROFT_MATS } from '../src/data/items';
 import { MONSTER, MONSTERS, NESTS, ZONES } from '../src/data/monsters';
 import { CHAT } from '../src/data/names';
@@ -149,7 +150,7 @@ describe('Monsters 6: the Greenwood bestiary', () => {
       expect(n.lo).toBeLessThanOrEqual(n.hi);
     }
     // the new goods come last (the realm's starting rolls stay as they were) and each has a use
-    const ids = MATERIALS.filter((m) => !UNDERCROFT_MATS.includes(m)).map((m) => m.id); // (ML3's six goods came after all of these)
+    const ids = MATERIALS.filter((m) => !UNDERCROFT_MATS.includes(m) && !LATE_IDS.includes(m.id)).map((m) => m.id); // (ML3's six goods and Kilncraft's came after all of these)
     // (only Gathering 2's curios came after them, and they never take part in the starting rolls either)
     const at = ids.indexOf('kite_pinion');
     expect(ids.slice(at, at + 3)).toEqual(['kite_pinion', 'weaver_silk', 'pot_webmend']);
@@ -511,6 +512,7 @@ describe('Monsters 6: adventurers', () => {
       const sim = g.sim as unknown as { runtime(a: unknown): { target: Monster | null } };
       for (let i = 0; i < 16000 && foes.some((m) => !m.dead); i++) {
         a.hp = 1e6;
+        a.online = true; // (their hour in the realm may end in the middle of the hunt)
         a.task = { kind: 'fight', until: g.now + 999 };
         const rt = sim.runtime(a);
         if (!rt.target || rt.target.dead) rt.target = foes.find((m) => !m.dead) ?? null;

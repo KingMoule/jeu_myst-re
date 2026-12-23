@@ -40,6 +40,42 @@ describe('sfx', () => {
     }
   });
 
+  it('keeps the kiln silent when muted', () => {
+    let voices = 0;
+    const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+    const node = () => ({ connect: (to: unknown) => to, start() {}, stop() {}, gain: param(), frequency: param(), Q: param() });
+    const voice = () => (voices++, node());
+    class FakeContext {
+      state = 'running';
+      currentTime = 0;
+      sampleRate = 8000;
+      destination = {};
+      createGain = node;
+      createBiquadFilter = node;
+      createOscillator = voice;
+      createBufferSource = voice;
+      createBuffer = (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
+    }
+    vi.stubGlobal('window', { AudioContext: FakeContext });
+    try {
+      const s = new Sfx();
+      s.unlock();
+      s.enabled = false;
+      expect(s.play('kilnlog')).toBe(false);
+      expect(s.play('kilnring')).toBe(false);
+      expect(s.kilnFire(150)).toBe(false);
+      expect(voices).toBe(0);
+      s.enabled = true;
+      expect(s.play('kilnring')).toBe(true);
+      expect(voices).toBe(2);
+      expect(s.play('kilnlog')).toBe(true);
+      expect(s.kilnFire(150)).toBe(true);
+      expect(voices).toBe(5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('throttles repeated sounds per key', () => {
     const th = new Throttle({ hit: 0.1 });
     expect(th.allow('hit', 0)).toBe(true);

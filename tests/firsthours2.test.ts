@@ -334,7 +334,7 @@ describe('First hours 2: goals', () => {
     }
     expect(currentGoal(done)).toBeUndefined();
     // the planks before the sale (it would take their logs), and the woods past the Lookout after a blade of their own
-    expect(path.slice(0, 18)).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'lookout', 'cairn', 'cache', 'seeds', 'snare', 'lore']);
+    expect(path.slice(0, 19)).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'fire', 'lookout', 'cairn', 'cache', 'seeds', 'snare', 'lore']);
     expect(path.indexOf('rootgrubber')).toBe(path.indexOf('lore') + 1);
     expect(path.indexOf('stair')).toBe(path.indexOf('repair') + 1);
   });
@@ -375,8 +375,9 @@ describe('First hours 2: goals', () => {
     for (const id of ['lookout', 'cache', 'snare', 'cairn', 'rootgrubber']) expect(g.p.goalsDone).not.toContain(id);
     expect(toasts).toEqual(['4 goals complete (+115g)']);
     expect(g.p.gold).toBe(gold + 115);
-    // the panel now points the veteran at the new places
-    expect(currentGoal(g.p.goalsDone)?.id).toBe('lookout');
+    // the panel now points the veteran at the new fire, then at the new places
+    expect(currentGoal(g.p.goalsDone)?.id).toBe('fire');
+    expect(currentGoal([...g.p.goalsDone, 'fire'])?.id).toBe('lookout');
   });
 
   it('a sale (vendor or market) counts for the sell goal', () => {

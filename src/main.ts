@@ -7,6 +7,7 @@ import { RealmDawn } from './render/realmdawn';
 import { breathe, inSlices } from './render/breathe';
 import type { RealmTiles } from './render/realmlooks';
 import { UI } from './ui/ui';
+import { matIcon } from './ui/maticon';
 import { mountPartyUI } from './ui/partyui';
 import { mountGuildUI } from './ui/guildui';
 import { mountTouch } from './ui/touch';
@@ -346,7 +347,7 @@ async function boot() {
         ${awayLines(g, mark).map((l) => `<li${l.good ? ' class="good"' : ''}>${escapeHtml(l.text)}</li>`).join('')}
       </ul>
       <div class="title sect" style="margin-top:var(--sp-4)">Market movers</div>
-      <table>${movers.map((x) => `<tr><td>${x.m.icon} ${x.m.name}</td><td>${x.before.toFixed(1)}g → ${x.after.toFixed(1)}g</td><td class="${x.ch > 0 ? 'good' : 'bad'}">${x.ch > 0 ? '+' : ''}${(x.ch * 100).toFixed(0)}%</td></tr>`).join('')}</table>
+      <table>${movers.map((x) => `<tr><td>${matIcon(x.m.id)} ${x.m.name}</td><td>${x.before.toFixed(1)}g → ${x.after.toFixed(1)}g</td><td class="${x.ch > 0 ? 'good' : 'bad'}">${x.ch > 0 ? '+' : ''}${(x.ch * 100).toFixed(0)}%</td></tr>`).join('')}</table>
       <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="primary" data-ok>Continue</button></div>`;
   }
 

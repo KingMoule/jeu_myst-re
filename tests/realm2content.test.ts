@@ -34,9 +34,10 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
  * props and lamps come from the plan. Once more for the plan's own carts, oaks, moved lamps and beginners' nodes.
  * Re-pinned for lands D and G's pairs (vNEXT): a share of their haunts are now the Lampmoth's (12,21 18,23) and the
  * Ashrunner's (15,11 18,12 19,12); every haunt, node and site stands where it stood.
+ * Re-pinned for Kilncraft's opening: 8,15 alone, the house of plot axle_3 is the Kiln (tests/kilntown.test.ts lays both side by side).
  */
 const GOLDEN: [number, number, string][] = [
-  [8, 15, '30fc73e4'],
+  [8, 15, '1f9ecc45'],
   [8, 23, 'ecee93d0'],
   [26, 15, '1dad4b0d'],
   [11, 15, '595e5a35'],
@@ -367,7 +368,7 @@ describe('the capital from its drawn plan', () => {
     const sites = chunks.flatMap((c) => c.sites).filter((s) => s.hub === HUB);
     expect(new Set(sites.map((s) => s.id)).size).toBe(sites.length);
     const houses = sites.filter((s) => s.kind === 'house');
-    expect(houses.length).toBe(29);
+    expect(houses.length).toBe(28);
     expect(houses.map((s) => s.plot).sort()).toEqual(town.plan.plots.filter((p) => p.door && !p.service).map((p) => p.id).sort());
     expect(sites.filter((s) => s.kind === 'decor' && s.ref === 'lamp').length).toBe(town.plan.lamps.length);
     expect(sites.filter((s) => s.kind === 'decor' && s.ref === 'tree').length).toBe(town.plan.props.filter((p) => p.kind === 'tree').length);

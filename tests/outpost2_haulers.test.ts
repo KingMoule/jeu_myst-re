@@ -38,6 +38,9 @@ function ready(level: number, seed = WORLD_SEED) {
 const goldOf = (g: Game) =>
   g.s.agents.reduce((s, a) => s + a.gold, 0) + g.s.market.orders.reduce((s, o) => s + (o.side === 'buy' && o.owner !== 'player' ? o.price * o.qty : 0), 0);
 
+/** All the gold the ledger has seen come in. */
+const goldIn = (g: Game) => Object.values(g.s.ledger.goldIn).reduce((s, v) => s + v, 0);
+
 describe('Outpost 2: haulers trade at Scorchwell’s factor', () => {
   it('the factor trades with an adventurer through the same board: drift moves, purse pays, no round-trip profit', () => {
     const { g, on } = ready(HAUL_LEVEL + 5);
@@ -73,6 +76,7 @@ describe('Outpost 2: haulers trade at Scorchwell’s factor', () => {
     expect(a.task.ref).toBe(HAUL_REF);
     expect(activityText(g, a)).toContain('Hauling');
     const before = goldOf(g);
+    const inBefore = goldIn(g);
     for (let i = 0; i < 20 * 600 && rt.bought === 0; i++) {
       rt.nextAt = g.now + 999; // only this one
       a.online = true;
@@ -86,8 +90,9 @@ describe('Outpost 2: haulers trade at Scorchwell’s factor', () => {
     expect(p.took).toBe(rt.spent);
     // the drift moved for everyone: some Reach good sits above its base
     expect(Object.values(p.m).some((m) => m > M_ASH)).toBe(true);
-    // gold only moved: what the adventurers lost the purse took (the float aside)
-    expect(goldOf(g)).toBeLessThanOrEqual(before);
+    // gold only moved: what the adventurers and the purse hold is what there was, and what the ledger says came in (the
+    // purse's float among it); a hauler may sell more at the counter than they buy there, and then the purse holds less
+    expect(goldOf(g) + p.purse).toBeLessThanOrEqual(before + goldIn(g) - inBefore + 0.01);
     expect(activityText(g, a)).toContain('Brindlehollow');
     for (let i = 0; i < 20 * 600 && a.task.ref === HAUL_REF; i++) {
       rt.nextAt = g.now + 999;

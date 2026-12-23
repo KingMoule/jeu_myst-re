@@ -5,6 +5,7 @@ import { TOWN_TALK } from '../src/data/chattown';
 import { MATERIALS } from '../src/data/items';
 import { REALM2_MONSTERS } from '../src/data/monsters';
 import { CLOSED_TALK } from '../src/data/realmclosed';
+import { xpForLevel } from '../src/data/skills';
 import { TOWNSFOLK } from '../src/data/townsfolk';
 import { LINES as TOWNLINES } from '../src/data/townlines';
 import { TOWN_PLANS } from '../src/data/towns';
@@ -15,6 +16,7 @@ import { Game } from '../src/game/game';
 import { startFolk, type Folk } from '../src/game/realm/folk';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { newGame } from '../src/game/save';
+import type { AgentState } from '../src/game/state';
 import { newTown } from '../src/game/townwork';
 import { DAY_CYCLE_MS } from '../src/render/daylight';
 
@@ -290,6 +292,34 @@ describe('chatter: the realm', () => {
     near.x = far.x + 100;
     expect(ids(near)).toEqual(['news.forge']);
     expect(ids(far)).toEqual(['heard.forge']);
+  });
+  it('names the good they are really after at the trees, and the plain one on an errand', () => {
+    const s = g.sim.chatter.source!;
+    const tree = g.world.nodes.find((n) => n.def.yields === 'log_pine' && g.world.placeName!(n.x, n.y))!;
+    const named = (o: AgentState) => s.facts(o).find((x) => x.id === 'doing.logging')?.slots?.mat;
+    const said = new Set<unknown>();
+    for (const o of g.sim.online()) {
+      const body = f.body(o);
+      if (!body) continue;
+      const was = { x: o.x, y: o.y, xp: o.xp.logging, pine: o.beliefs.log_pine, resin: o.beliefs.resin_pine };
+      const did = { act: body.act, phase: body.phase, yields: body.yields };
+      const rt = g.sim.rt.get(o.id)!;
+      const errand = rt.gatherFor;
+      Object.assign(o, { x: tree.x, y: tree.y });
+      o.xp.logging = xpForLevel(6);
+      Object.assign(o.beliefs, { log_pine: 1, resin_pine: 20 });
+      Object.assign(body, { act: 'gather', phase: 'work', yields: 'log_pine' });
+      rt.gatherFor = undefined;
+      said.add(named(o));
+      rt.gatherFor = tree.def;
+      expect(named(o)).toBe('Pine Log');
+      rt.gatherFor = errand;
+      Object.assign(body, did);
+      Object.assign(o, { x: was.x, y: was.y });
+      o.xp.logging = was.xp;
+      Object.assign(o.beliefs, { log_pine: was.pine, resin_pine: was.resin });
+    }
+    expect([...said].sort()).toEqual(['Pine Log', 'Pine Resin']);
   });
   it('says what is true of the one who speaks', () => {
     const s = g.sim.chatter.source!;

@@ -1,6 +1,7 @@
 // Onboarding marker: where in the world the current guided goal points (a node to gather, a monster, a town station).
 // Pure: everything it needs comes in as plain data, so it is easy to test and cheap to call a few times a second.
 import { GOAL_ORDER, REALM_CLOSED_GOALS, goalOpen, goalText, type Goal } from './goals';
+import { KILN_OPEN } from '../data/kilnopen';
 import { ZONES } from '../data/monsters';
 import type { Station } from './world';
 
@@ -46,6 +47,8 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   claim: { station: 'homestead' },
   raise: { station: 'homestead' },
   kitchen: { station: 'homestead' },
+  // the nearest red cut (kiln.ts withClay offers it), else the Kiln
+  ...(KILN_OPEN && { fire: { spot: 'clay' } }),
 };
 
 /** What a goal's work uses up, and the node that gives it: with none of it left, the marker leads there and not to the bench. */
@@ -144,7 +147,8 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
   const d = (x: number, y: number) => Math.hypot(x - w.px, y - w.py);
   if ('station' in spec) {
     const st = w.stationAt ? w.stationAt(spec.station) : w.stations.find((s) => s.id === spec.station);
-    if (!st) return null;
+    // a world with no kiln of its own has it in the Mason's Yard (as `nearStation('kiln')` does)
+    if (!st) return spec.station === 'kiln' ? findTarget({ station: 'yard' }, w, nodeName) : null;
     const x = st.x + 0.5, y = st.y + 0.5;
     return { x, y, kind: 'station', label: st.name, ref: st.id, dist: d(x, y) };
   }
@@ -156,7 +160,8 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
       const dd = d(p.x, p.y);
       if (!best || dd < best.dist) best = { x: p.x, y: p.y, kind: 'spot', label: p.label, ref: p.kind, dist: dd };
     }
-    return best;
+    // no cut offered: on to the Kiln
+    return best ?? (spec.spot === 'clay' ? findTarget({ station: 'kiln' }, w, nodeName) : null);
   }
   if ('node' in spec) {
     let best: GoalTarget | null = null;

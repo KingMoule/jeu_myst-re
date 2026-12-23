@@ -1,7 +1,7 @@
 // Sabeth Crane and Linus Thrupp (docs/design/town/people.md §2): what to sell, and what somebody wants of yours.
 // `linus` is the worked example of every answer (ticket P1); `sabeth` and `priceEvents` are ticket P3.
 import { BASE, MAT } from '../../data/items';
-import { RECIPES } from '../../data/recipes';
+import { PLAYER_RECIPES } from '../../data/recipes';
 import type { FactsOf } from '../../data/townlines';
 import { fmtGold } from '../../core/util';
 import { mine, refOf } from '../actor';
@@ -49,7 +49,7 @@ function walk(book: Book, n: number): number {
  */
 function madeOf(g: Game, mat: string, q: number, net: number): { items: string; worth: number } | undefined {
   let best: { items: string; worth: number } | undefined;
-  for (const r of RECIPES) {
+  for (const r of PLAYER_RECIPES) {
     const out = r.outMat;
     const input = r.inputs.find((x) => x.id === mat);
     if (!out || !input || g.level(r.skill) < r.level || !playerKnowsRecipe(mine(g), r)) continue;

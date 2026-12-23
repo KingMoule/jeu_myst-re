@@ -1,0 +1,69 @@
+/* The Kiln's window (ui/kiln.ts). Every rule under .kiln; buttons 44 px high at 390 px wide. */
+.kiln h3 {
+  margin: var(--sp-5) 0 var(--sp-2);
+}
+
+/* the mouth */
+.kiln .kiln-mouth { display: block; width: 100%; max-width: 420px; margin: 0 auto; }
+.kiln .kiln-brick { fill: #6e4430; }
+.kiln .kiln-mouth.warm .kiln-brick { fill: #8a4a32; }
+.kiln .kiln-joint { fill: none; stroke: #3e251a; stroke-width: 2; }
+.kiln .kiln-hole { fill: #1a100c; }
+.kiln .kiln-sill { fill: #3e251a; }
+.kiln .kiln-wood { fill: none; stroke: #2a170f; stroke-width: 6; stroke-linecap: round; }
+/* five paints, half a second from one to the next (the window is patched in place, so the same shape stays) */
+.kiln .kiln-glow { fill: var(--paint); transition: fill 0.5s linear; }
+.kiln .p-dull { --paint: #5a2018; }
+.kiln .p-cherry { --paint: #c83a28; }
+.kiln .p-orange { --paint: #f07828; }
+.kiln .p-straw { --paint: #ffd070; }
+.kiln .p-white { --paint: #fff6e0; }
+.kiln .kiln-embers circle { fill: #ffd070; animation: kiln-ember 1s ease-in infinite; }
+@keyframes kiln-ember {
+  to { transform: translateY(18px); opacity: 0; }
+}
+
+/* the words */
+.kiln .kiln-word {
+  text-align: center;
+  font-weight: 600;
+  margin: var(--sp-3) 0 0;
+}
+.kiln .kiln-on,
+.kiln .kiln-why,
+.kiln .kiln-nologs { text-align: center; margin: var(--sp-2) 0; }
+.kiln .kiln-how { text-align: center; margin: var(--sp-5) 0 0; }
+.kiln .kiln-how p { margin: var(--sp-2) 0; }
+
+/* buttons and the shelf */
+.kiln .kiln-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); margin: var(--sp-3) 0; }
+.kiln .kiln-banked { padding: var(--sp-2); }
+.kiln .kiln-ware { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid rgba(107, 83, 50, 0.3); }
+.kiln .kiln-ware .ic { font-size: 22px; width: 30px; text-align: center; }
+.kiln .kiln-what { flex: 1 1 220px; min-width: 0; }
+.kiln .kiln-ware .kiln-acts { margin: 0 0 0 auto; }
+.kiln .locked .ic,
+.kiln .locked .kiln-what { opacity: 0.55; }
+.kiln button { min-width: 44px; }
+.kiln button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.kiln:focus { outline: none; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  .kiln button { min-height: 44px; }
+  /* a fire is watched: until the ware is drawn the bags wait (the log buttons count them), and the mouth, its words and the logs
+     stand in one view. The window's top never moves. */
+  #ui:has(#station.open .kiln.lit) #inv.open { display: none; }
+  #inv.open ~ #station.open:has(.kiln.lit) { max-height: calc(100 * var(--vh) - var(--notice-space) - 8px); }
+  .kiln .kiln-mouth { width: auto; height: min(140px, calc(20 * var(--vh))); max-width: 100%; }
+  .kiln.cold .kiln-mouth,
+  .kiln.full .kiln-mouth { height: min(72px, calc(9 * var(--vh))); }
+  /* the first ware shows under a cold mouth: how to fire is said below them all */
+  .kiln { display: flex; flex-direction: column; }
+  .kiln .kiln-how { order: 1; }
+}
+/* a phone on its side: how the fire starts was read before it was lit, now the logs need the room */
+@media (pointer: coarse) and (max-height: 500px) {
+  .kiln.lit .kiln-why { order: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kiln .kiln-embers circle { animation: none; }
+}

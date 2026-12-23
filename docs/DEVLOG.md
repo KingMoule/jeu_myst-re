@@ -3705,3 +3705,12 @@
 - At most 480 figure pictures are kept, with their 3D models: with 1,020 people met in 3 minutes the page holds about 120 MB where it reached 440 after 5. Names and health bars clear tall helms; campers take off the helm only.
 - Frames: no regression in alternating runs (town 147 against 140 fps, realm 260 against 254).
 - Left: the Forge sign's plate is solid over a player behind it; the caravan and camp bars keep their old height; camps were staged, not seen on a real road.
+
+## v0.234.0 — Kilncraft, a new skill; something to choose at trees and shoals (design, gameplay, UI, QA)
+- **Kilncraft** (`data/kiln.ts`, `game/kiln.ts`, `kilnfire.ts`, `kilnfolk.ts`): clay is dug at cut banks beside shallow water (red; blue at the fen, and at one bank a Combat 12 can reach), set in the Kiln and fired by the colour of the flame: feed it as it sinks, hold it at the ware's colour, draw. A true batch gives ten. The fire can be banked and left. Flasks, crocks and crucibles go into alchemy, kitchen and forge; adventurers pot, buy and sell them.
+- **Aims** (Fishing, Logging): at some shoals and trees one chooses what to go after, at another pace and xp. Adventurers choose by price and need; residents, chat and slates know where an aim's good is.
+- Goal "By the Colour of It" after the first forged blade, before the woods.
+- Gates: four fresh seeds solo and realm; pine planks as before (1.27 to 1.25 of worth solo, .32 on the realm). Solo hashes, open: full `60d2947703bbb459ebee7f630e372636ee0dd5da`, core `8999a4db21b6a1a7f775bf86df3dc61b40fe392c` (they moved on purpose).
+- Tests: `kiln*`, `aims`, `qa_*`; `outpost2_haulers` counts the purse and the ledger, a hauler may sell more than they buy.
+- Fix: an adventurer in a rift whose guardian no way led to searched for one every tick (5 ms each, `Sim.attack`); now every two seconds (`noway.test.ts`).
+- Watch: mend kits (`kit_mend_2` trades about a third as much), thin goods (field block and hone, copper bar and trap quill on the realm), how many tonics reach the store. Left: next aims (eel, barbel, then Mining and Herbalism, skills-next.md §6); landscape phone with full bags scrolls to Draw; `placeOrder` lifts a bid under 0.1 to 0.1 without charging the difference (`game/market.ts`).

@@ -28,12 +28,16 @@ export function signpostWays(w: WorldLike, x: number, y: number): [string, strin
 
 // TODO(R1.3): signposts become chunk features of the big world (World.decor is solo-only)
 const signs = new WeakMap<GameWorld, Set<number>>();
-/** Is there a signpost on tile (x, y)? (A per-world index, built once.) */
-export function signpostAt(w: GameWorld, x: number, y: number): boolean {
+/** Is there a signpost on tile (x, y)? (A per-world index, built once.) `spot`: where a post is drawn (kiln.ts `postSpot`). */
+export function signpostAt(w: GameWorld, x: number, y: number, spot?: (w: GameWorld, x: number, y: number) => readonly [number, number]): boolean {
   let s = signs.get(w);
   if (!s) {
     s = new Set();
-    for (const d of w.decor) if (d.kind === 'signpost') s.add(d.y * 100000 + d.x);
+    for (const d of w.decor)
+      if (d.kind === 'signpost') {
+        const [px, py] = spot ? spot(w, d.x, d.y) : [d.x, d.y];
+        s.add(py * 100000 + px);
+      }
     signs.set(w, s);
   }
   return s.has(y * 100000 + x);

@@ -883,6 +883,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   190 Hz for small speakers; the lute carries further (22 tiles). Fix: the drizzle patter only played in the realm's
   first Greyrun (absolute season index).
 - [x] Sound 7 (sound-designer) — v0.207.4: the week's riddle solved has its own cue (near and far), a burst and realm news; `questRealm` reaches server clients.
+- [ ] Kilncraft follow-up: why the Stitcher's Roll trades a third as much; the walk to the realm's nearest blue clay (a Combat 12 dies on it: 2 of 2); thin goods; the next aims (skills-next.md §6); `placeOrder` lifting a bid under 0.1 without charging it (game/market.ts).
 - [ ] First half hour follow-up: key hints taught one at a time in place of the "How to play" wall (src/ui/ui.ts:2250); a Trading Post goal that asks for one real look at a price; place names and arrows cross buildings; slimes hard to see at night; a beast fight at level 2 that is less tight.
 - [ ] Sound 8 follow-up (v0.231.0): a listen, creature calls first; caravans, roadside fires and building sites are still silent; a lighter set on phones.
 - [ ] Sound 7 follow-up: listen to it in a local session (levels set by offline peak rendering); mirror the riddle's first solver to server clients.

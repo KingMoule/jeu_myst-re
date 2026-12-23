@@ -239,7 +239,7 @@ const pct = (xs: number[], q: number) => {
   const a = xs.slice().sort((x, y) => x - y);
   return a[Math.min(a.length - 1, Math.floor(q * a.length))];
 };
-const totalLevel = (a: AgentState) => SKILLS.reduce((n, k) => n + levelForXp(a.xp[k.id] ?? 0), 0);
+const totalLevel = (a: AgentState) => SKILLS.reduce((n, k) => n + (k.id === 'kilncraft' && !(a.xp.kilncraft > 0) ? 0 : levelForXp(a.xp[k.id] ?? 0)), 0);
 
 export function snapRealm(s: GameState, T = tele(s)) {
   const A = s.agents;

@@ -3,7 +3,8 @@ import { Game } from '../src/game/game';
 import { WORLD_SEED, exportSave, importSave, migrate, newGame } from '../src/game/save';
 import { CROP, CROPS, CUTTING_DEPTH, GLOOMROOT_DEPTH, SHADE_CROPS, cuttingChance } from '../src/data/crops';
 import { MAT, MATERIALS, UNDERCROFT_MATS } from '../src/data/items';
-import { RECIPE, RECIPES, UNDERCROFT_RECIPES } from '../src/data/recipes';
+import { LATE_IDS } from '../src/data/aims';
+import { AIM_RECIPES, RECIPE, RECIPES, UNDERCROFT_RECIPES } from '../src/data/recipes';
 import { UPGRADE } from '../src/data/homestead';
 import { buildUpgrade, claimCroft, gardenSeeds, gardenView, harvestBed, sowBed, upgradeBlock } from '../src/game/homestead';
 import { cuttingDrop, enterDelve } from '../src/game/dungeon';
@@ -154,8 +155,8 @@ describe('ML3 Undercroft cuttings: the recipes', () => {
   });
 
   it('sit at the end of the lists the simulated realm ranges over (slice 2); the shade crops stay off the Tilled Field', () => {
-    expect(MATERIALS.slice(-UNDERCROFT_MATS.length)).toEqual(UNDERCROFT_MATS);
-    expect(RECIPES.slice(-UNDERCROFT_RECIPES.length)).toEqual(UNDERCROFT_RECIPES);
+    expect(MATERIALS.filter((m) => !LATE_IDS.includes(m.id)).slice(-UNDERCROFT_MATS.length)).toEqual(UNDERCROFT_MATS);
+    expect(RECIPES.filter((r) => !AIM_RECIPES.includes(r)).slice(-UNDERCROFT_RECIPES.length)).toEqual(UNDERCROFT_RECIPES);
     for (const r of UNDERCROFT_RECIPES) {
       expect(RECIPE[r.id]).toBe(r);
       for (const i of [...r.inputs, r.outMat!]) expect(MAT[i.id]).toBeTruthy();

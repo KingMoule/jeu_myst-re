@@ -136,6 +136,7 @@ const GOAL_GOODS: Readonly<Record<string, Goods>> = {
   cook: [['fish_minnow', 5]],
   herbs: [['herb_dawnpetal', 5]],
   brew: [['herb_dawnpetal', 2]],
+  fire: [['clay_red', 8], ['log_pine', 8]],
   mine: [['ore_copper', Infinity]],
   smelt: [['bar_copper', 2]],
   plank: [['plank_pine', 3]],

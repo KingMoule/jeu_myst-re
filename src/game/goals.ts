@@ -1,10 +1,11 @@
+import { KILN_OPEN, whenKiln } from '../data/kilnopen';
 import { mine } from './actor';
 import type { Game } from './game';
 import { countMat } from './inventory';
 import { beaconLit, lanternLit, placeFound } from './places';
 import { outpostFound } from './outpost';
 import { CLAIM_COST } from '../data/homestead';
-import { INV_SIZE } from './state';
+import { INV_SIZE, totalLevel } from './state';
 import { PACK_STEP } from '../data/leather';
 import { RECIPES } from '../data/recipes';
 import { bestLoreRank } from './lore';
@@ -65,12 +66,16 @@ export const GOALS: Goal[] = [
   { id: 'colossus', title: 'Giant Slayer', hint: 'When a colossus wakes somewhere in the realm, join the fight and earn a share of its spoils.', reward: 300, requires: 'mire', check: (g) => (g.p.stats.worldBosses ?? 0) >= 1 },
   { id: 'heartbrew', title: 'A Second Pulse', hint: 'Get a Heartbeat Cordial: brew one from a Colossus Heartstone at the Alembic (Alchemy 48), or buy one at the Trading Post.', reward: 400, requires: 'colossus', check: (g) => countMat(g.p.inv, 'pot_heartbrew') > 0 || (g.p.tonics ?? []).some((t) => t.id === 'pot_heartbrew') },
   { id: 'rich', title: 'Merchant Prince', hint: 'Hold 10,000 gold at once.', reward: 500, requires: 'rift', check: (g) => g.p.gold >= 10000 },
-  { id: 'total100', title: 'Jack of All Trades', hint: 'Reach a total level of 100.', reward: 1000, requires: 'rich', check: (g) => Object.keys(g.p.xp).reduce((s, k) => s + g.level(k as any), 0) >= 100 },
+  { id: 'total100', title: 'Jack of All Trades', hint: 'Reach a total level of 100.', reward: 1000, requires: 'rich', check: (g) => totalLevel(g.p.xp) >= 100 },
   // (the order a new character walks: the planks before the sale, which would take their logs; and the Old Lookout with all
   // that lies past it only once they carry a blade of their own: beasts and bandits out there fell whoever comes with less)
   // First hours 2: more of the realm in the first hour (skills, the market, the Greenwood's places), small rewards
   { id: 'sell', title: 'A Little Coin', hint: "Sell something you don't need: General Goods pays at once, the Trading Post pays better when a buyer bites.", reward: 15, requires: 'post', after: 'post', check: (g) => (g.p.stats.sales ?? 0) >= 1 || g.p.stats.goldEarned >= 5000 },
   { id: 'plank', title: 'Plank by Plank', hint: 'Saw Pine Logs into planks at the Workbench (east side of town). Make 3 Pine Planks.', reward: 20, requires: 'chop', after: 'slime', check: (g) => countMat(g.p.inv, 'plank_pine') >= 3 || lvl(g, 'woodcraft') >= 2, count: has('plank_pine'), of: 3 },
+  // Kilncraft: the first errand that ends at a fire, close to town, between the first blade and the woods
+  ...whenKiln<Goal>([
+    { id: 'fire', title: 'By the Colour of It', hint: "Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln in the Mason's Yard.", reward: 30, requires: 'brew', after: 'smelt', check: (g) => (g.p.kiln?.n ?? 0) >= 1 },
+  ]),
   { id: 'lookout', title: 'A View of the Greenwood', hint: 'Climb the Old Lookout in the woods outside town and see what the forest is hiding.', reward: 25, requires: 'cook', after: 'smelt', check: (g) => placeFound(g, 'gw_lookout') },
   { id: 'cache', title: "The Poacher's Sack", hint: 'Someone hid a sack in a hollow stump in the Greenwood. Find it before anyone else does.', reward: 20, requires: 'lookout', after: 'lookout', check: (g) => placeFound(g, 'gw_cache') },
   { id: 'seeds', title: 'Seeds in the Ground', hint: 'Plant Hearthroot Seeds on the Tilled Field north of town (General Goods sells more). Crops grow while you are away.', reward: 20, requires: 'cook', after: 'cache', check: (g) => (g.p.plots ?? []).some(Boolean) || lvl(g, 'cultivation') >= 2 },
@@ -156,6 +161,7 @@ export const GOAL_TEXT_REALM: Readonly<Record<string, string>> = {
   talisman: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, up on Highside in the north-west of town.',
   tan: 'Rough Hide cures into leather at the Tannery, at the end of Sawyers\' Way, past the Workbench. Cure some Barktan Leather: 3 Rough Hide and a Pine Log for the bark make 2.',
   firstcourse: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard on the east side of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good.",
+  ...(KILN_OPEN && { fire: 'Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln on Axle Street.' }),
 };
 const REALM_GOALS: ReadonlyMap<string, Goal> = new Map(GOALS.filter((x) => GOAL_TEXT_REALM[x.id]).map((x) => [x.id, { ...x, hint: GOAL_TEXT_REALM[x.id] }]));
 /** A goal as its realm tells it. */
