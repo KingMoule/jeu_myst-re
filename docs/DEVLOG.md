@@ -3730,7 +3730,7 @@
 - Tests: `band-*`, `qa_band`, `qa_company`, `server-r2live`.
 - Left: pay at levels 40 and 55 is not proven; watch it in play data.
 
-## vNEXT — Keys taught one at a time; who and what is readable at night and in a crowd (UI, technical artist, QA)
+## v0.237.0 — Keys taught one at a time; who and what is readable at night and in a crowd (UI, technical artist, QA)
 - No wall of keys at the start (Help keeps it). Ten one-time tips (`game/keyhints.ts`) come through the intro cards, with touch words on a phone; the one to eat when hurt takes the place of any other. Solo keeps them in the save, the shared realm in the browser; a character past the first goals sees none.
 - The Trading Post goal asks for a look at a good's price (op `lookPrice`, stat `priced`), no longer a walk past it.
 - Tests: `keyhints`, first hours, `qa_welcome`; `server-s36-pins` re-pinned for the new op.
