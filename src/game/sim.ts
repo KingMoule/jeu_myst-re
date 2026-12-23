@@ -34,7 +34,7 @@ import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOr
 import { restoreRiftBoss } from './shares';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
-import { homeUses, homeVisit, type HomeWork } from './homes';
+import { homeOrders, homeUses, homeVisit, type HomeWork } from './homes';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
@@ -215,6 +215,8 @@ const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
 /** A house's goods are spoken of from this many. */
 const HOUSE_TELL = 5;
+/** The realm hears of a house that became something more, wherever its owner is: at most one in so long (seconds). */
+const HOUSE_NEWS = 1200;
 /** Perf 4c: at most this many crafts of one material recipe per pick in the offline crafting loop. */
 export const CRAFT_BATCH = 4;
 /** How many times running the bag holds `rcp`'s inputs (1 when the recipe makes one of its own inputs). */
@@ -742,6 +744,8 @@ export class Sim {
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
+  /** The catch-up itself: nobody is there, whoever it is about. */
+  private away = false;
   get isQuiet() {
     return this.quiet;
   }
@@ -1432,8 +1436,24 @@ export class Sim {
     if (!w) return;
     if (w.name) {
       this.recordDeed(a, `Built up ${w.name}.`);
-      this.chat(a, 'homeUp', { home: w.name.replace('their', 'my') });
+      this.homeNews(a, w.name.replace('their', 'my'));
     } else if (w.paid >= 200 && this.r.chance(0.1)) this.chat(a, 'homeWork', { gold: w.paid });
+  }
+
+  private homeSaid = -Infinity;
+  /** Their own word on the realm's chat, near a player or not. Kept back only by the chat's pace, and while nobody is there to hear (catch-up). */
+  private homeNews(a: AgentState, home: string) {
+    const now = this.g.now;
+    if (!a.online || this.away || now - this.homeSaid < HOUSE_NEWS) return;
+    const quiet = this.quiet;
+    this.quiet = false;
+    try {
+      this.chat(a, 'homeUp', { home });
+    } finally {
+      this.quiet = quiet;
+    }
+    const l = this.lastLine;
+    if (l.at === now && l.from === a.name && l.ok) this.homeSaid = now;
   }
 
   receiveItem(a: AgentState, it: Item) {
@@ -3249,6 +3269,7 @@ export class Sim {
         else if (!isPlayerRef(ask.owner) && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
       }
     }
+    if (this.folk) homeOrders(g, a, needs);
     // buy needs (Gathering 3, perf: the key list, as above; nothing below adds to or takes from `needs`)
     const needMats = Object.keys(needs);
     for (let ni = 0; ni < needMats.length; ni++) {
@@ -3693,7 +3714,7 @@ export class Sim {
     if (g.delve) return withOverworld(g, () => this.catchUp(seconds, opts));
     const away = seconds;
     seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
-    this.quiet = true;
+    this.quiet = this.away = true;
     for (const p of [...this.parties.list]) this.parties.disband(p);
     g.history?.beginCatchUp();
     const step = opts.step ?? Math.max(120, seconds / 1200);
@@ -3779,7 +3800,7 @@ export class Sim {
     g.s.rift.opensAt = g.now + this.r.range(420, 900);
     if (this.riftBoss) this.riftBoss.dead = true;
     this.riftBoss = null;
-    this.quiet = false;
+    this.quiet = this.away = false;
     g.history?.endCatchUp(seconds);
     // play data: here, not in catchUp(), so the boot's stepped catch-up records it too
     teleCaughtUp(g, away);

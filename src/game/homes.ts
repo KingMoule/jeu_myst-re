@@ -4,8 +4,9 @@
 // spare, at most as much again as was ever put in. Gold and goods leave the realm (ledger `homes`). A player never pays any of it.
 import { RNG } from '../core/rng';
 import { MAT, type MaterialDef } from '../data/items';
+import { RECIPES } from '../data/recipes';
 import type { Game } from './game';
-import { avgPrice, placeOrder } from './market';
+import { avgPrice, ordersBy, placeOrder } from './market';
 import type { AgentState } from './state';
 
 export interface AgentHome {
@@ -13,7 +14,7 @@ export interface AgentHome {
   v: number;
   /** World time from which they have more work done. */
   next: number;
-  /** What is on order for it since their last visit to the Post: units not yet come, by good. */
+  /** What is on order for it: units not yet come, by good. */
   want?: Record<string, number>;
 }
 
@@ -27,6 +28,17 @@ export const HOME_NAMES: readonly (readonly [number, string])[] = [
 ];
 /** What a house goes through whatever the season: shards keep the cellar cold, cinders the stove lit. The beasts of the high lands leave more of both than all the benches use. */
 const CELLAR = ['frost_shard', 'frost_shard', 'cinder'] as const;
+/**
+ * What those who go out live on, and a beginner has to buy: a house never bids for it, so it is there when they come. What is
+ * eaten or drunk or mends gear, at any tier; and of the first two, what such meals and kits are made of (raw fish, iron bars).
+ */
+const livesOn = (m: MaterialDef): boolean => !!(m.heal || m.buff || m.mend);
+const MAKINGS = new Set(
+  RECIPES.filter((r) => !r.patron && r.outMat && (MAT[r.outMat.id].mend || (r.station === 'hearth' && MAT[r.outMat.id].heal)))
+    .flatMap((r) => r.inputs.map((i) => i.id))
+    .filter((id) => MAT[id].tier <= 2),
+);
+export const forTheRoad = (id: string): boolean => livesOn(MAT[id]) || MAKINGS.has(id);
 /** -1: nothing to speak of yet. */
 export const homeRank = (v: number): number => HOME_NAMES.filter(([at]) => v >= at).length - 1;
 
@@ -48,6 +60,18 @@ export function homeUses(g: Game, a: AgentState, mat: string, qty: number): numb
 }
 
 /**
+ * At the Post, once their stale bids are off the book and before they bid for themselves: what is still on order for the house is
+ * what their standing bids are for (one of less than 10 minutes stays up through a visit), and nothing they now want themselves.
+ */
+export function homeOrders(g: Game, a: AgentState, needs: Readonly<Record<string, number>>): void {
+  const want = a.home?.want;
+  if (!want) return;
+  const up: Record<string, number> = {};
+  for (const o of ordersBy(g.s.market, a.id)) if (o.side === 'buy') up[o.mat] = (up[o.mat] ?? 0) + o.qty;
+  for (const id of Object.keys(want)) if (needs[id] || !((want[id] = Math.min(want[id], up[id] ?? 0)) > 0)) delete want[id];
+}
+
+/**
  * At the Post, their own needs seen to and what was left of their last bids back in their purse: bids for the house, and work
  * on it when it is time. `goods`: what may be asked for; `needs`: what they want for themselves, never bought for the house (what
  * comes in is used up); `absent`: what the realm does not have. The dice are the visit's own: nobody else's luck moves.
@@ -55,14 +79,13 @@ export function homeUses(g: Game, a: AgentState, mat: string, qty: number): numb
 export function homeVisit(g: Game, a: AgentState, goods: readonly MaterialDef[], needs: Readonly<Record<string, number>>, absent?: ReadonlySet<string>): HomeWork | null {
   const R = g.realm.pop.homes;
   if (!R) return null;
-  if (a.home) delete a.home.want;
   if (!(a.gold > R.purse)) return null;
   const r = new RNG(Math.imul(Number(a.id.slice(1)) || 0, 0x9e3779b1) ^ Math.floor(g.now * 10));
   const home = (a.home ??= { v: 0, next: g.now + r.range(0, R.every) });
   const m = g.s.market;
   for (let i = 0, left = R.kinds; i < R.tries && left > 0; i++) {
     const { id, baseValue } = !i && R.cellar ? MAT[r.pick(CELLAR)] : r.pick(goods);
-    if (needs[id] || absent?.has(id) || home.want?.[id]) continue;
+    if (needs[id] || absent?.has(id) || home.want?.[id] || forTheRoad(id)) continue;
     // a little over what it goes for, so a glut's price climbs back over some hours, not in one
     const goes = avgPrice(m, id, g.now, 7200);
     if (goes > baseValue * R.price) continue;

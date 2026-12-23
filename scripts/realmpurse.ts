@@ -3,7 +3,8 @@
 // a player of level 5, 20 and 50 earns and pays.
 //   npx vite-node scripts/realmpurse.ts [--seed 7] [--marks 24,72,168] [--folk 1000] [--hz 0.2] [--rules '{"part":0.5}' | --rules off] [--dir <folder>]
 // --seed: the adventurers and their luck; the map is the realm's own. --dir: the realm is kept there, and the next run goes on
-// from it (a week in parts; a state of the rules before, opened under new ones). --goods: which goods, too.
+// from it (a week in parts; a state of the rules before, opened under new ones). --goods: which goods, too. --player: one stands in the town.
+// Also: the share of minutes a beginner finds too few of a good for sale at 1.5x its worth, and the lines heard about homes.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,10 +12,13 @@ import { RNG } from '../src/core/rng';
 import { RealmHost } from '../server/realm';
 import { openStorage } from '../server/storage';
 import { MAT, MATERIALS, NODE_DEFS } from '../src/data/items';
+import { BANK } from '../src/data/chatbank';
+import { CHAT } from '../src/data/names';
 import { MONSTERS, monsterStats } from '../src/data/monsters';
 import { levelForXp } from '../src/data/skills';
 import { ledgerTotals, moneySupply } from '../src/game/history';
-import { avgPrice } from '../src/game/market';
+import type { ChatMsg } from '../src/game/game';
+import { avgPrice, ordersFor } from '../src/game/market';
 import { realm2Realm } from '../src/game/realm/bigworld';
 import { GATHER_SKILLS, Sim, absentGoods, vendorFloor } from '../src/game/sim';
 import { vendorWatch } from '../src/game/vendorglut';
@@ -61,11 +65,26 @@ try {
   const config = realm2Realm();
   if (rules) config.pop = { ...config.pop, homes: rules === 'off' ? undefined : { ...config.pop.homes!, ...JSON.parse(rules) } };
   const host = await RealmHost.open({ storage, config, log: (l) => (/^error/.test(l) && (errors++ < 5) && console.log(l), undefined), warm: 'none', hz, loop: false, folk: Number(opt('folk', '1000')) });
+  if (process.argv.includes('--player')) await host.join('00000000-0000-4000-8000-0000000000aa', 'Wick');
   const g = host.game;
   const m = g.s.market;
   const absent = absentGoods(g)!;
   const goods = MATERIALS.filter((x) => !absent.has(x.id));
   vendorWatch.sold = (k, _n, v) => (MAT[k] ? ((vend.goods += v), (byGood[k] = (byGood[k] ?? 0) + v)) : (vend.gear += v));
+
+  const kit: [string, number][] = [['fish_minnow', 5], ['food_minnow', 8], ['food_trout', 8], ['food_rootstew', 2], ['pot_heal_1', 2], ['pot_heal_2', 2], ['kit_mend_1', 1], ['kit_mend_2', 1], ['bar_copper', 2], ['bar_iron', 1], ['pot_quillguard', 1], ['pot_wrath', 1], ['plank_pine', 3], ['herb_dawnpetal', 2]];
+  const short: Record<string, number> = {};
+  let mins = 0;
+  const shelf = () => {
+    mins++;
+    for (const [id, n] of kit) if (sum(ordersFor(m, id).filter((o) => o.side === 'sell' && o.price <= MAT[id].baseValue * 1.5).map((o) => o.qty)) < n) short[id] = (short[id] ?? 0) + 1;
+  };
+  const heard: Record<string, number> = {};
+  const lines = ['homeUp', 'homeWork', 'household'].map((k) => [k, [...CHAT[k as 'homeUp'], ...BANK[k as 'homeUp']!].map((t) => t.split(/\{\w+\}/).sort((a, b) => b.length - a.length)[0])] as const);
+  g.on('chat', (c: ChatMsg) => {
+    for (const [k, l] of lines) if (c.from && l.some((t) => c.text.includes(t))) heard[k] = (heard[k] ?? 0) + 1;
+    if (c.from) heard.all = (heard.all ?? 0) + 1;
+  });
 
   const mark = (h: number, ms: number) => {
     const L = g.s.ledger;
@@ -102,6 +121,7 @@ try {
     console.log(`  in: ${row(L.goldIn, T.gin)}\n  out: ${row({ ...L.goldOut, tax: m.taxCollected }, T.gout)}`);
     if (L.matOut || L.matIn) console.log(`  goods out: ${row(L.matOut ?? {}, 0)}; goods in: ${row(L.matIn ?? {}, 0)}`);
     console.log(`  purse by calling: ${Object.entries(byP).map(([k, v]) => `${k} ${v.length}: ${Math.round(q(v.sort((a, b) => a - b), 0.5))}/${Math.round(q(v, 0.9))}`).join(', ')}`);
+    if (mins) console.log(`  short, % of ${mins} minutes: ${kit.map(([id]) => `${id} ${Math.round(((short[id] ?? 0) / mins) * 100)}`).join(', ')}\n  heard: ${Object.entries(heard).map(([k, n]) => `${k} ${n}`).join(', ')}`);
     if (process.argv.includes('--goods')) {
       const list = (f: (r: number) => boolean) => goods.filter((x) => m.history[x.id]?.length && f(price(x.id) / x.baseValue)).map((x) => x.id).join(' ');
       console.log(`  high: ${list((r) => r > 2.7)}\n  low: ${list((r) => r < 0.45)}`);
@@ -120,6 +140,7 @@ try {
       for (let i = 0; i < 3600 * hz; i++) {
         wall += 1000 / hz;
         const t = host.tick();
+        if (i % Math.round(60 * hz) === 0) shelf();
         if (at === marks.at(-1)) ticks.push(t);
       }
     mark(at, performance.now() - t0);

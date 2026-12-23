@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAT, MATERIALS } from '../src/data/items';
 import { Game } from '../src/game/game';
-import { HOME_NAMES, homeRank, homeUses, homeVisit } from '../src/game/homes';
+import { HOME_NAMES, forTheRoad, homeOrders, homeRank, homeUses, homeVisit } from '../src/game/homes';
 import { moneySupply } from '../src/game/history';
 import { ordersBy, placeOrder } from '../src/game/market';
 import { soloRealm } from '../src/game/realm';
@@ -88,6 +88,85 @@ describe('homes', () => {
     for (const id in CELLAR) g.s.market.history[id] = [{ t: g.now, p: MAT[id].baseValue * 0.35, q: 50 }];
     homeVisit(g, a, PINE, {});
     expect(Object.keys(a.home!.want!).sort()).toEqual([expect.stringMatching(/^(cinder|frost_shard)$/), 'log_pine']);
+  });
+
+  it('leave what a beginner has to buy: meals, draughts, kits, tonics, and what the first of them are made of', () => {
+    const left = ['fish_minnow', 'fish_trout', 'food_minnow', 'food_trout', 'pot_heal_1', 'pot_heal_2', 'kit_mend_1', 'kit_mend_2', 'bar_iron', 'pot_wrath', 'pot_quillguard'];
+    expect(left.filter((id) => !forTheRoad(id))).toEqual([]);
+    // (what a beginner sells still finds a buyer there)
+    expect(['log_pine', 'log_oak', 'ore_copper', 'ore_iron', 'bar_copper', 'plank_pine', 'herb_dawnpetal', 'essence', 'frost_shard', 'cinder', 'mote_faint'].filter(forTheRoad)).toEqual([]);
+    const g = realm();
+    const a = someone(g, 10000);
+    for (const id of left) g.s.market.history[id] = [{ t: g.now, p: MAT[id].baseValue * 0.35, q: 50 }];
+    homeVisit(g, a, left.map((id) => MAT[id]), CELLAR);
+    expect(ordersBy(g.s.market, a.id)).toEqual([]);
+  });
+
+  it('a visit while the last bid still stands: what comes of it is for the house all the same, and what they want themselves is theirs', () => {
+    const g = realm();
+    const a = someone(g, 10000);
+    const seller = someone(g, 10);
+    // (one who has no use for logs themselves)
+    Object.assign(a, { personality: 'grinder', goal: undefined });
+    a.bag.log_pine = 0;
+    homeVisit(g, a, PINE, CELLAR);
+    const bid = ordersBy(g.s.market, a.id)[0];
+    const q = bid.qty;
+    g.s.time += 120;
+    g.sim.tradeAtPost(a);
+    expect(ordersBy(g.s.market, a.id)).toContain(bid);
+    expect(a.home!.want!.log_pine).toBe(q);
+    const had = a.bag.log_pine ?? 0;
+    g.s.market.orders = g.s.market.orders.filter((o) => o.mat !== 'log_pine' || o === bid);
+    seller.bag.log_pine = 0;
+    placeOrder(g.s.market, g.settlement, g.now, seller.id, 'sell', 'log_pine', 0.1, 5, true);
+    expect(bid.qty).toBe(q - 5);
+    expect(a.bag.log_pine ?? 0).toBe(had);
+    expect(a.home!.want!.log_pine).toBe(q - 5);
+    // the bid taken down: nothing is on order for the house any more
+    g.s.time += 700;
+    g.s.market.orders = g.s.market.orders.filter((o) => o !== bid);
+    const own = { ...CELLAR };
+    homeOrders(g, a, own);
+    expect(a.home!.want).toEqual({});
+    // wanted by themselves since: theirs
+    homeVisit(g, a, PINE, CELLAR);
+    expect(a.home!.want!.log_pine).toBeGreaterThan(0);
+    homeOrders(g, a, { log_pine: 4 });
+    expect(a.home!.want).toEqual({});
+  });
+
+  it('one that became something more is news wherever its owner is, now and then; a bill is for those near', () => {
+    const g = realm();
+    const sim = g.sim as unknown as { quiet: boolean; away: boolean; homeSaid: number; pace: { said: number[]; hushedUntil: number }; homeDone(a: AgentState, w: { paid: number; name?: string }): void };
+    const said: string[] = [];
+    g.on('chat', (m: { from: string }) => void said.push(m.from));
+    const [a, b, c, d] = [0, 1, 2, 3].map(() => Object.assign(someone(g, 10), { online: true, lastChat: -1e9 }));
+    const tell = (x: AgentState, w = { paid: 300, name: 'a cottage' } as { paid: number; name?: string }) => {
+      sim.pace.said = [];
+      sim.pace.hushedUntil = -1e9;
+      sim.quiet = true;
+      sim.homeDone(x, w);
+      expect(sim.quiet).toBe(true);
+      sim.quiet = false;
+    };
+    sim.homeSaid = -Infinity;
+    sim.away = true;
+    tell(a);
+    sim.away = false;
+    expect(said).toEqual([]);
+    for (let i = 0; i < 40; i++) tell(a, { paid: 300 });
+    expect(said).toEqual([]);
+    g.s.time += 60;
+    tell(b);
+    expect(said).toEqual([b.name]);
+    expect(b.deeds!.at(-1)!.text).toBe('Built up a cottage.');
+    g.s.time += 600;
+    tell(c);
+    expect(said).toEqual([b.name]);
+    g.s.time += 601;
+    tell(d);
+    expect(said).toEqual([b.name, d.name]);
   });
 
   it('are worked on every few hours, a step at a time, and the gold leaves the realm by its own line', () => {
