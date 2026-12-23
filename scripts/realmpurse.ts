@@ -74,10 +74,15 @@ try {
 
   const kit: [string, number][] = [['fish_minnow', 5], ['food_minnow', 8], ['food_trout', 8], ['food_rootstew', 2], ['pot_heal_1', 2], ['pot_heal_2', 2], ['kit_mend_1', 1], ['kit_mend_2', 1], ['bar_copper', 2], ['bar_iron', 1], ['pot_quillguard', 1], ['pot_wrath', 1], ['plank_pine', 3], ['herb_dawnpetal', 2]];
   const short: Record<string, number> = {};
+  const none: Record<string, number> = {};
   let mins = 0;
   const shelf = () => {
     mins++;
-    for (const [id, n] of kit) if (sum(ordersFor(m, id).filter((o) => o.side === 'sell' && o.price <= MAT[id].baseValue * 1.5).map((o) => o.qty)) < n) short[id] = (short[id] ?? 0) + 1;
+    for (const [id, n] of kit) {
+      const asks = ordersFor(m, id).filter((o) => o.side === 'sell');
+      if (!asks.length) none[id] = (none[id] ?? 0) + 1;
+      if (sum(asks.filter((o) => o.price <= MAT[id].baseValue * 1.5).map((o) => o.qty)) < n) short[id] = (short[id] ?? 0) + 1;
+    }
   };
   const heard: Record<string, number> = {};
   const lines = ['homeUp', 'homeWork', 'household'].map((k) => [k, [...CHAT[k as 'homeUp'], ...BANK[k as 'homeUp']!].map((t) => t.split(/\{\w+\}/).sort((a, b) => b.length - a.length)[0])] as const);
@@ -121,7 +126,7 @@ try {
     console.log(`  in: ${row(L.goldIn, T.gin)}\n  out: ${row({ ...L.goldOut, tax: m.taxCollected }, T.gout)}`);
     if (L.matOut || L.matIn) console.log(`  goods out: ${row(L.matOut ?? {}, 0)}; goods in: ${row(L.matIn ?? {}, 0)}`);
     console.log(`  purse by calling: ${Object.entries(byP).map(([k, v]) => `${k} ${v.length}: ${Math.round(q(v.sort((a, b) => a - b), 0.5))}/${Math.round(q(v, 0.9))}`).join(', ')}`);
-    if (mins) console.log(`  short, % of ${mins} minutes: ${kit.map(([id]) => `${id} ${Math.round(((short[id] ?? 0) / mins) * 100)}`).join(', ')}\n  heard: ${Object.entries(heard).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+    if (mins) console.log(`  short (none at all), % of ${mins} minutes: ${kit.map(([id]) => `${id} ${Math.round(((short[id] ?? 0) / mins) * 100)} (${Math.round(((none[id] ?? 0) / mins) * 100)})`).join(', ')}\n  heard: ${Object.entries(heard).map(([k, n]) => `${k} ${n}`).join(', ')}`);
     if (process.argv.includes('--goods')) {
       const list = (f: (r: number) => boolean) => goods.filter((x) => m.history[x.id]?.length && f(price(x.id) / x.baseValue)).map((x) => x.id).join(' ');
       console.log(`  high: ${list((r) => r > 2.7)}\n  low: ${list((r) => r < 0.45)}`);

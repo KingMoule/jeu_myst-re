@@ -90,11 +90,11 @@ describe('homes', () => {
     expect(Object.keys(a.home!.want!).sort()).toEqual([expect.stringMatching(/^(cinder|frost_shard)$/), 'log_pine']);
   });
 
-  it('leave what a beginner has to buy: meals, draughts, kits, tonics, and what the first of them are made of', () => {
+  it('leave what a beginner has to buy: the first meals, draughts and kits, raw fish and bars, tonics for a fight', () => {
     const left = ['fish_minnow', 'fish_trout', 'food_minnow', 'food_trout', 'pot_heal_1', 'pot_heal_2', 'kit_mend_1', 'kit_mend_2', 'bar_iron', 'pot_wrath', 'pot_quillguard'];
     expect(left.filter((id) => !forTheRoad(id))).toEqual([]);
     // (what a beginner sells still finds a buyer there)
-    expect(['log_pine', 'log_oak', 'ore_copper', 'ore_iron', 'bar_copper', 'plank_pine', 'herb_dawnpetal', 'essence', 'frost_shard', 'cinder', 'mote_faint'].filter(forTheRoad)).toEqual([]);
+    expect(['log_pine', 'log_oak', 'ore_copper', 'ore_iron', 'bar_cobalt', 'plank_pine', 'food_pike', 'pot_heal_3', 'pot_swift', 'herb_dawnpetal', 'essence', 'frost_shard', 'cinder', 'mote_faint'].filter(forTheRoad)).toEqual([]);
     const g = realm();
     const a = someone(g, 10000);
     for (const id of left) g.s.market.history[id] = [{ t: g.now, p: MAT[id].baseValue * 0.35, q: 50 }];

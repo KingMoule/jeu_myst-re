@@ -4,7 +4,6 @@
 // spare, at most as much again as was ever put in. Gold and goods leave the realm (ledger `homes`). A player never pays any of it.
 import { RNG } from '../core/rng';
 import { MAT, type MaterialDef } from '../data/items';
-import { RECIPES } from '../data/recipes';
 import type { Game } from './game';
 import { avgPrice, ordersBy, placeOrder } from './market';
 import type { AgentState } from './state';
@@ -29,16 +28,14 @@ export const HOME_NAMES: readonly (readonly [number, string])[] = [
 /** What a house goes through whatever the season: shards keep the cellar cold, cinders the stove lit. The beasts of the high lands leave more of both than all the benches use. */
 const CELLAR = ['frost_shard', 'frost_shard', 'cinder'] as const;
 /**
- * What those who go out live on, and a beginner has to buy: a house never bids for it, so it is there when they come. What is
- * eaten or drunk or mends gear, at any tier; and of the first two, what such meals and kits are made of (raw fish, iron bars).
+ * What a beginner has to buy: a house never bids for it, so it is there when they come. Of the first two tiers, what heals, what
+ * mends gear, and the raw fish and bars such things are made of; and the tonics one drinks for a fight, up to the third.
  */
-const livesOn = (m: MaterialDef): boolean => !!(m.heal || m.buff || m.mend);
-const MAKINGS = new Set(
-  RECIPES.filter((r) => !r.patron && r.outMat && (MAT[r.outMat.id].mend || (r.station === 'hearth' && MAT[r.outMat.id].heal)))
-    .flatMap((r) => r.inputs.map((i) => i.id))
-    .filter((id) => MAT[id].tier <= 2),
-);
-export const forTheRoad = (id: string): boolean => livesOn(MAT[id]) || MAKINGS.has(id);
+export const forTheRoad = (id: string): boolean => {
+  const { tier, heal, mend, buff } = MAT[id];
+  if (tier <= 2 && (heal || mend || id.startsWith('fish_') || id.startsWith('bar_'))) return true;
+  return tier <= 3 && (buff?.stat === 'dmgPct' || buff?.stat === 'ward');
+};
 /** -1: nothing to speak of yet. */
 export const homeRank = (v: number): number => HOME_NAMES.filter(([at]) => v >= at).length - 1;
 
