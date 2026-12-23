@@ -6,6 +6,7 @@ import { outpostFound } from './outpost';
 import { CLAIM_COST } from '../data/homestead';
 import { INV_SIZE } from './state';
 import { PACK_STEP } from '../data/leather';
+import { RECIPES } from '../data/recipes';
 import { bestLoreRank } from './lore';
 
 export interface Goal {
@@ -20,6 +21,9 @@ export interface Goal {
    */
   after?: string;
   check: (g: Game) => boolean;
+  /** The goals panel's count ("3/6"), for a goal whose words name a number: how many so far (read-only), and of how many. */
+  count?: (g: Game) => number;
+  of?: number;
 }
 
 /** Blocks a player lays on the Brindle Waystone for the First Course (said in its hint). */
@@ -27,21 +31,32 @@ export const FIRST_COURSE_BLOCKS = 10;
 const HERBS = ['herb_dawnpetal', 'herb_mirewort', 'herb_emberthistle', 'herb_rimebell'];
 const TALISMAN_SLOTS = ['ring', 'amulet'] as const;
 const lvl = (g: Game, s: Parameters<Game['level']>[0]) => g.level(s);
+const has = (id: string) => (g: Game) => countMat(g.p.inv, id);
+/** The first pines: what the planks (two logs each) then take, so nobody walks back for the last log. */
+const FIRST_LOGS = 6;
+/** The first vein's worth: ten bars, which teach enough Smithing for a Copper Sword and leave the bars for it. */
+const FIRST_ORE = 20;
+/** Cooking xp of one Grilled Minnow (recipes.ts cook_1): the first meal is counted in fish, not in levels. */
+const MINNOW_XP = 10;
+/** Gear of the player's own forging, worn or in the bags. */
+const FORGED = new Set(RECIPES.filter((r) => r.station === 'forge' && r.outGear).map((r) => r.outGear!.base));
+const forged = (g: Game) =>
+  [...Object.values(g.p.equip), ...g.p.inv.map((e) => (e?.kind === 'item' ? e.item : null))].some((it) => !!it && it.crafter === g.p.name && FORGED.has(it.base));
 
 /** A light guided path for new players. Each goal unlocks the next in its chain. */
 export const GOALS: Goal[] = [
-  { id: 'chop', title: 'First Timber', hint: 'Click a Pine Tree outside the town walls to chop it. Get 5 Pine Logs.', reward: 15, check: (g) => countMat(g.p.inv, 'log_pine') >= 5 || g.p.stats.gathered >= 10 },
-  { id: 'slime', title: 'Pest Control', hint: 'Click a monster to attack it. Slimes near town are harmless. Defeat 3 monsters.', reward: 20, requires: 'chop', check: (g) => g.p.stats.kills >= 3 },
+  { id: 'chop', title: 'First Timber', hint: 'Click a Pine Tree outside the town walls to chop it. Get 6 Pine Logs.', reward: 15, check: (g) => countMat(g.p.inv, 'log_pine') >= FIRST_LOGS || g.p.stats.gathered >= 10, count: has('log_pine'), of: FIRST_LOGS },
+  { id: 'slime', title: 'Pest Control', hint: 'Click a slime to attack it: they only hit back. Defeat 3 monsters. When hurt, press Q (or click the 🍗 slot) to eat.', reward: 20, requires: 'chop', check: (g) => g.p.stats.kills >= 3, count: (g) => g.p.stats.kills, of: 3 },
   { id: 'post', title: 'The Trading Post', hint: 'Visit the Trading Post in town (north-west building). Adventurers trade everything there.', reward: 10, requires: 'slime', check: (g) => g.nearStation('market', g.chunked ? 4.5 : 3) },
-  { id: 'fish', title: 'Gone Fishing', hint: 'Fish at the pond south-west of town. Catch 5 Raw Minnows.', reward: 20, requires: 'post', check: (g) => countMat(g.p.inv, 'fish_minnow') >= 5 || lvl(g, 'fishing') >= 3 },
-  { id: 'cook', title: 'Hot Meal', hint: 'Cook fish at the Hearth (south-west building) until Cooking level 2: about 11 Minnows.', reward: 20, requires: 'fish', check: (g) => lvl(g, 'cooking') >= 2 },
+  { id: 'fish', title: 'Gone Fishing', hint: 'Fish at the pond south-west of town. Catch 5 Raw Minnows.', reward: 20, requires: 'post', check: (g) => countMat(g.p.inv, 'fish_minnow') >= 5 || lvl(g, 'fishing') >= 3, count: has('fish_minnow'), of: 5 },
+  { id: 'cook', title: 'Hot Meal', hint: 'Cook 5 Raw Minnows at the Hearth (south-west building). Eating them mends you.', reward: 20, requires: 'fish', check: (g) => (g.p.xp.cooking ?? 0) >= 5 * MINNOW_XP, count: (g) => Math.floor((g.p.xp.cooking ?? 0) / MINNOW_XP), of: 5 },
   // side path (alchemy): unlocks after the Hearth goal and runs alongside the main path
-  { id: 'herbs', title: 'Green Fingers', hint: 'Pick wild Dawnpetal patches outside town. Gather 5 herbs.', reward: 20, requires: 'cook', check: (g) => HERBS.reduce((s, id) => s + countMat(g.p.inv, id), 0) >= 5 || lvl(g, 'herbalism') >= 3 },
-  { id: 'brew', title: 'First Brew', hint: 'Brew a Mending Tonic from Dawnpetals at the Alembic in town.', reward: 30, requires: 'herbs', check: (g) => lvl(g, 'alchemy') >= 2 },
-  { id: 'quaff', title: 'Bottoms Up', hint: 'When hurt, press E (or click the 🧪 slot) to drink your best-fitting healing draught.', reward: 25, requires: 'brew', check: (g) => (g.p.stats.quaffs ?? 0) >= 1 },
-  { id: 'mine', title: 'Into the Rock', hint: 'Mine Copper Veins until Mining level 5.', reward: 30, requires: 'cook', check: (g) => lvl(g, 'mining') >= 5 },
-  { id: 'smelt', title: 'Heat and Hammer', hint: 'Smelt Copper Ore into bars at the Forge (north-east), then forge any piece of gear.', reward: 40, requires: 'mine', check: (g) => lvl(g, 'smithing') >= 4 },
-  { id: 'gear', title: 'Dressed for Trouble', hint: 'Wear gear in at least 5 equipment slots.', reward: 50, requires: 'smelt', check: (g) => Object.values(g.p.equip).filter(Boolean).length >= 5 },
+  { id: 'herbs', title: 'Green Fingers', hint: 'Pick wild Dawnpetal patches outside town. Gather 5 herbs.', reward: 20, requires: 'cook', check: (g) => HERBS.reduce((s, id) => s + countMat(g.p.inv, id), 0) >= 5 || lvl(g, 'herbalism') >= 3, count: (g) => HERBS.reduce((s, id) => s + countMat(g.p.inv, id), 0), of: 5 },
+  { id: 'brew', title: 'First Brew', hint: 'Brew a Mending Tonic from Dawnpetals at the Alembic in town.', reward: 30, requires: 'herbs', check: (g) => (g.p.xp.alchemy ?? 0) > 0 },
+  { id: 'quaff', title: 'Bottoms Up', hint: 'Let a slime scratch you. Then press E (or click the 🧪 slot) to drink your tonic.', reward: 25, requires: 'brew', check: (g) => (g.p.stats.quaffs ?? 0) >= 1 },
+  { id: 'mine', title: 'Into the Rock', hint: 'Mine Copper Veins outside town. 20 Copper Ore is enough for a first blade.', reward: 30, requires: 'cook', check: (g) => countMat(g.p.inv, 'ore_copper') >= FIRST_ORE || lvl(g, 'mining') >= 3, count: has('ore_copper'), of: FIRST_ORE },
+  { id: 'smelt', title: 'Heat and Hammer', hint: 'Smelt your Copper Ore into bars at the Forge (north-east): 8 teach you enough to forge a Copper Sword from 2 more.', reward: 40, requires: 'mine', check: (g) => lvl(g, 'smithing') >= 4 || forged(g) },
+  { id: 'gear', title: 'Dressed for Trouble', hint: 'Wear gear in at least 5 equipment slots.', reward: 50, requires: 'smelt', check: (g) => Object.values(g.p.equip).filter(Boolean).length >= 5, count: (g) => Object.values(g.p.equip).filter(Boolean).length, of: 5 },
   { id: 'disenchant', title: 'Unmaking', hint: 'Break an unwanted piece of gear into motes at the Runestone Circle in town.', reward: 40, requires: 'gear', check: (g) => lvl(g, 'enchanting') >= 2 },
   { id: 'repair', title: 'Patched Up', hint: 'Worn gear loses its edge. Repair it at General Goods in town.', reward: 40, requires: 'disenchant', check: (g) => (g.p.stats.repairs ?? 0) >= 1 },
   { id: 'c10', title: 'Seasoned', hint: 'Reach Combat level 10.', reward: 120, requires: 'gear', check: (g) => lvl(g, 'combat') >= 10 },
@@ -51,10 +66,12 @@ export const GOALS: Goal[] = [
   { id: 'heartbrew', title: 'A Second Pulse', hint: 'Get a Heartbeat Cordial: brew one from a Colossus Heartstone at the Alembic (Alchemy 48), or buy one at the Trading Post.', reward: 400, requires: 'colossus', check: (g) => countMat(g.p.inv, 'pot_heartbrew') > 0 || (g.p.tonics ?? []).some((t) => t.id === 'pot_heartbrew') },
   { id: 'rich', title: 'Merchant Prince', hint: 'Hold 10,000 gold at once.', reward: 500, requires: 'rift', check: (g) => g.p.gold >= 10000 },
   { id: 'total100', title: 'Jack of All Trades', hint: 'Reach a total level of 100.', reward: 1000, requires: 'rich', check: (g) => Object.keys(g.p.xp).reduce((s, k) => s + g.level(k as any), 0) >= 100 },
+  // (the order a new character walks: the planks before the sale, which would take their logs; and the Old Lookout with all
+  // that lies past it only once they carry a blade of their own: beasts and bandits out there fell whoever comes with less)
   // First hours 2: more of the realm in the first hour (skills, the market, the Greenwood's places), small rewards
   { id: 'sell', title: 'A Little Coin', hint: "Sell something you don't need: General Goods pays at once, the Trading Post pays better when a buyer bites.", reward: 15, requires: 'post', after: 'post', check: (g) => (g.p.stats.sales ?? 0) >= 1 || g.p.stats.goldEarned >= 5000 },
-  { id: 'plank', title: 'Plank by Plank', hint: 'Saw Pine Logs into planks at the Workbench (east side of town). Make 3 Pine Planks.', reward: 20, requires: 'chop', after: 'sell', check: (g) => countMat(g.p.inv, 'plank_pine') >= 3 || lvl(g, 'woodcraft') >= 2 },
-  { id: 'lookout', title: 'A View of the Greenwood', hint: 'Climb the Old Lookout in the woods outside town and see what the forest is hiding.', reward: 25, requires: 'cook', after: 'cook', check: (g) => placeFound(g, 'gw_lookout') },
+  { id: 'plank', title: 'Plank by Plank', hint: 'Saw Pine Logs into planks at the Workbench (east side of town). Make 3 Pine Planks.', reward: 20, requires: 'chop', after: 'slime', check: (g) => countMat(g.p.inv, 'plank_pine') >= 3 || lvl(g, 'woodcraft') >= 2, count: has('plank_pine'), of: 3 },
+  { id: 'lookout', title: 'A View of the Greenwood', hint: 'Climb the Old Lookout in the woods outside town and see what the forest is hiding.', reward: 25, requires: 'cook', after: 'smelt', check: (g) => placeFound(g, 'gw_lookout') },
   { id: 'cache', title: "The Poacher's Sack", hint: 'Someone hid a sack in a hollow stump in the Greenwood. Find it before anyone else does.', reward: 20, requires: 'lookout', after: 'lookout', check: (g) => placeFound(g, 'gw_cache') },
   { id: 'seeds', title: 'Seeds in the Ground', hint: 'Plant Hearthroot Seeds on the Tilled Field north of town (General Goods sells more). Crops grow while you are away.', reward: 20, requires: 'cook', after: 'cache', check: (g) => (g.p.plots ?? []).some(Boolean) || lvl(g, 'cultivation') >= 2 },
   { id: 'snare', title: 'Snares and Warrens', hint: 'Set a snare at a Thistlehog Warren in the Greenwood. It fills with catches even while you are away.', reward: 20, requires: 'cook', after: 'seeds', check: (g) => (g.p.snares ?? []).length > 0 || lvl(g, 'trapping') >= 2 },
@@ -83,9 +100,9 @@ export const GOALS: Goal[] = [
   { id: 'satchel', title: 'Room to Carry', hint: 'Sew a Hide Satchel onto your pack at the Tannery (6 Barktan Leather, 2 Pine Planks, Leatherwork 2): eight more slots in your bags.', reward: 60, requires: 'tan', after: 'tan', check: (g) => g.p.inv.length >= INV_SIZE + PACK_STEP },
   { id: 'raise', title: 'Raise the Rafters', hint: 'Build something on your croft: planks from the Workbench, bars from the Forge, hides from the hunt. A storehouse, a smokehouse, a cottage or a trophy wall.', reward: 80, requires: 'claim', after: 'claim', check: (g) => Object.values(mine(g).homestead?.lv ?? {}).some((v) => (v ?? 0) > 0) },
   // Monsters 6: the Greenwood's kites teach the dive: a marked ring, then a window to strike while it is grounded
-  { id: 'pinion', title: 'Feathers in the Wind', hint: 'Bramblekites nest out in the Greenwood. When one circles you and marks a ring, step out of it, then strike while it is on the ground. Bring home 3 Kite Pinions.', reward: 30, requires: 'slime', after: 'rootgrubber', check: (g) => countMat(g.p.inv, 'kite_pinion') >= 3 },
+  { id: 'pinion', title: 'Feathers in the Wind', hint: 'Bramblekites nest out in the Greenwood. When one circles you and marks a ring, step out of it, then strike while it is on the ground. Bring home 3 Kite Pinions.', reward: 30, requires: 'slime', after: 'rootgrubber', check: (g) => countMat(g.p.inv, 'kite_pinion') >= 3, count: has('kite_pinion'), of: 3 },
   // Gathering 2: every kind of node keeps its own lore (lore.ts); thirty harvests of one kind earn its first rank
-  { id: 'lore', title: 'Knowing the Grain', hint: 'Every kind of tree, vein, water and herb keeps its own lore, apart from your skill. Harvest one kind 30 times (the Pine Trees outside town will do) to earn its first rank: see the Lore tab in Skills.', reward: 25, requires: 'chop', after: 'plank', check: (g) => bestLoreRank(g.p) >= 1 },
+  { id: 'lore', title: 'Knowing the Grain', hint: 'Every kind of tree, vein, water and herb keeps its own lore, apart from your skill. Harvest one kind 30 times (the Pine Trees outside town will do) to earn its first rank: see the Lore tab in Skills.', reward: 25, requires: 'chop', after: 'seeds', check: (g) => bestLoreRank(g.p) >= 1, count: (g) => Math.max(0, ...Object.values(g.p.lore?.n ?? {})), of: 30 },
   // Homestead 2: the croft's kitchen garden, once something stands on it
   { id: 'kitchen', title: 'Kitchen Garden', hint: 'The old beds in your croft are tilled again. Sow seeds there (General Goods sells them) and harvest when they ripen. Spare produce can go on a stall by the gate.', reward: 60, requires: 'raise', after: 'raise', check: (g) => (mine(g).homestead?.grown ?? 0) >= 1 },
   // Homestead 3: a beehive beside the garden (the garden's blooms speed the bees)
@@ -125,12 +142,15 @@ export const REALM_CLOSED_GOALS: ReadonlySet<string> = new Set([
  */
 export const GOAL_TEXT_REALM: Readonly<Record<string, string>> = {
   post: 'Visit the Trading Post on the Cartmarket, west of the well. Adventurers trade everything there. By day, Sabeth Crane at its door says what sells.',
-  sell: "Sell something you don't need. Ask Sabeth at the Trading Post what buyers want, or go to General Goods next door: it pays at once.",
+  plank: 'Saw Pine Logs into 3 Pine Planks at the Workbench, south-east of the well. Each plank takes 2 logs.',
+  sell: "Sell something: a plank will do. Click it in your bags at General Goods, which pays at once, or ask Sabeth at the Trading Post what buyers want.",
   lore: 'Harvest one kind 30 times (pines will do). See Lore in Skills.',
-  cook: 'Cook your fish at the Hearth, south-west of the well. Mother Ressa is at its door.',
+  cook: 'Cook 5 Raw Minnows at the Hearth, south-west of the well. Mother Ressa is at its door.',
   brew: 'Brew a Mending Tonic from Dawnpetals at the Alembic, in the north-east of town. By day, Dorcas Venn is at its door.',
-  smelt: 'Smelt Copper Ore into bars at the Forge in Bell Yard, east of the well, then forge any piece of gear. By day, Hilde Toll is at its door.',
-  fish: 'Find water beyond the town walls and fish it. Catch 5 Raw Minnows.',
+  smelt: 'Smelt your Copper Ore into bars at the Forge in Bell Yard, east of the well: 8 teach you enough to forge a Copper Sword from 2 more. By day, Hilde Toll is at its door.',
+  fish: 'Fish the stream outside Levels Gate, south-west of town. Catch 5 Raw Minnows.',
+  lookout: 'Click your new sword in your bags to wear it, and keep food on you: press Q (or click the 🍗 slot) when hurt. Then climb the Old Lookout, in the woods south-east of town.',
+  cache: "Someone hid a sack in a hollow stump, north-east of town. Bandits camp close by: go round them, and eat when hurt.",
   seeds: 'Plant Hearthroot Seeds on the Tilled Field by the north street (General Goods sells more). Crops grow while you are away.',
   claim: `Thistledown Croft, an overgrown plot outside the south wall, has no owner yet. Walk out to it and buy the claim (${CLAIM_COST} gold).`,
   talisman: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, up on Highside in the north-west of town.',
@@ -140,6 +160,12 @@ export const GOAL_TEXT_REALM: Readonly<Record<string, string>> = {
 const REALM_GOALS: ReadonlyMap<string, Goal> = new Map(GOALS.filter((x) => GOAL_TEXT_REALM[x.id]).map((x) => [x.id, { ...x, hint: GOAL_TEXT_REALM[x.id] }]));
 /** A goal as its realm tells it. */
 export const goalText = (x: Goal, realm: boolean): Goal => (realm && REALM_GOALS.get(x.id)) || x;
+
+/** How far along, as the goals panel counts it beside the title: "3/6"; null for a goal with nothing to count. */
+export function goalTally(g: Game, x: Goal): string | null {
+  if (!x.count || !x.of) return null;
+  return `${Math.min(x.of, Math.max(0, x.count(g)))}/${x.of}`;
+}
 
 const BY_ID = new Map(GOALS.map((x) => [x.id, x]));
 /** Can this goal be worked on: open on this realm, its prerequisite done (a closed one counts as its own prerequisite)? */

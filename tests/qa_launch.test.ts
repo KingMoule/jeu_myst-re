@@ -131,16 +131,16 @@ describe('a new character on the realm', () => {
       const t = h.game.wallClock() + secs * 1000;
       h.game.wallClock = () => t;
     };
-    /** What each goal says, done. */
+    /** What each goal says, done, and no more: up to the forge, what one goal gathers is enough for the bench of the next. */
     const DO: Record<string, () => void> = {
-      chop: () => p.gather('tree_pine', 'log_pine', 5),
+      chop: () => p.gather('tree_pine', 'log_pine', 6),
       slime: () => p.hunt(3),
       post: () => p.station('market'),
-      sell: () => (p.station('vendor'), expect(p.op('sellToVendor', p.me((g) => g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'log_pine')), false)).toBeNull()),
-      plank: () => (p.gather('tree_pine', 'log_pine', 8), p.craft(making('plank_pine'), 3)),
+      sell: () => (p.station('vendor'), expect(p.op('sellToVendor', p.me((g) => g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'plank_pine')), false)).toBeNull()),
+      plank: () => p.craft(making('plank_pine'), 3),
       lore: () => p.gather('tree_pine', 'log_pine', 32),
       fish: () => p.gather('fish_minnow', 'fish_minnow', 5),
-      cook: () => (p.gather('fish_minnow', 'fish_minnow', 8), p.craft(making('food_minnow'), 13)),
+      cook: () => p.craft(making('food_minnow'), 5),
       lookout: () => p.place('gw_lookout'),
       cache: () => p.place('gw_cache'),
       cairn: () => p.place('gw_cairn'),
@@ -151,10 +151,10 @@ describe('a new character on the realm', () => {
         expect(p.op('plant', 0, 'seed_hearthroot')).toBeNull();
       },
       herbs: () => p.gather('herb_dawnpetal', 'herb_dawnpetal', 5),
-      brew: () => (p.gather('herb_dawnpetal', 'herb_dawnpetal', 12), p.craft(making('pot_heal_1'), 8)),
+      brew: () => p.craft(making('pot_heal_1'), 1),
       quaff: () => (p.me((g) => (g.p.hp = 20)), h.intent(WICK, { t: 'quaff' })),
-      mine: () => (p.gather('rock_copper', 'ore_copper', 12), p.level('mining', 5), p.gather('rock_copper', 'ore_copper', 1)),
-      smelt: () => (p.craft(making('bar_copper'), 6), p.level('smithing', 4), p.craft('smith_sword_1', 1)),
+      mine: () => p.gather('rock_copper', 'ore_copper', 20),
+      smelt: () => (p.craft(making('bar_copper'), 10), p.craft('smith_sword_1', 1)),
       rootgrubber: () => {
         p.level('combat', 9);
         p.place('gw_den');
@@ -240,7 +240,7 @@ describe('a new character on the realm', () => {
       expect(p.me((g) => g.p.goalsDone), goal.id).toContain(goal.id);
     }
     // the first path to its end, and to the second land; what is left is far places, a purse and levels
-    expect(done).toEqual(['chop', 'slime', 'post', 'sell', 'plank', 'lore', 'fish', 'cook', 'lookout', 'cache', 'seeds', 'herbs', 'brew', 'quaff', 'cairn', 'mine', 'smelt', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire']);
+    expect(done).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'lookout', 'cairn', 'cache', 'seeds', 'lore', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire']);
     expect(currentGoal(p.me((g) => g.p.goalsDone), true)!.id).toBe('ferryman');
     // the Questbook opened on the way, with something on offer
     expect(p.me((g) => offer(g)).length).toBeGreaterThan(0);

@@ -523,10 +523,10 @@ describe('Gathering 2: lore and curios', () => {
     const after = loreTabHtml(g, () => 't');
     expect(after).toContain(MAT.cur_sapbeetle.icon);
     expect(after).toContain('Practised');
-    // the goal: after the planks, pointing at a pine
+    // the goal: once the first half hour is behind them, pointing at a pine
     const order = GOAL_ORDER.map((x) => x.id);
-    expect(order.indexOf('lore')).toBe(order.indexOf('plank') + 1);
-    expect(GOALS.find((x) => x.id === 'lore')).toMatchObject({ requires: 'chop', after: 'plank' });
+    expect(order.indexOf('lore')).toBeGreaterThan(order.indexOf('seeds'));
+    expect(GOALS.find((x) => x.id === 'lore')).toMatchObject({ requires: 'chop', after: 'seeds' });
     const t = findGoalTarget('lore', { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: [] });
     expect(t).toMatchObject({ kind: 'node', ref: 'tree_pine' });
     expect(LORE_BY_CURIO.cur_glassbell.node).toBe('herb_rimebell');

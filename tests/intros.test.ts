@@ -7,6 +7,7 @@ import {
   GOAL_CALM,
   INTRO,
   INTROS,
+  CARD_GAP,
   IntroQueue,
   ensureIntros,
   introNear,
@@ -124,9 +125,24 @@ describe('first-visit intros: the queue', () => {
     // a goal changing while it shows does not cut it, but the next card waits its calm
     q.hold(GOAL_CALM + 1);
     expect(q.tick(GOAL_CALM + 2, false)).toBe('yard');
-    expect(q.tick(GOAL_CALM + 0.2 + CARD_SECS, false)).toBe('vault');
+    // and the goal has its place back for a while before the next one
+    const over = GOAL_CALM + 0.2 + CARD_SECS;
+    expect(q.tick(over, false)).toBeNull();
+    expect(q.tick(over + CARD_GAP - 1, false)).toBeNull();
+    expect(q.tick(over + CARD_GAP, false)).toBe('vault');
     q.dismiss();
-    expect(q.tick(100, false)).toBeNull();
+    expect(q.tick(over + CARD_GAP + 1, false)).toBeNull();
+  });
+
+  it('a street of new places: one card, for where the player stands, and what was walked past is not kept waiting', () => {
+    const q = new IntroQueue();
+    q.near('yard');
+    expect(q.tick(1, false)).toBe('yard');
+    for (const id of ['yard', 'vault', 'field', null, 'runestone']) q.near(id);
+    expect(q.queue).toEqual(['runestone']);
+    q.near(null);
+    expect(q.tick(1 + CARD_SECS + CARD_GAP, false)).toBeNull();
+    expect(q.tick(2 + CARD_SECS + CARD_GAP * 2, false)).toBeNull();
   });
 
   it('a card whose window opened first is dropped', () => {

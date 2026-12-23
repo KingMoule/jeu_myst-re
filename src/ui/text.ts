@@ -1,9 +1,16 @@
 // Small wording helpers for interface strings (DOM-free, tested in tests/uitext.test.ts).
 import { fmtDuration } from '../core/util';
+import { BASE, MAT } from '../data/items';
+import type { Recipe } from '../data/recipes';
 
 /** "1 guest", "3 guests", "1,204 kills": the count (en-US grouping) and the word that fits it. */
 export function plural(n: number, one: string, many = one + 's'): string {
   return `${Math.round(n).toLocaleString('en-US')} ${Math.round(n) === 1 ? one : many}`;
+}
+
+/** What a recipe makes, as the player reads it: a recipe's own name may hold ids ("Cook food_minnow", "Copper sword_1h"). */
+export function recipeMakes(r: Pick<Recipe, 'name' | 'outMat'>): string {
+  return r.outMat ? MAT[r.outMat.id].name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w);
 }
 
 /** Glues a short phrase so a narrow line never breaks inside it ("2d 17h left" stays on one line). */

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { REALM2_HUBS } from '../src/data/realm2';
 import { BRINDLEHOLLOW } from '../src/data/towns/brindlehollow';
 import { Game } from '../src/game/game';
+import { addMat } from '../src/game/inventory';
 import { findTarget, pageGoals } from '../src/game/goalmarker';
 import { GOAL_ORDER } from '../src/game/goals';
 import { accept, markerSpec, offer, ownMarker, pinQuest, readWelcome } from '../src/game/quests';
@@ -108,6 +109,7 @@ describe('the fingerpost: the way it shows', () => {
   it('"Show me" takes the marker from a goal; a second choice replaces the first; "Stop" gives the goal back', () => {
     const { g, rows, post, toasts } = realm();
     g.p.goalsDone = upTo('smelt');
+    addMat(g.p.inv, 'ore_copper', 2);
     const goal = markerSpec(g);
     expect(goal).toEqual({ key: 'smelt', spec: { station: 'forge' } });
     post.show(row(rows(), 'alembic'));

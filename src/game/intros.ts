@@ -185,6 +185,8 @@ export function keepIntros(s: GameState, store: IntroStore | null) {
 /** Seconds a card stays up, and the calm after a goal change before one may show. */
 export const CARD_SECS = 9;
 export const GOAL_CALM = 4;
+/** And the time the goal keeps its place between two cards: a street of new stations must not hide it. */
+export const CARD_GAP = 45;
 
 /**
  * Cards waiting their turn. One shows at a time; none while the HUD is busy (a toast is up) or during the calm after
@@ -198,6 +200,10 @@ export class IntroQueue {
   offer(id: string) {
     if (this.showing?.id !== id && !this.queue.includes(id)) this.queue.push(id);
   }
+  /** The one card worth waiting for: the place beside the player now (null: none). What they walked past is offered again there. */
+  near(id: string | null) {
+    this.queue = id && this.showing?.id !== id ? [id] : [];
+  }
   /** Drop a waiting card (its window opened first). */
   drop(id: string) {
     this.queue = this.queue.filter((x) => x !== id);
@@ -207,11 +213,11 @@ export class IntroQueue {
     this.calmUntil = Math.max(this.calmUntil, now + secs);
   }
   dismiss() {
-    this.showing = null;
+    if (this.showing) this.showing.until = -Infinity;
   }
   /** Advance: what to show now (a station id), or null when nothing should be on screen. */
   tick(now: number, busy: boolean): string | null {
-    if (this.showing && now >= this.showing.until) this.showing = null;
+    if (this.showing && now >= this.showing.until) (this.showing = null), this.hold(now, CARD_GAP);
     if (!this.showing && !busy && now >= this.calmUntil && this.queue.length) {
       this.showing = { id: this.queue.shift()!, until: now + CARD_SECS };
     }

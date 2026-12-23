@@ -13,11 +13,11 @@
 // - Phone: the book is a bottom sheet; cards are folded (title, current step, Pin or Claim) and unfold on a tap to show
 //   the clue and the rest. Buttons are 44 px there.
 import type { Game } from '../game/game';
-import { STAND_IN, bookOpen, defOf, newOffers, offer, offerSeen, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
+import { STAND_IN, activeRuns, bookOpen, defOf, newOffers, offer, offerSeen, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
 import { roleNeed } from '../game/needs';
 import { zoneLabel } from '../game/goalmarker';
 import { act } from '../game/ops';
-import { NUDGE_AT, QUEST, QUEST_WELCOME, type QuestDef, type Reward, type SysIcon } from '../data/quests';
+import { BOOK_GOAL, NUDGE_AT, QUEST, QUEST_WELCOME, type QuestDef, type Reward, type SysIcon } from '../data/quests';
 import { PLACE } from '../data/places';
 import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
@@ -248,6 +248,8 @@ export interface HudQuest {
   count?: string;
   wait?: string;
   ready?: boolean;
+  /** Nobody pinned it: a beginner's errand, told with its step (place 'second'). */
+  lead?: boolean;
   /** Not a pinned quest: a pointer to the book ("The Questbook is open"). */
   hint?: boolean;
   /** Where the step plays when it has no exact spot: its land ('zone' marks), or the board a role's notice hangs on. */
@@ -279,13 +281,19 @@ export function hudArea(g: Game, id: string): HudArea | undefined {
   return { icon: '🧭', text: `Head to ${zones.map(zoneLabel).join(' or ')}`, here: false };
 }
 
+/** The running quest taken last. */
+const lastTaken = (g: Game): string | undefined => activeRuns(g).reduce<[string, number] | undefined>((a, [d, r]) => (a && a[1] >= r.t ? a : [d.id, r.t]), undefined)?.[0];
+
 export function hudQuest(g: Game): HudQuest {
   const none: HudQuest = { place: 'none', icon: '', title: '' };
   if (!bookOpen(g)) return none;
   const guided = !!currentGoal(g.p.goalsDone, g.chunked);
   const h = questHud(g);
-  if (h.questId) {
-    const v = questView(g, h.questId)!;
+  // (before the book has a use of its own, the errand taken last leads: a beginner knows nothing of pins)
+  const lead = !h.questId && guided && !g.p.goalsDone.includes(BOOK_GOAL) ? lastTaken(g) : undefined;
+  const id = h.questId ?? lead;
+  if (id) {
+    const v = questView(g, id)!;
     const c = questCard(g, v);
     const cur = c.steps[c.stepNo];
     return {
@@ -297,6 +305,7 @@ export function hudQuest(g: Game): HudQuest {
       count: v.status === 'active' && c.need && c.need > 1 ? `${c.have}/${c.need}` : undefined,
       wait: c.wait,
       ready: v.status === 'ready',
+      ...(lead && { lead: true }),
       area: v.status === 'active' ? hudArea(g, v.id) : undefined,
     };
   }
@@ -442,7 +451,7 @@ export function hudQuestHtml(h: HudQuest, keyHint: string): string {
   const area = h.area ? `<div class="q-area${h.area.here ? ' here' : ''}"><span aria-hidden="true">${h.area.icon}</span> ${esc(h.area.text)}</div>` : '';
   if (h.place === 'second') {
     const label = h.hint ? '' : '<span class="q-lbl">Quest:</span> ';
-    return `<div class="${cls}" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><span class="q-ic">${h.icon}</span><span class="q-t">${label}${esc(h.title)}${area}</span>${count}${wait}</div>`;
+    return `<div class="${cls}" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><span class="q-ic">${h.icon}</span><span class="q-t">${label}${esc(h.title)}${h.lead && h.step ? `<div class="q-step">${esc(h.step)}</div>` : ''}${area}</span>${count}${wait}</div>`;
   }
   const sub = h.step ? `<div class="q-step">${esc(h.step)}${count}${wait}</div>${area}` : '';
   return `<div class="${cls} slot" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><div class="g-title"><span class="q-ic">${h.icon}</span> ${h.hint ? '' : '<span class="q-lbl">Quest:</span> '}${esc(h.title)}</div>${sub}<div class="dim fs-xs q-foot">${h.hint ? 'Questbook' : 'Pinned quest'}${keyHint ? ` · ${keyHint.replace(/^ \(|\)$/g, '')} to open` : ''}</div></div>`;
@@ -701,6 +710,8 @@ export class Questbook {
       return;
     }
     if (!bookOpen(this.g)) return;
+    // (a tap on a quest's line asks for that quest: how the book works waits for the next time it is opened for itself)
+    this.direct = !!focus && !!questView(this.g, focus);
     if (!this.isOpen) {
       this.host.beforeOpen();
       this.tab = this.pickTab(focus);
@@ -754,6 +765,7 @@ export class Questbook {
     const g = this.g;
     if (!bookOpen(g)) return void this.el.classList.remove('open');
     const m = questbookModel(g);
+    if (this.direct) m.welcome = false;
     const phone = this.phone();
     const html = bookHtml(m, this.tab, (id) => (phone ? !this.unfolded.has(id) : null));
     if (html === this.lastHtml) return;
@@ -765,6 +777,7 @@ export class Questbook {
     if (this.tab === 'notices') for (const s of m.board) if (s.card?.fresh) this.shownFresh.add(s.id);
   }
   private lastHtml = '';
+  private direct = false;
 
   private click(e: MouseEvent) {
     const t = e.target as HTMLElement;
