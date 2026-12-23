@@ -61,6 +61,12 @@ export const BOUNTY_AFFIX: Record<EliteModId, { gold: number; loot: number }> = 
   frenzied: { gold: 0.95, loot: 0.7 },
   volatile: { gold: 0.8, loot: 0.3 },
 };
+/** A few words for a bounty's card on what its affix does to the spoil (never a number): the harder, the better. */
+export function spoilWord(mod: EliteModId): string {
+  const { loot } = BOUNTY_AFFIX[mod];
+  if (loot >= 1.3) return 'A hard trait like this leaves a better spoil.';
+  return loot < 0.9 ? 'An easier trait than most, so a plainer spoil.' : 'The harder the trait, the better the spoil.';
+}
 /** Notice epithets per affix: "Wanted: Grimtooth the Restless". */
 export const BOUNTY_COLOR = '#e8c46a';
 /** Claims kept in the save (most recent first): three half-days of every band. */
