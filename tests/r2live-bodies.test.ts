@@ -311,7 +311,8 @@ describe('R2-live: bodies', () => {
     alone(g);
     run(g, 20);
     // one of them left standing in a wall, out of sight
-    const stuck = list[0];
+    // (a gatherer: one who hunts goes to its beast as it turns live)
+    const stuck = list.find((a) => f.body(a)?.act === 'gather')!;
     let wall: [number, number] | undefined;
     for (let r = 1; r < 20 && !wall; r++)
       for (let dy = -r; dy <= r && !wall; dy++) for (let dx = -r; dx <= r && !wall; dx++) if (!walkableAt(g, px + dx, py + dy)) wall = [Math.floor(px + dx) + 0.5, Math.floor(py + dy) + 0.5];
@@ -513,8 +514,8 @@ describe('R2-live: bodies', () => {
     run(g, 20);
     expect(f.body(a)).not.toBe(b);
     expect(f.body(a)!.deaths).toBe(a.deaths);
-    const [hx, hy] = f.home(a);
-    expect(dist(a.x, a.y, hx, hy)).toBeLessThan(45);
+    // (home is a tile of the town, another one each time it is asked)
+    expect(atHome(g, a)).toBe(true);
   });
   it('W2.1: a body that throws is dropped, logged once, sent home; the rest of the tick runs', () => {
     const g = peopled(30);

@@ -4,6 +4,7 @@
 // A change here means a solo save is written differently: the plan's invariant is broken (never re-pin to make it pass).
 import './before-ml3'; // the pins are older than ML3 slice 2
 import './before-t4'; // and older than Bounties 4 and Chat 8
+import './before-beasts'; // and older than the beasts' revised tables
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';

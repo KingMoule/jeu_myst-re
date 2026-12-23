@@ -1,5 +1,5 @@
 import { dist } from '../core/util';
-import { beastAt, CARRY_ODDS, DROP_HINTS, ELITE_MARKS, FANFARE, HABITS, howOften, oddsWords, RARE_ROW, SLOT_SHAPE } from '../data/beastlore';
+import { beastAt, CARRY_ODDS, DROP_HINTS, ELITE_MARKS, FANFARE, HABITS, howOften, oddsWords, RARE_ROW, SLOT_SHAPE, SHED_BEFORE } from '../data/beastlore';
 import { ELITE_BASE } from '../data/elites';
 import { BASE, MAT, type Item, type Slot } from '../data/items';
 import { LORE_COLOR, LORE_RANK_NAMES } from '../data/lore';
@@ -436,8 +436,8 @@ export function favouring(p: PlayerState, slot: Slot): string[] {
 
 /**
  * Credit for the kills of an older save (Game's start, `addActor`), once: only when `p.beasts` is missing. Marks from the play data
- * by `noteBeast`'s rule (`kind` 1 each, `kind*` ELITE_MARKS, a named beast 1); a good counts as seen, with 0, when beastKills x chance
- * is 3 or more. One line: "You find you have been keeping notes all along: 14 beasts." Nothing to credit: nothing written or said.
+ * by `noteBeast`'s rule (`kind` 1 each, `kind*` ELITE_MARKS, a named beast 1); a good it shed then (SHED_BEFORE) counts as seen, with 0, when
+ * beastKills x chance is 3 or more. One line: "You find you have been keeping notes all along: 14 beasts." Nothing to credit: nothing written or said.
  */
 export function adoptBeasts(g: Game): void {
   const p = g.p;
@@ -452,7 +452,8 @@ export function adoptBeasts(g: Game): void {
     const at = beastAt(def);
     (p.beasts ??= {})[def.id] = Math.min(at[at.length - 1], Math.floor(kills + elites * (ELITE_MARKS - 1)));
     count++;
-    for (const d of def.drops) if (kills * d.chance >= 3) ((p.beastSeen ??= {})[def.id] ??= {})[d.id] = 0;
+    const old = SHED_BEFORE.get(def.id);
+    for (const d of def.drops) if (kills * d.chance >= 3 && (!old || old.includes(d.id))) ((p.beastSeen ??= {})[def.id] ??= {})[d.id] = 0;
   }
   if (count) g.system(`You find you have been keeping notes all along: ${count} beast${count === 1 ? '' : 's'}.`, LORE_COLOR);
 }

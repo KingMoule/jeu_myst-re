@@ -3665,3 +3665,9 @@
 - Slate (ML4 follow-up, correcting v0.225.0's note): it does reach the warren fence, 8 of 8 seeds after 3 days away; a test holds it (`workingworks`). The sim is unchanged.
 - Polish (UI, phone): in landscape the rift, boss and caravan banners stop left of the goal card; six goal hints are shorter, so none of the 48 scrolls at 390x844.
 - `s33b-save`: one toast is reworded; told in its old words the pin holds as recorded.
+
+## vNEXT — What each beast drops (game design; QA gate)
+- Release B of docs/design/monster-lore.md: every kind has goods of its own (no four kinds of the Reach with one row any more), gear it favours (`lean`), and nine uniques of the general pool each have a kind whose elites carry them; adventurers tell of finds they really made (hearsay), and the notes on beasts say all of it.
+- Two recipes for goods that had one use; a player's own finds (`own`) never go to adventurers, who do not choose a hunt by them.
+- Economy gate (§4.5): passed narrowly on the six tuning seeds after some ten tables, so measured again on eight fresh ones: every mean holds (monster gold -1.0%, vendor -2.7%, an hour in a land +12.2% at most); one price on one seed a hair over (essence 46.2, limit 45), accepted: the old tables miss it on one seed in six.
+- Solo hashes move on purpose (core `ceff62c3a71f7dbc1eeeb2f5facdeea3b535e73f`); older pins hold with `tests/before-beasts.ts` imported first.

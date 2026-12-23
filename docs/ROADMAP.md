@@ -1220,3 +1220,5 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] (v0.227.0) The first lands (docs/design/first-lands.md): fights by size near the town, twelve places, three people outside the walls, four quests.
 - [ ] First lands, next: the other six quests of the plan; what its "Watch after release" list shows; the lake's far bank.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
+- [x] (vNEXT) Monster lore, release B: goods, favoured gear and carried uniques by kind, hearsay (docs/design/monster-lore.md).
+- [ ] Beast drops: read a week of play data (hours by kind, essence price, Undertooth sales) before another change of the rows; the bench is a coarse sieve, use at least eight fresh seeds.

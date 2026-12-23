@@ -144,6 +144,11 @@ for (const p of LEATHER_PATTERNS)
   RECIPES.push({ id: p.id, station: 'tannery', skill: 'leatherwork', level: p.level, xp: p.xp, time: 3.0, inputs: p.inputs, outGear: { base: p.base, tier: p.tier }, name: p.name });
 for (const p of PACKS) RECIPES.push({ id: p.id, station: 'tannery', skill: 'leatherwork', level: p.level, xp: p.xp, time: 4.0, inputs: p.inputs, outBags: p.bags, name: p.name });
 
+// Monster lore: a second use for what beasts leave (docs/design/monster-lore.md §3.4). Beside the cure of its tier and the best
+// heal: a sloughed skin stretches the hides, and a splinter of rime saves a bell.
+RECIPES.push({ id: 'tan_cure_coil', station: 'tannery', skill: 'leatherwork', level: 15, xp: curingXp(2), time: 2.2, inputs: [{ id: 'coil_skin', qty: 1 }, { id: 'hide', qty: 2 }, { id: 'log_oak', qty: 1 }], outMat: { id: 'leather_miretan', qty: 2 }, name: 'Cure a sloughed coil' });
+RECIPES.push({ id: 'brew_shardphilter', station: 'alembic', skill: 'alchemy', level: 45, xp: 176, time: 2.0, inputs: [{ id: 'herb_rimebell', qty: 1 }, { id: 'frost_shard', qty: 1 }], outMat: { id: 'pot_heal_4', qty: 1 }, name: 'Steep a shard philter' });
+
 // Monsters 6: Mossweaver silk from the Greenwood's thickets, steeped with dawnpetal into a salve that knits wounds mid-fight.
 RECIPES.push({ id: 'brew_webmend', station: 'alembic', skill: 'alchemy', level: 8, xp: 50, time: 2.4, inputs: [{ id: 'weaver_silk', qty: 2 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_webmend', qty: 1 }, name: 'Steep a webmend salve' });
 // Monsters 7: Sootshell scutes from the Ashen Reach, rendered down with emberthistle: a second way to the emberhide salve

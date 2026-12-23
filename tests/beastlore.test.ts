@@ -1,7 +1,7 @@
 // Monster lore, the module (docs/design/monster-lore.md, ticket A1). Release B's things are staged here on a cloned def
 // ({ ...MONSTER.siltcoil, lean, carry }) or by BEAST_TUNING, put back in afterEach.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BEAST_AT, beastAt, howOften, oddsWords } from '../src/data/beastlore';
+import { BEAST_AT, SHED_BEFORE, beastAt, howOften, oddsWords } from '../src/data/beastlore';
 import { BASE, MAT } from '../src/data/items';
 import { MONSTER, type MonsterDef } from '../src/data/monsters';
 import { ROOTGRUBBER } from '../src/data/places';
@@ -175,7 +175,8 @@ describe('monster lore: the notes (A1)', () => {
 
   it('without lean and carry the page has goods only (and a signature unique), and no empty box', () => {
     const g = game();
-    for (const [id, def] of Object.entries(MONSTER)) {
+    for (const id of Object.keys(MONSTER)) {
+      const def = stage(id, { lean: undefined, carry: undefined });
       for (let rank = 1; rank <= 4; rank++) {
         g.p.beasts = { [id]: beastAt(def)[rank] };
         const page = beastPage(g, id)!;
@@ -210,7 +211,7 @@ describe('monster lore: the notes (A1)', () => {
 
   it('rollCarried: no draw without carry, for a half, or under its minIlvl; 1% + 0.1% an elite since, 3% + 1% for a named beast; back to 0 when it falls', () => {
     const g = game();
-    const plain = foe(g, 'siltcoil', { elite });
+    const plain = foe(g, 'toad', { elite, level: 30 });
     const def = stage('siltcoil', { carry: 'u_bramblecoat' });
     const m = foe(g, 'siltcoil', { elite, level: 19 });
     const draw = vi.spyOn(g.r, 'next');
@@ -248,6 +249,20 @@ describe('monster lore: the notes (A1)', () => {
     adoptBeasts(fresh);
     for (const key of ['beasts', 'beastSeen', 'beastDry']) expect(fresh.s.player).not.toHaveProperty(key);
     expect(fresh.chat.some((c) => c.text.includes('keeping notes'))).toBe(false);
+  });
+
+  it("an older save's kills say nothing of goods the kind has only had since v0.229.0", () => {
+    for (const def of Object.values(MONSTER)) {
+      const old = SHED_BEFORE.get(def.id);
+      if (old) for (const id of old) expect(MAT[id], `${def.id}: ${id}`).toBeTruthy();
+    }
+    const g = new Game(newGame('Wick', 5), 5);
+    g.p.beasts = undefined;
+    g.p.beastSeen = undefined;
+    tele(g.s).p.kills = { moss_slime: 1000 };
+    adoptBeasts(g);
+    expect(MONSTER.moss_slime.drops.length).toBeGreaterThan(1);
+    expect(Object.keys(g.p.beastSeen!.moss_slime)).toEqual(['essence']);
   });
 
   it('damaged fields are mended through migrate, unknown kinds and ids go, nothing is made; a save round-trip keeps all three', () => {
@@ -302,7 +317,7 @@ describe('monster lore: the notes (A1)', () => {
     g.p.beasts = { bandit: 60, wolf: 1, moss_slime: 1, stonebrow_ram: 1 };
 
     stage('wolf', { lean: ['boots'] });
-    stage('bandit', { lean: ['sword'], carry: 'u_hearthstride' });
+    stage('bandit', { lean: ['sword'], carry: 'u_hearthstride', drops: MONSTER.wolf.drops });
     expect(sourcesOf(g.p, 'hide')).toEqual(['Hedge Bandit']);
     expect([sourcesOf(g.p, 'u_hearthstride'), favouring(g.p, 'feet'), favouring(g.p, 'weapon')]).toEqual([[], [], ['Hedge Bandit']]);
     g.p.beastSeen = { wolf: { hide: 1, boots: 'Wren Tallow' } };

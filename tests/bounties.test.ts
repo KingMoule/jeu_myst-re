@@ -5,6 +5,7 @@ import { BOUNTY_AFFIX, BOUNTY_BANDS, BOUNTY_CLAIM_LINES, BOUNTY_LOG, BOUNTY_MODS
 import { BOUNTY_REF, bountyCall, bountyCoarse, bountyFor, bountyGold, bountyRoom, bountySlot, bountyTarget, ensureBounties, liveNotices, sanitizeBounties } from '../src/game/questboard';
 import { MONSTER, ZONES, monsterStats } from '../src/data/monsters';
 import { MAT } from '../src/data/items';
+import { BEAST_TUNING } from '../src/data/beastlore';
 import { ELITE_BASE, ELITE_LOOT } from '../src/data/elites';
 import { RNG } from '../src/core/rng';
 import { eliteLoot } from '../src/game/elites';
@@ -252,7 +253,7 @@ describe('Q7 rework: the pull is a small bounded share', () => {
         const N = 1500;
         for (let k = 0; k < N; k++) for (const it of eliteLoot(r, level, 0)) items += itemValue(it);
         const coin = monsterStats(level, def).gold * ELITE_BASE.goldMul;
-        const mats = def.drops.reduce((s, d) => s + (MAT[d.id]?.baseValue ?? 0) * d.max * ELITE_LOOT.matMul, 0);
+        const mats = def.drops.reduce((s, d, i) => s + (MAT[d.id]?.baseValue ?? 0) * (i === 0 ? d.max * ELITE_LOOT.matMul : Math.min(1, d.chance * BEAST_TUNING.eliteRow) * ((d.min + d.max) / 2)), 0);
         // (whatever the affix: the best paid one is still under it)
         for (const mod of BOUNTY_MODS) expect(bountyGold(b, mod), `${b.id} ${kind} ${mod}`).toBeLessThanOrEqual(coin + mats + items / N);
       }

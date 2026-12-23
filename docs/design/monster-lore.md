@@ -130,7 +130,7 @@ Realm: ram helm, shield; snapper shield; urchin ring; lampmoth amulet, staff; st
 ### 3.3 `carry`: the unique a kind may carry (rolls: §2.5)
 | Unique (lowest item level) | Carriers | Named beast, for itself |
 |---|---|---|
-| Old Wren's Patient Hands (6) | snagroot | Gristlejaw |
+| Old Wren's Patient Hands (6) | snagroot (Gristlejaw has a signature of its own, the Undertooth, regionals.ts) | |
 | Hearthstride (8) | bandit, stalker | Wat Coppersmile |
 | The Grieving Lantern (12) | lurker, hoarwisp | Old Clatterjack |
 | Mournspike (18) | husk, troll | Thrumgill |
@@ -142,12 +142,12 @@ Realm: ram helm, shield; snapper shield; urchin ring; lampmoth amulet, staff; st
 
 A test proves that each carrier can hold its unique, in solo and on the realm: elites of it spawn there at `minIlvl - 1` or above.
 
-### 3.4 Three recipes (ids free today; same skill, station and time as the row they stand beside)
+### 3.4 Two recipes (ids free today; same skill, station and time as the row they stand beside)
 | Id | In | Out | Why |
 |---|---|---|---|
-| `tan_cure_coil` (Leatherwork 17) | 1 coil_skin, 2 hide, 1 log_oak (47 g) | 2 leather_miretan (60) | second use for the skin, and for hides |
-| `tan_cure_scute` (Leatherwork 32) | 1 soot_scute, 2 hide, 1 log_ash (80) | 2 leather_smoke (112) | the usual cure costs 82; scutes pile up while this leather is asked for at 157 |
-| `brew_shardphilter` (Alchemy 47) | 1 herb_rimebell, 1 frost_shard (152) | 1 pot_heal_4 (190) | the first real sink for shards |
+| `tan_cure_coil` (Leatherwork 15) | 1 coil_skin, 2 hide, 1 log_oak (47 g) | 2 leather_miretan (60) | second use for the skin, and for hides |
+| ~~`tan_cure_scute`~~ | 1 soot_scute, 2 hide, 1 log_ash | 2 leather_smoke | **Left out by the gate**: any second use took the scute from the floor (17) to 83-104, because the salve's brewers pay that much once it runs short: an hour in the Reach +27%. A kit made of one did the same |
+| `brew_shardphilter` (Alchemy 45) | 1 herb_rimebell, 1 frost_shard (152) | 1 pot_heal_4 (190) | the first real sink for shards |
 
 ### 3.5 The rows, old to new (named beasts: rows unchanged); 42 materials fall from beasts instead of 14
 "Old", "Lv" (its lowest) and "Gold" (mean coin a kill, unchanged) are today's game: this is also the audit's full table.
@@ -156,42 +156,45 @@ A test proves that each carrier can hold its unique, in solo and on the realm: e
 |---|---|---|---|---|---|---|
 | moss_slime | 1, **Greenwood**, wild | 2 | essence .04 | essence .04, *herb_dawnpetal .06, *seed_hearthroot .05 | 0.8 > 1.2 | leads a newcomer to the herbs and the rows |
 | bramblekite | 3, nests | 3 | kite_pinion .55 x1-2 | kite_pinion .5 x1-2, trap_quill .07 | 5.0 > 4.9 | what it dived on |
-| boar | 4, wild | 3 | hide .5 x1-2 | hide .45 x1-2, trap_quill .1 | 5.3 > 5.3 | thornback: it has rubbed on thistlehogs |
+| boar | 4, wild | 3 | hide .5 x1-2 | hide .48 x1-2, trap_quill .08 | 5.3 > 5.5 | thornback: it has rubbed on thistlehogs |
 | thicket_whelp | 5, camp | 4 | hide .4 | hide .4, *herb_dawnpetal .08 | 2.8 > 3.2 | burrs and petals in its coat |
 | mossweaver | 6, nests | 4 | weaver_silk .5 x1-2 | weaver_silk .5 x1-2, kite_pinion .05 | 6.0 > 6.3 | what its web caught |
 | wolf | 8, wild | 5 | hide .6 x1-2 | hide .65 x1-2 | 6.3 > 6.8 | **the** hide beast of the start |
 | snagroot | 9, nests | 6 | log_pine .6 x1-2, log_oak .15 | log_pine .5 x1-2, log_oak .15, *herb_dawnpetal .12 | 5.3 > 5.3 | what grew on it |
 | bandit | 11, wild, camp | 7 | hide .2 | *ore_copper .16 x1-2, leather_barktan .07, food_minnow .1, snare_braided .015 | 1.4 > 3.5 | a thief's pockets, not a skin; was the worst pay |
-| toad | 13, **Mirefen**, wild | 8 | hide .4 x1-2 | hide .32 x1-2, *herb_mirewort .07, *fish_trout .05 | 4.2 > 4.7 | what it swallowed |
-| siltcoil | 17, water nests | 10 | coil_skin .5, essence .3 x1-2 | coil_skin .52, essence .3 x1-2, *fish_pike .03 | 20.0 > 21.1 | a rare last meal |
-| lurker | 18, wild | 11 | essence .35 x1-2 | essence .32 x1-2, *mote_bright .04 | 10.5 > 10.9 | the essence beast, with a gleam |
-| fen_leaper | 19, camp, Stair | 12 | essence .35 x1-2 | essence .25 x1-2, hide .2, *herb_mirewort .12 | 10.5 > 10.3 | a beast has a skin |
+| toad | 13, **Mirefen**, wild | 8 | hide .4 x1-2 | hide .36 x1-2, *herb_mirewort .05, *fish_trout .05 | 4.2 > 4.8 | what it swallowed |
+| siltcoil | 17, water nests | 10 | coil_skin .5, essence .3 x1-2 | coil_skin .46, essence .3 x1-2, *fish_pike .03 | 20.0 > 19.8 | a rare last meal |
+| lurker | 18, wild | 11 | essence .35 x1-2 | essence .35 x1-2, *mote_bright .03 | 10.5 > 11.5 | the essence beast, with a gleam |
+| fen_leaper | 19, camp, Stair | 12 | essence .35 x1-2 | essence .27 x1-2, hide .18, *herb_mirewort .08 | 10.5 > 10.3 | a beast has a skin |
 | mud_gulper | 19, camp | 12 | hide .35 x1-2, essence .15 | hide .3 x1-2, trap_mirevole .16, essence .08 | 6.7 > 7.1 | it eats voles; haunches are asked for |
-| fen_tender | 20, camp | 12 | essence .4 x1-2 | essence .25 x1-2, *herb_mirewort .25 x1-2, *mote_bright .02 | 12.0 > 12.6 | a healer keeps herbs |
-| husk | 23, wild, camp | 14 | essence .45 x1-2 | essence .3 x1-2, *ore_iron .18 x1-2, *bar_iron .03, *seed_moonbarley .06 | 13.5 > 13.9 | miners and growers who never came home |
-| imp | 27, **Ashen Reach**, wild | 16 | cinder .3 | cinder .2, *herb_emberthistle .12, *mote_bright .03 | 13.5 > 13.3 | it nests in thistle |
-| kindlehound | 30, camp | 18 | cinder .3 | trap_emberpelt .2, cinder .15 | 13.5 > 13.8 | a smouldering pelt, for the Tannery |
-| ember_skulk | 31, camp | 19 | cinder .3 | cinder .22, *crop_cinderpepper .1, *seed_cinderpepper .06 | 13.5 > 14.1 | it robs the pepper rows |
-| slagheaver | 31, camp, alone | 19 | cinder .3 | *ore_cobalt .24, cinder .15 | 13.5 > 13.9 | the boulders it breaks |
-| cinder_mole | 32, camp | 19 | cinder .35, hide .3 | hide .5 x1-2, cinder .18, *ore_cobalt .1, *ore_iron .1 | 17.9 > 17.7 | the Reach's hides; it digs through veins |
-| sootshell | 32, nests | 19 | soot_scute .4, cinder .35 x1-2 | soot_scute .6, cinder .27 x1-2 | 39.6 > 42.2 | its shell first (elites give less: -3% in all) |
-| golem | 33, wild | 20 | cinder .5 x1-2 | cinder .35 x1-2, *ore_cobalt .22 x1-2 | 33.8 > 33.5 | stone with ore in it |
-| raider | 38, wild, camp | 23 | cinder .25 | leather_smoke .07, cinder .08, food_pike .06, pot_heal_3 .02, *bar_cobalt .015 | 11.3 > 12.8 | a soldier's kit; was the worst pay |
-| wraith | 43, **Whitewold**, wild, camp | 26 | frost_shard .3 | frost_shard .18, *herb_rimebell .12, *mote_bright .08 | 27.0 > 26.2 | rimebells open where it passes |
-| hoarwisp | 49, nests | 29 | frost_shard .35 x1-2 | frost_shard .24 x1-2, *herb_rimebell .15, *mote_bright .15 | 47.3 > 46.5 | the mote beast: some 30 an hour, no more, or it would replace salvage |
-| troll | 50, wild, camp | 30 | frost_shard .5 x1-2 | frost_shard .34 x1-2, *log_iron .15, *fish_glow .1, hide .3 x1-3 | 67.5 > 63.8 | its club, its dinner, its back |
-| drift_lurker | 51, camp | 31 | frost_shard .3, hide .4 x1-2 | hide .5 x1-3, *fish_glow .2, frost_shard .19 | 31.2 > 34.1 | it fishes under the ice |
-| snowheaver | 51, camp, alone | 31 | frost_shard .3, hide .4 x1-2 | *ore_star .22, frost_shard .15, hide .4 | 31.2 > 30.8 | the boulders it breaks |
-| rime_bulwark | 52, camp | 31 | frost_shard .45 x1-2 | frost_shard .28 x1-2, *ore_star .3, *bar_star .015 | 60.8 > 60.3 | plated in it |
-| stalker | 56, wild | 34 | frost_shard .3, hide .5 x1-3 | hide .7 x1-3, frost_shard .2, essence .06, trap_rimedown .03 | 34.0 > 31.3 | the Whitewold's hides; it hunts owls |
+| fen_tender | 20, camp | 12 | essence .4 x1-2 | essence .28 x1-2, *herb_mirewort .15 x1-2, *mote_bright .01 | 12.0 > 11.4 | a healer keeps herbs |
+| husk | 23, wild, camp | 14 | essence .45 x1-2 | essence .37 x1-2, *ore_iron .1 x1-2, *bar_iron .02, *seed_moonbarley .06 | 13.5 > 14.1 | miners and growers who never came home |
+| imp | 27, **Ashen Reach**, wild | 16 | cinder .3 | cinder .27, *herb_emberthistle .05, *mote_bright .01 | 13.5 > 13.9 | it nests in thistle |
+| kindlehound | 30, camp | 18 | cinder .3 | cinder .26, trap_emberpelt .05 | 13.5 > 13.5 | now and then a smouldering pelt, for the Tannery |
+| ember_skulk | 31, camp | 19 | cinder .3 | cinder .24, *crop_cinderpepper .06, *seed_cinderpepper .06 | 13.5 > 13.7 | it robs the pepper rows |
+| slagheaver | 31, camp, alone | 19 | cinder .3 | cinder .24, *ore_cobalt .1 | 13.5 > 13.8 | the boulders it breaks |
+| cinder_mole | 32, camp | 19 | cinder .35, hide .3 | hide .3 x1-2, cinder .3, *ore_cobalt .05, *ore_iron .05 | 17.9 > 18.8 | the Reach's hides; it digs through veins |
+| sootshell | 32, nests | 19 | soot_scute .4, cinder .35 x1-2 | soot_scute .46, cinder .3 x1-2 | 39.6 > 38.6 | its shell first |
+| golem | 33, wild | 20 | cinder .5 x1-2 | cinder .46 x1-2, *ore_cobalt .07 x1-2 | 33.8 > 34.2 | stone with ore in it |
+| raider | 38, wild, camp | 23 | cinder .25 | cinder .2, leather_smoke .025, food_pike .03, pot_heal_3 .008, *bar_cobalt .008 | 11.3 > 12.9 | a soldier's kit; was the worst pay |
+| wraith | 43, **Whitewold**, wild, camp | 26 | frost_shard .3 | frost_shard .27, *herb_rimebell .03, *mote_bright .03 | 27.0 > 27.1 | rimebells open where it passes |
+| hoarwisp | 49, nests | 29 | frost_shard .35 x1-2 | frost_shard .32 x1-2, *herb_rimebell .035, *mote_bright .05 | 47.3 > 47.0 | the mote beast: some 10 an hour, no more, or it would replace salvage |
+| troll | 50, wild, camp | 30 | frost_shard .5 x1-2 | frost_shard .47 x1-2, *log_iron .08, *fish_glow .03, hide .06 x1-3 | 67.5 > 70.4 | its club, its dinner, its back |
+| drift_lurker | 51, camp | 31 | frost_shard .3, hide .4 x1-2 | hide .4 x1-2, frost_shard .3, *fish_glow .04 | 31.2 > 33.2 | it fishes under the ice |
+| snowheaver | 51, camp, alone | 31 | frost_shard .3, hide .4 x1-2 | frost_shard .27, hide .35 x1-2, *ore_star .05 | 31.2 > 31.3 | the boulders it breaks |
+| rime_bulwark | 52, camp | 31 | frost_shard .45 x1-2 | frost_shard .4 x1-2, *ore_star .06, *bar_star .01 | 60.8 > 59.8 | plated in it |
+| stalker | 56, wild | 34 | frost_shard .3, hide .5 x1-3 | hide .44 x1-3, frost_shard .32, essence .07, trap_rimedown .015 | 34.0 > 37.5 | the Whitewold's hides; it hunts owls |
 | stonebrow_ram | 4-12, realm A | 5 | hide .6 x1-2 | hide .5 x1-2, *st_fieldstone .3 x1-2 | 6.3 > 6.6 | chips from its brow |
 | reedback_snapper | 4-12, realm B | 5 | fish_minnow .4 x1-2, hide .45 | hide .4, fish_minnow .3 x1-2, *herb_dawnpetal .12 | 5.0 > 4.8 | the skin first |
 | shingle_urchin | 4-12, realm C | 5 | fish_minnow .5 x1-2, essence .06 | fish_minnow .45 x1-2, trap_quill .2, essence .05 | 3.5 > 4.2 | spines |
-| lampmoth | 16-28, realm D | 13 | essence .4 x1-2, weaver_silk .45 x1-2 | weaver_silk .45 x1-2, essence .33 x1-2, *mote_bright .08 | 17.4 > 17.9 | its lamp |
+| lampmoth | 16-28, realm D | 13 | essence .4 x1-2, weaver_silk .45 x1-2 | weaver_silk .42 x1-2, essence .33 x1-2, *mote_bright .05 | 17.4 > 16.5 | its lamp |
 | hollin_stag | 16-28, realm E | 13 | hide .7 x1-2, essence .08 | hide .6 x1-2, *log_oak .2, *herb_mirewort .1 | 8.9 > 9.7 | what hangs in its antlers |
-| ashrunner | 30-44, realm G | 22 | cinder .45 x1-2, hide .45 x1-2 | cinder .32 x1-2, hide .45 x1-2, *herb_emberthistle .2 x1-2 | 35.1 > 34.7 | runs through the thistle |
+| ashrunner | 30-44, realm G | 22 | cinder .45 x1-2, hide .45 x1-2 | cinder .42 x1-2, hide .38 x1-2, *herb_emberthistle .06 x1-2 | 35.1 > 34.9 | runs through the thistle |
 
 ### 3.6 An hour of a player, before and after
+**As planned, before the gate.** The Reach and the Whitewold were then retuned (16 rows, the table above holds the final ones): weighed at base value the plan was even, but cinders and shards sell at a third of theirs and ores, bells, pelts and glowfins at twice, so an hour there came to +45% and +48% at market prices.
+The final rows keep more of the trade good and make the finds rarer. Measured by the gate: Greenwood +0%, Mirefen +10%, Ashen Reach +12%, Whitewold +11%.
+
 Model: a kill takes 10 s x the kind's health factor + 8 s of walking; elites included (4%, both rules of §3.1); base values; gear left out (unchanged). Mean over the land's kinds.
 
 | Land | Gold/h | Goods/h before | Goods/h after | Total |
@@ -259,6 +262,14 @@ The **final** rows **and** recipes, before (a checkout of release A) and after, 
 The live pair is printed and read, not judged (one seed; before the change essence already ends there at 8 g). Then `DIAG=1 npx vitest run tests/diag.test.ts`, before and after.
 
 **The simhash.** Release A keeps both: core `e5040f99de68f476cbf28cf7b43063331234822c`, full `28f698b9fd709184cbeb910afcb983922213988d`. B1 moves them by data alone: with its commit reverted they are the old ones; the new pair is taken twice and the lead writes it down.
+
+**Run on 2026-12-23** (v0.222.0, final rows, before > after): essence 23 to 37 on the six seeds; iron 25.3 > 22.0, cobalt 38.4 > 43.0, rimebell 163 > 201; monster gold +3.7%, vendor +0.7%; an hour: Greenwood +1.7%, Mirefen +1.6%, Ashen Reach +14.0%, Whitewold +12.5%. **Passed.**
+- **Second look, eight seeds never used for tuning** (101 211 307 401 503 601 701 809, on v0.227.0): every mean holds (essence 37.0 > 31.4, iron +12%, cobalt -13%, monster gold -1.0%, vendor -2.7%, an hour +12.2% at most); **one line missed**: essence 46.2 on seed 101 (43.1 before; limit 45). Accepted by the lead: before the change one seed in six misses it too.
+- **What had to change**: the scute's recipe went (§3.4); the finds of the Reach and the Whitewold are rarer (§3.6); no more hides than before (at first +23%: the makers cured them instead of smelting, and iron fell by a third); the two recipes sit at the level of the row beside them (15, 45), or they crowd smelting out of a maker's best three.
+- **The gate is a coarse sieve**: prices swing by half from seed to seed. On 35 seeds the tables of *before* miss the essence line on 6, and their iron is 18.6, not 25.3. Four near twins of the final rows each missed one line by a little (essence at 46.3, 12.8, 13.6 and 48.0; iron at 69% once); over 12 seeds each, their iron was 16.8 to 20.4. Next time: 24 seeds and means.
+- **The shared realm** (800 adventurers, 4 h after 3 h of settling): gold, trade and orders within 3%; no good of the rows runs dry; coil skins are used (104 > 448 an hour) instead of going to the shop. Adventurers choose their hunt by the rows they get, never by a player's own (`dropPull`).
+- **Pins recorded before the rows** hold as they were with `tests/before-beasts.ts` imported first (the old tables, the elites' old rule, no lean, no carry): the rows are all that moved them.
+- **Not in the gate**: gear. The Undertooth (Gristlejaw, 20% a paid player, back every 30 minutes) is worth some 1,160 at a fair price, 208 at the shop: at most 460 g an hour (83 at the shop) for a player who never misses it.
 
 ### 4.6 Tests
 The scenarios are the `it.todo` lines of `tests/beastlore`, `beasthooks`, `beasthearsay`, `beastui`, `beasttext` (A) and `beastdrops` (B). Those that carry the feature: no JSON of a page holds the id or name of a dark box, at any rank; a new game saves none of the three fields; an old save gets its credit once; two players on one kill each have their own page; a carrier can hold its unique, in solo and on the realm; adventurers never hold an `own` good.

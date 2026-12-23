@@ -3,6 +3,7 @@
 // frame) stays as it is beside this file. A pin that moves is a defect of the edit: report both values, change neither.
 // One decision is outside the pins: a whisper the realm says to nobody in particular (no player acting, no `to`) is
 // heard by nobody from S3.6b on.
+import './before-beasts'; // the pins are older than the beasts' revised tables
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
