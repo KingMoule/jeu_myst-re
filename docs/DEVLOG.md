@@ -3616,7 +3616,7 @@
 - QA's second look (`qa_trio`): no lean in the middle of a trick, nothing replayed when a body comes back into view, hours and lamps told right.
 - Known: with 40 ms of network jitter a fighter shows 105 of 134 swings (strict interval in src/net/folkview.ts); the join's 30 ms wait is throttled in a hidden tab.
 
-## vNEXT — Works that help their country, and smaller saves (gameplay, engine, QA)
+## v0.225.0 — Works that help their country, and smaller saves (gameplay, engine, QA)
 - ML4 Working works (docs/design/loops.md; owner priorities 1 and 4; middle levels; feeds fishing and trapping, draws on woodcutting, smithing and masonry): a course can ask for fittings (planks, bars) beside its blocks, and a finished one helps its zone: a mill-race (fish come back faster) and a warren fence (snares fill faster). Adventurers bring fittings as masons bring blocks.
 - Why it was held on 2026-12-19: `ensureWorks` reordered saved keys, so save -> load -> save was not identical. Fixed, checked on several seeds with the book invariants. No migration. Not offered on the chunked realm.
 - QA fixed: benefactors' stone went first to works that only lacked fittings; the fence has its own sprite.
