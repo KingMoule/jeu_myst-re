@@ -86,9 +86,26 @@ With homes, QA found shelves of a beginner's goods empty more often. The rule ab
 | pot_wrath | 19 (19) and 39 (64) | 29 (54) and 28 (72) |
 | plank_pine (not left alone) | 0 (1) and 7 (12) | 1 (1) and 7 (12) |
 
-Food, draughts and the first kit are mended. **The second kit, iron bars and wrathroot are not**: no house buys them, so probably fewer make them (other work pays better now; not traced). The second kit
+Food, draughts and the first kit are mended. **The second kit, iron bars and wrathroot are not** (3c). The second kit
 comes and goes by the realm's luck: on seed 1010 it was the realm without homes that had none. Leaving its leather alone too was tried for a day: 69% on 1313, 1% on 1414; not kept.
 All consumables left alone, at any tier: 28 goods at the bottom on seed 1010 against 21; not kept.
+
+## 3c. The second kit, traced
+On the base with Kilncraft open. Not its makers and not its leather: 2,000-3,400 are made a day, with homes or without, and **nobody asks for it** (0-13 sold a day, no bids). A maker sends a good to the
+store once they believe it is worth no more than 1.05x the store's price (.35 of worth). Without homes that belief happened to freeze at .39, so a few always lay unsold at the Post; with homes it froze at .36.
+**Rule 4** (`shelfWants`): where there are homes, a beginner's good is not sold to the store while fewer than 5 of it are for sale at the Post; it is put up there. Fresh seeds, 24 h, without and with homes:
+
+| | 1515 | 1616 | target | |
+|---|---|---|---|---|
+| kit_mend_2, minutes with none | 46%, 0% | 0%, 0% | not more often | holds |
+| kit_mend_1, minutes with none | 12%, 13% | 4%, 6% | none | |
+| bar_iron, price x worth | 1.07, 1.19 (1.12x) | 1.12, 1.15 (1.03x) | 1.3x | holds (in the last 6 hours 1.21x, 1.30x) |
+| pot_wrath, price x worth | .77, 1.09 (1.41x) | .56, .78 (1.41x) | 1.3x | **misses** |
+| gold in for 1 out | 2.11, 1.40 | 2.06, 1.37 | none | |
+| goods under .45x worth | 44, 27 | 44, 25 | none at 24 h | |
+
+Wrathroot: as many are made and sold as without homes (within 10%), at about its worth. Leaving emberthistle and cinders alone too was run on the same two seeds: 1.63x and 1.27x, so what it is made of is not
+the cause; not kept. Likely more fighters with the gold to bid for it; not traced.
 
 ## 4. A realm that already runs
 (First version; not run again. A beginner's basket no longer climbs: houses do not bid for it. Logs, ores and herbs still do.)
@@ -100,7 +117,7 @@ Seed 7's third day, opened with homes. All the gold: 39.2M, 39.1M after an hour,
 difference to be seen. (A first set of two each, run while the PC was busy with other work, read 1.13 and 1.57 and was replaced by this one.)
 
 ## 5. Watch, and what is left
-- Watch: the shelves of 3b (kit_mend_2 first), goods "always bought out", what beginners pay, the high tail. Digest: `goldOut.homes` should be the largest line out, about two fifths of it.
+- Watch: the price of wrathroot, the shelves of 3b and 3c, goods "always bought out", what beginners pay, the high tail. Digest: `goldOut.homes` should be the largest line out, about two fifths of it.
 - Not measured: a realm with players trading in it (one stood in town for 8 h, for the chat); a week on more than one seed; a second realm hour of old states on other seeds.
 - Left: high-level food and draughts at 3x worth (with and without homes: too few cooks and brewers of that level); trap goods and curios at the top; a house nobody can see (a row on
   the profile, once the realm's profiles open). The beasts' gold still grows with levels: past a week the house takes up what comes, it does not lower it.
