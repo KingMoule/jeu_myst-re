@@ -112,6 +112,6 @@ describe('S3.6b: one player on the realm host is served as before', () => {
     const got = `${members.length} ${loot.length} ${camps} ${hash([lines, loot, g.r.state])}`;
     await o.close();
     if (process.env.S36_PRINT) console.log(got);
-    expect(got).toBe('4 12 1 65b233a673fb5760');
+    expect(got).toBe('4 12 1 23362dc7935e1661');
   }, 60_000);
 });

@@ -105,9 +105,13 @@ export function itemName(r: RNG, item: Item): string {
   return pre + mat + base.name + suf;
 }
 
-export function randomDrop(r: RNG, ilvl: number, magicFind: number, bonus = 0): Item {
+/** How much more a kind's favoured bases weigh in its gear roll (MonsterDef.lean). */
+export const LEAN = 3;
+
+/** `lean`: the bases the beast favours. The same draws with or without it. */
+export function randomDrop(r: RNG, ilvl: number, magicFind: number, bonus = 0, lean?: readonly string[]): Item {
   // (leather is only ever stitched at the Tannery: monsters drop the other bases, as they always have)
-  const base = r.weighted(DROP_BASES, (b) => (b.slot === 'ring' || b.slot === 'amulet' ? 0.5 : 1));
+  const base = r.weighted(DROP_BASES, (b) => (b.slot === 'ring' || b.slot === 'amulet' ? 0.5 : 1) * (lean?.includes(b.id) ? LEAN : 1));
   const rarity = rollRarity(r, magicFind, bonus);
   const tier = base.slot === 'ring' || base.slot === 'amulet' ? 0 : tierForIlvl(ilvl);
   return makeItem(r, base.id, tier, ilvl, rarity);

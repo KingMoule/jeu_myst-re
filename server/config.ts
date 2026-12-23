@@ -131,7 +131,7 @@ export function defaultConfig(home = homedir(), appRoot = APP_ROOT): ServerConfi
     repoDir: resolve(root, 'repo'),
     runLogDir: resolve(root, 'logs'),
     realm: false,
-    folk: 320,
+    folk: 800,
   };
 }
 
@@ -250,6 +250,6 @@ export function validateConfig(c: ServerConfig, appRoot = APP_ROOT): string[] {
     if (isInside(appRoot, c[k])) errors.push(`${k} must be outside the app folder`);
     if (isInside(c.dataDir, c[k]) || isInside(c[k], c.dataDir)) errors.push(`${k} must not overlap the data folder`);
   }
-  if (c.folk < 0 || c.folk > 400) errors.push('folk must be 0..400');
+  if (c.folk < 0 || c.folk > 1000) errors.push('folk must be 0..1000');
   return errors;
 }

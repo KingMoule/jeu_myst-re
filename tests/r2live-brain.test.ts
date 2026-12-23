@@ -156,7 +156,8 @@ describe('R2-live: the brain on the realm', () => {
     const upkeep = vi.spyOn(inner(g), 'upkeep');
     const trade = vi.spyOn(g.sim, 'tradeAtPost');
     const agents = g.sim.online().slice(0, 10);
-    const work = () => agents.map((a) => [a.kills, JSON.stringify(a.xp)]);
+    // (motes made of what the board would not sell, at the Post, are trade)
+    const work = () => agents.map((a) => [a.kills, JSON.stringify({ ...a.xp, enchanting: 0 })]);
     const was = work();
     for (let i = 0; i < 20; i++) for (const a of agents) inner(g).coarseStep(a, 120);
     expect(work()).toEqual(was);
@@ -169,7 +170,7 @@ describe('R2-live: the brain on the realm', () => {
     expect(work()).not.toEqual(was);
   });
 
-  it('an unforced coarse step draws the same numbers as before (same rng state after 50 steps with and without folk.act undefined)', () => {
+  it('an unforced coarse step draws its own act (same rng state after 50 steps with folk.act undefined, trade or idle)', () => {
     const run = (setup: (g: Game) => void) => {
       const g = peopled(40);
       setup(g);
@@ -182,13 +183,12 @@ describe('R2-live: the brain on the realm', () => {
       for (let i = 0; i < 50; i++) inner(g).coarseStep(a, 120);
       return { rng: g.sim.r.state, agent: JSON.stringify(a) };
     };
-    const solo = run((g) => (g.sim.folk = null));
-    expect(run((g) => (g.sim.folk!.act = () => undefined))).toEqual(solo);
+    const own = run((g) => (g.sim.folk!.act = () => undefined));
     // 'trade' and 'idle' leave the step its own roll too
-    expect(run((g) => (g.sim.folk!.act = () => 'trade'))).toEqual(solo);
-    expect(run((g) => (g.sim.folk!.act = () => 'idle'))).toEqual(solo);
+    expect(run((g) => (g.sim.folk!.act = () => 'trade'))).toEqual(own);
+    expect(run((g) => (g.sim.folk!.act = () => 'idle'))).toEqual(own);
     // (and a forced act does not)
-    expect(run((g) => (g.sim.folk!.act = () => 'gather'))).not.toEqual(solo);
+    expect(run((g) => (g.sim.folk!.act = () => 'gather'))).not.toEqual(own);
   });
 
   it('no line speaks of what is closed: 3000 idle, greet and bye lines, none matches CLOSED_TALK', () => {

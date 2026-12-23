@@ -41,6 +41,15 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  */
 export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup' | 'lunge' | 'dust' | 'thrum' | 'ringfire' | 'banner';
 
+/** A good a beast may leave. `own`: only players get the row (what gatherers bring; monster-lore.md §3.1). */
+export interface DropRow {
+  id: string;
+  chance: number;
+  min: number;
+  max: number;
+  own?: true;
+}
+
 export interface MonsterDef {
   id: string;
   name: string;
@@ -54,7 +63,12 @@ export interface MonsterDef {
   speed: number; // tiles/sec
   aggro: number; // tiles, 0 = passive
   ranged?: boolean;
-  drops: { id: string; chance: number; min: number; max: number }[];
+  /** Its trade good first. */
+  drops: DropRow[];
+  /** One or two bases (items.ts DROP_BASES) its gear leans to (loot.ts LEAN). None before release B of monster-lore.md. */
+  lean?: string[];
+  /** The unique of the general pool its elites may carry (a named beast: itself), for players. None before release B; a signature unique (`regional`, data/uniques.ts) falls its own way (regionals.ts). */
+  carry?: string;
   size?: number;
   behavior?: MonsterBehavior;
   /** Only found at monster camps (never placed by the world's ordinary spawners). */
@@ -165,7 +179,7 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   // Land B, the Sallowmere Levels (band 1-12, fen and delta): its signature snapper of the reed banks
   { id: 'reedback_snapper', name: 'Reedback Snapper', shape: 'snapper', color: '#5f6b3a', accent: '#c9d27a', zone: 1, levelOffset: 5, hpMul: 1.2, dmgMul: 1.05, speed: 1.6, aggro: 4, behavior: 'shellup', realm: 'realm2', region: 'B', band: [4, 12], drops: [{ id: 'fish_minnow', chance: 0.4, min: 1, max: 2 }, { id: 'hide', chance: 0.45, min: 1, max: 1 }], size: 1.05 },
   // and the old delta pike of its channels
-  { id: 'gristlejaw', name: 'Delta Pike', shape: 'pike', color: '#5d7468', accent: '#e8e0b0', zone: 1, levelOffset: 13, hpMul: 3.6, dmgMul: 1.25, speed: 2.4, aggro: 6, behavior: 'lunge', realm: 'realm2', region: 'B', band: [14, 14], regional: { title: 'Gristlejaw' }, drops: [{ id: 'fish_trout', chance: 0.6, min: 1, max: 3 }, { id: 'hide', chance: 0.5, min: 1, max: 2 }], size: 1.4 },
+  { id: 'gristlejaw', name: 'Delta Pike', shape: 'pike', color: '#5d7468', accent: '#e8e0b0', zone: 1, levelOffset: 13, hpMul: 3.6, dmgMul: 1.25, speed: 2.4, aggro: 6, behavior: 'lunge', realm: 'realm2', region: 'B', band: [14, 14], regional: { title: 'Gristlejaw' }, drops: [{ id: 'fish_trout', chance: 0.6, min: 1, max: 3 }, { id: 'hide', chance: 0.5, min: 1, max: 2 }], size: 1.4, carry: 'u_undertooth' },
   // Land D, the Mirefen (band 13-28, fen): its signature moth, a lamp hung under its body, and the old drumming newt
   { id: 'lampmoth', name: 'Lampmoth', shape: 'moth', color: '#8f86a8', accent: '#ffe08a', zone: 2, levelOffset: 6, hpMul: 1.05, dmgMul: 1.1, speed: 2.4, aggro: 4, behavior: 'dust', realm: 'realm2', region: 'D', band: [16, 28], lore: 'Ferrymen used to steer by them. The fen kept the ferrymen.', drops: [{ id: 'essence', chance: 0.4, min: 1, max: 2 }, { id: 'weaver_silk', chance: 0.45, min: 1, max: 2 }], size: 1.15 },
   { id: 'thrumgill', name: 'Drumming Newt', shape: 'newt', color: '#3f6f62', accent: '#f0a24a', zone: 2, levelOffset: 15, hpMul: 3.8, dmgMul: 1.25, speed: 2.0, aggro: 6, behavior: 'thrum', realm: 'realm2', region: 'D', band: [30, 30], regional: { title: 'Thrumgill' }, lore: 'On still nights Mirefen counts his beats. Nobody likes it when he stops.', drops: [{ id: 'essence', chance: 0.7, min: 1, max: 3 }, { id: 'hide', chance: 0.7, min: 1, max: 3 }], size: 1.5 },

@@ -147,7 +147,7 @@ Keep the probe's structure and numbers; clean code, no `any`, and these differen
   history per material as `{ t, p, q }`. Assign new arrays (market.ts's index sees a new array).
 
 ## 7. The host (`server/realm.ts`, `config.ts`, `app.ts`, W1.3)
-- Config `folk` (`HM_FOLK`), an integer 0-400, **320** by default; read only with `realm`. `RealmOptions.folk?: number`
+- Config `folk` (`HM_FOLK`), an integer 0-1000, **800** by default (320 until §13); read only with `realm`. `RealmOptions.folk?: number`
   (undefined: 0, so every test of today's hosts is unchanged). `app.ts` passes `folk: config.folk` before
   `...opts.deps?.realm`.
 - In `start()`, after `this.listen(this.game)` and the rng: `this.people()`: folk 0 or undefined: nothing. Else
@@ -267,3 +267,40 @@ survivors got tests (who trades on arrival, near or far; what never runs in the 
 walking, 10 minutes): tick mean 1.38, p95 2.04, p99 2.59, max 20 ms; the four views 1.7 ms a send (p99 7.2), 6.4 to
 11.7 kB/s a player, 0.23 MB a snapshot; a save under way holds the loop 40 ms at most (document 2.1 MB); wealth before
 and after a restart the same to the hundredth.
+
+## 13. A realm of many (after v0.217)
+`folk` 800: a new realm begins with 800, arrivals fill it to 1,000 (a quarter more, as before). One that has fewer grows the
+same way: an arrival every 5 to 12 minutes (every 10 to 25 once it has 800), six in ten of them seasoned; about seven an
+hour, 340 to 800 in three days of running. Nobody is made at once, nobody goes before their time.
+
+Measured with `scripts/folkbench.ts` (four players: the town, the crossroads, two grounds; 8 in the evening; a busy PC, so ±30 %).
+| | 320, before | 1,000, before | 1,000, now |
+|---|---|---|---|
+| Online | 146 | 395 | 417 |
+| Tick, mean / p95 / worst (ms) | 1.6 / 2.5 / 17 | 2.4 / 3.6 / 94 | 2.1 / 3.3 / 50 |
+| Four views, mean / p95 (ms) | 1.9 / 6.7 | 3.2 / 15 | 2.7 / 12 |
+| Heap (MB); boot (s) | 131; 14 | 245; 18 | 204; 18 |
+| Save: longest stop (ms); size (MB; packed) | 45; 2.1; 0.5 | 149; 5.7; 1.4 | 118; 5.7; 1.4 |
+| A page: first message, packed (kB); then (kB/s) | 68; 4-12 | 125; 6-13 | 125; 6-13 |
+| Within 48 tiles in the town; on the screen | 23; 11 | 79; 36 | 42; 20 |
+| ...at the crossroads; on the first ground | 14; 6 | 16; 16 | 17; 11 |
+| Goods at 2.5 x their worth or more / under 0.42 / between | 59 / 32 / 25 | 63 / 34 / 28 | 32 / 41 / 39 |
+| Unfilled bids, at base worth (g) | 503,000 | 1,404,000 | 857,000 |
+| Bid for and never sold | 15 goods | 13 | 6 |
+| Traded a head and hour (g) | 4,900 | 5,200 | 4,900 |
+| Gold in / out a head and hour, the market's tax left out | 2,290 / 590 | 2,220 / 570 | 2,230 / 640 |
+
+- **The town has room** for 48 errands at once (`folk.ts` `TOWN_ROOM`), those on their way included. Whoever comes after
+  crafts or rests beside an open road that suits their level, clear of every hub (`wayside`), or goes out again in place of
+  a walk to the market (their coarse step trades all the same). The shares of fight, craft and gather do not move.
+- **Hands go where goods are dear** (`sim.ts`, only with `folk`; the solo game does not move by a byte): what they gather
+  (`gatherSkill`, for the step and the body both), their time in the rows and on trap lines, the beasts they hunt
+  (`dropPull`) by their own belief over the good's worth, to the power 1.5; three crafts in four are ones that pay.
+- **Nobody bids for what the realm does not have** (`absentGoods`): heartstones, sigils, embers, horns, gifts for gatherings,
+  other seasons' finds, and what is made of them. Smiths still buy a few warden splinters and carve sigils for players.
+  A system that opens here (delves, world bosses, gatherings, seasons) takes its goods out of that set.
+- The gear board holds a quarter as many pieces as there are adventurers (160 at least).
+- The save is put into words once (`storage.ts` `Worded`), not copied, read back and written again.
+- **Left**: gold in is still two to three times gold out (tax counted) while purses are young (upkeep, 4 % an hour over 500 g, closes it
+  at some 30,000 g for each one online); beast gold is six tenths of what comes in. Low logs, shards and cinders still go to the store by the thousand: they
+  need a use. The top brews and glowfish stay at their ceiling: few are of that level.

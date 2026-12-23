@@ -45,9 +45,9 @@ const PINS: Record<string, string> = {
   post: '95 edcfed04b77e59b0',
   ruin: '84 27cfa7278a79e070', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
   place: '84 4516648a69b660ac',
-  fight: '183 705c1a42f124a9c6',
+  fight: '183 43894b1c7377a445',
   walk: '61 fbc3e0ee4d0a350a',
-  back: '41 c23f69e80a844927',
+  back: '41 4d6627d4bf75021f',
 };
 
 describe('S3.6: one player on the realm host sees what the S2 host showed', () => {

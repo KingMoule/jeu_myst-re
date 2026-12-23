@@ -59,6 +59,7 @@ import { HIDDEN_REACH, PLACE_REACH, hiddenAt, onPlaceFoeDeath, placeAt, placesTi
 import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
+import { adoptBeasts, noteBeast, noteDrop } from './beastlore';
 import { campRestMul } from './roadcamps';
 import { awayFill, awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
@@ -675,6 +676,8 @@ export class Game {
     this.sim = new Sim(this, seed);
     this.history = new History(this);
     hookQuestTalk(this);
+    // a solo start credits an old save's kills to the hunter's notes; a realm's players come through `addActor`, its page never
+    if (!this.chunked) adoptBeasts(this);
   }
 
   // ---------- events ----------
@@ -765,7 +768,7 @@ export class Game {
     this.players.set(id, a);
     this.byRef.set(ref, a);
     this.roster.push(a);
-    this.withActor(a, () => (this.recalc(), collectAway(this), this.sim.ties.onJoin(), crofterJoins(this))); // (S3.4a: and what came for them while away; S3.5a: a contest it ended)
+    this.withActor(a, () => (this.recalc(), collectAway(this), this.sim.ties.onJoin(), crofterJoins(this), adoptBeasts(this))); // (S3.4a: and what came for them while away; S3.5a: a contest it ended)
     return a;
   }
 
@@ -1257,7 +1260,7 @@ export class Game {
     // S3.2: who is paid and how much (shares.ts; solo: the old rule, weight 1); each paid player as the acting one
     const pay = killPayees(this, m, killer, allyKill);
     const kind = m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined;
-    for (const { a, w } of pay) this.withActor(a, () => (teleKill(this, m), this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
+    for (const { a, w } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
     const credited = pay.length > 0;
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, pay);
@@ -1280,7 +1283,11 @@ export class Game {
     this.addXp('combat', w === 1 ? m.xp : m.xp * w);
     const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus) * this.sim.guilds.goldMult(refOf(this)) * w);
     this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
-    for (const d of m.def.drops) if (this.r.chance(scaleChance(d.chance, w))) this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
+    for (const d of m.def.drops)
+      if (this.r.chance(scaleChance(d.chance, w))) {
+        this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
+        noteDrop(this, m, d.id);
+      }
     // gear drops
     // (a hoarwisp's half rolls for gear less often: a whole one already did)
     const dropChance = m.boss ? 1 : (0.16 + (m.def.aggro ? 0.04 : 0)) * (m.half ? SPLIT_GEAR : 1);
@@ -1290,12 +1297,16 @@ export class Game {
       // bad luck protection: after many kills without a rare, push rarity upward
       const pityBonus = this.p.pity > 120 ? 1 : this.p.pity > 60 ? 0.4 : 0;
       const ilvl = clamp(m.level + this.r.int(-1, 2), 1, 999);
-      const it = randomDrop(this.r, ilvl, this.stats.magicFind, (m.boss ? 1.5 : 0) + pityBonus + bonus);
+      const it = randomDrop(this.r, ilvl, this.stats.magicFind, (m.boss ? 1.5 : 0) + pityBonus + bonus, m.def.lean);
       if (it.rarity >= 2) this.p.pity = 0;
       this.dropLoot(m.x + this.r.range(-0.6, 0.6), m.y + this.r.range(-0.6, 0.6), { kind: 'item', item: it }, 0);
+      noteDrop(this, m, it.base);
     }
     const sp = m.boss ? rollSpecialDrop(this.r, clamp(m.level + 2, 1, 999), 'rift', this.stats.magicFind) : null;
-    if (sp) this.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
+    if (sp) {
+      this.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
+      noteDrop(this, m, sp.uniqueId ?? sp.base);
+    }
     this.p.pity += w;
     // partymates close by roll for gear of their own (N4); the player's drops above are untouched
     mateOwnRolls(this, m);

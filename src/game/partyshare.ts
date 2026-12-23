@@ -94,7 +94,7 @@ export function mateOwnRolls(g: Game, m: Monster) {
   const t = g.sim.parties.playerParty?.tally;
   for (const a of mates) {
     if (!g.r.chance(PARTY_SHARE.mateGear)) continue;
-    const it = randomDrop(g.r, clamp(m.level + g.r.int(-1, 2), 1, 999), g.sim.stats(a).magicFind, 0);
+    const it = randomDrop(g.r, clamp(m.level + g.r.int(-1, 2), 1, 999), g.sim.stats(a).magicFind, 0, m.def.lean);
     if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
     g.giveItem(a.id, it);
     if (t) t.mateLoot++;

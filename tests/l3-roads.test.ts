@@ -158,4 +158,20 @@ describe('the realm\'s Needs', () => {
     expect(N.open.some((x) => x.id === n.id)).toBe(false);
     await o.close();
   }, 60_000);
+
+  it('a crowded realm still has notices up: several goods, and a new one is left to the players for a while', async () => {
+    const o = await open(join(root, 'm'), { folk: 320 });
+    const g = o.host.game;
+    const N = ensureNeeds(g.s);
+    for (let i = 0; i < 20 * 240; i++) o.host.tick();
+    expect(N.open.length).toBeGreaterThanOrEqual(4);
+    const goods = N.open.map((n) => n.mat ?? n.base);
+    for (const m of goods) expect(goods.filter((x) => x === m).length).toBeLessThanOrEqual(2);
+    // (none is filled by the realm's own while it is new)
+    for (const n of N.open) n.postedAt = g.now;
+    const by = N.bySim;
+    for (let i = 0; i < 20 * 120; i++) o.host.tick();
+    expect(N.bySim).toBe(by);
+    await o.close();
+  }, 60_000);
 });

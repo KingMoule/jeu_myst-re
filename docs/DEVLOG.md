@@ -3626,3 +3626,19 @@
 - Nothing is rounded that was not before; this part alone leaves the simhash as it was. `memKeys` marks the material list the rows were written against.
 - An older build loads such a save: the player and every listing are the same, adventurers start again from base prices; back on the new build what it rebuilt stays.
 - Tests: `memrows` (with a save packed by v0.222.0).
+
+## vNEXT — A larger realm, and notes on beasts (gameplay, UI/UX, narrative; QA gates)
+- The shared realm's `folk` is 800 by default (was 320; 1,000 at most). A realm that has fewer grows by arrivals, about seven an hour: nobody is made at once.
+- Room in the town: 48 errands at once, the rest craft or rest by an open road or go out again. On the screen in the town: 20 on average (11 at 320, 36 without the rule).
+- Work goes where goods are dear (gathering, rows and traps, hunting, crafts), only with `folk`: fewer goods at the ceiling, unfilled bids down 39 %. Nobody bids for what the realm does not have (`absentGoods`, sim.ts: a system that opens takes its goods out of the set).
+- The save is put into words once: longest stop 118 ms at 1,000 (149 before). Bench: `scripts/folkbench.ts`; numbers in docs/design/r2-live.md §13. Both solo hashes unchanged.
+- Two older tests were right by luck and are exact now: `townacts` counts the market's tax, `qa_quests2` buys the whole asked side.
+- Known: essence climbs in price, beginners' crafts pay less, gold in is still 2-3 times gold out while purses are young.
+- The notice board of a crowded realm (needs.ts): it had emptied from 320 adventurers up. Up to 20 are asked at a look, two notices a good at most, and the players have 20 minutes before an adventurer fills one.
+- Notes on beasts: the Lore tab gains Beasts: a page a kind, opened by its first paid kill, filled by what falls for you; four ranks tell its land, odds and goods.
+- A first drop floats over the player (a toast when it is worth it); a line under a foe, sources on item tips, "Mark on map" on the shared realm.
+- Old saves get their pages from the play data. Three optional saved fields, no save version bump; no price, drop or adventurer moves (design: docs/design/monster-lore.md).
+- After QA: the realm list goes by the map's regions, a new note has its own row, dark colours are lifted on the page, Seasoned promises nothing empty.
+- Tests: `beast*`, `qa_beasts`, `lore*` (TZ=UTC), both typechecks, build, core simhash. Looked at: realm list, a first drop in 3D, desktop and phone.
+- Re-pinned: `s34c-save`, `server-s36-pins`, `server-s36b-pins`; diffed, only the new-page toasts and the saved notes moved.
+- Left: release B (new drop rows, `lean`, `carry`, hearsay, elites' rule; its gate, plan §4.5). Snagroot's two unfound goods share one shape (both logs).
