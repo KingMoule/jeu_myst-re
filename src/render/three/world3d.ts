@@ -30,6 +30,7 @@ import { KitTown, TOWN_REACH } from './kittown';
 import { kitMaterial, movePort, portOpen } from './kit/material';
 import { kitSheet } from './kit/sheet';
 import { townGround } from '../townground';
+import { onCutGround } from '../kiln';
 import { windowGlow, type Daylight } from '../daylight';
 import { shopLight } from '../towncraft';
 import { PoolSheet } from './poolsheet';
@@ -1717,8 +1718,8 @@ export class World3D {
 
   /**
    * A chunked realm's grass (R1.7): `tuftMask`'s rules tile by tile, read from its chunks (ground in memory only): grass
-   * and marsh, dry by the sand, never under decor, on a node or unwoven ground, nor on or by a house, a camp or the
-   * Hollow Stair. Placed again as more ground comes, at most twice a second.
+   * and marsh, dry by the sand, never under decor, on a node or unwoven ground, nor on or by a house, a camp, a clay cut
+   * or the Hollow Stair. Placed again as more ground comes, at most twice a second.
    */
   private tuftGround(): TuftGround | null {
     const w = this.cur;
@@ -1744,6 +1745,8 @@ export class World3D {
           }
           const k = tuftKind(w.tile(x, y));
           if (!k || !w.walkable(x, y) || decorAt(x, y)) return 0;
+          // the clay cuts stay bare
+          if (onCutGround(w, x, y, ready)) return 0;
           // in a planned town they grow on its greens only: not on yards, not in the streets
           for (const p of towns) { const s = p.tile(x, y); if (s && s !== 'grass') return 0; }
           for (const r of near) if (x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3]) return 0;

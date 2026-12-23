@@ -17,6 +17,9 @@ export type SfxKind =
   | 'click'
   | 'drink'
   | 'death'
+  // Kilncraft (game/kiln.ts): a log thrown on the fire, the ware ringing as it is drawn (ticket 1.6)
+  | 'kilnlog'
+  | 'kilnring'
   // the Questbook (audio/questcues.ts): a quest taken, a step done, every step done, a reward claimed, a new hint,
   // a bounty the player claimed, and one an adventurer claimed elsewhere (quieter, arg = level 0..1)
   | 'questFind'
@@ -55,6 +58,8 @@ const GAP: Record<SfxKind, number> = {
   click: 0.05,
   drink: 0.3,
   death: 1,
+  kilnlog: 0.2,
+  kilnring: 0.5,
   questFind: 0.4,
   questStep: 0.4,
   questReady: 1,
@@ -202,6 +207,20 @@ export class Sfx {
     }
   }
 
+  /**
+   * Ticket 1.6. One soft breath of the player's fire, by its heat in thirds of a degree (kilnfire.ts), asked for once a
+   * second by the open Kiln window (ui/kiln.ts). True if it was scheduled; silent under the same conditions as `play`.
+   */
+  kilnFire(heat: number): boolean {
+    if (!this.enabled || this.volume <= 0 || !this.ctx || !this.master || this.ctx.state !== 'running') return false;
+    try {
+      this.noise(this.ctx.currentTime, 0.9, 0.05, 'lowpass', 200 + 3 * heat);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // ------------------------------------------------------------ voices
   private tone(type: OscillatorType, f0: number, f1: number, at: number, dur: number, vol: number, attack = 0.005) {
     const c = this.ctx!;
@@ -320,6 +339,17 @@ export class Sfx {
       case 'drink':
         // three rising bubbles
         for (let i = 0; i < 3; i++) this.tone('sine', (300 + i * 140) * jit, (520 + i * 180) * jit, t + i * 0.07, 0.07, 0.07);
+        break;
+      // ---- Kilncraft
+      case 'kilnlog':
+        // the log's thud
+        this.tone('sine', 95, 50, t, 0.16, 0.3);
+        this.noise(t, 0.1, 0.15, 'lowpass', 500);
+        break;
+      case 'kilnring':
+        // the ware rings
+        this.tone('sine', 880, 880, t, 1.1, 0.16);
+        this.tone('sine', 1318, 1318, t, 1.1, 0.16);
         break;
       // ---- the Questbook: soft, short, below the combat and levelup cues (peaks 0.03-0.09)
       case 'questFind':

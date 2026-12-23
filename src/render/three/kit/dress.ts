@@ -33,6 +33,7 @@ const SERVICE: Record<string, { look: LookName; mark: string; add?: Add[]; door?
   bank: { look: 'vault', mark: '#7ea6e6', add: [] },
   forge: { look: 'forge', mark: '#ef8a3a' },
   mason_yard: { look: 'mason', mark: '#d6cfc4', add: ['sign'] },
+  kiln: { look: 'forge', mark: '#c4683f', add: ['sign', 'stores'] },
   workbench: { look: 'bench', mark: '#a9bd6c', add: ['sign', 'awning'] },
   tannery: { look: 'tannery', mark: '#c98a55', add: ['stores'] },
   hearth: { look: 'hearth', mark: '#efae4b' },

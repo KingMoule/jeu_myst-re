@@ -4,6 +4,7 @@
 // The solo game never reads this file. Ids here are content ids from the realm's launch on: add, never rename.
 // Names of districts, residents and the new roads are working names (the narrative designer may reword names, not ids).
 import type { Band } from '../game/worldlike';
+import { whenKiln } from './kilnopen';
 
 /**
  * The sketch: 32 x 32 macro cells of 64 x 64 tiles, north up (map2 §2.2). Topology only since R1.1c: it says which lands
@@ -158,7 +159,7 @@ export interface HubDef {
 export const REALM2_HUBS: readonly HubDef[] = [
   {
     id: 'brindlehollow', name: 'Brindlehollow', mark: '1', kind: 'capital', start: true, size: 128,
-    services: ['forge', 'workbench', 'hearth', 'alembic', 'market', 'bank', 'guild_hall', 'lodge', 'tannery', 'mason_yard', 'field', 'croft', 'board', 'vendor', 'runestone', 'ledger'],
+    services: ['forge', 'workbench', 'hearth', 'alembic', 'market', 'bank', 'guild_hall', 'lodge', 'tannery', 'mason_yard', 'field', 'croft', 'board', 'vendor', 'runestone', 'ledger', ...whenKiln(['kiln'])],
     residents: [
       { name: 'Pellmund', archetype: 'mason', trade: 'mason', need: 'st_fenslate' },
       { name: 'SaltyKettle', archetype: 'crafter', trade: 'cook', need: 'fish_pike' },

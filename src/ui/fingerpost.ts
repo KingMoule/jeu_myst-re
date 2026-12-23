@@ -2,6 +2,7 @@
 // goal marker on that door until one gets there. The list is a pure model (tested) with its html; `Fingerpost` opens it
 // and keeps the way (pageGoals.way: the page's alone, nothing is saved or sent).
 import { CROFT_NAME } from '../data/homestead';
+import { whenKiln } from '../data/kilnopen';
 import { REALM2_HUBS } from '../data/realm2';
 import type { TownPlan } from '../data/towns/types';
 import { escapeHtml } from '../core/util';
@@ -68,6 +69,7 @@ const GROUPS: readonly (readonly [string, readonly Known[]])[] = [
     ['tannery', '🧵', 'Tannery', 'leather and packs'],
     ['lodge', '🧿', 'Trophy Lodge', 'carve talismans'],
     ['mason_yard', '🧱', "Mason's Yard", 'dress stone, raise works'],
+    ...whenKiln<Known>([['kiln', '🏺', 'Kiln', 'fire clay into ware']]),
   ]],
   ['And the rest', [
     ['field', '🌱', 'Tilled Field', 'sow and reap', 'Slack Lane'],

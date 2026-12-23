@@ -2,6 +2,7 @@
 // and the season's rite), pinned on main v0.207.1 BEFORE the first edit of chapter 3: each line, each card's count, the
 // saved book's bytes, the pay. The fixture is never written again for chapter 3: a difference is a bug in the change.
 // (The one wanted difference, the week's riddle answering a wrong place, is tests/questwrong.test.ts's, not here.)
+import './before-kiln'; // the pins are older than Kilncraft
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { expect, it } from 'vitest';

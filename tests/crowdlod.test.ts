@@ -61,7 +61,7 @@ const PLAN = TOWN_PLANS.brindlehollow;
 const NAMES: Record<string, string> = {
   market: 'Trading Post', vendor: 'General Goods', bank: 'Vault', board: 'Contract Board', forge: 'Forge', workbench: 'Workbench',
   hearth: 'Hearth', alembic: 'Alembic', runestone: 'Runestone Circle', tannery: 'Tannery', lodge: 'Trophy Lodge',
-  mason_yard: "Mason's Yard", field: 'Tilled Field', guild_hall: 'Guild Hall', ledger: 'Realm Ledger', croft: 'Thistledown Croft',
+  mason_yard: "Mason's Yard", field: 'Tilled Field', guild_hall: 'Guild Hall', ledger: 'Realm Ledger', croft: 'Thistledown Croft', kiln: 'Kiln',
 };
 const stations = () => {
   const gate = PLAN.gates.find((g) => g.id === 'croft')!;
@@ -147,9 +147,9 @@ describe('names in a crowded square', () => {
 
   it.each([2.5, 1.6, 3])('keeps forty names off each other and off the services (390 x 844, zoom %s)', (zoom) => {
     const s = square(zoom);
-    // all sixteen in sight at once, two rows of them down the screen
+    // all seventeen in sight at once, two rows of them down the screen
     const all = stations();
-    expect(all.length).toBe(16);
+    expect(all.length).toBe(17);
     s.r.g.world.stations = all.map((st, i) => ({ ...st, x: WELL.x - 3 + 4 * (i % 2), y: WELL.y - 7 + 2 * (i >> 1), bx: WELL.x - 3 + 4 * (i % 2), by: WELL.y - 7 + 2 * (i >> 1), w: 1, h: 1 }));
     const folk = crowd();
     s.frame(() => {
@@ -162,7 +162,7 @@ describe('names in a crowded square', () => {
     expect(named.length).toBeLessThanOrEqual(8);
     for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) expect(touch(people[i], people[j])).toBe(false);
     const services = boxes(s.r.badgeRoom);
-    expect(services.length).toBeGreaterThanOrEqual(zoom < 3 ? 16 : 8);
+    expect(services.length).toBeGreaterThanOrEqual(zoom < 3 ? 17 : 8);
     s.drawn.forEach((d, i) => {
       if (d.text !== 'You_Yourself') for (const b of services) expect(touch(people[i], b)).toBe(false);
     });
@@ -171,7 +171,7 @@ describe('names in a crowded square', () => {
   it('names every service and the fingerpost at any zoom, under 1.6 with nobody else', () => {
     const s = square(1.25, 3000, 3000);
     s.frame(() => s.tag(-3, 3.75, 'Walker', undefined));
-    expect(s.r.signN).toBe(17);
+    expect(s.r.signN).toBe(18);
     expect(s.r.labels.length).toBe(0);
     s.drawn.length = 0;
     s.r.drawTownNames();

@@ -5,7 +5,7 @@
 // the Contract Board (ticket U5), which show them whole.
 import { BOONS, MAT, NODE_DEFS } from '../../data/items';
 import { MONSTER } from '../../data/monsters';
-import { RECIPES } from '../../data/recipes';
+import { PLAYER_RECIPES } from '../../data/recipes';
 import { SKILLS } from '../../data/skills';
 import type { FactsOf } from '../../data/townlines';
 import { POT_BOON, POT_TAKES } from '../../data/townsfolk';
@@ -114,7 +114,7 @@ export function wardens(g: Game, now: number): SeatAnswer {
  * 2. From `wantsOf(g, now)`, in its order (quests, then the best paid): the materials whose bags and Vault together hold
  *    less than `wantedOf`.
  * 3. From recipes: for each skill in SKILLS order, the known recipe (`playerKnowsRecipe`) of the highest level at or under
- *    the player's (a tie: the last in RECIPES), its inputs `g.craftHave` is short of.
+ *    the player's (a tie: the last in PLAYER_RECIPES), its inputs `g.craftHave` is short of.
  * A lacking good nobody gathers (no NODE_DEFS row `yields` it) is replaced by the inputs of the first recipe that makes it
  * (`outMat.id`), one step down only, those the player is short of; inputs nobody gathers are dropped.
  */
@@ -129,7 +129,7 @@ function lacking(g: Game, now: number): { mats: string[]; goal: number } {
   /** A good the player lacks: itself where somebody can gather it, else what it is made of, one step down. */
   const lack = (mat: string) => {
     if (GATHERED.has(mat)) return add(mat);
-    for (const i of RECIPES.find((r) => r.outMat?.id === mat)?.inputs ?? []) if (GATHERED.has(i.id) && g.craftHave(i.id) < i.qty) add(i.id);
+    for (const i of PLAYER_RECIPES.find((r) => r.outMat?.id === mat)?.inputs ?? []) if (GATHERED.has(i.id) && g.craftHave(i.id) < i.qty) add(i.id);
   };
   const held = (mat: string) => countMat(g.p.inv, mat) + countMat(g.p.stash, mat);
   for (const [mat, n] of goalGoods(g)) if (held(mat) < n) lack(mat);
@@ -138,8 +138,8 @@ function lacking(g: Game, now: number): { mats: string[]; goal: number } {
   for (const w of wants) if (!w.quiet && held(w.mat) < wantedOf(wants, w.mat)) lack(w.mat);
   for (const s of SKILLS) {
     const lvl = g.level(s.id);
-    let top: (typeof RECIPES)[number] | undefined;
-    for (const r of RECIPES) if (r.skill === s.id && r.level <= lvl && (!top || r.level >= top.level) && playerKnowsRecipe(mine(g), r)) top = r;
+    let top: (typeof PLAYER_RECIPES)[number] | undefined;
+    for (const r of PLAYER_RECIPES) if (r.skill === s.id && r.level <= lvl && (!top || r.level >= top.level) && playerKnowsRecipe(mine(g), r)) top = r;
     for (const i of top?.inputs ?? []) if (g.craftHave(i.id) < i.qty) lack(i.id);
   }
   return { mats: out, goal };

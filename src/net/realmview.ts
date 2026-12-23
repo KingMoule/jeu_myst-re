@@ -28,6 +28,7 @@ import { F_BOSS, F_DUE_S, F_DUE_SHIFT, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAV
 import { bandOf, setBand, type BandMirror } from '../game/realm/bandkit';
 import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
+import { cutUnder } from '../game/kiln';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { tellCroftVisits, type CroftVisits } from '../game/croftvisit';
@@ -455,9 +456,10 @@ export function clickIntent(g: Game, view: RealmView, wx: number, wy: number): I
     !!placeAt(g, tx, ty) ||
     !!campFireAt(g, wx, wy) ||
     // (a resident in the open or on a service's front row: the server asks in the same order, a door tile first)
-    !!g.residentUnder(wx, wy) ||
-    w.stations.some((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !w.walkable(tx, ty)));
+    !!g.residentUnder(wx, wy);
   if (site) return { t: 'use', x: wx, y: wy };
+  if (cutUnder(g, tx, ty)) return { t: 'dig', x: tx, y: ty };
+  if (w.stations.some((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !w.walkable(tx, ty)))) return { t: 'use', x: wx, y: wy };
   return { t: 'walk', x: tx, y: ty };
 }
 
@@ -751,6 +753,10 @@ export function bindGame(
       case 'gather': {
         const n = g.world.nodeOn(a[1] as number, a[2] as number);
         return n ? { type: 'gather', node: n, timer: a[3] as number } : null;
+      }
+      case 'dig': {
+        const n = g.world.nodeOn(a[1] as number, a[2] as number);
+        return n ? { type: 'dig', node: n, timer: a[3] as number } : null;
       }
       case 'station': {
         const st = g.world.stations.find((s) => s.x === a[1] && s.y === a[2]);

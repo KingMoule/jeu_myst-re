@@ -42,6 +42,7 @@ import { memoryOnly, migrate, newGame, saveJson } from '../src/game/save';
 import { SAVE_VERSION, type GameState, type PlayerState } from '../src/game/state';
 import { charOf, type Actor, type PlayerWorld } from '../src/game/actor';
 import { canTake } from '../src/game/shares';
+import { cutUnder } from '../src/game/kiln';
 import { newId, nextIdSeq } from '../src/core/util';
 import type { RealmConfig } from '../src/game/realm';
 import { DataFormatError, JsonDoc, type Storage } from './storage';
@@ -1094,6 +1095,16 @@ export class RealmHost {
         settle();
         g.startGather(n);
         return g.action?.type === 'gather' ? null : 'refused';
+      }
+      case 'dig': {
+        const tx = Math.floor(it.x);
+        const ty = Math.floor(it.y);
+        if (!near(tx, ty)) return 'range';
+        const cut = cutUnder(g, tx, ty);
+        if (!cut) return 'gone';
+        settle();
+        g.startDig(cut);
+        return g.action?.type === 'dig' ? null : 'refused';
       }
       case 'loot': {
         const l = g.loot.find((x) => x.id === it.id);

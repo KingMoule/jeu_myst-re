@@ -4,6 +4,7 @@
 // The wardens' tally stands over their beasts (slice B2): the card's row, drawn and pressed through their desk.
 import { escapeHtml } from '../core/util';
 import { MAT, NODE_DEFS } from '../data/items';
+import { matIcon } from './maticon';
 import { SKILLS } from '../data/skills';
 import { TOWNSFOLK, type SeatId } from '../data/townsfolk';
 import type { Game } from '../game/game';
@@ -98,7 +99,7 @@ function beastsRows(g: Game): CardRow[] {
 
 /** Kit's slate: the goods lacking as chips (`chips`, `lacksOf`), any other in a list, the grounds of the one picked. */
 export function whereHtml(g: Game, chips: readonly string[], mat: string | undefined): string {
-  const buttons = chips.map((id) => `<button data-good="${id}" class="${id === mat ? 'on' : ''}" aria-pressed="${id === mat}">${MAT[id].icon} ${escapeHtml(MAT[id].name)}</button>`);
+  const buttons = chips.map((id) => `<button data-good="${id}" class="${id === mat ? 'on' : ''}" aria-pressed="${id === mat}">${matIcon(id)} ${escapeHtml(MAT[id].name)}</button>`);
   const groups = SKILLS.map((skill) => {
     const goods = [...new Set(NODE_DEFS.filter((n) => n.skill === skill.id && !chips.includes(n.yields)).map((n) => n.yields))];
     const options = goods.map((id) => `<option value="${id}"${id === mat ? ' selected' : ''}>${escapeHtml(MAT[id].name)}</option>`);

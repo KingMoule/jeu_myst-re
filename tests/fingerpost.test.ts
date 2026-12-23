@@ -14,7 +14,7 @@ import { xpForLevel } from '../src/data/skills';
 import { Fingerpost, LEAVE, fingerpostHtml, fingerpostRows, fpFirst, fpStep, postAt, townAt, wayOver, type FpRow } from '../src/ui/fingerpost';
 import type { UI } from '../src/ui/ui';
 
-const ORDER = ['market', 'bank', 'vendor', 'board', 'forge', 'workbench', 'hearth', 'alembic', 'runestone', 'tannery', 'lodge', 'mason_yard', 'field', 'guild_hall', 'ledger', 'croft'];
+const ORDER = ['market', 'bank', 'vendor', 'board', 'forge', 'workbench', 'hearth', 'alembic', 'runestone', 'tannery', 'lodge', 'mason_yard', 'kiln', 'field', 'guild_hall', 'ledger', 'croft'];
 const def = REALM2_HUBS.find((h) => h.id === 'brindlehollow')!;
 
 /** A realm character in the capital, its chunks awake. */
@@ -36,7 +36,7 @@ const upTo = (id: string) => GOAL_ORDER.slice(0, GOAL_ORDER.findIndex((x) => x.i
 afterEach(() => (pageGoals.way = null));
 
 describe('the fingerpost: its list', () => {
-  it('the sixteen services once each, in the fixed order, each open with its door; the plan and the hub agree', () => {
+  it('the seventeen services once each, in the fixed order, each open with its door; the plan and the hub agree', () => {
     const planned = [...BRINDLEHOLLOW.plots, ...BRINDLEHOLLOW.props].flatMap((p) => (p.service ? [p.service] : []));
     expect([...planned, 'croft'].sort()).toEqual([...def.services].sort());
     const { rows, town } = realm();
@@ -56,7 +56,7 @@ describe('the fingerpost: its list', () => {
     const croft = row(list, 'croft');
     expect([croft.at, croft.what, croft.name]).toEqual([null, 'Not open.', 'Thistledown Croft']);
     const html = fingerpostHtml(def.name, list);
-    expect(html.match(/<button data-show|<button class="primary" data-show/g)).toHaveLength(15);
+    expect(html.match(/<button data-show|<button class="primary" data-show/g)).toHaveLength(16);
     expect(html).toContain('recipe locked');
     expect(html).toContain('Not open.');
   });

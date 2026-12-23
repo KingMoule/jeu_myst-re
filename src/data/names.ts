@@ -4,6 +4,22 @@ const SUF = ['a', 'ric', 'wyn', 'dor', 'iel', 'ax', 'mund', 'ra', 'thas', 'ion',
 const HANDLES = ['xX', 'Lord', 'Sir', 'Lady', 'The', 'Big', 'Lil', 'Dark', 'Iron', 'Sneaky', 'Old', 'Mad', 'Lucky', 'Grim', 'Salty', 'Cozy', 'Pro', 'Not'];
 const NOUNS = ['Toast', 'Goose', 'Badger', 'Pickle', 'Noodle', 'Wizard', 'Reaper', 'Fisher', 'Miner', 'Spoon', 'Mittens', 'Potato', 'Crow', 'Moth', 'Kettle', 'Gremlin', 'Bard', 'Yeti', 'Slime', 'Pebble'];
 
+/**
+ * Kilncraft (`wareused`, docs/design/skills-next.md §3.7): said as an adventurer really uses a ware up. Apart from `CHAT`:
+ * `flask` is true of the plain Clay Flask only. {ware} is its name.
+ */
+export const WAREUSED: { any: string[]; flask: string[] } = {
+  any: [
+    'a proper {ware}. not one bubble in it',
+    'that {ware} paid for itself',
+    'who is selling {ware}s? I will take more',
+    'one {ware} used up, and more to show for it',
+    'whoever fires {ware}s, keep them coming to the post',
+    'a {ware} goes in, more comes out. I do not ask the clay how',
+  ],
+  flask: ['six tonics out of eight petals. whoever fired this flask, thanks', 'eight petals, one flask, six tonics. I was used to four'],
+};
+
 export function makeName(r: () => number): string {
   const p = (a: string[]) => a[Math.floor(r() * a.length)];
   const roll = r();

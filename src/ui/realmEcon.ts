@@ -1,5 +1,6 @@
 import { escapeHtml, fmtDuration, fmtGold } from '../core/util';
 import { MAT, MATERIALS } from '../data/items';
+import { matIcon } from './maticon';
 import { CLOSED_ECON, CLOSED_TALK } from '../data/realmclosed';
 import type { Game } from '../game/game';
 import { SNAP_EVERY, ensureHistory, moneySupply, priceSeries } from '../game/history';
@@ -27,7 +28,7 @@ export function econHtml(g: Game, ledgerTable: string): string {
       const now = ser[ser.length - 1]?.v ?? 0;
       const ch = first > 0 ? (now - first) / first : 0;
       const cls = ch > 0.02 ? 'good' : ch < -0.02 ? 'bad' : 'dim';
-      return `<tr class="econ-row${m.id === selMat ? ' me' : ''}" data-emat="${m.id}" style="cursor:pointer"><td>${m.icon} ${escapeHtml(m.name)}</td><td><canvas data-spark="${m.id}" style="width:90px;height:20px;display:block"></canvas></td><td class="gold" style="text-align:right">${now}g</td><td class="${cls}" style="text-align:right">${ch >= 0 ? '+' : '−'}${Math.round(Math.abs(ch) * 100)}%</td><td class="dim" style="text-align:right">base ${m.baseValue}g</td></tr>`;
+      return `<tr class="econ-row${m.id === selMat ? ' me' : ''}" data-emat="${m.id}" style="cursor:pointer"><td>${matIcon(m.id)} ${escapeHtml(m.name)}</td><td><canvas data-spark="${m.id}" style="width:90px;height:20px;display:block"></canvas></td><td class="gold" style="text-align:right">${now}g</td><td class="${cls}" style="text-align:right">${ch >= 0 ? '+' : '−'}${Math.round(Math.abs(ch) * 100)}%</td><td class="dim" style="text-align:right">base ${m.baseValue}g</td></tr>`;
     })
     .join('');
   const span = h.snaps.length > 1 ? fmtDuration(h.snaps[h.snaps.length - 1].t - h.snaps[0].t) : '';

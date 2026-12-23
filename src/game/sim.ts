@@ -1,4 +1,8 @@
 import { plural } from '../data/caravans';
+import { LATE_IDS } from '../data/aims';
+import { KILN_OPEN } from '../data/kilnopen';
+import { agentAim, aimsAt, type Catch as Haul } from './aims';
+import { aimWants, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
 import { agentFit, agentLay, benefactorTick, benefactorWork, catchMul, regrowMul, roadMul, tierCatchMul } from './works';
 import { BENEFACTOR_BANK, BENEFACTOR_CHANCE, BENEFACTOR_GOLD, WORKS } from '../data/works';
@@ -8,7 +12,7 @@ import { RNG, hash2 } from '../core/rng';
 import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../data/elites';
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type GatherNodeDef, type Item, type Slot } from '../data/items';
-import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
+import { CHAT, PERSONALITIES, WAREUSED, makeName, type Personality } from '../data/names';
 import { FAR_DROP, FAR_LEVEL } from '../data/chattalk';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
 import { bountyCall, bountyCoarse, holdBounty } from './questboard';
@@ -157,6 +161,8 @@ export interface Runtime {
   gatherFor?: GatherNodeDef | null;
   /** The Need that gather task is for (its id: one chat line per Need). */
   gatherNeed?: number;
+  /** What they take at the node in hand (`Sim.haul`). */
+  haul?: { def: GatherNodeDef; xp: number; errand: boolean; what: Haul };
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
@@ -202,7 +208,7 @@ const MAT_IDS = MATERIALS.map((m) => m.id);
 // (Gathering 2's curios too: they come from harvests on their own stream, and only collectors bid for them, lore.ts)
 // (Homestead 3's honey, wax and honeycake too: only the player's croft hive makes them, homestead.ts; Homestead 5's
 // feathers and the draught steeped from them likewise come only from the croft's coop)
-const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight', ...STONE_IDS]);
+const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight', ...STONE_IDS, ...LATE_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
 /** Perf 4c: at most this many crafts of one material recipe per pick in the offline crafting loop. */
 export const CRAFT_BATCH = 4;
@@ -216,8 +222,8 @@ export function batchRoom(bag: Record<string, number>, rcp: Recipe): number {
   return Math.max(1, k === Infinity ? 1 : k);
 }
 
-/** Inputs nobody can stock for (craftInputWants skips their recipes): NO_ROLL, but the masons' stone is bought and sold. */
-const NO_STOCK = new Set([...NO_ROLL].filter((id) => !STONE_IDS.includes(id)));
+/** Inputs nobody can stock for (craftInputWants skips their recipes): NO_ROLL, but the masons' stone and the kiln's and the aims' goods are bought and sold. */
+const NO_STOCK = new Set([...NO_ROLL].filter((id) => !STONE_IDS.includes(id) && !LATE_IDS.includes(id)));
 /**
  * Goods a new adventurer starts with no rolled opinion of (believed at base value, the market's drift soon moves it):
  * the above, and what came after (Monsters 6's pinions, silk and salve; Talismanry 2's fang and horn; Monsters 7's skin and
@@ -974,7 +980,7 @@ export class Sim {
       casual: ['combat', 'fishing', 'cultivation'],
     };
     for (const s of SKILLS) {
-      if (s.id === 'stonewright') continue; // masons arrive with the works (Stonewright ticket 4): no roll, so streams stay
+      if (s.id === 'stonewright' || s.id === 'kilncraft') continue; // masons arrive with the works (Stonewright ticket 4): no roll, so streams stay
       const main = focus[personality].includes(s.id);
       const l = Math.max(1, Math.round(level * (main ? r.range(0.85, 1.1) : r.range(0.2, 0.7))));
       xp[s.id] = xpForLevel(l) + r.int(0, 50);
@@ -1489,7 +1495,7 @@ export class Sim {
     if (boss) seenOnRoad(this.g, 'giant', a.name);
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     // ML2: a mending kit from the pack when the gear runs low out here (cheaper than the walk back to the smith)
-    if (a.bag.kit_mend_1 || a.bag.kit_mend_2 || a.bag.kit_mend_3) this.agentMendKit(a, KIT_LIVE_BELOW);
+    if (a.bag.kit_mend_0 || a.bag.kit_mend_1 || a.bag.kit_mend_2 || a.bag.kit_mend_3) this.agentMendKit(a, KIT_LIVE_BELOW);
     const xp0 = a.xp.combat;
     this.addXp(a, 'combat', xp);
     gold *= this.guilds.goldMult(a.id);
@@ -2370,9 +2376,10 @@ export class Sim {
     if (ng) w.gather += NEED_GATHER_PULL;
     const pick = this.r.weighted(Object.keys(w), (k) => w[k]);
     if (pick === 'craft') {
-      const rcp = this.pickRecipe(a);
+      // (the task keeps the plain row, a held ware's first: doCraft takes the ware's while the bag has one)
+      const rcp = this.pickPlain(a);
       if (rcp) {
-        a.task = { kind: 'craft', ref: rcp.id, until: now + 300 };
+        a.task = { kind: 'craft', ref: wareFirst(a, rcp).id, until: now + 300 };
         return;
       }
       // can't craft: buy inputs
@@ -2411,8 +2418,14 @@ export class Sim {
     a.task = { kind: 'idle', until: now + this.r.range(30, 120), tx: t[0], ty: t[1] };
   }
 
-  /** `again`: the offline crafting loop's next pick for the same adventurer (see knownRecipes). */
+  /** Today's pick, a held ware's row before it (kilnfolk.ts; `again`: see pickPlain). */
   private pickRecipe(a: AgentState, again = false): Recipe | null {
+    const r = this.pickPlain(a, again);
+    return r && wareRow(a, wareFirst(a, r));
+  }
+
+  /** `again`: the offline crafting loop's next pick for the same adventurer (see knownRecipes). */
+  private pickPlain(a: AgentState, again = false): Recipe | null {
     // only the recipes their levels and standing allow (cached per adventurer, perf 3c), in RECIPES order: the checks
     // below roll dice, so they run on the same recipes in the same order as a full scan would
     const k = knownRecipes(a, again);
@@ -2804,18 +2817,19 @@ export class Sim {
     const key = a.xp.logging + a.xp.mining + a.xp.fishing + a.xp.herbalism + a.xp.trapping;
     if (rt.gattune?.key !== key) rt.gattune = { key, set: agentGatherSet(a) };
     const gt = gatherTuning(rt.gattune.set, n.def.skill);
-    if (rt.timer >= g.gatherTime(n, lv(a, n.def.skill), rt.stats.gatherSpeed + gt.speed)) {
+    const what = this.haul(a, rt, n.def);
+    if (rt.timer >= g.gatherTime(n, lv(a, n.def.skill), rt.stats.gatherSpeed + gt.speed, what)) {
       rt.timer = 0;
       let q = this.r.chance((rt.stats.gatherYield + gt.yieldPct) / 100) ? 2 : 1;
       if (gt.heart && this.r.chance(gt.heart)) q += 3;
-      a.bag[n.def.yields] = (a.bag[n.def.yields] ?? 0) + q;
+      a.bag[what.yields] = (a.bag[what.yields] ?? 0) + q;
       if (gt.find && this.r.chance(gt.find)) {
         const f = nextTierFind(n);
         a.bag[f] = (a.bag[f] ?? 0) + 1;
       }
-      seasonalGather(g, a, n.def.skill, n.def.yields);
+      seasonalGather(g, a, n.def.skill, what.yields);
       agentHarvest(g, a, n.def, 1, true);
-      this.addXp(a, n.def.skill, Math.round(n.def.xp * gt.xpMul));
+      this.addXp(a, n.def.skill, Math.round(what.xp * gt.xpMul));
       if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
       if (n.charges <= 0) {
         n.respawnAt = g.now + n.def.respawn * this.r.range(0.8, 1.3) * regrowMul(g, n.def.skill, n.x, n.y);
@@ -2823,6 +2837,19 @@ export class Sim {
       }
       if (this.bagCount(a) > 60) a.task.until = 0;
     }
+  }
+
+  /**
+   * What they take at a node (aims.ts agentAim), kept until their xp there moves: asked every tick of a harvest. A node
+   * with no aim is its own answer. Sent out for a Need's material, they take the plain catch.
+   */
+  private haul(a: AgentState, rt: Runtime, def: GatherNodeDef): Haul {
+    if (!aimsAt(def.id).length) return def;
+    const errand = !!rt.gatherFor;
+    const xp = a.xp[def.skill];
+    const c = rt.haul;
+    if (c && c.def === def && c.xp === xp && c.errand === errand) return c.what;
+    return (rt.haul = { def, xp, errand, what: agentAim(a, def, errand) }).what;
   }
 
   private doFight(a: AgentState, rt: Runtime, dt: number) {
@@ -2953,6 +2980,15 @@ export class Sim {
     }
   }
 
+  /** Kilncraft: the ware they keep for their rows (kilnfolk.ts). */
+  private wantWares(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>) {
+    const m = this.g.s.market;
+    const now = this.g.now;
+    const own = ordersBy(m, a.id);
+    const ownQty = (mat: string) => own.reduce((s, o) => (o.side === 'buy' && o.mat === mat ? s + o.qty : s), 0);
+    wareWants(a, needs, priceCap, (mat) => avgPrice(m, mat, now, 7200), (mat) => bookDepth(m, mat, 'buy') - ownQty(mat), ownQty);
+  }
+
   /** All market decisions an agent makes when standing at the post. Also used off-screen. */
   tradeAtPost(a: AgentState) {
     const g = this.g;
@@ -2988,6 +3024,9 @@ export class Sim {
       // (perf 4c: a merged order re-prices once for each visit that placed some of it, as its separate orders did)
       a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.94 : 1.06) ** placements(o));
     }
+    // Kilncraft: a ware they hold with all its row takes is used up before they buy another (as the smiths carve below):
+    // hunters and merchants seldom stand at a station, and a ware on a shelf serves nobody
+    if (KILN_OPEN) for (let r = wareReady(a), k = 0; r && k < 4; r = wareReady(a), k++) this.craftOnce(a, r);
     const absent = absentGoods(g);
     // needs (perf 3e: hash-table records, see hashRecord)
     const needs = hashRecord();
@@ -3019,7 +3058,13 @@ export class Sim {
       // Stonewright: a hone in the pack to put an edge on the blade before a hunt (the masons' one steady buyer); the
       // slate one only once a mason has some on the book (no standing bids for a hone nobody can bind yet)
       // (the dedicated hunters only, and not every hunt: the casual folk and the purse-light leave it be)
-      if (cl >= 10 && a.gold > 400 && a.personality !== 'casual') needs[cl >= 20 && a.gold > 600 && bestAsk(m, 'hone_slate') ? 'hone_slate' : 'hone_field'] = 1;
+      if (cl >= 10 && a.gold > 400 && a.personality !== 'casual') {
+        // (the burl one from 30 once one is on the book; a bought one is kept)
+        const burl = KILN_OPEN && cl >= 30 && a.gold > 600 && ((a.bag.hone_burl ?? 0) > 0 || !!bestAsk(m, 'hone_burl'));
+        needs[burl ? 'hone_burl' : cl >= 20 && a.gold > 600 && bestAsk(m, 'hone_slate') ? 'hone_slate' : 'hone_field'] = 1;
+      }
+      // the gathering aims' goods (docs/design/skills-next.md §4): a pan of fish for the road, a cheap wrap for young gear
+      if (KILN_OPEN) aimWants(a, cl, needs);
       // ML2: the middle levels pack a mending kit for the long hunts (the smiths', tanners' and masons' steady buyer);
       // the kit that suits their gear, the masons' one only once a mason has some on the book
       // (one in the pack, and only once their gear is worth mending out there: some wear on it already)
@@ -3081,6 +3126,7 @@ export class Sim {
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
       craftInputWants(a, m, now, seasonBrew(g), needs, maxPay, priceCap, absent);
+      if (KILN_OPEN) this.wantWares(a, needs, priceCap);
     }
     if ((a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && a.gold > 120) {
       // enchanters keep motes on hand for their own gear; they stock up more when motes are cheap
@@ -3305,13 +3351,17 @@ export class Sim {
     const mine = isMason(a) ? MASON_SKILLS : GATHER_SKILLS;
     if (!this.folk) return r.chance(0.45) ? seasonSkill(this.g) : r.pick(mine);
     const season = seasonSkill(this.g);
-    return r.weighted(mine, (s) => this.pull(a, bestNodeFor(s, lv(a, s)).yields) * (s === season ? 2 : 1));
+    return r.weighted(mine, (s) => this.pull(a, this.wildGood(a, s)) * (s === season ? 2 : 1));
+  }
+  /** What their best node of a skill would give them: the aim they take there, if they take one. */
+  private wildGood(a: AgentState, s: SkillId): string {
+    return agentAim(a, bestNodeFor(s, lv(a, s))).yields;
   }
   /** The dearest and cheapest thing they could bring home from the wilds, evened out: what the rows and the trap lines are weighed against. */
   private wildPull(a: AgentState): number {
     const mine = isMason(a) ? MASON_SKILLS : GATHER_SKILLS;
     let n = 0;
-    for (const s of mine) n += this.pull(a, bestNodeFor(s, lv(a, s)).yields);
+    for (const s of mine) n += this.pull(a, this.wildGood(a, s));
     return n / mine.length;
   }
   /** Share of their gathering spent in the rows (0.12 when crops and wild goods are equally dear, 0.5 at most). */
@@ -3417,11 +3467,12 @@ export class Sim {
 
   private doCraft(a: AgentState, rt: Runtime, dt: number) {
     const g = this.g;
-    const rcp = RECIPES.find((r) => r.id === a.task.ref);
-    if (!rcp) {
+    const row = RECIPES.find((r) => r.id === a.task.ref);
+    if (!row) {
       a.task.until = 0;
       return;
     }
+    const rcp = wareRow(a, row);
     const st = g.world.station(rcp.station);
     if (!st) {
       a.task.until = 0;
@@ -3460,6 +3511,7 @@ export class Sim {
     a.bag[rcp.outMat!.id] = (a.bag[rcp.outMat!.id] ?? 0) + rcp.outMat!.qty * k;
     this.addXp(a, rcp.skill, rcp.xp * k);
     if (!this.quiet) this.folk?.made(a, rcp.station, rcp.outMat!.id);
+    if (KILN_OPEN) this.wareUsed(a, rcp);
     if (STONE_BY_BLOCK.has(rcp.outMat!.id)) this.masonDressed(a, rcp.outMat!.id, rcp.outMat!.qty * k);
     else if (FITTING_MATS.has(rcp.outMat!.id)) this.fitterMade(a, rcp.outMat!.id, rcp.outMat!.qty * k);
   }
@@ -3470,6 +3522,17 @@ export class Sim {
    */
   private fitterMade(a: AgentState, mat: string, k: number) {
     agentFit(this.g, a, mat, k, a.online && !this.quiet ? (text) => this.masonSay(a, text) : null);
+  }
+
+  /** Kilncraft: now and then, one who just used a ware up says so (`wareused`). */
+  private wareUsed(a: AgentState, rcp: Recipe) {
+    const ware = wareOf(rcp);
+    if (!ware || this.quiet || !a.online || !this.r.chance(0.15) || !this.director.allow(a, Prio.Ambient)) return;
+    const pool = ware === 'ware_flask' ? [...WAREUSED.flask, ...WAREUSED.any] : WAREUSED.any;
+    const fresh = pool.filter((t) => !this.recentChat.includes(t));
+    const line = this.r.pick(fresh.length ? fresh : pool);
+    this.recentChat.push(line);
+    this.g.say(a.name, line.split('{ware}').join(MAT[ware].name.toLowerCase()), 'world');
   }
 
   /**
@@ -3518,6 +3581,7 @@ export class Sim {
     if (rcp.outMat) {
       a.bag[rcp.outMat.id] = (a.bag[rcp.outMat.id] ?? 0) + rcp.outMat.qty;
       if (!this.quiet) this.folk?.made(a, rcp.station, rcp.outMat.id);
+      if (KILN_OPEN) this.wareUsed(a, rcp);
       if (STONE_BY_BLOCK.has(rcp.outMat.id)) {
         this.addXp(a, rcp.skill, rcp.xp);
         return this.masonDressed(a, rcp.outMat.id, rcp.outMat.qty);
@@ -3754,6 +3818,8 @@ export class Sim {
       };
       if (food) use(food, Math.ceil(kills / 6));
       if (kills > 2 && (a.bag.food_rootstew ?? 0) > 0) use('food_rootstew', 1);
+      if (kills > 2 && (a.bag.food_perch ?? 0) > 0) use('food_perch', 1);
+      if (kills > 2 && (a.bag.food_bream ?? 0) > 0) use('food_bream', 1);
       if (kills > 3 && (a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.6)) use('food_harvestpie', 1);
       // a roast before the cold fights (the frostgourd growers' best buyer, through the Hearth)
       if (kills > 5 && (a.bag.food_gourdfeast ?? 0) > 0 && this.r.chance(0.25)) use('food_gourdfeast', 1);
@@ -3825,16 +3891,17 @@ export class Sim {
       const s = this.gatherSkill(a, this.r);
       const lvl = lv(a, s);
       const def = bestNodeFor(s, lvl);
-      const actions = Math.floor((dt / (def.time + 1.2)) * this.r.range(0.5, 0.9));
-      a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions;
+      const what = agentAim(a, def);
+      const actions = Math.floor((dt / (what.time + 1.2)) * this.r.range(0.5, 0.9));
+      a.bag[what.yields] = (a.bag[what.yields] ?? 0) + actions;
       // a long gathering session uses up a gathering tonic, like a live one does (they used to pile up unused)
       if (actions > 6 && this.r.chance(0.35)) {
         const tonic = firstHeld(a.bag, GATHER_TONICS);
         if (tonic && --a.bag[tonic] <= 0) delete a.bag[tonic];
       }
-      seasonalGather(this.g, a, s, def.yields, actions);
+      seasonalGather(this.g, a, s, what.yields, actions);
       agentHarvest(this.g, a, def, actions, false);
-      this.addXp(a, s, def.xp * actions);
+      this.addXp(a, s, what.xp * actions);
     }
   }
 }

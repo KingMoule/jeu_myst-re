@@ -137,7 +137,8 @@ describe('perf 3f: same results as before', () => {
   it('totalLevel (cached per xp record) equals the sum of levels as xp moves both ways', () => {
     const r = new RNG(14);
     const xp = Object.fromEntries(SKILLS.map((s) => [s.id, 0])) as Record<SkillId, number>;
-    const sum = () => SKILLS.reduce((s, k) => s + levelForXp(xp[k.id]), 0);
+    // (Kilncraft counts once it has some xp)
+    const sum = () => SKILLS.reduce((s, k) => s + (k.id === 'kilncraft' && !(xp.kilncraft > 0) ? 0 : levelForXp(xp[k.id])), 0);
     for (let i = 0; i < 5000; i++) {
       const s = r.pick(SKILLS).id;
       const roll = r.next();

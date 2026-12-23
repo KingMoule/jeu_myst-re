@@ -28,13 +28,14 @@ const wake = (world: RealmGameWorld, id: string) => {
 };
 /** Not built yet: no landing stage, croft or hot spring on the realm. */
 const NO_STATION = new Set(['ferry', 'jetty', 'croft', 'well', 'watchfire']);
-const near = (h: { x: number; y: number }, s: { x: number; y: number }) => Math.max(Math.abs(s.x - h.x), Math.abs(s.y - h.y)) < 40;
+// (the Kiln on Axle Street is 41 tiles east of the capital's square; the croft gate, as far, is no service of the hub's)
+const near = (h: { x: number; y: number }, s: { x: number; y: number; id?: string }) => s.id !== 'homestead' && Math.max(Math.abs(s.x - h.x), Math.abs(s.y - h.y)) < 42;
 
 describe('the realm towns', () => {
   it('the capital has every service of the first hours, each a walk from the square; its field takes a seed', () => {
     const h = wake(w, 'brindlehollow');
     const ids = w.stations.filter((s) => near(h, s)).map((s) => s.id).sort();
-    expect(ids).toEqual(['alembic', 'board', 'contracts', 'field', 'forge', 'guildhall', 'hearth', 'lodge', 'market', 'runestone', 'tannery', 'vault', 'vendor', 'workbench', 'yard']);
+    expect(ids).toEqual(['alembic', 'board', 'contracts', 'field', 'forge', 'guildhall', 'hearth', 'kiln', 'lodge', 'market', 'runestone', 'tannery', 'vault', 'vendor', 'workbench', 'yard']);
     for (const s of [...w.stations, ...w.houses].filter((q) => near(h, q))) {
       expect(w.walkable(s.x, s.y), `${s.id} doorstep`).toBe(true);
       expect(w.findPath(h.x, h.y, s.x, s.y), `${s.id} at ${s.x},${s.y}`).not.toBeNull();

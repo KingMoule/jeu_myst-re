@@ -4,6 +4,7 @@
  * over, and the four hooks do nothing, before any game module reads them. The old pins must then hold as recorded: they
  * still catch every other change to the sim, and nobody has to record them again.
  */
+import './before-kiln'; // the pins are older than Kilncraft
 import { vi } from 'vitest';
 import { MATERIALS, UNDERCROFT_MATS } from '../src/data/items';
 import { RECIPES, UNDERCROFT_RECIPES } from '../src/data/recipes';

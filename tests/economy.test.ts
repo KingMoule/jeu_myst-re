@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { MATERIALS } from '../src/data/items';
+import { KILN_IDS } from '../src/data/kiln';
 import { avgPrice } from '../src/game/market';
 
 /** Gold that exists in the realm: agents, the player, buy-order escrow and the mailbox. */
@@ -18,7 +19,8 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 // Materials that legitimately never trade during offline catch-up (rifts now also happen coarsely offline).
 // seeds are bought from General Goods and planted by the player; adventurers tend the commons rows without them;
 // the old-realm ruins' relic (ruins.ts) and its draught are found and brewed live only
-const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight'].includes(m.id)).map((m) => m.id));
+// (and Kilncraft's clay and ware: only players dig and fire yet, adventurers buy what they list; tests/kilnmarket.test.ts)
+const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight'].includes(m.id) || KILN_IDS.includes(m.id)).map((m) => m.id));
 // (and the slate block: a Stonewright 15+ mason dresses it, and the one binding hones from it is often the same hand)
 const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate']);
 // Miretan is mostly used by the hand that cures it: 3 to 48 trades in 30 days over seven of eight realms (v0.223.0 and
@@ -65,6 +67,8 @@ describe('economy balance', () => {
       const p = avgPrice(g.s.market, mt.id, g.now, 86400 * 3);
       expect(p, mt.id).toBeLessThanOrEqual(mt.baseValue * 4);
     }
+    // (nothing hides behind the exemption of clay and ware: with no player at the kiln not a piece of them exists)
+    expect(KILN_IDS.filter((id) => (g.s.market.history[id]?.length ?? 0) > 0)).toEqual([]);
     // every material changes hands at least once
     // (except the two top leathers: they only trade once a realm happens to raise a Leatherwork 30+ / 45+ adventurer
     // besides the one curing them; v0.134 traded neither in the same 30 days at ECON_SEED=1, and Smokecured only twice

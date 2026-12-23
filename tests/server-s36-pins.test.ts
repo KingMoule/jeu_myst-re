@@ -2,6 +2,7 @@
 // frame, over a scripted session on the documents an S2 host wrote. Printed by the S2 host itself (one acting player whose
 // world is the realm's GameState), before S3.6 gave every character an actor, a ref and a document of its own: the split
 // must not show. A pin that moves is a defect of the edit, or a decision named beside it.
+import './before-kiln'; // the pins are older than Kilncraft
 import './before-beasts'; // the pins are older than the beasts' revised tables
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';

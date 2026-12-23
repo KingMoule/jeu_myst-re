@@ -657,13 +657,20 @@ describe('older folders and damaged ones', () => {
       for (const pid of [WICK, BRYN]) {
         await o.host.join(pid);
         as(o.host, pid, (g) => {
-          expect(copy(g.p)).toEqual(old.players[pid].character);
+          // (a character from before Kilncraft gains it at nothing)
+          expect(copy(g.p)).toEqual({ ...old.players[pid].character, xp: { ...old.players[pid].character.xp, kilncraft: 0 } });
           expect(copy(g.actor.mine)).toEqual(old.players[pid].world);
         });
       }
       const now = copy(o.host.realmDoc().world) as Record<string, any>;
       expect(now.town).toEqual(old.state.world.town);
       expect(from === 'b1').toBe(!!now.town);
+      // (they gain Kilncraft at nothing, and believe its goods, last on the list, at their worth: tests/kilnold.test.ts)
+      for (const [i, a] of now.agents.entries()) {
+        expect(a.xp.kilncraft).toBe(0);
+        delete a.xp.kilncraft;
+        a.beliefs.length = old.state.world.agents[i].beliefs.length;
+      }
       for (const k of ['time', 'agents', 'ledger', 'contracts', 'works', 'guilds', 'season']) expect(now[k], k).toEqual(old.state.world[k]);
       expect(now.market.orders).toEqual(old.state.world.market.orders);
       await o.close();

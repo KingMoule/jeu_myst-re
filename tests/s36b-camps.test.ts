@@ -1,5 +1,6 @@
 // S3.6b (docs/design/server-s3.md "Build plan S3.6b" §2, "Camps"): a cleared camp pays every player who did their share,
 // each as the acting one. In the solo game nothing changes (the pin below, recorded before the edit).
+import './before-kiln'; // the pins are older than Kilncraft
 import './before-beasts'; // the pin is older than the beasts' revised tables
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

@@ -1,9 +1,10 @@
+import { KILN_OPEN, whenKiln } from './kilnopen';
 import type { SkillId } from './skills';
 import { TALISMANS } from './talismans';
 import { STONE_TIERS } from './stonewright';
 import { CURE_YIELD, LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
 
-export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery' | 'yard';
+export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery' | 'yard' | 'kiln';
 
 export interface Recipe {
   id: string;
@@ -23,7 +24,7 @@ export interface Recipe {
   patron?: string;
 }
 
-export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge', tannery: 'Tannery', yard: "Mason's Yard" };
+export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge', tannery: 'Tannery', yard: "Mason's Yard", kiln: 'Kiln' };
 
 const TIERS = [
   { t: 1, lvl: 1, ore: 'ore_copper', bar: 'bar_copper', log: 'log_pine', plank: 'plank_pine', fish: 'fish_minnow', food: 'food_minnow', metal: 'Copper', wood: 'Pine' },
@@ -190,8 +191,30 @@ export const UNDERCROFT_RECIPES: Recipe[] = [
   { id: 'cook_lanternstew', station: 'hearth', skill: 'cooking', level: 40, xp: 130, time: 2.6, inputs: [{ id: 'crop_gloomroot', qty: 2 }, { id: 'fish_glow', qty: 1 }], outMat: { id: 'food_lanternstew', qty: 1 }, name: 'Simmer a lantern stew' },
 ];
 RECIPES.push(...UNDERCROFT_RECIPES);
+/**
+ * Kilncraft: the rows that use a ware up (data/kiln.ts WARE_ROWS, docs/design/skills-next.md §3.3). Never in RECIPES: the
+ * sim's lists do not grow, adventurers come to these through game/kilnfolk.ts. What the Kiln itself fires is no row
+ * (WARES). Ticket 1.1 adds the other three, in the plan's order.
+ */
+export const KILN_RECIPES: Recipe[] = [
+  { id: 'brew_flask_1', station: 'alembic', skill: 'alchemy', level: 1, xp: 80, time: 5.2, inputs: [{ id: 'herb_dawnpetal', qty: 8 }, { id: 'ware_flask', qty: 1 }], outMat: { id: 'pot_heal_1', qty: 6 }, name: 'Brew six tonics in a flask' },
+  { id: 'cook_crock_mash', station: 'hearth', skill: 'cooking', level: 6, xp: 80, time: 4.8, inputs: [{ id: 'crop_hearthroot', qty: 8 }, { id: 'ware_crock', qty: 1 }], outMat: { id: 'bait_rootmash', qty: 12 }, name: 'Mash hearthroot in a crock' },
+  { id: 'smelt_cru_1', station: 'forge', skill: 'smithing', level: 7, xp: 84, time: 6.4, inputs: [{ id: 'ore_copper', qty: 8 }, { id: 'ware_crucible', qty: 1 }], outMat: { id: 'bar_copper', qty: 6 }, name: 'Smelt copper in a crucible' },
+  { id: 'brew_flask_2', station: 'alembic', skill: 'alchemy', level: 17, xp: 208, time: 5.6, inputs: [{ id: 'herb_mirewort', qty: 8 }, { id: 'ware_flask_glazed', qty: 1 }], outMat: { id: 'pot_heal_2', qty: 6 }, name: 'Brew six draughts in a glazed flask' },
+  { id: 'smelt_cru_2', station: 'forge', skill: 'smithing', level: 22, xp: 216, time: 6.4, inputs: [{ id: 'ore_iron', qty: 8 }, { id: 'ware_crucible_blue', qty: 1 }], outMat: { id: 'bar_iron', qty: 6 }, name: 'Smelt iron in a blue crucible' },
+];
+/** The rows that use the gathering aims' goods up (§4); once open they are in RECIPES, and adventurers make them too. */
+export const AIM_RECIPES: Recipe[] = [
+  { id: 'cook_perch', station: 'hearth', skill: 'cooking', level: 7, xp: 16, time: 1.8, inputs: [{ id: 'fish_perch', qty: 1 }], outMat: { id: 'food_perch', qty: 1 }, name: 'Fry a silt perch' },
+  { id: 'cook_bream', station: 'hearth', skill: 'cooking', level: 20, xp: 34, time: 1.8, inputs: [{ id: 'fish_bream', qty: 1 }], outMat: { id: 'food_bream', qty: 1 }, name: 'Bake a fen bream' },
+  { id: 'wood_kit_wrap', station: 'workbench', skill: 'woodcraft', level: 9, xp: 44, time: 2.2, inputs: [{ id: 'resin_pine', qty: 2 }, { id: 'hide', qty: 1 }, { id: 'plank_pine', qty: 1 }], outMat: { id: 'kit_mend_0', qty: 1 }, name: 'Wind a pitch-and-cord wrap' },
+  { id: 'wood_gift_pitchtaper', station: 'workbench', skill: 'woodcraft', level: 12, xp: 60, time: 2.0, inputs: [{ id: 'log_pitch', qty: 2 }, { id: 'hide', qty: 1 }], outMat: { id: 'gift_taper', qty: 2 }, name: 'Dip pitch tapers' },
+  { id: 'tan_cure_bark', station: 'tannery', skill: 'leatherwork', level: 19, xp: 52, time: 2.2, inputs: [{ id: 'hide', qty: 3 }, { id: 'bark_oak', qty: 1 }], outMat: { id: 'leather_miretan', qty: 2 }, name: 'Cure leather in oak bark' },
+  { id: 'mason_hone_burl', station: 'yard', skill: 'stonewright', level: 25, xp: 96, time: 2.6, inputs: [{ id: 'blk_slate', qty: 1 }, { id: 'burl_oak', qty: 1 }], outMat: { id: 'hone_burl', qty: 1 }, name: 'Set a hone in burl' },
+];
+RECIPES.push(...whenKiln(AIM_RECIPES));
 /** What the player's station lists show: every recipe. */
-export const PLAYER_RECIPES: Recipe[] = RECIPES;
+export const PLAYER_RECIPES: Recipe[] = KILN_OPEN ? [...RECIPES, ...KILN_RECIPES] : RECIPES;
 
 /** Every recipe by id. Built last, so the recipes pushed after the gear tables (Homestead 3-5) are found too. */
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(PLAYER_RECIPES.map((r) => [r.id, r]));

@@ -4,6 +4,7 @@
 // a loan's whole term in ten second visits; three players at random against a plain model of the rules; odd refs, new names, damaged
 // records; a keeper over ten minutes, twice; the S2 realm host over a restart.
 // Staging: tests/s33b-kit.ts, tests/s34-kit.ts, tests/s35-kit.ts.
+import './before-kiln'; // the solo pins are older than Kilncraft
 import './before-ml4'; // the solo pins are older than ML4 (the works that take fittings); its own keeper test: tests/workingworks.test.ts
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';

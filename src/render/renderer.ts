@@ -38,6 +38,12 @@ import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRing
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
+import { clayCut, clayLeft, digTime, withClay, type ClayCut } from '../game/kiln';
+import { fireAt, kilnWind } from '../game/kilnfire';
+import { WARE } from '../data/kiln';
+import { KILN_OPEN } from '../data/kilnopen';
+import { CLODS, clodSprite, CUT_REACH, cutHollow, cutState, cutTiles, drawKilnFire, drawKilnSmoke, drawYardKiln, HEARTH, hearthDisc, hearthGlow, HOLLOW, KILN_MOUTH, kilnLight, paintCut, postSpot } from './kiln';
+import type { GatherNode } from '../game/world';
 import { kindLoreBadge, loreBadge, warrenLore } from '../game/lore';
 import { beastBadge } from '../game/beastlore';
 import { isTouchDevice } from '../ui/touch';
@@ -47,7 +53,8 @@ import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
 import { fadeStep, RAIN_AIR, rainFalls, rainLean, SNOW_AIR, snowDrift, snowFalls } from './three/weather';
 import { PX, type VoxelOpts } from './three/voxel';
-import { VS } from './three/consts';
+import { PITCH, VS } from './three/consts';
+import { tuftMask } from './three/grass';
 import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
@@ -617,13 +624,17 @@ export function plainTagged(m: { x: number; y: number; hp: number; maxHp: number
  * window would be, and a vat of bark liquor with a bundle of bark strips by the door. The wall band (everything below
  * the eaves) is also the 3D house's front.
  */
+/** The solo kiln's foot, in facade pixels from the yard's left side. */
+const YARD_KILN_X = 1;
 /** The Mason's Yard's facade: coursed stone lines on the wall, a stack of dressed blocks and a mallet by the door. */
-function drawYardDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number, W: number, H: number) {
+function drawYardDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number, W: number, H: number, kiln: boolean) {
+  // Kilncraft, solo: the yard holds the kiln too, at the facade's left (the blocks shift right and make one fewer)
+  if (kiln) drawYardKiln(ctx, ox + YARD_KILN_X, oy + H);
   // the stack: two courses of blocks, light faces and dark joints
-  const sx = ox + 3;
+  const sx = ox + (kiln ? 13 : 3);
   const sy = oy + H - 9;
   for (let r = 0; r < 2; r++)
-    for (let k = 0; k < 3 - r; k++) {
+    for (let k = 0; k < (kiln ? 2 : 3) - r; k++) {
       const bx = sx + k * 6 + r * 3;
       const by = sy - r * 4;
       ctx.fillStyle = '#6e685c';
@@ -1307,6 +1318,12 @@ export class Renderer implements Host3D {
           ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
         }
       }
+    // Kilncraft: the clay cuts are the ground's own (those of the next chunks reach over the edge)
+    if (KILN_OPEN && !this.g.delve)
+      for (const n of w.nodesIn(cx * CHUNK - CUT_REACH - 1, cy * CHUNK - CUT_REACH - 1, (cx + 1) * CHUNK + CUT_REACH + 1, (cy + 1) * CHUNK + CUT_REACH + 1)) {
+        const cut = clayCut(w, n);
+        if (cut) paintCut(ctx, w, cut, cx * CHUNK * TS, cy * CHUNK * TS);
+      }
     const crossX = TOWN_X + 0.5 - cx * CHUNK, crossY = TOWN_Y + 0.5 - cy * CHUNK;
     if (!this.g.delve && soloMap(w) && crossX > -2 && crossY > -2 && crossX < CHUNK + 2 && crossY < CHUNK + 2)
       paintCrossing(ctx, crossX * TS, crossY * TS);
@@ -1502,7 +1519,7 @@ export class Renderer implements Host3D {
     }
     if (st.id === 'lodge') drawLodgeDetails(ctx, ox, oy, W, roofH, L.trim);
     if (st.id === 'tannery') drawTanneryDetails(ctx, ox, oy, W, H, roofH);
-    if (st.id === 'yard') drawYardDetails(ctx, ox, oy, W, H);
+    if (st.id === 'yard') drawYardDetails(ctx, ox, oy, W, H, KILN_OPEN && !this.g.chunked);
     if (st.id === 'alembic') {
       // copper still on the roof, and a row of coloured flasks by the door
       ctx.fillStyle = '#b8703a';
@@ -2064,7 +2081,26 @@ export class Renderer implements Host3D {
       if (!b) this.decorBins.set(k, (b = []));
       b.push({ x, y, draw, kind, v });
     };
-    for (const d of this.g.world.decor) add(d.x, d.y, d.kind, () => {}, d.v);
+    const bare = KILN_OPEN && !this.g.delve ? this.cutGround() : null;
+    for (const d of this.g.world.decor) {
+      if (bare?.has(`${d.x},${d.y}`) && (d.kind === 'bush' || d.kind === 'reed' || d.kind === 'flower')) continue;
+      // (a signpost steps off a cut's ground)
+      const [x, y] = bare && d.kind === 'signpost' ? postSpot(this.g.world, d.x, d.y) : [d.x, d.y];
+      add(x, y, d.kind, () => {}, d.v);
+    }
+  }
+
+  /** Kilncraft: the tiles the clay cuts keep bare; the solo map's grass tufts are taken off them too. */
+  private cutGround(): Set<string> {
+    const w = this.g.world;
+    const solo = this.three && soloMap(w);
+    const tufts = solo && tuftMask(solo);
+    const bare = new Set<string>();
+    for (const n of w.nodes) {
+      const cut = clayCut(w, n);
+      if (cut) cutTiles(cut, (x, y) => (bare.add(`${x},${y}`), tufts && (tufts[y * w.mapW + x] = 0)));
+    }
+    return bare;
   }
 
   // ------------------------------------------------------------- frame
@@ -2271,6 +2307,8 @@ export class Renderer implements Host3D {
     if (!g.delve) for (const p of g.world.places ?? []) if (placeDef(p)?.kind === 'pool' && inView(p.x, p.y)) this.onGround((gc, gs) => this.poolGround(gc, gs, p));
 
     if (g.chunked && !g.delve) this.sackRing(inView);
+    // Kilncraft: the clay cuts beside the shoals
+    if (KILN_OPEN && !g.delve) for (const n of g.world.nodes) if (n.def.skill === 'fishing' && inView(n.x, n.y)) this.clayMark(n);
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
@@ -2342,6 +2380,7 @@ export class Renderer implements Host3D {
         if (!b) continue;
         for (const d of b) list.push({ y: d.y + 0.9, f: () => this.drawDecor(d.kind, d.x, d.y, d.v) });
       }
+    if (KILN_OPEN && !g.delve) for (const n of g.world.nodes) if (n.def.skill === 'fishing' && inView(n.x, n.y)) this.clayClods(n, list);
     for (const n of g.world.nodes) {
       if (!inView(n.x, n.y)) continue;
       list.push({ y: n.y + 0.95, f: () => this.drawNode(n) });
@@ -2420,6 +2459,7 @@ export class Renderer implements Host3D {
       this.snow2d(dt, se, !!g.delve, wind, day?.night ?? 0, cw, ch);
     }
     this.flushGlows();
+    if (KILN_OPEN) this.kilnFire(cw, ch);
     this.townNames(cw, ch);
     this.stationNames(cw, ch);
     this.flushLabels(dt);
@@ -2596,7 +2636,7 @@ export class Renderer implements Host3D {
       const tx = Math.floor(this.hover.wx);
       const ty = Math.floor(this.hover.wy + 0.4);
       for (const [ox, oy] of SIGN_PICK)
-        if (signpostAt(g.world, tx + ox, ty + oy)) {
+        if (signpostAt(g.world, tx + ox, ty + oy, postSpot)) {
           const [home, out] = signpostWays(g.world, tx + ox, ty + oy);
           this.badge(home, tx + ox + 0.5, ty + oy - 0.75, '#e8d8a8');
           this.badge(out, tx + ox + 0.5, ty + oy - 0.3, '#cfc6b0');
@@ -3789,6 +3829,100 @@ export class Renderer implements Host3D {
     }
   }
 
+  /** The clay cut beside each shoal, looked up once (a shoal with none is asked again), when it was last dug out, and its hollow (half, whole). */
+  private cuts = new WeakMap<GatherNode, { cut: ClayCut; empty: number; hollow: [HTMLCanvasElement?, HTMLCanvasElement?] }>();
+
+  private cutOf(n: GatherNode) {
+    let e = this.cuts.get(n);
+    if (!e) {
+      const cut = clayCut(this.g.world, n);
+      if (!cut) return undefined;
+      this.cuts.set(n, (e = { cut, empty: -1, hollow: [] }));
+    }
+    return e;
+  }
+  private cutStateOf(e: { empty: number }, n: GatherNode) {
+    const left = clayLeft(this.g, n);
+    if (left > 0) e.empty = -1;
+    else if (e.empty < 0) e.empty = this.g.now;
+    return cutState(left, this.g.now - e.empty);
+  }
+
+  /** What was dug of a cut, over its painted ground. */
+  private clayMark(n: GatherNode) {
+    const e = this.cutOf(n);
+    const st = e ? this.cutStateOf(e, n) : 0;
+    if (!e || !st) return;
+    const pic = (e.hollow[st - 1] ??= cutHollow(this.g.world, e.cut, st === 1));
+    // (in 3D a quad of its own, not the ground layer: that one is filtered soft)
+    if (this.three) return this.three.lightPool(e.cut.x + 0.5, e.cut.y + 0.5, HOLLOW, HOLLOW * Math.sin(PITCH), 1, pic);
+    const [sx, sy] = this.worldToScreen(e.cut.x - CUT_REACH, e.cut.y - CUT_REACH);
+    this.ctx.drawImage(pic, sx, sy, HOLLOW * this.scale, HOLLOW * this.scale);
+  }
+
+  /** The clods stacked by a cut's lip: all, one, or none left. */
+  private clayClods(n: GatherNode, list: { y: number; f: () => void }[]) {
+    const e = this.cutOf(n);
+    const st = e ? this.cutStateOf(e, n) : 2;
+    if (!e || st === 2) return;
+    const { x, y, clay } = e.cut;
+    const [ix, iy] = [x - n.x, y - n.y];
+    for (let i = 0; i < (st ? 1 : CLODS.length); i++) {
+      const [along, back] = CLODS[i];
+      const cx = x + 0.5 + ix * back + iy * along;
+      const cy = y + 0.65 + iy * back + ix * along;
+      list.push({ y: cy, f: () => this.drawSprite(clodSprite(clay), cx, cy) });
+    }
+  }
+
+  /** The heat of the player's fire, worked out once a second (or a new log): fireAt walks the seconds since the last one. */
+  private fireSeen = { now: -1, at: -1, h: -1, f: 0, heat: 0 };
+
+  /** The mouth's glow and smoke while the player's own fire burns: at the Kiln, in the solo world at the yard's. */
+  private kilnFire(cw: number, ch: number) {
+    const g = this.g;
+    const k = g.p.kiln;
+    const ware = k && WARE[k.w];
+    if (!k || !ware || g.delve) return;
+    let st: Station | undefined;
+    for (const x of g.world.stations)
+      if (x.id === 'kiln' || (!g.chunked && x.id === 'yard')) {
+        st = x;
+        break;
+      }
+    if (!st) return;
+    const c = this.fireSeen;
+    const now = Math.floor(g.now);
+    if (c.now !== now || c.at !== k.at || c.h !== k.h || c.f !== (k.f ?? 0)) {
+      c.now = now;
+      c.at = k.at;
+      c.h = k.h;
+      c.f = k.f ?? 0;
+      c.heat = fireAt(k, ware, g.level('kilncraft'), now).heat;
+    }
+    if (c.heat <= 0) return;
+    // the mouth stands on the house's front: found from the foot of the wall, the same in both views
+    const mx = st.bx + (YARD_KILN_X + KILN_MOUTH.x) / TS;
+    const my = st.by + st.h;
+    const [sx, foot] = this.worldToScreen(mx, my);
+    const s = this.scale;
+    const sy = foot + (KILN_MOUTH.y * s) / TS;
+    if (sx < -s * 3 || sx > cw + s * 3 || sy < -s * 3 || sy > ch + s * 3) return;
+    // firelight on the grass, low and wide, as a lantern's pool is (3D: on the ground, with a lamp for the wall)
+    const a = hearthGlow(c.heat, this.night, this.t);
+    if (this.three) {
+      this.three.lamp(mx, my + 0.2, 0.7, kilnLight(c.heat), 0.15 + c.heat / 900, false, false);
+      this.three.lightPool(mx, my + 0.5, HEARTH.w, HEARTH.h, a, hearthDisc());
+      this.three.chimney(mx, my + 0.12, 0.72);
+    } else {
+      this.ctx.globalAlpha = a;
+      this.ctx.drawImage(hearthDisc(), sx - (HEARTH.w * s) / 2, foot + 0.35 * s - (HEARTH.h * s) / 2, HEARTH.w * s, HEARTH.h * s);
+      this.ctx.globalAlpha = 1;
+      drawKilnSmoke(this.ctx, sx, sy, s, c.heat, kilnWind(g.now), this.t, this.night);
+    }
+    drawKilnFire(this.ctx, sx, sy, s, c.heat, this.t);
+  }
+
   /** Coloured ring under a party member's feet (shared per party). */
   private partyRing(x: number, y: number, color: string) {
     const [sx, sy] = this.worldToScreen(x, y);
@@ -3934,7 +4068,7 @@ export class Renderer implements Host3D {
     if (this.t >= m.at || (goal?.key ?? '') !== m.key) {
       m.at = this.t + 0.4;
       const key = goal?.key ?? '';
-      const found = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: markerSpots(g.world), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const found = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: withClay(g, goal.spec, markerSpots(g.world)), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH }, (id) => NODE_DEF[id]?.name ?? id) : null;
       // out of a walled town the way is by a gate
       const w = g.world;
       const tgt = found && throughGate(found, g.p.x, g.p.y, w.gates, w.inWalls && ((x, y) => w.inWalls!(x, y)));
@@ -4554,16 +4688,17 @@ export class Renderer implements Host3D {
     // 3D: wading through the shallows or the marsh leaves a trail of rings
     this.three?.wade(p.x, p.y, g.moving, 0);
     const wk = weaponKind(p.equip.weapon?.base);
-    const gathering = act?.type === 'gather' ? act.node.def.skill : undefined;
+    // (digging clay swings like mining)
+    const gathering = act?.type === 'gather' ? act.node.def.skill : act?.type === 'dig' ? 'mining' : undefined;
     const held = gathering ? toolKind(gathering, wk) : wk;
-    const swing = strikeK > 0 ? strikeK : act?.type === 'gather' ? workSwing(held, this.t * 9) : 0;
+    const swing = strikeK > 0 ? strikeK : gathering ? workSwing(held, this.t * 9) : 0;
     const tint = p.equip.weapon && held === wk ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc';
     // their weight goes into the blow (or the stroke of the tool); a hurt squeezes them, a find lifts them
-    const pose = this.personPose(walk, 0, g.face, strikeK > 0 ? strikeK : act?.type === 'gather' && !g.path.length && held !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
+    const pose = this.personPose(walk, 0, g.face, strikeK > 0 ? strikeK : gathering && !g.path.length && held !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
     if (!this.calm) gladHop(this.t - this.gladAt, grow(pose, -squeeze(this.t - this.hurtAt, PLAYER_REEL)));
     this.drawSprite(spr, p.x + lx, p.y + 0.05 + ly, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1, undefined, undefined, 0, pose);
     // a blow (or a tool landing at the node) leaves a short trail; a bow in a fight holds its next arrow
-    const atNode = act?.type === 'gather' && !g.path.length;
+    const atNode = (act?.type === 'gather' || act?.type === 'dig') && !g.path.length;
     const trail = fights || strikeK > 0 ? blowTrail(since, this.span) : atNode ? rhythmTrail(this.t * 9, 9, this.span) : null;
     const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
     this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock, pose, this.hold(walk, held, act?.type === 'attack' || strikeK > 0 || !!atNode));
@@ -4583,8 +4718,9 @@ export class Renderer implements Host3D {
     this.nameTag(p.x, tagY, pgt ? `<${pgt}> ${pname}` : pname, PLAYER_NAME, shownTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined, p.y - tagY);
     // action progress bar
     const a = g.action;
-    if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
-      const need = a.type === 'gather' ? g.playerGatherTime(a.node) : a.recipe.time;
+    if (a && (a.type === 'gather' || a.type === 'craft' || a.type === 'dig') && !g.path.length) {
+      const cut = a.type === 'dig' ? this.cutOf(a.node)?.cut : undefined;
+      const need = a.type === 'gather' ? g.playerGatherTime(a.node) : a.type === 'craft' ? a.recipe.time : cut ? digTime(g, cut.clay) : Infinity;
       this.hpBar(p.x, p.y + 0.15, a.timer / need, 0.8, '#e8c860', true);
     }
   }

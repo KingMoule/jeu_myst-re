@@ -8,6 +8,7 @@
 // are always checked; LIVE (S34_LIVE=1 only: any later ticket that touches the sim moves it) is the whole save after two
 // hours away and three live minutes with the player's orders and listing on the book. A failure on this branch means
 // solo changed: never re-pin to pass.
+import './before-kiln'; // the pins are older than Kilncraft
 import { oldWords } from './before-names';
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';

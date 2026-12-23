@@ -139,6 +139,8 @@ export type Intent =
   | { t: 'walk'; x: number; y: number }
   | { t: 'atk'; id: number }
   | { t: 'gather'; x: number; y: number }
+  /** Clay dug at the cut on that tile (kiln.ts `cutUnder`). */
+  | { t: 'dig'; x: number; y: number }
   | { t: 'loot'; id: number }
   | { t: 'use'; x: number; y: number }
   | { t: 'ab'; i: number }
@@ -156,6 +158,7 @@ export function parseIntent(t: unknown, d: unknown): Intent | null {
   switch (t) {
     case 'walk':
     case 'gather':
+    case 'dig':
     case 'use':
       return num(o.x) && num(o.y) ? { t, x: o.x, y: o.y } : null;
     case 'atk':
@@ -256,6 +259,8 @@ export function actionWire(g: Game): unknown[] | 0 {
       return ['attack', a.monster.id];
     case 'gather':
       return ['gather', a.node.x, a.node.y, r2(a.timer)];
+    case 'dig':
+      return ['dig', a.node.x, a.node.y, r2(a.timer)];
     case 'station':
       return ['station', a.station.x, a.station.y];
     case 'craft':
@@ -601,6 +606,11 @@ export class ViewEncoder {
       this.pkeys.set(k, j);
       if (k === 'inv') this.inv = (p.inv as unknown[]).map((e) => JSON.stringify(e));
       (out ??= {})[k] = JSON.parse(j);
+    }
+    // the last aim put back to the plain catch takes `aims` off the character: a patch of whole fields would keep it
+    if (this.pkeys.has('aims') && p.aims === undefined) {
+      this.pkeys.delete('aims');
+      (out ??= {}).aims = null;
     }
     return out;
   }
