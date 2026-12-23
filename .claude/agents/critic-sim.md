@@ -4,6 +4,7 @@ description: Hollowmarch critic, living-world lens: simulated adventurers, socia
 tools: Read, Grep, Glob, Bash
 model: claude-opus-5-6
 effort: high
+autoCompactWindow: 200000
 color: yellow
 ---
 

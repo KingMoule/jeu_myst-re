@@ -4,6 +4,7 @@ description: Hollowmarch critic, editor lens: originality (no copying other game
 tools: Read, Grep, Glob, Bash
 model: claude-opus-5-6
 effort: high
+autoCompactWindow: 200000
 color: yellow
 ---
 
