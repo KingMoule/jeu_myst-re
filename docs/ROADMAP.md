@@ -1222,3 +1222,5 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
 - [x] (v0.229.0) Monster lore, release B: goods, favoured gear and carried uniques by kind, hearsay (docs/design/monster-lore.md).
 - [ ] Beast drops: read a week of play data (hours by kind, essence price, Undertooth sales) before another change of the rows; the bench is a coarse sieve, use at least eight fresh seeds.
+- [x] (vNEXT) Company on the shared realm (docs/design/realm-parties.md), built and closed.
+- [ ] Company: open it. Before: the pay gate of §2.5 run again with the one-party rule; a look on screen at the named beast and the board slate, the wardens' card in 2D; a stranger's scratch cuts a pair from 1.30 to 0.60 each (decide); at level 8 only 0-2 of ten have a reason to come.
