@@ -36,6 +36,8 @@ import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
 import { kindLoreBadge, loreBadge, warrenLore } from '../game/lore';
+import { beastBadge } from '../game/beastlore';
+import { isTouchDevice } from '../ui/touch';
 import { seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
@@ -756,6 +758,10 @@ export class Renderer implements Host3D {
   private frameNo = 0;
   private corpseDelve = false;
   private critAt = -1;
+  /** Monster lore, phones (no hover there): the kinds already struck, and the one whose line shows under it for a while. */
+  private struck = new Set<string>();
+  private struckFoe: Monster | null = null;
+  private struckUntil = 0;
   private cacheWorld: object | null = null;
   /** The 3D view (null: classic 2D, by choice or when WebGL is missing). */
   three: World3D | null = null;
@@ -858,6 +864,7 @@ export class Renderer implements Host3D {
     // a crit kicks the camera a hair and marks the blow for the knockback below
     g.on('sfx', (k: string) => {
       if (k === 'pickup' || k === 'loot' || k === 'gather') this.gladAt = this.t;
+      if (k === 'hit' || k === 'crit') this.firstBlow();
       if (k !== 'crit') return;
       this.critAt = this.t;
       this.shake = Math.max(this.shake, 0.05);
@@ -2430,10 +2437,14 @@ export class Renderer implements Host3D {
       const hint = m.half ? HALF_HINT : m.def.behavior && !m.boss ? BEHAVIOR_HINTS[m.def.behavior] : undefined;
       if (hint && !m.dead && !m.lurk && !burrowed(m)) {
         this.badge(hint, m.x, m.y + 0.62, '#e8c8b8');
-        // (Realm 2.0: what the realm says of it)
-        if (m.def.lore) this.badge(m.def.lore, m.x, m.y + 1.07, '#b8b0a0');
       }
+      // the hunter's notes on its kind (not met: what the realm says of it)
+      const notes = m.dead || m.lurk || burrowed(m) ? '' : beastBadge(g, m);
+      if (notes) this.badge(notes, m.x, m.y + (hint ? 1.07 : 0.62), '#b8b0a0');
     }
+    // (a foe the mouse is on has its line already)
+    const struck = this.struckFoe;
+    if (struck && this.t < this.struckUntil && !struck.lurk && !burrowed(struck) && !(this.hover && this.hot === struck)) this.badge(beastBadge(g, struck), struck.x, struck.y + 0.62, '#b8b0a0');
     this.placeOverlays(inView);
     // old-realm ruins: searchable once a realm day
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.ruins ?? []).includes(this.hot as LandmarkSite)) {
@@ -5011,6 +5022,15 @@ export class Renderer implements Host3D {
     if (d < 0.05 || d > 1.2 + m.size * 0.5) return [0, 0];
     const push = 0.12 * m.size * k;
     return [(dx / d) * push, (dy / d) * push];
+  }
+
+  /** The player's first blow on a kind, on a phone: its line under the foe for 4 s. */
+  private firstBlow() {
+    const a = this.g.action;
+    if (a?.type !== 'attack' || this.struck.has(a.monster.def.id) || !isTouchDevice() || !beastBadge(this.g, a.monster)) return;
+    this.struck.add(a.monster.def.id);
+    this.struckFoe = a.monster;
+    this.struckUntil = this.t + 4;
   }
 
   /** Label priority boost for the player's current target and for monsters fighting them. */

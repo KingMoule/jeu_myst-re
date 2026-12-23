@@ -6,6 +6,7 @@ import { ELITE_BASE } from '../data/elites';
 import { UNIQUES, type UniqueDef } from '../data/uniques';
 import { MONSTER, REALM2_MONSTERS, type MonsterDef } from '../data/monsters';
 import { initBehavior } from './behaviors';
+import { noteDrop } from './beastlore';
 import type { Game, Monster, Ref } from './game';
 import { itemColor, makeUnique } from './sets';
 import type { Payee } from './shares';
@@ -65,6 +66,7 @@ export function onRegionalDeath(g: Game, m: Monster, killer: Ref, pay: readonly 
       const it = roll();
       if (!it) return;
       g.dropLoot(m.x, m.y + 0.8, { kind: 'item', item: it }, 0);
+      noteDrop(g, m, def.id);
       g.toast(`${m.name} left you ${it.name}!`, itemColor(it));
       g.say('', `${m.name} left you its own prize: [${it.name}].`, 'loot', itemColor(it));
     });

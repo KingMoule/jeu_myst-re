@@ -19,6 +19,7 @@ import { ensureHomestead } from './homestead';
 import { ensureWorks } from './works';
 import { ensureIntros } from './intros';
 import { sanitizeLore } from './lore';
+import { sanitizeBeasts } from './beastlore';
 import { sanitizeQuests } from './quests';
 import { sanitizeQuestRealm } from './notices';
 import { FAIR_MATS, MARK_IDS, MARKS } from '../data/townsfolk';
@@ -198,6 +199,8 @@ export function migrate(raw: any): GameState {
   ensureEdge(raw.player);
   // lore of the gathering nodes and the curios found (optional): repaired here, created by the first harvest
   if (raw.player.lore !== undefined) sanitizeLore(raw.player);
+  // the hunter's notes (optional): repaired here, made by the first kill
+  sanitizeBeasts(raw.player);
   // the Questbook (optional): repaired here, made by the first accept once the book opens
   if (raw.player.quests !== undefined) sanitizeQuests(raw.player);
   // a damaged purse (NaN / negative / not a number) would spread through wagers, loans and resets: start it at zero

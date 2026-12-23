@@ -24,6 +24,7 @@
  * Dropped lines are counted (`dropped`). Runtime only: nothing here is saved. DOM-free.
  */
 import { BUY_TALK, DEED_TALK, NEED_GATHER_TALK, PARTY_DEEDS, PLAYER_TALK, SELLER_ANSWER, THREADS, type AnswerTone, type BuyCause, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
+import { BEAST_LINES } from '../data/beastlore';
 import type { AgentState } from './state';
 
 export const AGENT_GAP = 45;
@@ -62,6 +63,8 @@ export const ANSWER_NEAR = AREA / 2;
 export const ANSWER_GAP = 240;
 /** Needs follow-up: silence an area needs between two need-gather lines. */
 export const NEED_GATHER_GAP = 45;
+/** Monster lore: silence an area needs between two lines on a find on a beast. */
+export const BEAST_FIND_GAP = 45;
 /** chat9: a fill at or below this share of the buyer's belief is a bargain. */
 export const BUY_BARGAIN = 0.8;
 
@@ -215,6 +218,10 @@ export class ChatDirector {
   /** Quests Q11: remarks on the player's quests, by area, and how many were said (diag). */
   private areaQuest = new Map<number, number>();
   questLines = 0;
+
+  /** Monster lore: finds on beasts told, by area, and how many lines were said (diag). */
+  private areaFind = new Map<number, number>();
+  beastLines = 0;
 
   constructor(private h: ChatHost) {}
 
@@ -490,6 +497,26 @@ export class ChatDirector {
     this.h.queue(a.name, text, r.range(1, 3));
     this.said++;
     this.gatherLines++;
+    return true;
+  }
+
+  /**
+   * Monster lore: `a` really just got `item` from a `mob` (Sim.tellFind); they may tell of it. Like the need-gather line it
+   * only READS the shared budgets, keeps its own area gap and draws from the host's `side` rng.
+   */
+  beastFind(a: AgentState, item: string, mob: string): boolean {
+    const now = this.h.now;
+    if (this.h.quiet || !a.online || now - a.lastChat < PLAYER_QUIET) return false;
+    const k = areaKey(a.x, a.y);
+    if (now - (this.areaFind.get(k) ?? -1e9) < BEAST_FIND_GAP || now - (this.areaLast.get(k) ?? -1e9) < AREA_GAP[Prio.Need]) return this.drop();
+    const r: ChatRng = this.h.side ?? this.h;
+    this.areaFind.set(k, now);
+    let text = r.pick(BEAST_LINES);
+    // ("off an Ashen Raider")
+    if (/^[AEIOU]/.test(mob)) text = text.replace(/\b([Aa]) \{mob\}/g, '$1n {mob}');
+    this.h.queue(a.name, text.split('{item}').join(item).split('{mob}').join(mob), r.range(1, 3));
+    this.said++;
+    this.beastLines++;
     return true;
   }
 

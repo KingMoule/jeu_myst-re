@@ -13,7 +13,9 @@ import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, typ
 import { bountyCall, bountyCoarse, holdBounty } from './questboard';
 import { Chatter, HEARING, fillLine, goodsName } from './chatter';
 import { BUY_BARGAIN, ChatDirector, ChatPace, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE, type Exchange } from './chatdirector';
-import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
+import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare, type DropRow, type MonsterDef } from '../data/monsters';
+import { BEAST_TUNING } from '../data/beastlore';
+import { noteHearsay } from './beastlore';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Act, FolkLink } from './realm/folkkit';
@@ -39,7 +41,7 @@ import { actorOf, charOf, isPlayerRef, refOf } from './actor';
 import { tellSeller } from './mail';
 import { affinity, Bonds, bondsEdited, FRIEND, GRUDGE, fadeBonds } from './bonds';
 import { Ties } from './ties';
-import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
+import { SIGILS, agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { caravanCall, caravanCoarse } from './caravans';
@@ -56,7 +58,7 @@ import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadc
 import { CROFTWALK_REF, ROUND, croftWalkAct, croftWalkCoarse, growerRound, saveSeed, seedKeep, sowSaved } from './croftguests';
 import { RUMOUR_REF, rumourAct } from './camptales';
 import { BAIT, TRAP_TIER } from '../data/trapping';
-import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
+import { agentOffer, currentSeason, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { COLLECTOR_SHARE, CURIO_IDS, isCurio } from '../data/lore';
 import { agentFieldFind, agentHarvest, cropLore, curioWants, warrenLore } from './lore';
@@ -492,6 +494,7 @@ export function knownRecipes(a: AgentState, again = false): KnownRecipes {
 interface StockPlan {
   sb: Recipe | undefined;
   brew: boolean;
+  absent: ReadonlySet<string> | undefined;
   skills: SkillId[];
   lists: Recipe[][];
   /** Each listed recipe's stockInputs. */
@@ -531,8 +534,8 @@ function stockInputs(r: Recipe): StockInputs {
  * most the output's price lets them pay, and a hard cap for the season brew's rare inputs. Perf 3f: the per-skill
  * shortlist is cached (stockPlan) and each input's static numbers worked out once (stockInputs).
  */
-export function craftInputWants(a: AgentState, m: MarketState, now: number, sb: Recipe | undefined, needs: Record<string, number>, maxPay: Record<string, number>, priceCap: Record<string, number>) {
-  const plan = stockPlan(knownRecipes(a).sorted, sb, !!sb && lv(a, sb.skill) >= sb.level);
+export function craftInputWants(a: AgentState, m: MarketState, now: number, sb: Recipe | undefined, needs: Record<string, number>, maxPay: Record<string, number>, priceCap: Record<string, number>, absent?: ReadonlySet<string>) {
+  const plan = stockPlan(knownRecipes(a).sorted, sb, !!sb && lv(a, sb.skill) >= sb.level, absent);
   for (let pi = 0; pi < plan.skills.length; pi++) {
     // only the crafts this agent actually practices
     if (lv(a, plan.skills[pi]) < 5 && a.personality !== 'crafter') continue;
@@ -555,14 +558,30 @@ export function craftInputWants(a: AgentState, m: MarketState, now: number, sb: 
     }
   }
 }
+/** What is made for the hosts of gatherings (closed on a chunked realm). */
+const GIFTS = RECIPES.flatMap((r) => (r.outMat?.id.startsWith('gift_') ? [r.outMat.id] : []));
+const ABSENT = new Map<string, ReadonlySet<string>>();
+/**
+ * R2-live: what adventurers of a chunked realm cannot come by or have no use for while its rifts, world bosses, delves,
+ * gatherings and other seasons are closed to them: they neither bid for it, make it, nor stock for what is made of it
+ * (undefined: the solo game).
+ * (Smiths still buy a few warden splinters to carve the sigils players take down the Stair: `sigilCarverNeeds`.)
+ */
+export function absentGoods(g: Game): ReadonlySet<string> | undefined {
+  if (!g.chunked) return undefined;
+  const now = currentSeason(g).def;
+  let s = ABSENT.get(now.id);
+  if (!s) ABSENT.set(now.id, (s = new Set([WB_TROPHY, 'pot_heartbrew', 'rift_ember', HORN_DROP.id, 'warden_shard', ...SIGILS.map((d) => d.id), ...GIFTS, ...SEASONS.flatMap((d) => (d === now ? [] : [d.mat, d.tonic]))])));
+  return s;
+}
 const stockPlans = new WeakMap<Recipe[], StockPlan>();
-function stockPlan(sorted: Recipe[], sb: Recipe | undefined, brew: boolean): StockPlan {
+function stockPlan(sorted: Recipe[], sb: Recipe | undefined, brew: boolean, absent?: ReadonlySet<string>): StockPlan {
   let p = stockPlans.get(sorted);
-  if (p && p.sb === sb && p.brew === brew) return p;
+  if (p && p.sb === sb && p.brew === brew && p.absent === absent) return p;
   const bySkill = new Map<string, Recipe[]>();
   for (const r of sorted) {
     // a find nobody can stock for (the ruins' lintel-shard) does not crowd the shortlist (relicWant bids for it)
-    if (r.inputs.some((i) => NO_STOCK.has(i.id))) continue;
+    if (r.inputs.some((i) => NO_STOCK.has(i.id) || absent?.has(i.id))) continue;
     const l = bySkill.get(r.skill) ?? [];
     if (l.length < 2 || r.outMat) l.push(r);
     bySkill.set(r.skill, l);
@@ -573,7 +592,7 @@ function stockPlan(sorted: Recipe[], sb: Recipe | undefined, brew: boolean): Sto
     if (!l.includes(sb)) l.unshift(sb);
     bySkill.set(sb.skill, l);
   }
-  p = { sb, brew, skills: [], lists: [], inputs: [] };
+  p = { sb, brew, absent, skills: [], lists: [], inputs: [] };
   for (const [skill, list] of bySkill) {
     const l = list.slice(0, 4);
     p.skills.push(skill as SkillId);
@@ -604,6 +623,8 @@ function zoneMonstersFor(cl: number): typeof MONSTERS {
   return (ZONE_MONSTERS[cl] ??= MONSTERS.filter((m) => !m.campOnly && !m.nests && ZONES[m.zone].minLevel <= cl + 2));
 }
 /** Monsters 6: the nesting kinds of a zone an offline fighter at monster level `ml` may meet (static data, memoised). */
+/** R2-live: a hunter of the realm chooses among so many of the last kinds their level may meet, by what they leave. */
+const HUNT_CHOICE = 6;
 const NEST_KINDS = new Map<string, (typeof MONSTERS)[number][]>();
 function nestKindsFor(zone: number, ml: number): (typeof MONSTERS)[number][] {
   const k = zone + ':' + ml;
@@ -889,6 +910,11 @@ export class Sim {
     return this.agents.length < this.g.realm.pop.cap;
   }
 
+  /** R2-live: a realm that began smaller than its host now asks for: it fills by arrivals, more of them seasoned. */
+  private filling(): boolean {
+    return !!this.folk && this.agents.length < this.g.realm.pop.p0;
+  }
+
   /** The wild zones an adventurer of this combat level would head out to (never the town). */
   zonesFor(level: number): number[] {
     const out = ZONES.filter((z) => z.id > 0 && z.minLevel <= level + 2 && z.maxLevel >= level - 12).map((z) => z.id);
@@ -1013,7 +1039,7 @@ export class Sim {
     const growers = this.agents.filter((x) => lv(x, 'cultivation') >= HOMESTEAD_LEVEL).length;
     // some arrivals are seasoned wanderers from beyond the map's edge: they bring their skills and a light purse
     // (most of their wealth stayed behind), so the higher zones keep seeing new faces too (once the farms are covered)
-    if (growers >= 3 && this.r.chance(WANDERER_CHANCE)) {
+    if (growers >= 3 && this.r.chance(this.filling() ? 0.6 : WANDERER_CHANCE)) {
       const roll = this.r.next();
       const level = roll < 0.55 ? this.r.int(9, 28) : roll < 0.9 ? this.r.int(28, 46) : this.r.int(46, 62);
       const w = this.addAgent(level, false, 0.3);
@@ -1388,11 +1414,16 @@ export class Sim {
   }
 
   /** Sell junk to the vendor, list the good stuff on the market. */
+  /** Pieces the board holds before adventurers sell theirs to the store: more in a realm of many. */
+  private boardRoom(): number {
+    return this.folk ? Math.max(160, Math.round(this.agents.length / 4)) : 160;
+  }
+
   private disposeItem(a: AgentState, it: Item) {
     const m = this.g.s.market;
     if (agentWouldDisenchant(this.r, a, it)) return this.agentDisenchantItem(a, it);
     // broken gear is never listed (nobody would buy it); worn gear is priced down by its wear
-    if (it.rarity >= 1 && m.listings.length < 160 && !isBroken(it)) {
+    if (it.rarity >= 1 && m.listings.length < this.boardRoom() && !isBroken(it)) {
       const price = itemValue(it) * this.r.range(0.75, 1.35) * (0.5 + 0.5 * (durability(it) / maxDurability(it)));
       listItem(m, this.g.now, a.id, a.name, it, price);
     } else {
@@ -1407,17 +1438,17 @@ export class Sim {
     const a = this.byId(id);
     if (!a) return;
     // (a hoarwisp's half rolls for gear less often: the whole one already did)
-    this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1);
+    this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1, m.def);
     if (m.elite) this.onAgentEliteKill(a, m);
   }
 
   /** An agent really killed an elite: a bonus gear roll and a chat line about it. */
   private onAgentEliteKill(a: AgentState, m: Monster) {
-    const it = randomDrop(this.r, m.level + 1, this.stats(a).magicFind, ELITE_LOOT.rarityBonus);
+    const it = randomDrop(this.r, m.level + 1, this.stats(a).magicFind, ELITE_LOOT.rarityBonus, m.def.lean);
     if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
     this.recordDeed(a, `Slew the elite ${m.name}.`);
     this.partyLoot(a, it);
-    this.maybeSpecial(a, m.level + 1, 'elite', m.name);
+    this.maybeSpecial(a, m.level + 1, 'elite', m.name, m.def);
     // its fang, for the Trophy Lodge (Talismanry 2)
     if (this.r.chance(FANG_CHANCE)) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
     if (!a.online || this.quiet) return;
@@ -1426,7 +1457,7 @@ export class Sim {
     if (this.director.allow(a, Prio.Rare)) this.g.say(a.name, fillLine(this.chatter.words.pick(ELITE_KILL_LINES) ?? drawn, { mob: m.name, kind: m.def.name.toLowerCase() }), 'world');
   }
 
-  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false, gearMul = 1) {
+  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: DropRow[], mobName: string, boss = false, gearMul = 1, def?: MonsterDef) {
     a.kills++;
     teleAgentKill(this.g.s, mobName);
     // (`boss`: a share of a Rift guardian or a colossus, live or in a catch-up)
@@ -1440,17 +1471,20 @@ export class Sim {
     this.g.ledger('in', 'monster gold', gold);
     this.merchants.earn(a, 'f', gold);
     for (const d of drops) {
-      if (!this.r.chance(d.chance)) continue;
+      // (monster lore: an `own` row is for players only, skipped before the draw)
+      if (d.own || !this.r.chance(d.chance)) continue;
       const q = this.r.int(d.min, d.max);
       // rare materials found in a party are rolled for like notable gear (parties.ts); boss spoils are
       // already shared out per contributor (rifts, world bosses), so those stay with their finder
       const win = !boss && this.parties && !this.quiet && this.parties.partyOf(a.id) ? this.parties.matRoll(a, d.id, q) : a.id;
       if (win === a.id) a.bag[d.id] = (a.bag[d.id] ?? 0) + q;
       else this.g.giveMat(win, d.id, q);
+      // a find worth telling: rare enough, and not the kind's trade good
+      if (def && !boss && d.chance <= BEAST_TUNING.hearsay && d.id !== def.drops[0].id) this.tellFind(win === a.id ? a : this.byId(win), d.id, def);
     }
     if (this.r.chance(boss ? 1 : 0.18 * gearMul)) {
       const st = this.stats(a);
-      const it = randomDrop(this.r, level, st.magicFind, boss ? 1.5 : 0);
+      const it = randomDrop(this.r, level, st.magicFind, boss ? 1.5 : 0, def?.lean);
       if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
       if (boss) this.recordDeed(a, `Helped bring down ${mobName}.`);
       if (it.rarity >= 2) this.recordDeed(a, `Found ${RARITY_NAMES[it.rarity]} [${it.name}] on a ${mobName}.`);
@@ -1461,18 +1495,39 @@ export class Sim {
       }
       this.partyLoot(a, it);
     }
-    if (boss) this.maybeSpecial(a, level + 2, 'rift', mobName);
+    if (boss) this.maybeSpecial(a, level + 2, 'rift', mobName, def);
+  }
+
+  /** Monster lore: `a` may tell of a good they really just got from a beast, where a player is there to hear of it. */
+  private tellFind(a: AgentState | undefined, id: string, def: MonsterDef) {
+    if (this.quiet || !a?.online || !this.playerHears(a)) return;
+    if (this.director.beastFind(a, MAT[id].name, def.name)) noteHearsay(this.g, def.id, id, a, false);
+  }
+
+  /** Is a player within sight of `a` (none below ground), or in their party? */
+  private playerHears(a: AgentState): boolean {
+    const g = this.g;
+    const party = this.parties?.partyOf(a.id);
+    let hears = false;
+    g.eachPlayer(() => {
+      hears ||= (!g.delve && dist(a.x, a.y, g.p.x, g.p.y) <= PLAYER_SIGHT) || !!party?.members.includes(g.actor.ref);
+    });
+    return hears;
   }
 
   /** A rare roll for a unique / set piece; announced in chat when it really happens. */
-  private maybeSpecial(a: AgentState, ilvl: number, src: SpecialSource, mobName: string) {
+  private maybeSpecial(a: AgentState, ilvl: number, src: SpecialSource, mobName: string, def?: MonsterDef) {
     const sp = rollSpecialDrop(this.r, ilvl, src, this.stats(a).magicFind);
     if (!sp) return;
     if (sp.rarity > a.bestDrop) a.bestDrop = sp.rarity;
     this.recordDeed(a, `Found the ${itemRarityName(sp)} item [${sp.name}] on ${mobName}.`);
     if (a.online && !this.quiet) {
-      this.g.say('', `${a.name} found ${itemRarityName(sp)} [${sp.name}]!`, 'loot', itemColor(sp));
+      // monster lore: the unique a beast carries is told with the beast, and fills its box for those who have met it
+      const carried = def?.carry && sp.uniqueId === def.carry ? def : null;
+      const on = !carried ? '' : carried.regional ? ` on ${carried.regional.title}` : ` on ${/^[AEIOU]/.test(carried.name) ? 'an' : 'a'} ${carried.name}`;
+      this.g.say('', `${a.name} found ${itemRarityName(sp)} [${sp.name}]${on}!`, 'loot', itemColor(sp));
       this.bonds.onRareFind(a, `[${sp.name}]`);
+      if (carried) noteHearsay(this.g, carried.id, carried.carry!, a, true);
     }
     this.partyLoot(a, sp);
   }
@@ -1832,7 +1887,8 @@ export class Sim {
     const g = this.g;
     const now = g.now;
     if (now > g.s.nextAgentAt) {
-      g.s.nextAgentAt = now + this.r.range(600, 1500);
+      // (R2-live: twice as often while the realm has fewer than it was meant to begin with)
+      g.s.nextAgentAt = now + this.r.range(600, 1500) * (this.filling() ? 0.5 : 1);
       if (this.roomForArrival()) {
         const a = this.newcomer();
         this.setOnline(a, true);
@@ -2325,6 +2381,7 @@ export class Sim {
     bagHasOf = a;
     bagHasK = k;
     const { inStart, inMat, inQty } = k;
+    const absent = absentGoods(this.g);
     let n = 0;
     for (let i = 0; i < list.length; i++) {
       const r = list[i];
@@ -2337,7 +2394,7 @@ export class Sim {
         }
       }
       // (a recipe without the flag would pass that check without rolling dice: perf 3e skips the call)
-      const ok = has && !((k.check[i] & CHECK_BAIT) !== 0 && this.baitGlut(a, r)) && !((k.check[i] & CHECK_DISH) !== 0 && this.lossDish(r)) && !((k.check[i] & CHECK_TONIC) !== 0 && tonicGlut(this.g));
+      const ok = has && !(absent && r.outMat && absent.has(r.outMat.id)) && !((k.check[i] & CHECK_BAIT) !== 0 && this.baitGlut(a, r)) && !((k.check[i] & CHECK_DISH) !== 0 && this.lossDish(r)) && !((k.check[i] & CHECK_TONIC) !== 0 && tonicGlut(this.g));
       recipePass[i] = ok ? 1 : 0;
       if (ok) n++;
     }
@@ -2360,6 +2417,11 @@ export class Sim {
       for (const i of k.order) if (recipePass[i]) opts.push(list[i]);
       const gr = gatheringRecipe(this.g, opts);
       if (gr) return gr;
+    }
+    // (R2-live: most of the realm's makers make what pays, the rest what teaches them most)
+    if (this.folk && this.r.chance(0.75)) {
+      const r = this.payingRecipe(a, list);
+      if (r) return r;
     }
     // the pick among the best three: walked to along the best-first order
     let at = Math.min(n - 1, this.r.int(0, 2));
@@ -2870,6 +2932,7 @@ export class Sim {
       // (perf 4c: a merged order re-prices once for each visit that placed some of it, as its separate orders did)
       a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.94 : 1.06) ** placements(o));
     }
+    const absent = absentGoods(g);
     // needs (perf 3e: hash-table records, see hashRecord)
     const needs = hashRecord();
     const maxPay = hashRecord();
@@ -2961,7 +3024,7 @@ export class Sim {
     if (a.gold > 2000) needs[WB_TROPHY] = a.gold > 8000 ? 2 : 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
-      craftInputWants(a, m, now, seasonBrew(g), needs, maxPay, priceCap);
+      craftInputWants(a, m, now, seasonBrew(g), needs, maxPay, priceCap, absent);
     }
     if ((a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && a.gold > 120) {
       // enchanters keep motes on hand for their own gear; they stock up more when motes are cheap
@@ -2986,6 +3049,8 @@ export class Sim {
     }
     // a long-term stockpile goal: keep it, and buy toward it
     if (a.goal?.kind === 'mat' && a.goal.mat && MAT[a.goal.mat]) needs[a.goal.mat] = Math.max(needs[a.goal.mat] ?? 0, a.goal.qty ?? 0);
+    // (R2-live: nobody bids for what the realm does not have; what they hold of it is for sale)
+    if (absent) for (const id of absent) delete needs[id];
     // a festival in town: offer some of the season's goods before selling the rest
     agentOffer(g, a);
     // smiths carve a sigil the post is short of (then list it below), and buy splinters and bars to carve the next
@@ -3164,6 +3229,61 @@ export class Sim {
         g.ledger('in', 'vendor', v);
       }
     }
+  }
+
+  // ---- R2-live: the realm's hands go where goods are dear (docs/design/r2-live.md §13)
+  /** How a good's price draws those who can supply it: 0.2 at the vendor's floor, 1 at its worth, 5 at three times that. */
+  private pull(a: AgentState, mat: string): number {
+    const base = MAT[mat].baseValue;
+    return Math.min(3, Math.max(0.35, (a.beliefs[mat] ?? base) / base)) ** 1.5;
+  }
+  /** How dear what a beast leaves is, by how often it leaves it. */
+  private dropPull(a: AgentState, drops: readonly { id: string; chance: number }[]): number {
+    let v = 0;
+    let n = 0;
+    for (const d of drops) (v += d.chance * this.pull(a, d.id)), (n += d.chance);
+    return n > 0 ? v / n : 0.2;
+  }
+  /** What they go out to gather: any skill of theirs, the season's first; on the realm, sooner what sells. */
+  gatherSkill(a: AgentState, r: RNG): SkillId {
+    const mine = isMason(a) ? MASON_SKILLS : GATHER_SKILLS;
+    if (!this.folk) return r.chance(0.45) ? seasonSkill(this.g) : r.pick(mine);
+    const season = seasonSkill(this.g);
+    return r.weighted(mine, (s) => this.pull(a, bestNodeFor(s, lv(a, s)).yields) * (s === season ? 2 : 1));
+  }
+  /** The dearest and cheapest thing they could bring home from the wilds, evened out: what the rows and the trap lines are weighed against. */
+  private wildPull(a: AgentState): number {
+    const mine = isMason(a) ? MASON_SKILLS : GATHER_SKILLS;
+    let n = 0;
+    for (const s of mine) n += this.pull(a, bestNodeFor(s, lv(a, s)).yields);
+    return n / mine.length;
+  }
+  /** Share of their gathering spent in the rows (0.12 when crops and wild goods are equally dear, 0.5 at most). */
+  private rowShare(a: AgentState): number {
+    const l = lv(a, 'cultivation');
+    let best = 0;
+    for (const c of CROPS) if (c.level <= l) best = Math.max(best, this.pull(a, c.id));
+    return Math.min(0.5, (0.12 * best) / this.wildPull(a));
+  }
+  /** ...and on trap lines (0.08, 0.4). */
+  private lineShare(a: AgentState): number {
+    return Math.min(0.4, (0.08 * this.pull(a, bestTrapTierFor(lv(a, 'trapping')).good)) / this.wildPull(a));
+  }
+  /** Of the recipes they could make now, one that pays, the likelier the more it does; null: none does. (`pickRecipe`'s marks.) */
+  private payingRecipe(a: AgentState, list: Recipe[]): Recipe | null {
+    const gain = (i: number) => {
+      const r = list[i];
+      if (!recipePass[i] || !r.outMat) return 0;
+      let v = (a.beliefs[r.outMat.id] ?? 0) * r.outMat.qty;
+      for (const x of r.inputs) v -= (a.beliefs[x.id] ?? 0) * x.qty;
+      return Math.max(0, v);
+    };
+    let sum = 0;
+    for (let i = 0; i < list.length; i++) sum += gain(i);
+    if (!(sum > 0)) return null;
+    let at = this.r.next() * sum;
+    for (let i = 0; i < list.length; i++) if ((at -= gain(i)) < 0) return list[i];
+    return null;
   }
 
   /** Enchanters break junk down into motes (they sell the surplus at the post). */
@@ -3557,7 +3677,7 @@ export class Sim {
       const cl = lv(a, 'combat');
       const st = this.stats(a);
       const zoneMonsters = zoneMonstersFor(cl);
-      let def = zoneMonsters.length ? zoneMonsters[zoneMonsters.length - 1 - this.r.int(0, Math.min(2, zoneMonsters.length - 1))] : MONSTERS[0];
+      let def = !zoneMonsters.length ? MONSTERS[0] : this.folk ? this.r.weighted(zoneMonsters.slice(-HUNT_CHOICE), (d) => this.dropPull(a, d.drops)) : zoneMonsters[zoneMonsters.length - 1 - this.r.int(0, Math.min(2, zoneMonsters.length - 1))];
       const ml = Math.max(1, Math.min(cl + 1, ZONES[def.zone].maxLevel));
       // Monsters 6: some of the zone's kills fall on its nesting kinds (their own haunts, about a fifth of the wood's;
       // Monsters 7: an eighth or so out in the other zones, where their haunts are fewer among more)
@@ -3567,7 +3687,7 @@ export class Sim {
       const ttk = ms.hp / Math.max(1, st.dmg / st.atkInterval) + 6; // + walking
       const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));
       const sm = seasonRewardMul(this.g, def.shape);
-      for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm.xp, Math.round(ms.gold * sm.gold), def.drops, def.name);
+      for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm.xp, Math.round(ms.gold * sm.gold), def.drops, def.name, false, 1, def);
       // now and then one of them was an elite, and left its fang (Talismanry 2; no extra gold)
       if (ml >= ELITE_MIN_LEVEL && kills > 0 && this.r.chance(Math.min(1, Math.min(kills, 40) * ELITE_CHANCE * FANG_CHANCE))) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
       // food use
@@ -3617,7 +3737,7 @@ export class Sim {
         // (a dressed block may be bound into a hone and carried to a work as well: masonDressed; the bag is read afresh)
         craftedSince = rcp.outMat && !STONE_BY_BLOCK.has(rcp.outMat.id) ? rcp : null;
       }
-    } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(0.12 * this.farmPull(a))) {
+    } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(this.folk ? this.rowShare(a) : 0.12 * this.farmPull(a))) {
       // Adventurers × map 9: offline too, seasoned growers sow saved seed and save a little (one roll each per step)
       const seasoned = lv(a, 'cultivation') >= ROUND.level;
       const sown = seasoned ? sowSaved(this.g, a, lv(a, 'cultivation'), false) : null;
@@ -3637,7 +3757,7 @@ export class Sim {
       agentFieldFind(this.g, a, cropLore(y.crop.id), y.qty, false);
       // a long day in the rows: the packed pie is lunch
       if ((a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.5) && --a.bag.food_harvestpie <= 0) delete a.bag.food_harvestpie;
-    } else if ((p === 'gatherer' || p === 'hunter') && this.r.chance(0.08)) {
+    } else if ((p === 'gatherer' || p === 'hunter') && this.r.chance(this.folk ? this.lineShare(a) : 0.08)) {
       // a few trap lines over the step: each may spend the lucky charm, as on a live line
       const rg = bestTrapTierFor(lv(a, 'trapping')).rareGood;
       const charm = (a.bag[rg] ?? 0) > 0 && this.r.chance(Math.min(0.8, dt / 1500));
@@ -3646,7 +3766,7 @@ export class Sim {
       this.addXp(a, 'trapping', y.xp);
       agentFieldFind(this.g, a, warrenLore(y.tier.tier), y.qty + y.rare, false);
     } else {
-      const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(isMason(a) ? MASON_SKILLS : GATHER_SKILLS);
+      const s = this.gatherSkill(a, this.r);
       const lvl = lv(a, s);
       const def = bestNodeFor(s, lvl);
       const actions = Math.floor((dt / (def.time + 1.2)) * this.r.range(0.5, 0.9));

@@ -11,7 +11,7 @@ import { itemValue, makeItem, tierForIlvl } from './loot';
 import { avgPrice, bestAsk } from './market';
 import { UNDERCROFT_IDS } from './cuttings';
 import { isBroken } from './repair';
-import { craftInputWants, isMason } from './sim';
+import { absentGoods, craftInputWants, isMason } from './sim';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
 
@@ -227,7 +227,7 @@ function suppliesNeed(g: Game, a: AgentState): Need | null {
 /** A crafter's input (a mason's stone too) they hold too little of and nobody sells at a fair price. */
 function inputsNeed(g: Game, r: RNG, a: AgentState, open: Need[]): Need | null {
   const want: Record<string, number> = {};
-  craftInputWants(a, g.s.market, g.now, undefined, want, {}, {});
+  craftInputWants(a, g.s.market, g.now, undefined, want, {}, {}, absentGoods(g));
   let best: string | null = null;
   let bestV = 0;
   for (const id in want) {
@@ -286,6 +286,13 @@ export function needFor(g: Game, r: RNG, a: AgentState, open: Need[] = ensureNee
   if (maker) return inputsNeed(g, r, a, open);
   return null;
 }
+
+/** The shared realm's board: one in so many adventurers is asked at a look, and so many at most. */
+const ASK_ONE_IN = 40;
+const ASK_MOST = 20;
+/** ...the board holds so many notices for one good, and the realm's own leave a new one to the players for this long (seconds). */
+const ONE_GOOD = 2;
+const FIRST_LOOK = 1200;
 
 /** Pin a need on the board (assigns its id). */
 export function postNeed(g: Game, n: Need, announce: boolean, r: RNG = needsRng(g)): Need {
@@ -535,21 +542,27 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
   const p = (LOOK_P * dt) / 5;
   for (let i = N.open.length - 1; i >= 0; i--) {
     const n = N.open[i];
+    // (a realm of many has somebody with the goods at hand at once: the players get the first look)
+    if (n && g.chunked && now - n.postedAt < FIRST_LOOK) continue;
     if (n && !n.q && r.chance(Math.min(1, n.short ? p * 2 : p)) && agentFill(g, r, n, announce)) changed = true;
   }
   for (let k = dt / POST_EVERY; k > 0; k--) {
     if (boardCount(N) >= NEED_CAP || !(k >= 1 || r.chance(k))) continue;
     const ags = g.s.agents;
     if (!ags.length) break;
-    const a = ags[r.int(0, ags.length - 1)];
-    if (!a.online) continue;
-    let mine = 0;
-    for (const n of N.open) if (n.by === a.id && !n.q) mine++;
-    if (mine >= NEEDS_PER_AGENT) continue;
-    const n = needFor(g, r, a, N.open);
-    if (!n) continue;
-    postNeed(g, n, announce, r);
-    changed = true;
+    // (a realm of many: more are asked, until one lacks something; in the solo game one, as ever)
+    for (let asks = g.chunked ? Math.min(ASK_MOST, Math.ceil(ags.length / ASK_ONE_IN)) : 1; asks > 0; asks--) {
+      const a = ags[r.int(0, ags.length - 1)];
+      if (!a.online) continue;
+      let mine = 0;
+      for (const n of N.open) if (n.by === a.id && !n.q) mine++;
+      if (mine >= NEEDS_PER_AGENT) continue;
+      const n = needFor(g, r, a, N.open);
+      if (!n || (g.chunked && N.open.filter((o) => !o.q && o.mat === n.mat && o.base === n.base).length >= ONE_GOOD)) continue;
+      postNeed(g, n, announce, r);
+      changed = true;
+      break;
+    }
   }
   if (changed || N.open.length !== n0) g.emit('contracts');
 }

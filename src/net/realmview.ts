@@ -628,6 +628,14 @@ export function bindGame(
   };
   const down = () => sink.live === false;
   let chatDone = false;
+  // monster lore: the server's `lore` event is not forwarded, so the notes are drawn again when a field of theirs comes anew
+  let notes: unknown[] = [];
+  const notesChanged = () => {
+    const p = view.player;
+    if (!p || (p.beasts === notes[0] && p.beastSeen === notes[1] && p.beastDry === notes[2])) return;
+    notes = [p.beasts, p.beastSeen, p.beastDry];
+    g.emit('lore');
+  };
   view.onChange = (what) => {
     if (what === 'snap') {
       fromServer(false);
@@ -648,7 +656,7 @@ export function bindGame(
     }
     if (what === 'gs' || what === 'snap') mirror();
     // (last: what the character's stats count of the realm's state is there by now)
-    if (what === 'player' || what === 'snap') g.recalc();
+    if (what === 'player' || what === 'snap') (g.recalc(), notesChanged());
   };
 
   // S2.3: the panels' ops travel to the server; what the panel gets back is the op's "on its way" answer

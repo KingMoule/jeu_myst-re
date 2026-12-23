@@ -75,6 +75,12 @@ export interface PlayerState {
   snares?: SnareState[];
   /** Lore of each kind of gathering node and the curios found (lore.ts). Optional; created by the first harvest. */
   lore?: LoreSave;
+  /** The hunter's notes (beastlore.ts): marks by kind of beast, capped at the last rank. Made by the first kill. */
+  beasts?: Record<string, number>;
+  /** By kind, what is known to fall from it (goods, bases it favours, its unique): which kill of the kind first gave it (0: before the notes), or who told. */
+  beastSeen?: Record<string, Record<string, number | string>>;
+  /** By kind, the paid elites able to hold its unique since the last one fell (beastlore.ts `rollCarried`). */
+  beastDry?: Record<string, number>;
   /** The Questbook (quests.ts): made on the first write once goal `gear` is done (or by the v1 -> v2 migration). */
   quests?: QuestSave;
 }

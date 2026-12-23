@@ -23,6 +23,9 @@ export const GLUT_HALF = 2 * 3600;
 /** The key gear is counted under. */
 export const GLUT_GEAR = '#gear';
 
+/** Who measures the market hears of every sale to the store (scripts/folkbench.ts; nobody in the game). */
+export const vendorWatch: { sold: ((key: string, qty: number, gold: number) => void) | null } = { sold: null };
+
 /** Fade the seller's glut to `now`; drops goods that have fully recovered. */
 function decay(v: NonNullable<AgentState['vend']>, now: number) {
   const dt = now - v.t;
@@ -63,7 +66,9 @@ export function vendorTake(a: AgentState, key: string, unit: number, q: number, 
   const l0 = v.l[key] ?? 0;
   const l1 = l0 + q;
   v.l[key] = l1;
-  return unit * (paid(l1, free, soft) - paid(l0, free, soft));
+  const gold = unit * (paid(l1, free, soft) - paid(l0, free, soft));
+  vendorWatch.sold?.(key, q, gold);
+  return gold;
 }
 
 /** The share of the full price the next unit of `key` would fetch from this seller now (for tests and tooltips). */

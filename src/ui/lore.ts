@@ -43,6 +43,13 @@ export function loreTipHtml(g: Game, l: LoreDef): string {
 
 export type LoreView = 'all' | 'started' | 'missing';
 
+/** Monster lore: the Lore tab's two halves. */
+export type LoreHalf = 'harvests' | 'beasts';
+export function loreHalvesHtml(half: LoreHalf): string {
+  const button = (id: LoreHalf, name: string) => `<button data-lore-half="${id}" aria-pressed="${half === id}" class="${half === id ? 'on' : ''}">${name}</button>`;
+  return `<div class="tabs2" role="group" aria-label="Lore of">${button('harvests', 'Harvests')}${button('beasts', 'Beasts')}</div>`;
+}
+
 export function loreTabHtml(g: Game, tip: (fn: () => string) => string, view: LoreView = 'all'): string {
   const shelf = shelfOf(g.s);
   const visible = ALL_LORES.filter(l => {

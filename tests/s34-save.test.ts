@@ -195,5 +195,7 @@ const LEDGER = {
   gout: 259.32476691630586,
   supply: 194731.704566417,
 };
-const SCRIPT = 'd072af00684dda48e4a442b6cba0cfe168be230a';
+// (monster lore: one new line, a toast from a real new event, the first Thornback Boar of the session: '!📜 A new page in your notes:
+// Thornback Boar.'. Without it the old pin d072af00 holds: no die, gold, bag or drop moved)
+const SCRIPT = 'd8564326d2c663651318e5604ff4117031bdbc21';
 const LIVE = ['1809d02502e582d7a5eb8f7566567e4b9a22b434', '6876d1d379bed70efbdac14ab8a6ed930c28cade', '62ddbfdd3f11ecf32a082cdb184471b59978d69b'];
