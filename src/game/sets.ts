@@ -61,7 +61,7 @@ export function rollSpecialDrop(r: RNG, ilvl: number, src: SpecialSource, magicF
   const mf = 1 + Math.min(150, magicFind) / 300;
   const x = r.next();
   if (x < odds.u * mf) {
-    const pool = UNIQUES.filter((u) => u.minIlvl <= ilvl && u.campZone === undefined && !u.place && !u.quest);
+    const pool = UNIQUES.filter((u) => u.minIlvl <= ilvl && u.campZone === undefined && !u.place && !u.quest && !u.regional);
     if (pool.length) return makeUnique(r, r.pick(pool), ilvl);
   } else if (x < (odds.u + odds.s) * mf) {
     const pool = SETS.filter((s) => s.minIlvl <= ilvl);

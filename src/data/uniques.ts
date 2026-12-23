@@ -53,6 +53,8 @@ export interface UniqueDef {
   place?: string;
   /** Quest chase item: only a quest's reward chest (data/quests.ts ChestSpec) holds it, never the general drop pool. */
   quest?: string;
+  /** A regional elite's signature: only that monster kind (its id) carries it (game/regionals.ts), never the general drop pool. */
+  regional?: string;
 }
 
 export const UNIQUES: UniqueDef[] = [
@@ -160,6 +162,13 @@ export const UNIQUES: UniqueDef[] = [
     affixes: [{ stat: 'hp', q: 0.85 }, { stat: 'regen', q: 0.7 }, { stat: 'xpGain', q: 0.7 }],
     power: 'lastStand', value: 25,
     lore: "A brother's ring, kept under a stone that moves. Whoever wears it counts their steps home, and gets there.",
+  },
+  // Regional signatures: carried only by that land's regional elite, never in the general drop pool.
+  {
+    id: 'u_undertooth', name: 'The Undertooth', base: 'amulet', tier: 0, minIlvl: 14, regional: 'gristlejaw',
+    affixes: [{ stat: 'lifeOnHit', q: 0.8 }, { stat: 'crit', q: 0.7 }, { stat: 'hp', q: 0.6 }],
+    power: 'echoStrike', value: 10,
+    lore: 'Pulled from the lower jaw of something patient. The first bite is only how it finds you.',
   },
 ];
 export const UNIQUE: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));

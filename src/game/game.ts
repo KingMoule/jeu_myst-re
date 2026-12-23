@@ -38,7 +38,7 @@ import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelv
 import { playerWear, useKit } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { REALM2_ELITE_CHANCE, eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
-import { makeRegional } from './regionals';
+import { makeRegional, onRegionalDeath } from './regionals';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { bountyHit, bountyTick, onBountyDeath, type BountyMark } from './questboard';
 import { factorProceeds, factorReturn } from './factor';
@@ -1198,6 +1198,7 @@ export class Game {
     const credited = pay.length > 0;
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, pay);
+    if (m.def.regional) onRegionalDeath(this, m, killer, pay);
     if (m.bounty) onBountyDeath(this, m, killer, pay);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);

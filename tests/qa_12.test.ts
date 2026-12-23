@@ -94,17 +94,24 @@ describe('QA12: Gristlejaw (lunge) edge cases', () => {
     expect(burrowed(m)).toBe(false);
   });
 
-  it('its quarry dies mid wind-up: the burst finds nobody in town, it never stays under', () => {
+  it('its quarry is off to town mid wind-up: the dive is dropped, it surfaces where it sank', () => {
     const { g, m, strikes, home } = arena('gristlejaw');
     tick(g, LUNGE_FIRST + 0.05);
     expect(burrowed(m)).toBe(true);
     expect(g.world.safeAt(home[0], home[1])).toBe(true);
-    // the quarry is carried off to town (a death, a recall): its spot stays ringed, the burst there is empty
+    const [sx, sy] = [m.x, m.y];
+    const spot = [m.lungeX!, m.lungeY!] as const;
+    // the quarry is carried off to town (a death, a recall): no burst at its old spot
     g.p.x = home[0];
     g.p.y = home[1];
     tick(g, LUNGE_WIND + 0.2);
     expect(strikes.length).toBe(0);
     expect(burrowed(m)).toBe(false);
+    expect(m.lungeOff).toBeUndefined();
+    expect(inRipples(g, spot[0], spot[1])).toBe(false);
+    // (it may have begun its walk home, but it never leapt to the spot)
+    expect(Math.hypot(m.x - sx, m.y - sy)).toBeLessThan(1);
+    expect(Math.hypot(m.x - spot[0], m.y - spot[1])).toBeGreaterThan(1);
     for (let k = 0; k < 20; k++) tick(g, 1);
     expect(burrowed(m)).toBe(false);
     expect(Number.isFinite(m.x) && Number.isFinite(m.y)).toBe(true);

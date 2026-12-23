@@ -397,7 +397,7 @@ export const SNAP_WIND = 1;
 export const SNAP_MUL = 1.5;
 /**
  * Land B: lunge. LUNGE_FIRST into a fight and every LUNGE_CD after, it sinks (unseen, unstruck) while ripples ring its
- * quarry's spot for LUNGE_WIND, then bursts up there, striking everyone within lungeRadius once: the first lunge of a
+ * quarry's spot for LUNGE_WIND, then bursts up there (or, its quarry dead, gone or safe by then, just surfaces), striking everyone within lungeRadius once: the first lunge of a
  * fight LUNGE_FIRST_MUL of a blow, the rest LUNGE_MUL; every LUNGE_WIDE_EVERY-th rings LUNGE_WIDE_R wide.
  */
 export const LUNGE_FIRST = 2;
@@ -2497,6 +2497,18 @@ export function inRipples(g: Game, x: number, y: number, pad = 0): boolean {
   return false;
 }
 
+/** Where a lunger's quarry stands, or null when there is none to lunge at: dead, gone, out of its leash or somewhere safe. */
+function quarryUp(g: Game, m: Monster): { x: number; y: number } | null {
+  const t = g.posOf(m.target!);
+  return t && !g.world.safeAt(t.x, t.y) && dist(m.x, m.y, t.x, t.y) <= LEASH ? t : null;
+}
+
+/** The quarry slipped away while it was under: it comes up where it sank, strikes nobody, and waits out the cooldown. */
+function lungeDrop(g: Game, m: Monster) {
+  m.burrowUntil = m.lungeOff = m.lungeX = m.lungeY = m.lungeWide = undefined;
+  m.lungeAt = g.now + LUNGE_CD;
+}
+
 function lungeTick(g: Game, m: Monster): boolean {
   const now = g.now;
   if (!m.target) {
@@ -2506,15 +2518,16 @@ function lungeTick(g: Game, m: Monster): boolean {
   }
   if (m.lungeOff !== undefined) {
     if (now < m.lungeOff) return true; // under: it holds, unseen, unstruck
-    lungeBurst(g, m);
+    if (quarryUp(g, m)) lungeBurst(g, m);
+    else lungeDrop(g, m);
     return false;
   }
   if (m.lungeAt === undefined) {
     m.lungeAt = now + LUNGE_FIRST;
     return false;
   }
-  const t = g.posOf(m.target);
-  if (now < m.lungeAt || !t || g.world.safeAt(m.x, m.y) || g.world.safeAt(t.x, t.y) || dist(m.x, m.y, t.x, t.y) > LEASH) return false;
+  const t = now < m.lungeAt || g.world.safeAt(m.x, m.y) ? null : quarryUp(g, m);
+  if (!t) return false;
   m.lunges = (m.lunges ?? 0) + 1;
   m.lungeWide = m.lunges % LUNGE_WIDE_EVERY === 0 || undefined;
   m.lungeOff = now + LUNGE_WIND;
