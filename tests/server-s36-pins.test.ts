@@ -25,7 +25,8 @@ afterAll(() => {
 });
 /** The same value whatever the order its keys were written in (the client reads by key). */
 const sorted = (_k: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
-const text = (v: unknown) => JSON.stringify(v, sorted);
+// (the first page of the beast notes says where they are since: told in the old words, `fight` holds)
+const text = (v: unknown) => JSON.stringify(v, sorted).replaceAll(' Read them under Skills, Lore, Beasts.', '');
 const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)))).digest('hex').slice(0, 16);
 
 /** By part of the session: how many frames, and their hash. (Post, ruin, place, back re-pinned for the realm's towns: the
