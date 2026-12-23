@@ -1392,9 +1392,10 @@ function firstBoar(g: Game, m: Monster) {
   const kind = BASE[g.p.equip.weapon?.base ?? '']?.weapon ?? 'sword';
   const base = g.r.pick(DROP_BASES.filter((b) => b.slot === 'weapon' && b.weapon === kind));
   const it = makeItem(g.r, base.id, tierForIlvl(ROOTGRUBBER_ILVL), ROOTGRUBBER_ILVL, Math.max(1, rollRarity(g.r, g.stats.magicFind, 1)) as Rarity);
-  g.dropLoot(m.x + 0.4, m.y + 0.3, { kind: 'item', item: it }, 0);
+  // (into the bags, or the mail when they are full: it comes once, and what lies on the ground is not saved)
+  g.giveItem(refOf(g), it);
   g.system(PLACE_LORE.gw_den, '#e8d8a8');
-  g.toast(`Old Rootgrubber is down! It drops ${RARITY_NAMES[it.rarity]} gear.`, '#ffcf6a');
+  g.toast(`Old Rootgrubber is down! It had ${RARITY_NAMES[it.rarity]} gear under it: yours now.`, '#ffcf6a');
   g.emit('sfx', 'levelup');
   g.emit('places');
   g.checkGoals();
