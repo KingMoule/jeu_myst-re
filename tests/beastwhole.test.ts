@@ -71,7 +71,7 @@ describe('monster lore, whole', () => {
     g.killMonster(slime(g), SOLO_REF);
     chance.mockRestore();
     expect(g.p.beasts).toEqual({ moss_slime: 1 });
-    expect(said).toContain('📜 A new page in your notes: Moss Slime.');
+    expect(said).toContain('📜 A new page in your notes: Moss Slime. Read them under Skills, Lore, Beasts.');
     const page = beastPage(g, 'moss_slime')!;
     const goods = page.boxes.filter((b) => b.what === 'good');
     expect(goods.length).toBe(MONSTER.moss_slime.drops.length);

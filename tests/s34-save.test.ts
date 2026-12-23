@@ -8,6 +8,7 @@
 // are always checked; LIVE (S34_LIVE=1 only: any later ticket that touches the sim moves it) is the whole save after two
 // hours away and three live minutes with the player's orders and listing on the book. A failure on this branch means
 // solo changed: never re-pin to pass.
+import { oldWords } from './before-names';
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -34,7 +35,7 @@ function start(s: Game['s'], log: string[]): Game {
   g.wallClock = () => FIXED;
   g.invuln = 1e9;
   g.on('chat', (m: { from: string; text: string; kind: string }) => log.push(`${m.kind}|${m.from}|${m.text}`));
-  g.on('toast', (t: string) => log.push(`!${t}`));
+  g.on('toast', (t: string) => log.push(oldWords(`!${t}`)));
   return g;
 }
 

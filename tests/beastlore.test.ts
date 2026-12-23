@@ -113,7 +113,7 @@ describe('monster lore: the notes (A1)', () => {
     const m = foe(g, 'siltcoil');
     for (let k = 0; k < 200; k++) noteBeast(g, m);
     expect(toasts).toEqual([
-      '📜 A new page in your notes: Siltcoil.',
+      '📜 A new page in your notes: Siltcoil. Read them under Skills, Lore, Beasts.',
       '📜 Siltcoil: Practised. You know where it lives now.',
       '📜 Siltcoil: Seasoned. You know its goods by name.',
       '📜 Siltcoil: Steeped. Nothing about it is news to you.',
