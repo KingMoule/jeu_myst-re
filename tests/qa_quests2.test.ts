@@ -400,7 +400,9 @@ describe('two players on one realm', () => {
     as(o.host, WICK, (g) => void ([g.p.x, g.p.y] = [post()!.x + 0.5, post()!.y + 0.5]));
     expect(o.host.op(WICK, 'marketSell', ['leather_barktan', 500, 2]).err).toBeNull();
     await o.host.leave(WICK);
-    placeOrder(g.s.market, g.settlement, g.now, g.s.agents[0].id, 'buy', 'leather_barktan', 500, 2);
+    // (the book serves the cheapest first: whatever the realm's own have on sale under the player's two is bought along)
+    const asked = g.s.market.orders.reduce((n, x) => n + (x.mat === 'leather_barktan' && x.side === 'sell' ? x.qty : 0), 0);
+    placeOrder(g.s.market, g.settlement, g.now, g.s.agents[0].id, 'buy', 'leather_barktan', 500, asked);
     expect(g.s.market.orders.filter((x) => x.mat === 'leather_barktan')).toEqual([]);
     const ch = await o.host.join(WICK);
     for (let i = 0; i < 40; i++) o.host.tick();

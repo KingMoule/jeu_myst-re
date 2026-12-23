@@ -521,7 +521,8 @@ describe('parcels and the supper, the bodies\' side (slice B2, ticket B2-12)', (
     }
     // (nobody goes out to hunt: a beast's gold is new)
     (s.f as unknown as { errand(a: AgentState): Body }).errand = (a) => own(s.f).send(a, 'trade', own(s.f).stalls[Math.floor(s.f.r.range(0, 60))], '');
-    const all = () => s.g.s.agents.reduce((n, a) => n + a.gold, 0) + held(s.g);
+    // (one who buys bars off the book for the gate leaves the market its tax: counted, so every coin is still somewhere)
+    const all = () => s.g.s.agents.reduce((n, a) => n + a.gold, 0) + held(s.g) + s.g.s.market.taxCollected;
     const was = all();
     live(s.g, 1200, () => (expect(s.g.s.town?.parcels?.length ?? 0).toBeLessThanOrEqual(PARCELS_MOST), false));
     expect(s.g.s.town!.parcels).toHaveLength(3);
