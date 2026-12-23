@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BEHAVIOR_HINTS, MONSTER, MONSTERS, REALM2_MONSTERS } from '../src/data/monsters';
+import { RNG } from '../src/core/rng';
 import { xpForLevel } from '../src/data/skills';
-import { LUNGE_FIRST, LUNGE_FIRST_MUL, LUNGE_MUL, LUNGE_R, LUNGE_WIDE_EVERY, LUNGE_WIDE_R, LUNGE_WIND, burrowed, inRipples, lungeWindup, SHELL_EVERY, SHELL_MUL, SHELL_TIME, SNAP_EVERY, SNAP_MUL, SNAP_R, SNAP_WIND, hazardMonsters, holdOff, inSnapRing, shellShut, snapWindup } from '../src/game/behaviors';
+import { LUNGE_FIRST, LUNGE_FIRST_MUL, LUNGE_MUL, LUNGE_R, LUNGE_WIDE_EVERY, LUNGE_WIDE_R, LUNGE_WIND, burrowed, inRipples, lungeWindup, SHELL_LOSS, SHELL_MUL, SHELL_TIME, SNAP_EVERY, SNAP_MUL, SNAP_R, SNAP_WIND, hazardMonsters, holdOff, inSnapRing, shellShut, snapWindup } from '../src/game/behaviors';
 import { Game, type Monster } from '../src/game/game';
-import { realm2Kinds, realm2Level, spawnRealm2 } from '../src/game/regionals';
+import { SIGNATURE_CHANCE, realm2Kinds, realm2Level, signatureOf, spawnRealm2 } from '../src/game/regionals';
 import { newGame } from '../src/game/save';
+import { rollSpecialDrop } from '../src/game/sets';
 import { T, World } from '../src/game/world';
 import { PIKE_BURST, posed, shellLeft } from '../src/render/hazards';
 import { PIKE_ROWS, SNAPPER_ROWS } from '../src/render/sprites';
@@ -68,12 +70,16 @@ function tick(g: Game, secs: number, dt = 0.02) {
   }
 }
 
-/** Land the blows that shut its shell (SHELL_EVERY of them), returning the health each took. */
+/** A blow that takes a little under a tenth of `setup`'s snapper: the second creaks its shell, the third shuts it. */
+const BLOW = 1e6;
+
+/** Land the blows that shut its shell (three of BLOW), returning the health each took. */
 function shut(g: Game, m: Monster): number[] {
+  m.hp = m.maxHp;
   const took: number[] = [];
-  for (let k = 0; k < SHELL_EVERY; k++) {
+  for (let k = 0; k < 3; k++) {
     const hp = m.hp;
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
     took.push(hp - m.hp);
   }
   return took;
@@ -99,22 +105,22 @@ describe('Realm 2.0, land B: the Reedback Snapper (data)', () => {
 });
 
 describe('Realm 2.0: the Reedback Snapper shuts its shell (Shell-up)', () => {
-  it('the blow before creaks (the warning), the third shuts it with a glint: blows then glance off, no bite', () => {
+  it('it creaks first (the warning), then shuts at SHELL_LOSS of its health with a glint: blows then glance off, no bite', () => {
     const { g, m, floats } = setup();
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
     expect(shellShut(g.now, m)).toBe(false);
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
     expect(floats.some((f) => f.includes('creaks'))).toBe(true);
     expect(shellShut(g.now, m)).toBe(false);
     const open = m.hp;
-    g.hitMonster(m, 100, 'player');
-    const full = open - m.hp; // the third blow still lands whole
+    g.hitMonster(m, BLOW, 'player');
+    const full = open - m.hp; // the blow that shuts it still lands whole
     expect(shellShut(g.now, m)).toBe(true);
     expect(floats.some((f) => f.startsWith('shell shut'))).toBe(true);
     expect(hazardMonsters(g)).toContain(m);
     expect(shellLeft(g.now, m)).toBeCloseTo(1, 2);
     const before = m.hp;
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
     expect(before - m.hp).toBeLessThan(full * SHELL_MUL * 1.6);
     expect(before - m.hp).toBeLessThan(full * 0.5);
     // shut: it holds still and never bites, its quarry right beside it
@@ -131,12 +137,42 @@ describe('Realm 2.0: the Reedback Snapper shuts its shell (Shell-up)', () => {
   it('blows on a shut shell do not count toward the next shutting', () => {
     const { g, m } = setup();
     shut(g, m);
-    for (let k = 0; k < 5; k++) g.hitMonster(m, 100, 'player');
+    for (let k = 0; k < 5; k++) g.hitMonster(m, BLOW, 'player');
     tick(g, SHELL_TIME + 0.1);
     expect(shellShut(g.now, m)).toBe(false);
-    g.hitMonster(m, 100, 'player');
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
+    g.hitMonster(m, BLOW, 'player');
     expect(shellShut(g.now, m)).toBe(false);
+    g.hitMonster(m, BLOW, 'player');
+    expect(shellShut(g.now, m)).toBe(true);
+  });
+
+  it('a fast weapon shuts it no more often than a slow one of the same damage a second; one huge blow only creaks it', () => {
+    const fight = (every: number) => {
+      const { g, m } = setup(1);
+      let shuts = 0;
+      let was = false;
+      let blows = 0;
+      // 2.5% of its health a second, struck once each `every` s, waiting out each shut shell
+      for (let t = 0; t < 40 && !m.dead; t += every) {
+        if (!shellShut(g.now, m)) {
+          g.hitMonster(m, m.maxHp * 0.025 * every, 'player');
+          blows++;
+        }
+        if (shellShut(g.now, m) && !was) shuts++;
+        was = shellShut(g.now, m);
+        tick(g, every);
+      }
+      return { shuts, blows };
+    };
+    const [fast, slow] = [fight(0.4), fight(2)];
+    expect(fast.blows).toBeGreaterThan(slow.blows * 3);
+    expect(slow.shuts).toBeGreaterThan(0);
+    expect(Math.abs(fast.shuts - slow.shuts)).toBeLessThanOrEqual(1);
+    const { g, m, floats } = setup();
+    g.hitMonster(m, m.maxHp * SHELL_LOSS * 2, 'player');
+    expect(shellShut(g.now, m)).toBe(false);
+    expect(floats.some((f) => f.includes('creaks'))).toBe(true);
     g.hitMonster(m, 100, 'player');
     expect(shellShut(g.now, m)).toBe(true);
   });
@@ -180,11 +216,11 @@ describe('Realm 2.0: the Reedback Snapper shuts its shell (Shell-up)', () => {
 
   it('a new fight starts its count afresh, and a solo game spawns none', () => {
     const { g, m } = setup();
-    g.hitMonster(m, 100, 'player');
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
+    g.hitMonster(m, BLOW, 'player');
     m.target = null;
     tick(g, 0.1);
-    expect(m.shellHits).toBeUndefined();
+    expect(m.shellLost).toBeUndefined();
     const solo = new Game(newGame('T', SEED), SEED);
     for (let k = 0; k < 200; k++) solo.update?.(0.05);
     expect(solo.monsters.some((x) => x.def.id === SNAP)).toBe(false);
@@ -259,6 +295,79 @@ describe('Realm 2.0: Gristlejaw, the delta pike (Bank Lunge)', () => {
     expect(seen[1].dmg).toBe(0);
     expect(seen[2].dmg).toBeCloseTo(m.dmg * LUNGE_MUL, 5);
     expect(LUNGE_WIDE_R).toBeGreaterThan(LUNGE_R + 0.3);
+  });
+});
+
+describe('Realm 2.0: a dive whose quarry is lost', () => {
+  it('its quarry, an adventurer, dies or logs off while it is under: no burst, no blow, it surfaces where it sank', () => {
+    for (const lose of ['dead', 'gone'] as const) {
+      const { g, m, log } = setup(3, PIKE);
+      const a = g.s.agents[0];
+      Object.assign(a, { online: true, x: g.p.x, y: g.p.y, hp: 1e6 });
+      m.target = a.id;
+      // (the monster alone: the sim would walk the adventurer off)
+      tick(g, LUNGE_FIRST + 0.05);
+      expect(m.lungeOff).toBeDefined();
+      const at = [m.x, m.y];
+      if (lose === 'dead') a.hp = 0;
+      else a.online = false;
+      let far = 0;
+      for (let k = 0; k < 90; k++) {
+        m.target ??= a.id; // (still its quarry at the burst, whatever the chase makes of it)
+        tick(g, 0.02);
+        far = Math.max(far, Math.hypot(m.x - at[0], m.y - at[1]));
+      }
+      expect(m.lungeOff).toBeUndefined();
+      expect(burrowed(m)).toBe(false);
+      expect(log.length).toBe(0);
+      expect(far).toBeLessThan(1.5);
+    }
+  });
+});
+
+describe('Realm 2.0: The Undertooth, Gristlejaw\'s signature', () => {
+  const ID = 'u_undertooth';
+  const kills = (n: number, id: string, killer: (g: Game) => string) => {
+    const { g } = setup(2, PIKE);
+    let got = 0;
+    const said: string[] = [];
+    g.on('chat', (c) => said.push(c.text));
+    for (let i = 0; i < n; i++) {
+      g.monsters = [];
+      g.loot = [];
+      const m = spawnRealm2(g, id, g.p.x + 1, g.p.y);
+      const who = killer(g);
+      g.hitMonster(m, m.maxHp * 2, who);
+      expect(m.dead).toBe(true);
+      got += g.loot.filter((l) => l.entry?.kind === 'item' && l.entry.item.uniqueId === ID).length;
+    }
+    return { g, got, said };
+  };
+
+  it('only Gristlejaw carries it; it is no part of the general pool', () => {
+    expect(signatureOf(PIKE)?.id).toBe(ID);
+    expect(REALM2_MONSTERS.filter((d) => signatureOf(d.id)).map((d) => d.id)).toEqual([PIKE]);
+    const r = new RNG(9);
+    for (let i = 0; i < 20000; i++) expect(rollSpecialDrop(r, 40, 'rift')?.uniqueId).not.toBe(ID);
+  });
+
+  it('a player\'s kills turn it up now and then, with a loot line; another regional never does', () => {
+    const { got, said } = kills(150, PIKE, () => 'player');
+    expect(got).toBeGreaterThan(150 * SIGNATURE_CHANCE * 0.5);
+    expect(got).toBeLessThan(150 * SIGNATURE_CHANCE * 1.6);
+    expect(said.filter((t) => t === 'Gristlejaw left you its own prize: [The Undertooth].').length).toBe(got);
+    expect(kills(60, 'hackthorn', () => 'player').got).toBe(0);
+  });
+
+  it('an adventurer who brings it down can take it, and it is noted among their deeds', () => {
+    const { g, got } = kills(40, PIKE, (g) => {
+      const a = g.s.agents[0];
+      a.online = true;
+      a.hp = 1e6;
+      return a.id;
+    });
+    expect(got).toBe(0);
+    expect(JSON.stringify(g.s.agents[0])).toContain('Took [The Undertooth] from Gristlejaw.');
   });
 });
 

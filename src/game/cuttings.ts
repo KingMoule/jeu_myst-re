@@ -1,8 +1,9 @@
 import { hash2 } from '../core/rng';
 import { CUTTING_DEPTH, GLOOMROOT_DEPTH, SHADE_CROPS, cuttingChance } from '../data/crops';
-import { UNDERCROFT_MATS } from '../data/items';
+import { MAT, UNDERCROFT_MATS } from '../data/items';
 import { levelForXp } from '../data/skills';
 import type { Game } from './game';
+import { avgPrice, bestBid } from './market';
 import type { AgentState } from './state';
 
 /**
@@ -22,6 +23,12 @@ export const PACKED_EASE = 0.015;
 const RAISE_SHARE = 1 / 6;
 /** Cultivation xp for a raised cutting, as a share of the player's harvest xp. */
 const RAISE_XP = 0.25;
+
+/** The two goods delvers pack for the deep floors. */
+export const STAIR_TONIC = 'pot_undercap';
+export const STAIR_STEW = 'food_lanternstew';
+/** Someone who has been down to the deep floors keeps those two for the Stair, not for an ordinary hunt. */
+export const savesForStair = (a: AgentState): boolean => (a.deepest ?? 0) >= CUTTING_DEPTH;
 
 const strHash = (s: string) => {
   let h = 0;
@@ -55,7 +62,7 @@ export function agentCuttings(runSeed: number, from: number, to: number): string
 export function usePacked(party: AgentState[], start: number, cl: number): number {
   if (start < CUTTING_DEPTH && (cl - 2) / 3 < CUTTING_DEPTH) return 0;
   let ease = 0;
-  for (const id of ['pot_undercap', 'food_lanternstew']) {
+  for (const id of [STAIR_TONIC, STAIR_STEW]) {
     const m = party.find((x) => (x.bag[id] ?? 0) > 0);
     if (!m) continue;
     take(m, id);
@@ -84,8 +91,8 @@ export function cuttingWants(g: Game, a: AgentState, needs: Record<string, numbe
   }
   const deep = a.deepest ?? 0;
   if (fights(a) && deep >= CUTTING_DEPTH && a.gold > 1200 && (strHash(a.id) >>> 0) % PACKER_ONE_IN === 0) {
-    needs.pot_undercap = Math.max(needs.pot_undercap ?? 0, 1);
-    if (deep >= GLOOMROOT_DEPTH && a.gold > 1800) needs.food_lanternstew = Math.max(needs.food_lanternstew ?? 0, 1);
+    needs[STAIR_TONIC] = Math.max(needs[STAIR_TONIC] ?? 0, 1);
+    if (deep >= GLOOMROOT_DEPTH && a.gold > 1800) needs[STAIR_STEW] = Math.max(needs[STAIR_STEW] ?? 0, 1);
   }
   if (grows(a) && a.gold > 400) {
     const l = levelForXp(a.xp.cultivation);
@@ -94,10 +101,22 @@ export function cuttingWants(g: Game, a: AgentState, needs: Record<string, numbe
   for (const m of UNDERCROFT_MATS) if (needs[m.id] > 0) priceCap[m.id] = m.baseValue * UNDERCROFT_CAP;
 }
 
+/** Under this share of its worth (about what its ingredients are worth) a tonic is not worth steeping. */
+const GLUT_AT = 0.7;
+/**
+ * Brewers leave the tonic alone while the delvers have all they want of it: it sells, and is bid for, under GLUT_AT of
+ * its worth. (A bid nobody fills climbs with each visit, so the brewing starts again.) Rolls no dice.
+ */
+export function tonicGlut(g: Game): boolean {
+  const m = g.s.market;
+  const low = MAT[STAIR_TONIC].baseValue * GLUT_AT;
+  return avgPrice(m, STAIR_TONIC, g.now, 7200) < low && (bestBid(m, STAIR_TONIC)?.price ?? 0) < low;
+}
+
 /**
  * A grower at work in the rows for `dt` seconds (Sim.doFarm, and the coarse farm offline) also sees to the cutting under
- * their shade cloth: when it comes up it is used up and its crop goes in the bag. One roll per kind they hold. Returns
- * the last crop raised (its id), or null.
+ * their shade cloth: when it comes up it is used up and its crop goes in the bag. One roll per cutting they hold (the
+ * cloth covers them all). Returns the last crop raised (its id), or null.
  */
 export function raiseCutting(g: Game, a: AgentState, dt: number): string | null {
   if (!grows(a)) return null;
@@ -105,11 +124,18 @@ export function raiseCutting(g: Game, a: AgentState, dt: number): string | null 
   for (const c of SHADE_CROPS) {
     if (!((a.bag[c.seed] ?? 0) > 0) || levelForXp(a.xp.cultivation) < c.level) continue;
     const r = g.sim.r;
-    if (!r.chance(Math.min(1, dt / (c.grow * RAISE_SHARE)))) continue;
-    take(a, c.seed);
-    const qty = r.int(c.yield[0], c.yield[1]);
+    const p = Math.min(1, dt / (c.grow * RAISE_SHARE));
+    let qty = 0;
+    let n = 0;
+    for (let left = a.bag[c.seed]; left > 0; left--) {
+      if (!r.chance(p)) continue;
+      take(a, c.seed);
+      n++;
+      qty += r.int(c.yield[0], c.yield[1]);
+    }
+    if (!n) continue;
     a.bag[c.id] = (a.bag[c.id] ?? 0) + qty;
-    g.sim.grantXp(a, 'cultivation', Math.round(c.xp * RAISE_XP));
+    g.sim.grantXp(a, 'cultivation', Math.round(c.xp * RAISE_XP) * n);
     if (!g.sim.isQuiet && a.online && r.chance(0.6)) g.say(a.name, r.pick(RAISED_LINES).replace('{n}', String(qty)).replace('{c}', c.name), 'world');
     up = c.id;
   }
@@ -125,6 +151,6 @@ export const CUTTING_LINES = [
 /** Said by a grower whose cutting really came up: {n} = how many, {c} = the crop. */
 export const RAISED_LINES = [
   'my shaded bed came up at last: {n} {c}',
-  '{n} {c} off one cutting. all it took was a shade cloth and a lot of patience',
+  '{n} {c} out of the shaded bed. all it took was a shade cloth and a lot of patience',
   'pulled the shade cloth back and there they were: {n} {c}',
 ];

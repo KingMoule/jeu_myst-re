@@ -220,8 +220,9 @@ describe('the save diet: saves', () => {
     g.sim.catchUp(12 * 86400, { maxSeconds: 12 * 86400, step: 3600 });
     const day12 = size();
     const rows = saveJson(g.s).length / JSON.stringify(g.s).length;
-    g.sim.catchUp(4 * 86400, { maxSeconds: 4 * 86400, step: 3600 });
-    const day16 = size();
+    const four = () => (g.sim.catchUp(4 * 86400, { maxSeconds: 4 * 86400, step: 3600 }), size());
+    const day16 = four();
+    const later = [four(), four()];
     expect(g.s.agents.length).toBeGreaterThan(100);
     // the rows alone (beliefs, snapshot prices) take a third off the JSON
     expect(rows).toBeLessThan(0.75);
@@ -231,7 +232,10 @@ describe('the save diet: saves', () => {
     // a budget in all and per adventurer (packed units; gear is now the biggest part, beliefs ~0.4 k)
     expect(day16).toBeLessThan(750_000);
     expect(day16 / g.s.agents.length).toBeLessThan(4700);
-    // four more days add next to nothing (this realm: -1.5 %; only rarely traded goods still fill their series)
-    expect(Math.abs(day16 - day12)).toBeLessThan(day12 * 0.03);
-  }, 60_000);
+    // more days add next to nothing. One day against another swings by 4 % with the order book, both ways (measured to day
+    // 36: 668-700 k, no trend), so days 20 and 24 are held against days 12 and 16: eight days of growth in under 3 %
+    const early = (day12 + day16) / 2;
+    expect(Math.abs((later[0] + later[1]) / 2 - early)).toBeLessThan(early * 0.03);
+    for (const x of later) expect(x).toBeLessThan(750_000);
+  }, 90_000);
 });

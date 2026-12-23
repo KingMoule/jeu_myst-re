@@ -129,7 +129,7 @@ export const LINES = {
     /** Row 2, r1 5: under ten free slots in the Vault (n: free slots). */
     full: r(1, 'n', "Room for {n} more, {player}. Please don't test it."),
     /** Row 1, r1 5: no row. */
-    nothing: r(1, '', "Nothing of yours is wanted. I looked. I looked again. I could look again.* / Nobody is asking for any of it today. It's quite safe, if that helps. / No notices for you, {player}. Your things are being very well behaved."),
+    nothing: r(1, '', "Nothing of yours is wanted. I looked. I looked again. I could look again.* / Nobody is asking for any of it today. It's quite safe, if that helps. / Nothing on the board for you, {player}. Your things are being very well behaved."),
     /** Beginners: no row. */
     nothingNew: r(1, '', "What you can't carry, I keep, {player}. If somebody asks for it, I'll tell you. / When somebody wants a thing you own, I tell you, and fetch it. Today nobody does."),
     /** Row 4, r2 4: the first realm day of a season. */

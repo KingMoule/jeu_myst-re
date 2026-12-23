@@ -32,7 +32,7 @@ function plainMonster(g: Game): Monster {
 
 describe('uniques & sets: data', () => {
   it('has 8-10 uniques and 2-3 sets with valid bases and distinct slots', () => {
-    const dropped = UNIQUES.filter((u) => u.campZone === undefined && !u.place && !u.quest); // camp trophies are counted in monsters4, landmark keepsakes in firsthours4
+    const dropped = UNIQUES.filter((u) => u.campZone === undefined && !u.place && !u.quest && !u.regional); // camp trophies are counted in monsters4, landmark keepsakes in firsthours4, regional signatures in realm2landb
     expect(dropped.length).toBeGreaterThanOrEqual(8);
     expect(dropped.length).toBeLessThanOrEqual(10);
     expect(new Set(UNIQUES.map((u) => u.id)).size).toBe(UNIQUES.length);

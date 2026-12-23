@@ -5,6 +5,7 @@ import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
 import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
+import { bannerAttrs, mountBannerHints, syncBannerHints } from './bannerhints';
 import { bindCaravanBoard, caravanBoardHtml, caravanBoardOpen, updateCaravanHud } from './caravan';
 import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
@@ -179,6 +180,7 @@ export class UI {
     window.addEventListener('resize', () => applyUiScale(this.root, this.g.s.settings.uiScale));
     this.root.innerHTML = this.layout();
     this.hudTips.set('hud:xp', () => this.xpTip());
+    mountBannerHints(g, this.root, this.hudTips, (id, x, y) => this.showTip(id, x, y), () => this.hideTip());
     this.renderHotbar = mountHotbar(g, $('#hotbar'), this.hudTips);
     this.bind();
     watchIconLabels(document.body);
@@ -243,9 +245,9 @@ export class UI {
       <div class="bar xp" data-tip="hud:xp"><i id="pf-xp"></i></div>
       <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim fs-xs" id="pf-xpt" data-tip="hud:xp"></span></div>
     </div>
-    <div id="rift" class="frame" style="display:none"></div>
-    <div id="wboss" class="frame" style="display:none"></div>
-    <div id="cvhud" class="frame" style="display:none"></div>
+    <div id="rift" class="frame" ${bannerAttrs('rift')} style="display:none"></div>
+    <div id="wboss" class="frame" ${bannerAttrs('wboss')} style="display:none"></div>
+    <div id="cvhud" class="frame" ${bannerAttrs('cvhud')} style="display:none"></div>
     <div id="menubar">
       <button id="btn-menu" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="menusheet">☰<span class="lb">Menu</span></button>
       <div id="menusheet" role="group" aria-label="Menu">
@@ -844,6 +846,7 @@ export class UI {
     } else rb.style.display = 'none';
     updateWorldBossHud(g, $('#wboss'), rb);
     updateCaravanHud(g, $('#cvhud'), [rb, $('#wboss')]);
+    syncBannerHints(g, this.root, this.tipShown?.id, () => this.hideTip());
     // hotbar
     this.renderHotbar();
     // action text
@@ -1793,10 +1796,10 @@ export class UI {
       .join('');
     const el = this.stationShell(
       `Contract Board <span class="sub">${sub}</span>`,
-      `${tabs}<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
+      `${tabs}<p class="dim">Contracts pinned by the townsfolk, sealed in red wax. Bring what they ask before the contract comes down — and before someone else does.</p>
        ${this.gatheringHtml()}
        ${this.grandHtml()}
-       ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}
+       ${rows || '<p class="dim">The board is bare. New contracts go up every few minutes.</p>'}
        ${this.gearOrdersHtml()}
        ${needsBoardHtml(g)}
        ${this.patronsHtml()}`,
@@ -1858,7 +1861,7 @@ export class UI {
         (b.onclick = () => {
           const r = act(g, 'playerHandIn', +b.dataset.ct!);
           if (r === 'missing') g.toast('You do not carry enough.', '#ff8080');
-          else if (r === 'gone') g.toast('That notice has already come down.', '#cccccc');
+          else if (r === 'gone') g.toast('That contract has already come down.', '#cccccc');
           this.hideTip();
           this.dirty.station = true;
         }),

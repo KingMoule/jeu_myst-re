@@ -2269,6 +2269,7 @@ export class Renderer implements Host3D {
     }
     this.flushGlows();
     this.townNames(cw, ch);
+    this.stationNames(cw, ch);
     this.flushLabels(dt);
     this.flushScrolls();
     // what a resident says aloud, over the plates already placed
@@ -2339,33 +2340,7 @@ export class Renderer implements Host3D {
     if (gm && !this.inTown) this.goalPointer(gm, cw, ch);
     if (g.chunked) this.realmMarks(cw, ch);
     this.guildBanners();
-    // station labels
-    const stPx = Math.round(10 + this.zoom * 2);
-    const stFont = `bold ${stPx}px Georgia, serif`;
-    for (const st of g.world.stations) {
-      // (a drawn town's services were laid out before the people's names: townNames)
-      if (g.world.towns && townUnder(g.world.towns, st.x, st.y)) continue;
-      const a = three ? stationLabelAnchor(st, this.labelAt) : null;
-      const top = a && st.plot ? this.three!.plotTop(st) : undefined;
-      if (a && top) (a.y = st.by + st.h / 2), (a.h = top + 0.1);
-      const [sx, sy] = a ? this.worldToScreen(a.x, a.y, a.h) : this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
-      if (sx < -100 || sx > cw + 100 || sy < -50 || sy > ch + 50) continue;
-      // 3D, zoomed out: a name wider than its station (or a small roof) shrinks to fit, or hides
-      const px = three ? stationLabelPx(stPx, this.textW(ctx, stFont, st.name), st.w, this.zoom) : stPx;
-      if (!px) continue;
-      const font = px === stPx ? stFont : this.stationFont(px);
-      // a planned town's roofs come from the kit, so the trade's brass plate stands beside the name instead of on them
-      const badge = st.plot && Object.hasOwn(CUTS, st.id) ? this.plate(st.id) : null;
-      const wide = badge ? badge.width * Math.max(1, Math.ceil(this.zoom - 0.1)) : 0;
-      const half = (this.textW(ctx, font, st.name) + (wide && wide + 5)) / 2 + 2;
-      const edge = labelOpacity(sx - half, sy - px, sx + half, sy + px * 0.35, cw, ch);
-      if (!edge) continue;
-      const alpha = ctx.globalAlpha;
-      ctx.globalAlpha = alpha * edge;
-      this.outlinedText(font, px, '#ffe6a8', st.name, sx + (wide && (wide + 5) / 2), sy, 'rgba(0,0,0,0.8)');
-      if (badge) (ctx.imageSmoothingEnabled = false), ctx.drawImage(badge, Math.round(sx - half + 2), Math.round(sy - px * 0.34 - wide / 2), wide, wide);
-      ctx.globalAlpha = alpha;
-    }
+    // the stations' names, laid out before the people's (townNames, stationNames)
     this.drawTownNames();
     if (gm && this.inTown) this.goalPointer(gm, cw, ch);
     ctx.restore();
@@ -2839,8 +2814,42 @@ export class Renderer implements Host3D {
     clearHud(sx - half + held.dx, Math.min(sy - up, mid - wide / 2) + held.dy, sx + half + held.dx, Math.max(sy + px * 0.35, mid + wide / 2) + held.dy, doorX, doorY, roof, cw, this.nameHud, held);
     sx += held.dx;
     sy += held.dy;
-    const y0 = sy - up;
-    this.badgeRoom.push(sx - half, y0, sx + half, sy + px * 0.35);
+    this.bookSign(sx, sy, edge, half, wide, badge, text, sy - up);
+  }
+
+  /**
+   * The names of the other stations (the starter town's, the outposts'): laid out before the people's names and booked in
+   * badgeRoom like a drawn town's, so an adventurer's tag steps aside instead of lying under "Contract Board".
+   */
+  private stationNames(cw: number, ch: number) {
+    const { ctx, three } = this;
+    const { towns, stations } = this.g.world;
+    const stPx = Math.round(10 + this.zoom * 2);
+    const stFont = this.stationFont(stPx);
+    for (const st of stations) {
+      if (towns && townUnder(towns, st.x, st.y)) continue;
+      const a = three ? stationLabelAnchor(st, this.labelAt) : null;
+      const top = a && st.plot ? three!.plotTop(st) : undefined;
+      if (a && top) (a.y = st.by + st.h / 2), (a.h = top + 0.1);
+      const [sx, sy] = a ? this.worldToScreen(a.x, a.y, a.h) : this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
+      if (sx < -100 || sx > cw + 100 || sy < -50 || sy > ch + 50) continue;
+      // 3D, zoomed out: a name wider than its station (or a small roof) shrinks to fit, or hides
+      const px = three ? stationLabelPx(stPx, this.textW(ctx, stFont, st.name), st.w, this.zoom) : stPx;
+      if (!px) continue;
+      let text = this.signText.get(st);
+      if (!text || text.px !== px) this.signText.set(st, (text = { zoom: this.zoom, px, font: this.stationFont(px), lines: [st.name] }));
+      // a planned town's roofs come from the kit, so the trade's brass plate stands beside the name instead of on them
+      const badge = st.plot && Object.hasOwn(CUTS, st.id) ? this.plate(st.id) : null;
+      const wide = badge ? badge.width * Math.max(1, Math.ceil(this.zoom - 0.1)) : 0;
+      const half = (this.textW(ctx, text.font, st.name) + (wide && wide + 5)) / 2 + 2;
+      const edge = labelOpacity(sx - half, sy - px, sx + half, sy + px * 0.35, cw, ch);
+      if (edge) this.bookSign(sx, sy, edge, half, wide, badge, text, sy - px);
+    }
+  }
+
+  /** Books a station's name (top at `y0`) in badgeRoom and files it for drawTownNames. */
+  private bookSign(sx: number, sy: number, edge: number, half: number, wide: number, badge: HTMLCanvasElement | null, text: TownSign['text'], y0: number) {
+    this.badgeRoom.push(sx - half, y0, sx + half, sy + text.px * 0.35);
     const s = (this.signs[this.signN++] ??= { sx, sy, edge, half, wide, badge, text });
     s.sx = sx;
     s.sy = sy;

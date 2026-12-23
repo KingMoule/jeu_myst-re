@@ -3,9 +3,12 @@
 // places them. Realm 2.0's chunk content (R1.3) spawns them through spawnRealm2 by `region` and `band`; until then the
 // only caller is dev staging (an `npm run shot --eval` imports this module in the page).
 import { ELITE_BASE } from '../data/elites';
+import { UNIQUES, type UniqueDef } from '../data/uniques';
 import { MONSTER, REALM2_MONSTERS, type MonsterDef } from '../data/monsters';
 import { initBehavior } from './behaviors';
-import type { Game, Monster } from './game';
+import type { Game, Monster, Ref } from './game';
+import { itemColor, makeUnique } from './sets';
+import type { Payee } from './shares';
 
 /** A regional elite's glow (its aura, and its 3D tint): copper, unlike the rolled elites' affix colours. */
 export const REGIONAL_COLOR = '#e0a05a';
@@ -41,4 +44,35 @@ export function spawnRealm2(g: Game, id: string, x: number, y: number, level?: n
   initBehavior(m);
   makeRegional(m);
   return m;
+}
+
+/** The odds that a regional elite leaves its signature unique: one roll for each player paid for the kill. */
+export const SIGNATURE_CHANCE = 0.2;
+
+/** The unique only this kind carries, if it has one. */
+export const signatureOf = (kind: string): UniqueDef | undefined => UNIQUES.find((u) => u.regional === kind);
+
+/**
+ * Death hook (Game.killMonster): each paid player rolls for the regional's signature, and so does the adventurer who
+ * landed the last blow. Nothing is rolled for a kind without one, so the solo game's dice never move.
+ */
+export function onRegionalDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]) {
+  const def = m.def.regional && signatureOf(m.def.id);
+  if (!def) return;
+  const roll = () => (g.r.chance(SIGNATURE_CHANCE) ? makeUnique(g.r, def, Math.max(def.minIlvl, m.level + 1)) : null);
+  for (const { a } of pay) {
+    g.withActor(a, () => {
+      const it = roll();
+      if (!it) return;
+      g.dropLoot(m.x, m.y + 0.8, { kind: 'item', item: it }, 0);
+      g.toast(`${m.name} left you ${it.name}!`, itemColor(it));
+      g.say('', `${m.name} left you its own prize: [${it.name}].`, 'loot', itemColor(it));
+    });
+  }
+  const ag = g.sim.byId(killer);
+  const it = ag && roll();
+  if (!it) return;
+  g.sim.recordDeed(ag, `Took [${it.name}] from ${m.name}.`);
+  if (ag.online && !g.sim.isQuiet) g.say('', `${ag.name} took [${it.name}] from ${m.name}!`, 'loot', itemColor(it));
+  g.giveItem(ag.id, it);
 }
