@@ -138,7 +138,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     post (move UNDERCROFT_MATS / UNDERCROFT_RECIPES into MATERIALS / RECIPES, simhash moves on purpose); the
     two crop sprites; a goal or chat line on the
     first cutting; the Lantern Stew / tonic in delvers' kit.
-- [ ] Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
+- [ ] (v0.221.1: worn gear as rows, 4.4 kB raw an adventurer; next: beliefs, deeds, vend/spec floats, listings) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:
   the play-data market digest now covers ~2 h of trades.

@@ -3,7 +3,7 @@ import { sanitizeFavors } from './favors';
 import { ensureEdge } from './hones';
 import { BAIT, SNARE_KIT } from '../data/trapping';
 import { sanitizeAttuneSave } from './attune';
-import { makeItem } from './loot';
+import { itemPower, makeItem } from './loot';
 import { BASE, MAT, MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { bindIds } from '../core/util';
@@ -409,26 +409,142 @@ export function sanitizeMarket(raw: any): void {
   box.items = list(box.items).filter(gear);
 }
 
-/** The JSON a save is written as (saveGame, exportSave): the state with its number rows (see KEYS_FIELD). */
-export function saveJson(s: GameState): string {
+/**
+ * The stored save's second diet: what the adventurers wear, their heaviest field, as rows without key names
+ * (`storedJson`). A row is the ten fields every item has, in ITEM_KEYS' order, its affixes flat (stat, value, stat,
+ * value); then its durability when that is the item's last key; then an object of everything else it carries, whatever
+ * that is. Nothing is rounded and the order of keys is kept, so an item comes back byte for byte (wear is subtracted
+ * for ever: rounding it would make a reloaded realm drift from one that was not). An item of any other shape is
+ * written as it is.
+ *
+ * The rows go to a field of their own, `gearRows`, beside an empty `gear`. A build from before the rows then loads
+ * bare adventurers instead of failing on a gear it cannot read, and hands the field on in its own saves: the next
+ * build that knows the rows puts the gear back on.
+ */
+const GEAR_FIELD = 'gearRows';
+const ITEM_KEYS = ['uid', 'base', 'tier', 'ilvl', 'rarity', 'affixes', 'dmg', 'armor', 'hp', 'name'] as const;
+const AFFIXES_AT = ITEM_KEYS.indexOf('affixes');
+
+function toItemRow(it: any): unknown {
+  // (a uid or a base that is no text would read back as a damaged row: see fromItemRow)
+  if (!it || typeof it.uid !== 'string' || typeof it.base !== 'string' || !Array.isArray(it.affixes)) return it;
+  const affixes: unknown[] = [];
+  for (const f of it.affixes) {
+    if (!f || typeof f.stat !== 'string' || !Number.isFinite(f.value)) return it;
+    let n = 0;
+    for (const k in f) if (k !== (n++ ? 'value' : 'stat')) return it;
+    affixes.push(f.stat, f.value);
+  }
+  const row: unknown[] = [];
+  let rest: Record<string, unknown> | undefined;
+  let last = '';
+  for (const k in it) {
+    const v = it[k];
+    if (v === undefined) continue; // (JSON leaves it out too)
+    if (row.length < ITEM_KEYS.length) {
+      if (k !== ITEM_KEYS[row.length]) return it;
+      row.push(k === 'affixes' ? affixes : v);
+    } else (rest ??= {})[k] = v;
+    last = k;
+  }
+  if (row.length < ITEM_KEYS.length) return it;
+  if (!rest) return row;
+  if (last === 'dur' && Number.isFinite(rest.dur)) {
+    row.push(rest.dur);
+    delete rest.dur;
+  }
+  for (const _ in rest) {
+    row.push(rest);
+    break;
+  }
+  return row;
+}
+
+/** The item of a row; undefined when the row is damaged. */
+function fromItemRow(row: unknown[]): Record<string, unknown> | undefined {
+  const flat = row[AFFIXES_AT];
+  if (row.length < ITEM_KEYS.length || typeof row[0] !== 'string' || typeof row[1] !== 'string' || !Array.isArray(flat)) return undefined;
+  const it: Record<string, unknown> = {};
+  for (let i = 0; i < ITEM_KEYS.length; i++) it[ITEM_KEYS[i]] = row[i];
+  const affixes: unknown[] = [];
+  for (let i = 0; i + 1 < flat.length; i += 2) if (typeof flat[i] === 'string' && Number.isFinite(flat[i + 1])) affixes.push({ stat: flat[i], value: flat[i + 1] });
+  it.affixes = affixes;
+  const wear = typeof row[ITEM_KEYS.length] === 'number';
+  const rest = row[ITEM_KEYS.length + (wear ? 1 : 0)];
+  if (isRow(rest)) for (const k of Object.keys(rest)) if (!Object.hasOwn(it, k)) it[k] = rest[k];
+  if (wear) it.dur = row[ITEM_KEYS.length];
+  return it;
+}
+
+/** `agent` (a copy) with its gear as rows. The slots keep their order: wear picks a worn piece by it. */
+function gearToRows(agent: Record<string, any>): Record<string, any> {
+  if (!isRow(agent.gear) || !Object.keys(agent.gear).length) return agent;
+  const rows: Record<string, unknown> = {};
+  for (const slot of Object.keys(agent.gear)) rows[slot] = toItemRow(agent.gear[slot]);
+  agent.gear = {};
+  agent[GEAR_FIELD] = rows;
+  return agent;
+}
+
+/** Power of a saved piece; -1 for what is no whole item. */
+const savedPower = (it: unknown): number => (isRow(it) && Array.isArray(it.affixes) ? itemPower(it as Parameters<typeof itemPower>[0]) || 0 : -1);
+
+/**
+ * Gear rows back on their adventurer. What `gear` itself holds came later: an older build, blind to the rows, played on
+ * and dressed a bare adventurer in whatever it found. The stronger piece of each slot stays (the later one when equal).
+ */
+function gearFromRows(agent: Record<string, any>) {
+  const rows = agent[GEAR_FIELD];
+  if (rows === undefined) return;
+  delete agent[GEAR_FIELD];
+  if (!isRow(rows)) return;
+  const gear: Record<string, unknown> = {};
+  for (const slot of Object.keys(rows)) {
+    const it = Array.isArray(rows[slot]) ? fromItemRow(rows[slot]) : rows[slot];
+    if (isRow(it)) gear[slot] = it;
+  }
+  if (isRow(agent.gear))
+    for (const slot of Object.keys(agent.gear)) {
+      const later = agent.gear[slot];
+      if (later && savedPower(later) >= savedPower(gear[slot])) gear[slot] = later;
+    }
+  agent.gear = gear;
+}
+
+/** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear as rows (see GEAR_FIELD). */
+export const storedJson = (s: GameState): string => saveJson(s, true);
+
+/**
+ * The state as JSON with its number rows (see KEYS_FIELD): what exportSave and the home server's realm write.
+ * `gearRows` (storedJson): the adventurers' gear as rows too. `migrate()` reads both.
+ */
+export function saveJson(s: GameState, gearRows = false): string {
   matKeys ??= MATERIALS.map((m) => m.id);
   const h = s.history;
   const view = {
     ...s,
-    agents: s.agents.map((a) => ({ ...a, beliefs: toRow(a.beliefs, true) })),
+    agents: s.agents.map((a) => {
+      const copy = { ...a, beliefs: toRow(a.beliefs, true) };
+      return gearRows ? gearToRows(copy) : copy;
+    }),
     history: h && Array.isArray(h.snaps) ? { ...h, snaps: h.snaps.map((sn) => ({ ...sn, prices: toRow(sn.prices, false) })) } : h,
     [KEYS_FIELD]: matKeys,
   };
   return JSON.stringify(view);
 }
 
-/** Number rows back into keyed maps (saveJson's encoding; a save without rows is left as it is). */
+/** Number rows back into keyed maps, gear rows into items (saveJson's encoding; a save without rows is left as it is). */
 function decodeRows(raw: any) {
   if (!raw || typeof raw !== 'object') return;
   const k = raw[KEYS_FIELD];
   delete raw[KEYS_FIELD];
   const keys = Array.isArray(k) ? k : undefined;
-  if (Array.isArray(raw.agents)) for (const a of raw.agents) if (a && Array.isArray(a.beliefs)) a.beliefs = fromRow(a.beliefs, keys);
+  if (Array.isArray(raw.agents))
+    for (const a of raw.agents) {
+      if (!isRow(a)) continue;
+      if (Array.isArray(a.beliefs)) a.beliefs = fromRow(a.beliefs, keys);
+      gearFromRows(a);
+    }
   const snaps = raw.history?.snaps;
   if (Array.isArray(snaps)) for (const sn of snaps) if (sn && Array.isArray(sn.prices)) sn.prices = fromRow(sn.prices, keys);
 }
@@ -547,7 +663,7 @@ export function saveGame(s: GameState, sink?: (json: string) => void): boolean {
   if (MEMORY_ONLY.has(s)) return true;
   s.savedAt = Date.now();
   try {
-    const json = saveJson(s);
+    const json = storedJson(s);
     sink?.(json);
     const data = packSave(json);
     const store = saveStorage();
