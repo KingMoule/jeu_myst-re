@@ -34,16 +34,18 @@ const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)
  * frames as before; the nodes and haunts round the wall rolled anew, the Post stands two tiles off, and the fight is with a toad, not a boar.
  * Snap, rest, back re-pinned for the residents: `gs.town` is new; without that key in viewer.ts the old pins hold.
  * Fight, walk, back re-pinned for the waking place, 456a7b5f: the fallen wake in the nearest town they know, not always the capital; the first
- * frame that moved is the one after the fall, and there are as many frames as before.) S36_LOG=<file> writes every frame (diff two of them). */
+ * frame that moved is the one after the fall, and there are as many frames as before.
+ * Place to back re-pinned for the far lands' new creatures: the shrine stands in the Mirefen, whose haunts now hold lampmoths in the stead of
+ * some toads and lurkers; as many frames as before, and nothing moved before the player went there.) S36_LOG=<file> writes every frame (diff two of them). */
 const PINS: Record<string, string> = {
   snap: '1 4a04cc5166a28ec0',
   rest: '20 ddf66e8b875bf9fb',
   post: '95 edcfed04b77e59b0',
   ruin: '84 27cfa7278a79e070', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
-  place: '84 102797d43588a2bd',
-  fight: '183 5aae22821635da99',
-  walk: '61 d5b197a5f2103b7e',
-  back: '41 f91cdbd567d0f8e5',
+  place: '84 74c846a49a903686',
+  fight: '183 620937d9b2ac8eed',
+  walk: '61 19e7e1d884bf855e',
+  back: '41 c23f69e80a844927',
 };
 
 describe('S3.6: one player on the realm host sees what the S2 host showed', () => {
