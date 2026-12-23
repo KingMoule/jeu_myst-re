@@ -5,7 +5,7 @@ import { MAT, RARITY_COLORS, type Item } from '../data/items';
 import { figureOf, figureSprite, figureTold, PLAYER_CLOTH, PLAYER_HAIR, PLAYER_SKIN, shieldTint, type Figure } from './figures';
 import type { BurstOpts } from './three/debris';
 import { isPlayerRef, mine } from '../game/actor';
-import { othersOf } from '../net/folkview';
+import { othersOf, wornGuessed } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
 import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
@@ -4593,7 +4593,7 @@ export class Renderer implements Host3D {
   /**
    * A person's body sprite (a walk frame, facing) in what they wear (figures.ts), kept on the person: a busy view asks
    * for a hundred every frame, and working out the picture's key each time would cost more than the drawing.
-   * `told`: their combat level on the realm's page (their gear is not told there), else -1.
+   * `told`: their combat level where an older server does not tell what they wear (figures.ts `figureTold`), else -1.
    */
   private agentBody(key: object, look: { tunic: string; hair: string; skin: string }, gear: AgentState['gear'], style: number, frame: number, flip: boolean, told = -1): HTMLCanvasElement {
     let e = this.bodies.get(key);
@@ -4657,7 +4657,7 @@ export class Renderer implements Host3D {
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
     if (pc) this.partyRing(a.x, a.y, pc);
-    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), stepOf(walk), face < 0, g.sim.mirrored ? g.sim.combatLevel(ag) : -1);
+    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), stepOf(walk), face < 0, g.sim.mirrored && wornGuessed(ag) ? g.sim.combatLevel(ag) : -1);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples

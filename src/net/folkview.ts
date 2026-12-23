@@ -11,6 +11,7 @@ import { makeItem } from '../game/loot';
 import type { Runtime } from '../game/sim';
 import type { Act, Doing, FolkMsg, RosterRow } from '../game/realm/folkkit';
 import { Q } from '../game/realm/wire';
+import { wear } from '../game/realm/worn';
 import { emptyXp, type AgentState } from '../game/state';
 
 /** Where an adventurer nobody told this page the place of is kept: off every view and map. */
@@ -20,6 +21,13 @@ const others = new WeakMap<Game, AgentState[]>();
 const NOBODY: readonly AgentState[] = [];
 /** The other players in view on a realm's page, as figures to draw (ids `p:<n>`; their walk and target in `sim.rt`). */
 export const othersOf = (g: Game): readonly AgentState[] => others.get(g) ?? NOBODY;
+
+/** The cloth every player has under their plates (render/figures.ts `PLAYER_CLOTH`). */
+const CLOTH = '#2e5a8b';
+/** Those of whom an older server told no more than that there is a helm. */
+const guessed = new WeakSet<AgentState>();
+/** Must what this one wears be guessed from their level (an older server)? */
+export const wornGuessed = (a: AgentState): boolean => guessed.has(a);
 
 const places = new WeakMap<Game, Map<string, string>>();
 /** Where the realm's list last said an adventurer is ('—': it did not). */
@@ -36,6 +44,8 @@ interface Seen {
   weapon: string | 0;
   rarity: number;
   helm: 0 | 1;
+  /** What they wear (worn.ts); undefined: an older server. */
+  worn: number | undefined;
   ax: number;
   ay: number;
   at: number;
@@ -46,8 +56,9 @@ interface Seen {
   hp: number;
   doing: Doing;
   to: number;
-  /** The ghost wearing this look (null: not yet). */
+  /** The ghost of this body (null: none yet), and whether it wears this look. */
   ghost: AgentState | null;
+  dressed: boolean;
   /** Whom they were fighting at the last step, and its health then (their blows are read from it). */
   foe: Monster | null;
   foeHp: number;
@@ -123,10 +134,12 @@ export class FolkView {
       for (const n of this.seen.keys()) if (!named.has(n)) this.drop(n);
     }
     for (const n of m.d ?? []) this.drop(n);
-    for (const [n, name, qx, qy, hp, level, doing, to, tunic, hair, skin, weapon, rarity, helm] of m.a ?? []) {
+    for (const [n, name, qx, qy, hp, level, doing, to, tunic, hair, skin, weapon, rarity, helm, worn] of m.a ?? []) {
       const x = qx / Q;
       const y = qy / Q;
-      this.seen.set(n, { id: n < 0 ? 'p:' + -n : 'a' + n, name, level, tunic, hair, skin, weapon, rarity, helm, ax: x, ay: y, at: t, bx: x, by: y, bt: t, hp, doing, to, ghost: null, foe: null, foeHp: 0 });
+      // one already in view has changed their gear: they walk on, and stay who they are
+      const was = this.seen.get(n);
+      this.seen.set(n, { id: n < 0 ? 'p:' + -n : 'a' + n, name, level, tunic, hair, skin, weapon, rarity, helm, worn, ax: was?.bx ?? x, ay: was?.by ?? y, at: was?.bt ?? t, bx: x, by: y, bt: t, hp, doing, to, ghost: was?.ghost ?? null, dressed: false, foe: was?.foe ?? null, foeHp: was?.foeHp ?? 0 });
     }
     for (const [n, qx, qy, hp, doing, to] of m.u ?? []) {
       const s = this.seen.get(n);
@@ -187,14 +200,22 @@ export class FolkView {
         a = s.ghost ?? ghost(s.id, s.name, s.level);
         sim.mirrorAgents([...g.s.agents, a]);
       }
-      if (s.ghost !== a) {
+      if (s.ghost !== a || !s.dressed) {
         s.ghost = a;
-        a.look = { tunic: s.tunic, hair: s.hair, skin: s.skin };
+        s.dressed = true;
+        const told = s.worn !== undefined;
+        a.look = { tunic: told && n < 0 ? CLOTH : s.tunic, hair: s.hair, skin: s.skin };
+        if (n < 0) a.xp.combat = xpForLevel(s.level);
         a.gear = {};
         if (s.weapon && BASE[s.weapon]) a.gear.weapon = makeItem(new RNG(1), s.weapon, 0, 1, s.rarity as Rarity);
-        if (s.helm) a.gear.head = makeItem(new RNG(1), 'helm', 0, 1, 0);
-        // their stats follow what they wear
+        if (told) wear(a.gear, s.worn!);
+        else if (s.helm) a.gear.head = makeItem(new RNG(1), 'helm', 0, 1, 0);
+        if (told) guessed.delete(a);
+        else guessed.add(a);
+        // their stats follow what they wear (the blow they were at goes on)
+        const timer = sim.rt.get(a.id)?.timer;
         sim.rt.delete(a.id);
+        if (timer) sim.runtimeOf(a).timer = timer;
       }
       // (the list is a minute old at most: who is in view is online)
       if (n >= 0 && !a.online) sim.setOnline(a, true);

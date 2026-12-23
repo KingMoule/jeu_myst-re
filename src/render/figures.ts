@@ -67,8 +67,8 @@ export function figureOf(look: { tunic: string; hair: string; skin: string }, st
 }
 
 /**
- * Somebody on the realm's page, of whom only their tunic, their weapon and that there is a helm are told: the helm goes
- * by their combat level, and another player's tunic tells of their chest piece (worn over the cloth all players have).
+ * Somebody on the page of an older server, of whom only their tunic, their weapon and that there is a helm are told: the
+ * helm goes by their combat level, and another player's tunic tells of their chest piece (worn over the cloth all players have).
  */
 export function figureTold(look: { tunic: string; hair: string; skin: string }, style: number, gear: Worn, level: number, player: boolean): Figure {
   const f = figureOf(look, style, gear);
