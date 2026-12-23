@@ -224,7 +224,7 @@ What they are for, one buyer each on the first day. Every row's output is worth 
 | `kit_mend_0` | Pitch-and-Cord Wrap | 🧰 | #a87a40 | 1 | 38, `mend` pct 15, bestPct 25, best `arms` | Cord, hide and warm resin, wound tight. Mends a seventh of every worn piece, a quarter of weapons and shields. |
 | `hone_burl` | Burl-Set Hone | 🔪 | #8a6a4a | 3 | 52, `edge` value 8, dur 480 | Slate bedded in a burl that fits the palm. It draws an edge that sings: +8% damage for 8 minutes, twice that against elites and bosses. |
 
-**Adventurers**: one in four (id hash `% 4 === 0`, the hash of `isMason`) takes, among the aims they can do and the plain catch, the best `belief / time`; the others keep the plain catch, so minnow and pine go on. Never while they work for a notice.
+**Adventurers**: one in four (id hash `% 4 === 0`, the hash of `isMason`) looks for what is wanted: of the aims they can do, the good dearest against its worth, when it stands 15% above the plain one; the others keep the plain catch, so minnow and pine go on. Never while the plain good is over its worth, never while they work for a notice. What is made of the aims' goods stands beside the older rows, not among a maker's best few (that left too few planks: pine plank at 2.4 times its worth): they make it when it pays better than the day's pick and the pick is neither dear nor a mason's stone, and bid for the aim's good only what it leaves them.
 Cooks, tanners, joiners and masons make the six rows like any other (they join `RECIPES`); who buys is in ticket 3.1.
 **A hole found on the way**: with no Trout Run on the solo map, bream there comes from the book only (adventurers away from the screen catch it), and so does trout today. Mending that map is not this ticket.
 

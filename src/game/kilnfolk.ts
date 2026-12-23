@@ -5,8 +5,10 @@
 import { MAT } from '../data/items';
 import { WARE_ROWS } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
-import { RECIPE, type Recipe } from '../data/recipes';
+import { AIM_IDS } from '../data/aims';
+import { AIM_RECIPES, RECIPE, type Recipe } from '../data/recipes';
 import { levelForXp } from '../data/skills';
+import { dearness } from './aims';
 import { lowestDurFrac } from './repair';
 import type { AgentState } from './state';
 
@@ -101,4 +103,63 @@ export function aimWants(a: AgentState, cl: number, needs: Record<string, number
   if (cl >= 8 && cl <= 21 && a.gold > 120) needs.food_perch = 3;
   if (cl >= 18 && cl <= 33 && a.gold > 250) needs.food_bream = 3;
   if (cl >= 8 && cl <= 14 && a.gold > 150 && lowestDurFrac(a.gear) < 0.7) needs.kit_mend_0 = 1;
+}
+
+// ---- what is made of the aims' goods (data/aims.ts): made when it pays, beside the older rows and never in their place
+/** The aims' rows; adventurers make them through `aimRow` only (none while closed). */
+export const AIM_ROWS: ReadonlySet<Recipe> = new Set(KILN_OPEN ? AIM_RECIPES : []);
+/** Each with its aim's good, and the rest it takes. */
+const AIM_USES = [...AIM_ROWS].map((row) => {
+  const aim = row.inputs.find((i) => AIM_IDS.includes(i.id))!;
+  return { row, aim, rest: row.inputs.filter((i) => i !== aim), out: row.outMat! };
+});
+/** Batches of an aim's good a maker keeps at hand. */
+const AIM_BATCHES = 6;
+/** What they pay at most for an aim's good: this share of what it leaves them. */
+const AIM_PAYS = 0.8;
+/** Under this share of its worth they bid nothing: nobody sells for that, and the book takes no bid under a tenth of a coin. */
+const AIM_LEAST = 0.25;
+
+const believed = (a: AgentState, mat: string): number => a.beliefs[mat] ?? MAT[mat].baseValue;
+/** What a row leaves them for a second's work, as they believe the prices. */
+function gain(a: AgentState, r: Recipe): number {
+  let v = believed(a, r.outMat!.id) * r.outMat!.qty;
+  for (const i of r.inputs) v -= believed(a, i.id) * i.qty;
+  return v / r.time;
+}
+
+/**
+ * The row they make instead of today's pick `r` (null: nothing else can be made): an aim's row whose goods they hold, at
+ * its level, when it pays, and pays better than `r` does; the best of them. Never put off for one: a piece of gear, a
+ * mason's stone (few dress it), a good that is dear (over its worth: aims.ts). No dice.
+ */
+export function aimRow(a: AgentState, r: Recipe | null): Recipe | null {
+  if (r && (!r.outMat || r.skill === 'stonewright' || dearness(a, r.outMat.id) > 1)) return r;
+  let best = r;
+  let most = NaN;
+  for (const u of AIM_USES) {
+    if (!((a.bag[u.aim.id] ?? 0) >= u.aim.qty) || levelForXp(a.xp[u.row.skill]) < u.row.level) continue;
+    if (!u.rest.every((i) => (a.bag[i.id] ?? 0) >= i.qty)) continue;
+    if (Number.isNaN(most)) most = r ? Math.max(0, gain(a, r)) : 0;
+    const v = gain(a, u.row);
+    if (v > most) (best = u.row), (most = v);
+  }
+  return best;
+}
+
+/**
+ * What a maker bids for the aims' goods, onto the maps Sim.tradeAtPost is filling: for each row at their level, some
+ * batches, at most AIM_PAYS of what the good leaves them once the rest is paid for; nothing when that is next to nothing
+ * (AIM_LEAST). They never bid for the rest: the planks and hides of others stay on the book. `mason`: they dress stone.
+ */
+export function aimBids(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>, mason: boolean, price: (mat: string) => number): void {
+  for (const { row, aim, rest, out } of AIM_USES) {
+    if ((row.skill === 'stonewright' && !mason) || levelForXp(a.xp[row.skill]) < row.level) continue;
+    let left = price(out.id) * out.qty;
+    for (const i of rest) left -= price(i.id) * i.qty;
+    const pay = (AIM_PAYS * left) / aim.qty;
+    if (!(pay >= AIM_LEAST * MAT[aim.id].baseValue)) continue;
+    needs[aim.id] = Math.max(needs[aim.id] ?? 0, aim.qty * AIM_BATCHES);
+    priceCap[aim.id] = pay;
+  }
 }

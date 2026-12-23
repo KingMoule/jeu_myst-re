@@ -2,7 +2,7 @@ import { plural } from '../data/caravans';
 import { LATE_IDS } from '../data/aims';
 import { KILN_OPEN } from '../data/kilnopen';
 import { agentAim, aimsAt, type Catch as Haul } from './aims';
-import { aimWants, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
+import { AIM_ROWS, aimBids, aimRow, aimWants, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
 import { agentFit, agentLay, benefactorTick, benefactorWork, catchMul, regrowMul, roadMul, tierCatchMul } from './works';
 import { BENEFACTOR_BANK, BENEFACTOR_CHANCE, BENEFACTOR_GOLD, WORKS } from '../data/works';
@@ -465,7 +465,8 @@ export function knownRecipes(a: AgentState, again = false): KnownRecipes {
   for (const sk of RECIPE_SKILLS) key.push(lv(a, sk));
   for (const r of PATRON_RECIPES) key.push(agentKnowsRecipe(a, r) ? 1 : 0);
   const lvl: Partial<Record<SkillId, number>> = {};
-  const list = RECIPES.filter((r) => (lvl[r.skill] ??= lv(a, r.skill)) >= r.level && agentKnowsRecipe(a, r));
+  // (the aims' rows stand beside these, never in their place among the best few: kilnfolk.ts aimRow, aimBids)
+  const list = RECIPES.filter((r) => (lvl[r.skill] ??= lv(a, r.skill)) >= r.level && agentKnowsRecipe(a, r) && !AIM_ROWS.has(r));
   // best first; a stable sort, so equal levels keep their RECIPES order
   const order = list.map((_, i) => i).sort((x, y) => list[y].level - list[x].level);
   const lo = RECIPE_SKILLS.map((_, i) => xpForLevel(key[i]));
@@ -2377,7 +2378,7 @@ export class Sim {
     const pick = this.r.weighted(Object.keys(w), (k) => w[k]);
     if (pick === 'craft') {
       // (the task keeps the plain row, a held ware's first: doCraft takes the ware's while the bag has one)
-      const rcp = this.pickPlain(a);
+      const rcp = aimRow(a, this.pickPlain(a));
       if (rcp) {
         a.task = { kind: 'craft', ref: wareFirst(a, rcp).id, until: now + 300 };
         return;
@@ -2418,9 +2419,9 @@ export class Sim {
     a.task = { kind: 'idle', until: now + this.r.range(30, 120), tx: t[0], ty: t[1] };
   }
 
-  /** Today's pick, a held ware's row before it (kilnfolk.ts; `again`: see pickPlain). */
+  /** Today's pick, an aim's row in its place when that pays better, a held ware's row before both (kilnfolk.ts; `again`: see pickPlain). */
   private pickRecipe(a: AgentState, again = false): Recipe | null {
-    const r = this.pickPlain(a, again);
+    const r = aimRow(a, this.pickPlain(a, again));
     return r && wareRow(a, wareFirst(a, r));
   }
 
@@ -3126,7 +3127,10 @@ export class Sim {
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
       craftInputWants(a, m, now, seasonBrew(g), needs, maxPay, priceCap, absent);
-      if (KILN_OPEN) this.wantWares(a, needs, priceCap);
+      if (KILN_OPEN) {
+        aimBids(a, needs, priceCap, isMason(a), (mat) => avgPrice(m, mat, now, 7200));
+        this.wantWares(a, needs, priceCap);
+      }
     }
     if ((a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && a.gold > 120) {
       // enchanters keep motes on hand for their own gear; they stock up more when motes are cheap

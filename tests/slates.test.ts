@@ -337,6 +337,16 @@ describe('Where to find it', () => {
     expect(whereHtml(k.g, ['log_pine'], 'log_pine')).not.toContain('Nowhere');
   });
 
+  it("the aims' goods are offered under their skill and found at their node", () => {
+    const k = town();
+    wire(k.g, { grounds: { tree_pine: [], log_pine: [['Lowwood', k.g.p.x + 9, k.g.p.y, [1, 4], 100]] } });
+    const html = whereHtml(k.g, [], 'log_pitch');
+    const logging = html.slice(html.indexOf('<optgroup label="Logging">')).split('</optgroup>')[0];
+    for (const id of ['log_pine', 'resin_pine', 'log_pitch', 'bark_oak', 'burl_oak']) expect(logging).toContain(`<option value="${id}"`);
+    expect(rowIds(html)).toEqual(['ground:log_pitch:0']);
+    expect(html).toContain('Pine Tree · ');
+  });
+
   it("the ground rows are Kit's: the same three at most, the same button; a level too high in red; names are text", () => {
     const k = town();
     guide(k.g);

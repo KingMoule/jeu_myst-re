@@ -25,7 +25,9 @@ const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_
 const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate']);
 // Miretan is mostly used by the hand that cures it: 3 to 48 trades in 30 days over seven of eight realms (v0.223.0 and
 // v0.224.0, four seeds each), none in the eighth
-const THIN = new Set(['leather_miretan']);
+// the rift ember: 1 to 141 on the books of fourteen realms before Kilncraft, 0 to 67 since (none in one): luck.
+// the stitcher's roll: NOT luck, it trades a third as much since the gathering aims (mean 38 -> 14, none in two of fourteen)
+const THIN = new Set(['leather_miretan', 'kit_mend_2', 'rift_ember']);
 
 describe('economy balance', () => {
   it('stays bounded and consistent over ~30 simulated days', async () => {

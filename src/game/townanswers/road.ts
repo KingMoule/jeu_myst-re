@@ -6,17 +6,19 @@
 import { BOONS, MAT, NODE_DEFS } from '../../data/items';
 import { MONSTER } from '../../data/monsters';
 import { PLAYER_RECIPES } from '../../data/recipes';
+import { NODE_AIMS } from '../../data/aims';
 import { SKILLS } from '../../data/skills';
 import type { FactsOf } from '../../data/townlines';
 import { POT_BOON, POT_TAKES } from '../../data/townsfolk';
 import { fmtDuration } from '../../core/util';
 import { mine } from '../actor';
+import { aimNode } from '../aims';
 import { campBackAt, campKind } from '../camps';
 import { playerKnowsRecipe, qtyName } from '../contracts';
 import type { Game } from '../game';
 import { countMat } from '../inventory';
 import { realmDay, untilNextDay } from '../ruins';
-import { BOWL, POT_FULL, ROWS_MAX, bowlsIn, compass, farWord, townWire, type BeastState, type CardRow, type HauntRow, type SeatAnswer } from '../townkit';
+import { BOWL, POT_FULL, ROWS_MAX, bowlsIn, compass, farWord, townWire, type BeastState, type CardRow, type GroundRow, type HauntRow, type SeatAnswer } from '../townkit';
 import { atGoal, beginner } from './common';
 import type { Camp } from '../world';
 import { TOO_STRONG, goalGoods, goalNeed, hourFacts, keptBack, levelText, markFacts, markRow, newsOf, questFacts, roadTo, tooStrong, wantedOf, wantsOf, wayText } from './common';
@@ -145,17 +147,25 @@ function lacking(g: Game, now: number): { mats: string[]; goal: number } {
   return { mats: out, goal };
 }
 
-/** What some node of the world gives. */
-const GATHERED: ReadonlySet<string> = new Set(NODE_DEFS.map((n) => n.yields));
+/** What some node of the world gives, plain or to who is after it (aims.ts). */
+const GATHERED: ReadonlySet<string> = new Set([...NODE_DEFS.map((n) => n.yields), ...NODE_AIMS.map((a) => a.id)]);
+
+/** The open grounds of a good, as the snapshot tells them; an aim's good is where its node's plain good is. Undefined: not told yet. */
+export function groundsFor(g: Game, mat: string): readonly GroundRow[] | undefined {
+  const { grounds } = townWire(g);
+  return grounds && (grounds[aimNode(mat)?.yields ?? mat] ?? []);
+}
 
 /**
- * The open grounds of a good (`townWire(g).grounds?.[mat]`, already nearest by road first, 3 at most), as rows: id
+ * The open grounds of a good (`groundsFor`, already nearest by road first, 3 at most), as rows: id
  * `ground:<mat>:<i>`, icon the material's, text the district, sub `<wayText(g, x, y, road)> · <levelText(lo, hi)>`, act
- * `pinAct`. None: []. A ground whose lowest level is more than 5 over the player's: `danger`, the button as before.
+ * `pinAct`; an aim's good names its node first (`Pine Tree · `). None: []. A ground whose lowest level is more than 5 over the player's: `danger`, the button as before.
  */
 export function groundRows(g: Game, mat: string): CardRow[] {
-  return (townWire(g).grounds?.[mat] ?? []).map(([district, x, y, [lo, hi], road], i) => ({
-    id: `ground:${mat}:${i}`, icon: MAT[mat].icon, text: district, sub: `${wayText(g, x, y, road)} · ${levelText(lo, hi)}`, act: pinAct(g, x, y, district, lo, hi),
+  const node = aimNode(mat);
+  const from = node ? `${node.name} · ` : '';
+  return (groundsFor(g, mat) ?? []).map(([district, x, y, [lo, hi], road], i) => ({
+    id: `ground:${mat}:${i}`, icon: MAT[mat].icon, text: district, sub: `${from}${wayText(g, x, y, road)} · ${levelText(lo, hi)}`, act: pinAct(g, x, y, district, lo, hi),
     ...(tooStrong(g, lo) && { danger: TOO_STRONG }),
   }));
 }
@@ -179,14 +189,14 @@ export function kit(g: Game, now: number): SeatAnswer {
     const found = mats.flatMap((mat, n) => {
       const list = groundRows(g, mat);
       const i = Math.max(0, list.findIndex((r) => !r.danger));
-      return list.length ? [{ mat, row: list[i], at: grounds[mat][i], ofGoal: n < goal }] : [];
+      return list.length ? [{ mat, row: list[i], at: groundsFor(g, mat)![i], ofGoal: n < goal }] : [];
     });
     // (a stable sort: on each side of it the goods keep their order)
     found.sort((a, b) => Number(!!a.row.danger) - Number(!!b.row.danger));
     for (const { mat, row } of found.slice(0, ROWS_MAX - rows.length)) rows.push({ ...row, text: `${MAT[mat].name} · ${row.text}` });
     const first = found[0];
     if (!mats.length) facts.nothing = {};
-    else if (!grounds[mats[0]]?.length) facts.nowhere = { mat: mats[0] };
+    else if (!groundsFor(g, mats[0])?.length) facts.nowhere = { mat: mats[0] };
     else if (first) {
       const [, x, y, [lo], road] = first.at;
       const told = { mat: first.mat, dir: compass(x - g.p.x, y - g.p.y), far: farWord(roadTo(g, x, y, road)) };

@@ -11,9 +11,10 @@ import type { Game } from '../game/game';
 import type { Key } from '../game/realm/bandkit';
 import { levelText } from '../game/townanswers/common';
 import { companyRow } from '../game/townanswers/company';
-import { beastRows, groundRows, lacksOf, type BeastRowModel } from '../game/townanswers/road';
+import { aimsAt } from '../game/aims';
+import { beastRows, groundRows, groundsFor, lacksOf, type BeastRowModel } from '../game/townanswers/road';
 import { tallyRow } from '../game/townanswers/tasks';
-import { townWire, type BeastState, type CardModel, type CardRow } from '../game/townkit';
+import { type BeastState, type CardModel, type CardRow } from '../game/townkit';
 import { answerHtml, bindAnswer, deskOf } from './townsfolk';
 
 export type SlateTab = 'where' | 'beasts';
@@ -36,14 +37,14 @@ const rowHtml = (seat: SeatId, row: CardRow): string => answerHtml(modelOf(seat,
 
 /** A good's open grounds; a level more than 5 over the player's Combat level is in red. */
 function groundsHtml(g: Game, mat: string): string {
-  const grounds = townWire(g).grounds;
+  const grounds = groundsFor(g, mat);
   // (before the snapshot told the grounds, nothing is known: not that there is none)
   if (!grounds) return '';
   const rows = groundRows(g, mat);
   if (!rows.length) return '<p class="dim">Nowhere you can walk. Try the Trading Post.</p>';
   return rows
     .map((row, i) => {
-      const [, , , [lo, hi]] = grounds[mat][i];
+      const [, , , [lo, hi]] = grounds[i];
       const html = rowHtml('courier', row);
       const band = levelText(lo, hi);
       return lo > g.level('combat') + 5 ? html.replace(`${band}</div>`, `<span class="bad">${band}</span></div>`) : html;
@@ -101,7 +102,8 @@ function beastsRows(g: Game): CardRow[] {
 export function whereHtml(g: Game, chips: readonly string[], mat: string | undefined): string {
   const buttons = chips.map((id) => `<button data-good="${id}" class="${id === mat ? 'on' : ''}" aria-pressed="${id === mat}">${matIcon(id)} ${escapeHtml(MAT[id].name)}</button>`);
   const groups = SKILLS.map((skill) => {
-    const goods = [...new Set(NODE_DEFS.filter((n) => n.skill === skill.id && !chips.includes(n.yields)).map((n) => n.yields))];
+    const nodes = NODE_DEFS.filter((n) => n.skill === skill.id);
+    const goods = [...new Set([...nodes.map((n) => n.yields), ...nodes.flatMap((n) => aimsAt(n.id).map((x) => x.id))])].filter((id) => !chips.includes(id));
     const options = goods.map((id) => `<option value="${id}"${id === mat ? ' selected' : ''}>${escapeHtml(MAT[id].name)}</option>`);
     return options.length ? `<optgroup label="${escapeHtml(skill.name)}">${options.join('')}</optgroup>` : '';
   });

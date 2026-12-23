@@ -454,6 +454,18 @@ describe('Kit Arley: where do I find it?', () => {
     expect(card(g).rows.map((r) => r.text)).toEqual([`${MAT.log_oak.name} · Briarholt`]);
   });
 
+  it("an aim's good is found where its node's plain good is, and the row names the node", () => {
+    const g = fresh();
+    notice(g, 1, 'resin_pine', 4);
+    wire(g, { grounds: { log_pine: [['Lowwood', g.p.x + 9, g.p.y, [1, 4], 100]] } });
+    expect(lacksOf(g, g.now)).toContain('resin_pine');
+    expect(groundRows(g, 'resin_pine')).toMatchObject([{ id: 'ground:resin_pine:0', text: 'Lowwood', sub: expect.stringMatching(/^Pine Tree · . 100 tiles by road · Lv 1-4$/u), act: { op: 'pin' } }]);
+    expect(card(g).rows[0].text).toBe('Pine Resin · Lowwood');
+    expect(card(g).facts.found).toMatchObject({ mat: 'resin_pine', dir: 'east' });
+    wire(g, { grounds: {} });
+    expect(card(g).facts.nowhere).toEqual({ mat: 'resin_pine' });
+  });
+
   it('six levels too high: `hard`; no ground: `nowhere`; nothing lacking: `nothing`', () => {
     const g = fresh();
     notice(g, 1, 'log_oak', 4);

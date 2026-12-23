@@ -12,12 +12,14 @@
  */
 import { BANK_BY_PERSONALITY, chatPool, type ChatKind, type ThreadCause } from '../data/chatbank';
 import { BOND_WORDS, BYE_HOUR, CAST, GREET_HOUR, NEWCOMER, REPLY_HI, REPLY_Q, REQUEST_WORDS, TALK, TRADE_WORDS, type Talk } from '../data/chattalk';
-import { MAT, MATERIALS, NODE_DEFS } from '../data/items';
+import { NODE_AIMS } from '../data/aims';
+import { MAT, MATERIALS, NODE_DEF, NODE_DEFS } from '../data/items';
 import { ZONES } from '../data/monsters';
 import type { Personality } from '../data/names';
 import { CLOSED_TALK } from '../data/realmclosed';
 import { SKILLS, levelForXp } from '../data/skills';
 import { dayPhase } from '../render/daylight';
+import { agentGood } from './aims';
 import { FRIEND, RIVAL, affinity, goalProgress } from './bonds';
 import type { ChatRng, Exchange } from './chatdirector';
 import type { Game } from './game';
@@ -146,9 +148,9 @@ export function partOfDay(wallMs: number): 'dawn' | 'day' | 'dusk' | 'night' {
 /** "the Greenwood": a zone's, a land's or a guild's name inside a line. */
 export const saidPlace = (name: string): string => name.replace(/^The /, 'the ');
 
-const SKILL_OF: Readonly<Record<string, string>> = Object.fromEntries(NODE_DEFS.map((n) => [n.yields, n.skill]));
+const SKILL_OF: Readonly<Record<string, string>> = Object.fromEntries([...NODE_DEFS.map((n) => [n.yields, n.skill]), ...NODE_AIMS.map((x) => [x.id, NODE_DEF[x.node].skill])]);
 /** Goods spoken of by the heap: "6 Iron Ore", and "6 Iron Bars". */
-const HEAP = /(Ore|Essence|Trout|Pike|Glowfin|Stew|Leather|Fieldstone|Fenslate|petal|wort|thistle|bell|root|barley|pepper|cap|Down|Musk|Mash|Jerky|comb|wax|Silk|Roast|Skin|s)$/;
+const HEAP = /(Ore|Essence|Trout|Pike|Glowfin|Stew|Leather|Fieldstone|Fenslate|petal|wort|thistle|bell|root|barley|pepper|cap|Down|Musk|Mash|Jerky|comb|wax|Silk|Roast|Skin|Clay|Resin|Pitchwood|Bark|Perch|Bream|Baked|s)$/;
 /** So many of a good, as people say it; one of it is only its name. */
 export function goodsName(mat: string, n: number): string {
   const name = MAT[mat]?.name;
@@ -423,7 +425,9 @@ export class Chatter {
     const w = 4;
     const kind = a.task.kind;
     if (kind === 'fight' && rt?.target && !rt.target.dead && !rt.target.elite) return [{ id: 'doing.fightMob', w, slots: { mob: rt.target.def.name } }, { id: 'doing.fight', w: z ? w : 0, slots: { place } }];
-    if (kind === 'gather' && rt?.node && gatherTalk(rt.node.def.yields)) return [{ id: gatherTalk(rt.node.def.yields), w, slots: { mat: wildName(rt.node.def.yields), place } }];
+    // (what they really take there: aims.ts)
+    const good = kind === 'gather' && rt?.node ? agentGood(a, rt.node.def.yields, !!rt.gatherFor) : '';
+    if (gatherTalk(good)) return [{ id: gatherTalk(good), w, slots: { mat: wildName(good), place } }];
     if (kind === 'fight' && z) return [{ id: 'doing.fight', w, slots: { place } }];
     if (z === 0 && (kind === 'craft' || kind === 'trade')) return [{ id: `doing.${kind}`, w: 2 }];
     if (kind === 'farm' || kind === 'trap') return [{ id: `doing.${kind}`, w: 2 }];

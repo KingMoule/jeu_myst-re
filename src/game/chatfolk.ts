@@ -9,6 +9,7 @@ import { MAT } from '../data/items';
 import { MONSTER } from '../data/monsters';
 import { CLOSED_TALK } from '../data/realmclosed';
 import { MARK_IDS, TOWN_BODIES, type MarkId } from '../data/townsfolk';
+import { agentGood } from './aims';
 import type { ChatRng } from './chatdirector';
 import { gatherTalk, goodsName, partOfDay, wildName, type Fact, type TalkSource } from './chatter';
 import type { Game } from './game';
@@ -103,7 +104,9 @@ export class FolkTalk implements TalkSource {
     if (b?.phase === 'work' && b.act === 'idle') add('doing.rest', 1.2);
     const here = this.place(a.x, a.y);
     if (b?.phase === 'work' && !inTown && here) {
-      if (b.act === 'gather' && b.yields && gatherTalk(b.yields)) add(gatherTalk(b.yields), 4, { mat: wildName(b.yields), place: here });
+      // (what they really take there: aims.ts; `b.yields` is the ground's plain good)
+      const good = b.act === 'gather' && b.yields ? agentGood(a, b.yields, !!this.g.sim.rt.get(a.id)?.gatherFor) : '';
+      if (gatherTalk(good)) add(gatherTalk(good), 4, { mat: wildName(good), place: here });
       if (b.act === 'fight') add('doing.fight', 3, { place: here });
     }
     if (b?.live) this.beasts(a, add);
