@@ -321,4 +321,41 @@ describe('the lighter set of a phone', () => {
     throng.lite = false;
     for (let i = 0; i < 2; i++) expect(small.at('fire', spot, 1, 'x')).not.toBeNull();
   });
+
+  it('through a minute of the thickest fight a phone tells of as many blows as a desktop does, on time, whoever else sounds', () => {
+    const fight = (lite: boolean) => {
+      throng.lite = lite;
+      const held = throng.held;
+      const { ctx, out } = fake();
+      type Any = { begin(o: unknown, near: boolean): boolean; at(pool: string, s: object, dur: number, kind: string): object | null };
+      const field = new FieldSound() as unknown as Any;
+      const road = new RoadSound() as unknown as Any;
+      const w = new Warnings();
+      const spot = { v: 1, hz: 5000, pan: 0 };
+      const monsters = [0, 1, 2, 3, 4].map((i) => ({ id: i, x: 3 + i, y: 0, dead: false, hp: 5, maxHp: 10, size: 1, target: i < 3 ? 'player' : 'other', def: { shape: 'beast', aggro: 5 }, leapOff: 0 }));
+      const g = { p: { x: 0, y: 0 }, now: 100, monsters, actor: { ref: 'player' }, stray() {} } as unknown as Game;
+      const told: number[] = [];
+      for (let i = 0; i < 60 * 20; i++) {
+        ctx.currentTime = i / 20;
+        (g as { now: number }).now = 100 + i / 20;
+        field.begin(out, true);
+        road.begin(out, true);
+        // (each creature gathers itself every 4 seconds, for 1.2: one after another)
+        for (const m of monsters) if ((i + 16 * m.id) % 80 === 0) m.leapOff = g.now + 1.2;
+        // the crowd asks first, for all it can get
+        for (const pool of ['blow', 'beast', 'work']) field.at(pool, spot, 0.6, 'x');
+        for (const pool of ['wagon', 'bell', 'fire', 'site']) road.at(pool, spot, 0.8, 'x');
+        w.update(0.05, g, out);
+        told.push(Object.values(w.played).reduce((a, b) => a + b, 0));
+      }
+      return { told, held: throng.held - held };
+    };
+    const desk = fight(false);
+    const phone = fight(true);
+    expect(phone.held).toBeGreaterThan(100);
+    expect(desk.held).toBe(0);
+    // (all 45 blows meant for the player; of the 30 meant for others, one at a time: warnings.ts WARN_CAPS)
+    expect(desk.told.at(-1)).toBe(60);
+    expect(phone.told).toEqual(desk.told);
+  });
 });
