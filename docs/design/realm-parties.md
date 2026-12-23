@@ -128,7 +128,18 @@ A named beast: xp and gold by the same rule with 1 for the weight (alone on it: 
 | 40 | 1 | 1.15 (0.82-1.59) | 1.14 (0.88-1.45) | 1.18 (0.81-1.61) |
 | 40 | 2 | 1.01 (0.75-1.58) | 1.02 (0.91-1.28) | 1.17 (0.60-1.62) |
 
-Gear at level 20 misses the floor. A run finds about 40 pieces, so a mean of five is good to 0.15, and gear goes by the same weight as the gold beside it: read as chance, not proven. Specials (0 to 3 a run) are too few to judge. **At level 40 every mate fell** (15 of 15; the six that were timed after 4 to 6 minutes): they come with ten meals, eat them in two minutes in a raiders' camp and fight on without (`band.ts` `hurt`).
+Gear at level 20 misses the floor. A run finds about 40 pieces, so a mean of five is good to 0.15, and gear goes by the same weight as the gold beside it: read as chance then (see below). Specials (0 to 3 a run) are too few to judge. **At level 40 every mate fell** (15 of 15; the six that were timed after 4 to 6 minutes): they come with ten meals, eat them in two minutes in a raiders' camp and fought on without; since then §2.4, 5.
+**With mates who know when to stop** (same day, fresh realms 641-644, 30 minutes; mean of the four, spread in brackets):
+| Level | Mates | xp | gold | gear | How long they stayed |
+|---|---|---|---|---|---|
+| 20 | 1 | 1.34 (1.08-1.70) | **1.38** (1.18-1.68) | **0.91** (0.59-1.25) | to the end, 4 of 4 |
+| 20 | 2 | 1.23 (0.88-1.72) | 1.29 (0.99-1.74) | **0.83** (0.50-1.50) | to the end, 8 of 8 |
+| 40 | 1 | 1.08 (0.87-1.47) | 1.11 (0.90-1.49) | **0.93** (0.63-1.10) | 1 of 4 to the end, 3 home after 3 to 8 minutes |
+| 40 | 2 | 1.01 (0.66-1.64) | 1.06 (0.74-1.67) | 1.06 (0.93-1.23) | 2 of 8 to the end, 4 home after 3 to 7 minutes, 2 parted at 12 |
+| 55 | 1 | **0.60** (0.23-0.98) | **0.68** (0.38-0.98) | 1.08 (0.64-1.40) | to the end, 4 of 4 |
+| 55 | 2 | **0.80** (0.23-1.94) | **0.76** (0.45-1.40) | 1.28 (0.94-1.88) | to the end, 8 of 8 |
+
+Nobody fell: 0 of 36, nor in the two minutes after they left. **Gear at level 20 is under the floor for the second time**, on other realms: no longer read as chance; why is not known. **Level 55 says nothing of the pay**: the ground is 1,200 tiles off, and the bench's player loses the way; in 5 of 8 runs with company, and 1 of 4 alone, none of the kind was ever near.
 **The realm**: 12 places (§2.7), taken all day at 1.35, give 12 x 0.35 x 2,200 = 9,300 g/h, **+3.2%** of the 288,000 that come in: the worst case. No new source: `monster gold`.
 
 ### 2.6 A named beast, and what is remembered
