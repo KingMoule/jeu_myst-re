@@ -61,6 +61,7 @@ describe('company: what comes in the middle of it', () => {
     mates.forEach(({ a }, i) => expect(far(a, at[i])).toBeLessThan(20));
     expect(e.hunt(900, e.isDone)).toBe(true);
     expect([count() - was > 0, count()]).toEqual([true, 12]);
+    run(30); // (an outing is remembered from three minutes together on: twelve can fall sooner than that)
     expect(e.op('bandPart')).toBe('ok');
     expect(e.told().end!.mates.map((m) => m.kept)).toEqual([1, 1]);
     for (const { books } of mates) (books.close(), expect([books.loose, books.books]).toEqual([[], []]), expect(Math.abs(books.off())).toBeLessThan(0.01));

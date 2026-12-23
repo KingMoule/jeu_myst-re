@@ -77,8 +77,9 @@ describe('play data (telemetry)', () => {
     expect(Object.values(B.kills).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
     expect(tele(g.s).away).toBe(3 * 3600);
     expect(B.snaps.length).toBeGreaterThan(0);
+    const there = g.s.agents.length; // (somebody new may come during the seconds below)
     for (let i = 0; i < (SAMPLE + 1) * 30; i++) g.update(1 / 30);
-    expect(B.snaps[0].agents).toBe(g.s.agents.length);
+    expect(B.snaps[0].agents).toBe(there);
   });
 
   it('keeps the last errors once each', () => {
