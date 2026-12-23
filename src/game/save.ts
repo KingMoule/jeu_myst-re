@@ -33,7 +33,7 @@ import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
 import { newInventory, addMat } from './inventory';
-import { SAVE_VERSION, STASH_TAB_COST, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState } from './state';
+import { SAVE_VERSION, STASH_TAB_COST, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState, type Trade } from './state';
 import { TOWN_X, TOWN_Y } from './world';
 import { sanitizeMerchants } from './merchants';
 import { CROP, PLOT_COUNT } from '../data/crops';
@@ -664,12 +664,127 @@ function keysMark(keys: unknown[]): number {
   return h >>> 0;
 }
 
-/** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear (GEAR_FIELD) and memory (MEM_FIELD) as rows. */
+/**
+ * The stored save's fourth diet: the Trading Post's price series, in one field `histRows` of the market, by material id:
+ * a text per series, its buckets oldest first, each three whole numbers (pushNum) without separators:
+ * - the whole seconds since the bucket before (the first: since 0) x 4, plus how many FRAC_BITS pieces of the time's
+ *   fraction follow (0 to 3, three characters each: 93^3 > 2^19): live trades happen at any instant, and the last bit counts;
+ * - the price's step from the bucket before, in hundredths, doubled (a fall: doubled less one);
+ * - the quantity.
+ * A series that does not fit (a price finer than a hundredth, a time going back, another key) is written as it is, in
+ * the same field, so the materials keep their order.
+ *
+ * `history` stays behind empty: a build from before these rows then loads a Trading Post that has not traded yet, plays
+ * on, and hands `histRows` over. What it recorded is later and is put behind the rows (historyFromRows).
+ */
+const HIST_FIELD = 'histRows';
+const FRAC_BITS = 19;
+const FRAC_ONE = 2 ** FRAC_BITS;
+const FRAC_MOST = 3;
+/** A digit of a whole number: below LAST it is the last one, else the rest follows (lowest first). */
+const LAST = 47;
+const MORE = BASE93 - LAST;
+
+function pushNum(n: number): string {
+  let out = '';
+  for (; n >= LAST; n = Math.floor(n / MORE)) out += DIGITS[LAST + (n % MORE)];
+  return out + DIGITS[n];
+}
+
+/** A price series as text; undefined when it does not fit. */
+function seriesToText(h: unknown): string | undefined {
+  if (!Array.isArray(h)) return undefined;
+  let out = '';
+  let sec = 0;
+  let cents = 0;
+  for (const b of h) {
+    if (!isRow(b)) return undefined;
+    let keys = '';
+    for (const k in b) keys += k;
+    const { t, p, q } = b;
+    if (typeof t !== 'number' || typeof p !== 'number') return undefined;
+    const s = Math.floor(t);
+    const c = Math.round(p * 100);
+    if (keys !== 'tpq' || !(s >= sec && s < 1e12) || !(c >= 0 && c < 1e12) || c / 100 !== p || !(Number.isSafeInteger(q) && q >= 0)) return undefined;
+    let frac = '';
+    let pieces = 0;
+    for (let f = t - s; f > 0; pieces++) {
+      if (pieces === FRAC_MOST) return undefined;
+      const n = Math.floor(f * FRAC_ONE);
+      f = f * FRAC_ONE - n;
+      frac += DIGITS[Math.floor(n / (BASE93 * BASE93))] + DIGITS[Math.floor(n / BASE93) % BASE93] + DIGITS[n % BASE93];
+    }
+    out += pushNum((s - sec) * 4 + pieces) + frac + pushNum(c >= cents ? (c - cents) * 2 : (cents - c) * 2 - 1) + pushNum(q);
+    sec = s;
+    cents = c;
+  }
+  return out;
+}
+
+/** The price series of a text; empty when it is damaged. */
+function seriesFromText(text: string): Trade[] {
+  const h: Trade[] = [];
+  let at = 0;
+  // (past the end or an unknown character: NaN, which no check below lets through)
+  const digit = () => DIGIT_AT.get(text[at++]) ?? NaN;
+  const num = () => {
+    let n = 0;
+    for (let unit = 1; ; unit *= MORE) {
+      const d = digit();
+      if (!(d >= LAST)) return n + d * unit;
+      n += (d - LAST) * unit;
+    }
+  };
+  let sec = 0;
+  let cents = 0;
+  while (at < text.length) {
+    const head = num();
+    sec += Math.floor(head / 4);
+    let frac = 0;
+    for (let i = 0, unit = FRAC_ONE; i < head % 4; i++, unit *= FRAC_ONE) frac += ((digit() * BASE93 + digit()) * BASE93 + digit()) / unit;
+    const step = num();
+    cents += step % 2 ? -(step + 1) / 2 : step / 2;
+    const q = num();
+    if (!(sec < 1e12 && frac < 1 && cents >= 0 && cents < 1e12 && Number.isSafeInteger(q))) return [];
+    h.push({ t: sec + frac, p: cents / 100, q });
+  }
+  return h;
+}
+
+/** The market with its price series as rows (a copy). */
+function historyToRows(m: GameState['market']): unknown {
+  if (!isRow(m) || !isRow(m.history) || !Object.keys(m.history).length) return m;
+  const rows: Record<string, unknown> = {};
+  for (const id of Object.keys(m.history)) rows[id] = seriesToText(m.history[id]) ?? m.history[id];
+  return { ...m, history: {}, [HIST_FIELD]: rows };
+}
+
+/** Price series back in their market, before what an older build has recorded since. A damaged or unknown one is left out. */
+function historyFromRows(m: unknown) {
+  if (!isRow(m)) return;
+  const rows = m[HIST_FIELD];
+  delete m[HIST_FIELD];
+  if (!isRow(rows)) return;
+  const since = isRow(m.history) ? m.history : {};
+  const history: Record<string, unknown> = {};
+  for (const id of Object.keys(rows)) {
+    if (!Object.hasOwn(MAT, id)) continue;
+    const h = typeof rows[id] === 'string' ? seriesFromText(rows[id]) : rows[id];
+    if (Array.isArray(h) && h.length) history[id] = h; // (its buckets: trimHistories)
+  }
+  for (const id of Object.keys(since)) {
+    const [was, h] = [Object.hasOwn(history, id) ? (history[id] as Trade[]) : [], since[id]];
+    if (Array.isArray(h) && h.length) history[id] = h[0]?.t >= was[was.length - 1]?.t ? [...was, ...h] : h;
+  }
+  m.history = history;
+}
+
+/** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear (GEAR_FIELD) and memory (MEM_FIELD) and the price series (HIST_FIELD) as rows. */
 export const storedJson = (s: GameState): string => saveJson(s, true);
 
 /**
  * The state as JSON with its number rows (see KEYS_FIELD): what exportSave and the home server's realm write.
- * `stored` (storedJson): the adventurers' gear and memory as rows too. `migrate()` reads both.
+ * `stored` (storedJson): the adventurers' gear and memory and the price series as rows too. `migrate()` reads both.
  */
 export function saveJson(s: GameState, stored = false): string {
   matKeys ??= MATERIALS.map((m) => m.id);
@@ -681,6 +796,7 @@ export function saveJson(s: GameState, stored = false): string {
       const copy = { ...a, beliefs: toRow(a.beliefs, true) };
       return stored ? memToRows(gearToRows(copy)) : copy;
     }),
+    ...(stored ? { market: historyToRows(s.market) } : undefined), // (`market` keeps its place)
     history: h && Array.isArray(h.snaps) ? { ...h, snaps: h.snaps.map((sn) => ({ ...sn, prices: toRow(sn.prices, false) })) } : h,
     [KEYS_FIELD]: matKeys,
     ...(stored ? { [MEM_KEYS]: keysMark(matKeys) } : undefined),
@@ -688,7 +804,7 @@ export function saveJson(s: GameState, stored = false): string {
   return JSON.stringify(view);
 }
 
-/** Number rows back into keyed maps, gear and memory rows into theirs (saveJson's encoding; a save without rows is left as it is). */
+/** Number rows back into keyed maps, gear, memory and price rows into theirs (saveJson's encoding; a save without rows is left as it is). */
 function decodeRows(raw: any) {
   if (!raw || typeof raw !== 'object') return;
   const k = raw[KEYS_FIELD];
@@ -703,6 +819,7 @@ function decodeRows(raw: any) {
       gearFromRows(a);
       memFromRows(a, memKeys);
     }
+  historyFromRows(raw.market);
   const snaps = raw.history?.snaps;
   if (Array.isArray(snaps)) for (const sn of snaps) if (sn && Array.isArray(sn.prices)) sn.prices = fromRow(sn.prices, keys);
 }

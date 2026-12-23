@@ -36,7 +36,7 @@ for (let d = 1; d <= days; d++) {
   const s = JSON.parse(json);
   const agents = s.agents as any[];
   const per = (f: string) => agents.reduce((t, a) => t + len(a[f]), 0);
-  console.log(`day ${d}: raw ${k(json.length)} packed ${k(packSave(json).length)} | agents ${agents.length} ${k(len(s.agents))} (beliefs ${k(per('beliefs'))}) market.history ${k(len(s.market.history))} history.snaps ${k(len(s.history?.snaps))}`);
+  console.log(`day ${d}: raw ${k(json.length)} packed ${k(packSave(json).length)} | agents ${agents.length} ${k(len(s.agents))} (beliefs ${k(per('beliefs'))}) market.history ${k(len(s.market.histRows ?? s.market.history))} history.snaps ${k(len(s.history?.snaps))}`);
   if (parts && d === days) {
     const top = Object.keys(s).map((key) => [key, len(s[key])] as const).sort((a, b) => b[1] - a[1]);
     console.log('  top level:', top.slice(0, 14).map(([key, n]) => `${key} ${k(n)}`).join(', '));
@@ -46,7 +46,7 @@ for (let d = 1; d <= days; d++) {
     for (const a of agents) for (const f of Object.keys(a)) fields.add(f);
     const af = [...fields].map((f) => [f, per(f)] as const).sort((a, b) => b[1] - a[1]);
     console.log('  agent fields:', af.slice(0, 16).map(([f, n]) => `${f} ${k(n)}`).join(', '));
-    const hist = s.market.history as Record<string, unknown[]>;
+    const hist = g.s.market.history as Record<string, unknown[]>;
     const lens = Object.values(hist).map((h) => h.length).sort((a, b) => b - a);
     console.log(`  price series: ${lens.length}, buckets ${lens.reduce((t, n) => t + n, 0)} (longest ${lens.slice(0, 5).join(' ')})`);
   }
