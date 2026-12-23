@@ -439,8 +439,7 @@ async function boot() {
 
   if (report) ui.modal(report, (m, close) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = close));
   if (fresh || remote?.first) {
-    g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own.`, '#ffd47a');
-    ui.help();
+    g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own. Every key and gesture is listed under Help.`, '#ffd47a');
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
   g.checkGoals();
 
@@ -604,12 +603,15 @@ async function boot() {
       case '2':
       case '3':
       case '4':
+        ui.learnt('strike');
         g.useAbility(+k - 1);
         break;
       case 'q':
+        ui.learnt('eat');
         g.quickEat();
         break;
       case 'e':
+        ui.learnt('drink');
         g.quickDrink();
         break;
       case 'b':

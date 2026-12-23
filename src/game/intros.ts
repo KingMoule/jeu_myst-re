@@ -196,13 +196,16 @@ export class IntroQueue {
   queue: string[] = [];
   showing: { id: string; until: number } | null = null;
   private calmUntil = 0;
+  /** The waiting card is needed this moment (health running low): it does not sit out the calm. */
+  private urgent = false;
 
   offer(id: string) {
     if (this.showing?.id !== id && !this.queue.includes(id)) this.queue.push(id);
   }
   /** The one card worth waiting for: the place beside the player now (null: none). What they walked past is offered again there. */
-  near(id: string | null) {
+  near(id: string | null, urgent = false) {
     this.queue = id && this.showing?.id !== id ? [id] : [];
+    this.urgent = urgent;
   }
   /** Drop a waiting card (its window opened first). */
   drop(id: string) {
@@ -218,7 +221,7 @@ export class IntroQueue {
   /** Advance: what to show now (a station id), or null when nothing should be on screen. */
   tick(now: number, busy: boolean): string | null {
     if (this.showing && now >= this.showing.until) (this.showing = null), this.hold(now, CARD_GAP);
-    if (!this.showing && !busy && now >= this.calmUntil && this.queue.length) {
+    if (!this.showing && !busy && (this.urgent || now >= this.calmUntil) && this.queue.length) {
       this.showing = { id: this.queue.shift()!, until: now + CARD_SECS };
     }
     return this.showing?.id ?? null;

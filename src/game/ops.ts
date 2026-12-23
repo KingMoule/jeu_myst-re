@@ -70,7 +70,7 @@ import { isNotice } from './notices';
 import { playerRepairAll, playerRepairCost, playerRepairables, repairEverything } from './repair';
 import { playerOffer, wearFlourish, weaveFlourish } from './seasons';
 import { deliverBlocks, deliverFittings } from './works';
-import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, listGear, marketBuy, marketSell, sellCommonGear, sortBags } from './playerops';
+import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, listGear, lookPrice, marketBuy, marketSell, sawPrice, sellCommonGear, sortBags } from './playerops';
 import { BOONS } from '../data/items';
 import { MARK_IDS, MARKS, PERSON, POT_BOON, type MarkId, type PersonId } from '../data/townsfolk';
 import { parcelTake } from './parcels';
@@ -169,6 +169,7 @@ function sellToBids(g: Game, mat: string, qty: number, price: number): string {
   const q = Math.min(qty, have, depth);
   if (!q) return 'first';
   removeMat(g.p.inv, mat, q);
+  sawPrice(g); // (the trader told them)
   placeOrder(g.s.market, g.settlement, g.now, me, 'sell', mat, price, q, false);
   g.emit('inv');
   g.checkGoals();
@@ -280,6 +281,7 @@ export const OPS = {
   destroySlot: { args: ['bag'], run: (g: Game, i: number) => destroySlot(g, i), ok: truthy, sent: true },
   listGear: { args: ['bag', 'price'], run: (g: Game, i: number, p: number) => listGear(g, i, p), at: MARKET, ok: truthy, sent: null },
   buyGearListing: { args: ['idx'], run: (g: Game, id: number) => buyGearListing(g, id), at: MARKET, ok: (r: unknown) => (r ? null : 'gone'), sent: null },
+  lookPrice: { args: ['mat'], run: (g: Game, mat: string) => lookPrice(g, mat), at: MARKET, ok: truthy, sent: true },
   marketBuy: { args: ['id', 'price', 'qty'], run: (g: Game, mat: string, p: number, q: number) => marketBuy(g, mat, p, q), at: MARKET, ok: (r: number) => (r >= 0 ? null : r === -2 ? 'refused' : 'gold'), msg: (r: number) => (r === -2 ? ORDERS_FULL : undefined), sent: 0 },
   marketSell: { args: ['id', 'price', 'qty'], run: (g: Game, mat: string, p: number, q: number) => marketSell(g, mat, p, q), at: MARKET, ok: (r: [number, number] | null) => (!r ? 'missing' : r[0] < 0 ? 'refused' : null), msg: (r: [number, number] | null) => (r && r[0] < 0 ? ORDERS_FULL : undefined), sent: [0, 1] },
   cancelMyOrder: { args: ['idx'], run: (g: Game, id: number) => cancelMyOrder(g, id), at: MARKET, ok: (r: boolean) => (r ? null : 'gone'), sent: true },

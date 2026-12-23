@@ -3319,3 +3319,7 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
   }
   return true;
 }
+
+/** Is `m` gathering itself for any of these blows right now (its mark is on the ground)? */
+export const windingUp = (now: number, m: Monster): boolean =>
+  [leapWindup, heaveWindup, swoopWindup, webWindup, rootWindup, dragWindup, smokeWindup, chargeWindup, rallyWindup, volleyWindup, surgeWindup, sweepWindup, thornWindup, burstWindup, snapWindup, lungeWindup, dustWindup, thrumWindup, plantWindup].some((up) => up(now, m) >= 0);

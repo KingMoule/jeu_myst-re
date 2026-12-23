@@ -65,6 +65,19 @@ const known = (mat: string) => Object.prototype.hasOwnProperty.call(MAT, mat);
 /** The book's smallest price: a bid under it would rest at it, holding more coin than was paid. */
 const MIN_BID = 0.1;
 
+/** They have seen what a good goes for: noted until the goal `post`, which asks for it, is behind them. */
+export function sawPrice(g: Game): void {
+  if (!g.p.goalsDone.includes('post')) g.p.stats.priced = 1;
+}
+
+/** A good's price seen at the Trading Post (the goal `post`): picked in its list, or traded there. False if there is no such good. */
+export function lookPrice(g: Game, mat: string): boolean {
+  if (!known(mat)) return false;
+  sawPrice(g);
+  g.checkGoals();
+  return true;
+}
+
 /**
  * A buy order for `qty` of `mat` at `price` each, paid up front. Units filled at once, or -1 if the purse is short, -2 if they
  * have too many orders waiting (`orderBlocked`).
@@ -75,6 +88,7 @@ export function marketBuy(g: Game, mat: string, price: number, qty: number): num
   if (g.p.gold < cost) return -1;
   if (orderBlocked(g, 'buy', mat, price, qty)) return -2;
   g.p.gold -= cost;
+  sawPrice(g);
   return placeOrder(g.s.market, g.settlement, g.now, refOf(g), 'buy', mat, price, qty);
 }
 
@@ -85,6 +99,7 @@ export function marketSell(g: Game, mat: string, price: number, qty: number): [n
   if (q <= 0) return null;
   if (orderBlocked(g, 'sell', mat, price, q)) return [-1, 0];
   removeMat(g.p.inv, mat, q);
+  sawPrice(g);
   const f = placeOrder(g.s.market, g.settlement, g.now, refOf(g), 'sell', mat, price, q);
   g.emit('inv');
   g.checkGoals();

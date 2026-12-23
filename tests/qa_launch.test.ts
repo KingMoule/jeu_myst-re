@@ -149,7 +149,12 @@ describe('a new character on the realm', () => {
     const DO: Record<string, () => void> = {
       chop: () => p.gather('tree_pine', 'log_pine', 6),
       slime: () => p.hunt(3),
-      post: () => p.station('market'),
+      post: () => {
+        p.station('market');
+        p.until(() => false, 3);
+        expect(p.me((g) => g.p.goalsDone), 'the Post open is not yet a price looked at').not.toContain('post');
+        expect(p.op('lookPrice', 'plank_pine')).toBeNull();
+      },
       sell: () => (p.station('vendor'), expect(p.op('sellToVendor', p.me((g) => g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'plank_pine')), false)).toBeNull()),
       plank: () => p.craft(making('plank_pine'), 3),
       lore: () => { while (p.me((g) => g.p.lore?.n.tree_pine ?? 0) < 30) p.gather('tree_pine', 'log_pine', 4); }, // (harvests, not logs: a harvest may give two)

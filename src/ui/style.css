@@ -551,6 +551,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   /* the vault's actions stay in reach under a grid taller than the half-height sheet */
   .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) -12px 0; padding: var(--sp-3) 12px var(--sp-1); background: var(--bg2-solid); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
   .mk .list { max-height: calc(34 * var(--vh)); }
+  /* (a good picked in the list brings its book up: clear of the title that sticks at the top) */
+  .mk .detail { scroll-margin-top: 88px; }
   .book { grid-template-columns: 1fr; }
   .modal { padding: var(--sp-6); }
   #bigmap canvas { width: calc(96 * var(--vw)); height: calc(96 * var(--vw)); }
