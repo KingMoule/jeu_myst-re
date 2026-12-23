@@ -5,8 +5,8 @@
 import { Game } from '../src/game/game';
 import * as save from '../src/game/save';
 const { newGame, packSave } = save;
-// the JSON saveGame writes (saveJson since the save diet; plain JSON.stringify before it)
-const saveJson: (s: unknown) => string = (save as any).saveJson ?? JSON.stringify;
+// the JSON saveGame writes (storedJson since the gear rows, saveJson since the save diet, plain JSON.stringify before it)
+const saveJson: (s: unknown) => string = (save as any).storedJson ?? (save as any).saveJson ?? JSON.stringify;
 let seed = 12345;
 const RealDate = Date;
 const FIXED = 1797000000000;
