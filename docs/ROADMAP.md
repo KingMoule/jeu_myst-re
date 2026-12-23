@@ -883,6 +883,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   190 Hz for small speakers; the lute carries further (22 tiles). Fix: the drizzle patter only played in the realm's
   first Greyrun (absolute season index).
 - [x] Sound 7 (sound-designer) — v0.207.4: the week's riddle solved has its own cue (near and far), a burst and realm news; `questRealm` reaches server clients.
+- [ ] Sound 8 follow-up (v0.231.0): a listen, creature calls first; caravans, roadside fires and building sites are still silent; a lighter set on phones.
 - [ ] Sound 7 follow-up: listen to it in a local session (levels set by offline peak rendering); mirror the riddle's first solver to server clients.
 - [ ] Listen to `questBell`, `questSolve` and `questSolveFar` on speakers and a phone (G3 may be thin on small speakers).
 - [ ] Sound 6 follow-up: `bounty` is not in FORWARD_EVENTS (realm/wire.ts), so the bounty bells are silent on the server path; `sfx` 'rare' and 'pickup' are emitted from places, ruins, homestead, lore and outpost but are not sound kinds (silent); a page-turn for the book's tabs.
