@@ -106,3 +106,18 @@ export function clearShift(space: LabelSpace, x0: number, y0: number, x1: number
   }
   return 0;
 }
+
+/**
+ * How far (px) a plate goes sideways so that no panel of the HUD in `rects` cuts its words, nor the screen's edge: away from the panel
+ * by the shorter way, if the plate then fits between the edges (it does not: the left end of its words is what stays in sight).
+ */
+export function slideClear(x0: number, y0: number, x1: number, y1: number, width: number, rects: readonly { x: number; y: number; w: number; h: number }[]): number {
+  let lo = 4, hi = width - 4;
+  const mid = (x0 + x1) / 2;
+  for (const r of rects) {
+    if (y0 >= r.y + r.h || y1 <= r.y) continue;
+    if (r.x + r.w / 2 > mid) hi = Math.min(hi, r.x - 4);
+    else lo = Math.max(lo, r.x + r.w + 4);
+  }
+  return Math.round(Math.max(lo - x0, Math.min(0, hi - x1)));
+}

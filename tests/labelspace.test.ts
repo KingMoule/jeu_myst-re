@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOLD_EDGE, LabelSpace, clearHud, clearShift, holdName, labelOpacity } from '../src/render/labelspace';
+import { HOLD_EDGE, LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from '../src/render/labelspace';
 import { RNG } from '../src/core/rng';
 
 describe('screen label placement', () => {
@@ -127,5 +127,16 @@ describe("a place's plate", () => {
     expect(shift([300, 90, 360, 110], 39)).toBe(0);
     expect(shift([0, 0, 400, 720])).toBe(0); // nowhere: where it always was
     expect(shift(name, 0, 110)).toBe(-26);
+  });
+});
+
+describe('a plate beside a panel', () => {
+  const goals = [{ x: 258, y: 199, w: 124, h: 124 }];
+  it('slides out from under it, keeps the start of its words in sight, and stays put when nothing cuts it', () => {
+    expect(slideClear(80, 260, 330, 280, 390, goals)).toBe(-76);
+    expect(slideClear(80, 340, 330, 360, 390, goals)).toBe(0);
+    expect(slideClear(20, 260, 330, 280, 390, goals)).toBe(-16); // too wide for the room: from the edge on
+    expect(slideClear(-30, 500, 200, 520, 390, [])).toBe(34);
+    expect(slideClear(60, 20, 200, 40, 390, [{ x: 8, y: 8, w: 100, h: 80 }])).toBe(52);
   });
 });

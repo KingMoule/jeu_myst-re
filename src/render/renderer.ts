@@ -16,7 +16,7 @@ import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, u
 import { STRIDES, boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
-import { LabelSpace, clearHud, clearShift, holdName, labelOpacity } from './labelspace';
+import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
@@ -2824,9 +2824,10 @@ export class Renderer implements Host3D {
   }
 
   /** A small label on a dark plate, centred on a world position (`dy` px under it). */
-  private badge(text: string, x: number, y: number, color: string, alpha = 1, dy = 0) {
+  private badge(text: string, x: number, y: number, color: string, alpha = 1, dy = 0, dx = 0) {
     const ctx = this.ctx;
-    const [sx, foot0] = this.worldToScreen(x, y);
+    const [mid, foot0] = this.worldToScreen(x, y);
+    const sx = mid + dx;
     const sy = foot0 + dy;
     const px = Math.round(9 + this.zoom * 1.2);
     const font = `${px}px sans-serif`;
@@ -4687,12 +4688,12 @@ export class Renderer implements Host3D {
     const px = Math.round(9 + this.zoom * 1.2);
     const row = px + Math.ceil(px * 0.3) + 1;
     const dy = this.plateShift(site.id, x, top, title, line, px, row);
-    this.badge(title, x, top, '#e8d8a8', 1, dy - row);
-    this.badge(line, x, top, col, 1, dy);
+    this.badge(title, x, top, '#e8d8a8', 1, dy - row, this.plateWas.dx);
+    this.badge(line, x, top, col, 1, dy, this.plateWas.dx);
   }
 
   /** The plate shown last: where it was to go, and where it is on its way there (px). */
-  private readonly plateWas = { id: '', to: 0, dy: 0 };
+  private readonly plateWas = { id: '', to: 0, dy: 0, dx: 0 };
   /**
    * How far a place's plate moves (px) so that it lies on none of the names and words drawn this frame, nor on the
    * player, another plate or a panel of the HUD: they were all booked before it. It eases there.
@@ -4714,7 +4715,10 @@ export class Renderer implements Host3D {
     was.to = to;
     was.dy = same ? was.dy + (to - was.dy) * 0.25 : to;
     if (Math.abs(to - was.dy) < 0.5) was.dy = to;
-    placed.reserve(sx - half, y0 + to, sx + half, y1 + to);
+    // (a wide plate by a panel, on a phone: nothing above or below was free, so it slides out from under it)
+    const dx = slideClear(sx - half, y0 + to, sx + half, y1 + to, this.canvas.width, this.hudRects());
+    was.dx = same && Math.abs(dx - was.dx) >= 0.5 ? was.dx + (dx - was.dx) * 0.25 : dx;
+    placed.reserve(sx - half + dx, y0 + to, sx + half + dx, y1 + to);
     return was.dy;
   }
 
