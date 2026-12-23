@@ -13,7 +13,7 @@ import { MAT } from '../data/items';
 import { BEE_SMOKE, BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, LANTERN_OIL, LANTERN_STAGES, PLACE, SHRINE_STAGES, SLEEPER_PAGES, placeDef } from '../data/places';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
-import { CAIRN_TIERS, cairnDoneToday, cairnStones, omenReady, pagesFound, placeFound, placeOmen, placeStage, rootgrubber, usedToday, type Omen } from '../game/places';
+import { CAIRN_TIERS, cairnDoneToday, cairnStones, omenReady, pagesFound, placeFound, placeOmen, placeStage, rootgrubber, usedToday, lampHung, lampLit, type Omen } from '../game/places';
 import { currentSeason } from '../game/seasons';
 import { untilNextDay } from '../game/ruins';
 import type { PlaceSite } from '../game/world';
@@ -107,6 +107,18 @@ export function lookoutSideLegs(): string[] {
   return rows;
 }
 export const LOOKOUT_SIDE_LEGS = lookoutSideLegs();
+/** The lamp of `q_light_past_the_wall`: a star-iron hook off the right post, four panes under it. */
+export const LOOKOUT_LAMP = ['ss.', '.s.', 'sss', 'sgs', 'sgs', 'sss'];
+const LAMP_PAL = [{ s: '#8c88a8', g: '#5f7a78' }, { s: '#b6b0d8', g: '#ffe08a' }];
+/** The 2D tower with the lamp on it: hung off the right post, down to the deck. */
+function lookoutLampRows(): string[] {
+  const at = { x: 16, y: LOOKOUT_ROOF.length };
+  return LOOKOUT.map((r, j) => {
+    const l = LOOKOUT_LAMP[j - at.y];
+    return l ? r.slice(0, at.x) + [...l].map((c, i) => (c === '.' ? r[at.x + i] : c)).join('') + r.slice(at.x + l.length) : r;
+  });
+}
+export const lookoutLamp = (lit: boolean): HTMLCanvasElement => fromMatrix(`place:lookoutlamp:${+lit}`, LOOKOUT_LAMP, LAMP_PAL[+lit]);
 /** Rows (sprite pixels) under each part's base, and how far (tiles) the faces stand from the centre. */
 export const LOOKOUT_LIFT = { deck: LOOKOUT_LEGS.length, rail: LOOKOUT_LEGS.length + 2, roof: LOOKOUT_LEGS.length + 6 };
 export const LOOKOUT_HALF = 0.375;
@@ -183,7 +195,9 @@ export function denRows(): string[] {
 }
 export const DEN = denRows();
 
-export function lookoutSprite(): HTMLCanvasElement {
+/** `lamp`: 0 none, 1 the player's lamp hangs dark on the rail, 2 it burns (places.ts `lampHung`, `lampLit`). */
+export function lookoutSprite(lamp = 0): HTMLCanvasElement {
+  if (lamp) return fromMatrix(`place:lookout:lamp${lamp}`, () => lookoutLampRows(), { ...LOOKOUT_PAL, ...LAMP_PAL[lamp - 1] });
   return fromMatrix('place:lookout', LOOKOUT, LOOKOUT_PAL);
 }
 
@@ -628,7 +642,7 @@ export function placeSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement 
   if (FIRST_LAND[site.id]) return landSprite(g, site, t);
   switch (placeDef(site)?.kind) {
     case 'lookout':
-      return lookoutSprite();
+      return lookoutSprite(lampHung(g) ? (lampLit(g) ? 2 : 1) : 0);
     case 'cairn':
       return cairnSprite(cairnTier(cairnStones(g)));
     case 'stump':

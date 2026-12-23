@@ -1,4 +1,4 @@
-// The three threads (docs/design/quests4.md, quests4-build.md): the four quests of the first release, each played whole
+// The three threads (docs/design/quests4.md, quests4-build.md): the eight quests, each played whole
 // with the player's own clicks and buttons, in the solo game and in the realm's town; each riddle from what its card says
 // alone, with every wrong guess answered; the kiln's ten pieces; and the levels the Questbook tells.
 import { describe, expect, it } from 'vitest';
@@ -14,6 +14,11 @@ import { Game } from '../src/game/game';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { clayCut } from '../src/game/kiln';
 import { fireAt } from '../src/game/kilnfire';
+import { MONSTER } from '../src/data/monsters';
+import { REALM_OPEN } from '../src/data/realmclosed';
+import { noteBeast } from '../src/game/beastlore';
+import type { Monster } from '../src/game/game';
+import { lampHung, lampLit, lookoutView } from '../src/game/places';
 import { act } from '../src/game/ops';
 import { accept, claim, defOf, gates, handOverTo, newQuestSave, offer, questStatus, questView, tickQuests } from '../src/game/quests';
 import { buildHarnessWorld, harnessRealm } from '../src/game/realm/harness';
@@ -24,7 +29,7 @@ import { GOAL_ORDER } from '../src/game/goals';
 import { clickPlace, hear, hero, reload, SEED, setPart, standAt } from './questkit';
 import { peopled } from './r2live-kit';
 
-const [FEATHER, POT, SMELL, STRAW] = WEB_QUESTS.map((d) => d.id);
+const [FEATHER, POT, SMELL, STRAW, SHELL, COLD, STAR, LIGHT] = WEB_QUESTS.map((d) => d.id);
 const PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
 const level = (g: Game, s: SkillId, n: number) => void (g.p.xp[s] = xpForLevel(n));
 
@@ -71,7 +76,7 @@ describe('the rows', () => {
   it('one thread each at most, in an order their needs agree with', () => {
     const all = WEB_THREADS.flat();
     expect([...all].sort()).toEqual(WEB_QUESTS.map((d) => d.id).sort());
-    for (const ids of WEB_THREADS) ids.forEach((id, i) => expect(row(id).needs?.quests ?? [], id).toEqual(i ? [ids[i - 1]] : []));
+    for (const ids of WEB_THREADS) ids.forEach((id, i) => expect(row(id).needs?.quests ?? [], id).toEqual(id === LIGHT ? [SHELL, COLD, STAR] : i ? [ids[i - 1]] : []));
   });
   it('each says who the giver is, at a station the giver has in both worlds', () => {
     const g = solo(1);
@@ -114,7 +119,7 @@ describe('who is offered them', () => {
   for (const [name, make] of WORLDS)
     it(`${name}: the level, the skill and the quest before, each alone enough to refuse`, () => {
       const g = make(60, 60);
-      expect(WEB_QUESTS.map((d) => questStatus(g, d.id))).toEqual(['available', 'available', 'available', 'locked']);
+      expect(WEB_QUESTS.map((d) => questStatus(g, d.id))).toEqual(['available', 'available', 'available', 'locked', 'locked', 'locked', 'locked', 'locked']);
       accept(g, POT);
       g.p.quests!.a[POT].s = row(POT).steps.length;
       expect(claim(g, POT)).toBe(true);
@@ -141,9 +146,9 @@ const told = (d: QuestDef) => [d.clue!, ...d.nudges!].join(' ');
 
 describe('the riddles, from their cards alone', () => {
   for (const [name, make] of WORLDS)
-    for (const id of [FEATHER, SMELL])
+    for (const id of [FEATHER, SMELL, COLD])
       it(`${name}: ${id}, every wrong guess answered, solved at each of its hours`, () => {
-        const d = row(id);
+        const d = defOf(make(46, 24), id)!;
         const st = d.steps[0];
         const text = told(d);
         // read off the card, not off the row: the good, the place and the hours it names
@@ -153,7 +158,8 @@ describe('the riddles, from their cards alone', () => {
         expect([good?.id, place?.id, parts]).toEqual([st.holding![0].id, st.where!.site, st.when!.part]);
         for (const f of d.facts!) expect(text.toLowerCase(), f.v).toContain(f.v.toLowerCase().replace(/^the /, ''));
         for (const part of parts) {
-          const g = make(24, 24);
+          const g = make(46, 24);
+          if (id === COLD) g.p.quests = { ...newQuestSave(), d: [FEATHER] };
           expect(accept(g, id)).toBe(true);
           const heard = hear(g);
           const said = () => heard.splice(0).filter((x) => Object.values(st.miss!).includes(x));
@@ -180,7 +186,7 @@ describe('the riddles, from their cards alone', () => {
         }
       });
   it('what the adventurers say of a riddle aloud, taken or solved, names nothing that only a hint names', () => {
-    const kept = { [FEATHER]: /bird|kite|\bpinion|lookout|dawn/i, [SMELL]: /flask|kiln|glaz|\bbees?\b|sting|\boak\b|dusk|night/i };
+    const kept = { [FEATHER]: /bird|kite|\bpinion|lookout|dawn/i, [SMELL]: /flask|kiln|glaz|\bbees?\b|sting|\boak\b|dusk|night/i, [COLD]: /rimebell|flower|herb|lookout|dusk|evening|whitewold|ridges/i };
     for (const [id, words] of Object.entries(kept)) for (const line of [...QUEST_BY_ID[id].accept!, ...QUEST_BY_ID[id].claim]) expect(line, id).not.toMatch(words);
   });
   it('the hen\'s feather is no answer to the first', () => {
@@ -301,6 +307,184 @@ describe('the chains, step by step', () => {
       expect(claim(g, STRAW)).toBe(true);
     });
   }
+  /** On this zone's own ground. */
+  const inZone = (g: Game, zone: number) => {
+    const id = Object.values(PLACE).find((x) => (zone === 1 ? x.id === 'gw_cairn' : x.zone === zone && x.id === 'ar_forge'))!.id;
+    const p = g.chunked ? g.world.placeSpot!(id, true)! : g.world.places!.find((x) => x.id === id)!;
+    [g.p.x, g.p.y] = [p.x + 0.5, p.y + 0.5];
+    expect(g.world.zoneAt(p.x, p.y)).toBe(zone);
+  };
+  const slain = (g: Game, id: string, o: Partial<Monster> = {}) => noteBeast(g, { def: MONSTER[id], ...o } as Monster);
+  for (const [name, make] of WORLDS) {
+    it(`${name}: The Shell Side Out: fifteen marks, the salve out in the ash, the flasks at the gate`, () => {
+      const g = make(37, 24);
+      level(g, 'alchemy', 33);
+      g.p.quests = { ...newQuestSave(), d: [SMELL] };
+      expect(questStatus(g, SHELL)).toBe('locked');
+      level(g, 'alchemy', 34);
+      expect(accept(g, SHELL)).toBe(true);
+      const heard = hear(g);
+      const miss = (i: number) => Object.values(row(SHELL).steps[i].miss!);
+      for (let i = 0; i < 9; i++) slain(g, 'sootshell');
+      slain(g, 'imp');
+      slain(g, 'sootshell', { elite: {} } as Partial<Monster>);
+      tickQuests(g);
+      expect([at(g, SHELL), questView(g, SHELL)!.have, questView(g, SHELL)!.need]).toEqual([0, 14, 15]);
+      slain(g, 'sootshell');
+      tickQuests(g);
+      expect(at(g, SHELL)).toBe(1);
+      g.act('brew', 'pot_emberhide', 4);
+      expect(at(g, SHELL)).toBe(2);
+      inZone(g, 1);
+      g.act('quaff', 'pot_emberhide', 1);
+      expect([at(g, SHELL), heard.filter((x) => miss(2).includes(x)).length]).toEqual([2, 1]);
+      inZone(g, 3);
+      g.act('quaff', 'pot_emberhide', 1);
+      expect(at(g, SHELL)).toBe(3);
+      for (let i = 0; i < 6; i++) g.act('kill', i ? 'imp' : 'sootshell', 1);
+      expect(at(g, SHELL)).toBe(3);
+      g.act('kill', 'imp', 1);
+      expect(at(g, SHELL)).toBe(4);
+      addMat(g.p.inv, 'pot_emberhide', 3);
+      beside(g, 'gate_wardens');
+      setPart(g, 'Day');
+      expect(handOverTo(g, SHELL)).toMatch(/flasks|light goes/);
+      addMat(g.p.inv, 'ware_flask_glazed', 2);
+      expect(handOverTo(g, SHELL)).toBe(row(SHELL).steps[4].miss!.time);
+      setPart(g, 'Dusk');
+      // (their one errand: by then they are at the other gate, and the hint and the book say so)
+      if (g.chunked) expect([handOverTo(g, SHELL), defOf(g, SHELL)!.nudges![1]]).toEqual(['Find the wardens first: Levels Gate.', expect.stringContaining('at the Levels Gate')]);
+      beside(g, 'gate_wardens');
+      removeMat(g.p.inv, 'ware_flask_glazed', 1);
+      expect(handOverTo(g, SHELL)).toBe(row(SHELL).steps[4].miss!.items);
+      expect([at(g, SHELL), countMat(g.p.inv, 'pot_emberhide')]).toEqual([4, 3]);
+      addMat(g.p.inv, 'ware_flask_glazed', 1);
+      expect(handOverTo(g, SHELL)).toBe(true);
+      expect([questStatus(g, SHELL), countMat(g.p.inv, 'pot_emberhide'), countMat(g.p.inv, 'ware_flask_glazed')]).toEqual(['ready', 0, 0]);
+      expect(claim(g, SHELL)).toBe(true);
+    });
+
+    for (const foe of ['elite', 'leader'])
+      it(`${name}: Star Under the Hammer, against ${foe === 'elite' ? 'an elite' : 'a camp leader'}`, () => {
+        const g = make(46, 24);
+        g.p.quests = { ...newQuestSave(), d: [POT, STRAW] };
+        level(g, 'smithing', 44);
+        expect(questStatus(g, STAR)).toBe('locked');
+        level(g, 'smithing', 45);
+        expect(accept(g, STAR)).toBe(true);
+        const heard = hear(g);
+        addMat(g.p.inv, 'ore_star', 7);
+        tickQuests(g);
+        expect(at(g, STAR)).toBe(0);
+        addMat(g.p.inv, 'ore_star', 1);
+        tickQuests(g);
+        expect(at(g, STAR)).toBe(1);
+        g.act('craft', 'bar_iron', 4);
+        expect(at(g, STAR)).toBe(1);
+        g.act('craft', 'bar_star', 4);
+        expect(at(g, STAR)).toBe(2);
+        inZone(g, 1);
+        g.act('kill', 'wolf', 1, foe);
+        expect([at(g, STAR), heard.includes(row(STAR).steps[2].miss!.place!)]).toEqual([2, true]);
+        inZone(g, 3);
+        g.act('kill', 'imp', 1);
+        expect(at(g, STAR)).toBe(2);
+        g.act('kill', 'imp', 1, foe);
+        expect(at(g, STAR)).toBe(3);
+        beside(g, 'smith');
+        addMat(g.p.inv, 'bar_star', 1);
+        expect(handOverTo(g, STAR)).not.toBe(true);
+        addMat(g.p.inv, 'bar_star', 3);
+        expect(handOverTo(g, STAR)).toBe(true);
+        expect([questStatus(g, STAR), countMat(g.p.inv, 'bar_star')]).toEqual(['ready', 2]);
+        expect(claim(g, STAR)).toBe(true);
+      });
+
+    for (const road of ['company', 'hunt'])
+      it(`${name}: A Light Past the Wall, by ${road}; the lamp hangs, and burns when it is dark`, () => {
+        const g = make(51, 24);
+        g.p.quests = { ...newQuestSave(), d: [FEATHER, POT, SMELL, STRAW, SHELL, STAR] };
+        expect(questStatus(g, LIGHT)).toBe('locked');
+        g.p.quests.d.push(COLD);
+        expect(accept(g, LIGHT)).toBe(true);
+        const st = row(LIGHT).steps;
+        const heard = hear(g);
+        const said = () => heard.splice(0).filter((x) => [...Object.values(st[4].miss!), st[4].said].includes(x));
+        addMat(g.p.inv, 'pot_heal_4', 1);
+        tickQuests(g);
+        expect(at(g, LIGHT)).toBe(0);
+        addMat(g.p.inv, 'pot_heal_4', 1);
+        tickQuests(g);
+        expect(at(g, LIGHT)).toBe(1);
+        if (road === 'company') g.act('party', 'join', 1);
+        else {
+          g.act('kill', 'imp', 3);
+          g.act('kill', 'imp', 1, 'elite');
+          g.act('kill', 'imp', 1, 'leader');
+          expect(at(g, LIGHT)).toBe(1);
+          g.act('kill', 'imp', 1, 'elite');
+        }
+        expect(at(g, LIGHT)).toBe(2);
+        beside(g, 'gate_wardens');
+        expect(handOverTo(g, LIGHT)).toBe(true);
+        expect([at(g, LIGHT), countMat(g.p.inv, 'pot_heal_4')]).toEqual([3, 0]);
+        addMat(g.p.inv, 'ware_flask_glazed', 4);
+        tickQuests(g);
+        expect(at(g, LIGHT)).toBe(4);
+        setPart(g, 'Night');
+        said();
+        visit(g, 'gw_lookout');
+        expect(said()).toEqual([st[4].miss!.some]);
+        addMat(g.p.inv, 'bar_star', 2);
+        for (const wrong of ['Dawn', 'Day', 'Dusk'] as const) {
+          setPart(g, wrong);
+          visit(g, 'gw_lookout');
+          expect(said(), wrong).toEqual([st[4].miss!.time]);
+        }
+        removeMat(g.p.inv, 'ware_flask_glazed', 4);
+        removeMat(g.p.inv, 'bar_star', 2);
+        setPart(g, 'Night');
+        visit(g, 'gw_lookout');
+        expect([said(), lampHung(g)]).toEqual([[st[4].miss!.items], false]);
+        addMat(g.p.inv, 'ware_flask_glazed', 5);
+        addMat(g.p.inv, 'bar_star', 2);
+        visit(g, 'gw_lookout');
+        expect([said(), questStatus(g, LIGHT)]).toEqual([[st[4].said], 'ready']);
+        expect([countMat(g.p.inv, 'ware_flask_glazed'), countMat(g.p.inv, 'bar_star')]).toEqual([1, 0]);
+        // at once, before the claim, and ever after; dark by day
+        const site = g.world.places!.find((x) => x.id === 'gw_lookout')!;
+        for (const done of [false, true]) {
+          if (done) expect(claim(g, LIGHT)).toBe(true);
+          for (const part of PARTS) {
+            setPart(g, part);
+            expect([lampHung(g), lampLit(g), lookoutView(g, site).some((l) => /answers yours/.test(l))], part).toEqual([true, part !== 'Day', part !== 'Day']);
+          }
+        }
+        expect(lampHung(make(51))).toBe(false);
+      });
+  }
+  it('the wardens wait only on the level once the other three are done', () => {
+    const g = solo(50, 24);
+    g.p.quests = { ...newQuestSave(), w: 1, d: [FEATHER, POT, SMELL, STRAW, SHELL, STAR] };
+    expect(gates(g).map((x) => x.id)).toEqual([]);
+    g.p.quests.d.push(COLD);
+    expect(questbookModel(g).gates).toEqual(['The wardens: Combat 51']);
+    level(g, 'combat', 51);
+    expect(questbookModel(g).gates).toEqual([]);
+  });
+  it('the realm says where that world has it; the hunt alone while company there is closed', () => {
+    const g = realm(51, 24);
+    for (const id of [COLD, STAR]) {
+      const words = [defOf(g, id)!.clue!, ...defOf(g, id)!.nudges!].join(' ');
+      expect(words).toContain('Kilnback Ridges');
+      expect(words).not.toContain('Whitewold');
+      expect(told(row(id))).toContain('Whitewold');
+    }
+    for (const id of [SHELL, STAR]) expect(told(defOf(g, id)!)).toContain('Scorchwell Redoubt');
+    for (const id of [SHELL, COLD, STAR]) for (const n of defOf(g, id)!.nudges!) expect(n.length, n).toBeLessThanOrEqual(230);
+    expect(defOf(g, LIGHT)!.steps[1].text).toBe(`See that the road is safe: ${REALM_OPEN.party ? 'go out in company, or ' : ''}fell 3 elites or camp leaders.`);
+    expect(row(LIGHT).steps[1].text).toContain('join a party');
+  });
   it('trained hands: a banked batch of ten counts as true, a banked batch of eight does not', () => {
     for (const [hands, step] of [[9, 1], [10, 2]]) {
       const g = solo(30, 22);

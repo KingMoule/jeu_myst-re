@@ -380,9 +380,20 @@ export function lookoutView(g: Game, site: PlaceSite): string[] {
   }
   const out1 = g.s.agents.filter((a) => a.online && g.world.zoneAt(a.x, a.y) === 1).length;
   if (out1 >= 2) out.push(fill(LOOKOUT_VIEW.crowd, { n: out1 }));
+  if (lampHung(g) && lampLit(g)) out.push(LOOKOUT_VIEW.north);
   if (!out.length) out.push(LOOKOUT_VIEW.calm);
   return out;
 }
+
+/** This player's lamp hangs on the lookout's rail: the last step of `q_light_past_the_wall` is done, claimed or not. */
+export function lampHung(g: Game): boolean {
+  const q = g.p.quests;
+  const run = q?.a[LAMP_QUEST];
+  return !!q?.d.includes(LAMP_QUEST) || (!!run && run.s >= QUEST[LAMP_QUEST]?.steps.length);
+}
+const LAMP_QUEST = 'q_light_past_the_wall';
+/** It burns from Dusk to Dawn. */
+export const lampLit = (g: Game): boolean => timeOfDay(dayPhase(g.wallClock())).part !== 'Day';
 
 /** The nearest of these spots to (x, y), if any. */
 function nearest<T extends { x: number; y: number }>(list: readonly T[], x: number, y: number): T | undefined {

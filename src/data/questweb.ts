@@ -5,6 +5,8 @@
 // goods are handed over there, so each card says in one line who the giver is.
 import type { QuestDef } from './quests';
 
+const ELITE_LINE = 'Elite: a named monster with a special trait, tougher than its kin.';
+const LEADER_LINE = 'Camp leader: the one who commands a monster hideout. Beaten, the camp is cleared.';
 const CHEST_LINE = 'Reward chest: a chest with one piece of gear, rolled for your level.';
 
 export const WEB_QUESTS: QuestDef[] = [
@@ -152,11 +154,180 @@ export const WEB_QUESTS: QuestDef[] = [
     reward: { gold: 520, xp: [{ skill: 'kilncraft', n: 1400 }, { skill: 'smithing', n: 1400 }], chest: true },
     journal: 'Hilde flicked the rim of one crucible and listened for longer than was polite. Then she took down her oldest, forty years of slag on it, and hung yours on the nail. "Come back when you can pour stars," she said.',
   },
+  {
+    id: 'q_shell_side_out',
+    kind: 'chain',
+    title: 'The Shell Side Out',
+    giver: { person: 'apothecary', station: 'alembic' },
+    found: 'Found at the Alembic, with Dorcas Venn',
+    zones: [0, 3],
+    band: [36, 46],
+    offerAt: 37,
+    needs: { quests: ['q_not_even_the_smell'], skill: ['alchemy', 34] },
+    gloss: ["Dorcas Venn: the town's apothecary.", 'Lore: your notes on one kind of beast. Its kills fill them, and its elites count five times.', 'The wardens: Wilf and Tib. What is for them can be handed over at the Contract Board.', CHEST_LINE],
+    clue: 'Dorcas has a burnt sleeve. "It walks through its own smoke and never blisters. Learn how it lives. Bring home the plates and render them down. One dose on yourself first, that is only manners. Then three for the gate, in flasks that keep things in, when the wardens\' day ends."',
+    nudges: [
+      'In the Ashen Reach something carries its own chimney on its back. Your notes keep a page for each beast, under Skills, Lore, Beasts. Its plates render down at the Alembic, and the card of the plate says what for.',
+      'Practised is 15 marks in Sootshell lore. 2 Sootshell Scutes and 1 Emberthistle make 1 Emberhide Salve: brew 4, keep 3. Hand the wardens 3, with 2 Glazed Flasks in your bags, at Dusk.',
+    ],
+    steps: [
+      { text: 'Learn the Sootshell: be Practised in its lore.', sys: 'combat', goal: { lore: ['sootshell', 2] }, mark: 'zone' },
+      { text: 'Brew 4 Emberhide Salves: one for you, 3 for the gate.', sys: 'alembic', goal: { act: 'brew', id: 'pot_emberhide', n: 4 }, mark: { station: 'alembic' } },
+      {
+        text: 'Rub one in, somewhere in the Ashen Reach. Keep 3.',
+        sys: 'alembic',
+        goal: { act: 'quaff', id: 'pot_emberhide', n: 1 },
+        where: { zone: 3 },
+        miss: { place: 'It dries, and nothing here is hot enough to try it. Dorcas meant out in the Ashen Reach.' },
+        mark: 'zone',
+      },
+      { text: 'See whether it holds: fell 6 Cinder Imps.', sys: 'combat', goal: { act: 'kill', id: 'imp', n: 6 }, mark: 'zone' },
+      {
+        text: 'Hand the wardens 3 Emberhide Salves, with 2 Glazed Flasks, as their day ends.',
+        sys: 'adventurers',
+        goal: { act: 'give', id: 'pot_emberhide', n: 3, extra: 'gate_wardens' },
+        when: { part: ['Dusk'] },
+        holding: [{ id: 'ware_flask_glazed', qty: 2 }],
+        take: true,
+        miss: {
+          time: 'The wardens are on their feet until the light goes. Dorcas said when their day ends.',
+          items: 'The whole gate can smell it. Dorcas said flasks that keep things in, 2 of them.',
+        },
+        mark: 'none',
+      },
+    ],
+    reward: { gold: 640, xp: [{ skill: 'alchemy', n: 1400 }], chest: true, title: 'Shell Side Out' },
+    journal: "Tib held a hand over the brazier, and then would not stop talking about it. Wilf has written 'shell side out' on the jar. Dorcas has cut the burnt sleeve off and calls it a pattern.",
+  },
+  {
+    id: 'q_cold_note',
+    kind: 'riddle',
+    title: 'The Cold Note',
+    giver: { person: 'courier', station: 'contracts' },
+    found: 'Found at the Contract Board, with Kit Arley',
+    zones: [1],
+    band: [44, 56],
+    offerAt: 41,
+    needs: { quests: ['q_feathers_opinion'] },
+    sites: ['gw_lookout'],
+    gloss: ["Kit Arley: the town's courier.", CHEST_LINE],
+    clue: 'Kit holds a letter. "For you. No name. Still you. Midge read it me: \'You let a feather go. It came to us. Go back to where you opened your hand, as the day closes, with a thing that rings by itself when the wind is cold. We would like to know somebody is still there.\'"',
+    nudges: [
+      'Your journal keeps what became of the feather, and where you stood. The thing that rings is a flower: read the cards of the herbs from the coldest ground. The Whitewold grows it, and now and then the Trading Post has one.',
+      '1 Rimebell, up the Old Lookout, at Dusk.',
+    ],
+    facts: [
+      { kind: 'place', v: 'The Old Lookout', via: 'where you opened your hand' },
+      { kind: 'part', v: 'Dusk', via: 'as the day closes' },
+      { kind: 'item', v: 'Rimebell', via: 'a thing that rings by itself when the wind is cold' },
+    ],
+    steps: [
+      {
+        text: 'Answer the letter, from where the feather flew.',
+        sys: 'place',
+        goal: { act: 'use', id: 'gw_lookout', n: 1 },
+        when: { part: ['Dusk'] },
+        where: { site: 'gw_lookout', r: 4 },
+        guess: true,
+        holding: [{ id: 'herb_rimebell', qty: 1 }],
+        take: true,
+        miss: {
+          time: 'The air is still and it makes no sound. The letter said as the day closes.',
+          items: 'The right place, and nothing to ring. The letter asks for a thing that rings by itself.',
+          place: 'One dull clink. The feather never flew from here.',
+        },
+        said: 'It rings once, thin and clear. You wait. A long way north, past where any road goes, something small rings back.',
+        mark: 'zone',
+      },
+    ],
+    reward: { gold: 620, xp: [{ skill: 'herbalism', n: 1200 }], chest: { slots: ['amulet', 'ring'] }, title: 'Heard Far Off' },
+    journal: "It rang once from the Old Lookout, thin and clear. You waited. Then, a long way north, past where any road goes, something small rang back. You told Kit. Kit said 'Again,' four times.",
+  },
+  {
+    id: 'q_star_under_hammer',
+    kind: 'chain',
+    title: 'Star Under the Hammer',
+    giver: { person: 'smith', station: 'forge' },
+    found: 'Found at the Forge, with Hilde Toll',
+    zones: [0, 3],
+    band: [48, 58],
+    offerAt: 46,
+    needs: { quests: ['q_held_to_straw'], skill: ['smithing', 45] },
+    gloss: ["Hilde Toll: the town's smith.", ELITE_LINE, LEADER_LINE, CHEST_LINE],
+    clue: '"You can pour stars now," says Hilde. "So pour some. It fell from very far away and it is not grateful. Listen to it. Then find something that hits back, out where the ash is, and bring me 2 bars. I have a thing to finish that my mother started."',
+    nudges: [
+      'Starmetal lies in the Whitewold, at Mining 45, and some days on the Trading Post. Whatever hits back has a name of its own, or a camp of its own.',
+      'Hold 8 Starmetal Ore, smelt 4 Starmetal Bars and keep 2 for Hilde. Fell 1 elite or 1 camp leader in the Ashen Reach. Then stand by the Forge and hand her the 2 bars. The other 2 are worth keeping.',
+    ],
+    steps: [
+      { text: 'Hold 8 Starmetal Ore, mined or bought.', sys: 'mining', goal: { have: 'ore_star', n: 8 }, mark: 'none' },
+      { text: 'Smelt 4 Starmetal Bars. Keep 2 for Hilde.', sys: 'forge', goal: { act: 'craft', id: 'bar_star', n: 4 }, mark: { station: 'forge' } },
+      {
+        text: 'Fell an elite or a camp leader in the ash country.',
+        sys: 'elites',
+        goal: { any: [{ act: 'kill', n: 1, extra: 'elite' }, { act: 'kill', n: 1, extra: 'leader' }, { act: 'kill', n: 1, extra: 'regional' }] },
+        where: { zone: 3 },
+        miss: { place: 'A good fight, and the wrong ground. Hilde said out where the ash is.' },
+        mark: 'zone',
+      },
+      { text: 'Hand Hilde 2 Starmetal Bars.', sys: 'forge', goal: { act: 'give', id: 'bar_star', n: 2, extra: 'smith' }, mark: { station: 'forge' } },
+    ],
+    reward: { gold: 760, xp: [{ skill: 'smithing', n: 1800 }], chest: true },
+    journal: 'It is a lamp hook. Forty years on the shelf with one arm missing, because her mother would not finish it in iron. Hilde quenched the second arm, tapped it, listened, and said it only wanted somewhere to hang.',
+  },
+  {
+    id: 'q_light_past_the_wall',
+    kind: 'chain',
+    title: 'A Light Past the Wall',
+    giver: { person: 'gate_wardens', station: 'contracts' },
+    found: 'Found at the Contract Board, with Wilf and Tib',
+    zones: [0, 1],
+    band: [54, 66],
+    offerAt: 51,
+    needs: { quests: ['q_shell_side_out', 'q_cold_note', 'q_star_under_hammer'] },
+    sites: ['gw_lookout'],
+    gloss: ['Wilf and Tib: the wardens of the Bridge Gate. They also take goods at the Contract Board.', ELITE_LINE, LEADER_LINE, CHEST_LINE],
+    clue: "Wilf has Hilde's hook, Kit's letter and a map with nothing on its top edge. \"Somebody is out there.\" Tib: \"So we answer. A lamp, where you heard them. Good glass, star iron to hold it, and something for whoever tends it.\" Wilf: \"After dark. By day it is only a hook.\"",
+    nudges: [
+      'Each thing they ask for, you have made before: a flask glazed all over, bars that fell from far away. What a healer pours for the worst wounds is new. And you know the place: a feather left from it, and something rang back.',
+      'Hand the wardens 2 Mending Philters. Then carry 4 Glazed Flasks and 2 Starmetal Bars up the Old Lookout at Night, and hang the lamp.',
+    ],
+    steps: [
+      { text: 'Hold 2 Mending Philters, brewed or bought. Keep them.', sys: 'alembic', goal: { have: 'pot_heal_4', n: 2 }, mark: { station: 'alembic' } },
+      {
+        text: 'See that the road is safe: join a party, or fell 3 elites or camp leaders.',
+        sys: 'party',
+        goal: { any: [{ act: 'party', id: 'join', n: 1 }, { act: 'kill', n: 3, extra: 'elite' }, { act: 'kill', n: 3, extra: 'leader' }, { act: 'kill', n: 3, extra: 'regional' }] },
+        mark: 'none',
+      },
+      { text: 'Hand the wardens 2 Mending Philters, for whoever tends the lamp.', sys: 'adventurers', goal: { act: 'give', id: 'pot_heal_4', n: 2, extra: 'gate_wardens' }, mark: 'none' },
+      { text: "Hold 4 Glazed Flasks, for the lamp's glass. Keep 4.", sys: 'kiln', goal: { have: 'ware_flask_glazed', n: 4 }, mark: { station: 'kiln' } },
+      {
+        text: 'Hang the lamp where the feather flew and the note rang, after dark.',
+        sys: 'place',
+        goal: { act: 'use', id: 'gw_lookout', n: 1 },
+        when: { part: ['Night'] },
+        where: { site: 'gw_lookout', r: 4 },
+        holding: [{ id: 'ware_flask_glazed', qty: 4 }, { id: 'bar_star', qty: 2 }],
+        take: true,
+        miss: {
+          time: 'The sky is still light. A lamp hung by day is only a hook.',
+          items: 'The rail is ready and your hands are empty: 4 flasks for the glass, 2 star bars for the hook.',
+          some: 'Half a lamp. It wants 4 flasks glazed all over and 2 bars of star iron.',
+        },
+        said: 'The wick takes. Nobody says anything. You have turned to go when, far north, past the edge of the map, somebody lights one too.',
+        mark: 'zone',
+      },
+    ],
+    reward: { gold: 1500, xp: [{ skill: 'alchemy', n: 1800 }, { skill: 'smithing', n: 1200 }], chest: { owed: true }, title: 'Lamp Past the Wall', keepsake: 'ks_far_lamp' },
+    journal: 'Four panes, one hook, a wick as thick as a thumb. You lit it on the Old Lookout and nobody said anything. You had turned to go when, far north, past the edge of the map, somebody lit one too.',
+  },
 ];
 
 /** The threads, first quest to last: the Questbook tells the next locked quest of each one begun (game/quests.ts `gates`). */
 export const WEB_THREADS: readonly (readonly string[])[] = [
-  ['q_feathers_opinion'],
-  ['q_pot_with_a_lid', 'q_held_to_straw'],
-  ['q_not_even_the_smell'],
+  ['q_feathers_opinion', 'q_cold_note'],
+  // (the last one waits for the last of the other two threads as well)
+  ['q_pot_with_a_lid', 'q_held_to_straw', 'q_star_under_hammer', 'q_light_past_the_wall'],
+  ['q_not_even_the_smell', 'q_shell_side_out'],
 ];

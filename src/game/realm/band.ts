@@ -420,6 +420,8 @@ export class Band implements BandLink {
     const more = this.room(o);
     this.drop(v, now, (x) => more && x.a !== a && x.offer.key === key);
     this.tell(v, now);
+    // (gone out with somebody: what a quest calls joining a party)
+    g.act('party', 'join');
     return 'ok';
   }
 

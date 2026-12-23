@@ -106,6 +106,7 @@ describe('the banks', () => {
       ['q_twenty_three', 'innkeeper'], ['q_truer_note', 'smith'], ['q_three_answers', 'registrar'], ['q_tibs_list', 'gate_wardens'],
       // (data/questweb.ts)
       ['q_feathers_opinion', 'courier'], ['q_pot_with_a_lid', 'innkeeper'], ['q_not_even_the_smell', 'apothecary'], ['q_held_to_straw', 'smith'],
+      ['q_shell_side_out', 'apothecary'], ['q_cold_note', 'courier'], ['q_star_under_hammer', 'smith'], ['q_light_past_the_wall', 'gate_wardens'],
     ];
     const extra: Record<string, string[]> = { q_twenty_three: ['yes'], q_tibs_list: ['1', '2', '3', '4', '5', '6', '7'] };
     const named: string[] = [];

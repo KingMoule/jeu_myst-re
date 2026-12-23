@@ -32,6 +32,8 @@ export interface TownsfolkDef {
   trade: string;
   /** Where the card says they are: a street of the plan, or a gate. */
   place: string;
+  /** Where their errand at Dusk takes them, when that is another end of the town (docs/design/town/people.md §4). */
+  dusk?: string;
   /** Printed on every card. */
   question: string;
   bodies: readonly TownBody[];
@@ -59,7 +61,7 @@ export const TOWNSFOLK: Readonly<Record<SeatId, TownsfolkDef>> = {
     bodies: [{ key: 'smith', name: 'Hilde Toll', tool: 'hammer' }], station: 'forge', patron: 'bellfounders',
   },
   gate_wardens: {
-    id: 'tf_gate_wardens', name: 'Wilf and Tib', trade: 'gate wardens', place: 'Bridge Gate', question: 'What is out there?',
+    id: 'tf_gate_wardens', name: 'Wilf and Tib', trade: 'gate wardens', place: 'Bridge Gate', dusk: 'Levels Gate', question: 'What is out there?',
     bodies: [{ key: 'gate_warden_1', name: 'Wilf Harrow', tool: 'lantern' }, { key: 'gate_warden_2', name: 'Tib Lanner', tool: 'book' }], station: 'contracts', patron: 'wardens',
   },
   courier: {
@@ -81,7 +83,7 @@ export const SEATS = Object.keys(TOWNSFOLK) as SeatId[];
 /** Whom a quest may name: a giver, a stand-in, somebody to talk to: a resident by their seat, or a wayside person. */
 export type PersonId = SeatId | WaysideId;
 /** What the two have in common. (A wayside person has no station: one stands by them, or nowhere.) */
-export type PersonDef = Pick<TownsfolkDef, 'name' | 'trade' | 'place' | 'question'> & { bodies: readonly { key: string; name: string }[]; station?: Station['id'] };
+export type PersonDef = Pick<TownsfolkDef, 'name' | 'trade' | 'place' | 'dusk' | 'question'> & { bodies: readonly { key: string; name: string }[]; station?: Station['id'] };
 export const PERSON: Readonly<Record<PersonId, PersonDef>> = { ...TOWNSFOLK, ...WAYSIDERS };
 
 /** Every body, with its seat, in a fixed order (the hash of who is late and the places round a gathering follow it). */

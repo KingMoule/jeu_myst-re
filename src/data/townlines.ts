@@ -162,6 +162,8 @@ export const LINES = {
     /** The three threads (data/questweb.ts): on offer, just claimed. */
     q_not_even_the_smell_ask: r(1, '', "I need one breath fetched, {player}. One. Don't laugh. I've thought about the dose.", true),
     q_not_even_the_smell_end: r(1, '', 'One breath, well stoppered. At bedtime, twice a week. Never before a watch.'),
+    q_shell_side_out_ask: r(1, '', "My sleeve? A lesson, {player}. It walks through its own smoke. I'd like to know how.", true),
+    q_shell_side_out_end: r(1, '', "Three for the gate, one for you. Did it itch? Good. It ought to itch once, and only once."),
     /** Quests2: on offer. */
     q_old_patient_ask: r(1, '', "One of my patients never visits, {player}. Not once. I've stopped taking it badly.", true),
     /** Row 1, r1 1: something to buy (n: how many draughts and meals you lack). */
@@ -184,6 +186,7 @@ export const LINES = {
     mirewort: r(2, '', "Is that Mirewort, {player}? If ever it's spare, I burn a little. Don't ask."),
     /** The three threads (data/questweb.ts): done. */
     q_not_even_the_smell_done: r(2, '', "It still hums, {player}. I hold it to my ear once a day. No more than that. / One hum, then the stopper back. I tell them that twice. It isn't soup.*"),
+    q_shell_side_out_done: r(2, '', "Tib asks for more. What for? In case, he says. That is not a dose, {player}. / Shell side out, on every jar. I say it aloud as I write it. It isn't soup either.*"),
     /** Quests2: done. */
     q_old_patient_done: r(2, '', 'Your patient is humming. Lower. That is good. / No change in your patient, {player}. At that age, I call that a cure.'),
     /** Row 3, b2 2: a strong draught brewed at the Alembic. */
@@ -210,6 +213,8 @@ export const LINES = {
     /** The three threads (data/questweb.ts): on offer, just claimed. */
     q_held_to_straw_ask: r(1, '', "Somebody fired a pot that rings true, {player}. Hear it? I want a word with you.", true),
     q_held_to_straw_end: r(1, '', 'Flick the rim. No, listen. That is a pot nobody ever lied to.'),
+    q_star_under_hammer_ask: r(1, '', "You pour clean now, {player}. There's a thing on my shelf that waited for it.", true),
+    q_star_under_hammer_end: r(1, '', "Tap it. No, there. That is my mother's arm and mine, and they ring the same."),
     /** Quests2: on offer. */
     q_truer_note_ask: r(1, '', "Come round this side, {player}. I don't like to say it where the bell can hear.", true),
     /** Row 2, r1 2: the card: first press on Repair all. */
@@ -240,6 +245,7 @@ export const LINES = {
     dusk: r(2, '', 'That was the dusk bell. Tired? Yes. You have a good ear. Leave it there.*'),
     /** The three threads (data/questweb.ts): done. */
     q_held_to_straw_done: r(2, '', "Yours is on the nail, {player}. Quiet when it pours. Quiet iron is good iron.* / You can hear a cracked crucible across the street. I don't hear yours."),
+    q_star_under_hammer_done: r(2, '', "That hook wants somewhere to hang. It told me so. I don't argue with iron.* / Forty years on that shelf. You can hear the gap where it was."),
     /** Quests2: done. */
     q_truer_note_done: r(2, '', "I tap the small one on my way past. Still true, {player}. That's your cobalt talking.* / I used to hold my breath at dusk. Now I only put the hammer down."),
     /** Row 4, b2 5: the gate turns whole. */
@@ -289,6 +295,9 @@ export const LINES = {
     q_tibs_list_7: r(1, '', "W: That is the job. T: That's his job.", true),
     /** Quests2: on offer. */
     q_tibs_list_ask: r(1, '', 'W: Tib has a thing to ask you. T: We both have. He told me to go first.', true),
+    /** The three threads (data/questweb.ts): on offer, just claimed. */
+    q_light_past_the_wall_ask: r(1, '', "W: Come and look at this map. T: At the top of it. Where it stops.", true),
+    q_light_past_the_wall_end: r(1, '', "W: So that's two lamps. T: Ours, and theirs. He counted twice."),
     /** Row 2, r1 2: you brought down the last named beast that fell. */
     mine: r(1, 'beast', "W: {player}. Who dropped {beast}. T: He's practised saying that."),
     /** Row 2, r1 1: your last pin here, on a later visit. */
@@ -311,6 +320,8 @@ export const LINES = {
     dusk: r(2, '', "W: I'll take the Bridge Gate tonight. T: He always does. Ask him why."),
     /** Quests2: done. */
     q_tibs_list_done: r(2, '', "W: What else is out there? T: Listen to him. He never used to ask. / W: Never mind the last line on that list. T: It's in his writing. I mind it daily."),
+    /** The three threads (data/questweb.ts): done. */
+    q_light_past_the_wall_done: r(2, '', "W: I look north now, last thing. T: He waves. He thinks I can't see. / W: Still two lights. T: Good night to them both."),
     /** Row 1, b2 5: a named beast has fallen. */
     fallen: b(2, 'beast who', "W: {beast} fell to {who}. T: It's on the board. I spelled it right. / W: No more {beast}. T: For now, he means. Well done, {who}.* / W: {who} brought down {beast}. T: I'd have paid to watch."),
     /** Row 5, b2 1: the lamps turn whole (the gate's turn is Hilde's to tell). */
@@ -357,6 +368,8 @@ export const LINES = {
     /** The three threads (data/questweb.ts): on offer, just claimed. */
     q_feathers_opinion_ask: r(1, '', "Got a tale. Not mine. A carter's. Got a minute? It's short. Most of it.", true),
     q_feathers_opinion_end: r(1, '', "North. Over the trees. You're sure? What's north, {player}? Nobody ever says."),
+    q_cold_note_ask: r(1, '', "Letter. For you. No name. I had it read to me. Now I can't sleep. Go on. Look.", true),
+    q_cold_note_end: r(1, '', "It rang back? Again. Tell it again. Slower. What did it sound like, {player}?"),
     /** Quests2: on offer. */
     q_no_name_ask: r(1, '', "Got a minute? Got a letter. Not yours. Not anybody's. That's the trouble.", true),
     /** B2, parcels, second row 1: a parcel of yours was delivered. */
@@ -381,6 +394,7 @@ export const LINES = {
     nothing: r(1, '', "You don't need a thing. Strange. Go somewhere anyway."),
     /** The three threads (data/questweb.ts): done. */
     q_feathers_opinion_done: r(2, '', "Asked the next carter. Same tale. Same hush at the end. That makes two. And you.* / Your feather went north. I lean that way now. Have you noticed?"),
+    q_cold_note_done: r(2, '', "Asked every carter. Nobody lives up there. Nobody. So who rang?* / Found a bell. Rang it north. Got a dog. Not the same, {player}."),
     /** Quests2: done. */
     q_no_name_done: r(2, '', "You can't see the water from the stable roof. I've checked. Twice. Taller roof, maybe.* / That letter's in my satchel. It's the only one I'm in no hurry to hand over."),
     /** Row 3, r2 4: you have pinned from the board's slate. */

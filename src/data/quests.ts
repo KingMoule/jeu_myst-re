@@ -9,6 +9,7 @@ import { TOWN_QUESTS } from './questtown';
 import { LAND_QUESTS } from './questlands';
 import { WEB_QUESTS } from './questweb';
 import { whenKiln } from './kilnopen';
+import { REALM_OPEN } from './realmclosed';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
@@ -61,6 +62,8 @@ export type Cond =
   | { act: ActKind; id?: string; n: number; extra?: string; from?: number }
   | { have: string; n: number }
   | { level: [SkillId, number] }
+  /** The player's lore of a beast has this rank or a higher one (data/beastlore.ts: 1 Acquainted to 4 Steeped). */
+  | { lore: [string, number] }
   | { depth: number }
   | { found: string }
   | { any: Cond[] };
@@ -128,6 +131,8 @@ export interface StepDef {
   /** A `give` to a keeper: the goods go into this mark of the town (or the common pot), with the player's name; what it cannot take the keeper holds, and says so. */
   into?: MarkId | 'pot';
   mark?: GoalTargetSpec | 'zone' | 'none';
+  /** Told where the player stands, once the step is done (the journal tells it again at the claim). */
+  said?: string;
   /**
    * Q11 H11: a guess at a wrong place is answered. On a step that asks for a `use` at a named place: a `use` of any
    * other named place, with every good of `holding` (if any) in the bags, says `miss.place` (quests.ts `strayWord`). Set only
@@ -1114,6 +1119,29 @@ const REALM_WORDS: Record<string, RealmWords> = {
       'Hold straw to the ring: ten pieces is a true batch. A Blue Crucible pours 6 Iron Bars from 8 Iron Ore, so 3 pours do. A Rivet Pouch is 1 Iron Bar and 2 Rough Hide. Hand over 3, with 2 crucibles still in your bags.',
     ],
     steps: { 0: 'Hold 16 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow.' },
+  },
+  // (no Whitewold there yet: its goods lie in the Kilnback Ridges; and the Ashen Reach is mildest by its own hub)
+  q_shell_side_out: {
+    nudges: [
+      'Something in the Ashen Reach carries its own chimney on its back: the youngest keep near Scorchwell Redoubt. Your notes have a page for each beast, under Skills, Lore, Beasts. The card of its plates says what they brew.',
+      'Practised is 15 marks in Sootshell lore. 2 Sootshell Scutes and 1 Emberthistle make 1 Emberhide Salve: brew 4, keep 3. Hand the wardens 3, with 2 Glazed Flasks in your bags, at Dusk: they are at the Levels Gate by then.',
+    ],
+  },
+  q_cold_note: {
+    nudges: [
+      'Your journal keeps what became of the feather, and where you stood. The thing that rings is a flower: read the cards of the herbs from the coldest ground. The Kilnback Ridges grow it, and most days the Trading Post has one.',
+      '1 Rimebell, up the Old Lookout, at Dusk.',
+    ],
+  },
+  q_star_under_hammer: {
+    nudges: [
+      'Starmetal lies in the Kilnback Ridges, at Mining 45, and most days on the Trading Post. Whatever hits back has a name of its own, or a camp of its own: the mildest camps of the ash are near Scorchwell Redoubt.',
+      'Hold 8 Starmetal Ore, smelt 4 Starmetal Bars and keep 2 for Hilde. Fell 1 elite or 1 camp leader in the Ashen Reach. Then hand Hilde the 2 bars. The other 2 are worth keeping.',
+    ],
+  },
+  // (company there is asked for at the Bridge Gate, not a party; until it opens, only the hunt)
+  q_light_past_the_wall: {
+    steps: { 1: REALM_OPEN.party ? 'See that the road is safe: go out in company, or fell 3 elites or camp leaders.' : 'See that the road is safe: fell 3 elites or camp leaders.' },
   },
 };
 /** QUEST as the server's realm words it (quests.ts `defOf`): the same goals, sites and rewards. */
