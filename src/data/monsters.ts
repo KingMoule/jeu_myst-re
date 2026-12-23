@@ -28,7 +28,7 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * them, or get clear to the side (every third, the backwash rolls back the other way: change sides). Land E: `sweep`
  * ones lower their head while an arc lights up in front of them, then sweep it: stand behind them, or out of reach;
  * `thorns` ones bristle (a flash), then for a while every close blow on them pricks the striker back: step off and
- * wait it out, or strike from afar. Land B: `shellup` ones shut their shell after every few blows (a glint): blows
+ * wait it out, or strike from afar. Land B: `shellup` ones shut their shell each time they have lost some health (a glint): blows
  * glance off it and it does not bite while shut; every third shutting of a fight it opens with a snap at everyone
  * close (a ring fills round it first: step out); `lunge` ones sink out of sight while ripples ring their quarry's spot,
  * then burst up through it: be out of the ripples when they break (every third, a wider ring).
@@ -226,7 +226,7 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   sweep: 'Lowers its antlers and sweeps the ground in front, sometimes rearing to sweep wide: stand behind it',
   thorns: 'Bristles with thorns that prick close blows back: step off until they fall, well off when its ring swells',
   lunge: 'Sinks out of sight while ripples ring your spot, then bursts up there: step out before they break',
-  shellup: 'Shuts its shell after every third blow, and blows glance off: wait it out, and step clear when its snap ring fills',
+  shellup: 'Shuts its shell each time it has been hurt enough, and blows glance off: wait it out, and step clear when its snap ring fills',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 

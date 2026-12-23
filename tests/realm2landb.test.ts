@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEHAVIOR_HINTS, MONSTER, MONSTERS, REALM2_MONSTERS } from '../src/data/monsters';
 import { xpForLevel } from '../src/data/skills';
-import { LUNGE_FIRST, LUNGE_FIRST_MUL, LUNGE_MUL, LUNGE_R, LUNGE_WIDE_EVERY, LUNGE_WIDE_R, LUNGE_WIND, burrowed, inRipples, lungeWindup, SHELL_EVERY, SHELL_MUL, SHELL_TIME, SNAP_EVERY, SNAP_MUL, SNAP_R, SNAP_WIND, hazardMonsters, holdOff, inSnapRing, shellShut, snapWindup } from '../src/game/behaviors';
+import { LUNGE_FIRST, LUNGE_FIRST_MUL, LUNGE_MUL, LUNGE_R, LUNGE_WIDE_EVERY, LUNGE_WIDE_R, LUNGE_WIND, burrowed, inRipples, lungeWindup, SHELL_LOSS, SHELL_MUL, SHELL_TIME, SNAP_EVERY, SNAP_MUL, SNAP_R, SNAP_WIND, hazardMonsters, holdOff, inSnapRing, shellShut, snapWindup } from '../src/game/behaviors';
 import { Game, type Monster } from '../src/game/game';
 import { realm2Kinds, realm2Level, spawnRealm2 } from '../src/game/regionals';
 import { newGame } from '../src/game/save';
@@ -68,12 +68,16 @@ function tick(g: Game, secs: number, dt = 0.02) {
   }
 }
 
-/** Land the blows that shut its shell (SHELL_EVERY of them), returning the health each took. */
+/** A blow that takes a little under a tenth of `setup`'s snapper: the second creaks its shell, the third shuts it. */
+const BLOW = 1e6;
+
+/** Land the blows that shut its shell (three of BLOW), returning the health each took. */
 function shut(g: Game, m: Monster): number[] {
+  m.hp = m.maxHp;
   const took: number[] = [];
-  for (let k = 0; k < SHELL_EVERY; k++) {
+  for (let k = 0; k < 3; k++) {
     const hp = m.hp;
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
     took.push(hp - m.hp);
   }
   return took;
@@ -99,22 +103,22 @@ describe('Realm 2.0, land B: the Reedback Snapper (data)', () => {
 });
 
 describe('Realm 2.0: the Reedback Snapper shuts its shell (Shell-up)', () => {
-  it('the blow before creaks (the warning), the third shuts it with a glint: blows then glance off, no bite', () => {
+  it('it creaks first (the warning), then shuts at SHELL_LOSS of its health with a glint: blows then glance off, no bite', () => {
     const { g, m, floats } = setup();
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
     expect(shellShut(g.now, m)).toBe(false);
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
     expect(floats.some((f) => f.includes('creaks'))).toBe(true);
     expect(shellShut(g.now, m)).toBe(false);
     const open = m.hp;
-    g.hitMonster(m, 100, 'player');
-    const full = open - m.hp; // the third blow still lands whole
+    g.hitMonster(m, BLOW, 'player');
+    const full = open - m.hp; // the blow that shuts it still lands whole
     expect(shellShut(g.now, m)).toBe(true);
     expect(floats.some((f) => f.startsWith('shell shut'))).toBe(true);
     expect(hazardMonsters(g)).toContain(m);
     expect(shellLeft(g.now, m)).toBeCloseTo(1, 2);
     const before = m.hp;
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
     expect(before - m.hp).toBeLessThan(full * SHELL_MUL * 1.6);
     expect(before - m.hp).toBeLessThan(full * 0.5);
     // shut: it holds still and never bites, its quarry right beside it
@@ -131,12 +135,42 @@ describe('Realm 2.0: the Reedback Snapper shuts its shell (Shell-up)', () => {
   it('blows on a shut shell do not count toward the next shutting', () => {
     const { g, m } = setup();
     shut(g, m);
-    for (let k = 0; k < 5; k++) g.hitMonster(m, 100, 'player');
+    for (let k = 0; k < 5; k++) g.hitMonster(m, BLOW, 'player');
     tick(g, SHELL_TIME + 0.1);
     expect(shellShut(g.now, m)).toBe(false);
-    g.hitMonster(m, 100, 'player');
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
+    g.hitMonster(m, BLOW, 'player');
     expect(shellShut(g.now, m)).toBe(false);
+    g.hitMonster(m, BLOW, 'player');
+    expect(shellShut(g.now, m)).toBe(true);
+  });
+
+  it('a fast weapon shuts it no more often than a slow one of the same damage a second; one huge blow only creaks it', () => {
+    const fight = (every: number) => {
+      const { g, m } = setup(1);
+      let shuts = 0;
+      let was = false;
+      let blows = 0;
+      // 2.5% of its health a second, struck once each `every` s, waiting out each shut shell
+      for (let t = 0; t < 40 && !m.dead; t += every) {
+        if (!shellShut(g.now, m)) {
+          g.hitMonster(m, m.maxHp * 0.025 * every, 'player');
+          blows++;
+        }
+        if (shellShut(g.now, m) && !was) shuts++;
+        was = shellShut(g.now, m);
+        tick(g, every);
+      }
+      return { shuts, blows };
+    };
+    const [fast, slow] = [fight(0.4), fight(2)];
+    expect(fast.blows).toBeGreaterThan(slow.blows * 3);
+    expect(slow.shuts).toBeGreaterThan(0);
+    expect(Math.abs(fast.shuts - slow.shuts)).toBeLessThanOrEqual(1);
+    const { g, m, floats } = setup();
+    g.hitMonster(m, m.maxHp * SHELL_LOSS * 2, 'player');
+    expect(shellShut(g.now, m)).toBe(false);
+    expect(floats.some((f) => f.includes('creaks'))).toBe(true);
     g.hitMonster(m, 100, 'player');
     expect(shellShut(g.now, m)).toBe(true);
   });
@@ -180,11 +214,11 @@ describe('Realm 2.0: the Reedback Snapper shuts its shell (Shell-up)', () => {
 
   it('a new fight starts its count afresh, and a solo game spawns none', () => {
     const { g, m } = setup();
-    g.hitMonster(m, 100, 'player');
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, BLOW, 'player');
+    g.hitMonster(m, BLOW, 'player');
     m.target = null;
     tick(g, 0.1);
-    expect(m.shellHits).toBeUndefined();
+    expect(m.shellLost).toBeUndefined();
     const solo = new Game(newGame('T', SEED), SEED);
     for (let k = 0; k < 200; k++) solo.update?.(0.05);
     expect(solo.monsters.some((x) => x.def.id === SNAP)).toBe(false);

@@ -240,10 +240,11 @@ export interface Monster {
   thornCoats?: number;
   thornBurst?: boolean;
   /**
-   * Realm 2.0, land B (runtime only, behaviors.ts): a shell-up's blows taken since it last opened, when its shut shell
-   * opens again, how many times it has shut this fight and whether this opening snaps.
+   * Realm 2.0, land B (runtime only, behaviors.ts): a shell-up's health lost since it last opened, whether its shell
+   * has creaked since, when its shut shell opens again, how many times it has shut this fight and whether this opening snaps.
    */
-  shellHits?: number;
+  shellLost?: number;
+  shellCreaked?: boolean;
   shellUntil?: number;
   shellShuts?: number;
   shellSnap?: boolean;
