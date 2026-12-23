@@ -42,6 +42,8 @@ export interface OutpostSave {
   tally: number;
   /** Outposts whose factor keeps its own price board (Scorchwell; factor.ts), made on their first trade. */
   ports?: Record<string, PortSave>;
+  /** S3.6c (a shared realm only): outposts some player has walked into, whoever is in the game now. */
+  known?: string[];
 }
 
 /** Tiles from the palisade's centre within which it is pinned on the map. */
@@ -75,6 +77,7 @@ export function ensureOutpost(s: Pick<GameState, 'outpost'>): OutpostSave {
   o.found = ids(o.found);
   if (!(Number.isFinite(o.tally) && o.tally >= 0)) o.tally = 0;
   o.tally = Math.floor(o.tally);
+  if (o.known !== undefined) o.known = ids(o.known);
   // the realm's ports: on the GameState (solo, the player's PlayerWorld is it); a second player's own world has none
   if ('time' in s) ensurePorts(s as GameState);
   return o;
@@ -87,8 +90,11 @@ const realmSite = (g: Game): OutpostSite | null => (everyBelow(g) ? null : g.wor
 /** Pinned on the acting player's map / walked into by them (Sallowmere unless another outpost id is given). */
 export const outpostSeen = (g: Game, id = OUTPOST_ID): boolean => !!mine(g).outpost?.seen.includes(id);
 export const outpostFound = (g: Game, id = OUTPOST_ID): boolean => !!mine(g).outpost?.found.includes(id);
-/** Has any player in the game walked into this outpost (the realm's decisions: solo, the player's own flag)? */
-export const outpostFoundByAny = (g: Game, id = OUTPOST_ID): boolean => someMine(g, (w) => !!w.outpost?.found.includes(id));
+/**
+ * Has any player walked into this outpost (the realm's decisions: solo, the player's own flag)? S3.6c: a shared realm remembers it
+ * (`outpostTick`), or its roads would change as players come and go.
+ */
+export const outpostFoundByAny = (g: Game, id = OUTPOST_ID): boolean => !!g.s.outpost?.known?.includes(id) || someMine(g, (w) => !!w.outpost?.found.includes(id));
 /** What each outpost says when first walked into, and where a fallen player wakes by it. */
 const WELCOME: Record<string, { name: string; lore: string; tip: string; wake: string }> = {
   [OUTPOST_ID]: { name: OUTPOST_NAME, lore: OUTPOST_LORE, tip: OUTPOST_TIP, wake: `the watchfire of ${OUTPOST_NAME}` },
@@ -261,6 +267,13 @@ export function outpostTick(g: Game, force = false) {
   if (!force && Math.abs(g.now - rt.check) < 0.25) return;
   rt.check = g.now;
   g.eachPlayer(() => outpostLook(g));
+  for (const a of g.roster) {
+    if (a.mine === g.s) continue; // (solo: their own flag is the realm's)
+    for (const id of a.mine.outpost?.found ?? []) {
+      const known = (ensureOutpost(g.s).known ??= []);
+      if (!known.includes(id)) known.push(id);
+    }
+  }
 }
 
 /** The acting player looks about: pins what they see, finds what they walk into (their own `PlayerWorld`). */

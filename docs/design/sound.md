@@ -51,3 +51,45 @@ Rendered as above; nobody has listened yet.
 | bountyFar (level 0.5) | 0.022 | 0.012 |
 
 `questReady` and `questBell` together peak at 0.085: they never overlap.
+
+## The open lands (2026-12-22)
+
+What is there is what is heard. `src/audio/wildear.ts` reads the ground four times a second in rings of fixed points (every
+tile within 4, ever fewer out to 40 tiles, only chunks in memory); `src/audio/wildsound.ts` sounds it, each thing from its
+side, duller with distance and through town walls. Solo hears the same, its zones and tiles standing in for the looks. All
+of it follows "Ambient sounds of the land".
+
+| Sound | From | Design |
+|---|---|---|
+| bed | the mean of the looks within 13 tiles (`GROUND`) | the old band of noise; one land blends into the next as one walks |
+| wind | how bare the ground is, trees breaking it (`Hearing.open`) | the realm's wind and whistle, about 3 times louder on a bare height than in a wood |
+| river (27 tiles) | the nearest river tile | noise at three speeds: low-pass 230 Hz, band 520 Hz, a 1450 Hz gurgle that wanders; small sine drops |
+| sea (40) | the nearest sea tile | low-pass 520 Hz swelling at 0.107 and 0.071 Hz, the 2.1 kHz hiss 1.7 s behind |
+| still water (10) | lake or pond | a soft low push, about one in 2.5 s |
+| leaves | trees on the ground within 13 tiles | rustle at 3.3 kHz over a sough at 880 Hz, in the gusts one sees; pines darker |
+| voices | a tree, a wet spot, a patch of grass that is there | birds (dawn), a pecker, larks (open grass, by day), gulls, crickets, frogs that answer, an owl, a heron's boom (night), wind in old stones |
+
+At most 6 voices and 3 layers. Steps have six new grounds (litter, heather, reeds, scree, crust, ice).
+Crossing: once 2.5 s inside another land its own figure plays (`LAND_STINGS`, 13; the Music setting), at most one in 40 s.
+
+### Warnings (`src/audio/warnings.ts`)
+A creature that gathers itself for a great blow is heard from its side over exactly the time the mark is on the ground: the
+sound ends with the blow. One voice a kind of move (`MOVES`), lower for a bigger body; a shorter word when one turns on the
+player unprovoked (`TURNS`, at most one in 3.5 s). Full for a blow meant for the player (2 at most), 0.4 for others' (1), none past
+20 tiles, and **a hidden ambusher is never given away**. They follow Sound and the volume, not the ambient setting: they are
+information. The open lands drop to 0.45 and start nothing new meanwhile. A new marked move needs a row in `MOVES`.
+
+### Levels
+`node scripts/soundcheck.mjs --only 'woods|river|danger|wild:|warn:'` (offline, master 0.6; nobody has listened yet).
+
+| Scene | dBA | Loudest second |
+|---|---|---|
+| wood at noon, gust | -54, -50 | -51, -49 |
+| forest, reeds, meadow at night | -56 to -57 | -52 to -53 |
+| river beside one, shore | -50, -52 | -48, -49 |
+| bare ridge in a gust | -47 | -46 |
+| warnings in a wood in a gust, 5 tiles off | -48 | **-41** |
+| each warning alone, 3 tiles off | -38 to -45 | |
+
+Cost: 0.005-0.014 ms a frame for the town, the lands and the warnings together, and 0.03-0.08 ms for each look round (four a
+second); 20 sources at most in these scenes.

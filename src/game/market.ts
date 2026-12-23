@@ -1,7 +1,8 @@
 import { MAT } from '../data/items';
 import type { Item } from '../data/items';
 import type { Listing, MarketState, Order, Trade } from './state';
-import { isPlayerRef } from './actor';
+import type { Game } from './game';
+import { isPlayerRef, refOf } from './actor';
 
 export const MARKET_TAX = 0.04;
 export const LISTING_TAX = 0.06;
@@ -573,6 +574,24 @@ function record(m: MarketState, mat: string, t: Trade) {
   else if (h.length > HISTORY_CAP) h.splice(0, h.length - HISTORY_CAP);
 }
 
+/** The book's price for one asked or offered: whole tenths, a bid's rounded down (its escrow covers it). */
+const tick = (side: 'buy' | 'sell', price: number) => Math.max(0.1, (side === 'buy' ? Math.floor(price * 10 + 1e-9) : Math.round(price * 10)) / 10);
+
+/** S3.6c: orders one player of a shared realm may have waiting on the book (solo: as many as they like). */
+export const PLAYER_ORDERS = 40;
+export const ORDERS_FULL = `You have ${PLAYER_ORDERS} orders waiting at the Trading Post. Take one down first.`;
+/** Has the acting player no room on the book for this order? One that others' orders fill at once always goes through. */
+export function orderBlocked(g: Game, side: 'buy' | 'sell', mat: string, price: number, qty: number): boolean {
+  if (!g.keeper) return false;
+  const m = g.s.market;
+  const me = refOf(g);
+  if (ordersBy(m, me).length < PLAYER_ORDERS) return false;
+  const p = tick(side, price);
+  let left = qty;
+  for (const o of ordersOf(m, mat)) if (o.side !== side && o.owner !== me && (side === 'buy' ? o.price <= p : o.price >= p)) left -= o.qty;
+  return left > 0;
+}
+
 /**
  * Place an order. Escrow must already be taken by the caller
  * (gold = price*qty for buys, goods for sells). Returns qty filled.
@@ -584,7 +603,7 @@ export function placeOrder(m: MarketState, s: Settlement, now: number, owner: st
   const limit = price;
   // Buys round DOWN to the 0.1g tick and refund the difference, so the escrow the
   // caller took (limit*qty) always matches what the book holds (price*qty).
-  price = Math.max(0.1, (side === 'buy' ? Math.floor(price * 10 + 1e-9) : Math.round(price * 10)) / 10);
+  price = tick(side, price);
   if (side === 'buy' && limit > price) s.credit(owner, (limit - price) * qty, 'refund');
   let left = qty;
   while (left > 0) {

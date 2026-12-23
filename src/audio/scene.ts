@@ -75,11 +75,11 @@ export function gust(wind: number): number {
   return Math.max(0, Math.min(1, (wind - 0.55) / 0.45));
 }
 
-/** The wind layer's gain: a breath in calm air, swelling with the gust; none below ground. */
-export function windGain(zone: number, wind: number, delve: boolean): number {
+/** The wind layer's gain: a breath in calm air, swelling with the gust; none below ground. `open`: hearing.ts, -1 unknown. */
+export function windGain(zone: number, wind: number, delve: boolean, open = -1): number {
   if (delve) return 0;
   const g = gust(wind);
-  return WIND_LEVEL * (WIND_EXPOSURE[zone] ?? WIND_EXPOSURE[1]) * (0.15 + 0.85 * Math.pow(g, 1.5));
+  return WIND_LEVEL * (open < 0 ? (WIND_EXPOSURE[zone] ?? WIND_EXPOSURE[1]) : 0.22 + 0.78 * open) * (0.15 + 0.85 * Math.pow(g, 1.5));
 }
 
 /** The whoosh's centre (Hz): low in calm air, rising as the gust builds. */
@@ -88,9 +88,9 @@ export function windHz(wind: number): number {
 }
 
 /** The whistle's share of the wind layer (only in the strong gusts). */
-export function whistleGain(zone: number, wind: number): number {
+export function whistleGain(zone: number, wind: number, open = -1): number {
   const g = Math.max(0, gust(wind) - 0.45) / 0.55;
-  return (WIND_WHISTLE[zone] ?? 0.2) * g * g * 0.5;
+  return (open < 0 ? (WIND_WHISTLE[zone] ?? 0.2) : open ** 3) * g * g * 0.5;
 }
 
 // ------------------------------------------------------------------ the market

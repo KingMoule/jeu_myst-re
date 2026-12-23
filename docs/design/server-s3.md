@@ -2885,3 +2885,35 @@ also stops the queued lines of real sales at a gate stall, and trade talk of cro
 
 **§9 Roadmap lines for the scribe**
 - `[ ] S3.5b waves W1 to W3 ("Build plan S3.5b" §6).` · `[ ] Crofts on the realm, later: a lane from the south gate, so adventurers visit, stay the night and barter at the stall; buying at another player's stall; the crofts of absent players.`
+
+## Build plan S3.6c: housekeeping (engine, 2026-12-22)
+Built as "Build plan S3.6" §2 closed it. Here: what was decided on the way, and where that plan did not fit the code.
+
+**§1 What a restart keeps**
+- **An open rift.** The plan (and the roadmap line behind it) had the guardian coming back with a grown bar and no health of its own. In today's code it did not come back: a reload closed the rift
+  (`Sim.updateRift`, "lost after reload"). Decided: in a shared realm (`g.keeper`) `Sim.riftBack` makes the guardian again from the saved level, and `restoreRiftBoss` (shares.ts) sets its `baseHp`, the number of players it had
+  grown for (counted back from the saved bar, 1 to `SCALE_CAP`), its wounds and who dealt them. Nothing new is saved. Solo a reload still ends a rift. The chunked realm the server runs opens no rifts yet: this is ready for the day it does.
+- **Answered omens**: `GameState.omens`, `{ [place]: [event, when it passed or 0] }`, written only when the realm is shared (a keeper, or two players); absent when empty; repaired by `ensureRealmOmens`. Solo saves are as before.
+- **The far outpost**: `OutpostSave.known` on the realm's `outpost`: ids somebody has walked into, noted by `outpostTick` from each player's own finds. `outpostFoundByAny` reads it first. It gives no player the find. (tests/qa_s33.test.ts pinned the flicker, "flip back when b leaves"; it now asks for the opposite.)
+
+**§2 40 orders** (`PLAYER_ORDERS`, `orderBlocked` in market.ts; a shared realm only)
+- Refused: an order of which a part would wait on the book. One that others' orders fill whole goes through at any count. Asked before coin or goods are taken; the op answers `refused` with the words.
+- The croft's carter leaves what has no room on the rack and says so. A player already above 40 keeps their orders. A sponsored wagon's crates (`sponsor:<ref>`) do not count. Listings have no cap: not in the closed rules (roadmap line).
+
+**§3 A deleted character** (`npm run server:admin -- delete <id> ["<character name>"]`, `POST /api/admin/players/:id/delete`, on the admin pipe only)
+- Refused while they are in, on their way in, or within the grace. Without the exact name the answer says whose character it is, and nothing is done.
+- **The register is the deletion**: `NamesDoc.gone: [{ n, name }]` (optional, the version stays 2). It is written first; from then on a document with that `n` is nobody's, wherever it is. Then `forgetPlayer` (src/game/forget.ts), one save, and
+  the documents `players/<pid>` and `damaged/<pid>` go with their older versions (`Storage.removeDoc`). A stop after the first write is finished by the next boot, which also forgets every tombstone again (an older `state` may have been put back).
+- Orders, crates, listings and mail are cancelled and nobody is paid: their coin leaves by the ledger (`departed`). A wagon of theirs on the road becomes the drovers'. A guild they led passes on. After the named places, a sweep takes
+  every key, list entry and field equal to the ref out of the saved realm. Their *name* stays where it was written (plaques, Chronicle).
+- The player's key goes on working: they may begin anew, under another name and with another number. `v1/` documents and backups are not touched.
+
+**§4 A newcomer who goes while the realm looks at them**: `RealmHost.join` takes `there()`, asked after the look and before anyone idle is put out. What is left: a connection lost in the few ms between that and the seat costs the idle
+player theirs; they were idle for ten minutes and somebody was waiting, so it stays.
+
+**§5 /status**: `out` (broken, idle, revoked, flood; since boot) and `faucets`: players in, their hours, coin `made` (the realm gave it) and `traded` (others paid it), each also per hour played. Lifetime sums of those who are in, so they
+move when somebody joins. No names, no reasons: the page is public.
+
+**§6 Roadmap lines for the scribe**
+- Check off both S3.6c lines and the S3.6b follow-up on the newcomer's lost socket.
+- `[ ] Shared realm: a cap on gear listings per player (S3.6c caps orders only).`

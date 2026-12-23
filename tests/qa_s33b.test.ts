@@ -205,9 +205,8 @@ describe('QA S3.3b omens: leaving and rejoining', () => {
     expect((w.deeds ?? []).length).toBe(deeds);
   });
 
-  // KNOWN (planned for S3.6, the realm document): the realm's `{ key, endAt }` per place is not saved, only guessed from
-  // the `om` of the players present at the first tick. Turn into `it` once the realm keeps its own answered events.
-  it.fails('a restart with a live omen, a newcomer in first and its holder later: still one deed for the event', () => {
+  // (S3.6c: the realm keeps the events it answered, `GameState.omens`)
+  it('a restart with a live omen, a newcomer in first and its holder later: still one deed for the event', () => {
     const { g, ps: [, b] } = three();
     witness(g, 'ar_beacon');
     openRift(g, 'ar_beacon');

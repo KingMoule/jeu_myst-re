@@ -128,6 +128,8 @@ npm run server:admin -- invite "Alex"     # prints the invite link: send it priv
 npm run server:admin -- players           # id, label, created, last seen, revoked
 npm run server:admin -- revoke p_xxxxxxxxxx
 npm run server:admin -- rekey p_xxxxxxxxxx  # a new link for a lost or leaked one (the old one stops working)
+npm run server:admin -- delete p_xxxxxxxxxx # says which character is theirs in the realm; with its name in quotes after the id,
+                                            # deletes it for good (not while they play; their key goes on working)
 ```
 
 The CLI reads the admin key from `<data>/secrets/admin.key` (made at the first start) and talks to the server through

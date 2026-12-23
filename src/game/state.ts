@@ -362,6 +362,8 @@ export interface GameState {
   outpost?: OutpostSave;
   /** Thistledown Croft, the player's homestead: claimed once, built up over time (optional; homestead.ts). */
   homestead?: HomesteadSave;
+  /** S3.6c (a shared realm only): the threat each landmark last stirred for ([event, when it passed, or 0]), by place id. Optional. */
+  omens?: Record<string, [string, number]>;
   /** Caravans 3: the cargo of the player's sponsored wagon while it is on the road, so a reload mid-trip gives it back
    * (optional; caravans.ts, cleared when the trip delivers, turns back or is plundered). S3.4c: `by`, whose, by ref
    * (missing: the solo player's). */

@@ -2,19 +2,19 @@
  * The sound of the place you stand in (procedural WebAudio, no files): a soft bed of filtered noise (wind in the
  * trees, the marsh's hush, the ash hills' rumble, the frost wind, the town's murmur, the cave's hum) that swells in
  * gusts, and small sounds now and then (birds by day, crickets and owls at night, frogs in the marsh, embers
- * crackling, drips underground, water lapping by a shore, a far anvil in town). Plays through the sound effects'
+ * crackling, drips underground, a far anvil in town; out in the open lands wildear.ts says which bed it is). Plays through the sound effects'
  * master gain, so the Sound toggle and volume apply; its own toggle is `settings.ambience` (the zone figures follow
  * `settings.music`). Sound 5: the bed swells in the same gusts the trees bend in (when the caller passes the wind), it
  * is taken down after IDLE_STOP seconds of silence (rebuilt from its kept buffer when heard again), and the small
  * sounds cut their noise from one shared buffer instead of making one per sound.
  */
 
+import { footstep, type StepKind } from './calls';
+import type { LookName } from '../render/realmlooks';
 import { IDLE_STOP } from './scene';
+import { burst, tone } from './synth';
 
-export type AmbientEvent = 'bird' | 'cricket' | 'owl' | 'frog' | 'crackle' | 'drip' | 'lap' | 'clank' | 'patter';
-
-/** What the ground under a footstep sounds like. */
-export type StepKind = 'grass' | 'stone' | 'sand' | 'mud' | 'ash' | 'snow' | 'wood' | 'earth' | 'gravel' | 'wet';
+export type AmbientEvent = 'bird' | 'cricket' | 'owl' | 'frog' | 'crackle' | 'drip' | 'clank' | 'patter';
 
 export interface AmbienceSpec {
   /** The bed: band-passed noise at `freq` Hz (`q`), at `gain` (0..1, relative to the ambience level). */
@@ -28,10 +28,10 @@ export interface AmbienceSpec {
 }
 
 /**
- * The ambience of a place: `zone` (0 town … 4 Whitewold), `night` 0..1, below ground, beside water, and the season's
+ * The ambience of a place: `zone` (0 town … 4 Whitewold), `night` 0..1, below ground, and the season's
  * index (seasons.ts: 2 the Greyrun's drizzle patters, 3 the Stillwhite's snow muffles the land).
  */
-export function ambienceFor(zone: number, night: number, delve: boolean, water: boolean, season = -1): AmbienceSpec {
+export function ambienceFor(zone: number, night: number, delve: boolean, season = -1): AmbienceSpec {
   const day = 1 - night;
   let s: AmbienceSpec;
   if (delve) s = { freq: 140, q: 0.6, gain: 0.5, gust: 0.15, events: { drip: 0.45 } };
@@ -40,34 +40,41 @@ export function ambienceFor(zone: number, night: number, delve: boolean, water: 
   else if (zone === 3) s = { freq: 170, q: 0.8, gain: 0.45, gust: 0.35, events: { crackle: 0.9 } };
   else if (zone === 4) s = { freq: 950, q: 0.9, gain: 0.42, gust: 1, events: {} };
   else s = { freq: 650, q: 0.55, gain: 0.38, gust: 0.6, events: { bird: 0.4 * day, cricket: 1.1 * night, owl: 0.03 * night } };
-  if (water && !delve) s.events.lap = 0.35;
   // (the drizzle's steady hiss on roofs and leaves is realm.ts's rain layer; these are the odd near drops)
   if (!delve && season === 2) (s.events.patter = 3), (s.gain *= 1.1);
   if (!delve && season === 3) (s.freq *= 0.8), (s.gain *= 0.85);
   return s;
 }
 
-/** The ground a footstep falls on, from the tile's type (world.ts T). */
-export function stepKind(tile: number): StepKind {
+/** The ground a footstep falls on, from the tile's type (world.ts T) and, on a chunked realm, its look (realmlooks.ts). */
+export function stepKind(tile: number, look?: LookName): StepKind {
   switch (tile) {
-    case 1: // road
+    case 1: // road (out in the realm's lands a road is trodden earth)
+      return look ? 'earth' : 'stone';
     case 8: // floor
       return 'stone';
     case 4:
-      return 'sand';
+      return look === 'saltflat' ? 'crust' : 'sand';
     case 5:
-      return 'mud';
+      return look === 'reeds' ? 'reeds' : 'mud';
     case 6:
-      return 'ash';
+      return look === 'rock' || look === 'slag' ? 'scree' : 'ash';
     case 7: // snow
-    case 12: // ice
       return 'snow';
+    case 12: // ice
+      return look ? 'ice' : 'snow';
     case 10:
       return 'wood';
     default:
-      return 'grass';
+      return (look && UNDERFOOT[look]) || 'grass';
   }
 }
+/** What grows (or lies) on the green ground of a look, where it is not plain grass. */
+const UNDERFOOT: Partial<Record<LookName, StepKind>> = {
+  woods: 'litter', forest: 'litter', pinewood: 'litter', thicket: 'litter',
+  heath: 'heather', moor: 'heather', scrub: 'heather', tundra: 'heather',
+  marsh: 'reeds', bog: 'reeds', reeds: 'reeds',
+};
 
 /** A short rising figure per zone, played softly when you cross into it (zone 0 town … 4 Whitewold). Hz. */
 export const ZONE_STINGS: readonly (readonly number[])[] = [
@@ -77,6 +84,55 @@ export const ZONE_STINGS: readonly (readonly number[])[] = [
   [220, 262, 330],
   [523, 659, 784],
 ];
+
+/** The realm's thirteen lands (data/realm2.ts REALM2_REGIONS, A to M), each with a figure of its own: a root, then its steps. */
+const LAND_FIGURES: readonly (readonly [root: number, ...semitones: number[]])[] = [
+  [330, 0, 4, 7], // Brindle Vale: the forest's own, as it always was
+  [294, 0, 3, 5], // the Levels: low, and it stays low
+  [392, 7, 5, 12], // Gullwick Shore: up like a gull
+  [277, 0, 1, 7], // Mirefen
+  [294, 7, 3, 0], // Briarholt: down into the trees
+  [392, 0, -2, 5], // Wrackline
+  [220, 0, 3, 2], // Ashen Reach
+  [262, 0, 7, 6], // Kilnback Ridges
+  [349, 0, -5, 2], // Greyfell
+  [523, 0, 4, 9], // Whitewold
+  [208, 0, 6, 3], // Clinkerlands
+  [440, 0, -1, -5], // the Unwatched
+  [185, 0, 1, 0], // the Hushlands
+];
+export const LAND_STINGS: readonly (readonly number[])[] = LAND_FIGURES.map(([root, ...steps]) => steps.map((s) => root * 2 ** (s / 12)));
+
+/** Seconds one stays in a land before its figure plays, and between two figures (a walk along a border is no parade). */
+export const CROSS_STAY = 2.5;
+export const CROSS_REST = 40;
+
+/** Tells when one has crossed from a land into the next: once well over the border, and not again and again along it. */
+export class Crossing {
+  private here = -1;
+  private next = -1;
+  private since = 0;
+  private wait = 0;
+  /** `land` under one's feet (below 0: none, as on open sea). True once: play its figure. */
+  into(land: number, dt: number): boolean {
+    this.wait -= dt;
+    if (land < 0 || land === this.here) this.next = -1;
+    else if (this.here < 0) this.here = land;
+    else if (land !== this.next) (this.next = land), (this.since = 0);
+    else if ((this.since += dt) >= CROSS_STAY) {
+      this.here = land;
+      this.next = -1;
+      if (this.wait > 0) return false;
+      this.wait = CROSS_REST;
+      return true;
+    }
+    return false;
+  }
+  /** Not listening for a while: wherever one is next is where one is. */
+  forget() {
+    this.here = this.next = -1;
+  }
+}
 
 /** Ambience loudness against the effects (kept low: it should be felt more than heard). */
 export const AMBIENCE_LEVEL = 0.16;
@@ -196,40 +252,14 @@ export class Ambience {
   step(k: StepKind, out: { ctx: AudioContext; master: GainNode } | null) {
     if (!out || !this.enabled || this.hidden) return;
     if (this.ctx !== out.ctx) (this.ctx = out.ctx), (this.bedBuf = this.white = null);
-    const { ctx, master } = out;
-    const t = ctx.currentTime + 0.005;
-    const j = 0.9 + Math.random() * 0.2;
-    if (k === 'grass') this.noise(ctx, master, t, 0.07, 0.035, 'lowpass', 900 * j);
-    else if (k === 'sand') this.noise(ctx, master, t, 0.09, 0.03, 'bandpass', 2400 * j);
-    else if (k === 'snow') this.noise(ctx, master, t, 0.11, 0.04, 'bandpass', 1500 * j, 0.02);
-    else if (k === 'mud') this.noise(ctx, master, t, 0.12, 0.04, 'lowpass', 380 * j, 0.02);
-    else if (k === 'ash') this.noise(ctx, master, t, 0.06, 0.035, 'bandpass', 1100 * j);
-    else if (k === 'earth') {
-      // (a hand-drawn town's paving: townear.ts groundStep)
-      this.noise(ctx, master, t, 0.08, 0.045, 'lowpass', 520 * j);
-      this.noise(ctx, master, t + 0.01, 0.03, 0.01, 'bandpass', 1500 * j);
-    } else if (k === 'gravel') {
-      this.noise(ctx, master, t, 0.05, 0.03, 'bandpass', 1900 * j);
-      this.noise(ctx, master, t + 0.035, 0.07, 0.024, 'bandpass', 2700 * j);
-    } else if (k === 'wet') {
-      this.noise(ctx, master, t, 0.1, 0.035, 'bandpass', 1000 * j, 0.015);
-      this.tone(ctx, master, 'sine', 520 * j, 900 * j, t + 0.04, 0.05, 0.012);
-    } else if (k === 'wood') {
-      this.tone(ctx, master, 'triangle', 190 * j, 150, t, 0.08, 0.05);
-      this.noise(ctx, master, t, 0.04, 0.02, 'bandpass', 700 * j);
-    } else {
-      this.tone(ctx, master, 'sine', 140 * j, 90, t, 0.05, 0.04);
-      this.noise(ctx, master, t, 0.035, 0.03, 'highpass', 1800 * j);
-    }
+    footstep(out.ctx, this.hiss(out.ctx), out.master, out.ctx.currentTime + 0.005, k, 1);
   }
 
-  /** The zone's figure, when you cross into it (the Music setting's). */
-  sting(zone: number, out: { ctx: AudioContext; master: GainNode } | null) {
-    if (!out || !this.music || this.hidden) return;
-    const notes = ZONE_STINGS[zone];
-    if (!notes) return;
+  /** A land's figure (ZONE_STINGS, LAND_STINGS), when you cross into it (the Music setting's). */
+  sting(notes: readonly number[] | undefined, out: { ctx: AudioContext; master: GainNode } | null) {
+    if (!out || !notes || !this.music || this.hidden) return;
     const t = out.ctx.currentTime + 0.02;
-    notes.forEach((f, i) => this.tone(out.ctx, out.master, 'sine', f, f, t + i * 0.16, 1.4 - i * 0.2, 0.035, 0.04));
+    notes.forEach((f, i) => tone(out.ctx, out.master, 'sine', f, f, t + i * 0.16, 1.4 - i * 0.2, 0.035, 0.04));
   }
 
   // ------------------------------------------------------------ small sounds
@@ -243,76 +273,46 @@ export class Ambience {
       case 'bird': {
         const n = 2 + Math.floor(Math.random() * 3);
         const f = r(2300, 3400);
-        for (let i = 0; i < n; i++) this.tone(ctx, to, 'sine', f * r(0.95, 1.1), f * r(1.15, 1.4), t + i * r(0.08, 0.12), 0.06, 0.05);
+        for (let i = 0; i < n; i++) tone(ctx, to, 'sine', f * r(0.95, 1.1), f * r(1.15, 1.4), t + i * r(0.08, 0.12), 0.06, 0.05);
         break;
       }
       case 'cricket':
-        for (let i = 0; i < 3; i++) this.tone(ctx, to, 'triangle', 4300, 4250, t + i * 0.035, 0.022, 0.02);
+        for (let i = 0; i < 3; i++) tone(ctx, to, 'triangle', 4300, 4250, t + i * 0.035, 0.022, 0.02);
         break;
       case 'owl':
-        this.tone(ctx, to, 'sine', 430, 395, t, 0.32, 0.06, 0.06);
-        this.tone(ctx, to, 'sine', 420, 380, t + 0.5, 0.5, 0.05, 0.08);
+        tone(ctx, to, 'sine', 430, 395, t, 0.32, 0.06, 0.06);
+        tone(ctx, to, 'sine', 420, 380, t + 0.5, 0.5, 0.05, 0.08);
         break;
       case 'frog':
-        for (let i = 0; i < 2; i++) this.tone(ctx, to, 'sawtooth', r(130, 160), 90, t + i * 0.22, 0.16, 0.03, 0.02);
+        for (let i = 0; i < 2; i++) tone(ctx, to, 'sawtooth', r(130, 160), 90, t + i * 0.22, 0.16, 0.03, 0.02);
         break;
       case 'crackle': {
         const n = 1 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < n; i++) this.noise(ctx, to, t + i * r(0.03, 0.08), 0.025, 0.08, 'highpass', 2500);
+        for (let i = 0; i < n; i++) burst(ctx, this.hiss(ctx), to, t + i * r(0.03, 0.08), 0.025, 0.08, 'highpass', 2500);
         break;
       }
       case 'drip':
-        this.tone(ctx, to, 'sine', r(1200, 1700), 550, t, 0.09, 0.05);
-        break;
-      case 'lap':
-        this.noise(ctx, to, t, 0.7, 0.07, 'lowpass', 520, 0.25);
+        tone(ctx, to, 'sine', r(1200, 1700), 550, t, 0.09, 0.05);
         break;
       case 'patter':
-        this.noise(ctx, to, t, 0.03, 0.03, 'highpass', r(3000, 5000));
+        burst(ctx, this.hiss(ctx), to, t, 0.03, 0.03, 'highpass', r(3000, 5000));
         break;
       case 'clank':
-        this.tone(ctx, to, 'triangle', 880, 875, t, 0.35, 0.025);
-        this.tone(ctx, to, 'sine', 1320, 1310, t, 0.3, 0.015);
+        tone(ctx, to, 'triangle', 880, 875, t, 0.35, 0.025);
+        tone(ctx, to, 'sine', 1320, 1310, t, 0.3, 0.015);
         break;
     }
   }
 
-  private tone(ctx: AudioContext, dest: AudioNode, type: OscillatorType, f0: number, f1: number, at: number, dur: number, vol: number, attack = 0.005) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, at);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), at + dur);
-    g.gain.value = 0.0001;
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(vol, at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    o.connect(g).connect(dest);
-    o.start(at);
-    o.stop(at + dur + 0.02);
-  }
-
-  /** A burst cut from one shared second of white noise (no buffer made per sound). */
-  private noise(ctx: AudioContext, dest: AudioNode, at: number, dur: number, vol: number, type: BiquadFilterType, freq: number, attack = 0.004) {
-    let buf = this.white;
-    if (!buf) {
+  /** One shared second of white noise (no buffer made per sound). */
+  private hiss(ctx: AudioContext): AudioBuffer {
+    if (!this.white) {
       const len = ctx.sampleRate;
-      buf = this.white = ctx.createBuffer(1, len, ctx.sampleRate);
-      const d = buf.getChannelData(0);
+      this.white = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = this.white.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const f = ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    const g = ctx.createGain();
-    g.gain.value = 0.0001;
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(vol, at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    src.connect(f).connect(g).connect(dest);
-    src.start(at, Math.random() * Math.max(0, buf.duration - dur - 0.05), Math.min(buf.duration, dur + 0.03));
+    return this.white;
   }
 }
 

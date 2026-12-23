@@ -8,7 +8,6 @@ import {
   RIFT_RUMBLE,
   RealmSound,
   VOICE_CAPS,
-  VoiceCap,
   airCutoff,
   crowdGain,
   falloff,
@@ -19,6 +18,7 @@ import {
   stepRate,
   voicePitch,
 } from '../src/audio/realm';
+import { VoiceCap } from '../src/audio/synth';
 import { Sfx } from '../src/audio/sfx';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';

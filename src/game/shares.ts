@@ -5,6 +5,7 @@
 import { dist } from '../core/util';
 import { actorOf, charOf, isPlayerRef, type Actor } from './actor';
 import type { Game, GroundLoot, Monster, Ref } from './game';
+import type { RiftState } from './state';
 
 /** One paid player on a kill and the weight of their pay (XP, gold and drop chances; guaranteed rolls stay whole). */
 export interface Payee {
@@ -90,13 +91,30 @@ export function scaleForPlayers(g: Game, m: Monster, striker: Ref): void {
   for (const r of m.contrib.keys()) if (r !== striker && isPlayerRef(r) && actorOf(g, r)) n++;
   n = Math.min(SCALE_CAP, n);
   if (n <= (m.scaledFor ?? 1)) return;
+  growFor(m, n);
+  if (m.boss && !m.worldBoss && g.s.rift.active) g.s.rift.bossMaxHp = m.maxHp;
+}
+
+/** `m`'s health for `n` players, on its own health; the damage already taken stays taken. */
+function growFor(m: Monster, n: number) {
   const base = (m.baseHp ??= m.maxHp);
-  const step = m.boss ? BOSS_HP_STEP : ELITE_HP_STEP;
-  const max = Math.round(base * (1 + step * (n - 1)));
+  const max = Math.round(base * (1 + (m.boss ? BOSS_HP_STEP : ELITE_HP_STEP) * (n - 1)));
   m.hp += max - m.maxHp;
   m.maxHp = max;
   m.scaledFor = n;
-  if (m.boss && !m.worldBoss && g.s.rift.active) g.s.rift.bossMaxHp = max;
+}
+
+/**
+ * S3.6c: the guardian of a rift that was open when the realm stopped, just made again from its level: as many players' size as
+ * the saved bar says (counted, not copied: the next to join grows it from its own health), its wounds, and who dealt them.
+ */
+export function restoreRiftBoss(m: Monster, R: RiftState): void {
+  const n = Math.round((R.bossMaxHp / m.maxHp - 1) / BOSS_HP_STEP) + 1;
+  if (n > 1) growFor(m, Math.min(SCALE_CAP, n));
+  m.hp = Math.min(m.maxHp, R.bossHp);
+  R.bossHp = m.hp;
+  R.bossMaxHp = m.maxHp;
+  for (const [ref, v] of Object.entries(R.contrib ?? {})) if (v > 0) m.contrib.set(ref, v);
 }
 
 /** How far from its home a non-boss follows its quarry before it gives up (Game.updateMonsters' leash). */

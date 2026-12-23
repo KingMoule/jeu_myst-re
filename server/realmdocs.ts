@@ -5,7 +5,9 @@
 //   traded with are saved in ONE atomic write, so no crash can leave goods on both sides, or on neither.
 // - `players/<pid>`: one character with their own world (`PlayerDoc`), written after `state`. The newer (`seq`) of this
 //   and the carried copy is the character.
-// - `names`: the register (`NamesDoc`): every character's name and public number `n`; the realm knows them as `p:<n>`.
+// - `names`: the register (`NamesDoc`): every character's name and public number `n`; the realm knows them as `p:<n>`. S3.6c:
+//   and those of deleted characters (`gone`): that entry is the deletion, whatever documents of theirs are still there.
+//   It holds their player id too: a version 1 document carries no number.
 // Here: the versions and their migrations, the split of an S2 realm (one GameState for the realm and "the player"), and
 // the repairs of a player's own world as they join. Nothing here touches a running Game.
 import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS, type RegionId } from '../src/data/realm2';
@@ -77,6 +79,8 @@ export interface NamesDoc {
   v: number;
   next: number;
   who: Record<string, { n: number; name: string }>;
+  /** S3.6c: deleted characters: their numbers are never used again, and nobody takes their names. (`pid`: not in the first ones written.) */
+  gone?: { n: number; name: string; pid?: string }[];
 }
 
 export const refFor = (n: number): Ref => `p:${n}`;
@@ -154,7 +158,8 @@ export function migrateNamesDoc(raw: unknown): NamesDoc {
     used.add(e.n as number);
     who[pid] = { n: e.n as number, name: e.name };
   }
-  return { v: NAMES_DOC_VERSION, next: Math.max(whole(doc.next), 1, ...[...used].map((n) => n + 1)), who };
+  const gone = (Array.isArray(doc.gone) ? doc.gone : []).filter((e): e is { n: number; name: string; pid?: unknown } => record(e) && !!whole(e.n) && typeof e.name === 'string').map(({ n, name, pid }) => ({ n, name, ...(typeof pid === 'string' ? { pid } : {}) }));
+  return { v: NAMES_DOC_VERSION, next: Math.max(whole(doc.next), 1, ...[...used, ...gone.map((e) => e.n)].map((n) => n + 1)), who, ...(gone.length ? { gone } : {}) };
 }
 
 /**

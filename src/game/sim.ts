@@ -21,6 +21,7 @@ import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
 import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder, takeOrders } from './market';
+import { restoreRiftBoss } from './shares';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
@@ -1582,6 +1583,7 @@ export class Sim {
       const a = this.r.pick(this.online());
       if (!riftRally(this.g, R.x, R.y, R.level, z) && a) this.chat(a, 'riftOpen', { zone: ZONES[z].name }, true);
     } else if (R.active) {
+      if (!this.riftBoss) this.riftBack();
       if (!this.riftBoss || this.riftBoss.dead) {
         if (!this.riftBoss) this.closeRift(false); // lost after reload
       } else if (now > R.closesAt) {
@@ -1589,6 +1591,15 @@ export class Sim {
         this.closeRift(false);
       }
     }
+  }
+
+  /** S3.6c: a shared realm that restarted while a rift was open: its guardian is where it was, as hurt as it was. (Solo a reload ends it.) */
+  private riftBack() {
+    const R = this.g.s.rift;
+    const boss = RIFT_BOSSES[R.bossIdx];
+    if (!this.g.keeper || !boss || this.g.now > R.closesAt || !(R.bossHp > 0) || !(R.bossMaxHp >= R.bossHp)) return;
+    this.riftBoss = this.g.spawnBoss(R.x, R.y, R.level, boss.name, boss.color, boss.accent);
+    restoreRiftBoss(this.riftBoss, R);
   }
 
   private closeRift(won: boolean) {

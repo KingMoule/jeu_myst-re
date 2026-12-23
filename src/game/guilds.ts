@@ -821,6 +821,14 @@ export class Guilds {
     }
   }
 
+  /** S3.6c: a deleted character is no member of any guild: one they led passes on, one they were alone in dissolves. */
+  forget(ref: string) {
+    const gd = this.list.find((x) => x.members.includes(ref));
+    if (!gd) return;
+    gd.members = gd.members.filter((m) => m !== ref);
+    this.prune();
+  }
+
   /** Drop members that left the realm; hand over leadership; dissolve empty guilds. */
   private prune() {
     // also heals damaged saves: one guild per member, no duplicates, finite banks

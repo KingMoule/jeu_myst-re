@@ -68,6 +68,8 @@ export interface Storage {
   readonly stats: StorageStats;
   readDoc<T = unknown>(name: string): Promise<ReadResult<T> | null>;
   writeDoc(name: string, doc: unknown): Promise<{ rev: number; bytes: number }>;
+  /** S3.6c: a document and its older versions, gone for good (the versions first: a stop between the two leaves it whole). None: nothing happens. */
+  removeDoc(name: string): Promise<void>;
   /** S3.6: the last segment of every document directly under `folder` (`realms/x/players`), sorted; none: an empty list. */
   listDocs(folder: string): Promise<string[]>;
   /** Waits for pending writes, then releases the lock. Safe to call twice. */
@@ -284,6 +286,19 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
       if (bad) return bad;
       if (closed) return Promise.reject(new Error('storage is closed'));
       return queued(name, () => writeUnqueued(name, doc));
+    },
+    removeDoc(name: string) {
+      const bad = badName(name);
+      if (bad) return bad;
+      if (closed) return Promise.reject(new Error('storage is closed'));
+      return queued(name, async () => {
+        // (an antivirus or an indexer may hold a file for a moment on Windows)
+        await fsp.rm(versionsOf(name), { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+        await fsp.rm(fileOf(name), { force: true, maxRetries: 10, retryDelay: 50 });
+        await syncDir(dirname(fileOf(name)));
+        revs.delete(name);
+        told.delete(name);
+      });
     },
     async listDocs(folder: string) {
       await badName(folder);

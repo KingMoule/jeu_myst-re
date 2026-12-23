@@ -18,12 +18,15 @@ import { townOpts } from './render/hover';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 import { hookQuestCues } from './audio/questcues';
 import { hookRiddleNews, riddleNewsHeard } from './ui/riddlenews';
-import { ambience, ambienceFor, stepKind } from './audio/ambience';
+import { Crossing, LAND_STINGS, ZONE_STINGS, ambience, ambienceFor, stepKind } from './audio/ambience';
 import { newHearing, scanRealm } from './audio/hearing';
 import { RealmSound, realm } from './audio/realm';
 import { listening } from './audio/scene';
 import { groundStep, newTownEar, scanTown, townBed } from './audio/townear';
 import { townSound } from './audio/townsound';
+import { warnings } from './audio/warnings';
+import { newWildEar, scanWild, wildBed } from './audio/wildear';
+import { wildSound } from './audio/wildsound';
 import { telegraphs } from './game/worldboss';
 import { seasonAt } from './game/seasons';
 import { T } from './game/world';
@@ -423,33 +426,45 @@ async function boot() {
   g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg));
   hookQuestCues(g, play, () => riddleNewsHeard(g));
   hookRiddleNews(g, (text, color, ms) => ui.toast(text, color, ms));
-  // ---- ambience: the place's own sound, refreshed every half second (zone, night, below ground, beside water)
-  let ambT = 0;
-  let ambNight = 0;
-  // the realm around you (audio/realm.ts): far rumbles, the crowd, the hearth's lute; what reaches the ears is read
-  // from the game four times a second
+  // ---- ambience: what reaches the ears is read from the game four times a second: the realm around (audio/realm.ts:
+  // far rumbles, the crowd, the hearth's lute), a hand-drawn town's own sounds each from its place (townear.ts,
+  // townsound.ts), the open lands (wildear.ts, wildsound.ts), and the bed under them
   const hearing = newHearing();
-  // a hand-drawn town's own sounds, each from its place (audio/townear.ts, townsound.ts)
   const townEar = newTownEar();
+  const wildEar = newWildEar();
+  const crossing = new Crossing();
   let realmT = 0;
   // the renderer's clock (it advances by the same frame time from the same first frame): the gusts heard are the ones
   // the trees and banners show (world3d.ts windAt)
   let windT = 0;
-  let ambSpec = ambienceFor(0, 0, false, false);
-  let ambZone = -1;
+  let ambSpec = ambienceFor(0, 0, false);
   let stepX = g.p.x;
   let stepY = g.p.y;
   let stepDist = 0;
+  const HEAR_EVERY = 0.25;
+  const hearAround = (out: typeof sfx.output) => {
+    const phase = renderer.dayOverride ?? dayPhase(g.wallClock());
+    const { night } = daylight(phase);
+    scanRealm(g, hearing, night, windAt(windT));
+    scanTown(g, hearing, townEar, { phase, night, residents: renderer.residents });
+    scanWild(g, hearing, townEar, wildEar, { phase, night });
+    // (the season's place in the year: seasonAt's idx counts every season since the realm began)
+    const spec = ambienceFor(hearing.zone, night, hearing.delve, seasonAt(g.now).idx % SEASONS.length);
+    ambSpec = wildBed(townBed(spec, townEar), wildEar);
+    if (hearing.delve) return;
+    const land = g.world.regionAt(g.p.x, g.p.y);
+    if (crossing.into(land, HEAR_EVERY)) ambience.sting((g.world.lookAt ? LAND_STINGS : ZONE_STINGS)[land], out);
+  };
   const ambUpdate = (dt: number) => {
     windT += dt;
     const out = sfx.output;
-    ambience.enabled = realm.enabled = townSound.enabled = g.s.settings.ambience !== false;
+    ambience.enabled = realm.enabled = townSound.enabled = wildSound.enabled = g.s.settings.ambience !== false;
     ambience.music = realm.music = g.s.settings.music !== false;
     // nothing to hear (sound off, both settings off, a hidden tab): skip the looks at the world, catch up at once after
     const hear = listening(!!out, ambience.enabled, realm.music, document.hidden);
     if (!hear) {
-      ambT = realmT = 0;
-      ambZone = -1;
+      realmT = 0;
+      crossing.forget();
       hearing.taxSeen = -1;
     }
     // footsteps: one every 1.3 tiles walked, ~3 a second at a walk (a jump, like a teleport or a respawn, is no step)
@@ -461,42 +476,22 @@ async function boot() {
       stepDist = 0;
       ambience.step(g.delve ? stepKind(T.FLOOR) : groundStep(g, g.p.x, g.p.y), sfx.output);
     }
-    ambT -= dt;
-    if (ambT <= 0 && hear) {
-      ambT = 0.5;
-      const px = Math.floor(g.p.x);
-      const py = Math.floor(g.p.y);
-      let water = false;
-      for (let dy = -4; dy <= 4 && !water; dy++)
-        for (let dx = -4; dx <= 4; dx++) {
-          const t = g.world.tile(px + dx, py + dy);
-          if (t === T.WATER || t === T.DEEP) {
-            water = true;
-            break;
-          }
-        }
-      const night = (ambNight = daylight(renderer.dayOverride ?? dayPhase(g.wallClock())).night);
-      const zone = g.world.zoneAt(px, py);
-      // (the season's place in the year: seasonAt's idx counts every season since the realm began)
-      ambSpec = townBed(ambienceFor(zone, night, !!g.delve, water, seasonAt(g.now).idx % SEASONS.length), townEar);
-      if (!g.delve && zone !== ambZone && ambZone !== -1) ambience.sting(zone, sfx.output);
-      if (!g.delve) ambZone = zone;
-    }
     realmT -= dt;
     if (realmT <= 0 && hear) {
-      realmT = 0.25;
-      scanRealm(g, hearing, ambNight, windAt(windT));
-      scanTown(g, hearing, townEar, { phase: renderer.dayOverride ?? dayPhase(g.wallClock()), night: ambNight, residents: renderer.residents });
+      realmT = HEAR_EVERY;
+      hearAround(out);
     }
+    warnings.update(dt, g, out);
     ambience.update(dt, ambSpec, out, hearing.wind);
     realm.hearSlams(telegraphs(g), hearing, out);
     realm.update(dt, hearing, out);
     townSound.update(dt, townEar, hearing.wind, out);
+    wildSound.update(dt, wildEar, hearing.wind, out, warnings.telling);
   };
   document.addEventListener('visibilitychange', () => {
     ambience.setHidden(document.hidden, sfx.output);
     realm.setHidden(document.hidden, sfx.output);
-    townSound.setHidden(document.hidden, sfx.output);
+    for (const s of [townSound, wildSound, warnings]) s.setHidden(document.hidden, sfx.output);
     sfx.setHidden(document.hidden);
   });
   // an adventurer close by who speaks is heard (a few muffled syllables from where they stand)
@@ -750,7 +745,7 @@ async function boot() {
   (window as any).__game = g; // handy for debugging
   (window as any).__renderer = renderer;
   (window as any).__ambience = ambience;
-  (window as any).__realm = { realm, hearing, RealmSound, newHearing, town: townSound, townEar };
+  (window as any).__realm = { realm, hearing, RealmSound, newHearing, town: townSound, townEar, wild: wildSound, wildEar, warnings };
   (window as any).__ui = ui;
   // staging hook for headless screenshots (npm run shot --eval)
   (window as any).__caravan = {

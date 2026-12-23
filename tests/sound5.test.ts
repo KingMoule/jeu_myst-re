@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ambience } from '../src/audio/ambience';
+import { Ambience, ZONE_STINGS } from '../src/audio/ambience';
 import { BATTLE_R, newHearing, recentTrades, scanRealm, type Hearing } from '../src/audio/hearing';
 import { LUTE, RealmSound, VOICE_CAPS, voicePitch } from '../src/audio/realm';
 import {
@@ -496,11 +496,11 @@ describe('sound 5: layers (stubbed AudioContext)', () => {
     const a = new Ambience();
     const { ctx, out } = fakeOut();
     a.music = false;
-    a.sting(1, out);
+    a.sting(ZONE_STINGS[1], out);
     expect(ctx.made.osc).toBe(0);
     a.music = true;
     a.enabled = false;
-    a.sting(1, out);
+    a.sting(ZONE_STINGS[1], out);
     expect(ctx.made.osc).toBe(3);
   });
   it('small sounds share one noise buffer', () => {

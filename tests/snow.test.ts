@@ -24,7 +24,7 @@ describe('the snow in the air', () => {
     for (let idx = 0; idx < SEASONS.length * 2; idx++)
       for (const delve of [false, true]) {
         // the snow muffles the land: a lower, softer wind bed than the same place in no season
-        const muffled = ambienceFor(1, 0, delve, false, idx % SEASONS.length).freq < ambienceFor(1, 0, delve, false, -1).freq;
+        const muffled = ambienceFor(1, 0, delve, idx % SEASONS.length).freq < ambienceFor(1, 0, delve, -1).freq;
         expect(snowFalls(idx, delve)).toBe(muffled);
         expect(snowFalls(idx, delve)).toBe(seasonDef(idx).id === 'stillwhite' && !delve);
         if (!delve) expect(snowFalls(idx, false)).toBe(frostTarget(idx, 3) > 0);
