@@ -118,21 +118,22 @@ export function poolColor(f: DelveFloor): string {
   return [9, 19, 25].map((c, i) => Math.round(c + t[i] * 0.035)).join(',');
 }
 
-/** The pools in the ground art of the chunk at tile (x0, y0), `size` tiles wide: painted once, with the terrain. */
-export function drawPools(f: DelveFloor, ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number) {
+/** The pools in the ground art of the chunk at tile (x0, y0), `size` tiles wide: painted once, with the terrain.
+ * `lit`: for the 3D view, whose warm, low light takes the blue out: a clearer water, and the sheet has the glints. */
+export function drawPools(f: DelveFloor, ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number, lit = false) {
   const G = POOL_GRAIN;
   const px = 16 / G;
-  const water = poolColor(f);
-  const fills = ['', 'rgba(0,0,0,0.2)', `rgba(${water},0.56)`, `rgba(${water},0.74)`];
+  const water = lit ? '16,50,68' : poolColor(f);
+  const fills = ['', 'rgba(0,0,0,0.2)', `rgba(${water},${lit ? 0.34 : 0.56})`, `rgba(${water},${lit ? 0.48 : 0.74})`];
   const seed = f.seed % 65521;
   for (const p of stairPools(f)) {
     if (p.x + 5 < x0 || p.y + 5 < y0 || p.x - 5 > x0 + size || p.y - 5 > y0 + size) continue;
     poolRuns(f, p, (a, b, y, k) => {
       ctx.fillStyle = fills[k];
       ctx.fillRect((a - x0 * G) * px, (y - y0 * G) * px, (b - a) * px, px);
-      if (k !== 3) return;
+      if (k !== 3 || lit) return;
       // a few short, faint glints: water, not a stain
-      ctx.fillStyle = `rgba(${f.biome.def.torch},0.13)`;
+      ctx.fillStyle = 'rgba(150,190,205,0.13)';
       for (let x = a; x + 3 <= b; x += 3) if (hash2(x, y, seed) > 0.95) ctx.fillRect((x - x0 * G) * px, (y - y0 * G) * px, 3 * px, px / 2);
     }, x0, y0, x0 + size, y0 + size);
   }

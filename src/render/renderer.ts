@@ -1253,7 +1253,7 @@ export class Renderer implements Host3D {
     const crossX = TOWN_X + 0.5 - cx * CHUNK, crossY = TOWN_Y + 0.5 - cy * CHUNK;
     if (!this.g.delve && soloMap(w) && crossX > -2 && crossY > -2 && crossX < CHUNK + 2 && crossY < CHUNK + 2)
       paintCrossing(ctx, crossX * TS, crossY * TS);
-    if (this.g.delve) drawPools(this.g.delve.floor, ctx, cx * CHUNK, cy * CHUNK, CHUNK);
+    if (this.g.delve) drawPools(this.g.delve.floor, ctx, cx * CHUNK, cy * CHUNK, CHUNK, ground3d);
     drawStairwell(this.g, ctx, cx * CHUNK, cy * CHUNK, CHUNK);
     // buildings intersecting this chunk
     for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {

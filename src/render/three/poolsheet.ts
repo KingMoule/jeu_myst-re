@@ -5,11 +5,17 @@
  */
 import * as THREE from 'three';
 import type { DelveFloor } from '../../game/dungeon';
-import { POOL_GRAIN, poolColor, poolRuns, stairPools, type StairPool } from '../stairpools';
+import { POOL_GRAIN, poolRuns, stairPools, type StairPool } from '../stairpools';
 
 /** The sheet's height: over the floor, under the ground marks (which are drawn after it). */
 const SHEET_Y = 0.015;
 const NONE: readonly StairPool[] = [];
+
+/** The water under the lights ("r,g,b"): the painted pools' cool dark, lifted, as the warm light takes most of the blue. */
+export function sheetColor(f: DelveFloor): string {
+  const t = f.biome.def.torch.split(',').map(Number);
+  return [20, 84, 128].map((c, i) => Math.round(c + t[i] * 0.06)).join(',');
+}
 
 /** The sheet's shape: each run of water blocks as a quad (`wet`: how much of the sheet's opacity it takes). */
 export function sheetGeometry(f: DelveFloor): THREE.BufferGeometry {
@@ -35,14 +41,14 @@ export function sheetGeometry(f: DelveFloor): THREE.BufferGeometry {
 }
 
 function sheetMaterial(uTime: { value: number }) {
-  const mat = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.55, roughness: 0.3, metalness: 0, depthWrite: false });
+  const mat = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.34, roughness: 0.34, metalness: 0, depthWrite: false });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uPoolT = uTime;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float wet;\nvarying float vWet;\nvarying vec2 vPoolP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWet = wet;\nvPoolP = position.xz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uPoolT;\nvarying float vWet;\nvarying vec2 vPoolP;')
+      .replace('#include <common>', '#include <common>\nfloat poolLean = 0.0;\nuniform float uPoolT;\nvarying float vWet;\nvarying vec2 vPoolP;')
       // lit once per art pixel: the light is met at the pixel's middle
       .replace(
         '#include <clipping_planes_fragment>',
@@ -59,7 +65,8 @@ vec3 poolView = -(viewMatrix * vec4(pp.x, ${SHEET_Y.toFixed(3)}, pp.y, 1.0)).xyz
 {
   vec2 dash = floor(vec2(pp.x * 16.0 / 3.0, pp.y * 16.0));
   float seed = fract(sin(dot(mod(dash, 512.0), vec2(12.9898, 78.233))) * 43758.5453);
-  float lean = sin(uPoolT * 0.6 + seed * 6.2832);
+  poolLean = sin(uPoolT * 0.6 + seed * 6.2832);
+  float lean = poolLean;
   float swell = sin(pp.y * 5.0 + sin(pp.x * 1.7) + uPoolT * 0.35);
   normal = normalize(normal + (viewMatrix * vec4(lean * 0.05, 0.0, lean * 0.13 + swell * 0.07, 0.0)).xyz);
 }`,
@@ -71,10 +78,15 @@ vec3 poolView = -(viewMatrix * vec4(pp.x, ${SHEET_Y.toFixed(3)}, pp.y, 1.0)).xyz
 {
   vec3 sp = reflectedLight.directSpecular;
   float l = max(sp.r, max(sp.g, sp.b));
-  float q = min(floor(l * 14.0 + 0.5) / 14.0, 0.5);
-  reflectedLight.directSpecular = l > 0.0 ? sp / l * q : sp;
+  float q = min(floor(l * 14.0 + 0.5) / 14.0, 0.6);
+  // the dashes that lean to the eye give back a little of whatever light falls there, wherever its source is
+  float glint = smoothstep(0.86, 0.98, poolLean) * step(0.9, vWet);
+  vec3 lit = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(0.002));
+  reflectedLight.directSpecular = (l > 0.0 ? sp / l * q : sp) + min(lit * vec3(0.17, 0.25, 0.33), vec3(0.26)) * glint;
 }`,
-      );
+      )
+      // a glint hides the stone under it
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = min(1.0, gl_FragColor.a + dot(reflectedLight.directSpecular, vec3(0.8)));');
   };
   mat.customProgramCacheKey = () => 'stair-pool';
   return mat;
@@ -107,7 +119,7 @@ export class PoolSheet {
     this.pools = f ? stairPools(f) : NONE;
     if (!f || !this.pools.length) return;
     this.mesh.geometry = sheetGeometry(f);
-    this.mat.color.set(`rgb(${poolColor(f)})`);
+    this.mat.color.set(`rgb(${sheetColor(f)})`);
   }
 
   /** Each frame, over the view (x0, y0)-(x1, y1). `on`: false leaves the painted pools bare (the lowest quality);
