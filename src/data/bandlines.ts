@@ -35,7 +35,7 @@ export const TONE: Readonly<Record<Personality, BandTone>> = { casual: 'easy', g
  * - `parts`: the outing is over, they go to sell what they won.
  * - `greetTally` `{mobs}`, `greetBeast` `{beast}`: on a later day in the town, what was done together.
  */
-export type BandMoment = `joined_${Why}` | 'hurt' | 'fell' | 'twelve' | 'down' | 'rare' | 'sits' | 'bored' | 'warns' | 'parts' | 'greetTally' | 'greetBeast';
+export type BandMoment = `joined_${Why}` | 'hurt' | 'spent' | 'home' | 'fell' | 'twelve' | 'down' | 'rare' | 'sits' | 'bored' | 'warns' | 'parts' | 'greetTally' | 'greetBeast';
 export type ToneLines = Readonly<Record<BandTone, readonly string[]>>;
 
 export const BAND_LINES: Readonly<Record<BandMoment, ToneLines>> = {
@@ -83,6 +83,16 @@ export const BAND_LINES: Readonly<Record<BandMoment, ToneLines>> = {
     easy: ['I need a moment, {p}. Only a moment.', 'That one hurt. Let me get my breath.'],
     dry: ['I am stepping back before I am carried back.', 'Most of me would like a short rest.'],
     blunt: ['Hurt. Stepping back.', 'Cover me, {p}. I need air.'],
+  },
+  spent: {
+    easy: ['My lunch is gone, {p}. I will stay behind you until I feel better.', 'Nothing left to eat! Let me hang back a little.'],
+    dry: ['I have eaten everything I brought. I will admire you from further off.', 'My bag is empty and I am not well. I shall stand back a while.'],
+    blunt: ['Out of food. Hanging back.', 'No food left. I stay behind you till I mend.'],
+  },
+  home: {
+    easy: ['I cannot go on, {p}. I am going home while I can walk.', 'That is all I have in me today. Be careful, {p}!'],
+    dry: ['I would like to be carried home tomorrow, not today. I am off, {p}.', 'Hurt, and nothing to eat. I know when a day is over, {p}.'],
+    blunt: ['Done in, {p}. Going home.', 'Hurt, no food. I walk while I can.'],
   },
   fell: {
     easy: ['I fell, {p}. I am home, and in one piece. Another day.', 'That is me done, {p}. Sorry to leave you out there.'],

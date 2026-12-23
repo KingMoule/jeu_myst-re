@@ -26,7 +26,7 @@ export type Key = 'tally' | `beast:${string}`;
 export type Why = 'way' | 'beast' | 'friend' | 'before' | 'fight' | 'coin' | 'goods' | 'save';
 /** Somebody who would come. `n`: the number in 'a<n>'. `of`: the good they need ('goods'), what they save for ('save'). */
 export interface Offer { key: Key; n: number; name: string; lv: number; pers: Personality; why: Why; of?: string }
-export type MateDoing = 'coming' | 'with' | 'fighting' | 'sitting' | 'waiting' | 'leaving';
+export type MateDoing = 'coming' | 'with' | 'fighting' | 'sitting' | 'waiting' | 'resting' | 'leaving';
 export interface MateRow { n: number; name: string; lv: number; hp: number /* 0-100 */; far: number /* tiles */; doing: MateDoing }
 /** `bond`: bonds.ts `opinionLabel`. `next`: the step ahead (bandrules.ts `nextStep`: 'warm', 'friend', 'devoted'), `more` outings to it. `kept`: it was written down (bandmemory.ts `remember`): they will remember it. */
 export interface EndMate { name: string; kills: number; gold: number; bond: string; next: string | null; more: number; fell: 0 | 1; kept: 0 | 1 }

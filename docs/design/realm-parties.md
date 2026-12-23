@@ -69,7 +69,8 @@ From the *yes* to the parting, **in every phase** (coming, walking, fighting, si
 2. **One each** while there is another to take and it is at most 4 levels over them. Else yours.
 3. You under half health: what strikes you comes first.
 4. Never what a player outside has struck, never another elite you have not struck.
-5. Under 35% health they eat, as today; with no food, or under 20%, they step back 6 tiles along the trail.
+5. Under 35% health they eat, as today; under 20% they step back 6 tiles along the trail first.
+   **With nothing left to eat** they hang back in time (2026-12-23): under half their health they keep 6 tiles behind on the trail, strike only what comes for them, and say so once; out of a fight they mend 2% a second, and at 80%, or with food in the bag again, they are back. Struck on while they hang back and under 35%, or no better after 90 s, they **go home** on their feet, with a word: parted as by distance, not fallen. A player cannot hand a mate food: no such act.
 6. No taunt, no mending, no bonus for roles: **cut** from version one (§5).
 
 ### 2.5 Pay
@@ -203,7 +204,7 @@ export const MATE_HP_STEP = 0.6;
 export type Key = 'tally' | `beast:${string}`;
 export type Why = 'way' | 'beast' | 'friend' | 'before' | 'fight' | 'coin';
 export interface Offer { key: Key; n: number; name: string; lv: number; pers: Personality; why: Why }   // n of 'a<n>'
-export type MateDoing = 'coming' | 'with' | 'fighting' | 'sitting' | 'waiting' | 'leaving';
+export type MateDoing = 'coming' | 'with' | 'fighting' | 'sitting' | 'waiting' | 'resting' | 'leaving';
 export interface MateRow { n: number; name: string; lv: number; hp: number /* 0-100 */; far: number /* tiles */; doing: MateDoing }
 export interface EndMate { name: string; kills: number; gold: number; bond: string /* opinionLabel */; next: string | null; more: number; fell: 0 | 1 }
 export interface EndCard { id: number; key: Key; mob: string; secs: number; kills: number; xp: number; gold: number; gear: number; mates: EndMate[] }

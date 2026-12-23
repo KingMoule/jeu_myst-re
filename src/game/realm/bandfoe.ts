@@ -20,7 +20,7 @@ export interface Foe { m: Monster; d: number; at: Ref | null; byPlayer: boolean;
  * to 1), seconds since they last fought, the beast they are on. Order: what strikes the player when they are under half
  * health (rule 3); one nobody has taken, at most 4 levels over the mate (rule 2); the player's. Never rule 4's. Nearest first.
  */
-export function pickFoe(me: { id: Ref; cl: number; other?: Ref | null }, p: { ref: Ref; hp: number; fought: number; foe: Monster | null }, list: readonly Foe[], key: Key): Monster | null {
+export function pickFoe(me: { id: Ref; cl: number; other?: Ref | null; low?: boolean }, p: { ref: Ref; hp: number; fought: number; foe: Monster | null }, list: readonly Foe[], key: Key): Monster | null {
   const tally = key === 'tally';
   let onPlayer: Foe | null = null;
   let free: Foe | null = null;
@@ -28,6 +28,8 @@ export function pickFoe(me: { id: Ref; cl: number; other?: Ref | null }, p: { re
   for (const f of list) {
     // rule 4: a player outside's, or an elite the player has not struck (the outing's named beast like any other)
     if (f.byOther || (!f.byPlayer && (f.m.elite || f.m.boss || f.m.def.regional))) continue;
+    // rule 5: with nothing left to eat, hurt: only what is after them
+    if (me.low && f.at !== me.id) continue;
     // rule 1
     if (!(f.at === p.ref || f.at === me.id || (!!me.other && f.at === me.other) || f.byPlayer || (tally && f.kind && p.fought <= FOUGHT))) continue;
     if (f.at === p.ref && (!onPlayer || f.d < onPlayer.d)) onPlayer = f;

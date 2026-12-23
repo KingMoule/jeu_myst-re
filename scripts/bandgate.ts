@@ -127,11 +127,16 @@ function run(seed: number, lv: number, n: number) {
   let [hp, since] = [0, 0];
   let [x0, y0, moved] = [0, 0, 0];
   const end = t0 + minutes * 60;
-  const crew = mates.map((a) => (band as unknown as { mates: Map<string, { fell?: boolean }> }).mates.get(a.id));
+  const crew = mates.map((a) => (band as unknown as { mates: Map<string, { fell?: boolean; low?: number }> }).mates.get(a.id));
   const went: string[] = [];
+  // (who fell on the way home, within two minutes, fell for the company too)
+  const alive = mates.map((a) => a.deaths);
+  const gone: number[] = [];
+  let late = 0;
   for (let i = 0; g.now < end; i++) {
     tick();
-    mates.forEach((a, k) => !went[k] && !band.has(a) && (went[k] = `${crew[k]?.fell ? 'fell' : 'left'} ${Math.round((g.now - t0) / 60)}`));
+    mates.forEach((a, k) => !went[k] && !band.has(a) && ((went[k] = `${crew[k]?.fell ? 'fell' : crew[k]?.low ? 'home' : 'left'} ${((g.now - t0) / 60).toFixed(1)}`), (gone[k] = g.now), (alive[k] = a.deaths)));
+    mates.forEach((a, k) => gone[k] && !went[k].startsWith('fell') && g.now - gone[k] < 120 && a.deaths > alive[k] && (late++, (alive[k] = a.deaths)));
     run_.n = 0;
     if (i % 4) continue;
     stock();
@@ -184,7 +189,7 @@ function run(seed: number, lv: number, n: number) {
   }
   got.fell = mates.filter((a) => !band.has(a)).length;
   const h = 60 / minutes;
-  const row = { seed, lv, n, mob, xp: Math.round(got.xp * h), gold: Math.round(got.gold * h), gear: +(got.gear * h).toFixed(1), special: +(got.special * h).toFixed(1), kills: got.kills * h, by: got.by * h, whole: Math.round(got.whole * h), own: Math.round(got.own * h), foes: +(got.foes / got.looks).toFixed(1), idle: +(got.rests / got.looks).toFixed(2), near: +(got.near / got.looks).toFixed(2), strikes: +(got.strikes / got.looks).toFixed(2), falls: got.falls, ate: got.eaten, first: Math.round(got.first), mates: got.mates.join('/'), lost: got.fell, went, errors: [...new Set(errors)] };
+  const row = { seed, lv, n, mob, xp: Math.round(got.xp * h), gold: Math.round(got.gold * h), gear: +(got.gear * h).toFixed(1), special: +(got.special * h).toFixed(1), kills: got.kills * h, by: got.by * h, whole: Math.round(got.whole * h), own: Math.round(got.own * h), foes: +(got.foes / got.looks).toFixed(1), idle: +(got.rests / got.looks).toFixed(2), near: +(got.near / got.looks).toFixed(2), strikes: +(got.strikes / got.looks).toFixed(2), falls: got.falls, ate: got.eaten, first: Math.round(got.first), mates: got.mates.join('/'), lost: got.fell, went, late, errors: [...new Set(errors)] };
   const line = JSON.stringify(row);
   console.log(line);
   if (out) appendFileSync(out, line + '\n');

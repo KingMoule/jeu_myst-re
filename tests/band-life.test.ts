@@ -2,6 +2,7 @@
 // by hand, and only the company's own clock runs. The same on real bodies: band-evening.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RNG } from '../src/core/rng';
+import { BAND_LINES } from '../src/data/bandlines';
 import { MONSTER } from '../src/data/monsters';
 import { levelForXp, xpForLevel } from '../src/data/skills';
 import type { Actor } from '../src/game/actor';
@@ -613,7 +614,7 @@ describe('company: blows, pay and orders', () => {
     expect(s.band.hold(a)).toBe(false);
   });
 
-  it('hurt: they eat; without food they step back along the way they came, then fight on', () => {
+  it('hurt: they eat, and step back when it is bad', () => {
     const s = stage();
     const [a] = s.all;
     s.out('tally', a);
@@ -630,14 +631,82 @@ describe('company: blows, pay and orders', () => {
     a.bag = { food_trout: 1 };
     s.run(0.5, order);
     expect(s.band.order(a).do).toBe('eat');
-    a.bag = {};
+    a.hp = maxHp * 0.15;
     s.run(0.5, order);
     const back = s.band.order(a) as Extract<Order, { do: 'walk' }>;
     expect(back.do).toBe('walk');
     expect(back.path.at(-1)![0]).toBe(Math.floor(s.g.p.x) - 6);
     back.path.length = 0;
-    s.run(7, order);
+    s.run(5, order);
+    expect(s.band.order(a).do).toBe('eat');
+    a.hp = maxHp * 0.5;
+    s.run(2, order);
     expect(s.band.order(a).do).toBe('strike');
+  });
+
+  /** `a` with nothing to eat, 9 tiles of trail behind the player, a beast of the player's beside them. */
+  const hungry = () => {
+    const s = stage();
+    const [a] = s.all;
+    s.out('tally', a);
+    const { maxHp } = s.g.sim.runtimeOf(a).stats;
+    const order = () => void s.band.order(a);
+    s.run(9 * STEP, () => ((s.g.p.x += 1), ([a.x, a.y] = [s.g.p.x, s.py]), order()));
+    a.bag = {};
+    const m = beast(s);
+    m.x = a.x + 1;
+    m.target = 'player';
+    const row = () => s.band.view('player').run?.mates.find((x) => x.name === a.name)?.doing;
+    return { s, a, m, order, row, part: (x: number) => void (a.hp = maxHp * x), out: () => s.band.has(a) };
+  };
+
+  it('hurt, with nothing left to eat: they hang back in time, say so once, strike only what comes for them, and are back when sound or fed', () => {
+    const { s, a, m, order, row, part, out } = hungry();
+    s.run(0.75, order);
+    expect(s.band.order(a).do).toBe('strike');
+    part(0.45);
+    s.run(1.5, order);
+    const back = s.band.order(a) as Extract<Order, { do: 'walk' }>;
+    expect([back.do, back.path.at(-1)![0], row()]).toEqual(['walk', Math.floor(s.g.p.x) - 6, 'resting']);
+    // (what comes for them they fight)
+    m.target = a.id;
+    s.run(0.75, order);
+    expect(s.band.order(a).do).toBe('strike');
+    m.target = 'player';
+    part(0.75);
+    s.run(0.75, order);
+    expect(s.band.order(a).do).not.toBe('strike');
+    part(0.85);
+    s.run(0.75, order);
+    expect(s.band.order(a).do).toBe('strike');
+    const said = () => s.said.filter((x) => Object.values(BAND_LINES.spent).flat().some((l) => x.includes(l.replace('{p}', s.g.p.name))));
+    part(0.45);
+    s.run(1, order);
+    expect(s.band.order(a).do).not.toBe('strike');
+    a.bag = { food_trout: 5 };
+    s.run(1, order);
+    expect(s.band.order(a).do).toBe('strike');
+    expect([said().length, out()]).toEqual([1, true]);
+  });
+
+  it('hurt, with nothing left to eat: struck on while they hang back, or no better after a minute and a half, they go home on their feet', () => {
+    const one = hungry();
+    one.part(0.45);
+    one.s.run(1.5, one.order);
+    one.part(0.34);
+    one.s.run(8, one.order);
+    // (badly hurt, and nothing after them: they stay)
+    expect(one.out()).toBe(true);
+    one.s.band.blow(one.a.id, one.m);
+    one.s.run(1.2, one.order);
+    expect([one.out(), one.a.online, one.s.band.count.ended, one.s.bodies.log.filter(([w]) => w === 'free')]).toEqual([false, true, { alone: 1 }, [['free', one.a.id]]]);
+    expect(one.s.band.view('player').end!.mates.map((x) => x.fell)).toEqual([0]);
+
+    const two = hungry();
+    two.s.run(85, () => (two.part(0.45), two.order()));
+    expect(two.out()).toBe(true);
+    two.s.run(8, () => (two.part(0.45), two.order()));
+    expect(two.out()).toBe(false);
   });
 
   it('the trail: a stride is filled in where it can be walked, cut where it cannot', () => {

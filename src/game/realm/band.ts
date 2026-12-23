@@ -47,6 +47,10 @@ const BADLY = 0.2;
 const BACK = 6;
 const BACK_S = 6;
 const BACK_REST = 20;
+/** With nothing left to eat: under this share of their health they hang back, until that one; after so long (s) of it they go home. */
+const LOW = 0.5;
+const SOUND = 0.8;
+const LOW_S = 90;
 /** A fight is on for so long (s) after a blow; the player's keeps them from being still so long; a log-off waits so long for one at most. */
 const FIGHTING = 6;
 const FOUGHT = 10;
@@ -92,6 +96,9 @@ interface Mate {
   /** Stepping back until then; not again before. */
   backTill: number;
   backRest: number;
+  /** Hanging back since (0: they are not), with nothing left to eat; whether they said so. */
+  low: number;
+  spent: boolean;
   /** Since when their log-off waits. */
   held: number;
   kills: number;
@@ -445,7 +452,7 @@ export class Band implements BandLink {
   private mate(a: AgentState, o: Outing, now: number): Mate {
     return {
       a, o, coming: true, with: 0, struck: false, saw: false, fell: false, blow: -Infinity, foe: null, scanAt: now, thinkAt: now, apart: 0, warned: false, sat: false,
-      backTill: 0, backRest: 0, held: 0, kills: 0, gold: 0, now: STAND, n: -1,
+      backTill: 0, backRest: 0, low: 0, spent: false, held: 0, kills: 0, gold: 0, now: STAND, n: -1,
       walk: { do: 'walk', path: [], pace: PACE }, to: { do: 'to', at: [0, 0], pace: PACE }, strike: { do: 'strike', m: null as unknown as Monster },
       straight: (to) => this.bodies.straight(a, to),
     };
@@ -519,6 +526,13 @@ export class Band implements BandLink {
 
   /** One mate's second, `d` tiles from the player: apart (then they wait, warn, part), with them, sitting. */
   private minded(o: Outing, m: Mate, d: number, now: number): void {
+    // (§2.4, 5: they cannot go on: struck while they hang back and badly hurt, or no better after all that time)
+    if (m.low && (now - m.low >= LOW_S || (this.health(m.a) < HURT && m.blow > m.low && now - m.blow < FIGHTING))) {
+      this.say(o, m, 'home', 0);
+      this.release(m);
+      this.bodies.free(m.a);
+      return;
+    }
     if (d > FAR) {
       m.apart ||= now;
       m.sat = false;
@@ -657,6 +671,7 @@ export class Band implements BandLink {
     const ch = charOf(this.g, p);
     const d = dist(a.x, a.y, ch.x, ch.y);
     if (d <= NEAR) m.coming = false;
+    this.rests(m, now);
     if (now >= m.scanAt || m.foe?.dead) {
       m.scanAt = now + SCAN;
       m.foe = this.choose(m, p, ch, now);
@@ -674,7 +689,8 @@ export class Band implements BandLink {
     if (m.sat) return SIT;
     const t = o.trail;
     if (!t.n) return STAND;
-    const [x, y] = placeOf(t, o.mates.indexOf(m) ? 1 : 0, this.open);
+    const s = this.behind(t);
+    const [x, y] = m.low ? [t.x[s], t.y[s]] : placeOf(t, o.mates.indexOf(m) ? 1 : 0, this.open);
     const off = dist(a.x, a.y, x + 0.5, y + 0.5);
     // (a trail that has just begun: their place is where the player stands)
     if (off < 0.75 || (d < 2.2 && x === Math.floor(ch.x) && y === Math.floor(ch.y))) return STAND;
@@ -697,10 +713,33 @@ export class Band implements BandLink {
     return m.to;
   }
 
-  /** §2.4, 5: under 35% of their health they eat; with no food, or under 20%, they step back along the trail. Null: they are well enough. */
-  private hurt(m: Mate, now: number): Order | null {
+  private health(a: AgentState): number {
+    return a.hp / this.g.sim.runtimeOf(a).stats.maxHp;
+  }
+
+  /** The tile of the trail BACK behind its newest, or its oldest. */
+  private behind(t: Trail): number {
+    return Math.max(0, t.n - BAND.trail, t.n - 1 - BACK) % BAND.trail;
+  }
+
+  /** §2.4, 5: with nothing left to eat they hang back in time, and are heard to say so once; until they are sound, or find food. */
+  private rests(m: Mate, now: number): void {
     const { a, o } = m;
-    const part = a.hp / this.g.sim.runtimeOf(a).stats.maxHp;
+    const part = this.health(a);
+    if (part >= SOUND || (part >= LOW && !m.low) || hasFood(a)) return void (m.low = 0);
+    if (m.low) return;
+    m.low = now;
+    m.scanAt = now;
+    m.n = -1; // (their place is another one)
+    if (!m.spent) this.say(o, m, 'spent', 0);
+    m.spent = true;
+  }
+
+  /** §2.4, 5: under 35% of their health they eat; under 20% they step back along the trail first. Null: they are well enough. */
+  private hurt(m: Mate, now: number): Order | null {
+    if (m.low) return null;
+    const { a, o } = m;
+    const part = this.health(a);
     if (now < m.backTill) {
       if (m.walk.path.length) return m.walk;
       return part < HURT && hasFood(a) ? EAT : STAND;
@@ -710,7 +749,7 @@ export class Band implements BandLink {
     if (food && part >= BADLY) return EAT;
     if (now >= m.backRest && (m.foe || now - m.blow < FIGHTING)) {
       const t = o.trail;
-      const s = Math.max(0, t.n - BAND.trail, t.n - 1 - BACK) % BAND.trail;
+      const s = this.behind(t);
       const path = t.n ? wayTo(t, [Math.floor(a.x), Math.floor(a.y)], [t.x[s], t.y[s]], m.straight) : null;
       if (path?.length) {
         m.backTill = now + BACK_S;
@@ -750,7 +789,7 @@ export class Band implements BandLink {
     if (!foes.length) return null;
     const act = p.rt.action;
     const theirs = act?.type === 'attack' && !act.monster.dead ? act.monster : o.foe && !o.foe.dead && now - o.blow < FOUGHT ? o.foe : null;
-    const me = { id: a.id, cl: levelForXp(a.xp.combat), other: other?.a.id };
+    const me = { id: a.id, cl: levelForXp(a.xp.combat), other: other?.a.id, low: m.low > 0 };
     const you = { ref: o.ref, hp: ch.hp / p.rt.stats.maxHp, fought: now - Math.max(o.blow, p.rt.lastHurt), foe: theirs };
     const first = pickFoe(me, you, foes, o.key);
     const keeps = first && m.foe && m.foe !== first && m.foe !== theirs && you.hp >= 0.5 && pickFoe(me, you, foes.filter((f) => f.m === m.foe), o.key);
@@ -978,6 +1017,7 @@ export class Band implements BandLink {
     if (this.fighting(m, now)) doing = 'fighting';
     else if (m.coming) doing = 'coming';
     else if (m.apart) doing = 'waiting';
+    else if (m.low) doing = 'resting';
     return { n: numberOf(a), name: a.name, lv: levelForXp(a.xp.combat), hp: Math.max(0, Math.min(100, Math.round(hp))), far: Math.round(dist(a.x, a.y, ch.x, ch.y)), doing };
   }
 }
