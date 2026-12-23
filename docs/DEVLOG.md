@@ -3692,7 +3692,7 @@
 - Measured offline, 20 fighting: no clipping, peak -14.2 dBFS, the player's hit 7-11 dBA above the rest. Live nodes steady over 3 minutes. Frames, four alternating runs each (crowd, zoom 1.25): 89 fps before, 93 after, inside the noise.
 - Not checked: **no human ear has judged any of it**; a page on the real server with two players; phones get the full set.
 
-## vNEXT — The first half hour, played and mended; a tree is clicked where it is seen (UI/UX, QA)
+## v0.232.0 — The first half hour, played and mended; a tree is clicked where it is seen (UI/UX, QA)
 - The first goals replayed on the shared realm (desktop, phone) and in solo. They count (3/6), end when their own words are done and come in the order a newcomer can walk: a sword of their own forging about 7 minutes in, about 25 before. No goal asks for a level or a number it does not say. Old saves keep their place in the list (fixtures at every old position).
 - A click, tap or hover on a tree's crown means the tree (`treeOver` in `render/hover.ts`): only its foot answered before, and the player walked off or mined what stood behind.
 - A click on goods in the shop opens the sell menu, beside the pointer and deaf for 250 ms; the first errand shows its step under the goal; "New place" cards come one at a time, 45 s apart; the arrow for slimes means slimes, the one for a tonic leads to the Alembic or the petals; a tonic drunk with Q counts; the defeat message names the killer.

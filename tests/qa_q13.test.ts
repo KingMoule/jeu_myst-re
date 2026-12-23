@@ -344,7 +344,7 @@ describe('closed and opened again in the middle of it', () => {
 describe('a new character', () => {
   /** What each guided goal up to the book asks for, as the game reads it. */
   const MEET: Record<string, (g: Game) => void> = {
-    chop: (g) => addMat(g.p.inv, 'log_pine', 5),
+    chop: (g) => addMat(g.p.inv, 'log_pine', 6),
     slime: (g) => (g.p.stats.kills = 3),
     post: (g) => toTown(g, 'market'),
     fish: (g) => addMat(g.p.inv, 'fish_minnow', 5),
