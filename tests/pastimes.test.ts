@@ -6,7 +6,7 @@ import type { AgentState } from '../src/game/state';
 import { FolkView } from '../src/net/folkview';
 import { RealmView } from '../src/net/realmview';
 import { falling, fallOf, newGait, newPose, stung, thrown } from '../src/render/bodylang';
-import { figureRows, LEATHER, LEANING, NONE, PERCHED, READING, SHOWING, STRETCHING, WARMING, type Figure } from '../src/render/figures';
+import { figureFrame, figurePic, figureRows, LEATHER, PICS_KEPT, picsKept, sweepFigures, LEANING, NONE, PERCHED, READING, SHOWING, STRETCHING, WARMING, type Figure } from '../src/render/figures';
 import { atMeeting, bear, FIRES, FIND_KINDS, handsFree, Pastimes, pick, restFrame, spotOn, type Pastime, type Rest, type Spot } from '../src/render/pastimes';
 import { peopled } from './r2live-kit';
 
@@ -37,6 +37,28 @@ describe('the pictures', () => {
       const all = figureRows({ ...bare, head: 2, crest: 3, hands: 2, chest: 3, legs: 2 }, s).join('');
       for (const ch of 'MxGPK') expect(all, `${s} ${ch}`).toContain(ch);
     }
+  });
+});
+
+describe('the pictures kept', () => {
+  it('a town full of people at rest for minutes stays under the cap', () => {
+    const ctx = { createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }), putImageData: () => undefined };
+    (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+    const p = new Pastimes();
+    const who = Array.from({ length: 200 }, (_, i) => ({ o: {}, seed: hash01(`p${i}`), f: { ...bare, tunic: `#${(100000 + i * 977) % 1000000}`.padEnd(7, '0'), style: i % 32, head: i % 5, chest: (i * 3) % 5 } }));
+    let most = 0;
+    for (let t = 5; t < 185; t += 0.1) {
+      figureFrame(t);
+      p.frame(t, true, false, false);
+      who.forEach((w, i) => {
+        const r = p.at(w.o, w.seed, i % 20, Math.floor(i / 20), { fire: i % 3 ? NaN : 1, wall: 0 }, t, 0.1);
+        figurePic(w.f, restFrame(r), r.face < 0);
+      });
+      sweepFigures();
+      most = Math.max(most, picsKept());
+    }
+    expect(most).toBeGreaterThan(200);
+    expect(most).toBeLessThanOrEqual(PICS_KEPT + 20);
   });
 });
 

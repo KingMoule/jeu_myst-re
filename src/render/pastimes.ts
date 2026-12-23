@@ -129,8 +129,8 @@ export class Pastimes {
 
   /** Where they stand, as a place to rest (kept by tile). */
   spotAt(g: Game, a: AgentState): Spot | null {
-    // (in the solo town they stand where their errand is, too: only who has none rests)
-    if (!g.world.towns && a.task.kind !== 'idle') return null;
+    // (in the solo town they stand where their errand is, too: only who has none rests, and no company or gathering waits for)
+    if (!g.world.towns && (a.task.kind !== 'idle' || a.task.ref)) return null;
     const x = Math.floor(a.x), y = Math.floor(a.y), k = y * g.world.mapW + x;
     if (g !== this.asked || this.spots.size > 600) ((this.asked = g), this.spots.clear());
     let s = this.spots.get(k);
