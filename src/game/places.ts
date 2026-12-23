@@ -77,6 +77,7 @@ import {
   ROOTGRUBBER_GOLD,
   ROOTGRUBBER_ILVL,
   ROOTGRUBBER_LEVEL,
+  ROOTGRUBBER_RARITY,
   SEASON_GIFTS,
   SEASON_LORE,
   SHRINE_BOON,
@@ -1389,10 +1390,10 @@ function firstBoar(g: Game, m: Monster) {
   const save = ensurePlaces(mine(g));
   if (!mark(save, 'gw_den', true)) return;
   g.dropLoot(m.x, m.y, null, ROOTGRUBBER_GOLD);
-  // a sure weapon of the kind they fight with (a sword's, bare-handed): never plain
+  // a sure weapon of the kind they fight with (a sword's, bare-handed): never less than rare
   const kind = BASE[g.p.equip.weapon?.base ?? '']?.weapon ?? 'sword';
   const base = g.r.pick(DROP_BASES.filter((b) => b.slot === 'weapon' && b.weapon === kind));
-  const it = makeItem(g.r, base.id, tierForIlvl(ROOTGRUBBER_ILVL), ROOTGRUBBER_ILVL, Math.max(1, rollRarity(g.r, g.stats.magicFind, 1)) as Rarity);
+  const it = makeItem(g.r, base.id, tierForIlvl(ROOTGRUBBER_ILVL), ROOTGRUBBER_ILVL, Math.max(ROOTGRUBBER_RARITY, rollRarity(g.r, g.stats.magicFind, 1)) as Rarity);
   // (into the bags, or the mail when they are full: it comes once, and what lies on the ground is not saved)
   g.giveItem(refOf(g), it);
   g.system(PLACE_LORE.gw_den, '#e8d8a8');

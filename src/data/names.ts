@@ -45,7 +45,7 @@ export const CHAT = {
   replyHi: ['hey {p}', 'hi {p}!', 'o/ {p}', 'welcome {p}', 'sup {p}'],
   replyQ: ['no idea tbh', 'try the trading post', 'just grind it out', 'depends on your build', 'ask in a rift lol', 'check the leaderboard', 'yes', 'nah', 'probably?'],
   newPlayer: ['new here, any tips?', 'hello! just started', 'first day, where do I go?'],
-  trapline: ['checked my snares, {qty} {good} for the bag', 'a {critter} walked right into it. {qty} {good}', 'anyone buying {good}? got {qty} off the trap line', 'the {critter}s are busy today, {qty} {good} so far', 'snares came up with {qty} {good}, worth the walk'],
+  trapline: ['checked my snares, {qty} {good} for the bag', 'a {critter} walked right into it. {qty} {good}', 'anyone buying {good}? got {qty} off the trap line', 'the {critters} are busy today, {qty} {good} so far', 'snares came up with {qty} {good}, worth the walk'],
   traprare: ['a {critter} in my snare!! {good} for sale soon', 'never seen a {critter} up close before. {good}, anyone?', 'the bait worked. a {critter}, finally', 'rare catch today: {critter}. selling the {good}'],
   trapraid: ['raiders at my warren, the critters all went to ground. moving my line', 'nothing in the snares, a {mob} pack is digging up the {warren}', '{mob}s at the {warren}. not checking snares with those around'],
   trapworn: ['my {kit} finally gave out. off to the workbench', 'need a new {kit}, anyone selling?', 'wore my {kit} to threads on that line'],

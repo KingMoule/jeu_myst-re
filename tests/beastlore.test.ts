@@ -219,6 +219,10 @@ describe('monster lore: the notes (A1)', () => {
     expect(draw).not.toHaveBeenCalled();
     expect(g.p.beastDry).toBeUndefined();
     expect(carryChance(g.p, def.id)).toBeCloseTo(0.01);
+    // a chunked realm has fewer elites: a dry one counts ten times as much there
+    g.p.beastDry = { siltcoil: 10 };
+    expect([carryChance(g.p, def.id), carryChance(g.p, def.id, true)]).toEqual([expect.closeTo(0.02), expect.closeTo(0.11)]);
+    delete g.p.beastDry;
     draw.mockReturnValueOnce(0.999).mockReturnValueOnce(0.999);
     expect([rollCarried(g, m), rollCarried(g, m)]).toEqual([null, null]);
     expect(draw).toHaveBeenCalledTimes(2);

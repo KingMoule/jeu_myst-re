@@ -1107,7 +1107,7 @@ export class UI {
           const hint = favour ? ` data-tip="${this.regTip(() => `<div class="nm">${SLOT_NAMES[s]}</div>${favour}`)}"` : '';
           return `<div class="cell empty"${hint}><span class="lbl">${SLOT_NAMES[s]}</span></div>`;
         }
-        const tip = this.regTip(() => this.itemTip(it, '<div class="dim" style="margin-top:4px">Click: unequip</div>'));
+        const tip = this.regTip(() => this.itemTip(it, `${favourLine(favouring(g.p, s))}<div class="dim" style="margin-top:4px">Click: unequip</div>`));
         // worn gear reads at a glance: its name (in its rarity's colour) under the icon; empty slots keep the slot's name
         return `<div class="cell r${it.rarity}${cellX(it)}" data-s="${s}" data-tip="${tip}"><span class="ic">${BASE[it.base].icon}</span><span class="nm" style="color:${itemColor(it)}">${escapeHtml(it.name)}</span></div>`;
       })
