@@ -17,7 +17,7 @@
  */
 
 import type { Telegraph } from '../game/worldboss';
-import type { StepKind } from './ambience';
+import { footstep, type StepKind } from './calls';
 import type { Hearing } from './hearing';
 import { LUTE_DRONES, LUTE_EIGHTH, LUTE_PHRASES, luteHz, pickPhrase, renderPluck } from './lute';
 import {
@@ -41,7 +41,7 @@ import {
   windGain,
   windHz,
 } from './scene';
-import { aim, burst, filter, tone, type Aim, type Out } from './synth';
+import { VoiceCap, aim, burst, filter, tone, type Aim, type Out } from './synth';
 
 export interface RumbleSpec {
   /** Full loudness within `near` tiles, silent past `far`. */
@@ -131,29 +131,6 @@ export function voicePitch(name: string): number {
   let h = 2166136261;
   for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
   return 95 + ((h >>> 0) % 125);
-}
-
-/** At most `max` voices at once: each slot is busy until its voice ends. No allocation once built. */
-export class VoiceCap {
-  private ends: Float64Array;
-  constructor(readonly max: number) {
-    this.ends = new Float64Array(max).fill(-Infinity);
-  }
-  /** A free slot for a voice from `at` lasting `dur` seconds (marked busy), or -1 when all are taken. */
-  take(at: number, dur: number): number {
-    for (let i = 0; i < this.max; i++)
-      if (this.ends[i] <= at) {
-        this.ends[i] = at + dur;
-        return i;
-      }
-    return -1;
-  }
-  /** Voices still sounding at `t`. */
-  busy(t: number): number {
-    let n = 0;
-    for (let i = 0; i < this.max; i++) if (this.ends[i] > t) n++;
-    return n;
-  }
 }
 
 // ------------------------------------------------------------------ the sound
@@ -311,7 +288,7 @@ export class RealmSound {
         aim(gr.rain.ring, 5 * roof, t, 1.5);
       }
     }
-    const wg = land ? windGain(h.zone, h.wind, h.delve) : 0;
+    const wg = land ? windGain(h.zone, h.wind, h.delve, h.open) : 0;
     if (wg > 0 && !gr.wind) gr.wind = this.makeWind(ctx, gr);
     if (gr.wind) {
       // from the west, the way the grass leans
@@ -320,7 +297,7 @@ export class RealmSound {
         const hz = windHz(h.wind);
         aim(gr.wind.whoosh, hz, t, 0.6);
         aim(gr.wind.whistleHz, hz * 1.7, t, 0.8);
-        aim(gr.wind.whistle, whistleGain(h.zone, h.wind), t, 0.6);
+        aim(gr.wind.whistle, whistleGain(h.zone, h.wind, h.open), t, 0.6);
       }
     }
     // the Trading Post's bustle
@@ -650,7 +627,7 @@ export class RealmSound {
     return ch;
   }
 
-  /** An adventurer's footstep: the player's own recipe (ambience.ts), softer, placed where they walk. */
+  /** An adventurer's footstep: the player's own recipe (calls.ts), softer, placed where they walk. */
   private step(out: Out, k: StepKind, dx: number, d: number) {
     const gr = this.gr!;
     const v = STEP_SCALE * falloff(d, 1.5, 11);
@@ -660,30 +637,7 @@ export class RealmSound {
     const ch = this.voice(this.caps.steps, gr.steps, t, 0.14, panToward(dx, d));
     if (!ch) return;
     this.played.steps++;
-    const j = 0.88 + Math.random() * 0.24;
-    const dest = ch.node;
-    const w = gr.white;
-    if (k === 'grass') burst(ctx, w, dest, t, 0.07, 0.035 * v, 'lowpass', 900 * j);
-    else if (k === 'sand') burst(ctx, w, dest, t, 0.09, 0.03 * v, 'bandpass', 2400 * j);
-    else if (k === 'snow') burst(ctx, w, dest, t, 0.11, 0.04 * v, 'bandpass', 1500 * j, 0.02);
-    else if (k === 'mud') burst(ctx, w, dest, t, 0.12, 0.04 * v, 'lowpass', 380 * j, 0.02);
-    else if (k === 'ash') burst(ctx, w, dest, t, 0.06, 0.035 * v, 'bandpass', 1100 * j);
-    else if (k === 'earth') {
-      burst(ctx, w, dest, t, 0.08, 0.045 * v, 'lowpass', 520 * j);
-      burst(ctx, w, dest, t + 0.01, 0.03, 0.01 * v, 'bandpass', 1500 * j);
-    } else if (k === 'gravel') {
-      burst(ctx, w, dest, t, 0.05, 0.03 * v, 'bandpass', 1900 * j);
-      burst(ctx, w, dest, t + 0.035, 0.07, 0.024 * v, 'bandpass', 2700 * j);
-    } else if (k === 'wet') {
-      burst(ctx, w, dest, t, 0.1, 0.035 * v, 'bandpass', 1000 * j, 0.015);
-      tone(ctx, dest, 'sine', 520 * j, 900 * j, t + 0.04, 0.05, 0.012 * v);
-    } else if (k === 'wood') {
-      tone(ctx, dest, 'triangle', 190 * j, 150, t, 0.08, 0.05 * v);
-      burst(ctx, w, dest, t, 0.04, 0.02 * v, 'bandpass', 700 * j);
-    } else {
-      tone(ctx, dest, 'sine', 140 * j, 90, t, 0.05, 0.04 * v);
-      burst(ctx, w, dest, t, 0.035, 0.03 * v, 'highpass', 1800 * j);
-    }
+    footstep(ctx, gr.white, ch.node, t, k, v);
   }
 
   /**

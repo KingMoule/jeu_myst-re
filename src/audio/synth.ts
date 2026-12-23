@@ -42,6 +42,7 @@ export function tone(ctx: AudioContext, dest: AudioNode, type: OscillatorType, f
   o.connect(g).connect(dest);
   o.start(at);
   o.stop(at + dur + 0.02);
+  return o;
 }
 
 /** A burst cut from a shared noise loop (no buffer made per sound). */
@@ -56,4 +57,34 @@ export function burst(ctx: AudioContext, buf: AudioBuffer, dest: AudioNode, at: 
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   s.connect(f).connect(g).connect(dest);
   s.start(at, Math.random() * Math.max(0, buf.duration - dur - 0.05), dur + 0.03);
+  return s;
+}
+
+export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** At most `max` voices at once: each slot is busy until its voice ends. No allocation once built. */
+export class VoiceCap {
+  private ends: Float64Array;
+  constructor(readonly max: number) {
+    this.ends = new Float64Array(max).fill(-Infinity);
+  }
+  /** A free slot for a voice from `at` lasting `dur` seconds (marked busy), or -1 when all are taken. */
+  take(at: number, dur: number): number {
+    for (let i = 0; i < this.max; i++)
+      if (this.ends[i] <= at) {
+        this.ends[i] = at + dur;
+        return i;
+      }
+    return -1;
+  }
+  /** Takes slot `i` back before its voice has ended. */
+  free(i: number) {
+    this.ends[i] = -Infinity;
+  }
+  /** Voices still sounding at `t`. */
+  busy(t: number): number {
+    let n = 0;
+    for (let i = 0; i < this.max; i++) if (this.ends[i] > t) n++;
+    return n;
+  }
 }

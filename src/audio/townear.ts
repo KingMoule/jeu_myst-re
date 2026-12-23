@@ -20,10 +20,13 @@ import { seasonAt } from '../game/seasons';
 import type { AgentState } from '../game/state';
 import type { PlannedTown } from '../game/worldlike';
 import { othersOf } from '../net/folkview';
+import { LOOK_NAMES } from '../render/realmlooks';
 import { lampBurns, type TownMarks } from '../render/townmarks';
 import type { Resident, Residents } from '../render/townsfolk';
-import { stepKind, type AmbienceSpec, type StepKind } from './ambience';
+import { stepKind, type AmbienceSpec } from './ambience';
+import type { StepKind } from './calls';
 import type { Hearing } from './hearing';
+import { spot, type Spot } from './placed';
 import { panToward } from './realm';
 
 /** The town is listened to this many tiles outside its walls too (only the bell carries further than its streets). */
@@ -47,14 +50,6 @@ export const REACH = {
   keys: [1.5, 11],
   pot: [1.5, 8],
 } as const satisfies Record<string, readonly [number, number]>;
-
-/** A thing as it is heard from here: loudness 0..1, how bright what arrives still is (low-pass, Hz), left or right. */
-export interface Spot {
-  v: number;
-  hz: number;
-  pan: number;
-}
-const spot = (): Spot => ({ v: 0, hz: 300, pan: 0 });
 
 /** The trades heard one stroke at a time, where somebody works at them. */
 export const TRADES = ['hammer', 'saw', 'scrape', 'brew', 'chisel', 'pestle', 'keys', 'pot'] as const;
@@ -182,22 +177,27 @@ export function brightness(c: number, walls: number, behind: number): number {
   return Math.max(260, 900 * (12000 / 900) ** c * 0.42 ** walls * (1 - 0.35 * behind));
 }
 
-/** How a thing at (x, y) of the plan (a tile's middle) is heard from where the player stands. */
-export function hearAt(ear: TownEar, x: number, y: number, reach: readonly [number, number], out: Spot): Spot {
-  const [near, far] = reach;
-  const dx = x - ear.x;
-  const dy = y - ear.y;
+/** How a thing (dx, dy) tiles away is heard past `walls` walls, full within `near` tiles and not at all past `far`. */
+export function heard(dx: number, dy: number, [near, far]: readonly [number, number], walls: number, out: Spot): Spot {
   const d = Math.sqrt(dx * dx + dy * dy);
-  if (!ear.town || d >= far) {
+  if (!(d < far)) {
     out.v = 0;
     return out;
   }
   const c = d <= near ? 1 : (far - d) / (far - near);
-  const walls = wallsBetween(ear.town, ear.x, ear.y, x, y);
   out.v = c * c * throughWalls(walls);
   out.hz = brightness(c, walls, d > 1 ? Math.max(0, dy / d) : 0);
   out.pan = panToward(dx, d);
   return out;
+}
+
+/** How a thing at (x, y) of the plan (a tile's middle) is heard from where the player stands. */
+export function hearAt(ear: TownEar, x: number, y: number, reach: readonly [number, number], out: Spot): Spot {
+  const dx = x - ear.x;
+  const dy = y - ear.y;
+  // (the walls are only counted for what is in reach)
+  const near = !!ear.town && dx * dx + dy * dy < reach[1] * reach[1];
+  return heard(near ? dx : Infinity, dy, reach, near ? wallsBetween(ear.town!, ear.x, ear.y, x, y) : 0, out);
 }
 
 /** Birdsong a second: the dawn's chorus, a few through the day, a last one or two at dusk, none at night. */
@@ -246,23 +246,22 @@ export function groundStep(g: Game, x: number, y: number): StepKind {
     if (kind === 'grass' || kind === 'bed') return 'grass';
     if (kind === 'cobble' || kind === 'sett' || kind === 'steps') return 'stone';
   }
-  return stepKind(g.world.tile(tx, ty));
+  return stepKind(g.world.tile(tx, ty), g.world.lookAt ? LOOK_NAMES[g.world.lookAt(tx, ty)] : undefined);
 }
 
 /**
  * The bed under a town's sounds: the open air between houses, softer in a lane and at night. Its small sounds are placed
- * by townsound.ts, so none is left here but the drizzle's near drops and the water of a shore.
+ * by townsound.ts, so none is left here but the drizzle's near drops.
  */
 export function townBed(spec: AmbienceSpec, ear: TownEar): AmbienceSpec {
   if (!ear.on || !ear.inside) return spec;
-  const { patter, lap } = spec.events;
+  const { patter } = spec.events;
   spec.freq = (430 - 120 * ear.roofs) * (ear.snow ? 0.8 : 1);
   spec.q = 0.5;
   spec.gain = 0.27 * (1 - 0.3 * ear.roofs) * (1 - 0.35 * ear.night) * (ear.snow ? 0.85 : 1);
   spec.gust = 0.3;
   spec.events = {};
   if (patter) spec.events.patter = patter;
-  if (lap) spec.events.lap = lap;
   return spec;
 }
 

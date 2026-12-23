@@ -1,6 +1,7 @@
-// The town's sound measured without a speaker: each scene below is rendered by the game's own audio code in a headless,
+// The game's sound measured without a speaker: each scene below is rendered by the game's own audio code in a headless,
 // muted browser (an OfflineAudioContext: nothing is played), then its levels, spectrum, voices and jumps are printed.
-//   node scripts/soundcheck.mjs [--only name] [--wav shots/sound]     (--wav: also writes each scene, to be listened to)
+//   node scripts/soundcheck.mjs [--only pattern] [--wav shots/sound]     (--only 'woods|wild:|warn:': scenes and sounds alone
+//   by name; --wav: also writes each scene, to be listened to)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -8,6 +9,7 @@ import { launch } from './browser.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k) => (args.includes('--' + k) ? args[args.indexOf('--' + k) + 1] : '');
+const wanted = (name) => new RegExp(opt('only')).test(name);
 const NOON = 0.3, DAWN = 0.985, DUSK = 0.64, NIGHT = 0.82;
 const market = { n: 14, at: [-16, 0] };
 const guests = { n: 8, at: [-6, 16] };
@@ -35,7 +37,27 @@ const SCENES = [
   { name: 'walk-out-and-in', at: [14, 0], to: [94, 0], phase: NOON, alone: true, secs: 60 },
   { name: 'beyond-the-town', at: [100, 0], phase: NOON },
   { name: 'all-at-once', at: [2, 2], phase: 0.5494, season: 2, wind: 1, marks: 0, folk: [{ n: 40, at: [-3, 2], walk: true }, { n: 30, at: [-15, 0] }, { n: 3, at: [12, -3], craft: true }, { n: 12, at: [-6, 15] }] },
-].filter((s) => !opt('only') || s.name.includes(opt('only')));
+  // ---- the realm's own lands (tiles of its map)
+  { name: 'gate-to-woods', at: [40, 0], to: [90, 0], phase: NOON, hub: true, secs: 40 },
+  { name: 'woods-dawn', lands: true, at: [628, 1000], phase: DAWN },
+  { name: 'woods-noon', lands: true, at: [628, 1000], phase: NOON },
+  { name: 'woods-gust', lands: true, at: [628, 1000], phase: NOON, wind: 1 },
+  { name: 'woods-calm', lands: true, at: [628, 1000], phase: NOON, wind: 0.55 },
+  { name: 'forest-night', lands: true, at: [528, 900], phase: NIGHT },
+  { name: 'river-near', lands: true, at: [1198, 893], phase: NOON, wind: 0.55 },
+  { name: 'river-walk', lands: true, at: [528, 1060], to: [528, 1118], phase: NOON, wind: 0.55, secs: 40 },
+  { name: 'reeds-night', lands: true, at: [344, 1259], phase: NIGHT },
+  { name: 'reeds-noon', lands: true, at: [344, 1259], phase: NOON },
+  { name: 'shore-noon', lands: true, at: [710, 1137], phase: NOON },
+  { name: 'heath-noon', lands: true, at: [893, 527], phase: NOON },
+  { name: 'heath-gust', lands: true, at: [893, 527], phase: NOON, wind: 1 },
+  { name: 'ridge-gust', lands: true, at: [1320, 527], phase: NOON, wind: 1 },
+  { name: 'meadow-night', lands: true, at: [1564, 893], phase: NIGHT },
+  { name: 'woods-rain', lands: true, at: [628, 1000], phase: NOON, season: 2 },
+  { name: 'danger-in-a-gust', lands: true, at: [628, 1000], phase: NOON, wind: 1, danger: 'mine', secs: 50 },
+  { name: 'danger-to-others', lands: true, at: [628, 1000], phase: NOON, wind: 0.55, danger: 'others', secs: 50 },
+  { name: 'woods-cut-and-back', lands: true, at: [528, 1105], phase: NOON, cut: [8, 14], secs: 22 },
+].map((s) => (s.hub ? { ...s, lands: true, at: [528 + s.at[0], 1000 + s.at[1]], to: [528 + s.to[0], 1000 + s.to[1]] } : s)).filter((s) => wanted(s.name));
 
 const { outputFiles } = await build({ entryPoints: [resolve('scripts/lib/soundscenes.ts')], bundle: true, write: false, format: 'iife', target: 'es2022', define: { __APP_VERSION__: '"check"' }, logLevel: 'error' });
 const browser = await launch(['--mute-audio']);
@@ -45,9 +67,9 @@ try {
   await page.setContent('<!doctype html><title>soundcheck</title>');
   await page.addScriptTag({ content: outputFiles[0].text });
   // each sound alone, against the town's bed (about -58 dBA at night)
-  if (!opt('only')) for (const k of ['hammer', 'bell', 'saw', 'scrape', 'chisel', 'brew', 'pestle', 'pot', 'keys', 'cup', 'pop', 'drop', 'lamp', 'creak', 'bird', 'cricket']) {
+  for (const k of ['hammer', 'bell', 'saw', 'scrape', 'chisel', 'brew', 'pestle', 'pot', 'keys', 'cup', 'pop', 'drop', 'lamp', 'creak', 'bird', 'cricket', ...(await page.evaluate(() => window.soundkinds))].filter(wanted)) {
     const r = await page.evaluate((k) => window.soundsolo(k), k);
-    console.log(`alone ${k.padEnd(8)} ${String(r.dBA).padStart(6)} dBA  peak ${r.peak}`);
+    console.log(`alone ${k.padEnd(12)} ${String(r.dBA).padStart(6)} dBA  peak ${r.peak}`);
   }
   const dir = opt('wav');
   if (dir) mkdirSync(dir, { recursive: true });

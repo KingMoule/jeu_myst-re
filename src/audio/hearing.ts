@@ -15,7 +15,8 @@ import { RAID_REF } from '../game/raids';
 import { festivalAt, seasonAt } from '../game/seasons';
 import type { AgentState } from '../game/state';
 import { activeWorldBoss } from '../game/worldboss';
-import { stepKind, type StepKind } from './ambience';
+import { stepKind } from './ambience';
+import type { StepKind } from './calls';
 
 /** Tiles within which adventurers make a crowd (about the screen around the player). */
 export const CROWD_R = 12;
@@ -94,6 +95,9 @@ export interface Hearing {
   roofs: number;
   /** The side the nearest eaves drip on; NaN: anywhere. */
   eavesPan: number;
+  // ---- the open lands (wildear.ts)
+  /** How bare to the wind the ground about is, 0 (deep woods) .. 1 (a bare height); -1: as the zone says. */
+  open: number;
 }
 
 export function newHearing(): Hearing {
@@ -137,6 +141,7 @@ export function newHearing(): Hearing {
     fireDx: 0,
     roofs: -1,
     eavesPan: NaN,
+    open: -1,
   };
 }
 
@@ -187,6 +192,7 @@ export function scanRealm(g: Game, h: Hearing, night: number, wind = 0.55): void
   h.guest = null;
   h.roofs = -1;
   h.eavesPan = NaN;
+  h.open = -1;
   for (let i = 0; i < h.near.length; i++) h.near[i] = null;
   for (let i = 0; i < h.steppers.length; i++) h.steppers[i] = null;
   // coins changing hands at the post since the last look (counted below ground too, so coming up is no burst)

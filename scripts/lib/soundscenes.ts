@@ -1,12 +1,17 @@
-// The page side of scripts/soundcheck.mjs: the town's real sound code (scan, layers, strokes, the bed, the realm around)
+// The page side of scripts/soundcheck.mjs: the real sound code (scans, layers, strokes, the bed, the realm around), in the
+// starting town and at spots of the realm's own ground,
 // rendered faster than it plays by an OfflineAudioContext, so it can be measured, and heard as a file, with no speaker.
 import { Ambience, ambienceFor } from '../../src/audio/ambience';
 import { newHearing, scanRealm } from '../../src/audio/hearing';
 import { RealmSound } from '../../src/audio/realm';
 import { groundStep, newTownEar, scanTown, thingsOf, townBed } from '../../src/audio/townear';
 import { TownSound } from '../../src/audio/townsound';
+import { MOVES, Warnings } from '../../src/audio/warnings';
+import { newWildEar, scanWild, wildBed } from '../../src/audio/wildear';
+import { WildSound } from '../../src/audio/wildsound';
 import { BRINDLEHOLLOW as plan } from '../../src/data/towns/brindlehollow';
 import type { Game } from '../../src/game/game';
+import { buildHarnessWorld, harnessRealm, type RealmGameWorld } from '../../src/game/realm/harness';
 import { townOf } from '../../src/game/realm/town';
 import { SEASON_LEN } from '../../src/game/seasons';
 import { setTownWire, type Stage } from '../../src/game/townkit';
@@ -16,10 +21,13 @@ import { Residents } from '../../src/render/townsfolk';
 
 export interface Scene {
   name: string;
-  /** Where the player stands (or walks to, over the scene), in the plan's offsets. */
+  /** Where the player stands (or walks to, over the scene): in the plan's offsets, `lands` in tiles of the realm's map. */
   at: [number, number];
   to?: [number, number];
+  lands?: true;
   phase: number;
+  /** Every few seconds a creature a few tiles east gathers itself, one move after the other; `for` others than the player. */
+  danger?: 'mine' | 'others';
   /** 0 Sapwake, 1 Cinderwane, 2 Greyrun, 3 Stillwhite. */
   season?: number;
   secs?: number;
@@ -35,6 +43,11 @@ export interface Scene {
 
 const HUB = { x: 500, y: 700 };
 const FRAME = 0.05;
+let realmWorld: RealmGameWorld | null = null;
+/** The realm's own ground, made as it is walked on. */
+function lands(): RealmGameWorld {
+  return (realmWorld ??= buildHarnessWorld(harnessRealm()));
+}
 
 function fakeGame(s: Scene): Game {
   const rt = new Map<string, unknown>();
@@ -48,14 +61,18 @@ function fakeGame(s: Scene): Game {
       agents.push({ id, name: `Boots${k * 37}`, online: true, x: HUB.x + f.at[0] + 0.5 + Math.cos(a) * r, y: HUB.y + f.at[1] + 0.5 + Math.sin(a) * r * 0.7, task: { kind: f.craft ? 'craft' : 'trade' } });
       rt.set(id, { path: f.walk ? [[0, 0]] : [], target: null, node: null });
     }
+  const [ox, oy] = s.lands ? [0, 0] : [HUB.x, HUB.y];
   const g = {
     delve: null,
+    monsters: [],
+    stray() {},
+    actor: { ref: 'player', mine: {} },
     now: ((s.season ?? 0) + 0.4) * SEASON_LEN,
-    p: { x: HUB.x + s.at[0] + 0.5, y: HUB.y + s.at[1] + 0.5 },
+    p: { x: ox + s.at[0] + 0.5, y: oy + s.at[1] + 0.5 },
     s: { agents, rift: {}, market: { taxCollected: 0, history: {} }, seed: 1 },
     sim: { rt, byId: () => undefined },
-    world: {
-      towns: [{ plan, x: HUB.x, y: HUB.y }], croft: null, outpost: null, outposts: [],
+    world: s.lands ? lands() : {
+      towns: [{ plan, x: HUB.x, y: HUB.y }], croft: null, outpost: null, outposts: [], decor: [], ruins: [], rings: [], mapW: 0, mapH: 0,
       stations: [{ id: 'hearth', bx: HUB.x - 11, by: HUB.y + 10, w: 8, h: 5 }],
       zoneAt: () => 1, tile: () => 1, inTown: () => true, inOutpost: () => false, outpostAt: () => null,
     },
@@ -97,6 +114,9 @@ async function render(s: Scene) {
   const town = new TownSound();
   const realm = new RealmSound();
   const bed = new Ambience();
+  const wild = new WildSound();
+  const wildEar = newWildEar();
+  const warn = new Warnings();
   spans.length = 0;
   let scan = 0;
   let scans = 0;
@@ -105,14 +125,18 @@ async function render(s: Scene) {
   let costFrame = 0;
   let walked = 0;
   let voices = 0;
-  let spec = ambienceFor(1, 0, false, false);
+  let spec = ambienceFor(1, 0, false);
+  const [ox, oy] = s.lands ? [0, 0] : [HUB.x, HUB.y];
+  // (the chunks about are made before the clock runs)
+  if (s.lands) for (const [x, y] of [s.at, s.to ?? s.at]) for (let k = 0; k < 9; k++) lands().follow(x, y, 9);
   const step = (t: number) => {
+    if (s.danger) threaten(g, s.danger, t);
     const phase = (s.phase + (t * 1000) / DAY_CYCLE_MS) % 1;
     const night = daylight(phase).night;
     folk.clock = (1000 + phase) * DAY_CYCLE_MS;
     if (s.to) {
       const u = t / secs;
-      const [x, y] = [HUB.x + s.at[0] + 0.5 + (s.to[0] - s.at[0]) * u, HUB.y + s.at[1] + 0.5 + (s.to[1] - s.at[1]) * u];
+      const [x, y] = [ox + s.at[0] + 0.5 + (s.to[0] - s.at[0]) * u, oy + s.at[1] + 0.5 + (s.to[1] - s.at[1]) * u];
       walked += Math.hypot(x - g.p.x, y - g.p.y);
       g.p.x = x;
       g.p.y = y;
@@ -126,24 +150,42 @@ async function render(s: Scene) {
       scanRealm(g, h, night, wind);
       const a = performance.now();
       scanTown(g, h, ear, { phase, night, residents: folk });
+      scanWild(g, h, ear, wildEar, { phase, night });
       costScan += performance.now() - a;
       scans++;
-      spec = townBed(ambienceFor(1, night, false, false, s.season ?? 0), ear);
+      spec = wildBed(townBed(ambienceFor(h.zone, night, false, s.season ?? 0), ear), wildEar);
     }
     const o = s.cut && t >= s.cut[0] && t < s.cut[1] ? null : out;
     const a = performance.now();
+    warn.update(FRAME, g, o);
     town.update(FRAME, ear, h.wind, o);
+    wild.update(FRAME, wildEar, h.wind, o, warn.telling);
     costFrame += performance.now() - a;
     frames++;
     if (!s.alone) bed.update(FRAME, spec, o, h.wind), realm.update(FRAME, h, o);
-    voices = Math.max(voices, town.busy(t));
+    voices = Math.max(voices, town.busy(t) + wild.busy(t) + warn.busy(t));
   };
   step(0);
   for (let k = 1; k * FRAME < secs - 0.02; k++) void ctx.suspend(k * FRAME).then(() => (step(ctx.currentTime), ctx.resume()));
   const t0 = performance.now();
   const buf = await ctx.startRendering();
   const took = performance.now() - t0;
-  return { buf, took, voices, scanMs: costScan / scans, frameMs: costFrame / frames, played: { ...town.played }, sources: together(secs) };
+  return { buf, took, voices, scanMs: costScan / scans, frameMs: costFrame / frames, played: { ...town.played, ...wild.played, ...warn.played }, sources: together(secs) };
+}
+
+/** A creature 5 tiles east begins its next move every three seconds. */
+function threaten(g: Game, whom: 'mine' | 'others', t: number) {
+  const k = Math.floor(t / 3) % MOVES.length;
+  const off = Math.floor(t / 3) * 3 + 2.2;
+  const F = ['charge', 'volley', 'surge', 'sweep', 'thornOff', 'thornBurst', 'shellSnap', 'lungeOff', 'rallyOff', 'leapOff', 'hurl', 'swoopOff', 'webOff', 'rootOff', 'dragOff', 'smokeOff'][k];
+  const m = (g.monsters[0] as any)?.k === k ? g.monsters[0] : ({ k, x: 0, y: 0, dead: false, target: whom === 'mine' ? 'player' : 'other', size: 1, hp: 1, maxHp: 2, def: { aggro: 5, shape: 'beast' } } as any);
+  m.x = g.p.x + 5;
+  m.y = g.p.y;
+  const from: number = ((g as any).from ??= g.now);
+  g.now = from + t;
+  const at = from + off;
+  if (t % 3 >= 1) Object.assign(m, F === 'thornBurst' ? { thornBurst: true, thornUntil: at } : F === 'shellSnap' ? { shellSnap: true, shellUntil: at } : { [F]: F.endsWith('Off') ? at : { off: at } });
+  g.monsters = [m];
 }
 
 function together(secs: number): number {
@@ -181,6 +223,9 @@ function weight(f: number): number {
   return ((1.2589 * 12194 ** 2 * f2 * f2) / ((f2 + 20.6 ** 2) * Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2))) ** 2;
 }
 
+/** The open lands' voices and the warnings, alone. */
+const WILD_ALONE = ['lap', 'drop', 'bird', 'knock', 'lark', 'gull', 'cricket', 'frog', 'owl', 'heron', 'stones'];
+
 /** One sound alone, eight times over at its own place (nothing between): its loudest tenth of a second, in dBA, and its peak. */
 async function solo(kind: string) {
   const sr = 44100;
@@ -189,18 +234,33 @@ async function solo(kind: string) {
   master.gain.value = 0.6;
   master.connect(ctx.destination);
   const town = new TownSound() as any;
+  const wild = new WildSound() as any;
+  const warn = new Warnings() as any;
+  const wildEar = newWildEar();
+  const p = { dx: 1, dy: 0, id: 1 };
   const ear = newTownEar();
   const { trees } = thingsOf(plan);
   Object.assign(ear, { on: true, town: townOf(plan.hub), x: trees[0][0] + 0.5, y: trees[0][1] + 1.5 });
   const s = { v: 1, hz: 12000, pan: 0 };
+  const [of, name] = kind.split(':');
+  Object.assign(wildEar, { on: true, wild: true });
+  for (const k of ['sea', 'river', 'still', 'stones'] as const) Object.assign(wildEar[k], { v: 1, hz: 12000 });
   const go = () => {
+    if (of === 'wild') {
+      wild.update(0.0001, { ...wildEar, sea: { ...wildEar.sea, v: 0 }, river: { ...wildEar.river, v: 0 } }, 0.55, { ctx, master });
+      if (['lap', 'drop', 'gull', 'stones'].includes(name)) wild[name](ctx, wildEar);
+      else if (name === 'lark') wild.lark(ctx);
+      else if (name === 'frog') wild.frog(ctx, { n: 1, at: [p] });
+      else wild[name](ctx, p);
+      return;
+    }
+    if (of === 'warn') return void warn.tell({ ctx, master }, { size: 1 }, 3, 0, true, MOVES[+name].voice, MOVES[+name].hz, 1.2, 1);
     town.update(0.0001, ear, 0.55, { ctx, master });
-    const gr = town.gr;
-    if (kind === 'hammer') town.anvil(gr, s, 1, 1180);
-    else if (['pop', 'cup', 'drop', 'cricket', 'creak', 'bell'].includes(kind)) town[kind](gr, s);
-    else if (kind === 'lamp') town.lamp(gr, s, 0);
-    else if (kind === 'bird') for (let i = 0; i < 40; i++) town.bird(gr, ear, plan);
-    else town.trade(gr, kind, { n: 3, at: s });
+    if (kind === 'hammer') town.anvil(ctx, s, 1, 1180);
+    else if (['pop', 'cup', 'drop', 'cricket', 'creak', 'bell'].includes(kind)) town[kind](ctx, s);
+    else if (kind === 'lamp') town.lamp(ctx, s, 0);
+    else if (kind === 'bird') for (let i = 0; i < 40; i++) town.bird(ctx, ear, plan);
+    else town.trade(ctx, kind, { n: 3, at: s });
   };
   town.update(0.05, ear, 0.55, { ctx, master });
   for (let k = 0; k < 8; k++) void ctx.suspend(3 + k * 11.5).then(() => (go(), ctx.resume()));
@@ -291,6 +351,8 @@ function wav(buf: AudioBuffer): string {
 }
 
 (window as any).soundsolo = solo;
+(window as any).soundkinds = [...WILD_ALONE.map((k) => `wild:${k}`), ...MOVES.map((_, i) => `warn:${i}`)];
+(window as any).soundmoves = MOVES.map((m) => m.voice);
 (window as any).soundcheck = async (s: Scene, file: boolean) => {
   // (the same chances every run, so two runs can be compared)
   let seed = 7;
