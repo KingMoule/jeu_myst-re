@@ -118,7 +118,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
   - [x] (vNEXT) ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
     effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).
-  - [ ] ML4 follow-ups: more slate on the market (the fence gets no block for days; also ML5's wish); the fence's wire is slab-like in 3D; seed 4242 starts no hauler trip in 10 minutes (cause unknown); works panel on a phone.
+  - [ ] ML4 follow-ups: more slate on the market (the fence gets no block for days; also ML5's wish); the fence's wire is slab-like in 3D; seed 4242 starts no hauler trip in 10 minutes (cause unknown); a mill-race seen up close in 2D.
+  - [ ] Economy (game-designer): miretan leather hardly trades (3-20 lots in 30 days on v0.223.0, sometimes none): the hands that cure it use it themselves.
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
