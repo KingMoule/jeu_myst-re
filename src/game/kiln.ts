@@ -288,7 +288,7 @@ export function kilnDraw(g: Game): string {
   g.p.stats.crafted++;
   g.toast(`${trueFired ? 'True-fired. ' : ''}${pieces === KILN_TRUE ? 'Ten' : 'Eight'} ${MAT[ware.id].name}s.`);
   g.addXp('kilncraft', ware.xp * (rung ? pieces : KILN_BATCH));
-  g.act('craft', ware.id, pieces);
+  g.act('craft', ware.id, pieces, pieces === KILN_TRUE ? 'true' : undefined);
   g.emit('sfx', 'kilnring');
   g.emit('inv');
   g.checkGoals();

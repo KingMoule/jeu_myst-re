@@ -7,6 +7,8 @@ import type { DayPart } from '../render/daylight';
 import type { MarkId, PersonId } from './townsfolk';
 import { TOWN_QUESTS } from './questtown';
 import { LAND_QUESTS } from './questlands';
+import { WEB_QUESTS } from './questweb';
+import { whenKiln } from './kilnopen';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
@@ -22,7 +24,7 @@ export type ActKind =
  * - kill: the monster kind (MonsterDef id); extra 'elite', 'leader' or 'regional'.
  * - camp: `camp_<zone>` (the camp kind, CAMP_KINDS). boss: the colossus (WORLD_BOSSES id); extra 'top' for a top-3 share.
  * - gather: the material got (a node's yield, a snare's catch). craft / cook / brew / carve: the material or gear base
- *   made (n = how many; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
+ *   made (n = how many; a kiln's batch of ten: extra 'true'; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
  * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed; harvest: the crop's material (n = how many).
  * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it;
  *   'ring': standing within a ring of standing stones wearing a talisman, only while a step asks for it: ruins.ts).
@@ -68,19 +70,19 @@ export type SysIcon =
   | 'trapping' | 'field' | 'hearth' | 'contracts' | 'camp' | 'party' | 'logging' | 'workbench' | 'adventurers'
   | 'market' | 'place' | 'crag' | 'yard' | 'hones' | 'elites' | 'works' | 'alembic' | 'caravans' | 'worldboss'
   | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans' | 'tannery'
-  | 'ruins' | 'rift' | 'factor' | 'croft';
+  | 'ruins' | 'rift' | 'factor' | 'croft' | 'kiln';
 
 export const SYS_ICON: Record<SysIcon, string> = {
   trapping: '🐾', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🔧',
   adventurers: '🧑', market: '⚖', place: '🗺', crag: '⛰', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
   alembic: '⚗', caravans: '🛒', worldboss: '🐉', dungeon: '🕳', enchanting: '✨', fishing: '🎣', mining: '⛏',
   forge: '🔨', combat: '⚔', talismans: '🦴', tannery: '🧵',
-  ruins: '🏺', rift: '🌀', factor: '💰', croft: '🏡',
+  ruins: '🏺', rift: '🌀', factor: '💰', croft: '🏡', kiln: '🔥',
 };
 
 /** Who gives the quest (where it starts: Q2 shows "Found at ..."). */
-/** `person`: a resident of the starting town (people.md §9): offered only in a realm where they live. */
-export type Giver = { place: string } | { station: string } | { factor: string } | { tale: true } | { board: true } | { person: PersonId };
+/** `person`: a resident of the starting town (people.md §9): offered only in a realm where they live, or, with a `station`, at that station where nobody does. */
+export type Giver = { place: string } | { station: string } | { factor: string } | { tale: true } | { board: true } | { person: PersonId; station?: string };
 
 /** A fact a riddle's clue encodes, of a kind the game shows (the lint in tests/questtext.test.ts reads them). */
 export interface Fact {
@@ -1064,6 +1066,8 @@ export const QUESTS: QuestDef[] = [
   ...TOWN_QUESTS,
   // the first lands' first night (data/questlands.ts, first-lands.md §4)
   ...LAND_QUESTS,
+  // the three threads (data/questweb.ts): they need the Kiln
+  ...whenKiln(WEB_QUESTS),
 ];
 
 /**
