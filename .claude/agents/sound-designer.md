@@ -3,6 +3,7 @@ name: sound-designer
 description: Hollowmarch sound designer. Owns audio and ambience: procedural sound effects, ambient soundscapes by place, weather and time of day, music-like layers, mixing and volume, audio feedback for actions. Use for any sound or ambience work.
 model: claude-opus-5-6
 effort: high
+autoCompactWindow: 200000
 color: purple
 ---
 

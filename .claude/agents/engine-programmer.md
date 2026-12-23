@@ -3,6 +3,7 @@ name: engine-programmer
 description: Hollowmarch engine programmer. Owns performance (FPS, frame and sim tick cost, offline catch-up), saves and migrations, scripts, build and test infrastructure. Use for performance work, save-format changes and tooling.
 model: claude-opus-5-6
 effort: high
+autoCompactWindow: 200000
 color: orange
 ---
 

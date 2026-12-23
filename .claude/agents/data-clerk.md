@@ -3,6 +3,7 @@ name: data-clerk
 description: Executor (swarm). Types in bulk, mechanical changes from a swarm ticket - data rows, text banks, test cases from a table, boilerplate, a rename across files - following an existing pattern exactly. Use when a specialist has already decided every value and only the typing is left.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: haiku
+omitClaudeMd: true
 color: cyan
 ---
 
