@@ -24,16 +24,19 @@ Seed 7 without homes (11 within 3% of it at 1 and 3 days):
 One who has more than 2,000 gold keeps a home.
 1. **The house uses goods.** At the Post, after their own needs, they try 6 goods and bid for at most 3 that go for under 0.6 of their worth: 1.15x what the
    good goes for, never over 0.6 of its worth, for 2% of the purse, 200 units at most. What those bids bring is used up at home, never what they had or gathered.
+   Never what a beginner has to buy (`forTheRoad`): of the first two tiers what heals, mending kits, raw fish and bars; and tonics for a fight up to the third.
 2. **The cellar and the stove come first.** The first good they try is rime shards (two in three) or cinders.
 3. **Work on the house.** Every 4 hours or so, 0.4 of what they have over 2,000 goes to the builders: at most 5,000 the first time, then as much as was put in
    before. 5k in all makes a room of their own, 25k a cottage, 100k a house with a garden, 400k a hall, 1.6M an estate.
 
-Heard: the house's new name is a deed and a line of chat; now and then one speaks of a bill, or of what they bought. Only from the real event. The player pays none of it.
+Heard: the house's new name is a deed, and its owner says so on the realm's chat wherever they are, at most once in 20 minutes (measured: 1.5-1.9 an hour);
+of a bill, or of what they bought, one speaks only near a player. Only from the real event. The player pays none of it.
 Ledger: `goldOut.homes`, `matOut.homes`; also new on a shared realm, at worth: `matIn` (`vendor`, `places`, `firstlands`, `ruins`) and `matOut.places`.
 Tried (a day, seed 7, gold in for 1 out): rule 1 alone 1.83; 1 and 3 1.24, but the store still bought 130k an hour of goods, most of it shards: hence rule 2.
 Not done: more upkeep for the rich (hidden), less gold on beasts (the player earns it too).
 
 ## 3. The gate: four fresh seeds, run once
+**This table is the first version, before beginners' goods were left alone; what is built now is measured in 3b.**
 Bounds written after the prototypes on seeds 7 and 11, before any of these runs, and not changed since (the last
 tuning, on 7, 11, 23, 42, gave 1.07-1.08 and 10.3-11.5M). Means of 909, 1010, 1111, 1212 at 72 h, the same seeds without and with homes:
 
@@ -53,7 +56,42 @@ tuning, on 7, 11, 23, 42, gave 1.07-1.08 and 10.3-11.5M). Means of 909, 1010, 11
 The miss is small beside the spread of the seeds and is not tuned away. A beginner pays 0.59 of worth where it was 0.34: dearer, though they earn 59% more.
 **A week** (seed 7): 15.0M in all against 68.5M, 1.02 gold in for 1 out over days 6 and 7, median 2.4k, p99 95k, 9 goods at the bottom, 20 at the top.
 
+## 3b. After QA: beginners' goods left alone
+With homes, QA found shelves of a beginner's goods empty more often. The rule above was tuned on seed 1010, then run on two more fresh seeds, 1313 and 1414, with and without homes:
+
+| (1313, 1414) | without | with | bound | |
+|---|---|---|---|---|
+| gold in for 1 out, 0-24 h | 2.07, 2.12 | 1.39, 1.35 | none | |
+| gold in for 1 out, 24-72 h | 1.54, 1.52 | 1.06, 1.06 | 1.2 | holds |
+| all the gold there is, 72 h | 39.9M, 38.2M | 11.7M, 10.9M | half | holds |
+| goods under .45x worth | 44, 42 | 19, 19 | 15 | **misses**: 13 of the 19 are the goods left alone, which stay cheap |
+| goods over 2.7x | 10, 9 | 17, 12 | 20 | holds |
+| the store's gold for goods, an hour | 360k, 358k | 58k, 65k | 40% | holds |
+| richest tenth holds | .88, .86 | .64, .62 | .75 | holds |
+| median purse | 2,037, 2,087 | 2,151, 2,115 | not lower | holds |
+| gathering an hour, level 5; 20 | 721, 741; 2,205, 2,295 | 1,007, 1,147; 2,761, 2,975 | not lower | holds |
+| meals and draughts, x worth, levels 5, 20; 50 | .34, .34; 3.09, 2.97 | .34, .34; 3.13, 3.11 | 1; 1.1x without | holds |
+
+**Shelves**: % of 72 hours' minutes with nothing for sale at all (in brackets: too few at 1.5x worth or less), without and with homes:
+
+| | 1313 | 1414 |
+|---|---|---|
+| minnow, grilled minnow | 0 (0) and 0 (0); 2 (7) and 1 (5) | 0 (0) and 0 (0); 3 (6) and 1 (2) |
+| smoked trout | 4 (15) and 3 (12) | 2 (11) and 2 (10) |
+| mending tonic; draught | 1 (1) and 1 (2); 1 (2) and 1 (3) | 1 (1) and 1 (1); 3 (4) and 4 (6) |
+| kit_mend_1 | 3 (3) and 5 (5) | 2 (2) and 2 (2) |
+| **kit_mend_2** | **0 (0) and 80 (80)** | **0 (0) and 77 (77)** |
+| bar_iron | 13 (38) and 15 (73) | 16 (64) and 17 (75) |
+| pot_quillguard | 4 (11) and 6 (19) | 4 (12) and 4 (14) |
+| pot_wrath | 19 (19) and 39 (64) | 29 (54) and 28 (72) |
+| plank_pine (not left alone) | 0 (1) and 7 (12) | 1 (1) and 7 (12) |
+
+Food, draughts and the first kit are mended. **The second kit, iron bars and wrathroot are not**: no house buys them, so probably fewer make them (other work pays better now; not traced). The second kit
+comes and goes by the realm's luck: on seed 1010 it was the realm without homes that had none. Leaving its leather alone too was tried for a day: 69% on 1313, 1% on 1414; not kept.
+All consumables left alone, at any tier: 28 goods at the bottom on seed 1010 against 21; not kept.
+
 ## 4. A realm that already runs
+(First version; not run again. A beginner's basket no longer climbs: houses do not bid for it. Logs, ores and herbs still do.)
 Seed 7's third day, opened with homes. All the gold: 39.2M, 39.1M after an hour, 38.1M after 6, 28.2M after 24; the median purse 1.8k to 2.6k. The basket of a level 5 goes from
 .34 of its worth to .50 in the first hour, .59 at 6 h: the savings are spent over days, but **cheap goods do climb within the first hours** (without the 1.15x, .59 in the first hour).
 `AgentState.home` is optional and mended on load: no `SAVE_VERSION` bump.
@@ -62,7 +100,7 @@ Seed 7's third day, opened with homes. All the gold: 39.2M, 39.1M after an hour,
 difference to be seen. (A first set of two each, run while the PC was busy with other work, read 1.13 and 1.57 and was replaced by this one.)
 
 ## 5. Watch, and what is left
-- Watch: goods "always bought out", what beginners pay, the high tail. Digest: `goldOut.homes` should be the largest line out, about two fifths of it.
-- Not measured: a realm with players in it, their trades and chat; a week on more than one seed; a second realm hour of old states on other seeds.
+- Watch: the shelves of 3b (kit_mend_2 first), goods "always bought out", what beginners pay, the high tail. Digest: `goldOut.homes` should be the largest line out, about two fifths of it.
+- Not measured: a realm with players trading in it (one stood in town for 8 h, for the chat); a week on more than one seed; a second realm hour of old states on other seeds.
 - Left: high-level food and draughts at 3x worth (with and without homes: too few cooks and brewers of that level); trap goods and curios at the top; a house nobody can see (a row on
   the profile, once the realm's profiles open). The beasts' gold still grows with levels: past a week the house takes up what comes, it does not lower it.
