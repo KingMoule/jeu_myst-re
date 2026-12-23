@@ -60,6 +60,10 @@
   .kiln { display: flex; flex-direction: column; }
   .kiln .kiln-how { order: 1; }
 }
+/* a phone on its side: how the fire starts was read before it was lit, now the logs need the room */
+@media (pointer: coarse) and (max-height: 500px) {
+  .kiln.lit .kiln-why { order: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   .kiln .kiln-embers circle { animation: none; }
 }
