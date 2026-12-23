@@ -144,7 +144,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     post (move UNDERCROFT_MATS / UNDERCROFT_RECIPES into MATERIALS / RECIPES, simhash moves on purpose); the
     two crop sprites; a goal or chat line on the
     first cutting; the Lantern Stew / tonic in delvers' kit.
-- [ ] (v0.221.1: worn gear as rows; v0.225.0: beliefs, vend and spec as rows, 3.8 kB raw an adventurer; v0.228.1: the price series as rows; vNEXT: adventurers' orders as rows; next: deeds 8.8% of the packed save, xp 5.5%, bags 4.3%) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
+- [ ] (v0.221.1: worn gear as rows; v0.225.0: beliefs, vend and spec as rows, 3.8 kB raw an adventurer; v0.228.1: the price series as rows; v0.230.0: adventurers' orders as rows; next: deeds 8.8% of the packed save, xp 5.5%, bags 4.3%) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:
   the play-data market digest now covers ~2 h of trades.
@@ -1035,7 +1035,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.129.1 — Water 2e: the sun's glare on water dimmed (it washed a pond under it out to a pale, icy sheet), bluer
   shallows, softer wash lines, more opaque shallows; the lakebed close to the sand again (no dark/pale checkerboard of
   wet and dry shore tiles at night).
-- [ ] Water 3 (vNEXT: the pools of the Hollow Stair): waterfalls where a
+- [ ] Water 3 (v0.230.0: the pools of the Hollow Stair): waterfalls where a
   river drops between heights, if the map ever gets them.
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
 - [x] v0.38.0 — Trapping 3.0: warren raids, Hearthroot Mash sink, rare critter goods demand.
