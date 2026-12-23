@@ -40,6 +40,7 @@ import { type Away, drift, inRealm, leave, purse, rejoin } from './s34-kit';
 import { noAgents } from './s34c-kit';
 import { WAY, closeFest, feels, lays, offers, openFest, upkeep } from './s35-kit';
 import { oneActs } from './s36-kit';
+import { rest } from './rest';
 
 // the wall clock and Math.random pinned: whole saves are compared
 const FIXED = 1797000000000;
@@ -946,7 +947,7 @@ describe('QA S3.5a: a keeper over ten minutes', () => {
   const FILES = /(game[\\/](works|ties|favors|seasons|mail|goals)|ui[\\/](works|seasons))\.ts/;
   const EARLY = 1500;
   /** `ticks` updates (6000: ten minutes): four festivals (one b is away for the end of, one short), contests and loans for everyone in turn, stone from players and masons, b in and out every ten seconds for a minute, c now and then. */
-  function run(ticks: number) {
+  async function run(ticks: number) {
     rnd = 55;
     const { g, a, b, k } = withKeeper();
     let x = b;
@@ -984,6 +985,7 @@ describe('QA S3.5a: a keeper over ten minutes', () => {
     const here = () => [a, docB ? null : x, docC ? null : c].filter((p): p is Actor => !!p);
     try {
       for (; i < ticks; i++) {
+        if (i % 300 === 299) await rest();
         // the doors: b every ten seconds in the second minute and again in the seventh, away over the second festival's end; c now and then
         const flick = (i >= 600 && i < 1200) || (i >= 4000 && i < 4600);
         if (flick ? i % 100 === 0 : i === 2300) docB = leave(g, x);
@@ -1043,10 +1045,10 @@ describe('QA S3.5a: a keeper over ten minutes', () => {
     }
     return { g, a, b: x, c, said, bad: [...bad], worst, early, want, kept, turns, keeper0, keeper: keeper() };
   }
-  let first: ReturnType<typeof run>;
+  let first: Awaited<ReturnType<typeof run>>;
 
-  it('no stray read from the step\'s files, coin and ledger agree, the keeper is given nothing; every turn, opening, goal, thanks, course, contest and loan is told once, to the right player', () => {
-    first = run(6000);
+  it('no stray read from the step\'s files, coin and ledger agree, the keeper is given nothing; every turn, opening, goal, thanks, course, contest and loan is told once, to the right player', async () => {
+    first = await run(6000);
     const { g, a, b, c, said, want, kept, turns } = first;
     expect(first.bad).toEqual([]);
     expect(first.worst).toBeLessThan(1e-3);
@@ -1089,9 +1091,9 @@ describe('QA S3.5a: a keeper over ten minutes', () => {
     expect(said.filter((l) => l.kind === 'whisper' && l.ref === '~keeper')).toEqual([]);
   }, 300_000);
 
-  it('the same script again gives the same bytes (its first 1500 updates: the save, both documents, everything said)', () => {
+  it('the same script again gives the same bytes (its first 1500 updates: the save, both documents, everything said)', async () => {
     expect(first.early.length).toBeGreaterThan(1000);
-    expect(run(EARLY).early === first.early).toBe(true);
+    expect((await run(EARLY)).early === first.early).toBe(true);
   }, 300_000);
 });
 

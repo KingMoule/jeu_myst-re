@@ -27,6 +27,7 @@ import { as, fresh, heard, SEED, second, withKeeper } from './s33b-kit';
 import { type Away, drift, inRealm, leave, purse, rejoin } from './s34-kit';
 import { endIt, gather, gatherTick, gearOrder, goTo, pin, request, sponsor, standing } from './s34b-kit';
 import { oneActs } from './s36-kit';
+import { rest } from './rest';
 
 // the wall clock and Math.random pinned: whole saves are compared
 let rnd = 1;
@@ -518,7 +519,7 @@ describe('QA S3.4b: a keeper over ten minutes', () => {
   const FILES = /game[\\/](contracts|needs|gatherings|aftermath|mail)\.ts/;
   const EARLY = 1500;
   /** `ticks` updates (6000: ten minutes) of three Honoured players on the boards, b and c coming and going, gatherings in turn. */
-  function run(ticks: number) {
+  async function run(ticks: number) {
     rnd = 77;
     const { g, a, b } = withKeeper();
     let x = b;
@@ -544,6 +545,7 @@ describe('QA S3.4b: a keeper over ten minutes', () => {
     const state = () => saveJson(g.s) + JSON.stringify([x, c].map((p) => [charOf(g, p), p.mine])).replace(/"created":\d+/g, '');
     try {
       for (let i = 0; i < ticks; i++) {
+        if (i % 300 === 299) await rest();
         if (i % 600 === 10) {
           // someone calls the next one: it opens at once and lasts 45 s
           const by = [a, docB ? a : x, docC ? a : c][(i / 600) % 3 | 0];
@@ -580,10 +582,10 @@ describe('QA S3.4b: a keeper over ten minutes', () => {
     }
     return { g, said, bad: [...bad], worst, ended, waited, early, k: g.keeper! };
   }
-  let first: ReturnType<typeof run>;
+  let first: Awaited<ReturnType<typeof run>>;
 
-  it('no stray read from the five files, coin and ledger agree, the keeper earns nothing, every end is told once and names no keeper', () => {
-    first = run(6000);
+  it('no stray read from the five files, coin and ledger agree, the keeper earns nothing, every end is told once and names no keeper', async () => {
+    first = await run(6000);
     expect(first.bad).toEqual([]);
     expect(first.worst).toBeLessThan(1e-3);
     expect(first.waited).toBeGreaterThan(0);
@@ -594,9 +596,9 @@ describe('QA S3.4b: a keeper over ten minutes', () => {
     expect(first.said.filter((l) => / ends: \d+ guest/.test(l.text)).length).toBe(first.g.s.contracts.gatherings);
   }, 300_000);
 
-  it('the same script again gives the same bytes (its first 1500 updates)', () => {
+  it('the same script again gives the same bytes (its first 1500 updates)', async () => {
     expect(first.early.length).toBeGreaterThan(1000);
-    expect(run(EARLY).early === first.early).toBe(true);
+    expect((await run(EARLY)).early === first.early).toBe(true);
   }, 300_000);
 });
 

@@ -3649,4 +3649,5 @@
 - After the critic (4 of 5): a scroll over whoever has a quest, the slime goal hands over to a person, "Tap" on a phone and "Click" at a desk, clearer steps, place plates clear of names and of the HUD.
 - Tests: `fl-*`, `questlands`, `firstlands*` and theirs; solo hashes unchanged (the realm only); s36 ruin to back re-pinned (without `placeFirstHaunts` the old pins hold).
 - QA: under 80 g a day from the places for a character, a restart gives nothing twice; the goals take as long as before (to smelting 20.6 min against 20.3).
+- Tests: five long ones pause now and then (`tests/rest.ts`): one that keeps the thread for 60 s on GitHub failed a run with every test green.
 - Left: the plan's other six quests, the lake's far bank, the watch list of the plan ("Watch after release").
