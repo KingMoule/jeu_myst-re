@@ -166,7 +166,7 @@ describe('a first blade before the woods', () => {
     for (const realm of [false, true]) {
       const done: string[] = [];
       while (done[done.length - 1] !== 'lookout') done.push(currentGoal(done, realm)!.id);
-      expect(done.slice(-3)).toEqual(['smelt', 'steel', 'lookout']);
+      expect(done.slice(-4)).toEqual(['smelt', 'steel', 'fire', 'lookout']);
     }
     expect(GOAL_TARGETS.steel).toMatchObject({ monster: true, near: 'tree_pine' });
   });

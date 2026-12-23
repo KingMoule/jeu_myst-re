@@ -54,12 +54,12 @@ const hash = (v: unknown) => createHash('sha1').update(oldToast(coarse(JSON.pars
 const PINS: Record<string, string> = {
   snap: '1 4a04cc5166a28ec0',
   rest: '20 ddf66e8b875bf9fb',
-  post: '95 edcfed04b77e59b0',
-  ruin: '84 88d883defbed1ad5', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
-  place: '84 0a4151fed4e6bb8b',
-  fight: '183 b7c17d5941165cf0',
-  walk: '61 352b2cdd9af0fefc',
-  back: '41 59aa3ce316b81d70',
+  post: '95 8b67a83f9d66d07b',
+  ruin: '84 5d3a68bd2ca8443f', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
+  place: '84 af9460971dd22509',
+  fight: '183 336bd33ac18e5ea2',
+  walk: '61 d3be8f422484f6b0',
+  back: '41 06eba4d0a963d188',
 };
 
 describe('S3.6: one player on the realm host sees what the S2 host showed', () => {

@@ -5,6 +5,7 @@ import { PEATMAW_LEVEL, POOL_BUNDLES, POOL_KNOT, POOL_KNOT_GOLD, POOL_RIPE } fro
 import { PLACE } from '../src/data/places';
 import { levelForXp } from '../src/data/skills';
 import { poolBadge } from '../src/render/keepingpool';
+import { RNG } from '../src/core/rng';
 import { Game } from '../src/game/game';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { foeTile, peatmaw, poolState } from '../src/game/keepingpool';
@@ -267,15 +268,20 @@ describe('the Keeping Pool', () => {
       expect(usePlace(g, s)).toBe('haul');
       return { g, m: peatmaw(g)! };
     };
-    /** Hesitate 3 s, then walk west for 8. */
-    const { g } = woken();
-    for (let i = 0; i < 20 * 11; i++) {
-      g.keys = { x: i < 60 ? 0 : -1, y: 0 };
-      g.action = null;
-      g.update(1 / 20);
+    /** Hesitate 3 s, then walk west for 8: on nine rolls of the dice (one alone goes from .13 to .70 of their health, one in five under .4). */
+    const left: number[] = [];
+    for (let k = 0; k < 9; k++) {
+      const { g } = woken();
+      g.r = new RNG(1000 + k * 77);
+      for (let i = 0; i < 20 * 11; i++) {
+        g.keys = { x: i < 60 ? 0 : -1, y: 0 };
+        g.action = null;
+        g.update(1 / 20);
+      }
+      expect(g.p.stats.deaths).toBe(0);
+      left.push(g.p.hp / g.stats.maxHp);
     }
-    expect(g.p.stats.deaths).toBe(0);
-    expect(g.p.hp).toBeGreaterThan(g.stats.maxHp * 0.4);
+    expect(left.sort((a, b) => a - b)[4]).toBeGreaterThan(0.4);
     // the leap: from its mark there is a full crouch to leave, and it lands on nobody, winded
     const { g: h, m } = woken();
     for (let i = 0; i < 20 * 10 && m.leapX === undefined; i++) h.update(1 / 20);
