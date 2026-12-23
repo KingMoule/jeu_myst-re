@@ -3652,7 +3652,7 @@
 - Tests: five long ones pause now and then (`tests/rest.ts`): one that keeps the thread for 60 s on GitHub failed a run with every test green.
 - Left: the plan's other six quests, the lake's far bank, the watch list of the plan ("Watch after release").
 
-## vNEXT — A longer round, finer fences, sturdier old saves (content, art, QA)
+## v0.228.0 — A longer round, finer fences, sturdier old saves (content, art, QA)
 - Content (owner priority 1; late game): the Long Round gains a fifth road (two Slate Hones, then three elites, camp leaders or regional elites; Stonewright xp) and a fifth hand (six blocks of any kind on the works): 25 pairs. Both draw on masonry. `since: 3`: no realm's week before its third changes; the old draw stays pinned. An elite felled by an adventurer stamps the card's "Last on this road".
 - Polish: the warren fence has thin wire on posts in 3D (one more instanced draw); the mill-race has a channel, with water once finished; scorch, bedrolls and mud no longer glow at night in 3D (`render/nightink.ts`; rings, warnings and embers still do).
 - QA hunt on v0.224-v0.227, solo: Beasts, fittings, saved rows, export and import, the first goals hold (`tests/qa_n1223.test.ts`). Fixed: a damaged save with a list in place of `places`, `outpost`, `ruins` or `season` lost what was written there at every reload, and paid Rootgrubber's hoard again. The Hot Meal goal says how much fish it takes.
