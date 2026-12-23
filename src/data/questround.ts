@@ -143,9 +143,9 @@ export const ROUND_ROADS: RoundRoad[] = [
         mark: { station: 'yard' },
       },
       {
-        text: 'Fell 3 elites, anywhere in the realm.',
+        text: 'Fell 3 elites or camp leaders, anywhere in the realm.',
         sys: 'elites',
-        goal: { act: 'kill', n: 3, extra: 'elite' },
+        goal: { any: [{ act: 'kill', n: 3, extra: 'elite' }, { act: 'kill', n: 3, extra: 'leader' }, { act: 'kill', n: 3, extra: 'regional' }] },
         mark: 'none',
       },
     ],
