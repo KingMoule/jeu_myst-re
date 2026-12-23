@@ -14,12 +14,15 @@ import { MARKET, marketBusy } from './scene';
 import { RAID_REF } from '../game/raids';
 import { festivalAt, seasonAt } from '../game/seasons';
 import type { AgentState } from '../game/state';
+import { othersOf } from '../net/folkview';
 import { activeWorldBoss } from '../game/worldboss';
 import { stepKind } from './ambience';
 import type { StepKind } from './calls';
 
 /** Tiles within which adventurers make a crowd (about the screen around the player). */
 export const CROWD_R = 12;
+/** What one who fights adds to the crowd's murmur, against one who stands about. */
+export const FIGHTS_HUSH = 0.2;
 /** Tiles within which an adventurer's footsteps are heard. */
 export const STEP_R = 10;
 /** The nearest adventurers remembered (their murmurs, their spoken lines). */
@@ -171,6 +174,22 @@ export function recentTrades(history: Record<string, { t: number }[]>, now: numb
   return n;
 }
 
+/** One who stands (dx, dy) tiles away joins the crowd, the voices and the steps, if near enough (`crowdDx`: a sum until the scan ends). */
+function about(g: Game, h: Hearing, a: AgentState, dx: number, dy: number) {
+  if (Math.abs(dx) > CROWD_R || Math.abs(dy) > CROWD_R) return;
+  const d = Math.hypot(dx, dy);
+  if (d > CROWD_R) return;
+  const rt = g.sim.rt.get(a.id);
+  // (who fights has no breath for talk: a melee is no market, and leaves the player's own blows clear)
+  const w = (d <= 3 ? 1 : Math.max(0, (CROWD_R - d) / (CROWD_R - 3))) * (rt?.target ? FIGHTS_HUSH : 1);
+  h.crowd += w;
+  h.crowdDx += w * dx;
+  h.nearN = insertNearest(h.near, h.nearD, h.nearN, a, d);
+  if (d <= STEP_R) {
+    if (rt && rt.path.length > 0) h.stepN = insertNearest(h.steppers, h.stepD, h.stepN, a, d);
+  }
+}
+
 /**
  * Fill `h` from the game (call a few times a second). `night` from render/daylight.ts, `wind` the gusts' strength
  * (world3d.ts windAt on the renderer's clock). Reads only: no rng, nothing saved changes.
@@ -214,8 +233,6 @@ export function scanRealm(g: Game, h: Hearing, night: number, wind = 0.55): void
   }
   // the crowd, far fights, tonight's guest
   const guestId = croftGuest(g)?.id;
-  let wSum = 0;
-  let wDx = 0;
   for (const a of g.s.agents) {
     if (!a.online) continue;
     const dx = a.x - px;
@@ -235,20 +252,11 @@ export function scanRealm(g: Game, h: Hearing, night: number, wind = 0.55): void
         }
       }
     }
-    if (Math.abs(dx) > CROWD_R || Math.abs(dy) > CROWD_R) continue;
-    const d = Math.hypot(dx, dy);
-    if (d > CROWD_R) continue;
-    const w = d <= 3 ? 1 : Math.max(0, (CROWD_R - d) / (CROWD_R - 3));
-    wSum += w;
-    wDx += w * dx;
-    h.nearN = insertNearest(h.near, h.nearD, h.nearN, a, d);
-    if (d <= STEP_R) {
-      const rt = g.sim.rt.get(a.id);
-      if (rt && rt.path.length > 0) h.stepN = insertNearest(h.steppers, h.stepD, h.stepN, a, d);
-    }
+    about(g, h, a, dx, dy);
   }
-  h.crowd = wSum;
-  h.crowdDx = wSum > 0 ? wDx / wSum : 0;
+  // (the other players on a realm's page walk and stand in the crowd like anybody)
+  for (const a of othersOf(g)) if (a.online) about(g, h, a, a.x - px, a.y - py);
+  h.crowdDx = h.crowd > 0 ? h.crowdDx / h.crowd : 0;
   for (let i = 0; i < h.stepN; i++) {
     const a = h.steppers[i]!;
     h.stepKinds[i] = stepKind(g.world.tile(Math.floor(a.x), Math.floor(a.y)));

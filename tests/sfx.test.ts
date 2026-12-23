@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { APP_VERSION, Throttle, sfx, versionNotice } from '../src/audio/sfx';
+import { describe, expect, it, vi } from 'vitest';
+import { APP_VERSION, Sfx, Throttle, sfx, versionNotice } from '../src/audio/sfx';
 import { Game } from '../src/game/game';
 import { migrate, newGame } from '../src/game/save';
 
@@ -11,6 +11,33 @@ describe('sfx', () => {
       expect(sfx.play(k, 3)).toBe(false);
     sfx.setVolume(2);
     expect(sfx.volume).toBe(1);
+  });
+
+  it('a browser that refuses to start the sound leaves no unhandled rejection, and is asked again', async () => {
+    const lost: unknown[] = [];
+    const note = (e: unknown) => lost.push(e);
+    process.on('unhandledRejection', note);
+    const resume = vi.fn(() => Promise.reject(new Error('refused')));
+    vi.stubGlobal('window', {
+      AudioContext: class {
+        state = 'suspended';
+        destination = {};
+        createGain = () => ({ gain: { value: 0 }, connect() {} });
+        resume = resume;
+      },
+    });
+    try {
+      const s = new Sfx();
+      s.unlock();
+      s.unlock();
+      await new Promise((f) => setTimeout(f, 20));
+      expect(resume).toHaveBeenCalledTimes(2);
+      expect(lost).toEqual([]);
+      expect(s.output).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      process.off('unhandledRejection', note);
+    }
   });
 
   it('throttles repeated sounds per key', () => {

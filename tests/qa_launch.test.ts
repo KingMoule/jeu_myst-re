@@ -344,17 +344,17 @@ describe('value on the realm with its adventurers', () => {
       put(h, pid, s.x, s.y);
     };
     const purse = (pid: string) => as(h, pid, (g) => cents(g.p.gold + mailboxOf(g).gold));
-    // a price no adventurer asks or bids: the two meet each other
+    // a price no adventurer asks or bids (they believe in three times a good's worth at most): the two meet each other
     at(WICK, 'market');
     at(BRYN, 'market');
-    const mat = Object.keys(MAT).find((id) => !h.game.s.market.orders.some((x) => x.mat === id) && !id.startsWith('food'))!;
+    const mat = Object.keys(MAT).find((id) => !h.game.s.market.orders.some((x) => x.mat === id) && !id.startsWith('food') && MAT[id].baseValue * 3 < 400)!;
     as(h, WICK, (g) => ((g.p.gold = 100), addMat(g.p.inv, mat, 10)));
-    as(h, BRYN, (g) => (g.p.gold = 1000));
-    expect(h.op(WICK, 'marketSell', [mat, 50, 10])).toEqual({ err: null });
-    expect(h.op(BRYN, 'marketBuy', [mat, 50, 4])).toEqual({ err: null });
+    as(h, BRYN, (g) => (g.p.gold = 4000));
+    expect(h.op(WICK, 'marketSell', [mat, 400, 10])).toEqual({ err: null });
+    expect(h.op(BRYN, 'marketBuy', [mat, 400, 4])).toEqual({ err: null });
     const got = (pid: string) => as(h, pid, (g) => countMat(g.p.inv, mat) + (mailboxOf(g).mats[mat] ?? 0));
-    expect([got(WICK), got(BRYN), purse(BRYN)]).toEqual([0, 4, 800]);
-    expect(purse(WICK)).toBeCloseTo(100 + 200 * (1 - MARKET_TAX), 1);
+    expect([got(WICK), got(BRYN), purse(BRYN)]).toEqual([0, 4, 2400]);
+    expect(purse(WICK)).toBeCloseTo(100 + 1600 * (1 - MARKET_TAX), 1);
     // a contract both can fill
     at(WICK, 'contracts');
     at(BRYN, 'contracts');
@@ -378,7 +378,7 @@ describe('value on the realm with its adventurers', () => {
     const mine = (x: RealmHost, pid: string) => as(x, pid, (g) => JSON.stringify([g.p.gold, g.p.inv, g.p.equip, mailboxOf(g)]));
     const kept = [mine(h, WICK), mine(h, BRYN)];
     const left = h.game.s.market.orders.filter((x) => x.mat === mat).map((x) => [x.owner, x.price, x.qty]);
-    expect(left).toEqual([['p:1', 50, 6]]);
+    expect(left).toEqual([['p:1', 400, 6]]);
     await o.close();
     const back = await open(d, { folk: 60 });
     await back.host.join(WICK);

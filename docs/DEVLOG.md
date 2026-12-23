@@ -3685,3 +3685,9 @@
 - QA hunt on v0.228.1-v0.229.1, solo (`tests/qa_n1234.test.ts`): one defect, a damaged price series could keep prices later than the clock in every average; dropped at load now.
 - Pins: only words moved, so they are told in the old words (`tests/before-names.ts`); `s33b-save` holds with the boar's old rarity. Core simhash unchanged.
 - Not checked: the pools on a real graphics card and in every biome.
+
+## v0.231.0 — Sound 8: others are heard, beasts have voices (sound, QA)
+- Others' blows and work heard near by (`audio/field.ts`, `fieldsound.ts`: the nearest 8 fighters, 5 workers, 10 creatures); 20 creature voices for calls and falls (`audio/beasts.ts`); four warnings that were silent; residents' doors, cloth in wind; the Swinging Sack, the Withy Weir and the woodcutter; the player's own blows vary.
+- Below ground a creature is not heard past the player's light (`delveLight` in `game/dungeon.ts`, shared with the darkness drawing).
+- Measured offline, 20 fighting: no clipping, peak -14.2 dBFS, the player's hit 7-11 dBA above the rest. Live nodes steady over 3 minutes. Frames, four alternating runs each (crowd, zoom 1.25): 89 fps before, 93 after, inside the noise.
+- Not checked: **no human ear has judged any of it**; a page on the real server with two players; phones get the full set.

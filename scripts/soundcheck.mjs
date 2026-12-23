@@ -56,6 +56,16 @@ const SCENES = [
   { name: 'woods-rain', lands: true, at: [628, 1000], phase: NOON, season: 2 },
   { name: 'danger-in-a-gust', lands: true, at: [628, 1000], phase: NOON, wind: 1, danger: 'mine', secs: 50 },
   { name: 'danger-to-others', lands: true, at: [628, 1000], phase: NOON, wind: 0.55, danger: 'others', secs: 50 },
+  // ---- company: others' fights, their work, the beasts that stand about
+  { name: 'melee-of-20', lands: true, at: [628, 1000], phase: NOON, melee: 20, mask: true },
+  { name: 'melee-of-6', lands: true, at: [628, 1000], phase: NOON, melee: 6, mask: true },
+  { name: 'gang-of-8', lands: true, at: [628, 1000], phase: NOON, gang: 8 },
+  { name: 'herd-noon', lands: true, at: [628, 1000], phase: NOON, herd: ['boar', 'boar', 'bramblekite', 'stonebrow_ram', 'wolf', 'moss_slime', 'mossweaver'] },
+  { name: 'woodcutter', at: [-2, 43], to: [-2, 43], phase: NOON, hub: true, secs: 60 },
+  { name: 'sack', at: [63, -16], to: [63, -16], phase: NOON, hub: true },
+  { name: 'weir', at: [-35, 55], to: [-35, 55], phase: NOON, hub: true },
+  { name: 'home-at-night', at: [33, 0], phase: 0.698, secs: 90 },
+  { name: 'out-at-dawn', at: [33, 0], phase: 0.928, secs: 60 },
   { name: 'woods-cut-and-back', lands: true, at: [528, 1105], phase: NOON, cut: [8, 14], secs: 22 },
 ].map((s) => (s.hub ? { ...s, lands: true, at: [528 + s.at[0], 1000 + s.at[1]], to: [528 + s.to[0], 1000 + s.to[1]] } : s)).filter((s) => wanted(s.name));
 
@@ -67,9 +77,9 @@ try {
   await page.setContent('<!doctype html><title>soundcheck</title>');
   await page.addScriptTag({ content: outputFiles[0].text });
   // each sound alone, against the town's bed (about -58 dBA at night)
-  for (const k of ['hammer', 'bell', 'saw', 'scrape', 'chisel', 'brew', 'pestle', 'pot', 'keys', 'cup', 'pop', 'drop', 'lamp', 'creak', 'bird', 'cricket', ...(await page.evaluate(() => window.soundkinds))].filter(wanted)) {
+  for (const k of ['hammer', 'bell', 'saw', 'scrape', 'chisel', 'brew', 'pestle', 'pot', 'keys', 'cup', 'pop', 'drop', 'lamp', 'creak', 'bird', 'cricket', 'open', 'shut', 'cloth', ...(await page.evaluate(() => window.soundkinds))].filter(wanted)) {
     const r = await page.evaluate((k) => window.soundsolo(k), k);
-    console.log(`alone ${k.padEnd(12)} ${String(r.dBA).padStart(6)} dBA  peak ${r.peak}`);
+    console.log(`alone ${k.padEnd(20)} ${String(r.dBA).padStart(6)} dBA  peak ${r.peak}` + (r.secs === undefined ? '' : `  ${r.secs} s  centre ${r.mid} Hz  from play to play: level ${r.spread} dB, centre ${r.hue}%`));
   }
   const dir = opt('wav');
   if (dir) mkdirSync(dir, { recursive: true });
@@ -79,6 +89,7 @@ try {
     if (r.wav) writeFileSync(resolve(dir, `${s.name}.wav`), Buffer.from(r.wav, 'base64'));
     console.log([s.name.padEnd(20), ...[r.peak, r.rms, r.dBA, r.most, r.side].map((x) => String(x).padStart(5)), '  ', r.bands.map((x) => String(x).padStart(3)).join(' '), '  ', r.voices, String(r.sources).padStart(3), '  ',
       r.scanMs.toFixed(3), r.frameMs.toFixed(4), ' ', Math.round(((s.secs ?? 30) * 1000) / r.took), ' ', `${r.jump}@${r.jumpAt}`, `top@${r.peakAt}`, r.bad ? 'NOT A NUMBER' : '', JSON.stringify(r.played).replace(/["{}]/g, '')].join(' '));
+    if (s.mask) for (const c of await page.evaluate((s) => window.soundmask(s), s)) console.log(`   the player's ${c.kind.padEnd(5)} x${String(c.n).padEnd(3)} over all the rest: ${c.over.half} dBA (least ${c.over.least}); in its own band ${c.band.half} (least ${c.band.least})`);
   }
 } finally {
   await browser.close();

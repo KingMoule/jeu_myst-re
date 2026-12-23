@@ -2,15 +2,20 @@
 // starting town and at spots of the realm's own ground,
 // rendered faster than it plays by an OfflineAudioContext, so it can be measured, and heard as a file, with no speaker.
 import { Ambience, ambienceFor } from '../../src/audio/ambience';
+import { CRY_SECS, KIND_CRY, SHAPE_CRY, cry } from '../../src/audio/beasts';
+import { newFieldEar, scanField } from '../../src/audio/field';
+import { FIELD_LEVEL, FieldSound } from '../../src/audio/fieldsound';
 import { newHearing, scanRealm } from '../../src/audio/hearing';
 import { RealmSound } from '../../src/audio/realm';
+import { Sfx, type SfxKind } from '../../src/audio/sfx';
 import { groundStep, newTownEar, scanTown, thingsOf, townBed } from '../../src/audio/townear';
 import { TownSound } from '../../src/audio/townsound';
 import { MOVES, Warnings } from '../../src/audio/warnings';
 import { newWildEar, scanWild, wildBed } from '../../src/audio/wildear';
 import { WildSound } from '../../src/audio/wildsound';
 import { BRINDLEHOLLOW as plan } from '../../src/data/towns/brindlehollow';
-import type { Game } from '../../src/game/game';
+import { MONSTER } from '../../src/data/monsters';
+import type { Game, Monster } from '../../src/game/game';
 import { buildHarnessWorld, harnessRealm, type RealmGameWorld } from '../../src/game/realm/harness';
 import { townOf } from '../../src/game/realm/town';
 import { SEASON_LEN } from '../../src/game/seasons';
@@ -39,6 +44,14 @@ export interface Scene {
   alone?: true;
   /** Seconds at which the sound is cut (settings) and given back. */
   cut?: [number, number];
+  /** Adventurers who fight creatures in a ring round the player, one creature for every two; the player fights one too. */
+  melee?: number;
+  /** Adventurers at work on trees and veins round the player. */
+  gang?: number;
+  /** Creatures standing about, by id. */
+  herd?: string[];
+  /** Of a melee, heard: all of it, the player's own cues alone, all but them (soundmask). */
+  bus?: 'cues' | 'rest';
 }
 
 const HUB = { x: 500, y: 700 };
@@ -65,7 +78,9 @@ function fakeGame(s: Scene): Game {
   const g = {
     delve: null,
     monsters: [],
+    fx: [],
     stray() {},
+    on() {},
     actor: { ref: 'player', mine: {} },
     now: ((s.season ?? 0) + 0.4) * SEASON_LEN,
     p: { x: ox + s.at[0] + 0.5, y: oy + s.at[1] + 0.5 },
@@ -76,7 +91,8 @@ function fakeGame(s: Scene): Game {
       stations: [{ id: 'hearth', bx: HUB.x - 11, by: HUB.y + 10, w: 8, h: 5 }],
       zoneAt: () => 1, tile: () => 1, inTown: () => true, inOutpost: () => false, outpostAt: () => null,
     },
-    wallClock: () => 0,
+    clock: 0,
+    wallClock: () => g.clock,
   };
   return g as unknown as Game;
 }
@@ -103,12 +119,23 @@ async function render(s: Scene) {
   const master = ctx.createGain();
   master.gain.value = 0.6;
   master.connect(ctx.destination);
-  const out = { ctx: ctx as unknown as AudioContext, master };
+  const land = ctx.createGain();
+  const mine = ctx.createGain();
+  land.gain.value = s.bus === 'cues' ? 0 : 1;
+  mine.gain.value = s.bus === 'rest' ? 0 : 1;
+  land.connect(master);
+  mine.connect(master);
+  const out = { ctx: ctx as unknown as AudioContext, master: land };
   const g = fakeGame(s);
+  const own = cues(ctx, mine);
+  const sounded: [number, string][] = [];
+  const fight = s.melee || s.gang || s.herd ? new Melee(g, s, (kind, arg) => own.play(kind, arg) && sounded.push([ctx.currentTime, kind])) : null;
   const marks = s.marks;
   if (marks !== undefined) setTownWire(g, { beasts: [], pot: [0, []], marks: [['gate', 0, marks, []], ['lamps', 0, marks, []]], heads: 0, news: [], fair: {} });
   const folk = new Residents();
   folk.on = true;
+  // (no quests here, so no scrolls over their heads)
+  Object.assign(folk, { listening: g, asked: NaN });
   const h = newHearing();
   const ear = newTownEar();
   const town = new TownSound();
@@ -117,6 +144,8 @@ async function render(s: Scene) {
   const wild = new WildSound();
   const wildEar = newWildEar();
   const warn = new Warnings();
+  const field = new FieldSound();
+  const fieldEar = newFieldEar();
   spans.length = 0;
   let scan = 0;
   let scans = 0;
@@ -131,9 +160,10 @@ async function render(s: Scene) {
   if (s.lands) for (const [x, y] of [s.at, s.to ?? s.at]) for (let k = 0; k < 9; k++) lands().follow(x, y, 9);
   const step = (t: number) => {
     if (s.danger) threaten(g, s.danger, t);
+    fight?.step(t);
     const phase = (s.phase + (t * 1000) / DAY_CYCLE_MS) % 1;
     const night = daylight(phase).night;
-    folk.clock = (1000 + phase) * DAY_CYCLE_MS;
+    folk.clock = g.clock = (1000 + phase) * DAY_CYCLE_MS;
     if (s.to) {
       const u = t / secs;
       const [x, y] = [ox + s.at[0] + 0.5 + (s.to[0] - s.at[0]) * u, oy + s.at[1] + 0.5 + (s.to[1] - s.at[1]) * u];
@@ -151,6 +181,7 @@ async function render(s: Scene) {
       const a = performance.now();
       scanTown(g, h, ear, { phase, night, residents: folk });
       scanWild(g, h, ear, wildEar, { phase, night });
+      scanField(g, fieldEar);
       costScan += performance.now() - a;
       scans++;
       spec = wildBed(townBed(ambienceFor(h.zone, night, false, s.season ?? 0), ear), wildEar);
@@ -160,31 +191,110 @@ async function render(s: Scene) {
     warn.update(FRAME, g, o);
     town.update(FRAME, ear, h.wind, o);
     wild.update(FRAME, wildEar, h.wind, o, warn.telling);
+    field.update(FRAME, g, fieldEar, t, night, o, own.own, warn.telling);
     costFrame += performance.now() - a;
     frames++;
     if (!s.alone) bed.update(FRAME, spec, o, h.wind), realm.update(FRAME, h, o);
-    voices = Math.max(voices, town.busy(t) + wild.busy(t) + warn.busy(t));
+    voices = Math.max(voices, town.busy(t) + wild.busy(t) + warn.busy(t) + field.busy(t));
   };
   step(0);
-  for (let k = 1; k * FRAME < secs - 0.02; k++) void ctx.suspend(k * FRAME).then(() => (step(ctx.currentTime), ctx.resume()));
+  for (let k = 1; k * FRAME < secs - 0.02; k++) void ctx.suspend(k * FRAME).then(() => {
+    // (a step that fails is told, and the render goes on: it would wait for ever)
+    try {
+      step(ctx.currentTime);
+    } finally {
+      void ctx.resume();
+    }
+  });
   const t0 = performance.now();
   const buf = await ctx.startRendering();
   const took = performance.now() - t0;
-  return { buf, took, voices, scanMs: costScan / scans, frameMs: costFrame / frames, played: { ...town.played, ...wild.played, ...warn.played }, sources: together(secs) };
+  return { buf, took, voices, scanMs: costScan / scans, frameMs: costFrame / frames, played: { ...town.played, ...wild.played, ...warn.played, ...field.played }, sources: together(secs), cues: sounded };
+}
+
+/** A stand-up fight, a work gang, a herd: who strikes when follows its own fixed dice (never the sound's). */
+class Melee {
+  private seed = 11;
+  private foes: Monster[] = [];
+  private men: { a: any; rt: any; foe: number }[] = [];
+  private own = 0.6;
+  private hurt = 1.4;
+  private was = 0;
+  private id = 1;
+  constructor(private g: Game, private s: Scene, private cue: (k: SfxKind, arg?: number) => void) {
+    const { agents } = g.s;
+    const { rt } = g.sim;
+    g.fx ??= [];
+    const [cx, cy] = [g.p.x, g.p.y];
+    const kinds = ['wolf', 'boar', 'bandit', 'mossweaver', 'snagroot'];
+    for (let i = 0; i < Math.ceil((s.melee ?? 0) / 2); i++) this.foes.push(this.beast(kinds[i % kinds.length], cx + Math.cos(i * 2.4) * (1.3 + 0.95 * i), cy + Math.sin(i * 2.4) * (0.8 + 0.75 * i)));
+    (s.herd ?? []).forEach((k, i) => this.foes.push(this.beast(k, cx + Math.cos(i * 2.4) * (4 + i), cy + Math.sin(i * 2.4) * (3 + i))));
+    const man = (i: number, x: number, y: number) => {
+      const a = { id: `m${i}`, name: `Sword${i}`, online: true, x, y, gear: { weapon: { base: ['sword', 'axe', 'bow', 'staff'][i % 4] } }, task: { kind: 'fight' } };
+      const r = { path: [], target: null as Monster | null, node: null as unknown, timer: this.roll() * 1.4, stats: { atkInterval: 1 + 0.5 * this.roll(), range: 1.4 } };
+      agents.push(a as never);
+      rt.set(a.id, r as never);
+      return { a, rt: r, foe: i >> 1 };
+    };
+    for (let i = 0; i < (s.melee ?? 0); i++) {
+      const m = this.foes[i >> 1];
+      this.men.push(man(i, m.x + (i & 1 ? 1 : -1), m.y));
+    }
+    for (let i = 0; i < (s.gang ?? 0); i++) {
+      const [x, y] = [cx + Math.cos(i * 1.9) * (3 + i), cy + Math.sin(i * 1.9) * (2.5 + 0.8 * i)];
+      man(100 + i, x, y).rt.node = { x: x + 1, y, def: { id: 'n', skill: ['logging', 'mining', 'herbalism', 'fishing'][i % 4] } };
+    }
+    g.monsters = this.foes;
+  }
+  private roll() {
+    return (this.seed = (Math.imul(this.seed, 1103515245) + 12345) >>> 0) / 4294967296;
+  }
+  private beast(kind: string, x: number, y: number): Monster {
+    const def = MONSTER[kind];
+    return { id: this.id++, def, x, y, hp: 60, maxHp: 60, size: 1, dead: false, target: null, color: def.color } as unknown as Monster;
+  }
+  step(t: number) {
+    const { g } = this;
+    const dt = t - this.was;
+    this.was = t;
+    for (const f of g.fx) f.t += dt;
+    g.fx = g.fx.filter((f) => f.t < 0.8);
+    if (!this.s.melee) return;
+    for (const man of this.men) {
+      man.rt.target = this.foes[man.foe];
+      if ((man.rt.timer -= dt) > 0) continue;
+      man.rt.timer = man.rt.stats.atkInterval;
+      this.strike(man.foe, 8, false);
+    }
+    if ((this.own -= dt) <= 0) {
+      this.own = 1.1;
+      this.cue(this.roll() < 0.2 ? 'crit' : 'hit');
+      this.strike(0, 12, true);
+    }
+    if ((this.hurt -= dt) <= 0) (this.hurt = 2.3), this.cue('hurt');
+  }
+  private strike(i: number, dmg: number, mine: boolean) {
+    const m = this.foes[i];
+    if ((m.hp -= dmg) > 0) return;
+    m.dead = true;
+    this.g.fx.push({ kind: 'death', x: m.x, y: m.y, t: 0, tag: m.color } as never);
+    if (mine || i === 0) this.cue('kill'), this.cue('coin'), this.cue('loot', this.id % 4);
+    this.foes[i] = this.beast(m.def.id, m.x, m.y);
+  }
 }
 
 /** A creature 5 tiles east begins its next move every three seconds. */
 function threaten(g: Game, whom: 'mine' | 'others', t: number) {
   const k = Math.floor(t / 3) % MOVES.length;
   const off = Math.floor(t / 3) * 3 + 2.2;
-  const F = ['charge', 'volley', 'surge', 'sweep', 'thornOff', 'thornBurst', 'shellSnap', 'lungeOff', 'rallyOff', 'leapOff', 'hurl', 'swoopOff', 'webOff', 'rootOff', 'dragOff', 'smokeOff'][k];
+  const F = ['charge', 'volley', 'surge', 'sweep', 'thornOff', 'thornBurst', 'shellSnap', 'lungeOff', 'rallyOff', 'leapOff', 'hurl', 'swoopOff', 'webOff', 'rootOff', 'dragOff', 'smokeOff', 'dustOff', 'thrum', 'ring', 'banner'][k];
   const m = (g.monsters[0] as any)?.k === k ? g.monsters[0] : ({ k, x: 0, y: 0, dead: false, target: whom === 'mine' ? 'player' : 'other', size: 1, hp: 1, maxHp: 2, def: { aggro: 5, shape: 'beast' } } as any);
   m.x = g.p.x + 5;
   m.y = g.p.y;
   const from: number = ((g as any).from ??= g.now);
   g.now = from + t;
   const at = from + off;
-  if (t % 3 >= 1) Object.assign(m, F === 'thornBurst' ? { thornBurst: true, thornUntil: at } : F === 'shellSnap' ? { shellSnap: true, shellUntil: at } : { [F]: F.endsWith('Off') ? at : { off: at } });
+  if (t % 3 >= 1) Object.assign(m, F === 'thornBurst' ? { thornBurst: true, thornUntil: at } : F === 'shellSnap' ? { shellSnap: true, shellUntil: at } : { [F]: F.endsWith('Off') ? at : { off: at, end: at, up: at } });
   g.monsters = [m];
 }
 
@@ -228,6 +338,7 @@ const WILD_ALONE = ['lap', 'drop', 'bird', 'knock', 'lark', 'gull', 'cricket', '
 
 /** One sound alone, eight times over at its own place (nothing between): its loudest tenth of a second, in dBA, and its peak. */
 async function solo(kind: string) {
+  if (kind.startsWith('sfx:')) return soloCue(kind.slice(4));
   const sr = 44100;
   const ctx = new OfflineAudioContext(2, 8 * 12 * sr, sr);
   const master = ctx.createGain();
@@ -243,6 +354,11 @@ async function solo(kind: string) {
   Object.assign(ear, { on: true, town: townOf(plan.hub), x: trees[0][0] + 0.5, y: trees[0][1] + 1.5 });
   const s = { v: 1, hz: 12000, pan: 0 };
   const [of, name] = kind.split(':');
+  const field = new FieldSound() as any;
+  const fieldEar = newFieldEar();
+  fieldEar.on = true;
+  const idle = { fx: [], p: {}, wallClock: () => 0 };
+  const last = (o: Record<string, readonly [string, number]>) => Object.entries(o).filter(([, c]) => c[0] === name).pop();
   Object.assign(wildEar, { on: true, wild: true });
   for (const k of ['sea', 'river', 'still', 'stones'] as const) Object.assign(wildEar[k], { v: 1, hz: 12000 });
   const go = () => {
@@ -254,11 +370,25 @@ async function solo(kind: string) {
       else wild[name](ctx, p);
       return;
     }
+    if (of === 'cry' || of === 'fall') {
+      const c = last(SHAPE_CRY as any) ?? last(KIND_CRY as any)!;
+      return cry(ctx as never, town.white, master, ctx.currentTime + 0.01, c[1] as never, of === 'fall' ? FIELD_LEVEL.fall : FIELD_LEVEL.call, of === 'fall');
+    }
+    if (of === 'field') {
+      field.update(0.0001, idle, fieldEar, 0, 0, { ctx, master });
+      if (name === 'chop') field.chop(s, 1);
+      else if (name === 'rope' || name === 'sack') field.sack(s, name === 'rope');
+      else if (name.startsWith('hit-')) field.hit(name.split('-')[1], name.endsWith('hard'), field.at('blow', s, 0.3, 'x'), FIELD_LEVEL.blow);
+      else field.work(name, s, 1);
+      return;
+    }
     if (of === 'warn') return void warn.tell({ ctx, master }, { size: 1 }, 3, 0, true, MOVES[+name].voice, MOVES[+name].hz, 1.2, 1);
     town.update(0.0001, ear, 0.55, { ctx, master });
     if (kind === 'hammer') town.anvil(ctx, s, 1, 1180);
     else if (['pop', 'cup', 'drop', 'cricket', 'creak', 'bell'].includes(kind)) town[kind](ctx, s);
     else if (kind === 'lamp') town.lamp(ctx, s, 0);
+    else if (kind === 'open' || kind === 'shut') town.door(ctx, s, kind === 'shut');
+    else if (kind === 'cloth') town.cloth(ctx, s, 1);
     else if (kind === 'bird') for (let i = 0; i < 40; i++) town.bird(ctx, ear, plan);
     else town.trade(ctx, kind, { n: 3, at: s });
   };
@@ -282,6 +412,117 @@ async function solo(kind: string) {
   }
   // (a panner in the middle takes 3 dB off each side)
   return { kind, dBA: db(Math.sqrt(most * 2)), peak: db(peak) };
+}
+
+/** The game's own cues, playing into a context that renders. */
+function cues(ctx: BaseAudioContext, to: AudioNode): Sfx {
+  const s = new Sfx();
+  Object.assign(s, { ctx: Object.create(ctx, { state: { value: 'running' }, currentTime: { get: () => ctx.currentTime } }) });
+  for (const k of ['createOscillator', 'createGain', 'createBuffer', 'createBufferSource', 'createBiquadFilter'] as const) (s as any).ctx[k] = (ctx as any)[k].bind(ctx);
+  Object.defineProperty((s as any).ctx, 'sampleRate', { value: ctx.sampleRate });
+  (s as any).master = to;
+  return s;
+}
+
+/** A cue eight times over: its loudest tenth of a second, its peak, its length, and how much one play differs from the next. */
+async function soloCue(name: string) {
+  const [kind, arg] = name.split('.');
+  const sr = 44100;
+  const GAPS = 7;
+  const ctx = new OfflineAudioContext(1, 8 * GAPS * sr, sr);
+  const master = ctx.createGain();
+  master.gain.value = 0.6;
+  master.connect(ctx.destination);
+  const s = cues(ctx, master);
+  (s as any).throttle.gaps = {};
+  for (let k = 0; k < 8; k++) void ctx.suspend(k * GAPS + 0.5).then(() => (s.play(kind as SfxKind, arg), ctx.resume()));
+  const x = (await ctx.startRendering()).getChannelData(0);
+  let peak = 0;
+  let most = -99;
+  let secs = 0;
+  const levels: number[] = [];
+  const mids: number[] = [];
+  for (let k = 0; k < 8; k++) {
+    const from = Math.floor(k * GAPS * sr);
+    let top = 0;
+    for (let i = from; i < from + GAPS * sr; i++) top = Math.max(top, Math.abs(x[i]));
+    peak = Math.max(peak, top);
+    let end = from;
+    for (let i = from; i < from + GAPS * sr; i++) if (Math.abs(x[i]) > top / 100) end = i;
+    let first = from;
+    while (first < end && Math.abs(x[first]) <= top / 100) first++;
+    secs = Math.max(secs, (end - first) / sr);
+    let best = -99;
+    let mid = 0;
+    for (let i = Math.max(0, first - 3072); i < end; i += 512) {
+      const b = weighed(x, i, 4096, sr);
+      if (b.level > best) (best = b.level), (mid = b.mid);
+    }
+    most = Math.max(most, best);
+    levels.push(best);
+    mids.push(mid);
+  }
+  const spread = (v: number[]) => {
+    const m = v.reduce((a, b) => a + b, 0) / v.length;
+    return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length);
+  };
+  const mid = mids.reduce((a, b) => a + b, 0) / 8;
+  return { kind: 'sfx:' + name, dBA: Math.round(most * 10) / 10, peak: db(peak), secs: Math.round(secs * 100) / 100, spread: Math.round(spread(levels) * 10) / 10, hue: Math.round((1000 * spread(mids)) / mid) / 10, mid: Math.round(mid) };
+}
+
+/** Third-octave bands from 100 Hz to 10 kHz. */
+const THIRDS = Array.from({ length: 21 }, (_, i) => 100 * 2 ** (i / 3));
+/** `n` samples from `from` to the ear: their level (dBA), their centre (Hz), and the power in each third of an octave. */
+function weighed(x: Float32Array, from: number, n: number, sr: number) {
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  for (let k = 0; k < n; k++) re[k] = (x[from + k] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * k) / n));
+  fft(re, im);
+  const bands = new Float64Array(THIRDS.length);
+  let sum = 1e-14;
+  let mid = 0;
+  for (let k = 1; k < n / 2; k++) {
+    const f = (k * sr) / n;
+    const p = ((re[k] ** 2 + im[k] ** 2) * weight(f) * 2) / (n * n * 0.375);
+    sum += p;
+    mid += p * f;
+    const b = Math.round(3 * Math.log2(f / 100));
+    if (b >= 0 && b < bands.length) bands[b] += p;
+  }
+  return { level: 10 * Math.log10(sum), mid: mid / sum, bands };
+}
+
+/**
+ * Is the player's own cue heard over everything else? The same scene twice with the same chances, once with the cues alone,
+ * once with all the rest: how far each cue stands over the rest in the tenth of a second from its start (dBA), and in the
+ * third of an octave where it is strongest.
+ */
+async function mask(s: Scene, fresh: () => void) {
+  fresh();
+  const own = await render({ ...s, bus: 'cues' });
+  fresh();
+  const rest = await render({ ...s, bus: 'rest' });
+  const mono = (b: AudioBuffer) => {
+    const [l, r] = [b.getChannelData(0), b.getChannelData(1)];
+    return l.map((v, i) => (v + r[i]) / 2);
+  };
+  const [a, b] = [mono(own.buf), mono(rest.buf)];
+  const by: Record<string, { over: number[]; band: number[] }> = {};
+  for (const [t, kind] of own.cues) {
+    const from = Math.max(0, Math.floor((t - 0.025) * 44100));
+    const c = weighed(a, from, 4096, 44100);
+    const r = weighed(b, from, 4096, 44100);
+    let top = 0;
+    c.bands.forEach((p, i) => p > c.bands[top] && (top = i));
+    const e = (by[kind] ??= { over: [], band: [] });
+    e.over.push(c.level - r.level);
+    e.band.push(10 * Math.log10((c.bands[top] + 1e-14) / (r.bands[top] + 1e-14)));
+  }
+  const say = (v: number[]) => {
+    const o = [...v].sort((p, q) => p - q);
+    return { least: Math.round(o[0] * 10) / 10, half: Math.round(o[o.length >> 1] * 10) / 10 };
+  };
+  return Object.entries(by).map(([kind, e]) => ({ kind, n: e.over.length, over: say(e.over), band: say(e.band) }));
 }
 
 const EDGES = [0, 200, 800, 3000, 6000, 22050];
@@ -351,12 +592,20 @@ function wav(buf: AudioBuffer): string {
 }
 
 (window as any).soundsolo = solo;
-(window as any).soundkinds = [...WILD_ALONE.map((k) => `wild:${k}`), ...MOVES.map((_, i) => `warn:${i}`)];
+/** Every cue of the player's own, with the arguments that change it. */
+const CUES = ['hit', 'crit', 'hurt', 'kill', 'death', 'levelup', 'loot.0', 'loot.1', 'loot.3', 'loot.5', 'gather.mining', 'gather.herbalism', 'gather.fishing', 'gather.woodcraft', 'craft', 'coin', 'rift', 'click', 'drink',
+  'questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'questSolve', 'questSolveFar', 'questBell', 'bounty', 'bountyFar', 'pickup', 'rare', 'page', 'ring', 'ring.full', 'wash', 'pull'];
+const FIELD = ['hit-sword', 'hit-axe', 'hit-bow', 'hit-staff', 'hit-fist', 'hit-sword-hard', 'chop', 'mining', 'stonewright', 'herbalism', 'rope', 'sack'];
+(window as any).soundkinds = [...CUES.map((k) => `sfx:${k}`), ...FIELD.map((k) => `field:${k}`), ...Object.keys(CRY_SECS).flatMap((k) => [`cry:${k}`, `fall:${k}`]), ...WILD_ALONE.map((k) => `wild:${k}`), ...MOVES.map((_, i) => `warn:${i}`)];
 (window as any).soundmoves = MOVES.map((m) => m.voice);
-(window as any).soundcheck = async (s: Scene, file: boolean) => {
-  // (the same chances every run, so two runs can be compared)
+/** The same chances every run, so two runs can be compared. */
+function dice() {
   let seed = 7;
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+}
+(window as any).soundmask = (s: Scene) => mask(s, dice);
+(window as any).soundcheck = async (s: Scene, file: boolean) => {
+  dice();
   const { buf, ...rest } = await render(s);
   return { ...measure(buf), ...rest, wav: file ? wav(buf) : null };
 };

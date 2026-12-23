@@ -19,7 +19,7 @@ import { INN_FULL, REACH, TRADES, birdRate, fullness, hearAt, thingsOf, type Job
 export const TOWN_LEVEL = {
   water: 0.05, forge: 0.05, inn: 0.06,
   hammer: 0.043, saw: 0.045, scrape: 0.045, brew: 0.016, chisel: 0.03, pestle: 0.03, keys: 0.008, pot: 0.026,
-  cup: 0.011, pop: 0.02, drop: 0.011, bird: 0.02, cricket: 0.011, lamp: 0.035, creak: 0.09, bell: 0.055,
+  cup: 0.011, pop: 0.02, drop: 0.011, bird: 0.02, cricket: 0.011, lamp: 0.035, creak: 0.09, bell: 0.055, door: 0.1, cloth: 0.06,
 };
 /** Most strokes at once: anvils, birds, the bell (its three strokes are one voice), and all the rest. */
 export const TOWN_CAPS = { anvil: 2, bird: 2, bell: 1, small: 4 };
@@ -36,7 +36,7 @@ type LayerKey = (typeof LAYERS)[number];
 export class TownSound extends PlacedSound<LayerKey, keyof typeof TOWN_CAPS> {
   private pace = {
     trade: Object.fromEntries(TRADES.map((k) => [k, new Pace()])) as Record<Trade, Pace>,
-    cup: new Pace(), pop: new Pace(), drop: new Pace(), bird: new Pace(), cricket: new Pace(), creak: new Pace(),
+    cup: new Pace(), pop: new Pace(), drop: new Pace(), bird: new Pace(), cricket: new Pace(), creak: new Pace(), cloth: new Pace(),
   };
   // Hilde's hammer: up again since the last blow, blows left in this heat (below 0: the swings she lets it rest)
   private up = false;
@@ -57,7 +57,7 @@ export class TownSound extends PlacedSound<LayerKey, keyof typeof TOWN_CAPS> {
     if (!on) {
       // (what is not heard now is not heard late)
       ear.ring = false;
-      ear.lit.length = 0;
+      ear.lit.length = ear.doorN = 0;
     }
     if (!this.gr) return;
     this.layer('water', on ? TOWN_LEVEL.water * ear.water.v * (ear.rain ? 1.5 : 1) : 0, ear.water);
@@ -79,6 +79,12 @@ export class TownSound extends PlacedSound<LayerKey, keyof typeof TOWN_CAPS> {
     if (ear.inn.v > 0 && P.cup.due(0.09 * Math.min(6, ear.guests) * ear.supper * dt)) this.cup(ctx, ear.inn);
     if (ear.water.v > 0 && P.drop.due((ear.rain ? 2.2 : 1.3) * dt)) this.drop(ctx, ear.water);
     if (ear.gate.v > 0 && P.creak.due(ear.creak * (0.4 + 2.5 * gust(wind)) * dt)) this.creak(ctx, ear.gate);
+    // (what hangs is wet in the rain, stiff in the snow: it does not snap)
+    if (ear.cloth.v > 0 && !ear.rain && !ear.snow && P.cloth.due(0.45 * gust(wind) ** 1.5 * dt)) this.cloth(ctx, ear.cloth, gust(wind));
+    for (; ear.doorN > 0; ear.doorN--) {
+      const d = ear.doors[ear.doorN - 1];
+      this.door(ctx, hearAt(ear, d.x, d.y, REACH.door, this.spare), d.shut);
+    }
     if (ear.town && ear.inside) {
       if (P.bird.due(birdRate(ear.phase, ear.rain, ear.snow) * dt)) this.bird(ctx, ear, ear.town.plan);
       if (ear.green.v > 0 && !ear.rain && !ear.snow && P.cricket.due(0.6 * Math.max(0, ear.night - 0.3) * dt)) this.cricket(ctx, ear.green);
@@ -256,6 +262,40 @@ export class TownSound extends PlacedSound<LayerKey, keyof typeof TOWN_CAPS> {
     burst(ctx, this.white!, c.to, c.t, 0.03, v * 0.5, 'bandpass', 2600, 0.003);
     burst(ctx, this.white!, c.to, c.t + 0.14, 0.36, v, 'lowpass', rnd(650, 900), 0.07);
     return true;
+  }
+
+  /** A door: the latch lifts and the boards swing free; or they come home in the frame, and the latch falls. */
+  private door(ctx: AudioContext, s: Spot, shut: boolean) {
+    const c = this.at('small', s, 0.6, 'door');
+    if (!c) return;
+    const w = this.white!;
+    const v = TOWN_LEVEL.door * s.v * rnd(0.75, 1);
+    const j = rnd(0.9, 1.1);
+    const latch = (t: number, k: number) => {
+      burst(ctx, w, c.to, t, 0.022, v * k, 'bandpass', 1700 * j, 0.002, 2.5);
+      tone(ctx, c.to, 'triangle', 520 * j, 430 * j, t, 0.035, v * 0.4 * k, 0.002);
+    };
+    const boards = (t: number, k: number) => {
+      tone(ctx, c.to, 'triangle', 138 * j, 82 * j, t, 0.13, v * k, 0.004);
+      burst(ctx, w, c.to, t, 0.08, v * 0.5 * k, 'lowpass', 520, 0.004);
+    };
+    if (shut) boards(c.t, 1), latch(c.t + rnd(0.1, 0.18), 0.6);
+    else latch(c.t, 0.8), boards(c.t + rnd(0.07, 0.12), 0.45), burst(ctx, w, c.to, c.t + 0.12, 0.3, v * 0.25, 'bandpass', 640, 0.13, 3);
+  }
+
+  /** Cloth in a gust: it fills, then snaps two or three times. */
+  private cloth(ctx: AudioContext, s: Spot, g: number) {
+    const n = 2 + Math.floor(Math.random() * 2);
+    const c = this.at('small', s, 0.35 + n * 0.14, 'cloth');
+    if (!c) return;
+    const w = this.white!;
+    const v = TOWN_LEVEL.cloth * s.v * (0.5 + 0.5 * g);
+    burst(ctx, w, c.to, c.t, 0.3, v * 0.6, 'lowpass', 480, 0.16);
+    let t = c.t + 0.2;
+    for (let i = 0; i < n; i++) {
+      burst(ctx, w, c.to, t, 0.07, v * rnd(0.6, 1), 'bandpass', rnd(620, 1050), 0.012, 0.9);
+      t += rnd(0.09, 0.16);
+    }
   }
 
   /** The leaf on its bad hinge: a low rasp that slides and catches, and now and then the wood coming to rest. */

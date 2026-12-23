@@ -5,7 +5,7 @@
  * the renderer's drawSprite, so the 3D view turns them into voxel models. Labels are 2D overlays.
  */
 import type { Game } from '../game/game';
-import { DELVE_NAME, DT_FLOOR, DT_ROCK, DT_WALL, biomeLabel, delveEntrance } from '../game/dungeon';
+import { DELVE_NAME, DT_FLOOR, DT_ROCK, DT_WALL, biomeLabel, delveEntrance, delveLight } from '../game/dungeon';
 import type { VoxelOpts } from './three/voxel';
 import { ARCH_H, CHEST_HALF, CHEST_LID_BACK, STEPS, STEP_HALF, archSprite, chestBoxSprite, chestLidSprite, chestSprite, menhirSprite, sealSprite, stairwellSprite, stepSprite, stepY } from './delveprops';
 
@@ -232,7 +232,7 @@ export function delveLabels(g: Game, ctx: CanvasRenderingContext2D, w2s: W2SH, s
 export function drawDelveDark(g: Game, ctx: CanvasRenderingContext2D, w2s: W2S, s: number, t: number, cw: number, ch: number) {
   const [px, py] = w2s(g.p.x, g.p.y - 0.4);
   const biome = g.delve?.floor.biome;
-  const rad = s * ((biome?.mod.id === 'lightless' ? 4.2 : 7.5) + Math.sin(t * 5) * 0.08);
+  const rad = s * (delveLight(biome?.mod.id) + Math.sin(t * 5) * 0.08);
   const gr = ctx.createRadialGradient(px, py, s * 1.5, px, py, rad);
   gr.addColorStop(0, 'rgba(4,3,8,0)');
   gr.addColorStop(1, `rgba(4,3,8,${biome?.mod.id === 'lightless' ? 0.92 : 0.78})`);

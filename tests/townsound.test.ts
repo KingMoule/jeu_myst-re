@@ -12,7 +12,7 @@ import { BELL_STROKES, TOWN_CAPS, TownSound } from '../src/audio/townsound';
 import { BRINDLEHOLLOW as plan } from '../src/data/towns/brindlehollow';
 import type { Game } from '../src/game/game';
 import { townOf } from '../src/game/realm/town';
-import { DUSK_AT } from '../src/game/realm/townsfolk';
+import { DUSK_AT, NIGHT_AT } from '../src/game/realm/townsfolk';
 import { SEASON_LEN } from '../src/game/seasons';
 import { setTownWire, type Stage } from '../src/game/townkit';
 import { DAY_CYCLE_MS, daylight } from '../src/render/daylight';
@@ -159,6 +159,25 @@ describe('a town heard from its plan', () => {
     expect(stage(at, NOON, { mark: 0 }).ear.gate.v).toBeGreaterThan(0.3);
     expect(stage(at, NOON, { mark: 2 }).ear.gate.v).toBe(0);
     expect(stage([0, 0], NOON, { mark: 0 }).ear.gate.v).toBe(0);
+  });
+  it('doors: heard as the residents go home and come out, never for a jump of the clock', () => {
+    // (Night begins: who has no watch to keep goes in, one after the other)
+    const s = stage([0, 0], NIGHT_AT - 0.002);
+    let shut = 0;
+    let open = 0;
+    for (let p = NIGHT_AT - 0.002; p < NIGHT_AT + 0.12; p += 0.0005) {
+      s.scan([0, 0], p);
+      for (let i = 0; i < s.ear.doorN; i++) s.ear.doors[i].shut ? shut++ : open++;
+    }
+    expect(shut).toBeGreaterThan(3);
+    expect(open).toBe(0);
+    s.scan([0, 0], NOON);
+    expect(s.ear.doorN).toBe(0);
+  });
+  it('cloth hangs where the washing and the stalls are', () => {
+    expect(stage([12, 20], NOON).ear.cloth.v).toBeGreaterThan(0.4);
+    expect(stage([-16, 3], NOON).ear.cloth.v).toBeGreaterThan(0.4);
+    expect(stage([30, 0], NOON).ear.cloth.v).toBe(0);
   });
   it('the Rinse runs where its gutter is', () => {
     expect(stage([0, 12], NOON).ear.water.v).toBeGreaterThan(0.4);

@@ -93,3 +93,68 @@ information. The open lands drop to 0.45 and start nothing new meanwhile. A new 
 
 Cost: 0.005-0.014 ms a frame for the town, the lands and the warnings together, and 0.03-0.08 ms for each look round (four a
 second); 20 sources at most in these scenes.
+
+## What is done close by (2026-12-23)
+
+### The audit: what v0.214 to v0.230 added, and how it sounded
+
+| Added | Before | Now |
+|---|---|---|
+| Adventurers' and other players' fights near by (all but camps and warrens) | silent | each blow as it falls, by weapon and hide |
+| Those at work on a node near by | silent | strokes on the beat one sees, in runs |
+| Every creature left alone; every creature that falls | silent; one `kill` cue for all 40 kinds | a call and a fall in one of 20 throats (`src/audio/beasts.ts`) |
+| Lampmoth, Drumming Newt, Ashrunner, Raider Warlord (v0.222) | great blow and turning on the player untold | four rows in `MOVES`, four in `TURNS` |
+| Other players on the shared realm | no step, no voice in the crowd | as an adventurer's |
+| The first lands (v0.227): Swinging Sack, Withy Weir | silent | rope and swing on the sack's clock; water through the withies |
+| Knocking Stone, Button Bowl, Runaway Rows | all three `pickup` | `ring` (answers low when something full lies near), `wash`, `pull` |
+| Waysider Hessa Loy | silent | her hatchet, on the stroke one sees |
+| Residents of the starting town going home, coming out | silent | their door |
+| Washing and stall cloths in the wind | silent | snap in the gusts of a dry day |
+| Starting town: bell, lamps, supper, birds, crickets, trades | had their own (v0.217) | unchanged |
+| Back-Load Gauge, Boar Rub, Marten Withy, Dunstan Cobb | `pickup`, or silent | unchanged |
+| Caravans, roadside fires, building sites of the works | silent | **still silent** |
+
+### How it is mixed (`src/audio/field.ts`, `fieldsound.ts`)
+Four looks a second keep the nearest 8 fighters, 5 workers and 10 creatures; strokes are read from the timers one sees.
+At most 3 blows, 2 strokes of work, 2 creatures and 1 thing at once.
+
+- **The player first.** No other's blow begins within `HOLD` (0.12 s) of a cue of the player's own fight (`sfx.own`); none
+  at all while a creature gives warning. Others are cut above 4.2 kHz at any distance.
+- **A crowd is fuller, not louder.** Each blow is softer by the root of how many fight (`crowdShare`), and the pause between
+  two grows (`blowGap`): of the fifteen blows a second of twenty fighters one hears about five.
+- **Nothing twice alike.** `hit`, `crit`, `hurt`, `kill` and `gather` change pitch (never within 3% of the last), weight and
+  length at each play. A worker strikes 4 to 8 times, then rests.
+- **A melee is no market.** One who fights adds a fifth to the crowd's murmur (`FIGHTS_HUSH`, `hearing.ts`).
+- **Nothing given away below.** In the delve calls and falls stop where the player's light does (`delveLight`).
+- The far din of a camp's fight (`realm.ts`) gives way as one comes close: there each blow is heard for itself.
+
+It all follows "Ambient sounds of the land", Sound, the volume and the hidden tab.
+
+### Measured, never listened to
+Rendered with `node scripts/soundcheck.mjs` (an OfflineAudioContext in a muted Chrome, master at its default 0.6). **No human
+ear has judged any of it**: the figures show level, clipping, masking and variation, not whether it is pleasant.
+
+Twenty adventurers fighting round the player, 30 s; "over the rest" is the player's cue against all else at that moment:
+
+| | Before | Now |
+|---|---|---|
+| Highest peak | -14.5 dBFS | -14.2 dBFS |
+| Player's hit over the rest (mean, least) | 7.4, 4.5 dBA | 10.9, 5.5 dBA |
+| Player's hurt | 10.6, 9.1 | 13.7, 10.8 |
+| Player's crit | 15, 14.3 | 17.7, 16.1 |
+| Player's kill (with its coin and loot) | 18.6, 15.6 | 22.8, 15.8 |
+| Hit, in its own band, least | 13.1 | 12.3 |
+| Others' blows heard | none | 73 in 30 s |
+| `hit`, one play to the next: level, centre | 0.6 dB, 3.5% | 0.9 dB, 11.1% |
+
+| Alone, loudest moment | dBA |
+|---|---|
+| The player's hit, hurt, kill | -38, -36, -33 |
+| Warnings (20) | -38 to -44 |
+| Others' blows at arm's length | -43 to -49 |
+| Work of others | -46 to -53 |
+| A creature's call; its fall | -47 to -51; -42 to -50 |
+| Door, cloth | -51, -54 |
+
+The loudest cue alone is `loot.5` (-14.9 dBFS peak). One look costs about 0.1 ms four times a second, a frame 0.01 to 0.07 ms
+in that render (every sound layer together).
