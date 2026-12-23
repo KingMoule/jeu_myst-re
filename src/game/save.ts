@@ -511,39 +511,194 @@ function gearFromRows(agent: Record<string, any>) {
   agent.gear = gear;
 }
 
-/** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear as rows (see GEAR_FIELD). */
+/**
+ * The stored save's third diet: what an adventurer remembers, in one field `memRows`: `[beliefs, vend, spec]`, a 0 for
+ * what is written plain as before (missing, or of another shape).
+ * - beliefs: a text of three characters per material, in the order of `matKeys` (beliefToText): the same 4 digits the
+ *   number row holds, in half the room.
+ * - vend: `[t, good, units, good, units...]`, a good by its place in `matKeys` (by name when it is no material).
+ * - spec: `[f, g, c, t, since, d, held, rest]`, `held` flat like `vend` (0: none), then what else it carries, if any.
+ * Nothing is rounded that was not before, and the order of keys is kept.
+ *
+ * The plain fields stay behind empty (`beliefs: {}`, `vend: 0`, `spec: 0`): a build from before these rows mends them to
+ * a newcomer's, plays on and hands `memRows` over. What such a build began anew is the later memory and stays; only what
+ * is still missing is read from the rows. That build also writes `matKeys` of its own, so `memKeys` marks the list the
+ * rows were written against: beside another list they are not read.
+ */
+const MEM_FIELD = 'memRows';
+const MEM_KEYS = 'memKeys';
+const SPEC_KEYS = ['f', 'g', 'c', 't', 'since', 'd'] as const;
+
+/** Printable ASCII but the two characters JSON escapes, so a digit is one byte of the save. */
+const DIGITS = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).filter((c) => c !== '"' && c !== '\\');
+const DIGIT_AT = new Map(DIGITS.map((c, i) => [c, i]));
+const BASE93 = DIGITS.length;
+/** Powers of ten a belief may have (10^22 is the last a double holds exactly, so the way back is one exact step). */
+const EXP_MOST = 22;
+
+/** A number row of beliefs (toRow) as text: 0 a hole, 1 a zero, else its 4 digits and its power of ten. Undefined: does not fit. */
+function beliefToText(row: unknown[]): string | undefined {
+  let out = '';
+  for (const v of row) {
+    let n = 0;
+    if (v === 0) n = 1;
+    else if (v !== null) {
+      if (typeof v !== 'number' || !(v > 0)) return undefined;
+      const x = v.toExponential(3); // d.ddde+x
+      const e = Number(x.slice(6)) - 3;
+      if (e < -EXP_MOST || e > EXP_MOST) return undefined;
+      n = 2 + (e + EXP_MOST) * 9000 + Number(x[0] + x.slice(2, 5)) - 1000;
+    }
+    out += DIGITS[Math.floor(n / (BASE93 * BASE93))] + DIGITS[Math.floor(n / BASE93) % BASE93] + DIGITS[n % BASE93];
+  }
+  return out;
+}
+
+/** The number row of a beliefs text; a damaged belief is a hole (migrate() gives it the base value). */
+function beliefFromText(text: string): (number | null)[] {
+  const row: (number | null)[] = [];
+  for (let i = 0; i + 2 < text.length; i += 3) {
+    const n = ((DIGIT_AT.get(text[i]) ?? NaN) * BASE93 + (DIGIT_AT.get(text[i + 1]) ?? NaN)) * BASE93 + (DIGIT_AT.get(text[i + 2]) ?? NaN);
+    if (n === 1) row.push(0);
+    else if (!(n >= 2)) row.push(null);
+    else {
+      const e = Math.floor((n - 2) / 9000) - EXP_MOST;
+      const m = 1000 + ((n - 2) % 9000);
+      row.push(e > EXP_MOST ? null : e < 0 ? m / 10 ** -e : m * 10 ** e);
+    }
+  }
+  return row;
+}
+
+/** A map of numbers, flat: key, value, key, value. Undefined when it is no such map. */
+function toPairs(o: unknown): unknown[] | undefined {
+  if (!isRow(o)) return undefined;
+  const flat: unknown[] = [];
+  for (const k in o) {
+    if (!Number.isFinite(o[k])) return undefined;
+    flat.push(matAt!.get(k) ?? k, o[k]);
+  }
+  return flat;
+}
+/** The map of `flat` from `at` on, without its damaged pairs. */
+function fromPairs(flat: unknown[], at: number, keys: unknown[]): Record<string, unknown> {
+  const o: Record<string, unknown> = {};
+  for (let i = at; i + 1 < flat.length; i += 2) {
+    const k = typeof flat[i] === 'number' ? keys[flat[i] as number] : flat[i];
+    if (typeof k === 'string' && Number.isFinite(flat[i + 1])) o[k] = flat[i + 1];
+  }
+  return o;
+}
+
+function vendToRow(v: unknown): unknown[] | undefined {
+  if (!isRow(v) || Object.keys(v).join() !== 't,l' || !Number.isFinite(v.t)) return undefined;
+  const l = toPairs(v.l);
+  return l && [v.t, ...l];
+}
+
+function specToRow(sp: unknown): unknown[] | undefined {
+  if (!isRow(sp)) return undefined;
+  const row: unknown[] = [];
+  let rest: Record<string, unknown> | undefined;
+  for (const k in sp) {
+    const v = sp[k];
+    if (v === undefined) continue; // (JSON leaves it out too)
+    if (row.length < SPEC_KEYS.length) {
+      if (k !== SPEC_KEYS[row.length] || !Number.isFinite(v)) return undefined;
+      row.push(v);
+      continue;
+    }
+    const held = k === 'held' && row.length === SPEC_KEYS.length && !rest ? toPairs(v) : undefined;
+    if (held) row.push(held);
+    else (rest ??= {})[k] = v;
+  }
+  if (row.length < SPEC_KEYS.length) return undefined;
+  if (rest) {
+    if (row.length === SPEC_KEYS.length) row.push(0);
+    row.push(rest);
+  }
+  return row;
+}
+
+function specFromRow(row: unknown[], keys: unknown[]): Record<string, unknown> {
+  const sp: Record<string, unknown> = {};
+  SPEC_KEYS.forEach((k, i) => (sp[k] = row[i])); // (what is no number: sanitizeMerchants)
+  const [held, rest] = row.slice(SPEC_KEYS.length);
+  if (Array.isArray(held)) sp.held = fromPairs(held, 0, keys);
+  if (isRow(rest)) for (const k of Object.keys(rest)) if (!Object.hasOwn(sp, k)) sp[k] = rest[k];
+  return sp;
+}
+
+/** `agent` (a copy, its beliefs a number row already) with its memory as rows. */
+function memToRows(agent: Record<string, any>): Record<string, any> {
+  const beliefs = Array.isArray(agent.beliefs) && agent.beliefs.length ? beliefToText(agent.beliefs) : undefined;
+  const vend = vendToRow(agent.vend);
+  const spec = specToRow(agent.spec);
+  if (!beliefs && !vend && !spec) return agent;
+  if (beliefs) agent.beliefs = {};
+  if (vend) agent.vend = 0;
+  if (spec) agent.spec = 0;
+  agent[MEM_FIELD] = [beliefs ?? 0, vend ?? 0, spec ?? 0];
+  return agent;
+}
+
+/** Memory rows back on their adventurer, where nothing later took their place (`keys` undefined: rows of another list). */
+function memFromRows(agent: Record<string, any>, keys: unknown[] | undefined) {
+  const rows = agent[MEM_FIELD];
+  delete agent[MEM_FIELD];
+  if (!keys || !Array.isArray(rows)) return;
+  const [beliefs, vend, spec] = rows;
+  if (typeof beliefs === 'string' && !(isRow(agent.beliefs) && Object.keys(agent.beliefs).length)) agent.beliefs = fromRow(beliefFromText(beliefs), keys);
+  if (Array.isArray(vend) && !agent.vend) agent.vend = { t: vend[0], l: fromPairs(vend, 1, keys) };
+  if (Array.isArray(spec) && !agent.spec) agent.spec = specFromRow(spec, keys);
+}
+
+/** A mark of a list of material ids (FNV-1a). */
+function keysMark(keys: unknown[]): number {
+  let h = 0x811c9dc5;
+  const text = keys.join();
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear (GEAR_FIELD) and memory (MEM_FIELD) as rows. */
 export const storedJson = (s: GameState): string => saveJson(s, true);
 
 /**
  * The state as JSON with its number rows (see KEYS_FIELD): what exportSave and the home server's realm write.
- * `gearRows` (storedJson): the adventurers' gear as rows too. `migrate()` reads both.
+ * `stored` (storedJson): the adventurers' gear and memory as rows too. `migrate()` reads both.
  */
-export function saveJson(s: GameState, gearRows = false): string {
+export function saveJson(s: GameState, stored = false): string {
   matKeys ??= MATERIALS.map((m) => m.id);
+  matAt ??= new Map(matKeys.map((k, i) => [k, i]));
   const h = s.history;
   const view = {
     ...s,
     agents: s.agents.map((a) => {
       const copy = { ...a, beliefs: toRow(a.beliefs, true) };
-      return gearRows ? gearToRows(copy) : copy;
+      return stored ? memToRows(gearToRows(copy)) : copy;
     }),
     history: h && Array.isArray(h.snaps) ? { ...h, snaps: h.snaps.map((sn) => ({ ...sn, prices: toRow(sn.prices, false) })) } : h,
     [KEYS_FIELD]: matKeys,
+    ...(stored ? { [MEM_KEYS]: keysMark(matKeys) } : undefined),
   };
   return JSON.stringify(view);
 }
 
-/** Number rows back into keyed maps, gear rows into items (saveJson's encoding; a save without rows is left as it is). */
+/** Number rows back into keyed maps, gear and memory rows into theirs (saveJson's encoding; a save without rows is left as it is). */
 function decodeRows(raw: any) {
   if (!raw || typeof raw !== 'object') return;
   const k = raw[KEYS_FIELD];
   delete raw[KEYS_FIELD];
   const keys = Array.isArray(k) ? k : undefined;
+  const memKeys = keys && raw[MEM_KEYS] === keysMark(keys) ? keys : undefined;
+  delete raw[MEM_KEYS];
   if (Array.isArray(raw.agents))
     for (const a of raw.agents) {
       if (!isRow(a)) continue;
       if (Array.isArray(a.beliefs)) a.beliefs = fromRow(a.beliefs, keys);
       gearFromRows(a);
+      memFromRows(a, memKeys);
     }
   const snaps = raw.history?.snaps;
   if (Array.isArray(snaps)) for (const sn of snaps) if (sn && Array.isArray(sn.prices)) sn.prices = fromRow(sn.prices, keys);

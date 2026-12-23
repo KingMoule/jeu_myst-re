@@ -134,7 +134,9 @@ describe('QA: gear rows', () => {
     g.s.player.equip.chest = { ...makeItem(r, BASES[1].id, 2, 9, 3), dur: 3.3 };
     g.s.player.stash![0] = makeItem(r, BASES[0].id, 2, 9, 4) as never;
     const [a, b] = [JSON.parse(saveJson(g.s)), JSON.parse(storedJson(g.s))];
-    for (const x of [a, b]) for (const ag of x.agents) (delete ag.gear, delete ag.gearRows);
+    // (what they remember has rows of its own: tests/memrows.test.ts)
+    for (const x of [a, b]) for (const ag of x.agents) for (const k of ['gear', 'gearRows', 'beliefs', 'vend', 'spec', 'memRows']) delete ag[k];
+    delete b.memKeys;
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
     expect(b.market.listings.length).toBeGreaterThan(0);
   }, 60000);
