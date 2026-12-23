@@ -3770,7 +3770,7 @@
 
 ## vNEXT — Skills, second helping: waters, fields and crocks (gameplay, QA)
 - Fishing: two more aims, eel and barbel, that wear a clay sinker now and then. Kilncraft: sinker, seedpot (a sown row of the Tilled Field starts ahead), stone crock. Cooking: eel, barbel and bream dishes, plain and in a crock (`data/recipes.ts`, `game/aims.ts`, `farming.ts`, `kilnfolk.ts`).
-- Adventurers fish, make, buy and use them from the first day: on 4 solo seeds and realms of 200 and 800, 24 h, twenty of each ware listed sold, none at the floor.
+- Adventurers buy the ware and the dishes and use them, and fish with a sinker once they have one; they make no ware (no potters yet): the player is the maker, and without one there is no sinker, eel or barbel to buy. Twenty of each ware put up for sale all sold in 24 h (4 solo seeds, realms of 200 and 800; six more realm seeds in QA), none at the floor.
 - Fix: a bid under a tenth of a gold is given back; it was lifted to .1 without being charged (`placeOrder`).
 - Solo hashes: full `5f2b6aed7b63dfccd261a89a26dda165c79ebe1c`, core `8b4c7306eb9e6de2670a69f5ae48df1a26220589`; with `KILN_MORE` off the ones before.
 - Tests: `kilnmore`.
