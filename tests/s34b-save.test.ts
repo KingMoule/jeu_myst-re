@@ -7,6 +7,7 @@
 // LIVE (S34B_LIVE=1 only: any later ticket that touches the sim moves it) is the whole save, every line and the ledger after two
 // hours away and three live minutes by the board. A failure on this branch means solo changed: never re-pin to pass.
 import './before-ml3'; // the pins are older than ML3 slice 2
+import { oldWords } from './before-names'; // and than the naming pass
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -230,12 +231,12 @@ describe('S3.4b the solo Contract Board keeps its bytes', () => {
     const round = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
     expect({ in: round(g.s.ledger.goldIn), out: round(g.s.ledger.goldOut), gin: L.gin, gout: L.gout, supply: moneySupply(g.s) }).toEqual(LEDGER);
     const p = g.p;
-    const state = [g.s.contracts, p.gold, p.inv, p.xp, p.stats, p.quests, g.s.agents.map((x) => [x.patronRep, x.bonds, x.deeds, x.gold]), log];
+    const state = [g.s.contracts, p.gold, p.inv, p.xp, p.stats, p.quests, g.s.agents.map((x) => [x.patronRep, x.bonds, x.deeds, x.gold]), log.map(oldWords)];
     expect(sha1(JSON.stringify(state))).toBe(SCRIPT);
     if (!process.env.S34B_LIVE) return;
     live(g, log);
     expect(log.some((l) => /Long-Table Feast ends/.test(l))).toBe(true);
-    expect([sha1(saveJson(g.s)), sha1(log.join('\n')), sha1(JSON.stringify(g.s.ledger))]).toEqual(LIVE);
+    expect([sha1(saveJson(g.s)), sha1(log.map(oldWords).join('\n')), sha1(JSON.stringify(g.s.ledger))]).toEqual(LIVE);
   }, 120000);
 });
 

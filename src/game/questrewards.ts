@@ -101,6 +101,9 @@ function hash(s: string): number {
 /** The chest's own dice: the same claim always rolls the same chest. */
 export const chestRng = (g: Game, def: QuestDef, acceptedAt: number, claims: number): RNG => new RNG(hash(`${g.s.seed}|${def.id}|${acceptedAt}|${claims}|chest`));
 
+/** The dice of a chase chest's owed roll: its own stream, so a miss leaves the chest's plain piece what it always was. */
+const chestOwedRng = (g: Game, def: QuestDef, acceptedAt: number, claims: number): RNG => new RNG(hash(`${g.s.seed}|${def.id}|${acceptedAt}|${claims}|chest|owed`));
+
 /** The item level of a quest's chest for this player. */
 export const chestIlvl = (g: Game, def: QuestDef): number =>
   chestSpec(def.reward.chest)?.follow
@@ -170,9 +173,9 @@ export function chestFloor(g: Game, spec: ChestSpec, slot: Slot, ilvl: number): 
 
 /**
  * Roll a chest's piece (no side effects but the quest save's pity and the item id counter). `unique`: the chase item
- * came up; `owed`: it is one the player was owed.
+ * came up; `owed`: it is one the player was owed. `late`: the dice of the owed roll after a miss (openChest gives them their own stream).
  */
-export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: QuestSave): { item: Item; unique: boolean; owed?: boolean } {
+export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: QuestSave, late: RNG = r): { item: Item; unique: boolean; owed?: boolean } {
   const ilvl = chestIlvl(g, def);
   const due = spec.owed ? owedUniques(g) : [];
   const chase = due.length ? r.pick(due) : spec.chase ? UNIQUE[chaseOf(g, spec)!] ?? UNIQUE[spec.chase] : undefined;
@@ -183,10 +186,10 @@ export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: Qu
       return { item: makeUnique(r, chase, Math.max(chase.minIlvl, ilvl)), unique: true, owed: !!spec.owed };
     }
     // missed: one owed from an earlier quest may turn up instead
-    const late = spec.owed ? null : rollOwed(g, r, ilvl, chestUniques(spec));
-    if (late) {
+    const found = spec.owed ? null : rollOwed(g, late, ilvl, chestUniques(spec));
+    if (found) {
       q.pity = 0;
-      return { item: late, unique: true, owed: true };
+      return { item: found, unique: true, owed: true };
     }
     q.pity = Math.min(q.pity + 1, 99);
   }
@@ -209,7 +212,7 @@ export function openChest(g: Game, def: QuestDef, acceptedAt: number): Item | nu
   const q = g.p.quests;
   if (!spec || !q) return null;
   const r = chestRng(g, def, acceptedAt, q.d.length);
-  const { item, unique, owed } = rollChest(g, r, def, spec, q);
+  const { item, unique, owed } = rollChest(g, r, def, spec, q, chestOwedRng(g, def, acceptedAt, q.d.length));
   const L = (g.s.ledger.gearIn ??= {});
   L.quest = (L.quest ?? 0) + itemValue(item);
   teleLoot(g, item.rarity);

@@ -10,6 +10,7 @@
 // S34C_LOG=<file> writes the lines: diff two of them to find what moved.
 import './before-ml3'; // the pins are older than ML3 slice 2
 import './before-t4'; // and older than Bounties 4 and Chat 8
+import { oldWords } from './before-names'; // and than the naming pass
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -292,7 +293,7 @@ describe('S3.4c the solo caravans keep their bytes', () => {
     const p = g.p;
     const parts = {
       player: [p.gold, p.inv, p.xp, p.stats, p.goalsDone], mail: g.s.market.mailbox, orders: g.s.market.orders.filter((o) => OWNERS.includes(o.owner)), gear: g.s.contracts.gear,
-      agents: g.s.agents.map((x) => [x.gold, x.bag, x.deeds, x.gear]), log,
+      agents: g.s.agents.map((x) => [x.gold, x.bag, x.deeds, x.gear]), log: log.map(oldWords),
     };
     const state = [p.gold, p.inv, p.xp, p.stats, p.goalsDone, parts.mail, parts.orders, parts.gear, parts.agents, log];
     if (process.env.S34C_PARTS) console.log(JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, sha1(coarse(v)).slice(0, 12)]))), sha1(JSON.stringify(state)));
