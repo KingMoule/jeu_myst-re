@@ -36,15 +36,17 @@ const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)
  * Fight, walk, back re-pinned for the waking place, 456a7b5f: the fallen wake in the nearest town they know, not always the capital; the first
  * frame that moved is the one after the fall, and there are as many frames as before.
  * Place to back re-pinned for the far lands' new creatures: the shrine stands in the Mirefen, whose haunts now hold lampmoths in the stead of
- * some toads and lurkers; as many frames as before, and nothing moved before the player went there.) S36_LOG=<file> writes every frame (diff two of them). */
+ * some toads and lurkers; as many frames as before, and nothing moved before the player went there.
+ * Place to walk re-pinned for the creatures' blows: a creature with a foe says when its next blow is due (flag 4 and a time), so the page
+ * can lean it back before the blow. That field is all that moved in any frame.) S36_LOG=<file> writes every frame (diff two of them). */
 const PINS: Record<string, string> = {
   snap: '1 4a04cc5166a28ec0',
   rest: '20 ddf66e8b875bf9fb',
   post: '95 edcfed04b77e59b0',
   ruin: '84 27cfa7278a79e070', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
-  place: '84 74c846a49a903686',
-  fight: '183 620937d9b2ac8eed',
-  walk: '61 19e7e1d884bf855e',
+  place: '84 4516648a69b660ac',
+  fight: '183 705c1a42f124a9c6',
+  walk: '61 fbc3e0ee4d0a350a',
   back: '41 c23f69e80a844927',
 };
 

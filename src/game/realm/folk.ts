@@ -26,6 +26,7 @@ import type { GatherNode, Station } from '../world';
 import { MARKS, MARK_IDS, POT_TAKES, TOWNSFOLK, type MarkId } from '../../data/townsfolk';
 import { CHUNK } from './chunk';
 import { CN } from './chunkstore';
+import { FolkTalk } from '../chatfolk';
 import { COMPANY, CROWD, LIVE_OUT, LIVE_R, PLANS_PER_TICK, type Act, type Body, type FolkLink } from './folkkit';
 import type { RealmSite } from './content';
 import type { RealmGameWorld } from './harness';
@@ -85,6 +86,8 @@ const SUPPER_MOST = 600;
 const LOOKS: readonly Look[] = [0, 1, 2];
 /** News of one kind no oftener than this (s); falls: by each kind of beast. */
 const NEWS_REST: Readonly<Record<NewsKind, number>> = { craft: 60, gave: 60, beast: 0, fall: 600, mark: 0 };
+/** Tiles: who stood this near saw it happen. */
+const WITNESS_R = 20;
 /** A draught of this tier is news. */
 const FINE_TIER = 3;
 /** Home is within this many tiles of a meeting spot, on the paving of a street or square. */
@@ -218,6 +221,8 @@ export class Folk implements FolkLink {
   private readonly gaveAt = new WeakMap<AgentState, number>();
   news: readonly NewsRow[] = [];
   private newsId = 0;
+  /** By a row's id: who stood within `WITNESS_R` tiles of it when it happened (chatfolk.ts). */
+  readonly saw = new Map<number, ReadonlySet<string>>();
   /** When each kind of news was last written (falls: by the beast's kind). */
   private readonly toldAt = new Map<string, number>();
   /** When each fighter last had a monster in hand, or tried elsewhere. */
@@ -486,7 +491,7 @@ export class Folk implements FolkLink {
   }
 
   // ------------------------------------------------------------------ what the town hears
-  tell(kind: NewsKind, at: string, what: string, who: string[], n?: number): boolean {
+  tell(kind: NewsKind, at: string, what: string, who: string[], n?: number, where?: { x: number; y: number }): boolean {
     const now = this.g.now;
     const key = kind === 'fall' ? `fall:${what}` : kind;
     if (now - (this.toldAt.get(key) ?? -Infinity) < NEWS_REST[kind]) return false;
@@ -494,6 +499,9 @@ export class Folk implements FolkLink {
     const row: NewsRow = { id: ++this.newsId, t: now, kind, at, what, who };
     if (n !== undefined) row.n = n;
     this.news = [...this.news.filter((x) => now - x.t < NEWS_LIFE), row].slice(-NEWS_KEEP);
+    const spot = where ?? this.g.s.agents.find((a) => a.name === who[0]) ?? this.g.p;
+    this.saw.set(row.id, new Set(this.g.sim.online().filter((a) => a.hp > 0 && Math.hypot(a.x - spot.x, a.y - spot.y) <= WITNESS_R).map((a) => a.name)));
+    this.saw.delete(row.id - NEWS_KEEP);
     return true;
   }
 
@@ -504,8 +512,8 @@ export class Folk implements FolkLink {
     else if (station === 'alembic' && mat.startsWith('pot_') && MAT[mat].tier >= FINE_TIER) this.tell('craft', station, MAT[mat].name, [a.name]);
   }
 
-  fell(a: AgentState, kind: string) {
-    if (this.bodies.get(a.id)?.live) this.tell('fall', '', kind, [a.name]);
+  fell(a: AgentState, kind: string, at?: { x: number; y: number }) {
+    if (this.bodies.get(a.id)?.live) this.tell('fall', '', kind, [a.name], undefined, at);
   }
 
   // ------------------------------------------------------------------ gifts (people.md §5, §6)
@@ -1504,6 +1512,7 @@ export function startFolk(g: Game, n: number): Folk {
   g.realm = { ...g.realm, pop: { ...g.realm.pop, p0: n, cap: Math.round(n * 1.25) } };
   const f = new Folk(g);
   g.sim.folk = f;
+  g.sim.chatter.source = new FolkTalk(g, f);
   if (!g.s.agents.length) g.sim.people();
   f.settle();
   return f;

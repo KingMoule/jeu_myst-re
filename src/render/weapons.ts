@@ -21,6 +21,8 @@ interface HeldDef {
   /** Resting angle and swing arc in radians (counter-clockwise, facing right). */
   rest: number;
   arc: number;
+  /** The angle it is carried at while there is nothing to use it on: forward, clear of the face (else as at rest). */
+  carry?: number;
   /** A big swing: a strike leaves a motion trail behind the tip. */
   trail?: boolean;
 }
@@ -30,16 +32,18 @@ export const HELD_DEFS: Record<HeldKind, HeldDef> = {
     rows: ['..l..', '.lbd.', '.lbd.', '.lbd.', '.lbd.', '.lbd.', '.lbd.', 'ggGgg', '..h..', '..h..', '..h..', '..p..'],
     grip: [2, 9],
     tip: [2, 0],
-    rest: 0.6,
-    arc: 1.6,
+    rest: 0.02,
+    arc: 1.35,
+    carry: -0.6,
     trail: true,
   },
   axe: {
     rows: ['..p....', '..hAA..', '..hAAA.', '..hAAAe', '..hAAAe', '..hAAA.', '..hAA..', '..h....', '..h....', '..h....', '..h....', '..h....', '..p....'],
     grip: [2, 10],
     tip: [6, 3],
-    rest: 0.7,
-    arc: 1.7,
+    rest: 0.15,
+    arc: 1.5,
+    carry: -0.35,
     trail: true,
   },
   pick: {
@@ -47,16 +51,17 @@ export const HELD_DEFS: Record<HeldKind, HeldDef> = {
     grip: [3, 7],
     // the point that leads the (clockwise, facing right) blow
     tip: [6, 1],
-    rest: 0.8,
-    arc: 1.9,
+    rest: 0,
+    arc: 1.45,
+    carry: -0.45,
     trail: true,
   },
   sickle: {
     rows: ['..SSS..', '.S...S.', '......S', '......S', '.....S.', '.hSSS..', '.h.....', '.h.....', '.p.....'],
     grip: [1, 7],
     tip: [6, 2],
-    rest: 0.4,
-    arc: 1.3,
+    rest: 0.1,
+    arc: 1.15,
   },
   bow: {
     rows: ['w....', 'sw...', 's.w..', 's.w..', 's..w.', 's..w.', 's..g.', 's..g.', 's..g.', 's..w.', 's..w.', 's.w..', 's.w..', 'sw...', 'w....'],

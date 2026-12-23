@@ -154,37 +154,48 @@ export function fromMatrix(key: string, matrix: string[] | (() => string[]), pal
 }
 
 // ------------------------------------------------------------------ characters
-const HUMAN_A = [
+/** Facing right: the face looks that way, the hair falls behind. */
+const HUMAN_HEAD = [
   '......hhhh......',
   '.....hhhhhh.....',
-  '.....hssssh.....',
-  '.....sesses.....',
-  '.....ssssss.....',
+  '.....hhssss.....',
+  '.....hsesse.....',
+  '.....hsssss.....',
   '......ssss......',
   '....tttttttt....',
-  '...tTttccttTt...',
-  '...stTttttTts...',
-  '...s.tttttt.s...',
-  '.....tTbbTt.....',
-  '.....pp..pp.....',
-  '.....pp..pp.....',
-  '.....BB..BB.....',
 ];
-const HUMAN_B = [
-  '......hhhh......',
-  '.....hhhhhh.....',
-  '.....hssssh.....',
-  '.....sesses.....',
-  '.....ssssss.....',
-  '......ssss......',
-  '....tttttttt....',
-  '...tTttccttTt...',
-  '...stTttttTts...',
-  '...s.tttttt.s...',
-  '.....tTbbTt.....',
-  '....pp...pp.....',
-  '....pp....pp....',
-  '....BB....BB....',
+/** Standing (and the moment the legs pass), then the two steps: arms swing against the legs. */
+export const HUMAN_ROWS: string[][] = [
+  [
+    ...HUMAN_HEAD,
+    '...tTttccttTt...',
+    '...stTttttTts...',
+    '...s.tttttt.s...',
+    '.....tTbbTt.....',
+    '.....pp..pp.....',
+    '.....pp..pp.....',
+    '.....BB..BB.....',
+  ],
+  [
+    ...HUMAN_HEAD,
+    '..ttTttccttTt...',
+    '..st.TttttTtts..',
+    '..s..tttttt.s...',
+    '.....tTbbTt.....',
+    '....ppp..ppp....',
+    '...pp......pp...',
+    '...B.......BBB..',
+  ],
+  [
+    ...HUMAN_HEAD,
+    '...tTttccttTtt..',
+    '...stTtttt.Tts..',
+    '...ss.tttt...s..',
+    '.....tTbbTt.....',
+    '....pppp.pp.....',
+    '...pp....pp.....',
+    '...BB...BBB.....',
+  ],
 ];
 
 function humanSpriteRaw(tunic: string, hair: string, skin: string, frame: number, flip: boolean, helm?: string): HTMLCanvasElement {
@@ -199,7 +210,7 @@ function humanSpriteRaw(tunic: string, hair: string, skin: string, frame: number
     p: '#4a3c30',
     B: '#2a1c12',
   });
-  return fromMatrix(`hum:${tunic}:${hair}:${skin}:${helm}:${frame}`, frame ? HUMAN_B : HUMAN_A, pal, 'rgba(20,14,10,0.9)', flip);
+  return fromMatrix(`hum:${tunic}:${hair}:${skin}:${helm}:${frame}`, HUMAN_ROWS[frame] ?? HUMAN_ROWS[0], pal, 'rgba(20,14,10,0.9)', flip);
 }
 
 const BEAST = [
@@ -226,6 +237,64 @@ const BEAST_B = [
   '.ll..ll.ll..ll..',
   '.l....l.l....l..',
 ];
+/** The third picture of a four-legged walk: the legs gathered under the body. */
+const BEAST_C = [...BEAST.slice(0, 8), '...lll...lll....', '..l..l...l..l...'];
+/**
+ * The first lands' three beasts, each its own animal (standing, legs out, legs gathered). A boar: a high bristled back
+ * over short legs, its snout and tusk near the ground. A wolf: long legs, a deep chest, ears and tail up. A whelp:
+ * mostly ears, ruff and tail.
+ */
+const BOAR_BODY = [
+  '....a.a.a.......',
+  '...aHaHaHa......',
+  '..cccccccccaa...',
+  '.cccccccccccccc.',
+  'Ccccccccccccec..',
+  'C.cccccccccccccn',
+  '..Ccccccccccaccn',
+  '..CCccccccCcaC..',
+  '...CCCCCCCCC....',
+];
+export const BOAR_ROWS: string[][] = [
+  [...BOAR_BODY, '...ll.l..l.ll...', '...nn.n..n.nn...'],
+  [...BOAR_BODY, '..ll..l..l..ll..', '..n..n....n..n..'],
+  [...BOAR_BODY, '...lll....lll...', '....nn....nn....'],
+];
+const WOLF_BODY = [
+  '..........C.c...',
+  '..........ccc...',
+  'c........cccecc.',
+  'cc.......cccccnn',
+  '.cc..HHHHccaa...',
+  '..cccccccccaa...',
+  '...cccccccccc...',
+  '...CccccCCcCc...',
+];
+export const WOLF_ROWS: string[][] = [
+  [...WOLF_BODY, '...lC......cl...', '...ll......ll...', '...l.l.....l.l..', '...l.l.....l.l..'],
+  [...WOLF_BODY, '..llC......cll..', '..l.l......l.l..', '.l...l....l...l.', '.l...l....l...l.'],
+  [...WOLF_BODY, '...lCl....lcl...', '....ll....ll....', '....ll....ll....', '...l.l.....l....'],
+];
+const WHELP_BODY = [
+  '.........c....c.',
+  '.aa......cc..cc.',
+  'aaaa.....cccccc.',
+  'aaaa.....ccecccc',
+  '.aaa..aaacccccnn',
+  '..accccaaaccccc.',
+  '...ccccccaaac...',
+  '...CccccccCC....',
+];
+export const WHELP_ROWS: string[][] = [
+  [...WHELP_BODY, '...ll.l..l.l....', '...l..l..l.l....'],
+  [...WHELP_BODY, '..ll..l..l.ll...', '..l....l.l...l..'],
+  [...WHELP_BODY, '....ll...lll....', '....l.l...l.....'],
+];
+/** Beasts that wear a picture of their own (by monster id; the kind they belong to in the rules stays `beast`). */
+const LOOKS: Record<string, string> = { boar: 'boar', wolf: 'wolf', stalker: 'wolf', kindlehound: 'wolf', thicket_whelp: 'whelp' };
+export const lookOfMonster = (id: string, shape: string): string => (shape === 'beast' ? (LOOKS[id] ?? shape) : shape);
+/** Kinds with a picture for each step of the walk (0 standing, 1, 2); the others have two in all. */
+export const STRIDES = new Set(['beast', 'boar', 'wolf', 'whelp', 'humanoid']);
 const SLIME = [
   '................',
   '................',
@@ -1364,7 +1433,16 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
   let rows: string[];
   switch (shape) {
     case 'beast':
-      rows = frame ? BEAST_B : BEAST;
+      rows = frame === 2 ? BEAST_C : frame ? BEAST_B : BEAST;
+      break;
+    case 'boar':
+      rows = BOAR_ROWS[frame] ?? BOAR_ROWS[0];
+      break;
+    case 'wolf':
+      rows = WOLF_ROWS[frame] ?? WOLF_ROWS[0];
+      break;
+    case 'whelp':
+      rows = WHELP_ROWS[frame] ?? WHELP_ROWS[0];
       break;
     case 'slime':
       rows = frame ? ['................', ...SLIME.slice(0, 8).map((r) => r), '.CCCCCCCCCCCCCC.'].slice(0, 10) : SLIME;
@@ -1458,7 +1536,7 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
     default: {
       // humanoid monsters reuse the human body
       const p = (): Palette => ({ h: accent, s: shade(color, 0.2), e: '#ff3030', t: color, T: shade(color, -0.3), c: accent, b: '#222', p: shade(color, -0.4), B: '#111' });
-      return fromMatrix(`mh:${color}:${accent}:${frame}`, frame ? HUMAN_B : HUMAN_A, p, 'rgba(10,5,5,0.95)', flip);
+      return fromMatrix(`mh:${color}:${accent}:${frame}`, HUMAN_ROWS[frame] ?? HUMAN_ROWS[0], p, 'rgba(10,5,5,0.95)', flip);
     }
   }
   return fromMatrix(`m:${shape}:${color}:${accent}:${frame}`, rows, pal, 'rgba(10,5,5,0.95)', flip);

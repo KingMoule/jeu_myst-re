@@ -4,6 +4,7 @@
  * yards and greens come from the plan's tiles, their edges softened. No canvas in here: it works on a pixel buffer.
  */
 import { hash2, valueNoise } from '../core/rng';
+import { toEnd } from '../core/util';
 
 /** Harder surfaces first: where two meet, the harder one keeps its edge. The gutter runs on through any street: one walks over its stones. */
 export const SURFACES = ['gutter', 'sett', 'steps', 'cobble', 'plank', 'gravel', 'earth', 'yard', 'worn', 'bed', 'grass'] as const;
@@ -212,7 +213,9 @@ function surfaceAt(tile: (x: number, y: number) => Surface | null, near: readonl
 }
 
 /** Paints the town's part of a chunk into its picture `d` (RGBA, `px` wide and high, its corner at tile (tx, ty)). True if any of it is town. */
-export function paintTownGround(d: Uint8ClampedArray, px: number, tx: number, ty: number, g: TownGround, ts = 16): boolean {
+export const paintTownGround = (d: Uint8ClampedArray, px: number, tx: number, ty: number, g: TownGround, ts = 16): boolean => toEnd(townGroundSteps(d, px, tx, ty, g, ts));
+/** The same, a few rows at a time (behind a loading bar). */
+export function* townGroundSteps(d: Uint8ClampedArray, px: number, tx: number, ty: number, g: TownGround, ts = 16): Generator<void, boolean> {
   const N = px / 2 + 2, m: (Surface | null)[] = new Array(N * N), marks = new Uint8Array(N * N), fars = new Float32Array(N * N), mark = { v: 0, far: 1 }, own: [number, number, number] = [0, 0, 0], ox = tx * ts, oy = ty * ts, tiles = px / ts;
   const near: Near[] = [];
   for (const s of g.streets) if (!s.tiled) { const n = reach(s, N, ox, oy, ts); if (n) near.push(n); }
@@ -228,6 +231,7 @@ export function paintTownGround(d: Uint8ClampedArray, px: number, tx: number, ty
   const open = (x: number, y: number) => room(x - 2, y) && room(x + 2, y) && room(x, y - 2) && room(x, y + 2);
   let any = false;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    if (!i && j % 16 === 0) yield;
     const X = ox + (i - 1) * 2, Y = oy + (j - 1) * 2, soft = (n1(X >> 3, Y >> 3, 30) - 0.5) * 0.5 + (n1(X >> 1, Y >> 1, 31) - 0.5) * 0.25;
     if ((m[j * N + i] = surfaceAt(tile, near, j * N + i, (X + 1) / ts, (Y + 1) / ts, soft, mark))) any = true;
     marks[j * N + i] = mark.v;
@@ -235,6 +239,7 @@ export function paintTownGround(d: Uint8ClampedArray, px: number, tx: number, ty
   }
   if (!any) return false;
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+    if (i === 1 && j % 16 === 0) yield;
     const at = j * N + i, s = m[at];
     if (!s) continue;
     const X = ox + (i - 1) * 2, Y = oy + (j - 1) * 2, nb = [m[at - N], m[at + 1], m[at + N], m[at - 1]];

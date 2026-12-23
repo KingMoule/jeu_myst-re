@@ -3,6 +3,7 @@
 // land or water, region, district, look, height) built a slice at a time, the region labels' anchors, the zoom stops,
 // the hub cards' words, the Beacon Line's links, the unwoven lands' works and the danger of a band against a level.
 // The canvas and the DOM are realmmap.ts's. Loaded with the realm (lazy): the solo bundle never carries it.
+import { toEnd } from '../core/util';
 import { MAT } from '../data/items';
 import { REALM2_CROSSINGS, REALM2_WORKS, type RegionId } from '../data/realm2';
 import type { BeaconInfo, HubInfo, RealmPlan, RegionInfo } from '../game/realm/plan';
@@ -118,14 +119,17 @@ export function regionAnchors(f: MapField, regions: number, avoid: readonly { x:
  * border runs smooth at 45 degrees instead of in steps. `skipNeg`: no line along a label below 0 (the sea's edge is
  * the coast's line, drawn once). Returns x0, y0, x1, y1 per segment.
  */
-export function borderSegments(f: MapField, labelOf: (k: number) => number, skipNeg = false): Float32Array {
+export const borderSegments = (f: MapField, labelOf: (k: number) => number, skipNeg = false): Float32Array => toEnd(borderSteps(f, labelOf, skipNeg));
+/** The same, some rows at a time. */
+export function* borderSteps(f: MapField, labelOf: (k: number) => number, skipNeg = false): Generator<void, Float32Array> {
   const n = f.n;
   const s = f.step;
   const out: number[] = [];
   const lab = new Int32Array(n * n);
   for (let k = 0; k < n * n; k++) lab[k] = labelOf(k);
   const mids: number[] = [];
-  for (let j = 0; j < n - 1; j++)
+  for (let j = 0; j < n - 1; j++) {
+    if (j % 32 === 0) yield;
     for (let i = 0; i < n - 1; i++) {
       const a = lab[j * n + i];
       const b = lab[j * n + i + 1];
@@ -146,6 +150,7 @@ export function borderSegments(f: MapField, labelOf: (k: number) => number, skip
       if (mids.length === 4) out.push(mids[0], mids[1], mids[2], mids[3]);
       else if (mids.length > 4) for (let m = 0; m < mids.length; m += 2) out.push(mids[m], mids[m + 1], x0 + s / 2, y0 + s / 2);
     }
+  }
   return Float32Array.from(out);
 }
 

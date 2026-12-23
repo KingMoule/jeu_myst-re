@@ -6,8 +6,9 @@ import { RNG } from '../core/rng';
 import { BASE, type Rarity } from '../data/items';
 import type { Personality } from '../data/names';
 import { SKILLS, levelForXp, xpForLevel } from '../data/skills';
-import type { Game } from '../game/game';
+import type { Game, Monster } from '../game/game';
 import { makeItem } from '../game/loot';
+import type { Runtime } from '../game/sim';
 import type { Act, Doing, FolkMsg, RosterRow } from '../game/realm/folkkit';
 import { Q } from '../game/realm/wire';
 import { emptyXp, type AgentState } from '../game/state';
@@ -47,6 +48,9 @@ interface Seen {
   to: number;
   /** The ghost wearing this look (null: not yet). */
   ghost: AgentState | null;
+  /** Whom they were fighting at the last step, and its health then (their blows are read from it). */
+  foe: Monster | null;
+  foeHp: number;
 }
 
 /** An adventurer of whom only the name and combat level are known yet. */
@@ -107,6 +111,8 @@ export class FolkView {
   private readonly gone: string[] = [];
   /** The list last taken (the same object again says nothing new). */
   private rows: unknown = null;
+  /** The creatures struck since the last step, each with whom the blow is given to (null: nobody who could have). */
+  private readonly struck = new Map<Monster, Runtime | null>();
 
   /** A message's `fk` (server time `t`, seconds). */
   apply(m: FolkMsg, t: number): void {
@@ -120,7 +126,7 @@ export class FolkView {
     for (const [n, name, qx, qy, hp, level, doing, to, tunic, hair, skin, weapon, rarity, helm] of m.a ?? []) {
       const x = qx / Q;
       const y = qy / Q;
-      this.seen.set(n, { id: n < 0 ? 'p:' + -n : 'a' + n, name, level, tunic, hair, skin, weapon, rarity, helm, ax: x, ay: y, at: t, bx: x, by: y, bt: t, hp, doing, to, ghost: null });
+      this.seen.set(n, { id: n < 0 ? 'p:' + -n : 'a' + n, name, level, tunic, hair, skin, weapon, rarity, helm, ax: x, ay: y, at: t, bx: x, by: y, bt: t, hp, doing, to, ghost: null, foe: null, foeHp: 0 });
     }
     for (const [n, qx, qy, hp, doing, to] of m.u ?? []) {
       const s = this.seen.get(n);
@@ -225,11 +231,37 @@ export class FolkView {
         // (ground not in memory yet: looking would make its chunk on this frame; a later step looks again)
         if (!g.world.ready || g.world.ready(x, y)) r.node = g.world.nodeOn(x, y) ?? null;
       }
-      if (s.doing === 2) {
-        r.timer -= dt;
-        if (r.timer <= 0) r.timer = r.stats.atkInterval;
-      }
+      r.timer -= dt;
+      // the health of their foe falls, or it is gone: somebody's blow (`swings`)
+      if (s.foe && (s.foe === target ? target.hp < s.foeHp : !g.monsters.includes(s.foe))) this.struck.set(s.foe, null);
     }
+    this.swings(g);
+  }
+
+  /**
+   * Whose blows those were: a page is told a creature's health, not who took of it. Of those on it who could have struck
+   * (within their weapon's reach, their own interval gone by since their last swing here) the one whose swing has been
+   * due longest swings, one swing a loss. A loss nobody could have made (a player's blow, poison) moves nobody.
+   */
+  private swings(g: Game): void {
+    const struck = this.struck;
+    for (const s of this.seen.values()) {
+      const a = s.ghost!;
+      const r = g.sim.runtimeOf(a);
+      const target = r.target;
+      if (struck.size) {
+        // (one that is gone was struck by whoever was on it, though they may be on to the next already)
+        const m = s.foe && s.foe !== target && struck.has(s.foe) && !g.monsters.includes(s.foe) ? s.foe : target;
+        // (the reach is the sim's own, `Sim.attack`)
+        if (m && struck.has(m) && r.timer <= 1e-6 && Math.hypot(a.x - m.x, a.y - m.y) <= r.stats.range + 0.3 + m.size * 0.3) {
+          const best = struck.get(m);
+          if (!best || r.timer < best.timer) struck.set(m, r);
+        }
+      }
+      if ((s.foe = target)) s.foeHp = target.hp;
+    }
+    for (const r of struck.values()) if (r) r.timer = r.stats.atkInterval;
+    struck.clear();
   }
 
   /** The realm's list as the game's adventurers (`Sim.mirrorAgents`). A known one keeps their object. No list: none. */

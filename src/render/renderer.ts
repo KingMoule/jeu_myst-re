@@ -1,10 +1,11 @@
 import { hash2, valueNoise } from '../core/rng';
+import { toEnd } from '../core/util';
 import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import { isPlayerRef, mine } from '../game/actor';
 import { othersOf } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, plantWindup, thrumWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, snapWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
+import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
@@ -12,7 +13,7 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
-import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { LabelSpace, clearHud, holdName, labelOpacity } from './labelspace';
@@ -47,7 +48,7 @@ import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, overSnow, windowGlow, type Daylight } from './daylight';
 import { townGround } from './townground';
-import { paintTownGround } from './townsurface';
+import { townGroundSteps } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
@@ -171,6 +172,8 @@ const TRAIL_3D = 1.15;
 const TRAIL_2D = 0.9;
 const TRAIL_2D_SEGS = 6;
 
+/** Creatures whose picture never rests, standing or not. */
+const RESTLESS = new Set(['wisp', 'serpent', 'horror', 'colossus']);
 export const HIT_STOP = 0.07;
 const RECOIL = 0.26;
 /**
@@ -191,13 +194,14 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 /** 0 → 1 → 0 strike curve, `since` seconds after a blow landed (render/weapons.ts: its timing drives the trails). */
 export { strike };
 import { lampBurns } from './townmarks';
-import { Residents, scrollSprite, type Resident } from './townsfolk';
+import { Residents, residentSprite, scrollSprite, type Resident } from './townsfolk';
 import { TownSpeech, plateRow } from './townspeech';
 import { TOWN_BODIES, tradeOf } from '../data/townsfolk';
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
+import { PERSON, bodyPose, follow, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
@@ -815,6 +819,12 @@ export class Renderer implements Host3D {
   private readonly glowSprites = new Map<string, HTMLCanvasElement>();
   /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
   private glows: { x: number; y: number; r: number; rgb: string; k: number; moth?: number }[] = [];
+  /** How every body in view moves (bodylang.ts), the pose of the one being drawn, and whether to keep them still. */
+  private gaits = new WeakMap<object, Gait>();
+  private pose = newPose();
+  private calm = false;
+  /** When something last came to the player's hand (a drop, a haul from a node). */
+  private gladAt = -9;
   private readonly reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
   /** How the Hollow Stair's props draw (delve.ts): through drawSprite, the glow overlay and the 3D lamp lights. */
   private propHost!: PropHost;
@@ -847,6 +857,7 @@ export class Renderer implements Host3D {
     });
     // a crit kicks the camera a hair and marks the blow for the knockback below
     g.on('sfx', (k: string) => {
+      if (k === 'pickup' || k === 'loot' || k === 'gather') this.gladAt = this.t;
       if (k !== 'crit') return;
       this.critAt = this.t;
       this.shake = Math.max(this.shake, 0.05);
@@ -854,6 +865,7 @@ export class Renderer implements Host3D {
     // a block laid on a work raises a puff of stone dust at its site (a bigger one when a course is finished)
     g.on('works', (id: string) => this.workPuff(id));
     if (!g.s.settings.classic2d && !/[?&]2d\b/.test(location.search)) this.three = World3D.create(this, canvas);
+    World3D.ahead(false);
     this.propHost = {
       solid: !!this.three,
       sprite: (spr, x, y, vox, at) => {
@@ -894,6 +906,9 @@ export class Renderer implements Host3D {
   }
   ground(cx: number, cy: number): HTMLCanvasElement {
     return this.buildChunk(cx, cy, true);
+  }
+  groundSteps(cx: number, cy: number) {
+    return this.chunkSteps(cx, cy, true);
   }
   overview(): HTMLCanvasElement | undefined {
     return soloMap(this.g.world) ? this.minimapBase : undefined;
@@ -1040,7 +1055,7 @@ export class Renderer implements Host3D {
    * land in its own shade of the ground (realmlooks.ts), the lands not yet woven in under their haze, and the tiles'
    * pixels written straight into an image (a few hundred microseconds instead of 16,000 rectangles a chunk).
    */
-  private paintChunked(ctx: CanvasRenderingContext2D, cx: number, cy: number, ground3d: boolean) {
+  private *paintChunked(ctx: CanvasRenderingContext2D, cx: number, cy: number, ground3d: boolean): Generator<void> {
     const w = this.g.world;
     const W = CHUNK * TS;
     const img = ctx.createImageData(W, W);
@@ -1054,6 +1069,7 @@ export class Renderer implements Host3D {
     const wet = 1 - DAMP_TINT.a;
     for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
+        if (!tx && ty % 4 === 0) yield;
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
         const t = land.tile(x, y);
@@ -1104,7 +1120,8 @@ export class Renderer implements Host3D {
           }
       }
     // a planned town's streets, squares and yards over the land's own ground
-    for (const t of towns) paintTownGround(d, W, cx * CHUNK, cy * CHUNK, townGround(t.plan, [t.x, t.y]), TS);
+    for (const t of towns) yield* townGroundSteps(d, W, cx * CHUNK, cy * CHUNK, townGround(t.plan, [t.x, t.y]), TS);
+    yield;
     ctx.putImageData(img, 0, 0);
     // what lies over a tile (each within its own tile, so after all the pixels is the same as tile by tile)
     for (let ty = 0; ty < CHUNK; ty++)
@@ -1129,6 +1146,9 @@ export class Renderer implements Host3D {
 
   /** `ground3d`: the 3D view's ground texture (buildings are modelled in 3D, only what lies flat is painted). */
   private buildChunk(cx: number, cy: number, ground3d = false): HTMLCanvasElement {
+    return toEnd(this.chunkSteps(cx, cy, ground3d));
+  }
+  private *chunkSteps(cx: number, cy: number, ground3d = false): Generator<void, HTMLCanvasElement> {
     const c = document.createElement('canvas');
     c.width = CHUNK * TS;
     c.height = CHUNK * TS;
@@ -1136,7 +1156,7 @@ export class Renderer implements Host3D {
     const ctx = c.getContext('2d', ground3d ? { willReadFrequently: true } : undefined)!;
     const w = this.g.world;
     const tileAt = (x: number, y: number) => w.tile(x, y);
-    if (w.lookAt) this.paintChunked(ctx, cx, cy, ground3d);
+    if (w.lookAt) yield* this.paintChunked(ctx, cx, cy, ground3d);
     else for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         const x = cx * CHUNK + tx;
@@ -1943,15 +1963,34 @@ export class Renderer implements Host3D {
   }
 
   // ------------------------------------------------------------- frame
-  /** The first frame's making a piece at a time, behind the loading bar (World3D.prepare); the classic view spreads its own. */
-  *prepare(): Generator<true | void> {
+  /** The 3D view's graphics started ahead of it. */
+  static ahead() {
+    if (!/[?&]2d\b/.test(location.search)) World3D.ahead();
+  }
+  /** The first frame's making a piece at a time, behind the loading bar (World3D.prepare; `bar` false: another world's, in play); the classic view spreads its own. */
+  *prepare(bar = true): Generator<true | void> {
     this.syncWorld();
     this.binDecor();
     this.residents.update(this.g, 0);
     yield;
     if (!this.three) return;
     this.three.marks = this.residents.marks;
-    yield* this.three.prepare(this.camX, this.camY, this.zoom);
+    yield* this.three.prepare(this.camX, this.camY, this.zoom, bar);
+    if (!bar) return;
+    // the frame is laid out, each thing of it drawn by itself, then `render` draws it as a whole
+    yield;
+    this.three.hold = true;
+    try {
+      this.render(0);
+    } finally {
+      this.three.hold = false;
+    }
+    yield;
+    yield* this.three.firstDraws();
+  }
+  /** Waits (yielding true) until the picture just drawn is on the screen's way: the graphics card is done with it. */
+  *settle(): Generator<true> {
+    if (this.three) yield* this.three.settle();
   }
 
   /** Another world on its way (the stair, up or down), and which. */
@@ -1960,7 +1999,7 @@ export class Renderer implements Host3D {
   private changing(): boolean {
     const { world, p } = this.g;
     if (this.making?.world !== world) {
-      this.making = this.three?.elsewhere ? { world, steps: this.prepare() } : null;
+      this.making = this.three?.elsewhere ? { world, steps: this.prepare(false) } : null;
       // (the view cuts to where one arrives: a glide there from the other map's place would cross ground nobody made)
       if (this.making) ((this.camX = p.x), (this.camY = p.y));
     }
@@ -1983,6 +2022,7 @@ export class Renderer implements Host3D {
     this.flap += dt * (1.2 + 2.6 * wind);
     if (this.three) this.three.windOverride = this.windOverride;
     this.frameDt = dt;
+    this.calm = !!this.reducedMotion && this.reducedMotion.matches;
     this.farZo += (zoomOut(this.zoom) - this.farZo) * Math.min(1, dt * 6);
     this.syncWorld();
     this.binDecor();
@@ -2876,7 +2916,8 @@ export class Renderer implements Host3D {
   }
 
   /** `tint` (3D only) multiplies the model's colours: above 1 it glows (hit flash). `lift`: off the ground (tiles). */
-  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts, lift = 0) {
+  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts, lift = 0, pose?: Pose) {
+    if (pose) lift += pose.lift;
     if (this.three) {
       if (this.hl > 0) {
         // brighten towards the kind's hue (reused colour: no allocation per frame)
@@ -2885,7 +2926,7 @@ export class Renderer implements Host3D {
         if (tint) c.multiply(tint);
         tint = c;
       }
-      return this.three.sprite(spr, x, y, scaleMul, alpha, tint, vox, lift);
+      return this.three.sprite(spr, x, y, scaleMul, alpha, tint, vox, lift, pose);
     }
     const ctx = this.ctx;
     const z = this.zoom * scaleMul;
@@ -2893,15 +2934,64 @@ export class Renderer implements Host3D {
     const w = spr.width * z;
     const h = spr.height * z;
     if (alpha !== 1) ctx.globalAlpha = alpha;
-    ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(sy - h), w, h);
+    this.blit(spr, sx, sy, w, h, pose);
     if (this.hl > 0) {
       // the sprite's silhouette in the kind's colour, added on top: a soft tinted brightening
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(1, this.hl * 1.05) * alpha;
-      ctx.drawImage(this.silhouette(spr, this.hlKind), Math.round(sx - w / 2), Math.round(sy - h), w, h);
+      this.blit(this.silhouette(spr, this.hlKind), sx, sy, w, h, pose);
       ctx.globalCompositeOperation = 'source-over';
     }
     if (alpha !== 1 || this.hl > 0) ctx.globalAlpha = 1;
+  }
+
+  /** Classic 2D: a picture standing on (sx, sy), `w` by `h`, bent to its pose (the 3D view bends the model's matrix). */
+  private blit(img: HTMLCanvasElement, sx: number, sy: number, w: number, h: number, pose?: Pose) {
+    const ctx = this.ctx;
+    if (pose) ((w = Math.round(w * pose.sx)), (h = Math.round(h * pose.sy)));
+    const x = Math.round(sx - w / 2);
+    const y = Math.round(sy - h);
+    // (a lean under a pixel at the top of the head is not worth a transform)
+    if (!pose || Math.abs(pose.lean) * h < 1) return void ctx.drawImage(img, x, y, w, h);
+    ctx.save();
+    ctx.transform(1, 0, -pose.lean, 1, pose.lean * sy, 0);
+    ctx.drawImage(img, x, y, w, h);
+    ctx.restore();
+  }
+
+  /** The walk of the body `o`, brought up to where it is drawn this frame. */
+  private gait(o: object, x: number, y: number, stride: number): Gait {
+    let b = this.gaits.get(o);
+    if (!b) this.gaits.set(o, (b = newGait(x, y)));
+    sight(b, x, y, this.t);
+    follow(b, x, y, this.frameDt, stride);
+    return b;
+  }
+
+  /**
+   * The pose of a person walking, breathing or at work: `effort` (0..1) is the blow or the stroke they are putting their
+   * weight into, towards `face`. The shared `pose`: use it before the next body's.
+   */
+  private personPose(b: Gait, seed: number, face: number, effort: number): Pose {
+    const p = bodyPose(b, PERSON, this.t, seed, this.pose);
+    if (this.calm) return this.still();
+    p.lean += face * 0.13 * effort;
+    return grow(p, -0.05 * effort);
+  }
+
+  /** How far from its resting angle a person holds `kind` (bodylang.ts holdAt), raised while it is in `use`. */
+  private hold(b: Gait, kind: HeldKind | undefined, use: boolean): number {
+    if (!kind) return 0;
+    const d = HELD_DEFS[kind];
+    return holdAt(b, d.rest, d.carry, use, this.frameDt, this.calm);
+  }
+
+  /** The shared pose, upright and still. */
+  private still(): Pose {
+    const p = this.pose;
+    p.lean = p.lift = 0;
+    p.sx = p.sy = 1;
+    return p;
   }
 
   /** What a click would hit right now (mirrors Game.clickWorld via pickHover); also sets the canvas cursor. */
@@ -4167,31 +4257,33 @@ export class Renderer implements Host3D {
    * leaves `trail` behind it (when its strength is above 0); a bow in a fight shows its next arrow, `nock` of the way
    * onto the string (0 none).
    */
-  private weaponOverlay(x: number, y: number, face: number, kind: HeldKind | undefined, swing: number, tint: string, trail: TrailSpan | null = null, nock = 0) {
+  private weaponOverlay(x: number, y: number, face: number, kind: HeldKind | undefined, swing: number, tint: string, trail: TrailSpan | null = null, nock = 0, pose?: Pose, hold = 0) {
     if (!kind) return;
     const flip = face < 0;
     const held = heldSprite(kind, tint, flip);
-    const ang = heldAngle(held, face, swing);
-    const hx = x + face * HELD_X;
+    const ang = heldAngle(held, face, swing) + (face < 0 ? -hold : hold);
+    // the hand goes where the body bends
+    const up = HELD_H + (pose ? pose.lift : 0);
+    const hx = x + face * HELD_X + (pose ? pose.lean * HELD_H : 0);
     const gy = y + 0.05;
     const three = this.three;
     if (kind === 'rod') {
       const t = tipOffset(kind, flip, ang, this.tipOff);
-      [this.tipX, this.tipY] = this.worldToScreen(hx + t.x * PX, gy + (three ? HELD_DZ : 0), HELD_H + t.y * PX);
+      [this.tipX, this.tipY] = this.worldToScreen(hx + t.x * PX, gy + (three ? HELD_DZ : 0), up + t.y * PX);
     }
     const arrow = kind === 'bow' && nock > 0 ? arrowSprite(tint, flip) : null;
     // a sliding arrow starts a few pixels back along the shaft (backward is -x facing right)
     const back = (1 - nock) * NOCK_BACK * (flip ? -1 : 1);
     const tr = trail && trail.a > 0 && HELD_DEFS[kind].trail ? trailArc(kind, face, trail, this.arc) : null;
     if (three) {
-      three.held(held.spr, hx, gy, HELD_H, ang, held.pivX, held.pivY, HELD_DZ);
-      if (arrow) three.held(arrow.spr, hx, gy, HELD_H, ang, arrow.pivX + back * PX, arrow.pivY, HELD_DZ + 0.01);
-      if (tr) three.trail(hx, gy, HELD_H, HELD_DZ + 0.05, tr.r * PX, tr.a0, tr.a1, trail!.a * TRAIL_3D, this.trailCol(tint));
+      three.held(held.spr, hx, gy, up, ang, held.pivX, held.pivY, HELD_DZ);
+      if (arrow) three.held(arrow.spr, hx, gy, up, ang, arrow.pivX + back * PX, arrow.pivY, HELD_DZ + 0.01);
+      if (tr) three.trail(hx, gy, up, HELD_DZ + 0.05, tr.r * PX, tr.a0, tr.a1, trail!.a * TRAIL_3D, this.trailCol(tint));
       return;
     }
     const ctx = this.ctx;
     const z = this.zoom;
-    let [sx, sy] = this.worldToScreen(hx, gy - HELD_H);
+    let [sx, sy] = this.worldToScreen(hx, gy - up);
     sx = Math.round(sx);
     sy = Math.round(sy);
     // the trail behind the blade that made it
@@ -4275,7 +4367,8 @@ export class Renderer implements Host3D {
   private drawPlayer() {
     const g = this.g;
     const p = g.p;
-    const frame = g.moving ? Math.floor(this.t * 8) % 2 : 0;
+    // (kept by the game, not the character: the realm's page puts a new one in place with every word of it)
+    const walk = this.gait(g, p.x, p.y, PERSON.stride);
     this.shadow(p.x, p.y, 1);
     // gold ring under the player
     const [sx, sy] = this.worldToScreen(p.x, p.y);
@@ -4287,13 +4380,12 @@ export class Renderer implements Host3D {
     // a crisp strike (and a step into it, for melee) right when a blow lands, instead of an endless wave
     let lx = 0;
     let ly = 0;
-    let strikeK = 0;
-    let since = -1;
     const act = g.action;
     const interval = g.stats.atkInterval / (g.buffs.trance > g.now ? 1.5 : 1);
-    if (act?.type === 'attack' && !act.monster.dead) {
-      since = interval - g.atkTimer;
-      strikeK = strike(since);
+    const fights = act?.type === 'attack' && !act.monster.dead;
+    const since = sinceBlow(walk, g.atkTimer, fights, this.t);
+    const strikeK = strike(since);
+    if (fights) {
       const dx = act.monster.x - p.x;
       const dy = act.monster.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -4306,27 +4398,29 @@ export class Renderer implements Host3D {
     ly += this.hurtDy * hoff;
     const helm = p.equip.head ? '#9aa0a8' : undefined;
     const tunic = p.equip.chest ? shade(['#8a6a3a', '#b87333', '#8d8d95', '#3f6fd1', '#d8d2ff'][p.equip.chest.tier] ?? '#2e5a8b', -0.1) : '#2e5a8b';
-    const bob = g.moving ? Math.abs(Math.sin(this.t * 10)) * 0.05 : 0;
-    const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', frame, g.face < 0, helm);
-    this.drawSprite(spr, p.x + lx, p.y + 0.05 - bob + ly, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1);
+    const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', stepOf(walk), g.face < 0, helm);
     // 3D: wading through the shallows or the marsh leaves a trail of rings
     this.three?.wade(p.x, p.y, g.moving, 0);
     const wk = weaponKind(p.equip.weapon?.base);
     const gathering = act?.type === 'gather' ? act.node.def.skill : undefined;
     const held = gathering ? toolKind(gathering, wk) : wk;
-    const swing = act?.type === 'attack' ? strikeK : act?.type === 'gather' ? workSwing(held, this.t * 9) : 0;
+    const swing = strikeK > 0 ? strikeK : act?.type === 'gather' ? workSwing(held, this.t * 9) : 0;
     const tint = p.equip.weapon && held === wk ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc';
+    // their weight goes into the blow (or the stroke of the tool); a hurt squeezes them, a find lifts them
+    const pose = this.personPose(walk, 0, g.face, strikeK > 0 ? strikeK : act?.type === 'gather' && !g.path.length && held !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
+    if (!this.calm) gladHop(this.t - this.gladAt, grow(pose, -squeeze(this.t - this.hurtAt, PLAYER_REEL)));
+    this.drawSprite(spr, p.x + lx, p.y + 0.05 + ly, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1, undefined, undefined, 0, pose);
     // a blow (or a tool landing at the node) leaves a short trail; a bow in a fight holds its next arrow
     const atNode = act?.type === 'gather' && !g.path.length;
-    const trail = act?.type === 'attack' ? blowTrail(since, this.span) : atNode ? rhythmTrail(this.t * 9, 9, this.span) : null;
+    const trail = fights || strikeK > 0 ? blowTrail(since, this.span) : atNode ? rhythmTrail(this.t * 9, 9, this.span) : null;
     const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
-    this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock);
+    this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock, pose, this.hold(walk, held, act?.type === 'attack' || strikeK > 0 || !!atNode));
     this.lantern(p.x + lx, p.y + ly, g.face, 0, twoHanded(held));
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
     const fl = wornFlourish(mine(g));
     if (fl) {
-      const [fx, fy] = this.worldToScreen(p.x, p.y + 0.05 - bob);
+      const [fx, fy] = this.worldToScreen(p.x, p.y + 0.05, pose.lift);
       drawFlourish(this.ctx, fl.id, fx, fy, this.scale, this.t, g.moving, !!this.three);
     }
     const ppc = g.sim.parties.colorOf('player');
@@ -4358,8 +4452,8 @@ export class Renderer implements Host3D {
     let e = this.bodies.get(key);
     if (!e || e.t !== look.tunic || e.h !== look.hair || e.s !== look.skin || e.m !== helm)
       this.bodies.set(key, (e = { t: look.tunic, h: look.hair, s: look.skin, m: helm, c: [] }));
-    const i = (frame & 1) * 2 + (flip ? 1 : 0);
-    return (e.c[i] ??= humanSprite(look.tunic, look.hair, look.skin, frame & 1, flip, helm ? shade(look.tunic, 0.4) : undefined));
+    const i = frame * 2 + (flip ? 1 : 0);
+    return (e.c[i] ??= humanSprite(look.tunic, look.hair, look.skin, frame, flip, helm ? shade(look.tunic, 0.4) : undefined));
   }
 
   private drawAgent(ag: AgentState, al?: DelveAlly) {
@@ -4367,10 +4461,10 @@ export class Renderer implements Host3D {
     const rt = al ? undefined : g.sim.rt.get(ag.id);
     const a = al ? { ...ag, x: al.x, y: al.y, hp: al.hp } : ag;
     // settled by a roadside fire (game/roadcamps.ts): sitting up or asleep on a bedroll
-    const pose = al ? null : campPose(g, ag);
-    if (pose) return this.drawCamper(ag, pose);
+    const camp = al ? null : campPose(g, ag);
+    if (camp) return this.drawCamper(ag, camp);
     const moving = al ? al.moving : !!rt && rt.path.length > 0;
-    const frame = moving ? Math.floor(this.t * 8 + a.x) % 2 : 0;
+    const walk = this.gait(al ?? ag, a.x, a.y, PERSON.stride);
     let face = al ? al.face : 1;
     if (rt?.path?.length) face = rt.path[0][0] + 0.5 < a.x ? -1 : 1;
     else if (rt?.target) face = rt.target.x < a.x ? -1 : 1;
@@ -4382,30 +4476,34 @@ export class Renderer implements Host3D {
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
     if (pc) this.partyRing(a.x, a.y, pc);
-    const body = this.agentBody(ag, a.look, !!a.gear.head, frame, face < 0);
+    const body = this.agentBody(ag, a.look, !!a.gear.head, stepOf(walk), face < 0);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
     const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || mate || this.hl > 0);
     if (plain) this.labelStats.plain++;
-    this.drawSprite(body, a.x, a.y + 0.05);
-    this.hl = 0;
-    if (!al) this.seenAgent(a, body, face);
+    const rnd = hash01(ag.id);
+    const seed = rnd * 6.3;
     const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
     // fighting: the weapon strikes when the blow lands (the sim's attack timer); gathering keeps its rhythm
     const aHeld = rt?.node ? toolKind(rt.node.def.skill, wk) : wk;
-    const since = rt?.target ? rt.stats.atkInterval - rt.timer : -1;
+    const since = rt ? sinceBlow(walk, rt.timer, !!rt.target, this.t) : -1;
+    const struck = strike(since);
     const ph = this.t * 8 + a.x * 3;
-    const swing = rt?.target ? strike(since) : busy ? workSwing(aHeld, ph) : 0;
+    const swing = rt?.target || struck > 0 ? struck : busy ? workSwing(aHeld, ph) : 0;
     const working = !!rt?.node && !!busy && !rt.target;
+    const pose = this.personPose(walk, seed, face, rt?.target || struck > 0 ? struck : working && aHeld !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
+    this.drawSprite(body, a.x, a.y + 0.05, 1, 1, undefined, undefined, 0, pose);
+    this.hl = 0;
+    if (!al) this.seenAgent(a, body, face);
     if (this.three && working && !plain) this.agentChips(ag, a.x, rt!.node!);
     // their blows leave a trail too, and an archer holds the next arrow (always ready on a delve)
-    const trail = rt?.target ? blowTrail(since, this.span) : working || al?.target ? rhythmTrail(ph, 8, this.span) : null;
+    const trail = rt?.target || struck > 0 ? blowTrail(since, this.span) : working || al?.target ? rhythmTrail(ph, 8, this.span) : null;
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
-    if (!plain) this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock);
+    if (!plain) this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0));
     if (aHeld === 'rod' && working && !plain) this.fishLine(rt!.node!, a.x * 3);
-    const ah = al ? 0 : hash01(a.id);
+    const ah = al ? 0 : rnd;
     if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
@@ -4430,12 +4528,14 @@ export class Renderer implements Host3D {
     this.shadow(r.x, r.y, 1.15);
     // hovered: a click walks to them and opens their card
     this.hl = this.hlFor(r.body);
-    this.drawSprite(r.spr, r.x, r.y + 0.05);
+    const walk = this.gait(r, r.x, r.y, PERSON.stride);
+    const pose = this.personPose(walk, r.x, r.face, 0);
+    this.drawSprite(residentSprite(r.body, stepOf(walk) ? 1 : 0, r.face < 0) ?? r.spr, r.x, r.y + 0.05, 1, 1, undefined, undefined, 0, pose);
     this.hl = 0;
     // (high enough that the trade under the name clears a hat)
     this.nameTag(r.x, plateRow(r, this.zoom, this.scale), r.body.name, RESIDENT_NAME, trades[r.body.key], r.body.key, RESIDENT_PRIO);
     const held = heldSprite(r.tool, '#bbb', r.face < 0), ang = heldAngle(held, r.face, r.swing);
-    const [ahead, up, front] = r.hand, hx = r.x + r.face * ahead, gy = r.y + 0.05, three = this.three;
+    const [ahead, hand, front] = r.hand, up = hand + pose.lift, hx = r.x + r.face * ahead + pose.lean * hand, gy = r.y + 0.05, three = this.three;
     if (three) three.held(held.spr, hx, gy, up, ang, held.pivX, held.pivY, front);
     else {
       const ctx = this.ctx, z = this.zoom, [sx, sy] = this.worldToScreen(hx, gy - up);
@@ -4493,7 +4593,19 @@ export class Renderer implements Host3D {
     const sky = m.skyAt !== undefined ? skyLift(now, m) : 0;
     const diving = m.swoopOff !== undefined && now >= m.swoopOff;
     // hit-stop: a monster reeling from a crit holds its pose for a beat
-    const frame = m.skyAt !== undefined ? (diving ? 2 : 2 + (Math.floor(this.t * 9 + m.id) % 2)) : frozen ? 0 : Math.floor(this.t * 4 + m.id) % 2;
+    const look = lookOfMonster(m.def.id, m.def.shape);
+    const move = moveOf(look);
+    const walk = this.gait(m, m.x, m.y, move.stride * m.size);
+    const step = stepOf(walk);
+    // (standing, only what is never still keeps stirring; the rest breathe: bodylang.ts)
+    const tick = Math.floor(this.t * 4 + m.id);
+    const frame =
+      m.skyAt !== undefined ? (diving ? 2 : 2 + (Math.floor(this.t * 9 + m.id) % 2))
+      : frozen || move.hops ? 0
+      : STRIDES.has(look) ? step
+      : RESTLESS.has(look) ? tick % 2
+      : walk.walk > 0 ? +(walk.phase < 0.5)
+      : look === 'bird' && tick % 11 === 0 ? 1 : 0;
     // (in 3D a flier aloft and a floating wraith get their own shade below, groundshade.ts)
     if (!this.three || (sky <= 0 && !HOVERING.has(m.def.shape))) this.shadow(m.x, m.y, m.size * (sky > 0 ? Math.max(0.55, 1 - sky * 0.3) : 1));
     // a wraith floats: in 3D it hovers over a soft shade on the ground, classic 2D bobs it up and down the screen
@@ -4547,7 +4659,9 @@ export class Renderer implements Host3D {
     // a sleeping snagroot is just a stump (frame 2): no tag, no bar, full colour; a careful eye may spot it
     // (Realm 2.0: a ram pawing over its line and running it, head down; a captain with the horn at his lips)
     const pose = posed(m, now, this.t, frozen);
-    const spr = monsterSprite(m.def.shape, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : frame, m.face < 0);
+    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : frame, m.face < 0);
+    // hidden or not, what it is after is followed: it starts as it bursts out, not as it comes into view
+    if (m.lurk || burrowed(m)) watch(walk, this.t, !m.lurk && !!m.target && !m.boss);
     if (m.lurk && m.def.behavior === 'root') {
       this.drawSprite(spr, m.x, m.y + 0.05, m.size);
       this.seen(m, spr, 0);
@@ -4555,12 +4669,12 @@ export class Renderer implements Host3D {
     }
     if (burrowed(m)) {
       // underground: only a small, dark mound of churned earth moving after its quarry
-      this.drawSprite(monsterSprite('slime', '#6b5536', '#4a3a26', frame, m.face < 0), m.x, m.y + 0.05, m.size * 0.45, this.three ? 1 : 0.7, this.three ? LURK : undefined);
+      this.drawSprite(monsterSprite('slime', '#6b5536', '#4a3a26', tick % 2, m.face < 0), m.x, m.y + 0.05, m.size * 0.45, this.three ? 1 : 0.7, this.three ? LURK : undefined);
       return;
     }
     if (m.lurk) {
       // a hidden ambusher: half sunk, dim and still, no name or bar
-      this.drawSprite(monsterSprite(m.def.shape, m.color, m.accent, 0, m.face < 0), m.x, m.y + 0.05, m.size * 0.7, this.three ? 1 : 0.5, this.three ? LURK : undefined);
+      this.drawSprite(monsterSprite(look, m.color, m.accent, 0, m.face < 0), m.x, m.y + 0.05, m.size * 0.7, this.three ? 1 : 0.5, this.three ? LURK : undefined);
       return;
     }
     if (m.boss) {
@@ -4571,7 +4685,20 @@ export class Renderer implements Host3D {
       this.ctx.fillStyle = gl;
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
-    if (m.elite) this.eliteAura(m, spr, bob);
+    // its body language: the walk, what it is about, the blow it draws back for and the one it takes
+    const bent = bodyPose(walk, move, this.t, m.id, this.pose);
+    if (this.calm) this.still();
+    else {
+      mood(walk, move, this.t, m.id, !!m.target && !m.boss, m.hp / m.maxHp, bent);
+      if (jump > 0 || form < 1) bent.lift = 0;
+      windUp(bent, walk, m.target && !m.def.ranged && crouch < 0 && m.atkTimer < WIND_UP && !midMove(this.g, m) && this.reaches(m) ? m.atkTimer : Infinity, m.face, this.frameDt);
+      const hit = this.kicks.get(m);
+      if (hit) {
+        const q = squeeze(this.t - hit.t, hit.k, hit.k >= 1 ? HIT_STOP : 0) / (m.boss ? 3 : 1);
+        if (q > 0) (grow(bent, -q), (bent.lean += hit.dx * q * 0.6));
+      }
+    }
+    if (m.elite) this.eliteAura(m, spr, bob, bent);
     if (this.three && lift <= 0) {
       // wading: moving since last frame (where it was drawn then), rings as wide as the monster
       const was = this.drawnMons.get(m);
@@ -4586,19 +4713,21 @@ export class Renderer implements Host3D {
     const crack = m.cracked && !m.half ? 0.5 + 0.5 * Math.sin(this.t * 9 + m.id) : 0;
     if (this.three && crack > 0 && m.flash <= 0) tint = this.crouchTint.setRGB(1 + crack * 0.35, 1 + crack * 0.6, 1 + crack * 0.9);
     let [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
+    // (and a step back on the ground: a low, long beast hardly shows a lean)
+    if (!this.calm) lx -= Math.sign(m.face) * 0.12 * m.size * walk.back;
     lx += crouchShiver(this.t, crouch);
     this.hl = this.hlFor(m);
     if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, size, this.shadeTmp));
-    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift);
+    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift, bent);
     this.seen(m, spr, kx);
     if (m.def.shape === 'moth' || m.def.shape === 'salamander') this.ownLight(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
     if (crack > 0 && !this.three && m.flash <= 0) {
       // classic 2D: the cold flicker added over the sprite
       const z = this.zoom * size;
-      const [sx, sy] = this.worldToScreen(m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
+      const [sx, sy] = this.worldToScreen(m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift + bent.lift);
       this.ctx.globalCompositeOperation = 'lighter';
       this.ctx.globalAlpha = 0.35 * crack;
-      this.ctx.drawImage(spr, sx - (spr.width * z) / 2, sy - spr.height * z, spr.width * z, spr.height * z);
+      this.blit(spr, sx, sy, spr.width * z, spr.height * z, bent);
       this.ctx.globalAlpha = 1;
       this.ctx.globalCompositeOperation = 'source-over';
     }
@@ -4609,10 +4738,10 @@ export class Renderer implements Host3D {
     if (winded(this.g, m)) this.windedStars(m);
     if (m.flash > 0 && !this.three) {
       const z = this.zoom * m.size;
-      const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob, jump);
+      const [sx, sy] = this.worldToScreen(m.x + lx + kx, m.y + 0.05 + bob + ly + ky, jump + bent.lift);
       this.ctx.globalCompositeOperation = 'lighter';
       this.ctx.globalAlpha = 0.6;
-      this.ctx.drawImage(spr, sx - (spr.width * z) / 2, sy - spr.height * z, spr.width * z, spr.height * z);
+      this.blit(spr, sx, sy, spr.width * z, spr.height * z, bent);
       this.ctx.globalAlpha = 1;
       this.ctx.globalCompositeOperation = 'source-over';
     }
@@ -4861,13 +4990,20 @@ export class Renderer implements Host3D {
     return [(e.dx * off) / mass, (e.dy * off) / mass, frozen];
   }
 
+  /** Is its quarry within its blow's reach (Game.updateMonsters)? Whom the page is not told of is taken to be. */
+  private reaches(m: Monster): boolean {
+    const t = m.target === 'player' ? this.g.p : this.g.sim.byId(m.target!);
+    return !t || Math.hypot(t.x - m.x, t.y - m.y) <= blowReach(m) + 0.3;
+  }
+
   /** A melee monster's hop toward its target right after it strikes. */
   private monsterLunge(m: Monster): [number, number] {
     if (!m.target || m.def.ranged) return [0, 0];
     const k = strike((m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1) - m.atkTimer);
     if (k <= 0) return [0, 0];
     const t = m.target === 'player' ? this.g.p : this.g.sim.byId(m.target);
-    if (!t) return [0, 0];
+    // (the realm's page is not told whom it is after, if not the player: it goes the way it faces)
+    if (!t) return [Math.sign(m.face) * 0.12 * m.size * k, 0];
     const dx = t.x - m.x;
     const dy = t.y - m.y;
     const d = Math.hypot(dx, dy);
@@ -4883,7 +5019,7 @@ export class Renderer implements Host3D {
   }
 
   /** Pulsing glow + coloured outline for elite champions. */
-  private eliteAura(m: Monster, spr: HTMLCanvasElement, bob: number) {
+  private eliteAura(m: Monster, spr: HTMLCanvasElement, bob: number, pose: Pose) {
     const e = m.elite!;
     const ctx = this.ctx;
     const pulse = 0.75 + Math.sin(this.t * 4 + m.id) * 0.25;
@@ -4911,12 +5047,12 @@ export class Renderer implements Host3D {
       this.eliteTint.set(spr, tinted);
     }
     const z = this.zoom * m.size;
-    const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob);
+    const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob, pose.lift);
     const w = spr.width * z;
     const h = spr.height * z;
     const o = Math.max(1, Math.round(z * 0.8));
     ctx.globalAlpha = 0.55 + 0.45 * pulse;
-    for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) ctx.drawImage(tinted.c, sx - w / 2 + dx, sy - h + dy, w, h);
+    for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) this.blit(tinted.c, sx + dx, sy + dy, w, h, pose);
     ctx.globalAlpha = 1;
   }
 

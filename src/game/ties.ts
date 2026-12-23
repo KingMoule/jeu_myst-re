@@ -102,7 +102,8 @@ export class Ties {
 
   private say(from: AgentState, lines: string[], vars: Record<string, string | number>, delay: [number, number] = [2, 6], kind: 'world' | 'whisper' = 'world') {
     if (this.sim.isQuiet || !from.online) return;
-    let t = this.r.pick(lines);
+    const drawn = this.r.pick(lines);
+    let t = this.sim.chatter.words.pick(lines) ?? drawn;
     for (const [k, v] of Object.entries(vars)) t = t.split(`{${k}}`).join(String(v));
     this.sim.queueLine(from.name, t, this.r.range(delay[0], delay[1]), kind, kind === 'whisper' ? refOf(this.g) : undefined);
   }

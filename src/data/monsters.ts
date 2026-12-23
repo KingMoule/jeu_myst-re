@@ -292,6 +292,6 @@ export const CAMP_KIND: Record<number, CampKind> = Object.fromEntries(CAMP_KINDS
 
 /** Chat lines from adventurers, each said on a real camp event. */
 export const CAMP_LINES = {
-  call: ['Heading out to clear the {camp} in {zone}. Coming?', 'The {camp} is still standing. Time somebody knocked it down.', '{leader} has had that {camp} long enough. Clearing it now.'],
-  clear: ['{camp} cleared! {leader} kept a decent stash.', 'That {leader} hit hard, but the {camp} is ours.', 'Cleared the {camp}. They will be back, they always are.'],
+  call: ['Heading out to clear the {camp} in {zone}. Coming?', 'The {camp} is still standing. Time somebody knocked it down.', '{leader} has had that {camp} long enough. Clearing it now.', 'Off to the {camp}. {leader} and I have things to discuss.', 'The {camp} again? Fine. Boots on.', '{camp}, {zone}. Who has a spare hour and a sharp edge?', 'If {leader} asks, I am only passing the {camp}. Loudly.', 'Going for the {camp}. Bring food, bring friends, bring a second pair of boots.'],
+  clear: ['{camp} cleared! {leader} kept a decent stash.', 'That {leader} hit hard, but the {camp} is ours.', 'Cleared the {camp}. They will be back, they always are.', 'No more {camp}. Mind the ashes.', '{leader} is down and the {camp} is very quiet.', 'The {camp} is empty. {leader} had terrible taste in chairs.', 'One {camp} fewer in {zone}. You are welcome.', 'We knocked, {leader} answered, that was the {camp}.', '{camp}: done. Somebody else can sweep.'],
 };

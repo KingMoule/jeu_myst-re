@@ -243,6 +243,14 @@ guildmate, stranger) and party banks by intent. Bank 1 (now): ~300 lines for the
 and replies. Bank 2 (R2.7): ~400 lines for needs, roads, hubs, regions, arrivals. Total ~1,100 lines (today ~420
 across all banks).
 
+**Talk between events (`game/chatter.ts`, 2026-12-22)**: fills the feed up to a rate (`RATE`) with lines and exchanges of two
+to four people, each on a fact read at that moment (`Fact`): hour, season, purse, gear, goal, friends and rivals, the book, a
+notice, what the body is doing. On a realm `game/chatfolk.ts` adds the town: counter, street, resident near by, pot, marks,
+news, gates, roads, lands, regional kinds. Banks: `data/chattalk.ts` (both games), `data/chattown.ts` (the server's alone);
+their heads give the format. It also gives the words of every other adventurer line, so that a template rests an hour
+(`Words`): **the sim still draws its own line from its own rng, and only the words are replaced** (its draws and what
+adventurers do are the same with and without). To hear it: `npx vite-node scripts/chatsample.ts <realm|solo> [hours]`.
+
 ## 9. The compact adventurer and the realm save in shards
 **Kept per adventurer** (target mean ≤ 1.8 k chars, p95 ≤ 2.5 k, heap ≤ 12 kB): id (short), name, seed, personality
 code, x/y (0.1 tile), hp, gold, joined, quitAt, toggleAt, online, plan (place, task code, until, route leg); xp as an

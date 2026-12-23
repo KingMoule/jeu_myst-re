@@ -261,23 +261,27 @@ describe('R2-live: bodies on the wire', () => {
     // what the page makes of it
     const g = page();
     const v = new FolkView();
-    const foe = { id: 42, x: 102, y: 100, dead: false } as Monster;
+    const foe = { id: 42, x: 101, y: 100, size: 1, hp: 30, dead: false } as Monster;
     g.monsters = [{ id: 41, x: 101, y: 100, dead: false } as Monster, foe];
     v.apply({ a: [addRow(1, 100, 100, { doing: 2, to: 42, weapon: 'sword' })] }, 10);
     v.step(g, 10, 0.1);
     const r = g.sim.runtimeOf(g.sim.byId('a1')!);
     expect(r.target).toBe(foe);
     expect(r.node).toBeNull();
-    // the blows keep the rhythm of their weapon
+    // their weapon strikes as the foe is hurt (not on a rhythm of its own), and once more as it dies
     const every = r.stats.atkInterval;
+    v.step(g, 10, every);
+    expect(r.timer).toBeLessThan(0);
+    foe.hp = 21;
+    v.step(g, 10, 0.1);
     expect(r.timer).toBe(every);
     v.step(g, 10, 0.1);
     expect(r.timer).toBeCloseTo(every - 0.1, 6);
     v.step(g, 10, every);
-    expect(r.timer).toBe(every);
     g.monsters = [];
     v.step(g, 10, 0.1);
     expect(r.target).toBeNull();
+    expect(r.timer).toBe(every);
 
     const n = g.world.nodesIn(g.p.x - 48, g.p.y - 48, g.p.x + 48, g.p.y + 48)[0];
     expect(n).toBeDefined();

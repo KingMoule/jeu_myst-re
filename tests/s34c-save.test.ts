@@ -319,7 +319,7 @@ const LEDGER = {
   gout: 13978.711262864372,
   supply: 281631.9740587265,
 };
-const SCRIPT = '176400644b2164e09000475054b2b5a5a69e3e22';
+const SCRIPT = '58058f911e469b59edcfb978e3e73b3b90ef2fbc';
 // the same session's parts with fractions to 9 digits, recorded in a run where SCRIPT held
-const PARTS = { player: '6123f2b4aecc', mail: '982012f6c9d3', orders: '97d170e1550e', gear: '829a0b78714b', agents: '8e6b020534e8', log: 'c3d50d8e82d3' };
+const PARTS = { player: '6123f2b4aecc', mail: '982012f6c9d3', orders: '97d170e1550e', gear: '829a0b78714b', agents: '8e6b020534e8', log: '94d0cb81474f' };
 const LIVE = ['5b16f9287d4cf3bb0abe767d86829123f88483fd', 'fabe5c93f161feeaf982e2fa144516bf86530e84', '26e0565b277d0743dac76805d2dc9c10ba71116e'];

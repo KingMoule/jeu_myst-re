@@ -6,6 +6,7 @@ import { levelForXp } from '../data/skills';
 import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, tierForIlvl } from './loot';
 import { KEEPER_REF, isPlayerRef, refOf } from './actor';
+import { fillLine } from './chatter';
 import type { Sim } from './sim';
 import type { AgentGoal, AgentState } from './state';
 
@@ -206,9 +207,9 @@ export class Bonds {
 
   private say(from: AgentState, lines: string[], vars: Record<string, string | number>, delay: [number, number] = [2, 7], kind: 'world' | 'whisper' = 'world') {
     if (this.sim.isQuiet || !from.online) return;
-    let t = this.r.pick(lines);
-    for (const [k, v] of Object.entries(vars)) t = t.split(`{${k}}`).join(String(v));
-    this.sim.queueLine(from.name, t, this.r.range(delay[0], delay[1]), kind);
+    // (the sim's own draw stays; the words are the chat's: chatter.ts)
+    const drawn = this.r.pick(lines);
+    this.sim.queueLine(from.name, fillLine(this.sim.chatter.words.pick(lines) ?? drawn, vars), this.r.range(delay[0], delay[1]), kind);
   }
 
   private agent(ref: Ref): AgentState | undefined {

@@ -30,11 +30,12 @@
 // R1.1d: a chunk's district labels (the plan's `districtAt`, ~15 ms a chunk on average and over 100 ms near borders and
 // rivers) are computed once per process and cached (`chunkLabels`), so a chunk is made again cheaply.
 import { RNG, hash2 } from '../../core/rng';
+import { toEnd } from '../../core/util';
 import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { REALM2_CELLS, REALM2_REGIONS } from '../../data/realm2';
 import { CROFT_H, CROFT_W, T, type GatherNode, type Warren } from '../world';
 import { CROFT_AT, CROFT_HUB, stampCroft } from './croftsite';
-import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, clearVerges, placeContent, tierOfBand, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
+import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, clearVerges, placeContent, tierOfBand, warmContent, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
 import { GEO_BIOMES, geoMix, type GeoBiome } from './geo';
 import { LAND_BIOMES_EXTRA, type LandBiome } from './lands';
 import type { RealmCore, RealmPlan, RouteEdge } from './plan';
@@ -218,8 +219,11 @@ interface ChunkCore {
 const CORES = new WeakMap<RealmCore, ChunkCore>();
 
 function chunkCore(plan: RealmPlan): ChunkCore {
-  const hit = CORES.get(plan.core);
-  if (hit) return hit;
+  return CORES.get(plan.core) ?? toEnd(chunkCoreSteps(plan));
+}
+
+/** What every chunk of the realm shares, a few milliseconds at a time (`warmChunks`), or all at once on the first ask. */
+function* chunkCoreSteps(plan: RealmPlan): Generator<void, ChunkCore> {
   const core = plan.core;
   const seed = plan.seed;
   // roads, bucketed by chunk
@@ -249,6 +253,7 @@ function chunkCore(plan: RealmPlan): ChunkCore {
       for (let cy = d0; cy <= d1; cy++) for (let cx = c0; cx <= c1; cx++) roads[cy * CN + cx].push(ei * 65536 + s);
     }
   });
+  yield;
   // the barrier field: grid nodes on a border the sketch puts a ridge, a scarp or the chasm on, spread two nodes out;
   // nodes round every crossing stay open (the pass, the stair, the ladder, the bridge's ends)
   const ln = plan.lands.landNode;
@@ -274,6 +279,7 @@ function chunkCore(plan: RealmPlan): ChunkCore {
         }
       }
   }
+  yield;
   for (let h = 0; h < q.length; h++) {
     const u = q[h];
     const i = u % GN;
@@ -303,6 +309,7 @@ function chunkCore(plan: RealmPlan): ChunkCore {
         if (ii >= 0 && jj >= 0 && ii < GN && jj < GN) bar[jj * GN + ii] = BAR_FAR;
       }
   }
+  yield;
   const hubs: HubStamp[] = core.hubs.map((h, i) => {
     const capital = h.kind === 'capital';
     const small = h.kind === 'outpost';
@@ -369,6 +376,15 @@ export function chunkLabels(plan: RealmPlan, cx: number, cy: number): Uint8Array
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) lab[j * CHUNK + i] = plan.districtAt(x0 + i, y0 + j) + 1;
   cc.labels.set(id, lab);
   return lab;
+}
+
+/**
+ * What the first chunk made in this thread needs (0.1-0.2 s at once), a few milliseconds a step: the browser takes it
+ * behind its loading bar. Its worker makes the chunks, but one it must make itself (a far jump, a site's) comes in play.
+ */
+export function* warmChunks(plan: RealmPlan): Generator<void> {
+  if (!CORES.has(plan.core)) yield* chunkCoreSteps(plan);
+  yield* warmContent(plan);
 }
 
 /** Are a chunk's labels cached already (a warm chunk)? */

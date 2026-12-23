@@ -8,6 +8,7 @@ import { campActId } from '../data/quests';
 import { ELITE_FANG, FANG_CHANCE } from '../data/talismans';
 import { burrowed, guarding } from './behaviors';
 import { actorOf, charOf } from './actor';
+import { fillLine, saidPlace } from './chatter';
 import { applyElite, rollEliteMods } from './elites';
 import { randomDrop } from './loot';
 import { itemColor, makeUnique } from './sets';
@@ -244,8 +245,9 @@ export function campTick(g: Game, dt: number) {
 
 function agentSay(g: Game, a: AgentState, lines: string[], vars: Record<string, string>) {
   if (g.sim.isQuiet || !a.online) return;
-  let text = g.sim.r.pick(lines);
-  for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(v);
+  const drawn = g.sim.r.pick(lines);
+  // (the words are the chat's, the sim's own draw stays: chatter.ts)
+  const text = fillLine(g.sim.chatter.words.pick(lines) ?? drawn, { ...vars, zone: saidPlace(vars.zone ?? '') });
   a.lastChat = g.now;
   g.say(a.name, text, 'world');
 }

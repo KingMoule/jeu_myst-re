@@ -126,6 +126,9 @@ import type { WorldLike } from './worldlike';
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
+/** How near its quarry a melee monster strikes. */
+export const blowReach = (m: Monster): number => 0.9 + m.size * 0.35;
+
 export const PACK_RANGE = 7;
 export const PACK_MAX = 4;
 export const FLEE_AT = 0.3;
@@ -869,6 +872,9 @@ export const leapRadius = (m: Monster) => 0.9 + 0.35 * m.size;
 export const leaping = (m: Monster) => m.leapOff !== undefined;
 /** Catching its breath after a leap that hit nobody. */
 export const winded = (g: Game, m: Monster) => g.now < (m.windedUntil ?? 0);
+/** Taken up by a move of its own after its wind-up (in the air, on its line, its wave rolling, its shell shut), or spent by it: it strikes no plain blow. */
+export const midMove = (g: Game, m: Monster): boolean =>
+  !!(m.leapOff ?? m.skyAt ?? m.dragOff ?? m.charge ?? m.volley ?? m.surge ?? m.sweep) || winded(g, m) || g.now < (m.shellUntil ?? 0) || g.now < (m.lungeOff ?? 0) || (!!m.hurl && g.now < m.hurl.off + HURL_REST);
 
 /** Is (x, y) inside a leap's mark right now? */
 export function inLeapMark(g: Game, x: number, y: number): boolean {

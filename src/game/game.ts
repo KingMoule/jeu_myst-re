@@ -53,7 +53,7 @@ import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
-import { SPLIT_GEAR, aloft, ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, biteMul, burrowed, darting, dropBoulder, holdOff, initBehavior, inHurlLane, inLeapMark, leaping, moveMul, rootRadius, skyLift, splitApart } from './behaviors';
+import { SPLIT_GEAR, aloft, ambushMul, behaviorOnAttack, blowReach, behaviorOnHit, behaviorTakenMul, behaviorTick, biteMul, burrowed, darting, dropBoulder, holdOff, initBehavior, inHurlLane, inLeapMark, leaping, moveMul, rootRadius, skyLift, splitApart } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers, sleepCamps } from './camps';
 import { HIDDEN_REACH, PLACE_REACH, hiddenAt, onPlaceFoeDeath, placeAt, placesTick, searchHidden, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
@@ -896,6 +896,7 @@ export class Game {
 
   // ---------- chat & feedback ----------
   say(from: string, text: string, kind: ChatMsg['kind'] = 'world', color?: string, own = false) {
+    if (this.sim?.folk && !this.sim.paced(from, text, kind, own)) return; // (a realm's chat pace left it unsaid)
     const m: ChatMsg = { t: this.now, from, text, kind, color };
     if (own) m.own = true;
     this.chat.push(m);
@@ -2661,7 +2662,7 @@ export class Game {
       }
       if (tgt && m.target) {
         const d = dist(m.x, m.y, tgt.x, tgt.y);
-        const reach = m.def.ranged ? 5 : 0.9 + m.size * 0.35;
+        const reach = m.def.ranged ? 5 : blowReach(m);
         if (d > reach) {
           const sp = m.def.speed * monsterSlowMul(this, m) * dt;
           this.moveEntity(m, ((tgt.x - m.x) / d) * sp, ((tgt.y - m.y) / d) * sp);

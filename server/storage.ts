@@ -81,6 +81,11 @@ export class DataLockedError extends Error {
   code = 'ELOCKED';
 }
 
+/** A document already in JSON: written as it is. A big one is then put into text once, in the turn it was true. */
+export class JsonDoc {
+  constructor(readonly text: string) {}
+}
+
 interface Envelope {
   format: number;
   rev: number;
@@ -220,7 +225,8 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
     const rev = known.rev + 1;
     const savedAt = now();
     const env: Envelope = { format: DOC_FORMAT, rev, savedAt, doc };
-    const bytes = await gzip(Buffer.from(JSON.stringify(env), 'utf8'));
+    const text = doc instanceof JsonDoc ? `${JSON.stringify({ ...env, doc: undefined }).slice(0, -1)},"doc":${doc.text}}` : JSON.stringify(env);
+    const bytes = await gzip(Buffer.from(text, 'utf8'));
     const file = fileOf(name);
     const tmp = join(tmpDir, `${basename(file)}.${pid}.${randomBytes(6).toString('hex')}`);
     let renamed = false;

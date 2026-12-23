@@ -95,6 +95,70 @@ export interface ChatRng {
   chance(p: number): boolean;
 }
 
+/**
+ * One exchange under way, shared by its queued turns: checked as each falls due (Sim.sayQueued). `at`: said face to
+ * face, where it began. `over`: a turn went unsaid, so the rest is dropped. `after`: the delays its turns were queued with;
+ * `booked`: the places the pace still holds for them.
+ */
+export interface Exchange {
+  at?: { x: number; y: number };
+  over?: boolean;
+  after?: number[];
+  booked?: number;
+}
+
+/** A realm's pace, as a player sees it: lines of adventurers in any minute at most, some of them kept for answers to a player. */
+export const PACE_MOST = 14;
+export const PACE_KEPT = 2;
+/** After a player's words (or the game's to them): this long with at most one line every `HUSH_GAP` s, answers apart. */
+export const HUSH = 40;
+export const HUSH_GAP = 6;
+
+/**
+ * Which adventurer lines a realm's players hear. A line refused is not said later: it is not said. An exchange is begun
+ * only when there is room for all of it, so that none is left without its answer.
+ */
+export class ChatPace {
+  /** Lines refused (diag). */
+  dropped = 0;
+  private said: number[] = [];
+  private last = -1e9;
+  private hushedUntil = -1e9;
+
+  hush(now: number) {
+    this.hushedUntil = now + HUSH;
+  }
+
+  hushed(now: number): boolean {
+    return now < this.hushedUntil;
+  }
+
+  /** Is there room for so many lines that answer nobody? */
+  room(now: number, lines: number): boolean {
+    for (let i = this.said.length - 1; i >= 0; i--) if (now - this.said[i] >= 60) this.said.splice(i, 1);
+    return this.said.length + lines <= PACE_MOST - PACE_KEPT;
+  }
+
+  allow(now: number, answer: boolean, x?: Exchange): boolean {
+    const booked = !!x?.booked;
+    const lines = x?.after?.length ?? 1;
+    const full = !booked && !this.room(now, lines - (answer ? PACE_KEPT : 0));
+    if (full || (!answer && this.hushed(now) && now - this.last < HUSH_GAP)) {
+      this.dropped++;
+      return false;
+    }
+    if (booked) x!.booked!--;
+    else {
+      this.said.push(now);
+      // (the other turns' places, each counted until that turn is a minute old)
+      for (let i = 1; i < lines; i++) this.said.push(now + x!.after![i] - x!.after![0]);
+      if (x) x.booked = lines - 1;
+    }
+    this.last = now;
+    return true;
+  }
+}
+
 export interface ChatHost {
   readonly now: number;
   readonly quiet: boolean;
@@ -102,11 +166,18 @@ export interface ChatHost {
   range(a: number, b: number): number;
   chance(p: number): boolean;
   /** Queue a line said by `from` after `delay` seconds (on the party channel in `partyColor` when given). */
-  queue(from: string, text: string, delay: number, partyColor?: string): void;
+  queue(from: string, text: string, delay: number, partyColor?: string, turn?: Exchange): void;
   /** chat9: a separate rng for lines that must not move the sim's own draws (purchases); the host's methods otherwise. */
   readonly side?: ChatRng;
   /** R2-live: does a line speak of what this realm does not offer? A thread with one such turn is never begun (no answer is left hanging). */
   closed?(text: string): boolean;
+  /**
+   * chatter.ts: the words in place of the ones just drawn from `pool` (so the host's own draws stay what they were): one
+   * that was not said within the hour (from `other`, when `pool` has none left).
+   */
+  words?(pool: readonly string[], other?: readonly string[]): string | null;
+  /** chatter.ts: what `a` and `b` say in a thread, turn by turn (`a` first); null: they leave it unsaid. */
+  talk?(cause: ThreadCause, a: AgentState, b: AgentState, vars: Record<string, string | number>): string[] | null;
 }
 
 const areaKey = (x: number, y: number) => Math.floor(x / AREA) * 4096 + Math.floor(y / AREA);
@@ -207,6 +278,9 @@ export class ChatDirector {
     if (this.recentThreads.length > THREAD_RECENT) this.recentThreads.splice(0, this.recentThreads.length - THREAD_RECENT);
     this.areaThread.set(k, now);
     this.threads++;
+    // (the drawn thread keeps its pace and its place in the budgets; with `talk`, other words are said in it, or none)
+    const said = this.h.talk?.(cause, a, b, vars);
+    const turn: Exchange = {};
     let at = 0;
     for (let i = 0; i < t.length; i++) {
       const sp = i % 2 === 0 ? a : b;
@@ -214,9 +288,11 @@ export class ChatDirector {
       let text = t[i].split('{p}').join(other.name);
       for (const key in vars) text = text.split(`{${key}}`).join(String(vars[key]));
       if (i > 0) at += this.h.range(TURN_DELAY[0], TURN_DELAY[1]);
-      this.h.queue(sp.name, text, at);
+      if (said === undefined) this.h.queue(sp.name, text, at, undefined, turn);
+      else if (said?.[i]) this.h.queue(sp.name, said[i], at, undefined, turn);
       sp.lastChat = now + at;
     }
+    for (let i = t.length; said && i < said.length; i++) this.h.queue((i % 2 === 0 ? a : b).name, said[i], (at += (this.h.side ?? this.h).range(TURN_DELAY[0], TURN_DELAY[1])), undefined, turn);
     this.said += t.length - 1;
     return true;
   }
@@ -248,13 +324,15 @@ export class ChatDirector {
     this.areaLast.set(k, now);
     this.areaWord.set(k, now);
     let at = this.h.range(1.5, 4);
-    this.h.queue(a.name, fill(open), at);
+    const turn: Exchange = { at: { x, y } };
+    this.h.queue(a.name, fill(this.h.words?.(pool, bank.open[aTone]) ?? open), at, undefined, turn);
     a.lastChat = now + at;
     this.said++;
     this.playerThreads++;
     if (b && b !== a && b.online && now - b.lastChat >= PLAYER_QUIET && this.h.chance(PLAYER_ANSWER)) {
       at += this.h.range(TURN_DELAY[0], TURN_DELAY[1]);
-      this.h.queue(b.name, fill(this.h.pick(bank.answer[bTone])), at);
+      const drawn = this.h.pick(bank.answer[bTone]);
+      this.h.queue(b.name, fill(this.h.words?.(bank.answer[bTone]) ?? drawn), at, undefined, turn);
       b.lastChat = now + at;
       this.said++;
     }
@@ -262,14 +340,14 @@ export class ChatDirector {
   }
 
   /** Draw a template from `pool`, keeping the recent openers out (shared guard), then fill `vars`. */
-  private draw(pool: string[], vars: Record<string, string | number>, guard: boolean): string {
+  private draw(pool: string[], vars: Record<string, string | number>, guard: boolean, other?: string[]): string {
     const fresh = guard ? pool.filter((t) => !this.recentThreads.includes(t)) : pool;
     const t = this.h.pick(fresh.length ? fresh : pool);
     if (guard) {
       this.recentThreads.push(t);
       if (this.recentThreads.length > THREAD_RECENT) this.recentThreads.splice(0, this.recentThreads.length - THREAD_RECENT);
     }
-    let text = t;
+    let text = this.h.words?.(pool, other) ?? t;
     for (const key in vars) text = text.split(`{${key}}`).join(String(vars[key]));
     return text;
   }
@@ -301,13 +379,14 @@ export class ChatDirector {
     this.areaDeed.set(k, now);
     this.areaLast.set(k, now);
     let at = this.h.range(1, 3);
-    this.h.queue(first.name, this.draw(pool, all, true), at);
+    const turn: Exchange = {};
+    this.h.queue(first.name, this.draw(pool, all, true, onlooker ? undefined : bank.self), at, undefined, turn);
     first.lastChat = now + at;
     this.said++;
     this.deedTalks++;
     if (second && second.online && now - second.lastChat >= PLAYER_QUIET && this.h.chance(DEED_ANSWER)) {
       at += this.h.range(TURN_DELAY[0], TURN_DELAY[1]);
-      this.h.queue(second.name, this.draw(onlooker ? bank.reply[dTone] : bank.cheer[oTone], all, false), at);
+      this.h.queue(second.name, this.draw(onlooker ? bank.reply[dTone] : bank.cheer[oTone], all, false), at, undefined, turn);
       second.lastChat = now + at;
       this.said++;
     }
@@ -327,13 +406,14 @@ export class ChatDirector {
     const bank = PARTY_DEEDS[cause];
     const all = { ...vars, o: s.name };
     let at = this.h.range(1, 3);
-    this.h.queue(s.name, this.draw(bank.open[sTone], all, true), at, color);
+    const turn: Exchange = {};
+    this.h.queue(s.name, this.draw(bank.open[sTone], all, true), at, color, turn);
     s.lastChat = now + at;
     this.said++;
     this.partyDeeds++;
     if (d && d.online && now - d.lastChat >= PLAYER_QUIET && this.h.chance(DEED_ANSWER)) {
       at += this.h.range(TURN_DELAY[0], TURN_DELAY[1]);
-      this.h.queue(d.name, this.draw(bank.reply[dTone], all, false), at, color);
+      this.h.queue(d.name, this.draw(bank.reply[dTone], all, false), at, color, turn);
       d.lastChat = now + at;
       this.said++;
     }
@@ -361,7 +441,7 @@ export class ChatDirector {
     const bank = BUY_TALK[cause];
     const pers = bank.byPers[a.personality];
     const pool = pers && r.chance(0.4) ? pers : bank.any;
-    let text = r.pick(pool);
+    let text = this.h.words?.(pool, bank.any) ?? r.pick(pool);
     text = text.split('{item}').join(item).split('{gold}').join(String(gold)).split('{each}').join(String(each)).split('{worth}').join(String(worth));
     const at = r.range(1, 3);
     this.h.queue(a.name, text, at);
@@ -405,7 +485,8 @@ export class ChatDirector {
     const r: ChatRng = this.h.side ?? this.h;
     this.areaGather.set(k, now);
     const own = NEED_GATHER_TALK.bySkill[skill];
-    const text = r.pick(own && r.chance(0.4) ? own : NEED_GATHER_TALK.any).split('{mat}').join(mat);
+    const from = own && r.chance(0.4) ? own : NEED_GATHER_TALK.any;
+    const text = (this.h.words?.(from, NEED_GATHER_TALK.any) ?? r.pick(from)).split('{mat}').join(mat);
     this.h.queue(a.name, text, r.range(1, 3));
     this.said++;
     this.gatherLines++;

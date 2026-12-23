@@ -44,7 +44,7 @@ import { charOf, type Actor, type PlayerWorld } from '../src/game/actor';
 import { canTake } from '../src/game/shares';
 import { newId, nextIdSeq } from '../src/core/util';
 import type { RealmConfig } from '../src/game/realm';
-import { DataFormatError, type Storage } from './storage';
+import { DataFormatError, JsonDoc, type Storage } from './storage';
 import {
   BENCH_MS,
   BrokenCharacter,
@@ -961,6 +961,7 @@ export class RealmHost {
     const line = cleanLine(raw);
     if (!line) return { err: 'empty' };
     const from = charOf(this.game, seat.actor).name;
+    this.game.sim.pace.hush(this.game.now); // (their words: the adventurers leave room, ChatPace)
     const hear = (s: Seat, name: string, text: string, kind: string, flags: number) => {
       keep(s.events, ['c', name, text, kind, 0, flags], MAX_EVENTS);
       keep(s.chat, [this.game.now, name, text, kind, 0, flags], CHAT_KEEP);
@@ -1254,11 +1255,16 @@ export class RealmHost {
   // ------------------------------------------------------------------ persistence
   /** The realm's part of its document, right now. */
   realmDoc(): Omit<RealmDoc, 'seq' | 'carry'> {
+    return JSON.parse(this.realmText({}));
+  }
+  /**
+   * The same in JSON, with `more` of the document's fields after it. Straight into text, and only once: the realm's state is
+   * some two megabytes, and each further pass over it (a copy, then the storage's own) held the tick loop as long again.
+   */
+  private realmText(more: Partial<RealmDoc>): string {
     const g = this.game;
-    const world = JSON.parse(saveJson(g.s)) as Record<string, unknown>;
-    delete world.player;
-    delete world.camps;
-    return {
+    const world = saveJson({ ...g.s, player: undefined, camps: undefined } as unknown as GameState);
+    const head: Omit<RealmDoc, 'seq' | 'carry' | 'world'> = {
       v: REALM_DOC_VERSION,
       id: this.id,
       seed: this.config.seed >>> 0,
@@ -1267,8 +1273,9 @@ export class RealmHost {
       plan: this.big.plan.state(),
       timers: this.world.savedTimers(g.s.camps, g.now),
       rng: g.r.state,
-      world,
     };
+    const rest = JSON.stringify(more).slice(1);
+    return `${JSON.stringify(head).slice(0, -1)},"world":${world}${rest === '}' ? '' : ','}${rest}`;
   }
 
   /** A player's document of right now (a copy: nothing in it changes after). */
@@ -1315,7 +1322,7 @@ export class RealmHost {
     try {
       this.seq++;
       const carry = this.seats.carry((s) => this.playerDoc(s));
-      const realm: RealmDoc = { ...this.realmDoc(), seq: this.seq, carry };
+      const realm = new JsonDoc(this.realmText({ seq: this.seq, carry }));
       await this.o.storage.writeDoc(`realms/${this.id}/state`, realm);
       let failed: unknown = null;
       for (const [pid, doc] of Object.entries(carry)) {

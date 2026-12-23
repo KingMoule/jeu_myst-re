@@ -229,7 +229,12 @@ Shot: two players side by side on a local realm (3D, `?2d`, phone): each sees th
 "a restart keeps them" and "a player joins, trades…".
 
 ## 11. Risks, and lines for the roadmap
-- The state document's save (1.6-2 MB) is a hitch of tens of ms once a minute. R2.8's shards are the cure.
+- The state document's save (1.6-2 MB) is a hitch of tens of ms once a minute. R2.8's shards are the cure. Eased since:
+  it went over the state three times (into text, back into a copy, into text again); now once, straight into the text that
+  is written (`realmText`, `JsonDoc`): 49 ms -> 20 ms on a 2.1 MB document (loaded PC), the file the same. That pass is one
+  moment of the realm, so it cannot be cut in slices without the shards: the agents (the bulk) in some 8 documents of their
+  own, one written every few seconds, each with the `seq` of its moment, and a load that takes the realm's `seq` as the truth
+  for what crosses between them (orders, gold in escrow).
 - Trade is by courier: an adventurer's orders reach the book wherever they are (as offline). Later: at a counter only.
 - Levels run 1-68 from the first day (as solo): no pace governor. Players near the start meet the low ones: `company`.
 - [ ] R2-live 2: adventurers' parties, with players too. [ ] Rifts and bosses at their lairs. [ ] Season turns and feasts.

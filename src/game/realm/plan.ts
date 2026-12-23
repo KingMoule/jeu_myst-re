@@ -39,8 +39,8 @@ import {
 } from '../../data/realm2';
 import type { RealmConfig } from '../realm';
 import type { Band } from '../worldlike';
-import { geoMix, type GeoBiome, type GeoCourse, type GeoLake, type GeoRange, type GeoRiver, type GeoWater, type RealmGeo } from './geo';
-import { REALM2_TOPOLOGY, realm2Lands, sketchRegion, type LandBiome, type RealmLands, type SketchFeature } from './lands';
+import { geoMix, RealmGeo, type GeoBiome, type GeoCourse, type GeoLake, type GeoRange, type GeoRiver, type GeoWater } from './geo';
+import { REALM2_TOPOLOGY, realm2Lands, sketchRegion, RealmLands, type LandBiome, type SketchFeature } from './lands';
 import { insideTown, joinRoads, townOf, type Town } from './town';
 
 /** What the plan needs of a realm config (server-s1 §10: `{ plan: 'realm2', mapW: 2048, mapH: 2048, chunk: 64 }`). */
@@ -437,12 +437,13 @@ export class RealmCore {
   private readonly touched: number[] = [];
   private readonly heap = new Heap();
 
-  constructor(seed: number, genVersion: number) {
+  /** `told`: hears how far the build is (0..1), a few times on the way. */
+  constructor(seed: number, genVersion: number, told?: (done: number) => void) {
     if (genVersion !== REALM2_GEN_VERSION) throw new Error(`realm2 genVersion ${genVersion} is not built by this code (${REALM2_GEN_VERSION})`);
     const t0 = performance.now();
     this.seed = seed >>> 0;
     this.genVersion = genVersion;
-    this.lands = realm2Lands(this.seed);
+    this.lands = realm2Lands(this.seed, undefined, told && ((k) => told(0.8 * k)));
     this.geo = this.lands.geo;
     const t1 = performance.now();
     this.ln = this.lands.landNode;
@@ -451,7 +452,9 @@ export class RealmCore {
     this.buildDistricts();
     this.buildUniform();
     this.buildHubs();
+    told?.(0.88);
     this.roadFields();
+    told?.(0.94);
     this.buildRoutes();
     const tj = performance.now();
     const unjoined = joinRoads(this);
@@ -1265,14 +1268,41 @@ export class RealmCore {
 const cores = new Map<string, RealmCore>();
 
 /** The static plan of a seed and genVersion: built on the first call, memoised in-process after (a few kept). */
-export function realm2Core(seed: number, genVersion = REALM2_GEN_VERSION): RealmCore {
-  const key = `${seed >>> 0}:${genVersion}`;
-  const hit = cores.get(key);
-  if (hit) return hit;
-  const core = new RealmCore(seed, genVersion);
-  cores.set(key, core);
+export function realm2Core(seed: number, genVersion = REALM2_GEN_VERSION, told?: (done: number) => void): RealmCore {
+  return cores.get(`${seed >>> 0}:${genVersion}`) ?? keepCore(new RealmCore(seed, genVersion, told));
+}
+
+function keepCore(core: RealmCore): RealmCore {
+  cores.set(`${core.seed}:${core.genVersion}`, core);
   if (cores.size > 3) cores.delete(cores.keys().next().value as string);
   return core;
+}
+
+/** A core as plain data (postMessage carries it): its fields, those of its lands and of its geography. */
+export interface PackedCore {
+  core: object;
+  lands: object;
+  geo: object;
+}
+
+/** What only the building itself writes on: left out of a packed core, made empty again if one is ever built upon. */
+const WORK_CORE = ['gS', 'prev', 'closed', 'touched', 'heap'];
+const WORK_LANDS = ['heap', 'scratch', 'sysScratch'];
+const without = (o: object, keys: readonly string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+
+/** The browser builds the plan once, in its chunk worker (render/realmworker.ts), and hands it to the page: this end. */
+export function packCore(c: RealmCore): PackedCore {
+  return { core: without(c, [...WORK_CORE, 'geo', 'lands']), lands: without(c.lands, [...WORK_LANDS, 'geo']), geo: { ...c.geo } };
+}
+
+/** ...and that one: the very core that was packed (tests/realm2dawn.test.ts holds every field to it), kept like one built here. */
+export function adoptCore(p: PackedCore): RealmCore {
+  const geo: RealmGeo = Object.assign(Object.create(RealmGeo.prototype), p.geo);
+  const lands: RealmLands = Object.assign(Object.create(RealmLands.prototype), p.lands, { geo });
+  const core: RealmCore = Object.assign(Object.create(RealmCore.prototype), p.core, { geo, lands });
+  // (the crossings point at their definitions, not at copies of them)
+  for (const c of core.crossings) c.def = REALM2_CROSSINGS.find((d) => d.id === c.def.id)!;
+  return keepCore(core);
 }
 
 /**

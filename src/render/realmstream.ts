@@ -10,6 +10,7 @@
 import type { PackedChunk } from '../game/realm/chunkstore';
 import type { RealmGameWorld } from '../game/realm/harness';
 import { colourTile, COARSE_PX, TILE_PX, type RealmTiles } from './realmlooks';
+import type { RealmDawn } from './realmdawn';
 import type { FromWorker, ToWorker } from './realmworker';
 
 /** Chunks on the realm's side (realm/chunkstore.ts CN) and the chunk's side in tiles. */
@@ -55,20 +56,22 @@ export class RealmStream implements RealmTiles {
   private wantCoarse: number[] = [];
   private frames = 0;
 
-  constructor(private readonly world: RealmGameWorld) {
+  /** `dawn`: goes on with the worker that made the page's first world (its plan is built). */
+  constructor(private readonly world: RealmGameWorld, dawn?: RealmDawn) {
     const store = world.big.store;
     store.maxBytes = Math.max(store.maxBytes, STORE_BYTES);
     if (typeof Worker === 'undefined') return;
+    const had = dawn?.leave();
     try {
-      this.worker = new Worker(new URL('./realmworker.ts', import.meta.url), { type: 'module' });
+      this.worker = had?.worker ?? new Worker(new URL('./realmworker.ts', import.meta.url), { type: 'module' });
     } catch {
       this.worker = null;
       return;
     }
     this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.inbox.push(e.data);
     this.worker.onerror = () => this.fail();
-    const cfg = world.big.config;
-    this.send({ t: 'init', cfg: { seed: cfg.seed, mapW: cfg.mapW, mapH: cfg.mapH, chunk: cfg.chunk, genVersion: cfg.genVersion } });
+    if (had) ((this.ready = true), this.inbox.push(...had.made));
+    else this.send({ t: 'init', seed: world.big.config.seed });
     // the ring fills from the worker from now on (the boot made the first one on the main thread, behind its bar)
     world.coldPerTick = 0;
   }
@@ -127,7 +130,7 @@ export class RealmStream implements RealmTiles {
         this.coarseOut.delete(m.id);
         this.stats.coarse++;
         this.putTile(m.id, m.rgba, COARSE_PX, false);
-      } else {
+      } else if (m.t === 'error') {
         console.error(`realm stream: chunk ${m.id}: ${m.msg}`);
         this.fail();
         return;
