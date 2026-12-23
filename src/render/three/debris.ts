@@ -193,4 +193,17 @@ export class Debris {
       if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     }
   }
+
+  /** A cube of size `s` at (x, y, z) in the frame of `at`, this frame only, after the particles (call it after `update`). */
+  still(at: THREE.Matrix4, x: number, y: number, z: number, s: number, c: THREE.Color) {
+    const n = this.mesh.count;
+    if (n >= MAX_PARTICLES) return;
+    this.m4.makeScale(s, s, s).setPosition(x, y, z).premultiply(at);
+    this.mesh.setMatrixAt(n, this.m4);
+    this.mesh.setColorAt(n, c);
+    this.mesh.count = n + 1;
+    this.mesh.visible = true;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor!.needsUpdate = true;
+  }
 }
