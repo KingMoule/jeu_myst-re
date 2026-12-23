@@ -3730,7 +3730,7 @@
 - Tests: `band-*`, `qa_band`, `qa_company`, `server-r2live`.
 - Left: pay at levels 40 and 55 is not proven; watch it in play data.
 
-## vNEXT — Quests, phase 4: the four quests that end the threads (narrative, gameplay, QA)
+## v0.238.0 — Quests, phase 4: the four quests that end the threads (narrative, gameplay, QA)
 - Four more quests (`data/questweb.ts`): The Shell Side Out (from Combat 37), The Cold Note, Star Under the Hammer and A Light Past the Wall; monster lore, company, brewing and the wardens' hours are steps in them. A lamp stays lit on the Old Lookout for who ended it.
 - Named beasts count as elites and leaders; goods for the wardens are taken at the Contract Board too, said on the card.
 - Tests: `qa_questweb` plays all four on a host with restarts, wrong hours, refusals and a death.
