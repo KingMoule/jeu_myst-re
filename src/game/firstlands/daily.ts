@@ -29,7 +29,7 @@ export const gauge: LandHandler = {
   line: (g, def) => (weighed(g) ? { text: def.spent!, spent: true } : { text: def.hint, spent: false }),
   acts: (g) =>
     GAUGE_LOADS.map(({ act, qty, dur }, i) => {
-      const row: LandActRow = { act, label: i ? 'Leave a double load' : 'Leave a load', cost: goods(GAUGE_TAKES, qty), gain: `${BOONS[GAUGE_BOON].name}, ${dur / 60} minutes` };
+      const row: LandActRow = { act, label: i ? 'Leave a double load' : 'Leave a load', cost: goods(GAUGE_TAKES, qty), gain: `${BOONS[GAUGE_BOON].name}: walk ${BOONS[GAUGE_BOON].buff.value}% faster, ${dur / 60} minutes` };
       if (weighed(g)) row.why = 'Your back is light already.';
       else if (carried(g, GAUGE_TAKES) < qty) row.why = `Not a load yet. The notch says ${i ? 'twenty' : 'ten'}.`;
       return row;

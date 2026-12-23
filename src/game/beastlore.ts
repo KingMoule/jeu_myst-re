@@ -184,7 +184,9 @@ const RANK_NEWS = ['', '', 'You know where it lives now.', 'You know its goods b
 
 function announceRank(g: Game, def: MonsterDef, rank: number) {
   const name = nameOf(def);
-  g.toast(rank === 1 ? `📜 A new page in your notes: ${name}.` : `📜 ${name}: ${LORE_RANK_NAMES[rank]}. ${RANK_NEWS[rank]}`, LORE_COLOR);
+  // (the very first page: where the notes are)
+  const first = Object.keys(g.p.beasts ?? {}).length === 1;
+  g.toast(rank === 1 ? `📜 A new page in your notes: ${name}.${first ? ' Read them under Skills, Lore, Beasts.' : ''}` : `📜 ${name}: ${LORE_RANK_NAMES[rank]}. ${RANK_NEWS[rank]}`, LORE_COLOR);
   if (rank >= 3) g.emit('sfx', 'levelup');
 }
 
