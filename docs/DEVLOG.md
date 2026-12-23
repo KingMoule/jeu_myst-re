@@ -3714,3 +3714,9 @@
 - Tests: `kiln*`, `aims`, `qa_*`; `outpost2_haulers` counts the purse and the ledger, a hauler may sell more than they buy.
 - Fix: an adventurer in a rift whose guardian no way led to searched for one every tick (5 ms each, `Sim.attack`); now every two seconds (`noway.test.ts`).
 - Watch: mend kits (`kit_mend_2` trades about a third as much), thin goods (field block and hone, copper bar and trap quill on the realm), how many tonics reach the store. Left: next aims (eel, barbel, then Mining and Herbalism, skills-next.md §6); landscape phone with full bags scrolls to Draw; `placeOrder` lifts a bid under 0.1 to 0.1 without charging the difference (`game/market.ts`).
+
+## vNEXT — Who and what is readable at night and in a crowd (technical artist, QA)
+- Names: whoever matters gives way last (you, your target, your party and company mates, then the rest); mates' names lie over station signs, which fade there. A name that was hidden no longer blinks. The one under the pointer is named first, in a crowd too.
+- Foes stand out from the ground at night; a sign gives way to a goal's mark and to a player or target behind it.
+- Party names hidden near signs: 8 to 9% of the time before, none now. No frame cost found (both page orders averaged, 1,000 people in view).
+- Left: other parties' names still yield to signs; frame time with a moving camera and in classic 2D not measured.
