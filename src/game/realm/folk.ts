@@ -13,7 +13,6 @@ import type { Game, Monster } from '../game';
 import { avgPrice, bestAsk, placeOrder } from '../market';
 import { dropBroke } from '../needs';
 import { lowestDurFrac } from '../repair';
-import { seasonSkill } from '../seasons';
 import { sendParcel } from '../parcels';
 import { GATHER_SKILLS, MASON_SKILLS, MEND_AT, isMason, type Runtime } from '../sim';
 import type { AgentState } from '../state';
@@ -29,7 +28,7 @@ import { CN } from './chunkstore';
 import { COMPANY, CROWD, LIVE_OUT, LIVE_R, PLANS_PER_TICK, type Act, type Body, type FolkLink } from './folkkit';
 import type { RealmSite } from './content';
 import type { RealmGameWorld } from './harness';
-import type { DistrictInfo, HubInfo, RealmPlan } from './plan';
+import type { DistrictInfo, HubInfo, RealmPlan, RouteEdge } from './plan';
 import { GROUNDS, insideTown, townOf, type Town } from './town';
 import { townWays, type TownWays } from './townways';
 
@@ -64,6 +63,11 @@ const IN_LINE = 3;
 const LINE_S = 60;
 /** Beside their errand they make two stops in town at most, so long each (s), and set out for them this long before their work ends. */
 const STOPS = 2;
+/** So many errands a drawn town has room for at once, those on their way to it included: whoever comes after works and rests by a road instead. */
+const TOWN_ROOM = 48;
+/** That is so far (tiles) from every hub's ground, the nearest of so many places thought of. */
+const WAYSIDE_OFF = 24;
+const WAYSIDE_TRIES = 8;
 const STOP_S: readonly [number, number] = [8, 15];
 const STOPS_LEAD = 20;
 /** One without a place at their bench goes up to it when one is free, with this much of their work (s) still to do. */
@@ -224,6 +228,9 @@ export class Folk implements FolkLink {
   private readonly foeAt = new WeakMap<Body, number>();
   /** Seconds of real work not yet taken off a coarse step. */
   private readonly done = new WeakMap<AgentState, number>();
+  /** The open lands' roads, and their hubs. */
+  private readonly roads: readonly RouteEdge[];
+  private readonly hubs: readonly HubInfo[];
   private slot = 0;
   /** Paths asked of the map this tick. */
   private plans = 0;
@@ -241,6 +248,8 @@ export class Folk implements FolkLink {
       const t = townOf(h.id);
       return t ? [{ x: h.x, y: h.y, ways: townWays(t) }] : [];
     });
+    this.roads = this.w.big.plan.routes().edges.filter((e) => e.open && !e.shortcut);
+    this.hubs = this.w.big.plan.hubs();
     const h = this.capital;
     this.town = townOf(h.id) ?? null;
     const stations = this.w.big.sitesIn(h.x - h.safe, h.y - h.safe, h.x + h.safe, h.y + h.safe).filter((s) => s.kind === 'station');
@@ -704,7 +713,7 @@ export class Folk implements FolkLink {
     const p = a.personality;
     const old = this.bodies.get(a.id);
     let act: Act;
-    if (old && (old.act === 'fight' || old.act === 'gather') && r.chance(0.35)) act = 'trade';
+    if (old && (old.act === 'fight' || old.act === 'gather') && r.chance(0.35) && !this.full()) act = 'trade';
     else if (r.chance(0.08)) act = 'idle';
     else {
       // (sim.ts abstractAct's fightW and craftW)
@@ -715,6 +724,13 @@ export class Folk implements FolkLink {
     }
     let at: [number, number] | null = null;
     let yields = '';
+    // (no room in the town: the same work or rest by a road, their hands' work unseen as at a meeting spot)
+    const out = (act === 'craft' || act === 'idle') && this.full() ? this.wayside(a) : null;
+    if (out) {
+      const b = this.send(a, act, out, '');
+      b.apart = true;
+      return b;
+    }
     if (act === 'fight' || act === 'gather') {
       // (the place is chosen for the errand: only a realm with nothing of the kind leaves them idle)
       const spot = this.place(a, act);
@@ -727,6 +743,31 @@ export class Folk implements FolkLink {
       if (tiles) at = this.untaken(a, tiles);
     } else if (act === 'trade') at = this.stall(a);
     return this.send(a, act, at ?? this.home(a), yields);
+  }
+
+  /** Has the drawn town all the errands it has room for? */
+  private full(): boolean {
+    if (!this.town) return false;
+    let n = 0;
+    for (const b of this.bodies.values()) if (this.inside(b.x, b.y)) n++;
+    return n >= TOWN_ROOM;
+  }
+
+  /** A place beside an open road, on ground they can hold and clear of every hub: the nearest of a few. */
+  private wayside(a: AgentState): [number, number] | null {
+    const r = this.r;
+    const cl = levelForXp(a.xp.combat);
+    let best: [number, number] | null = null;
+    let bd = Infinity;
+    for (let i = 0; i < WAYSIDE_TRIES && this.roads.length; i++) {
+      const e = r.pick(this.roads);
+      const [px, py] = r.pick(e.points);
+      const d = dist(a.x, a.y, px, py);
+      if (d >= bd || e.band[0] > cl + 2 || this.hubs.some((h) => dist(h.x, h.y, px, py) < h.safe + WAYSIDE_OFF)) continue;
+      const at = this.stand({ x: px + r.int(-4, 4), y: py + r.int(-4, 4) });
+      if (at) (best = at), (bd = d);
+    }
+    return best;
   }
 
   private stall(a: AgentState): [number, number] | null {
@@ -751,7 +792,7 @@ export class Folk implements FolkLink {
     const r = this.r;
     const cl = levelForXp(a.xp.combat);
     // (the skill as the coarse step draws it)
-    const skill = act === 'gather' ? (r.chance(0.45) ? seasonSkill(g) : r.pick(isMason(a) ? MASON_SKILLS : GATHER_SKILLS)) : null;
+    const skill = act === 'gather' ? g.sim.gatherSkill(a, r) : null;
     if (g.roster.length && r.chance(0.6)) {
       const c = charOf(g, r.pick(g.roster));
       if (this.crowd(c.x, c.y) < CROWD) {
@@ -1497,7 +1538,7 @@ export class Folk implements FolkLink {
 
 /**
  * The realm's adventurers begin (the host, once its Game stands; never the solo game). `n`: the first ones, room for a
- * quarter more. A realm that has none yet is peopled and lives six hours at once, quietly: its market has a past.
+ * quarter more, which arrivals fill in time; a realm that began with fewer grows to it the same way (`Sim.filling`). A realm that has none yet is peopled and lives six hours at once, quietly: its market has a past.
  */
 export function startFolk(g: Game, n: number): Folk {
   if (!g.chunked) throw new Error('startFolk: a chunked realm only');

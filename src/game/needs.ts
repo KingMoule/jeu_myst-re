@@ -11,7 +11,7 @@ import { itemValue, makeItem, tierForIlvl } from './loot';
 import { avgPrice, bestAsk } from './market';
 import { UNDERCROFT_IDS } from './cuttings';
 import { isBroken } from './repair';
-import { craftInputWants, isMason } from './sim';
+import { absentGoods, craftInputWants, isMason } from './sim';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
 
@@ -227,7 +227,7 @@ function suppliesNeed(g: Game, a: AgentState): Need | null {
 /** A crafter's input (a mason's stone too) they hold too little of and nobody sells at a fair price. */
 function inputsNeed(g: Game, r: RNG, a: AgentState, open: Need[]): Need | null {
   const want: Record<string, number> = {};
-  craftInputWants(a, g.s.market, g.now, undefined, want, {}, {});
+  craftInputWants(a, g.s.market, g.now, undefined, want, {}, {}, absentGoods(g));
   let best: string | null = null;
   let bestV = 0;
   for (const id in want) {

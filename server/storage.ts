@@ -63,6 +63,11 @@ export interface StorageStats {
   renameRetries: number;
 }
 
+/** A document already in words (its JSON): written as it stands (a large one is put into words once, not copied first). */
+export class Worded {
+  constructor(readonly json: string) {}
+}
+
 export interface Storage {
   readonly dataDir: string;
   readonly stats: StorageStats;
@@ -219,8 +224,10 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
     const known = revs.get(name)!;
     const rev = known.rev + 1;
     const savedAt = now();
-    const env: Envelope = { format: DOC_FORMAT, rev, savedAt, doc };
-    const bytes = await gzip(Buffer.from(JSON.stringify(env), 'utf8'));
+    const env: Envelope = { format: DOC_FORMAT, rev, savedAt, doc: doc instanceof Worded ? null : doc };
+    // (`doc` is the envelope's last key)
+    const text = doc instanceof Worded ? `${JSON.stringify(env).slice(0, -'null}'.length)}${doc.json}}` : JSON.stringify(env);
+    const bytes = await gzip(Buffer.from(text, 'utf8'));
     const file = fileOf(name);
     const tmp = join(tmpDir, `${basename(file)}.${pid}.${randomBytes(6).toString('hex')}`);
     let renamed = false;

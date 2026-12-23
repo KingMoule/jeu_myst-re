@@ -310,13 +310,13 @@ describe('R2-live: the host', () => {
     await back.close();
   });
 
-  it('config: folk is 320 by default, HM_FOLK=0 turns it off, anything not a whole number from 0 to 400 is refused at start', async () => {
+  it('config: folk is 800 by default, HM_FOLK=0 turns it off, anything not a whole number from 0 to 1000 is refused at start', async () => {
     const home = dir();
     const load = (env: Record<string, string> = {}) => loadConfig({ env, argv: [], home, appRoot: join(home, 'app'), cwd: home });
-    expect(load().config.folk).toBe(320);
+    expect(load().config.folk).toBe(800);
     expect(load({ HM_FOLK: '0' }).config.folk).toBe(0);
-    expect(load({ HM_FOLK: '400' }).config.folk).toBe(400);
-    for (const bad of ['401', '-1', '2.5', 'many']) expect(() => load({ HM_FOLK: bad }), bad).toThrow(/folk/i);
+    expect(load({ HM_FOLK: '1000' }).config.folk).toBe(1000);
+    for (const bad of ['1001', '-1', '2.5', 'many']) expect(() => load({ HM_FOLK: bad }), bad).toThrow(/folk/i);
     // (and the server hands it to the realm it begins)
     const config = { ...defaultConfig(home, join(home, 'app')), port: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), realm: true, folk: 12 };
     const app = await startServer(config, { log: () => {}, deps: { realm: { warm: 'none', loop: false } } });

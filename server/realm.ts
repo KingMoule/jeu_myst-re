@@ -44,7 +44,7 @@ import { charOf, type Actor, type PlayerWorld } from '../src/game/actor';
 import { canTake } from '../src/game/shares';
 import { newId, nextIdSeq } from '../src/core/util';
 import type { RealmConfig } from '../src/game/realm';
-import { DataFormatError, type Storage } from './storage';
+import { DataFormatError, Worded, type Storage } from './storage';
 import {
   BENCH_MS,
   BrokenCharacter,
@@ -1254,11 +1254,15 @@ export class RealmHost {
   // ------------------------------------------------------------------ persistence
   /** The realm's part of its document, right now. */
   realmDoc(): Omit<RealmDoc, 'seq' | 'carry'> {
+    return JSON.parse(this.realmText()) as Omit<RealmDoc, 'seq' | 'carry'>;
+  }
+
+  /** The same in words, at once: with `more`, its last keys (a copy of it all would cost a large realm as much twice over). */
+  private realmText(more: Partial<Pick<RealmDoc, 'seq' | 'carry'>> = {}): string {
     const g = this.game;
-    const world = JSON.parse(saveJson(g.s)) as Record<string, unknown>;
-    delete world.player;
-    delete world.camps;
-    return {
+    // (no player and no camps in it: an undefined key is not written)
+    const world = saveJson({ ...g.s, player: undefined, camps: undefined } as unknown as GameState);
+    const head = JSON.stringify({
       v: REALM_DOC_VERSION,
       id: this.id,
       seed: this.config.seed >>> 0,
@@ -1267,8 +1271,9 @@ export class RealmHost {
       plan: this.big.plan.state(),
       timers: this.world.savedTimers(g.s.camps, g.now),
       rng: g.r.state,
-      world,
-    };
+    });
+    const last = JSON.stringify(more).slice(1, -1);
+    return `${head.slice(0, -1)},"world":${world}${last && `,${last}`}}`;
   }
 
   /** A player's document of right now (a copy: nothing in it changes after). */
@@ -1315,7 +1320,7 @@ export class RealmHost {
     try {
       this.seq++;
       const carry = this.seats.carry((s) => this.playerDoc(s));
-      const realm: RealmDoc = { ...this.realmDoc(), seq: this.seq, carry };
+      const realm = new Worded(this.realmText({ seq: this.seq, carry }));
       await this.o.storage.writeDoc(`realms/${this.id}/state`, realm);
       let failed: unknown = null;
       for (const [pid, doc] of Object.entries(carry)) {
