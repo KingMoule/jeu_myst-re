@@ -1,6 +1,6 @@
 // Company on the shared realm (docs/design/realm-parties.md): who would come, an outing's life, the orders of those who came,
-// what a page is told. Runtime only: a restart ends every outing and nothing is lost. `REALM_OPEN.party` is false: nobody
-// makes one yet. Its parts: bandrules.ts (who, why, pay), bandtrail.ts (the way), bandfoe.ts (whom), bandmemory.ts (after).
+// what a page is told. Runtime only: a restart ends every outing and nothing is lost. `REALM_OPEN.party` off: nobody
+// makes one. Its parts: bandrules.ts (who, why, pay), bandtrail.ts (the way), bandfoe.ts (whom), bandmemory.ts (after).
 // It acts for the realm: a character is read by `charOf`; what is theirs (a word, a memory) is done as them, in `as`.
 import { RNG } from '../../core/rng';
 import { dist } from '../../core/util';

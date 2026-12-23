@@ -3,6 +3,8 @@
 // forming and the walk count; a lone player walks the same way. All real: the offer, the bodies, the beasts, falls included.
 // Two things are staged: the mates are put in the town (their gear, level and bags are their own), and the tally never fills.
 //   npx vite-node scripts/bandgate.ts --seeds 611,612 --levels 10,20,40 [--mates 0,1,2] [--minutes 30] [--folk 320]
+// The final gate's: `--rarity 3` better gear on the player, `--over 8` its item level over theirs, `--pick high` the strongest who
+// would come, `--lazy 9` a player who strikes one blow in so many seconds and leaves the rest to the others.
 import { appendFileSync } from 'node:fs';
 import { RNG } from '../src/core/rng';
 import { REALM_OPEN } from '../src/data/realmclosed';
@@ -26,6 +28,8 @@ const opt = (k: string, d: string) => {
 const nums = (k: string, d: string) => opt(k, d).split(',').map(Number);
 const [seeds, levels, sizes] = [nums('seeds', '611,612,613,614,615'), nums('levels', '10,20,40'), nums('mates', '0,1,2')];
 const [minutes, folk, out] = [Number(opt('minutes', '30')), Number(opt('folk', '320')), opt('out', '')];
+const [rarity, over, pick, lazy] = [Number(opt('rarity', '1')), Number(opt('over', '0')), opt('pick', ''), Number(opt('lazy', '0'))];
+const trace = process.argv.includes('--trace');
 const DT = 0.05;
 
 const wall = new Date(2027, 0, 15, 20, 0).getTime();
@@ -50,7 +54,7 @@ function run(seed: number, lv: number, n: number) {
   // magic gear of their level, the same in every arm
   const gr = new RNG(seed * 7 + lv);
   for (const [slot, base] of [['weapon', 'sword'], ['offhand', 'shield'], ['head', 'helm'], ['chest', 'cuirass'], ['legs', 'greaves'], ['hands', 'gauntlets'], ['feet', 'boots'], ['ring', 'ring'], ['amulet', 'amulet']] as const)
-    g.p.equip[slot] = makeItem(gr, base, tierForIlvl(lv), lv, 1);
+    g.p.equip[slot] = makeItem(gr, base, tierForIlvl(lv + over), lv + over, rarity as never);
   const [, food, draught] = FOOD.find(([from]) => lv >= from)!;
   const stock = () => {
     g.p.inv[0] = { kind: 'mat', id: food, qty: 30 } as never;
@@ -68,9 +72,9 @@ function run(seed: number, lv: number, n: number) {
   const run_ = g.p.town!.tally!.run!;
 
   // who comes: anybody of the realm who may (within 8 levels, sound gear), put in the town with that errand before them
-  const may = g.s.agents.filter((a) => Math.abs(levelForXp(a.xp.combat) - lv) <= 8 && lowestDurFrac(a.gear) >= 0.25).map((a) => ({ a, k: gr.next() })).sort((x, y) => x.k - y.k).map((x) => x.a);
+  const may = g.s.agents.filter((a) => Math.abs(levelForXp(a.xp.combat) - lv) <= 8 && lowestDurFrac(a.gear) >= 0.25).map((a) => ({ a, k: gr.next() })).sort((x, y) => (pick === 'high' ? y.a.xp.combat - x.a.xp.combat : 0) || x.k - y.k).map((x) => x.a);
   const mates = may.slice(0, n);
-  const got = { xp: 0, gold: 0, gear: 0, special: 0, kills: 0, falls: 0, eaten: 0, fell: 0, first: 0, by: 0, whole: 0, own: 0, near: 0, strikes: 0, foes: 0, looks: 0, rests: 0, mates: [] as number[] };
+  const got = { xp: 0, gold: 0, gear: 0, special: 0, kills: 0, falls: 0, eaten: 0, fell: 0, elites: 0, spoils: 0, first: 0, by: 0, whole: 0, own: 0, near: 0, strikes: 0, foes: 0, looks: 0, rests: 0, mates: [] as number[] };
   mates.forEach((a, i) => {
     g.sim.setOnline(a, true);
     g.sim.schedule(a, g.now + 4 * 3600);
@@ -112,9 +116,9 @@ function run(seed: number, lv: number, n: number) {
     for (const l of g.loot)
       if (!was.has(l) && (l.owner === undefined || l.owner === 'player')) {
         got.gold += l.gold;
-        if (l.entry?.kind === 'item') got.gear++, isSpecial(l.entry.item) && got.special++;
+        if (l.entry?.kind === 'item') got.gear++, m.elite && got.spoils++, isSpecial(l.entry.item) && got.special++;
       }
-    if (g.p.xp.combat > xp) got.kills++, killer !== 'player' && got.by++, (got.whole += m.xp), (got.own += ours ? (m.xp * dealt('player')) / ours : 0);
+    if (g.p.xp.combat > xp) got.kills++, m.elite && got.elites++, killer !== 'player' && got.by++, (got.whole += m.xp), (got.own += ours ? (m.xp * dealt('player')) / ours : 0);
     levelsUp();
   };
 
@@ -122,7 +126,7 @@ function run(seed: number, lv: number, n: number) {
   const t0 = g.now;
   g.invuln = 0;
   let way: XY[] = [];
-  let dead = false;
+  let { deaths } = g.p.stats;
   const left = new Map<Monster, number>();
   let [hp, since] = [0, 0];
   let [x0, y0, moved] = [0, 0, 0];
@@ -133,20 +137,18 @@ function run(seed: number, lv: number, n: number) {
   const alive = mates.map((a) => a.deaths);
   const gone: number[] = [];
   let late = 0;
+  let [blows, next_] = [0, 0];
   for (let i = 0; g.now < end; i++) {
     tick();
     mates.forEach((a, k) => !went[k] && !band.has(a) && ((went[k] = `${crew[k]?.fell ? 'fell' : crew[k]?.low ? 'home' : 'left'} ${((g.now - t0) / 60).toFixed(1)}`), (gone[k] = g.now), (alive[k] = a.deaths)));
     mates.forEach((a, k) => gone[k] && !went[k].startsWith('fell') && g.now - gone[k] < 120 && a.deaths > alive[k] && (late++, (alive[k] = a.deaths)));
     run_.n = 0;
+    if (trace && n && i % 200 === 0) console.log(((g.now - t0) / 60).toFixed(1), JSON.stringify(band.view('player').run?.mates.map((m) => [m.doing, m.far, m.hp])), g.action?.type ?? '-', g.path.length, Math.round(g.p.hp), JSON.stringify(band.count.ended));
     if (i % 4) continue;
     stock();
     const share = g.p.hp / g.stats.maxHp;
-    if (g.p.hp <= 0) {
-      if (!dead) got.falls++;
-      dead = true;
-      continue;
-    }
-    dead = false;
+    // (who falls wakes whole in the same tick, far away: their health never says so)
+    if (g.p.stats.deaths > deaths) got.falls++, (deaths = g.p.stats.deaths), (way = []);
     if (got.first && i % 20 === 0) {
       got.looks++;
       for (const m of g.monsters) if (!m.dead && m.def.id === mob && far(m, g.p) < 24) got.foes++;
@@ -156,6 +158,16 @@ function run(seed: number, lv: number, n: number) {
     if (share < 0.6) got.eaten++, g.quickEat();
     if (share < 0.4) g.quickDrink();
     if (far(g.p, { x: x0, y: y0 }) > 0.3) [x0, y0, moved] = [g.p.x, g.p.y, g.now];
+    // (one blow, and the rest is for the others)
+    if (lazy && got.first) {
+      const sum = g.monsters.reduce((n, m) => n + (m.contrib.get('player') ?? 0), 0);
+      if (g.action?.type === 'attack' && sum > blows) (g.action = null), (next_ = g.now + lazy);
+      blows = sum;
+      if (g.now < next_) {
+        if (g.action?.type === 'attack') g.action = null;
+        continue;
+      }
+    }
     const on = g.action?.type === 'attack' && !g.action.monster.dead ? g.action.monster : null;
     if (on && on.hp !== hp) [hp, since] = [on.hp, g.now];
     if (on && g.now - since < 8) continue;
@@ -189,7 +201,7 @@ function run(seed: number, lv: number, n: number) {
   }
   got.fell = mates.filter((a) => !band.has(a)).length;
   const h = 60 / minutes;
-  const row = { seed, lv, n, mob, xp: Math.round(got.xp * h), gold: Math.round(got.gold * h), gear: +(got.gear * h).toFixed(1), special: +(got.special * h).toFixed(1), kills: got.kills * h, by: got.by * h, whole: Math.round(got.whole * h), own: Math.round(got.own * h), foes: +(got.foes / got.looks).toFixed(1), idle: +(got.rests / got.looks).toFixed(2), near: +(got.near / got.looks).toFixed(2), strikes: +(got.strikes / got.looks).toFixed(2), falls: got.falls, ate: got.eaten, first: Math.round(got.first), mates: got.mates.join('/'), lost: got.fell, went, late, errors: [...new Set(errors)] };
+  const row = { seed, lv, n, mob, xp: Math.round(got.xp * h), gold: Math.round(got.gold * h), gear: +(got.gear * h).toFixed(1), special: +(got.special * h).toFixed(1), kills: got.kills * h, elites: got.elites * h, spoils: got.spoils * h, by: got.by * h, whole: Math.round(got.whole * h), own: Math.round(got.own * h), foes: +(got.foes / got.looks).toFixed(1), idle: +(got.rests / got.looks).toFixed(2), near: +(got.near / got.looks).toFixed(2), strikes: +(got.strikes / got.looks).toFixed(2), falls: got.falls, ate: got.eaten, first: Math.round(got.first), mates: got.mates.join('/'), lost: got.fell, went, ended: { ...band.count.ended }, late, errors: [...new Set(errors)] };
   const line = JSON.stringify(row);
   console.log(line);
   if (out) appendFileSync(out, line + '\n');

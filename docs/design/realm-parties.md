@@ -139,7 +139,7 @@ Gear at level 20 misses the floor. A run finds about 40 pieces, so a mean of fiv
 | 55 | 1 | **0.60** (0.23-0.98) | **0.68** (0.38-0.98) | 1.08 (0.64-1.40) | to the end, 4 of 4 |
 | 55 | 2 | **0.80** (0.23-1.94) | **0.76** (0.45-1.40) | 1.28 (0.94-1.88) | to the end, 8 of 8 |
 
-Nobody fell: 0 of 36, nor in the two minutes after they left. **Gear at level 20 is under the floor for the second time**, on other realms: no longer read as chance; why is not known. **Level 55 says nothing of the pay**: the ground is 1,200 tiles off, and the bench's player loses the way; in 5 of 8 runs with company, and 1 of 4 alone, none of the kind was ever near.
+No mate fell: 0 of 36, nor in the two minutes after they left. (The pair that parted at 12 minutes, found at the final gate: the **player** fell at 8, woke in the town and did not come back within the 240 s of §2.3. The bench never saw a player's fall, whose health is whole again in the same tick; it counts them now, so `falls: 0` in older rows says nothing.) **Gear at level 20 is under the floor for the second time**, on other realms: no longer read as chance; why is not known. **Level 55 says nothing of the pay**: the ground is 1,200 tiles off, and the bench's player loses the way; in 5 of 8 runs with company, and 1 of 4 alone, none of the kind was ever near.
 **The realm**: 12 places (§2.7), taken all day at 1.35, give 12 x 0.35 x 2,200 = 9,300 g/h, **+3.2%** of the 288,000 that come in: the worst case. No new source: `monster gold`.
 
 ### 2.6 A named beast, and what is remembered
