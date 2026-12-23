@@ -119,7 +119,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
   - [x] (v0.225.0) ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
     effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).
-  - [ ] ML4 follow-ups: more slate on the market (the fence gets no block for days; also ML5's wish); seed 4242 starts no hauler trip in 10 minutes (cause unknown). (v0.228.0: the fence's wire and the mill-race's looks.)
+  - [ ] ML4 follow-ups: (vNEXT: measured again, slate does reach the fence: 8 of 8 seeds in 3 days away; no mason is Stonewright 15 on the first day, and 30 live minutes on one seed laid none, cause unknown); seed 4242 starts no hauler trip in 10 minutes (cause unknown). (v0.228.0: the fence's wire and the mill-race's looks.)
   - [ ] Economy (game-designer): miretan leather hardly trades (3-20 lots in 30 days on v0.223.0, sometimes none): the hands that cure it use it themselves.
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
@@ -141,7 +141,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     post (move UNDERCROFT_MATS / UNDERCROFT_RECIPES into MATERIALS / RECIPES, simhash moves on purpose); the
     two crop sprites; a goal or chat line on the
     first cutting; the Lantern Stew / tonic in delvers' kit.
-- [ ] (v0.221.1: worn gear as rows; v0.225.0: beliefs, vend and spec as rows, 3.8 kB raw an adventurer; next: `market.history` ~118 kB raw, orders ~40, bags ~30, listings ~25, deeds ~14) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
+- [ ] (v0.221.1: worn gear as rows; v0.225.0: beliefs, vend and spec as rows, 3.8 kB raw an adventurer; vNEXT: the price series as rows; next: orders ~40, bags ~30, listings ~25, deeds ~14) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:
   the play-data market digest now covers ~2 h of trades.
@@ -1215,7 +1215,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] (QA, v0.218) Cuttings chain: Undercroft tonic and stew stall after 2-3 days of catch-up, ~20 unfilled bids each; the tonic's cap (`UNDERCROFT_CAP`, 322g) is under what its rimebell makes it cost (200-230g for one worth 62). Another herb or a higher worth (game-designer; check more seeds first).
 - [ ] Notices: a few words on a bounty's card hinting that a harder affix has a better spoil (ui-ux-designer).
 - [x] (v0.228.0) Graphics: audit the other unlit ground marks for a glow at night in 3D (`render/nightink.ts`).
-- [ ] (QA, v0.228.0) Old Rootgrubber's first hoard is unsaved ground loot, but the den is marked found at the kill: a reload before the pickup loses the sure weapon for good (places.ts `firstBoar`; design call: into the bags when there is room, or mark it at the pickup).
+- [x] (vNEXT) (QA, v0.228.0) Old Rootgrubber's first hoard was lost by a reload before the pickup: the sure weapon goes into the bags, or the mail (its gold still lies on the ground).
 - [x] (v0.227.0) The first lands (docs/design/first-lands.md): fights by size near the town, twelve places, three people outside the walls, four quests.
 - [ ] First lands, next: the other six quests of the plan; what its "Watch after release" list shows; the lake's far bank.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
