@@ -44,7 +44,7 @@ Full rows and every word: `quests4-build.md` §2. In one line each:
 - **6** Hilde wants iron poured from blue clay: a true batch (all ten), 18 Iron Bars, an elite, then 3 Rivet Pouches and 2 crucibles.
 
 **One correction to the brief.** A batch gives eight when the *colour wandered* while the ware was in the fire, not when it is drawn late (`kilnfire.ts`: `off` counts seconds outside the colour, up to the ring; after the ring nothing is lost). My first version had this wrong. Quest 6 now says "all ten. Let the colour wander and it gives eight", and its title follows: Held to Straw.
-**Fuel decides it.** At Kilncraft 22, a log thrown each time the fire starts to sink gives ten with Pine or Pitchwood, even three seconds late; with Oak it leaps past straw and gives eight (a script on `fireAt`'s arithmetic, and the played test). Hint 1 says so. The first draft of the hint did not, and a player who followed it with Oak would have failed.
+**Fuel decides it.** At Kilncraft 22, a log thrown each time the fire starts to sink gives ten with Pine or Pitchwood, even three seconds late; with Oak it leaps past straw and gives eight (a script on `fireAt`'s arithmetic, and the played test). Hint 1 says so, and it opens at once after a batch of eight. The first draft of the hint did not, and a player who followed it with Oak would have failed.
 **One hole found on the way.** `handOverTo` took the goods first and let the act refuse afterwards: a hand-over at the wrong hour, or without a step's other goods, would have lost them. No shipped quest asks for that; 6, 7 and 10 do. Three lines in the runner's ticket ask first.
 
 ## 4. Release B (text to ship; built after A)

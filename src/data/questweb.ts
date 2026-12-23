@@ -89,7 +89,7 @@ export const WEB_QUESTS: QuestDef[] = [
     clue: 'Dorcas opens her book of patients. "My very old one: split, standing, hums. I want one breath of it, for bad sleepers. A cork lets it out again. Take a thing burnt to glass all over. Go at the hour I take my own walk, or in the dark after it. Never by day: they are out."',
     nudges: [
       'The patient is a split oak in the Greenwood, and what hums in it can sting. Dorcas shuts her book when the sky goes red. One flask from the Kiln has a card that boasts about smells: read them all.',
-      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 8 Blue Clay, dug in the fen, and 4 Pine Resin. 3 Pine Logs in your pack keep the bees asleep.',
+      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 4 Pine Resin and 8 Blue Clay, dug by the pool west of Thistledown Croft, just before the fen. 3 Pine Logs carried keep the bees asleep.',
     ],
     facts: [
       { kind: 'place', v: 'The Bee Tree', via: 'split, standing, hums' },
@@ -124,19 +124,19 @@ export const WEB_QUESTS: QuestDef[] = [
     title: 'Held to Straw',
     giver: { person: 'smith', station: 'forge' },
     found: 'Found at the Forge, with Hilde Toll',
-    zones: [0, 2],
+    zones: [0, 1, 2],
     band: [28, 38],
     offerAt: 18,
     needs: { quests: ['q_pot_with_a_lid'], skill: ['kilncraft', 22] },
-    gloss: ["Hilde Toll: the town's smith.", 'Elite: a named monster with a special trait, tougher than its kin.', CHEST_LINE],
+    gloss: ["Hilde Toll: the town's smith.", 'Elite: a named monster with a special trait, tougher than its kin.', 'Smithing: 15 smelts iron, 16 makes the pouches, 22 pours with a crucible. Plain bars count too.', CHEST_LINE],
     clue: 'Hilde flicks one of Ressa\'s crocks and listens. "Honest. Mine must hold iron. Blue clay, brought up to straw and held there. Let the colour wander and two of the ten sound dead. Then pour with them, hit something hard, and bring me three pouches of rivets to judge."',
     nudges: [
-      'Blue Clay is dug in the fen, where the bank is cut open by the water. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
+      'Blue Clay is dug by the pool west of Thistledown Croft, just before the fen. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
       'Hold straw to the ring: ten pieces is a true batch. A Blue Crucible pours 6 Iron Bars from 8 Iron Ore, so 3 pours do. A Rivet Pouch is 1 Iron Bar and 2 Rough Hide. Hand over 3, with 2 crucibles still in your bags.',
     ],
     steps: [
-      { text: 'Hold 16 Blue Clay, dug from the banks of the fen.', sys: 'kiln', goal: { have: 'clay_blue', n: 16 }, mark: 'zone' },
-      { text: 'Fire a true batch of Blue Crucibles: all ten. Let the colour wander and it gives eight.', sys: 'kiln', goal: { act: 'craft', id: 'ware_crucible_blue', n: 10, extra: 'true' }, mark: { station: 'kiln' } },
+      { text: 'Hold 16 Blue Clay, dug by the pool west of Thistledown Croft, just before the fen.', sys: 'kiln', goal: { have: 'clay_blue', n: 16 }, mark: 'zone' },
+      { text: 'Fire a true batch of Blue Crucibles: all ten. Let the colour wander and it gives eight.', sys: 'kiln', goal: { act: 'craft', id: 'ware_crucible_blue', n: 10, extra: 'true' }, miss: { some: 'Eight, not ten: this fire was not held at straw. Tend it yourself, and once it is there throw Pine or Pitchwood, not Oak.' }, mark: { station: 'kiln' } },
       { text: 'Smelt 18 Iron Bars at the Forge. Keep 2 crucibles for Hilde.', sys: 'forge', goal: { act: 'craft', id: 'bar_iron', n: 18 }, mark: { station: 'forge' } },
       { text: 'Fell an elite, in any land.', sys: 'elites', goal: { act: 'kill', n: 1, extra: 'elite' }, mark: 'none' },
       {

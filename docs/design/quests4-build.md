@@ -27,7 +27,7 @@ lines (A5, `gates` in A4, `WEB_THREADS`). Never cut: the seam, quests 1 and 2, t
 - `handOverTo`: a step's `holding`, `when` and `where` are read before the goods are taken; the step's own `miss` line is the answer.
 - `kilnDraw`: extra `true` on a batch of ten, tended or banked by trained hands.
 - `whenKiln(WEB_QUESTS)`: with the Kiln shut the four do not exist, so older pins that play without it hold untouched.
-- **Shared realm**: Kit, Ressa, Dorcas and Hilde are residents of the starting town, met in person; `gw_lookout` and `gw_beetree` are already in the open lands; no realm words are needed. **Solo**: Contract Board, Hearth, Alembic, Forge; the Kiln's marker falls back to the Mason's Yard.
+- **Shared realm**: Kit, Ressa, Dorcas and Hilde are residents of the starting town, met in person; `gw_lookout` and `gw_beetree` are already in the open lands; the realm has words of its own only for where Blue Clay is dug (§10). **Solo**: Contract Board, Hearth, Alembic, Forge; the Kiln's marker falls back to the Mason's Yard.
 
 ## 2. A1: the rows
 ```ts
@@ -122,7 +122,7 @@ export const WEB_QUESTS: QuestDef[] = [
     clue: 'Dorcas opens her book of patients. "My very old one: split, standing, hums. I want one breath of it, for bad sleepers. A cork lets it out again. Take a thing burnt to glass all over. Go at the hour I take my own walk, or in the dark after it. Never by day: they are out."',
     nudges: [
       'The patient is a split oak in the Greenwood, and what hums in it can sting. Dorcas shuts her book when the sky goes red. One flask from the Kiln has a card that boasts about smells: read them all.',
-      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 8 Blue Clay, dug in the fen, and 4 Pine Resin. 3 Pine Logs in your pack keep the bees asleep.',
+      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 4 Pine Resin and 8 Blue Clay, dug by the pool west of Thistledown Croft, just before the fen. 3 Pine Logs carried keep the bees asleep.',
     ],
     facts: [
       { kind: 'place', v: 'The Bee Tree', via: 'split, standing, hums' },
@@ -157,19 +157,19 @@ export const WEB_QUESTS: QuestDef[] = [
     title: 'Held to Straw',
     giver: { person: 'smith', station: 'forge' },
     found: 'Found at the Forge, with Hilde Toll',
-    zones: [0, 2],
+    zones: [0, 1, 2],
     band: [28, 38],
     offerAt: 18,
     needs: { quests: ['q_pot_with_a_lid'], skill: ['kilncraft', 22] },
-    gloss: ["Hilde Toll: the town's smith.", 'Elite: a named monster with a special trait, tougher than its kin.', CHEST_LINE],
+    gloss: ["Hilde Toll: the town's smith.", 'Elite: a named monster with a special trait, tougher than its kin.', 'Smithing: 15 smelts iron, 16 makes the pouches, 22 pours with a crucible. Plain bars count too.', CHEST_LINE],
     clue: 'Hilde flicks one of Ressa\'s crocks and listens. "Honest. Mine must hold iron. Blue clay, brought up to straw and held there. Let the colour wander and two of the ten sound dead. Then pour with them, hit something hard, and bring me three pouches of rivets to judge."',
     nudges: [
-      'Blue Clay is dug in the fen, where the bank is cut open by the water. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
+      'Blue Clay is dug by the pool west of Thistledown Croft, just before the fen. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
       'Hold straw to the ring: ten pieces is a true batch. A Blue Crucible pours 6 Iron Bars from 8 Iron Ore, so 3 pours do. A Rivet Pouch is 1 Iron Bar and 2 Rough Hide. Hand over 3, with 2 crucibles still in your bags.',
     ],
     steps: [
-      { text: 'Hold 16 Blue Clay, dug from the banks of the fen.', sys: 'kiln', goal: { have: 'clay_blue', n: 16 }, mark: 'zone' },
-      { text: 'Fire a true batch of Blue Crucibles: all ten. Let the colour wander and it gives eight.', sys: 'kiln', goal: { act: 'craft', id: 'ware_crucible_blue', n: 10, extra: 'true' }, mark: { station: 'kiln' } },
+      { text: 'Hold 16 Blue Clay, dug by the pool west of Thistledown Croft, just before the fen.', sys: 'kiln', goal: { have: 'clay_blue', n: 16 }, mark: 'zone' },
+      { text: 'Fire a true batch of Blue Crucibles: all ten. Let the colour wander and it gives eight.', sys: 'kiln', goal: { act: 'craft', id: 'ware_crucible_blue', n: 10, extra: 'true' }, miss: { some: 'Eight, not ten: this fire was not held at straw. Tend it yourself, and once it is there throw Pine or Pitchwood, not Oak.' }, mark: { station: 'kiln' } },
       { text: 'Smelt 18 Iron Bars at the Forge. Keep 2 crucibles for Hilde.', sys: 'forge', goal: { act: 'craft', id: 'bar_iron', n: 18 }, mark: { station: 'forge' } },
       { text: 'Fell an elite, in any land.', sys: 'elites', goal: { act: 'kill', n: 1, extra: 'elite' }, mark: 'none' },
       {
@@ -915,3 +915,35 @@ index f481384f..c8ef8dbe 100644
 **Not run**: `npm run build`, the server played live, any screen. The gate lines have been seen as HTML by a test only.
 
 **A player can**, in either world: take each quest from its giver's place, solve 1 and 4 with the card alone, be answered in words on every wrong try, and read in the Questbook what the next quest of a begun thread waits for.
+
+## 10. After QA (2026-12-23)
+§2 above has the new rows; these go with them (A4's files).
+- **Where Blue Clay is.** On the realm the nearest is at a Trout Run in the Greenwood, 235 tiles east of the town; the fen's are 276 and more. In solo it is by the pool west of Thistledown Croft (`BLUE_BANK` in `src/data/kiln.ts`, on the Kilncraft branch: these words need it); the fen's own is among beasts of 25 and more. `REALM_WORDS` in `src/data/quests.ts` gives the realm its own:
+```ts
+  // (its nearest blue clay is not the fen's, but beside the trout east of the town)
+  q_not_even_the_smell: {
+    nudges: [
+      'The patient is a split oak in the Greenwood, and what hums in it can sting. Dorcas shuts her book when the sky goes red. One flask from the Kiln has a card that boasts about smells: read them all.',
+      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 4 Pine Resin and 8 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow. 3 Pine Logs carried keep the bees asleep.',
+    ],
+  },
+  q_held_to_straw: {
+    nudges: [
+      'Blue Clay is dug beside a Trout Run in the Greenwood, far east of Brindlehollow. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
+      'Hold straw to the ring: ten pieces is a true batch. A Blue Crucible pours 6 Iron Bars from 8 Iron Ore, so 3 pours do. A Rivet Pouch is 1 Iron Bar and 2 Rough Hide. Hand over 3, with 2 crucibles still in your bags.',
+    ],
+    steps: { 0: 'Hold 16 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow.' },
+  },
+```
+- **The Smithing it asks for** (15, 16, 22) is a gloss line of quest 6, shown on the offer.
+- **A batch of eight is answered at once.** A `craft` step with an `extra` and a `miss.some` says that line when the ware is made without the `extra`, and its first hint opens there and then (`run.p` moves to the first hint's time: no new saved field). In `onAct`, `src/game/quests.ts`:
+```ts
+    if (!b) {
+      // (the right thing made, but not the way the step asks, as a kiln's batch of eight: told why, and its first hint opens now)
+      if (kind === 'craft' && st.miss?.some && leaves(st.goal).some((c) => 'act' in c && c.act === kind && c.id === id && c.extra !== undefined)) {
+        g.toast(st.miss.some, '#cfc0a0');
+        if (def.nudges && (run.p ?? 0) < NUDGE_AT[0]) (run.p = NUDGE_AT[0]), (changed = true), g.emit('quest', 'nudge', qid);
+      }
+      stray ??= strayWord(g, st, kind, id);
+```
+- Plays added to `tests/questweb.test.ts`: the words of each world, the realm's nearest cut against them, and the answer to an Oak-fed batch. §7's listing is the first version: the file on the branch is the one that counts.

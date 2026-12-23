@@ -585,6 +585,11 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
     const st = def.steps[run.s];
     const b = actBranch(st.goal, kind, id, extra, run.who);
     if (!b) {
+      // (the right thing made, but not the way the step asks, as a kiln's batch of eight: told why, and its first hint opens now)
+      if (kind === 'craft' && st.miss?.some && leaves(st.goal).some((c) => 'act' in c && c.act === kind && c.id === id && c.extra !== undefined)) {
+        g.toast(st.miss.some, '#cfc0a0');
+        if (def.nudges && (run.p ?? 0) < NUDGE_AT[0]) (run.p = NUDGE_AT[0]), (changed = true), g.emit('quest', 'nudge', qid);
+      }
       stray ??= strayWord(g, st, kind, id);
       continue;
     }

@@ -121,7 +121,7 @@ export interface StepDef {
   /** Goods checked when the goal fires (and taken with `take`). */
   holding?: { id: string; qty: number }[];
   take?: true;
-  /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. */
+  /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. On a `craft` step with an `extra`, `some` is for the thing made without it, which also opens the first hint. */
   miss?: { time?: string; place?: string; items?: string; some?: string; answer?: string };
   /** A `talk` step's answers. */
   choices?: Choice[];
@@ -1100,6 +1100,20 @@ const REALM_WORDS: Record<string, RealmWords> = {
       'A Honeycake takes 2 honeycombs and 1 Moonbarley. Price the stall a little under the Trading Post. Any Need on the Contract Board will do for the good turn.',
     ],
     steps: { 4: 'Fill an adventurer\'s Need on the Contract Board.' },
+  },
+  // (its nearest blue clay is not the fen's, but beside the trout east of the town)
+  q_not_even_the_smell: {
+    nudges: [
+      'The patient is a split oak in the Greenwood, and what hums in it can sting. Dorcas shuts her book when the sky goes red. One flask from the Kiln has a card that boasts about smells: read them all.',
+      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 4 Pine Resin and 8 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow. 3 Pine Logs carried keep the bees asleep.',
+    ],
+  },
+  q_held_to_straw: {
+    nudges: [
+      'Blue Clay is dug beside a Trout Run in the Greenwood, far east of Brindlehollow. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
+      'Hold straw to the ring: ten pieces is a true batch. A Blue Crucible pours 6 Iron Bars from 8 Iron Ore, so 3 pours do. A Rivet Pouch is 1 Iron Bar and 2 Rough Hide. Hand over 3, with 2 crucibles still in your bags.',
+    ],
+    steps: { 0: 'Hold 16 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow.' },
   },
 };
 /** QUEST as the server's realm words it (quests.ts `defOf`): the same goals, sites and rewards. */

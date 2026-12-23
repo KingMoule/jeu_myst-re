@@ -12,9 +12,11 @@ import { xpForLevel, type SkillId } from '../src/data/skills';
 import { PERSON, type PersonId } from '../src/data/townsfolk';
 import { Game } from '../src/game/game';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
+import { clayCut } from '../src/game/kiln';
 import { fireAt } from '../src/game/kilnfire';
 import { act } from '../src/game/ops';
-import { accept, claim, gates, handOverTo, newQuestSave, offer, questStatus, questView, tickQuests } from '../src/game/quests';
+import { accept, claim, defOf, gates, handOverTo, newQuestSave, offer, questStatus, questView, tickQuests } from '../src/game/quests';
+import { buildHarnessWorld, harnessRealm } from '../src/game/realm/harness';
 import { newGame } from '../src/game/save';
 import { bookHtml, questbookModel } from '../src/ui/questbook';
 import type { DayPart } from '../src/render/daylight';
@@ -79,6 +81,32 @@ describe('the rows', () => {
       expect(g.world.stations.some((s) => s.id === giver.station), d.id).toBe(true);
       expect(d.gloss![0].startsWith(`${PERSON[giver.person].name}: `), d.gloss![0]).toBe(true);
     }
+  });
+});
+
+describe('where the blue clay is', () => {
+  for (const [name, make] of WORLDS)
+    it(`${name}: the words of the step and of both hints say where that world has it`, () => {
+      const g = make(30, 22);
+      const where = g.chunked ? 'beside a Trout Run in the Greenwood, far east of Brindlehollow' : 'by the pool west of Thistledown Croft, just before the fen';
+      const straw = defOf(g, STRAW)!;
+      for (const s of [straw.steps[0].text, straw.nudges![0], defOf(g, SMELL)!.nudges![1]]) {
+        expect(s).toContain(`dug ${where}.`);
+        expect(s.length).toBeLessThanOrEqual(s === straw.steps[0].text ? 100 : 230);
+      }
+      expect(straw.nudges![1]).toBe(row(STRAW).nudges![1]);
+      expect(defOf(g, SMELL)!.nudges![0]).toBe(row(SMELL).nudges![0]);
+    });
+  it('the realm: the nearest is as the words say, a Trout Run of the Greenwood, east of the town', () => {
+    const w = buildHarnessWorld(harnessRealm());
+    const hub = w.big.plan.hub('brindlehollow')!;
+    const cuts = w.big
+      .nodesIn(hub.x - 300, hub.y - 300, hub.x + 300, hub.y + 300)
+      .filter((n) => clayCut(w.big, n)?.clay === 'clay_blue')
+      .sort((a, b) => Math.hypot(a.x - hub.x, a.y - hub.y) - Math.hypot(b.x - hub.x, b.y - hub.y));
+    const [near] = cuts;
+    expect([near.def.id, w.zoneAt(near.x, near.y)]).toEqual(['fish_trout', 1]);
+    expect(near.x - hub.x).toBeGreaterThan(3 * Math.abs(near.y - hub.y));
   });
 });
 
@@ -237,8 +265,18 @@ describe('the chains, step by step', () => {
       addMat(g.p.inv, 'clay_blue', 1);
       tickQuests(g);
       expect(at(g, STRAW)).toBe(1);
+      // Oak alone: eight, told why at once, and the hint on fuel opens long before its twenty minutes; once
+      const heard = hear(g);
+      let hints = 0;
+      g.on('quest', (cause: string, id: string) => void (cause === 'nudge' && id === STRAW && hints++));
+      expect(questView(g, STRAW)!.nudges).toEqual([]);
       expect(fire(g, 'ware_crucible_blue', false)).toBe(8);
       expect(at(g, STRAW)).toBe(1);
+      expect(heard).toContain(row(STRAW).steps[1].miss!.some);
+      expect([hints, questView(g, STRAW)!.nudges.length]).toEqual([1, 1]);
+      expect(questView(g, STRAW)!.nudges[0]).toContain('Pine or Pitchwood');
+      g.act('craft', 'ware_crucible_blue', 8);
+      expect([hints, at(g, STRAW)]).toEqual([1, 1]);
       addMat(g.p.inv, 'clay_blue', 16);
       expect(fire(g, 'ware_crucible_blue', true)).toBe(10);
       expect(at(g, STRAW)).toBe(2);
