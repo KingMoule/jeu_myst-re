@@ -9,6 +9,8 @@ import { hash2 } from '../../../core/rng';
 import type { Add, KitLook, KitSpec, KitType } from './kit';
 import { homeLook, LOOKS, type LookName } from './looks';
 import { greatLeaf } from './props/gate';
+import type { MarkId } from '../../../data/townsfolk';
+import { NO_MARKS, type TownMarks } from '../../townmarks';
 
 export interface TownBody {
   /** The plot, prop or gate it stands for; yards and gardens have their own. */
@@ -19,6 +21,8 @@ export interface TownBody {
   rot?: number;
   /** A house: it can hide the player, and its windows burn. */
   house?: boolean;
+  /** It shows how far this mark is mended: `staged` dresses it, and it is drawn again when that changes. */
+  mark?: MarkId;
 }
 export interface TownDress { bodies: TownBody[]; edges: { edge: PlanEdge; line: XY[] }[] }
 
@@ -201,8 +205,27 @@ function gate(g: Gate, a: XY, b: XY): TownBody {
   return { id: `gate_${g.id}`, x: cx + 0.5 - W / 2, y: cy + 0.5 - H / 2, w: W, h: H, rot, spec: { type: 'gateposts', look: LOOKS.gate, seed: seedOf(g.id), turn: ((turn + 4) % 4) as 0 | 1 | 2 | 3, opt: g.shut ? { mark: 'shut' } : undefined } };
 }
 
-/** Everything of a plan that the kit builds. `mended`: the gates (ids) whose hanging leaf the residents have put right. */
-export function dressTown(plan: TownPlan, mended: ReadonlySet<string> = new Set()): TownDress {
+/** How far a leaf left ajar stands open: a little less than the other, over the same tiles. */
+const AJAR = 141;
+/** A body of a mark (`TownBody.mark`) as its stage shows it; any other, or without a stage, as it is. */
+export function staged(b: TownBody, marks: TownMarks): TownBody {
+  const stage = b.mark && marks[b.mark];
+  if (stage === undefined) return b;
+  const opt = { ...b.spec.opt, stage };
+  if (b.mark === 'gate') {
+    const askew = b.spec.turn === 1 ? 1 : 0;
+    opt.sag = stage ? undefined : askew;
+    opt.leaves = stage === 1 ? (askew ? [OPEN, AJAR] : [AJAR, OPEN]) : [OPEN, OPEN];
+  }
+  return { ...b, spec: { ...b.spec, opt } };
+}
+const marked = (b: TownBody): TownBody => {
+  const mark: MarkId | null = b.spec.type === 'stall' ? 'awnings' : b.spec.opt?.leaves && BROKEN.has(b.id.slice(5)) ? 'gate' : null;
+  return mark ? { ...b, mark } : b;
+};
+
+/** Everything of a plan that the kit builds. `mended`: the gates (ids) whose hanging leaf has been put right. `marks`: how far the residents' marks are. */
+export function dressTown(plan: TownPlan, mended: ReadonlySet<string> = new Set(), marks: TownMarks = NO_MARKS): TownDress {
   const homes = new Map<string, number>(), bodies: TownBody[] = [];
   for (const p of plan.plots) {
     const n = homes.get(p.quarter) ?? 0;
@@ -214,5 +237,5 @@ export function dressTown(plan: TownPlan, mended: ReadonlySet<string> = new Set(
     bodies.push({ id: p.id, x: p.rect[0], y: p.rect[1], w: p.rect[2], h: p.rect[3], spec: { type: p.kind as KitType, look: p.kind === 'stones' || p.kind === 'axle' ? LOOKS.wall : LOOKS.wellside, seed, service: !!p.service, ...(p.id === GREAT_OAK ? { opt: { great: true } } : {}) } });
   }
   const { edges, gates } = ring(plan);
-  return { bodies: [...bodies, ...gates.map((b) => hangLeaves(plan, b, mended)), ...grounds(plan)], edges };
+  return { bodies: [...bodies, ...gates.map((b) => hangLeaves(plan, b, mended)), ...grounds(plan)].map((b) => staged(marked(b), marks)), edges };
 }

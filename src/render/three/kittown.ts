@@ -9,7 +9,9 @@ import type { TownPlan } from '../../data/towns/types';
 import { shopLight } from '../towncraft';
 import { glowMaterials } from './buildings3d';
 import { behind, buildKit, edgeRun, type Kit } from './kit/kit';
-import { dressTown, type TownBody, type TownDress } from './kit/dress';
+import { dressTown, staged, type TownBody, type TownDress } from './kit/dress';
+import type { MarkId } from '../../data/townsfolk';
+import { NO_MARKS, type TownMarks } from '../townmarks';
 import { LOOKS } from './kit/looks';
 import { kitMaterial } from './kit/material';
 import { KIT_DEFS } from './kit/types';
@@ -56,6 +58,9 @@ export class KitTown {
   private readonly panes: number[] = [];
   private readonly halos: number[] = [];
   private readonly haloUv: number[] = [];
+  /** What the town mends together, a mesh apiece: it alone is built again when its stage changes. */
+  private readonly mended = new Map<MarkId, THREE.Mesh>();
+  private marks: TownMarks = NO_MARKS;
   private pane: THREE.Mesh | null = null;
   private halo: THREE.Mesh | null = null;
 
@@ -81,27 +86,53 @@ export class KitTown {
     }
     for (const [key, p] of this.parts) {
       this.parts.delete(key);
-      const g = new THREE.BufferGeometry(), n = p.pos.length / 3;
-      g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(p.nor, (v) => Math.round(v * 127)), 3, true));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
-      g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, this.mat);
-      m.castShadow = m.receiveShadow = true;
-      this.show(m);
-      this.vertices += n;
+      this.stand(p);
       if (!all && performance.now() - t0 > ms) return false;
     }
+    for (const b of bodies) if (b.mark && !this.mended.has(b.mark)) this.mended.set(b.mark, this.stand(this.markOf(b.mark)));
     this.lights();
     return (this.ready = true);
+  }
+
+  /** How far the residents' marks are (townmarks.ts). Costs nothing while nothing changes; then one small mesh is built again, in the look it has. */
+  setMarks(marks: TownMarks) {
+    if (marks === this.marks) return;
+    const was = this.marks;
+    this.marks = marks;
+    for (const [id, m] of this.mended) if (marks[id] !== was[id]) {
+      const old = m.geometry;
+      m.geometry = this.solid(this.markOf(id));
+      this.vertices += m.geometry.getAttribute('position').count - old.getAttribute('position').count;
+      old.dispose();
+    }
+  }
+  private markOf(id: MarkId): Numbers {
+    const p: Numbers = { pos: [], nor: [], col: [], uv: [] };
+    for (const b of this.dress.bodies) if (b.mark === id) { const s = staged(b, this.marks); pour(buildKit(s.spec, b.w, b.h), p, b.x, b.y, b.rot ?? 0, b.w / 2, b.h / 2); }
+    return p;
+  }
+  private solid(p: Numbers): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(p.nor, (v) => Math.round(v * 127)), 3, true));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
+    g.computeBoundingSphere();
+    return g;
+  }
+  private stand(p: Numbers): THREE.Mesh {
+    const m = new THREE.Mesh(this.solid(p), this.mat);
+    m.castShadow = m.receiveShadow = true;
+    this.show(m);
+    this.vertices += p.pos.length / 3;
+    return m;
   }
 
   private body(b: TownBody) {
     // a prop whose ticket is still open leaves its place empty (as a building it would stand in as a small house)
     if (!b.house && !KIT_DEFS[b.spec.type]?.build) return;
     const k = buildKit(b.spec, b.w, b.h), cx = b.w / 2, cz = b.h / 2, rot = b.rot ?? 0;
-    this.add(k, b.x, b.y, rot, cx, cz, b.x + cx, b.y + cz);
+    if (!b.mark) this.add(k, b.x, b.y, rot, cx, cz, b.x + cx, b.y + cz);
     this.tops.set(b.id, k.top());
     if (b.house) this.hides.push({ x: this.x + b.x, y: this.y + b.y, w: b.w, h: b.h, d: k.hides() });
     // a great tree hides whoever stands behind it by its crown, wider than its foot

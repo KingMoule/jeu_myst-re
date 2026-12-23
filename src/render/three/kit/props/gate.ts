@@ -52,9 +52,15 @@ export function greatLeaf(W: number, z: number, i: number, degrees: number) {
   return { x: i ? W + 0.1 : -0.1, z: z - 0.45, dx: s * Math.cos(a), dz: -Math.sin(a), len: W / 2 - 0.3 };
 }
 const LEAF_H = 2;
-/** One great leaf: upright planks between two ledges, a brace across, iron straps. `sag`: its upper hinge is gone, its far end is on the ground, and a beam holds it. */
-function hang(k: Kit, W: number, z: number, i: number, degrees: number, sag: boolean, rnd: Rnd) {
-  const L = greatLeaf(W, z, i, degrees), foot = sag ? 0.36 : 0.12, drop = sag ? foot / L.len : 0, wood = sag ? '#80593a' : '#8f653f';
+/** Rust, and the smith's new iron: what a leaf wears by how far it is mended (`KitOpt.stage`). */
+const RUST = '#cf6a2e', NEW_IRON = '#c6d0da';
+/**
+ * One great leaf: upright planks between two ledges, a brace across, iron straps. `sag`: its upper hinge is gone, its far end
+ * is on the ground, and a beam holds it. `stage` 1: weathered, its straps rusted; 2: new wood, bright bands over its whole width.
+ */
+function hang(k: Kit, W: number, z: number, i: number, degrees: number, sag: boolean, rnd: Rnd, stage?: 0 | 1 | 2) {
+  const L = greatLeaf(W, z, i, degrees), foot = sag ? 0.36 : 0.12, drop = sag ? foot / L.len : 0, wood = sag ? '#80593a' : stage === 1 ? '#7d6650' : stage === 2 ? '#b47a42' : '#8f653f';
+  const strap = stage === 1 ? RUST : stage === 2 ? NEW_IRON : IRON, ledge = stage === 1 ? '#8c755c' : stage === 2 ? '#c8935a' : '#a3774c', wide = stage === 2 ? 0.035 : 0;
   // q along the leaf from its hinges, y up it, f out of its face; a hanging leaf turns about its lower hinge
   const P = (q: number, y: number, f = 0): V3 => {
     const along = q + drop * y, up = foot + y - drop * q;
@@ -66,12 +72,13 @@ function hang(k: Kit, W: number, z: number, i: number, degrees: number, sag: boo
   for (const f of [t, -t]) {
     const out = (d: number) => f + Math.sign(f) * d, [u, v] = f > 0 ? [0, l] : [l, 0];
     k.stuff('plank', [P(u, 0, f), P(v, 0, f), P(v, top(v), f), P(u, top(u), f)], u, v, 0, LEAF_H, wood, 0.8, 1.05);
-    for (const y of [0.28, 1.36]) { quad(out(0.012), 0, l, y, y + 0.16, '#a3774c'); quad(out(0.022), 0, l * 0.62, y + 0.05, y + 0.11, IRON); }
+    for (const y of [0.28, 1.36]) { quad(out(0.012), 0, l, y, y + 0.16, ledge); quad(out(0.022), 0, l * (wide ? 1 : stage === 1 ? 0.8 : 0.62), y + 0.05 - wide, y + 0.11 + wide, strap); }
     // the brace, from the foot at the hinges to the head at the far end
     const w = 0.15, b = out(0.01), B: V3[] = [P(0.04, 0.44, b), P(0.04 + w, 0.44, b), P(l - 0.04, 1.36, b), P(l - 0.04 - w, 1.36, b)];
-    k.solid(f > 0 ? B : [B[1], B[0], B[3], B[2]], '#97704a');
+    k.solid(f > 0 ? B : [B[1], B[0], B[3], B[2]], stage === 1 ? '#6f5a46' : stage === 2 ? '#d6a066' : '#97704a');
   }
-  k.solid([P(0, top(0), t), P(l, top(l), t), P(l, top(l), -t), P(0, top(0), -t)], '#b08658');
+  // (new: its head is bound in iron too, which is most of what is seen of a leaf folded along the wall)
+  k.solid([P(0, top(0), t), P(l, top(l), t), P(l, top(l), -t), P(0, top(0), -t)], stage === 2 ? NEW_IRON : stage === 1 ? '#93795c' : '#b08658');
   k.solid([P(l, 0, t), P(l, 0, -t), P(l, top(l), -t), P(l, top(l), t)], '#6d4c31');
   if (!sag) return;
   // the beam that holds it, from the ground up to the upper ledge, on the side that is seen
@@ -95,7 +102,7 @@ export const gateposts: KitDef = {
       k.box(x - 0.29, 0, z - 0.33, x + 0.29, 0.34, z + 0.33, L.stone);
       k.box(x - 0.19, 0.34, z - 0.19, x + 0.19, tall, z + 0.19, L.beam);
       k.box(x - 0.24, tall, z - 0.24, x + 0.24, tall + 0.1, z + 0.24, IRON);
-      if (great) return hang(k, W, z, i, great[i], spec.opt?.sag === i, rnd);
+      if (great) return hang(k, W, z, i, great[i], spec.opt?.sag === i, rnd, spec.opt?.stage);
       // the leaf, folded right back along the wall's inner side: it stands over the wall's own tiles, never over the way
       const swing = ((170 + rnd(5)) * Math.PI) / 180, x0 = x - s * 0.1, z0 = z - 0.36, dx = s * Math.cos(swing) * len, dz = -Math.sin(swing) * len;
       k.strip('plank', x0, z0, x0 + dx, z0 + dz, 1.08, '#94693f', 0.08);

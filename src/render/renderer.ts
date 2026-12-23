@@ -13,9 +13,9 @@ import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
-import { CROWD_CAP, PARTY_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
+import { CROWD_CAP, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
-import { LabelSpace, holdName, labelOpacity } from './labelspace';
+import { LabelSpace, clearHud, holdName, labelOpacity } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
@@ -190,6 +190,10 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 
 /** 0 → 1 → 0 strike curve, `since` seconds after a blow landed (render/weapons.ts: its timing drives the trails). */
 export { strike };
+import { lampBurns } from './townmarks';
+import { Residents, scrollSprite, type Resident } from './townsfolk';
+import { TownSpeech, plateRow } from './townspeech';
+import { TOWN_BODIES, tradeOf } from '../data/townsfolk';
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
@@ -292,6 +296,8 @@ interface Label {
 }
 /** The name colour of adventurers outside the player's party. */
 const ADV_NAME = '#9fd8ff';
+/** What stands under a resident's name, by body. */
+const trades: Record<string, string> = Object.fromEntries(TOWN_BODIES.map(({ seat, body }) => [body.key, tradeOf(seat)]));
 /** The player's own name colour; it is also drawn bold, so it stands out in a crowd. */
 const PLAYER_NAME = '#ffd75a';
 
@@ -710,6 +716,9 @@ export class Renderer implements Host3D {
   private feetN = 0;
   /** Classic 2D: the planned towns' pictures (kit2d.ts). */
   private flats = new FlatTowns(pictureCanvas);
+  /** The residents of the planned town and its marks (townsfolk.ts): nothing of them shows while `residents.on` is false. */
+  readonly residents = new Residents();
+  private readonly speech = new TownSpeech();
   /** Trees and walls being seen through (by tile), with their eased opacity; absent: opaque. */
   private seeA = new Map<number, number>();
   private lowHp = 0;
@@ -1951,10 +1960,11 @@ export class Renderer implements Host3D {
     }
     const s = this.scale;
     const three = this.three;
-    const day = g.delve ? null : daylight(this.dayOverride ?? dayPhase());
+    const day = g.delve ? null : daylight(this.dayOverride ?? dayPhase(g.wallClock()));
     this.night = day?.night ?? 0;
-    this.fullMoon = !g.delve && (this.moonOverride ?? isFullMoon());
-    if (three) three.day = day;
+    this.fullMoon = !g.delve && (this.moonOverride ?? isFullMoon(g.wallClock()));
+    this.residents.update(g, this.t);
+    if (three) (three.day = day), (three.marks = this.residents.marks);
     this.glows.length = 0;
     // a frame that threw may have left the context mid-save: start clean
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2179,6 +2189,7 @@ export class Renderer implements Host3D {
       }
     }
     for (const d of delveProps(g, this.t, this.propHost, inView)) list.push(d);
+    for (const r of this.residents.list) if (r.out && inView(r.x, r.y)) list.push({ y: r.y, f: () => this.drawResident(r) });
     if (!three) this.townDrawables(list, wx0, wy0, wx1, wy1);
     this.fallen(list, inView);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
@@ -2205,6 +2216,9 @@ export class Renderer implements Host3D {
     this.flushGlows();
     this.townNames(cw, ch);
     this.flushLabels(dt);
+    this.flushScrolls();
+    // what a resident says aloud, over the plates already placed
+    this.speech.draw(ctx, g, this.residents, this.placed, this, !!this.reducedMotion && this.reducedMotion.matches);
     delveLabels(g, ctx, (x, y, h) => this.worldToScreen(x, y, h), s, inView);
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
@@ -2383,7 +2397,7 @@ export class Renderer implements Host3D {
       const ring = ringAt(g, this.hover.wx, this.hover.wy);
       if (ring) {
         this.badge('Standing stones', ring.x + 0.5, ring.y - 3.2, '#e8d8a8');
-        this.badge(moonLine(), ring.x + 0.5, ring.y - 2.75, isFullMoonNight() ? '#cfe6ff' : '#cfc6b0');
+        this.badge(moonLine(g.wallClock()), ring.x + 0.5, ring.y - 2.75, isFullMoonNight(g.wallClock()) ? '#cfe6ff' : '#cfc6b0');
       }
     }
     // a signpost under the cursor names its ways: back to town, and out to the next zone (a chunked realm's signposts
@@ -2548,7 +2562,7 @@ export class Renderer implements Host3D {
     this.g.world.towns?.forEach((t, i) => {
       const [ox, oy] = t.plan.origin;
       if (t.x + ox > wx1 + TOWN_AHEAD || t.y + oy > wy1 + TOWN_AHEAD || t.x + ox + t.plan.rows[0].length < wx0 - TOWN_AHEAD || t.y + oy + t.plan.rows.length < wy0 - TOWN_AHEAD) return;
-      this.flats.step(t.plan, wx0 - 1 - t.x, wy0 - 1 - t.y, wx1 + 1 - t.x, wy1 + 1 - t.y, TOWN_RAISE);
+      this.flats.step(t.plan, wx0 - 1 - t.x, wy0 - 1 - t.y, wx1 + 1 - t.x, wy1 + 1 - t.y, TOWN_RAISE, this.residents.marks);
       this.townPictures(t, wx0, wy0, wx1, wy1, (p) => {
         // (a negative key: the trees' and walls' own are their tiles')
         const key = -1 - (i * 1e7 + p.key);
@@ -2705,6 +2719,9 @@ export class Renderer implements Host3D {
     this.signN = 0;
     const towns = this.g.world.towns;
     if (!towns) return;
+    this.nameHud.length = 0;
+    for (const r of this.hudRects()) this.nameHud.push(r);
+    if (this.chip) this.nameHud.push(this.chip);
     for (const st of this.g.world.stations) {
       if (!townUnder(towns, st.x, st.y)) continue;
       const a = this.three ? stationLabelAnchor(st, this.labelAt) : null;
@@ -2741,6 +2758,9 @@ export class Renderer implements Host3D {
     holdName(sx - half, sy - up, sx + half, sy + px * 0.35, doorX, doorY, roof, cw, ch, held);
     const edge = held.edge;
     if (!edge) return;
+    // (the panels and the road's chip lie over the names: the name steps aside, its plate with it, which is the taller)
+    const mid = sy - up / 2 - px * 0.34;
+    clearHud(sx - half + held.dx, Math.min(sy - up, mid - wide / 2) + held.dy, sx + half + held.dx, Math.max(sy + px * 0.35, mid + wide / 2) + held.dy, doorX, doorY, roof, cw, this.nameHud, held);
     sx += held.dx;
     sy += held.dy;
     const y0 = sy - up;
@@ -2975,6 +2995,13 @@ export class Renderer implements Host3D {
     for (const t of this.g.world.towns ?? []) { const l = t.plan.lamps[t.plan.lamps.length - 1]; if (l && t.x + l[0] === x && t.y + l[1] === y) return true; }
     return false;
   }
+  /** A planned town's lamp that has gone out: its mark is not mended that far (townmarks.ts). */
+  private lampOut(x: number, y: number): boolean {
+    const stage = this.residents.marks.lamps;
+    if (stage === undefined) return false;
+    for (const t of this.g.world.towns ?? []) for (let i = 0; i < t.plan.lamps.length; i++) { const l = t.plan.lamps[i]; if (t.x + l[0] === x && t.y + l[1] === y) return !lampBurns(t.plan, i, stage); }
+    return false;
+  }
 
   private drawDecor(kind: string, x: number, y: number, v = 0) {
     const cx = x + 0.5;
@@ -3007,7 +3034,9 @@ export class Renderer implements Host3D {
         const h = biome ? BRAZIER_LIGHT_H : LAMP_LIGHT_H;
         if (biome) this.drawSprite(brazierSprite(Math.floor(this.t * 6 + x * 3) & 1, flame), cx, by, 1, 1, undefined, THIN);
         const odd = !biome && this.oddLamp(x, y);
-        if (!biome) this.drawSprite(lampSprite(odd), cx, by, 1, 1, undefined, THIN);
+        const out = !biome && this.lampOut(x, y);
+        if (!biome) this.drawSprite(lampSprite(odd, !out), cx, by, 1, 1, undefined, THIN);
+        if (out) return;
         if (this.three) this.three.lamp(cx, by - 0.1, h, biome ? `rgb(${flame})` : odd ? '#c4e85a' : '#ffc27a', 1, !!biome);
         // the glow around the light (an effect: a 2D overlay at the lantern's height), brighter after dusk
         const [sx, sy] = this.worldToScreen(cx, by - 0.05, h);
@@ -3625,9 +3654,12 @@ export class Renderer implements Host3D {
     const v = { ctx: this.ctx, cw, ch, t: this.t, px: g.p.x, py: g.p.y, toScreen: (x: number, y: number, h?: number) => this.worldToScreen(x, y, h), hud: () => this.hudRects() };
     drawFarMarks(v, this.farList);
     const pin = g.world.guide?.pin;
-    if (pin && !pageGoals.way) drawGoalPin(v, pin);
+    this.chip = pin && !pageGoals.way ? drawGoalPin(v, pin) : null;
   }
 
+  /** Where the road's chip was painted last (it goes over the names), and what the services' names keep clear of. */
+  private chip: Rect | null = null;
+  private nameHud: Rect[] = [];
   private hudCache: { at: number; rects: Rect[] } = { at: -1, rects: [] };
   /** Screen rectangles of the HUD panels, so the edge arrow never hides under them (refreshed twice a second). */
   private hudRects(): Rect[] {
@@ -3636,7 +3668,7 @@ export class Renderer implements Host3D {
     c.at = this.t + 0.5;
     c.rects = [];
     const cr = this.canvas.getBoundingClientRect();
-    for (const el of document.querySelectorAll<HTMLElement>('#pframe, #mapbox, #menubar, #goals, #hotbar, #actionbar, #chat, #rift, #wboss')) {
+    for (const el of document.querySelectorAll<HTMLElement>('#pframe, #mapbox, #menubar, #goals, #hotbar, #actionbar, #chat, #rift, #wboss, #resident')) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) c.rects.push({ x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height });
@@ -3872,6 +3904,24 @@ export class Renderer implements Host3D {
     sh.x += w;
     sh.h = Math.max(sh.h, h);
     return t;
+  }
+
+  /** The scrolls over the residents who have a quest for this player: the same size at any zoom, over the name or the head. */
+  private flushScrolls() {
+    const { scrolls, list } = this.residents;
+    if (!scrolls.size) return;
+    const spr = scrollSprite(), w = spr.width * 2, h = spr.height * 2;
+    const bob = this.reducedMotion && this.reducedMotion.matches ? 0 : Math.round(Math.sin(this.t * 2.6) * 2);
+    let last = '';
+    for (const r of list) {
+      // (the wardens are one card: one scroll, over the first)
+      if (!r.out || r.seat === last || !scrolls.has(r.seat)) continue;
+      last = r.seat;
+      const named = this.zoom < 1.6 ? 0 : this.labelAlpha.get(r.body.key) ?? 0;
+      const [sx, sy] = this.worldToScreen(r.x, r.y - r.top);
+      const over = sy - 4 - named * (2 * (11 + this.zoom) + 5);
+      this.ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(over - h) + bob, w, h);
+    }
   }
 
   private flushLabels(dt: number) {
@@ -4285,6 +4335,39 @@ export class Renderer implements Host3D {
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));
+  }
+
+  /** A resident, and what they hold (townsfolk.ts). Their name and scroll are ticket U4's: `r.top` is how high the head is. */
+  private drawResident(r: Resident) {
+    if (!r.spr) return;
+    this.shadow(r.x, r.y, 1.15);
+    // hovered: a click walks to them and opens their card
+    this.hl = this.hlFor(r.body);
+    this.drawSprite(r.spr, r.x, r.y + 0.05);
+    this.hl = 0;
+    // (high enough that the trade under the name clears a hat)
+    this.nameTag(r.x, plateRow(r, this.zoom, this.scale), r.body.name, RESIDENT_NAME, trades[r.body.key], r.body.key, RESIDENT_PRIO);
+    const held = heldSprite(r.body.tool, '#bbb', r.face < 0), ang = heldAngle(held, r.face, r.swing);
+    const [ahead, up, front] = r.hand, hx = r.x + r.face * ahead, gy = r.y + 0.05, three = this.three;
+    if (three) three.held(held.spr, hx, gy, up, ang, held.pivX, held.pivY, front);
+    else {
+      const ctx = this.ctx, z = this.zoom, [sx, sy] = this.worldToScreen(hx, gy - up);
+      ctx.save();
+      ctx.translate(Math.round(sx), Math.round(sy));
+      ctx.rotate(-ang);
+      ctx.drawImage(held.spr, -held.gripX * z, -held.gripY * z, held.spr.width * z, held.spr.height * z);
+      ctx.restore();
+    }
+    const k = r.body.tool === 'lantern' ? lanternGlow(this.night) : 0;
+    if (k <= 0) return;
+    // the watch's lantern: a wide warm pool at their feet, and a glow round the glass
+    const t = tipOffset(r.body.tool, r.face < 0, ang, this.tipOff), lx = hx + t.x * PX, h = up + (t.y - 5) * PX;
+    if (three) {
+      three.lamp(lx, gy, h, '#ffc27a', 0.8);
+      three.lightPool(lx, gy, 4.2, 3.4, 0.8 * k, this.glowDiscCanvas());
+    }
+    const [sx, sy] = this.worldToScreen(lx, gy, h);
+    this.glows.push({ x: sx, y: sy, r: this.scale * 1.3, rgb: '255,200,110', k: 0.9 * k });
   }
 
   /** A camper settled by a road camp's fire: sitting up, or asleep under a blanket with their feet to the fire. */

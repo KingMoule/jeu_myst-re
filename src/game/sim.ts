@@ -15,13 +15,14 @@ import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare }
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Act, FolkLink } from './realm/folkkit';
+import type { OwedKind } from './townkit';
 import { CLOSED_TALK } from '../data/realmclosed';
 import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
 import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder, takeOrders } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
-import { TOWN_X, TOWN_Y, type GatherNode } from './world';
+import { TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
@@ -97,6 +98,9 @@ export function isMason(a: AgentState): boolean {
 /** ML2: a kit is used in the field below this share of a piece's max (live), or below this on an offline step. */
 const KIT_LIVE_BELOW = 0.5;
 const KIT_COARSE_BELOW = 0.6;
+/** R2-live: adventurers with a body mend at the smith's as they come into town, whatever is under the first; out of it only under the second. */
+export const MEND_AT = 0.75;
+const MEND_NET = 0.35;
 /** A kit is worth using when its mending saves at least this share of its price in smith's gold (the walk is saved too). */
 const KIT_WALK = 0.7;
 /** The hones adventurers carry, best first. */
@@ -810,6 +814,8 @@ export class Sim {
 
   /** Log an adventurer in or out (every write of `online` in the sim goes through here: the scale path's indexes). */
   setOnline(a: AgentState, on: boolean) {
+    // (what a body still owes a counter is booked before they go: realm/folk.ts)
+    if (!on) this.folk?.leave(a);
     a.online = on;
     if (!this.scaled) return;
     this.onlOps.push(a);
@@ -1484,7 +1490,10 @@ export class Sim {
     const bulwark = (this.runtime(a).attune?.has('edge_bulwark') ? 0.88 : 1) * (this.parties?.takenMul(id) ?? 1);
     a.hp -= Math.max(1, dmg * bulwark * (1 - st.armor / (st.armor + 40 + m.level * 8)) * (1 - Math.min(60, st.ward ?? 0) / 100));
     if (a.hp < st.maxHp * 0.45) this.agentEat(a);
-    if (a.hp <= 0) this.agentDie(a, m.name);
+    if (a.hp <= 0) {
+      this.agentDie(a, m.name);
+      this.folk?.fell(a, m.def.name);
+    }
   }
 
   private agentEat(a: AgentState) {
@@ -1841,6 +1850,40 @@ export class Sim {
     return this.agentEat(a);
   }
 
+  // ---- the town's counters (docs/design/town/people.md §3)
+  /** Where they would craft now: the station of the recipe they would make; null with nothing to make. */
+  benchFor(a: AgentState): Station['id'] | null {
+    return this.pickRecipe(a)?.station ?? null;
+  }
+  /** Mend whatever is worn under MEND_AT: with a kit from the pack first, as on every step, if it is worth it; the rest at the smith's. */
+  mendAt(a: AgentState, aloud = false) {
+    if (!aloud) return this.hushed(() => this.mendAt(a, true));
+    this.agentMendKit(a, MEND_AT);
+    this.repairGear(a, MEND_AT);
+  }
+  /**
+   * Book `n` owed steps of that work, one by one (the last may be a part of one): the coarse step's own calls, later.
+   * `aloud`: they stand at that counter and may be heard; else nothing is said.
+   */
+  payOwed(a: AgentState, kind: OwedKind, n: number, aloud = false) {
+    if (!aloud) return this.hushed(() => this.payOwed(a, kind, n, true));
+    const step = this.g.realm.pop.lod.farStep;
+    for (; n > 1e-6; n--) {
+      if (kind === 'trade') this.tradeAtPost(a);
+      else this.abstractAct(a, step * Math.min(1, n), kind === 'craft' ? 'craft' : undefined);
+    }
+  }
+  /** Do it without a word. */
+  private hushed(fn: () => void) {
+    const quiet = this.quiet;
+    this.quiet = true;
+    try {
+      fn();
+    } finally {
+      this.quiet = quiet;
+    }
+  }
+
   // ---------------------------------------------------------------- main loop
   update(dt: number) {
     if (this.folk) return this.realmUpdate(dt);
@@ -1978,17 +2021,39 @@ export class Sim {
 
   /** One coarse step of an online adventurer (the offline catch-up's, and T2's on the scale path). */
   private coarseStep(a: AgentState, step: number) {
-    // R2-live: the step books the act the body is out doing; one at work near a player is paid by real blows and nodes
-    // instead, and the time so paid since the last step comes off this one
-    const f = this.folk;
-    const rest = f ? step - f.paid(a) : step;
-    if (rest > 0 && !f?.working(a)) this.abstractAct(a, rest, f?.act(a));
+    if (this.folk) return this.folkStep(a, step, this.folk);
+    this.abstractAct(a, step);
     // (the Hollow Stair is closed on a chunked realm)
     if (!this.g.chunked) delveCoarse(this.g, a, this.r, step);
     this.upkeep(a, step);
     this.agentMendKit(a, KIT_COARSE_BELOW);
     this.repairGear(a, 0.6);
     if (this.r.chance(0.5)) this.tradeAtPost(a);
+    this.ties.coarse(a);
+    this.bonds.coarse(a);
+  }
+
+  /**
+   * R2-live: the same step for one with a body. It books the act the body is out doing; one at work near a player is paid by
+   * real blows and nodes instead, and the time so paid since the last step comes off this one. In the streets of the town, in
+   * sight of a player, counter work waits for its counter (people.md §3): the step only notes what they owe. Repairs are made
+   * on arrival in town (folk.ts); here only what would fall to pieces out there is mended.
+   */
+  private folkStep(a: AgentState, step: number, f: FolkLink) {
+    const rest = step - f.paid(a);
+    const town = f.holds(a, 'self');
+    const act = f.act(a);
+    if (rest > 0 && !f.working(a)) {
+      if (!town || (act === 'craft' && !f.holds(a, 'craft'))) this.abstractAct(a, rest, act);
+      else f.owe(a, act === 'craft' ? 'craft' : 'self', rest / step);
+    }
+    this.upkeep(a, step);
+    this.agentMendKit(a, KIT_COARSE_BELOW);
+    if (!town) this.hushed(() => this.repairGear(a, MEND_NET));
+    if (this.r.chance(0.5)) {
+      if (f.holds(a, 'trade')) f.owe(a, 'trade');
+      else this.payOwed(a, 'trade', 1, !this.quiet && f.body(a)?.at === 'market');
+    }
     this.ties.coarse(a);
     this.bonds.coarse(a);
   }
@@ -3126,8 +3191,14 @@ export class Sim {
     this.craftOnce(a, rcp);
   }
 
+  /** With bodies: only what is made at the very counter they stand at is heard of; the step's other crafts are silent. */
+  private unheard(a: AgentState, rcp: Recipe): boolean {
+    return !!this.folk && !this.quiet && this.folk.body(a)?.at !== rcp.station;
+  }
+
   /** Perf 4c: `k` crafts of a material recipe at once (the bag holds the inputs for all of them: see batchRoom). */
-  private craftMany(a: AgentState, rcp: Recipe, k: number) {
+  private craftMany(a: AgentState, rcp: Recipe, k: number): void {
+    if (this.unheard(a, rcp)) return this.hushed(() => this.craftMany(a, rcp, k));
     for (let i = 0; i < k; i++) teleAgentCraft(this.g.s, rcp.id);
     for (const i of rcp.inputs) {
       a.bag[i.id] -= i.qty * k;
@@ -3135,6 +3206,7 @@ export class Sim {
     }
     a.bag[rcp.outMat!.id] = (a.bag[rcp.outMat!.id] ?? 0) + rcp.outMat!.qty * k;
     this.addXp(a, rcp.skill, rcp.xp * k);
+    if (!this.quiet) this.folk?.made(a, rcp.station, rcp.outMat!.id);
     if (STONE_BY_BLOCK.has(rcp.outMat!.id)) this.masonDressed(a, rcp.outMat!.id, rcp.outMat!.qty * k);
   }
 
@@ -3174,7 +3246,8 @@ export class Sim {
     this.g.say(a.name, text, 'world');
   }
 
-  private craftOnce(a: AgentState, rcp: Recipe) {
+  private craftOnce(a: AgentState, rcp: Recipe): void {
+    if (this.unheard(a, rcp)) return this.hushed(() => this.craftOnce(a, rcp));
     teleAgentCraft(this.g.s, rcp.id);
     for (const i of rcp.inputs) {
       a.bag[i.id] -= i.qty;
@@ -3182,6 +3255,7 @@ export class Sim {
     }
     if (rcp.outMat) {
       a.bag[rcp.outMat.id] = (a.bag[rcp.outMat.id] ?? 0) + rcp.outMat.qty;
+      if (!this.quiet) this.folk?.made(a, rcp.station, rcp.outMat.id);
       if (STONE_BY_BLOCK.has(rcp.outMat.id)) {
         this.addXp(a, rcp.skill, rcp.xp);
         return this.masonDressed(a, rcp.outMat.id, rcp.outMat.qty);
@@ -3196,6 +3270,7 @@ export class Sim {
       const lea = leatherOf(rcp.id);
       const it = tal ? makeTalisman(this.r, tal, l, rarity as 0 | 1 | 2 | 3, a.name) : lea ? makeLeather(this.r, lea, l, rarity as 0 | 1 | 2 | 3, a.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
       if (rarity >= 2) this.recordDeed(a, `Crafted ${RARITY_NAMES[rarity]} [${it.name}].`);
+      if (rarity >= 2 && !this.quiet) this.folk?.made(a, rcp.station, '', it.name);
       // a fresh carve at the Lodge is news worth a line now and then (only when it really happened, online)
       if (tal && a.online && !this.quiet && this.r.chance(0.15)) this.chat(a, 'talisman', { item: it.name, trophy: MAT[tal.inputs[0].id].name.toLowerCase(), virtue: virtueLabel(tal.virtue) });
       // a fresh stitch off the Tannery bench, likewise

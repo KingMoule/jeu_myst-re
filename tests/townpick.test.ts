@@ -11,6 +11,9 @@ import type { Monster } from '../src/game/game';
 import type { AgentState } from '../src/game/state';
 import type { Station } from '../src/game/world';
 import { newHoverHit, pickHover, townOpts, townRows } from '../src/render/hover';
+import { TOWN_BODIES } from '../src/data/townsfolk';
+import { DAWN_AT, NIGHT_AT } from '../src/game/realm/townsfolk';
+import { DAY_CYCLE_MS, dayPhase } from '../src/render/daylight';
 import { peopled } from './r2live-kit';
 
 /** The capital with a few adventurers, none online until placed, and no monster; the player out in the square. */
@@ -201,7 +204,14 @@ describe('a click in a drawn town', () => {
       const { kind, obj, label } = h;
       click(wx, wy, three);
       const at = `${wx - t.x},${wy - t.y}`;
-      if (label?.startsWith('Fingerpost')) (expect(opened[0], at).toMatch(/^post/), seen.add('post'));
+      if (label && !kind) {
+        // a home: whose it is, and its door
+        expect(g.world.houses!.some((s) => sent[0][0] === s.x + 0.5 && sent[0][1] === s.y + 0.5), at).toBe(true);
+        seen.add('home');
+      } else if (label?.endsWith('?"')) {
+        expect(g.residentUnder(...sent[0]), at).not.toBeNull();
+        seen.add('resident');
+      } else if (label?.startsWith('Fingerpost')) (expect(opened[0], at).toMatch(/^post/), seen.add('post'));
       else if (label) {
         // the door; or, on the field's ground and a front row, the point itself, which clickWorld gives that station
         const s = obj as Station;
@@ -215,7 +225,7 @@ describe('a click in a drawn town', () => {
       else if (kind === 'ally') (expect(opened, at).toEqual([(obj as AgentState).id]), seen.add('agent'));
       else (expect(opened, at).toEqual([]), expect(sent, at).toHaveLength(1), seen.add('other'));
     }
-    expect([...seen].sort()).toEqual(['agent', 'other', 'post', 'service']);
+    expect([...seen].sort()).toEqual(['agent', 'home', 'other', 'post', 'resident', 'service']);
   });
 
   it('the hover line: the name, the plan street where there is one, at the foot of the door', () => {
@@ -227,7 +237,7 @@ describe('a click in a drawn town', () => {
     expect(pickHover(g, ...door(station('alembic')), out, true).label).toBe('Alembic · Slack Lane · click to open');
     expect(pickHover(g, t.x - 1.5, t.y + 3.5, out, true)).toMatchObject({ kind: 'friend', obj: null, label: 'Fingerpost · click to find your way', lx: t.x - 1.5, ly: t.y + 4.4 });
     const h = g.world.houses!.find((s) => s.plot === 'lamp_house')!;
-    expect(pickHover(g, h.bx + 1.5, h.by + 1.5, out, true)).toMatchObject({ kind: null, label: null });
+    expect(pickHover(g, h.bx + 1.5, h.by + 1.5, out, true)).toMatchObject({ kind: null, label: 'The Lamp-House. The only window in town with no shutter.' });
   });
 });
 
@@ -272,5 +282,83 @@ describe('a click outside a drawn town', () => {
     expect([sent, opened]).toEqual([[], [a.id]]);
     clickAt(g, s.bx + 0.5, s.by - 0.5, townOpts(g, true), ui);
     expect(sent).toEqual([[s.bx + 0.5, s.by - 0.5]]);
+  });
+});
+
+describe('the residents and the homes', () => {
+  /** The people of the town at noon, where the game has them. */
+  function noon() {
+    const k = town();
+    const from = 1_800_000_000_000;
+    k.g.wallClock = () => from + Math.round(((((DAWN_AT + 0.3) % 1) - dayPhase(from) + 1) % 1) * DAY_CYCLE_MS);
+    const who = (key: string) => ({ ...k.g.residentAt(key)! });
+    return { ...k, who };
+  }
+
+  it('each is picked at their body, before an adventurer; the point sent is one the game finds them at', () => {
+    const { g, put, pick, click, sent, who } = noon();
+    for (const { seat, body } of TOWN_BODIES) {
+      const at = who(body.key);
+      const a = put(0, at.x + 0.2, at.y);
+      expect(pick(at.x, at.y - 0.5), body.key).toEqual(['resident', a.id]);
+      a.online = false;
+      click(at.x, at.y - 0.5);
+      expect(g.residentUnder(...sent[0])?.seat, body.key).toBe(seat);
+    }
+  });
+
+  it('whoever works under a wall is picked at their head too, over that wall; a wall beside them stays the wall', () => {
+    const { station, pick, who } = noon();
+    for (const [key, id] of [['vault_clerk', 'vault'], ['apothecary', 'alembic'], ['innkeeper', 'hearth']] as const) {
+      const at = who(key);
+      const s = station(id);
+      expect(at.y - 0.9, key).toBeLessThan(s.by + s.h);
+      for (const three of [true, false]) {
+        expect(pick(at.x, at.y - 0.9, three)[0], key).toBe('resident');
+        expect(pick(at.x + (at.x < s.x + 0.5 ? -1 : 1), at.y - 0.9, three)[0], key).not.toBe('resident');
+      }
+      expect(pick(...door(s))[0]).toBe(id);
+    }
+  });
+
+  it('the door beside them stays the door; a finger reaches further; the menu names them', () => {
+    const { g, station, pick, who } = noon();
+    const v = station('vault');
+    expect(pick(...door(v))[0]).toBe('vault');
+    const s = who('trader');
+    expect(pick(s.x + 1, s.y - 0.5)[0]).not.toBe('resident');
+    expect(pick(s.x + 1, s.y - 0.5, true, 1.1)[0]).toBe('resident');
+    const names = (key: string) => {
+      const at = who(key);
+      return pickTown(g, at.x, at.y, townOpts(g, true, 0, MENU_REACH)).map((h) => townMenuLabel(g, h));
+    };
+    expect(names('smith')).toContain('Hilde Toll, smith');
+    expect(names('gate_warden_2')).toContain('Tib Lanner, gate warden');
+  });
+
+  it('the hover says who, and their question; a home whose it is, and a click on it too', () => {
+    const { g, t, ui, who } = noon();
+    const at = who('smith');
+    const out = pickHover(g, at.x, at.y - 0.5, newHoverHit(), true);
+    expect([out.kind, out.label]).toEqual(['friend', 'Hilde Toll, smith · "What should I wear next?"']);
+    const said: string[] = [];
+    ui.say = (text) => void said.push(text);
+    for (const [key, line] of [['p', /^Wilf and Tib live here/], ['1', /^Hilde Toll lives here/], ['u', /^Nobody you know lives here/]] as const) {
+      const p = t.plan.plots.find((q) => q.key === key)!;
+      const [x, y] = [t.x + p.rect[0] + 1.5, t.y + p.rect[1] + p.rect[3] - 0.5];
+      const h = pickHover(g, x, y, newHoverHit(), true);
+      expect([h.kind, h.label]).toEqual([null, expect.stringMatching(line)]);
+      clickAt(g, x, y, townOpts(g, true), ui);
+      expect(said.pop()).toBe(h.label);
+    }
+  });
+
+  it('indoors at night there is nobody to pick', () => {
+    const { g, who, pick } = noon();
+    const at = who('trader');
+    const day = g.wallClock();
+    g.wallClock = () => day + Math.round(((NIGHT_AT + 0.15 - DAWN_AT - 0.3 + 2) % 1) * DAY_CYCLE_MS);
+    expect(g.residentAt('trader')).toBeNull();
+    expect(pick(at.x, at.y - 0.5)).not.toContain('resident');
   });
 });

@@ -34,6 +34,7 @@ import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
 import { browserEnv, connectServer, wantsRealm, type ServerLink } from './net/server';
 import { BYE_OTHER, BYE_TEXT } from './net/bye';
+import { echoAnswers } from './net/opecho';
 import { LINK_LOST, mountLinkNotice } from './ui/linknotice';
 import { sendReportsTo } from './ui/report';
 import { awayLines, awayMark } from './ui/awayreport';
@@ -171,7 +172,10 @@ async function bootServerRealm(
     modal.progress(0.7);
     await new Promise((r) => setTimeout(r, 30));
     const g = new Game(state, undefined, cfg, world);
+    // (the dev realm's own first destination: here the arrow leads only where the player asked)
+    world.guide.setTarget(null);
     const bound = rv.bindGame(g, v, client);
+    echoAnswers(g, v);
     (window as any).__realmClient = client;
     (window as any).__realmBind = bound;
     // S2.3: a small mark while the panels' ops are on their way (shown after a beat, so a quick answer never blinks)
@@ -293,6 +297,8 @@ async function boot() {
   const renderer = new Renderer(canvas, g);
   if (big) renderer.realmTiles = big.stream(g);
   if (remote) renderer.realmTiles = remote.stream(g);
+  // the residents of a drawn town and its marks (nobody where no town has them)
+  renderer.residents.on = true;
   const ui = new UI(g, renderer);
   if (big && renderer.realmTiles) ui.realmMap = big.map(g, renderer.realmTiles);
   if (remote && renderer.realmTiles) ui.realmMap = remote.map(g, renderer.realmTiles);
@@ -305,8 +311,14 @@ async function boot() {
     // L2: while the page is not connected it says so; a last word stays (the world behind it no longer moves)
     const { client } = remote;
     const say = mountLinkNotice();
-    client.onLink = (up) => say(up ? null : LINK_LOST);
-    client.onStop = (r) => say(BYE_TEXT[r] ?? BYE_OTHER);
+    client.onLink = (up) => {
+      say(up ? null : LINK_LOST);
+      g.emit('link', up);
+    };
+    client.onStop = (r) => {
+      say(BYE_TEXT[r] ?? BYE_OTHER);
+      g.emit('link', false);
+    };
     if (!client.live) say(LINK_LOST);
   }
   if (net?.key) sendReportsTo((data) => net.report(data));
@@ -439,7 +451,7 @@ async function boot() {
             break;
           }
         }
-      const night = (ambNight = daylight(renderer.dayOverride ?? dayPhase()).night);
+      const night = (ambNight = daylight(renderer.dayOverride ?? dayPhase(g.wallClock())).night);
       const zone = g.world.zoneAt(px, py);
       // (the season's place in the year: seasonAt's idx counts every season since the realm began)
       ambSpec = ambienceFor(zone, night, !!g.delve, water, seasonAt(g.now).idx % SEASONS.length);
@@ -573,7 +585,7 @@ async function boot() {
     updateKeys();
   });
   // (a town's fingerpost is a sign: read at once from anywhere, no walk and no intent)
-  const clickUi: ClickUi = { post: (x, y) => ui.fingerpost.tap(x, y), profile: (id) => ui.profile.open(id) };
+  const clickUi: ClickUi = { post: (x, y) => ui.fingerpost.tap(x, y), profile: (id) => ui.profile.open(id), say: (text) => ui.toast(text) };
   /** True when it opened a list, which has taken the focus. */
   const tapWorld = (x: number, y: number, touch = false): boolean => {
     ui.hideCtx();

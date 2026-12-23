@@ -23,6 +23,7 @@ import type { GameState, PlayerState } from '../game/state';
 import type { InvEntry } from '../data/items';
 import { OPS, REFUSAL, opExpect, type OpDef } from '../game/ops';
 import { applySocial } from '../game/socialview';
+import { setTownWire, type TownWire } from '../game/townkit';
 import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, takeGs, type Intent, type LookWire } from '../game/realm/wire';
 import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
@@ -106,7 +107,9 @@ export class RealmView {
   gaps = 0;
   snaps = 0;
   keys = 0;
-  welcome: { proto: number; build: string; realm: { id: string; seed: number; genVersion: number }; pid: string; hz: number; sendHz: number; time: number } | null = null;
+  welcome: { proto: number; build: string; realm: { id: string; seed: number; genVersion: number }; pid: string; hz: number; sendHz: number; time: number; wall?: number } | null = null;
+  /** The server's wall clock less this computer's, in ms, as the last welcome said it (0 before one, or from a server that does not say). */
+  wallOff = 0;
   bye: { reason: string; retryInS?: number } | null = null;
   /** Events (`ev`), handed to the binding (or kept for tests) as they arrive. */
   onEvent: ((e: unknown[]) => void) | null = null;
@@ -115,8 +118,8 @@ export class RealmView {
   acks = 0;
   /** S2.3: ops sent and not yet acked, by sequence number: the op's name and when it left (local clock, s). */
   readonly pending = new Map<number, { o: string; at: number }>();
-  /** S2.3: an op's answer (the binding shows a refusal). */
-  onOpAnswer: ((o: string, ok: boolean, err?: string, msg?: string) => void) | null = null;
+  /** S2.3: an op's answer (the binding shows a refusal). `s`: the number it left with. */
+  onOpAnswer: ((o: string, ok: boolean, err?: string, msg?: string, s?: number) => void) | null = null;
   /** S2.3: the pending count changed (the page's small "sending" mark). */
   onPending: ((n: number) => void) | null = null;
   /** S2.3: the realm's GameState the panels show, by key (`gs`). */
@@ -135,6 +138,7 @@ export class RealmView {
     switch (m.t) {
       case 'welcome':
         this.welcome = m.d;
+        this.wallOff = Number.isFinite(m.d?.wall) ? m.d.wall - Date.now() : 0;
         break;
       case 'bye':
         this.bye = m.d;
@@ -152,7 +156,7 @@ export class RealmView {
         if (p) {
           this.pending.delete(m.d.s);
           this.onPending?.(this.pending.size);
-          this.onOpAnswer?.(p.o, m.d.ok !== false, m.d.err, m.d.msg);
+          this.onOpAnswer?.(p.o, m.d.ok !== false, m.d.err, m.d.msg, m.d.s);
         }
         break;
       }
@@ -201,16 +205,12 @@ export class RealmView {
     Object.assign(this.sites, d.w);
     this.putNodes(d.n);
     if (d.gs) {
-      // the whole of it: what it does not name is gone (a market's parts, the roster of a realm that has none now)
-      for (const k of Object.keys(this.gs)) if (!(k in d.gs)) delete this.gs[k];
+      // the whole of it, onto nothing: what it does not name is gone (a market's parts, the roster of a realm that has none now)
+      for (const k of Object.keys(this.gs)) delete this.gs[k];
       takeGs(this.gs, d.gs);
     }
     if (d.ch) this.chatTail = d.ch;
-    // a fresh snapshot: whatever was pending went with the old socket (its outcome, if any, is in this state)
-    if (this.pending.size) {
-      this.pending.clear();
-      this.onPending?.(0);
-    }
+    // (what is pending stays so: a cut socket took its own with it, `unanswered`; after a resync the answers still come)
     this.onChange?.('snap');
   }
 
@@ -435,6 +435,8 @@ export function clickIntent(g: Game, view: RealmView, wx: number, wy: number): I
     ruinAt(g, tx, ty) >= 0 ||
     !!placeAt(g, tx, ty) ||
     !!campFireAt(g, wx, wy) ||
+    // (a resident in the open or on a service's front row: the server asks in the same order, a door tile first)
+    !!g.residentUnder(wx, wy) ||
     w.stations.some((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !w.walkable(tx, ty)));
   if (site) return { t: 'use', x: wx, y: wy };
   return { t: 'walk', x: tx, y: ty };
@@ -489,6 +491,8 @@ export function bindGame(
   // nothing of the local simulation stays: the server's monsters and loot replace it
   g.monsters = [];
   g.loot = [];
+  // the hour is the server's, however wrong this computer's clock is
+  g.wallClock = () => Date.now() + view.wallOff;
   // S2.3: the game shows a copy of the server's character; the guard puts back what the server did not do
   let serverCore = '';
   const fromServer = (keepPos: boolean) => {
@@ -551,13 +555,19 @@ export function bindGame(
   const mirror = () => {
     const s = g.s as unknown as Record<string, unknown>;
     for (const k of MIRRORED) {
-      if (!(k in view.gs)) continue;
+      if (!(k in view.gs)) {
+        // (a croft there was, and a snapshot without one: a realm put back to an older day)
+        if (k === 'homestead' && croftSeen[0]) delete s[k];
+        continue;
+      }
       const v = view.gs[k];
       if (v === null || v === undefined) delete s[k];
       else s[k] = v;
     }
     // R2-live: the market's parts, and who is in the realm
     joinMarket(g.s, view.gs);
+    // what the town tells: beside the state, never in `g.s.town` (the realm's own record, another shape)
+    if (view.gs.town) setTownWire(g, view.gs.town as TownWire);
     view.folk.roster(g, view.gs.folk);
     // S2.4: the guild tab's indexes follow the server's guilds; the party frame reads the server's social view
     if ('guilds' in view.gs) g.sim.guilds.reindex();

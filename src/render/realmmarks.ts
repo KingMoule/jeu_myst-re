@@ -131,11 +131,11 @@ export function drawFarMarks(v: MarkView, marks: readonly FarMark[]) {
   ctx.restore();
 }
 
-/** The goal pin: an arrow round the player along the road, the hub's chip, a marker over the hub in view. */
-export function drawGoalPin(v: MarkView, pin: GuidePin) {
+/** The goal pin: an arrow round the player along the road, the hub's chip, a marker over the hub in view. Returns the chip's rectangle: the services' names step out from under it. */
+export function drawGoalPin(v: MarkView, pin: GuidePin): { x: number; y: number; w: number; h: number } {
   const { ctx, cw, t } = v;
   ctx.save();
-  const label = pin.arrived ? `${pin.name} · you are here` : `${pin.name} · Lv ${pin.band[0]}-${pin.band[1]} · ${pin.dist} tiles by road`;
+  const label = pin.arrived ? `${pin.name} · you are here` : `${pin.name} · Lv ${pin.band[0]}${pin.band[1] > pin.band[0] ? `-${pin.band[1]}` : ''} · ${pin.dist} tiles by road`;
   // the chip, top centre (under the HUD panels there)
   ctx.font = 'bold 12px sans-serif';
   const tw = ctx.measureText(label).width;
@@ -200,4 +200,5 @@ export function drawGoalPin(v: MarkView, pin: GuidePin) {
     ctx.fill();
   }
   ctx.restore();
+  return { x, y, w, h };
 }

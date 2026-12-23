@@ -9,7 +9,7 @@ import type { Folk } from '../src/game/realm/folk';
 import { COMPANY, CROWD, LIVE_R, PLANS_PER_TICK, type Act, type Body } from '../src/game/realm/folkkit';
 import type { AgentState } from '../src/game/state';
 import { TOWN_X, TOWN_Y, type GatherNode } from '../src/game/world';
-import { peopled } from './r2live-kit';
+import { peopled, plain } from './r2live-kit';
 
 const DT = 0.05;
 /** The bodies' own private turns, asked for one at a time. */
@@ -145,7 +145,8 @@ describe('R2-live: bodies', () => {
       spots.add(`${b.x},${b.y}`);
     }
     expect(n).toBeGreaterThan(100);
-    expect(spots.size).toBeGreaterThan(40);
+    // (the bench is the one of what they would make, so one adventurer goes to one or two of them)
+    expect(spots.size).toBeGreaterThan(20);
   });
 
   it('nobody is sent to a tile where somebody stands or is going, nor onto a door, while there is room', () => {
@@ -241,6 +242,7 @@ describe('R2-live: bodies', () => {
     const f = g.sim.folk as Folk;
     const a = g.s.agents[0];
     only(g, [a]);
+    plain(a);
     [a.x, a.y] = f.home(a);
     g.sim.grid.move(a);
     run(g, 20);

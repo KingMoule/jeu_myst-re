@@ -1,6 +1,6 @@
-import { act } from '../game/ops';
+import { REFUSAL, act } from '../game/ops';
 import { ProfilePanel, TASK_LABEL } from './profile';
-import { latestNews, newsPanel } from './news';
+import { latestNews, newsPanel, newsStore } from './news';
 import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
@@ -13,7 +13,7 @@ import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, RARITY_COLORS, SLOTS, SLOT_NAMES, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
-import { PLAYER_RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
+import { PLAYER_RECIPES, RECIPE, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { XpRate, hudSkill, savedPin, skillPctLabel, skillXpLine, togglePin, xpRateLine } from './skillrow';
 import { plural, urgentSummary } from './text';
@@ -21,6 +21,10 @@ import { snareTipHtml } from './trapping';
 import { loreTabHtml, type LoreView } from './lore';
 import { FerryBox } from './ferrydialog';
 import { Fingerpost } from './fingerpost';
+import type { ResidentCard } from './townsfolk';
+import type { BoardTab, Slates } from './slates';
+import { noteCraft, noteStore } from './deeds';
+import type { SeatId } from '../data/townsfolk';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
 import { collectorPrice, curioSkill, nearCollector, shelfBlock } from '../game/lore';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
@@ -33,7 +37,7 @@ import { placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
-import { INTRO, IntroQueue, introNear, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
+import { FOLK_INTRO, INTRO, IntroQueue, introNear, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { playerLineHtml } from './playerline';
 import { currentGoal, goalCount } from '../game/goalmarker';
@@ -128,6 +132,17 @@ export class UI {
   private ferry = new FerryBox();
   /** A drawn town's list of its services (fingerpost.ts). */
   fingerpost!: Fingerpost;
+  /** A resident's card (townsfolk.ts); none until somebody is met, so never in the solo game or a town without them. */
+  resident: ResidentCard | null = null;
+  /** The row a card asked to see in a station's window; `seen`: it has been marked there once. */
+  private asked: { kind: Station['id']; sel: string; seen?: boolean } | null = null;
+  /** The town board's slates (slates.ts): none until that board is first open. */
+  private slates: Slates | null = null;
+  /** The board's tab, and the one a resident's foot button asked it to open on. */
+  private boardTab: BoardTab = 'notices';
+  private boardAsked: BoardTab = 'notices';
+  /** What a slate's tab has in the window: it is written again only when that changes. */
+  private slateDrawn = '';
   private vaultTab = 0;
   private patronsOpen = false;
   private lastSkill = 'combat';
@@ -190,6 +205,9 @@ export class UI {
     g.on('levelup', () => ((this.dirty.char = true), (this.dirty.skills = true)));
     g.on('goals', () => ((this.dirty.goals = true), this.introQ.hold(this.introClock)));
     g.on('station', (st: Station | null) => this.openStation(st));
+    g.on('resident', (seat: SeatId) => void this.meet(seat));
+    // (the connection to the realm went or came back: nobody answers what the card asked)
+    g.on('link', () => this.resident?.close());
     g.on('contracts', () => (this.dirty.station = true));
     g.on('field', () => (this.dirty.station = true));
     // Scorchwell's board moves when anyone trades at the counter (haulers too): the open panel follows
@@ -205,6 +223,7 @@ export class UI {
     for (const m of g.chat) this.appendChat(m);
     engageChat(this.chatIdle); // history lines from before this visit are not unread
     // first-visit intros: an older save's familiar stations are settled at once; nothing shows in the first moments
+    if (g.remoteOp) loadIntros(g.s, newsStore());
     settleKnownIntros(g);
     this.introQ.hold(0, 5);
   }
@@ -338,7 +357,11 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ helpers
+  /** The bags came with a station's window: they go with it. (Opened, or closed and opened, by the player: they stay.) */
+  private bagsCame = false;
+
   toggle(id: string, force?: boolean) {
+    if (id === 'inv') this.bagsCame = false;
     if (id === 'quests') return void (this.book.toggle(force), this.hideTip());
     const el = $('#' + id);
     if (id === 'realm' && (force ?? !el.classList.contains('open'))) this.book.toggle(false);
@@ -352,10 +375,90 @@ export class UI {
     this.hideCtx(); // a stale right-click menu would keep tooltips suppressed
   }
 
+  /** Beside a resident: their card, its module loaded the first time. */
+  private async meet(seat: SeatId) {
+    const { ResidentCard } = await import('./townsfolk');
+    (this.resident ??= new ResidentCard(this, this.g)).open(seat);
+    // (who has met one needs no word about them)
+    markIntro(this.g.s, 'card', FOLK_INTRO.id);
+    this.introQ.drop(FOLK_INTRO.id);
+    if (this.introShown === FOLK_INTRO.id) (this.introQ.dismiss(), this.introTick(0));
+  }
+
+  /** Closes the bags where they would lie under a card (`el`, just opened): always on a phone, on a low window else. */
+  clearOf(el: HTMLElement) {
+    const bags = $('#inv');
+    if (!bags.classList.contains('open')) return;
+    const [a, b] = [el.getBoundingClientRect(), bags.getBoundingClientRect()];
+    if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) this.toggle('inv', false);
+  }
+
+  /** A card in the column on the left, under the player's frame and the party's: clear of the map and of the one spoken to (phones: the sheet). */
+  underFrame(el: HTMLElement) {
+    let top = 0;
+    if (!phoneLayout())
+      for (const id of ['pframe', 'partyframe']) {
+        const a = document.getElementById(id);
+        if (a?.offsetHeight) top = Math.max(top, a.offsetTop + a.offsetHeight + 8);
+      }
+    el.style.top = top ? `${top}px` : '';
+    el.style.maxHeight = top ? `calc(100 * var(--vh) - ${top + 20}px)` : '';
+  }
+
+  /** A station's window from afar: at once within reach of its door, else after walking there. `tab`: the board's. */
+  goToStation(st: Station, tab: BoardTab = 'notices') {
+    const g = this.g;
+    const near = Math.hypot(g.p.x - st.x - 0.5, g.p.y - st.y - 0.5) <= 4.5;
+    if (!near) g.clickWorld(st.x + 0.5, st.y + 0.5);
+    // (set after: setting off closes the window and drops what was asked before)
+    this.boardAsked = tab;
+    if (near) this.openStation(st);
+  }
+
+  /** A resident's "Show it" / "Make it": the station's window with that listing or recipe marked. */
+  showInStation(what: 'listing' | 'recipe', id: string | number) {
+    let kind: Station['id'];
+    let sel: string;
+    if (what === 'listing') {
+      const l = this.g.s.market.listings.find((x) => x.id === Number(id));
+      if (!l) return this.toast(REFUSAL.gone, '#ff8080');
+      [kind, sel] = ['market', `[data-buyl="${l.id}"]`];
+      this.mk.tab = 'gear';
+      this.mk.slot = BASE[l.item.base].slot;
+    } else {
+      const r = RECIPE[String(id)];
+      if (!r) return;
+      [kind, sel] = [r.station, `[data-c="${r.id}"]`];
+    }
+    // (the town's own, not an outpost's: the nearest of its kind to the player, who stands in town)
+    const far = (st: Station) => Math.hypot(st.x - this.g.p.x, st.y - this.g.p.y);
+    const st = this.g.world.stations.filter((s) => s.id === kind).sort((a, b) => far(a) - far(b))[0];
+    if (!st) return;
+    this.asked = null;
+    this.goToStation(st);
+    // (set after: setting off closes whatever window is open)
+    this.asked = { kind, sel };
+    this.markAsked();
+  }
+
+  private markAsked() {
+    const a = this.asked;
+    if (!a || this.stationKind !== a.kind) return;
+    const row = $('#station').querySelector(a.sel)?.closest<HTMLElement>('.recipe, tr');
+    if (!row) return;
+    row.classList.add(row.tagName === 'TR' ? 'me' : 'nd-reserved');
+    if (!a.seen) row.scrollIntoView({ block: 'nearest' });
+    a.seen = true;
+  }
+
   closeAll(): boolean {
     // Escape folds the phone menu sheet before anything else
     if (this.menu.close()) return true;
     let any = false;
+    if (this.resident?.isOpen) {
+      any = true;
+      this.resident.leave();
+    }
     if (this.profile.isOpen) {
       any = true;
       this.profile.close();
@@ -603,6 +706,7 @@ export class UI {
   update(dt: number) {
     this.hudTimer -= dt;
     this.profile.update(dt);
+    this.resident?.update(dt);
     tickChatIdle(this.chatIdle, dt);
     this.panelTimer -= dt;
     if (this.hudTimer <= 0) {
@@ -614,16 +718,18 @@ export class UI {
     this.introTick(dt);
     if (this.panelTimer <= 0) {
       this.panelTimer = 0.25;
+      // (a server's page runs no Game.update, which leads the road's arrow elsewhere)
+      if (this.g.remoteOp) this.g.world.guide?.update(this.g.p.x, this.g.p.y, this.g.now);
       this.fingerpost.update();
       if (this.dirty.inv && $('#inv').classList.contains('open')) this.renderInv();
       if (this.dirty.char && $('#char').classList.contains('open')) this.renderChar();
       if (this.dirty.skills && $('#skills').classList.contains('open')) this.renderSkills();
       if (this.dirty.goals) this.renderGoals();
-      if (this.dirty.station && this.stationKind) this.renderStation();
+      if (this.dirty.station && this.stationKind) (this.renderStation(), this.markAsked());
       this.book.update(0.25);
     }
-    // growth timers tick on the Tilled Field panel (and the croft's smokehouse on its own)
-    if (this.stationKind === 'field' || this.stationKind === 'homestead') {
+    // growth timers tick on the Tilled Field panel (and the croft's smokehouse on its own); a slate follows the town
+    if (this.stationKind === 'field' || this.stationKind === 'homestead' || (this.stationKind === 'contracts' && this.boardTab !== 'notices')) {
       this.fieldTimer -= dt;
       if (this.fieldTimer <= 0) ((this.fieldTimer = 1), (this.dirty.station = true));
     }
@@ -706,7 +812,7 @@ export class UI {
     if (this.mapTimer <= 0 || this.r.pinging) {
       this.mapTimer = 0.25;
       this.r.drawMinimap($<HTMLCanvasElement>('#minimap'));
-      updateDayHud($<HTMLCanvasElement>('#daysky'), g.delve ? null : this.r.dayOverride ?? dayPhase(), moonLine(g.wallClock()));
+      updateDayHud($<HTMLCanvasElement>('#daysky'), g.delve ? null : this.r.dayOverride ?? dayPhase(g.wallClock()), moonLine(g.wallClock()));
       if ($('#bigmap').classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
       this.realmMap?.tick();
     }
@@ -753,8 +859,11 @@ export class UI {
     this.introScan -= dt;
     if (this.introScan <= 0) {
       this.introScan = 0.5;
-      const d = this.g.p.goalsDone.length >= 3 ? introNear(this.g) : null;
-      if (d) this.introQ.offer(d.id);
+      const done = this.g.p.goalsDone.length;
+      const d = done >= 2 ? introNear(this.g) : null;
+      // (the third goal sends one into the town: its people are told of on the way in)
+      if (d && (done >= 3 || d === FOLK_INTRO)) this.introQ.offer(d.id);
+      if (this.g.remoteOp) keepIntros(this.g.s, newsStore());
     }
     const busy = $('#toasts').children.length > 0;
     const id = this.introQ.tick(this.introClock, busy);
@@ -775,7 +884,7 @@ export class UI {
     if (intro) {
       el.style.display = 'block';
       this.goalsHtml = '';
-      el.innerHTML = `<div class="g-title">${intro.icon} ${escapeHtml(intro.name)} <span class="intro-new">New place</span></div><div>${escapeHtml(intro.card)}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
+      el.innerHTML = `<div class="g-title">${intro.icon} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
       el.onclick = () => (this.introQ.dismiss(), this.introTick(0));
       return;
     }
@@ -860,7 +969,7 @@ export class UI {
         const e = g.p.inv[i];
         if (!e) return;
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
-        if (this.stationKind === 'vault') return (g.stashDeposit(i), this.hideTip());
+        if (this.stationKind === 'vault') return (noteStore(g, i), g.stashDeposit(i), this.hideTip());
         if (this.stationKind === 'homestead' && e.kind === 'mat' && isCurio(e.id) && !shelfBlock(g, e.id)) return (act(g, 'setOnShelf', e.id), this.hideTip());
         if (this.stationKind === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (act(g, 'storeMat', e.id), this.hideTip());
         if (this.stationKind === 'runestone' && e.kind === 'item') return (this.enchant.select(i), this.hideTip());
@@ -880,7 +989,7 @@ export class UI {
         if (e.kind === 'mat' && MAT[e.id].buff) opts.push(['Drink', () => g.drink(i)]);
         if (e.kind === 'mat' && MAT[e.id].edge) opts.push(['Hone weapon', () => g.useConsumable(i)]);
         if (e.kind === 'mat' && MAT[e.id].mend) opts.push(['Mend gear', () => g.useConsumable(i)]);
-        if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => g.stashDeposit(i)]);
+        if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => (noteStore(g, i), g.stashDeposit(i))]);
         if (e.kind === 'mat' && isCurio(e.id) && nearCroft(g) && !shelfBlock(g, e.id)) opts.push(['Set on the curio shelf', () => act(g, 'setOnShelf', e.id)]);
         if (e.kind === 'mat' && nearCroft(g) && storeRoom(g, e.id) > 0) opts.push(['Store in storehouse', () => act(g, 'storeMat', e.id)]);
         if (e.kind === 'mat' && isCurio(e.id) && nearCollector(g)) opts.push([`Sell to the collector (${collectorPrice(e.id)}g)`, () => act(g, 'sellToCollector', e.id, 1)]);
@@ -1201,10 +1310,17 @@ export class UI {
   openStation(st: Station | null) {
     const el = $('#station');
     if (!st) {
-      el.classList.remove('open');
-      this.stationKind = null;
+      this.shutStation();
+      if (this.asked?.seen) this.asked = null;
+      this.boardAsked = 'notices';
       return;
     }
+    this.resident?.close();
+    if (this.asked && this.asked.kind !== st.id) this.asked = null;
+    // (a click on the board shows the notices; a resident's foot button, their slate)
+    this.boardTab = st.id === 'contracts' ? this.boardAsked : 'notices';
+    this.boardAsked = 'notices';
+    this.slateDrawn = '';
     if (st.id === 'board') {
       this.toggle('realm', true);
       this.realmTab = 'top';
@@ -1223,9 +1339,18 @@ export class UI {
     this.introQ.drop(st.id);
     if (this.introShown === st.id) (this.introQ.dismiss(), this.introTick(0));
     el.classList.add('open');
+    const came = this.bagsCame || !$('#inv').classList.contains('open');
     this.toggle('inv', true);
+    this.bagsCame = came;
     this.dirty.station = true;
     this.renderStation();
+    this.markAsked();
+  }
+
+  private shutStation() {
+    $('#station').classList.remove('open');
+    this.stationKind = null;
+    if (this.bagsCame) this.toggle('inv', false);
   }
 
   private renderStation() {
@@ -1234,8 +1359,7 @@ export class UI {
     if (!kind) return;
     const g = this.g;
     if (kind === 'homestead' ? !nearCroft(g) : !g.nearStation(kind as any, 4.5)) {
-      $('#station').classList.remove('open');
-      this.stationKind = null;
+      this.shutStation();
       return;
     }
     if (kind === 'homestead') return bindHomestead(this.stationShell(homesteadTitle(g), homesteadHtml(g)), g, () => (this.dirty.station = true));
@@ -1258,7 +1382,8 @@ export class UI {
   private stationShell(title: string, body: string) {
     const el = $('#station');
     el.dataset.kind = this.stationKind ?? '';
-    this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : ''}`, () => {
+    this.slateDrawn = '';
+    this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : this.stationKind === 'contracts' ? this.boardTab : ''}`, () => {
       el.innerHTML = `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${this.introSubHtml(this.stationKind)}${body}</div>`;
     });
     ($('[data-close]', el) as HTMLElement).onclick = () => this.openStation(null);
@@ -1338,7 +1463,7 @@ export class UI {
       `${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
-    el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
+    el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (noteCraft(g, b.dataset.c!), g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
     if (st === 'yard') bindWorks(el, (id, n) => (act(g, 'deliverBlocks', id, n), (this.dirty.station = true)));
     el.querySelectorAll<HTMLElement>('[data-rc]').forEach((b) => {
       const w = b.dataset.rc!;
@@ -1436,9 +1561,10 @@ export class UI {
       const i = ev.dataTransfer?.getData('text/hm-bag');
       if (!i) return;
       ev.preventDefault();
+      noteStore(g, +i);
       g.stashDeposit(+i);
     };
-    ($('#vmats', el) as HTMLElement).onclick = () => g.stashDepositMats();
+    ($('#vmats', el) as HTMLElement).onclick = () => (noteStore(g), g.stashDepositMats());
     ($('#vsort', el) as HTMLElement).onclick = () => g.stashSort();
     const vb = $('#vbuy', el);
     if (vb) vb.onclick = () => g.buyStashTab() && ((this.vaultTab = p.stashTabs - 1), (this.dirty.station = true));
@@ -1588,9 +1714,46 @@ export class UI {
       <div class="dim fs-xs" style="margin:4px 0">Deliveries earn a patron's regard. Regard raises their rewards to you, trusted patrons send personal commissions for finer goods and share a trade secret, and those who hold you ${REP_TIERS[TITLE_TIER].name} grant a title you may wear. Every patron has a rival who cools a little when you work for the other — never below a rank you have already reached. Other adventurers court them too.${lost ? ` Standing lost to rivalries so far: ${fmtNum(lost)}.` : ''}</div>${rows}</details>`;
   }
 
+  /** The slates' module, the first time the town's board is open (like the card, it brings the residents' words). */
+  private async loadSlates() {
+    const { Slates } = await import('./slates');
+    this.slates ??= new Slates(this.g);
+    this.dirty.station = true;
+  }
+
+  private bindBoardTabs(el: HTMLElement) {
+    el.querySelectorAll<HTMLElement>('[data-bt]').forEach((b) => (b.onclick = () => ((this.boardTab = b.dataset.bt as BoardTab), (this.slateDrawn = ''), this.hideTip(), this.renderContracts())));
+  }
+
+  /** Kit's or the wardens' slate in the board's window. */
+  private renderSlate(slates: Slates, sub: string, tabs: string) {
+    const tab = this.boardTab as Exclude<BoardTab, 'notices'>;
+    const body = tabs + slates.html(tab);
+    const win = $('#station');
+    if (this.slateDrawn && (slates.held || body === this.slateDrawn)) {
+      // (the slate stays as it is, so no row moves and no open list shuts: only the title's count runs on)
+      const count = $('.sub', win);
+      if (count) count.innerHTML = sub;
+      return;
+    }
+    const el = this.stationShell(`Contract Board <span class="sub">${sub}</span>`, body);
+    this.slateDrawn = body;
+    this.bindBoardTabs(el);
+    slates.bind(el, tab, () => ((this.slateDrawn = ''), this.renderContracts()));
+  }
+
   private renderContracts() {
     const g = this.g;
+    // (only the town with residents has slates beside the notices: its board is the one Kit answers at)
+    const theirs = g.nearSeat('courier', 4.5);
+    if (theirs && !this.slates) void this.loadSlates();
+    const slates = theirs ? this.slates : null;
     const C = g.s.contracts;
+    const urg = urgentSummary(C.open, g.now);
+    const sub = `${C.byPlayer} delivered by you · ${C.fulfilled} in all${urg ? ` · <span class="warn">${urg}</span>` : ''}`;
+    // (slates.ts draws the tabs, so none before it is here)
+    const tabs = slates?.tabsHtml(this.boardTab) ?? '';
+    if (slates && this.boardTab !== 'notices') return this.renderSlate(slates, sub, tabs);
     const rows = C.open
       .slice()
       .sort((a, b) => a.expiresAt - b.expiresAt)
@@ -1612,10 +1775,9 @@ export class UI {
           <button data-ct="${c.id}" ${ok ? 'class="primary"' : 'disabled'}>Deliver</button></div>`;
       })
       .join('');
-    const urg = urgentSummary(C.open, g.now);
     const el = this.stationShell(
-      `Contract Board <span class="sub">${C.byPlayer} delivered by you · ${C.fulfilled} in all${urg ? ` · <span class="warn">${urg}</span>` : ''}</span>`,
-      `<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
+      `Contract Board <span class="sub">${sub}</span>`,
+      `${tabs}<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
        ${this.gatheringHtml()}
        ${this.grandHtml()}
        ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}
@@ -1623,6 +1785,7 @@ export class UI {
        ${needsBoardHtml(g)}
        ${this.patronsHtml()}`,
     );
+    if (slates) this.bindBoardTabs(el);
     const det = el.querySelector<HTMLDetailsElement>('#cpat');
     if (det) det.ontoggle = () => (this.patronsOpen = det.open);
     bindNeedsBoard(el, g, () => {

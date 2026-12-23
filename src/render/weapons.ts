@@ -6,10 +6,11 @@
  * leans out over the water (its line is drawn from the rod tip by the renderer).
  */
 import { BASE } from '../data/items';
+import type { TradeTool } from '../data/townsfolk';
 import { fromMatrix, memoArgs, shade } from './sprites';
 import { PX } from './three/voxel';
 
-export type HeldKind = 'sword' | 'axe' | 'bow' | 'staff' | 'pick' | 'sickle' | 'rod';
+export type HeldKind = 'sword' | 'axe' | 'bow' | 'staff' | 'pick' | 'sickle' | 'rod' | TradeTool;
 
 interface HeldDef {
   rows: string[];
@@ -79,6 +80,64 @@ export const HELD_DEFS: Record<HeldKind, HeldDef> = {
     rest: -0.85,
     arc: 0.12,
   },
+  // what the residents of a town hold (townsfolk.ts): drawn larger than life, so that each is known by it from afar
+  scales: {
+    rows: ['......yy......', '.....yggy.....', 'gggggggggggggg', 'gggggggggggggg', '.gg...GG...gg.', '.gg...GG...gg.', 'g..g..GG..g..g', 'yyyy..GG..yyyy', 'yyyy..GG..yyyy', '.yy...GG...yy.', '......GG......', '.....GGGG.....'],
+    grip: [6, 10],
+    tip: [6, 0],
+    rest: 0.12,
+    arc: 0.24,
+  },
+  keys: {
+    rows: ['..ggg..', '.g...g.', 'g.....g', 'g.....g', '.g...g.', '.kgggk.', '.k.k.k.', '.k.k.kk', 'kk.k.k.', '.k.kkkk', 'kk.k...', '...kk..'],
+    grip: [3, 0],
+    tip: [4, 11],
+    rest: 0.15,
+    arc: 0.35,
+  },
+  pestle: {
+    rows: ['.......pp', '......pp.', '.....pp..', '....pp...', 'MMMMpMMMM', 'mGGGGGGGm', '.mmmmmmm.', '.mmmmmmm.', '..mmmmm..', '.MMMMMMM.'],
+    grip: [4, 8],
+    tip: [8, 0],
+    rest: 0,
+    arc: 0.12,
+  },
+  hammer: {
+    rows: ['aAAAAAAAAAa', 'aAAAAAAAAAa', 'aAAAAAAAAAa', 'aAdddddddAa', 'addddddddda', '....hhh....', '....hhh....', '....hhh....', '....hhh....', '....hhh....', '....hhh....', '....hhh....', '....ppp....'],
+    grip: [5, 9],
+    tip: [10, 1],
+    rest: -0.15,
+    arc: 0.75,
+  },
+  // the watch's lantern hangs from a pole, over both their heads
+  lantern: {
+    rows: ['hhhhhhh..', 'h.....h..', 'h....kkk.', 'h...kkkkk', 'h...kYWYk', 'h...kWWWk', 'h...kYWYk', 'h...kkkkk', 'h........', 'h........', 'h........', 'h........', 'h........', 'h........', 'h........', 'h........', 'h........', 'h........', 'h........', 'p........'],
+    grip: [0, 13],
+    tip: [6, 0],
+    rest: 0,
+    arc: 0.05,
+  },
+  book: {
+    rows: ['.ww...ww.', 'wwwwbwwww', 'wllwbwllw', 'wwwwbwwww', 'wllwbwllw', 'ccccbcccc'],
+    grip: [4, 4],
+    tip: [0, 1],
+    rest: 0,
+    arc: 0.1,
+  },
+  satchel: {
+    rows: ['...s...', '..s.s..', '.s...s.', '.ww.w.s', 'cwwwwcc', 'cCCCCCc', 'cCCyCCc', 'ccccccc', 'ccccccc', '.ccccc.'],
+    grip: [3, 0],
+    tip: [0, 7],
+    rest: 0,
+    arc: 0.25,
+  },
+  ladle: {
+    rows: ['.bbb.', 'bBBBb', 'bDDDb', 'bDDDb', 'bDDDb', 'bBBBb', '.bbb.', '..h..', '..h..', '..h..', '..h..', '..h..', '..h..', '..p..'],
+    grip: [2, 10],
+    tip: [2, 0],
+    rest: 0.05,
+    arc: 0.45,
+  },
 };
 
 /**
@@ -123,6 +182,22 @@ function palette(kind: HeldKind, tint: string): Record<string, string> {
       return { o: tint, O: mix(tint, '#ffffff', 0.6), c: '#c8a050', p: wood, e: '#4a3020' };
     case 'rod':
       return { t: '#e8e4d8', r: '#b98a52', R: '#7a4a24', w: '#c8a050', k: '#9aa3ad', h: '#4a3020', p: '#2e1e12' };
+    case 'scales':
+      return { g: '#e8b84a', G: '#b8862e', y: '#f7d878' };
+    case 'keys':
+      return { g: '#d8a83a', k: '#f2d684' };
+    case 'pestle':
+      return { p: '#e9dcc0', M: '#c9cfd2', m: '#8f999e', G: '#7fc45a' };
+    case 'hammer':
+      return { A: '#d3d9df', a: '#8a939c', d: '#6e7780', h: '#9a6a3c', p: '#4a3020' };
+    case 'lantern':
+      return { h: '#7a5230', p: '#4a3020', k: '#2e2a2c', Y: '#ffc25a', W: '#fff2c4' };
+    case 'book':
+      return { w: '#f4ead0', l: '#8a7a62', b: '#8a2f2a', c: '#a83c34' };
+    case 'satchel':
+      return { s: '#7a5230', c: '#8a5a30', C: '#b27a44', y: '#f0cc6a', w: '#f4ead0' };
+    case 'ladle':
+      return { b: '#c98d4c', B: '#e6b474', D: '#8a5426', h: '#b0763a', p: '#6b4423' };
   }
 }
 

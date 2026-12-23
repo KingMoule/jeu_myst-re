@@ -269,6 +269,11 @@ export function playerRepairAll(g: Game): number {
     g.toast('Repairs are done at General Goods in town.', '#ff8080');
     return 0;
   }
+  return repairEverything(g);
+}
+
+/** All of it mended for the gold it costs, wherever the caller allows it (General Goods above; Hilde: op `townRepair`). */
+export function repairEverything(g: Game): number {
   const items = playerRepairables(g);
   const cost = playerRepairCost(g, items);
   if (cost <= 0) {

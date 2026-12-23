@@ -276,6 +276,25 @@ describe('S3.6b: four players, one of them trouble', () => {
     x.ws.close(1000);
     await w.app.close();
   }, 40_000);
+  it('an op or a typed line over the limit is answered with a refusal, each by its own number, and nothing of it is done', async () => {
+    const w = await serve(1);
+    const [x] = await party(w, 1);
+    const ran = { ops: 0 };
+    const real = w.host.op.bind(w.host);
+    w.host.op = (...a) => (ran.ops++, real(...a));
+    for (let s = 1; s <= 120; s++) x.say(s % 10 ? { t: 'op', s, d: { o: 'sortBags', a: [] } } : { t: 'chat', s, d: { x: 'hello' } });
+    x.say({ t: 'stop' }); // (no number: dropped in silence, as ever)
+    expect(await until(() => x.got.filter((m) => m.t === 'ack').length >= 120)).toBe(true);
+    const acks = x.got.filter((m) => m.t === 'ack').map((m) => m.d);
+    expect(acks.map((d) => d.s)).toEqual(Array.from({ length: 120 }, (_, i) => i + 1));
+    const busy = acks.filter((d) => d.err === 'busy');
+    expect(busy.length).toBeGreaterThan(0);
+    expect(ran.ops).toBe(108 - busy.length);
+    expect(JSON.stringify({ t: 'ack', d: busy[0] }).length).toBeLessThan(60);
+    expect(x.bye()).toBeUndefined();
+    x.ws.close(1000);
+    await w.app.close();
+  }, 40_000);
 });
 
 describe('S3.6b: floods, slowly and early', () => {

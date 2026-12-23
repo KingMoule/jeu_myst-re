@@ -32,8 +32,9 @@ import { realm2Anchors, tierOfBand, type RealmSite } from './content';
 import { geoMix } from './geo';
 import { CN, recSites } from './chunkstore';
 import { CROFT_HUB, realmCroft } from './croftsite';
+import { exploredMask, isExplored } from './explored';
 import { Guide } from './guide';
-import { RealmPlan, realm2Plan } from './plan';
+import { RealmPlan, realm2Plan, type HubInfo } from './plan';
 import { insideTown, townOf } from './town';
 
 /** The hub the harness starts at (map2 §7: the capital). */
@@ -314,6 +315,39 @@ export class RealmGameWorld implements GameWorld {
     }
     const r = this.big.regionAt(x, y);
     return r < 0 ? 'Open water' : plan.regionName(r);
+  }
+
+  // ------------------------------------------------------------------ waking
+  /**
+   * Where a fallen player wakes (crowds.md §3 "Its fire"): of the start hub and the woven hubs whose muster tile's
+   * chunk is in `who`'s explored mask, the nearest in a straight line. Chosen by the plan alone: only the chosen
+   * town's waking tile is read, and its chunk made.
+   */
+  wakeAt(x: number, y: number, who: Pick<GameState, 'realm2'>): { x: number; y: number; where: string } {
+    const seen = exploredMask(who);
+    const far = (h: HubInfo) => (h.musterX - x) ** 2 + (h.musterY - y) ** 2;
+    let best = this.big.plan.hub(this.start)!;
+    for (const h of this.big.plan.hubs())
+      if (h.woven && isExplored(seen, (h.musterY >> 6) * CN + (h.musterX >> 6)) && far(h) < far(best)) best = h;
+    const at = this.wakingTile(best);
+    return at ? { x: at[0] + 0.5, y: at[1] + 0.5, where: best.name } : this.startAt;
+  }
+
+  /**
+   * The walkable tile of a hub's safe ground (a drawn town: within its walls) nearest where one wakes there, ring by
+   * ring: a drawn town's arrival point, else the muster point.
+   */
+  private wakingTile(h: HubInfo): [number, number] | null {
+    const town = townOf(h.id);
+    const [ax, ay] = town ? [h.x + town.plan.arrive[0], h.y + town.plan.arrive[1]] : [h.musterX, h.musterY];
+    for (let r = 0; r < h.safe; r++)
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const [tx, ty] = [ax + dx, ay + dy];
+          if (this.big.walkable(tx, ty) && this.big.safeAt(tx, ty) && (!town || insideTown(town, tx - h.x, ty - h.y))) return [tx, ty];
+        }
+    return null;
   }
 
   // ------------------------------------------------------------------ R1.9: the realm's places

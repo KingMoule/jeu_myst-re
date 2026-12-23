@@ -1,0 +1,374 @@
+// What the residents say (docs/design/town/voice.md §4, "Lines, slice B1", which rules every word here), and what the
+// marks and the homes say of themselves. Data only: who says what, when it is true, which slots it needs. The rows'
+// numbers (`Row 2, r1 3`: their second row in that table, tag r1, bold 3) lead back to the document.
+// How a line is chosen: src/game/townvoice.ts. Which triggers are true: src/game/townanswers/.
+import type { MarkId, SeatId } from './townsfolk';
+
+/**
+ * What fills a line's `{slots}` (voice.md "Slots"). Each is written as it is printed, but for one:
+ * - `mat`: a **material id**. The filler prints its name, and `{qty} {mat}` side by side as `qtyName` does ("6 Iron Bars").
+ * - `qty`, `n`: numbers. `gold`: a whole number, no letter ("1,234"). `price`, `was`, `shop`: one unit's, "6.2g" (townkit `each`).
+ * - `items`: goods with their number or in the plural ("6 Iron Bars"). `item`, `mob`, `beast`, `camp`, `guild`, `who`: names.
+ * - `slot`: townanswers/common.ts SLOT_WORDS. `dir`: townkit `compass`. `far`: townkit `farWord`.
+ */
+export type Slots = Readonly<Record<string, string | number>>;
+/** The triggers that are true now, with their slots. A trigger another seat has is ignored. */
+export type Facts = Record<string, Slots | undefined>;
+
+export interface Bank {
+  /** `r`: a reply on their card. `b`: a bubble over their head. */
+  kind: 'r' | 'b';
+  /** 1 your business, 2 an event of their trade (a bubble) or their hook (a reply), 3 a state, 4 the hour and the season. */
+  rung: 1 | 2 | 3 | 4;
+  /** The slots a fact must bring for this bank (space between; `player` is always there). */
+  slots: string;
+  /**
+   * The variants, as in voice.md: ` / ` parts them, a `*` at the end marks the habit. The wardens' are pairs:
+   * `W: ... T: ...` (Wilf, then Tib).
+   */
+  says: string;
+  /** Said once to a player until the page is loaded again. */
+  once?: true;
+}
+const r = (rung: Bank['rung'], slots: string, says: string, once?: true): Bank => ({ kind: 'r', rung, slots, says, ...(once && { once }) });
+const b = (rung: Bank['rung'], slots: string, says: string): Bank => ({ kind: 'b', rung, slots, says });
+
+/**
+ * By seat, then by trigger: rung by rung, and inside a rung the first that is true wins (rung 4: all that are true
+ * together). Trigger ids are the code's own, never shown: they may be renamed.
+ */
+export const LINES = {
+  // Sabeth
+  trader: {
+    /** Row 2, r1 1: just sold here. */
+    sold: r(1, 'gold', "{gold} gold, and nobody cried.* / Fair weight, fair coin. That's {gold}."),
+    /** Row 4, r1 4: you just gave hides. */
+    gaveHides: r(1, 'qty mat', "{qty} {mat}, {player}. That's a dry stall for somebody you'll never meet.* / Into the awnings it goes. I'll tell the stalls whose it was."),
+    /** Row 2, r1 3: an order of yours filled: gold waits in the mailbox. */
+    filled: r(1, 'gold', '{gold} gold is waiting for you, {player}. Count it here, not in the street.'),
+    /** Row 2, r1 2: your last sale here, on a later visit. */
+    lastSale: r(1, 'mat gold', "Your {mat} went for {gold} last time. Let's see about today. / Back again. The scales remember your {mat}. What else?", true),
+    /** Row 1, r1 2: the best row is worth more once made. */
+    craft: r(1, 'items gold', "Don't sell that raw, {player}. Make {items} of it. You know how. / {gold} gold if you make {items} of it first. You have the hands for it.* / Raw is the lazy price. {items} would pay you better."),
+    /** Row 1, r1 1: your best thing to sell (n: how many goods have a row). */
+    sell: r(1, 'price mat shop qty n', "{price} for your {mat}, {player}. General Goods would say {shop}.* / Start with the {mat}. {price} each for {qty}. After that, the offers drop. / The {mat} first. The rest can wait. It isn't eating. / Somebody wants {mat} at {price}. That's better than the shop will do. / {n} things in that bag are worth my scales. {mat} leads.* / Sell {qty} {mat}, {player}. Keep the rest for a hungrier day."),
+    /** Row 1, r1 3: no bid beats General Goods for what you carry. */
+    shop: r(1, 'shop mat', "{shop} across the way for that {mat}, less here. Go on. I won't sulk.* / General Goods pays more for {mat} today. Take it there. I can bear it."),
+    /** Row 1, r1 4: no bid on anything you carry. */
+    nobid: r(1, '', 'Nobody is bidding on a thing you carry. List it, and go for a walk. / No buyers today for any of that. Name your own price and let it sit.'),
+    /** Row 1, r1 5: nothing to sell in your bags. */
+    empty: r(1, '', 'An empty bag is a clean page, {player}. / Nothing to sell? Then look at what people are asking for.'),
+    /** Row 4, r1 5: your name is among the givers. */
+    clothMine: r(1, '', 'Some of that cloth is yours, {player}. I look up more than I admit.', true),
+    /** Row 7, r2 1: you wear a bow. */
+    bow: r(2, '', "That bow is strung too tight. Don't ask me how I know, {player}."),
+    /** Row 5, b2 1: the awnings turn whole. */
+    clothTurns: b(2, 'who', 'The awnings are whole. {who} gave the most. Say so, if you see them.'),
+    /** Row 3, b2 1: a price up. */
+    up: b(2, 'price mat was', "{price}. That is {mat} now. It was {was}.* / {mat} has climbed to {price}. I only read the scales. I don't push them."),
+    /** Row 3, b2 2: a price down. */
+    down: b(2, 'price mat was', '{price} for {mat}, and it was {was}. Nobody tells a scale why.* / {mat} is down to {price} from {was}. Buyers, that was your bell.'),
+    /** Row 3, b2 3: a good with no seller left. */
+    none: b(2, 'mat', 'Not one {mat} on the book. If you have some, now would be polite. / The book has no {mat} at all. An empty shelf is news too.'),
+    /** Row 4, r3 2: short of whole, a gift in the last ten minutes. */
+    clothMending: r(3, 'n who', '{n} hides to go, and the stalls will look like stalls again.* / {who} gave hides for the awnings. I noticed. I notice everything with a price.'),
+    /** Row 4, r3 1: worn. */
+    clothWorn: r(3, '', "That cloth is more patch than awning. I take hides, {player}. / You can see the sky through my awnings. I'd rather you couldn't. / The awnings have had a long life. A few hides would give them another."),
+    /** Row 4, r3 3: sound. */
+    clothWhole: r(3, '', 'Look up. Whole cloth, and in colour. People haggle better under it. / Good awnings, those. The scales like a steady shade.'),
+    /** Row 6, r4 1: always (n: orders on the book). */
+    hour: r(4, 'n', "{n} orders on the book. Some of them are even sensible.* / Show me the bag, {player}. I don't bite, and I don't round up. / A fair price is one both sides grumble at. What have you got? / Good to see you, {player}. Put it on the scales, whatever it is. / I like a full bag and a short story. / The book is open. It's the only thing here that never sits down."),
+    /** Row 6, r4 2. */
+    dawn: r(4, '', 'I like the square at this hour. You can hear the coins think.'),
+    /** Row 6, r4 3: (n: orders on the book). */
+    dusk: r(4, 'n', "{n} orders open, and I'm for the Vault. The book stays up.* / The scales sleep in the Vault. I walk them over myself."),
+    /** Row 6, r4 4. */
+    greyrun: r(4, '', "One eave, one dry trader. The scales don't mind the drizzle.* / Wet hides weigh more, {player}. Don't try it."),
+    /** Row 6, r4 5. */
+    stillwhite: r(4, '', "Cold brass, cold fingers. Let's be quick and fair."),
+  },
+  // Linus
+  vault_clerk: {
+    /** Row 2, r1 1: just fetched. */
+    fetched: r(1, 'qty mat', "{qty} {mat}, out. {qty}. The shelf will cope. I'll be fine.* / There. {mat}, out of the dark. Mind it on the way."),
+    /** Row 2, r1 2: just now: the notice you fetched for is filled by another. */
+    gone: r(1, '', 'Somebody filled that one first. Your goods are still yours, all of them.'),
+    /** Row 2, r1 4: just stored (n: slots in use). */
+    stored: r(1, 'n mat', "That's {n} on your shelves, {player}. {n}. Yes. I did check.* / I've put your {mat} next to something quiet."),
+    /** Row 1, r1 3: the first row is for a quest step. */
+    errand: r(1, 'qty mat', "{qty} {mat}, for that errand of yours. You have enough. You can stop looking. / You already own the {mat} you need. Look no further."),
+    /** Row 1, r1 4: the first row needs the Vault and the bags together. */
+    together: r(1, 'qty', "Some on the shelf, some in your bag, {qty} together. {qty}. That's enough.* / Between my shelf and your bag, that makes {qty}. It'll do."),
+    /** Row 1, r1 1: two rows or more (n: how many wants you can fill). */
+    many: r(1, 'n', "{n} things you own are wanted, {player}. {n}. What's on my shelf, I'll fetch.* / Your shelf is more popular than you think, {player}. / Somebody wants what you've been keeping. If it's on my shelf, I'll fetch it. / You've been storing other people's wishes. {n} of them. Have a look."),
+    /** Row 1, r1 2: one row. */
+    one: r(1, '', "One thing you own is wanted. One. I looked twice, so it's one.* / Somebody asked for a thing you already own. If it's on my shelf, I'll fetch it."),
+    /** Row 2, r1 3: your last fetch here, on a later visit. */
+    lastFetch: r(1, 'qty mat', 'You took {qty} {mat} last time. The shelf looks thin without it.', true),
+    /** Row 2, r1 5: under ten free slots in the Vault (n: free slots). */
+    full: r(1, 'n', "Room for {n} more, {player}. Please don't test it."),
+    /** Row 1, r1 5: no row. */
+    nothing: r(1, '', "Nothing of yours is wanted. I looked. I looked again. I could look again.* / Nobody is asking for any of it today. It's quite safe, if that helps. / No notices for you, {player}. Your things are being very well behaved."),
+    /** Row 4, r2 4: the first realm day of a season. */
+    season: r(2, '', 'New season, every box dusted. One of them was done before I got there.'),
+    /** Row 3, r3 1: your guild has a chest. */
+    guild: r(3, 'guild gold', "{guild}: {gold} in the chest. {gold} exactly. I do love an exactly.* / {gold} in your guild's chest. It's a pleasure to dust."),
+    /** Row 3, b4 2: Dusk, at each lock. */
+    locks: b(4, '', "Locked. Locked. Did I do the first one? Locked. Good evening.* / That one's shut. That one's shut. I'll just do that one again.* / Once for the lock. Once for me. Good evening.*"),
+    /** Row 3, r4 3: always. */
+    hour: r(4, '', "Good day, {player}. One good day. Unless I've said it already.* / Everything you left is where you left it. I find that very soothing. / If you hear keys, it's me. If you stop hearing them, do tell me. / You'd be surprised what people store. I'm not allowed to be. / It's a good sort of quiet in there. Paper and iron. / Shelf, box or just the company, {player}? All three are free."),
+    /** Row 4, r4 1. */
+    dawn: r(4, '', 'I like the door best when nobody has used it yet.'),
+    /** Row 4, r4 2. */
+    greyrun: r(4, '', "It's dry inside. It is. I check the ceiling as well. / Drizzle again. I've counted the drops. No. I started to."),
+    /** Row 4, r4 3. */
+    stillwhite: r(4, '', 'The locks bite in this cold. I warm the keys in my sleeve.'),
+  },
+  // Dorcas
+  apothecary: {
+    /** Row 1, r1 3: the card: the op said the total rose. */
+    rose: r(1, '', 'The price has moved. Look again, then decide once.'),
+    /** Row 1, r1 2: the card: first press, the total is shown. */
+    total: r(1, 'gold', '{gold} gold for the lot, taken once. Cheaper than a funeral.* / {gold} gold. I looked for the honest sellers first.'),
+    /** Row 1, r1 1: something to buy (n: how many draughts and meals you lack). */
+    short: r(1, 'n', "Ten draughts, ten meals. Before the gate, not after it.* / You're {n} short of sensible, {player}. Let me fill that belt. / That belt has gaps. I can see daylight through it. / You'd go out like that? No. Look at the list first. / {n} more things on that belt and I'll stop frowning. / Nobody has ever come back to tell me they packed too much."),
+    /** Row 2, r1 3: nothing to buy: a draught or a meal you lack is only sold too dear. */
+    foolish: r(1, '', "I found sellers, at prices I won't touch. Wait, or make your own."),
+    /** Row 2, r1 2: nobody sells what you lack, be it draughts, meals or both. */
+    noSeller: r(1, '', "What you lack, nobody is selling today, and I won't pretend. Duck often.* / The book has nothing fit for that belt today. Careful steps, {player}."),
+    /** Row 2, r1 5: you brewed at the Alembic lately. */
+    brewed: r(1, 'item', "That {item} you made has a good colour. Sip it before the trouble. / One sip, {player}, before. None during. You brewed it, so you'll want to.*", true),
+    /** Row 2, r1 4: your last filling here, on a later visit. */
+    lastFill: r(1, '', "I filled that belt myself. Bring it back empty and yourself whole. / Did you use any? Good. That's what they're for.", true),
+    /** Row 2, r1 6: nothing to buy, but a part of it lies in the Vault. */
+    inVault: r(1, '', "The rest is in your own Vault, {player}. It heals nobody from there. / You own enough. You carry too little. Once to the Vault, then the road.*"),
+    /** Row 2, r1 1: you lack nothing. */
+    ready: r(1, '', "Nothing to add, {player}. I do hate to admit it. / A full belt. You look almost sensible. / Out, then back, in that order. That's the whole treatment.*"),
+    /** Row 4, r2 4. */
+    dusk: r(2, '', 'A short walk, once a day, at this hour. My own orders.*'),
+    /** Row 4, r2 5: you carry Mirewort. */
+    mirewort: r(2, '', "Is that Mirewort, {player}? If ever it's spare, I burn a little. Don't ask."),
+    /** Row 3, b2 2: a strong draught brewed at the Alembic. */
+    strong: b(2, 'who item', "{who} brewed the {item} here. Rest, water, praise. In that order.* / That's a proper {item}, {who}. I'd drink it. I don't say that."),
+    /** Row 3, b2 1: a herb is dear. */
+    dear: b(2, 'mat price', '{mat} is at {price}. Use half, stir twice, waste none.* / {price} for {mat}. If you know a quiet patch of it, stay friends with it.'),
+    /** Row 3, r4 3: always. */
+    hour: r(4, '', "Turn round once. Good. You'll live. Now show me your belt. / Water, {player}. Before the road, not instead of it.* / Is that a cough or an opinion? / Sleep is free, and nobody ever asks me for it. / You look well. Don't waste it. / Tongue. Eyes. Boots. Fine, all three. Where are you off to?"),
+    /** Row 4, r4 1. */
+    sapwake: r(4, '', 'Sap weather. Steam, twice a day. Do not lick the trees.*'),
+    /** Row 4, r4 2. */
+    greyrun: r(4, '', 'No draught does what a dry sock does. / Drizzle gets in at the collar. Turn yours up. No, up.'),
+    /** Row 4, r4 3. */
+    stillwhite: r(4, '', 'Frost on the glass. Soup first, then courage.'),
+  },
+  // Hilde
+  smith: {
+    /** Row 2, r1 3: just repaired. */
+    repaired: r(1, '', "There. Knock on it. Go on, everyone wants to.* / That's the wear out of it. Go and put some back in."),
+    /** Row 4, r1 3: you just gave bars. */
+    gaveBars: r(1, '', "Good iron, {player}. I'll put it where you can lean on it. / That's for the hinge. You'll walk past it for years."),
+    /** Row 2, r1 2: the card: first press on Repair all. */
+    cost: r(1, 'gold', '{gold} gold for all of it, and you walk out whole.'),
+    /** Row 1, r1 2: a slot with nothing in it (slot: SLOT_WORDS). */
+    emptySlot: r(1, 'slot', "I can hear the wind on you. Nothing on your {slot}. Start there.* / Nothing at all on your {slot}? The weather gets in that way."),
+    /** Row 2, r1 1: a worn piece under half its durability. */
+    worn: r(1, 'item', "I can hear the {item} from here. That's wear, that is.* / The {item} did a fair share. Now let me do mine."),
+    /** Row 1, r1 3: a better piece on the Post you can pay for. */
+    better: r(1, 'item price', "The {item} at the Trading Post, {price}. A step up. / {item}, at the Trading Post, {price}. Tap before you buy.*"),
+    /** Row 1, r1 4: a better one you can make now. */
+    make: r(1, 'item', "You could make the {item} yourself. Nobody knows your fit like you. / You have the goods and the hands for the {item}. Go on."),
+    /** Row 1, r1 1: your weakest piece, when a better one is at hand. */
+    weakest: r(1, 'item', "You hum, {player}, all but the {item}. Hear that?* / Start with the {item}. That's where trouble gets in. / I'd change the {item}. The rest can wait its turn. / I'd look at the {item} before I looked at anything else."),
+    /** Row 2, r1 4: your last repair here, on a later visit. */
+    lastRepair: r(1, '', "Let me see that work of mine. Good. It's holding. / You're back, and so is everything I mended. That's a good day.", true),
+    /** Row 2, r1 5: your last piece made here, on a later visit. */
+    lastPiece: r(1, 'item', "I still think about the {item} you made. Good work. / Your {item}: I heard every blow. Most were right.*", true),
+    /** Row 4, r1 4: your name is among the givers. */
+    barsMine: r(1, '', "That's your iron in the gate. It'll outlast the pair of us.", true),
+    /** Row 1, r1 6: nothing to buy or make now, but something better that asks more Combat than you have. */
+    notYet: r(1, '', "There's better to be had, but it would wear you. Give it a few more fights. / I've better in mind for you, {player}. You're not ready for it yet."),
+    /** Row 1, r1 5: nothing you can pay for or make beats what you wear. */
+    nothing: r(1, '', "Nothing you could buy today beats what you have. That's rare. Enjoy it. / I can't fault it, {player}. I did try."),
+    /** Row 5, r2 5: Dusk: the bell has rung. */
+    dusk: r(2, '', 'That was the dusk bell. Tired? Yes. You have a good ear. Leave it there.*'),
+    /** Row 4, b2 5: the gate turns whole. */
+    gateTurns: b(2, 'who', "The gate's whole. {who} gave the most iron. Shake that hand, if you meet it."),
+    /** Row 3, b2 1: a rare piece made at the Forge. */
+    rare: b(2, 'who item', "The {item}, by {who}. I'd have signed that. / Fine {item}, {who}. Clean note all the way.*"),
+    /** Row 3, b2 2: no ore or no bars on the book. */
+    noOre: b(2, 'mat', "No {mat} at the Trading Post, so no hammer. I don't care for the quiet.*"),
+    /** Row 4, r3 1: short of whole, a gift in the last ten minutes. */
+    gateMending: r(3, 'n who', "{n} bars to go, and that gate will stand up straight. / {who} brought iron for the gate. That's how a thing gets mended."),
+    /** Row 3, r3 3: broken. */
+    gateBroken: r(3, '', "The Bridge Gate hangs by one hinge. I need iron bars, and I'm not proud. / One hinge, a beam and good luck. That's the gate. Bring me bars. / I walk past that gate with my eyes shut. Iron bars, {player}, if you can."),
+    /** Row 3, r3 4: worn. */
+    gateWorn: r(3, '', "The gate shuts, but it sings when it does, and it can't sing.* / Those hinges want iron. No shame in it. They work all day."),
+    /** Row 4, r3 2: sound. */
+    gateWhole: r(3, '', "Go and swing that gate. Hear that? Nothing. Best sound I make.* / The gate hangs true. I go and look at it when I'm cross."),
+    /** Row 5, r4 1: always. */
+    hour: r(4, '', "Listen. No, past the hammer. That's a good day, that is.* / Mind the sparks. They don't know you yet. / Stand where it's warm, {player}. Show me what you're wearing. / Iron's easy. It tells you when it's had enough. People, now. / Put it on the bench. We'll hear what it has to say. / Hands are black, so I'll nod. Good to see you."),
+    /** Row 5, r4 2. */
+    greyrun: r(4, '', 'Rain on the roof. The only hammering I never have to do.*'),
+    /** Row 5, r4 3. */
+    stillwhite: r(4, '', 'Best seat in town, this time of year. Mind the apron.'),
+    /** Row 5, r4 4. */
+    cinderwane: r(4, '', 'Kiln weather, and I work at a forge. Say something kind.'),
+  },
+  // Wilf and Tib
+  gate_wardens: {
+    /** Row 4, r1 4: you just gave tapers. */
+    gaveTapers: r(1, '', "W: Much obliged for the light. T: That's him weeping, that is. / W: That'll burn a while. T: Walk home the long way. See."),
+    /** Row 2, r1 2: you brought down the last named beast that fell. */
+    mine: r(1, 'beast', "W: {player}. Who dropped {beast}. T: He's practised saying that."),
+    /** Row 2, r1 1: your last pin here, on a later visit. */
+    lastPin: r(1, 'beast dir', 'W: Still after {beast}? T: Same way as before. {dir}.', true),
+    /** Row 1, r1 6: the first row is a beast more than 5 levels over the player. A warning, said plainly. */
+    danger: r(1, 'beast', "W: {beast} is too strong for you yet. T: He's right. Stay away from it. / W: Not {beast}. Not yet. T: It would kill you. We mean that."),
+    /** Row 1, r1 1: the first row is a beast that is up. */
+    up: r(1, 'beast dir far', "W: {beast} is up, {dir} of here. T: {far}. Farther, running back. / W: {beast}. Walking about. T: Stalking about. It's different.* / W: I'd not go {dir} alone. T: He means {beast}. He won't say it.* / W: {beast} is out to the {dir}. T: {far}. Take bread."),
+    /** Row 4, r1 5: your name is on the gate or the lamps. */
+    mendMine: r(1, '', "W: You helped mend that. T: So lean on it. You've paid.", true),
+    /** Row 6, r2 5. */
+    dusk: r(2, '', "W: I'll take the Bridge Gate tonight. T: He always does. Ask him why."),
+    /** Row 1, b2 5: a named beast has fallen. */
+    fallen: b(2, 'beast who', "W: {beast} fell to {who}. T: It's on the board. I spelled it right. / W: No more {beast}. T: For now, he means. Well done, {who}.* / W: {who} brought down {beast}. T: I'd have paid to watch."),
+    /** Row 5, b2 1: the lamps turn whole (the gate's turn is Hilde's to tell). */
+    lampsTurn: b(2, 'who', 'W: Lamps are all up. T: Thank {who}. In the light.'),
+    /** Row 1, r3 2: a beast is due back. */
+    due: r(3, 'beast', 'W: {beast} is due back. T: Any minute. Eat something. / W: Keep an ear out for {beast}. T: Both ears.'),
+    /** Row 1, r3 4: a camp near the town is held. */
+    camp: r(3, 'camp', "W: The {camp} is held again. T: Still. Not again. Take a friend.* / W: Somebody's sitting in the {camp}. T: Not the sort who share."),
+    /** Row 1, r3 3: no named beast is up or due back. */
+    clear: r(3, '', 'W: Nothing with a name out there. T: Plenty without one. Mind yourself. / W: A clean board. T: Enjoy it. We do.'),
+    /** Row 3, r3 3: short of whole, a gift in the last ten minutes. */
+    gateMending: r(3, 'n who', "W: Iron's coming in for the gate. T: {n} bars more, then supper. / W: {who} gave bars for the gate. T: He said thank you. Out loud."),
+    /** Row 3, r3 1: broken. */
+    gateBroken: r(3, '', "W: Gate's open. T: Gate's stuck. Open is luck.* / W: Mind the beam. T: The beam is the gate, for now."),
+    /** Row 3, r3 2: worn. */
+    gateWorn: r(3, '', 'W: Gate shuts. T: Eventually. With both of us on it.* / W: That hinge wants iron. T: It says so every time we shut it.'),
+    /** Row 4, r3 2: short of whole, a gift in the last ten minutes. */
+    lampsMending: r(3, 'n who', "W: {n} tapers to go. T: Then I'll see who's been waving. / W: {who} brought tapers. T: Say it louder. People should know."),
+    /** Row 4, r3 1: worn (n: tapers to go). */
+    lampsWorn: r(3, 'n', 'W: One lamp in three is dark. T: The dark bits are getting ideas. / W: We could do with tapers. T: We could do with {n}.'),
+    /** Row 3, r3 4: sound. */
+    gateWhole: r(3, '', 'W: Gate shuts. T: With one finger. He does it for fun. / W: Good gate, that. T: He says good night to it.'),
+    /** Row 4, r3 3: sound. */
+    lampsWhole: r(3, '', "W: Every lamp has its taper. T: Look at it. Go on, it's free. / W: Good light, now. T: I can read the board from here."),
+    /** Row 6, b4 4: Night, once. */
+    night: b(4, '', "W: Quiet night. T: You said it out loud. Now look. / W: Who goes there? T: Everyone, Wilf. It's a gate.* / W: One lantern between two. T: He holds it. I get the view."),
+    /** Row 6, r4 1: always. */
+    hour: r(4, '', "W: Boots. T: He means good day.* / W: Watch your step out there. T: And your back. And your pockets. / W: All well? T: It's a real question. He does ask them. / W: Which way are you headed? T: Don't say. He likes to guess. / W: You again, {player}. T: That's him being fond.* / W: Nothing to report. T: He's disappointed. Look at him."),
+    /** Row 6, r4 2. */
+    greyrun: r(4, '', "W: Drizzle. T: Under here it's only a rumour."),
+    /** Row 6, r4 3. */
+    stillwhite: r(4, '', 'W: Cold. T: My half of the lantern is warmer.'),
+  },
+  // Kit
+  courier: {
+    /** Row 2, r1 2: you now carry the good you pinned. */
+    have: r(1, 'mat', "You've got {mat}. So the road was right. What was it like?", true),
+    /** Row 2, r1 1: your last pin here, on a later visit. */
+    lastPin: r(1, 'mat dir', "Still after {mat}? The road hasn't moved. {dir}. / You're still here. The {mat} is still {dir}. One of you should move.", true),
+    /** Row 1, r1 5: the first row is what the current goal needs, on a ground of level 1. */
+    goal: r(1, 'mat dir far', "{mat} first? Good start. That's {dir} of here. {far}. / Everybody starts with {mat}. It's {dir} of here. Stay near the gate."),
+    /** Row 1, r1 1: the first row is a ground of your level. */
+    found: r(1, 'mat dir far', "{mat}? {dir}. {far}. Go.* / For {mat}, go {dir}, and stay on the road. The short way isn't. / {mat} is {dir} of here. {far}. I'd run it for you, but look at me. / You want {mat}. That's {dir}, by the road. Tell me what it's like. / Easy one. {dir} for {mat}. The road does most of the work. / {mat}. {dir}. By road. Simple. Next.*"),
+    /** Row 1, r1 2: its nearest ground is more than 5 levels over you. */
+    hard: r(1, 'mat dir', "{mat}. {dir}. Teeth, though. Big ones. Take a friend.* / There's {mat} to the {dir}, but it's rough ground for you yet."),
+    /** Row 1, r1 3: what you lack most grows on no open ground. */
+    nowhere: r(1, 'mat', '{mat}? Nowhere. Nowhere you can walk. Try the Trading Post.* / Nobody can walk to {mat} just now. Try the Trading Post.'),
+    /** Row 1, r1 4: you lack nothing. */
+    nothing: r(1, '', "You don't need a thing. Strange. Go somewhere anyway."),
+    /** Row 3, r2 4: you have pinned from the board's slate. */
+    slate: r(2, '', 'The board says the same as me. I said it. Somebody else wrote it.'),
+    /** Row 2, r4 3: always. */
+    hour: r(4, '', "Lost? Ask. Not lost? Ask anyway.* / I know every road out of here. Somebody told me each one. / You've got road on your boots, {player}. Which one? / Can't stop. Well, I can. What are you after? / Quick one or a long one? / If you go far, look at it properly. Then come and tell me."),
+    /** Row 3, r4 1. */
+    dusk: r(4, '', "Supper. First in. Always. Where to?* / I'm off to be first at the Hearth. Ask me on the way."),
+    /** Row 3, r4 2. */
+    greyrun: r(4, '', 'Wet. Good. Empty streets. Where to?* / Puddles tell you where a road dips. Nobody believes me.'),
+    /** Row 3, r4 3. */
+    stillwhite: r(4, '', "Cold road's a quick road. Nobody stops to talk."),
+  },
+  // Ressa
+  innkeeper: {
+    /** Row 2, r1 1: you just put something in. */
+    gave: r(1, 'qty mat', "{qty} {mat} from {player}. That's your name on the slate. / That's supper for somebody. The slate will say whose it was. / In it goes. I'll not say it needed it. It needed it."),
+    /** Row 2, r1 2: you just ate. */
+    ate: r(1, '', "All gone? Good. That'll hold you a while. Off with you.* / Clean bowl. That's all the thanks a pot wants."),
+    /** Row 1, r1 4: just now: another took the last bowl. */
+    lastBowl: r(1, '', 'Somebody beat you to the last bowl. Fill it up and be first.*'),
+    /** Row 2, r1 3: you have had today's. */
+    had: r(1, '', "You've had yours today. One each. I count, you know.* / One bowl a day, love. It's the rule, and it's mine."),
+    /** Row 1, r1 3: no bowl in the pot. */
+    empty: r(1, '', "Pot's bare, love. Fish, roots, anything honest. In it goes.* / Nothing in there but the spoon. We start again."),
+    /** Row 1, r1 2: under five bowls. */
+    low: r(1, '', "It's getting low, love. If you've a fish to spare, I've a pot."),
+    /** Row 1, r1 1: a bowl for you (n: bowls). */
+    bowls: r(1, 'n', "{n} bowls in the pot, {player}, and one's yours. Sit, then talk.* / There's a bowl for you. It isn't fancy, but it's been thinking all day. / Pot's warm. Take a bowl while there's a spoon to go with it. / You've the look of somebody who walked past breakfast. Bowl.* / {n} bowls left, and not a bad one among them. / Good timing, {player}. Or a good nose. Bowls are there."),
+    /** Row 2, r1 4: your last gift here, on a later visit. */
+    lastGift: r(1, 'mat', "Your {mat} went in last time. The pot was better for it. I told the spoon. / I know you. You're the one with the {mat}. Come in, come in.", true),
+    /** Row 4, r2 5: Night. */
+    chair: r(2, '', "Sit anywhere. Not there. Anywhere else, love, there's plenty."),
+    /** Row 2, b2 5: somebody gave. */
+    gift: b(2, 'who mat', "That's {who}'s {mat} in the pot. Say thank you when you see them.* / {who} put in {mat}. Good manners make good soup. / {mat}, from {who}. That's on the slate, so nobody argue."),
+    /** Row 3, b2 4: an adventurer fell to a real blow. */
+    fall: b(2, 'who mob', '{who} met the wrong {mob}, and lost. Big bowl, please. No questions.'),
+    /** Row 3, r3 1: you are under half your health. */
+    hurt: r(3, '', 'Sit down before you fall down, {player}. Eat first. Explain after.* / You look like the road won. Come in out of it.'),
+    /** Row 3, b3 2: eight people or more at the Hearth. */
+    crowd: b(3, 'n', "That's {n} of you at my tables. Cups come back to me, not to the floor.* / {n} in, and room for more. I like a loud house."),
+    /** Row 3, b3 3: a raw fish nobody sells. */
+    noFish: b(3, 'mat', "No {mat} at the Trading Post. It'll be roots, then. Roots never let me down."),
+    /** Row 3, r4 5: always. */
+    hour: r(4, '', "Have you eaten? Don't tell me later. Tell me now.* / There you are. Wipe your feet and tell me one good thing. / The fire's in a good mood today. Go and agree with it. / You're thinner, or your bag's bigger. Which? / Come in, come in. Nobody pays for sitting. / Sit a while. Nothing out there spoils as fast as soup."),
+    /** Row 4, r4 1. */
+    dawn: r(4, '', "Early, aren't you. So is the kettle."),
+    /** Row 4, r4 2. */
+    night: r(4, '', "Late, {player}. The pot doesn't mind, and neither do I."),
+    /** Row 4, r4 3. */
+    greyrun: r(4, '', 'Wet things by the door. The drizzle stays outside.*'),
+    /** Row 4, r4 4. */
+    stillwhite: r(4, '', "There's frost on your collar. The fire's that way."),
+  },
+} as const satisfies Record<SeatId, Record<string, Bank>>;
+
+/** A seat's triggers. */
+export type Trigger<S extends SeatId> = keyof (typeof LINES)[S] & string;
+/** What a seat's answer says is true: only its own triggers. */
+export type FactsOf<S extends SeatId> = { [K in Trigger<S>]?: Slots };
+
+/** What a mark says of itself, on its hover, and the realm's line when it turns (voice.md "The three marks"). `{names}`: three at most. */
+export interface MarkLines {
+  /** Absent where a mark is never broken. */
+  broken?: string;
+  worn: string;
+  mending: string;
+  sound: string;
+  turnsWhole: string;
+  turnsWorn: string;
+}
+export const MARK_LINES: Readonly<Partial<Record<MarkId, MarkLines>>> = {
+  gate: {
+    broken: 'One hinge, one beam, and a rut where it drags.',
+    worn: 'Both hinges hold. The rust shows.',
+    mending: 'New iron on old wood, still bright.',
+    sound: 'Mended with iron from {names}.',
+    turnsWhole: 'The Bridge Gate hangs straight again. The iron came from {names}.',
+    turnsWorn: 'The Bridge Gate has begun to rust. Hilde has noticed.',
+  },
+  awnings: {
+    worn: 'Patches on patches. The sky looks in.',
+    mending: 'New hide, not yet faded to match.',
+    sound: 'Whole cloth, from {names}.',
+    turnsWhole: "The Cartmarket's awnings are whole. The hides came from {names}.",
+    turnsWorn: "The Cartmarket's awnings have begun to fade.",
+  },
+  lamps: {
+    worn: 'Swept and empty. One in three is dark.',
+    mending: 'A fresh taper, waiting for the dusk.',
+    sound: 'Lit by {names}.',
+    turnsWhole: 'Every street lamp in Brindlehollow has its taper, thanks to {names}.',
+    turnsWorn: 'One lamp in three is dark again in Brindlehollow.',
+  },
+};

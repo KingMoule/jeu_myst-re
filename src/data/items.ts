@@ -280,6 +280,8 @@ export const BOONS: Record<string, BoonDef> = {
   boon_lantern: { id: 'boon_lantern', name: "Lampwright's Path", icon: '🏮', color: '#c8e08a', buff: { stat: 'xpGain', value: 8, dur: 1200 } },
   boon_omen: { id: 'boon_omen', name: 'Heeded Omen', icon: '🕯', color: '#d8b0ff', buff: { stat: 'ward', value: 6, dur: 900 } },
   boon_omen_kept: { id: 'boon_omen_kept', name: 'Kept Watch', icon: '🕯', color: '#ffd890', buff: { stat: 'xpGain', value: 15, dur: 1800 } },
+  // a bowl from the common pot at the Hearth, once a realm day (docs/design/town/people.md §6)
+  boon_commonpot: { id: 'boon_commonpot', name: 'Common Pot', icon: '🍲', color: '#e8b070', buff: { stat: 'regen', value: 3, dur: 1200 } },
 };
 /** What an active tonic entry is: a drunk material or a boon. */
 export const tonicDef = (id: string): { name: string; icon: string; color: string; buff?: { stat: BuffStat; value: number; dur: number } } | undefined => MAT[id] ?? BOONS[id];

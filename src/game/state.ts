@@ -22,6 +22,7 @@ import type { BountySave } from './questboard';
 import type { AgentSpec, CornersSave } from './merchants';
 import type { SeasonSave } from './seasons';
 import type { QuestSave } from './quests';
+import type { PlayerTown, TownSave } from './townkit';
 
 /** 2: the Questbook (PlayerState.quests; save.ts migrations[1]). */
 export const SAVE_VERSION = 2;
@@ -68,6 +69,8 @@ export interface PlayerState {
   gattune?: Partial<Record<'hew' | 'wild', string[]>>;
   /** Tilled Field plots (index = plot). Optional; filled by migrate(). */
   plots?: (PlotState | null)[];
+  /** The starting town: their last bowl from the common pot (optional; townkit `PlayerTown`). */
+  town?: PlayerTown;
   /** Set snares (Trapping): warren index + real time (ms) the snare last started filling. Optional; filled by migrate(). */
   snares?: SnareState[];
   /** Lore of each kind of gathering node and the curios found (lore.ts). Optional; created by the first harvest. */
@@ -369,6 +372,8 @@ export interface GameState {
   intros?: IntrosSave;
   /** Realm 2.0, a chunked realm only (solo never writes it): the character's own map memory (realm/explored.ts). */
   realm2?: Realm2PlayerSave;
+  /** What the starting town remembers: the pot, the marks, fair prices (optional; townwork.ts). A chunked realm only; not what a page is told (townkit `TownWire`). */
+  town?: TownSave;
 }
 
 /**

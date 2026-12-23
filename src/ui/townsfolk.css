@@ -1,0 +1,21 @@
+/* A resident's card (townsfolk.ts; docs/design/town/ui.md §4): under the player's frame on desktop (ui.underFrame), the common sheet on phones. */
+#resident { background: var(--bg2-solid); outline: none; left: 10px; top: 100px; width: 360px; max-height: calc(80 * var(--vh)); overflow-y: auto; overscroll-behavior: contain; }
+#resident .tf-q { font-family: Georgia, serif; font-style: italic; color: var(--gold); margin-bottom: var(--sp-3); }
+#resident .tf-line { line-height: 1.4; margin-bottom: var(--sp-3); overflow-wrap: anywhere; }
+#resident .tf-foot { margin-top: var(--sp-4); flex-wrap: wrap; }
+
+/* the rows, on the card and on a station's slate */
+.tf-answer .recipe { line-height: 1.25; }
+.tf-answer .tf-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tf-answer button { flex: none; }
+.tf-answer .tf-two { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.tf-answer .tf-mark { font-size: var(--fs-sm); padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
+.tf-answer .tf-mark .ic { font-size: var(--fs-lg); }
+
+@media (pointer: coarse) {
+  .tf-answer button, #resident .tf-foot button { min-height: 44px; }
+}
+
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #resident { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: calc(86 * var(--vh)); z-index: 20; }
+}

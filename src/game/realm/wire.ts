@@ -7,7 +7,8 @@
 //   S2.3: hello { proto, build, name? } (a new character's name)   op { o, a, x? } (a panel's op, src/game/ops.ts: its
 //   name, its arguments, what the bag and vault slots it names held on the client)
 // Down:
-//   welcome { proto, build, realm: { id, seed, genVersion }, pid, hz, sendHz, time }   bye { reason }
+//   welcome { proto, build, realm: { id, seed, genVersion }, pid, hz, sendHz, time, wall }   bye { reason }   (`wall`: the server's
+//   clock in ms, by which the page tells the hour of the realm's day)
 //   snap { k, time, me, ents, loot, w, n }       on join and after a resync: the whole view, `me.full` the character
 //   d { k, time, key?, me?, add?, u?, kf?, del?, la?, lu?, ld?, ev?, w?, n? }   at SEND_HZ; `key: 1` every KEY_EVERY
 //                                                 sends: `kf` (every known monster's absolute position and health)
@@ -17,7 +18,8 @@
 //   S2.3: `gs` in snap and d (every MIRROR_EVERY sends): the realm's GameState the panels show, by key, as it changes
 //   (season, world boss, market, contracts, rift, the explored mask); `ch` in snap: the last chat lines
 //   [t, from, text, kind, color, flags?] (flags: realm/talk.ts); R2-live: a list of rows (a part of the market, the realm's roster) goes whole once,
-//   then as { d, u }, the rows gone and the rows new or changed (`partChange`, `takeGs`); bye { reason: 'name', why } when a new character needs a name (or it was refused)
+//   then as { d, u }, the rows gone and the rows new or changed (`partChange`, `takeGs`); `gs.town` (townkit `TownWire`)
+//   whole once, then the parts of it that changed (`townChange`; one that names all of TOWN_PARTS is whole: what it leaves out is gone); bye { reason: 'name', why } when a new character needs a name (or it was refused)
 // Entities are the monsters within VIEW_R tiles of the player (kept until VIEW_LEAVE): `add` [id, kind, X, Y, hp,
 // maxHp, level, flags, face, look, extra] (X, Y in 1/Q tiles), `u` flat [id - previous id, mask, ...the masked values
 // in order] (a position as its change in 1/Q tiles), `del` [ids], `kf` flat [id, X, Y, hp] on keyframes. `extra`
@@ -30,6 +32,7 @@ import type { Floater, Fx, Game, Monster, Projectile, Ref } from '../game';
 import { canTake } from '../shares';
 import { FolkEncoder } from './folkwire';
 import { MONSTER, type MonsterDef } from '../../data/monsters';
+import type { TownWire } from '../townkit';
 
 export const PROTO = 1;
 /** State messages a second (the realm ticks at REALM_HZ). */
@@ -104,7 +107,7 @@ export const F_TARGET_OTHER = 2;
 export const F_BOSS = 4;
 
 /** Game events forwarded as they are (their arguments are plain values). */
-export const FORWARD_EVENTS = ['toast', 'sfx', 'levelup', 'xp', 'gold', 'hurt', 'death', 'inv', 'equip', 'goals', 'quest', 'quests', 'questRealm', 'bounty'] as const;
+export const FORWARD_EVENTS = ['toast', 'sfx', 'levelup', 'xp', 'gold', 'hurt', 'death', 'inv', 'equip', 'goals', 'quest', 'quests', 'questRealm', 'bounty', 'resident'] as const;
 
 /** S2.3: a panel's op as it comes up (src/game/ops.ts checks its name and arguments). */
 export interface OpMsg {
@@ -288,6 +291,10 @@ export function partChange(was: readonly Row[], now: readonly Row[]): PartChange
 /** What a message says of the mirrored state, onto what the page holds of it (a changed list is a new array). */
 export function takeGs(gs: Record<string, unknown>, got: Record<string, unknown>): void {
   for (const [k, v] of Object.entries(got)) {
+    if (k === 'town' && v && typeof v === 'object') {
+      gs.town = takeTown(gs.town, v as Record<string, unknown>);
+      continue;
+    }
     const c = v as PartChange | null;
     if (!Array.isArray(c?.d) || !Array.isArray(c.u)) {
       gs[k] = v;
@@ -298,6 +305,39 @@ export function takeGs(gs: Record<string, unknown>, got: Record<string, unknown>
     for (const r of c.u) rows.set(rowKey(r), r);
     gs[k] = [...rows.values()].sort((a, b) => rowKey(a) - rowKey(b));
   }
+}
+
+// ---- The town's residents (docs/design/town/people.md §7): `gs.town` is a `TownWire`, one frozen object for everybody.
+/** What every town has. A message with all of them, the news as a list, is the whole town; any other is a difference. */
+const TOWN_PARTS = ['beasts', 'pot', 'marks', 'heads', 'news', 'fair'] as const satisfies readonly (keyof TownWire)[];
+const wholeTown = (t: Record<string, unknown>) => Array.isArray(t.news) && TOWN_PARTS.every((k) => (t[k] ?? null) !== null);
+
+const townChanges = new WeakMap<TownWire, { was: TownWire; c: Record<string, unknown> | null }>();
+
+/**
+ * What turns the town a page holds into `now`: the parts that are not the same object (townview.ts keeps those that read as
+ * before), the news by rows ({ d, u }), null for a part that is gone. Null: nothing to say. Every viewer asks for the same pair.
+ * (All of TOWN_PARTS at once, which hardly ever happens, would read as a whole town: then it is one.)
+ */
+export function townChange(was: TownWire, now: TownWire): Record<string, unknown> | null {
+  const known = townChanges.get(now);
+  if (known?.was === was) return known.c;
+  let c: Record<string, unknown> | null = null;
+  const a = was as unknown as Record<string, unknown>;
+  const b = now as unknown as Record<string, unknown>;
+  for (const k of Object.keys(b)) if (a[k] !== b[k]) (c ??= {})[k] = k === 'news' ? (partChange(was.news, now.news) ?? b[k]) : b[k];
+  for (const k of Object.keys(a)) if (!(k in b)) (c ??= {})[k] = null;
+  if (c && wholeTown(c)) c = b;
+  townChanges.set(now, { was, c });
+  return c;
+}
+
+/** The town with a message's parts in it, or the message's own when it is whole: a new object. */
+function takeTown(was: unknown, got: Record<string, unknown>): Record<string, unknown> {
+  const town = wholeTown(got) ? {} : { ...(was as Record<string, unknown> | undefined) };
+  takeGs(town, got);
+  for (const k of Object.keys(got)) if (got[k] === null) delete town[k];
+  return town;
 }
 
 /** Options of an encoder (tests use smaller ones). */
@@ -332,6 +372,7 @@ export class ViewEncoder {
   private gsSent = new Map<string, string>();
   /** R2-live: the lists as last sent, by key. */
   private gsPart = new Map<string, readonly Row[]>();
+  private townSent: TownWire | null = null;
   private nodeSent = new Map<number, number>();
   private seenFx = new WeakSet<object>();
   /** R2-live: the adventurers about the player (`fk`), on a realm that has some. */
@@ -369,6 +410,7 @@ export class ViewEncoder {
     this.site.clear();
     this.gsSent.clear();
     this.gsPart.clear();
+    this.townSent = null;
     this.nodeSent.clear();
     this.pathRef = null;
     this.sinceKey = 0;
@@ -439,6 +481,14 @@ export class ViewEncoder {
   private mirrorDiff(): Record<string, unknown> | null {
     let out: Record<string, unknown> | null = null;
     for (const [k, v] of Object.entries(this.more.mirror!())) {
+      // (the town, the same frozen object for everybody: by its parts)
+      if (k === 'town') {
+        const now = v as TownWire;
+        const c = this.townSent ? townChange(this.townSent, now) : now;
+        this.townSent = now;
+        if (c) (out ??= {}).town = c;
+        continue;
+      }
       // (R2-live: a part the server keeps and never writes in: the same object is the same part)
       if (Array.isArray(v) && Object.isFrozen(v)) {
         const was = this.gsPart.get(k);

@@ -72,8 +72,10 @@ function hands(h: RealmHost, pid: string) {
     const want = have(mat) + n;
     for (let k = 0; k < 60 && have(mat) < want; k++) {
       const [x, y] = me((g) => [g.p.x, g.p.y]);
-      const near = h.world.nodesIn(Math.floor(x - 90), Math.floor(y - 90), Math.ceil(x + 90), Math.ceil(y + 90)).filter((q) => q.def.id === node && q.charges > 0);
-      const q = near.sort((a, b) => D(a.x, a.y) - D(b.x, b.y))[0];
+      const near = () => h.world.nodesIn(Math.floor(x - 90), Math.floor(y - 90), Math.ceil(x + 90), Math.ceil(y + 90)).filter((q) => q.def.id === node && q.charges > 0);
+      // (the few there may all be spent at once, adventurers work them too: they come back within half a minute)
+      until(() => near().length > 0, 45);
+      const q = near().sort((a, b) => D(a.x, a.y) - D(b.x, b.y))[0];
       expect(q, `a ${node} near ${x},${y}`).toBeTruthy();
       if (D(q.x, q.y) > 40) go(q.x, q.y, 4);
       expect(h.intent(pid, { t: 'gather', x: q.x, y: q.y })).toBeNull();

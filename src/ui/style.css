@@ -46,6 +46,8 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #ui > * { pointer-events: auto; }
 .frame { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px #000, inset 0 0 12px rgba(0,0,0,0.6), 0 4px 18px rgba(0,0,0,0.5); }
 .title { font-family: Georgia, 'Times New Roman', serif; color: var(--gold); letter-spacing: 0.5px; }
+/* a window lies over names and the chat: they must not read through its rows */
+.panel.frame { background: rgba(18, 14, 11, 0.97); }
 /* buttons: one family. Plain = secondary; .primary = the main action; .danger = destroys something;
    .small = denser text for buttons inside lists; .on = the selected toggle or tab. */
 button { font: inherit; line-height: 1.2; color: var(--text); background: linear-gradient(#4a3a26, #2e2418); border: 1px solid var(--border-hi); border-radius: var(--radius); padding: var(--sp-2) 10px; min-height: var(--hit); cursor: pointer; }
@@ -477,6 +479,9 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   /* a wide, clearly labelled pill (>= 48px tall): icon + "Menu" side by side, like the folded Chat button */
   #menubar #btn-menu { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; min-width: 96px; height: 48px; padding: 0 14px 0 12px; font-size: 20px; }
   #menubar #btn-menu .lb { display: inline; position: static; font-size: 15px; font-weight: 600; line-height: 1; color: #f0e2c0; letter-spacing: 0.02em; }
+  /* in a town: its list of places, beside the menu */
+  #menubar > #btn-places { width: 52px; height: 48px; padding-bottom: 12px; font-size: 18px; }
+  #menubar > #btn-places .lb { font-size: 10px; }
   #menubar.open #btn-menu { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(255, 215, 90, 0.35); }
   #menubar.open #btn-menu[data-badge]::after { display: none; }
   #menusheet { display: none; position: absolute; left: 0; top: calc(100% + 6px); grid-template-columns: repeat(4, 60px); gap: 6px; padding: var(--sp-4); background: rgba(18, 14, 11, 0.97); border: 1px solid var(--border-hi); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }

@@ -228,7 +228,9 @@ export function mountTouch(h: TouchHooks) {
     b.onclick = () => h.toggleMap();
     menubar.appendChild(b);
   }
-  if (menubar && h.places) {
+  // (the list of a town's places: beside the Menu button on a phone, one tap away)
+  const bar = root.querySelector('#menubar');
+  if (bar && h.places) {
     const b = document.createElement('button');
     b.id = 'btn-places';
     b.className = 'touch-only';
@@ -237,7 +239,7 @@ export function mountTouch(h: TouchHooks) {
     b.setAttribute('aria-label', 'Places');
     b.innerHTML = '📍<span class="lb">Places</span>';
     b.onclick = () => h.places!();
-    menubar.appendChild(b);
+    bar.appendChild(b);
   }
   const chat = root.querySelector('#chat') as HTMLElement | null;
   const tabs = chat?.querySelector('.tabs');

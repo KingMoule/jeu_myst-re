@@ -174,6 +174,8 @@ describe('R2-live: the brain on the realm', () => {
       const g = peopled(40);
       setup(g);
       inner(g).quiet = true;
+      // (one with a body mends on arrival in town, not in the step: townacts.test.ts)
+      (g.sim as unknown as { repairGear(): void }).repairGear = () => {};
       bindIds(g.s);
       const a = g.sim.online()[0];
       a.personality = 'grinder';

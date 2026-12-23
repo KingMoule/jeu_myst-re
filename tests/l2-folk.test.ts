@@ -17,7 +17,7 @@ import { GROUNDS, townOf } from '../src/game/realm/town';
 import { newGame } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
 import { newHoverHit, pickHover } from '../src/render/hover';
-import { peopled } from './r2live-kit';
+import { peopled, plain } from './r2live-kit';
 
 describe('a click on a door', () => {
   it('on the realm opens the station whoever stands there, at every station; beside the door, or off it, the adventurer', () => {
@@ -211,7 +211,9 @@ describe('the adventurers of a drawn town', () => {
     f.bodies.clear();
     const list = g.sim.online().slice(0, 8);
     // (all eight at the door's ground at once, their errand the market)
+    // (straight there: no stop at the Forge, no gift on the way)
     for (const a of list) {
+      plain(a);
       const at = t.stall(a);
       [a.x, a.y] = at;
       t.send(a, 'trade', at, '');

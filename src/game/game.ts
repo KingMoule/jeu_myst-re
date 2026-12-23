@@ -43,7 +43,11 @@ import { bountyHit, bountyTick, onBountyDeath, type BountyMark } from './questbo
 import { factorProceeds, factorReturn } from './factor';
 import { CARAVAN_REF, SCORCH_CV_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorOf, sponsorSale, sponsorUnsold } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
-import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
+import { seasonAt, seasonTick, seasonalGather, seasonalMonster } from './seasons';
+import { TOWNSFOLK, type SeatId } from '../data/townsfolk';
+import { TOWNSFOLK_PACE, seatNear, whereIs, type Whereabouts } from './realm/townsfolk';
+import { insideTown, townOf } from './realm/town';
+import { residentsTown, townWire } from './townkit';
 import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
@@ -416,6 +420,8 @@ export type PlayerAction =
   | { type: 'gather'; node: GatherNode; timer: number }
   | { type: 'attack'; monster: Monster }
   | { type: 'station'; station: Station }
+  /** `at`: when the way to them was last looked for (game time). `met`: their card is open, one walks along with them. */
+  | { type: 'resident'; seat: SeatId; key: string; at?: number; met?: true }
   | { type: 'craft'; recipe: Recipe; left: number; timer: number }
   | { type: 'loot'; loot: GroundLoot }
   | { type: 'snare'; warren: Warren }
@@ -446,6 +452,15 @@ type Listener = (...a: any[]) => void;
 
 /** Potion slot cooldown in seconds. */
 export const POTION_CD = 12;
+
+// residents (tiles): a click's circle on one, where one stops beside them, how far their ops are done from
+const RESIDENT_CLICK = 0.7;
+const RESIDENT_BESIDE = 1.2;
+const RESIDENT_RANGE = 4.5;
+/** The way after a walking resident is looked for again once its end is this far from them. */
+const RESIDENT_STRAY = 1.6;
+/** `residentAt`'s own, written for one body after the other. */
+const RESIDENT: Whereabouts = { x: 0, y: 0, moving: false, fx: 0, fy: 1, home: true };
 
 /** Bag slot of the draught to drink: the weakest one that covers the missing health, else the strongest. -1 if none. */
 export function pickDraught(inv: (InvEntry | null)[], missing: number): number {
@@ -1482,6 +1497,13 @@ export class Game {
       }
       return true;
     }
+    // a resident of the town? (before the stations: some stand on a service's front row; its door stays the service's)
+    const res = this.residentUnder(wx, wy);
+    if (res) {
+      this.action = { type: 'resident', ...res };
+      this.path = [];
+      return true;
+    }
     // station? (the croft's yard is walked on: only its fence and its structures open its window)
     const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !this.world.walkable(tx, ty)));
     if (st) {
@@ -1730,6 +1752,51 @@ export class Game {
     // (delve floors have no stations)
     for (const st of this.world.stations) if (st.id === id && dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= range) return true;
     return false;
+  }
+
+  // ---------- the residents of a drawn town (docs/design/town/people.md; nothing where no town has them) ----------
+  /** Where a resident's body (`TownBody.key`) stands on the map now; null: indoors, or nobody here. Read it before the next call. */
+  residentAt(key: string): Whereabouts | null {
+    const t = residentsTown(this);
+    if (!t || this.delve) return null;
+    const w = whereIs(townOf(t.plan.hub)!, key, this.wallClock(), seasonAt(this.now).def.id, townWire(this).gather, RESIDENT);
+    if (w.home) return null;
+    w.x += t.x + 0.5;
+    w.y += t.y + 0.5;
+    return w;
+  }
+
+  /** The resident a click at (wx, wy) is on (ui.md §2: a circle half a tile above their feet); never on a station's door tile. */
+  residentUnder(wx: number, wy: number): { seat: SeatId; key: string } | null {
+    const t = residentsTown(this);
+    if (!t || this.delve) return null;
+    const tx = Math.floor(wx);
+    const ty = Math.floor(wy);
+    if (this.world.stations.some((s) => s.x === tx && s.y === ty)) return null;
+    const seat = seatNear(townOf(t.plan.hub)!, wx - t.x - 0.5, wy - t.y, RESIDENT_CLICK, this.wallClock(), seasonAt(this.now).def.id, townWire(this).gather);
+    if (!seat) return null;
+    // (the wardens are two: the one nearer the click)
+    let key = '';
+    let best = Infinity;
+    for (const body of TOWNSFOLK[seat].bodies) {
+      const at = this.residentAt(body.key);
+      const d = at ? dist(at.x, at.y - 0.5, wx, wy) : Infinity;
+      if (d < best) ((key = body.key), (best = d));
+    }
+    return { seat, key };
+  }
+
+  /** Within `range` of a seat's person, or of their station in their own town: where the residents' ops are done from. */
+  nearSeat(seat: SeatId, range = RESIDENT_RANGE): boolean {
+    const t = residentsTown(this);
+    if (!t || this.delve) return false;
+    const town = townOf(t.plan.hub)!;
+    const { station, bodies } = TOWNSFOLK[seat];
+    for (const s of this.world.stations) if (s.id === station && insideTown(town, s.x - t.x, s.y - t.y) && dist(this.p.x, this.p.y, s.x + 0.5, s.y + 0.5) <= range) return true;
+    return bodies.some((b) => {
+      const at = this.residentAt(b.key);
+      return !!at && dist(this.p.x, this.p.y, at.x, at.y) <= range;
+    });
   }
 
   matVendorPrice(id: string) {
@@ -2197,7 +2264,12 @@ export class Game {
   private updatePlayer(dt: number) {
     const p = this.p;
     // (held fast by a snagroot's roots, or wading through a mossweaver's web: behaviors.ts moveMul)
-    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this) * moveMul(this, refOf(this), p.x, p.y) * roadMul(this, p.x, p.y);
+    let speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this) * moveMul(this, refOf(this), p.x, p.y) * roadMul(this, p.x, p.y);
+    // (talking as they walk: at their pace, once beside them)
+    if (this.action?.type === 'resident' && this.action.met) {
+      const at = this.residentAt(this.action.key);
+      if (at && dist(p.x, p.y, at.x, at.y) < RESIDENT_BESIDE + 0.6) speed = Math.min(speed, TOWNSFOLK_PACE * 1.1);
+    }
     this.speed = speed;
     this.moving = false;
     if (this.keys.x || this.keys.y) {
@@ -2272,6 +2344,28 @@ export class Game {
           else this.toast('Nobody by this fire is in the mood to trade.', '#cccccc');
         }
         break;
+      case 'resident': {
+        // (they may be walking, and where they are is the same for everybody: nobody holds them up. One goes after them, and
+        // along with them once their card is open, until they stand. Gone indoors, or no way there: let be)
+        const at = this.residentAt(a.key);
+        const d = at ? dist(p.x, p.y, at.x, at.y) : Infinity;
+        if (at && d > RESIDENT_BESIDE) {
+          const end = this.path[this.path.length - 1];
+          // (a way that no longer leads to them is looked for again, twice a second at most)
+          if (end && (dist(end[0] + 0.5, end[1] + 0.5, at.x, at.y) < RESIDENT_STRAY || this.now < (a.at ?? 0) + 0.5)) break;
+          a.at = this.now;
+          if (this.walkTo(Math.floor(at.x), Math.floor(at.y)) && this.path.length) break;
+        }
+        this.path = [];
+        const beside = d <= RESIDENT_RANGE;
+        const walks = beside && at!.moving;
+        // (the page opens their card)
+        if (beside && !a.met) this.emit('resident', a.seat);
+        if (this.action !== a) break;
+        if (walks) a.met = true;
+        else this.action = null;
+        break;
+      }
       case 'station':
         if (!this.path.length) {
           // (Scorchwell: its Factor's Counter opens its own price board (factor.ts); the Steaming Well is a rest spot

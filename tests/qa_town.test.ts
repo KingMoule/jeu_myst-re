@@ -13,7 +13,7 @@ import { arrivalSpot } from '../src/game/realm/arrival';
 import { packChunk } from '../src/game/realm/chunkstore';
 import { buildHarnessWorld, harnessRealm, harnessState, type RealmGameWorld } from '../src/game/realm/harness';
 import { insideTown, townOf } from '../src/game/realm/town';
-import { clickAt } from '../src/game/townpick';
+import { clickAt, pickTown } from '../src/game/townpick';
 import { townOpts } from '../src/render/hover';
 
 const cfg = harnessRealm();
@@ -87,6 +87,8 @@ describe('every service, from every side', () => {
     const ui = { post: () => false, profile: () => {} };
     const bad: string[] = [];
     let opened = 0;
+    // (a resident at work under a service's wall goes before that wall, never before its door: ui.md §2)
+    const people = new Set<string>();
     for (const s of w.stations) {
       if (s.id === 'homestead' || Math.abs(s.x - hub.x) > 60 || Math.abs(s.y - hub.y) > 60) continue;
       const side = (dx: number, dy: number): [number, number] | null => {
@@ -105,6 +107,7 @@ describe('every service, from every side', () => {
         for (const [px, py] of points)
           for (const three of [true, false]) {
             stand(...from);
+            if ((px !== s.x || py !== s.y) && pickTown(g, px + 0.5, py + 0.5, townOpts(g, three))[0]?.kind === 'resident') { people.add(`${s.id} ${px - hub.x},${py - hub.y}`); continue; }
             clickAt(g, px + 0.5, py + 0.5, townOpts(g, three), ui);
             if (run(25, () => g.openStation === s)) opened++;
             else bad.push(`${s.id} at ${px - hub.x},${py - hub.y} from ${from[0] - hub.x},${from[1] - hub.y} (${three ? '3D' : '2D'})`);
@@ -112,6 +115,7 @@ describe('every service, from every side', () => {
       }
     }
     expect(bad).toEqual([]);
+    expect([...people]).toEqual(['alembic 13,-13']);
     expect(opened).toBeGreaterThan(500);
   }, 120_000);
 });

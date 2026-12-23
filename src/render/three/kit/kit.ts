@@ -48,7 +48,9 @@ export interface KitSpec {
     /** Which of the great leaves has lost its upper hinge and hangs, propped by a beam. Left out: both hang true. */
     sag?: 0 | 1;
     /** An oak old enough to be the town's tree: half as big again. */
-    great?: boolean };
+    great?: boolean;
+    /** How far the town has mended it (a mark, townmarks.ts): 0 broken, 1 worn, 2 sound. Left out: as a town without residents shows it. */
+    stage?: 0 | 1 | 2 };
 }
 /** Draws from the building's own seed: a whole number from 0 to n - 1. */
 export type Rnd = (n: number) => number;

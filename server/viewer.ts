@@ -14,6 +14,7 @@ import { seasonIndex, type SeasonSave } from '../src/game/seasons';
 import { croftVisitsFor } from '../src/game/croftvisit';
 import { socialView } from '../src/game/socialview';
 import { totalLevel } from '../src/game/state';
+import { residentsTown, townWire } from '../src/game/townkit';
 import type { WorksSave } from '../src/game/works';
 import { marketParts } from './marketwire';
 import { OWN_CONTRACTS } from './realmdocs';
@@ -137,5 +138,7 @@ export function mirrorFor(g: Game): Record<string, unknown> {
   if (g.world.croft) v.crofts = croftVisitsFor(g);
   for (const k of Object.keys(v)) v[k] = asPlayer(v[k], me);
   if (g.sim.folk) Object.assign(v, marketParts(g, me), { folk: folkList(g) });
+  // what the drawn town tells everybody, the same frozen object for all (never `s.town`, the realm's own record of it)
+  if (residentsTown(g)) v.town = townWire(g);
   return v;
 }

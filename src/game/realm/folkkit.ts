@@ -3,6 +3,8 @@
 // strikes and gathers; the wire (folkwire.ts) tells each page who stands about them, and who is in the realm.
 // Types and constants only: the solo bundle carries no code of it. DOM-free.
 import type { AgentState } from '../state';
+import type { NewsKind, NewsRow, Owed, OwedKind } from '../townkit';
+import type { Station } from '../world';
 
 /** What an adventurer is out doing. 'trade' and 'idle' leave the coarse step free to roll its own act. */
 export type Act = 'fight' | 'gather' | 'craft' | 'trade' | 'idle';
@@ -38,6 +40,12 @@ export interface Body {
   deaths: number;
   /** They found no place at the counter: at work they stand at a meeting spot, tools away. */
   apart?: boolean;
+  /** Town (docs/design/town/people.md §3): the counter work they still owe, in steps (the next errand takes it over). */
+  owed?: Owed;
+  /** The stops still ahead before they leave town, the next one first (two at most). Absent until their work is nearly done. */
+  stops?: Station['id'][];
+  /** The station whose counter they stand at now: at work, in its line's first places, not `apart`. */
+  at?: Station['id'];
 }
 
 /** What the Sim asks of the bodies (`Sim.folk`; null: no adventurers here, or the solo game). */
@@ -57,6 +65,23 @@ export interface FolkLink {
   body(a: AgentState): Body | undefined;
   /** The place they are at, for the realm's list ("Brindlehollow", a land's name). */
   where(a: AgentState): string;
+  // ---- the town (docs/design/town/people.md §3)
+  /** The town's news (townkit `NewsRow`), oldest first: the last NEWS_KEEP rows, NEWS_LIFE seconds. Runtime only; another array each time it changes. */
+  readonly news: readonly NewsRow[];
+  /** Is this a body in the town, in sight of a player, that must not do this work in its step (not at that counter)? The step then calls `owe`. 'self': in the town at all. */
+  holds(a: AgentState, kind: OwedKind): boolean;
+  /** One step of that work (or a `part` of one) is owed; it is paid at the counter (`Sim.payOwed`), or silent, when they leave. */
+  owe(a: AgentState, kind: OwedKind, part?: number): void;
+  /** They log off: what they still owe is booked at once, silent. */
+  leave(a: AgentState): void;
+  /** The same for everybody: before the realm's last save (a stop). Not before every save: each minute's would leave nothing to pay at a counter. */
+  payAll(): void;
+  /** Something was made at a station, aloud: a material, or ('') a rare or better piece by name. News only at that station's counter. */
+  made(a: AgentState, station: Station['id'], mat: string, piece?: string): void;
+  /** Struck down by a real blow of this kind of beast. */
+  fell(a: AgentState, kind: string): void;
+  /** Write a row of news, unless its kind had its turn lately (people.md §3's caps). True when it was written. */
+  tell(kind: NewsKind, at: string, what: string, who: string[], n?: number): boolean;
 }
 
 /** What a body shows on a page: 0 stands, 1 walks, 2 fights (`to`: the monster's id), 3 gathers (`to`: y * mapW + x), 4 busy at a bench or stall. */
