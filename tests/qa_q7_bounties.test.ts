@@ -151,6 +151,7 @@ describe('QA Q7: bounties at the edges', () => {
   it('determinism: the same seed twice gives the same realm after a catch-up and live play', () => {
     const run = () => {
       const g = new Game(newGame('Det', 31337), 31337);
+      g.wallClock = () => 1797000000000; // (the realm is busier by the real hour)
       g.sim.catchUp(2 * 86400, { step: 1800 });
       for (let i = 0; i < 30 * 60; i++) g.update(1 / 30);
       return JSON.stringify({ b: g.s.bounties, gold: g.s.agents.map((a) => Math.round(a.gold)), tasks: g.s.agents.map((a) => a.task), r: g.sim.r.state, led: g.s.ledger });

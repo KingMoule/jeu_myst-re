@@ -9,6 +9,7 @@
 // sim moves it) is the whole save, every line and the ledger after two hours away and three live minutes across a turn of the
 // season. A failure on this branch means solo changed: never re-pin to pass. S35_LOG=<file> writes the lines: diff two of them.
 import './before-ml3'; // the pins are older than ML3 slice 2
+import './before-t4'; // and older than Bounties 4 and Chat 8
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -318,6 +319,8 @@ afterAll(() => {
  * "<mat> can be found while <skill>", and no word of a contest called off by an absence. So the pins stay as recorded.
  */
 const asPinned = (j: string) => j.replace(/(\w+) can also turn up ([A-Z][\w' ]*\w)/g, (_, skill: string, mat: string) => `${mat} can be found while ${skill.toLowerCase()}`);
+/** And (QA of v0.217, tests/qa0431.test.ts) a rival who leaves the realm in mid-contest is told: that line and the event after it. */
+const leftLine = (l: string) => /^system\|\|.* has left the realm: your hunting contest is called off\./.test(l);
 const newLine = (l: string) => /\|Your hunting contest with .* was called off while you were away\./.test(l);
 
 describe('S3.5a solo works, contests, loans and festivals keep their bytes', () => {
@@ -326,6 +329,8 @@ describe('S3.5a solo works, contests, loans and festivals keep their bytes', () 
     const log: string[] = [];
     const g = play(log);
     expect(log.filter(newLine).length).toBe(1); // (the one contest of the session an absence outlasts)
+    expect(log.filter(leftLine).length).toBe(1);
+    expect(log.splice(log.findIndex(leftLine), 2)[1]).toBe('<challenge []>');
     log.splice(0, log.length, ...log.filter((l) => !newLine(l)).map(asPinned));
     if (process.env.S35_LOG) writeFileSync(process.env.S35_LOG, log.join('\n'));
     const L = ledgerTotals(g.s);

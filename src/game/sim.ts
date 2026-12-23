@@ -1347,7 +1347,7 @@ export class Sim {
     }
     // chat9: the buyer may say what they just got (the director's side rng and own budgets: nothing else moves)
     if (b && b.online && !this.quiet && price * _q >= 1) {
-      if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN && Math.round(worth) > Math.round(price)) this.director.bought('bargain', b, `${_q}x ${MAT[mat].name}`, Math.round(price * _q), Math.round(price), Math.round(worth), 0.6);
+      if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN && Math.round(worth) > Math.round(price)) this.director.bought('bargain', b, `${_q}x ${MAT[mat].name}`, Math.round(price * _q), Math.round(price), Math.round(worth), 0.6, s ?? undefined);
       else this.director.bought('good', b, `${_q}x ${MAT[mat].name}`, Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12);
     }
   }

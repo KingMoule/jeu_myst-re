@@ -7,6 +7,7 @@ import { KEEPER_REF, SOLO_REF, charOf, type Actor } from '../src/game/actor';
 import { BOND, affinity } from '../src/game/bonds';
 import { agentJewelHandIn, type GearContract } from '../src/game/contracts';
 import type { Game } from '../src/game/game';
+import { addMat } from '../src/game/inventory';
 import { makeItem } from '../src/game/loot';
 import { LISTING_TAX } from '../src/game/market';
 import { listGear, marketSell } from '../src/game/playerops';
@@ -31,7 +32,14 @@ function play(g: Game, b: Actor, ticks: number, leaveAt: number, backAt: number)
   let gone: ReturnType<typeof leave> | undefined;
   let held: { sales: number } | undefined;
   for (let i = 0; i < ticks; i++) {
-    if (i === leaveAt) gone = leave(g, actor);
+    if (i === leaveAt) {
+      // (their first bargains may all be gone by now: something of theirs is on the book when they leave)
+      g.withActor(actor, () => {
+        addMat(g.p.inv, 'log_pine', 50);
+        marketSell(g, 'log_pine', 1, 50);
+      });
+      gone = leave(g, actor);
+    }
     if (i === backAt) {
       held = g.s.market.away?.[gone!.ref];
       actor = rejoin(g, gone!);

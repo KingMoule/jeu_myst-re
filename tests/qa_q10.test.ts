@@ -74,7 +74,7 @@ describe('Q10 bounties (Q7)', () => {
     expect(m).toBeTruthy();
     const gold0 = g.p.gold;
     g.hitMonster(m, m.hp + 1e6, 'player');
-    const pay = bountyGold(BOUNTY_BANDS[0]);
+    const pay = bountyGold(BOUNTY_BANDS[0], m.elite!.mods[0]);
     expect(g.p.gold - gold0).toBe(pay);
     const back = reload(g.s);
     for (let i = 0; i < 30; i++) back.update(0.05);
@@ -93,7 +93,7 @@ describe('Q10 bounties (Q7)', () => {
     const loot0 = g.loot.length;
     const gold0 = g.p.gold;
     g.hitMonster(m, m.hp + 1e6, 'player');
-    expect(g.p.gold - gold0).toBe(bountyGold(BOUNTY_BANDS[1]));
+    expect(g.p.gold - gold0).toBe(bountyGold(BOUNTY_BANDS[1], m.elite!.mods[0]));
     const rares = g.loot.slice(loot0).filter((l) => l.entry?.kind === 'item' && l.entry.item.rarity >= 2).length;
     // the elite's own drop may add a rare; the board's part is one roll, not two
     const g2 = liveRealm();

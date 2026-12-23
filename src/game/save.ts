@@ -4,7 +4,7 @@ import { ensureEdge } from './hones';
 import { BAIT, SNARE_KIT } from '../data/trapping';
 import { sanitizeAttuneSave } from './attune';
 import { makeItem } from './loot';
-import { MAT, MATERIALS } from '../data/items';
+import { BASE, MAT, MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { bindIds } from '../core/util';
 import { newMarket, trimSeries } from './market';
@@ -138,6 +138,8 @@ export function migrate(raw: any): GameState {
     else raw.player.stashNames = raw.player.stashNames.slice(0, raw.player.stashTabs).map(sanitizeTabName);
   }
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
+  // a damaged Trading Post or mailbox: what cannot be read goes, the rest stays
+  sanitizeMarket(raw);
   // the save's diet: an older save's price history and snapshots trimmed to what is still read (market.ts, history.ts)
   trimHistories(raw);
   // granary crop orders (optional): created or repaired here so a damaged board never breaks the field panel
@@ -367,6 +369,41 @@ function mendPlayerTown(was: Record<string, any>, now: number): PlayerTown {
     mine.weigh = { day: w.day, ...(said && { said: [s[0], s[1], s[2]] as [string, number, 0 | 1] }) };
   }
   return mine;
+}
+
+/**
+ * The Trading Post and the player's mailbox in it: an order, a listing, goods or gear that no reader could use (an unknown
+ * id, a count or a price that is no number above zero) are dropped, every sound one is kept as it is and in its place.
+ * What waits for absent players (`away`) is read with care where it is paid (mail.ts `sound`).
+ */
+export function sanitizeMarket(raw: any): void {
+  const record = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
+  const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const gear = (it: any) => record(it) && typeof it.base === 'string' && Object.hasOwn(BASE, it.base) && Array.isArray(it.affixes) && Number.isFinite(it.rarity) && Number.isFinite(it.ilvl);
+  if (!record(raw.market)) return void (raw.market = newMarket());
+  const m = raw.market;
+  const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+  m.orders = list(m.orders).filter((o) => record(o) && typeof o.owner === 'string' && (o.side === 'buy' || o.side === 'sell') && typeof o.mat === 'string' && Object.hasOwn(MAT, o.mat) && count(o.price) && count(o.qty));
+  m.listings = list(m.listings).filter((l) => record(l) && typeof l.seller === 'string' && gear(l.item) && count(l.price));
+  for (const l of m.listings) if (typeof l.sellerName !== 'string') l.sellerName = 'Unknown';
+  // (a loop, not Math.max(...): a realm's book is long)
+  let top = 0;
+  const both = [...m.orders, ...m.listings];
+  for (const o of both) if (Number.isSafeInteger(o.id)) top = Math.max(top, o.id);
+  if (!Number.isSafeInteger(m.nextId) || m.nextId <= top) m.nextId = top + 1;
+  for (const o of both) {
+    if (!Number.isSafeInteger(o.id)) o.id = m.nextId++;
+    // (no date: as old as can be, so an adventurer's order expires and is refunded)
+    if (!Number.isFinite(o.created)) o.created = 0;
+  }
+  if (!record(m.history)) m.history = {};
+  if (!count(m.taxCollected)) m.taxCollected = 0;
+  if (!record(m.mailbox)) m.mailbox = newMarket().mailbox;
+  const box = m.mailbox;
+  if (!count(box.gold)) box.gold = 0;
+  if (!record(box.mats)) box.mats = {};
+  for (const id of Object.keys(box.mats)) if (!Object.hasOwn(MAT, id) || !count(box.mats[id])) delete box.mats[id];
+  box.items = list(box.items).filter(gear);
 }
 
 /** The JSON a save is written as (saveGame, exportSave): the state with its number rows (see KEYS_FIELD). */

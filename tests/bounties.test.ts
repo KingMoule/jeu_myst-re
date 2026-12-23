@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { importSave, exportSave, newGame } from '../src/game/save';
-import { BOUNTY_BANDS, BOUNTY_PULL_MAX, BOUNTY_PULL_SHARE, BOUNTY_SHARE, BOUNTY_SHARER_CUT, BOUNTY_SLOT } from '../src/data/questboard';
-import { BOUNTY_REF, bountyCall, bountyCoarse, bountyFor, bountyGold, bountyRoom, bountySlot, bountyTarget, ensureBounties, liveNotices } from '../src/game/questboard';
+import { BOUNTY_AFFIX, BOUNTY_BANDS, BOUNTY_CLAIM_LINES, BOUNTY_LOG, BOUNTY_MODS, BOUNTY_TALES, BOUNTY_PULL_MAX, BOUNTY_PULL_SHARE, BOUNTY_SHARE, BOUNTY_SHARER_CUT, BOUNTY_SLOT } from '../src/data/questboard';
+import { BOUNTY_REF, bountyCall, bountyCoarse, bountyFor, bountyGold, bountyRoom, bountySlot, bountyTarget, ensureBounties, liveNotices, sanitizeBounties } from '../src/game/questboard';
 import { MONSTER, ZONES, monsterStats } from '../src/data/monsters';
 import { MAT } from '../src/data/items';
 import { ELITE_BASE, ELITE_LOOT } from '../src/data/elites';
 import { RNG } from '../src/core/rng';
 import { eliteLoot } from '../src/game/elites';
-import { itemValue } from '../src/game/loot';
+import { itemValue, randomDrop } from '../src/game/loot';
+import { noticeCards, noticeHtml } from '../src/ui/questbook';
 import { xpForLevel } from '../src/data/skills';
 import { CARAVAN_REF } from '../src/game/caravans';
 import { HAUL_REF } from '../src/game/haulers';
@@ -63,7 +64,7 @@ describe('bounty notices', () => {
     const claim = ensureBounties(g.s).claims[0];
     expect(claim).toMatchObject({ band: 't1', by: a.name });
     expect(claim.shared).toContain(g.p.name);
-    const share = Math.round(bountyGold(BOUNTY_BANDS[0]) * BOUNTY_SHARER_CUT);
+    const share = Math.round(notices[0].bounty.gold * BOUNTY_SHARER_CUT);
     expect(claim.paid).toBe(share);
     expect(g.p.gold - gold0).toBe(share);
     expect(g.s.ledger.goldIn.bounty).toBeGreaterThanOrEqual(share);
@@ -93,8 +94,8 @@ describe('bounty notices', () => {
     const gold0 = g.p.gold;
     const loot0 = g.loot.length;
     g.hitMonster(m, m.hp + 1e6, 'player');
-    expect(ensureBounties(g.s).claims[0]).toMatchObject({ band: 't2', by: g.p.name, paid: bountyGold(BOUNTY_BANDS[1]) });
-    expect(g.p.gold - gold0).toBe(bountyGold(BOUNTY_BANDS[1]));
+    expect(ensureBounties(g.s).claims[0]).toMatchObject({ band: 't2', by: g.p.name, paid: bountyGold(BOUNTY_BANDS[1], m.elite!.mods[0]) });
+    expect(g.p.gold - gold0).toBe(bountyGold(BOUNTY_BANDS[1], m.elite!.mods[0]));
     expect(g.loot.slice(loot0).filter((l) => l.entry?.kind === 'item' && l.entry.item.rarity >= 2).length).toBeGreaterThanOrEqual(2);
     // a claimed notice does not post again this slot
     g.update(0.05);
@@ -252,8 +253,97 @@ describe('Q7 rework: the pull is a small bounded share', () => {
         for (let k = 0; k < N; k++) for (const it of eliteLoot(r, level, 0)) items += itemValue(it);
         const coin = monsterStats(level, def).gold * ELITE_BASE.goldMul;
         const mats = def.drops.reduce((s, d) => s + (MAT[d.id]?.baseValue ?? 0) * d.max * ELITE_LOOT.matMul, 0);
-        expect(bountyGold(b), `${b.id} ${kind}`).toBeLessThanOrEqual(coin + mats + items / N);
+        // (whatever the affix: the best paid one is still under it)
+        for (const mod of BOUNTY_MODS) expect(bountyGold(b, mod), `${b.id} ${kind} ${mod}`).toBeLessThanOrEqual(coin + mats + items / N);
       }
+    }
+  });
+});
+
+/** What the first three bands posted before the fourth came (seed 1234, slots 7 and 8). */
+const PINNED = [
+  't1 7 bandit vampiric Sorrowgut the Leechborn',
+  't1 8 wolf warded Blightspine the Warded',
+  't2 7 lurker hardened Grimfang the Unbroken',
+  't2 8 lurker frenzied Bristlefang the Bloodmad',
+  't3 7 golem hardened Oldfang the Unyielding',
+  't3 8 imp volatile Velgristle the Ruinous'
+];
+
+describe('Bounties 4: the Whitewold band, the pay by affix, the tale', () => {
+  it('the bands of before keep their notices for a seed and slot (name, kind, affix); the fourth is appended', () => {
+    expect(BOUNTY_BANDS.map((b) => b.id)).toEqual(['t1', 't2', 't3', 't4']);
+    // recorded on main v0.217.0
+    const got = [0, 1, 2].flatMap((i) => [7, 8].map((slot) => bountyFor(1234, slot, i))).map((b) => `${b.band} ${b.slot} ${b.kind} ${b.mod} ${b.name}`);
+    expect(got).toEqual(PINNED);
+    expect(BOUNTY_LOG % BOUNTY_BANDS.length).toBe(0);
+  });
+
+  it('an old save of three bands loads as it is and the fourth notice goes up beside them', () => {
+    const g = liveRealm();
+    const slot = bountySlot(g.now);
+    const claims = [slot, slot - 1, slot - 2].flatMap((sl) => ['t1', 't2', 't3'].map((band) => ({ band, slot: sl, by: 'Ann', at: sl * BOUNTY_SLOT + 1, shared: [] })));
+    g.s.bounties = { done: slot - 1, claims };
+    const back = new Game(importSave(exportSave(g.s)));
+    expect(back.s.bounties!.claims).toEqual(claims);
+    back.update(0.05);
+    expect(BOUNTY_BANDS.map((b) => !!bountyTarget(back, b.id))).toEqual([false, false, false, true]);
+    const cards = noticeCards(back);
+    expect(cards.map((c) => c.claimedBy)).toEqual(['Ann', 'Ann', 'Ann', null]);
+    expect(cards[3].what).toContain('The Whitewold (level 62)');
+    // the longer log: twelve claims are kept, a thirteenth is not
+    const raw = { time: g.s.time, bounties: { done: slot - 1, claims: Array.from({ length: 13 }, (_, k) => ({ ...claims[0], slot: slot - k })) } };
+    sanitizeBounties(raw);
+    expect(raw.bounties.claims).toHaveLength(BOUNTY_LOG);
+  });
+
+  it('the fourth notice is hunted and claimed offline by adventurers of its band', () => {
+    const g = liveRealm();
+    for (const a of g.s.agents) if (a.online) (a.xp.combat = xpForLevel(58)), (a.task = { kind: 'idle', until: 0 }), (a.personality = 'hunter');
+    g.s.time += BOUNTY_SLOT;
+    g.s.bounties = { done: bountySlot(g.now) - 2, claims: [] };
+    bountyCoarse(g);
+    const c = ensureBounties(g.s).claims.find((x) => x.band === 't4')!;
+    expect(c).toBeTruthy();
+    expect(g.s.agents.some((a) => a.name === c.by)).toBe(true);
+  });
+
+  it('a harder affix pays more and rolls better; over the six both average 1; the card shows what is paid', () => {
+    const all = Object.values(BOUNTY_AFFIX);
+    expect(Object.keys(BOUNTY_AFFIX).sort()).toEqual([...BOUNTY_MODS].sort());
+    expect(all.reduce((s, x) => s + x.gold, 0) / all.length).toBeCloseTo(1, 6);
+    expect(all.reduce((s, x) => s + x.loot, 0) / all.length).toBeCloseTo(1, 6);
+    for (const x of all) expect(x.loot).toBeLessThan(2);
+    const epics = (loot: number) => {
+      const r = new RNG(5);
+      let n = 0;
+      for (let k = 0; k < 20000; k++) if (randomDrop(r, 63, 0, loot).rarity >= 3) n++;
+      return n;
+    };
+    expect(epics(BOUNTY_AFFIX.hardened.loot)).toBeGreaterThan(epics(BOUNTY_AFFIX.volatile.loot) * 2);
+    // the pay is the gold on the card, for the player who kills it
+    const g = liveRealm();
+    for (const [i, b] of BOUNTY_BANDS.entries()) {
+      const m = bountyTarget(g, b.id)!;
+      const gold0 = g.p.gold;
+      g.hitMonster(m, m.hp + 1e6, 'player');
+      expect(noticeCards(g)[i].pay).toMatch(new RegExp(`^${g.p.gold - gold0}g and`));
+      expect(noticeCards(g)[i].paid).toBe(g.p.gold - gold0);
+    }
+  });
+
+  it("the claimed card tells the claimer's tale, one of the common lines or of the target's own affix", () => {
+    for (const mod of BOUNTY_MODS) for (const t of BOUNTY_TALES[mod]) for (const m of t.matchAll(/\{(\w+)\}/g)) expect(['mob', 'kind', 'zone']).toContain(m[1]);
+    const g = liveRealm();
+    const a = g.sim.agents.find((x) => x.online)!;
+    for (const [i, b] of BOUNTY_BANDS.entries()) {
+      const m = bountyTarget(g, b.id)!;
+      const v: Record<string, string> = { mob: m.name, kind: m.def.name.toLowerCase(), zone: ZONES[b.zone].name };
+      g.hitMonster(m, m.hp + 1e6, a.id);
+      const card = noticeCards(g)[i];
+      const said = [...BOUNTY_CLAIM_LINES, ...BOUNTY_TALES[m.elite!.mods[0]]].map((t) => t.replace(/\{(\w+)\}/g, (_, k) => v[k]));
+      expect(said).toContain(card.line);
+      expect(noticeHtml(card)).toContain(`Claimed by ${a.name}`);
     }
   });
 });

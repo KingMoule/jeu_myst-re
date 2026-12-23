@@ -289,7 +289,10 @@ describe('QA S3.6b: arrivals', () => {
     await sleep(300);
     expect(d.filter((x) => x.bye()).length).toBe(1);
     expect([players(w), most]).toEqual([16, 16]);
-    expect((await w.app.storage.readDoc<any>(`realms/${w.host.id}/players/${who[5].id}`))?.doc.character.gold).toBe(4321);
+    // (their document is one of a save's many, each flushed to the disk in turn: a busy machine takes more than those 300 ms)
+    const kept = () => w.app.storage.readDoc<any>(`realms/${w.host.id}/players/${who[5].id}`);
+    for (const end = Date.now() + 8000; !(await kept()) && Date.now() < end; ) await sleep(20);
+    expect((await kept())?.doc.character.gold).toBe(4321);
     // the one who gave the seat up asks again: nobody is idle now
     const again = await Device.join(w, who[5]);
     expect([again.bye(), players(w)]).toEqual(['full', 16]);

@@ -66,6 +66,9 @@ const GAP: Record<SfxKind, number> = {
   page: 0.08,
 };
 
+/** Is `k` a sound of the engine's (the game asks for them by name: `Game.emit('sfx', kind)`)? */
+export const isSfxKind = (k: string): k is SfxKind => Object.hasOwn(GAP, k);
+
 /** Pure throttle: remembers the last time each key fired. */
 export class Throttle {
   private last = new Map<string, number>();
