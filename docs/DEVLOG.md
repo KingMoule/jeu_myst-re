@@ -3738,7 +3738,7 @@
 
 ## vNEXT — Homes: where the adventurers' savings go on the shared realm (design, QA)
 - An adventurer with money to spare keeps a house (`game/homes.ts`, `pop.homes`; not in solo): bids for goods that go cheap, used up there, and has work done on it. News of a house reaches the chat.
-- Gate, 72 h, fresh seeds (1717, 1818): gold in for 1 out 1.05 (1.54 without), all gold 11.3M (41.5M), median purse 2.1 to 2.2k (2.0k), goods at the bottom price 24 to 28 (57). Tick +0.7 ms on a 5 s step.
+- Gate, 72 h, fresh seeds (1717, 1818): gold in for 1 out 1.05 (1.54 without), all gold 11.3M (41.5M), median purse 2.15k (2.16k), goods at the bottom price 24 to 28 (55 to 57). Tick +0.7 ms on a 5 s step.
 - A house leaves beginners' goods alone, and makers carry them to the Post while under five are there: the mend kit of tier 2 is absent 1% of the time.
 - Spec and measures: `docs/design/realm-purse.md`. Tests: `homes`.
 - Watch: `pot_wrath` 1.41 times dearer (.78 to 1.09 of worth); copper and iron bars fewer than a beginner wants half of the time.
