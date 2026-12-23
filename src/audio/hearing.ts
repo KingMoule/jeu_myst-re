@@ -21,6 +21,8 @@ import type { StepKind } from './calls';
 
 /** Tiles within which adventurers make a crowd (about the screen around the player). */
 export const CROWD_R = 12;
+/** What one who fights adds to the crowd's murmur, against one who stands about. */
+export const FIGHTS_HUSH = 0.2;
 /** Tiles within which an adventurer's footsteps are heard. */
 export const STEP_R = 10;
 /** The nearest adventurers remembered (their murmurs, their spoken lines). */
@@ -177,12 +179,13 @@ function about(g: Game, h: Hearing, a: AgentState, dx: number, dy: number) {
   if (Math.abs(dx) > CROWD_R || Math.abs(dy) > CROWD_R) return;
   const d = Math.hypot(dx, dy);
   if (d > CROWD_R) return;
-  const w = d <= 3 ? 1 : Math.max(0, (CROWD_R - d) / (CROWD_R - 3));
+  const rt = g.sim.rt.get(a.id);
+  // (who fights has no breath for talk: a melee is no market, and leaves the player's own blows clear)
+  const w = (d <= 3 ? 1 : Math.max(0, (CROWD_R - d) / (CROWD_R - 3))) * (rt?.target ? FIGHTS_HUSH : 1);
   h.crowd += w;
   h.crowdDx += w * dx;
   h.nearN = insertNearest(h.near, h.nearD, h.nearN, a, d);
   if (d <= STEP_R) {
-    const rt = g.sim.rt.get(a.id);
     if (rt && rt.path.length > 0) h.stepN = insertNearest(h.steppers, h.stepD, h.stepN, a, d);
   }
 }

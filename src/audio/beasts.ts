@@ -33,8 +33,8 @@ export const CRY_SECS: Record<Throat, number> = {
 };
 /** What evens the throats out to the ear (measured one by one, soundcheck.mjs `cry:`). */
 export const CRY_EVEN: Record<Throat, number> = {
-  grunt: 1, howl: 1, yip: 1, snuffle: 1, bleat: 1, bellow: 1, caw: 1, chitter: 1, croak: 1, hiss: 1,
-  moan: 1, squelch: 1, creak: 1, rumble: 1, mutter: 1, cackle: 1, chime: 1, flutter: 1, blub: 1, puff: 1,
+  grunt: 1.95, howl: 0.39, yip: 0.58, snuffle: 3.5, bleat: 0.78, bellow: 0.86, caw: 0.89, chitter: 5, croak: 3, hiss: 0.7,
+  moan: 2.7, squelch: 0.94, creak: 1.65, rumble: 3.6, mutter: 1.1, cackle: 0.78, chime: 0.19, flutter: 2.6, blub: 0.9, puff: 1.5,
 };
 
 /** A throat of its own: a rough note that bends over `f` (start, a third of the way, end), through one vowel, shaken at `shake` Hz. */

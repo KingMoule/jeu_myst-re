@@ -75,9 +75,9 @@ export const MOVES: readonly { of: (m: Monster, now: number) => number | undefin
   { of: (m) => m.rootOff, voice: 'creak', hz: 62 },
   { of: (m) => m.dragOff, voice: 'gurgle', hz: 170 },
   { of: (m) => m.smokeOff, voice: 'breath', hz: 330 },
-  { of: (m) => m.dustOff, voice: 'breath', hz: 820 }, // wings drawn back, full of dust
-  { of: (m) => m.thrum?.off, voice: 'gurgle', hz: 98 }, // a throat that swells
-  { of: (m) => m.ring?.end, voice: 'rattle', hz: 850 }, // claws round the circle, faster until it closes
+  { of: (m) => m.dustOff, voice: 'breath', hz: 660 }, // wings drawn back, full of dust
+  { of: (m) => m.thrum?.off, voice: 'gurgle', hz: 125 }, // a throat that swells
+  { of: (m) => m.ring?.end, voice: 'rattle', hz: 1150 }, // claws round the circle, faster until it closes
   { of: (m) => m.banner?.up, voice: 'horn', hz: 175 },
 ];
 

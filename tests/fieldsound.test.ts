@@ -206,4 +206,8 @@ it('the crowd: closeness and side as before', () => {
   expect(h.crowd).toBeCloseTo(1 + 4 / 9);
   expect(h.crowdDx).toBeCloseTo((2 + (8 * 4) / 9) / (1 + 4 / 9));
   expect([h.nearN, h.stepN]).toEqual([2, 1]);
+  // twenty who fight do not make a market's murmur
+  const fight = stage({ men: Array.from({ length: 20 }, () => ({ x: 52, y: 50, target: beast() })) });
+  scanRealm(fight.g as unknown as Game, h, 0);
+  expect(h.crowd).toBeCloseTo(4);
 });

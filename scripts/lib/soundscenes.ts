@@ -91,7 +91,8 @@ function fakeGame(s: Scene): Game {
       stations: [{ id: 'hearth', bx: HUB.x - 11, by: HUB.y + 10, w: 8, h: 5 }],
       zoneAt: () => 1, tile: () => 1, inTown: () => true, inOutpost: () => false, outpostAt: () => null,
     },
-    wallClock: () => 0,
+    clock: 0,
+    wallClock: () => g.clock,
   };
   return g as unknown as Game;
 }
@@ -162,7 +163,7 @@ async function render(s: Scene) {
     fight?.step(t);
     const phase = (s.phase + (t * 1000) / DAY_CYCLE_MS) % 1;
     const night = daylight(phase).night;
-    folk.clock = (1000 + phase) * DAY_CYCLE_MS;
+    folk.clock = g.clock = (1000 + phase) * DAY_CYCLE_MS;
     if (s.to) {
       const u = t / secs;
       const [x, y] = [ox + s.at[0] + 0.5 + (s.to[0] - s.at[0]) * u, oy + s.at[1] + 0.5 + (s.to[1] - s.at[1]) * u];
@@ -197,7 +198,14 @@ async function render(s: Scene) {
     voices = Math.max(voices, town.busy(t) + wild.busy(t) + warn.busy(t) + field.busy(t));
   };
   step(0);
-  for (let k = 1; k * FRAME < secs - 0.02; k++) void ctx.suspend(k * FRAME).then(() => (step(ctx.currentTime), ctx.resume()));
+  for (let k = 1; k * FRAME < secs - 0.02; k++) void ctx.suspend(k * FRAME).then(() => {
+    // (a step that fails is told, and the render goes on: it would wait for ever)
+    try {
+      step(ctx.currentTime);
+    } finally {
+      void ctx.resume();
+    }
+  });
   const t0 = performance.now();
   const buf = await ctx.startRendering();
   const took = performance.now() - t0;
@@ -279,14 +287,14 @@ class Melee {
 function threaten(g: Game, whom: 'mine' | 'others', t: number) {
   const k = Math.floor(t / 3) % MOVES.length;
   const off = Math.floor(t / 3) * 3 + 2.2;
-  const F = ['charge', 'volley', 'surge', 'sweep', 'thornOff', 'thornBurst', 'shellSnap', 'lungeOff', 'rallyOff', 'leapOff', 'hurl', 'swoopOff', 'webOff', 'rootOff', 'dragOff', 'smokeOff'][k];
+  const F = ['charge', 'volley', 'surge', 'sweep', 'thornOff', 'thornBurst', 'shellSnap', 'lungeOff', 'rallyOff', 'leapOff', 'hurl', 'swoopOff', 'webOff', 'rootOff', 'dragOff', 'smokeOff', 'dustOff', 'thrum', 'ring', 'banner'][k];
   const m = (g.monsters[0] as any)?.k === k ? g.monsters[0] : ({ k, x: 0, y: 0, dead: false, target: whom === 'mine' ? 'player' : 'other', size: 1, hp: 1, maxHp: 2, def: { aggro: 5, shape: 'beast' } } as any);
   m.x = g.p.x + 5;
   m.y = g.p.y;
   const from: number = ((g as any).from ??= g.now);
   g.now = from + t;
   const at = from + off;
-  if (t % 3 >= 1) Object.assign(m, F === 'thornBurst' ? { thornBurst: true, thornUntil: at } : F === 'shellSnap' ? { shellSnap: true, shellUntil: at } : { [F]: F.endsWith('Off') ? at : { off: at } });
+  if (t % 3 >= 1) Object.assign(m, F === 'thornBurst' ? { thornBurst: true, thornUntil: at } : F === 'shellSnap' ? { shellSnap: true, shellUntil: at } : { [F]: F.endsWith('Off') ? at : { off: at, end: at, up: at } });
   g.monsters = [m];
 }
 

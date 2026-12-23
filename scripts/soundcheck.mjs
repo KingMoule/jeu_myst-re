@@ -61,9 +61,11 @@ const SCENES = [
   { name: 'melee-of-6', lands: true, at: [628, 1000], phase: NOON, melee: 6, mask: true },
   { name: 'gang-of-8', lands: true, at: [628, 1000], phase: NOON, gang: 8 },
   { name: 'herd-noon', lands: true, at: [628, 1000], phase: NOON, herd: ['boar', 'boar', 'bramblekite', 'stonebrow_ram', 'wolf', 'moss_slime', 'mossweaver'] },
-  { name: 'first-road', at: [2, 36], phase: NOON, wind: 0.8 },
-  { name: 'home-at-night', at: [2, 2], phase: 0.698, secs: 60 },
-  { name: 'out-at-dawn', at: [2, 2], phase: 0.928, secs: 60 },
+  { name: 'woodcutter', at: [-2, 43], to: [-2, 43], phase: NOON, hub: true, secs: 60 },
+  { name: 'sack', at: [63, -16], to: [63, -16], phase: NOON, hub: true },
+  { name: 'weir', at: [-35, 55], to: [-35, 55], phase: NOON, hub: true },
+  { name: 'home-at-night', at: [33, 0], phase: 0.698, secs: 90 },
+  { name: 'out-at-dawn', at: [33, 0], phase: 0.928, secs: 60 },
   { name: 'woods-cut-and-back', lands: true, at: [528, 1105], phase: NOON, cut: [8, 14], secs: 22 },
 ].map((s) => (s.hub ? { ...s, lands: true, at: [528 + s.at[0], 1000 + s.at[1]], to: [528 + s.to[0], 1000 + s.to[1]] } : s)).filter((s) => wanted(s.name));
 

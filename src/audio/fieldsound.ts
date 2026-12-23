@@ -15,7 +15,7 @@ import { Pace, PlacedSound, spot, type Spot } from './placed';
 import { burst, filter, rnd, tone, type Out } from './synth';
 
 /** Loudness of each sound where it stands (the master volume, 0.6 at first, comes on top). */
-export const FIELD_LEVEL = { blow: 0.075, work: 0.05, call: 0.04, fall: 0.055, chop: 0.06, sack: 0.05, weir: 0.03 };
+export const FIELD_LEVEL = { blow: 0.075, work: 0.05, call: 0.04, fall: 0.055, chop: 0.09, sack: 0.05, weir: 0.03 };
 /** Most at once. */
 export const FIELD_CAPS = { blow: 3, work: 2, beast: 2, thing: 1 };
 /** Seconds after a cue of the player's own in which no blow of another's begins. */

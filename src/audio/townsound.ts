@@ -19,7 +19,7 @@ import { INN_FULL, REACH, TRADES, birdRate, fullness, hearAt, thingsOf, type Job
 export const TOWN_LEVEL = {
   water: 0.05, forge: 0.05, inn: 0.06,
   hammer: 0.043, saw: 0.045, scrape: 0.045, brew: 0.016, chisel: 0.03, pestle: 0.03, keys: 0.008, pot: 0.026,
-  cup: 0.011, pop: 0.02, drop: 0.011, bird: 0.02, cricket: 0.011, lamp: 0.035, creak: 0.09, bell: 0.055, door: 0.05, cloth: 0.03,
+  cup: 0.011, pop: 0.02, drop: 0.011, bird: 0.02, cricket: 0.011, lamp: 0.035, creak: 0.09, bell: 0.055, door: 0.1, cloth: 0.06,
 };
 /** Most strokes at once: anvils, birds, the bell (its three strokes are one voice), and all the rest. */
 export const TOWN_CAPS = { anvil: 2, bird: 2, bell: 1, small: 4 };

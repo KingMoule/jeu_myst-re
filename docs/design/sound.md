@@ -124,6 +124,36 @@ At most 3 blows, 2 strokes of work, 2 creatures and 1 thing at once.
   two grows (`blowGap`): of the fifteen blows a second of twenty fighters one hears about five.
 - **Nothing twice alike.** `hit`, `crit`, `hurt`, `kill` and `gather` change pitch (never within 3% of the last), weight and
   length at each play. A worker strikes 4 to 8 times, then rests.
+- **A melee is no market.** One who fights adds a fifth to the crowd's murmur (`FIGHTS_HUSH`, `hearing.ts`).
 - The far din of a camp's fight (`realm.ts`) gives way as one comes close: there each blow is heard for itself.
 
 It all follows "Ambient sounds of the land", Sound, the volume and the hidden tab.
+
+### Measured, never listened to
+Rendered with `node scripts/soundcheck.mjs` (an OfflineAudioContext in a muted Chrome, master at its default 0.6). **No human
+ear has judged any of it**: the figures show level, clipping, masking and variation, not whether it is pleasant.
+
+Twenty adventurers fighting round the player, 30 s; "over the rest" is the player's cue against all else at that moment:
+
+| | Before | Now |
+|---|---|---|
+| Highest peak | -14.5 dBFS | -14.2 dBFS |
+| Player's hit over the rest (mean, least) | 7.4, 4.5 dBA | 10.9, 5.5 dBA |
+| Player's hurt | 10.6, 9.1 | 13.7, 10.8 |
+| Player's crit | 15, 14.3 | 17.7, 16.1 |
+| Player's kill (with its coin and loot) | 18.6, 15.6 | 22.8, 15.8 |
+| Hit, in its own band, least | 13.1 | 12.3 |
+| Others' blows heard | none | 73 in 30 s |
+| `hit`, one play to the next: level, centre | 0.6 dB, 3.5% | 0.9 dB, 11.1% |
+
+| Alone, loudest moment | dBA |
+|---|---|
+| The player's hit, hurt, kill | -38, -36, -33 |
+| Warnings (20) | -38 to -44 |
+| Others' blows at arm's length | -43 to -49 |
+| Work of others | -46 to -53 |
+| A creature's call; its fall | -47 to -51; -42 to -50 |
+| Door, cloth | -51, -54 |
+
+The loudest cue alone is `loot.5` (-14.9 dBFS peak). One look costs about 0.1 ms four times a second, a frame 0.01 to 0.07 ms
+in that render (every sound layer together).
