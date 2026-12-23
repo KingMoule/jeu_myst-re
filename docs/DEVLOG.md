@@ -3722,7 +3722,7 @@
 - Tests: `questweb`; `residentcard`, `qa_townlife_page` and `server-s35b-open` stage the new quests out.
 - Left: the four quests that end both threads (built and passed by QA, next release).
 
-## vNEXT — Company: adventurers who come along (gameplay, design, QA)
+## v0.236.0 — Company: adventurers who come along (gameplay, design, QA)
 - On the shared realm a player can ask adventurers they know to come along (`game/realm/band.ts`; switched on in `data/realmclosed.ts`): they fight beside you, eat, hang back when hurt, and go home on their feet when they have had enough.
 - Pay (`bandrules.ts`, `shares.ts`): each is paid their own part whole and 30% of the others'; a named beast pays whole only those who struck a tenth of the company's blows; a ground feeds a company as it feeds one.
 - Gate (`scripts/bandgate.ts`, `realmcompany.ts`): at level 20 xp and gold come to about 1.2 to 1.46 times the same evening alone, gear .83 to .91.
