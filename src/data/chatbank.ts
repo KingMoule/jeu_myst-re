@@ -4,6 +4,7 @@
  * call site fills (`CHAT_SLOTS`), and a line never states a fact the event did not give. Max ~120 characters.
  * The sim draws from today's `CHAT` plus this bank through `pickChatLine` (one helper, one repetition guard).
  */
+import { MORE } from './chattalk';
 import { CHAT, type Personality } from './names';
 
 export type ChatKind = keyof typeof CHAT;
@@ -296,7 +297,7 @@ export type DeedCause = 'sale' | 'craft';
 export const DEED_TALK: Record<DeedCause, { slots: string[]; self: string[]; byPers: Partial<Record<Personality, string[]>>; cheer: Record<AnswerTone, string[]>; open: Record<AnswerTone, string[]>; reply: Record<AnswerTone, string[]> }> = {
   sale: {
     slots: ['d', 'o', 'item', 'gold'],
-    self: ['sold {item} for {gold}g. the post is kind today', '{gold}g for {item}! someone wanted it badly', 'off it goes: {item}, {gold}g in my purse', 'the post took {item}. {gold}g, not bad at all', '{item} sold. {gold}g richer and a lighter bag', 'finally sold {item}. {gold}g, worth the wait', 'a buyer for {item} at {gold}g. good day', '{gold}g just landed for {item}', 'whoever bought {item}: thank you, {gold}g is lovely', '{item} gone for {gold}g. time for new boots'],
+    self: ['sold {item} for {gold}g. the post is kind today', '{gold}g for {item}! someone wanted it badly', 'off it goes: {item}, {gold}g in my purse', 'the post took {item}. {gold}g, not bad at all', '{item} sold. {gold}g richer and a lighter bag', 'finally sold {item}. {gold}g, worth the wait', 'a buyer for {item} at {gold}g. good day', '{gold}g just landed for {item}', 'whoever bought {item}: thank you, {gold}g is lovely', '{item} gone for {gold}g. time for new boots', 'sold: {item}, {gold}g. somebody out there has taste', '{gold}g! for {item}! I had it down as junk', 'goodbye {item}, hello {gold}g, hello supper', '{item} went for {gold}g and I only checked the book nine times', 'that is {item} gone and {gold}g in. light bag, light heart', 'who bought {item}? I would like to shake your hand. {gold}g'],
     byPers: {
       merchant: ['{item} at {gold}g. buy low, sell to whoever blinks', 'margins, friends. {item} for {gold}g', 'told you {item} would move. {gold}g'],
       grinder: ['loot to gold: {item}, {gold}g. back to the fight'],
@@ -306,24 +307,24 @@ export const DEED_TALK: Record<DeedCause, { slots: string[]; self: string[]; byP
       hunter: ['{item} sold, {gold}g. a good hunt pays twice'],
     },
     cheer: {
-      friend: ['gz {d}, drinks are on you then', 'well sold, {d}', 'knew that would go, {d}', 'look at you, {d}, a trader now'],
-      rival: ['{gold}g? {d}, the buyer got robbed', 'enjoy it, {d}. I sell mine cheaper', 'lucky buyer. lucky seller, I mean, {d}', 'some of us earn our gold, {d}'],
-      plain: ['nice sale, {d}', 'gz on the {gold}g', 'good price, {d}', 'not bad at all', 'the post giveth, gz'],
+      friend: ['gz {d}, drinks are on you then', 'well sold, {d}', 'knew that would go, {d}', 'look at you, {d}, a trader now', '{d}, that is supper for both of us, yes?', 'ha! knew you would shift it, {d}', '{d} is rich. be nice to {d}', 'lovely, {d}. now put half away'],
+      rival: ['{gold}g? {d}, the buyer got robbed', 'enjoy it, {d}. I sell mine cheaper', 'lucky buyer. lucky seller, I mean, {d}', 'some of us earn our gold, {d}', '{d} sold something. mark the day', 'what did you do, {d}, hide the crack?', '{gold}g. and still that hat, {d}'],
+      plain: ['nice sale, {d}', 'gz on the {gold}g', 'good price, {d}', 'not bad at all', 'the post giveth, gz', 'somebody paid {gold}g? good for you, {d}', 'that is a proper sale, {d}', '{gold}g, eh. what is next, {d}', 'tidy, {d}'],
     },
     open: {
-      friend: ['{d} just sold {item} for {gold}g! dinner on you', 'look at {d}, {gold}g richer. well done', '{gold}g for {item}, {d}? you clever thing', 'saw your sale on the post, {d}. proud of you'],
-      rival: ['{d} got {gold}g for {item}? the post has gone soft', 'someone paid {d} {gold}g. some people have all the luck', '{gold}g for {item}. {d} will be unbearable now', 'who paid {d} {gold}g? I have questions'],
-      plain: ['{d} sold {item} for {gold}g? good price', 'saw that on the post, {d}. {gold}g, nice', '{gold}g for {item}, {d}. not bad', 'nice sale, {d}', '{item} moved fast, {d}. gz'],
+      friend: ['{d} just sold {item} for {gold}g! dinner on you', 'look at {d}, {gold}g richer. well done', '{gold}g for {item}, {d}? you clever thing', 'saw your sale on the post, {d}. proud of you', '{gold}g! {d}, you are buying', 'somebody finally saw sense about {item}. well done {d}'],
+      rival: ['{d} got {gold}g for {item}? the post has gone soft', 'someone paid {d} {gold}g. some people have all the luck', '{gold}g for {item}. {d} will be unbearable now', 'who paid {d} {gold}g? I have questions', '{gold}g for {item}, {d}? did they have the light on?', '{d} sold {item}. I did better. nobody asked, I know'],
+      plain: ['{d} sold {item} for {gold}g? good price', 'saw that on the post, {d}. {gold}g, nice', '{gold}g for {item}, {d}. not bad', 'nice sale, {d}', '{item} moved fast, {d}. gz', '{item} for {gold}g, {d}? I should list mine', 'there goes {item}. {gold}g to {d}, fair and square'],
     },
     reply: {
-      friend: ['ha, ty {o}. dinner it is', 'thanks {o}, I got lucky with the buyer', 'ty {o}! I will get you a cup', 'you are next, {o}, list something'],
-      rival: ['jealous, {o}?', 'list yours then, {o}', 'luck had nothing to do with it, {o}', 'the post knows quality, {o}'],
-      plain: ['ty! a good day at the post', 'thanks {o}', 'ty, it took a while', 'the post was kind, ty', 'ty {o}, rent is paid'],
+      friend: ['ha, ty {o}. dinner it is', 'thanks {o}, I got lucky with the buyer', 'ty {o}! I will get you a cup', 'you are next, {o}, list something', 'half of that is your nagging, {o}. thank you', 'supper it is, {o}. you choose, I regret'],
+      rival: ['jealous, {o}?', 'list yours then, {o}', 'luck had nothing to do with it, {o}', 'the post knows quality, {o}', 'read the price and weep, {o}', 'I would teach you, {o}, but I charge'],
+      plain: ['ty! a good day at the post', 'thanks {o}', 'ty, it took a while', 'the post was kind, ty', 'ty {o}, rent is paid', 'ty. I was starting to talk to it', 'ty {o}, I nearly gave up on it'],
     },
   },
   craft: {
     slots: ['d', 'o', 'item', 'rarity', 'ar'],
-    self: ['crafted {ar} {item}! the bench sang today', '{ar} off my bench: {item}', 'my hands made {item}. {rarity}. I need to sit down', 'the hammer hit just right: {rarity} {item}', '{item} came out {rarity}. best craft this week', 'look at this {rarity} {item}, fresh from the bench', '{ar} {item}! all that practice paid off', 'not every day the bench gives {ar}. {item}!', 'finished {item} and it is {rarity}. I am grinning', '{rarity} {item}. I will remember this batch'],
+    self: ['crafted {ar} {item}! the bench sang today', '{ar} off my bench: {item}', 'my hands made {item}. {rarity}. I need to sit down', 'the hammer hit just right: {rarity} {item}', '{item} came out {rarity}. best craft this week', 'look at this {rarity} {item}, fresh from the bench', '{ar} {item}! all that practice paid off', 'not every day the bench gives {ar}. {item}!', 'finished {item} and it is {rarity}. I am grinning', '{rarity} {item}. I will remember this batch', '{ar} {item}, and I made it, and I am not going to be calm about it', 'I looked away for one moment and it came out {rarity}. {item}', '{item}. {rarity}. nobody touch it, nobody breathe', 'there it is. {item}. all those bad ones were for this', '{rarity}! I felt it in the last stroke. {item}'],
     byPers: {
       crafter: ['{ar} {item}. this is why I keep the bench warm', 'patience, then {item}. {rarity}, as it should be'],
       merchant: ['{rarity} {item}, crafted and soon priced. who is buying?'],
@@ -333,19 +334,19 @@ export const DEED_TALK: Record<DeedCause, { slots: string[]; self: string[]; byP
       hunter: ['{item}, {rarity}. a proper kit for the trail'],
     },
     cheer: {
-      friend: ['gz {d}! that is beautiful work', 'told you your hands were good, {d}', 'frame it, {d}', 'that is my friend at the bench, everyone'],
-      rival: ['{ar}, {d}? the bench must be broken', 'fine work. for you, {d}', 'beginner luck, {d}', 'I will make two of those, {d}, watch'],
-      plain: ['gz on the {rarity}', 'nice craft, {d}', 'oh nice, {ar}', 'gz {d}', 'the bench was generous, gz'],
+      friend: ['gz {d}! that is beautiful work', 'told you your hands were good, {d}', 'frame it, {d}', 'that is my friend {d} at the bench, everyone', '{d}! hold it up, let us see it', 'that is going to outlive all of us, {d}', 'the best hands I know, {d}', 'I will say I knew you, {d}'],
+      rival: ['{ar}, {d}? the bench must be broken', 'fine work. for you, {d}', 'beginner luck, {d}', 'I will make two of those, {d}, watch', '{ar}. well. even the bench has accidents, {d}', 'nice {item}, {d}. did somebody help?', 'put it away, {d}, we have all seen it'],
+      plain: ['gz on the {rarity}', 'nice craft, {d}', 'oh nice, {ar}', 'gz {d}', 'the bench was generous, gz', 'that is good work, {d}', '{rarity}! what does one pay for that, {d}?', 'clean lines on that, {d}', 'somebody has been practising. gz {d}'],
     },
     open: {
-      friend: ['{d} just pulled {ar} {item} off the bench!', 'look at the {item} {d} just made. {rarity}, and well made', '{ar} from {d}? proud of you', 'everyone look, {d} made {ar}'],
-      rival: ['{ar} for {d}? the bench is generous to some', '{d} made {item}. fine. it is {rarity}. fine', 'some of us craft all week. {d} gets {ar}', 'the bench likes {d} today. it will pass'],
-      plain: ['nice {rarity}, {d}. is that {item}?', 'saw the bench flash. gz {d}', '{d} crafted {ar}! gz', '{ar} {item}, {d}? nicely done', 'that {item} glows, {d}. gz'],
+      friend: ['{d} just pulled {ar} {item} off the bench!', 'look at the {item} {d} just made. {rarity}, and well made', '{ar} from {d}? proud of you', 'everyone look, {d} made {ar}', '{d} made {item}! {d} made it! that is my friend', 'come and see what {d} has done. {rarity}!'],
+      rival: ['{ar} for {d}? the bench is generous to some', '{d} made {item}. fine. it is {rarity}. fine', 'some of us craft all week. {d} gets {ar}', 'the bench likes {d} today. it will pass', '{rarity}. from {d}. I need to sit down for other reasons', 'fine, {item} is good, {d}. do not make me say it twice'],
+      plain: ['nice {rarity}, {d}. is that {item}?', 'saw the bench flash. gz {d}', '{d} crafted {ar}! gz', '{ar} {item}, {d}? nicely done', 'that {item} glows, {d}. gz', 'that {item} is {rarity}? steady hands, {d}', 'well now. {d} and {item}. that turned out right'],
     },
     reply: {
-      friend: ['ty {o}! the next one is for you', 'aw, ty {o}', 'thanks {o}, my hands are still shaking', 'come by the bench, {o}, I will show you'],
-      rival: ['the bench is fine, {o}. my hands are better', 'watch and learn, {o}', 'luck? try it yourself, {o}', 'two of those, {o}? I will wait'],
-      plain: ['ty!', 'thanks {o}', 'ty, the bench was kind', 'ty {o}, finally a good one', 'ty, still warm from the forge'],
+      friend: ['ty {o}! the next one is for you', 'aw, ty {o}', 'thanks {o}, my hands are still shaking', 'come by the bench, {o}, I will show you', '{o}, you may hold it. for a bit', 'ty {o}. I am going to look at it all day'],
+      rival: ['the bench is fine, {o}. my hands are better', 'watch and learn, {o}', 'luck? try it yourself, {o}', 'two of those, {o}? I will wait', 'say it again, {o}. slower', 'you noticed, {o}. that is all I wanted'],
+      plain: ['ty!', 'thanks {o}', 'ty, the bench was kind', 'ty {o}, finally a good one', 'ty, still warm from the forge', 'ty {o}. ask me about the ten before it', 'ty! my hands did it, I only watched'],
     },
   },
 };
@@ -410,7 +411,7 @@ export type BuyCause = 'good' | 'bargain' | 'gear';
 export const BUY_TALK: Record<BuyCause, { slots: string[]; any: string[]; byPers: Partial<Record<Personality, string[]>> }> = {
   good: {
     slots: ['item', 'gold'],
-    any: ['picked up {item} off the post for {gold}g', 'got my {item}. {gold}g well spent, I hope', 'bought {item}, {gold}g. now to put it to use', 'there goes {gold}g on {item}. worth it', 'finally found a seller for {item}. {gold}g'],
+    any: ['picked up {item} off the post for {gold}g', 'got my {item}. {gold}g well spent, I hope', 'bought {item}, {gold}g. now to put it to use', 'there goes {gold}g on {item}. worth it', 'finally found a seller for {item}. {gold}g', '{item}, mine now. {gold}g lighter', 'right, {item}. what did I need it for again', '{gold}g on {item} and I would do it twice', 'came for a look, left with {item}. {gold}g', '{item} in the bag, {gold}g out of the purse. a fair swap', 'I told myself no more shopping. {item}, {gold}g', '{gold}g for {item}. my purse made a small sound', 'nobody else wanted {item}? good. {gold}g and done', '{item}! exactly what I was short of. {gold}g'],
     byPers: {
       grinder: ['grabbed {item} for {gold}g, back to the grind'],
       gatherer: ['buying {item} for once instead of picking it myself. {gold}g'],
@@ -422,7 +423,7 @@ export const BUY_TALK: Record<BuyCause, { slots: string[]; any: string[]; byPers
   },
   bargain: {
     slots: ['item', 'each', 'worth'],
-    any: ['{item} at {each}g each?? that is worth {worth}g easy', 'someone just let {item} go at {each}g apiece. thanks, stranger', 'what a steal: {item}, {each}g each', 'got {item} way under price. {each}g each, I was ready to pay {worth}', 'whoever sold {item} at {each}g each, I owe you one'],
+    any: ['{item} at {each}g each?? that is worth {worth}g easy', 'someone just let {item} go at {each}g apiece. thanks, stranger', 'what a steal: {item}, {each}g each', 'got {item} way under price. {each}g each, I was ready to pay {worth}', 'whoever sold {item} at {each}g each, I owe you one', '{each}g each for {item}. I checked twice. I ran', 'I would have paid {worth}g and smiled. got {item} at {each}g', '{item}, {each}g each. somebody is having a clear-out', 'is {each}g a typing mistake? too late, {item} is mine', '{each}g apiece for {item}! best thing to happen to me today', 'paid {each}g each for {item}. they are worth {worth}. shh'],
     byPers: {
       grinder: ['{item} cheap at {each}g each. more time to fight, less to farm'],
       gatherer: ['{each}g each for {item}? I would charge {worth}. not complaining though'],
@@ -434,7 +435,7 @@ export const BUY_TALK: Record<BuyCause, { slots: string[]; any: string[]; byPers
   },
   gear: {
     slots: ['item', 'gold'],
-    any: ['just bought {item} off the board for {gold}g. finally an upgrade', 'new {item}! {gold}g, but look at it', '{item} is mine. {gold}g lighter, a lot stronger', 'bought {item} for {gold}g. the old one goes in the bag', 'trying on {item} now. {gold}g well spent'],
+    any: ['just bought {item} off the board for {gold}g. finally an upgrade', 'new {item}! {gold}g, but look at it', '{item} is mine. {gold}g lighter, a lot stronger', 'bought {item} for {gold}g. the old one goes in the bag', 'trying on {item} now. {gold}g well spent', '{item}, {gold}g. I stood straighter at once', 'meet {item}. {gold}g. we are very happy', '{gold}g for {item}. now I have to be good enough for it', 'my purse may never forgive me for {item}. {gold}g', 'I walked past {item} three times. the fourth time cost me {gold}g', '{item} fits like it was waiting for me. {gold}g'],
     byPers: {
       grinder: ['{item} for {gold}g. kills go faster now'],
       gatherer: ['splurged {gold}g on {item}. the wilds feel safer already'],
@@ -470,7 +471,7 @@ export const CHAT_RECENT = 30;
 /** Every template for a kind: today's lines, the bank, and the speaker's personality lines. */
 export function chatPool(kind: ChatKind, personality?: Personality): string[] {
   const p = personality ? BANK_BY_PERSONALITY[kind]?.[personality] : undefined;
-  return [...CHAT[kind], ...(BANK[kind] ?? []), ...(p ?? [])];
+  return [...CHAT[kind], ...(BANK[kind] ?? []), ...(MORE[kind] ?? []), ...(p ?? [])];
 }
 
 /**
@@ -491,11 +492,11 @@ export function pickChatLine(kind: ChatKind, personality: Personality | undefine
  * per Need when the trip starts. Slots: {mat} (the material's name). `any` suits every node; `bySkill` adds a voice.
  */
 export const NEED_GATHER_TALK: { any: string[]; bySkill: Record<string, string[]> } = {
-  any: ["nobody's selling {mat}, guess I'll cut it myself", 'my Need for {mat} is still up. fine, off to get it', 'bench is waiting on {mat}. heading out'],
+  any: ["nobody's selling {mat}, guess I'll cut it myself", 'my Need for {mat} is still up. fine, off to get it', 'bench is waiting on {mat}. heading out', "no {mat} for sale. so it's me, then", 'I asked the board for {mat}. the board looked at me', 'off to find {mat} the old way: walking', 'if you want {mat} done right, or at all', '{mat} will not come to me. boots on', 'my own Need says {mat}. my own legs say sigh'],
   bySkill: {
-    mining: ['no {mat} on the post again. pick and patience then'],
-    logging: ["can't buy {mat} for love or gold. axe it is"],
-    fishing: ['{mat} nowhere on the book. rod out, back soon'],
-    herbalism: ['out of {mat} and nobody picks it. into the brush'],
+    mining: ['no {mat} on the post again. pick and patience then', 'swinging for my own {mat}. how hard can rock be'],
+    logging: ["can't buy {mat} for love or gold. axe it is", 'right, trees. I need {mat} and you have {mat}'],
+    fishing: ['{mat} nowhere on the book. rod out, back soon', 'nobody sells {mat}, so I shall sit by the water and call it work'],
+    herbalism: ['out of {mat} and nobody picks it. into the brush', 'picking {mat} for myself. knees, forgive me'],
   },
 };

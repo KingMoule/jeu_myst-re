@@ -458,10 +458,13 @@ for (const t of REALM2_TOPOLOGY) {
   if (t.feature === 'river') RIVER_PAIR[a * LN + b] = RIVER_PAIR[b * LN + a] = 1;
 }
 
-export function realm2Lands(seed: number, geo?: RealmGeo): RealmLands {
+/** `told`: hears how far the geography and the lands are (0..1), after each phase. */
+export function realm2Lands(seed: number, geo?: RealmGeo, told?: (done: number) => void): RealmLands {
   const hit = cache.get(seed >>> 0);
   if (hit) return hit;
-  const l = new RealmLands(geo && geo.seed === seed >>> 0 ? geo : realm2Geo(seed));
+  const g = geo && geo.seed === seed >>> 0 ? geo : realm2Geo(seed);
+  told?.(0.55);
+  const l = new RealmLands(g, true, told);
   cache.set(seed >>> 0, l);
   if (cache.size > 3) cache.delete(cache.keys().next().value as number);
   return l;
@@ -538,7 +541,7 @@ export class RealmLands {
   private pairsList: PairBorder[] = [];
 
   /** `full` false (the seed scan): lands, hubs and crossings only, no districts or pockets (no tile lookups). */
-  constructor(geo: RealmGeo, readonly full = true) {
+  constructor(geo: RealmGeo, readonly full = true, told?: (done: number) => void) {
     const t0 = performance.now();
     this.geo = geo;
     this.seed = geo.seed;
@@ -551,6 +554,7 @@ export class RealmLands {
       const t = performance.now();
       f();
       this.phaseMs[name] = performance.now() - t;
+      told?.(Math.min(1, 0.55 + 0.045 * Object.keys(this.phaseMs).length));
     };
     lap('fields', () => this.fields());
     lap('cells', () => this.growCells());

@@ -3607,3 +3607,11 @@
 - Polish: one word for each thing (the book's Timed tab, bounties, contracts, Needs); event banners say what the event is, by hover, focus or tap; station names are booked before the adventurers' tags in both views, so tags step aside.
 - The solo simhash moves on purpose (cuttings): `--core` 4840dca7 -> e0589413, full -> afdeba3f.
 - Built by the 02:30 session, which ran out of its budget before the release; merged with v0.222.0 and released by the 03:30 one.
+
+## vNEXT — Bodies that swing, talk that is true, a realm that opens without a freeze (art, narrative, engine; QA gates)
+- Looks: characters and creatures lean, swing, flinch and settle (3D and classic 2D); a creature leans back before its blow, on the shared realm too (the wire says when the blow is due). A fighter's swing goes with a real blow only.
+- Chat: a second bank for the starting town (streets, residents, gates, creatures, the pot, the news) with `by` role and short exchanges. Every line is checked again when it is said: who is there, who saw it, what hour it is. A realm hour: 10.9 lines a minute (14 at most), 2.1 % repeats, one line in 6 s at most for 40 s after a player's own or a system line (`HUSH_GAP`).
+- Loading: the shared realm's first frames are made in small steps (`src/render/breathe.ts`): the longest stop went from 1.2-1.4 s to 130-250 ms. The page holds messages while it builds and lets go of them in order; a lost socket, a refused join and a hidden tab are handled.
+- Tests: `chattalk`, `qa_y_looks`, `s36b-client` and theirs. Both solo hashes unchanged; the realm's played session re-pinned for the one new field. Five scripted solo sessions (`s34b`, `s34c`, `s35`, `s35b`, `s36b-camps`) re-pinned: state and ledger the same byte for byte, only the words said differ (their `*_LIVE` pins are not redone).
+- QA's second look (`qa_trio`): no lean in the middle of a trick, nothing replayed when a body comes back into view, hours and lamps told right.
+- Known: with 40 ms of network jitter a fighter shows 105 of 134 swings (strict interval in src/net/folkview.ts); the join's 30 ms wait is throttled in a hidden tab.

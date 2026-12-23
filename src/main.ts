@@ -2,8 +2,9 @@ import './ui/style.css';
 import { Game } from './game/game';
 import { exportSave, importSave, loadGame, newGame, saveGame, wipeSave } from './game/save';
 import type { GameState } from './game/state';
-import type { RealmConfig } from './game/realm';
 import { Renderer } from './render/renderer';
+import { RealmDawn } from './render/realmdawn';
+import { breathe, inSlices } from './render/breathe';
 import type { RealmTiles } from './render/realmlooks';
 import { UI } from './ui/ui';
 import { mountPartyUI } from './ui/partyui';
@@ -114,30 +115,60 @@ const SERVER_REALM = wantsRealm(location.search, !!document.querySelector('meta[
 /** `?realm=big&folk=<n>` (R2-live, dev only): that many adventurers on the dev realm, to see them without a server. */
 const FOLK = Number(/[?&]folk=(\d+)/.exec(location.search)?.[1] ?? 0);
 
+type Harness = typeof import('./game/realm/harness');
+/**
+ * The realm's world as its worker made it (render/realmdawn.ts), with the chunks round the character at `at`, a piece at a
+ * time: no more of it here than the browser breathes between. Whatever the worker did not give is made here at once.
+ */
+async function raiseWorld(h: Harness, dawn: RealmDawn, bar: (k: number) => void, at?: { x: number; y: number }, plan?: Parameters<Harness['buildHarnessWorld']>[2]) {
+  const cfg = h.harnessRealm();
+  dawn.onTold = (k) => bar(0.7 * k);
+  const core = await dawn.plan();
+  if (core) h.adoptCore(core);
+  bar(0.7);
+  await breathe();
+  dawn.ask(h.bootChunks(cfg, at));
+  // (what this thread needs to make a chunk of its own, later: the worker makes the first ones meanwhile)
+  let t0 = performance.now();
+  const warm = h.warmChunks(h.realm2Plan(cfg.seed));
+  while (!warm.next().done) if (performance.now() - t0 > 12) (await breathe(), (t0 = performance.now()));
+  dawn.ask(h.stairChunk(cfg));
+  const made = await dawn.chunks();
+  bar(0.85);
+  await breathe();
+  return h.buildHarnessWorld(cfg, h.HARNESS_START, plan, made);
+}
+
 /** Load the dev realm's code behind a bar (left up while the Game wakes the chunks round the capital: `done`). */
-async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; people: (g: Game) => void }> {
+async function bootBigRealm(name: string): Promise<{ g: Game; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; people: (g: Game) => void }> {
   const modal = loadingModal('Raising the realm');
+  const dawn = new RealmDawn();
   await new Promise((r) => setTimeout(r, 30));
+  Renderer.ahead();
   const [h, rs, rm] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./ui/realmmap')]);
   const folk = FOLK ? await import('./game/realm/folk') : null;
   const people = (g: Game) => void folk?.startFolk(g, FOLK);
-  const state = h.harnessState(name);
-  modal.progress(0.6);
-  await new Promise((r) => setTimeout(r, 30));
+  const world = await raiseWorld(h, dawn, modal.progress);
+  const g = new Game(h.harnessState(name), undefined, h.harnessRealm(), world);
+  await breathe();
   // R1.6: the chunks round the player stream from a worker (generation off the frame), with colour tiles
-  const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
+  const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>, dawn);
   // R1.8: the big world's own world map (the solo map stays the solo game's)
   const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
-  return { state, realm: h.harnessRealm(), done: modal.done, stream, map, people };
+  return { g, done: modal.done, stream, map, people };
 }
 
 /** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
 async function bootServerRealm(
   net: ServerLink,
-): Promise<{ g: Game; first: boolean; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
+): Promise<{ g: Game; first: boolean; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; release: () => void; onError: (e: unknown) => void; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
   let modal = loadingModal('Joining the realm');
+  // (the world is on its way while the page joins: its plan is the same for everyone)
+  const dawn = new RealmDawn();
+  let joined: { release: () => void } | null = null;
   try {
     await new Promise((r) => setTimeout(r, 30));
+    Renderer.ahead();
     const [h, rs, rv, rc, rm] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./net/realmview'), import('./net/realmclient'), import('./ui/realmmap')]);
     const client = new rc.RealmClient(
       {
@@ -163,20 +194,20 @@ async function bootServerRealm(
         modal = loadingModal('Joining the realm');
       }
     }
-    modal.progress(0.4);
+    // (what the server says from here on is heard, in order, once the page listens to its game: `boot`)
+    (joined = client).hold();
     const v = client.view;
     const first = justArrived(v.player!); // (now: the realm's time runs while this page loads)
     const cfg = h.harnessRealm();
     const w = v.welcome!;
     if (w.realm.seed !== cfg.seed || w.realm.genVersion !== cfg.genVersion) throw new Error('realm mismatch');
-    await new Promise((r) => setTimeout(r, 30));
-    const world = h.buildHarnessWorld(cfg, h.HARNESS_START, v.sites.plan as never);
+    const world = await raiseWorld(h, dawn, modal.progress, v.player!, v.sites.plan as never);
+    await breathe();
     const state = h.harnessState(v.player!.name);
     state.player = v.player!;
     state.time = v.time;
-    modal.progress(0.7);
-    await new Promise((r) => setTimeout(r, 30));
     const g = new Game(state, undefined, cfg, world);
+    await breathe();
     // (the dev realm's own first destination: here the arrow leads only where the player asked)
     world.guide.setTarget(null);
     const bound = rv.bindGame(g, v, client);
@@ -196,12 +227,14 @@ async function bootServerRealm(
       if (!n) mark.style.opacity = '0';
       else markT = setTimeout(() => (mark.style.opacity = '1'), 250);
     };
-    const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
+    const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>, dawn);
     const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
     // (the bar stays up until the first frame is made: `done`)
     return { g, stream, map, client, first, done: modal.done };
   } catch (e) {
     modal.done();
+    joined?.release();
+    dawn.leave()?.worker.terminate();
     throw e;
   }
 }
@@ -228,13 +261,12 @@ async function catchUpWithBar(g: Game, seconds: number, title: string) {
 /** Makes the first frame's town, ground and shaders in slices of ~12 ms, so the page behind the bar never stops. */
 async function prepareFrame(renderer: Renderer) {
   try {
-    let t0 = performance.now();
-    for (const wait of renderer.prepare()) {
-      if (document.hidden || (!wait && performance.now() - t0 < 12)) continue; // (a hidden page's timers wait a second each)
-      await new Promise((res) => setTimeout(res, 0));
-      t0 = performance.now();
-    }
-    renderer.render(0); // (its first draw sets the graphics card up: still behind the bar)
+    await inSlices(renderer.prepare());
+    await breathe();
+    renderer.render(0);
+    await inSlices(renderer.settle());
+    // (the bar goes when the picture is on the screen: the browser takes a while over a page's first)
+    if (!document.hidden) for (let k = 0; k < 2; k++) await Promise.race([new Promise((r) => requestAnimationFrame(r)), new Promise((r) => setTimeout(r, 1000))]);
   } catch (e) {
     console.error(e); // the first frame makes what is missing
   }
@@ -260,7 +292,7 @@ async function boot() {
     }
   }
   const big = BIG_REALM ? await bootBigRealm(await nameModal()) : null;
-  let state: GameState | null = remote ? remote.g.s : big ? big.state : net ? await net.load(loadGame()) : loadGame();
+  let state: GameState | null = remote ? remote.g.s : big ? big.g.s : net ? await net.load(loadGame()) : loadGame();
   let fresh = false;
   if (!state) {
     const name = await nameModal();
@@ -268,7 +300,7 @@ async function boot() {
     fresh = true;
   }
   const away = fresh || big || remote ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
-  const g = remote ? remote.g : new Game(state, undefined, big?.realm);
+  const g = remote?.g ?? big?.g ?? new Game(state);
   big?.people(g);
 
   // ---- world catch-up
@@ -312,7 +344,9 @@ async function boot() {
       <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="primary" data-ok>Continue</button></div>`;
   }
 
+  if (big || remote) await breathe();
   const renderer = new Renderer(canvas, g);
+  if (big || remote) await breathe();
   if (big) renderer.realmTiles = big.stream(g);
   if (remote) renderer.realmTiles = remote.stream(g);
   // the residents of a drawn town and its marks (nobody where no town has them)
@@ -322,6 +356,7 @@ async function boot() {
   if (g.chunked) void import('./ui/towncard').then((m) => (ui.reads = new m.TownCard(ui, g, (w) => (renderer.word = w)))).catch((e) => console.warn('town cards', e));
   if (big && renderer.realmTiles) ui.realmMap = big.map(g, renderer.realmTiles);
   if (remote && renderer.realmTiles) ui.realmMap = remote.map(g, renderer.realmTiles);
+  if (big || remote) await breathe();
   // S2.3: the server wove a land in (or lit a beacon): the ground is drawn again
   if (remote) g.on('world', () => renderer.dropTerrain());
   mountPartyUI(g, ui);
@@ -331,6 +366,7 @@ async function boot() {
     // L2: while the page is not connected it says so; a last word stays (the world behind it no longer moves)
     const { client } = remote;
     const say = mountLinkNotice();
+    client.onError = (e) => (console.error(e), teleError(g.s, __APP_VERSION__, e));
     client.onLink = (up) => {
       say(up ? null : LINK_LOST);
       g.emit('link', up);
@@ -679,6 +715,7 @@ async function boot() {
   const perf = newPerf();
   (window as any).__perf = perf;
   mountPerf(g, renderer, perf);
+  remote?.client.release();
   if (big || remote) await prepareFrame(renderer);
   big?.done();
   remote?.done();

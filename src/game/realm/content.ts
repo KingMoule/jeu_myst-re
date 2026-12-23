@@ -41,6 +41,7 @@
 // Exact maths only (no sin, cos, hypot, pow, exp, log, round: the scan in tests/realm2chunk.test.ts covers this file).
 // This module imports only types from chunk.ts: chunk.ts calls `placeContent` with what it needs.
 import { RNG } from '../../core/rng';
+import { toEnd } from '../../core/util';
 import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { HURLER_HAUNTS, MONSTERS, NESTS, REALM2_MONSTERS, ZONES, type MonsterDef, type NestDef } from '../../data/monsters';
 import { REALM2_BEACONS, REALM2_CROSSINGS, REALM2_GUARDS, REALM2_LAIRS, REALM2_PLACES, REALM2_POCKETS, REALM2_REGIONS, REALM2_WORKS, type RealmPlaceDef, type RegionId } from '../../data/realm2';
@@ -586,7 +587,7 @@ const EGN = 2048 / EG;
  * chunk, off the hubs; the roads stamp their distances onto it (of the roads through the nearest point, roads share
  * their first miles: a start road among them, the lowest band floor). Per land index: its anchor, or none.
  */
-function eliteAnchors(plan: RealmPlan, starts: Set<number>): Map<number, { x: number; y: number }> {
+function* eliteAnchors(plan: RealmPlan, starts: Set<number>): Generator<void, Map<number, { x: number; y: number }>> {
   const core = plan.core;
   const N = EGN * EGN;
   const dMain = new Float64Array(N).fill(Infinity);
@@ -595,6 +596,7 @@ function eliteAnchors(plan: RealmPlan, starts: Set<number>): Map<number, { x: nu
   const lo = new Uint8Array(N);
   const reach = ELITE_ROAD[1];
   for (const e of core.edges) {
+    if (e.index % 8 === 7) yield;
     const main = e.kind !== 'trail';
     const st = starts.has(e.index) ? 1 : 0;
     const blo = e.band[0];
@@ -635,6 +637,7 @@ function eliteAnchors(plan: RealmPlan, starts: Set<number>): Map<number, { x: nu
   const [lo2, hi2] = [ELITE_ROAD[0] * ELITE_ROAD[0], ELITE_ROAD[1] * ELITE_ROAD[1]];
   const off2 = ELITE_OFF_ROAD * ELITE_OFF_ROAD;
   for (let k = 0; k < N; k++) {
+    if (k % (N >> 4) === 0) yield;
     const q = dMain[k];
     if (q < lo2 || q > hi2 || dAny[k] < off2) continue;
     const x = (k % EGN) * EG + 2;
@@ -796,8 +799,15 @@ function extraAnchors(
 }
 
 function contentCore(plan: RealmPlan): ContentCore {
-  const hit = CORES.get(plan.core);
-  if (hit) return hit;
+  return CORES.get(plan.core) ?? toEnd(contentCoreSteps(plan));
+}
+
+/** The anchors and kits every chunk's content reads, a few milliseconds a step (chunk.ts `warmChunks`). */
+export function* warmContent(plan: RealmPlan): Generator<void> {
+  if (!CORES.has(plan.core)) yield* contentCoreSteps(plan);
+}
+
+function* contentCoreSteps(plan: RealmPlan): Generator<void, ContentCore> {
   const core = plan.core;
   const seed = plan.seed;
   const N = 32;
@@ -843,10 +853,12 @@ function contentCore(plan: RealmPlan): ContentCore {
     const n = core.nodes[ni];
     bucket(sites, { id: w.id, kind: w.kind === 'threshold' ? 'threshold' : 'work', x: n.x, y: n.y, region: n.region, ref: w.at });
   }
-  const eliteAt = eliteAnchors(plan, startRoads(plan));
+  yield;
+  const eliteAt = yield* eliteAnchors(plan, startRoads(plan));
   // 9. landmark anchors: a coarse grid of dry ground in each land (not a pocket, off the hubs, well inside a chunk)
   const pts: { x: number; y: number; d: number; h: number }[][] = REALM2_REGIONS.map(() => []);
-  for (let y = 8; y < 2048; y += 16)
+  for (let y = 8; y < 2048; y += 16) {
+    if (y % 256 === 8) yield;
     for (let x = 8; x < 2048; x += 16) {
       const lx = x & 63;
       const ly = y & 63;
@@ -857,6 +869,8 @@ function contentCore(plan: RealmPlan): ContentCore {
       if (di.pocket || plan.geo.waterAt(x, y) || nearHub(x, y, 24)) continue;
       pts[di.region].push({ x, y, d, h: geoMix(geoMix(seed, 0x1a0d), y * 2048 + x) });
     }
+  }
+  yield;
   REALM2_REGIONS.forEach((r, ri) => {
     if (r.role === 'sealed') return;
     const hq = geoMix(seed, 500 + ri);
@@ -882,6 +896,7 @@ function contentCore(plan: RealmPlan): ContentCore {
     const pick = eliteAt.get(ri);
     if (pick) bucket(elites, { def: elite, x: pick.x, y: pick.y, region: ri });
   });
+  yield;
   const extras: ExtraAnchor[][] = [];
   for (let k = 0; k < N * N; k++) extras.push([]);
   for (const a of extraAnchors(plan, pts, sites, elites, nearHub)) bucket(extras, a);

@@ -80,7 +80,7 @@ export interface FolkLink extends SupperFolk {
   /** Something was made at a station, aloud: a material, or ('') a rare or better piece by name. News only at that station's counter. */
   made(a: AgentState, station: Station['id'], mat: string, piece?: string): void;
   /** Struck down by a real blow of this kind of beast. */
-  fell(a: AgentState, kind: string): void;
+  fell(a: AgentState, kind: string, at?: { x: number; y: number }): void;
   /** Write a row of news, unless its kind had its turn lately (people.md §3's caps). True when it was written. */
   tell(kind: NewsKind, at: string, what: string, who: string[], n?: number): boolean;
 }

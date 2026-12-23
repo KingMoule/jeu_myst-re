@@ -30,6 +30,7 @@
 // DOM-free (src/game).
 import { SOLO_REF } from '../actor';
 import type { Floater, Fx, Game, Monster, Projectile, Ref } from '../game';
+import { blowReach } from '../behaviors';
 import { canTake } from '../shares';
 import { FolkEncoder } from './folkwire';
 import { MONSTER, type MonsterDef } from '../../data/monsters';
@@ -106,6 +107,14 @@ export const U_STATS = 32;
 export const F_TARGET_ME = 1;
 export const F_TARGET_OTHER = 2;
 export const F_BOSS = 4;
+/**
+ * Above the flags: when a melee monster's next blow is due (F_DUE_S steps from the message's time, 0: not known). Said
+ * with the flags whenever it is put off, that is after each of its blows, and taken back (0) if its quarry is out of
+ * reach as it nears: all a page needs to see it draw back.
+ */
+export const F_DUE_SHIFT = 3;
+export const F_DUE_S = 0.05;
+const F_DUE_MAX = 127;
 
 /** Game events forwarded as they are (their arguments are plain values). */
 export const FORWARD_EVENTS = ['toast', 'sfx', 'levelup', 'xp', 'gold', 'hurt', 'death', 'inv', 'equip', 'goals', 'quest', 'quests', 'questRealm', 'bounty', 'resident'] as const;
@@ -217,11 +226,21 @@ export interface LookWire {
 /** `me`: the ref of the player whose view it is (S3.6). */
 const flagsOf = (m: Monster, me: Ref) => (m.target === me ? F_TARGET_ME : m.target ? F_TARGET_OTHER : 0) | (m.boss ? F_BOSS : 0);
 
+/** The time to its next blow, as the flags carry it (0: it strikes nobody as things are). */
+function dueOf(g: Game, m: Monster): number {
+  if (!m.target || m.def.ranged || !(m.atkTimer > 0)) return 0;
+  const t = g.posOf(m.target);
+  if (!t || Math.hypot(t.x - m.x, t.y - m.y) > blowReach(m)) return 0;
+  return Math.min(F_DUE_MAX, Math.round(m.atkTimer / F_DUE_S));
+}
+
 interface MonSent {
   x: number;
   y: number;
   hp: number;
   flags: number;
+  /** When the page believes its next blow is due (the realm's time). */
+  due: number;
   face: number;
   extra: string;
   maxHp: number;
@@ -612,6 +631,8 @@ export class ViewEncoder {
       const y = Math.round(m.y * Q);
       const hp = Math.round(m.hp);
       const flags = flagsOf(m, this.g.actor.ref);
+      const due = dueOf(this.g, m);
+      const dueAt = this.g.now + due * F_DUE_S;
       const ex = monsterExtra(m, this.g.actor.ref);
       const extra = ex ? tight(ex) : '';
       if (!known) {
@@ -620,8 +641,8 @@ export class ViewEncoder {
         if (d.o) look.o = d.o;
         if (m.elite) look.e = m.elite;
         if (m.worldBoss) look.w = m.worldBoss;
-        add.push([m.id, d.id, x, y, hp, Math.round(m.maxHp), m.level, flags, m.face, look, ex ? JSON.parse(extra) : 0]);
-        this.mons.set(m.id, { x, y, hp, flags, face: m.face, extra, maxHp: Math.round(m.maxHp), level: m.level });
+        add.push([m.id, d.id, x, y, hp, Math.round(m.maxHp), m.level, flags | (due << F_DUE_SHIFT), m.face, look, ex ? JSON.parse(extra) : 0]);
+        this.mons.set(m.id, { x, y, hp, flags, due: dueAt, face: m.face, extra, maxHp: Math.round(m.maxHp), level: m.level });
         continue;
       }
       let mask = 0;
@@ -635,7 +656,9 @@ export class ViewEncoder {
         kf.push(m.id, x, y, hp);
       } else if ((known.x !== x || known.y !== y) && (!far || odd)) ((mask |= U_POS), vals.push(x - known.x, y - known.y), (known.x = x), (known.y = y));
       if (known.hp !== hp) ((mask |= U_HP), vals.push(hp), (known.hp = hp));
-      if (known.flags !== flags) ((mask |= U_FLAGS), vals.push(flags), (known.flags = flags));
+      // (put off by more than the rounding: it has just struck, or something holds it back; or near, and not coming)
+      const late = known.due - this.g.now;
+      if (known.flags !== flags || (due > 0 ? dueAt > known.due + 0.12 : late > 0.1 && late < 0.45)) ((mask |= U_FLAGS), vals.push(flags | (due << F_DUE_SHIFT)), (known.flags = flags), (known.due = dueAt));
       if (known.face !== m.face) ((mask |= U_FACE), vals.push(m.face), (known.face = m.face));
       if (known.extra !== extra) ((mask |= U_EXTRA), vals.push(ex ? JSON.parse(extra) : 0), (known.extra = extra));
       const mh = Math.round(m.maxHp);

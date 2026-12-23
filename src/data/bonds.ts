@@ -1,11 +1,11 @@
 /** Chat lines for adventurer bonds (friends, rivals, goals). Only ever used on real sim events. */
 export const BOND_LINES = {
   /** A friend logs in and spots a friend online. {f} = friend's name. */
-  greetFriend: ['o/ {f}', 'hey {f}! you on too?', '{f}! good timing', 'evening {f}', 'look who is here, {f} :)'],
+  greetFriend: ['o/ {f}', 'hey {f}! you on too?', '{f}! good timing', 'hello {f}, old friend', 'look who is here, {f} :)', '{f}! the day just got better', 'well well, {f}', '{f}, there you are. I was about to have a dull time', 'oi {f}! over here! well, not here. you know', 'it is {f}! hide the good biscuits'],
   /** The friend greeted back. {f} = the one who greeted. */
-  greetBack: ['hey {f}!', 'o/ {f}', 'yo {f}, group later?', '{f}!! hi'],
+  greetBack: ['hey {f}!', 'o/ {f}', 'yo {f}, group later?', '{f}!! hi', '{f}! still in one piece?', 'hello {f}, you old trouble', 'there you are, {f}', '{f}! what did I miss?', '{f}, behave'],
   /** A friend found something rare. {f} = finder, {item} = item. */
-  friendGz: ['gz {f}!!', 'nice one {f}', 'let\'s gooo {f}', 'gz, you earned that {f}', '{f} carrying the luck today'],
+  friendGz: ['gz {f}!!', 'nice one {f}', 'let\'s gooo {f}', 'gz, you earned that {f}', '{f} carrying the luck today', '{f}!!! show me show me', 'could not happen to a better {f}', '{f}, I am so happy I am only a little jealous', 'about time, {f}. gz'],
   /** A rival found something rare. {f} = finder, {item} = item. */
   rivalJab: [
     'of course {f} gets {item}. unreal',
@@ -24,7 +24,7 @@ export const BOND_LINES = {
     'figured you could use {q} {mat}. pay it forward',
   ],
   /** Announcing a reached goal. {goal} */
-  goalDone: ['FINALLY. {goal}, done!', 'saved up for weeks... {goal} acquired', 'goal reached: {goal} :)', 'it\'s mine at last, {goal}'],
+  goalDone: ['FINALLY. {goal}, done!', 'saved up for weeks... {goal} acquired', 'goal reached: {goal} :)', 'it\'s mine at last, {goal}', '{goal}. done. what do I do with my hands now', 'I said I would, and I did: {goal}', '{goal}! all those cold suppers were worth it', 'cross it off the list: {goal}', '{goal}. mine. now I need a new dream', 'took me long enough: {goal}', '{goal}, at last. somebody hug me. not you, you are muddy'],
 };
 
 /** A friend who lent the player gold has left the realm (S3.5a: told at the first upkeep after a join too). */

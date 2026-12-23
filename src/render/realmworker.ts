@@ -1,20 +1,24 @@
 // Realm 2.0 R1.6 (docs/design/map2.md §6 "Client loading"): the chunk worker. A chunked realm's generation chunks are
 // pure functions of the plan's static core (realm/chunk.ts: exact maths, DOM-free), so the browser makes them here, off
-// the frame: the worker builds its own plan from the realm's config, then answers the stream (realmstream.ts) one
+// the frame: the worker builds the plan (once for the page too: `core`, realmdawn.ts), then answers the stream (realmstream.ts) one
 // request at a time, coarse colour tiles first (from the plan's looks, ~1.5 ms each) and whole chunks after (~30-60 ms
 // each): the packed record (realm/chunkstore.ts `packChunk`, byte for byte what the main thread would make) and its
 // colour tile, their buffers handed over without a copy.
 import { packChunk } from '../game/realm/chunkstore';
-import { RealmPlan } from '../game/realm/plan';
+import { REALM2_SEED } from '../data/realm2';
+import { packCore, realm2Core, realm2Plan, type PackedCore, type RealmPlan } from '../game/realm/plan';
 import { coarseTile, colourTile } from './realmlooks';
 
 /** Main thread -> worker. */
 export type ToWorker =
-  | { t: 'init'; cfg: { seed: number; mapW: number; mapH: number; chunk: number; genVersion: number } }
+  // (`share`: the page has no plan yet and takes this one; no `seed`: the realm's own)
+  | { t: 'init'; seed?: number; share?: boolean }
   | { t: 'full' | 'coarse' | 'cancel'; id: number };
 
 /** Worker -> main thread. */
 export type FromWorker =
+  | { t: 'told'; done: number }
+  | { t: 'core'; core: PackedCore }
   | { t: 'ready'; ms: number }
   | { t: 'full'; id: number; p: ReturnType<typeof packChunk>; rgba: Uint8ClampedArray; ms: number }
   | { t: 'coarse'; id: number; rgba: Uint8ClampedArray }
@@ -66,7 +70,10 @@ scope.onmessage = (e) => {
   const m = e.data;
   if (m.t === 'init') {
     const t0 = performance.now();
-    plan = new RealmPlan(m.cfg);
+    const seed = m.seed ?? REALM2_SEED;
+    const core = realm2Core(seed, undefined, m.share ? (done) => post({ t: 'told', done }) : undefined);
+    plan = realm2Plan(seed);
+    if (m.share) post({ t: 'core', core: packCore(core) });
     post({ t: 'ready', ms: performance.now() - t0 });
   } else if (m.t === 'full') {
     if (!fullQ.includes(m.id)) fullQ.push(m.id);

@@ -27,15 +27,17 @@ import type { Camp, CroftSite, Decor, GatherNode, HiddenSite, LandmarkSite, Outp
 import type { MarkerGate } from '../goalmarker';
 import type { Band, GameWorld, GuideSign, PlannedTown, RealmSiteInfo } from '../worldlike';
 import { BigWorld, realm2Realm } from './bigworld';
-import { CHUNK, DECOR_KINDS } from './chunk';
+import { CHUNK, DECOR_KINDS, warmChunks } from './chunk';
 import { realm2Anchors, tierOfBand, type RealmSite } from './content';
 import { geoMix } from './geo';
-import { CN, recSites } from './chunkstore';
+import { CN, recSites, type PackedChunk } from './chunkstore';
 import { CROFT_HUB, realmCroft } from './croftsite';
 import { exploredMask, isExplored } from './explored';
 import { Guide } from './guide';
-import { RealmPlan, realm2Plan, type HubInfo } from './plan';
+import { RealmPlan, adoptCore, realm2Plan, type HubInfo } from './plan';
 import { insideTown, townOf } from './town';
+
+export { adoptCore, realm2Plan, warmChunks };
 
 /** The hub the harness starts at (map2 §7: the capital). */
 export const HARNESS_START = 'brindlehollow';
@@ -76,6 +78,27 @@ const OWN_LOOK = new Set(['ledger', 'runestone', 'field']);
 function plotOf(s: RealmSite): string | undefined {
   const plan = s.plot || !s.hub || !s.ref || OWN_LOOK.has(s.ref) ? undefined : townOf(s.hub)?.plan;
   return s.plot ?? (plan?.plots.find((p) => p.service === s.ref) ?? plan?.props.find((p) => p.service === s.ref))?.id;
+}
+
+/** The chunks within the wake radius of any of the points, nearest (to its nearest point) first. */
+function ringOf(points: readonly (readonly [number, number])[]): number[] {
+  const best = new Map<number, number>();
+  for (const [x, y] of points) {
+    const c0 = Math.max(0, Math.floor((x - WAKE_RADIUS) / CHUNK));
+    const c1 = Math.min(CN - 1, Math.floor((x + WAKE_RADIUS) / CHUNK));
+    const d0 = Math.max(0, Math.floor((y - WAKE_RADIUS) / CHUNK));
+    const d1 = Math.min(CN - 1, Math.floor((y + WAKE_RADIUS) / CHUNK));
+    for (let cy = d0; cy <= d1; cy++)
+      for (let cx = c0; cx <= c1; cx++) {
+        const dx = (cx + 0.5) * CHUNK - x;
+        const dy = (cy + 0.5) * CHUNK - y;
+        const id = cy * CN + cx;
+        const d = dx * dx + dy * dy;
+        const had = best.get(id);
+        if (had === undefined || d < had) best.set(id, d);
+      }
+  }
+  return [...best].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map((e) => e[0]);
 }
 
 /** What woke and fell asleep in one `follow` (spawner indices into `spawners`). */
@@ -443,27 +466,6 @@ export class RealmGameWorld implements GameWorld {
   }
 
   // ------------------------------------------------------------------ the awake ring
-  /** The chunks within the wake radius of any of the points, nearest (to its nearest point) first. */
-  private ring(points: readonly (readonly [number, number])[]): number[] {
-    const best = new Map<number, number>();
-    for (const [x, y] of points) {
-      const c0 = Math.max(0, Math.floor((x - WAKE_RADIUS) / CHUNK));
-      const c1 = Math.min(CN - 1, Math.floor((x + WAKE_RADIUS) / CHUNK));
-      const d0 = Math.max(0, Math.floor((y - WAKE_RADIUS) / CHUNK));
-      const d1 = Math.min(CN - 1, Math.floor((y + WAKE_RADIUS) / CHUNK));
-      for (let cy = d0; cy <= d1; cy++)
-        for (let cx = c0; cx <= c1; cx++) {
-          const dx = (cx + 0.5) * CHUNK - x;
-          const dy = (cy + 0.5) * CHUNK - y;
-          const id = cy * CN + cx;
-          const d = dx * dx + dy * dy;
-          const had = best.get(id);
-          if (had === undefined || d < had) best.set(id, d);
-        }
-    }
-    return [...best].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map((e) => e[0]);
-  }
-
   /**
    * Keep the ring round (x, y) awake: chunks already made join at once, cold ones `perTick` at a time (all of them
    * with `perTick` Infinity, the boot). Null when nothing changed. With `interest` set (the server, S2.1), the ring is
@@ -480,7 +482,7 @@ export class RealmGameWorld implements GameWorld {
     const key = [...heres].sort((a, b) => a - b).join(',');
     if (key === this.settledAt) return null;
     const store = this.big.store;
-    const want = this.ring(points);
+    const want = ringOf(points);
     const next: number[] = [];
     let made = 0;
     let filling = false;
@@ -736,10 +738,32 @@ export function harnessRealm(): RealmConfig {
   return realm2Realm();
 }
 
-/** The chunked world of a realm2 config, with the client's byte budget (S2.2: in the server realm's state, `state`). */
-export function buildHarnessWorld(cfg: RealmConfig, start = HARNESS_START, state?: ConstructorParameters<typeof RealmPlan>[1]): RealmGameWorld {
+/**
+ * The chunked world of a realm2 config, with the client's byte budget (S2.2: in the server realm's state, `state`).
+ * `made`: chunks made elsewhere (`bootChunks`); the world makes here what it reads and is not among them.
+ */
+export function buildHarnessWorld(cfg: RealmConfig, start = HARNESS_START, state?: ConstructorParameters<typeof RealmPlan>[1], made: readonly PackedChunk[] = []): RealmGameWorld {
   const plan = new RealmPlan({ seed: cfg.seed, mapW: cfg.mapW, mapH: cfg.mapH, chunk: cfg.chunk, genVersion: cfg.genVersion }, state);
-  return new RealmGameWorld(new BigWorld(plan, cfg, { maxBytes: HARNESS_BYTES }), start);
+  const big = new BigWorld(plan, cfg, { maxBytes: HARNESS_BYTES });
+  for (const p of made) big.store.adopt(p);
+  return new RealmGameWorld(big, start);
+}
+
+/**
+ * The chunks a page's first world reads before its first frame: where one arrives in the start hub and the ring round the
+ * character (`at`; none yet: the hub's middle, as `harnessState` has it). And the Hollow Stair's (`stairChunk`), which the
+ * grass asks for.
+ */
+export function bootChunks(cfg: RealmConfig, at?: { x: number; y: number }, start = HARNESS_START): number[] {
+  const plan = realm2Plan(cfg.seed);
+  const hub = plan.hub(start)!;
+  const [ax, ay] = townOf(hub.id)?.plan.arrive ?? [0, 0];
+  const id = (x: number, y: number) => (y >> 6) * CN + (x >> 6);
+  return [...new Set([id(hub.x + ax, hub.y + ay), ...ringOf([at ? [at.x, at.y] : [hub.x + 0.5, hub.y + 0.5]])])];
+}
+export function stairChunk(cfg: RealmConfig): number[] {
+  const at = realm2Anchors(realm2Plan(cfg.seed)).find((a) => a.id === 'hollow_stair');
+  return at ? [(at.y >> 6) * CN + (at.x >> 6)] : [];
 }
 
 registerGameWorld('realm2', (cfg) => buildHarnessWorld(cfg));

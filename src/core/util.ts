@@ -1,4 +1,11 @@
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+/** Runs a generator's steps to the end at once, for its result. */
+export function toEnd<R>(it: Generator<unknown, R>): R {
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 

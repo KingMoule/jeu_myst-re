@@ -163,3 +163,33 @@ describe('S3.6b: the page and the last word', () => {
     expect(BYE_TEXT.starting).toMatch(/waking up/);
   });
 });
+
+describe('the page between its game and those who listen to it', () => {
+  it('hears nothing of what the server says while it holds, then in order; of a lost socket nothing, the new one\'s words from its start', async () => {
+    const w = await playing();
+    const heard: string[] = [];
+    w.c.view.apply = (m: { t: string }) => void heard.push(m.t);
+    const stops: string[] = [];
+    w.c.onStop = (r) => stops.push(r);
+    const say = (ws: FakeSocket, t: string, d: unknown = {}) => ws.onmessage!({ data: JSON.stringify({ t, d }) });
+    w.c.hold();
+    say(w.ws, 'a');
+    say(w.ws, 'b');
+    w.ws.onclose!();
+    w.later[0]();
+    await settle();
+    w.c.hold(); // (twice is once)
+    say(FakeSocket.all[1], 'snap');
+    expect([heard, w.c.live]).toEqual([[], false]);
+    w.c.release();
+    expect([heard, w.c.live]).toEqual([['snap'], true]); // ('a' and 'b' went with their socket)
+    say(FakeSocket.all[1], 'c');
+    w.c.hold();
+    say(FakeSocket.all[1], 'bye', { reason: 'full' });
+    expect(stops).toEqual([]);
+    w.c.release();
+    expect([heard, stops]).toEqual([['snap', 'c', 'bye'], ['full']]);
+    w.c.release();
+    expect(heard.length).toBe(3);
+  });
+});

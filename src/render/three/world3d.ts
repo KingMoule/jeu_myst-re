@@ -15,6 +15,7 @@ import { MAP_H, MAP_W, T, soloMap, type Station, type World } from '../../game/w
 import type { GameWorld } from '../../game/worldlike';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
+import { bend, type Pose } from '../bodylang';
 import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
@@ -60,6 +61,8 @@ export interface Host3D {
   readonly world: GameWorld;
   /** Ground texture of a chunk (tiles + what lies flat under stations). */
   ground(cx: number, cy: number): HTMLCanvasElement;
+  /** The same picture, painted a few rows at a time. */
+  groundSteps(cx: number, cy: number): Generator<void, HTMLCanvasElement>;
   /** The whole map, one pixel per tile in its plain colour: stands in for chunks still loading (none on a chunked realm). */
   overview?(): HTMLCanvasElement | undefined;
   /**
@@ -600,8 +603,11 @@ function rippleShader(sh: THREE.WebGLProgramParametersWithUniforms) {
 /** A fish's splash. */
 const SPLASH = ['#d8ecff', '#ffffff', '#9cc8ec'];
 
-/** A soft sky for the water to mirror (only the water uses an environment). */
-function skyEnvironment(gl: THREE.WebGLRenderer): THREE.Texture {
+/**
+ * A soft sky for the water to mirror (only the water uses an environment). It is filtered with three shaders of its own,
+ * a third of a second of the driver's compiling: they are asked for first (yields true while it works), then used.
+ */
+function* skyEnvironment(gl: THREE.WebGLRenderer, ready: () => boolean): Generator<true, THREE.Texture> {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 64;
@@ -622,17 +628,33 @@ function skyEnvironment(gl: THREE.WebGLRenderer): THREE.Texture {
   const t = new THREE.CanvasTexture(c);
   t.mapping = THREE.EquirectangularReflectionMapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  // the generator goes through all it does twice: the first time what it would draw is only compiled
   const pm = new THREE.PMREMGenerator(gl);
-  const env = pm.fromEquirectangular(t).texture;
+  const { render } = gl;
+  let target: THREE.WebGLRenderTarget;
+  try {
+    gl.render = (s, c) => void gl.compile(s, c);
+    target = pm.fromEquirectangular(t);
+  } finally {
+    gl.render = render;
+  }
+  while (!ready()) yield true;
+  pm.fromEquirectangular(t, target as THREE.WebGLCubeRenderTarget); // (it is one: its declared type says less)
   pm.dispose();
   t.dispose();
-  return env;
+  return target.texture;
 }
 
 /** Does a station that does not stand yet (`stands`: those that do) lie in the view's tile rectangle? */
 export function newInSight(all: readonly Station[], stands: ReadonlySet<Station>, x0: number, y0: number, x1: number, y1: number): boolean {
   return all.some((s) => !stands.has(s) && s.bx < x1 && s.bx + s.w > x0 && s.by < y1 && s.by + s.h > y0);
 }
+
+const GL_ASKS = { antialias: true, powerPreference: 'high-performance' } as const;
+
+/** How long the driver is waited for (ms), with the loading bar up, and with a picture held in play (another world on its way). */
+const SHADER_WAIT = 2000;
+const SHADER_HOLD = 300;
 
 /** A see-through model's material, and a loot beam's. */
 const ghostMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
@@ -862,6 +884,24 @@ export class World3D {
   private ndc = new THREE.Vector2();
 
   /** Null when WebGL is unavailable (the game then stays in 2D). */
+  /** The drawing's canvas, its context asked for ahead of the view that will draw on it. */
+  private static early: HTMLCanvasElement | null = null;
+  /**
+   * Asks for that canvas now (main.ts, while a realm is raised): the browser starts its graphics up beside the page, half a
+   * second that the first call to need an answer would otherwise stand still for (`prepare` waits it out). `false`: not wanted after all.
+   */
+  static ahead(wanted = true) {
+    const { early } = World3D;
+    if (wanted && !early) {
+      // (what three.js asks for itself, so that it is given this very context; none to be had: `create` finds out)
+      const c = document.createElement('canvas');
+      if (c.getContext('webgl2', { alpha: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false, ...GL_ASKS })) World3D.early = c;
+    } else if (!wanted && early) {
+      early.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+      World3D.early = null;
+    }
+  }
+
   static create(host: Host3D, overlay: HTMLCanvasElement): World3D | null {
     try {
       return new World3D(host, overlay);
@@ -876,10 +916,11 @@ export class World3D {
     private host: Host3D,
     private overlay: HTMLCanvasElement,
   ) {
-    this.canvas = document.createElement('canvas');
+    this.canvas = World3D.early ?? document.createElement('canvas');
+    World3D.early = null;
+    this.gl = new THREE.WebGLRenderer({ canvas: this.canvas, ...GL_ASKS });
     this.canvas.id = 'game3d';
     overlay.parentElement!.insertBefore(this.canvas, overlay);
-    this.gl = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.PCFShadowMap; // (three.js turns the old "soft" one into this at its first shadow pass: shaders made before it would be made twice)
@@ -916,13 +957,13 @@ export class World3D {
       this.scene.add(l);
     }
     this.waterTex = waterNormals();
+    this.skyIt = skyEnvironment(this.gl, () => this.shadersReady());
     const wm = new THREE.MeshStandardMaterial({
       color: '#2a6aa2',
       transparent: true,
       opacity: 0.62,
       roughness: 0.25,
       metalness: 0.15,
-      envMap: skyEnvironment(this.gl),
       envMapIntensity: 0.9,
       normalMap: this.waterTex,
       normalScale: new THREE.Vector2(0.25, 0.25),
@@ -995,6 +1036,17 @@ export class World3D {
     return d;
   }
 
+  /** The sky the water mirrors, being made; null once the water has it. */
+  private skyIt: Generator<true, THREE.Texture> | null = null;
+  /** A step of that sky, or (`now`) the rest of it: the water has it before anything is drawn. True once it is there. */
+  private skyStep(now = false): boolean {
+    for (let r; this.skyIt; ) {
+      if ((r = this.skyIt.next()).done) ((this.water.material as THREE.MeshStandardMaterial).envMap = r.value), (this.skyIt = null);
+      else if (!now) return false;
+    }
+    return true;
+  }
+
   /** Whether another world than the one drawn last is to be drawn: `prepare` makes it. */
   get elsewhere(): boolean {
     return this.host.world !== this.cur;
@@ -1006,10 +1058,16 @@ export class World3D {
    * meanwhile. The frame finds them made; what is not (ground still on its way) it does as it always did.
    * Yields true when there is nothing to do but wait for the driver.
    */
-  *prepare(camX: number, camY: number, zoom: number): Generator<true | void> {
+  *prepare(camX: number, camY: number, zoom: number, bar: boolean): Generator<true | void> {
+    // behind the loading bar the driver gets its time; in play the last picture stays up meanwhile, and that not for long
+    const patience = bar ? SHADER_WAIT : SHADER_HOLD;
     this.camX = camX;
     this.camY = camY;
+    // (the drawing's size once the graphics have started, and before any work is given to them: changing it waits for all of that)
+    if (bar) yield* this.settle();
     this.aim(camX, camY, zoom);
+    this.skyStep();
+    yield;
     const { world } = this.host;
     if (world.towns?.length) {
       kitSheet();
@@ -1020,12 +1078,68 @@ export class World3D {
     yield;
     // (the shaders first of all that takes time: they are made beside the rest)
     this.scene.fog = this.haze;
-    if (!this.warm.started) (this.warmStep(), yield);
+    if (!this.warm.started) {
+      for (const t0 = performance.now(); !this.skyStep(performance.now() - t0 > patience); ) yield true;
+      yield;
+      this.warmStep();
+      yield;
+      this.compileShadows(this.warm.looks);
+      yield;
+    }
     if (world.towns) while (!this.raiseTown(true)) yield;
     // (the tufts ask where the stair is, which makes its chunk of land)
     if (!this.world) (this.tuftGround(), yield);
-    while (this.ensureTerrain(...this.viewBounds(), true)) yield;
-    for (const t0 = performance.now(); performance.now() - t0 < 2000 && !this.shadersReady(); ) yield true;
+    while (this.ensureTerrain(...this.viewBounds(), true)) {
+      const [cx, cy] = this.nextGround;
+      const painted = yield* this.host.groundSteps(cx, cy);
+      yield;
+      this.addChunk(cx, cy, painted);
+      yield;
+      const { map } = this.terrain.get(cy * 1000 + cx)!.mesh.material as THREE.MeshLambertMaterial;
+      if (map) this.gl.initTexture(map);
+      yield;
+    }
+    for (const t0 = performance.now(); performance.now() - t0 < patience && !this.shadersReady(); ) yield true;
+  }
+
+  /** The next `end` leaves the scene as it is to be drawn, and does not draw it: `firstDraws` does. */
+  hold = false;
+
+  /**
+   * Each thing of the scene drawn once by itself, the looks still to come among them (shaderwarm.ts): what the graphics
+   * card sets up at a first use (a shader's numbers read back, the shadow pass's own shaders, pictures and shapes sent)
+   * held the first frame for a quarter of a second. Nothing shows: all of it is drawn into one corner pixel.
+   */
+  *firstDraws(): Generator<true | void> {
+    const { scene, gl } = this;
+    // (what is really there, now that it is: a look the stand-ins do not have is asked for here, and waited for as they were)
+    gl.compile(scene, this.camera);
+    yield;
+    const there: THREE.Mesh[] = [];
+    scene.traverse((o) => (o as THREE.Mesh).isMesh && there.push(o as THREE.Mesh));
+    this.compileShadows(there);
+    for (const t0 = performance.now(); performance.now() - t0 < SHADER_WAIT && !this.shadersReady(); ) yield true;
+    if (!this.shadersReady()) return; // (a driver this slow: the first frame waits for no more than it draws)
+    for (const p of [...gl.info.programs!]) ((p as unknown as { getUniforms(): unknown }).getUniforms(), yield);
+    const all = scene.children.filter((o) => o.visible && !(o as THREE.Light).isLight && !this.warm.looks.includes(o as THREE.Mesh));
+    const draw = () => (gl.setScissorTest(true), gl.setScissor(0, 0, 1, 1), gl.render(scene, this.camera), gl.setScissorTest(false));
+    try {
+      for (const o of all) o.visible = false;
+      while (!this.warm.done) (this.warmStep(), draw(), yield);
+      for (const o of all) ((o.visible = true), draw(), (o.visible = false), yield);
+    } finally {
+      for (const o of all) o.visible = true;
+    }
+  }
+
+  /** Yields true until the graphics card has done all it was asked, SHADER_WAIT at most: a picture asked for is there. */
+  *settle(): Generator<true> {
+    const c = this.gl.getContext() as WebGL2RenderingContext;
+    const mark = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!mark) return;
+    c.flush();
+    for (const t0 = performance.now(); performance.now() - t0 < SHADER_WAIT && c.getSyncParameter(mark, c.SYNC_STATUS) !== c.SIGNALED; ) yield true;
+    c.deleteSync(mark);
   }
 
   /** Ground-layer canvas point for a world point, in the mark being painted (paintGround). */
@@ -1070,6 +1184,7 @@ export class World3D {
     this.ripples.step(dt);
     this.camX = camX;
     this.camY = camY;
+    this.skyStep(true);
     this.lampN = 0;
     this.debris.update(dt);
     this.sparks.update(dt);
@@ -1304,11 +1419,36 @@ export class World3D {
     }
     if (this.castersDirty) this.rebuildCasters();
     if (!this.warm.done) this.warmStep();
-    this.gl.render(this.scene, this.camera);
+    if (!this.hold) this.gl.render(this.scene, this.camera);
   }
 
   private warmStep() {
     this.warm.step(this.scene, () => this.gl.compile(this.scene, this.camera), () => this.shadersReady());
+  }
+  /**
+   * The shadow pass's shaders of these meshes, asked for with the others: `compile` knows nothing of them, and the first
+   * shadow stood still for each. As WebGLShadowMap has them: the depth material, the other side of the surface, no fog.
+   */
+  private compileShadows(meshes: THREE.Mesh[]) {
+    const { scene, gl } = this;
+    const cast = meshes.filter((m) => m.castShadow);
+    const [had, fog, target] = [cast.map((m) => m.material), scene.fog, new THREE.WebGLRenderTarget(1, 1)];
+    const depthOf = (m: THREE.Mesh, of: THREE.Material) => {
+      const { side, map, alphaMap, alphaTest } = of as THREE.MeshLambertMaterial;
+      const depth = m.customDepthMaterial ?? new THREE.MeshDepthMaterial();
+      return Object.assign(depth, { side: side === THREE.FrontSide ? THREE.BackSide : side === THREE.BackSide ? THREE.FrontSide : side, map, alphaMap, alphaTest });
+    };
+    for (const m of cast) m.material = Array.isArray(m.material) ? m.material.map((of) => depthOf(m, of)) : depthOf(m, m.material);
+    scene.fog = null;
+    gl.setRenderTarget(target);
+    try {
+      gl.compile(Object.assign(new THREE.Object3D(), { children: cast }), this.camera, scene);
+    } finally {
+      gl.setRenderTarget(null);
+      target.dispose();
+      scene.fog = fog;
+      cast.forEach((m, i) => (m.material = had[i]));
+    }
   }
   private shadersReady(): boolean {
     return this.gl.info.programs!.every((p) => (p as unknown as { isReady(): boolean }).isReady());
@@ -1464,9 +1604,7 @@ export class World3D {
     // frame (at least one), so zooming out stays smooth; the rest stand in flat until their turn
     if (one) {
       if (!want.length) return 0;
-      this.addChunk(want[0][0], want[0][1]);
-      const { map } = this.terrain.get(want[0][1] * 1000 + want[0][0])!.mesh.material as THREE.MeshLambertMaterial;
-      if (map) this.gl.initTexture(map);
+      this.nextGround = [want[0][0], want[0][1]];
       return 1;
     }
     const first = this.terrain.size === 0;
@@ -1485,9 +1623,11 @@ export class World3D {
   }
 
   private lastBuilt = 0;
-  private addChunk(cx: number, cy: number) {
+  /** The chunk `ensureTerrain(…, one)` found to be built next. */
+  private nextGround: [number, number] = [0, 0];
+  private addChunk(cx: number, cy: number, painted = this.host.ground(cx, cy)) {
     this.lastBuilt = this.frameNo;
-    const { mesh, caster } = this.buildChunk(cx, cy);
+    const { mesh, caster } = this.buildChunk(cx, cy, painted);
     this.scene.add(still(mesh));
     this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo, caster });
     this.terrainRev++;
@@ -1812,9 +1952,9 @@ export class World3D {
   }
 
   /** A terrain chunk's mesh, and its blocks' triangles (positions) for the shadow casters, if it has any. */
-  private buildChunk(cx: number, cy: number): { mesh: THREE.Mesh; caster: Float32Array | null } {
+  private buildChunk(cx: number, cy: number, painted: HTMLCanvasElement): { mesh: THREE.Mesh; caster: Float32Array | null } {
     const w = this.host.world;
-    const map = new THREE.CanvasTexture(upscaled(this.host.ground(cx, cy), GROUND_RES));
+    const map = new THREE.CanvasTexture(upscaled(painted, GROUND_RES));
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = Math.min(8, this.gl.capabilities.getMaxAnisotropy());
     const pos: number[] = [];
@@ -1911,14 +2051,16 @@ export class World3D {
 
   /**
    * A sprite standing at (x, y) (its feet), as a voxel model. `tint` multiplies its colours (values > 1 brighten:
-   * hit flashes, elite glows). `h`: floating that high over the ground (tiles as seen on screen).
+   * hit flashes, elite glows). `h`: floating that high over the ground (tiles as seen on screen). `pose`: how it is bent
+   * (bodylang.ts).
    */
-  sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color, opts?: VoxelOpts, h = 0) {
+  sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color, opts?: VoxelOpts, h = 0, pose?: Pose) {
     if (!spr.width || !spr.height) return;
     const geo = voxelGeometry(spr, opts);
     this.v.set(x, this.groundAt(x, y) + h * VS, y);
     this.sc.set(scale, scale * VS, scale);
     this.m4.compose(this.v, this.q, this.sc);
+    if (pose) bend(this.m4.elements, pose, scale);
     // see-through (a tree over the player's feet, a blink) but still standing there: it keeps its shadow
     if (alpha < 0.98) return this.ghost(geo, alpha, tint, true);
     this.instance(geo, tint);

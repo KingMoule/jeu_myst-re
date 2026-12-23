@@ -23,7 +23,7 @@ import { lookTileColor, COARSE_KIND, LOOK_NAMES, type RealmTiles } from '../rend
 import {
   buildField,
   bandText,
-  borderSegments,
+  borderSteps,
   chainLinks,
   crossingText,
   DANGER,
@@ -89,7 +89,7 @@ export class RealmMap {
   private readonly plan: RealmPlan;
   // the base (built once, a slice at a time)
   private field: MapField | null = null;
-  private fieldIt: Generator<number, MapField> | null = null;
+  private fieldIt: Generator<number> | null = null;
   private fieldDone = 0;
   private parch: HTMLCanvasElement | null = null;
   private colourBase: HTMLCanvasElement | null = null;
@@ -191,7 +191,7 @@ export class RealmMap {
     window.addEventListener('keydown', (e) => this.onKey(e), true);
     window.addEventListener('resize', () => (this.dirty = true));
     // the base starts at once, a slice at a time, so it is ready by the time the map is first opened
-    this.fieldIt = buildField(this.plan);
+    this.fieldIt = this.make();
     const work = () => {
       if (!this.fieldIt) return;
       this.buildSlice();
@@ -256,8 +256,6 @@ export class RealmMap {
       const r = it.next();
       if (r.done) {
         this.fieldIt = null;
-        this.field = r.value;
-        this.bake();
         this.dirty = true;
         return;
       }
@@ -266,16 +264,23 @@ export class RealmMap {
     if (this.isOpen()) this.dirty = true;
   }
 
+  /** The field, then all that is drawn from it, a piece at a time; the map draws once it has the lot. */
+  private *make(): Generator<number> {
+    const f = yield* buildField(this.plan);
+    for (const _ of this.bake(f)) yield 1;
+    this.field = f;
+  }
+
   /** Once the field is in: the parchment, the land colours, the coasts, borders and rivers, the names' anchors. */
-  private bake() {
-    const f = this.field!;
+  private *bake(f: MapField): Generator<void> {
     const n = f.n;
     const regions = this.plan.regions();
     const parch = canvasOf(n);
     const base = canvasOf(n);
     const pi = parch.getContext('2d')!.createImageData(n, n);
     const bi = base.getContext('2d')!.createImageData(n, n);
-    for (let j = 0; j < n; j++)
+    for (let j = 0; j < n; j++) {
+      if (j % 32 === 0) yield;
       for (let i = 0; i < n; i++) {
         const k = j * n + i;
         const o = k * 4;
@@ -312,22 +317,31 @@ export class RealmMap {
         bi.data[o + 2] = (rgb & 255) * m2;
         bi.data[o + 3] = 255;
       }
+    }
+    yield;
     parch.getContext('2d')!.putImageData(pi, 0, 0);
     base.getContext('2d')!.putImageData(bi, 0, 0);
     this.parch = parch;
     this.colourBase = base;
-    this.coast = toPath(borderSegments(f, (k) => (f.water[k] === W_SEA ? -1 : 0)));
-    this.borders = toPath(borderSegments(f, (k) => (f.water[k] === W_SEA ? -1 : f.region[k]), true));
-    this.districtLines = toPath(borderSegments(f, (k) => (f.region[k] < 0 ? -1 : f.district[k]), true));
+    yield;
+    this.coast = toPath(yield* borderSteps(f, (k) => (f.water[k] === W_SEA ? -1 : 0)));
+    yield;
+    this.borders = toPath(yield* borderSteps(f, (k) => (f.water[k] === W_SEA ? -1 : f.region[k]), true));
+    yield;
+    this.districtLines = toPath(yield* borderSteps(f, (k) => (f.region[k] < 0 ? -1 : f.district[k]), true));
+    yield;
     this.anchors = regionAnchors(f, regions.length, this.plan.hubs());
     // a mask per region (the haze and the line's hatching are drawn through them)
-    this.regionMask = regions.map((r) => {
+    this.regionMask = [];
+    for (const r of regions) {
+      yield;
       const c = canvasOf(n);
       const im = c.getContext('2d')!.createImageData(n, n);
       for (let k = 0; k < n * n; k++) if (f.region[k] === r.index && f.water[k] !== W_SEA) im.data[k * 4 + 3] = 255;
       c.getContext('2d')!.putImageData(im, 0, 0);
-      return c;
-    });
+      this.regionMask.push(c);
+    }
+    yield;
     // rivers wider than a brook
     this.rivers = [];
     for (const r of this.plan.rivers()) {
@@ -339,6 +353,7 @@ export class RealmMap {
       this.rivers.push({ path: p, w: wmax });
     }
     this.rivers.sort((a, b) => a.w - b.w);
+    yield;
     this.grain = grainCanvas();
     this.hatchHaze = hatchCanvas(10, 'rgba(110,100,88,0.32)', 1);
     this.hatchLine = hatchCanvas(7, 'rgba(150,40,28,0.42)', -1);

@@ -214,7 +214,7 @@ describe('S3.5b the solo croft keeps its bytes', () => {
     for (const k of ['claim=[true,false]', 'your gate stall', 'left ', 'passers-by bought', 'growers swapped']) expect(log.some((l) => l.includes(k)), k).toBe(true);
     expect(g.s.homestead!.guests).toBeGreaterThan(0);
     expect(g.s.homestead!.admired).toBeGreaterThan(0);
-    expect(sha1(coarse([g.s.homestead, g.p.gold, g.p.inv, g.p.xp, g.p.stats, g.p.goalsDone, log]))).toBe('2f72957e64b01204d9c45c4bca9a4f885f8243a5');
+    expect(sha1(coarse([g.s.homestead, g.p.gold, g.p.inv, g.p.xp, g.p.stats, g.p.goalsDone, log]))).toBe('870c5ce8c945a8f40ecab0914faacd70f5507508');
   });
 
   it.runIf(process.env.S35B_LIVE)('a day away and ten live minutes: the same save, the same lines (S35B_LIVE=1)', { timeout: 300_000 }, () => {

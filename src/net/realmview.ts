@@ -24,7 +24,7 @@ import type { InvEntry } from '../data/items';
 import { OPS, REFUSAL, opExpect, refusalOf, type OpDef } from '../game/ops';
 import { applySocial } from '../game/socialview';
 import { setTownWire, type TownWire } from '../game/townkit';
-import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, takeGs, type Intent, type LookWire } from '../game/realm/wire';
+import { F_BOSS, F_DUE_S, F_DUE_SHIFT, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, takeGs, type Intent, type LookWire } from '../game/realm/wire';
 import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
@@ -52,6 +52,9 @@ const MIRRORED = ['season', 'worldBoss', 'market', 'contracts', 'rift', 'realm2'
 
 /** A monster as the view keeps it: the game's shape, plus the last two server positions and their times. */
 export interface ViewMonster extends Monster {
+  /** When its next blow is due (server time), as last told, and when it was last told to move. */
+  due: number;
+  moved: number;
   /** Previous and latest server positions, with the server times they were sent at. */
   ax: number;
   ay: number;
@@ -296,6 +299,8 @@ export class RealmView {
       spawner: -1,
       target: null,
       atkTimer: 0,
+      due: -9,
+      moved: -9,
       homeX: x,
       homeY: y,
       wanderAt: 0,
@@ -329,6 +334,8 @@ export class RealmView {
   private setFlags(m: ViewMonster, flags: number) {
     m.target = flags & F_TARGET_ME ? 'player' : flags & F_TARGET_OTHER ? 'other' : null;
     m.boss = (flags & F_BOSS) !== 0;
+    const due = flags >> F_DUE_SHIFT;
+    m.due = due ? this.time + due * F_DUE_S : -9;
   }
 
   private setExtra(m: ViewMonster, extra: Record<string, unknown> | 0) {
@@ -340,6 +347,7 @@ export class RealmView {
 
   /** A new server position (in 1/Q tiles): the last one becomes the start of the interpolation. */
   private moveTo(m: ViewMonster, qx: number, qy: number) {
+    if (qx !== m.qx || qy !== m.qy) m.moved = this.time;
     m.ax = m.bx;
     m.ay = m.by;
     m.at = m.bt;
@@ -404,6 +412,16 @@ export class RealmView {
     return this.time + Math.min(0.5, Math.max(0, this.clock() - this.recvAt));
   }
 }
+
+/** The word of a blow may come this long after it was due (a tick, a send, the way here): until then it is still to come. */
+const BLOW_LATE = 0.18;
+/** One told to move less than this ago is after its quarry: a creature strikes standing. */
+const CHASES = 0.2;
+/**
+ * A monster's time to its next blow, `left` seconds to when it is due: just before it while the word of it is on its
+ * way, past it if none came, and past it too if it went after its quarry (`still` seconds since it last moved).
+ */
+export const untilBlow = (left: number, still = 9): number => (left > 0.25 ? left : still < CHASES || left <= -BLOW_LATE ? -1 : Math.max(0.001, left));
 
 /** Where a monster stands at server time `t` (between its last two positions; held at the newest). */
 export function lerpAt(m: ViewMonster, t: number): [number, number] {
@@ -677,6 +695,8 @@ export function bindGame(
         break;
       }
       case 'e':
+        // the character's own blow lands: their weapon strikes now (the server's timer is not told)
+        if (e[1] === 'sfx' && (e[2] === 'hit' || e[2] === 'crit')) g.atkTimer = g.stats.atkInterval / (g.buffs.trance > g.now ? 1.5 : 1);
         g.emit(e[1] as string, ...e.slice(2));
         break;
     }
@@ -822,6 +842,7 @@ export function bindGame(
     g.potionCdUntil = me.pc;
     g.buffs.trance = me.tr;
     g.invuln = me.iv ? 0.1 : 0;
+    if (g.atkTimer > 0) g.atkTimer -= dt;
     g.action = down() ? null : actionOf(me.ac);
     // S2.3: the guard, now and then (a refusal runs it at once)
     if ((guardT -= dt) <= 0) {
@@ -841,6 +862,7 @@ export function bindGame(
     for (const m of view.monsters.values()) {
       [m.x, m.y] = lerpAt(m, rt);
       if (m.flash > 0) m.flash -= dt;
+      m.atkTimer = untilBlow(m.due - now, now - m.moved);
       list.push(m);
     }
     g.monsters = list;

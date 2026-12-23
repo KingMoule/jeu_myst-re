@@ -8,16 +8,18 @@ import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type GatherNodeDef, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
+import { FAR_DROP, FAR_LEVEL } from '../data/chattalk';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
 import { bountyCall, bountyCoarse, holdBounty } from './questboard';
-import { BUY_BARGAIN, ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE } from './chatdirector';
+import { Chatter, HEARING, fillLine, goodsName } from './chatter';
+import { BUY_BARGAIN, ChatDirector, ChatPace, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE, type Exchange } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Act, FolkLink } from './realm/folkkit';
 import type { OwedKind } from './townkit';
 import { CLOSED_TALK } from '../data/realmclosed';
-import type { Game, Monster, Ref } from './game';
+import type { ChatMsg, Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
 import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder, takeOrders } from './market';
@@ -691,7 +693,12 @@ export class Sim {
   /** Recent chat templates, realm-wide (runtime only): the repetition guard of chatbank.ts. */
   private recentChat: string[] = [];
   private marketTick = 0;
-  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' | 'event' | 'party'; color?: string; to?: Ref }[] = [];
+  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' | 'event' | 'party'; color?: string; to?: Ref; turn?: Exchange; answer?: boolean }[] = [];
+  /** A realm's chat pace (chatdirector.ts), and whether the line now being said answers a player. */
+  readonly pace = new ChatPace();
+  private answering = false;
+  private turnNow: Exchange | undefined;
+  private lastLine = { at: -1, from: '', text: '', ok: true };
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
@@ -702,6 +709,8 @@ export class Sim {
   parties: Parties;
   /** Persistent adventurer guilds (see guilds.ts). */
   guilds: Guilds;
+  /** The talk no single event sets off, and the words of every other line (see chatter.ts). */
+  chatter: Chatter;
   /** Friendships, rivalries and long-term goals (see bonds.ts). */
   bonds: Bonds;
   /** Rival challenges, friendly loans and contests with the player (see ties.ts). */
@@ -728,11 +737,14 @@ export class Sim {
       chance: (p) => this.r.chance(p),
       side: chatR,
       closed: g.chunked ? (text) => this.closedLine(text) : undefined,
-      queue: (from, text, delay, partyColor) => {
-        if (partyColor === undefined) this.queueLine(from, text, delay);
-        else if (!this.quiet && text) this.replyQueue.push({ at: g.now + delay, from, text, kind: 'party', color: partyColor });
+      words: (pool, other) => (other && this.chatter.words.pick(pool, true)) || this.chatter.words.pick(other ?? pool),
+      talk: (cause, a, b, vars) => this.chatter.thread(cause, a, b, vars),
+      queue: (from, text, delay, partyColor, turn) => {
+        if (partyColor === undefined) this.queueLine(from, text, delay, 'world', undefined, turn);
+        else if (!this.quiet && text) this.replyQueue.push({ at: g.now + delay, from, text, kind: 'party', color: partyColor, turn: this.counted(turn, delay) });
       },
     });
+    this.chatter = new Chatter(g, chatR, () => this.online(), (id) => this.byId(id), (from, text, delay, turn) => this.queueLine(from, text, delay, 'world', undefined, turn));
     this.ties = new Ties(g, this, this.r);
     this.merchants = new Merchants(g, this, this.r);
     this.parties = new Parties(g, this, this.r);
@@ -1126,20 +1138,26 @@ export class Sim {
   }
 
   private chatLine(kind: keyof typeof CHAT, a: AgentState, vars: Record<string, string | number>): string {
-    let text = pickChatLine(kind, a.personality, (l) => this.r.pick(l), this.recentChat);
-    for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(String(v));
-    return text;
+    // (the sim's own draw stays; the words are the chat's: hour, place and what was said lately, on its own rng)
+    const drawn = pickChatLine(kind, a.personality, (l) => this.r.pick(l), this.recentChat);
+    return fillLine(this.chatter.template(kind, a) ?? drawn, vars);
   }
 
   /**
    * Queue a line said by an adventurer after a short delay (used by systems reacting to real events). S3.5a: `to`, a
    * whisper's player: said as them, and to nobody if they have left the game by then.
    */
-  queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' | 'event' = 'world', to?: Ref) {
+  queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' | 'event' = 'world', to?: Ref, turn?: Exchange) {
     if (this.quiet || !text) return;
     // (S3.6b: a whisper set off by a player is theirs)
     if (kind === 'whisper' && to === undefined && isPlayerRef(this.g.actor.ref)) to = this.g.actor.ref;
-    this.replyQueue.push({ at: this.g.now + delay, from, text, kind, to });
+    this.replyQueue.push({ at: this.g.now + delay, from, text, kind, to, turn: this.counted(turn, delay) });
+  }
+
+  /** One more turn of an exchange is queued: the pace books them together. */
+  private counted(x: Exchange | undefined, delay: number): Exchange | undefined {
+    if (x) (x.after ??= []).push(delay);
+    return x;
   }
 
   /** Remember a notable real event in the agent's short memory (shown on its profile). */
@@ -1169,6 +1187,7 @@ export class Sim {
   }
 
   onPlayerChat(text: string) {
+    if (this.folk) this.pace.hush(this.g.now);
     const t = text.toLowerCase();
     // N6: the player's partymates answer first, on the party channel (the player really spoke to them)
     const party = this.parties.playerParty;
@@ -1187,14 +1206,14 @@ export class Sim {
     };
     const fill = (s: string) => s.split('{p}').join(this.g.p.name);
     const reply = (a: AgentState, delay: number, line: string) => {
-      this.replyQueue.push({ at: this.g.now + delay, from: a.name, text: line, kind, color });
+      this.replyQueue.push({ at: this.g.now + delay, from: a.name, text: line, kind, color, answer: true });
       a.lastChat = Math.max(a.lastChat, this.g.now + delay);
     };
     if (/\b(hi|hey|hello|yo|sup|o\/|bonjour|salut)\b/.test(t)) {
-      for (const a of pickSome(this.r.int(1, 3))) reply(a, this.r.range(1.5, 7), fill(this.r.pick(CHAT.replyHi)));
+      for (const a of pickSome(this.r.int(1, 3))) reply(a, this.r.range(1.5, 7), fill((this.r.pick(CHAT.replyHi), this.chatter.reply('replyHi'))));
     } else if (t.includes('?')) {
       const a = pickSome(1)[0];
-      reply(a, this.r.range(2, 8), this.r.pick(CHAT.replyQ));
+      reply(a, this.r.range(2, 8), (this.r.pick(CHAT.replyQ), this.chatter.reply('replyQ')));
     } else if (/\b(gz|grats|gg|congrats)\b/.test(t)) {
       const a = pickSome(1)[0];
       reply(a, this.r.range(1.5, 5), this.r.pick(['ty!', 'thanks :)', 'ty ty', '<3']));
@@ -1246,13 +1265,13 @@ export class Sim {
   }
 
   /** Far away, someone in the realm chat answers an announcement everyone saw (through the director's budget). */
-  private farCheer(lines: string[]) {
+  private farCheer(lines: string[], vars: Record<string, string | number>) {
     const on = this.online();
     if (!on.length) return;
     const a = this.r.pick(on);
     if (!this.director.allow(a, Prio.Rare)) return;
     this.director.playerWord(a);
-    this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: this.r.pick(lines) });
+    this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: fillLine((this.r.pick(lines), this.chatter.words.pick(lines)!), vars) });
   }
 
   /** chat8: how `a` feels about `ref` (another adventurer, or 'player'), as an answer tone. */
@@ -1316,12 +1335,12 @@ export class Sim {
     // chat8: the player's partymates notice first, on the party channel
     if (!this.quiet && this.parties.playerParty && this.r.chance(0.7) && this.partyDeed('level', null, { skill: name, lvl })) return;
     if (this.r.chance(lvl % 10 === 0 ? 0.9 : 0.6) && this.talkAboutPlayer('level', { skill: name, lvl })) return;
-    if (loud) this.farCheer([`gz on ${lvl} ${name.toLowerCase()}!`, 'gz', `nice, ${lvl}!`, 'grats']);
+    if (loud) this.farCheer(FAR_LEVEL, { skill: name.toLowerCase(), lvl });
   }
 
   reactToPlayerDrop(it: Item) {
     if (this.r.chance(0.8) && this.talkAboutPlayer('drop', { item: it.name, rarity: itemRarityName(it).toLowerCase() })) return;
-    this.farCheer(['whoa gz', 'lucky!!', `nice ${RARITY_NAMES[it.rarity].toLowerCase()}`, 'jealous', 'price check on that?']);
+    this.farCheer(FAR_DROP, { rarity: RARITY_NAMES[it.rarity].toLowerCase() });
   }
 
   /** chat7: the player was credited with an elite kill (elites.ts); onlookers may talk about it. */
@@ -1341,18 +1360,18 @@ export class Sim {
     if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
     this.bonds.onTrade(buyer, seller, b, s);
     // N6: two adventurers who really traded sometimes talk it over (a thread the chat director paces)
-    if (b && s && b.online && s.online && !this.quiet && this.r.chance(0.35)) this.director.thread('trade', b, s, { mat: MAT[mat].name, qty: _q, price: Math.round(price) }, TRADE_DONE);
+    if (b && s && b.online && s.online && !this.quiet && this.r.chance(0.35)) this.director.thread('trade', b, s, { mat: MAT[mat].name, qty: _q, price: Math.max(1, Math.round(price)), goods: goodsName(mat, _q), sort: mat.split('_')[0] }, TRADE_DONE);
     this.merchants.onTrade(mat, price, _q, buyer, seller, b, s);
     if (price * _q >= BIG_TRADE) {
       if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
       if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
       // chat8: a big sale on the post is news (the seller, or someone near them)
-      if (s && s.online && !this.quiet && this.r.chance(0.5)) this.deedTalk('sale', s, { item: `${_q}x ${MAT[mat].name}`, gold: Math.round(price * _q) });
+      if (s && s.online && !this.quiet && this.r.chance(0.5)) this.deedTalk('sale', s, { item: goodsName(mat, _q), gold: Math.round(price * _q) });
     }
     // chat9: the buyer may say what they just got (the director's side rng and own budgets: nothing else moves)
     if (b && b.online && !this.quiet && price * _q >= 1) {
-      if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN && Math.round(worth) > Math.round(price)) this.director.bought('bargain', b, `${_q}x ${MAT[mat].name}`, Math.round(price * _q), Math.round(price), Math.round(worth), 0.6, s ?? undefined);
-      else this.director.bought('good', b, `${_q}x ${MAT[mat].name}`, Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12);
+      if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN && Math.round(worth) > Math.round(price)) this.director.bought('bargain', b, goodsName(mat, _q), Math.round(price * _q), Math.round(price), Math.round(worth), 0.6, s ?? undefined);
+      else this.director.bought('good', b, goodsName(mat, _q), Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12);
     }
   }
 
@@ -1400,9 +1419,9 @@ export class Sim {
     // its fang, for the Trophy Lodge (Talismanry 2)
     if (this.r.chance(FANG_CHANCE)) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
     if (!a.online || this.quiet) return;
-    const line = this.r.pick(ELITE_KILL_LINES).split('{mob}').join(m.name).split('{kind}').join(m.def.name.toLowerCase());
+    const drawn = this.r.pick(ELITE_KILL_LINES);
     // chat7: through the chat director's budgets (was said unconditionally)
-    if (this.director.allow(a, Prio.Rare)) this.g.say(a.name, line, 'world');
+    if (this.director.allow(a, Prio.Rare)) this.g.say(a.name, fillLine(this.chatter.words.pick(ELITE_KILL_LINES) ?? drawn, { mob: m.name, kind: m.def.name.toLowerCase() }), 'world');
   }
 
   rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false, gearMul = 1) {
@@ -1495,8 +1514,9 @@ export class Sim {
     a.hp -= Math.max(1, dmg * bulwark * (1 - st.armor / (st.armor + 40 + m.level * 8)) * (1 - Math.min(60, st.ward ?? 0) / 100));
     if (a.hp < st.maxHp * 0.45) this.agentEat(a);
     if (a.hp <= 0) {
+      const at = { x: a.x, y: a.y }; // (where they fell: they wake in town)
       this.agentDie(a, m.name);
-      this.folk?.fell(a, m.def.name);
+      this.folk?.fell(a, m.def.name, at);
     }
   }
 
@@ -1760,13 +1780,49 @@ export class Sim {
       if (now >= q.at) {
         const pa = actorOf(g, q.to);
         // (R2-live: a closed line is dropped here; a player's own words never pass through this queue)
-        if (!this.closedLine(q.text)) {
+        if (!this.closedLine(q.text) && (!q.turn || this.turnHolds(q.from, q.turn))) {
+          const refused = this.pace.dropped;
+          this.answering = !!q.answer;
+          this.turnNow = q.turn;
           if (pa) g.withActor(pa, () => g.say(q.from, q.text, q.kind ?? 'world', q.color));
           else if (!q.to) g.say(q.from, q.text, q.kind ?? 'world', q.color);
+          this.answering = false;
+          this.turnNow = undefined;
+          if (q.turn && this.pace.dropped !== refused) q.turn.over = true; // (no answer to what was not said)
         }
         this.replyQueue.splice(i, 1);
       }
     }
+  }
+
+  /**
+   * May the turn of an exchange that is due still be said? Its speaker online and alive, and, face to face, still by
+   * where it began. Once not, the exchange is over.
+   */
+  private turnHolds(from: string, x: Exchange): boolean {
+    if (x.over) return false;
+    const a = this.agents.find((q) => q.name === from);
+    const holds = !!a && a.online && a.hp > 0 && (!x.at || (Math.abs(a.x - x.at.x) <= HEARING && Math.abs(a.y - x.at.y) <= HEARING));
+    if (!holds) x.over = true;
+    return holds;
+  }
+
+  /**
+   * Game.say asks before a line is heard: on a realm the adventurers' pace holds (`ChatPace`), and the game's words to a
+   * player hush it as theirs do. The solo game keeps its own pace.
+   */
+  paced(from: string, text: string, kind: ChatMsg['kind'], own: boolean): boolean {
+    if (!this.folk) return true;
+    const g = this.g;
+    if (!from) {
+      if (own || (kind === 'system' && g.actor !== g.keeper)) this.pace.hush(g.now);
+      return true;
+    }
+    if (own || kind === 'me' || kind === 'event' || kind === 'loot') return true;
+    // (a guild's or a party's line is told to each of its players in turn: one line)
+    const l = this.lastLine;
+    if (l.at !== g.now || l.from !== from || l.text !== text) Object.assign(l, { at: g.now, from, text, ok: this.pace.allow(g.now, this.answering || kind === 'whisper', this.turnNow) });
+    return l.ok;
   }
 
   /** New blood: one arrival when the realm's timer is due and there is room. */
@@ -1790,7 +1846,7 @@ export class Sim {
             const at = now + this.r.range(3, 9);
             let text = this.welcomeLine(a);
             for (let i = 0; i < 4 && this.closedLine(text); i++) text = this.welcomeLine(a);
-            if (!this.closedLine(text)) this.replyQueue.push({ at, from: vet.name, text });
+            if (!this.closedLine(text)) this.replyQueue.push({ at, from: vet.name, text, turn: {} });
           }
         }
       }
@@ -1798,7 +1854,8 @@ export class Sim {
   }
 
   private welcomeLine(a: AgentState): string {
-    return this.r.pick(CHAT.welcomeNew).split('{p}').join(a.name);
+    const drawn = this.r.pick(CHAT.welcomeNew);
+    return (this.chatter.welcome() ?? drawn).split('{p}').join(a.name);
   }
 
   /** Orders past their time leave the book; their owners' beliefs take the hint. */
@@ -1826,6 +1883,7 @@ export class Sim {
       const on = this.online();
       if (on.length) this.chat(this.r.pick(on), 'idle');
     }
+    if (!this.quiet) this.chatter.tick();
   }
 
   /**
@@ -2108,7 +2166,7 @@ export class Sim {
     if (bid && bid.owner === a.id && this.r.chance(0.5)) {
       // N6: a bidder asks someone online who really holds the good (a request thread)
       const o = on.find((x) => x !== a && (x.bag[mat.id] ?? 0) > 0);
-      if (o && this.director.thread('request', a, o, { mat: mat.name, qty: bid.qty, price: Math.round(bid.price) })) return;
+      if (o && this.director.thread('request', a, o, { mat: mat.name, qty: bid.qty, price: Math.max(1, Math.round(bid.price)), goods: goodsName(mat.id, bid.qty) })) return;
     }
     if (bid && bid.owner === a.id) this.chat(a, 'wtb', { mat: mat.name, price: Math.round(bid.price), qty: bid.qty, skill: 'crafting' }, false, 'trade');
   }

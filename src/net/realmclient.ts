@@ -58,6 +58,32 @@ export class RealmClient {
   /** S2.3: the name a new character asks for (sent with hello; a known character keeps theirs). */
   name: string | undefined;
 
+  /** What came since `hold`, to be heard in order. */
+  private held: (() => void)[] | null = null;
+  /** The page is between its game and those who listen to it: what the server says waits for `release`. */
+  hold() {
+    this.held ??= [];
+  }
+  release() {
+    const { held } = this;
+    this.held = null;
+    for (const f of held ?? []) this.guard(f);
+  }
+
+  /** Where what a listener threw goes (the page's error log). */
+  onError: (e: unknown) => void = (e) => console.error(e);
+  private thrown = '';
+  /** One listener that breaks costs neither the rest of what the server said nor the page its start; told once. */
+  private guard(f: () => void) {
+    try {
+      f();
+    } catch (e) {
+      const what = String((e as Error)?.stack ?? e);
+      if (what !== this.thrown) this.onError(e);
+      this.thrown = what;
+    }
+  }
+
   constructor(
     private readonly env: RealmClientEnv,
     readonly build: string,
@@ -93,7 +119,16 @@ export class RealmClient {
           } catch {
             return;
           }
-          this.view.apply(m);
+          // a last word counts at once, held or not: no other socket is opened after it (why is told in its turn)
+          const reason = m.t === 'bye' ? String((m.d as { reason?: unknown })?.reason ?? 'bye') : '';
+          // (a name to choose is asked before the first snapshot: the page connects again with one)
+          const final = FINAL.has(reason) && !(first && reason === 'name');
+          if (final) this.stopped = true;
+          if (this.held) this.held.push(() => hear(m, reason, final));
+          else hear(m, reason, final);
+        };
+        const hear = (m: { t: string; d?: unknown }, reason: string, final: boolean) => {
+          this.guard(() => this.view.apply(m));
           if (m.t === 'snap' && first) {
             first = false;
             this.backoff = 1;
@@ -101,11 +136,9 @@ export class RealmClient {
             ok();
           }
           if (m.t === 'bye') {
-            const reason = String((m.d as { reason?: unknown })?.reason ?? 'bye');
             const why = (m.d as { why?: unknown })?.why;
             if (first) fail(new Error(reason === 'name' ? `name:${String(why ?? 'name')}` : reason));
-            // a name to choose is asked before the first snapshot: the page connects again with one
-            if (FINAL.has(reason) && !(first && reason === 'name')) this.stop(reason);
+            if (final) this.stop(reason);
           }
         };
         ws.onclose = () => {
@@ -113,6 +146,8 @@ export class RealmClient {
           this.ws = null;
           this.hushed = false;
           this.setLive(false);
+          // what was held from a lost socket is not heard, the next one starts afresh (a last word is still told)
+          if (this.held && !this.stopped) this.held.length = 0;
           // before the first snapshot the caller hears of it (and retries if it wants); after, the client reconnects
           if (first) fail(new Error('closed'));
           else if (!this.stopped) this.retry();
