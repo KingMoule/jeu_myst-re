@@ -3586,3 +3586,10 @@
 - S3.6c: the rift boss's own health, answered omens and the far outpost's flag belong to the realm; at most 40 resting orders a player; deleting a character leaves nothing of theirs behind (orders, seats, shares, guild), with a tombstone holding the player id; faucets per head in /status.
 - QA found and we fixed: version-1 documents of a deleted character came back; a damaged rift record stopped the load; a warning outlived its creature.
 - Tests: `wildsound`, `wildsound-gate`, `s36c-realm`, `server-s36c`, `qa_s36c`. Not listened to by anybody yet. Left: the `v1/` copies and the backups still hold deleted characters.
+
+## vNEXT — Smaller saves: worn gear as rows (engine-programmer, qa-tester)
+- Save diet 2, first slice (owner priority 3): `saveGame` writes adventurers' worn gear as compact rows (`GEAR_FIELD`, `toItemRow` / `fromItemRow` in `src/game/save.ts`). Exports and the shared realm's documents keep the plain format. 6-day realm: packed save 676k -> 592k (-12%), an adventurer 5.45 -> 4.40 kB raw. Save and load times: no clear change (noisy machine). The live state's shape does not change; the round trip is byte-exact.
+- An older build that loads a new save sees bare adventurers and dresses them again; back on the new build, the stronger piece of each slot stays (QA: the first version kept the newer one and lost 526 of 1439 pieces to weaker ones after an hour).
+- Items with a damaged uid or base stay plain. Durability is not rounded: 80 B gained, and a reloaded realm would play on differently.
+- Tests: `gearrows` (with a save packed by v0.221.0), `qa_gearrows`. Both simhashes unchanged. Not tested: a live upload to the server.
+- Left for the 3 kB goal: beliefs, deeds, vend and spec floats, listings.

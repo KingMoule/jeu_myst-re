@@ -3,7 +3,7 @@ import { sanitizeFavors } from './favors';
 import { ensureEdge } from './hones';
 import { BAIT, SNARE_KIT } from '../data/trapping';
 import { sanitizeAttuneSave } from './attune';
-import { makeItem } from './loot';
+import { itemPower, makeItem } from './loot';
 import { BASE, MAT, MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { bindIds } from '../core/util';
@@ -486,7 +486,13 @@ function gearToRows(agent: Record<string, any>): Record<string, any> {
   return agent;
 }
 
-/** Gear rows back on their adventurer. What `gear` itself holds came later (an older build played on) and wins. */
+/** Power of a saved piece; -1 for what is no whole item. */
+const savedPower = (it: unknown): number => (isRow(it) && Array.isArray(it.affixes) ? itemPower(it as Parameters<typeof itemPower>[0]) || 0 : -1);
+
+/**
+ * Gear rows back on their adventurer. What `gear` itself holds came later: an older build, blind to the rows, played on
+ * and dressed a bare adventurer in whatever it found. The stronger piece of each slot stays (the later one when equal).
+ */
 function gearFromRows(agent: Record<string, any>) {
   const rows = agent[GEAR_FIELD];
   if (rows === undefined) return;
@@ -497,7 +503,12 @@ function gearFromRows(agent: Record<string, any>) {
     const it = Array.isArray(rows[slot]) ? fromItemRow(rows[slot]) : rows[slot];
     if (isRow(it)) gear[slot] = it;
   }
-  agent.gear = Object.assign(gear, isRow(agent.gear) ? agent.gear : {});
+  if (isRow(agent.gear))
+    for (const slot of Object.keys(agent.gear)) {
+      const later = agent.gear[slot];
+      if (later && savedPower(later) >= savedPower(gear[slot])) gear[slot] = later;
+    }
+  agent.gear = gear;
 }
 
 /** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear as rows (see GEAR_FIELD). */

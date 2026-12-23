@@ -96,12 +96,15 @@ describe('gear rows', () => {
     }
   });
 
-  it('after an older build played on with the rows unread, they come back under what was found since', () => {
+  it('after an older build played on with the rows unread, the stronger piece of each slot stays', () => {
     const raw = JSON.parse(storedJson(wearing({ weapon: sword(), ring: sword({ uid: 'it_2' }) })));
     raw.agents[0].gear.weapon = sword({ uid: 'it_new' });
     const s = migrate(raw);
     expect(s.agents[0].gear).toEqual({ weapon: sword({ uid: 'it_new' }), ring: sword({ uid: 'it_2' }) });
     expect(s.agents[0]).not.toHaveProperty('gearRows');
+    const weak = JSON.parse(storedJson(wearing({ weapon: sword() })));
+    weak.agents[0].gear.weapon = sword({ uid: 'it_weak', dmg: 0 });
+    expect(migrate(weak).agents[0].gear).toEqual({ weapon: sword() });
   });
 
   it('saveGame stores rows, loadGame reads them; a backup code stays plain', () => {

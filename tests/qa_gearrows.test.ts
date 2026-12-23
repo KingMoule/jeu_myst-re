@@ -1,6 +1,7 @@
 // QA gate for the gear rows of the stored save (save.ts storedJson): every kind of item there is, damaged rows against
 // what a plain save would have kept, live ticks after a load, the backup copy, the server's copy, and a trip through a build that does not
 // know the rows.
+import { itemPower } from '../src/game/loot';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASES, type Item } from '../src/data/items';
@@ -176,7 +177,7 @@ describe('QA: gear rows', () => {
     expect(gearOf(importSave(exportSave(two)))).toBe(worn);
   }, 60000);
 
-  it('a build that does not know the rows loads, plays and saves: only a slot it filled itself changes', () => {
+  it('a build that does not know the rows loads, plays and saves: the stronger piece of each slot stays', () => {
     const raw = JSON.parse(storedJson(realm().s));
     const was = new Map<string, Record<string, Item>>(migrate(structuredClone(raw)).agents.map((a) => [a.id, a.gear as Record<string, Item>]));
     // the older build: the field means nothing to it, stays on the adventurer and goes into its save
@@ -192,7 +193,8 @@ describe('QA: gear rows', () => {
       const gear = a.gear as Record<string, Item>;
       expect(a).not.toHaveProperty('gearRows');
       for (const [slot, it] of Object.entries(was.get(a.id) ?? {})) {
-        expect(gear[slot]).toEqual(mid.get(a.id)?.[slot] ?? it);
+        const later = mid.get(a.id)?.[slot];
+        expect(gear[slot]).toEqual(later && itemPower(later) >= itemPower(it) ? later : it);
         if (gear[slot].uid === it.uid) same++;
       }
     }
