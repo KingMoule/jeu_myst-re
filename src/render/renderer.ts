@@ -50,7 +50,7 @@ import { townGround } from './townground';
 import { paintTownGround } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
 import { FlatTowns, type TownPicture } from './kit2d';
-import type { PlannedTown } from '../game/worldlike';
+import type { GameWorld, PlannedTown } from '../game/worldlike';
 import { BASE } from '../data/items';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
@@ -1933,6 +1933,37 @@ export class Renderer implements Host3D {
   }
 
   // ------------------------------------------------------------- frame
+  /** The first frame's making a piece at a time, behind the loading bar (World3D.prepare); the classic view spreads its own. */
+  *prepare(): Generator<true | void> {
+    this.syncWorld();
+    this.binDecor();
+    this.residents.update(this.g, 0);
+    yield;
+    if (!this.three) return;
+    this.three.marks = this.residents.marks;
+    yield* this.three.prepare(this.camX, this.camY, this.zoom);
+  }
+
+  /** Another world on its way (the stair, up or down), and which. */
+  private making: { world: GameWorld; steps: Generator<true | void> } | null = null;
+  /** Makes another world's town and ground a few milliseconds a frame; true while the last picture is to stay up for it. */
+  private changing(): boolean {
+    const { world, p } = this.g;
+    if (this.making?.world !== world) {
+      this.making = this.three?.elsewhere ? { world, steps: this.prepare() } : null;
+      // (the view cuts to where one arrives: a glide there from the other map's place would cross ground nobody made)
+      if (this.making) ((this.camX = p.x), (this.camY = p.y));
+    }
+    if (!this.making) return false;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 8) {
+      const r = this.making.steps.next();
+      if (r.done) return (this.making = null), false;
+      if (r.value) break;
+    }
+    return true;
+  }
+
   render(dt: number) {
     const g = this.g;
     const ctx = this.ctx;
@@ -1951,6 +1982,7 @@ export class Renderer implements Host3D {
     if (!soloMap(g.world) && Math.abs(g.p.x - this.camX) + Math.abs(g.p.y - this.camY) > 48) ((this.camX = g.p.x), (this.camY = g.p.y));
     this.camX += (g.p.x - this.camX) * Math.min(1, dt * 10);
     this.camY += (g.p.y - this.camY) * Math.min(1, dt * 10);
+    if (this.changing()) return;
     let shx = 0;
     let shy = 0;
     if (this.shake > 0) {

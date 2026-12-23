@@ -66,4 +66,14 @@ describe('shaders compiled ahead of use', () => {
     for (let i = 0; i < WARM_PATIENCE + warm.looks.length + 3; i++) warm.step(scene, () => {}, () => false);
     expect(warm.done).toBe(true);
   });
+
+  it('says once it is started, so that a world made ahead (World3D.prepare) asks for its shaders one time', () => {
+    const warm = new ShaderWarm([]);
+    let asked = 0;
+    expect(warm.started).toBe(false);
+    warm.step(new THREE.Scene(), () => asked++, () => false);
+    expect(warm.started).toBe(true);
+    warm.step(new THREE.Scene(), () => asked++, () => false);
+    expect(asked).toBe(1);
+  });
 });

@@ -973,6 +973,61 @@ export class World3D {
     this.warm.looks.push(still(cast));
   }
 
+  /** The camera over (camX, camY), the drawing sized to the overlay; returns the camera's distance. */
+  private aim(camX: number, camY: number, zoom: number): number {
+    const cw = this.overlay.width;
+    const ch = this.overlay.height;
+    if (cw !== this.cw || ch !== this.ch) {
+      this.cw = cw;
+      this.ch = ch;
+      this.gl.setSize(cw, ch, false);
+      this.gl.getDrawingBufferSize(this.res);
+      this.camera.aspect = cw / Math.max(1, ch);
+      this.camera.updateProjectionMatrix();
+    }
+    // distance so that one tile at the target spans TS * zoom pixels across, like the 2D view
+    const ppt = TS * zoom;
+    const d = ch / (2 * Math.tan((FOV * Math.PI) / 360) * ppt);
+    this.camera.position.set(camX, Math.sin(PITCH) * d, camY + Math.cos(PITCH) * d);
+    this.camera.lookAt(camX, 0, camY);
+    this.camera.updateMatrixWorld();
+    this.pxPerTile = ppt;
+    return d;
+  }
+
+  /** Whether another world than the one drawn last is to be drawn: `prepare` makes it. */
+  get elsewhere(): boolean {
+    return this.host.world !== this.cur;
+  }
+
+  /**
+   * What the first frame would build at once (over half a second of it in a planned town), a piece at a time, before that
+   * frame is asked for: the world's own things, the town, the ground in view, and the shaders, which the driver compiles
+   * meanwhile. The frame finds them made; what is not (ground still on its way) it does as it always did.
+   * Yields true when there is nothing to do but wait for the driver.
+   */
+  *prepare(camX: number, camY: number, zoom: number): Generator<true | void> {
+    this.camX = camX;
+    this.camY = camY;
+    this.aim(camX, camY, zoom);
+    const { world } = this.host;
+    if (world.towns?.length) {
+      kitSheet();
+      yield;
+      for (const t of world.towns) (townGround(t.plan, [t.x, t.y]), yield);
+    }
+    this.resetWorld();
+    yield;
+    // (the shaders first of all that takes time: they are made beside the rest)
+    this.scene.fog = this.haze;
+    if (!this.warm.started) (this.warmStep(), yield);
+    if (world.towns) while (!this.raiseTown(true)) yield;
+    // (the tufts ask where the stair is, which makes its chunk of land)
+    if (!this.world) (this.tuftGround(), yield);
+    while (this.ensureTerrain(...this.viewBounds(), true)) yield;
+    for (const t0 = performance.now(); performance.now() - t0 < 2000 && !this.shadersReady(); ) yield true;
+  }
+
   /** Ground-layer canvas point for a world point, in the mark being painted (paintGround). */
   decalPoint(wx: number, wy: number): [number, number] {
     return this.ground.point(wx, wy);
@@ -1026,23 +1081,8 @@ export class World3D {
     if (!delve && this.world && this.shore?.world !== this.world) this.buildShore();
     // a chunked realm's water sheet follows the camera (the solo map's covers the whole map)
     if (!this.world) (this.water.position.set(camX, WATER_Y, camY), this.water.updateMatrix());
-    const cw = this.overlay.width;
-    const ch = this.overlay.height;
-    if (cw !== this.cw || ch !== this.ch) {
-      this.cw = cw;
-      this.ch = ch;
-      this.gl.setSize(cw, ch, false);
-      this.gl.getDrawingBufferSize(this.res);
-      this.camera.aspect = cw / Math.max(1, ch);
-      this.camera.updateProjectionMatrix();
-    }
-    // distance so that one tile at the target spans TS * zoom pixels across, like the 2D view
-    const ppt = TS * zoom;
-    const d = ch / (2 * Math.tan((FOV * Math.PI) / 360) * ppt);
-    this.camera.position.set(camX, Math.sin(PITCH) * d, camY + Math.cos(PITCH) * d);
-    this.camera.lookAt(camX, 0, camY);
-    this.camera.updateMatrixWorld();
-    this.pxPerTile = ppt;
+    const d = this.aim(camX, camY, zoom);
+    const { cw, ch, pxPerTile: ppt } = this;
     const day = delve ? null : this.day;
     if (!delve) {
       // one haze object, updated in place (a new Fog every frame was garbage for the collector)
@@ -1263,8 +1303,15 @@ export class World3D {
       for (const [k, t] of old) this.dropChunk(k, t.mesh);
     }
     if (this.castersDirty) this.rebuildCasters();
-    if (!this.warm.done) this.warm.step(this.scene, () => this.gl.compile(this.scene, this.camera), () => this.gl.info.programs!.every((p) => (p as unknown as { isReady(): boolean }).isReady()));
+    if (!this.warm.done) this.warmStep();
     this.gl.render(this.scene, this.camera);
+  }
+
+  private warmStep() {
+    this.warm.step(this.scene, () => this.gl.compile(this.scene, this.camera), () => this.shadersReady());
+  }
+  private shadersReady(): boolean {
+    return this.gl.info.programs!.every((p) => (p as unknown as { isReady(): boolean }).isReady());
   }
 
   private adapt(dt: number) {
@@ -1368,7 +1415,8 @@ export class World3D {
   }
 
   // ------------------------------------------------------------------ terrain
-  ensureTerrain(wx0: number, wy0: number, wx1: number, wy1: number) {
+  /** `one`: builds the nearest missing chunk alone and hands its picture to the graphics card (`prepare`). Returns the chunks built. */
+  ensureTerrain(wx0: number, wy0: number, wx1: number, wy1: number, one = false): number {
     const cx0 = Math.max(0, Math.floor(wx0 / CHUNK));
     const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
     const cx1 = Math.min(Math.ceil(this.host.world.mapW / CHUNK) - 1, Math.floor(wx1 / CHUNK));
@@ -1414,6 +1462,13 @@ export class World3D {
     want.sort((a, b) => a[2] - b[2]);
     // a chunk takes milliseconds to build: past the first screen, build them nearest first within a small budget per
     // frame (at least one), so zooming out stays smooth; the rest stand in flat until their turn
+    if (one) {
+      if (!want.length) return 0;
+      this.addChunk(want[0][0], want[0][1]);
+      const { map } = this.terrain.get(want[0][1] * 1000 + want[0][0])!.mesh.material as THREE.MeshLambertMaterial;
+      if (map) this.gl.initTexture(map);
+      return 1;
+    }
     const first = this.terrain.size === 0;
     const t0 = performance.now();
     const missing: [number, number, number][] = [];
@@ -1426,6 +1481,7 @@ export class World3D {
     for (let i = built; i < want.length; i++) missing.push(want[i]);
     for (const w of wait) missing.push(w);
     this.standIns(missing);
+    return built;
   }
 
   private lastBuilt = 0;
@@ -1643,8 +1699,11 @@ export class World3D {
   /** How far the planned town's marks are mended (townmarks.ts), set by the renderer every frame. */
   marks: TownMarks | null = null;
 
-  /** A planned town comes up a few milliseconds a frame before it is in sight, or at once when one arrives inside it. */
-  private raiseTown() {
+  /**
+   * A planned town comes up a few milliseconds a frame before it is in sight, or at once when one arrives inside it (`spread`:
+   * a few milliseconds a call all the same). True once it stands, or none is near.
+   */
+  private raiseTown(spread = false): boolean {
     let t = this.kitTown;
     if (t && !KitTown.near(t, this.camX, this.camY, TOWN_REACH + 20)) (t.dispose(), (t = this.kitTown = null));
     if (!t) for (const p of this.cur?.towns ?? []) if (KitTown.near(p, this.camX, this.camY)) {
@@ -1653,7 +1712,7 @@ export class World3D {
       break;
     }
     if (t && this.marks) t.setMarks(this.marks);
-    if (t && !t.ready) t.step(RAISE_MS, KitTown.near(t, this.camX, this.camY, 30));
+    return !t || t.ready || t.step(spread ? 8 : RAISE_MS, !spread && KitTown.near(t, this.camX, this.camY, 30));
   }
   /** How high the name of a planned town's building hangs, or undefined for any other station. */
   plotTop(st: Station): number | undefined {

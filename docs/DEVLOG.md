@@ -3548,3 +3548,10 @@
 - Tests: `townsfolk`, `townsight`, `townanswers-*`, `townwork`, `townops`, `townwire`, `townsave`, `townacts`, `residentcard`, `slates`, `townspeech`, `wakefire`, `reswire`, `qa_residents`. Solo unchanged, both simhashes equal.
 - QA: server and saves PASS after four fixes (three thousand hostile ops, a kill in mid-save, older realms); economy PASS after one (mending kits get their turn before the smith). Gold balances to 0.00 over 3 h with the whole population. Against v0.215.0: filled orders -0.5% unwatched; watched, only the surplus that watching gave went (-6.2%). Repair gold +8% after the first hours' catch-up. The pot never falls under 20 bowls through adventurers.
 - Not in it: supper, the tally, parcels, Pell (B2); the other towns wait for the owner.
+
+## v0.217.0 — Polish: the sound of the starting town, and the first frames (sound-designer, engine-programmer)
+- Town sound (`src/audio/townsound.ts`), realm only: the smith's hammer as it is seen, trades at the counters, the pot, the market and the Hearth by head count, birds in the plan's trees, the dusk bell, crickets, the gate that creaks until it is mended, rain by roof and paving; walls and distance muffle. At most 9 town strokes and 36 sources; about 0.007 ms a frame. `scripts/soundcheck.mjs` measures it.
+- A one-sample click gone from `sfx.ts` and `ambience.ts` (solo too). The volume slider and the Sound box are heard at once.
+- First frame on load in the town: 313-356 -> 75-96 ms, behind the loading bar (town, ground and shaders made in slices). Back from underground: 55-84 -> 12-36 ms; the last picture is held a few frames (151 ms at most), then the view cuts. Same picture before and after.
+- Residents: roads counted from where the player stands, by the pin's own measure; a belt filled in part is not called full.
+- QA: PASS, 10 realm loads, 4 solo, 22 quick returns, 10 minutes of town sound without growth. Open: a slow shader driver could hold the picture up to 2 s (world3d.ts, by reading); a realm load still blocks 1.0-1.3 s behind the bar; nobody has judged the hammer over a long evening.

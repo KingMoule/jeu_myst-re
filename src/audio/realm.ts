@@ -41,8 +41,7 @@ import {
   windGain,
   windHz,
 } from './scene';
-
-type Out = { ctx: AudioContext; master: GainNode };
+import { aim, burst, filter, tone, type Aim, type Out } from './synth';
 
 export interface RumbleSpec {
   /** Full loudness within `near` tiles, silent past `far`. */
@@ -159,11 +158,6 @@ export class VoiceCap {
 
 // ------------------------------------------------------------------ the sound
 
-/** An AudioParam with the last target sent to it (the timeline only grows when the target moves). */
-interface Aim {
-  p: AudioParam;
-  v: number;
-}
 interface Channel {
   node: AudioNode;
   pan: AudioParam | null;
@@ -260,7 +254,7 @@ export class RealmSound {
   /** Fade out while the tab is hidden. */
   setHidden(h: boolean, out: Out | null) {
     this.hidden = h;
-    if (h && this.gr && out) this.aim(this.gr.outAim, 0, out.ctx.currentTime, 0.2);
+    if (h && this.gr && out) aim(this.gr.outAim, 0, out.ctx.currentTime, 0.2);
   }
 
   /** May the land's sounds play right now? */
@@ -289,7 +283,7 @@ export class RealmSound {
     }
     const gr = this.gr;
     const t = (this.now = ctx.currentTime);
-    this.aim(gr.outAim, land || tune ? 1 : 0, t, 0.4);
+    aim(gr.outAim, land || tune ? 1 : 0, t, 0.4);
     // far rumbles
     const rg = land ? rumbleGain(RIFT_RUMBLE, h.riftD) : 0;
     if (rg > 0 && !gr.rift) gr.rift = this.makeRift(ctx, gr);
@@ -303,16 +297,18 @@ export class RealmSound {
     if (gr.crowd) {
       this.place(gr.crowd, cg, h.crowdDx, PAN_SPAN, -1, t, 0.8);
       // a few voices bob in and out; a big crowd smooths into one murmur
-      if (cg > 0) this.aim(gr.crowd.depth, 0.3 / Math.sqrt(Math.max(1, h.crowd)), t, 0.8);
+      if (cg > 0) aim(gr.crowd.depth, 0.3 / Math.sqrt(Math.max(1, h.crowd)), t, 0.8);
     }
     // the weather: the drizzle (on the roofs inside the walls) and the wind in the gusts
-    const ra = land ? RAIN.level * rainGain(h.rain, h.delve, h.settled) : 0;
+    // (a hand-drawn town says how much roof there is about: a lane drums, a square hisses)
+    const roof = h.roofs < 0 ? (h.settled ? 1 : 0) : h.roofs;
+    const ra = land ? RAIN.level * (rainGain(h.rain, h.delve, false) * (1 - roof) + rainGain(h.rain, h.delve, true) * roof) : 0;
     if (ra > 0 && !gr.rain) gr.rain = this.makeRain(ctx, gr);
     if (gr.rain) {
       this.place(gr.rain, ra, 0, PAN_SPAN, -1, t, 2);
       if (ra > 0) {
-        this.aim(gr.rain.tone, h.settled ? RAIN.roofHz : RAIN.wildsHz, t, 1.5);
-        this.aim(gr.rain.ring, h.settled ? 5 : 0, t, 1.5);
+        aim(gr.rain.tone, RAIN.wildsHz + (RAIN.roofHz - RAIN.wildsHz) * roof, t, 1.5);
+        aim(gr.rain.ring, 5 * roof, t, 1.5);
       }
     }
     const wg = land ? windGain(h.zone, h.wind, h.delve) : 0;
@@ -322,9 +318,9 @@ export class RealmSound {
       this.place(gr.wind, wg, -0.25 * PAN_SPAN, PAN_SPAN, -1, t, 0.6);
       if (wg > 0) {
         const hz = windHz(h.wind);
-        this.aim(gr.wind.whoosh, hz, t, 0.6);
-        this.aim(gr.wind.whistleHz, hz * 1.7, t, 0.8);
-        this.aim(gr.wind.whistle, whistleGain(h.zone, h.wind), t, 0.6);
+        aim(gr.wind.whoosh, hz, t, 0.6);
+        aim(gr.wind.whistleHz, hz * 1.7, t, 0.8);
+        aim(gr.wind.whistle, whistleGain(h.zone, h.wind), t, 0.6);
       }
     }
     // the Trading Post's bustle
@@ -378,7 +374,7 @@ export class RealmSound {
     h.tax = 0;
     if (h.battleN > 0 && h.battleD < BATTLE.far && Math.random() < battleRate(h.battleN) * step) this.clash(out, h.battleDx, h.battleD);
     if (Math.random() < crackleRate(h.fireD) * step) this.crackle(out, h.fireDx, h.fireD);
-    if (Math.random() < eaveRate(h.rain, h.delve, h.settled) * step) this.drip(out);
+    if (Math.random() < eaveRate(h.rain, h.delve, h.settled) * (h.roofs < 0 ? 1 : h.roofs) * step) this.drip(out, h.eavesPan);
   }
 
   /** Take down the layers silent for IDLE_STOP seconds: their oscillators and loops stop, their nodes are let go. */
@@ -425,23 +421,17 @@ export class RealmSound {
 
   // ------------------------------------------------------------ graph
 
-  private aim(a: Aim, v: number, t: number, tau: number) {
-    if (Math.abs(a.v - v) < 1e-4) return;
-    a.v = v;
-    a.p.setTargetAtTime(v, t, tau);
-  }
-
   /** Loudness, pan and air of a persistent layer (`c` < 0: no air filter to move). */
   private place(l: Layer, gain: number, dx: number, d: number, c: number, t: number, tau: number) {
     if (!(gain >= 1e-4)) gain = 0;
-    this.aim(l.gain, gain, t, tau);
+    aim(l.gain, gain, t, tau);
     if (gain <= 0) {
       if (l.quiet < 0) l.quiet = t;
       return;
     }
     l.quiet = -1;
-    if (l.pan) this.aim(l.pan, panToward(dx, d), t, 0.5);
-    if (l.air && c >= 0) this.aim(l.air, airCutoff(c), t, 1);
+    if (l.pan) aim(l.pan, panToward(dx, d), t, 0.5);
+    if (l.air && c >= 0) aim(l.air, airCutoff(c), t, 1);
   }
 
   private build(out: Out): Graph {
@@ -515,15 +505,6 @@ export class RealmSound {
     return o;
   }
 
-  private filter(ctx: AudioContext, type: BiquadFilterType, hz: number, q: number, gainDb = 0): BiquadFilterNode {
-    const f = ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = hz;
-    f.Q.value = q;
-    if (gainDb) f.gain.value = gainDb;
-    return f;
-  }
-
   private gain(ctx: AudioContext, v: number): GainNode {
     const g = ctx.createGain();
     g.gain.value = v;
@@ -542,7 +523,7 @@ export class RealmSound {
     const g = this.gain(ctx, 0);
     let a: BiquadFilterNode | null = null;
     if (air) {
-      a = this.filter(ctx, 'lowpass', airCutoff(0), 0.5);
+      a = filter(ctx, 'lowpass', airCutoff(0), 0.5);
       from.connect(a).connect(g);
     } else from.connect(g);
     const ch = this.channel(ctx, gr.out);
@@ -557,7 +538,7 @@ export class RealmSound {
     const mix = this.gain(ctx, 1);
     this.osc(ctx, 'triangle', 58).connect(this.gain(ctx, 0.35)).connect(mix);
     this.osc(ctx, 'triangle', 61.5).connect(this.gain(ctx, 0.35)).connect(mix);
-    const swirl = this.filter(ctx, 'bandpass', 260, 4);
+    const swirl = filter(ctx, 'bandpass', 260, 4);
     this.lfo(ctx, 0.11, 90, swirl.frequency);
     this.loop(ctx, gr.white).connect(swirl).connect(this.gain(ctx, 0.9)).connect(mix);
     return this.tail(ctx, gr, mix, true);
@@ -571,34 +552,34 @@ export class RealmSound {
     const throb = this.gain(ctx, 0.7);
     this.lfo(ctx, 0.23, 0.3, throb.gain);
     const deep = this.loop(ctx, gr.brown);
-    deep.connect(this.filter(ctx, 'lowpass', 140, 0.9)).connect(this.gain(ctx, 1.6)).connect(throb);
-    deep.connect(this.filter(ctx, 'bandpass', 190, 1.3)).connect(this.gain(ctx, 0.9)).connect(throb);
+    deep.connect(filter(ctx, 'lowpass', 140, 0.9)).connect(this.gain(ctx, 1.6)).connect(throb);
+    deep.connect(filter(ctx, 'bandpass', 190, 1.3)).connect(this.gain(ctx, 0.9)).connect(throb);
     this.osc(ctx, 'triangle', 44).connect(this.gain(ctx, 0.3)).connect(throb);
     return this.tail(ctx, gr, throb, true);
   }
 
   /** The crowd: noise in the voice band, a vowel-like peak wandering through it, and a syllable-rate flutter. */
   private makeCrowd(ctx: AudioContext, gr: Graph): Layer & { depth: Aim } {
-    const peak = this.filter(ctx, 'peaking', 850, 1.8, 9);
+    const peak = filter(ctx, 'peaking', 850, 1.8, 9);
     this.lfo(ctx, 0.6, 260, peak.frequency);
     const am = this.gain(ctx, 0.7);
     const depth = this.lfo(ctx, 3.9, 0.3, am.gain);
-    this.loop(ctx, gr.white).connect(this.filter(ctx, 'bandpass', 600, 0.8)).connect(peak).connect(am);
+    this.loop(ctx, gr.white).connect(filter(ctx, 'bandpass', 600, 0.8)).connect(peak).connect(am);
     return { ...this.tail(ctx, gr, am, false), depth: { p: depth.gain, v: 0.3 } };
   }
 
   /** The lute's bus: a warm body resonance, the highs rolled off, and a little room (a short, soft echo). */
   private makeLute(ctx: AudioContext, gr: Graph): Layer & { input: GainNode } {
     const input = this.gain(ctx, 1);
-    const tone = this.filter(ctx, 'lowpass', 3200, 0.5);
-    input.connect(this.filter(ctx, 'peaking', 230, 1.1, 4)).connect(tone);
+    const tone = filter(ctx, 'lowpass', 3200, 0.5);
+    input.connect(filter(ctx, 'peaking', 230, 1.1, 4)).connect(tone);
     const mix = this.gain(ctx, 1);
     tone.connect(mix);
     const delay = ctx.createDelay(0.5);
     delay.delayTime.value = 0.137;
     const fb = this.gain(ctx, 0.28);
     tone.connect(delay);
-    delay.connect(this.filter(ctx, 'lowpass', 1500, 0.5)).connect(fb).connect(delay);
+    delay.connect(filter(ctx, 'lowpass', 1500, 0.5)).connect(fb).connect(delay);
     delay.connect(this.gain(ctx, 0.22)).connect(mix);
     const l = this.tail(ctx, gr, mix, false);
     // the echo's loop is cut too when the lute is taken down
@@ -617,9 +598,9 @@ export class RealmSound {
       gr.rainBuf = ctx.createBuffer(1, data.length, sr);
       gr.rainBuf.getChannelData(0).set(data);
     }
-    const tone = this.filter(ctx, 'lowpass', RAIN.wildsHz, 0.6);
-    const ring = this.filter(ctx, 'peaking', 3200, 1.2, 0.01);
-    this.loop(ctx, gr.rainBuf).connect(this.filter(ctx, 'highpass', 350, 0.7)).connect(tone).connect(ring);
+    const tone = filter(ctx, 'lowpass', RAIN.wildsHz, 0.6);
+    const ring = filter(ctx, 'peaking', 3200, 1.2, 0.01);
+    this.loop(ctx, gr.rainBuf).connect(filter(ctx, 'highpass', 350, 0.7)).connect(tone).connect(ring);
     return { ...this.tail(ctx, gr, ring, false), tone: { p: tone.frequency, v: RAIN.wildsHz }, ring: { p: ring.gain, v: 0 } };
   }
 
@@ -627,9 +608,9 @@ export class RealmSound {
   private makeWind(ctx: AudioContext, gr: Graph): Layer & { whoosh: Aim; whistle: Aim; whistleHz: Aim } {
     const src = this.loop(ctx, gr.white);
     const mix = this.gain(ctx, 1);
-    const whoosh = this.filter(ctx, 'bandpass', windHz(0.55), 0.8);
+    const whoosh = filter(ctx, 'bandpass', windHz(0.55), 0.8);
     src.connect(whoosh).connect(mix);
-    const thin = this.filter(ctx, 'bandpass', windHz(0.55) * 1.7, 14);
+    const thin = filter(ctx, 'bandpass', windHz(0.55) * 1.7, 14);
     const wg = this.gain(ctx, 0);
     src.connect(thin).connect(wg).connect(mix);
     return {
@@ -642,11 +623,11 @@ export class RealmSound {
 
   /** The Trading Post: chatter brighter and quicker than a crowd's murmur (a vowel wandering faster, a quicker flutter). */
   private makeBustle(ctx: AudioContext, gr: Graph): Layer {
-    const peak = this.filter(ctx, 'peaking', 1150, 1.6, 7);
+    const peak = filter(ctx, 'peaking', 1150, 1.6, 7);
     this.lfo(ctx, 0.9, 320, peak.frequency);
     const am = this.gain(ctx, 0.75);
     this.lfo(ctx, 5.3, 0.25, am.gain);
-    this.loop(ctx, gr.white).connect(this.filter(ctx, 'bandpass', 950, 0.7)).connect(peak).connect(am);
+    this.loop(ctx, gr.white).connect(filter(ctx, 'bandpass', 950, 0.7)).connect(peak).connect(am);
     return this.tail(ctx, gr, am, false);
   }
 
@@ -659,33 +640,6 @@ export class RealmSound {
   }
 
   // ------------------------------------------------------------ one-shot voices
-
-  private tone(ctx: AudioContext, dest: AudioNode, type: OscillatorType, f0: number, f1: number, at: number, dur: number, vol: number, attack = 0.005) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, at);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), at + dur);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    o.connect(g).connect(dest);
-    o.start(at);
-    o.stop(at + dur + 0.02);
-  }
-
-  /** A burst cut from a shared noise loop (no buffer made per sound). */
-  private burst(ctx: AudioContext, buf: AudioBuffer, dest: AudioNode, at: number, dur: number, vol: number, type: BiquadFilterType, hz: number, attack = 0.004) {
-    const s = ctx.createBufferSource();
-    s.buffer = buf;
-    const f = this.filter(ctx, type, hz, 1);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    s.connect(f).connect(g).connect(dest);
-    s.start(at, Math.random() * Math.max(0, buf.duration - dur - 0.05), dur + 0.03);
-  }
 
   /** A channel for a voice from `at` lasting `dur` (panned toward `pan`), or null when the kind is at its cap. */
   private voice(cap: VoiceCap, chans: Channel[], at: number, dur: number, pan: number): Channel | null {
@@ -709,17 +663,26 @@ export class RealmSound {
     const j = 0.88 + Math.random() * 0.24;
     const dest = ch.node;
     const w = gr.white;
-    if (k === 'grass') this.burst(ctx, w, dest, t, 0.07, 0.035 * v, 'lowpass', 900 * j);
-    else if (k === 'sand') this.burst(ctx, w, dest, t, 0.09, 0.03 * v, 'bandpass', 2400 * j);
-    else if (k === 'snow') this.burst(ctx, w, dest, t, 0.11, 0.04 * v, 'bandpass', 1500 * j, 0.02);
-    else if (k === 'mud') this.burst(ctx, w, dest, t, 0.12, 0.04 * v, 'lowpass', 380 * j, 0.02);
-    else if (k === 'ash') this.burst(ctx, w, dest, t, 0.06, 0.035 * v, 'bandpass', 1100 * j);
-    else if (k === 'wood') {
-      this.tone(ctx, dest, 'triangle', 190 * j, 150, t, 0.08, 0.05 * v);
-      this.burst(ctx, w, dest, t, 0.04, 0.02 * v, 'bandpass', 700 * j);
+    if (k === 'grass') burst(ctx, w, dest, t, 0.07, 0.035 * v, 'lowpass', 900 * j);
+    else if (k === 'sand') burst(ctx, w, dest, t, 0.09, 0.03 * v, 'bandpass', 2400 * j);
+    else if (k === 'snow') burst(ctx, w, dest, t, 0.11, 0.04 * v, 'bandpass', 1500 * j, 0.02);
+    else if (k === 'mud') burst(ctx, w, dest, t, 0.12, 0.04 * v, 'lowpass', 380 * j, 0.02);
+    else if (k === 'ash') burst(ctx, w, dest, t, 0.06, 0.035 * v, 'bandpass', 1100 * j);
+    else if (k === 'earth') {
+      burst(ctx, w, dest, t, 0.08, 0.045 * v, 'lowpass', 520 * j);
+      burst(ctx, w, dest, t + 0.01, 0.03, 0.01 * v, 'bandpass', 1500 * j);
+    } else if (k === 'gravel') {
+      burst(ctx, w, dest, t, 0.05, 0.03 * v, 'bandpass', 1900 * j);
+      burst(ctx, w, dest, t + 0.035, 0.07, 0.024 * v, 'bandpass', 2700 * j);
+    } else if (k === 'wet') {
+      burst(ctx, w, dest, t, 0.1, 0.035 * v, 'bandpass', 1000 * j, 0.015);
+      tone(ctx, dest, 'sine', 520 * j, 900 * j, t + 0.04, 0.05, 0.012 * v);
+    } else if (k === 'wood') {
+      tone(ctx, dest, 'triangle', 190 * j, 150, t, 0.08, 0.05 * v);
+      burst(ctx, w, dest, t, 0.04, 0.02 * v, 'bandpass', 700 * j);
     } else {
-      this.tone(ctx, dest, 'sine', 140 * j, 90, t, 0.05, 0.04 * v);
-      this.burst(ctx, w, dest, t, 0.035, 0.03 * v, 'highpass', 1800 * j);
+      tone(ctx, dest, 'sine', 140 * j, 90, t, 0.05, 0.04 * v);
+      burst(ctx, w, dest, t, 0.035, 0.03 * v, 'highpass', 1800 * j);
     }
   }
 
@@ -742,7 +705,7 @@ export class RealmSound {
     const f0 = voicePitch(name) * (call ? 1.25 : 1);
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
-    const lp = this.filter(ctx, 'lowpass', 650, 5);
+    const lp = filter(ctx, 'lowpass', 650, 5);
     const env = ctx.createGain();
     env.gain.value = 0.0001;
     o.connect(lp).connect(env).connect(ch.node);
@@ -774,8 +737,8 @@ export class RealmSound {
     if (!ch) return;
     this.played.booms++;
     const c = closeness(d, BOOM.near, BOOM.far);
-    this.tone(ctx, ch.node, 'sine', 68, 34, at, 0.9, vol, 0.01);
-    this.burst(ctx, gr.brown, ch.node, at, 0.6, vol * 0.8, 'lowpass', airCutoff(c) * 0.6, 0.005);
+    tone(ctx, ch.node, 'sine', 68, 34, at, 0.9, vol, 0.01);
+    burst(ctx, gr.brown, ch.node, at, 0.6, vol * 0.8, 'lowpass', airCutoff(c) * 0.6, 0.005);
   }
 
   /** A small sound from the `ticks` channels (coins, crackles, drips, knocks), or null when they are all busy. */
@@ -795,8 +758,8 @@ export class RealmSound {
     if (!k) return;
     this.played.clinks++;
     const f = 2900 + Math.random() * 1300;
-    this.tone(out.ctx, k.ch.node, 'sine', f, f * 0.995, k.at, 0.12, v, 0.002);
-    this.tone(out.ctx, k.ch.node, 'sine', f * 1.49, f * 1.48, k.at + 0.025 + Math.random() * 0.02, 0.09, v * 0.7, 0.002);
+    tone(out.ctx, k.ch.node, 'sine', f, f * 0.995, k.at, 0.12, v, 0.002);
+    tone(out.ctx, k.ch.node, 'sine', f * 1.49, f * 1.48, k.at + 0.025 + Math.random() * 0.02, 0.09, v * 0.7, 0.002);
   }
 
   /** A crate or a sack set down on the boards by a stall. */
@@ -806,8 +769,8 @@ export class RealmSound {
     const k = this.tick(out, panToward(dx, d), 0.12);
     if (!k) return;
     const j = 0.85 + Math.random() * 0.3;
-    this.tone(out.ctx, k.ch.node, 'triangle', 170 * j, 120 * j, k.at, 0.09, 0.03 * v);
-    this.burst(out.ctx, this.gr!.white, k.ch.node, k.at, 0.05, 0.015 * v, 'bandpass', 520 * j);
+    tone(out.ctx, k.ch.node, 'triangle', 170 * j, 120 * j, k.at, 0.09, 0.03 * v);
+    burst(out.ctx, this.gr!.white, k.ch.node, k.at, 0.05, 0.015 * v, 'bandpass', 520 * j);
   }
 
   /** A hearth's fire: one to three sharp little pops. */
@@ -816,15 +779,15 @@ export class RealmSound {
     if (!k) return;
     const n = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++)
-      this.burst(out.ctx, this.gr!.white, k.ch.node, k.at + i * (0.025 + Math.random() * 0.05), 0.02, 0.03 * (0.6 + Math.random() * 0.4), 'highpass', 2400 + Math.random() * 1800);
+      burst(out.ctx, this.gr!.white, k.ch.node, k.at + i * (0.025 + Math.random() * 0.05), 0.02, 0.03 * (0.6 + Math.random() * 0.4), 'highpass', 2400 + Math.random() * 1800);
   }
 
-  /** A heavy drop from the eaves: a short falling plink, somewhere left or right. */
-  private drip(out: Out) {
-    const k = this.tick(out, Math.random() * 1.4 - 0.7, 0.1);
+  /** A heavy drop from the eaves: a short falling plink, on their side (NaN: somewhere left or right). */
+  private drip(out: Out, pan: number) {
+    const k = this.tick(out, Number.isNaN(pan) ? Math.random() * 1.4 - 0.7 : pan, 0.1);
     if (!k) return;
     const f = 950 + Math.random() * 500;
-    this.tone(out.ctx, k.ch.node, 'sine', f, f * 0.5, k.at, 0.07, 0.014);
+    tone(out.ctx, k.ch.node, 'sine', f, f * 0.5, k.at, 0.07, 0.014);
   }
 
   /**
@@ -845,12 +808,12 @@ export class RealmSound {
     const r = Math.random();
     if (r < 0.6) {
       const f = (900 + Math.random() * 700) * (0.75 + 0.25 * c);
-      this.tone(ctx, ch.node, 'sine', f, f * 0.98, at, 0.26, vol * 0.7, 0.002);
-      if (c > 0.15) this.tone(ctx, ch.node, 'sine', f * 2.76, f * 2.7, at, 0.14, vol * 0.35 * c, 0.002);
-      this.burst(ctx, gr.white, ch.node, at, 0.05, vol * 0.5, 'bandpass', airCutoff(c) * 2);
+      tone(ctx, ch.node, 'sine', f, f * 0.98, at, 0.26, vol * 0.7, 0.002);
+      if (c > 0.15) tone(ctx, ch.node, 'sine', f * 2.76, f * 2.7, at, 0.14, vol * 0.35 * c, 0.002);
+      burst(ctx, gr.white, ch.node, at, 0.05, vol * 0.5, 'bandpass', airCutoff(c) * 2);
     } else if (r < 0.85) {
-      this.tone(ctx, ch.node, 'sine', 120, 55, at, 0.16, vol * 1.1, 0.004);
-      this.burst(ctx, gr.brown, ch.node, at, 0.1, vol * 0.8, 'lowpass', 300 + 300 * c);
+      tone(ctx, ch.node, 'sine', 120, 55, at, 0.16, vol * 1.1, 0.004);
+      burst(ctx, gr.brown, ch.node, at, 0.1, vol * 0.8, 'lowpass', 300 + 300 * c);
     } else {
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
@@ -858,8 +821,9 @@ export class RealmSound {
       o.frequency.setValueAtTime(f, at);
       o.frequency.linearRampToValueAtTime(f * 1.2, at + 0.08);
       o.frequency.linearRampToValueAtTime(f * 0.8, at + 0.32);
-      const lp = this.filter(ctx, 'lowpass', 500 + 500 * c, 4);
+      const lp = filter(ctx, 'lowpass', 500 + 500 * c, 4);
       const env = ctx.createGain();
+      env.gain.value = 0.0001;
       env.gain.setValueAtTime(0.0001, at);
       env.gain.exponentialRampToValueAtTime(vol * 0.5, at + 0.04);
       env.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
@@ -883,7 +847,7 @@ export class RealmSound {
     const at = Math.max(t + 0.05, this.humFrom);
     const o = ctx.createOscillator();
     o.type = 'triangle';
-    const lp = this.filter(ctx, 'lowpass', 620, 2.2);
+    const lp = filter(ctx, 'lowpass', 620, 2.2);
     const env = ctx.createGain();
     env.gain.value = 0.0001;
     o.connect(lp).connect(env).connect(hum.input);

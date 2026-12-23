@@ -171,8 +171,10 @@ export const slotName = (s: Slot): string => SLOT_NAMES[s];
 /** Gold as a line says it (no letter): "1,234". */
 export const goldWord = (n: number): string => fmtNum(n);
 
+/** Tiles by road from where the player stands, as the pin's chip counts them; `road`, the town's own count, where nothing says. */
+export const roadTo = (g: Game, x: number, y: number, road: number): number => g.world.guide?.tilesTo?.(x, y, g.p.x, g.p.y) ?? road;
 /** "↗ 147 tiles by road": from where the player stands, to a point of the map. */
-export const wayText = (g: Game, x: number, y: number, road: number): string => `${arrowFor(x - g.p.x, y - g.p.y)} ${Math.round(road)} tiles by road`;
+export const wayText = (g: Game, x: number, y: number, road: number): string => `${arrowFor(x - g.p.x, y - g.p.y)} ${Math.round(roadTo(g, x, y, road))} tiles by road`;
 /** "Lv 14", "Lv 13-17". */
 export const levelText = (lo: number, hi = lo): string => (lo === hi ? `Lv ${lo}` : `Lv ${lo}-${hi}`);
 

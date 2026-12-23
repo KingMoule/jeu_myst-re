@@ -1,7 +1,7 @@
 // The gate wardens, Kit Arley and Mother Ressa (docs/design/town/people.md §2, §6): what is out there, where a good is
 // found, what is in the pot. Ticket P4. The worked example of an answer, with its tests, is `linus` in trade.ts.
-// Where beasts and grounds are comes from the server (`townWire`: `beasts`, `haunts`, `grounds`): nothing here asks the
-// map, the roads or the realm's plan, so it costs nothing on a page. All three rows' lists are shared with the slates of
+// Where beasts and grounds are, and the order of their rows, comes from the server (`townWire`: `beasts`, `haunts`, `grounds`);
+// how far they are from the player, from the page's road guide, which keeps its answers while the player stands (`roadTo`). All three rows' lists are shared with the slates of
 // the Contract Board (ticket U5), which show them whole.
 import { BOONS, MAT, NODE_DEFS } from '../../data/items';
 import { MONSTER } from '../../data/monsters';
@@ -18,7 +18,7 @@ import { countMat } from '../inventory';
 import { realmDay, untilNextDay } from '../ruins';
 import { BOWL, POT_FULL, ROWS_MAX, bowlsIn, compass, farWord, townWire, type BeastState, type CardRow, type HauntRow, type SeatAnswer } from '../townkit';
 import type { Camp } from '../world';
-import { TOO_STRONG, goalGoods, goalNeed, hourFacts, keptBack, levelText, markFacts, markRow, newsOf, tooStrong, wantedOf, wantsOf, wayText } from './common';
+import { TOO_STRONG, goalGoods, goalNeed, hourFacts, keptBack, levelText, markFacts, markRow, newsOf, roadTo, tooStrong, wantedOf, wantsOf, wayText } from './common';
 
 /** A row of the wardens' slate: a chip with a word goes beside it. */
 export interface BeastRowModel extends CardRow {
@@ -60,7 +60,7 @@ function sighted(g: Game): { id: string; state: BeastState; title: string; haunt
 /**
  * The wardens. Rows: `beastRows` without the fallen, three at most (the chip's word is the card's to add, from `state`).
  * Facts (`FactsOf<'gate_wardens'>`): `danger` { beast } when the first row (up or due back) is marked too strong; else `up`
- * { beast, dir: compass(...) from the player, far: farWord(road) } when the first row is up; `due` { beast } for the first one due back; `clear` {} when the wire names beasts and none is up or due back;
+ * { beast, dir: compass(...) from the player, far: farWord(roadTo) } when the first row is up; `due` { beast } for the first one due back; `clear` {} when the wire names beasts and none is up or due back;
  * `mine` { beast } when the newest `beast` news row (`newsOf`) has the player's name in `who`; `camp` { camp: campKind(c).name }
  * for the camp of `g.world.awakeCamps?.()` nearest to the player, 120 tiles away at most, with `campBackAt(g.s, c.i) <= now`.
  * Then `markFacts` of the gate (`gateBroken`, `gateWorn`, `gateMending`, `gateWhole`, mine: `mendMine`) and of the lamps
@@ -76,7 +76,7 @@ export function wardens(g: Game, now: number): SeatAnswer {
     const [x, y, level, road] = first.haunt;
     // nobody is sent to die: the warning takes the place of the call
     if (tooStrong(g, level)) facts.danger = { beast: first.title };
-    else if (first.state === 1) facts.up = { beast: first.title, dir: compass(x - g.p.x, y - g.p.y), far: farWord(road) };
+    else if (first.state === 1) facts.up = { beast: first.title, dir: compass(x - g.p.x, y - g.p.y), far: farWord(roadTo(g, x, y, road)) };
   }
   const due = all.find((b) => b.state === 2);
   if (due) facts.due = { beast: due.title };
@@ -178,7 +178,7 @@ export function kit(g: Game, now: number): SeatAnswer {
     else if (!grounds[mats[0]]?.length) facts.nowhere = { mat: mats[0] };
     else if (first) {
       const [, x, y, [lo], road] = first.at;
-      const told = { mat: first.mat, dir: compass(x - g.p.x, y - g.p.y), far: farWord(road) };
+      const told = { mat: first.mat, dir: compass(x - g.p.x, y - g.p.y), far: farWord(roadTo(g, x, y, road)) };
       if (first.row.danger) facts.hard = { mat: told.mat, dir: told.dir };
       else if (first.ofGoal && lo <= 1) facts.goal = told;
       else facts.found = told;

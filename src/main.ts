@@ -22,6 +22,8 @@ import { ambience, ambienceFor, stepKind } from './audio/ambience';
 import { newHearing, scanRealm } from './audio/hearing';
 import { RealmSound, realm } from './audio/realm';
 import { listening } from './audio/scene';
+import { groundStep, newTownEar, scanTown, townBed } from './audio/townear';
+import { townSound } from './audio/townsound';
 import { telegraphs } from './game/worldboss';
 import { seasonAt } from './game/seasons';
 import { T } from './game/world';
@@ -129,7 +131,7 @@ async function bootBigRealm(name: string): Promise<{ state: GameState; realm: Re
 /** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
 async function bootServerRealm(
   net: ServerLink,
-): Promise<{ g: Game; first: boolean; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
+): Promise<{ g: Game; first: boolean; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
   let modal = loadingModal('Joining the realm');
   try {
     await new Promise((r) => setTimeout(r, 30));
@@ -193,9 +195,11 @@ async function bootServerRealm(
     };
     const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
     const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
-    return { g, stream, map, client, first };
-  } finally {
+    // (the bar stays up until the first frame is made: `done`)
+    return { g, stream, map, client, first, done: modal.done };
+  } catch (e) {
     modal.done();
+    throw e;
   }
 }
 
@@ -216,6 +220,21 @@ async function catchUpWithBar(g: Game, seconds: number, title: string) {
   }
   modal.progress(1);
   modal.done();
+}
+
+/** Makes the first frame's town, ground and shaders in slices of ~12 ms, so the page behind the bar never stops. */
+async function prepareFrame(renderer: Renderer) {
+  try {
+    let t0 = performance.now();
+    for (const wait of renderer.prepare()) {
+      if (document.hidden || (!wait && performance.now() - t0 < 12)) continue; // (a hidden page's timers wait a second each)
+      await new Promise((res) => setTimeout(res, 0));
+      t0 = performance.now();
+    }
+    renderer.render(0); // (its first draw sets the graphics card up: still behind the bar)
+  } catch (e) {
+    console.error(e); // the first frame makes what is missing
+  }
 }
 
 async function boot() {
@@ -248,7 +267,6 @@ async function boot() {
   const away = fresh || big || remote ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
   const g = remote ? remote.g : new Game(state, undefined, big?.realm);
   big?.people(g);
-  big?.done();
 
   // ---- world catch-up
   let report = '';
@@ -389,6 +407,11 @@ async function boot() {
   };
   window.addEventListener('pointerdown', unlock, { capture: true });
   window.addEventListener('keydown', unlock, { capture: true });
+  // (the slider and the Sound box are heard at once: this runs after their own handlers)
+  for (const type of ['input', 'change'])
+    document.addEventListener(type, (e) => {
+      if (['vol', 'sound'].includes((e.target as HTMLElement)?.id)) syncSound();
+    });
   const play = (kind: SfxKind, arg?: string | number | boolean) => {
     syncSound();
     sfx.play(kind, arg);
@@ -407,6 +430,8 @@ async function boot() {
   // the realm around you (audio/realm.ts): far rumbles, the crowd, the hearth's lute; what reaches the ears is read
   // from the game four times a second
   const hearing = newHearing();
+  // a hand-drawn town's own sounds, each from its place (audio/townear.ts, townsound.ts)
+  const townEar = newTownEar();
   let realmT = 0;
   // the renderer's clock (it advances by the same frame time from the same first frame): the gusts heard are the ones
   // the trees and banners show (world3d.ts windAt)
@@ -419,7 +444,7 @@ async function boot() {
   const ambUpdate = (dt: number) => {
     windT += dt;
     const out = sfx.output;
-    ambience.enabled = realm.enabled = g.s.settings.ambience !== false;
+    ambience.enabled = realm.enabled = townSound.enabled = g.s.settings.ambience !== false;
     ambience.music = realm.music = g.s.settings.music !== false;
     // nothing to hear (sound off, both settings off, a hidden tab): skip the looks at the world, catch up at once after
     const hear = listening(!!out, ambience.enabled, realm.music, document.hidden);
@@ -435,7 +460,7 @@ async function boot() {
     if (moved < 1) stepDist += moved;
     if (stepDist >= 1.3) {
       stepDist = 0;
-      ambience.step(stepKind(g.delve ? T.FLOOR : g.world.tile(Math.floor(g.p.x), Math.floor(g.p.y))), sfx.output);
+      ambience.step(g.delve ? stepKind(T.FLOOR) : groundStep(g, g.p.x, g.p.y), sfx.output);
     }
     ambT -= dt;
     if (ambT <= 0 && hear) {
@@ -454,7 +479,7 @@ async function boot() {
       const night = (ambNight = daylight(renderer.dayOverride ?? dayPhase(g.wallClock())).night);
       const zone = g.world.zoneAt(px, py);
       // (the season's place in the year: seasonAt's idx counts every season since the realm began)
-      ambSpec = ambienceFor(zone, night, !!g.delve, water, seasonAt(g.now).idx % SEASONS.length);
+      ambSpec = townBed(ambienceFor(zone, night, !!g.delve, water, seasonAt(g.now).idx % SEASONS.length), townEar);
       if (!g.delve && zone !== ambZone && ambZone !== -1) ambience.sting(zone, sfx.output);
       if (!g.delve) ambZone = zone;
     }
@@ -462,14 +487,17 @@ async function boot() {
     if (realmT <= 0 && hear) {
       realmT = 0.25;
       scanRealm(g, hearing, ambNight, windAt(windT));
+      scanTown(g, hearing, townEar, { phase: renderer.dayOverride ?? dayPhase(g.wallClock()), night: ambNight, residents: renderer.residents });
     }
     ambience.update(dt, ambSpec, out, hearing.wind);
     realm.hearSlams(telegraphs(g), hearing, out);
     realm.update(dt, hearing, out);
+    townSound.update(dt, townEar, hearing.wind, out);
   };
   document.addEventListener('visibilitychange', () => {
     ambience.setHidden(document.hidden, sfx.output);
     realm.setHidden(document.hidden, sfx.output);
+    townSound.setHidden(document.hidden, sfx.output);
     sfx.setHidden(document.hidden);
   });
   // an adventurer close by who speaks is heard (a few muffled syllables from where they stand)
@@ -657,6 +685,9 @@ async function boot() {
   const perf = newPerf();
   (window as any).__perf = perf;
   mountPerf(g, renderer, perf);
+  if (big || remote) await prepareFrame(renderer);
+  big?.done();
+  remote?.done();
   let last = performance.now();
   let acc = 0;
   let frameError = '';
@@ -720,7 +751,7 @@ async function boot() {
   (window as any).__game = g; // handy for debugging
   (window as any).__renderer = renderer;
   (window as any).__ambience = ambience;
-  (window as any).__realm = { realm, hearing, RealmSound, newHearing };
+  (window as any).__realm = { realm, hearing, RealmSound, newHearing, town: townSound, townEar };
   (window as any).__ui = ui;
   // staging hook for headless screenshots (npm run shot --eval)
   (window as any).__caravan = {

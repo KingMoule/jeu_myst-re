@@ -104,6 +104,11 @@ export class ShaderWarm {
 
   constructor(readonly looks: THREE.Mesh[]) {}
 
+  /** Whether its compiling was asked for. */
+  get started(): boolean {
+    return this.at >= 0;
+  }
+
   /** Before each frame's draw. `compile` starts every shader of the scene; `ready` tells when the driver has them all. */
   step(scene: THREE.Object3D, compile: () => void, ready: () => boolean) {
     if (this.done) return;

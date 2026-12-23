@@ -1,0 +1,63 @@
+// The town's sound measured without a speaker: each scene below is rendered by the game's own audio code in a headless,
+// muted browser (an OfflineAudioContext: nothing is played), then its levels, spectrum, voices and jumps are printed.
+//   node scripts/soundcheck.mjs [--only name] [--wav shots/sound]     (--wav: also writes each scene, to be listened to)
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { build } from 'esbuild';
+import { launch } from './browser.mjs';
+
+const args = process.argv.slice(2);
+const opt = (k) => (args.includes('--' + k) ? args[args.indexOf('--' + k) + 1] : '');
+const NOON = 0.3, DAWN = 0.985, DUSK = 0.64, NIGHT = 0.82;
+const market = { n: 14, at: [-16, 0] };
+const guests = { n: 8, at: [-6, 16] };
+const SCENES = [
+  { name: 'well-square-noon', at: [0, 1], phase: NOON, folk: [market] },
+  { name: 'bell-yard-noon', at: [12, -1], phase: NOON },
+  { name: 'cartmarket-noon', at: [-16, 3], phase: NOON, folk: [market] },
+  { name: 'cartmarket-empty', at: [-16, 3], phase: NIGHT },
+  { name: 'nosebag-lane-noon', at: [-13, -12], phase: NOON },
+  { name: 'slack-dawn', at: [14, -14], phase: DAWN },
+  { name: 'slack-noon', at: [12, -11], phase: NOON },
+  { name: 'rinse-noon', at: [0, 12], phase: NOON },
+  { name: 'sawyers-way-work', at: [17, 14], phase: NOON, folk: [{ n: 2, at: [12, 12], craft: true }, { n: 2, at: [23, 13], craft: true }] },
+  { name: 'wagon-row-supper', at: [-9, 17], phase: DUSK, folk: [guests] },
+  { name: 'wagon-row-noon', at: [-9, 17], phase: NOON },
+  { name: 'backs-night', at: [8, 27], phase: NIGHT },
+  { name: 'bridge-gate-broken', at: [42, 0], phase: NOON, wind: 0.95, marks: 0 },
+  { name: 'bridge-gate-mended', at: [42, 0], phase: NOON, wind: 0.95, marks: 2 },
+  { name: 'dusk-bell', at: [0, 1], phase: 0.5475 },
+  { name: 'dusk-lamps', at: [4, 1], phase: 0.592, secs: 90 },
+  { name: 'rain-lane', at: [-9, -7], phase: NOON, season: 2 },
+  { name: 'rain-square', at: [0, 1], phase: NOON, season: 2 },
+  { name: 'walk-well-to-forge', at: [0, 1], to: [13, -1], phase: NOON, secs: 12 },
+  { name: 'cut-and-back', at: [12, -1], phase: NOON, cut: [8, 14], alone: true, secs: 22 },
+  { name: 'walk-out-and-in', at: [14, 0], to: [94, 0], phase: NOON, alone: true, secs: 60 },
+  { name: 'beyond-the-town', at: [100, 0], phase: NOON },
+  { name: 'all-at-once', at: [2, 2], phase: 0.5494, season: 2, wind: 1, marks: 0, folk: [{ n: 40, at: [-3, 2], walk: true }, { n: 30, at: [-15, 0] }, { n: 3, at: [12, -3], craft: true }, { n: 12, at: [-6, 15] }] },
+].filter((s) => !opt('only') || s.name.includes(opt('only')));
+
+const { outputFiles } = await build({ entryPoints: [resolve('scripts/lib/soundscenes.ts')], bundle: true, write: false, format: 'iife', target: 'es2022', define: { __APP_VERSION__: '"check"' }, logLevel: 'error' });
+const browser = await launch(['--mute-audio']);
+try {
+  const page = await browser.newPage();
+  page.on('pageerror', (e) => console.log('page error:', e.stack ?? e));
+  await page.setContent('<!doctype html><title>soundcheck</title>');
+  await page.addScriptTag({ content: outputFiles[0].text });
+  // each sound alone, against the town's bed (about -58 dBA at night)
+  if (!opt('only')) for (const k of ['hammer', 'bell', 'saw', 'scrape', 'chisel', 'brew', 'pestle', 'pot', 'keys', 'cup', 'pop', 'drop', 'lamp', 'creak', 'bird', 'cricket']) {
+    const r = await page.evaluate((k) => window.soundsolo(k), k);
+    console.log(`alone ${k.padEnd(8)} ${String(r.dBA).padStart(6)} dBA  peak ${r.peak}`);
+  }
+  const dir = opt('wav');
+  if (dir) mkdirSync(dir, { recursive: true });
+  console.log('scene                 peak   rms   dBA  most  R-L  bands% <200 <800 <3k <6k >6k  strokes sources  scan ms frame ms  x-real  jump@s  played');
+  for (const s of SCENES) {
+    const r = await page.evaluate(([s, w]) => window.soundcheck(s, w), [s, !!dir]);
+    if (r.wav) writeFileSync(resolve(dir, `${s.name}.wav`), Buffer.from(r.wav, 'base64'));
+    console.log([s.name.padEnd(20), ...[r.peak, r.rms, r.dBA, r.most, r.side].map((x) => String(x).padStart(5)), '  ', r.bands.map((x) => String(x).padStart(3)).join(' '), '  ', r.voices, String(r.sources).padStart(3), '  ',
+      r.scanMs.toFixed(3), r.frameMs.toFixed(4), ' ', Math.round(((s.secs ?? 30) * 1000) / r.took), ' ', `${r.jump}@${r.jumpAt}`, `top@${r.peakAt}`, r.bad ? 'NOT A NUMBER' : '', JSON.stringify(r.played).replace(/["{}]/g, '')].join(' '));
+  }
+} finally {
+  await browser.close();
+}
