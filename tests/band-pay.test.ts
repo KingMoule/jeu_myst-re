@@ -148,20 +148,24 @@ describe('company: band-pay', () => {
     expect(part.mate.gear).toBeLessThan(all.mate.gear);
   });
 
-  it('a named beast: whole for everybody; 6 levels or more over whoever is paid: for that person the weight', () => {
+  it('a named beast: its spoils whole for everybody; 6 levels or more over whoever is paid: for that person the weight', () => {
     const w = (you: number, mate: number) => {
       const { g, band, mates: [a] } = company(1);
       g.p.xp.combat = xpForLevel(you);
       a.xp.combat = xpForLevel(mate);
       band.paid = pays(0.65, ME, a.id);
       const m = beast(g, 30);
+      const part = killPayees(g, m, ME, false, band.paid)[0].part;
       const reward = vi.spyOn(g.sim, 'rewardAgentKill');
       const player = vi.spyOn(g, 'rewardPlayerKill');
+      const spoils = vi.spyOn(g.sim as unknown as { onAgentEliteKill(a: AgentState, m: Monster, w: number): void }, 'onAgentEliteKill');
       g.killMonster(m, ME);
       expect(player).toHaveBeenCalledTimes(1);
       expect(reward).toHaveBeenCalledTimes(1);
-      expect(reward.mock.calls[0][2]).toBeCloseTo(m.xp * reward.mock.calls[0][9]!, 9);
-      return [player.mock.calls[0][2], reward.mock.calls[0][9]];
+      // (xp and gold: as the company says, band-life.test.ts)
+      expect(reward.mock.calls[0][2]).toBeCloseTo(m.xp * 0.65, 9);
+      expect([player.mock.calls[0][2], reward.mock.calls[0][9]]).toEqual([0.65, 0.65]);
+      return [part, spoils.mock.calls[0][2]];
     };
     expect(w(25, 25)).toEqual([1, 1]);
     expect(w(24, 25)).toEqual([0.65, 1]);
@@ -245,17 +249,19 @@ describe('company: band-pay', () => {
     }
     expect(own.size).toBeGreaterThan(1);
     const before = JSON.stringify([g.p.beasts, g.p.beastSeen, g.p.beastDry]);
-    band.paid = pays(1, a.id);
+    band.paid = new Map([[ME, 0], [a.id, 1]]);
     g.hitMonster(make(true), 1e9, a.id);
     expect(JSON.stringify([g.p.beasts, g.p.beastSeen, g.p.beastDry])).toBe(before);
   });
 
-  it('a player outside the company who struck it is paid as today', () => {
+  it('a player outside the company who struck it is paid as today, the company one player beside them', () => {
     const { g, band, mates: [a] } = company(1);
     const b = outsider(g);
     const m = mob(g);
     m.contrib.set(ME, 40).set(b.ref, 40).set(a.id, 40);
-    const today = killPayees(g, m, a.id, false).find((p) => p.a === b)!;
+    const one = mob(g);
+    one.contrib.set(ME, 80).set(b.ref, 40);
+    const today = killPayees(g, one, ME, false).find((p) => p.a === b)!;
     band.paid = pays(0.65, ME, a.id);
     const now = killPayees(g, m, a.id, false, band.paid);
     expect(now.find((p) => p.a === b)).toEqual(today);

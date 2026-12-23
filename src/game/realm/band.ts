@@ -13,6 +13,7 @@ import { actorOf, charOf, isPlayerRef, type Actor } from '../actor';
 import { affinity, opinionLabel } from '../bonds';
 import type { Game, Monster, Ref } from '../game';
 import { lowestDurFrac } from '../repair';
+import { PAY_GROUP_BONUS, sidesPaid } from '../shares';
 import type { AgentState, PlayerState } from '../state';
 import { tallyView } from '../tally';
 import { tooStrong } from '../townanswers/common';
@@ -21,7 +22,7 @@ import { TALLY_KILLS, residentsTown } from '../townkit';
 import { pickFoe, type Foe } from './bandfoe';
 import { BAND, type AskWord, type BandBodies, type BandLink, type BandMirror, type EndCard, type EndMate, type Key, type MateDoing, type MateRow, type Offer, type Order } from './bandkit';
 import { greet, remember } from './bandmemory';
-import { isActive, mayCome, nextStep, rank, weightOf, whyCome, type Candidate, type Ground } from './bandrules';
+import { isActive, mayCome, nextStep, rank, weightOf, wholeFor, whyCome, type Candidate, type Ground } from './bandrules';
 import { mark, newTrail, placeOf, wayTo, type Trail } from './bandtrail';
 import { insideTown, townOf } from './town';
 
@@ -772,25 +773,58 @@ export class Band implements BandLink {
     if (m.hp <= 0) this.downed.set(m, { by: ref });
   }
 
-  pay(m: Monster): ReadonlyMap<Ref, number> | null {
+  side(ref: Ref): Ref | undefined {
+    return this.mates.get(ref)?.o.ref ?? (this.outs.has(ref) ? ref : undefined);
+  }
+
+  /**
+   * §2.5: a company is one player at a beast (shares.ts `sidesPaid`): each has their weight of the table times its share. What the
+   * table gives a company over that share is cut as far as it must be when others struck the beast too, so that it never pays
+   * more in all than PAY_GROUP_BONUS, as with as many separate players.
+   */
+  pay(m: Monster, killer: Ref): ReadonlyMap<Ref, number> | null {
     let out: Map<Ref, number> | null = null;
     const { now } = this.g;
     for (const o of this.outs.values()) {
       if (!m.contrib.has(o.ref) && !o.mates.some((x) => m.contrib.has(x.a.id))) continue;
       const p = actorOf(this.g, o.ref);
       const ch = p && charOf(this.g, p);
-      const you = !!ch && isActive(now, Math.max(o.blow, p.rt.lastHurt), dist(ch.x, ch.y, m.x, m.y), ch.hp);
-      const active = o.mates.filter((x) => isActive(now, x.blow, dist(x.a.x, x.a.y, m.x, m.y), x.a.hp));
+      const you = !!ch && isActive(m.contrib.has(o.ref), now, o.blow, dist(ch.x, ch.y, m.x, m.y), ch.hp);
+      const active = o.mates.filter((x) => isActive(m.contrib.has(x.a.id), now, x.blow, dist(x.a.x, x.a.y, m.x, m.y), x.a.hp));
       const n = active.length + (you ? 1 : 0);
       // (nobody of them was there as it fell: each is paid as anybody is)
       if (!n) continue;
       const w = weightOf(n);
+      const of = (lv: number) => (wholeFor({ regional: !!m.def.regional, level: m.level }, lv) ? 1 : w);
       out ??= new Map();
-      out.set(o.ref, you ? w : 0);
-      for (const x of o.mates) out.set(x.a.id, active.includes(x) ? w : 0);
+      out.set(o.ref, you ? of(levelForXp(ch.xp.combat)) : 0);
+      for (const x of o.mates) out.set(x.a.id, active.includes(x) ? of(levelForXp(x.a.xp.combat)) : 0);
     }
-    if (out) this.downed.set(m, { by: this.downed.get(m)?.by, paid: out });
+    if (out) {
+      this.share(m, killer, out);
+      this.downed.set(m, { by: this.downed.get(m)?.by, paid: out });
+    }
     return out;
+  }
+
+  /** From the table's weights in `out` to what each is paid. */
+  private share(m: Monster, killer: Ref, out: Map<Ref, number>): void {
+    const side = (r: Ref) => (out.has(r) && this.side(r)) || r;
+    const shares = new Map(sidesPaid(this.g, m, killer, side).map((p) => [p.a.ref, p.w]));
+    // what the table comes to for each company, and over its share for all of them
+    const sums = new Map<Ref, number>();
+    for (const [r, w] of out) sums.set(side(r), (sums.get(side(r)) ?? 0) + w);
+    let base = 0;
+    let over = 0;
+    for (const [r, s] of shares) (base += s), (over += s * Math.max(0, (sums.get(r) ?? 1) - 1));
+    // (alone on it: the table as it is)
+    const on = new Set<Ref>();
+    for (const r of m.contrib.keys()) if (isPlayerRef(side(r)) && actorOf(this.g, side(r))) on.add(side(r));
+    const keep = on.size < 2 || over <= 0 ? 1 : Math.min(1, Math.max(0, PAY_GROUP_BONUS - base) / over);
+    for (const [r, w] of out) {
+      const sum = sums.get(side(r))!;
+      out.set(r, w * (shares.get(side(r)) ?? 0) * (sum > 1 ? (1 + (sum - 1) * keep) / sum : 1));
+    }
   }
 
   /** The mates of every company on it, and one for their players: shares.ts grows it for each past the first. */

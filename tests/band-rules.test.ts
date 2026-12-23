@@ -76,11 +76,13 @@ describe('company: band-rules', () => {
     expect(rank('fight', 3)).toBeLessThan(rank('fight', 4));
   });
 
-  it('isActive: 14 tiles, 20 s, alive', () => {
-    expect(isActive(100, 80, 14, 1)).toBe(true);
-    expect(isActive(100, 80, 14.1, 1)).toBe(false);
-    expect(isActive(100, 79.9, 14, 1)).toBe(false);
-    expect(isActive(100, 100, 0, 0)).toBe(false);
+  it('isActive: 14 tiles, alive, and a blow at it or one of the last 10 s', () => {
+    expect(isActive(false, 100, 90, 14, 1)).toBe(true);
+    expect(isActive(false, 100, 90, 14.1, 1)).toBe(false);
+    expect(isActive(false, 100, 89.9, 14, 1)).toBe(false);
+    expect(isActive(true, 100, 50, 14, 1)).toBe(true);
+    expect(isActive(true, 100, 100, 14.1, 1)).toBe(false);
+    expect(isActive(true, 100, 100, 0, 0)).toBe(false);
   });
 
   it('weightOf: 1 to 5, and past its ends', () => {

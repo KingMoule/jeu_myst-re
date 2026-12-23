@@ -12,9 +12,10 @@ import type { Monster } from '../src/game/game';
 import { ledgerTotals, moneySupply } from '../src/game/history';
 import { OPS, opArgs, type OpDef, type OpName } from '../src/game/ops';
 import { Band } from '../src/game/realm/band';
-import { COMPANY_ROWS } from '../src/game/realm/bandmemory';
+import { COMPANY_DAY, COMPANY_ROWS } from '../src/game/realm/bandmemory';
 import { prepareTown } from '../src/game/realm/townview';
 import { newGame, sanitizeTown } from '../src/game/save';
+import { PAY_GROUP_BONUS } from '../src/game/shares';
 import type { AgentState } from '../src/game/state';
 import { setTownWire, townWire } from '../src/game/townkit';
 import { FakeBodies } from './band-kit';
@@ -187,19 +188,57 @@ describe('company, QA: nothing to farm', () => {
     expect(s.g.p.company!.map((r) => r[1])).toEqual([3]);
   });
 
-  // KNOWN DEFECT (bandmemory.ts `remember`): the day is kept in the row, and the row goes with the thirteenth person. Mended: take `.fails` away.
-  it.fails('twelve others in between do not open the day again', () => {
+  it('twelve others in between do not open the day again', () => {
     const s = stage(COMPANY_ROWS + 1);
     for (const a of s.all) outing(s, a);
     expect(s.g.p.company).toHaveLength(COMPANY_ROWS);
     expect(outing(s, s.all[0])).toBe(0);
+    // and it is saved; a damaged one never stops a load, one too long is cut
+    const day = s.g.p.companyDay!;
+    expect(day.slice(1).sort()).toEqual(s.all.map((a) => Number(a.id.slice(1))).sort());
+    const load = (v: unknown) => {
+      const raw = JSON.parse(JSON.stringify(s.g.s));
+      raw.player.companyDay = v;
+      sanitizeTown(raw);
+      return raw.player.companyDay;
+    };
+    expect(load(day)).toEqual(day);
+    for (const bad of [null, 7, {}, [], ['x', 1]]) expect(load(bad)).toBeUndefined();
+    expect(load([3, 5, 5, -1, 'a', 6])).toEqual([3, 5, 6]);
+    expect(load(Array.from({ length: 5000 }, (_, i) => i))).toHaveLength(COMPANY_DAY + 1);
+  });
+
+  it('who stands idle by and is struck earns nothing; the mate is paid as alone, and one blow of their own pays them', () => {
+    const s = stage(1);
+    const [a] = s.all;
+    s.run(8);
+    expect(s.op('bandAsk', 'tally', Number(a.id.slice(1)))).toBe('ok');
+    s.run(1, () => (s.band.order(a), ([a.x, a.y] = [s.g.p.x, s.g.p.y])));
+    const player = vi.spyOn(s.g, 'rewardPlayerKill');
+    const agent = vi.spyOn(s.g.sim, 'rewardAgentKill');
+    const fell = (own: boolean) => {
+      const m = s.beast();
+      m.maxHp = m.hp = 1000;
+      s.g.hurtPlayer(1, 1, m.name);
+      if (own) s.g.hitMonster(m, 1, 'player');
+      s.g.hitMonster(m, 5000, a.id);
+      const paid = [player.mock.calls.map((c) => c[2]), agent.mock.calls.map((c) => c[9])];
+      player.mockClear();
+      agent.mockClear();
+      return paid;
+    };
+    const { xp, n } = { xp: s.g.p.xp.combat, n: s.g.p.town!.tally!.run!.n };
+    for (let i = 0; i < 3; i++) expect(fell(false)).toEqual([[], [1]]);
+    expect([s.g.p.xp.combat, s.g.p.town!.tally!.run!.n]).toEqual([xp, n]);
+    expect(fell(true)).toEqual([[0.65], [0.65]]);
+    expect(s.errors).toEqual([]);
   });
 
   /**
-   * One beast that `players`, each out with one mate, are at: the first deals it all but a point from each other. The weights
-   * paid, players then mates.
+   * One beast that `players`, each out with one mate, are at: the first deals it all but `each` (of 1000) from each other. The
+   * weights paid, players then mates.
    */
-  const scratched = (players: number): number[][] => {
+  const scratched = (players: number, each = 1): number[][] => {
     const s = stage(players * 2);
     const who: Actor[] = [s.g.actor, ...Array.from({ length: players - 1 }, (_, i) => s.player(i + 2))];
     const mates: AgentState[] = [];
@@ -216,7 +255,7 @@ describe('company, QA: nothing to farm', () => {
     m.maxHp = m.hp = 1000;
     // (the mates are at another beast close by)
     for (const a of mates) s.band.blow(a.id);
-    for (const p of who.slice(1)) s.g.hitMonster(m, 1, p.ref);
+    for (const p of who.slice(1)) s.g.hitMonster(m, each, p.ref);
     const player = vi.spyOn(s.g, 'rewardPlayerKill');
     const agent = vi.spyOn(s.g.sim, 'rewardAgentKill');
     s.g.hitMonster(m, 5000, who[0].ref);
@@ -229,11 +268,20 @@ describe('company, QA: nothing to farm', () => {
     expect(you[0] + mates[0]).toBeCloseTo(1.3, 6);
   });
 
-  // KNOWN DEFECT (band.ts `pay`): a point of damage and a mate near by is 0.65 of anybody's beast, where a lone player who dealt
-  // under PAY_MIN_SHARE of it gets nothing: four companies are paid 5.2 beasts for one. Mended: take `.fails` away.
-  it.fails('a scratch on what others strike down is not paid', () => {
+  it('a scratch on what others strike down is not paid', () => {
     const [you, mates] = scratched(4);
     expect([...you, ...mates].reduce((n, w) => n + w, 0)).toBeLessThan(1.6);
+    expect([you.length, mates.length]).toEqual([1, 1]);
+  });
+
+  it('four companies who share a beast are paid no more in all than four players', () => {
+    const [you, mates] = scratched(4, 250);
+    expect([you.length, mates.length]).toEqual([4, 4]);
+    // (armour takes a little of a blow: the shares are not quite a quarter)
+    expect([...you, ...mates].reduce((n, w) => n + w, 0)).toBeCloseTo(PAY_GROUP_BONUS, 6);
+    // the scratch of three companies takes the first one's bonus to the same bound, not their pay
+    const [one, mate] = scratched(4);
+    expect(one[0] + mate[0]).toBeCloseTo(PAY_GROUP_BONUS, 6);
   });
 
   it('a guild pays its quest to one who is out: new gold, all of it in the ledger', () => {

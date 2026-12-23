@@ -74,6 +74,8 @@ export interface PlayerState {
   town?: PlayerTown;
   /** Who went out with them on the realm, 12 at most (optional; realm/bandmemory.ts alone writes it). */
   company?: CompanyRow[];
+  /** With whom an outing has warmed a bond today: the realm day, then their numbers (optional; bandmemory.ts alone writes it). */
+  companyDay?: number[];
   /** Set snares (Trapping): warren index + real time (ms) the snare last started filling. Optional; filled by migrate(). */
   snares?: SnareState[];
   /** Lore of each kind of gathering node and the curios found (lore.ts). Optional; created by the first harvest. */

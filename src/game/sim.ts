@@ -78,7 +78,7 @@ import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWant
 import { GLUT_GEAR, vendorTake } from './vendorglut';
 import { teleAgentCraft, teleAgentDeath, teleAgentKill, teleAgentXp, teleCaughtUp } from './telemetry';
 import { AgentGrid } from './agentgrid';
-import { companyWeight, scaleChance, type Got } from './shares';
+import { spoilsWeight, scaleChance, type Got } from './shares';
 import { SessionWheel } from './sessionwheel';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -1451,15 +1451,14 @@ export class Sim {
 
   /**
    * An adventurer of a company is paid for `m` (Game.killMonster; docs/design/realm-parties.md §2.5), whoever struck last
-   * (`last`: they did): xp, gold and every chance by their weight, a named beast whole. Their company is told what they got.
+   * (`last`: they did): xp, gold and every chance by their weight, a named beast's spoils whole. Their company is told what they got.
    */
   payMate(id: string, m: Monster, w: number, last: boolean) {
     const a = w > 0 ? this.byId(id) : undefined;
     if (!a) return;
-    w = companyWeight(m, lv(a, 'combat'), w);
     const got: Got = { xp: 0, gold: 0, gear: 0 };
     this.rewardAgentKill(a, m.level, m.xp * w, m.gold * w, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1, m.def, w, got);
-    if (m.elite) this.onAgentEliteKill(a, m, w, got, last);
+    if (m.elite) this.onAgentEliteKill(a, m, spoilsWeight(m, lv(a, 'combat'), w), got, last);
     this.band?.earned(id, got.xp, got.gold, got.gear, got.item);
   }
 

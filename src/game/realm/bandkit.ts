@@ -9,11 +9,11 @@ import type { Act } from './folkkit';
 /**
  * §2.1, §2.3, §2.6, §2.7. `most`: out with players, the whole realm; `each`: with one player (one only when `thin` or more
  * are out); `look`: s between two looks for who would come; `good`: s a name stands; `draws`: errands drawn a look; `near`:
- * tiles to the kill to be paid; `active`: s since a blow; `apart`: s until they part; `still`: s until they sit; `bored`: s
+ * tiles to the kill to be paid; `active`: s since a blow (of who has not struck it); `apart`: s until they part; `still`: s until they sit; `bored`: s
  * until they leave somebody still; `after`: s they stay when it is done; `long`: s of an outing; `idleBeast`: s without a
  * blow on the named beast; `trail`: tiles kept; `jump`: tiles that cut it; `reach`: tiles a tally's beasts are looked for.
  */
-export const BAND = { most: 12, each: 2, thin: 10, look: 5, good: 35, draws: 6, near: 14, active: 20, apart: 240, still: 20, bored: 300, after: 120, long: 2700, idleBeast: 900, trail: 64, jump: 24, reach: 12 } as const;
+export const BAND = { most: 12, each: 2, thin: 10, look: 5, good: 35, draws: 6, near: 14, active: 10, apart: 240, still: 20, bored: 300, after: 120, long: 2700, idleBeast: 900, trail: 64, jump: 24, reach: 12 } as const;
 /** §2.5: the weight of each when n are paid ([n - 1]). Only ticket B4.1's gate moves them. */
 export const WEIGHT = [1, 0.65, 0.42, 0.31, 0.25] as const;
 /** §2.6: a beast's health grows by this for each mate who struck it (further players: shares.ts `ELITE_HP_STEP`). */
@@ -61,8 +61,10 @@ export interface BandLink {
   together(a: Ref, b: Ref): boolean;
   /** Asked each tick for a live mate (folk.ts `liveStep`). */
   order(a: AgentState): Order;
-  /** Who of a company is paid for `m`, and their weight (§2.5), the player among them; null: no company struck it, all is as ever. Asked before `killed`. */
-  pay(m: Monster): ReadonlyMap<Ref, number> | null;
+  /** Who of a company is paid for `m`, which `killer` felled, and their weight (§2.5), the player among them; null: no company struck it, all is as ever. Asked before `killed`. */
+  pay(m: Monster, killer: Ref): ReadonlyMap<Ref, number> | null;
+  /** The player whose company `ref` is of, a player themselves; undefined: in none. */
+  side(ref: Ref): Ref | undefined;
   /** How many of a company struck it, the player among them (0: none did): its health step for each past the first, Hackthorn's second coat from two on (§2.6). */
   strikers(m: Monster): number;
   /** Their log-off waits for the fight (60 s at most). */

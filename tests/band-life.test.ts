@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { MONSTER } from '../src/data/monsters';
-import { xpForLevel } from '../src/data/skills';
+import { levelForXp, xpForLevel } from '../src/data/skills';
 import type { Actor } from '../src/game/actor';
 import { BOND, affinity } from '../src/game/bonds';
 import type { Monster } from '../src/game/game';
@@ -13,6 +13,7 @@ import type { Trail } from '../src/game/realm/bandtrail';
 import { prepareTown } from '../src/game/realm/townview';
 import { spawnRealm2 } from '../src/game/regionals';
 import { newGame } from '../src/game/save';
+import { killPayees } from '../src/game/shares';
 import type { AgentState } from '../src/game/state';
 import { TALLY_KILLS, setTownWire, townWire } from '../src/game/townkit';
 import { FakeBodies } from './band-kit';
@@ -495,12 +496,12 @@ describe('company: blows, pay and orders', () => {
     }
   });
 
-  it('who is paid: near, alive, in the fight of the last 20 s; none of them on it, or nobody there: as anybody is', () => {
+  it('who is paid: near, alive, and at it or in a fight of the last 10 s; none of them on it, or nobody there: as anybody is', () => {
     const s = stage();
     const [a, b, c] = s.all;
     s.out('tally', a, b);
     const w = (m: Monster) => {
-      const p = s.band.pay(m);
+      const p = s.band.pay(m, a.id);
       return p && ['player', a.id, b.id, c.id].map((r) => p.get(r));
     };
     const m = beast(s);
@@ -513,10 +514,40 @@ describe('company: blows, pay and orders', () => {
     expect([w(m), s.band.strikers(m)]).toEqual([[0.65, 0.65, 0, undefined], 2]);
     s.band.blow(b.id);
     expect(w(m)).toEqual([0.42, 0.42, 0.42, undefined]);
+    s.g.s.time += 11;
+    expect(w(m)).toEqual([0.65, 0.65, 0, undefined]);
+    s.band.blow(b.id);
     b.x += 20;
     expect(w(m)).toEqual([0.65, 0.65, 0, undefined]);
-    s.g.s.time += 21;
+    // felled by a stranger: only for more than 30% of it, as anybody
+    const by = (m: Monster, r: string) => s.band.pay(m, r)!.get('player');
+    expect(by(m, c.id)).toBe(0);
+    s.g.hitMonster(m, m.maxHp * 0.4, a.id);
+    expect(by(m, c.id)).toBe(0.65);
+    a.x += 20;
+    s.g.p.x += 40;
     expect(w(m)).toBeNull();
+  });
+
+  it('a named beast: whole for each alone on it, by the share when others struck it too; its spoils stay whole', () => {
+    const s = stage();
+    const [a] = s.all;
+    s.out('beast:hackthorn', a);
+    const m = beast(s, 'hackthorn');
+    const lv = levelForXp(s.g.p.xp.combat);
+    m.level = lv + 5;
+    m.contrib.set('player', 30).set(a.id, 30);
+    const pay = () => [...s.band.pay(m, 'player')!.values()];
+    expect(pay()).toEqual([1, 1]);
+    m.level = lv + 6;
+    expect(pay()).toEqual([0.65, 0.65]);
+    m.level = lv + 5;
+    const other = s.g.addActor('bryn', 'p:Bryn', newGame('Bryn', 9).player);
+    m.contrib.set(other.ref, 60);
+    const [you, mate] = pay();
+    expect([you, mate].map((w) => +w.toFixed(6))).toEqual([0.3, 0.3]);
+    const all = killPayees(s.g, m, 'player', false, s.band.pay(m, 'player'));
+    expect(all.map((p) => [p.a.ref, +p.w.toFixed(6), p.part])).toEqual([[other.ref, 0.6, undefined], ['player', 0.3, 1]]);
   });
 
   it('the named beast: never struck before the player has; grown for each mate on it; its fall is a deed for who was there', () => {

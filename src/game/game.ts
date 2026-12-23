@@ -1264,7 +1264,7 @@ export class Game {
     const allyKill = !!this.delve && allyKilled(this, killer, m);
     // S3.2: who is paid and how much (shares.ts; solo: the old rule, weight 1); each paid player as the acting one
     // (a company on the realm: its player and its adventurers by its own weights, whoever struck last)
-    const company = this.sim.band?.pay(m) ?? null;
+    const company = this.sim.band?.pay(m, killer) ?? null;
     const pay = killPayees(this, m, killer, allyKill, company);
     if (company) for (const [r, w] of company) if (!isPlayerRef(r)) this.sim.payMate(r, m, w, r === killer);
     const kind = m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined;

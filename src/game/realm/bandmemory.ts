@@ -1,5 +1,5 @@
 // Company on the realm (docs/design/realm-parties.md §2.6): what is remembered of an outing. The only writer of
-// `PlayerState.company`. In the save's own reach (save.ts mends the rows), so nothing of the realm's map is taken in. Ticket B1.9.
+// `PlayerState.company` and `companyDay`. In the save's own reach (save.ts mends the rows), so nothing of the realm's map is taken in. Ticket B1.9.
 import { RNG, hash2 } from '../../core/rng';
 import { bandLine } from '../../data/bandlines';
 import { plural } from '../../data/caravans';
@@ -16,6 +16,8 @@ import { nextStep } from './bandrules';
 export type CompanyRow = [who: number, runs: number, key: 'tally' | 'beast', mob: string, day: number, told: 0 | 1];
 /** Rows kept, newest last: the oldest goes. */
 export const COMPANY_ROWS = 12;
+/** People a day whose bond an outing warms (an outing is three minutes or a named beast: nobody gets there); past it, none is. */
+export const COMPANY_DAY = 500;
 
 const whole = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
 const isRow = (r: unknown): r is CompanyRow =>
@@ -36,6 +38,22 @@ export function mendCompany(raw: unknown): CompanyRow[] {
   return rows.slice(-COMPANY_ROWS);
 }
 
+/** The day's list from disk (save.ts): the day, then each number once, COMPANY_DAY of them at most; anything else: none. */
+export function mendCompanyDay(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw) || !whole(raw[0])) return undefined;
+  return [raw[0], ...[...new Set(raw.slice(1).filter(whole))].slice(0, COMPANY_DAY)];
+}
+
+/** The first time today for this pair? Then it is written down; the rows forget somebody at the thirteenth, this list does not. */
+function firstToday(g: Game, who: number, day: number): boolean {
+  const { p } = g;
+  if (p.companyDay?.[0] !== day) p.companyDay = [day];
+  const seen = p.companyDay;
+  if (seen.length > COMPANY_DAY || seen.indexOf(who, 1) > 0) return false;
+  seen.push(who);
+  return true;
+}
+
 /**
  * An outing ended that is worth remembering (band.ts judges), the player acting: bond +BOND.partyPlayer once a realm day for
  * this pair, the row (last in the list, `told` 0), for a named beast a line of the mate's `deeds` (`Sim.recordDeed`). `done`:
@@ -49,7 +67,8 @@ export function remember(g: Game, a: AgentState, key: Key, mob: string, now: num
   const rows = (g.p.company ??= []);
   const i = rows.findIndex((r) => r[0] === who);
   const had = i >= 0 ? rows.splice(i, 1)[0] : undefined;
-  if (had?.[4] !== day) adjustBond(a, ref, BOND.partyPlayer);
+  // (a row of today: from a save older than the day's list)
+  if (firstToday(g, who, day) && had?.[4] !== day) adjustBond(a, ref, BOND.partyPlayer);
   rows.push([who, (had?.[1] ?? 0) + 1, key === 'tally' ? 'tally' : 'beast', mob, day, done ? 0 : 1]);
   if (rows.length > COMPANY_ROWS) rows.splice(0, rows.length - COMPANY_ROWS);
   if (done && key !== 'tally') g.sim.recordDeed(a, `Brought down ${MONSTER[mob].regional?.title ?? MONSTER[mob].name} with ${g.p.name}.`);

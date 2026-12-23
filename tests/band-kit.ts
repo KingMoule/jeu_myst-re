@@ -82,6 +82,9 @@ export class FakeBand implements BandLink {
   pay(_m: Monster) {
     return this.paid;
   }
+  side(r: Ref): Ref | undefined {
+    return r === 'player' || this.mates.has(r) ? 'player' : undefined;
+  }
   strikers(_m: Monster) {
     return this.on;
   }

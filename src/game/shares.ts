@@ -23,7 +23,8 @@ export interface Got {
 export interface Payee {
   a: Actor;
   w: number;
-  /** Only for the player of a company: `w` weighs an elite's spoils too (elites.ts), and this is what they got. */
+  /** Only for the player of a company: the weight of an elite's spoils (elites.ts; for all others they are whole), and what they got. */
+  part?: number;
   got?: Got;
 }
 
@@ -46,23 +47,29 @@ export const SCALE_CAP = 5;
  * - Two or more players on it: each player present (in the game) with at least `PAY_MIN_SHARE` of all the damage it
  *   took is paid, weight `min(1, PAY_GROUP_BONUS x share)`, where `share` is their damage over the players' damage
  *   (present or not) plus `PAY_ADVENTURER_WEIGHT` x everyone else's. The killing blow counts for nothing more.
- * - `company` (`BandLink.pay`, docs/design/realm-parties.md §2.5): its player is paid by the weight it gives and not by the
- *   rules above, struck or not (0 or less: not paid at all); everybody else as if there were none. Its adventurers: sim.ts `payMate`.
+ * - `company` (`BandLink.pay`, docs/design/realm-parties.md §2.5): its player is paid by the weight it gives, struck or not (0 or
+ *   less: not paid at all); for everybody else a company is one player who struck all its blows. Its adventurers: sim.ts `payMate`.
  * A fresh array per kill (a reward may kill again before the caller is done with it).
  */
 export function killPayees(g: Game, m: Monster, killer: Ref, allyKill: boolean, company: ReadonlyMap<Ref, number> | null = null): Payee[] {
-  const own = strikersPaid(g, m, killer, allyKill);
-  if (!company) return own;
-  const out = own.filter((p) => !company.has(p.a.ref));
+  if (!company) return strikersPaid(g, m, m.contrib, killer, allyKill);
+  const out = sidesPaid(g, m, killer, (r) => (company.has(r) && g.sim.band?.side(r)) || r, allyKill).filter((p) => !company.has(p.a.ref));
   for (const [r, w] of company) {
     const a = w > 0 && isPlayerRef(r) ? actorOf(g, r) : undefined;
-    if (a) out.push({ a, w: companyWeight(m, levelForXp(charOf(g, a).xp.combat), w), got: { xp: 0, gold: 0, gear: 0 } });
+    if (a) out.push({ a, w, part: spoilsWeight(m, levelForXp(charOf(g, a).xp.combat), w), got: { xp: 0, gold: 0, gear: 0 } });
   }
   return out;
 }
 
-/** The weight of somebody of a company, Combat level `lv`: a named beast less than 6 levels over them pays whole. */
-export function companyWeight(m: Monster, lv: number, w: number): number {
+/** The rules of `killPayees` with companies as one player each: `side` gives the player of a company for any of it, else the ref itself. */
+export function sidesPaid(g: Game, m: Monster, killer: Ref, side: (r: Ref) => Ref, allyKill = false): Payee[] {
+  const dealt = new Map<Ref, number>();
+  for (const [r, v] of m.contrib) dealt.set(side(r), (dealt.get(side(r)) ?? 0) + v);
+  return strikersPaid(g, m, dealt, side(killer), allyKill);
+}
+
+/** The weight of an elite's spoils for a paid one of a company, Combat level `lv`: a named beast less than 6 levels over them leaves them whole. */
+export function spoilsWeight(m: Monster, lv: number, w: number): number {
   return m.def.regional && wholeFor({ regional: true, level: m.level }, lv) ? 1 : w;
 }
 
@@ -78,11 +85,12 @@ export function rewardCounted(g: Game, m: Monster, w: number, got: Got): void {
   }
 }
 
-function strikersPaid(g: Game, m: Monster, killer: Ref, allyKill: boolean): Payee[] {
+/** The rules themselves, on who dealt what (`dealt`: `m.contrib`, or that by sides). */
+function strikersPaid(g: Game, m: Monster, dealt: ReadonlyMap<Ref, number>, killer: Ref, allyKill: boolean): Payee[] {
   let players = 0;
   let one: Actor | undefined;
   let oneRef: Ref = '';
-  for (const r of m.contrib.keys())
+  for (const r of dealt.keys())
     if (isPlayerRef(r) && actorOf(g, r)) {
       if (++players === 1) (one = actorOf(g, r), oneRef = r);
     }
@@ -93,19 +101,19 @@ function strikersPaid(g: Game, m: Monster, killer: Ref, allyKill: boolean): Paye
       oneRef = one?.ref ?? '';
     }
     if (!one) return [];
-    const dmg = m.contrib.get(oneRef) ?? 0;
+    const dmg = dealt.get(oneRef) ?? 0;
     return killer === oneRef || dmg > m.maxHp * 0.3 || allyKill ? [{ a: one, w: 1 }] : [];
   }
   let total = 0;
   let pool = 0;
-  for (const [r, v] of m.contrib) {
+  for (const [r, v] of dealt) {
     if (!Number.isFinite(v) || v <= 0) continue;
     total += v;
     pool += isPlayerRef(r) ? v : v * PAY_ADVENTURER_WEIGHT;
   }
   const out: Payee[] = [];
   if (total <= 0) return out;
-  for (const [r, v] of m.contrib) {
+  for (const [r, v] of dealt) {
     if (!isPlayerRef(r) || !Number.isFinite(v) || v < total * PAY_MIN_SHARE) continue;
     const a = actorOf(g, r);
     if (a) out.push({ a, w: Math.min(1, (PAY_GROUP_BONUS * v) / pool) });

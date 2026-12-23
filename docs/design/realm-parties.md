@@ -69,13 +69,28 @@ From the *yes* to the parting, **in every phase** (coming, walking, fighting, si
 6. No taunt, no mending, no bonus for roles: **cut** from version one (§5).
 
 ### 2.5 Pay
-**One weight, for xp, gold and every chance of a drop.** `n` = the player and mates who are within 14 tiles of the kill, alive, and in the last 20 s struck something or were struck.
+**One weight, for xp, gold and every chance of a drop.** `n` = the player and mates who are within 14 tiles of the kill, alive, and struck that beast, or: the player **struck** something in the last 10 s; a mate struck something or was struck in the last 10 s. (Chosen after QA: a player who only stands there and is struck earns nothing and is not counted, so the mate is paid as if alone; one blow of their own at the beast is enough. A mate never stands idle in a fight, so for them a blow taken counts.)
 | n | 1 | 2 | 3 | *later: 4* | *5* |
 |---|---|---|---|---|---|
 | Weight of each | 1 | 0.65 | 0.42 | *0.31* | *0.25* |
 | One beast pays in all | 1 | 1.30 | 1.26 | *1.24* | *1.25* |
 
-The weight is flat: who struck more does not matter (with the share rule on top, two people on two beasts would each get the whole of theirs and part of the other). A player outside the company who struck it is paid as today (`killPayees`).
+Inside the company the weight is flat: who struck more does not matter (with a share for each on top, two people on two beasts would each get the whole of theirs and part of the other).
+
+**At a beast a company is one player** (`shares.ts` `sidesPaid`, `band.ts` `pay`): all its blows are summed, and today's rule for players (`killPayees`) says what share that party has earned. Each of the company gets **weight x share**.
+- Nobody else's player on it: share 1 if one of them felled it or they dealt more than 30% of its health, else 0. So the table above stands.
+- Other players or companies on it: under 5% of all the damage: 0; else `min(1, 1.2 x their part of the damage)`. Players outside are paid by the same rule, the company counted as one player.
+- **The bound**: with others on it, what the table gives companies over their shares is cut until the beast pays at most **1.2** in all (`PAY_GROUP_BONUS`), what it pays to as many separate players. A company's total never falls under its share. An adventurer outside who strikes the last blow has their own pay on top, as today.
+
+| One beast | Share of each party | Each person | In all |
+|---|---|---|---|
+| A pair alone | 1 | 0.65 | 1.30 |
+| A pair, half the damage, and a lone player, the other half | 0.6, 0.6 | 0.30, 0.30; 0.60 | 1.20 |
+| Four pairs, a quarter each | 0.3 | 0.15 | 1.20 |
+| Four pairs, three of them with a scratch | 1, 0, 0, 0 | 0.60 for the first pair | 1.20 |
+
+A named beast: xp and gold by the same rule with 1 for the weight (alone on it: whole for each; with others on it: the bound); its spoils stay whole for whoever is paid, as for separate players.
+
 | Kill | The player | A mate |
 |---|---|---|
 | Common | xp, gold, chances of gear and goods x weight; own loot on the ground | the same, in their bags, instead of "the last blow takes all" |
@@ -103,7 +118,7 @@ So **"one each" carries the pay**: two at level 10 must split at least a third o
 | Deals in that time, in healths of one person | 1.48 | 1.18, over two | 1.09, over three |
 
 **The outing ends**: tally: at twelve; beast: when it falls, or after 15 minutes without a blow on it; both: after 45 minutes, when you press *Part ways*, or when the last mate is gone. At twelve or at the fall, mates stay 120 s.
-**Written at the end**, if a mate was with you 3 minutes or struck the named beast: bond +8 (`BOND.partyPlayer`), **once a realm day for each pair**; a row of `PlayerState.company`; for a named beast a line of the mate's `deeds`: "Brought down Hackthorn with {p}."
+**Written at the end**, if a mate was with you 3 minutes or struck the named beast: bond +8 (`BOND.partyPlayer`), **once a realm day for each pair** (kept in `PlayerState.companyDay`: the day and everybody it was given for, begun again each day, 500 at most; the twelve rows forget, this does not); a row of `PlayerState.company`; for a named beast a line of the mate's `deeds`: "Brought down Hackthorn with {p}."
 **A friendship with a player does not wear out**: on the realm, a bond with a player that has reached 25 never *fades* below 25 (deeds against them still lower it).
 **The card says the way**: *Mara is warm to you. About 3 more outings to a friendship.* Steps 8 (warm), 25 (friend), 60 (devoted); outings = `ceil((step - bond) / 8)`; past 60: no line. A word and a count, never the number.
 **The greeting**: on a later realm day, the player in the town 5 s, the mate live within 10 tiles, bond 0 or more: one whisper, once a row, one a visit in all.
@@ -135,6 +150,8 @@ The tally and beast 1 never give way; the lowest beast does. Beast 1 and 2 are t
 | Sinks | upkeep, repair, taxes | unchanged; mates' gear wears by real blows |
 | Goods | | mates' finds reach the book at their first errand |
 | What `diag` and the realm's status show | | gold in within 4%; crafts and trades within 7% and 5%; a `band` row: out now, outings, how they ended, minutes |
+
+The worst case above is of companies alone on their beasts. Several on one beast bring in no more than as many separate players do today (§2.5, the bound): there is nothing to gain by gathering companies round one.
 
 ## 3. Build plan of version one
 
@@ -183,7 +200,7 @@ export interface BandLink {
   tick(dt: number): void;
   has(a: AgentState): boolean;                          // from the yes to the parting
   order(a: AgentState): Order;                          // asked each tick for a live mate
-  pay(m: Monster): ReadonlyMap<Ref, number> | null;     // who of a company is paid, and their weight; null: none struck it
+  pay(m: Monster, killer: Ref): ReadonlyMap<Ref, number> | null;     // who of a company is paid, and their weight; null: none struck it
   strikers(m: Monster): number;                         // of the company on it: health step, Hackthorn
   hold(a: AgentState): boolean;                         // their log-off waits for the fight (60 s at most)
   killed(m: Monster): void; fell(ref: Ref): void; gone(ref: Ref): void;
@@ -240,7 +257,7 @@ export function greet(g: Game, here: readonly AgentState[], now: number): void; 
 | The end card and the frame on the screen | `ui/bandui.ts` (B1.7) |
 | The bond's words on it | `bandmemory.ts` returns them |
 | Taunt, mend, roles | cut |
-| The 20 s, 14 tiles, `n` | `band.ts` keeps the last blows (`killed`, `order`), `bandrules.ts` judges |
+| The 10 s, 14 tiles, `n` | `band.ts` keeps the last blows (`killed`, `order`), `bandrules.ts` judges |
 | The mates' sitting pose | `Doing` 0 (stands) in version one: no new sprite |
 
 ### 3.5 Cost

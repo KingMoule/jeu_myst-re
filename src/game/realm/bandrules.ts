@@ -56,9 +56,12 @@ export function rank(why: Why, dist: number): number {
   return ROWS.indexOf(why) * ROW + dist;
 }
 
-/** Do they count among the `n` of a kill (§2.5): within BAND.near tiles of it (`d`), alive, struck something or were struck in the last BAND.active s? */
-export function isActive(now: number, lastBlow: number, d: number, hp: number): boolean {
-  return hp > 0 && d <= BAND.near && now - lastBlow <= BAND.active;
+/**
+ * Do they count among the `n` of a kill (§2.5): within BAND.near tiles of it (`d`), alive, and they struck it (`struck`) or their
+ * `lastBlow` is of the last BAND.active s? A mate's is one given or taken, a player's one given: to stand and be struck earns nothing.
+ */
+export function isActive(struck: boolean, now: number, lastBlow: number, d: number, hp: number): boolean {
+  return hp > 0 && d <= BAND.near && (struck || now - lastBlow <= BAND.active);
 }
 
 /** The weight of each when `n` are paid (§2.5, `WEIGHT`): 1 for one or none, the last of the table past its end. */

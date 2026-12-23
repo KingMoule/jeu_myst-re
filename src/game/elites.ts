@@ -179,8 +179,7 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
     forPlayersNear(g, m.x, m.y, 2.5, () => g.hurtPlayer(dmg, m.level, m.name));
     for (const a of g.sim.agents) if (a.online && a.hp > 0 && dist(m.x, m.y, a.x, a.y) < 2.5) g.sim.hurtAgent(a.id, dmg, m);
   }
-  for (const { a, w: weight, got } of pay) {
-    const w = got ? weight : 1;
+  for (const { a, part: w = 1, got } of pay) {
     const part = () => w >= 1 || g.r.chance(w); // (whole: no roll)
     g.withActor(a, () => {
       const pieces = eliteLoot(g.r, m.level, g.stats.magicFind, m.def.lean, w);
