@@ -132,7 +132,8 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
       let at = -1;
       for (let i = 0; i < this.known.length; i++) {
         const m = this.known[i];
-        const d2 = m ? (m.x - f.x) ** 2 + (m.y - f.y) ** 2 : best;
+        // (the same puff rises from a chest or a cart: who still stands did not fall)
+        const d2 = m && (m.dead || !g.monsters.includes(m)) ? (m.x - f.x) ** 2 + (m.y - f.y) ** 2 : best;
         if (d2 < best) (best = d2), (at = i);
       }
       if (at < 0) continue;

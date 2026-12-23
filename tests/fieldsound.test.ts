@@ -130,6 +130,13 @@ describe('what is done about the player', () => {
       expect(s.count()).toBe(1);
     }
   });
+  it('a chest that bursts open or a caravan lost beside a living creature is no creature that falls', () => {
+    const s = stage({ beasts: [beast({ target: 'player' }, 'bandit')] });
+    s.run(0.5);
+    s.g.fx = [{ kind: 'death', x: 54.5, y: 50, t: 0 }]; // (dungeon.ts openChest, caravans.ts plunder: the same puff)
+    s.run(1);
+    expect(s.s.played).toEqual({});
+  });
   it('the sack: its rope as it is drawn back, then its swing, on the clock one sees', () => {
     const s = stage({ places: [{ id: 'fl_sack', x: 52, y: 50 }] });
     s.run(20);
