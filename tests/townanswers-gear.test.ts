@@ -331,7 +331,7 @@ describe('Dorcas Venn: am I ready to leave?', () => {
 });
 
 /** The realm's four named beasts. */
-const BEASTS = Object.values(MONSTER).filter((m) => m.regional).map((m) => m.id);
+const BEASTS = Object.values(MONSTER).filter((m) => m.regional).map((m) => m.id).slice(0, 4);
 const title = (i: number) => MONSTER[BEASTS[i]].regional!.title;
 /** Four beasts in mixed states, seen by a player of Combat 14: fallen close by, up but too strong, due, up near my level. */
 function beasts(g: Game, state: (0 | 1 | 2)[] = [0, 1, 2, 1], levels = [14, 20, 30, 9], roads = [10, 20, 900, 147]): void {
