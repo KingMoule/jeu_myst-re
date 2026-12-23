@@ -61,7 +61,8 @@ function card(seat: SeatId, over: Partial<TownWire> = {}, quests: string[] = [])
   const g = peopled(3);
   g.monsters.length = 0;
   g.wallClock = () => MORNING;
-  g.p.quests = { ...newQuestSave(), a: Object.fromEntries(quests.map((q) => [q, { s: 0, c: 0, t: g.now }])) } as NonNullable<Game['p']['quests']>;
+  // (Kit has a quest for anybody, questweb.ts: with it done, the first button of the card is the quest's asked about)
+  g.p.quests = { ...newQuestSave(), d: ['q_feathers_opinion'], a: Object.fromEntries(quests.map((q) => [q, { s: 0, c: 0, t: g.now }])) } as NonNullable<Game['p']['quests']>;
   wire(g, over);
   const t = g.world.towns![0];
   const s = g.world.stations.find((q) => q.id === TOWNSFOLK[seat].station && Math.hypot(q.x - t.x, q.y - t.y) < 60)!;

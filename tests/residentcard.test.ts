@@ -38,6 +38,9 @@ const NIGHT = atPhase(NIGHT_AT + 0.15);
 const wire = (g: Game, over: Partial<TownWire> = {}): void => setTownWire(g, { beasts: [], pot: [0, []], marks: [], heads: 0, news: [], fair: {}, ...over });
 
 /** The capital at noon, a quiet book, empty bags. */
+/** The quests residents give in the game: done here, so a card holds what a test puts on it. */
+const THEIRS = QUESTS.filter((q) => q.giver && 'person' in q.giver && !q.id.startsWith('q_test')).map((q) => q.id);
+
 function town() {
   const g = peopled(3);
   g.monsters.length = 0;
@@ -50,6 +53,7 @@ function town() {
   g.p.stash.fill(null);
   g.p.equip = {};
   g.p.gold = 1000;
+  g.p.quests = { ...newQuestSave(), d: [...THEIRS] };
   const t = g.world.towns![0];
   const station = (seat: SeatId) => g.world.stations.find((s) => s.id === TOWNSFOLK[seat].station && Math.hypot(s.x - t.x, s.y - t.y) < 60)!;
   const person = (seat: SeatId) => {
@@ -884,13 +888,14 @@ describe('slice B2 on the card (ticket B2-10)', () => {
     expect([...residents.scrolls].sort()).toEqual(['courier', 'gate_wardens']);
     // asked once a second...
     k.g.p.goalsDone = [];
+    k.g.p.quests = undefined; // (one with a questbook is past the beginning: bookOpen)
     residents.update(k.g, 1.5);
     expect(residents.scrolls.size).toBe(2);
     residents.update(k.g, 2);
     expect(residents.scrolls.size).toBe(0);
     // ...and at once when a quest moves
     k.g.p.goalsDone = ['gear'];
-    k.g.p.quests = { a: { q_test_guess: { s: 0, c: 0, t: k.g.now } }, d: ['q_test_card'], rc: {}, titles: [] } as unknown as NonNullable<Game['p']['quests']>;
+    k.g.p.quests = { a: { q_test_guess: { s: 0, c: 0, t: k.g.now } }, d: ['q_test_card', ...THEIRS], rc: {}, titles: [] } as unknown as NonNullable<Game['p']['quests']>;
     k.g.emit('quests');
     residents.update(k.g, 2.1);
     expect([...residents.scrolls]).toEqual([]);
