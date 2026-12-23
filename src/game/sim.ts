@@ -145,6 +145,8 @@ export interface Runtime {
   timer: number;
   think: number;
   target: Monster | null;
+  /** The foe no way was found to, and until when none is looked for again. */
+  noWay?: { m: Monster; until: number };
   node: GatherNode | null;
   stats: Stats;
   crafting: Recipe | null;
@@ -2922,9 +2924,11 @@ export class Sim {
     }
     if (d > reach) {
       if (!rt.path.length || this.r.chance(0.05)) {
-        if (!this.walk(a, Math.floor(m.x), Math.floor(m.y))) {
+        // (no way to it a moment ago: not searched again every tick, a search that fails is the dearest there is)
+        if (rt.noWay?.m === m && this.g.now < rt.noWay.until) rt.target = null;
+        else if (!this.walk(a, Math.floor(m.x), Math.floor(m.y))) {
           const ap = this.g.world.approachTile(Math.floor(m.x), Math.floor(m.y), a.x, a.y);
-          if (!ap || !this.walk(a, ap[0], ap[1])) rt.target = null;
+          if (!ap || !this.walk(a, ap[0], ap[1])) (rt.target = null), (rt.noWay = { m, until: this.g.now + 2 });
         }
       }
       return;

@@ -153,8 +153,8 @@ describe('the realm\'s Needs', () => {
     expect(N.open.length).toBeGreaterThan(1);
     expect(poor()).toEqual([]);
     const n = N.open.find((x) => !x.q)!;
-    g.sim.byId(n.by)!.gold = 0;
-    for (let i = 0; i < 6 * 20; i++) o.host.tick(); // (the board is looked over every 5 s)
+    // (broke for all of it: at some hours of the day they sell something just then, and can pay again)
+    for (let i = 0; i < 6 * 20; i++) (g.sim.byId(n.by)!.gold = 0), o.host.tick(); // (the board is looked over every 5 s)
     expect(N.open.some((x) => x.id === n.id)).toBe(false);
     await o.close();
   }, 60_000);
