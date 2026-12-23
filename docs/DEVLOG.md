@@ -3767,3 +3767,11 @@
 - Unknown sound kinds are ignored, and a test keeps the kinds the game sends and the kinds the page knows equal.
 - Phones: small sounds yield first, a fight's warnings never; 22 to 24% fewer audio nodes in the busiest minute, everywhere about 10% less audio time, same loudness.
 - Left: nobody has listened yet (the ox bell, the kiln's rising and falling notes first); no real phone tried; caravan arrival seen in tests only.
+
+## vNEXT — Skills, second helping: waters, fields and crocks (gameplay, QA)
+- Fishing: two more aims, eel and barbel, that wear a clay sinker now and then. Kilncraft: sinker, seedpot (a sown row of the Tilled Field starts ahead), stone crock. Cooking: eel, barbel and bream dishes, plain and in a crock (`data/recipes.ts`, `game/aims.ts`, `farming.ts`, `kilnfolk.ts`).
+- Adventurers fish, make, buy and use them from the first day: on 4 solo seeds and realms of 200 and 800, 24 h, twenty of each ware listed sold, none at the floor.
+- Fix: a bid under a tenth of a gold is given back; it was lifted to .1 without being charged (`placeOrder`).
+- Solo hashes: full `5f2b6aed7b63dfccd261a89a26dda165c79ebe1c`, core `8b4c7306eb9e6de2670a69f5ae48df1a26220589`; with `KILN_MORE` off the ones before.
+- Tests: `kilnmore`.
+- Left: the eel crock is rarely cooked by adventurers; seedpots do not serve the croft's beds; ash crucible, urn, potters, the quest and clay of tiers 3 and 4 (skills-next.md §6).
