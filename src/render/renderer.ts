@@ -215,6 +215,7 @@ import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
 import { drawPoolGround, poolRope } from './keepingpool';
+import { nightInk } from './nightink';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
 import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
@@ -391,6 +392,8 @@ const SMOKE_MOTES = 7;
 const SHATTER_SHARDS = { n: 16, speed: 2.6, up: 2.4, life: 0.7, size: 0.07, glow: 1.3 };
 /** The works stand a little larger than the props around them: public stonework. */
 const WORK_SCALE = 1.2;
+/** A work's fine wire in 3D: one of its own small pixels thick, hung at its height above the ground. */
+const WIRE_VOX: VoxelOpts = { maxHalf: 1, flat: true, air: true, ao: false, crease: false };
 const STONE_DUST = { n: 10, speed: 1.1, up: 1.3, life: 0.7, size: 0.08, grav: -0.3 };
 const STONE_DUST_BIG = { n: 22, speed: 1.6, up: 1.8, life: 0.95, size: 0.1, grav: -0.3 };
 const PUFF_SOOT = { n: 14, speed: 1.6, up: 1.1, life: 0.9, size: 0.12, grav: -0.6 };
@@ -1016,6 +1019,10 @@ export class Renderer implements Host3D {
   private onGround(f: (ctx: CanvasRenderingContext2D, s: number) => void) {
     if (!this.three) return f(this.ctx, this.scale);
     this.marks.push(f);
+  }
+  /** How dark a ground mark made of earth, cloth or water paints itself (3D's ground layer is unlit; 2D tints the whole view). */
+  private get markNight() {
+    return this.three ? this.night : 0;
   }
   private flushGround() {
     this.three?.paintGround(this.marks, this.paintMark);
@@ -2192,7 +2199,7 @@ export class Renderer implements Host3D {
         drawCaravanGround(gc, (x, y) => this.worldToScreen(x, y), (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : gs * r * 0.46), gs, cvt, this.t, AMBUSH_COLOR, Math.max(1, Math.min(1.7, 2.5 / this.zoom))),
       );
     // road camps: scorched ground under their fires, bedrolls round the lit ones (game/roadcamps.ts)
-    if (!g.delve) roadCampMarks(g, (x, y) => this.worldToScreen(x, y), inView, (f) => this.onGround(f));
+    if (!g.delve) roadCampMarks(g, (x, y) => this.worldToScreen(x, y), inView, (f) => this.onGround(f), this.markNight);
     // Quests Q4: a hidden thing the player's quest step looks for: dark, bubbling mud (and the chest in it once it shows)
     const hid = hiddenSites(g).filter((h) => inView(h.x, h.y));
     for (const h of hid) this.onGround((gc, gs) => (h.id === 'dg_flagstone' ? this.flagstoneGround(gc, gs, h.x + 0.5, h.y + 0.5) : this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3)));
@@ -3093,7 +3100,14 @@ export class Renderer implements Host3D {
     let vox = this.workVox.get(id);
     if (!vox) this.workVox.set(id, (vox = { maxHalf: look.half, flat: true }));
     const spr = sprs[stage];
-    this.drawSprite(spr, x + 0.5, y + 0.95, WORK_SCALE, 1, undefined, vox);
+    const solid = this.three && look.solid;
+    if (solid) {
+      // 3D: the fence's posts, and its wire as a finer model strung between them (two instances)
+      const posts = fromMatrix(`work3:${id}:${stage}`, solid.stages[stage], look.pal);
+      this.drawSprite(posts, x + 0.5, y + 0.95, WORK_SCALE, 1, undefined, vox);
+      const wire = solid.wire[stage];
+      if (wire) this.drawSprite(fromMatrix(`work3w:${id}:${stage}`, wire, solid.pal), x + 0.5, y + 0.95, WORK_SCALE / solid.fine, 1, undefined, WIRE_VOX);
+    } else this.drawSprite(spr, x + 0.5, y + 0.95, WORK_SCALE, 1, undefined, vox);
     const p = this.g.p;
     if (Math.abs(p.x + 0.5 - x) < 6 && Math.abs(p.y - y) < 6) {
       let b = this.workBadge.get(id);
@@ -3481,11 +3495,12 @@ export class Renderer implements Host3D {
     const rx = s * 0.55;
     const ry = this.decalMode ? this.groundRy(x, y, sy, 0.42) : s * 0.42 * 0.46;
     ctx.save();
-    ctx.fillStyle = 'rgba(26,24,16,0.55)';
+    const n = this.markNight;
+    ctx.fillStyle = `rgba(${nightInk(26, 24, 16, n)},0.55)`;
     ctx.beginPath();
     ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(40,38,24,0.6)';
+    ctx.fillStyle = `rgba(${nightInk(40, 38, 24, n)},0.6)`;
     ctx.beginPath();
     ctx.ellipse(sx - rx * 0.15, sy - ry * 0.1, rx * 0.6, ry * 0.6, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -3495,7 +3510,7 @@ export class Renderer implements Host3D {
       const bx = sx + Math.sin(i * 2.3 + x) * rx * 0.45;
       const byy = sy + Math.cos(i * 1.7 + y) * ry * 0.4;
       const r = Math.max(1, s * 0.05 * (0.4 + ph));
-      ctx.strokeStyle = `rgba(150,160,120,${0.7 * (1 - ph)})`;
+      ctx.strokeStyle = `rgba(${nightInk(150, 160, 120, n)},${0.7 * (1 - ph)})`;
       ctx.lineWidth = Math.max(1, s * 0.015);
       ctx.beginPath();
       ctx.ellipse(bx, byy, r, r * 0.6, 0, 0, Math.PI * 2);
@@ -3508,7 +3523,7 @@ export class Renderer implements Host3D {
   private poolGround(ctx: CanvasRenderingContext2D, s: number, p: PlaceSite) {
     const [x, y] = [p.x + 0.5, p.y + 0.75];
     const [sx, sy] = this.worldToScreen(x, y);
-    drawPoolGround(ctx, sx, sy, s * 0.95, this.decalMode ? this.groundRy(x, y, sy, 0.75) : s * 0.44, poolRope(this.g, p.id), this.t, this.three ? this.night : 0);
+    drawPoolGround(ctx, sx, sy, s * 0.95, this.decalMode ? this.groundRy(x, y, sy, 0.75) : s * 0.44, poolRope(this.g, p.id), this.t, this.markNight);
   }
 
   /** The Stilt Lantern once lit: a small green-gold light at its crook (a real light in 3D), stronger at night. */

@@ -24,6 +24,26 @@ describe('work stages (Stonewright ticket 5)', () => {
     }
   });
 
+  it('strings the warren fence with fine wire in 3D: posts without wire, a model a third the pixel size on the same rows', () => {
+    const { stages, solid } = WORK_LOOKS.wk_mire_fence;
+    expect(solid).toBeTruthy();
+    stages.forEach((rows, i) => {
+      expect(solid!.stages[i].map((r) => r.length)).toEqual(rows.map((r) => r.length));
+      expect(solid!.stages[i].join('')).not.toContain('g');
+      const wire = solid!.wire[i];
+      expect(!!wire).toBe(rows.join('').includes('g'));
+      if (!wire) return;
+      expect(wire).toHaveLength(rows.length * solid!.fine);
+      for (const r of wire) expect(r).toHaveLength(rows[0].length * solid!.fine);
+      for (const ch of new Set(wire.join(''))) if (ch !== '.') expect(solid!.pal[ch]).toBeTruthy();
+    });
+  });
+
+  it('lets water through the mill-race only once it is finished', () => {
+    const wet = WORK_LOOKS.wk_greenwood_millrace.stages.map((m) => /[aAf]/.test(m.join('')));
+    expect(wet).toEqual([false, false, false, true]);
+  });
+
   it('places both works on open ground near their anchors, off the roads', () => {
     const world = new World(WORLD_SEED);
     const sites = workSites(world);
