@@ -10,7 +10,7 @@ import { BAND, WEIGHT, type Drawn, type Key, type Why } from './bandkit';
  */
 const BAR = { cl: 8, beast: 4, left: 900, worst: 0.25, bond: 0, way: 60, over: 8, friend: 25, coin: 60 } as const;
 /** The table's rows, the first shown first. */
-const ROWS: readonly Why[] = ['way', 'beast', 'friend', 'before', 'fight', 'coin'];
+const ROWS: readonly Why[] = ['way', 'beast', 'friend', 'before', 'fight', 'coin', 'goods', 'save'];
 /** More tiles than any world is across: a row always counts before a distance. */
 const ROW = 1e6;
 
@@ -21,9 +21,10 @@ export interface Ground { key: Key; at: [number, number]; mob: string; lv: numbe
 /**
  * One adventurer as band.ts measured them. `cl`: Combat level; `idle`: `BandBodies.idle`; `near`: live and within 40 tiles;
  * `left`: s before they log off; `worst`: their worst piece's durability, 0 to 1; `bond`: with this player; `before`: a row of
- * `PlayerState.company`; `drawn`: null while it has not been drawn.
+ * `PlayerState.company`; `drawn`: null while it has not been drawn; `lacks`: a good they need that such a beast often leaves
+ * (sim.ts `shortOf`), asked last: most have another reason.
  */
-export interface Candidate { a: AgentState; cl: number; idle: boolean; near: boolean; left: number; worst: number; bond: number; before: boolean; drawn: Drawn | null }
+export interface Candidate { a: AgentState; cl: number; idle: boolean; near: boolean; left: number; worst: number; bond: number; before: boolean; drawn: Drawn | null; lacks?: (mob: string) => string | undefined }
 
 /**
  * Could they come: every bar of §2.1's first list that `c` can tell (online, alive, `idle` or `near`, level, the beast's level,
@@ -48,6 +49,9 @@ export function whyCome(c: Candidate, g: Ground): Why | null {
   if (d?.act === 'fight') return 'fight';
   // (to sell is a 'trade' errand, to rest an 'idle' one: folk.ts `errand`)
   if (c.a.gold < BAR.coin && (d?.act === 'trade' || d?.act === 'idle')) return 'coin';
+  if (c.lacks?.(g.mob)) return 'goods';
+  // (their own long-term goal, bonds.ts: the one their profile and their chat tell)
+  if (c.a.goal?.kind === 'gear' && c.a.gold < (c.a.goal.gold ?? 0)) return 'save';
   return null;
 }
 

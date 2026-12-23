@@ -20,7 +20,7 @@ import { tooStrong } from '../townanswers/common';
 import { sighted } from '../townanswers/road';
 import { TALLY_KILLS, residentsTown } from '../townkit';
 import { pickFoe, type Foe } from './bandfoe';
-import { BAND, type AskWord, type BandBodies, type BandLink, type BandMirror, type EndCard, type EndMate, type Key, type MateDoing, type MateRow, type Offer, type Order } from './bandkit';
+import { BAND, type AskWord, type BandBodies, type BandLink, type BandMirror, type EndCard, type EndMate, type Key, type MateDoing, type MateRow, type Offer, type Order, type Why } from './bandkit';
 import { greet, remember } from './bandmemory';
 import { isActive, mayCome, nextStep, rank, weightOf, wholeFor, whyCome, type Candidate, type Ground } from './bandrules';
 import { mark, newTrail, placeOf, wayTo, type Trail } from './bandtrail';
@@ -288,7 +288,20 @@ export class Band implements BandLink {
     return {
       a, cl: levelForXp(a.xp.combat), idle: live && this.bodies.idle(a), near: live && d <= FAR, left: a.toggleAt - now, worst: lowestDurFrac(a.gear),
       bond: affinity(a, ref), before: !!p.company?.some((r) => r[0] === numberOf(a)), drawn: null,
+      lacks: (mob) => this.lacks(a, mob),
     };
+  }
+
+  /** A good that beasts of `mob` often leave (BAND.often) and `a` is short of, for their crafts or for what they set out to gather. */
+  private lacks(a: AgentState, mob: string): string | undefined {
+    const ids = MONSTER[mob].drops.filter((d) => d.chance >= BAND.often).map((d) => d.id);
+    return ids.length ? this.g.sim.shortOf(a, ids) : undefined;
+  }
+
+  /** What their reason is about (`Offer.of`). */
+  private about(a: AgentState, why: Why, mob: string): { of?: string } {
+    const of = why === 'goods' ? MAT[this.lacks(a, mob) ?? '']?.name : why === 'save' ? a.goal?.label : undefined;
+    return of ? { of } : {};
   }
 
   /** Is somebody free to be named to `ref`: with nobody, nobody else's name, not kept at the ready for too long? */
@@ -341,7 +354,7 @@ export class Band implements BandLink {
       for (const { c, why } of would.slice(0, lacks(x))) {
         const { a } = c;
         const until = now + BAND.good;
-        v.names.push({ offer: { key: x.key, n: numberOf(a), name: a.name, lv: c.cl, pers: a.personality, why }, a, until });
+        v.names.push({ offer: { key: x.key, n: numberOf(a), name: a.name, lv: c.cl, pers: a.personality, why, ...this.about(a, why, x.mob) }, a, until });
         const was = this.named.get(a.id);
         this.named.set(a.id, { ref: v.ref, from: was && now < was.until + NAMED_REST ? was.from : now, until });
         // (what they would have done instead is known from here on, though it was not what they are named for)
@@ -395,7 +408,7 @@ export class Band implements BandLink {
     this.mates.set(a.id, m);
     this.named.delete(a.id);
     this.count.asked++;
-    this.say(o, m, `joined_${offer.why}`, 1);
+    this.say(o, m, `joined_${offer.why}`, 1, offer.of ? { of: offer.of } : {});
     // (whoever was named for something else, or has no place any more, is free again)
     const more = this.room(o);
     this.drop(v, now, (x) => more && x.a !== a && x.offer.key === key);
@@ -779,8 +792,8 @@ export class Band implements BandLink {
 
   /**
    * §2.5: a company is one player at a beast (shares.ts `sidesPaid`): each has their weight of the table times its share. What the
-   * table gives a company over that share is cut as far as it must be when others struck the beast too, so that it never pays
-   * more in all than PAY_GROUP_BONUS, as with as many separate players.
+   * table gives a company over that share is cut as far as it must be when others are paid for the beast too, so that it never
+   * pays more in all than the best of those companies would have had of it alone (or PAY_GROUP_BONUS, as separate players have).
    */
   pay(m: Monster, killer: Ref): ReadonlyMap<Ref, number> | null {
     let out: Map<Ref, number> | null = null;
@@ -816,11 +829,15 @@ export class Band implements BandLink {
     for (const [r, w] of out) sums.set(side(r), (sums.get(side(r)) ?? 0) + w);
     let base = 0;
     let over = 0;
-    for (const [r, s] of shares) (base += s), (over += s * Math.max(0, (sums.get(r) ?? 1) - 1));
-    // (alone on it: the table as it is)
-    const on = new Set<Ref>();
-    for (const r of m.contrib.keys()) if (isPlayerRef(side(r)) && actorOf(this.g, side(r))) on.add(side(r));
-    const keep = on.size < 2 || over <= 0 ? 1 : Math.min(1, Math.max(0, PAY_GROUP_BONUS - base) / over);
+    // (who is paid nothing counts for nothing: a stranger's scratch takes no more from a company than from a lone player)
+    let most = PAY_GROUP_BONUS;
+    for (const [r, s] of shares) {
+      const sum = sums.get(r) ?? 1;
+      base += s;
+      over += s * Math.max(0, sum - 1);
+      most = Math.max(most, sum);
+    }
+    const keep = over > 0 ? Math.min(1, Math.max(0, most - base) / over) : 1;
     for (const [r, w] of out) {
       const sum = sums.get(side(r))!;
       out.set(r, w * (shares.get(side(r)) ?? 0) * (sum > 1 ? (1 + (sum - 1) * keep) / sum : 1));

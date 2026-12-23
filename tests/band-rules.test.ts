@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { Drawn, Why } from '../src/game/realm/bandkit';
 import { isActive, mayCome, nextStep, rank, weightOf, wholeFor, whyCome, type Candidate, type Ground } from '../src/game/realm/bandrules';
 import type { Act } from '../src/game/realm/folkkit';
+import { Game } from '../src/game/game';
+import { newGame } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
+import { xpForLevel } from '../src/data/skills';
 
 const TALLY: Ground = { key: 'tally', at: [100, 100], mob: 'bandit', lv: 20 };
 const BEAST: Ground = { key: 'beast:hackthorn', at: [100, 100], mob: 'hackthorn', lv: 30 };
@@ -17,6 +20,31 @@ const errand = (act: Act, at: [number, number] | null = null): Drawn => ({ act, 
 const FAR: [number, number] = [161, 100];
 
 describe('company: band-rules', () => {
+  it('what they are short of is what they gather for or bid for at the Post, and no more once they have it', () => {
+    const g = new Game(newGame('Wick', 5), 5);
+    const [a] = g.s.agents;
+    a.personality = 'gatherer';
+    a.bag = { hide: 5 };
+    a.goal = undefined;
+    expect(g.sim.shortOf(a, ['hide'])).toBeUndefined();
+    a.goal = { kind: 'mat', label: 'a stockpile of 30 Hide', set: 0, mat: 'hide', qty: 30 };
+    expect(g.sim.shortOf(a, ['weaver_silk'])).toBeUndefined();
+    expect(g.sim.shortOf(a, ['weaver_silk', 'hide'])).toBe('hide');
+    a.bag.hide = 30;
+    expect(g.sim.shortOf(a, ['hide'])).toBeUndefined();
+    // a tanner of any level wants hides; a gatherer of the same skill does not bid for them
+    a.goal = undefined;
+    a.bag = {};
+    a.xp.leatherwork = xpForLevel(12);
+    expect(g.sim.shortOf(a, ['hide'])).toBeUndefined();
+    a.personality = 'crafter';
+    const before = JSON.stringify(g.s);
+    expect(g.sim.shortOf(a, ['hide'])).toBe('hide');
+    expect(JSON.stringify(g.s)).toBe(before);
+    a.bag.hide = 1000;
+    expect(g.sim.shortOf(a, ['hide'])).toBeUndefined();
+  });
+
   it('mayCome: each bar of §2.1\'s first list alone keeps them home (offline, fallen, neither idle nor near, Combat 9 away, the beast 5 over them, 14 minutes left, worst piece at 24%, bond -1)', () => {
     expect(mayCome(cand(), TALLY, 20)).toBe(true);
     expect(mayCome(cand({ idle: false, near: true }), TALLY, 20)).toBe(true);
@@ -54,6 +82,21 @@ describe('company: band-rules', () => {
     expect(whyCome(cand({ drawn: errand('trade') }, { gold: 60 }), TALLY)).toBeNull();
   });
 
+  it('whyCome: what the beast leaves that they need, then what they save for; anything else comes first', () => {
+    const lacks = (mob: string) => (mob === 'bandit' ? 'ore_copper' : undefined);
+    const saving = (gold: number) => ({ gold, goal: { kind: 'gear', label: 'a fine Copper Helm', set: 0, gold: 300 } }) as Partial<AgentState>;
+    const home = { drawn: errand('craft') };
+    expect(whyCome(cand({ ...home, lacks }), TALLY)).toBe('goods');
+    expect(whyCome(cand({ ...home, lacks }), { ...TALLY, mob: 'wolf' })).toBeNull();
+    expect(whyCome(cand(home, saving(299)), TALLY)).toBe('save');
+    expect(whyCome(cand(home, saving(300)), TALLY)).toBeNull();
+    // (a stockpile is saved up in goods: `lacks` knows)
+    expect(whyCome(cand(home, { goal: { kind: 'mat', label: 'a stockpile of 30 Hide', set: 0, mat: 'hide', qty: 30 } }), TALLY)).toBeNull();
+    expect(whyCome(cand({ ...home, lacks }, saving(0)), TALLY)).toBe('goods');
+    expect(whyCome(cand({ drawn: errand('fight', FAR), lacks }, saving(0)), TALLY)).toBe('fight');
+    expect(whyCome(cand({ drawn: errand('idle'), lacks }, saving(59)), TALLY)).toBe('coin');
+  });
+
   it('whyCome: the first true row wins, in the order of the table', () => {
     const all = { bond: 25, before: true };
     const hunter = { personality: 'hunter' } as const;
@@ -71,7 +114,7 @@ describe('company: band-rules', () => {
   });
 
   it('rank: the table first whatever the distance, then the nearest', () => {
-    const table: Why[] = ['way', 'beast', 'friend', 'before', 'fight', 'coin'];
+    const table: Why[] = ['way', 'beast', 'friend', 'before', 'fight', 'coin', 'goods', 'save'];
     for (let i = 1; i < table.length; i++) expect(rank(table[i - 1], 5000)).toBeLessThan(rank(table[i], 0));
     expect(rank('fight', 3)).toBeLessThan(rank('fight', 4));
   });

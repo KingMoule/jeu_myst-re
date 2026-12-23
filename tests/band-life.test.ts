@@ -545,9 +545,12 @@ describe('company: blows, pay and orders', () => {
     const other = s.g.addActor('bryn', 'p:Bryn', newGame('Bryn', 9).player);
     m.contrib.set(other.ref, 60);
     const [you, mate] = pay();
-    expect([you, mate].map((w) => +w.toFixed(6))).toEqual([0.3, 0.3]);
+    expect([you, mate].map((w) => +w.toFixed(6))).toEqual([0.6, 0.6]);
     const all = killPayees(s.g, m, 'player', false, s.band.pay(m, 'player'));
-    expect(all.map((p) => [p.a.ref, +p.w.toFixed(6), p.part])).toEqual([[other.ref, 0.6, undefined], ['player', 0.3, 1]]);
+    expect(all.map((p) => [p.a.ref, +p.w.toFixed(6), p.part])).toEqual([[other.ref, 0.6, undefined], ['player', 0.6, 1]]);
+    // (a scratch: as if nobody had come by)
+    m.contrib.set(other.ref, 2);
+    expect(pay()).toEqual([1, 1]);
   });
 
   it('the named beast: never struck before the player has; grown for each mate on it; its fall is a deed for who was there', () => {

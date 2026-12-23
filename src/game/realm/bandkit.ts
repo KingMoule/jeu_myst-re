@@ -11,9 +11,10 @@ import type { Act } from './folkkit';
  * are out); `look`: s between two looks for who would come; `good`: s a name stands; `draws`: errands drawn a look; `near`:
  * tiles to the kill to be paid; `active`: s since a blow (of who has not struck it); `apart`: s until they part; `still`: s until they sit; `bored`: s
  * until they leave somebody still; `after`: s they stay when it is done; `long`: s of an outing; `idleBeast`: s without a
- * blow on the named beast; `trail`: tiles kept; `jump`: tiles that cut it; `reach`: tiles a tally's beasts are looked for.
+ * blow on the named beast; `trail`: tiles kept; `jump`: tiles that cut it; `reach`: tiles a tally's beasts are looked for;
+ * `often`: chance from which a good is worth coming for.
  */
-export const BAND = { most: 12, each: 2, thin: 10, look: 5, good: 35, draws: 6, near: 14, active: 10, apart: 240, still: 20, bored: 300, after: 120, long: 2700, idleBeast: 900, trail: 64, jump: 24, reach: 12 } as const;
+export const BAND = { most: 12, each: 2, thin: 10, look: 5, good: 35, draws: 6, near: 14, active: 10, apart: 240, still: 20, bored: 300, after: 120, long: 2700, idleBeast: 900, trail: 64, jump: 24, reach: 12, often: 0.15 } as const;
 /** §2.5: the weight of each when n are paid ([n - 1]). Only ticket B4.1's gate moves them. */
 export const WEIGHT = [1, 0.65, 0.42, 0.31, 0.25] as const;
 /** §2.6: a beast's health grows by this for each mate who struck it (further players: shares.ts `ELITE_HP_STEP`). */
@@ -22,9 +23,9 @@ export const MATE_HP_STEP = 0.6;
 /** What an outing is for: the running tally, or a named beast (its monster id). */
 export type Key = 'tally' | `beast:${string}`;
 /** Why they would come (§2.1's table, in its order). The words: data/bandlines.ts `WHY_WORDS`. */
-export type Why = 'way' | 'beast' | 'friend' | 'before' | 'fight' | 'coin';
-/** Somebody who would come. `n`: the number in 'a<n>'. */
-export interface Offer { key: Key; n: number; name: string; lv: number; pers: Personality; why: Why }
+export type Why = 'way' | 'beast' | 'friend' | 'before' | 'fight' | 'coin' | 'goods' | 'save';
+/** Somebody who would come. `n`: the number in 'a<n>'. `of`: the good they need ('goods'), what they save for ('save'). */
+export interface Offer { key: Key; n: number; name: string; lv: number; pers: Personality; why: Why; of?: string }
 export type MateDoing = 'coming' | 'with' | 'fighting' | 'sitting' | 'waiting' | 'leaving';
 export interface MateRow { n: number; name: string; lv: number; hp: number /* 0-100 */; far: number /* tiles */; doing: MateDoing }
 /** `bond`: bonds.ts `opinionLabel`. `next`: the step ahead (bandrules.ts `nextStep`: 'warm', 'friend', 'devoted'), `more` outings to it. `kept`: it was written down (bandmemory.ts `remember`): they will remember it. */

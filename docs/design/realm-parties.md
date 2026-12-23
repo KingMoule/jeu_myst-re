@@ -41,6 +41,10 @@ Every 5 s, for a player at the wardens' card or the notice board, for each of: t
 | 4 | `before` | went out with you before | a row of §2.6 with this player |
 | 5 | `fight` | out for a fight anyway | their next errand is a fight, elsewhere |
 | 6 | `coin` | short of coin | under 60 g, and their next errand is to sell or to rest |
+| 7 | `goods` | needs Weaver Silk | such a beast leaves, at least 15 times in 100, a good they are short of: for the crafts they practise, by what they bid for at the Post, or for the stockpile they are building (their goal) |
+| 8 | `save` | saving for a fine Copper Helm | their goal is a piece of gear and their purse is not there yet: the one their profile and their chat tell |
+
+**Rows 7 and 8** (2026-12-23): the first six are a fighter's reasons, and those within 8 levels of a newcomer are mostly crafters and gatherers, whose Combat is low because they hardly fight. They have true reasons of their own to see coin and hides. Last in the table: they fill a silence, they push nobody out.
 
 Order: by this table, then the nearest. A name is **good for 35 s**: until then their present stop is stretched and they set out for nothing. If they are gone all the same (logged off): "Mara has just left.", never a refusal.
 **Their next errand** is drawn when they are first looked at, and stored: whoever is not asked, or parts, does *that* one. At most 6 are drawn a look. **Bar**: with 26 people in the town, a running tally names somebody 80% of the time at 130 online, 60% at 90 (5 seeds, levels 5, 20 and 40; by hand about 9 pass the first test and 4 of them have a reason).
@@ -80,14 +84,18 @@ Inside the company the weight is flat: who struck more does not matter (with a s
 **At a beast a company is one player** (`shares.ts` `sidesPaid`, `band.ts` `pay`): all its blows are summed, and today's rule for players (`killPayees`) says what share that party has earned. Each of the company gets **weight x share**.
 - Nobody else's player on it: share 1 if one of them felled it or they dealt more than 30% of its health, else 0. So the table above stands.
 - Other players or companies on it: under 5% of all the damage: 0; else `min(1, 1.2 x their part of the damage)`. Players outside are paid by the same rule, the company counted as one player.
-- **The bound**: with others on it, what the table gives companies over their shares is cut until the beast pays at most **1.2** in all (`PAY_GROUP_BONUS`), what it pays to as many separate players. A company's total never falls under its share. An adventurer outside who strikes the last blow has their own pay on top, as today.
+- **The bound**: with others *paid* for it, what the table gives companies over their shares is cut until the beast pays in all what the best of those companies would have had of it alone (1.30 for a pair; at least **1.2**, `PAY_GROUP_BONUS`). A company's total never falls under its share. An adventurer outside who strikes the last blow has their own pay on top, as today.
+- **A passer-by** (2026-12-23): under 5% of the damage nobody is paid, and who is not paid counts for nothing: a scratch costs a pair nothing (it was 0.05 each on a common beast, and 0.40 each on a named one). From 5% on the stranger is paid as beside a lone player, and a pair loses just that much, no more, until the stranger has done a quarter of it.
+- **Nothing to earn by it**: whoever joins in, and however the blows are split, a beast never pays more than one company alone would have had. A second account beside a pair, or two pairs at one beast, share the 1.30 that one of them would have had.
 
 | One beast | Share of each party | Each person | In all |
 |---|---|---|---|
-| A pair alone | 1 | 0.65 | 1.30 |
-| A pair, half the damage, and a lone player, the other half | 0.6, 0.6 | 0.30, 0.30; 0.60 | 1.20 |
-| Four pairs, a quarter each | 0.3 | 0.15 | 1.20 |
-| Four pairs, three of them with a scratch | 1, 0, 0, 0 | 0.60 for the first pair | 1.20 |
+| A pair alone, or with a stranger's 4% | 1 | 0.65 | 1.30 |
+| A pair, and a stranger's 10% | 1; 0.12 | 0.59, 0.59; 0.12 | 1.30 |
+| A pair, half the damage, and a lone player, the other half | 0.6, 0.6 | 0.35, 0.35; 0.60 | 1.30 |
+| Two pairs, half each | 0.6, 0.6 | 0.325 | 1.30 |
+| Four pairs, a quarter each | 0.3 | 0.16 | 1.30 |
+| A lone player, and a pair's scratch | 1, 0 | 1; 0, 0 | 1 |
 
 A named beast: xp and gold by the same rule with 1 for the weight (alone on it: whole for each; with others on it: the bound); its spoils stay whole for whoever is paid, as for separate players.
 
@@ -151,7 +159,7 @@ The tally and beast 1 never give way; the lowest beast does. Beast 1 and 2 are t
 | Goods | | mates' finds reach the book at their first errand |
 | What `diag` and the realm's status show | | gold in within 4%; crafts and trades within 7% and 5%; a `band` row: out now, outings, how they ended, minutes |
 
-The worst case above is of companies alone on their beasts. Several on one beast bring in no more than as many separate players do today (§2.5, the bound): there is nothing to gain by gathering companies round one.
+The worst case above is of companies alone on their beasts. Several on one beast bring in no more than one of them alone would (§2.5, the bound): there is nothing to gain by gathering companies round one.
 
 ## 3. Build plan of version one
 
