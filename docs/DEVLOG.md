@@ -3648,4 +3648,5 @@
 - Twelve places by hand on every side of the wall, each with something to do; three people outside the walls who welcome a new player; four quests of the ten, one of them a riddle whose clues are all in its text.
 - After the critic (4 of 5): a scroll over whoever has a quest, the slime goal hands over to a person, "Tap" on a phone and "Click" at a desk, clearer steps, place plates clear of names and of the HUD.
 - Tests: `fl-*`, `questlands`, `firstlands*` and theirs; solo hashes unchanged (the realm only); s36 ruin to back re-pinned (without `placeFirstHaunts` the old pins hold).
+- QA: under 80 g a day from the places for a character, a restart gives nothing twice; the goals take as long as before (to smelting 20.6 min against 20.3).
 - Left: the plan's other six quests, the lake's far bank, the watch list of the plan ("Watch after release").
