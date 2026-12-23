@@ -199,6 +199,8 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 /* what a gatherer is after (skills-next §4): chips over the action bar */
 #aimbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-2); width: max-content; max-width: calc(90 * var(--vw)); font-size: var(--fs-sm); text-shadow: 0 0 3px #000; }
 #aimbar:empty { display: none; }
+#aimbar .aim-for { padding: var(--sp-1) var(--sp-3); color: #ffe6a8; background: #1c120cdb; border-radius: var(--radius); }
+#aimbar button:disabled { opacity: 1; color: #b8aa90; background: #1c120cdb; border-color: var(--border); }
 
 /* chat */
 #chat { position: absolute; left: 10px; bottom: 10px; width: 430px; height: 230px; display: flex; flex-direction: column; padding: 4px; }

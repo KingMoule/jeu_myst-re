@@ -36,6 +36,7 @@ import { collectorPrice, curioSkill, nearCollector, shelfBlock } from '../game/l
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
 import { bindWorks, worksHtml } from './works';
 import { bindKiln, kilnHtml } from './kiln';
+import { patchHtml } from './patch';
 import { matIcon } from './maticon';
 import { sfx } from '../audio/sfx';
 import { KILN_OPEN } from '../data/kilnopen';
@@ -116,7 +117,7 @@ export function aimChipsHtml(g: Game): string {
   const lvl = g.level(def.skill);
   const chip = (id: string, level: number) =>
     `<button data-aim="${id}"${id === on ? ' class="on" aria-pressed="true"' : ''}${lvl < level ? ' disabled' : ''}>${MAT[id].name}${lvl < level ? ` <span class="fs-xs">Lv ${level}</span>` : ''}</button>`;
-  return `<span class="dim">${SKILL_BY_ID[def.skill].name} for:</span>${chip(def.yields, def.level)}${aims.map((x) => chip(x.id, x.level)).join('')}`;
+  return `<span class="aim-for">${SKILL_BY_ID[def.skill].name} for:</span>${chip(def.yields, def.level)}${aims.map((x) => chip(x.id, x.level)).join('')}`;
 }
 
 /** `ask`, let through at most once a second of `clock` (ms); false when it is held back. */
@@ -1459,6 +1460,7 @@ export class UI {
       return;
     }
     this.stationKind = st.id;
+    this.kilnDrawn = this.kilnLit = false;
     // (a resident's "Make it" at the yard is on its own tab, not the Kiln's)
     if (this.asked?.kind === 'yard') this.yardTab = 'yard';
     // its first opening: a plain-word line under the title, and no card for it any more (the window says it now)
@@ -1515,11 +1517,30 @@ export class UI {
     return KILN_OPEN && (this.stationKind === 'kiln' || (this.stationKind === 'yard' && this.yardTab === 'kiln' && !this.g.chunked));
   }
 
+  /** The Kiln's window stands in the shell (it is drawn again in place), and a ware was on its fire when it was drawn. */
+  private kilnDrawn = false;
+  private kilnLit = false;
   /** The Kiln's window (ui/kiln.ts), in the station window's shell. */
   private renderKiln() {
     const g = this.g;
     const lp = levelProgress(g.p.xp.kilncraft ?? 0);
-    const el = this.stationShell(`${STATION_NAMES[this.stationKind as StationId]} <span class="sub">${SKILL_BY_ID.kilncraft.name} ${g.level('kilncraft')} · ${Math.floor(lp.pct * 100)}%</span>`, this.yardTabs() + kilnHtml(g));
+    const title = `${STATION_NAMES[this.stationKind as StationId]} <span class="sub">${SKILL_BY_ID.kilncraft.name} ${g.level('kilncraft')} · ${Math.floor(lp.pct * 100)}%</span>`;
+    const body = this.yardTabs() + kilnHtml(g);
+    let el: HTMLElement;
+    if (this.kilnDrawn) {
+      el = $('#station');
+      const focus = document.activeElement as HTMLButtonElement | null;
+      const held = !!focus && el.contains(focus);
+      patchHtml(el, this.shellHtml(title, body));
+      // the button in hand is gone or resting (the fire was lit, it rang, it was drawn): on to the next thing to press
+      if (held && (!focus.isConnected || focus.disabled)) (el.querySelector<HTMLElement>('.kiln button:not(:disabled):not([data-kclear])') ?? el.querySelector<HTMLElement>('.kiln'))?.focus({ preventScroll: true });
+    } else el = this.stationShell(title, body);
+    this.kilnDrawn = true;
+    // a fire just lit is what to look at: the button that lit it stands far below the mouth
+    const lit = !!g.p.kiln?.w;
+    const area = lit && !this.kilnLit ? el.querySelector('.body') : null;
+    if (area) area.scrollTop = 0;
+    this.kilnLit = lit;
     bindKiln(el, g, () => (this.dirty.station = true));
     this.bindYardTabs(el);
   }
@@ -1530,12 +1551,19 @@ export class UI {
     return st?.site === 'outpost' ? st : null;
   }
 
+  /** What stands in the station window: its header, and `body` under the lines every station can have. */
+  private shellHtml(title: string, body: string): string {
+    // (the yard's own line is about its stone, not about the Kiln on its second tab)
+    return `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${this.introSubHtml(this.kilnShown() ? 'kiln' : this.stationKind)}${body}</div>`;
+  }
+
   private stationShell(title: string, body: string) {
+    this.kilnDrawn = false;
     const el = $('#station');
     el.dataset.kind = this.stationKind ?? '';
     this.slateDrawn = '';
     this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : this.stationKind === 'contracts' ? this.boardTab : this.stationKind === 'yard' && KILN_OPEN ? this.yardTab : ''}`, () => {
-      el.innerHTML = `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${this.introSubHtml(this.stationKind)}${body}</div>`;
+      el.innerHTML = this.shellHtml(title, body);
     });
     ($('[data-close]', el) as HTMLElement).onclick = () => this.openStation(null);
     return el;

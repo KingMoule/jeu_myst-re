@@ -49,22 +49,22 @@ describe('kiln screens', () => {
   it("solo: the Mason's Yard has two tabs, the second is the Kiln", () => {
     const w = windowOn(game(), 'yard');
     expect(w.html()).toContain('data-yt="yard" class="on"');
-    expect(w.html()).not.toContain('class="kiln"');
+    expect(w.html()).not.toContain('class="kiln ');
     expect(w.ui.kilnShown()).toBe(false);
     w.tab('kiln');
     expect(w.title()).toContain("Mason's Yard");
     expect(w.title()).toContain('Kilncraft 1');
     expect(w.html()).toContain('data-yt="kiln" class="on"');
-    expect(w.html()).toContain('class="kiln"');
+    expect(w.html()).toContain('class="kiln ');
     expect(w.ui.kilnShown()).toBe(true);
     w.tab('yard');
-    expect(w.html()).not.toContain('class="kiln"');
+    expect(w.html()).not.toContain('class="kiln ');
   });
 
   it('the station kiln opens the window, with no tabs', () => {
     const w = windowOn(game(), 'kiln');
     expect(w.title()).toContain('Kiln');
-    expect(w.html()).toContain('class="kiln"');
+    expect(w.html()).toContain('class="kiln ');
     expect(w.html()).not.toContain('data-yt');
     expect(w.ui.kilnShown()).toBe(true);
   });
@@ -74,7 +74,7 @@ describe('kiln screens', () => {
     expect(aimChipsHtml(g)).toBe('');
     const work = (id: string) => (g.action = { type: 'gather', node: g.world.nodes.find((n) => n.def.id === id)!, timer: 0 });
     work('fish_minnow');
-    expect(aimChipsHtml(g)).toContain('Fishing for:');
+    expect(aimChipsHtml(g)).toContain('<span class="aim-for">Fishing for:</span>');
     expect(aimChipsHtml(g)).toContain('data-aim="fish_minnow" class="on" aria-pressed="true">Raw Minnow<');
     expect(aimChipsHtml(g)).toContain('data-aim="fish_perch" disabled>Raw Silt Perch <span class="fs-xs">Lv 6</span>');
     g.p.xp.fishing = xpForLevel(6);

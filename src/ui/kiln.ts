@@ -2,7 +2,8 @@
  * The Kiln's window (docs/design/skills-next.md §3.1): the shelf of wares, the lines before a fire, the mouth, one button
  * for each kind of log carried, Draw, Clear, the banked batches. No gauge and no number of heat, anywhere: the html is
  * made of the fire's word and cue alone. ui.ts opens it (ticket 2.3) in the station window's shell and draws it again each
- * second while it is open. Loaded by the page only.
+ * second while it is open, in place (ui/patch.ts): a button stays the same element from one second to the next. Loaded by
+ * the page only.
  */
 import { sfx } from '../audio/sfx';
 import { BANK_LOG, BANK_PLACES, BANK_SECS, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARE, WARES, WARE_ROWS, bankSlots, type ColourId, type Ware } from '../data/kiln';
@@ -72,12 +73,12 @@ function wantsLine(ware: string): string {
   return `The ${STATION_NAMES[row.station]}: ${COUNT[inp.qty]} ${said(inp.id)} and a ${SHORT[ware]} make ${COUNT[row.outMat.qty]} ${said(row.outMat.id)} where ${COUNT[came]} came.`;
 }
 
-/** The mouth: one drawing. `paint` is the fire's colour now and a second ago (kiln.css fades between); null: no fire. */
-function mouthHtml(paint: { now: ColourId; was: ColourId } | null, sinking: boolean, warm: boolean): string {
+/** The mouth: one drawing. `paint` is the fire's colour (kiln.css fades from the last one); null: no fire. */
+function mouthHtml(paint: ColourId | null, sinking: boolean, warm: boolean): string {
   return `<svg class="kiln-mouth${warm ? ' warm' : ''}" viewBox="0 0 240 100" aria-hidden="true">
     <path class="kiln-brick" d="M8 96V52Q120-28 232 52V96Z"/>
     <path class="kiln-joint" d="M8 74H40M200 74H232M14 52H46M194 52H226M40 30L58 48M200 30L182 48M84 16L90 36M156 16L150 36M120 12V34"/>
-    <path class="${paint ? `kiln-glow p-${paint.now} f-${paint.was}` : 'kiln-hole'}" d="M44 90V62Q120 18 196 62V90Z"/>
+    <path class="${paint ? `kiln-glow p-${paint}` : 'kiln-hole'}" d="M44 90V62Q120 18 196 62V90Z"/>
     ${paint ? '<path class="kiln-wood" d="M72 87L124 78M116 78L168 87"/>' : ''}
     ${sinking ? '<g class="kiln-embers"><circle cx="88" cy="62" r="2.5"/><circle cx="118" cy="52" r="2"/><circle cx="150" cy="64" r="2.5"/></g>' : ''}
     <path class="kiln-sill" d="M36 90H204V96H36Z"/>
@@ -102,15 +103,16 @@ export function kilnHtml(g: Game): string {
 
   // (where a fire starts is said until its first log)
   const why = !on || (!k!.f && !on.fire.done) ? startHeat(g).why : [];
-  const paint = on ? { now: on.fire.word, was: fireAt(k!, on.ware, lvl, g.now - 1).word } : null;
-  let top = mouthHtml(paint, on?.fire.cue === 'sinking' && !on.fire.done, why.includes('Still warm from your last fire.'));
-  if (on) top += `<p class="kiln-word">${fireLine(on.fire, on.ware.id)}</p><p class="kiln-on dim fs-xs">${MAT[on.ware.id].icon} ${MAT[on.ware.id].name} in the fire</p>`;
+  let top = mouthHtml(on ? on.fire.word : null, on?.fire.cue === 'sinking' && !on.fire.done, why.includes('Still warm from your last fire.'));
+  if (on) top += `<p class="kiln-word" aria-live="polite">${fireLine(on.fire, on.ware.id)}</p><p class="kiln-on dim fs-xs">${MAT[on.ware.id].icon} ${MAT[on.ware.id].name} in the fire</p>`;
   top += why.map((line) => `<p class="kiln-why dim">${line}</p>`).join('');
   if (on && !on.fire.done) {
-    const logs = FUELS.filter((f) => have(f.id) > 0)
-      .map((f) => `<button data-kfeed="${f.id}" ${on.fire.burning ? 'disabled' : ''}>${MAT[f.id].icon} ${MAT[f.id].name} <span class="dim">×${have(f.id)}</span></button>`)
+    // (they rest while a log burns, but are never `disabled`: that would drop the keyboard's focus at every throw. The last
+    // log of a kind keeps its place until it has burnt, or Clear would slide under the finger that threw it)
+    const logs = FUELS.filter((f, i) => have(f.id) > 0 || (on.fire.burning && k!.f === i + 1))
+      .map((f) => `<button data-kfeed="${f.id}"${on.fire.burning ? ' aria-disabled="true"' : ''}>${MAT[f.id].icon} ${MAT[f.id].name} <span class="dim">×${have(f.id)}</span></button>`)
       .join('');
-    top += logs ? `<div class="kiln-acts kiln-logs">${logs}</div>` : '<p class="kiln-nologs dim">No logs in your bags. Pine, oak or pitchwood will feed it.</p>';
+    top += logs ? `<div class="kiln-logs kiln-acts">${logs}</div>` : '<p class="kiln-nologs dim">No logs in your bags. Pine, oak or pitchwood will feed it.</p>';
   }
   const draw = on?.fire.done || banked.some(([, done]) => done <= g.now);
   const clear = (!!on && !on.fire.done) || firing;
@@ -134,7 +136,9 @@ export function kilnHtml(g: Game): string {
       <div class="kiln-acts"><button data-kset="${w.id}" ${short || firing ? 'disabled' : ''}>Tend it</button><button data-kbank="${w.id}" ${short || banked.length >= bankSlots(lvl) || have(BANK_LOG) < w.bank ? 'disabled' : ''}>Bank it <span class="fs-xs ${have(BANK_LOG) >= w.bank ? 'dim' : 'bad'}">${w.bank}× ${MAT[BANK_LOG].name}</span></button></div></div>`;
   }).join('');
 
-  return `<div class="kiln">${top}${shelf}${howHtml(lvl)}<h3>Wares</h3>${wares}</div>`;
+  // (`lit`: a phone gives the fire the bags' room too, kiln.css; `full`: it has rung, and the bags must be seen to first)
+  const state = !on ? 'cold' : on.fire.done && !g.p.inv.includes(null) ? 'full' : 'lit';
+  return `<div class="kiln ${state}" tabindex="-1">${top}${shelf}${howHtml(lvl)}<h3>Wares</h3>${wares}</div>`;
 }
 
 /**

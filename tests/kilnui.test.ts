@@ -30,12 +30,12 @@ function game(level = 1, mats: Record<string, number> = {}) {
 }
 /** A ware on the fire as it was `ago` seconds ago, `heat` in degrees. */
 const light = (g: Game, w: string, heat: number, more: Partial<KilnSave> = {}, ago = 0) => (g.p.kiln = { w, at: Math.floor(g.now) - ago, h: heat * 3, ...more });
-const word = (html: string) => /<p class="kiln-word">([^<]*)<\/p>/.exec(html)?.[1];
+const word = (html: string) => /<p class="kiln-word" aria-live="polite">([^<]*)<\/p>/.exec(html)?.[1];
 const row = (html: string, ware: string) => html.split('<div class="kiln-ware').find((r) => r.includes(`data-ware="${ware}"`))!;
 /** The html's buttons as the page would find them. */
 function page(html: string) {
   const buttons = [...html.matchAll(/<button([^>]*)>/g)].map(([, a]) => ({
-    disabled: / disabled/.test(a),
+    disabled: / (aria-)?disabled/.test(a),
     dataset: Object.fromEntries([...a.matchAll(/data-(\w+)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? ''])),
     onclick: null as null | (() => void),
   }));
@@ -82,20 +82,20 @@ describe('kilnui', () => {
     }
   });
 
-  it('the mouth: the paint of the word, from that of a second ago; embers when sinking', () => {
+  it('the mouth: the paint of the word, fading from one to the next; embers when sinking', () => {
     const g = game();
     light(g, 'ware_flask', 40, {}, 1);
-    expect(kilnHtml(g)).toContain('kiln-glow p-dull f-cherry');
+    expect(kilnHtml(g)).toContain('class="kiln-glow p-dull"');
     expect(kilnHtml(g)).not.toContain('kiln-embers');
     light(g, 'ware_flask', 44);
-    expect(kilnHtml(g)).toContain('kiln-glow p-cherry f-cherry');
+    expect(kilnHtml(g)).toContain('class="kiln-glow p-cherry"');
     expect(kilnHtml(g)).toContain('kiln-embers');
     g.p.kiln = undefined;
     expect(kilnHtml(g)).toContain('kiln-hole');
     expect(word(kilnHtml(g))).toBeUndefined();
     const css = readFileSync(new URL('../src/ui/kiln.css', import.meta.url), 'utf8');
     for (const paint of ['#5a2018', '#c83a28', '#f07828', '#ffd070', '#fff6e0']) expect(css).toContain(paint);
-    expect(css).toContain('kiln-paint 0.5s');
+    expect(css).toContain('transition: fill 0.5s');
   });
 
   it('the shelf: cost, level, "true 7 of 10", who wants it (WARE_ROWS), a locked ware says its level', () => {
@@ -163,6 +163,8 @@ describe('kilnui', () => {
     const g = game(1, { log_pine: 5, log_oak: 2 });
     expect(page(kilnHtml(g)).find('kfeed', 'log_pine')).toBeUndefined();
     light(g, 'ware_flask', 40, { f: 1 }, 5);
+    // (at rest, not `disabled`: the keyboard keeps its place)
+    expect(kilnHtml(g)).not.toMatch(/data-kfeed="[^"]*" disabled/);
     let p = page(kilnHtml(g));
     expect(p.find('kfeed', 'log_pine')!.disabled).toBe(true);
     expect(p.find('kfeed', 'log_oak')!.disabled).toBe(true);
@@ -238,6 +240,18 @@ describe('kilnui', () => {
     press('kdraw');
     expect(toast).toHaveBeenLastCalledWith(refusalOf(g, 'kilnDraw', 'bags'), '#ff8080');
     breath.mockRestore();
+  });
+
+  it("`lit` until the ware is drawn (a phone's bags wait), `full` when it has rung and they have no room", () => {
+    const g = game();
+    const state = () => /^<div class="kiln (\w+)"/.exec(kilnHtml(g))![1];
+    expect(state()).toBe('cold');
+    light(g, 'ware_flask', 50);
+    expect(state()).toBe('lit');
+    light(g, 'ware_flask', 50, { q: 40 });
+    expect(state()).toBe('lit');
+    g.p.inv.forEach((e, i) => e ?? (g.p.inv[i] = { kind: 'mat', id: 'hide', qty: 1 }));
+    expect(state()).toBe('full');
   });
 
   it('44 px buttons on a phone', () => {

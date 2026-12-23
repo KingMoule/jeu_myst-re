@@ -11,21 +11,13 @@
 .kiln .kiln-hole { fill: #1a100c; }
 .kiln .kiln-sill { fill: #3e251a; }
 .kiln .kiln-wood { fill: none; stroke: #2a170f; stroke-width: 6; stroke-linecap: round; }
-/* five paints, half a second from the one of a second ago */
-.kiln .kiln-glow { fill: var(--paint); animation: kiln-paint 0.5s linear; }
+/* five paints, half a second from one to the next (the window is patched in place, so the same shape stays) */
+.kiln .kiln-glow { fill: var(--paint); transition: fill 0.5s linear; }
 .kiln .p-dull { --paint: #5a2018; }
 .kiln .p-cherry { --paint: #c83a28; }
 .kiln .p-orange { --paint: #f07828; }
 .kiln .p-straw { --paint: #ffd070; }
 .kiln .p-white { --paint: #fff6e0; }
-.kiln .f-dull { --from: #5a2018; }
-.kiln .f-cherry { --from: #c83a28; }
-.kiln .f-orange { --from: #f07828; }
-.kiln .f-straw { --from: #ffd070; }
-.kiln .f-white { --from: #fff6e0; }
-@keyframes kiln-paint {
-  from { fill: var(--from); }
-}
 .kiln .kiln-embers circle { fill: #ffd070; animation: kiln-ember 1s ease-in infinite; }
 @keyframes kiln-ember {
   to { transform: translateY(18px); opacity: 0; }
@@ -53,6 +45,21 @@
 .kiln .locked .ic,
 .kiln .locked .kiln-what { opacity: 0.55; }
 .kiln button { min-width: 44px; }
+.kiln button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.kiln:focus { outline: none; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   .kiln button { min-height: 44px; }
+  /* a fire is watched: until the ware is drawn the bags wait (the log buttons count them), and the mouth, its words and the logs
+     stand in one view. The window's top never moves. */
+  #ui:has(#station.open .kiln.lit) #inv.open { display: none; }
+  #inv.open ~ #station.open:has(.kiln.lit) { max-height: calc(100 * var(--vh) - var(--notice-space) - 8px); }
+  .kiln .kiln-mouth { width: auto; height: min(140px, calc(20 * var(--vh))); max-width: 100%; }
+  .kiln.cold .kiln-mouth,
+  .kiln.full .kiln-mouth { height: min(72px, calc(9 * var(--vh))); }
+  /* the first ware shows under a cold mouth: how to fire is said below them all */
+  .kiln { display: flex; flex-direction: column; }
+  .kiln .kiln-how { order: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kiln .kiln-embers circle { animation: none; }
 }
