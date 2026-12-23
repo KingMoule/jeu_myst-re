@@ -3715,7 +3715,7 @@
 - Fix: an adventurer in a rift whose guardian no way led to searched for one every tick (5 ms each, `Sim.attack`); now every two seconds (`noway.test.ts`).
 - Watch: mend kits (`kit_mend_2` trades about a third as much), thin goods (field block and hone, copper bar and trap quill on the realm), how many tonics reach the store. Left: next aims (eel, barbel, then Mining and Herbalism, skills-next.md §6); landscape phone with full bags scrolls to Draw; `placeOrder` lifts a bid under 0.1 to 0.1 without charging the difference (`game/market.ts`).
 
-## vNEXT — Quests, phase 4: four quests on two threads (narrative, gameplay, QA)
+## v0.235.0 — Quests, phase 4: four quests on two threads (narrative, gameplay, QA)
 - Four quests on two threads (`data/questweb.ts`), given by townspeople in solo and on the realm: Feather's Opinion, A Pot With a Lid, Not Even the Smell, Held to Straw. They lean on the new kiln, cooking, brewing, smithing and the time of day. Spec: `docs/design/quests4.md`.
 - The Questbook tells which levels the next quest of a thread waits for. A refused hand-over no longer takes goods. A batch of answers closes at once.
 - Residents give quests in solo as on the realm; realm wording tells where that world has its blue clay (`REALM_WORDS`).
