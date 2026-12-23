@@ -9,14 +9,23 @@ player can join at any step. Branch `feat/cuttings2`.
    deals them round, leader first. A solo delver may say so (`CUTTING_LINES`).
 2. **Sell.** Surplus goes on the post by the ordinary `tradeAtPost` path.
 3. **Raise.** Gatherers and casual folk of the crop's Cultivation level keep and bid for 1 cutting of each kind (2 with
-   over 2000 g). While they work the rows, live or offline, `raiseCutting` turns one into its crop. The Tilled Field and
+   over 2000 g). While they work the rows, live or offline, `raiseCutting` turns them into their crops. The Tilled Field and
    `CROPS` are untouched. They may say so (`RAISED_LINES`).
 4. **Brew.** `UNDERCROFT_RECIPES` are in `RECIPES`: alchemists (35) and cooks (40) buy the crop by the usual input bids.
 5. **Use.** One in three of the deep delvers packs a tonic (depth 8+) and a stew (12+); a deep run uses up one of each,
-   each taking `PACKED_EASE` off every floor's risk. The tonics can also be drunk on a hunt like any other.
+   each taking `PACKED_EASE` off every floor's risk. Who has been to depth 8 keeps both for the Stair
+   (`savesForStair`); others drink the tonic on a hunt like any other.
 
 Bids on all six goods are held to `UNDERCROFT_CAP` (1.4x worth); the board's Needs never ask for them, and the shared realm,
 where nobody delves yet, wants none (QA F1, F2). Without it demand ran the tonic to its 3x ceiling.
+
+## The stall (2026-12-23, seeds 91 / 2212 / 7, four days of catch-up)
+17-40 tonic bids and 18-46 stew bids stood unfilled. Tonics were brewed all along, but about two in three were drunk on
+ordinary hunts, so the delvers' bids never closed. The stew waited for gloomroot: growers sat on their cuttings, one
+raised at a time. Changed: deep delvers keep both goods for the Stair; every held cutting rolls (`raiseCutting`); and,
+since tonics then piled up near the vendor floor, brewers skip the tonic while its price and best bid are both under
+0.7x worth (`tonicGlut`). The cap stays. After: 1-8 tonic bids, 8-38 stew bids. Still open: rimebell stays near 200 g
+(the sage tonic and the top healing potion pull it, and only 3-5 adventurers can pick it).
 
 ## Build plan
 ### Built (kernel)
