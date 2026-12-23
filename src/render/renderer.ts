@@ -1,7 +1,9 @@
 import { hash2, valueNoise } from '../core/rng';
 import { toEnd } from '../core/util';
 import { agentTitle } from '../game/contracts';
-import { MAT, RARITY_COLORS } from '../data/items';
+import { MAT, RARITY_COLORS, type Item } from '../data/items';
+import { figureOf, figureSprite, figureTold, PLAYER_CLOTH, PLAYER_HAIR, PLAYER_SKIN, shieldTint, type Figure } from './figures';
+import type { BurstOpts } from './three/debris';
 import { isPlayerRef, mine } from '../game/actor';
 import { othersOf } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
@@ -124,8 +126,41 @@ interface Fallen {
   light: string;
   /** An adventurer's death count when last drawn. */
   deaths: number;
+  /** It has reached the ground. */
+  down: boolean;
 }
-const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0 });
+/** Dust off the ground by zone (the town and below ground first). */
+const DUSTS = [['#a89a80', '#8d806a'], ['#8f8a5c', '#a59a70'], ['#5f6144', '#77775a'], ['#7d736c', '#5c534e'], ['#f2f7fc', '#d6e2ee']];
+const STEP_DUST: BurstOpts = { n: 2, speed: 0.35, up: 0.55, life: 0.4, size: 0.045, grav: 0.5 };
+const FALL_DUST: BurstOpts = { n: 10, speed: 1.1, up: 0.9, life: 0.55, size: 0.065, grav: 0.6 };
+/** The player as drawn, whatever they wear over it. */
+const PLAYER_LOOK = { tunic: PLAYER_CLOTH, hair: PLAYER_HAIR, skin: PLAYER_SKIN };
+/** Where a shield is worn: tiles behind the middle, up (as on screen) and in front. */
+const SHIELD_X = 0.2;
+const SHIELD_H = 0.36;
+/** 3D: higher by this, as what stands in front of the body is seen lower. */
+const SHIELD_UP = 0.07;
+const SHIELD_DZ = 0.17;
+/** Zoomed out further than this, an ordinary adventurer's is left out: a few pixels, and a model each. */
+const SHIELD_ZOOM = 1.6;
+/** Somebody's figure and its pictures, for as long as what they wear is the same. */
+interface Dressed {
+  look: { tunic: string; hair: string; skin: string };
+  told: number;
+  head?: Item;
+  chest?: Item;
+  legs?: Item;
+  hands?: Item;
+  feet?: Item;
+  /** The rarity of the first two when it was made. */
+  r0: number;
+  r1: number;
+  f: Figure;
+  c: HTMLCanvasElement[];
+  /** When to look again at what they wear. */
+  next: number;
+}
+const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0, down: false });
 /**
  * Foliage in the wind (3D): tiles of sideways bend per (tile of height)², so a tree's crown moves a few pixels at
  * most and its trunk stays planted; small plants are lighter and bend more for their size.
@@ -211,7 +246,7 @@ import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite,
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
-import { PERSON, bodyPose, follow, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
+import { PERSON, aloft, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
@@ -4481,6 +4516,7 @@ export class Renderer implements Host3D {
     // (kept by the game, not the character: the realm's page puts a new one in place with every word of it)
     const walk = this.gait(g, p.x, p.y, PERSON.stride);
     this.shadow(p.x, p.y, 1);
+    if (g.moving && footfall(walk, PERSON)) this.stepDust(p.x, p.y, 1);
     // gold ring under the player
     const [sx, sy] = this.worldToScreen(p.x, p.y);
     this.ctx.strokeStyle = 'rgba(255,215,0,0.55)';
@@ -4507,9 +4543,7 @@ export class Renderer implements Host3D {
     const [hoff] = knockCurve(this.t - this.hurtAt, PLAYER_REEL);
     lx += this.hurtDx * hoff;
     ly += this.hurtDy * hoff;
-    const helm = p.equip.head ? '#9aa0a8' : undefined;
-    const tunic = p.equip.chest ? shade(['#8a6a3a', '#b87333', '#8d8d95', '#3f6fd1', '#d8d2ff'][p.equip.chest.tier] ?? '#2e5a8b', -0.1) : '#2e5a8b';
-    const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', stepOf(walk), g.face < 0, helm);
+    const spr = this.agentBody(this, PLAYER_LOOK, p.equip, 0, stepOf(walk), g.face < 0);
     // 3D: wading through the shallows or the marsh leaves a trail of rings
     this.three?.wade(p.x, p.y, g.moving, 0);
     const wk = weaponKind(p.equip.weapon?.base);
@@ -4526,7 +4560,8 @@ export class Renderer implements Host3D {
     const trail = fights || strikeK > 0 ? blowTrail(since, this.span) : atNode ? rhythmTrail(this.t * 9, 9, this.span) : null;
     const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
     this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock, pose, this.hold(walk, held, act?.type === 'attack' || strikeK > 0 || !!atNode));
-    this.lantern(p.x + lx, p.y + ly, g.face, 0, twoHanded(held));
+    const shield = this.shield(p.x + lx, p.y + ly, g.face, p.equip.offhand, held, pose);
+    this.lantern(p.x + lx, p.y + ly, g.face, 0, shield || twoHanded(held));
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
     const fl = wornFlourish(mine(g));
@@ -4554,17 +4589,49 @@ export class Renderer implements Host3D {
   }
 
   /** An adventurer; `al` draws them as the player's companion on a delve floor instead of at their overworld spot. */
-  private bodies = new WeakMap<object, { t: string; h: string; s: string; m: boolean; c: HTMLCanvasElement[] }>();
+  private bodies = new WeakMap<object, Dressed>();
   /**
-   * An adventurer's body sprite (a walk frame, facing), kept on the adventurer: a busy view asks for a hundred every
-   * frame, and the shared memo's walk through six maps (plus a helm colour string) cost more than the drawing.
+   * A person's body sprite (a walk frame, facing) in what they wear (figures.ts), kept on the person: a busy view asks
+   * for a hundred every frame, and working out the picture's key each time would cost more than the drawing.
+   * `told`: their combat level on the realm's page (their gear is not told there), else -1.
    */
-  private agentBody(key: object, look: { tunic: string; hair: string; skin: string }, helm: boolean, frame: number, flip: boolean): HTMLCanvasElement {
+  private agentBody(key: object, look: { tunic: string; hair: string; skin: string }, gear: AgentState['gear'], style: number, frame: number, flip: boolean, told = -1): HTMLCanvasElement {
     let e = this.bodies.get(key);
-    if (!e || e.t !== look.tunic || e.h !== look.hair || e.s !== look.skin || e.m !== helm)
-      this.bodies.set(key, (e = { t: look.tunic, h: look.hair, s: look.skin, m: helm, c: [] }));
     const i = frame * 2 + (flip ? 1 : 0);
-    return (e.c[i] ??= humanSprite(look.tunic, look.hair, look.skin, frame, flip, helm ? shade(look.tunic, 0.4) : undefined));
+    // (what they wear is looked at a few times a second, not every frame; the player's at once)
+    if (e && this.t < e.next && this.t > e.next - 1 && e.c[i]) return e.c[i];
+    // (an item is changed in place when it is ascended or reforged: only its rarity shows)
+    if (!e || e.told !== told || e.look !== look || e.head !== gear.head || e.chest !== gear.chest || e.legs !== gear.legs || e.hands !== gear.hands || e.feet !== gear.feet || e.r0 !== (gear.head?.rarity ?? -1) || e.r1 !== (gear.chest?.rarity ?? -1)) {
+      const f = told < 0 ? figureOf(look, style, gear) : figureTold(look, style, gear, told, isPlayerRef((key as AgentState).id));
+      e = { look, told, head: gear.head, chest: gear.chest, legs: gear.legs, hands: gear.hands, feet: gear.feet, r0: gear.head?.rarity ?? -1, r1: gear.chest?.rarity ?? -1, f, c: [], next: 0 };
+      this.bodies.set(key, e);
+    }
+    if (key !== this) e.next = this.t + 0.3 + style * 1e-4;
+    return (e.c[i] ??= figureSprite(e.f, frame, flip));
+  }
+
+  /** The shield on somebody's other arm (none while both hands are busy). True when one is drawn. */
+  private shield(x: number, y: number, face: number, it: Item | undefined, kind: HeldKind | undefined, pose: Pose): boolean {
+    if (!it || it.base !== 'shield' || twoHanded(kind)) return false;
+    const s = heldSprite('shield', shieldTint(it), face < 0);
+    const up = SHIELD_H + pose.lift;
+    const hx = x - face * SHIELD_X + pose.lean * SHIELD_H;
+    if (this.three) this.three.held(s.spr, hx, y + 0.05, up + SHIELD_UP, 0, s.pivX, s.pivY, SHIELD_DZ);
+    else {
+      const z = this.zoom;
+      const [sx, sy] = this.worldToScreen(hx, y + 0.05 - up);
+      this.ctx.drawImage(s.spr, Math.round(sx - s.gripX * z), Math.round(sy - s.gripY * z), s.spr.width * z, s.spr.height * z);
+    }
+    return true;
+  }
+
+  /** A puff off dry ground as a foot, or with `o` a whole body, comes down (3D, zoomed in enough for it to be seen). */
+  private stepDust(x: number, y: number, size: number, o: BurstOpts = STEP_DUST) {
+    const three = this.three;
+    if (!three || three.quality < 1 || this.calm || this.zoom < 1.8) return;
+    const t = this.g.world.tile(Math.floor(x), Math.floor(y));
+    if (t === T.WATER || t === T.DEEP || t === T.SWAMP) return;
+    three.burst(x, y, 0.03 * size, this.g.delve ? DUSTS[0] : (DUSTS[this.g.world.zoneAt(Math.floor(x), Math.floor(y))] ?? DUSTS[0]), o, false, false);
   }
 
   private drawAgent(ag: AgentState, al?: DelveAlly) {
@@ -4576,24 +4643,26 @@ export class Renderer implements Host3D {
     if (camp) return this.drawCamper(ag, camp);
     const moving = al ? al.moving : !!rt && rt.path.length > 0;
     const walk = this.gait(al ?? ag, a.x, a.y, PERSON.stride);
-    let face = al ? al.face : 1;
+    let face = al ? al.face : 0;
     if (rt?.path?.length) face = rt.path[0][0] + 0.5 < a.x ? -1 : 1;
     else if (rt?.target) face = rt.target.x < a.x ? -1 : 1;
     else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
     // (a guest at the Hearth's supper looks to their table)
-    else if (!al) face = this.residents.supper.faceAt(a.x, a.y) || 1;
+    else if (!al) face = this.residents.supper.faceAt(a.x, a.y);
+    const rnd = hash01(ag.id);
+    // (with nothing to look at, they look about them)
+    face = idleFace(walk, face, this.t, rnd * 6.3, this.calm);
     this.shadow(a.x, a.y, 1);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
     if (pc) this.partyRing(a.x, a.y, pc);
-    const body = this.agentBody(ag, a.look, !!a.gear.head, stepOf(walk), face < 0);
+    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), stepOf(walk), face < 0, g.sim.mirrored ? g.sim.combatLevel(ag) : -1);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
     const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || mate || this.hl > 0);
     if (plain) this.labelStats.plain++;
-    const rnd = hash01(ag.id);
     const seed = rnd * 6.3;
     const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
@@ -4614,8 +4683,9 @@ export class Renderer implements Host3D {
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
     if (!plain) this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0));
     if (aHeld === 'rod' && working && !plain) this.fishLine(rt!.node!, a.x * 3);
+    const shield = !plain && (this.zoom >= SHIELD_ZOOM || !!pc || mate) && this.shield(a.x, a.y, face, a.gear.offhand, aHeld, pose);
     const ah = al ? 0 : rnd;
-    if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
+    if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, shield || twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
     if (g.s.settings.showNames && this.advTagShows(a.x, a.y - 1.25, !!pc || mate)) {
@@ -4803,8 +4873,8 @@ export class Renderer implements Host3D {
     const lie = pose.kind === 'lie';
     this.shadow(a.x, a.y, lie ? 1.1 : 0.85);
     const pc = g.sim.parties.colorOf(a.id);
-    const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
-    const body = poseSprite(pose.kind, a.look.tunic, a.look.hair, a.look.skin, pose.face < 0, helm);
+    // (nobody keeps a helm on by the fire)
+    const body = poseSprite(pose.kind, a.look.tunic, a.look.hair, a.look.skin, pose.face < 0);
     this.hl = this.hlFor(a);
     this.drawSprite(body, a.x, a.y + 0.05);
     this.hl = 0;
@@ -4847,7 +4917,8 @@ export class Renderer implements Host3D {
       : walk.walk > 0 ? +(walk.phase < 0.5)
       : look === 'bird' && tick % 11 === 0 ? 1 : 0;
     // (in 3D a flier aloft and a floating wraith get their own shade below, groundshade.ts)
-    if (!this.three || (sky <= 0 && !HOVERING.has(m.def.shape))) this.shadow(m.x, m.y, m.size * (sky > 0 ? Math.max(0.55, 1 - sky * 0.3) : 1));
+    if (!this.three || (sky <= 0 && !HOVERING.has(m.def.shape))) this.shadow(m.x, m.y, m.size * (sky > 0 ? Math.max(0.55, 1 - sky * 0.3) : this.calm ? 1 : 1 - aloft(walk, move) * 1.4));
+    if ((move.hops || m.size >= 1.2) && !burrowed(m) && footfall(walk, move)) this.stepDust(m.x, m.y, m.size);
     // a wraith floats: in 3D it hovers over a soft shade on the ground, classic 2D bobs it up and down the screen
     // a leaper in the air rides its arc (its shade stays on the ground); crouched over its mark, it shivers and glows
     // (as does a kite hanging over its mark, a weaver rearing to spit and a snagroot drawing in its roots)
@@ -5185,6 +5256,8 @@ export class Renderer implements Host3D {
     const since = (this.t - c.t0) * c.slow;
     const { angle, sink, alpha } = toppleAt(since);
     const lean = -c.dir * angle * 0.25;
+    // the ground answers as it lands
+    if (!c.down && since >= TOPPLE_FALL) ((c.down = true), this.stepDust(c.x, c.y - 0.3 * c.scale, c.scale, FALL_DUST));
     if (c.light && this.three && since < TOPPLE_TIME) this.three.beam(c.x, c.y, c.light, 0.9 * alpha, 3.2 * c.scale);
     if (this.three) return this.three.topple(c.spr, c.x, c.y, c.scale, angle, lean, sink, alpha);
     // classic 2D: the body folds down onto its foot (a vertical squash) with a little lean

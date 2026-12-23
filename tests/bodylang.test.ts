@@ -112,7 +112,7 @@ describe('body language', () => {
       expect(look).not.toBe('beast');
       expect(STRIDES.has(look)).toBe(true);
     }
-    expect(lookOfMonster('cinder_mole', 'beast')).toBe('beast');
+    expect(lookOfMonster('lampmoth', 'moth')).toBe('moth');
     expect(lookOfMonster('moss_slime', 'slime')).toBe('slime');
   });
 });

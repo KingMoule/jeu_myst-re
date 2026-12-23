@@ -10,7 +10,7 @@ import { NEAR_R, Q, VIEW_LEAVE, VIEW_R } from './wire';
 
 /** A player's figure as their own page draws it (renderer.ts `drawPlayer`): the tunic by the chest piece's tier. */
 const TUNIC = '#2e5a8b';
-const TUNICS = ['#7c5f34', '#a6682e', '#7f7f86', '#3964bc', '#c2bde6'];
+export const TUNICS = ['#7c5f34', '#a6682e', '#7f7f86', '#3964bc', '#c2bde6'];
 const HAIR = '#6b4423';
 const SKIN = '#f1c6a5';
 

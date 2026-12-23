@@ -32,8 +32,9 @@ export class MixedBatch {
   constructor(mat: THREE.Material, verts = 1 << 16, instances = 128) {
     this.room = verts;
     this.mesh = new THREE.BatchedMesh(instances, verts, verts * 2, mat);
-    // its instances move every frame: they are culled one by one (against the view, and the sun's view for shadows)
-    this.mesh.frustumCulled = false;
+    // only what is in view is ever added (Renderer's lists), and opaque models need no order: no work per instance and
+    // pass in three.js (measured: a busy square asked for the bounds of 300 of them twice a frame)
+    this.mesh.frustumCulled = this.mesh.perObjectFrustumCulled = this.mesh.sortObjects = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.visible = false;
   }
