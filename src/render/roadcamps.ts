@@ -8,7 +8,7 @@ import { CAMP_BADGE, CAMP_COLOR } from '../data/roadcamps';
 import { SEATS, coldRings, roadCamps, seatPos } from '../game/roadcamps';
 import type { CroftHost } from './homestead';
 import { nightInk } from './nightink';
-import { fromMatrix, shade, type Palette } from './sprites';
+import { fromMatrix } from './sprites';
 import type { VoxelOpts } from './three/voxel';
 
 type Drawable = { y: number; f: () => void };
@@ -40,7 +40,7 @@ export function ringSprite(kind: 'laid' | 'cold'): HTMLCanvasElement {
   return fromMatrix(`prop:campring:${kind}`, () => ringRows(kind), FIRE_PAL);
 }
 
-/** Sitting cross-legged on a bedroll (front view, three pixels shorter than standing). */
+/** Sitting cross-legged on a bedroll (front view, three pixels shorter than standing); dressed in figures.ts, as LIE_ROWS. */
 export const SIT_ROWS = [
   '......hhhh......',
   '.....hhhhhh.....',
@@ -63,25 +63,6 @@ export const LIE_ROWS = [
   'wwwssuuuUuuuuuuu',
   '.wwwwwuuuuuuuuuu',
 ];
-
-/** A camper sitting up or lying down, in their own colours (a helm tints the hair as standing). */
-export function poseSprite(kind: 'sit' | 'lie', tunic: string, hair: string, skin: string, flip: boolean, helm?: string): HTMLCanvasElement {
-  const pal = (): Palette => ({
-    h: helm ?? hair,
-    s: skin,
-    e: '#1a1410',
-    t: tunic,
-    T: shade(tunic, -0.3),
-    c: shade(tunic, 0.35),
-    b: '#3a2a1a',
-    p: '#4a3c30',
-    B: '#2a1c12',
-    u: shade(tunic, -0.15),
-    U: shade(tunic, 0.2),
-    w: '#d8cdb0',
-  });
-  return fromMatrix(`hum-${kind}:${tunic}:${hair}:${skin}:${helm}`, kind === 'sit' ? SIT_ROWS : LIE_ROWS, pal, 'rgba(20,14,10,0.9)', flip);
-}
 
 /** Bedroll wool by seat. */
 const WOOL: [number, number, number][] = [[122, 74, 58], [63, 90, 120], [90, 106, 56], [106, 74, 104]];

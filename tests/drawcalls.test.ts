@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { RNG } from '../src/core/rng';
 import { KEEP, MixedBatch } from '../src/render/three/mixed';
 import { MergedTown, mergeKey } from '../src/render/three/townmerge';
 import { SHINGLE_TOP, roofTint, shingleShade } from '../src/render/three/buildings3d';
@@ -95,6 +96,33 @@ describe('mixed batch (few-of-a-kind models in one draw call)', () => {
     b.add(new THREE.BufferGeometry(), mats, cols, 0);
     b.end();
     expect(b.drawn).toBe(0);
+  });
+
+  it('a model let go of gives its room back at the next packing, and never lends its place to a wrong one', () => {
+    const b = new MixedBatch(mat, 256, 4);
+    const r = new RNG(5);
+    const { mats, cols } = instances([{ x: 0 }]);
+    // each model's own number is in its vertices
+    let made = 0;
+    const live = Array.from({ length: 6 }, () => model(12 + r.int(0, 8), ++made * 10));
+    const vertices = () => b.mesh.geometry.getAttribute('position').count;
+    for (let f = 0; f < 400; f++) {
+      const drawn = live.filter(() => r.next() < 0.7);
+      for (const g of drawn) b.add(g, mats, cols, 0);
+      b.end();
+      drawn.forEach((g, slot) => {
+        const at = b.mesh.getGeometryRangeAt(b.mesh.getGeometryIdAt(slot))!;
+        const own = g.getAttribute('position');
+        expect([at.vertexCount, b.mesh.geometry.getAttribute('position').getX(at.vertexStart)]).toEqual([own.count, own.getX(0)]);
+        expect(b.mesh.getVisibleAt(slot)).toBe(true);
+      });
+      const k = r.int(0, live.length - 1);
+      b.forget(live[k]);
+      live[k] = model(12 + r.int(0, 8), ++made * 10);
+    }
+    // (400 of them came and went)
+    expect(vertices()).toBeLessThanOrEqual(512);
+    expect(b.models).toBeLessThanOrEqual(6);
   });
 });
 

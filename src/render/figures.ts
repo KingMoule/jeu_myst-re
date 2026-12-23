@@ -4,10 +4,12 @@
  * bars of data/items.ts) and by its cut: each tier of helm has an outline of its own, plates widen the shoulders from
  * iron up, leather is a hood and a laced jerkin. A fine piece shows too: a crest on a rare helm, a cloak behind an epic
  * chest piece, in the rarity's colour.
- * Pure pictures: read from the gear, kept in the sprite cache by what they show (both views; 3D builds its models from them).
+ * Pure pictures: read from the gear, kept by what they show (both views; 3D builds its models from them), the ones not
+ * drawn for a while let go when there are many (`sweepFigures`).
  */
 import { BASE, RARITY_COLORS, type Item, type Slot } from '../data/items';
-import { depthOf, fromMatrix, HUMAN_ROWS, shade, type Palette } from './sprites';
+import { LIE_ROWS, SIT_ROWS } from './roadcamps';
+import { depthOf, HUMAN_ROWS, paintMatrix, shade, type Palette } from './sprites';
 
 /** What is seen of somebody. A piece is its tier, `LEATHER` more if it is leather, `NONE` if there is none. */
 export interface Figure {
@@ -125,8 +127,41 @@ const CLOAK: string[][] = [
   ['...zz...........', '..zzz...........', '.zzz............', '.zzzz...........', '.zzzz...........', '.ZZZ............', '................'],
 ];
 
-/** The rows of a figure in walking picture `frame` (exported for tests). */
+/** Pictures after the three of the walk: sitting by a fire, and asleep under a blanket. Nobody keeps a helm on for either. */
+export const SITTING = 3;
+export const LYING = 4;
+
+/** How far over a bare head (tiles) their helm, hood or crest reaches: their name makes way for it. */
+export function crownOf(f: Figure): number {
+  const rows = f.head >= LEATHER ? HOOD_ROWS : f.head >= 0 ? HELM_ROWS[Math.min(4, f.head)] : HAIR_ROWS[f.style % HAIR_ROWS.length];
+  let top = rows.findIndex((r) => /[^.]/.test(r));
+  if (f.crest >= 0 && f.head >= 0 && f.head < LEATHER) top = Math.min(top, CREST[Math.min(4, f.head)][0][0]);
+  return Math.max(0, ABOVE - top) / 16;
+}
+
+/** Cross-legged on a bedroll, facing us, in all they wear but the helm. */
+function sitting(f: Figure): string[] {
+  const g = [...HAIR_ROWS[f.style % HAIR_ROWS.length], ...SIT_ROWS.slice(SHOULDERS)].map((r) => [...r]);
+  const top = ABOVE + SHOULDERS;
+  const lay = (y: number, x: number, s: string) => [...s].forEach((ch, i) => ch !== '.' && (g[y][x + i] = ch));
+  if (f.hands >= 0) (lay(top + 2, 3, 'G........G'), lay(top + 3, 2, 'G..........G'));
+  if (f.legs >= 0) (lay(top + 3, 4, 'K......K'), lay(top + 4, 3, 'K........K'));
+  if (f.chest >= LEATHER) (lay(top, 4, 'P......P'), lay(top + 1, 4, 'PPPRRPPP'), lay(top + 2, 5, 'PPQRPP'));
+  else if (f.chest === 0) (lay(top, 4, 'QP....PP'), lay(top + 1, 6, 'QPPR'), lay(top + 2, 7, 'QP'));
+  else if (f.chest > 0) {
+    (lay(top, 3, 'QP......PR'), lay(top + 1, 4, 'QQPPPPRR'), lay(top + 2, 5, 'QPPPPR'));
+    if (f.chest >= 2) lay(top + 3, 6, 'PRPR');
+    if (f.chest >= 3) lay(top - 1, 3, 'QP......PP');
+    if (f.chest >= 4) (lay(top - 2, 2, 'g..........g'), lay(top - 1, 2, 'Q..........P'), lay(top + 1, 7, 'gg'));
+  }
+  if (f.cloak >= 0) ['...z........z...', '..z..........z..', '..z..........z..', '.z............z.', '.....ZZZZZZ.....'].forEach((r, i) => [...r].forEach((ch, x) => ch !== '.' && g[top + i][x] === '.' && (g[top + i][x] = ch)));
+  return g.map((r) => r.join(''));
+}
+
+/** The rows of a figure in picture `frame`: the walk's three, `SITTING`, `LYING` (exported for tests). */
 export function figureRows(f: Figure, frame: number): string[] {
+  if (frame === SITTING) return sitting(f);
+  if (frame === LYING) return LIE_ROWS;
   const plated = f.head >= 0 && f.head < LEATHER;
   const head = f.head >= LEATHER ? HOOD_ROWS : plated ? HELM_ROWS[Math.min(4, f.head)] : HAIR_ROWS[f.style % HAIR_ROWS.length];
   const step = HUMAN_ROWS[frame] ? frame : 0;
@@ -192,17 +227,70 @@ function palette(f: Figure): Palette {
     G: f.hands >= 0 ? shade(material(f.hands), -0.1) : f.skin,
     M: hat, W: shade(hat, 0.4), m: shade(hat, -0.38), v: '#8ff2ff', g: '#f0c654',
     P: mail, Q: shade(mail, 0.4), R: shade(mail, -0.32),
+    u: shade(f.tunic, -0.15), U: shade(f.tunic, 0.2), w: '#d8cdb0',
     x: RARITY_COLORS[Math.max(0, f.crest)], z: shade(cloak, -0.25), Z: shade(cloak, -0.5),
   };
 }
 
-/** A figure's picture: `frame` as `HUMAN_ROWS`. Kept by what it shows, so two dressed alike share it (and its model). */
-export function figureSprite(f: Figure, frame: number, flip: boolean): HTMLCanvasElement {
-  const key = `fig:${f.tunic}:${f.hair}:${f.skin}:${f.style % 32}:${f.head}:${f.chest}:${f.legs}:${f.hands}:${f.feet}:${f.crest}:${f.cloak}:${frame}`;
-  const spr = fromMatrix(key, () => figureRows(f, frame), () => palette(f), 'rgba(20,14,10,0.9)', flip);
-  // (as deep with a helm on as without: a taller picture would make a fatter body, and half again as many faces)
-  depthOf.set(spr, 2);
-  return spr;
+/** A picture somebody wears, shared by all who are dressed alike. Let go of, `spr` is null: ask `figurePic` for another. */
+export interface Pic {
+  spr: HTMLCanvasElement | null;
+  /** When it was last drawn (whoever draws it says so). */
+  used: number;
+}
+/** Pictures kept (with its 3D model one is some 44 KB); more only while more have been drawn in the last REST seconds. */
+export const PICS_KEPT = 480;
+export const REST = 4;
+/** Pictures made in one frame at most (0.4 ms each with the model): the rest of a crowd just met follow on the next ones. */
+export const PER_FRAME = 8;
+const pics = new Map<string, Pic>();
+let now = 0;
+let made = 0;
+let sweepAt = 0;
+
+/** A frame begins, at `t` seconds. */
+export function figureFrame(t: number) {
+  if (t < now) sweepAt = t; // (another view, its clock at zero)
+  now = t;
+  made = 0;
+}
+export const picsKept = () => pics.size;
+
+/** A figure's picture `frame` (`figureRows`), kept by what it shows. Null: this frame has made enough (unless it `must` be). */
+export function figurePic(f: Figure, frame: number, flip: boolean, must = false): Pic | null {
+  // (sitting the helm is off; asleep a blanket is over the rest too)
+  const worn = frame === LYING ? '' : `${f.style % 32}:${frame === SITTING ? '' : `${f.head}:${f.crest}`}:${f.chest}:${f.legs}:${f.hands}:${f.feet}:${f.cloak}`;
+  const key = `${f.tunic}:${f.hair}:${f.skin}:${worn}:${frame}:${flip}`;
+  let p = pics.get(key);
+  if (!p) {
+    if (made >= PER_FRAME && !must) return null;
+    made++;
+    const spr = paintMatrix(figureRows(f, frame), palette(f), 'rgba(20,14,10,0.9)', flip);
+    // (as deep with a helm on as without: a taller picture would make a fatter body, and half again as many faces)
+    if (frame < SITTING) depthOf.set(spr, 2);
+    pics.set(key, (p = { spr, used: now }));
+  }
+  p.used = now;
+  return p;
+}
+
+const NONE_GONE: readonly HTMLCanvasElement[] = [];
+/**
+ * After a frame's drawing: over PICS_KEPT, those drawn longest ago are let go, never one drawn in the last REST seconds.
+ * Their canvases are handed back, for the 3D view to free their models (`World3D.forget`).
+ */
+export function sweepFigures(): readonly HTMLCanvasElement[] {
+  if (pics.size <= PICS_KEPT || now < sweepAt) return NONE_GONE;
+  sweepAt = now + 1;
+  const old = [...pics].filter(([, p]) => p.used < now - REST).sort((a, b) => a[1].used - b[1].used);
+  // (some room to spare, so that a sweep is a rare thing)
+  old.length = Math.min(old.length, pics.size - Math.floor(PICS_KEPT * 0.85));
+  return old.map(([key, p]) => {
+    const spr = p.spr!;
+    pics.delete(key);
+    p.spr = null;
+    return spr;
+  });
 }
 
 /** The shield on the arm: its colours by tier, a boss and a rim in the rarity's from uncommon on. */

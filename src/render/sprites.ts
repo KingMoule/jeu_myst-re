@@ -92,7 +92,13 @@ export function fromMatrix(key: string, matrix: string[] | (() => string[]), pal
   // a palette may come as a function: its shades are only worked out on a miss (sprites are asked for every frame)
   const pal = typeof palette === 'function' ? palette() : palette;
   // so may the rows: a builder that works them out is only run on a miss too
-  const rows = typeof matrix === 'function' ? matrix() : matrix;
+  const c = paintMatrix(typeof matrix === 'function' ? matrix() : matrix, pal, outline, flip);
+  cache.set(k, c);
+  return c;
+}
+
+/** The picture `fromMatrix` keeps, painted anew and kept by nobody (for those with a cache of their own: figures.ts). */
+export function paintMatrix(rows: string[], pal: Palette, outline: string, flip: boolean): HTMLCanvasElement {
   const h = rows.length;
   let w = 0;
   for (const r of rows) if (r.length > w) w = r.length;
@@ -153,7 +159,6 @@ export function fromMatrix(key: string, matrix: string[] | (() => string[]), pal
         ctx.fillRect(x + 1, y + 1, 1, 1);
       }
   }
-  cache.set(k, c);
   return c;
 }
 
@@ -300,6 +305,8 @@ const LOOKS: Record<string, string> = {
   bandit: 'bandit', husk: 'husk', raider: 'raider', troll: 'troll', rime_bulwark: 'bulwark', lurker: 'bog', fen_tender: 'tender', mud_gulper: 'gulper', fen_leaper: 'leaper',
 };
 export const lookOfMonster = (id: string, shape: string): string => LOOKS[id] ?? shape;
+/** How much higher than most a look stands (tiles, at size 1): horns and hoods its name and health bar make way for. */
+export const headroom = (look: string): number => Math.max(0, (FOES[look]?.[0].length ?? 0) - 14) / 16;
 /** The pictures of those in foes.ts, by look (as many as its walk has). */
 const FOES: Record<string, string[][]> = { mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS };
 /** Kinds with a picture for each step of the walk (0 standing, 1, 2); the others have two in all. */

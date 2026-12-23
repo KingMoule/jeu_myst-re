@@ -2,7 +2,7 @@ import { hash2, valueNoise } from '../core/rng';
 import { toEnd } from '../core/util';
 import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS, type Item } from '../data/items';
-import { figureOf, figureSprite, figureTold, PLAYER_CLOTH, PLAYER_HAIR, PLAYER_SKIN, shieldTint, type Figure } from './figures';
+import { crownOf, figureFrame, figureOf, figurePic, figureTold, LYING, PLAYER_CLOTH, PLAYER_HAIR, PLAYER_SKIN, shieldTint, SITTING, sweepFigures, type Figure, type Pic } from './figures';
 import type { BurstOpts } from './three/debris';
 import { isPlayerRef, mine } from '../game/actor';
 import { othersOf, wornGuessed } from '../net/folkview';
@@ -15,7 +15,7 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
-import { STRIDES, boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
@@ -156,7 +156,10 @@ interface Dressed {
   r0: number;
   r1: number;
   f: Figure;
-  c: HTMLCanvasElement[];
+  /** Their pictures, by frame and facing (one let go of since has no `spr`: figures.ts). */
+  c: Pic[];
+  /** How far over a bare head what they wear on it reaches (`crownOf`). */
+  crown: number;
   /** When to look again at what they wear. */
   next: number;
 }
@@ -295,7 +298,7 @@ import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
-import { roadCampMarks, poseSprite, roadCampDrawables } from './roadcamps';
+import { roadCampMarks, roadCampDrawables } from './roadcamps';
 import { campPose, campSleepers, roadCampDoing, roadCamps, type CampPose, type RoadCamp } from '../game/roadcamps';
 import { talePin } from '../game/camptales';
 import { TALE_COLOR, TALE_PIN_PREFIX } from '../data/camptales';
@@ -2120,6 +2123,7 @@ export class Renderer implements Host3D {
     const ctx = this.ctx;
     this.shades.length = this.marks.length = 0; // (a frame that threw midway never flushed its own)
     this.t += dt;
+    figureFrame(this.t);
     const wind = this.windOverride ?? windAt(this.t);
     this.flap += dt * (1.2 + 2.6 * wind);
     if (this.three) this.three.windOverride = this.windOverride;
@@ -2608,6 +2612,7 @@ export class Renderer implements Host3D {
     this.flushShades();
     this.flushGround();
     three?.end();
+    for (const spr of sweepFigures()) three?.forget(spr);
     // low health: a slow red heartbeat creeping in from the screen edges (eased in, never a hard flash)
     const hpPct = Math.max(0, g.p.hp / g.stats.maxHp);
     this.lowHp += ((hpPct < 0.3 && g.p.hp > 0 ? 1 : 0) - this.lowHp) * Math.min(1, dt * 3);
@@ -3820,7 +3825,8 @@ export class Renderer implements Host3D {
   }
 
   /** Queue a name label; `flushLabels` places them by priority so busy spots stay readable. */
-  private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0, glyph?: { t: string; c: string }) {
+  /** `h`: how high over their feet (tiles) a tag at (x, y) stands, for it to keep over their head all over the 3D view. */
+  private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0, glyph?: { t: string; c: string }, h = 0) {
     if (this.zoom < 1.6) return;
     const p = this.g.p;
     const d = Math.hypot(x - p.x, y - p.y);
@@ -3832,7 +3838,7 @@ export class Renderer implements Host3D {
     const far = prio + hov < -100 ? 1 : crowd && !crowdTagged(d, false) ? 0 : labelFade(d, this.farZo);
     // far away and already faded out: no label work at all
     if (far < 0.03 && !this.labelAlpha.has(key)) return;
-    const [sx, sy] = this.worldToScreen(x, y);
+    const [sx, sy] = this.worldToScreen(x, y + h, h);
     let l = this.labelPool[this.labels.length];
     if (!l) this.labelPool.push((l = { free: false, shown: 0, sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false }));
     l.sx = sx;
@@ -4370,14 +4376,14 @@ export class Renderer implements Host3D {
   }
 
   /** A bar over a unit at (x, y); zoomed out, far ones fade like the names unless `keep` (see nameTag). */
-  private hpBar(x: number, y: number, pct: number, w = 0.9, color = '#d33', keep = false) {
+  private hpBar(x: number, y: number, pct: number, w = 0.9, color = '#d33', keep = false, h = 0) {
     let f = 1;
     if (!keep && this.farZo > 0) {
       const p = this.g.p;
       f = barFade(Math.hypot(x - p.x, y - p.y), this.farZo);
       if (f < 0.03) return;
     }
-    const [sx, sy] = this.worldToScreen(x, y);
+    const [sx, sy] = this.worldToScreen(x, y + h, h);
     const s = this.scale;
     const ctx = this.ctx;
     const ga = ctx.globalAlpha;
@@ -4543,7 +4549,8 @@ export class Renderer implements Host3D {
     const [hoff] = knockCurve(this.t - this.hurtAt, PLAYER_REEL);
     lx += this.hurtDx * hoff;
     ly += this.hurtDy * hoff;
-    const spr = this.agentBody(this, PLAYER_LOOK, p.equip, 0, stepOf(walk), g.face < 0);
+    const spr = this.agentBody(this, PLAYER_LOOK, p.equip, 0, stepOf(walk), g.face < 0)!;
+    const tagY = p.y - 1.25 - this.crown(this);
     // 3D: wading through the shallows or the marsh leaves a trail of rings
     this.three?.wade(p.x, p.y, g.moving, 0);
     const wk = weaponKind(p.equip.weapon?.base);
@@ -4573,7 +4580,7 @@ export class Renderer implements Host3D {
     if (ppc) this.partyRing(p.x, p.y, ppc);
     const pgt = g.sim.guilds.playerGuild?.tag;
     const pname = fl ? `${fl.icon} ${p.name} ${fl.icon}` : p.name;
-    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, PLAYER_NAME, shownTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined);
+    this.nameTag(p.x, tagY, pgt ? `<${pgt}> ${pname}` : pname, PLAYER_NAME, shownTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined, p.y - tagY);
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
@@ -4594,20 +4601,46 @@ export class Renderer implements Host3D {
    * A person's body sprite (a walk frame, facing) in what they wear (figures.ts), kept on the person: a busy view asks
    * for a hundred every frame, and working out the picture's key each time would cost more than the drawing.
    * `told`: their combat level where an older server does not tell what they wear (figures.ts `figureTold`), else -1.
+   * Null: too many are new this frame, theirs is made on one of the next (never so for the player).
    */
-  private agentBody(key: object, look: { tunic: string; hair: string; skin: string }, gear: AgentState['gear'], style: number, frame: number, flip: boolean, told = -1): HTMLCanvasElement {
+  private agentBody(key: object, look: { tunic: string; hair: string; skin: string }, gear: AgentState['gear'], style: number, frame: number, flip: boolean, told = -1): HTMLCanvasElement | null {
     let e = this.bodies.get(key);
     const i = frame * 2 + (flip ? 1 : 0);
     // (what they wear is looked at a few times a second, not every frame; the player's at once)
-    if (e && this.t < e.next && this.t > e.next - 1 && e.c[i]) return e.c[i];
+    if (e && this.t < e.next && this.t > e.next - 1) {
+      const p = e.c[i];
+      if (p?.spr) {
+        p.used = this.t;
+        return p.spr;
+      }
+    }
     // (an item is changed in place when it is ascended or reforged: only its rarity shows)
     if (!e || e.told !== told || e.look !== look || e.head !== gear.head || e.chest !== gear.chest || e.legs !== gear.legs || e.hands !== gear.hands || e.feet !== gear.feet || e.r0 !== (gear.head?.rarity ?? -1) || e.r1 !== (gear.chest?.rarity ?? -1)) {
       const f = told < 0 ? figureOf(look, style, gear) : figureTold(look, style, gear, told, isPlayerRef((key as AgentState).id));
-      e = { look, told, head: gear.head, chest: gear.chest, legs: gear.legs, hands: gear.hands, feet: gear.feet, r0: gear.head?.rarity ?? -1, r1: gear.chest?.rarity ?? -1, f, c: [], next: 0 };
+      e = { look, told, head: gear.head, chest: gear.chest, legs: gear.legs, hands: gear.hands, feet: gear.feet, r0: gear.head?.rarity ?? -1, r1: gear.chest?.rarity ?? -1, f, c: [], crown: crownOf(f), next: 0 };
       this.bodies.set(key, e);
     }
     if (key !== this) e.next = this.t + 0.3 + style * 1e-4;
-    return (e.c[i] ??= figureSprite(e.f, frame, flip));
+    let p: Pic | null | undefined = e.c[i];
+    if (!p?.spr) {
+      p = figurePic(e.f, frame, flip, key === this);
+      if (p) e.c[i] = p;
+      // (until the next frame: another picture of them, in the same clothes)
+      else p = frame < SITTING ? e.c.find((q, k) => q?.spr && k < SITTING * 2) : undefined;
+      if (!p) return null;
+    }
+    p.used = this.t;
+    return p.spr;
+  }
+
+  /** How far their helm reaches over a bare head (tiles): their name and health bar stand that much higher. */
+  private crown(key: object): number {
+    return this.bodies.get(key)?.crown ?? 0;
+  }
+
+  /** Their level, where what they wear is guessed from it (`agentBody`'s `told`). */
+  private toldLevel(a: AgentState): number {
+    return this.g.sim.mirrored && wornGuessed(a) ? this.g.sim.combatLevel(a) : -1;
   }
 
   /** The shield on somebody's other arm (none while both hands are busy). True when one is drawn. */
@@ -4652,12 +4685,14 @@ export class Renderer implements Host3D {
     const rnd = hash01(ag.id);
     // (with nothing to look at, they look about them)
     face = idleFace(walk, face, this.t, rnd * 6.3, this.calm);
+    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), stepOf(walk), face < 0, this.toldLevel(ag));
+    if (!body) return;
+    const tagY = a.y - 1.25 - this.crown(ag);
     this.shadow(a.x, a.y, 1);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
     if (pc) this.partyRing(a.x, a.y, pc);
-    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), stepOf(walk), face < 0, g.sim.mirrored && wornGuessed(ag) ? g.sim.combatLevel(ag) : -1);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
@@ -4688,7 +4723,7 @@ export class Renderer implements Host3D {
     if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, shield || twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames && this.advTagShows(a.x, a.y - 1.25, !!pc || mate)) {
+    if (g.s.settings.showNames && this.advTagShows(a.x, tagY, !!pc || mate)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
@@ -4696,11 +4731,11 @@ export class Renderer implements Host3D {
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      const line = secondLine(this.inTown, this.zoom, !!pc || mate || this.hoveredTag(a.x, a.y - 1.25));
-      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? PARTY_PRIO : 0, rg);
+      const line = secondLine(this.inTown, this.zoom, !!pc || mate || this.hoveredTag(a.x, tagY));
+      this.nameTag(a.x, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
-    if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));
+    if (a.hp < maxHp * 0.98) this.hpBar(a.x, tagY + 0.15, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, tagY)), a.y - tagY - 0.15);
   }
 
   /**
@@ -4871,10 +4906,11 @@ export class Renderer implements Host3D {
   private drawCamper(a: AgentState, pose: CampPose) {
     const g = this.g;
     const lie = pose.kind === 'lie';
+    // (nobody keeps a helm on by the fire)
+    const body = this.agentBody(a, a.look, a.gear, Math.floor(hash01(a.id) * 1000), lie ? LYING : SITTING, pose.face < 0, this.toldLevel(a));
+    if (!body) return;
     this.shadow(a.x, a.y, lie ? 1.1 : 0.85);
     const pc = g.sim.parties.colorOf(a.id);
-    // (nobody keeps a helm on by the fire)
-    const body = poseSprite(pose.kind, a.look.tunic, a.look.hair, a.look.skin, pose.face < 0);
     this.hl = this.hlFor(a);
     this.drawSprite(body, a.x, a.y + 0.05);
     this.hl = 0;
@@ -5064,30 +5100,30 @@ export class Renderer implements Host3D {
     }
     // a boulder held overhead: the name and the bar ride above it
     const held = crouch >= 0 && m.hurl ? boulderAt(this.g.now, m) : null;
-    const top = m.y - (m.size * 0.95 + 0.1) - jump - (held ? Math.max(0, held.lift + held.scale * 0.875 - m.size * 0.95) : 0);
+    const top = m.y - (m.size * (0.95 + headroom(look)) + 0.1) - jump - (held ? Math.max(0, held.lift + held.scale * 0.875 - m.size * 0.95) : 0);
     if (m.elite) {
       // (a regional elite of a chunked realm wears its own colour, as on its far mark)
       const ec = m.def.regional ? REGIONAL_COLOR : ELITE_COLOR;
-      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ec, true);
-      if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff', true);
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ec, true, m.y - top);
+      if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff', true, m.y - top + 0.09);
       const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
       // (a regional elite of Realm 2.0 wears no rolled affixes: what it is instead, e.g. "Hedge Captain")
       const sub = m.def.regional ? `${m.def.name} · Lv ${m.level}` : `Lv ${m.level} ${mods}`;
-      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ec, sub, 'm' + m.id, -200 + this.targetPrio(m));
+      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ec, sub, 'm' + m.id, -200 + this.targetPrio(m), undefined, m.y - top + 0.2);
       return;
     }
     if (m.leader) {
-      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, '#ffb35a', true);
-      this.nameTag(m.x, top - 0.15, m.name, '#ffb35a', `Camp leader · Lv ${m.level}`, 'm' + m.id, -150 + this.targetPrio(m));
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, '#ffb35a', true, m.y - top);
+      this.nameTag(m.x, top - 0.15, m.name, '#ffb35a', `Camp leader · Lv ${m.level}`, 'm' + m.id, -150 + this.targetPrio(m), undefined, m.y - top + 0.15);
       return;
     }
-    if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33', m.boss || (this.farZo > 0 && (this.targetPrio(m) < 0 || this.hoveredTag(m.x, top - 0.15))));
+    if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33', m.boss || (this.farZo > 0 && (this.targetPrio(m) < 0 || this.hoveredTag(m.x, top - 0.15))), m.y - top);
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
     // a plain monster is named when it matters: close by, after you, hurt, or with the view zoomed right in (a herd
     // of boars across the screen no longer wears a forest of tags; hovering one still shows its card)
     if (m.boss || (this.zoom > 2.0 && plainTagged(m, this.g.p.x, this.g.p.y, this.zoom)))
-      this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
+      this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m), undefined, m.y - top + 0.15);
   }
 
   /**

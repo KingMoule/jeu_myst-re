@@ -113,6 +113,14 @@ export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS)
   return g;
 }
 
+/** The models made of a picture nobody will draw again, no longer kept here. */
+export function forgetVoxels(spr: HTMLCanvasElement): Iterable<THREE.BufferGeometry> {
+  const per = cache.get(spr);
+  cache.delete(spr);
+  byOpts.delete(spr);
+  return per ? per.values() : [];
+}
+
 function build(spr: HTMLCanvasElement, opts: VoxelOpts): THREE.BufferGeometry {
   const w = spr.width;
   const h = spr.height;
