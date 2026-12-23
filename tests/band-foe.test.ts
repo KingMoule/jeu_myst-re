@@ -42,6 +42,10 @@ describe('company: band-foe', () => {
     const near = foe({ d: 3, at: 'player', m: beast(24) });
     const far = foe({ d: 7, at: 'player' });
     expect(pickFoe(me, p, [yours, far, near], 'tally')).toBe(near.m);
+    // rule 5: hanging back they take none of these, only what comes for them
+    const mine = foe({ at: me.id, d: 9 });
+    expect(pickFoe({ ...me, low: true }, p, [yours, far, near], 'tally')).toBeNull();
+    expect(pickFoe({ ...me, low: true }, { ...p, hp: 0.3 }, [yours, far, near, mine], 'tally')).toBe(mine.m);
     expect(pickFoe(me, p, [yours, { ...far, taken: true }], 'tally')).toBe(yours.m);
     expect(pickFoe(me, p, [yours, { ...near, m: beast(25) }], 'tally')).toBe(yours.m);
   });

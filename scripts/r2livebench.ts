@@ -1,7 +1,7 @@
 // R2-live W3.2 (docs/design/r2-live.md §10): what a realm with adventurers costs, on a real host with every chunk warm:
 // 320 of them, four players walking about four places, their views made as the sockets make them. Prints the tick, a
-// player's traffic, a save under way (the longest stretch nothing else can run), and the realm's wealth before and after
-// a restart. No socket and no port; its data folder is a temporary one.
+// player's traffic, a save under way (the longest stretch nothing else can run), what a stop settles, and whether the realm
+// and its players come back from a restart as the stop left them. No socket and no port; its data folder is a temporary one.
 //   npx vite-node scripts/r2livebench.ts [--minutes 10] [--folk 320]
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,6 +45,13 @@ function wealth(host: RealmHost): { gold: number; goods: number } {
   for (const gd of s.guilds?.list ?? []) gold += gd.bank;
   gold += (s.guilds?.feud?.stake ?? 0) * 2;
   return { gold, goods };
+}
+/** Where two pieces of JSON differ, whatever the order of their keys (a join writes some again in another one). */
+function differs(a: unknown, b: unknown, at: string): string[] {
+  if (a === b) return [];
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return [`${at} ${JSON.stringify(a)} -> ${JSON.stringify(b)}`];
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].flatMap((k) => differs(x[k], y[k], `${at}.${k}`));
 }
 
 try {
@@ -112,13 +119,31 @@ try {
     await saving;
   }
   console.log(`5 saves under way: longest stretch ${Math.max(...stretches).toFixed(0)} ms; the realm's document ${(JSON.stringify(host.realmDoc()).length / 1e6).toFixed(2)} MB`);
-  const before = wealth(host);
-  const state = JSON.stringify({ agents: g.s.agents.map((a) => [a.id, a.gold, a.bag]), orders: g.s.market.orders });
+  // A stop first books the counter work the adventurers in town still owe (`Folk.payAll`): they trade, craft and hunt a
+  // little in `close()`, before its save. So what must come back is the realm as `close()` left it, not as it was before.
+  const read = (h: RealmHost) => ({
+    agents: h.game.s.agents.map((a) => JSON.stringify([a.id, a.gold, a.bag, a.gear])),
+    book: JSON.stringify([h.game.s.market.orders, h.game.s.market.listings]),
+    players: views.map((v) => h.as(v.pid, () => JSON.stringify([h.game.p, h.game.actor.mine]))),
+  });
+  const minted = () => {
+    const sum = (o: Record<string, number>) => Object.values(o).reduce((n, v) => n + v, 0);
+    return sum(g.s.ledger.goldIn) - sum(g.s.ledger.goldOut) - g.s.market.taxCollected;
+  };
+  const [running, held, coins] = [read(host), wealth(host), minted()];
   await stop();
+  const [closed, before] = [read(host), wealth(host)];
+  const settled = closed.agents.filter((a, k) => a !== running.agents[k]).length;
+  const stray = before.gold - held.gold - (minted() - coins);
+  console.log(`stop: ${settled} adventurers settled what they owed or were traded with, gold ${held.gold.toFixed(2)} -> ${before.gold.toFixed(2)} (${Math.abs(stray) < 0.005 ? 'all of it in the ledger' : `${stray.toFixed(2)} NOT in the ledger`}), goods ${held.goods} -> ${before.goods}`);
   ({ host, stop } = await start('none'));
-  const after = wealth(host);
-  const same = state === JSON.stringify({ agents: host.game.s.agents.map((a) => [a.id, a.gold, a.bag]), orders: host.game.s.market.orders });
-  console.log(`restart: gold ${before.gold.toFixed(2)} -> ${after.gold.toFixed(2)}, goods ${before.goods} -> ${after.goods}: ${same && Math.abs(before.gold - after.gold) < 0.005 && before.goods === after.goods ? 'the same' : 'DIFFERENT'}`);
+  for (const v of views) await host.join(v.pid);
+  const [back, after] = [read(host), wealth(host)];
+  const lost = closed.agents.filter((a, k) => a !== back.agents[k]).length;
+  const same = !lost && closed.agents.length === back.agents.length && closed.book === back.book;
+  console.log(`restart: gold ${before.gold.toFixed(2)} -> ${after.gold.toFixed(2)}, goods ${before.goods} -> ${after.goods}: ${same ? 'the same' : `DIFFERENT (${lost} adventurers${closed.book === back.book ? '' : ', the book'})`}`);
+  const apart = closed.players.flatMap((p, k) => differs(JSON.parse(p), JSON.parse(back.players[k]), views[k].pid));
+  console.log(`players: ${apart.length ? `DIFFERENT (${apart.length}: ${apart.slice(0, 8).join('; ')})` : 'the same'}`);
   await stop();
   console.log(`errors logged: ${lines.filter((l) => l.startsWith('error')).length}`);
 } finally {

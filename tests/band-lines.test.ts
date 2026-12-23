@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { BAND_LINES, TONE, WHY_WORDS, bandLine, type BandMoment, type BandTone } from '../src/data/bandlines';
-import { BASES } from '../src/data/items';
+import { BASES, MATERIALS, TIER_NAMES, WOOD_TIER_NAMES } from '../src/data/items';
 import { MONSTERS, REALM2_MONSTERS } from '../src/data/monsters';
 import type { Personality } from '../src/data/names';
 import { CLOSED_TALK } from '../src/data/realmclosed';
@@ -18,7 +18,7 @@ const ALL = MOMENTS.flatMap((m) => linesOf(m).map((line) => ({ m, line })));
 
 /** The slots of each moment, as the comment over `BandMoment` lists them; `{p}` is everybody's. */
 const slotsOf = (m: BandMoment): string[] =>
-  m.startsWith('joined_') || m === 'twelve' || m === 'greetTally' ? ['p', 'mobs'] : m === 'down' || m === 'greetBeast' ? ['p', 'beast'] : m === 'rare' ? ['p', 'item'] : ['p'];
+  m === 'joined_goods' || m === 'joined_save' ? ['p', 'mobs', 'of'] : m.startsWith('joined_') || m === 'twelve' || m === 'greetTally' ? ['p', 'mobs'] : m === 'down' || m === 'greetBeast' ? ['p', 'beast'] : m === 'rare' ? ['p', 'item'] : ['p'];
 
 const longest = (l: string[]) => l.reduce((a, b) => (b.length > a.length ? b : a), '');
 const KINDS = [...MONSTERS, ...REALM2_MONSTERS];
@@ -51,7 +51,7 @@ describe('company: band-lines', () => {
   });
 
   it('90 characters at most, filled with the longest names', () => {
-    const slots: Record<string, string> = { p: 'W'.repeat(NAME_MAX), mobs: longest([...MOBS, ...TITLES]), beast: longest(TITLES), item: longestItem() };
+    const slots: Record<string, string> = { p: 'W'.repeat(NAME_MAX), mobs: longest([...MOBS, ...TITLES]), beast: longest(TITLES), item: longestItem(), of: longest([...MATERIALS.map((x) => x.name), ...[...TIER_NAMES, ...WOOD_TIER_NAMES].flatMap((t) => BASES.map((b) => `a fine ${t} ${b.name}`))]) };
     for (const { m, line } of ALL) {
       const said = line.replace(/\{(.*?)\}/g, (_, k: string) => slots[k]);
       expect(said.length, `${m}: ${said}`).toBeLessThanOrEqual(90);

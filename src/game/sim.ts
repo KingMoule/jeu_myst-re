@@ -2031,6 +2031,18 @@ export class Sim {
   benchFor(a: AgentState): Station['id'] | null {
     return this.pickRecipe(a)?.station ?? null;
   }
+  /**
+   * The first of these goods `a` is short of: for the stock they mean to build up (their goal), or for the crafts they
+   * practise, by what they bid for at the Post (`tradeAtPost`, the same callings).
+   */
+  shortOf(a: AgentState, ids: readonly string[]): string | undefined {
+    const { goal } = a;
+    if (goal?.kind === 'mat' && ids.includes(goal.mat ?? '') && (a.bag[goal.mat!] ?? 0) < (goal.qty ?? 0)) return goal.mat;
+    if (a.personality !== 'crafter' && a.personality !== 'merchant' && a.personality !== 'hunter') return undefined;
+    const needs: Record<string, number> = {};
+    craftInputWants(a, this.g.s.market, this.g.now, seasonBrew(this.g), needs, {}, {}, absentGoods(this.g));
+    return ids.find((id) => (needs[id] ?? 0) > (a.bag[id] ?? 0));
+  }
   /** Mend whatever is worn under MEND_AT: with a kit from the pack first, as on every step, if it is worth it; the rest at the smith's. */
   mendAt(a: AgentState, aloud = false) {
     if (!aloud) return this.hushed(() => this.mendAt(a, true));

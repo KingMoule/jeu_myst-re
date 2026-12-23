@@ -22,9 +22,11 @@ import { peopled } from './r2live-kit';
 const DT = 0.05;
 /** The Sim's own steps, and what they call. */
 type Steps = { coarseStep(a: AgentState, step: number): void; abstractAct(a: AgentState, dt: number): void; tradeAtPost(a: AgentState): void; upkeep(a: AgentState, dt: number): void; agentMendKit(a: AgentState): boolean };
+const OPEN = REALM_OPEN.party;
 const steps = (g: Game) => g.sim as unknown as Steps;
 
 beforeEach(() => {
+  REALM_OPEN.party = false;
   // (the Sim's and the guilds' rolls are begun on the clock)
   vi.useFakeTimers({ toFake: ['Date'], now: 1_800_000_000_000 });
   const r = new RNG(5);
@@ -50,8 +52,9 @@ function tenMinutes(set?: (g: Game) => void): { sent: string[]; state: string } 
 }
 
 describe('company: the seam', () => {
+  it('it is open to players', () => expect(OPEN).toBe(true));
+
   it('closed: no company, no key of it in any message; and one with nobody in it, changes neither state nor messages', () => {
-    expect(REALM_OPEN.party).toBe(false);
     const off = tenMinutes((g) => expect(g.sim.band).toBeNull());
     expect(off.sent.some((m) => m.includes('"band"'))).toBe(false);
     const nobody = tenMinutes((g) => (g.sim.band = new Band(g, g.sim.folk as Folk)));
@@ -187,10 +190,10 @@ describe('company: the seam', () => {
 
   it('every moment has a line in each tone, and no brace is left once it is filled', () => {
     const r = new RNG(1);
-    const slots = { p: 'Wick', mobs: 'Hedge Bandits', beast: 'Hackthorn', item: '[Rapier]' };
+    const slots = { p: 'Wick', mobs: 'Hedge Bandits', beast: 'Hackthorn', item: '[Rapier]', of: 'Weaver Silk' };
     for (const m of Object.keys(BAND_LINES) as BandMoment[])
       for (const pers of Object.keys(TONE) as Personality[]) expect(bandLine(r, m, pers, slots), m).not.toMatch(/[{}]|^$/);
-    expect(Object.keys(WHY_WORDS)).toHaveLength(6);
+    expect(Object.keys(WHY_WORDS)).toHaveLength(8);
   });
 
   it('the fake bodies: an errand is drawn once, a wall is in the way', () => {

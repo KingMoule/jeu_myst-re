@@ -15,7 +15,6 @@ import { Band } from '../src/game/realm/band';
 import { COMPANY_DAY, COMPANY_ROWS } from '../src/game/realm/bandmemory';
 import { prepareTown } from '../src/game/realm/townview';
 import { newGame, sanitizeTown } from '../src/game/save';
-import { PAY_GROUP_BONUS } from '../src/game/shares';
 import type { AgentState } from '../src/game/state';
 import { setTownWire, townWire } from '../src/game/townkit';
 import { FakeBodies } from './band-kit';
@@ -25,6 +24,7 @@ const LV = 20;
 const STEP = 0.25;
 
 beforeEach(() => {
+  REALM_OPEN.party = false;
   vi.useFakeTimers({ toFake: ['Date'], now: 1_800_000_000_000 });
   const r = new RNG(5);
   vi.spyOn(Math, 'random').mockImplementation(() => r.next());
@@ -230,7 +230,10 @@ describe('company, QA: nothing to farm', () => {
     const { xp, n } = { xp: s.g.p.xp.combat, n: s.g.p.town!.tally!.run!.n };
     for (let i = 0; i < 3; i++) expect(fell(false)).toEqual([[], [1]]);
     expect([s.g.p.xp.combat, s.g.p.town!.tally!.run!.n]).toEqual([xp, n]);
-    expect(fell(true)).toEqual([[0.65], [0.65]]);
+    // (the mate did all of it but a scratch)
+    const [[you], [mate]] = fell(true) as number[][];
+    expect(you).toBeCloseTo(0.3, 2);
+    expect(you + mate).toBeCloseTo(1.3, 9);
     expect(s.errors).toEqual([]);
   });
 
@@ -268,20 +271,98 @@ describe('company, QA: nothing to farm', () => {
     expect(you[0] + mates[0]).toBeCloseTo(1.3, 6);
   });
 
-  it('a scratch on what others strike down is not paid', () => {
-    const [you, mates] = scratched(4);
-    expect([...you, ...mates].reduce((n, w) => n + w, 0)).toBeLessThan(1.6);
-    expect([you.length, mates.length]).toEqual([1, 1]);
+  /**
+   * One beast of 1000 health, a player out with one mate (at another beast close by) and a stranger of their own: `outsider`,
+   * a player alone, or one out with a mate too (`pair`). The stranger strikes for `scratch` first, the player the rest, or the
+   * other way round (`theirs`). What each is paid, by who they are.
+   */
+  const stranger = (scratch: number, { pair = false, theirs = false } = {}) => {
+    const s = stage(4);
+    const [me, other] = [s.g.actor, s.player(2)];
+    const out: [Actor, AgentState][] = [];
+    for (let i = 0; i < 80 && out.length < (pair ? 2 : 1); i++) {
+      s.run(1);
+      for (const p of pair ? [me, other] : [me]) {
+        const v = s.band.view(p.ref);
+        if (!v.run && v.offers.length && s.g.withActor(p, () => s.op('bandAsk', 'tally', v.offers[0].n)) === 'ok') out.push([p, s.byN(v.offers[0].n)]);
+      }
+    }
+    expect(out).toHaveLength(pair ? 2 : 1);
+    s.run(1, () => out.forEach(([, a]) => (s.band.order(a), ([a.x, a.y] = [s.g.p.x, s.g.p.y]))));
+    const m = s.beast();
+    m.maxHp = m.hp = 1000;
+    m.armor = 0;
+    for (const [, a] of out) s.band.blow(a.id);
+    const [first, last] = theirs ? [me, other] : [other, me];
+    if (scratch) s.g.hitMonster(m, scratch, first.ref);
+    const player: Record<string, number> = {};
+    const reward = s.g.rewardPlayerKill.bind(s.g);
+    s.g.rewardPlayerKill = (x, y, w) => ((player[s.g.actor.ref] = w!), reward(x, y, w));
+    const agent = vi.spyOn(s.g.sim, 'rewardAgentKill');
+    s.g.hitMonster(m, m.hp, last.ref);
+    expect([m.dead, s.errors]).toEqual([true, []]);
+    const mate = (p: Actor) => {
+      const c = agent.mock.calls.find((x) => x[0] === out.find(([q]) => q === p)?.[1]);
+      return c ? c[2] / m.xp : 0;
+    };
+    const paid = { me: player[me.ref] ?? 0, mate: mate(me), other: player[other.ref] ?? 0, theirMate: mate(other) };
+    return { ...paid, all: paid.me + paid.mate + paid.other + paid.theirMate };
+  };
+
+  it("a passer-by's token blow, a player's or a whole company's, takes nothing from a pair and is paid nothing", () => {
+    for (const pair of [false, true])
+      for (const scratch of [1, 20, 49]) {
+        const p = stranger(scratch, { pair });
+        expect([p.me, p.mate, p.other, p.theirMate], `${scratch} ${pair}`).toEqual([1, 0.3, 0, 0].map((w) => expect.closeTo(w, 9)));
+      }
   });
 
-  it('four companies who share a beast are paid no more in all than four players', () => {
+  it('a second account beside a pair earns nothing for them all: whatever it strikes, the beast pays no more than the pair alone would have', () => {
+    let was = 1.3;
+    for (const scratch of [50, 100, 160, 300, 500, 800, 940]) {
+      const p = stranger(scratch);
+      expect(p.all, `${scratch}`).toBeLessThanOrEqual(1.3 + 1e-9);
+      // a pair is never paid more for a stranger's being there, loses no more than the stranger is paid (till they do most of it), never less than its share
+      const pair = p.me + p.mate;
+      expect(pair, `${scratch}`).toBeLessThanOrEqual(was + 1e-9);
+      expect(pair, `${scratch}`).toBeGreaterThanOrEqual(Math.min(1, 1.2 * (1 - scratch / 1000)) - 1e-6);
+      if (scratch <= 160) expect(pair + p.other, `${scratch}`).toBeCloseTo(1.3, 6);
+      // the stranger is paid as beside any lone player
+      expect(p.other, `${scratch}`).toBeCloseTo(Math.min(1, 1.2 * (scratch / 1000)), 6);
+      was = pair;
+    }
+  });
+
+  it("the other way round: a pair's scratch on a lone player's beast pays the pair nothing and costs the player nothing", () => {
+    for (const scratch of [1, 49]) {
+      const p = stranger(scratch, { theirs: true });
+      expect([p.me, p.mate, p.other], `${scratch}`).toEqual([0, 0, 1]);
+    }
+    const p = stranger(100, { theirs: true });
+    expect(p.other).toBe(1);
+    expect(p.me + p.mate).toBeLessThan(0.16);
+  });
+
+  it('two parties at one beast: no more for the four than for the best of them alone, and far less each than on two beasts', () => {
+    for (const scratch of [50, 250, 500, 750]) {
+      const p = stranger(scratch, { pair: true });
+      expect(p.all, `${scratch}`).toBeLessThanOrEqual(1.3 + 1e-9);
+      expect(p.all, `${scratch}`).toBeGreaterThan(1.2);
+    }
+    // (each pair has half of what it would have had of a beast of its own)
+    const p = stranger(500, { pair: true });
+    expect([p.me + p.mate, p.other + p.theirMate]).toEqual([0.65, 0.65].map((w) => expect.closeTo(w, 9)));
+  });
+
+  it('a scratch on what others strike down is not paid', () => {
+    const [you, mates] = scratched(4);
+    expect([you, mates]).toEqual([[expect.closeTo(1, 9)], [expect.closeTo(0.3, 9)]]);
+  });
+
+  it('four companies who share a beast are paid no more in all than one of them alone', () => {
     const [you, mates] = scratched(4, 250);
     expect([you.length, mates.length]).toEqual([4, 4]);
-    // (armour takes a little of a blow: the shares are not quite a quarter)
-    expect([...you, ...mates].reduce((n, w) => n + w, 0)).toBeCloseTo(PAY_GROUP_BONUS, 6);
-    // the scratch of three companies takes the first one's bonus to the same bound, not their pay
-    const [one, mate] = scratched(4);
-    expect(one[0] + mate[0]).toBeCloseTo(PAY_GROUP_BONUS, 6);
+    expect([...you, ...mates].reduce((n, w) => n + w, 0)).toBeCloseTo(1.3, 6);
   });
 
   it('a guild pays its quest to one who is out: new gold, all of it in the ledger', () => {

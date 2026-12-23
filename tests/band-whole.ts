@@ -104,7 +104,8 @@ export function whole(what: 'tally' | 'beast', seed: number) {
       g.sim.schedule(a, g.now + 1e6);
       const by = () => (([a.x, a.y] = [e.stand[0] + 1, e.stand[1]]), g.sim.grid.move(a), false);
       [g.p.x, g.p.y] = e.stand;
-      for (const other of folk) if (other !== a) g.sim.setOnline(other, false);
+      // (away for good: a day later their next session is long due, and whoever is back first greets for both)
+      for (const other of folk) if (other !== a) g.sim.setOnline(other, false), g.sim.schedule(other, g.now + 1e6);
       e.said.length = 0;
       by();
       const hello = () => e.said.filter((x) => x.startsWith(`${a.name}: `));

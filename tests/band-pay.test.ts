@@ -213,6 +213,27 @@ describe('company: band-pay', () => {
     expect(JSON.stringify(b.deeds)).toContain('Slew the elite Grim the Test.');
   });
 
+  it('a ground feeds a company as it feeds one: the beast comes back as many times sooner as are paid; an elite of the land never', () => {
+    const back = (paid: Map<Ref, number> | null, respawn?: number) => {
+      const { g, band } = company(2);
+      band.paid = paid;
+      const sp = g.world.spawners[0];
+      Object.assign(sp, { nextAt: 0, respawn });
+      const m = mob(g);
+      m.spawner = 0;
+      vi.spyOn((g as unknown as { r: RNG }).r, 'range').mockImplementation(() => 10);
+      g.killMonster(m, ME);
+      return sp.nextAt - g.now;
+    };
+    const [a, b] = company(2).mates.map((x) => x.id);
+    expect(back(null)).toBeCloseTo(30, 6);
+    expect(back(pays(0.65, ME, a))).toBeCloseTo(15, 6);
+    expect(back(pays(0.42, ME, a, b))).toBeCloseTo(10, 6);
+    // (only one of them had a part in it)
+    expect(back(new Map([[ME, 0], [a, 1]]))).toBeCloseTo(30, 6);
+    expect(back(pays(0.65, ME, a), 1800)).toBeCloseTo(1810, 6);
+  });
+
   it("the kill counts for the player's tally, whoever struck last, and though they never struck it", () => {
     const { g, band, mates: [a] } = company(1);
     band.paid = pays(0.65, ME, a.id);

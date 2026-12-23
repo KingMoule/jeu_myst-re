@@ -1,14 +1,14 @@
 // Who would come out with the player (docs/design/realm-parties.md §2.8): a row under the tally or a named beast, on the
 // wardens' card and on the board's slate. Pure, as the other answers, from what the server said (`bandOf`; null: no row).
 // Ticket B1.8, which also calls it from road.ts `wardens` and ui/slates.ts.
-import { WHY_WORDS } from '../../data/bandlines';
+import { whyWords } from '../../data/bandlines';
 import type { Game } from '../game';
 import { BAND, bandOf, type Key } from '../realm/bandkit';
 import { ROWS_MAX, type CardRow } from '../townkit';
 
 /**
  * The company row for `key`, or null: nobody is offered for it, two are with the player, or the outing is done. The first of
- * its offers. id `company:<key>`, icon '👣', text `Mara: heading there anyway` (data/bandlines.ts `WHY_WORDS`), sub `level 19 ·
+ * its offers. id `company:<key>`, icon '👣', text `Mara: heading there anyway` (data/bandlines.ts `whyWords`), sub `level 19 ·
  * hunter`, act { 'Ask Mara', 'bandAsk', [key, n] }.
  */
 export function companyRow(g: Game, key: Key): CardRow | null {
@@ -18,7 +18,7 @@ export function companyRow(g: Game, key: Key): CardRow | null {
   const who = band?.offers.find((o) => o.key === key);
   if (!who) return null;
   return {
-    id: `company:${key}`, icon: '👣', text: `${who.name}: ${WHY_WORDS[who.why]}`, sub: `level ${who.lv} · ${who.pers}`,
+    id: `company:${key}`, icon: '👣', text: `${who.name}: ${whyWords(who)}`, sub: `level ${who.lv} · ${who.pers}`,
     act: { label: `Ask ${who.name}`, op: 'bandAsk', args: [key, who.n] },
   };
 }

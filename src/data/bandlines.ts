@@ -14,7 +14,11 @@ export const WHY_WORDS: Readonly<Record<Why, string>> = {
   before: 'went out with you before',
   fight: 'out for a fight anyway',
   coin: 'short of coin',
+  goods: 'needs {of}',
+  save: 'saving for {of}',
 };
+/** Why they would come, on a card's row: "Mara: saving for a fine Copper Helm". */
+export const whyWords = (o: { why: Why; of?: string }): string => WHY_WORDS[o.why].replace('{of}', o.of ?? 'something');
 
 /** How they speak: `easy` and warm, `dry`, `blunt` and short. */
 export type BandTone = 'easy' | 'dry' | 'blunt';
@@ -22,7 +26,8 @@ export const TONE: Readonly<Record<Personality, BandTone>> = { casual: 'easy', g
 
 /**
  * A moment, and the slots its lines may use besides `{p}`, the player's name (every line does without what is not listed).
- * - `joined_<why>`: the yes. `{mobs}`: the beasts of the tally ("Hedge Bandits"), or the named beast's name.
+ * - `joined_<why>`: the yes. `{mobs}`: the beasts of the tally ("Hedge Bandits"), or the named beast's name. Of `joined_goods` and
+ *   `joined_save` also `{of}`: the good they need ("Weaver Silk"), what they save for ("a fine Copper Helm": never first in a line).
  * - `hurt`: under 20% health or without food, they step back. `fell`: they were struck down and are home.
  * - `twelve`: the tally is full. `{mobs}`. `down`: the named beast fell. `{beast}`: its name.
  * - `rare`: they found a rare piece or better. `{item}`: its name, brackets and all.
@@ -30,7 +35,7 @@ export const TONE: Readonly<Record<Personality, BandTone>> = { casual: 'easy', g
  * - `parts`: the outing is over, they go to sell what they won.
  * - `greetTally` `{mobs}`, `greetBeast` `{beast}`: on a later day in the town, what was done together.
  */
-export type BandMoment = `joined_${Why}` | 'hurt' | 'fell' | 'twelve' | 'down' | 'rare' | 'sits' | 'bored' | 'warns' | 'parts' | 'greetTally' | 'greetBeast';
+export type BandMoment = `joined_${Why}` | 'hurt' | 'spent' | 'home' | 'fell' | 'twelve' | 'down' | 'rare' | 'sits' | 'bored' | 'warns' | 'parts' | 'greetTally' | 'greetBeast';
 export type ToneLines = Readonly<Record<BandTone, readonly string[]>>;
 
 export const BAND_LINES: Readonly<Record<BandMoment, ToneLines>> = {
@@ -64,10 +69,30 @@ export const BAND_LINES: Readonly<Record<BandMoment, ToneLines>> = {
     dry: ['My purse and I have talked it over. We are coming.', 'I would say it is not about the coin. It is about the coin.'],
     blunt: ['I am short. I will come.', 'Coin is coin. Let us go.'],
   },
+  joined_goods: {
+    easy: ['I am all out of {of}, {p}. You come just in time!', 'I need {of}, and here you are. Lucky me.'],
+    dry: ['The bench wants {of}. It never asks where I get it.', 'I could buy {of} at the Post. I could also have some fun. Coming.'],
+    blunt: ['I need {of}. Walk.', 'Short of {of}. Not for long.'],
+  },
+  joined_save: {
+    easy: ['I am saving for {of}, {p}. Every coin helps!', 'Do you know how long I have wanted {of}? Coming!'],
+    dry: ['Standing here will not buy me {of}. I will come.', 'I am saving for {of}. My purse has not been told.'],
+    blunt: ['I want {of}. That costs. Coming.', 'Saving for {of}. I need the work.'],
+  },
   hurt: {
     easy: ['I need a moment, {p}. Only a moment.', 'That one hurt. Let me get my breath.'],
     dry: ['I am stepping back before I am carried back.', 'Most of me would like a short rest.'],
     blunt: ['Hurt. Stepping back.', 'Cover me, {p}. I need air.'],
+  },
+  spent: {
+    easy: ['My lunch is gone, {p}. I will stay behind you until I feel better.', 'Nothing left to eat! Let me hang back a little.'],
+    dry: ['I have eaten everything I brought. I will admire you from further off.', 'My bag is empty and I am not well. I shall stand back a while.'],
+    blunt: ['Out of food. Hanging back.', 'No food left. I stay behind you till I mend.'],
+  },
+  home: {
+    easy: ['I cannot go on, {p}. I am going home while I can walk.', 'That is all I have in me today. Be careful, {p}!'],
+    dry: ['I would like to be carried home tomorrow, not today. I am off, {p}.', 'Hurt, and nothing to eat. I know when a day is over, {p}.'],
+    blunt: ['Done in, {p}. Going home.', 'Hurt, no food. I walk while I can.'],
   },
   fell: {
     easy: ['I fell, {p}. I am home, and in one piece. Another day.', 'That is me done, {p}. Sorry to leave you out there.'],

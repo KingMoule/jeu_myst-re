@@ -56,7 +56,7 @@ export function killPayees(g: Game, m: Monster, killer: Ref, allyKill: boolean, 
   const out = sidesPaid(g, m, killer, (r) => (company.has(r) && g.sim.band?.side(r)) || r, allyKill).filter((p) => !company.has(p.a.ref));
   for (const [r, w] of company) {
     const a = w > 0 && isPlayerRef(r) ? actorOf(g, r) : undefined;
-    if (a) out.push({ a, w, part: spoilsWeight(m, levelForXp(charOf(g, a).xp.combat), w), got: { xp: 0, gold: 0, gear: 0 } });
+    if (a) out.push({ a, w, part: spoilsWeight(m, levelForXp(charOf(g, a).xp.combat), w, partOf(g, m, r, company)), got: { xp: 0, gold: 0, gear: 0 } });
   }
   return out;
 }
@@ -69,8 +69,16 @@ export function sidesPaid(g: Game, m: Monster, killer: Ref, side: (r: Ref) => Re
 }
 
 /** The weight of an elite's spoils for a paid one of a company, Combat level `lv`: a named beast less than 6 levels over them leaves them whole. */
-export function spoilsWeight(m: Monster, lv: number, w: number): number {
-  return m.def.regional && wholeFor({ regional: true, level: m.level }, lv) ? 1 : w;
+export function spoilsWeight(m: Monster, lv: number, w: number, part = 1): number {
+  return m.def.regional && wholeFor({ regional: true, level: m.level }, lv, part) ? 1 : w;
+}
+
+/** The part of their own company's blows that `r` struck at `m`; 1 where nobody of it struck. */
+function partOf(g: Game, m: Monster, r: Ref, company: ReadonlyMap<Ref, number>): number {
+  const own = g.sim.band?.side(r);
+  let all = 0;
+  for (const q of company.keys()) if (g.sim.band?.side(q) === own) all += m.contrib.get(q) ?? 0;
+  return all > 0 ? (m.contrib.get(r) ?? 0) / all : 1;
 }
 
 /** Pay the acting player of a company for `m`, and count into `got` what they were given (their gold and gear lie on the ground). */

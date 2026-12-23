@@ -21,7 +21,7 @@ const PART_WAIT = 5000;
 type Run = NonNullable<BandMirror['run']>;
 
 const DOING: Readonly<Record<MateRow['doing'], string>> = {
-  coming: 'coming', with: 'with you', fighting: 'fighting', sitting: 'sitting', waiting: 'waiting', leaving: 'leaving',
+  coming: 'coming', with: 'with you', fighting: 'fighting', sitting: 'sitting', waiting: 'waiting', resting: 'resting', leaving: 'leaving',
 };
 /** `opinionLabel`'s words, said of somebody. */
 const BOND: Readonly<Record<string, string>> = {

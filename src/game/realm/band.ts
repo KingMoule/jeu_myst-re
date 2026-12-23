@@ -1,6 +1,6 @@
 // Company on the shared realm (docs/design/realm-parties.md): who would come, an outing's life, the orders of those who came,
-// what a page is told. Runtime only: a restart ends every outing and nothing is lost. `REALM_OPEN.party` is false: nobody
-// makes one yet. Its parts: bandrules.ts (who, why, pay), bandtrail.ts (the way), bandfoe.ts (whom), bandmemory.ts (after).
+// what a page is told. Runtime only: a restart ends every outing and nothing is lost. `REALM_OPEN.party` off: nobody
+// makes one. Its parts: bandrules.ts (who, why, pay), bandtrail.ts (the way), bandfoe.ts (whom), bandmemory.ts (after).
 // It acts for the realm: a character is read by `charOf`; what is theirs (a word, a memory) is done as them, in `as`.
 import { RNG } from '../../core/rng';
 import { dist } from '../../core/util';
@@ -20,7 +20,7 @@ import { tooStrong } from '../townanswers/common';
 import { sighted } from '../townanswers/road';
 import { TALLY_KILLS, residentsTown } from '../townkit';
 import { pickFoe, type Foe } from './bandfoe';
-import { BAND, type AskWord, type BandBodies, type BandLink, type BandMirror, type EndCard, type EndMate, type Key, type MateDoing, type MateRow, type Offer, type Order } from './bandkit';
+import { BAND, type AskWord, type BandBodies, type BandLink, type BandMirror, type EndCard, type EndMate, type Key, type MateDoing, type MateRow, type Offer, type Order, type Why } from './bandkit';
 import { greet, remember } from './bandmemory';
 import { isActive, mayCome, nextStep, rank, weightOf, wholeFor, whyCome, type Candidate, type Ground } from './bandrules';
 import { mark, newTrail, placeOf, wayTo, type Trail } from './bandtrail';
@@ -47,6 +47,10 @@ const BADLY = 0.2;
 const BACK = 6;
 const BACK_S = 6;
 const BACK_REST = 20;
+/** With nothing left to eat: under this share of their health they hang back, until that one; after so long (s) of it they go home. */
+const LOW = 0.5;
+const SOUND = 0.8;
+const LOW_S = 90;
 /** A fight is on for so long (s) after a blow; the player's keeps them from being still so long; a log-off waits so long for one at most. */
 const FIGHTING = 6;
 const FOUGHT = 10;
@@ -92,6 +96,9 @@ interface Mate {
   /** Stepping back until then; not again before. */
   backTill: number;
   backRest: number;
+  /** Hanging back since (0: they are not), with nothing left to eat; whether they said so. */
+  low: number;
+  spent: boolean;
   /** Since when their log-off waits. */
   held: number;
   kills: number;
@@ -288,7 +295,20 @@ export class Band implements BandLink {
     return {
       a, cl: levelForXp(a.xp.combat), idle: live && this.bodies.idle(a), near: live && d <= FAR, left: a.toggleAt - now, worst: lowestDurFrac(a.gear),
       bond: affinity(a, ref), before: !!p.company?.some((r) => r[0] === numberOf(a)), drawn: null,
+      lacks: (mob) => this.lacks(a, mob), bare: () => !this.g.sim.benchFor(a),
     };
+  }
+
+  /** A good that beasts of `mob` often leave (BAND.often) and `a` is short of, for their crafts or for what they set out to gather. */
+  private lacks(a: AgentState, mob: string): string | undefined {
+    const ids = MONSTER[mob].drops.filter((d) => d.chance >= BAND.often).map((d) => d.id);
+    return ids.length ? this.g.sim.shortOf(a, ids) : undefined;
+  }
+
+  /** What their reason is about (`Offer.of`). */
+  private about(a: AgentState, why: Why, mob: string): { of?: string } {
+    const of = why === 'goods' ? MAT[this.lacks(a, mob) ?? '']?.name : why === 'save' ? a.goal?.label : undefined;
+    return of ? { of } : {};
   }
 
   /** Is somebody free to be named to `ref`: with nobody, nobody else's name, not kept at the ready for too long? */
@@ -341,7 +361,7 @@ export class Band implements BandLink {
       for (const { c, why } of would.slice(0, lacks(x))) {
         const { a } = c;
         const until = now + BAND.good;
-        v.names.push({ offer: { key: x.key, n: numberOf(a), name: a.name, lv: c.cl, pers: a.personality, why }, a, until });
+        v.names.push({ offer: { key: x.key, n: numberOf(a), name: a.name, lv: c.cl, pers: a.personality, why, ...this.about(a, why, x.mob) }, a, until });
         const was = this.named.get(a.id);
         this.named.set(a.id, { ref: v.ref, from: was && now < was.until + NAMED_REST ? was.from : now, until });
         // (what they would have done instead is known from here on, though it was not what they are named for)
@@ -395,7 +415,7 @@ export class Band implements BandLink {
     this.mates.set(a.id, m);
     this.named.delete(a.id);
     this.count.asked++;
-    this.say(o, m, `joined_${offer.why}`, 1);
+    this.say(o, m, `joined_${offer.why}`, 1, offer.of ? { of: offer.of } : {});
     // (whoever was named for something else, or has no place any more, is free again)
     const more = this.room(o);
     this.drop(v, now, (x) => more && x.a !== a && x.offer.key === key);
@@ -432,7 +452,7 @@ export class Band implements BandLink {
   private mate(a: AgentState, o: Outing, now: number): Mate {
     return {
       a, o, coming: true, with: 0, struck: false, saw: false, fell: false, blow: -Infinity, foe: null, scanAt: now, thinkAt: now, apart: 0, warned: false, sat: false,
-      backTill: 0, backRest: 0, held: 0, kills: 0, gold: 0, now: STAND, n: -1,
+      backTill: 0, backRest: 0, low: 0, spent: false, held: 0, kills: 0, gold: 0, now: STAND, n: -1,
       walk: { do: 'walk', path: [], pace: PACE }, to: { do: 'to', at: [0, 0], pace: PACE }, strike: { do: 'strike', m: null as unknown as Monster },
       straight: (to) => this.bodies.straight(a, to),
     };
@@ -506,6 +526,13 @@ export class Band implements BandLink {
 
   /** One mate's second, `d` tiles from the player: apart (then they wait, warn, part), with them, sitting. */
   private minded(o: Outing, m: Mate, d: number, now: number): void {
+    // (§2.4, 5: they cannot go on: struck while they hang back and badly hurt, or no better after all that time)
+    if (m.low && (now - m.low >= LOW_S || (this.health(m.a) < HURT && m.blow > m.low && now - m.blow < FIGHTING))) {
+      this.say(o, m, 'home', 0);
+      this.release(m);
+      this.bodies.free(m.a);
+      return;
+    }
     if (d > FAR) {
       m.apart ||= now;
       m.sat = false;
@@ -644,6 +671,7 @@ export class Band implements BandLink {
     const ch = charOf(this.g, p);
     const d = dist(a.x, a.y, ch.x, ch.y);
     if (d <= NEAR) m.coming = false;
+    this.rests(m, now);
     if (now >= m.scanAt || m.foe?.dead) {
       m.scanAt = now + SCAN;
       m.foe = this.choose(m, p, ch, now);
@@ -661,7 +689,8 @@ export class Band implements BandLink {
     if (m.sat) return SIT;
     const t = o.trail;
     if (!t.n) return STAND;
-    const [x, y] = placeOf(t, o.mates.indexOf(m) ? 1 : 0, this.open);
+    const s = this.behind(t);
+    const [x, y] = m.low ? [t.x[s], t.y[s]] : placeOf(t, o.mates.indexOf(m) ? 1 : 0, this.open);
     const off = dist(a.x, a.y, x + 0.5, y + 0.5);
     // (a trail that has just begun: their place is where the player stands)
     if (off < 0.75 || (d < 2.2 && x === Math.floor(ch.x) && y === Math.floor(ch.y))) return STAND;
@@ -684,10 +713,33 @@ export class Band implements BandLink {
     return m.to;
   }
 
-  /** §2.4, 5: under 35% of their health they eat; with no food, or under 20%, they step back along the trail. Null: they are well enough. */
-  private hurt(m: Mate, now: number): Order | null {
+  private health(a: AgentState): number {
+    return a.hp / this.g.sim.runtimeOf(a).stats.maxHp;
+  }
+
+  /** The tile of the trail BACK behind its newest, or its oldest. */
+  private behind(t: Trail): number {
+    return Math.max(0, t.n - BAND.trail, t.n - 1 - BACK) % BAND.trail;
+  }
+
+  /** §2.4, 5: with nothing left to eat they hang back in time, and are heard to say so once; until they are sound, or find food. */
+  private rests(m: Mate, now: number): void {
     const { a, o } = m;
-    const part = a.hp / this.g.sim.runtimeOf(a).stats.maxHp;
+    const part = this.health(a);
+    if (part >= SOUND || (part >= LOW && !m.low) || hasFood(a)) return void (m.low = 0);
+    if (m.low) return;
+    m.low = now;
+    m.scanAt = now;
+    m.n = -1; // (their place is another one)
+    if (!m.spent) this.say(o, m, 'spent', 0);
+    m.spent = true;
+  }
+
+  /** §2.4, 5: under 35% of their health they eat; under 20% they step back along the trail first. Null: they are well enough. */
+  private hurt(m: Mate, now: number): Order | null {
+    if (m.low) return null;
+    const { a, o } = m;
+    const part = this.health(a);
     if (now < m.backTill) {
       if (m.walk.path.length) return m.walk;
       return part < HURT && hasFood(a) ? EAT : STAND;
@@ -697,7 +749,7 @@ export class Band implements BandLink {
     if (food && part >= BADLY) return EAT;
     if (now >= m.backRest && (m.foe || now - m.blow < FIGHTING)) {
       const t = o.trail;
-      const s = Math.max(0, t.n - BAND.trail, t.n - 1 - BACK) % BAND.trail;
+      const s = this.behind(t);
       const path = t.n ? wayTo(t, [Math.floor(a.x), Math.floor(a.y)], [t.x[s], t.y[s]], m.straight) : null;
       if (path?.length) {
         m.backTill = now + BACK_S;
@@ -737,7 +789,7 @@ export class Band implements BandLink {
     if (!foes.length) return null;
     const act = p.rt.action;
     const theirs = act?.type === 'attack' && !act.monster.dead ? act.monster : o.foe && !o.foe.dead && now - o.blow < FOUGHT ? o.foe : null;
-    const me = { id: a.id, cl: levelForXp(a.xp.combat), other: other?.a.id };
+    const me = { id: a.id, cl: levelForXp(a.xp.combat), other: other?.a.id, low: m.low > 0 };
     const you = { ref: o.ref, hp: ch.hp / p.rt.stats.maxHp, fought: now - Math.max(o.blow, p.rt.lastHurt), foe: theirs };
     const first = pickFoe(me, you, foes, o.key);
     const keeps = first && m.foe && m.foe !== first && m.foe !== theirs && you.hp >= 0.5 && pickFoe(me, you, foes.filter((f) => f.m === m.foe), o.key);
@@ -779,8 +831,8 @@ export class Band implements BandLink {
 
   /**
    * §2.5: a company is one player at a beast (shares.ts `sidesPaid`): each has their weight of the table times its share. What the
-   * table gives a company over that share is cut as far as it must be when others struck the beast too, so that it never pays
-   * more in all than PAY_GROUP_BONUS, as with as many separate players.
+   * table gives a company over that share is cut as far as it must be when others are paid for the beast too, so that it never
+   * pays more in all than the best of those companies would have had of it alone (or PAY_GROUP_BONUS, as separate players have).
    */
   pay(m: Monster, killer: Ref): ReadonlyMap<Ref, number> | null {
     let out: Map<Ref, number> | null = null;
@@ -794,11 +846,15 @@ export class Band implements BandLink {
       const n = active.length + (you ? 1 : 0);
       // (nobody of them was there as it fell: each is paid as anybody is)
       if (!n) continue;
-      const w = weightOf(n);
-      const of = (lv: number) => (wholeFor({ regional: !!m.def.regional, level: m.level }, lv) ? 1 : w);
+      const dealt = (r: Ref) => m.contrib.get(r) ?? 0;
+      const all = active.reduce((sum, x) => sum + dealt(x.a.id), you ? dealt(o.ref) : 0);
+      const of = (r: Ref, lv: number) => {
+        const part = all > 0 ? dealt(r) / all : undefined;
+        return wholeFor({ regional: !!m.def.regional, level: m.level }, lv, n > 1 ? part : 1) ? 1 : weightOf(n, part);
+      };
       out ??= new Map();
-      out.set(o.ref, you ? of(levelForXp(ch.xp.combat)) : 0);
-      for (const x of o.mates) out.set(x.a.id, active.includes(x) ? of(levelForXp(x.a.xp.combat)) : 0);
+      out.set(o.ref, you ? of(o.ref, levelForXp(ch.xp.combat)) : 0);
+      for (const x of o.mates) out.set(x.a.id, active.includes(x) ? of(x.a.id, levelForXp(x.a.xp.combat)) : 0);
     }
     if (out) {
       this.share(m, killer, out);
@@ -816,11 +872,15 @@ export class Band implements BandLink {
     for (const [r, w] of out) sums.set(side(r), (sums.get(side(r)) ?? 0) + w);
     let base = 0;
     let over = 0;
-    for (const [r, s] of shares) (base += s), (over += s * Math.max(0, (sums.get(r) ?? 1) - 1));
-    // (alone on it: the table as it is)
-    const on = new Set<Ref>();
-    for (const r of m.contrib.keys()) if (isPlayerRef(side(r)) && actorOf(this.g, side(r))) on.add(side(r));
-    const keep = on.size < 2 || over <= 0 ? 1 : Math.min(1, Math.max(0, PAY_GROUP_BONUS - base) / over);
+    // (who is paid nothing counts for nothing: a stranger's scratch takes no more from a company than from a lone player)
+    let most = PAY_GROUP_BONUS;
+    for (const [r, s] of shares) {
+      const sum = sums.get(r) ?? 1;
+      base += s;
+      over += s * Math.max(0, sum - 1);
+      most = Math.max(most, sum);
+    }
+    const keep = over > 0 ? Math.min(1, Math.max(0, most - base) / over) : 1;
     for (const [r, w] of out) {
       const sum = sums.get(side(r))!;
       out.set(r, w * (shares.get(side(r)) ?? 0) * (sum > 1 ? (1 + (sum - 1) * keep) / sum : 1));
@@ -960,6 +1020,7 @@ export class Band implements BandLink {
     if (this.fighting(m, now)) doing = 'fighting';
     else if (m.coming) doing = 'coming';
     else if (m.apart) doing = 'waiting';
+    else if (m.low) doing = 'resting';
     return { n: numberOf(a), name: a.name, lv: levelForXp(a.xp.combat), hp: Math.max(0, Math.min(100, Math.round(hp))), far: Math.round(dist(a.x, a.y, ch.x, ch.y)), doing };
   }
 }

@@ -1,11 +1,12 @@
 // R2-live W1.3 (docs/design/r2-live.md §7): the server's realm with adventurers: begun, saved, brought back, closed.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { GOALS } from '../src/game/goals';
 import { makeItem } from '../src/game/loot';
+import { newMailbox } from '../src/game/mail';
 import { MARKET_TAX, listItem } from '../src/game/market';
 import { Sim } from '../src/game/sim';
 import type { AgentState } from '../src/game/state';
@@ -43,10 +44,27 @@ const realmOf = (h: RealmHost) => {
     agentCounter: s.agentCounter,
   });
 };
+/** All of the realm that is worth something, to the last digit. */
+const wholeOf = (h: RealmHost) => {
+  const s = h.game.s;
+  return copy({ time: s.time, agents: s.agents.map((a) => [a.id, a.gold, a.bag, a.gear, a.xp]), orders: s.market.orders, listings: s.market.listings, ledger: s.ledger, guilds: s.guilds?.list.map((x) => [x.id, x.bank]) });
+};
 /** What moves as adventurers live. */
 const lives = (agents: AgentState[]) => JSON.stringify(agents.map((a) => [a.id, a.gold, a.xp, a.bag, a.online, a.toggleAt, a.kills]));
 /** What a character has and is owed. */
 const owned = (h: RealmHost, pid: string) => as(h, pid, (g) => copy([g.p.gold, g.p.inv, g.p.stash, g.p.equip, g.actor.mine.mailbox ?? null]));
+/** A purse, bags, a vault, a full mailbox, and an order each way that nobody will meet. */
+const stock = (h: RealmHost, pid: string) => {
+  as(h, pid, (g) => {
+    g.p.gold = 1234.56;
+    g.p.inv[0] = { kind: 'mat', id: 'log_ash', qty: 50 };
+    g.p.stash[0] = { kind: 'mat', id: 'hide', qty: 7 };
+    g.p.stash[1] = { kind: 'item', item: makeItem(new RNG(5), 'staff', 2, 15, 1) };
+    g.actor.mine.mailbox = { ...newMailbox(), gold: 77.5, mats: { ore_iron: 3 }, items: [makeItem(new RNG(9), 'bow', 1, 9, 1)] };
+  });
+  expect(h.op(pid, 'marketSell', ['log_ash', 100_000, 30])).toEqual({ err: null });
+  expect(h.op(pid, 'marketBuy', ['ore_iron', 0.1, 10])).toEqual({ err: null });
+};
 
 describe('R2-live: the host', () => {
   it('a host that is not asked for adventurers has none', async () => {
@@ -107,6 +125,70 @@ describe('R2-live: the host', () => {
     expect(people).not.toHaveBeenCalled();
     expect(back.host.status().folk.all).toBe(before.agents.length);
     expect(back.errors).toEqual([]);
+    await back.close();
+  });
+
+  it('a stop with work still owed at the counters: it is booked before the save, by the ledger, and all comes back as the stop left it, a player\'s own things too', async () => {
+    const d = dir();
+    const o = await open(d, { folk: 80 });
+    const h = o.host;
+    const g = h.game;
+    await h.join(WICK, 'Wick');
+    atMarket(h, WICK);
+    stock(h, WICK);
+    const mine = owned(h, WICK);
+    // (every fourth adventurer in the realm owes a visit to the Post and an hour's work)
+    const f = g.sim.folk!;
+    const owing = g.sim.online().filter((a, i) => i % 4 === 0 && f.body(a));
+    expect(owing.length).toBeGreaterThan(3);
+    for (const a of owing) (['craft', 'trade', 'self'] as const).forEach((kind) => f.owe(a, kind));
+    const sum = (r: Record<string, number>) => Object.values(r).reduce((n, v) => n + v, 0);
+    const hands = () => {
+      const { agents, market: m, guilds, ledger } = g.s;
+      const held = agents.reduce((n, a) => n + a.gold, 0) + m.orders.reduce((n, x) => n + (x.side === 'buy' ? x.price * x.qty : 0), 0) + (guilds?.list ?? []).reduce((n, x) => n + x.bank, 0);
+      return held + m.taxCollected - sum(ledger.goldIn) + sum(ledger.goldOut);
+    };
+    const [running, coins] = [wholeOf(h), hands()];
+    await o.close();
+    const closed = wholeOf(h);
+    expect(closed.agents).not.toEqual(running.agents);
+    expect(Math.abs(hands() - coins)).toBeLessThan(0.01);
+
+    const back = await open(d, { folk: 80 });
+    expect(wholeOf(back.host)).toEqual(closed);
+    await back.host.join(WICK);
+    expect(owned(back.host, WICK)).toEqual(mine);
+    expect(wholeOf(back.host)).toEqual(closed);
+    expect([...o.errors, ...back.errors]).toEqual([]);
+    await back.close();
+  });
+
+  it('killed after a save the realm went on under: the realm and its player are of the one moment that save began', async () => {
+    const d = dir();
+    const o = await open(d, { folk: 80 });
+    const h = o.host;
+    await h.join(WICK, 'Wick');
+    atMarket(h, WICK);
+    stock(h, WICK);
+    const [moment, mine] = [wholeOf(h), owned(h, WICK)];
+    const saving = h.save('test');
+    // (while it is written: they trade, the player too)
+    for (const a of h.game.sim.online()) h.game.sim.payOwed(a, 'trade', 1);
+    expect(h.op(WICK, 'claimMailbox', [])).toEqual({ err: null });
+    expect(h.op(WICK, 'marketSell', ['log_ash', 100_000, 5])).toEqual({ err: null });
+    ticks(h, 40);
+    await saving;
+    expect(wholeOf(h).agents).not.toEqual(moment.agents);
+    expect(owned(h, WICK)).not.toEqual(mine);
+    // the power is cut: the folder as it is on the disk now
+    const cut = dir();
+    cpSync(d, cut, { recursive: true });
+    await o.close();
+
+    const back = await open(cut, { folk: 80 }, { isAlive: () => false });
+    expect(wholeOf(back.host)).toEqual(moment);
+    await back.host.join(WICK);
+    expect(owned(back.host, WICK)).toEqual(mine);
     await back.close();
   });
 
