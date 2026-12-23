@@ -268,6 +268,7 @@ function gardenHtml(g: Game): string {
     ${rows}
     <div class="row" style="margin:6px 0;flex-wrap:wrap;gap:4px"><button id="hs-harvest" ${ripe ? '' : 'disabled'}>Harvest all (${ripe})</button>${sowAllBtns}</div>
     ${empty && !seeds.length ? '<p class="dim fs-xs">You have no seeds you can sow. The General Goods sells them.</p>' : ''}
+    ${empty && countMat(g.p.inv, 'ware_seedpot') ? '<p class="dim fs-xs">Seedpots are for the Tilled Field: the beds take bare seed.</p>' : ''}
     ${hiveHtml(g)}
     ${coopHtml(g)}
     ${stallHtml(g)}`;

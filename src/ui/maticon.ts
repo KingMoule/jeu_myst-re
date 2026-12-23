@@ -1,6 +1,6 @@
 /**
  * A material's icon in the page's html: its emoji (items.ts), or a drawing for the goods no emoji shows (the two clays of
- * Kilncraft: two wet lumps, dented by hand; the sinker on its line, the seedpot, the eel and the barbel). For html only; plain text keeps `MAT[id].icon`.
+ * Kilncraft: two wet lumps, dented by hand; the sinker on its line, the seedpot, the stone crock, the eel and the barbel). For html only; plain text keeps `MAT[id].icon`.
  */
 import { escapeHtml } from '../core/util';
 import { MAT } from '../data/items';
@@ -105,12 +105,32 @@ const BARBEL = [
   '................',
   '................',
 ];
+/** o edge, h lit, b clay, l shade, d the mouth. */
+const CROCK = [
+  '................',
+  '....oooooooo....',
+  '...ohddddddbo...',
+  '...ohhbbbbblo...',
+  '....oooooooo....',
+  '..oohhbbbbbloo..',
+  '.oohhbbbbbbbloo.',
+  'o.ohhbbbbbbblo.o',
+  'o.ohbbbbbbbblo.o',
+  '.oohbbbbbbbbloo.',
+  '..ohbbbbbbbllo..',
+  '..ollllllllllo..',
+  '..ohbbbbbbbllo..',
+  '...obbbbbbllo...',
+  '...ollllllllo...',
+  '....oooooooo....',
+];
 /** What is drawn: the picture and its paints. */
 const DRAWINGS: Readonly<Record<string, readonly [readonly string[], Readonly<Record<string, string>>]>> = {
   clay_red: [LUMP, PAINTS.clay_red],
   clay_blue: [LUMP, PAINTS.clay_blue],
   ware_sinker: [SINKER, { o: '#4a2016', h: '#e6a27c', b: '#b8694a', l: '#8f4a34', d: '#2c1410', t: '#cfc4a4' }],
   ware_seedpot: [POT, { o: '#4a2016', h: '#e09a70', b: '#b9623c', l: '#8a4630', d: '#3a2a1c', g: '#3f7a34', e: '#7cc858' }],
+  ware_crock_stone: [CROCK, { o: '#262c34', h: '#b4c2ce', b: '#7c8c9c', l: '#586674', d: '#14181e' }],
   fish_eel: [EEL, { o: '#262a1c', h: '#8f9a6c', b: '#5f6848', l: '#b0a87c', d: '#f0e0a0' }],
   fish_barbel: [BARBEL, { o: '#3a2c18', h: '#8a7040', b: '#b89860', l: '#e4d2a4', f: '#c0703c', d: '#1c140c', w: '#d8b878' }],
 };

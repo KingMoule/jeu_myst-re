@@ -38,6 +38,7 @@ import { bindWorks, worksHtml } from './works';
 import { bindKiln, kilnHtml } from './kiln';
 import { patchHtml } from './patch';
 import { matIcon } from './maticon';
+import { WARE } from '../data/kiln';
 import { sfx } from '../audio/sfx';
 import { KILN_OPEN } from '../data/kilnopen';
 import { aimOf, aimsAt, blueWater } from '../game/aims';
@@ -124,7 +125,7 @@ export function aimChipsHtml(g: Game): string {
   const chip = (id: string, level: number, gear?: string) => {
     const held = gear ? countMat(g.p.inv, gear) : 1;
     const note = lvl < level ? `Lv ${level}` : !gear ? '' : held ? `${matIcon(gear)} ${held}` : `wants a ${MAT[gear].name}`;
-    return `<button data-aim="${id}"${id === on ? ' class="on" aria-pressed="true"' : ''}${lvl < level || !held ? ' disabled' : ''}>${MAT[id].name}${note ? ` <span class="fs-xs">${note}</span>` : ''}</button>`;
+    return `<button${gear && !held ? ` title="Fired at the Kiln (Kilncraft ${WARE[gear].level}), or bought at the Trading Post"` : ''} data-aim="${id}"${id === on ? ' class="on" aria-pressed="true"' : ''}${lvl < level || !held ? ' disabled' : ''}>${MAT[id].name}${note ? ` <span class="fs-xs">${note}</span>` : ''}</button>`;
   };
   return `<span class="aim-for">${SKILL_BY_ID[def.skill].name} for:</span>${chip(def.yields, def.level)}${aims.map((x) => chip(x.id, x.level, x.gear)).join('')}`;
 }

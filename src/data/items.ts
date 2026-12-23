@@ -272,7 +272,7 @@ export const AIM_MATS: MaterialDef[] = [
 /** Kilncraft's second helping (§6), after the first's: the ware, the two fish that want a sinker, the dishes. */
 export const MORE_MATS: readonly MaterialDef[] = whenMore([
   { id: 'ware_sinker', name: 'Clay Sinker', icon: '🔴', tier: 1, baseValue: 6, color: '#b8694a', desc: 'A fat red bead with a hole through the middle. It takes a line down to where the slow fish lie, and one catch in ten it stays there.' },
-  { id: 'ware_seedpot', name: 'Seedpot', icon: '🌱', tier: 1, baseValue: 10, color: '#b9623c', desc: 'A thimble of a pot, fired thin so that roots can break it. What is sown in one comes up as if it had been planted days ago.' },
+  { id: 'ware_seedpot', name: 'Seedpot', icon: '🌱', tier: 1, baseValue: 10, color: '#b9623c', desc: 'A thimble of a pot, fired thin so that roots can break it. What is sown in one on the Tilled Field comes up as if it had been planted days ago.' },
   { id: 'ware_crock_stone', name: 'Stone Crock', icon: '🏺', tier: 2, baseValue: 24, color: '#7c8c9c', desc: 'Blue clay fired until it forgets it was ever mud. It will sit in the coals from one bell to the next and never sweat a drop.' },
   { id: 'fish_eel', name: 'Raw Bank Eel', icon: '🐍', tier: 1, baseValue: 10, color: '#5a6048', desc: 'It lives under the bank and leaves only for a bait that comes right down to its door.' },
   { id: 'fish_barbel', name: 'Raw Whiskered Barbel', icon: '🐡', tier: 2, baseValue: 20, color: '#a88a58', desc: 'Four whiskers and a bad temper, nosing along the blue clay at the bottom of everything.' },
