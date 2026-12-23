@@ -393,7 +393,8 @@ export function agentFill(g: Game, r: RNG, n: Need, announce: boolean): boolean 
   const pcl = lv(poster, 'combat');
   able.length = 0;
   for (const c of g.s.agents) {
-    if (!c.online || c === poster) continue;
+    // (one out with a player on the realm neither fills nor posts: realm/band.ts)
+    if (!c.online || c === poster || g.sim.band?.has(c)) continue;
     if (n.kind === 'gear' ? agentGearFor(c, n, pcl) : (c.bag[n.mat!] ?? 0) >= n.qty! * (c.personality === 'crafter' ? 2 : 1)) able.push(c);
   }
   if (!able.length) return false;
@@ -553,7 +554,7 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
     // (a realm of many: more are asked, until one lacks something; in the solo game one, as ever)
     for (let asks = g.chunked ? Math.min(ASK_MOST, Math.ceil(ags.length / ASK_ONE_IN)) : 1; asks > 0; asks--) {
       const a = ags[r.int(0, ags.length - 1)];
-      if (!a.online) continue;
+      if (!a.online || g.sim.band?.has(a)) continue;
       let mine = 0;
       for (const n of N.open) if (n.by === a.id && !n.q) mine++;
       if (mine >= NEEDS_PER_AGENT) continue;

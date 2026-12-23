@@ -138,6 +138,8 @@ export function mirrorFor(g: Game): Record<string, unknown> {
   if (g.world.croft) v.crofts = croftVisitsFor(g);
   for (const k of Object.keys(v)) v[k] = asPlayer(v[k], me);
   if (g.sim.folk) Object.assign(v, marketParts(g, me), { folk: folkList(g) });
+  // who is out with them, who would come (no such key while that is closed)
+  if (g.sim.band) v.band = g.sim.band.view(me);
   // what the drawn town tells everybody, the same frozen object for all (never `s.town`, the realm's own record of it)
   if (residentsTown(g)) v.town = townWire(g);
   return v;

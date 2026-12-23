@@ -481,18 +481,18 @@ export function agentsTakeContracts(g: Game, r: RNG, p: number, announce: boolea
   let n = 0;
   for (const c of [...g.s.contracts.open]) {
     if (c.forYou || !r.chance(c.from ? Math.min(1, p * AFTERMATH_LOOK) : p)) continue;
-    const able = g.s.agents.filter((a) => a.online && (a.bag[c.mat] ?? 0) >= c.qty);
+    const able = g.s.agents.filter((a) => a.online && (a.bag[c.mat] ?? 0) >= c.qty && !g.sim.band?.has(a));
     if (!able.length) continue;
     if (agentHandIn(g, r.pick(able), c.id, announce)) n++;
   }
   for (const gc of [...(g.s.contracts.gear ?? [])]) {
     if (!r.chance(p * 0.5)) continue;
     if (isJewel(gc.base)) {
-      const able = g.s.agents.filter((a) => a.online && agentJewelSource(g.s, a, gc));
+      const able = g.s.agents.filter((a) => a.online && !g.sim.band?.has(a) && agentJewelSource(g.s, a, gc));
       if (able.length && agentJewelHandIn(g, r.pick(able), gc.id, announce)) n++;
       continue;
     }
-    const able = g.s.agents.filter((a) => a.online && agentGearRecipe(a, gc));
+    const able = g.s.agents.filter((a) => a.online && !g.sim.band?.has(a) && agentGearRecipe(a, gc));
     if (!able.length) continue;
     if (agentGearHandIn(g, r.pick(able), gc.id, announce)) n++;
   }

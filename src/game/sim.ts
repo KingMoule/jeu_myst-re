@@ -19,6 +19,7 @@ import { noteHearsay } from './beastlore';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Act, FolkLink } from './realm/folkkit';
+import type { BandLink } from './realm/bandkit';
 import type { OwedKind } from './townkit';
 import { CLOSED_TALK } from '../data/realmclosed';
 import type { ChatMsg, Game, Monster, Ref } from './game';
@@ -77,6 +78,7 @@ import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWant
 import { GLUT_GEAR, vendorTake } from './vendorglut';
 import { teleAgentCraft, teleAgentDeath, teleAgentKill, teleAgentXp, teleCaughtUp } from './telemetry';
 import { AgentGrid } from './agentgrid';
+import { companyWeight, scaleChance, type Got } from './shares';
 import { SessionWheel } from './sessionwheel';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -700,6 +702,8 @@ export class Sim {
   readonly grid = new AgentGrid();
   /** R2-live: the bodies of a chunked realm's adventurers (realm/folk.ts `startFolk`); null in the solo game and on a page. */
   folk: FolkLink | null = null;
+  /** Adventurers who go out with players (realm/band.ts, docs/design/realm-parties.md); null: solo, a page, or `REALM_OPEN.party` is off. */
+  band: BandLink | null = null;
   /** R2-live: a page of the realm: the adventurers are the server's (`mirrorAgents`), told in short. Never on the server. */
   mirrored = false;
   /** R2-live: an error of an adventurer's or of a part of `realmUpdate`, once per place and message (the host logs it). */
@@ -854,7 +858,10 @@ export class Sim {
   /** Log an adventurer in or out (every write of `online` in the sim goes through here: the scale path's indexes). */
   setOnline(a: AgentState, on: boolean) {
     // (what a body still owes a counter is booked before they go: realm/folk.ts)
-    if (!on) this.folk?.leave(a);
+    if (!on) {
+      this.folk?.leave(a);
+      this.band?.gone(a.id);
+    }
     a.online = on;
     if (!this.scaled) return;
     this.onlOps.push(a);
@@ -1442,22 +1449,40 @@ export class Sim {
     if (m.elite) this.onAgentEliteKill(a, m);
   }
 
-  /** An agent really killed an elite: a bonus gear roll and a chat line about it. */
-  private onAgentEliteKill(a: AgentState, m: Monster) {
+  /**
+   * An adventurer of a company is paid for `m` (Game.killMonster; docs/design/realm-parties.md §2.5), whoever struck last
+   * (`last`: they did): xp, gold and every chance by their weight, a named beast whole. Their company is told what they got.
+   */
+  payMate(id: string, m: Monster, w: number, last: boolean) {
+    const a = w > 0 ? this.byId(id) : undefined;
+    if (!a) return;
+    w = companyWeight(m, lv(a, 'combat'), w);
+    const got: Got = { xp: 0, gold: 0, gear: 0 };
+    this.rewardAgentKill(a, m.level, m.xp * w, m.gold * w, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1, m.def, w, got);
+    if (m.elite) this.onAgentEliteKill(a, m, w, got, last);
+    this.band?.earned(id, got.xp, got.gold, got.gear, got.item);
+  }
+
+  /**
+   * An agent really killed an elite: a bonus gear roll and a chat line about it. For one of a company the special and the
+   * fang go by the chance of their weight `w`, and only who struck last (`last`) says it.
+   */
+  private onAgentEliteKill(a: AgentState, m: Monster, w = 1, got?: Got, last = true) {
     const it = randomDrop(this.r, m.level + 1, this.stats(a).magicFind, ELITE_LOOT.rarityBonus, m.def.lean);
     if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
-    this.recordDeed(a, `Slew the elite ${m.name}.`);
+    this.recordDeed(a, last ? `Slew the elite ${m.name}.` : `Helped bring down the elite ${m.name}.`);
     this.partyLoot(a, it);
-    this.maybeSpecial(a, m.level + 1, 'elite', m.name, m.def);
+    const special = (w >= 1 || this.r.chance(w)) && this.maybeSpecial(a, m.level + 1, 'elite', m.name, m.def);
+    if (got) got.gear += special ? 2 : 1;
     // its fang, for the Trophy Lodge (Talismanry 2)
-    if (this.r.chance(FANG_CHANCE)) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
-    if (!a.online || this.quiet) return;
+    if (this.r.chance(FANG_CHANCE * w)) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
+    if (!last || !a.online || this.quiet) return;
     const drawn = this.r.pick(ELITE_KILL_LINES);
     // chat7: through the chat director's budgets (was said unconditionally)
     if (this.director.allow(a, Prio.Rare)) this.g.say(a.name, fillLine(this.chatter.words.pick(ELITE_KILL_LINES) ?? drawn, { mob: m.name, kind: m.def.name.toLowerCase() }), 'world');
   }
 
-  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: DropRow[], mobName: string, boss = false, gearMul = 1, def?: MonsterDef) {
+  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: DropRow[], mobName: string, boss = false, gearMul = 1, def?: MonsterDef, w = 1, got?: Got) {
     a.kills++;
     teleAgentKill(this.g.s, mobName);
     // (`boss`: a share of a Rift guardian or a colossus, live or in a catch-up)
@@ -1465,14 +1490,16 @@ export class Sim {
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     // ML2: a mending kit from the pack when the gear runs low out here (cheaper than the walk back to the smith)
     if (a.bag.kit_mend_1 || a.bag.kit_mend_2 || a.bag.kit_mend_3) this.agentMendKit(a, KIT_LIVE_BELOW);
+    const xp0 = a.xp.combat;
     this.addXp(a, 'combat', xp);
     gold *= this.guilds.goldMult(a.id);
     a.gold += gold;
+    if (got) (got.xp += a.xp.combat - xp0), (got.gold += gold);
     this.g.ledger('in', 'monster gold', gold);
     this.merchants.earn(a, 'f', gold);
     for (const d of drops) {
       // (monster lore: an `own` row is for players only, skipped before the draw)
-      if (d.own || !this.r.chance(d.chance)) continue;
+      if (d.own || !this.r.chance(scaleChance(d.chance, w))) continue;
       const q = this.r.int(d.min, d.max);
       // rare materials found in a party are rolled for like notable gear (parties.ts); boss spoils are
       // already shared out per contributor (rifts, world bosses), so those stay with their finder
@@ -1482,9 +1509,13 @@ export class Sim {
       // a find worth telling: rare enough, and not the kind's trade good
       if (def && !boss && d.chance <= BEAST_TUNING.hearsay && d.id !== def.drops[0].id) this.tellFind(win === a.id ? a : this.byId(win), d.id, def);
     }
-    if (this.r.chance(boss ? 1 : 0.18 * gearMul)) {
+    if (this.r.chance(boss ? 1 : 0.18 * gearMul * w)) {
       const st = this.stats(a);
       const it = randomDrop(this.r, level, st.magicFind, boss ? 1.5 : 0, def?.lean);
+      if (got) {
+        got.gear++;
+        if (it.rarity === 2) got.item = `[${it.name}]`;
+      }
       if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
       if (boss) this.recordDeed(a, `Helped bring down ${mobName}.`);
       if (it.rarity >= 2) this.recordDeed(a, `Found ${RARITY_NAMES[it.rarity]} [${it.name}] on a ${mobName}.`);
@@ -1516,9 +1547,9 @@ export class Sim {
   }
 
   /** A rare roll for a unique / set piece; announced in chat when it really happens. */
-  private maybeSpecial(a: AgentState, ilvl: number, src: SpecialSource, mobName: string, def?: MonsterDef) {
+  private maybeSpecial(a: AgentState, ilvl: number, src: SpecialSource, mobName: string, def?: MonsterDef): boolean {
     const sp = rollSpecialDrop(this.r, ilvl, src, this.stats(a).magicFind);
-    if (!sp) return;
+    if (!sp) return false;
     if (sp.rarity > a.bestDrop) a.bestDrop = sp.rarity;
     this.recordDeed(a, `Found the ${itemRarityName(sp)} item [${sp.name}] on ${mobName}.`);
     if (a.online && !this.quiet) {
@@ -1530,6 +1561,7 @@ export class Sim {
       if (carried) noteHearsay(this.g, carried.id, carried.carry!, a, true);
     }
     this.partyLoot(a, sp);
+    return true;
   }
 
   /** Notable gear (rare+) found while in a party is rolled for among the members close by (parties.ts). */
@@ -1569,11 +1601,13 @@ export class Sim {
     if ((st.evasion ?? 0) > 0 && this.r.chance(Math.min(EVASION_CAP, st.evasion!) / 100)) return;
     const bulwark = (this.runtime(a).attune?.has('edge_bulwark') ? 0.88 : 1) * (this.parties?.takenMul(id) ?? 1);
     a.hp -= Math.max(1, dmg * bulwark * (1 - st.armor / (st.armor + 40 + m.level * 8)) * (1 - Math.min(60, st.ward ?? 0) / 100));
+    this.band?.blow(id);
     if (a.hp < st.maxHp * 0.45) this.agentEat(a);
     if (a.hp <= 0) {
       const at = { x: a.x, y: a.y }; // (where they fell: they wake in town)
       this.agentDie(a, m.name);
       this.folk?.fell(a, m.def.name, at);
+      this.band?.fell(a.id);
     }
   }
 
@@ -2085,7 +2119,8 @@ export class Sim {
     const g = this.g;
     if (a.online) {
       // a party member in the middle of a fight finishes it first (parties.ts, N3)
-      if (this.parties.holdSession(a)) {
+      // (so does one out with a player on the realm: realm/band.ts)
+      if (this.parties.holdSession(a) || this.band?.hold(a)) {
         this.schedule(a, now + 2);
         return;
       }
@@ -2173,6 +2208,7 @@ export class Sim {
    * on arrival in town (folk.ts); here only what would fall to pieces out there is mended.
    */
   private folkStep(a: AgentState, step: number, f: FolkLink) {
+    if (this.band?.has(a)) return this.mateStep(a, step, f);
     const rest = step - f.paid(a);
     const town = f.holds(a, 'self');
     const act = f.act(a);
@@ -2187,6 +2223,26 @@ export class Sim {
       if (f.holds(a, 'trade')) f.owe(a, 'trade');
       else this.payOwed(a, 'trade', 1, !this.quiet && f.body(a)?.at === 'market');
     }
+    this.ties.coarse(a);
+    this.bonds.coarse(a);
+  }
+
+  /**
+   * One with a player who is not at the fight steps off a beast's mark; true: that was their tick. (Here and not in realm/folk.ts:
+   * behaviors.ts imported there loads homestead.ts, which adds recipes, at another moment, and the solo game's draws change.)
+   */
+  offMark(a: AgentState, speed: number, dt: number): boolean {
+    return sidestep(this.g, a, speed, dt, undefined, false);
+  }
+
+  /**
+   * With a player (docs/design/realm-parties.md §2.2), whatever they do: no act and no visit to the Post is booked, they earn by
+   * real blows alone. What those paid them is not kept for a later step.
+   */
+  private mateStep(a: AgentState, step: number, f: FolkLink) {
+    f.paid(a);
+    this.upkeep(a, step);
+    this.agentMendKit(a, KIT_COARSE_BELOW);
     this.ties.coarse(a);
     this.bonds.coarse(a);
   }

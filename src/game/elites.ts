@@ -135,10 +135,11 @@ export function eliteOnHit(m: Monster, dmg: number) {
   if (hasMod(m, 'vampiric')) m.hp = Math.min(m.maxHp, m.hp + dmg * 0.35);
 }
 
-/** Extra gear for a player elite kill: first piece is at least magic. */
-export function eliteLoot(r: RNG, level: number, magicFind: number, lean?: readonly string[]): Item[] {
+/** Extra gear for a player elite kill: first piece is at least magic. `w` under 1: each piece past the first by that chance. */
+export function eliteLoot(r: RNG, level: number, magicFind: number, lean?: readonly string[], w = 1): Item[] {
   const out: Item[] = [];
   for (let i = 0; i < ELITE_LOOT.items; i++) {
+    if (i > 0 && w < 1 && !r.chance(w)) continue;
     const ilvl = clamp(level + r.int(0, 2), 1, 999);
     let it = randomDrop(r, ilvl, magicFind, ELITE_LOOT.rarityBonus, lean);
     if (i === 0 && it.rarity < 1) it = makeItem(r, it.base, it.tier, it.ilvl, 1);
@@ -165,7 +166,8 @@ function seenOnElites(g: Game, m: Monster, killer: Ref) {
 /**
  * Death hook: volatile burst, extra loot and the announcement. Called from Game.killMonster with the paid players
  * (shares.ts `killPayees`; solo: the player, or nobody). The burst hurts every player within 2.5 tiles; each payee
- * gets the whole spoils block as the acting player (Build plan S3.2 section 4).
+ * gets the whole spoils block as the acting player (Build plan S3.2 section 4); the player of a company (`got`) the first
+ * piece whole and each other part by the chance of their weight (docs/design/realm-parties.md §2.5).
  */
 export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]) {
   const e = m.elite;
@@ -177,31 +179,35 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
     forPlayersNear(g, m.x, m.y, 2.5, () => g.hurtPlayer(dmg, m.level, m.name));
     for (const a of g.sim.agents) if (a.online && a.hp > 0 && dist(m.x, m.y, a.x, a.y) < 2.5) g.sim.hurtAgent(a.id, dmg, m);
   }
-  for (const { a } of pay) {
+  for (const { a, w: weight, got } of pay) {
+    const w = got ? weight : 1;
+    const part = () => w >= 1 || g.r.chance(w); // (whole: no roll)
     g.withActor(a, () => {
-      for (const it of eliteLoot(g.r, m.level, g.stats.magicFind, m.def.lean)) {
+      const pieces = eliteLoot(g.r, m.level, g.stats.magicFind, m.def.lean, w);
+      for (const it of pieces) {
         g.dropLoot(m.x + g.r.range(-0.7, 0.7), m.y + g.r.range(-0.7, 0.7), { kind: 'item', item: it }, 0);
         noteDrop(g, m, it.base);
       }
-      const sp = rollSpecialDrop(g.r, clamp(m.level + 1, 1, 999), 'elite', g.stats.magicFind);
+      const sp = part() ? rollSpecialDrop(g.r, clamp(m.level + 1, 1, 999), 'elite', g.stats.magicFind) : null;
       if (sp) g.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
-      // the unique its kind may carry (monster lore), rolled after today's
-      const carried = rollCarried(g, m);
+      // the unique its kind may carry (monster lore), rolled after today's; no roll, no dry kill
+      const carried = part() ? rollCarried(g, m) : null;
       if (carried) g.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: carried }, 0);
       // (noted after both rolls: a carried unique that fell leaves the kind's dry count at 0, whatever the roll above added)
       if (sp) noteDrop(g, m, sp.uniqueId ?? sp.base);
       if (carried) noteDrop(g, m, carried.uniqueId ?? carried.base);
+      if (got) got.gear += pieces.length + (sp ? 1 : 0) + (carried ? 1 : 0);
       // its goods: the first row (and every row while eliteRow is 0, and a named beast's) sure, at twice its most
       const again = m.def.regional ? 0 : BEAST_TUNING.eliteRow;
       for (let i = 0; i < m.def.drops.length; i++) {
         const d = m.def.drops[i];
         const sure = i === 0 || !again;
-        if (!sure && !g.r.chance(d.chance * again)) continue;
+        if (sure ? !part() : !g.r.chance(d.chance * again * w)) continue;
         g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: d.id, qty: sure ? d.max * ELITE_LOOT.matMul : g.r.int(d.min, d.max) }, 0);
         noteDrop(g, m, d.id);
       }
       // its fang, for the Trophy Lodge (Talismanry 2)
-      if (g.r.chance(FANG_CHANCE)) {
+      if (g.r.chance(FANG_CHANCE * w)) {
         g.dropLoot(m.x + g.r.range(-0.4, 0.4), m.y + 0.4, { kind: 'mat', id: ELITE_FANG, qty: 1 }, 0);
         noteDrop(g, m, ELITE_FANG);
       }

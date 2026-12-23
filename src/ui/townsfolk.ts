@@ -21,6 +21,7 @@ import { townAnswer } from '../game/townanswers';
 import { goldWord } from '../game/townanswers/common';
 import { beltPlan } from '../game/townanswers/gear';
 import { weighAct, weighReply } from '../game/townanswers/pell';
+import { bandOf } from '../game/realm/bandkit';
 import { PARCEL_LIFE, ROWS_MAX, TALLY_KILLS, WEIGH_COST, WEIGH_MAT, compass, residentsTown, townWire, type CardAct, type CardLine, type CardModel, type CardOp, type CardQuest, type CardRow, type ParcelRow } from '../game/townkit';
 import { greet, type Memory } from '../game/townvoice';
 import { weighLists, type Guess } from '../game/weigh';
@@ -104,6 +105,8 @@ interface Sent {
   parcel?: ParcelRow;
   /** `tallyTake`, `tallyPay`: the kind it is of (paid, the character's own record has it no more). */
   mob?: string | null;
+  /** `bandAsk`: who was asked. */
+  who?: string;
   /** The realm said yes (page time, from the first tick after it). */
   yes?: number;
   /** They have answered in words (`tell`): there is nothing more to wait for. */
@@ -153,6 +156,9 @@ function parcelPast(g: Game, acts: Acts): Facts {
   return facts;
 }
 
+/** The offer a `bandAsk` [key, number] is of. */
+const offerOf = (g: Game, [key, n]: readonly (string | number)[]) => bandOf(g)?.offers.find((o) => o.key === key && o.n === n);
+
 /** What shows in one number what an op took: it falls. */
 function probe(g: Game, op: Sending, args: readonly (string | number)[]): number {
   switch (op) {
@@ -180,6 +186,9 @@ function probe(g: Game, op: Sending, args: readonly (string | number)[]): number
     // This one number falls by that either way)
     case 'weigh':
       return countMat(g.p.inv, WEIGH_MAT) + (g.p.town?.weigh?.day === realmDay(g.now) ? 0 : WEIGH_COST);
+    // (who said yes is offered no more)
+    case 'bandAsk':
+      return offerOf(g, args) ? 1 : 0;
     case 'questAccept': {
       const run = g.p.quests?.a[String(args[0])];
       return run && !run.x ? 0 : 1;
@@ -335,7 +344,7 @@ export class Desk implements AnswerState {
     const parcel = op === 'parcelTake' ? parcelOf(this.g, Number(args[0]), args[1] as string | undefined) : undefined;
     const lack = op === 'townBelt' ? beltLack(this.g) : 0;
     const mob = op === 'tallyTake' || op === 'tallyPay' ? tallyView(this.g, this.g.now)?.mob : undefined;
-    const s: Sent = (this.sent = { id, at, icon, op, args, before: probe(this.g, op, args), gold: this.g.p.gold, lack, since: now, parcel, mob });
+    const s: Sent = (this.sent = { id, at, icon, op, args, before: probe(this.g, op, args), gold: this.g.p.gold, lack, since: now, parcel, mob, ...(op === 'bandAsk' && { who: offerOf(this.g, args)?.name }) });
     if (this.g.remoteOp) this.out.push({ desk: this, s });
     const answer = (sendOp as (g: Game, op: OpName, ...a: (string | number)[]) => unknown)(this.g, op, ...args);
     // (with no server the op has run: what it returned is its answer)
@@ -410,6 +419,7 @@ export class Desk implements AnswerState {
   private refuse(s: Sent, code: string, words?: string) {
     this.settled(s);
     // ('said', or a code of tomorrow's: the game gave its own words as a toast, the row still says it was not done)
+    if (s.who && (code === 'gone' || code === 'none')) words ||= `${s.who} has just left.`;
     this.note = { id: s.id, at: s.at, icon: s.icon, text: words || refusalOf(this.g, s.op, code), ...(s.op === 'parcelTake' && { parcel: { id: Number(s.args[0]), to: s.parcel?.[2], code } }) };
     if (code === 'risen' && this.seat === 'apothecary') this.reply = { did: 'rose', slots: {} };
     if (code === 'empty' && s.op === 'potEat') this.reply = { did: 'lastBowl', slots: {} };
@@ -507,6 +517,9 @@ export class Desk implements AnswerState {
         reply('parcelTaken', { dest: hubName(g, to) });
         break;
       }
+      case 'bandAsk':
+        text = s.who ? `${s.who} comes with you` : 'They come with you';
+        break;
       // (the count alone, never which; `of 3` is the three lists, whatever the riddle has)
       case 'weigh': {
         const said = g.p.town?.weigh?.said;

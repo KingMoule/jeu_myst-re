@@ -7,7 +7,9 @@ import { MAT, NODE_DEFS } from '../data/items';
 import { SKILLS } from '../data/skills';
 import { TOWNSFOLK, type SeatId } from '../data/townsfolk';
 import type { Game } from '../game/game';
+import type { Key } from '../game/realm/bandkit';
 import { levelText } from '../game/townanswers/common';
+import { companyRow } from '../game/townanswers/company';
 import { beastRows, groundRows, lacksOf, type BeastRowModel } from '../game/townanswers/road';
 import { tallyRow } from '../game/townanswers/tasks';
 import { townWire, type BeastState, type CardModel, type CardRow } from '../game/townkit';
@@ -58,23 +60,40 @@ function beastHtml(row: BeastRowModel): string {
 }
 
 /**
- * The tally, as the wardens' card draws it, with what their desk is doing about it: a button out on the card is out here.
- * The card is closed under the board, so what left from here is settled here, each time the slate is drawn.
+ * A row with an op, as the wardens' card draws it, with what their desk is doing about it: a button out on the card is out
+ * here. No row (`id`'s is gone): only what was last done about it, or said.
  */
-function tallyHtml(g: Game): string {
+function deskRowHtml(g: Game, id: string, row: CardRow | null, pre: string): string {
   const desk = deskOf(g, 'gate_wardens');
-  desk.tick(performance.now());
+  // (only what is this row's: a row drawn alone would show what was done about the card's mark as its own)
+  const own = <T extends { id: string }>(x: T | undefined) => (x?.id === id ? x : undefined);
+  return answerHtml(modelOf('gate_wardens', row ? [row] : []), { sent: desk.sent, done: own(desk.done), note: own(desk.note) }, pre);
+}
+
+/** Who would come for the tally or a beast, under its row. */
+const companyHtml = (g: Game, key: Key): string => deskRowHtml(g, `company:${key}`, companyRow(g, key), `slate-${key}`);
+
+/** The tally. The card is closed under the board, so what left from here is settled here, each time the slate is drawn. */
+function tallyHtml(g: Game): string {
+  deskOf(g, 'gate_wardens').tick(performance.now());
   const row = tallyRow(g, g.now);
-  if (!row) return '';
-  // (only what is the tally's: a row drawn alone would show what was done about the card's mark as its own)
-  const own = <T extends { id: string }>(x: T | undefined) => (x?.id === row.id ? x : undefined);
-  return answerHtml(modelOf('gate_wardens', [row]), { sent: desk.sent, done: own(desk.done), note: own(desk.note) }, 'slate');
+  return row ? deskRowHtml(g, row.id, row, 'slate') + companyHtml(g, 'tally') : '';
 }
 
 export function beastsHtml(g: Game): string {
   const rows = beastRows(g);
   const none = rows.length && rows.every((r) => r.state === 0) ? '<p>Nothing with a name out there. Plenty without one.</p>' : '';
-  return `<p class="dim">Chalked by the wardens. Tib checks the spelling.</p><div class="tf-answer">${tallyHtml(g)}${none}${rows.map(beastHtml).join('')}</div>`;
+  // (a beast row's id is its key)
+  return `<p class="dim">Chalked by the wardens. Tib checks the spelling.</p><div class="tf-answer">${tallyHtml(g)}${none}${rows.map((r) => beastHtml(r) + companyHtml(g, r.id as Key)).join('')}</div>`;
+}
+
+/** The rows of the wardens' slate that `beastsHtml` draws, in its order: nothing gives way here. */
+function beastsRows(g: Game): CardRow[] {
+  const tally = tallyRow(g, g.now);
+  return [...(tally ? [tally] : []), ...beastRows(g)].flatMap((r) => {
+    const company = companyRow(g, r.id as Key);
+    return company ? [r, company] : [r];
+  });
 }
 
 /** Kit's slate: the goods lacking as chips (`chips`, `lacksOf`), any other in a list, the grounds of the one picked. */
@@ -141,8 +160,7 @@ export class Slates {
     box.querySelectorAll<HTMLElement>('[data-good]').forEach((b) => (b.onclick = () => pick(b.dataset.good!)));
     const other = box.querySelector<HTMLSelectElement>('select');
     if (other) other.onchange = () => pick(other.value);
-    const tally = tab === 'beasts' ? tallyRow(this.g, this.g.now) : null;
-    const rows = tab === 'beasts' ? [...(tally ? [tally] : []), ...beastRows(this.g)] : this.mat ? groundRows(this.g, this.mat) : [];
+    const rows = tab === 'beasts' ? beastsRows(this.g) : this.mat ? groundRows(this.g, this.mat) : [];
     bindAnswer(box.querySelector<HTMLElement>('.tf-answer')!, modelOf(SEAT[tab], rows), deskOf(this.g, SEAT[tab]), () => {}, changed);
     // (a button gone, or waiting: the tab it is on, never the top of the page)
     if (this.focus) (el.querySelector<HTMLElement>(`${this.focus}:not([disabled])`) ?? el.querySelector<HTMLElement>(`[data-bt="${tab}"]`))?.focus({ preventScroll: true });

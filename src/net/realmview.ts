@@ -25,6 +25,7 @@ import { OPS, REFUSAL, opExpect, refusalOf, type OpDef } from '../game/ops';
 import { applySocial } from '../game/socialview';
 import { setTownWire, type TownWire } from '../game/townkit';
 import { F_BOSS, F_DUE_S, F_DUE_SHIFT, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, takeGs, type Intent, type LookWire } from '../game/realm/wire';
+import { bandOf, setBand, type BandMirror } from '../game/realm/bandkit';
 import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
@@ -590,6 +591,12 @@ export function bindGame(
     // what the town tells: beside the state, never in `g.s.town` (the realm's own record, another shape)
     if (view.gs.town) setTownWire(g, view.gs.town as TownWire);
     view.folk.roster(g, view.gs.folk);
+    // who is out with them, who would come (null: closed)
+    const band = (view.gs.band as BandMirror | undefined) ?? null;
+    if (band !== bandOf(g)) {
+      setBand(g, band);
+      g.emit('band');
+    }
     // S2.4: the guild tab's indexes follow the server's guilds; the party frame reads the server's social view
     if ('guilds' in view.gs) g.sim.guilds.reindex();
     if ('social' in view.gs) applySocial(g, view.gs.social);

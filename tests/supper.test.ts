@@ -7,6 +7,7 @@ import { holdSupper, noteGiver, serveSupper, supperWords, type SupperFolk } from
 import { BOWL, SUPPER_KEPT, residentsTown, type SupperWire } from '../src/game/townkit';
 import { markGive, newTown } from '../src/game/townwork';
 import { peopled } from './r2live-kit';
+import { FakeBand } from './band-kit';
 
 const DOOR = { x: 500.5, y: 600.5 };
 
@@ -76,7 +77,7 @@ describe('holdSupper', () => {
     expect(holdSupper(g, dusk, 1000)).toBeNull();
   });
 
-  it("players in the game come first; a giver offline or out of town is neither sent nor named; six names at most; sup gets adventurers' ids only and at + 300", () => {
+  it("players in the game come first; a giver offline, out of town or out with a player is neither sent nor named; six names at most; sup gets adventurers' ids only and at + 300", () => {
     const { g, town, agents, give, sent } = supper();
     town.pot.pts = 24 * BOWL;
     give(10);
@@ -84,9 +85,10 @@ describe('holdSupper', () => {
     noteGiver(town, SOLO_REF, g.p.name);
     agents[0].online = false;
     agents[1].x += 1000;
+    g.sim.band = new FakeBand(agents[2]);
     const s = holdSupper(g, 1, 1000)!;
-    expect(s.names).toEqual([g.p.name, ...agents.slice(2, 7).map((a) => a.name)]);
-    expect(sent).toEqual([[agents.slice(2, 10).map((a) => a.id), 1300]]);
+    expect(s.names).toEqual([g.p.name, ...agents.slice(3, 8).map((a) => a.name)]);
+    expect(sent).toEqual([[agents.slice(3, 10).map((a) => a.id), 1300]]);
   });
 
   it('the same Dusk again (a restart): null; the next: held; a gift between the start and the reading is of this supper', () => {

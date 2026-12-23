@@ -22,6 +22,7 @@ import type { BountySave } from './questboard';
 import type { AgentSpec, CornersSave } from './merchants';
 import type { SeasonSave } from './seasons';
 import type { QuestSave } from './quests';
+import type { CompanyRow } from './realm/bandmemory';
 import type { PlayerTown, TownSave } from './townkit';
 
 /** 2: the Questbook (PlayerState.quests; save.ts migrations[1]). */
@@ -71,6 +72,8 @@ export interface PlayerState {
   plots?: (PlotState | null)[];
   /** The starting town: their last bowl from the common pot (optional; townkit `PlayerTown`). */
   town?: PlayerTown;
+  /** Who went out with them on the realm, 12 at most (optional; realm/bandmemory.ts alone writes it). */
+  company?: CompanyRow[];
   /** Set snares (Trapping): warren index + real time (ms) the snare last started filling. Optional; filled by migrate(). */
   snares?: SnareState[];
   /** Lore of each kind of gathering node and the curios found (lore.ts). Optional; created by the first harvest. */

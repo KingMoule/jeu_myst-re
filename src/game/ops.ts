@@ -406,6 +406,10 @@ export const OPS = {
   landAct: { args: [oneOf(FIRST_LANDS.map((l) => l.id)), 'text'], run: (g: Game, id: string, a: string) => landAct(g, id, a), ...trueOr, sent: true },
   // (Marten's swap, on his card: `waysideSwap` looks, too)
   waysideSwap: { args: [], run: (g: Game) => waysideSwap(g), ...trueOr, sent: true },
+  // company on the realm (docs/design/realm-parties.md §3.3): who, where and whether is looked up there; closed: 'none'
+  bandAsk: { args: ['text', 'idx'], run: (g: Game, key: string, n: number) => g.sim.band?.ask(key, n) ?? 'none', near: byResident('gate_wardens'), ok: okWord, sent: 'ok' },
+  bandPart: { args: [], run: (g: Game) => g.sim.band?.part() ?? 'none', ok: okWord, sent: 'ok' },
+  bandSeen: { args: ['idx'], run: (g: Game, id: number) => g.sim.band?.seen(id) ?? 'none', ok: okWord, sent: 'ok' },
   // (by the person themselves: `talkTo` looks)
   townTalk: { args: [oneOf(Object.keys(PERSON)), 'quest', 'text?'], run: (g: Game, who: PersonId, q: string, c?: string | null) => talkTo(g, who, q, c || undefined), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },
 } satisfies Record<string, OpDef>;
@@ -550,6 +554,8 @@ function ownWords(g: Game, op: string, code: string): string | undefined {
   if (op === 'tallyTake' || op === 'tallyPay') return code === 'missing' ? 'Not twelve yet.' : code === 'none' ? REFUSAL.refused : undefined;
   // (the riddle was solved, dropped or made ready since the card was drawn)
   if (op === 'weigh') return code === 'none' ? 'There is nothing left to weigh in that one.' : undefined;
+  if (op === 'bandAsk') return code === 'gone' || code === 'none' ? 'They have just left.' : code === 'full' ? 'Nobody else can come along now.' : undefined;
+  if (op === 'bandPart') return code === 'none' ? 'Nobody is with you.' : undefined;
   if (op !== 'parcelTake') return undefined;
   if (code === 'gone') return 'Somebody was first.';
   if (code === 'had') return `Three today. The next in ${fmtDuration(untilNextDay(g.now))}.`;

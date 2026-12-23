@@ -367,6 +367,8 @@ async function boot() {
   if (remote) g.on('world', () => renderer.dropTerrain());
   mountPartyUI(g, ui);
   mountGuildUI(g);
+  // who is out with you, on a page of the realm (nothing while the server says nothing of it)
+  if (remote) void import('./ui/bandui').then((m) => m.mountBandUI(g, ui)).catch((e) => console.warn('company', e));
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
   if (remote) {
     // L2: while the page is not connected it says so; a last word stays (the world behind it no longer moves)

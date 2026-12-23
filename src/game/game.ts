@@ -17,7 +17,7 @@ import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
 import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, mine, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
-import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, scaleChance, scaleForPlayers, unscale } from './shares';
+import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
@@ -1218,6 +1218,7 @@ export class Game {
     m.hp -= dealt;
     m.flash = 0.12;
     m.contrib.set(src, (m.contrib.get(src) ?? 0) + taken);
+    this.sim?.band?.blow(src, m);
     if (m.bounty) bountyHit(m, src, this.now);
     const fresh = !m.target;
     if (!m.target) m.target = src;
@@ -1262,9 +1263,12 @@ export class Game {
     // a companion's blow below counts for the party (the player; the Stair is one run at a time until S3.12)
     const allyKill = !!this.delve && allyKilled(this, killer, m);
     // S3.2: who is paid and how much (shares.ts; solo: the old rule, weight 1); each paid player as the acting one
-    const pay = killPayees(this, m, killer, allyKill);
+    // (a company on the realm: its player and its adventurers by its own weights, whoever struck last)
+    const company = this.sim.band?.pay(m) ?? null;
+    const pay = killPayees(this, m, killer, allyKill, company);
+    if (company) for (const [r, w] of company) if (!isPlayerRef(r)) this.sim.payMate(r, m, w, r === killer);
     const kind = m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined;
-    for (const { a, w } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
+    for (const { a, w, got } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), got ? rewardCounted(this, m, w, got) : this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
     const credited = pay.length > 0;
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, pay);
@@ -1273,8 +1277,10 @@ export class Game {
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);
     if (m.place !== undefined) onPlaceFoeDeath(this, m, pay);
-    if (!isPlayerRef(killer) && !allyKill) this.sim.onAgentKill(killer, m);
+    if (!isPlayerRef(killer) && !allyKill && !company?.has(killer)) this.sim.onAgentKill(killer, m);
+    if (company) for (const { a, got } of pay) if (got) this.sim.band?.earned(a.ref, got.xp, got.gold, got.gear);
     this.sim.parties.onKill(killer, m);
+    this.sim.band?.killed(m);
   }
 
   /**
@@ -1430,6 +1436,7 @@ export class Game {
     this.system(`You were slain by ${src}. You lost ${fmtGold(lost)} and woke up in ${wake.where}. Your gear took a beating.`, '#ff7070');
     this.toast('You died', '#ff5555');
     this.emit('death');
+    this.sim.band?.fell(me);
   }
 
   /** Walk toward a tile. */
@@ -2311,6 +2318,7 @@ export class Game {
       if (this.sim.folk) {
         this.sim.update(dt);
         this.sim.folk.tick(dt);
+        this.sim.band?.tick(dt);
       }
       return;
     }

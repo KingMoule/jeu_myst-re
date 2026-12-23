@@ -10,5 +10,7 @@ export const CLOSED_ECON = 'The realm\'s bookkeepers have not opened their ledge
  * (docs/design/server-s3.md "Build plan S3.5b"). Closed: no plot, every croft op answers `range`, the map is as it was, and the
  * crofts players have stay whole in their documents. Read as a map is made (server and page alike, from the same build); only a
  * test may flip it, before it makes a world.
+ * `party`: adventurers go out with players (docs/design/realm-parties.md; read by realm/folk.ts `startFolk`). Closed until its last
+ * ticket (wave 4): nobody is offered, nothing is said, no message of the realm names it.
  */
-export const REALM_OPEN = { croft: true };
+export const REALM_OPEN = { croft: true, party: false };
