@@ -162,7 +162,7 @@ describe("the realm's page draws every mark the server judges by", () => {
           // (a trail burns whoever walks it: onto its oldest ember)
           spot = m.embers?.length ? { x: m.embers[0].x, y: m.embers[0].y } : { x: at[0] + 0.5, y: at[1] + 0.5 };
           m.target ??= ref;
-          if (c.hits && f % 3 === 0) behaviorOnHit(g, m, ref, false, 1);
+          if (c.hits && f % 3 === 0) behaviorOnHit(g, m, ref, false, m.maxHp * 0.03);
           struck = [];
           const was = seen();
           const told = was ? drawn(page, was, spot.x, spot.y).over : false;
@@ -181,7 +181,7 @@ describe("the realm's page draws every mark the server judges by", () => {
         for (let f = 0; f < 250 && !hazardMonsters(page).length; f++) {
           m.target ??= ref;
           m.rallied = m.rallyTries = undefined;
-          if (c.hits) behaviorOnHit(g, m, ref, false, 1);
+          if (c.hits) behaviorOnHit(g, m, ref, false, m.maxHp * 0.03);
           frame();
         }
         expect(hazardMonsters(page).length).toBe(1);

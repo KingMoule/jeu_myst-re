@@ -41,6 +41,8 @@ import { makeItem, randomDrop } from './loot';
 import type { Game, Monster, Ref } from './game';
 import { actorOf, charOf } from './actor';
 import type { Payee } from './shares';
+import { bountyOwedRng, rollOwed } from './questrewards';
+import { itemColor } from './sets';
 import type { AgentState, GameState } from './state';
 
 /** One bounty notice (derived, never saved). */
@@ -343,11 +345,16 @@ function logClaim(g: Game, c: BountyClaim) {
   if (s.claims.length > BOUNTY_LOG) s.claims.length = BOUNTY_LOG;
 }
 
-/** Pay the player their part: gold, a rare-floor roll (`loot`: its rarity bonus, by the target's affix), and a second roll for a kill without dying. */
+/** Pay the player their part: gold, a rare-floor roll (`loot`: its rarity bonus, by the target's affix), and a second roll for a kill without dying. The first piece may be a unique they are owed instead (questrewards.ts). */
 function payPlayer(g: Game, m: Monster, gold: number, loot: number, second: boolean): number {
   g.credit(refOf(g), gold, 'bounty');
   g.ledger('in', 'bounty', gold);
-  for (let n = second ? 2 : 1; n > 0; n--) {
+  const owed = rollOwed(g, bountyOwedRng(g, m.bounty!.band, m.bounty!.slot), m.level + 1);
+  if (owed) {
+    g.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: owed }, 0);
+    g.say('', `${m.name} was carrying [${owed.name}]. The realm pays what it owed you.`, 'loot', itemColor(owed));
+  }
+  for (let n = (second ? 2 : 1) - (owed ? 1 : 0); n > 0; n--) {
     let it = randomDrop(g.r, m.level + 1, g.stats.magicFind, loot);
     if (it.rarity < 2) it = makeItem(g.r, it.base, it.tier, it.ilvl, 2);
     g.dropLoot(m.x + g.r.range(-0.6, 0.6), m.y + g.r.range(-0.6, 0.6), { kind: 'item', item: it }, 0);

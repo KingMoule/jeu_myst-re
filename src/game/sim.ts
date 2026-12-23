@@ -58,7 +58,7 @@ import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, 
 import { WB_TROPHY } from '../data/worldbosses';
 import { COLLECTOR_SHARE, CURIO_IDS, isCurio } from '../data/lore';
 import { agentFieldFind, agentHarvest, cropLore, curioWants, warrenLore } from './lore';
-import { UNDERCROFT_IDS, cuttingWants, raiseCutting } from './cuttings';
+import { STAIR_STEW, STAIR_TONIC, UNDERCROFT_IDS, cuttingWants, raiseCutting, savesForStair, tonicGlut } from './cuttings';
 import { agentPickCrop, agentTendYield } from './farming';
 import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
@@ -118,6 +118,8 @@ const TONIC_USE: Record<'fight' | 'gather', BuffStat[]> = { fight: ['dmgPct', 'a
 /** Perf 4b: the tonics (materials with a buff), and those a gatherer drinks on the job (see abstractAct). */
 const TONIC_MATS = new Set(Object.keys(MAT).filter((k) => MAT[k].buff));
 const GATHER_TONICS = new Set([...TONIC_MATS].filter((k) => TONIC_USE.gather.includes(MAT[k].buff!.stat)));
+/** The tonics a deep delver drinks on an ordinary hunt: the Undercroft tonic waits for the Stair (cuttings.ts). */
+const HUNT_TONICS = new Set([...TONIC_MATS].filter((k) => k !== STAIR_TONIC));
 /** The first material in the bag's key order that it holds and `set` names (Object.keys(bag).find, without a closure). */
 function firstHeld(bag: Record<string, number>, set: Set<string>): string | undefined {
   const ks = Object.keys(bag);
@@ -237,7 +239,7 @@ const CROP_DISHES = new Set(RECIPES.filter((r) => r.skill === 'cooking' && r.out
 /**
  * Per adventurer: the recipes their levels and patron standing allow, with the levels and standings it was built from
  * (`key`), each crafting level's xp band [lo, hi), `order` (the positions of `sorted` in `list`) and `check`, which of
- * pickRecipe's market checks apply to each listed recipe (CHECK_BAIT, CHECK_DISH).
+ * pickRecipe's market checks apply to each listed recipe (CHECK_BAIT, CHECK_DISH, CHECK_TONIC).
  */
 export interface KnownRecipes {
   key: number[];
@@ -267,9 +269,10 @@ const knownCache = new WeakMap<AgentState, KnownRecipes>();
 /** The last adventurer asked about and their entry (perf 3e: the offline crafting loop asks for one many times running). */
 let lastKnownAgent: AgentState | undefined;
 let lastKnown: KnownRecipes | undefined;
-/** pickRecipe's checks a recipe needs: baitGlut (it makes bait) and lossDish (a crop dish); the others pass both. */
+/** pickRecipe's checks a recipe needs: baitGlut (it makes bait), lossDish (a crop dish) and tonicGlut (the Undercroft tonic); the others pass all. */
 const CHECK_BAIT = 1;
 const CHECK_DISH = 2;
+const CHECK_TONIC = 4;
 /** pickRecipe's pass marks, by position in the known list (perf 3e: no closure, filter or sort per pick). */
 let recipePass = new Uint8Array(RECIPES.length);
 /** pickRecipe's bag quantities of the known recipes' input materials (perf 3f). */
@@ -452,7 +455,7 @@ export function knownRecipes(a: AgentState, again = false): KnownRecipes {
   const order = list.map((_, i) => i).sort((x, y) => list[y].level - list[x].level);
   const lo = RECIPE_SKILLS.map((_, i) => xpForLevel(key[i]));
   const hi = RECIPE_SKILLS.map((_, i) => (key[i] >= MAX_LEVEL ? Infinity : xpForLevel(key[i] + 1)));
-  const check = Uint8Array.from(list, (r) => (r.outMat && BAIT[r.outMat.id] ? CHECK_BAIT : 0) | (CROP_DISHES.has(r) ? CHECK_DISH : 0));
+  const check = Uint8Array.from(list, (r) => (r.outMat && BAIT[r.outMat.id] ? CHECK_BAIT : 0) | (CROP_DISHES.has(r) ? CHECK_DISH : 0) | (r.outMat?.id === STAIR_TONIC ? CHECK_TONIC : 0));
   const gifts: number[] = [];
   for (let i = 0; i < list.length; i++) if (isGatheringGift(list[i])) gifts.push(i);
   const mats: string[] = [];
@@ -1498,7 +1501,10 @@ export class Sim {
   }
 
   private agentEat(a: AgentState) {
+    // (a deep delver's stew is for the Stair: opened up here only when nothing else is left to eat)
+    const save = (a.bag[STAIR_STEW] ?? 0) > 0 && savesForStair(a) && HEALS.some((h) => h !== STAIR_STEW && (a.bag[h] ?? 0) > 0);
     for (let i = HEALS.length - 1; i >= 0; i--) {
+      if (save && HEALS[i] === STAIR_STEW) continue;
       if ((a.bag[HEALS[i]] ?? 0) > 0) {
         a.bag[HEALS[i]]--;
         if (a.bag[HEALS[i]] <= 0) delete a.bag[HEALS[i]];
@@ -1513,7 +1519,7 @@ export class Sim {
   private agentDrinkTonic(a: AgentState, use: 'fight' | 'gather', chance = 0.6): boolean {
     const rt = this.runtime(a);
     if ((rt.tonicUntil ?? 0) > this.g.now || !this.r.chance(chance)) return false;
-    const id = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff && TONIC_USE[use].includes(MAT[k].buff!.stat));
+    const id = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff && !(k === STAIR_TONIC && savesForStair(a)) && TONIC_USE[use].includes(MAT[k].buff!.stat));
     if (!id) return false;
     a.bag[id]--;
     if (a.bag[id] <= 0) delete a.bag[id];
@@ -2271,7 +2277,7 @@ export class Sim {
         }
       }
       // (a recipe without the flag would pass that check without rolling dice: perf 3e skips the call)
-      const ok = has && !((k.check[i] & CHECK_BAIT) !== 0 && this.baitGlut(a, r)) && !((k.check[i] & CHECK_DISH) !== 0 && this.lossDish(r));
+      const ok = has && !((k.check[i] & CHECK_BAIT) !== 0 && this.baitGlut(a, r)) && !((k.check[i] & CHECK_DISH) !== 0 && this.lossDish(r)) && !((k.check[i] & CHECK_TONIC) !== 0 && tonicGlut(this.g));
       recipePass[i] = ok ? 1 : 0;
       if (ok) n++;
     }
@@ -3509,7 +3515,7 @@ export class Sim {
       if (kills > 4) {
         const pot = HEAL_POTIONS.find((f) => (a.bag[f] ?? 0) > 0);
         if (pot && this.r.chance(0.5)) use(pot, 1);
-        const tonic = firstHeld(a.bag, TONIC_MATS);
+        const tonic = firstHeld(a.bag, savesForStair(a) ? HUNT_TONICS : TONIC_MATS);
         if (tonic && this.r.chance(0.3)) use(tonic, 1);
         const hone = HONES.find((h) => (a.bag[h] ?? 0) > 0);
         if (hone && this.r.chance(0.4)) use(hone, 1);

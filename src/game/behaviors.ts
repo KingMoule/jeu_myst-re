@@ -97,8 +97,9 @@ import type { WorldLike } from './worldlike';
  *   along. Step off and wait the coat out, or strike from afar. Every THORN_BURST_EVERY-th coat of a fight bursts as it
  *   falls: a wider ring (THORN_BURST_R) shows faint all through that coat and fills over its last THORN_BURST_WIND,
  *   then the thorns fly, striking everyone inside once (THORN_BURST_MUL of a blow). Be outside it when the coat falls.
- * - shellup (Realm 2.0, land B: the Reedback Snapper): every SHELL_EVERY-th blow it takes, it shuts its shell for
- *   SHELL_TIME (a glint; the blow before, its shell creaks): blows on it deal SHELL_MUL and it holds still, no bite.
+ * - shellup (Realm 2.0, land B: the Reedback Snapper): once it has lost SHELL_LOSS of its health since it last
+ *   opened, it shuts its shell for SHELL_TIME (a glint; a blow before, its shell creaks): blows on it deal SHELL_MUL and
+ *   it holds still, no bite. Health, not blows: a fast weapon shuts it no more often than a slow one.
  *   Hold off and let it open. Every SNAP_EVERY-th shutting of a fight (never the first) it opens with a snap: a ring
  *   SNAP_R round it shows faint from the shutting and fills over the shell's last SNAP_WIND, then everyone inside is
  *   struck once (SNAP_MUL of a blow). Step out of the ring before it opens.
@@ -405,8 +406,10 @@ export const THORN_BURST_R = 3.4;
 export const THORN_BURST_WIND = 1;
 export const THORN_BURST_MUL = 0.8;
 // Realm 2.0, land B: shellup (map2 §2.12)
-/** Every this many blows taken (outside its shell) it shuts its shell for SHELL_TIME seconds, blows dealing SHELL_MUL. */
-export const SHELL_EVERY = 3;
+/** This share of its health lost (outside its shell) shuts its shell for SHELL_TIME seconds, blows dealing SHELL_MUL. */
+export const SHELL_LOSS = 0.22;
+/** Its shell creaks (the warning) at this much of SHELL_LOSS. */
+export const SHELL_CREAK = 0.6;
 export const SHELL_TIME = 3;
 export const SHELL_MUL = 0.2;
 /** Every this many shuttings a fight it opens with a snap: everyone within SNAP_R struck once, SNAP_MUL of a blow. */
@@ -417,7 +420,7 @@ export const SNAP_WIND = 1;
 export const SNAP_MUL = 1.5;
 /**
  * Land B: lunge. LUNGE_FIRST into a fight and every LUNGE_CD after, it sinks (unseen, unstruck) while ripples ring its
- * quarry's spot for LUNGE_WIND, then bursts up there, striking everyone within lungeRadius once: the first lunge of a
+ * quarry's spot for LUNGE_WIND, then bursts up there (or, its quarry dead, gone or safe by then, just surfaces), striking everyone within lungeRadius once: the first lunge of a
  * fight LUNGE_FIRST_MUL of a blow, the rest LUNGE_MUL; every LUNGE_WIDE_EVERY-th rings LUNGE_WIDE_R wide.
  */
 export const LUNGE_FIRST = 2;
@@ -651,7 +654,7 @@ export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean, dea
     g.floatSeen(m.x, m.y - 1, 'interrupted!', '#ffd27a', false, true);
   }
   if (m.def.behavior === 'thorns') prick(g, m, src);
-  if (m.def.behavior === 'shellup') shellCount(g, m);
+  if (m.def.behavior === 'shellup') shellCount(g, m, dealt);
   if (m.rallyOff !== undefined) {
     // the call holds against chip blows: it breaks once what it takes while calling adds up to RALLY_BREAK
     m.rallyHurt = (m.rallyHurt ?? 0) + (Number.isFinite(dealt) ? Math.max(0, dealt) : 0);
@@ -2557,17 +2560,21 @@ export function inSnapRing(g: Game, x: number, y: number, pad = 0): boolean {
   return false;
 }
 
-/** A blow landed on an open shell-up: the one before the shutting creaks (a warning), the SHELL_EVERY-th shuts it. */
-function shellCount(g: Game, m: Monster) {
+/** A blow of `dealt` landed on an open shell-up: it creaks (a warning), and a later blow, past SHELL_LOSS, shuts it. */
+function shellCount(g: Game, m: Monster, dealt: number) {
   // (QA12: not on the blow that kills it: no shell shuts, no snap ring marks, on a corpse)
   if (m.dead || m.hp <= 0 || shellShut(g.now, m) || g.world.safeAt(m.x, m.y)) return;
-  m.shellHits = (m.shellHits ?? 0) + 1;
-  if (m.shellHits === SHELL_EVERY - 1) {
+  m.shellLost = (m.shellLost ?? 0) + Math.max(0, dealt);
+  if (!m.shellCreaked) {
+    // (always the warning first: one heavy blow past the whole share still only creaks it)
+    if (m.shellLost < m.maxHp * SHELL_LOSS * SHELL_CREAK) return;
+    m.shellCreaked = true;
     g.floatSeen(m.x, m.y - 1.1 * m.size, 'its shell creaks…', '#d8e0b0', false, true);
     return;
   }
-  if (m.shellHits < SHELL_EVERY) return;
-  m.shellHits = 0;
+  if (m.shellLost < m.maxHp * SHELL_LOSS) return;
+  m.shellLost = 0;
+  m.shellCreaked = undefined;
   m.shellUntil = g.now + SHELL_TIME;
   m.shellShuts = (m.shellShuts ?? 0) + 1;
   m.shellSnap = m.shellShuts % SNAP_EVERY === 0 || undefined;
@@ -2578,7 +2585,7 @@ function shellCount(g: Game, m: Monster) {
 
 function shellTick(g: Game, m: Monster): boolean {
   if (!m.target) {
-    m.shellHits = m.shellUntil = m.shellShuts = m.shellSnap = undefined;
+    m.shellLost = m.shellCreaked = m.shellUntil = m.shellShuts = m.shellSnap = undefined;
     return false;
   }
   if (m.shellUntil === undefined) return false;
@@ -2614,6 +2621,18 @@ export function inRipples(g: Game, x: number, y: number, pad = 0): boolean {
   return false;
 }
 
+/** Where a lunger's quarry stands, or null when there is none to lunge at: dead, gone, out of its leash or somewhere safe. */
+function quarryUp(g: Game, m: Monster): { x: number; y: number } | null {
+  const t = g.posOf(m.target!);
+  return t && !g.world.safeAt(t.x, t.y) && dist(m.x, m.y, t.x, t.y) <= LEASH ? t : null;
+}
+
+/** The quarry slipped away while it was under: it comes up where it sank, strikes nobody, and waits out the cooldown. */
+function lungeDrop(g: Game, m: Monster) {
+  m.burrowUntil = m.lungeOff = m.lungeX = m.lungeY = m.lungeWide = undefined;
+  m.lungeAt = g.now + LUNGE_CD;
+}
+
 function lungeTick(g: Game, m: Monster): boolean {
   const now = g.now;
   if (!m.target) {
@@ -2623,15 +2642,16 @@ function lungeTick(g: Game, m: Monster): boolean {
   }
   if (m.lungeOff !== undefined) {
     if (now < m.lungeOff) return true; // under: it holds, unseen, unstruck
-    lungeBurst(g, m);
+    if (quarryUp(g, m)) lungeBurst(g, m);
+    else lungeDrop(g, m);
     return false;
   }
   if (m.lungeAt === undefined) {
     m.lungeAt = now + LUNGE_FIRST;
     return false;
   }
-  const t = g.posOf(m.target);
-  if (now < m.lungeAt || !t || g.world.safeAt(m.x, m.y) || g.world.safeAt(t.x, t.y) || dist(m.x, m.y, t.x, t.y) > LEASH) return false;
+  const t = now < m.lungeAt || g.world.safeAt(m.x, m.y) ? null : quarryUp(g, m);
+  if (!t) return false;
   m.lunges = (m.lunges ?? 0) + 1;
   m.lungeWide = m.lunges % LUNGE_WIDE_EVERY === 0 || undefined;
   m.lungeOff = now + LUNGE_WIND;

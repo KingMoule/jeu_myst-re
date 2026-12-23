@@ -3,9 +3,10 @@ import { Game } from '../src/game/game';
 import { exportSave, importSave, migrate, newGame, saveJson } from '../src/game/save';
 import { MAT, MATERIALS, UNDERCROFT_MATS } from '../src/data/items';
 import { CUTTING_DEPTH } from '../src/data/crops';
-import { UNDERCROFT_CAP, agentCuttings, agentRunSeed, cuttingWants, raiseCutting } from '../src/game/cuttings';
+import { UNDERCROFT_CAP, agentCuttings, agentRunSeed, cuttingWants, raiseCutting, tonicGlut } from '../src/game/cuttings';
 import { agentDelve } from '../src/game/dungeon';
 import { marketBuy } from '../src/game/playerops';
+import { UNDERCROFT_RECIPES } from '../src/data/recipes';
 import { countMat } from '../src/game/inventory';
 import { bestAsk, placeOrder } from '../src/game/market';
 import { vendorFloor } from '../src/game/sim';
@@ -144,6 +145,61 @@ describe('ML3 slice 2: the rest of the loop', () => {
     agentDelve(g, a, new RNG(2));
     expect(a.bag.pot_undercap).toBe(1);
     expect(a.bag.food_lanternstew).toBe(1);
+  });
+
+  it('a grower with several cuttings under the cloth raises them all', () => {
+    const { g, a } = realm();
+    a.personality = 'gatherer';
+    a.xp.cultivation = xpForLevel(40);
+    a.bag = { seed_undercap: 3 };
+    expect(raiseCutting(g, a, 1e6)).toBe('crop_undercap');
+    expect(a.bag.seed_undercap ?? 0).toBe(0);
+    expect(a.bag.crop_undercap).toBeGreaterThanOrEqual(6);
+    expect(a.bag.crop_undercap).toBeLessThanOrEqual(12);
+  });
+
+  it('a deep delver keeps the tonic and the stew for the Stair; anyone else uses them on a hunt', () => {
+    const { g, a } = realm();
+    const sim = g.sim as unknown as { agentDrinkTonic(x: typeof a, use: 'fight', chance: number): boolean; agentEat(x: typeof a): boolean };
+    a.bag = { pot_undercap: 1, food_lanternstew: 1, food_glow: 1 };
+    expect(sim.agentDrinkTonic(a, 'fight', 1)).toBe(false);
+    expect(a.bag.pot_undercap).toBe(1);
+    // the other food goes first; the stew is still there for when nothing else is
+    expect(sim.agentEat(a)).toBe(true);
+    expect(a.bag).toEqual({ pot_undercap: 1, food_lanternstew: 1 });
+    expect(sim.agentEat(a)).toBe(true);
+    expect(a.bag).toEqual({ pot_undercap: 1 });
+    // one who has not been that deep drinks it like any other
+    a.deepest = CUTTING_DEPTH - 1;
+    expect(sim.agentDrinkTonic(a, 'fight', 1)).toBe(true);
+    expect(a.bag).toEqual({});
+  });
+
+  it('brewers leave the tonic alone while it sells and is bid for well under its worth', () => {
+    const { g, a } = realm();
+    const pick = () => (g.sim as unknown as { pickRecipe(x: typeof a): { id: string } | null }).pickRecipe(a)?.id;
+    const recipe = UNDERCROFT_RECIPES.find((r) => r.outMat?.id === 'pot_undercap')!;
+    Object.assign(a, { personality: 'crafter', bag: Object.fromEntries(recipe.inputs.map((i) => [i.id, i.qty])) });
+    a.xp.alchemy = xpForLevel(recipe.level);
+    const m = g.s.market;
+    m.orders = m.orders.filter((o) => o.mat !== 'pot_undercap');
+    const worth = MAT.pot_undercap.baseValue;
+    const sold = (price: number) => {
+      const [x, y] = g.s.agents.slice(-2);
+      placeOrder(m, g.settlement, g.now, x.id, 'sell', 'pot_undercap', price, 1);
+      placeOrder(m, g.settlement, g.now, y.id, 'buy', 'pot_undercap', price, 1);
+    };
+    sold(worth);
+    expect(tonicGlut(g)).toBe(false);
+    expect(pick()).toBe(recipe.id);
+    g.s.time += 3 * 3600;
+    sold(worth * 0.5);
+    expect(tonicGlut(g)).toBe(true);
+    expect(pick()).not.toBe(recipe.id);
+    // a delver who bids properly for one starts the brewing again
+    placeOrder(m, g.settlement, g.now, g.s.agents[5].id, 'buy', 'pot_undercap', worth, 1);
+    expect(tonicGlut(g)).toBe(false);
+    expect(pick()).toBe(recipe.id);
   });
 
   it('wants: bids on Undercroft goods never pass UNDERCROFT_CAP', () => {

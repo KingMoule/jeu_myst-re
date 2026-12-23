@@ -38,7 +38,7 @@ import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelv
 import { playerWear, useKit } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { REALM2_ELITE_CHANCE, eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
-import { makeRegional } from './regionals';
+import { makeRegional, onRegionalDeath } from './regionals';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { bountyHit, bountyTick, onBountyDeath, type BountyMark } from './questboard';
 import { factorProceeds, factorReturn } from './factor';
@@ -240,10 +240,11 @@ export interface Monster {
   thornCoats?: number;
   thornBurst?: boolean;
   /**
-   * Realm 2.0, land B (runtime only, behaviors.ts): a shell-up's blows taken since it last opened, when its shut shell
-   * opens again, how many times it has shut this fight and whether this opening snaps.
+   * Realm 2.0, land B (runtime only, behaviors.ts): a shell-up's health lost since it last opened, whether its shell
+   * has creaked since, when its shut shell opens again, how many times it has shut this fight and whether this opening snaps.
    */
-  shellHits?: number;
+  shellLost?: number;
+  shellCreaked?: boolean;
   shellUntil?: number;
   shellShuts?: number;
   shellSnap?: boolean;
@@ -1259,6 +1260,7 @@ export class Game {
     const credited = pay.length > 0;
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, pay);
+    if (m.def.regional) onRegionalDeath(this, m, killer, pay);
     if (m.bounty) onBountyDeath(this, m, killer, pay);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);

@@ -5,7 +5,9 @@ import { QUEST, QUESTS, type QuestDef } from '../src/data/quests';
 import { xpForLevel } from '../src/data/skills';
 import { UNIQUE } from '../src/data/uniques';
 import { Game } from '../src/game/game';
-import { newGame } from '../src/game/save';
+import { migrate, newGame, saveJson } from '../src/game/save';
+import { BOUNTY_SLOT } from '../src/data/questboard';
+import { bountySlot, bountyTarget } from '../src/game/questboard';
 import { SOLO_REF } from '../src/game/actor';
 import { mailboxOf } from '../src/game/mail';
 import { listItem } from '../src/game/market';
@@ -13,7 +15,7 @@ import { isSpecial, makeUnique } from '../src/game/sets';
 import { WEEK_ID } from '../src/game/notices';
 import { accept, questStatus, type QuestSave } from '../src/game/quests';
 import { RNG } from '../src/core/rng';
-import { FOLLOW_FLOOR, OWED_ODDS, PITY_CAP, PITY_STEP, chaseOdds, chestIlvl, chestRng, chestSpec, claimedUniques, openChest, owedUniques, rollChest } from '../src/game/questrewards';
+import { FOLLOW_FLOOR, OWED_ODDS, PITY_CAP, PITY_STEP, chaseOdds, chestIlvl, chestRng, chestSpec, bountyOwedRng, claimedUniques, openChest, owedUniques, rollChest, rollOwed } from '../src/game/questrewards';
 import { ROUND_CHEST, ROUND_COMBAT, ROUND_ID, roundDef } from '../src/game/longround';
 import type { RoundRow } from '../src/data/questround';
 import { SEED, hear, hero, reload } from './questkit';
@@ -259,6 +261,84 @@ describe('a chest that pays what is owed', () => {
         }
         expect([hit, miss]).toEqual([true, true]);
       }
+    }
+  });
+});
+
+describe('a missed unique may turn up later, from any chase chest or bounty', () => {
+  it('a chapter chest that misses its own unique may pay another owed one: the pity settles and the line says so; its own is only ever its own hit', () => {
+    const g = claimed('q_palisade', 'q_drowned_asks');
+    const open = opener(g);
+    const def = QUEST.q_drowned_asks;
+    const n = { late: 0, own: 0, miss: 0 };
+    for (let cycle = 0; cycle < 1500; cycle++) {
+      g.p.quests!.pity = 0;
+      const { item: got, line } = open(def, cycle);
+      const kind = got.uniqueId === 'u_bramblecoat' ? 'late' : got.uniqueId ? 'own' : 'miss';
+      n[kind]++;
+      if (kind === 'own') expect(got.uniqueId).toBe('u_grieving_lantern');
+      expect(line.endsWith(PAID)).toBe(kind === 'late');
+      expect(line.endsWith(STIRS)).toBe(kind === 'own');
+      expect(g.p.quests!.pity).toBe(kind === 'miss' ? 1 : 0);
+    }
+    expect(n.late).toBeGreaterThan(30);
+    expect(n.own).toBeGreaterThan(10);
+  });
+
+  it('rollOwed: only what the item level allows, never what is held or left out, about OWED_ODDS of the time, and no draw when none qualifies', () => {
+    const g = claimed('q_palisade', 'q_kiln_letters', 'q_drowned_asks');
+    const r = new RNG(9);
+    const got = new Map<string, number>();
+    for (let k = 0; k < 6000; k++) {
+      const it = rollOwed(g, r, 25, ['u_grieving_lantern']);
+      if (it) got.set(it.uniqueId!, (got.get(it.uniqueId!) ?? 0) + 1);
+    }
+    expect([...got.keys()]).toEqual(['u_bramblecoat']);
+    expect(got.get('u_bramblecoat')! / 6000).toBeCloseTo(OWED_ODDS, 1);
+    g.p.inv[0] = { kind: 'item', item: item('u_bramblecoat') };
+    const a = new RNG(5);
+    expect(rollOwed(g, a, 25, ['u_grieving_lantern'])).toBeNull();
+    expect(a.next()).toBe(new RNG(5).next());
+  });
+
+  /** The t1 bounty of the first slot whose owed roll hits (or misses), slain; what fell and what was said. */
+  function slay(quests: string[], hit: boolean) {
+    const g = claimed(...quests);
+    for (const a of g.s.agents) a.online = false;
+    const first = bountySlot(g.now) + 1;
+    const probe = claimed('q_smoke_first');
+    let slot = first;
+    while (!!rollOwed(probe, bountyOwedRng(g, 't1', slot), 60) !== hit) slot++;
+    g.s.time = slot * BOUNTY_SLOT + 5;
+    g.update(0.05);
+    const m = bountyTarget(g, 't1')!;
+    const heard = hear(g);
+    g.loot = [];
+    g.hitMonster(m, m.hp + 1e6, 'player');
+    const uniques = g.loot.flatMap((l) => (l.entry?.kind === 'item' && l.entry.item.uniqueId ? [l.entry.item.uniqueId] : []));
+    return { g, uniques, said: heard.filter((l) => l.endsWith(PAID)) };
+  }
+
+  it('a bounty may pay one, on dice of its own; with nothing owed, or on a miss, it pays as before', () => {
+    const paid = slay(['q_smoke_first'], true);
+    expect(paid.uniques).toContain('u_old_wren');
+    expect(paid.said).toHaveLength(1);
+    expect(slay(['q_smoke_first'], false).said).toEqual([]);
+    expect(slay([], true).said).toEqual([]);
+    // the pity is the chests' own
+    expect(paid.g.p.quests!.pity).toBe(0);
+  });
+
+  it('an old save (version 1 or 2, no `pity` in its book) loads with what its claimed quests still owe, once each, and the pity at 0', () => {
+    for (const version of [1, 2]) {
+      const raw = JSON.parse(saveJson(claimed('q_palisade', 'q_threefold').s));
+      raw.version = version;
+      raw.player.quests = { v: 1, d: ['q_palisade', 'q_threefold', 'q_palisade'] };
+      const g = new Game(migrate(raw), SEED);
+      expect(g.p.quests!.pity).toBe(0);
+      expect(owed(g)).toEqual(['u_bramblecoat', 'u_mournspike', 'u_whisperwillow', 'u_cobaltbough']);
+      g.p.equip[BASE[UNIQUE.u_bramblecoat.base].slot] = item('u_bramblecoat');
+      expect(owed(reload(g))).toEqual(['u_mournspike', 'u_whisperwillow', 'u_cobaltbough']);
     }
   });
 });

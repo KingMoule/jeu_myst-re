@@ -90,7 +90,7 @@ function riftBanner(g: Game): El {
   const before = globalThis.document;
   vi.stubGlobal('document', { querySelector: (s: string) => els.get(s) ?? (els.set(s, new El()), els.get(s)), createElement: () => new El() });
   g.s.rift = { ...g.s.rift, active: true, bossName: 'The Maw', level: 9, x: g.p.x + 5, y: g.p.y, zone: 1, bossHp: 50, bossMaxHp: 100, closesAt: g.now + 600 };
-  const ui = { g, r: { drawMinimap: () => {}, pinging: false, dayOverride: null }, hudSkillId: 'combat', hudHp: 1, hudXp: 0, hudXpKey: '', xpGain: false, zoneHtml: '', mapTimer: 100, realmTimer: 100, menu: { sync: () => {} }, renderHotbar: () => {}, realmMap: null };
+  const ui = { g, root: { querySelector: (s: string) => globalThis.document.querySelector(s) }, r: { drawMinimap: () => {}, pinging: false, dayOverride: null }, hudSkillId: 'combat', hudHp: 1, hudXp: 0, hudXpKey: '', xpGain: false, zoneHtml: '', mapTimer: 100, realmTimer: 100, menu: { sync: () => {} }, renderHotbar: () => {}, realmMap: null };
   (UI.prototype as unknown as { updateHud(): void }).updateHud.call(ui);
   vi.stubGlobal('document', before);
   return els.get('#rift')!;
@@ -120,7 +120,7 @@ function seasonLine(g: Game): El {
   return el;
 }
 
-/** The Questbook's Notices tab for a character past the guided path, on a realm's page or in the solo game. */
+/** The Questbook's Timed tab for a character past the guided path, on a realm's page or in the solo game. */
 function notices(g: Game, done: string[], phone = false) {
   g.p.goalsDone = done;
   g.p.xp.combat = xpForLevel(60);
@@ -358,7 +358,7 @@ describe('R2-live: the page and its adventurers', () => {
     expect(chronicleHtml(s.g)).toContain('Colossi —');
   });
 
-  it('the Notices: no bounties, no season countdown, no Long Round waiting on the Stair', () => {
+  it('the Timed tab: no bounties, no season countdown, no Long Round waiting on the Stair', () => {
     const done = GOAL_ORDER.map((x) => x.id).filter((id) => id !== 'stair');
     for (const phone of [false, true]) {
       const html = notices(page(), done, phone);

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game, type Monster } from '../src/game/game';
 import { migrate, newGame, saveJson } from '../src/game/save';
 import { xpForLevel } from '../src/data/skills';
-import { LUNGE_FIRST, LUNGE_WIND, SHELL_EVERY, SHELL_TIME, SNAP_EVERY, burrowed, hazardMonsters, inRipples, inSnapRing, shellShut } from '../src/game/behaviors';
+import { LUNGE_FIRST, LUNGE_WIND, SHELL_TIME, SNAP_EVERY, burrowed, hazardMonsters, inRipples, inSnapRing, shellShut } from '../src/game/behaviors';
 import { spawnRealm2 } from '../src/game/regionals';
 import { BUY_AGENT_GAP, BUY_GAP } from '../src/game/chatdirector';
 import { FORWARD_EVENTS, monsterExtra } from '../src/game/realm/wire';
@@ -70,7 +70,8 @@ function tick(g: Game, secs: number, dt = 0.02) {
 }
 
 const shut = (g: Game, m: Monster) => {
-  for (let k = 0; k < SHELL_EVERY; k++) g.hitMonster(m, 100, 'player');
+  m.hp = m.maxHp;
+  for (let k = 0; k < 3; k++) g.hitMonster(m, m.maxHp / 10, 'player');
 };
 
 describe('QA12: Gristlejaw (lunge) edge cases', () => {
@@ -93,17 +94,24 @@ describe('QA12: Gristlejaw (lunge) edge cases', () => {
     expect(burrowed(m)).toBe(false);
   });
 
-  it('its quarry dies mid wind-up: the burst finds nobody in town, it never stays under', () => {
+  it('its quarry is off to town mid wind-up: the dive is dropped, it surfaces where it sank', () => {
     const { g, m, strikes, home } = arena('gristlejaw');
     tick(g, LUNGE_FIRST + 0.05);
     expect(burrowed(m)).toBe(true);
     expect(g.world.safeAt(home[0], home[1])).toBe(true);
-    // the quarry is carried off to town (a death, a recall): its spot stays ringed, the burst there is empty
+    const [sx, sy] = [m.x, m.y];
+    const spot = [m.lungeX!, m.lungeY!] as const;
+    // the quarry is carried off to town (a death, a recall): no burst at its old spot
     g.p.x = home[0];
     g.p.y = home[1];
     tick(g, LUNGE_WIND + 0.2);
     expect(strikes.length).toBe(0);
     expect(burrowed(m)).toBe(false);
+    expect(m.lungeOff).toBeUndefined();
+    expect(inRipples(g, spot[0], spot[1])).toBe(false);
+    // (it may have begun its walk home, but it never leapt to the spot)
+    expect(Math.hypot(m.x - sx, m.y - sy)).toBeLessThan(1);
+    expect(Math.hypot(m.x - spot[0], m.y - spot[1])).toBeGreaterThan(1);
     for (let k = 0; k < 20; k++) tick(g, 1);
     expect(burrowed(m)).toBe(false);
     expect(Number.isFinite(m.x) && Number.isFinite(m.y)).toBe(true);
@@ -127,11 +135,11 @@ describe('QA12: the Reedback Snapper (shellup) edge cases', () => {
       shut(g, m);
       tick(g, SHELL_TIME + 0.1);
     }
-    g.hitMonster(m, 100, 'player');
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, m.maxHp / 10, 'player');
+    g.hitMonster(m, m.maxHp / 10, 'player');
     const before = floats.filter((f) => f.startsWith('shell shut')).length;
     m.hp = 1;
-    g.hitMonster(m, 100, 'player');
+    g.hitMonster(m, m.maxHp / 10, 'player');
     expect(m.dead).toBe(true);
     expect(floats.filter((f) => f.startsWith('shell shut')).length).toBe(before);
     expect(inSnapRing(g, m.x, m.y)).toBe(false);
@@ -171,7 +179,7 @@ describe('QA12: saves and the wire mid-behaviour', () => {
       if (m.def.id === 'gristlejaw') expect(Object.keys(ex)).toEqual(expect.arrayContaining(['lungeOff', 'lungeX', 'lungeY', 'burrowUntil']));
       else expect(Object.keys(ex)).toEqual(expect.arrayContaining(['shellUntil']));
       const json = saveJson(g.s);
-      expect(json).not.toMatch(/lungeOff|shellUntil|shellHits|burrowUntil/);
+      expect(json).not.toMatch(/lungeOff|shellUntil|shellLost|shellCreaked|burrowUntil/);
       const back = new Game(migrate(JSON.parse(json)), SEED);
       for (let k = 0; k < 200; k++) back.update(0.05);
       expect(back.monsters.some((x) => x.def.realm === 'realm2')).toBe(false);

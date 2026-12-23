@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { importSave, exportSave, newGame } from '../src/game/save';
-import { BOUNTY_AFFIX, BOUNTY_BANDS, BOUNTY_CLAIM_LINES, BOUNTY_LOG, BOUNTY_MODS, BOUNTY_TALES, BOUNTY_PULL_MAX, BOUNTY_PULL_SHARE, BOUNTY_SHARE, BOUNTY_SHARER_CUT, BOUNTY_SLOT } from '../src/data/questboard';
+import { BOUNTY_AFFIX, BOUNTY_BANDS, BOUNTY_CLAIM_LINES, BOUNTY_LOG, BOUNTY_MODS, BOUNTY_TALES, BOUNTY_PULL_MAX, BOUNTY_PULL_SHARE, BOUNTY_SHARE, BOUNTY_SHARER_CUT, BOUNTY_SLOT, spoilWord } from '../src/data/questboard';
 import { BOUNTY_REF, bountyCall, bountyCoarse, bountyFor, bountyGold, bountyRoom, bountySlot, bountyTarget, ensureBounties, liveNotices, sanitizeBounties } from '../src/game/questboard';
 import { MONSTER, ZONES, monsterStats } from '../src/data/monsters';
 import { MAT } from '../src/data/items';
@@ -330,6 +330,19 @@ describe('Bounties 4: the Whitewold band, the pay by affix, the tale', () => {
       expect(noticeCards(g)[i].pay).toMatch(new RegExp(`^${g.p.gold - gold0}g and`));
       expect(noticeCards(g)[i].paid).toBe(g.p.gold - gold0);
     }
+  });
+
+  it('the card hints that a harder affix has a better spoil, in words only', () => {
+    for (const mod of BOUNTY_MODS) {
+      expect(spoilWord(mod)).toMatch(/spoil\.$/);
+      expect(spoilWord(mod)).not.toMatch(/\d/);
+    }
+    // the words follow the tuning: the best roll is called better, the poorest plainer
+    const byLoot = [...BOUNTY_MODS].sort((a, b) => BOUNTY_AFFIX[b].loot - BOUNTY_AFFIX[a].loot);
+    expect(spoilWord(byLoot[0])).toContain('better spoil');
+    expect(spoilWord(byLoot[byLoot.length - 1])).toContain('plainer spoil');
+    const g = liveRealm();
+    for (const [i, { bounty }] of liveNotices(g).entries()) expect(noticeCards(g)[i].pay).toContain(spoilWord(bounty.mod));
   });
 
   it("the claimed card tells the claimer's tale, one of the common lines or of the target's own affix", () => {
