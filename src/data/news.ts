@@ -23,7 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
-  { v: 'vNEXT', lines: ['Someone has marked where the woods stop being kind.'] },
+  { v: '0.240.0', lines: ['Someone has marked where the woods stop being kind.'] },
   { v: '0.238.0', lines: ['Two long stories in the Questbook can be brought to their end.'] },
   { v: '0.237.0', lines: ['The realm explains itself a little at a time now.', 'Friends and foes are easier to tell apart, even after dark.'] },
   { v: '0.236.0', lines: ['On the shared realm, you need not walk alone.'] },
