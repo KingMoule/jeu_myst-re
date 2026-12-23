@@ -3,6 +3,7 @@ import { OUTPOST_ID, SCORCH_ID } from '../src/data/outpost';
 import { Game } from '../src/game/game';
 import {
   CARD_SECS,
+  FOLK_INTRO,
   GOAL_CALM,
   INTRO,
   INTROS,
@@ -10,11 +11,15 @@ import {
   ensureIntros,
   introNear,
   introSeen,
+  keepIntros,
+  loadIntros,
   markIntro,
   settleKnownIntros,
   takePanelIntro,
 } from '../src/game/intros';
 import { ensureOutpost } from '../src/game/outpost';
+import { TOWN_BODIES } from '../src/data/townsfolk';
+import { peopled } from './r2live-kit';
 import { WORLD_SEED, migrate, newGame } from '../src/game/save';
 import { CHAT_PLACES, placeHint, placeSpot, placesHtml, tokenizePlaces } from '../src/ui/chatplaces';
 
@@ -169,5 +174,36 @@ describe('place names in chat', () => {
     // town sites are always on the map
     expect(placeSpot(g, 'site:yard')).toBeTruthy();
     expect(placeSpot(g, 'site:stair')).toBeTruthy();
+  });
+});
+
+describe('first-visit intros: the townsfolk', () => {
+  it('beside the first resident out of doors, once; its line is short; a solo game has none', () => {
+    expect(FOLK_INTRO.card.length).toBeLessThanOrEqual(90);
+    expect(introNear(fresh())?.id).not.toBe(FOLK_INTRO.id);
+    const g = peopled(1);
+    const { x, y } = TOWN_BODIES.map((b) => g.residentAt(b.body.key)).find(Boolean)!;
+    [g.p.x, g.p.y] = [x + 60, y + 60];
+    expect(introNear(g)?.id).not.toBe(FOLK_INTRO.id);
+    [g.p.x, g.p.y] = [x + 2, y + 2];
+    expect(introNear(g)).toBe(FOLK_INTRO);
+    markIntro(g.s, 'card', FOLK_INTRO.id);
+    expect(introNear(g)?.id).not.toBe(FOLK_INTRO.id);
+  });
+
+  it("a realm's page remembers in its browser what it was shown, and lives without a store", () => {
+    const kept = new Map<string, string>();
+    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    const [a, b, c] = [fresh().s, fresh().s, fresh().s];
+    loadIntros(a, store);
+    markIntro(a, 'card', FOLK_INTRO.id);
+    keepIntros(a, store);
+    loadIntros(b, store);
+    expect(introSeen(b, 'card', FOLK_INTRO.id)).toBe(true);
+    kept.forEach((_, k) => kept.set(k, '{oops'));
+    loadIntros(c, store);
+    expect(c.intros).toEqual({ card: [], panel: [] });
+    loadIntros(c, null);
+    keepIntros(c, null);
   });
 });

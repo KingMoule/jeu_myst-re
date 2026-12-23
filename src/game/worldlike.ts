@@ -4,6 +4,7 @@
 import type { RNG } from '../core/rng';
 import type { TownPlan } from '../data/towns/types';
 import type { MarkerGate } from './goalmarker';
+import type { GameState } from './state';
 import type { Camp, CroftSite, Decor, GatherNode, HiddenSite, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from './world';
 
 /** A level band: the lowest and highest monster level of the ground (solo: its zone's ZONES min/max). */
@@ -85,6 +86,11 @@ export interface GameWorld extends WorldLike {
   plotTile(i: number): [number, number] | null;
   /** A chunked realm only: its start hub, where the player arrives and wakes after a fall (solo: the town, TOWN_X). */
   readonly startAt?: { x: number; y: number; where: string };
+  /**
+   * A chunked realm only: where a player who fell at (x, y) wakes, by the explored mask of `who` (their own
+   * `PlayerWorld`): the nearest town they know, the start hub if none. Only that town's waking tile is read.
+   */
+  wakeAt?(x: number, y: number, who: Pick<GameState, 'realm2'>): { x: number; y: number; where: string };
   /** A chunked realm only: the name of the ground at (x, y) for the HUD (a hub, else its land); solo uses ZONES. */
   placeName?(x: number, y: number): string;
   /** A chunked realm only: is the ground at (x, y) in memory (reading it makes nothing)? The minimap paints only that. */
@@ -167,9 +173,12 @@ export interface GuideSign {
   lines: readonly string[];
 }
 
-/** The dev goal pin of a chunked realm: a target hub, where to aim along the road, and how far it is by road. */
+/** The goal pin of a chunked realm: a target hub or a ground, where to aim along the road, and how far it is by road. */
 export interface GuidePin {
+  /** The hub's id; '' for a ground. */
   hub: string;
+  /** It leads to a ground (`setGround`): (x, y) is that point. */
+  ground?: true;
   name: string;
   band: Band;
   /** The hub's middle. */
@@ -184,11 +193,24 @@ export interface GuidePin {
   arrived: boolean;
 }
 
+/** A spot of the map the road guide can lead to (world tiles), and the level of the ground there. */
+export interface GroundTarget {
+  x: number;
+  y: number;
+  name: string;
+  band: Band;
+}
+
 /** A chunked realm's road guide (dev): the awake signposts and the goal pin, refreshed by `update`. */
 export interface RealmGuide {
   readonly signs: readonly GuideSign[];
   readonly pin: GuidePin | null;
   /** Point the pin at another hub (by id); false if there is none, or no open road to it. */
   setTarget(hub: string | null): boolean;
+  /**
+   * Point the pin at a spot of the map (a resident's "Pin the way"), in place of the hub's, which is kept and comes back
+   * when the ground is taken off (null) or reached (6 tiles). Ticket P6 (docs/design/town/people.md).
+   */
+  setGround?(at: GroundTarget | null): void;
   update(px: number, py: number, now: number): void;
 }

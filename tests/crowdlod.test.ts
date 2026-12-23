@@ -91,7 +91,7 @@ function square(zoom: number, cw = 390, ch = 844, at = { x: -3, y: 5 }) {
   Object.assign(r, {
     g: { p: at, delve: null, world: { towns: [{ plan: PLAN, x: 0, y: 0 }], stations: stations() } },
     zoom, ctx, canvas: { width: cw, height: ch }, camX: at.x, camY: at.y, three: null, decalMode: false, hover: null, inTown: true, farZo: 0,
-    labels: [], labelPool: [], badgeRoom: [], placed: new LabelSpace(), seenKeys: new Set(), labelAlpha: new Map(), lines: [], lineAlpha: new Map(), lineUntil: new Map(), held: { dx: 0, dy: 0, edge: 0 }, t: 0,
+    labels: [], labelPool: [], badgeRoom: [], placed: new LabelSpace(), seenKeys: new Set(), labelAlpha: new Map(), lines: [], lineAlpha: new Map(), lineUntil: new Map(), held: { dx: 0, dy: 0, edge: 0 }, nameHud: [], chip: null, hudRects: () => [], t: 0,
     signs: [], signN: 0, signText: new WeakMap(), stationFonts: [], textWidths: new Map(), textWidthN: 0, textSprites: new Map(),
     tagSprites: new Map(), labelFont: '', tagKey: '', shelf: { x: 0, y: 0, h: 0 }, atlas: null, atlasCtx: null,
     labelStats: { queued: 0, tests: 0, drawn: 0, plain: 0 },

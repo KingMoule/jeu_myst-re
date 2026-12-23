@@ -5,13 +5,18 @@
 // - The goal pin (a dev overlay): a target hub, a point a little way ahead along the road to aim at, and the tiles
 //   left by road (L2 over the open route graph from the nearest road node, plus the walk onto it). The default target
 //   is the first T2 hub the capital reaches by road (Hollin Cross on the server seed).
+// - A ground (`setGround`, a resident's "Pin the way"; docs/design/town/people.md §7): a spot off the hubs, led to the
+//   same way, the last stretch walked from the route node nearest it, and out of a walled town by a gate. It takes the
+//   hub pin's place until it is taken off or reached. Kept by this page's guide alone: nothing is saved or sent.
 // Read-only over the plan and its route graph: no chunk is made here, no rng, so it is cheap and deterministic.
 // Refreshed by `Game.worldTick` (chunked realms only) about once a second or when the player has moved a few tiles.
 import { REALM2_CROSSINGS } from '../../data/realm2';
-import type { Band, GuidePin, GuideSign, RealmGuide } from '../worldlike';
+import { throughGate, type MarkerGate } from '../goalmarker';
+import type { Band, GroundTarget, GuidePin, GuideSign, RealmGuide } from '../worldlike';
 import type { BigWorld } from './bigworld';
 import { tierOfBand, type RealmSite } from './content';
 import type { HubInfo } from './plan';
+import { insideTown, townOf, type Town } from './town';
 
 /** Seconds between two refreshes of the pin (sooner when the player has moved PIN_MOVE tiles). */
 export const PIN_EVERY = 1;
@@ -22,6 +27,8 @@ export const PIN_AIM = 18;
 export const SIGN_HUBS = 3;
 /** Route nodes tried as the way onto the road. */
 const JOIN = 3;
+/** A ground is reached this near it (tiles): its pin ends. */
+export const GROUND_NEAR = 6;
 
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 /** The screen arrow for a world direction (x east, y south). */
@@ -90,6 +97,11 @@ export class Guide implements RealmGuide {
   signs: GuideSign[] = [];
   pin: GuidePin | null = null;
   private target: HubInfo | null;
+  /** The ground led to in the hub's place (its tile), or null. */
+  private ground: GroundTarget | null = null;
+  /** The drawn towns where they stand, and their gates. */
+  private readonly towns: { town: Town; x: number; y: number }[] = [];
+  private readonly gates: MarkerGate[] = [];
   private nextAt = -Infinity;
   private lx = NaN;
   private ly = NaN;
@@ -100,6 +112,12 @@ export class Guide implements RealmGuide {
     from: string,
   ) {
     this.target = firstT2Hub(big, from);
+    for (const { id, x, y } of big.plan.hubs()) {
+      const town = townOf(id);
+      if (!town) continue;
+      this.towns.push({ town, x, y });
+      for (const g of town.plan.gates) this.gates.push({ x: x + g.at[0], y: y + g.at[1], out: [x + g.out[0], y + g.out[1]], shut: g.shut });
+    }
   }
 
   /** A signpost site's text (made once per site). */
@@ -113,7 +131,7 @@ export class Guide implements RealmGuide {
     this.nextAt = -Infinity;
     if (hub === null) {
       this.target = null;
-      this.pin = null;
+      if (!this.pin?.ground) this.pin = null;
       return true;
     }
     const h = this.big.plan.hub(hub);
@@ -122,34 +140,31 @@ export class Guide implements RealmGuide {
     return true;
   }
 
+  setGround(at: GroundTarget | null): void {
+    this.nextAt = -Infinity;
+    this.ground = at && { ...at, x: Math.floor(at.x), y: Math.floor(at.y) };
+    if (this.pin?.ground) this.pin = null;
+  }
+
   update(px: number, py: number, now: number): void {
+    let g = this.ground;
+    if (g && Math.hypot(g.x + 0.5 - px, g.y + 0.5 - py) <= GROUND_NEAR) {
+      // reached: its pin ends, and the hub's is back on this same update
+      this.ground = g = null;
+      this.pin = null;
+      this.nextAt = -Infinity;
+    }
     const h = this.target;
-    if (!h) return;
+    const to = g ?? h;
+    if (!to) return;
     if (now < this.nextAt && Math.abs(px - this.lx) + Math.abs(py - this.ly) < PIN_MOVE) return;
     this.nextAt = now + PIN_EVERY;
     this.lx = px;
     this.ly = py;
     const plan = this.big.plan;
-    const tn = plan.node(h.id)!.index;
-    const nodes = plan.routes().nodes;
-    let best: { pts: (readonly [number, number])[]; i: number; d: number } | null = null;
-    for (const n of this.big.roads.nearestOpen(px, py, JOIN)) {
-      const r = n === tn ? { legs: [] } : this.big.roads.route(n, tn);
-      if (!r) continue;
-      const pts: (readonly [number, number])[] = [[nodes[n].x, nodes[n].y]];
-      for (const leg of r.legs) for (const p of leg.points) pts.push(p);
-      pts.push([h.x, h.y]);
-      // the road point nearest the player, then the road from there
-      let i = 0;
-      let bd = Infinity;
-      for (let k = 0; k < pts.length; k++) {
-        const d = Math.hypot(pts[k][0] - px, pts[k][1] - py);
-        if (d < bd) (bd = d), (i = k);
-      }
-      let d = bd;
-      for (let k = i + 1; k < pts.length; k++) d += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-      if (!best || d < best.d) best = { pts, i, d };
-    }
+    // a hub ends on its own route node; a ground is left from the nearest node to it that a road reaches
+    let best: ReturnType<Guide['way']> = null;
+    for (const tn of g ? this.big.roads.nearestOpen(g.x, g.y, JOIN) : [plan.node(h!.id)!.index]) if ((best = this.way(px, py, tn, to.x, to.y))) break;
     if (!best) {
       this.pin = null;
       return;
@@ -161,7 +176,43 @@ export class Guide implements RealmGuide {
       run += Math.hypot(best.pts[k + 1][0] - best.pts[k][0], best.pts[k + 1][1] - best.pts[k][1]);
       k++;
     }
-    const arrived = plan.safeAt(px, py) && plan.nearestHub(px, py, true)?.id === h.id;
-    this.pin = { hub: h.id, name: h.name, band: h.band, x: h.x + 0.5, y: h.y + 0.5, aimX: best.pts[k][0] + 0.5, aimY: best.pts[k][1] + 0.5, dist: arrived ? 0 : Math.round(best.d), arrived };
+    let aimX = best.pts[k][0] + 0.5;
+    let aimY = best.pts[k][1] + 0.5;
+    if (g) {
+      // seen from inside the walls, an aim beyond them is reached by a gate
+      const by = throughGate({ x: aimX, y: aimY, kind: 'spot', label: g.name, ref: '', dist: 0 }, px, py, this.gates, this.inWalls);
+      (aimX = by.x), (aimY = by.y);
+      this.pin = { hub: '', ground: true, name: g.name, band: g.band, x: g.x + 0.5, y: g.y + 0.5, aimX, aimY, dist: Math.round(best.d), arrived: false };
+    } else if (h) {
+      const arrived = plan.safeAt(px, py) && plan.nearestHub(px, py, true)?.id === h.id;
+      this.pin = { hub: h.id, name: h.name, band: h.band, x: h.x + 0.5, y: h.y + 0.5, aimX, aimY, dist: arrived ? 0 : Math.round(best.d), arrived };
+    }
+  }
+
+  /** Inside a drawn town's walls (as the world's `inWalls`). */
+  private readonly inWalls = (x: number, y: number): boolean => this.towns.some((t) => insideTown(t.town, x - t.x - 0.5, y - t.y - 0.5));
+
+  /** The shortest way from (px, py) to the point (ex, ey), left from the route node `tn`: its points, where one is on them, the tiles left. */
+  private way(px: number, py: number, tn: number, ex: number, ey: number): { pts: (readonly [number, number])[]; i: number; d: number } | null {
+    const nodes = this.big.plan.routes().nodes;
+    let best: { pts: (readonly [number, number])[]; i: number; d: number } | null = null;
+    for (const n of this.big.roads.nearestOpen(px, py, JOIN)) {
+      const r = n === tn ? { legs: [] } : this.big.roads.route(n, tn);
+      if (!r) continue;
+      const pts: (readonly [number, number])[] = [[nodes[n].x, nodes[n].y]];
+      for (const leg of r.legs) for (const p of leg.points) pts.push(p);
+      pts.push([ex, ey]);
+      // the road point nearest the player, then the road from there
+      let i = 0;
+      let bd = Infinity;
+      for (let k = 0; k < pts.length; k++) {
+        const d = Math.hypot(pts[k][0] - px, pts[k][1] - py);
+        if (d < bd) (bd = d), (i = k);
+      }
+      let d = bd;
+      for (let k = i + 1; k < pts.length; k++) d += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+      if (!best || d < best.d) best = { pts, i, d };
+    }
+    return best;
   }
 }

@@ -151,7 +151,7 @@ describe('the classic view without a planned town', () => {
   it('adds nothing to what stands, and something in a planned town', () => {
     const list: { y: number; f: () => void }[] = [], proto = Renderer.prototype as unknown as { townDrawables: (...a: unknown[]) => void; townPictures: unknown };
     const flats = new FlatTowns(() => null);
-    const view = (towns: unknown) => ({ g: { world: { towns } }, flats, townPictures: proto.townPictures });
+    const view = (towns: unknown) => ({ g: { world: { towns } }, flats, residents: { marks: {} }, townPictures: proto.townPictures });
     proto.townDrawables.call(view(undefined), list, 0, 0, 100, 100);
     expect(list).toEqual([]);
     proto.townDrawables.call(view([{ plan, x: 1000, y: 1000 }]), list, 0, 0, 100, 100);

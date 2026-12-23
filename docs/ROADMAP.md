@@ -122,9 +122,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
   - [x] Town slice A: the starting town rebuilt from a drawn plan (docs/design/town/) — v0.215.0: ground, walls, gates, services, homes, the building kit, streets for adventurers, the fingerpost.
-  - [ ] Town slice B1: the first residents (docs/design/town/people.md, 14 tickets P1-P14; voice.md).
+  - [x] Town slice B1: the first residents (docs/design/town/people.md; voice.md) (vNEXT).
+  - [ ] Residents, follow-ups: patrons do not take notices by hand (needs an op); the wardens' red crests look like toy soldiers (plain steel); too many objects with feelings in the lines; Sabeth in the Trading Post goal; `worn again` marks untested; no line when `MARK_LINES` lacks one; a Waystone course finished that day is forgotten after a restart.
   - [ ] Town slice B2: supper at dusk, tally, parcels, Pell (people.md Part II).
-  - [ ] Town slice D: the other towns, one at a time (towns.md, decisions.md D1-D7); the first ticket is a crowd per hub.
+  - [ ] Town quests 2: eight quests given by the residents, four riddles and four chains (docs/design/town/quests2.md), after B2's runner.
+  - [ ] **ON HOLD (owner, 2026-12-22): do not start before the owner has tried the starting town.** Town slice D: the other towns, one at a time (towns.md, decisions.md D1-D7); the first ticket is a crowd per hub.
   - [ ] Town: adventurers at the meeting spots only stand: give them something to do (P8).
   - [ ] Realm, low priority: on seed 2 the river covers the croft gate (13,42 from the hub), so no path home. Every realm runs on seed 1122, where it is fine; `tests/townwalk.test.ts` keeps it as `it.fails`.
   - [x] ML3 slice 2 (v0.214.0): adventurers find, raise, brew and trade the Undercroft goods (docs/design/ml3-cuttings2.md; what is not in it: its last section).

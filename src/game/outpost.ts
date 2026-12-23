@@ -130,7 +130,8 @@ export function restMul(g: Game): number {
 
 /** Where a fallen player wakes: by the fire of the nearest found outpost, if they fell nearer to it than to town; else in town. */
 export function respawnPoint(g: Game): { x: number; y: number; where: string } {
-  // a chunked realm (R1.5): its start hub
+  // a chunked realm: the nearest town this player knows (crowds.md §3 "Its fire"); else its start hub (R1.5)
+  if (g.world.wakeAt) return g.world.wakeAt(g.p.x, g.p.y, mine(g));
   if (g.world.startAt) return g.world.startAt;
   const town = { x: TOWN_X + 0.5, y: TOWN_Y + 0.5, where: 'Brindlehollow' };
   if (!site(g)) return town;

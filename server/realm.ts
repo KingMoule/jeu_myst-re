@@ -35,6 +35,7 @@ import { CN } from '../src/game/realm/chunkstore';
 import { HARNESS_START, RealmGameWorld } from '../src/game/realm/harness';
 import { startFolk } from '../src/game/realm/folk';
 import { arrivalSpot } from '../src/game/realm/arrival';
+import { prepareTown, townTick } from '../src/game/realm/townview';
 import type { PathPlan } from '../src/game/realm/bigworld';
 import { memoryOnly, migrate, newGame, saveJson } from '../src/game/save';
 import { SAVE_VERSION, type GameState, type PlayerState } from '../src/game/state';
@@ -336,6 +337,8 @@ export class RealmHost {
       if (doc) this.game.r.state = doc.rng;
       this.listen(this.game);
       this.people();
+      // (a realm booted without its chunks, as tests do: reading the lands would make them)
+      if (this.o.warm !== 'none' || this.o.folk) this.town(() => prepareTown(this.game));
       this.boot.ms = performance.now() - t0;
       const m = process.memoryUsage();
       log(
@@ -385,6 +388,16 @@ export class RealmHost {
       return;
     }
     this.o.log(`realm ${this.id}: ${g.s.agents.length} adventurers (${g.sim.onlineCount()} online)`);
+  }
+
+  /** What the drawn town does (townview.ts): an error in it is said in the log, and never the tick's nor the boot's. */
+  private town(work: () => void): void {
+    try {
+      work();
+    } catch (e) {
+      this.o.log(`error: realm ${this.id}: the town: ${(e as Error)?.message ?? e}`);
+      this.o.onError?.(e);
+    }
   }
 
   private folkStatus(): RealmStatus['folk'] {
@@ -1070,6 +1083,7 @@ export class RealmHost {
     } finally {
       this.ticking = this.game.guarded = false;
     }
+    this.town(() => townTick(this.game));
     this.showOut();
     const ms = performance.now() - t0;
     this.durations[this.tickCount % TICK_WINDOW] = ms;
@@ -1221,6 +1235,7 @@ export class RealmHost {
       // a failed realm keeps its last good save (and its state: nothing more is written): only a running one is saved
       if (this.state === 'running') {
         this.state = 'stopping';
+        this.town(() => this.game.sim.folk?.payAll()); // (what the adventurers in town still owed: it is not saved)
         await this.save('close').catch(() => {});
       }
       // (who left during that save has asked for another: it ends before the storage closes)

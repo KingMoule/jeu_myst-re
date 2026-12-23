@@ -79,7 +79,13 @@ describe('R2-live: the host', () => {
     ticks(o.host, 40);
     expect(people).toHaveBeenCalledTimes(1);
     expect(o.errors).toEqual([]);
+    // what they owe at a counter is paid before the last save, which cannot hold it
+    const order: string[] = [];
+    const [pay, save] = [g.sim.folk!.payAll.bind(g.sim.folk), o.host.save.bind(o.host)];
+    g.sim.folk!.payAll = () => (order.push('pay'), pay());
+    o.host.save = (why) => (order.push(`save ${why}`), save(why));
     await o.close();
+    expect(order).toEqual(['pay', 'save close']);
   });
 
   it('a restart keeps them: same ids, names, gold to the last hundredth, bags, gear, orders and listings (whole wealth equal); nobody is seeded again', async () => {

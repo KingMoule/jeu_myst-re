@@ -31,16 +31,19 @@ const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)
  * Trading Post stands elsewhere, so the explored mask does too, and the Contract Board posts notices. Ruin, place, fight
  * re-pinned for the verges, content.ts clearVerges: fewer haunts by the roads, so other monster ids, wanderings and rolls; with VERGE off the
  * old pins hold. Snap, post to back re-pinned for the drawn capital (docs/design/town, end of wave 4): against v0.214.4 every part has as many
- * frames as before; the nodes and haunts round the wall rolled anew, the Post stands two tiles off, and the fight is with a toad, not a boar.) S36_LOG=<file> writes every frame (diff two of them). */
+ * frames as before; the nodes and haunts round the wall rolled anew, the Post stands two tiles off, and the fight is with a toad, not a boar.
+ * Snap, rest, back re-pinned for the residents: `gs.town` is new; without that key in viewer.ts the old pins hold.
+ * Fight, walk, back re-pinned for the waking place, 456a7b5f: the fallen wake in the nearest town they know, not always the capital; the first
+ * frame that moved is the one after the fall, and there are as many frames as before.) S36_LOG=<file> writes every frame (diff two of them). */
 const PINS: Record<string, string> = {
-  snap: '1 d67822154ac08d9e',
-  rest: '20 39b1f4050f02cc99',
+  snap: '1 4a04cc5166a28ec0',
+  rest: '20 ddf66e8b875bf9fb',
   post: '95 edcfed04b77e59b0',
   ruin: '84 27cfa7278a79e070', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
   place: '84 102797d43588a2bd',
-  fight: '183 f9beae642f080d09',
-  walk: '61 ce912f10a1fe0e61',
-  back: '41 85ce9e7fc895a32b',
+  fight: '183 5aae22821635da99',
+  walk: '61 d5b197a5f2103b7e',
+  back: '41 f91cdbd567d0f8e5',
 };
 
 describe('S3.6: one player on the realm host sees what the S2 host showed', () => {

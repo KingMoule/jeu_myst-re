@@ -145,7 +145,8 @@ describe('R2-live: bodies', () => {
       spots.add(`${b.x},${b.y}`);
     }
     expect(n).toBeGreaterThan(100);
-    expect(spots.size).toBeGreaterThan(40);
+    // (the bench is the one of what they would make, so one adventurer goes to one or two of them)
+    expect(spots.size).toBeGreaterThan(20);
   });
 
   it('nobody is sent to a tile where somebody stands or is going, nor onto a door, while there is room', () => {

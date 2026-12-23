@@ -16,9 +16,27 @@ export const stall: KitDef = {
   build(k, W, D, rnd, spec) {
     const x0 = 0.14, x1 = W - 0.14, zb = 0.45, zf = D - 0.4, beam = spec.look.beam;
     for (const x of [x0, x1]) { k.post(x, zb, 1.5, beam, 0.05); k.post(x, zf, 1.24, beam, 0.05); }
-    const cloth = rnd(2) ? 'awnRed' : 'awnGrn', a = x0 - 0.12, b = x1 + 0.12;
-    k.face(cloth, [k.p(a, 1.24, zf + 0.12), k.p(b, 1.24, zf + 0.12), k.p(b, 1.7, zb - 0.1), k.p(a, 1.7, zb - 0.1)]);
-    k.face(cloth, [k.p(a, 1.07, zf + 0.125), k.p(b, 1.07, zf + 0.125), k.p(b, 1.24, zf + 0.125), k.p(a, 1.24, zf + 0.125)]);
+    const cloth = rnd(2) ? 'awnRed' : 'awnGrn', a = x0 - 0.12, b = x1 + 0.12, stage = spec.opt?.stage;
+    if (stage === 0) {
+      // bare poles and the rails the cloth was tied to, one rag of it left
+      const rag = cloth === 'awnRed' ? '#a87a70' : '#8d9478', at = rnd(2) ? x0 + 0.12 : x1 - 0.5;
+      k.box(x0 - 0.05, 1.2, zf - 0.03, x1 + 0.05, 1.26, zf + 0.03, beam);
+      k.box(x0 - 0.05, 1.46, zb - 0.03, x1 + 0.05, 1.52, zb + 0.03, beam);
+      flat(k, rag, [at + 0.06, 0.92, zf + 0.05], [at + 0.2, 1, zf + 0.05], [at + 0.38, 1.27, zf + 0.05], [at, 1.27, zf + 0.05]);
+    } else {
+      // (worn: bleached, the stripes' colour barely there)
+      const worn = stage === 1;
+      const over = (u: number, v: number, up = 0): [number, number, number] => k.p(a + (b - a) * u, 1.24 + 0.46 * v + up, zf + 0.12 + (zb - zf - 0.22) * v);
+      if (worn) {
+        const tint: P = cloth === 'awnRed' ? [1, 0.76, 0.7] : [0.84, 0.92, 0.72];
+        for (const u of [0, 0.5]) k.face('awnOld', [over(u, 0), over(u + 0.5, 0), over(u + 0.5, 1), over(u, 1)], tint);
+        // what it was mended with, and where it was not: the dark of the stall shows through
+        const bit = (u: number, v: number, w: number, h: number, c: string, up: number) => k.solid([over(u, v, up), over(u + w, v, up), over(u + w, v + h, up), over(u, v + h, up)], c);
+        for (const [u, v, c] of [[0.1 + rnd(3) * 0.04, 0.42, '#c99a3e'], [0.62 + rnd(3) * 0.05, 0.12, '#6f8aa6']] as const) { bit(u, v, 0.2, 0.4, '#54463a', 0.008); bit(u + 0.02, v + 0.05, 0.16, 0.3, c, 0.014); }
+        for (const [u, v, w, h] of [[0.4, 0, 0.1, 0.24], [0.43, 0.24, 0.05, 0.16], [0.86, 0.66, 0.08, 0.17], [0.02, 0, 0.05, 0.14]]) bit(u, v, w, h, '#2e2620', 0.008);
+      } else k.face(cloth, [over(0, 0), over(1, 0), over(1, 1), over(0, 1)]);
+      if (!worn) k.face(cloth, [k.p(a, 1.07, zf + 0.125), k.p(b, 1.07, zf + 0.125), k.p(b, 1.24, zf + 0.125), k.p(a, 1.24, zf + 0.125)]);
+    }
     const c0 = x0 + 0.08, c1 = x1 - 0.08, cz = D - 0.66, top = 0.56;
     k.box(c0, 0, cz, c1, 0.48, D - 0.22, '#7b5230');
     k.box(c0 - 0.06, 0.48, cz - 0.03, c1 + 0.06, top, D - 0.18, '#b98d5a');

@@ -4,7 +4,7 @@ import { ensureEdge } from './hones';
 import { BAIT, SNARE_KIT } from '../data/trapping';
 import { sanitizeAttuneSave } from './attune';
 import { makeItem } from './loot';
-import { MATERIALS } from '../data/items';
+import { MAT, MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { bindIds } from '../core/util';
 import { newMarket, trimSeries } from './market';
@@ -21,6 +21,9 @@ import { ensureIntros } from './intros';
 import { sanitizeLore } from './lore';
 import { sanitizeQuests } from './quests';
 import { sanitizeQuestRealm } from './notices';
+import { FAIR_MATS, MARK_IDS, MARKS } from '../data/townsfolk';
+import { BASE_MOST, MARK_FLOOR, POT_FULL } from './townkit';
+import { NAMES_KEPT, NAMES_WHILE, newTown } from './townwork';
 import { sanitizeBounties } from './questboard';
 import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
@@ -229,6 +232,7 @@ export function migrate(raw: any): GameState {
   sanitizeAftermath(raw);
   sanitizeContracts5(raw);
   sanitizeNeeds(raw);
+  sanitizeTown(raw);
   return raw as GameState;
 }
 
@@ -271,6 +275,51 @@ function fromRow(row: unknown[], keys: unknown[] | undefined): Record<string, nu
     if (typeof v === 'number' && typeof k === 'string') o[k] = v;
   }
   return o;
+}
+
+/**
+ * What the drawn town remembers (docs/design/town/people.md §5), and a player's own part of it: both optional, neither made
+ * here. A damaged field becomes what a new town has, never more; the rest of a damaged record is kept. What is no record at
+ * all goes (the first gift makes a new one).
+ */
+export function sanitizeTown(raw: any): void {
+  const record = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+  const count = (v: unknown, most: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(most, Math.max(0, v)) : or);
+  const { player } = raw;
+  if (player.town !== undefined) {
+    const bowl = player.town?.bowl;
+    if (!record(player.town)) delete player.town;
+    else player.town = Number.isInteger(bowl) && bowl >= 0 ? { bowl } : {};
+  }
+  const was = raw.town;
+  if (was === undefined) return;
+  if (!record(was)) return void delete raw.town;
+  const town = newTown();
+  town.pot.pts = count(was.pot?.pts, POT_FULL, 0);
+  if (Array.isArray(was.pot?.by)) town.pot.by = [...new Set<string>(was.pot.by.filter((x: unknown) => typeof x === 'string'))].slice(0, 5);
+  for (const id of MARK_IDS) {
+    const m = was.marks?.[id];
+    if (!record(m)) continue;
+    const { whole } = MARKS[id];
+    const to = town.marks[id];
+    // (one with a `first` of any sort has been whole once: it is not to be built again)
+    if (m.first !== undefined) to.first = Number.isInteger(m.first) && m.first >= 0 ? m.first : 0;
+    const mended = to.first !== undefined;
+    if (mended && Number.isSafeInteger(m.dusk) && m.dusk >= 0) to.dusk = m.dusk;
+    to.pts = count(m.pts, whole, mended ? whole * MARK_FLOOR : to.pts);
+    to.npc = count(m.npc, mended ? whole / 6 : whole * MARK_FLOOR, 0);
+    if (Array.isArray(m.names))
+      to.names = m.names
+        .filter((x: unknown) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1]) && x[1] > 0)
+        .slice(0, mended ? NAMES_KEPT : NAMES_WHILE)
+        .map((x: [string, number]) => [x[0], x[1]]);
+  }
+  if (Number.isInteger(was.day) && was.day >= 0) town.day = was.day;
+  for (const mat of FAIR_MATS) {
+    const v = record(was.fair) ? was.fair[mat] : undefined;
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) town.fair[mat] = Math.min(v, BASE_MOST * MAT[mat].baseValue); // (more than that is never paid: `ceilingOf`)
+  }
+  raw.town = town;
 }
 
 /** The JSON a save is written as (saveGame, exportSave): the state with its number rows (see KEYS_FIELD). */

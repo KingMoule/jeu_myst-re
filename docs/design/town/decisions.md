@@ -25,7 +25,7 @@ editor critic again on real pictures (at least 8).
 ## Slice B1: the first residents
 | # | Ruling | File |
 |---|---|---|
-| B1 | Seven bodies' worth of use: Sabeth, Linus, Dorcas, Hilde, Dunstan and Tib, Kit, Ressa. **Pell waits** for B2: designer and critic both call him the weakest until his quests exist | people, voice |
+| B1 | Seven bodies' worth of use: Sabeth, Linus, Dorcas, Hilde, Wilf and Tib, Kit, Ressa. **Pell waits** for B2: designer and critic both call him the weakest until his quests exist | people, voice |
 | B2 | **Only what happened is told.** A resident speaks of an act only when a live body did it at that counter. Far (coarse) acts and coarse deaths feed nothing; live falls only, with a cap per kind | people |
 | B3 | Kit's directions and the wardens' beasts and tally are also on the Contract Board, at every hour: nobody walks 48 tiles or waits for dawn | people |
 | B4 | The common pot: adventurers eat only if they gave; half is kept for players | people |
@@ -63,3 +63,36 @@ The crooked joined rows, doors facing south, the walking distances, one question
 - people.md (second version) is accepted, tally and parcels in B2. Its ticket P8 (acts at the counters) is a specialist's.
 - Ticket 1 is accepted. The pins of `server-s36-pins` and `server-s36b-pins` move because the capital's ground moves: they are pinned again once,
   after wave 4, by whoever ends it, with the message counts compared to v0.214.4 and the reason written beside them. Until then they stay red.
+
+## Rulings on P1 (lead, 2026-12-22)
+- Marks do not wear before their first mending. "Sound" is strictly above two thirds. Hilde offers only the weapon kind you wield.
+  On a Waystone course the residents gather at the Mason's Yard. people.md, as P1 corrected it, is the text the builders follow.
+
+## Rulings on crowds.md (lead, 2026-12-22)
+- R1 to R6: yes, as the designer advises. The capital must still look full: under a median of 18 with a player there, its weight goes to 4.
+- One order book. No local price, no surcharge.
+- C2 (wake at the nearest explored town) may ship with the residents. The rest waits for P8 and C0's "before" file.
+- The second town to rebuild is chosen from C0's visits; Hollin Cross stays first.
+
+## Owner's order (2026-12-22, evening)
+- The residents go live as soon as they are finished and tested.
+- The styles of the other towns are **decided now, on paper**. **No other town is rebuilt, and no ticket of slice D is built, until the
+  owner has tried the starting town and says so.** This holds for cloud sessions too. Of crowds.md only C2 exists (built before this order; it changes no town).
+
+## Rulings after the critics on the residents (lead, 2026-12-22): newcomer 7, editor 8, skiller 7
+- **Nobody is sent to die**: a beast or a ground more than 5 levels above you is marked "Too strong for you yet", in red, with a warning line. The pin stays allowed.
+- **A gift is confirmed**: "Give" and "Put in" ask once more, with the word *free* ("Give 9 for free?"). What your quests and current goal need is never offered.
+- **They do not undo each other**: up to 10 fitting draughts and 10 fitting meals are your belt; Sabeth and Ressa leave them alone.
+- **Dorcas** counts what is in your Vault and every fitting meal, not only those she sells; a short purse buys what it covers, draughts first.
+- **Sabeth's numbers are what a sale would pay**: the crafter's row walks the depth of the book, bars included. Goods are kept back for a notice only if bags and Vault can complete it.
+- **Kit** shows what the current goal needs first, and grounds too hard for you last.
+- Later (B2): the tally comes first, with a target for players above the open lands; players' names stay on the pot's slate all day; the last mender is shown on a mark.
+
+## Rulings on the styles of the other towns (lead, 2026-12-22)
+towns.md is settled as written. Outside the capital every service wears its town's roof; accent, plate and name tell the trade. The great tree is
+"the Stayer". Beaconhold's wardens carry purple. Slagwatch has no wall: its houses close the neck. One custom a town, as in §4.
+Five roofs nearly vanish at night: the light and the outline must name the town by themselves (judge it at night first). Building waits for the owner.
+
+## Rulings on quests2.md (lead, 2026-12-22)
+All eight quests are accepted; built after B2's runner (`talk`, `haul`, seats) with the three clarifications of its §6. T1 (the town's reading cards and the
+public names page) is accepted. The Undercroft and guild deeds stay out. A critic reads the riddles before they are built.

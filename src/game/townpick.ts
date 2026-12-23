@@ -1,8 +1,10 @@
 // What a click means in a drawn town (docs/design/town/ui.md §2). One list, best first, for the click and for the hover
-// alike, so the hover never lies: a monster (nothing here: clickWorld attacks), a service, the fingerpost, an adventurer,
-// a home; anything else is today's clickWorld. Outside a drawn town every click is today's. DOM-free; the hover asks on
+// alike, so the hover never lies: a monster (nothing here: clickWorld attacks), a service, the fingerpost, a resident, an
+// adventurer, a home; anything else is today's clickWorld. Outside a drawn town every click is today's. DOM-free; the hover asks on
 // every pointer move, so the list and its hits are reused (read them before the next ask).
 import type { TownPlan, XY } from '../data/towns/types';
+import { homeLine } from '../data/townhomes';
+import { TOWNSFOLK_HUB, TOWN_BODIES, tradeOf } from '../data/townsfolk';
 import type { Game } from './game';
 import { pickAgent } from './profile';
 import { CELL_PLOT, townOf } from './realm/town';
@@ -11,11 +13,15 @@ import type { Station } from './world';
 import type { PlannedTown } from './worldlike';
 
 export interface TownHit {
-  kind: 'service' | 'post' | 'agent' | 'home';
+  kind: 'service' | 'post' | 'resident' | 'agent' | 'home';
   /** A service's station, a home's house. */
   station: Station | null;
   agent: AgentState | null;
-  /** The point a click sends: the door (the croft: the blocking tile meant), the post's tile. */
+  /** A resident's body, as an index of TOWN_BODIES; -1: none. */
+  body: number;
+  /** Whose a home is (townhomes.ts), and '' for anything else. */
+  home: string;
+  /** The point a click sends: the door (the croft: the blocking tile meant), the post's tile, a point on the person. */
   x: number;
   y: number;
 }
@@ -36,6 +42,8 @@ export const MENU_REACH = 1.2;
 const MENU_MAX = 6;
 /** An adventurer's circle (tiles), as pickAgent's. */
 const BODY = 0.55;
+/** A resident's, round the same half tile over the feet as `Game.residentUnder` has it. */
+const RESIDENT = 0.7;
 /** No building covers more ground behind it than this (tiles). */
 const ROOF_MOST = 5;
 
@@ -48,8 +56,10 @@ const pool: TownHit[] = [];
 let used = 0;
 
 /** Puts a hit at its place: a lower rank is better. */
-function add(rank: number, kind: TownHit['kind'], station: Station | null, agent: AgentState | null, x: number, y: number) {
-  const h = (pool[used++] ??= { kind, station, agent, x, y });
+function add(rank: number, kind: TownHit['kind'], station: Station | null, agent: AgentState | null, x: number, y: number, body = -1, home = '') {
+  const h = (pool[used++] ??= { kind, station, agent, body, home, x, y });
+  h.body = body;
+  h.home = home;
   h.kind = kind;
   h.station = station;
   h.agent = agent;
@@ -144,6 +154,34 @@ function services(g: Game, wx: number, wy: number, o: TownPickOpts, over: AgentS
   }
 }
 
+/**
+ * The residents within `r` of the point (a finger's reach or the menu's; their own circle at least). What a click sends
+ * is a point the game itself finds that seat at; none (they cross a doorway): the door has it, not they. Several work
+ * right under a service's wall, their head and shoulders drawn over it: there their own body goes before the wall
+ * (never before the door's tile, nor before a building they are behind).
+ */
+function residents(g: Game, wx: number, wy: number, r: number, menu: boolean) {
+  const n = hits.length;
+  for (let i = 0; i < TOWN_BODIES.length; i++) {
+    const { seat, body } = TOWN_BODIES[i];
+    const at = g.residentAt(body.key);
+    if (!at) continue;
+    const { x, y } = at;
+    const d = Math.hypot(x - wx, y - 0.5 - wy);
+    if (d >= Math.max(RESIDENT, r)) continue;
+    let rank = 1.5 + d / 10;
+    if (!menu && d < RESIDENT) {
+      rank = 0.05 + d / 100;
+      for (let k = 0; k < n; k++) if (hits[k].station && hits[k].station!.by > y) rank = 1.5;
+    }
+    for (const [px, py] of [[x, y - 0.5], [x, y - 0.1], [x - 0.4, y - 0.4], [x + 0.4, y - 0.4]])
+      if (g.residentUnder(px, py)?.seat === seat) {
+        add(rank, 'resident', null, null, px, py, i);
+        break;
+      }
+  }
+}
+
 /** The house under the point, or whose roof covers it: the plan's grid says which plot, so no list is searched. */
 function home(g: Game, t: PlannedTown, wx: number, wy: number, o: TownPickOpts) {
   const town = townOf(t.plan.hub)!;
@@ -154,7 +192,7 @@ function home(g: Game, t: PlannedTown, wx: number, wy: number, o: TownPickOpts) 
     if (!p || p.service || !p.door) continue;
     for (const st of g.world.houses ?? []) {
       if (st.plot !== p.id || st.bx !== t.x + p.rect[0]) continue;
-      if (ty >= st.by || ty >= st.by - o.rows(st)) return add(3, 'home', st, null, st.x + 0.5, st.y + 0.5);
+      if (ty >= st.by || ty >= st.by - o.rows(st)) return add(3, 'home', st, null, st.x + 0.5, st.y + 0.5, -1, t.plan.hub === TOWNSFOLK_HUB ? homeLine(p.key) : '');
     }
   }
 }
@@ -181,6 +219,7 @@ export function pickTown(g: Game, wx: number, wy: number, o: TownPickOpts): read
     if (d <= near) add(1, 'post', null, null, x + 0.5, y + 0.5);
   }
   const r = Math.max(body, near);
+  if (t.plan.hub === TOWNSFOLK_HUB) residents(g, wx, wy, Math.max(o.pad, near), near > 0);
   for (const a of g.s.agents) {
     if (!a.online) continue;
     const d = Math.hypot(a.x - wx, a.y - 0.4 - wy);
@@ -192,10 +231,17 @@ export function pickTown(g: Game, wx: number, wy: number, o: TownPickOpts): read
   return hits;
 }
 
+/** `Hilde Toll, smith`; a warden by their own name. */
+export function residentName(h: TownHit): string {
+  const { seat, body } = TOWN_BODIES[h.body];
+  return `${body.name}, ${tradeOf(seat)}`;
+}
+
 /** What the menu calls a hit. */
 export function townMenuLabel(g: Game, h: TownHit): string {
   if (h.agent) return `${h.agent.name} · Lv ${g.sim.combatLevel(h.agent)}`;
   if (h.kind === 'post') return 'Fingerpost';
+  if (h.kind === 'resident') return residentName(h);
   // (General Goods and the croft's name take no article)
   const bare = h.station!.id === 'vendor' || h.station!.id === 'homestead';
   return `Open ${bare ? '' : 'the '}${h.station!.name}`;
@@ -205,6 +251,8 @@ export function townMenuLabel(g: Game, h: TownHit): string {
 export interface ClickUi {
   post(x: number, y: number): boolean;
   profile(id: string): void;
+  /** Says a line: whose the home is that was clicked. */
+  say?(text: string): void;
 }
 
 /** Acts on a hit. True when it opened a list, which has taken the focus. */
@@ -214,7 +262,10 @@ export function actTown(g: Game, h: TownHit, ui: ClickUi): boolean {
     if (!g.clickAgent(id)) ui.profile(id);
   } else if (h.kind === 'post') return ui.post(h.x, h.y);
   // (a service or a home: always its door, never the raw point, which on a roof is the ground behind it)
-  else g.clickWorld(h.x, h.y);
+  else {
+    if (h.home) ui.say?.(h.home);
+    g.clickWorld(h.x, h.y);
+  }
   return false;
 }
 

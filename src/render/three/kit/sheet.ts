@@ -21,7 +21,7 @@ type Paint = (x: number, y: number, w: number, h: number, c: string) => void;
 
 export const BAND_NAMES = ['plaster', 'plank', 'log', 'rubble', 'brindle', 'ashlar', 'brick', 'shingle', 'slate', 'pantile', 'thatch', 'turf', 'limewash', 'picket', 'wattle', 'crop', 'bloom'] as const;
 export type Band = (typeof BAND_NAMES)[number];
-export const CELL_NAMES = ['white', 'door', 'doorG', 'doorP', 'door2', 'barn', 'win', 'winR', 'winG', 'winO', 'winBig', 'winArch', 'slit', 'shop', 'mouth', 'vent', 'awnRed', 'awnGrn', 'ivy', 'planter', 'boards', 'logs', 'barrel', 'crate'] as const;
+export const CELL_NAMES = ['white', 'door', 'doorG', 'doorP', 'door2', 'barn', 'win', 'winR', 'winG', 'winO', 'winBig', 'winArch', 'slit', 'shop', 'mouth', 'vent', 'awnRed', 'awnGrn', 'ivy', 'planter', 'boards', 'logs', 'barrel', 'crate', 'awnOld'] as const;
 export type CellName = (typeof CELL_NAMES)[number];
 
 const n2 = (x: number, y: number, s = 0) => {
@@ -155,6 +155,11 @@ const CELLS: Record<CellName, { w: number; h: number; hole?: string; paint: (p: 
   vent: { w: 12, h: 8, paint: (p, w, h) => { p(0, 0, w, h, INK); for (let y = 1; y < h - 1; y += 2) p(1, y, w - 2, 1, SUN); } },
   awnRed: { w: 32, h: 16, paint: awning('#9b2d2d', '#e8d8a8') },
   awnGrn: { w: 32, h: 16, paint: awning('#5d6f45', '#e4dcb4') },
+  // the same cloth after years of sun: bleached (its tint is the stripes' old colour) and moth-eaten; half as wide as the others
+  awnOld: { w: 16, h: 16, hole: '#8d8676', paint: (p, w, h) => {
+    awning('#a89f90', '#ece5d4')(p, w, h);
+    for (let i = 0; i < 14; i++) p(Math.floor(n2(i, 1, 60) * w), Math.floor(n2(i, 2, 60) * h), 1, 2, '#00000018');
+  } },
   // a climbing plant: thick at the foot, ragged at the top
   ivy: { w: 24, h: 28, hole: '#3f5a30', paint: (p, w, h) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {

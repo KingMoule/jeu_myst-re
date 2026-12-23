@@ -1,25 +1,33 @@
 // R2-live (docs/design/r2-live.md §4): the bodies of a chunked realm's adventurers. Each has an errand (a ground, a
 // bench, the market, the yard); far from every player they follow it along the roads' polylines, a step a second; near
 // one they walk tile paths and at work strike real monsters and empty real nodes. The coarse step (sim.ts) books the
-// act the body is out doing, and none while real blows and nodes pay them. DOM-free.
+// act the body is out doing, and none while real blows and nodes pay them. In the streets of a drawn town, in sight of a
+// player, counter work waits for its counter (docs/design/town/people.md §3): the step owes it, `arrive` pays it. DOM-free.
 import { RNG } from '../../core/rng';
 import { dist } from '../../core/util';
-import type { GatherNodeDef } from '../../data/items';
+import { MAT, type GatherNodeDef } from '../../data/items';
+import { MONSTER } from '../../data/monsters';
 import { levelForXp, type SkillId } from '../../data/skills';
 import { charOf } from '../actor';
 import type { Game, Monster } from '../game';
+import { avgPrice, bestAsk, placeOrder } from '../market';
 import { dropBroke } from '../needs';
+import { lowestDurFrac } from '../repair';
 import { seasonSkill } from '../seasons';
-import { GATHER_SKILLS, MASON_SKILLS, isMason, type Runtime } from '../sim';
+import { GATHER_SKILLS, MASON_SKILLS, MEND_AT, isMason, type Runtime } from '../sim';
 import type { AgentState } from '../state';
-import type { GatherNode } from '../world';
+import { NEWS_KEEP, NEWS_LIFE, OWED_MAX, type NewsKind, type NewsRow, type OwedKind, type TownSave } from '../townkit';
+import { giveToTown } from '../townnews';
+import { FOLK_GIFT, newTown } from '../townwork';
+import type { GatherNode, Station } from '../world';
+import { MARKS, MARK_IDS, POT_TAKES, type MarkId } from '../../data/townsfolk';
 import { CHUNK } from './chunk';
 import { CN } from './chunkstore';
 import { COMPANY, CROWD, LIVE_OUT, LIVE_R, PLANS_PER_TICK, type Act, type Body, type FolkLink } from './folkkit';
 import type { RealmSite } from './content';
 import type { RealmGameWorld } from './harness';
 import type { DistrictInfo, HubInfo, RealmPlan } from './plan';
-import { GROUNDS, townOf } from './town';
+import { GROUNDS, insideTown, townOf, type Town } from './town';
 import { townWays, type TownWays } from './townways';
 
 /** Each body is looked after once in this many ticks (a second at the realm's 20 Hz). */
@@ -44,13 +52,29 @@ const STALL_R = 3;
 const SQUARE_R = 5;
 /** How long before the start their first errand may have begun (a walk across the open lands). */
 const SETTLE_S = 900;
-/** The capital's stations a craft errand goes to. */
-const BENCHES: readonly string[] = ['forge', 'workbench', 'hearth', 'alembic', 'lodge', 'tannery'];
+/** The capital's stations a craft errand goes to, by the hub's name for them; the yard is the masons' alone. */
+const BENCHES: Readonly<Record<string, Station['id']>> = { forge: 'forge', workbench: 'workbench', hearth: 'hearth', alembic: 'alembic', lodge: 'lodge', tannery: 'tannery', mason_yard: 'yard' };
 /** A drawn town: at most this many at one station's door; the next in line wait at the nearest meeting spot. */
 const AT_COUNTER = 3;
 /** ...so many of them, a minute at most (s): the others, and whoever is not called up by then, do without the counter. */
 const IN_LINE = 3;
 const LINE_S = 60;
+/** Beside their errand they make two stops in town at most, so long each (s), and set out for them this long before their work ends. */
+const STOPS = 2;
+const STOP_S: readonly [number, number] = [8, 15];
+const STOPS_LEAD = 20;
+/** One without a place at their bench goes up to it when one is free, with this much of their work (s) still to do. */
+const CALL_UP_S = 45;
+/** Gifts (people.md §5, §6): more of a food than this is plenty; how often one who can give does, and how long until they do again; the purse of who buys bars for the gate, and what they pay at most (x the average). */
+const PLENTY = 12;
+const GIFT_CHANCE = 0.25;
+const GIFT_REST_S = 7200;
+const GATE_PURSE = 600;
+const GATE_MOST = 1.25;
+/** News of one kind no oftener than this (s); falls: by each kind of beast. */
+const NEWS_REST: Readonly<Record<NewsKind, number>> = { craft: 60, gave: 60, beast: 0, fall: 600, mark: 0 };
+/** A draught of this tier is news. */
+const FINE_TIER = 3;
 /** Home is within this many tiles of a meeting spot, on the paving of a street or square. */
 const MEET_R = 2;
 const PAVING: readonly number[] = (['cobble', 'sett', 'earth', 'gravel', 'steps', 'plank'] as const).map((g) => GROUNDS.indexOf(g));
@@ -59,6 +83,7 @@ const PAVING: readonly number[] = (['cobble', 'sett', 'earth', 'gravel', 'steps'
 const suits = (l: number, cl: number) => l >= cl - 8 && l <= cl + 1;
 /** Within LIVE_R on both axes. */
 const about = (x: number, y: number, px: number, py: number) => Math.abs(x - px) <= LIVE_R && Math.abs(y - py) <= LIVE_R;
+const OWED: readonly OwedKind[] = ['craft', 'trade', 'self'];
 const working = (act: Act) => act === 'fight' || act === 'gather';
 
 /** Where a fight or gather errand goes, and what is gathered there ('' for a fight). */
@@ -76,8 +101,22 @@ interface Meet {
 
 /** A station of a drawn town: the tiles about its door, and where the next in line wait. */
 interface Counter {
+  id: Station['id'];
   tiles: readonly [number, number][];
   meet: Meet;
+}
+
+/** Stops beside the errand, the next (or present) one first, and the errand's own spot when that is still ahead. */
+interface Stop {
+  to: Station['id'][];
+  back?: { at: [number, number]; counter: Counter | undefined };
+}
+
+/** What they mean to give, and at which counter. */
+interface Gift {
+  to: MarkId | 'pot';
+  at: Station['id'];
+  mat: string;
 }
 
 /** What a district holds for the errands. */
@@ -114,13 +153,17 @@ export class Folk implements FolkLink {
   readonly r: RNG;
   readonly w: RealmGameWorld;
   private readonly capital: HubInfo;
-  /** The walkable tiles about each bench and about the market's door (their middles): whoever comes chooses one. */
-  private readonly benches: readonly (readonly [number, number][])[];
+  /** The walkable tiles about each bench, by station, and about the market's door (their middles): whoever comes chooses one. */
+  private readonly benches: ReadonlyMap<Station['id'], readonly [number, number][]>;
   private readonly stalls: readonly [number, number][];
   /** The meeting spots of the capital's plan (none: a hub without one). */
   private readonly meets: readonly Meet[];
   /** A drawn town's counters, by each of their standing tiles (the very arrays an errand is sent to). */
   private readonly counters = new Map<[number, number], Counter>();
+  /** ...and by station: every bench's, the market's, the notice board's. */
+  private readonly desks = new Map<Station['id'], Counter>();
+  /** The capital's plan (null: none, and no work waits for a counter). */
+  private readonly town: Town | null;
   /** The counter a body's errand is at. */
   private readonly bound = new WeakMap<Body, Counter>();
   /** 0: it has a place at its counter; above: its number in the line. A new errand is a new Body and holds nothing. */
@@ -130,6 +173,19 @@ export class Folk implements FolkLink {
   private readonly lineAt = new WeakMap<Body, number>();
   /** The drawn towns (their hub, the ways through and round them). */
   private readonly towns: readonly { x: number; y: number; ways: TownWays }[];
+  /** The counter those standing `apart` had no place at. */
+  private readonly wants = new WeakMap<Body, Counter>();
+  /** The stop a body is on its way to, or at. */
+  private readonly stop = new WeakMap<Body, Stop>();
+  private readonly gift = new WeakMap<Body, Gift>();
+  /** How many stops they made before their errand (set once they set out for it in sight of a player). */
+  private readonly before = new WeakMap<Body, number>();
+  /** When each adventurer last gave something. */
+  private readonly gaveAt = new WeakMap<AgentState, number>();
+  news: readonly NewsRow[] = [];
+  private newsId = 0;
+  /** When each kind of news was last written (falls: by the beast's kind). */
+  private readonly toldAt = new Map<string, number>();
   /** When each fighter last had a monster in hand, or tried elsewhere. */
   private readonly foeAt = new WeakMap<Body, number>();
   /** Seconds of real work not yet taken off a coarse step. */
@@ -152,16 +208,30 @@ export class Folk implements FolkLink {
       return t ? [{ x: h.x, y: h.y, ways: townWays(t) }] : [];
     });
     const h = this.capital;
+    this.town = townOf(h.id) ?? null;
     const stations = this.w.big.sitesIn(h.x - h.safe, h.y - h.safe, h.x + h.safe, h.y + h.safe).filter((s) => s.kind === 'station');
-    const benches = stations.filter((s) => BENCHES.includes(s.ref ?? '')).map((s) => ({ s, tiles: this.standing(s) })).filter((b) => b.tiles.length);
-    this.benches = benches.map((b) => b.tiles);
+    const benches = stations.flatMap((s) => {
+      const id = BENCHES[s.ref ?? ''];
+      const tiles = id ? this.standing(s) : [];
+      return tiles.length ? [{ s, id, tiles }] : [];
+    });
+    this.benches = new Map(benches.map((b) => [b.id, b.tiles]));
     const door = stations.find((s) => s.ref === 'market');
     this.stalls = door ? this.standing(door, SQUARE_R) : [];
     this.meets = this.meetings();
     if (this.meets.length) {
-      for (const b of benches) this.counter(b.s, b.tiles);
-      if (door) this.counter(door, this.stalls);
+      for (const b of benches) this.counter(b.id, b.s, b.tiles);
+      if (door) this.counter('market', door, this.stalls);
+      const board = stations.find((s) => s.ref === 'board');
+      if (board) this.counter('contracts', board, this.standing(board));
     }
+    // a named beast slain by a player (adventurers leave them be); who shared the kill is told one after the other, three names at most
+    g.on('act', (kind: string, id: string | undefined, _n: number, extra?: string) => {
+      if (kind !== 'kill' || extra !== 'regional' || !id) return;
+      const last = this.news[this.news.length - 1];
+      if (last?.kind === 'beast' && last.at === id && last.t === g.now) this.news = [...this.news.slice(0, -1), { ...last, who: [...last.who, g.p.name].slice(0, 3) }];
+      else this.tell('beast', id, MONSTER[id]?.regional?.title ?? '', [g.p.name]);
+    });
   }
 
   /** A drawn town's meeting spots, each with its free paving: no seat of a resident's, no door, no stand. */
@@ -186,10 +256,11 @@ export class Folk implements FolkLink {
     return out;
   }
 
-  private counter(s: RealmSite, tiles: readonly [number, number][]) {
+  private counter(id: Station['id'], s: RealmSite, tiles: readonly [number, number][]) {
     let meet = this.meets[0];
     for (const m of this.meets) if (dist(s.x, s.y, m.x, m.y) < dist(s.x, s.y, meet.x, meet.y)) meet = m;
-    const c: Counter = { tiles, meet };
+    const c: Counter = { id, tiles, meet };
+    if (tiles.length) this.desks.set(id, c);
     for (const t of tiles) this.counters.set(t, c);
   }
 
@@ -217,7 +288,10 @@ export class Folk implements FolkLink {
       } catch (e) {
         this.drop(a, e);
       }
+    this.settled = true;
   }
+  /** The start itself costs nobody anything: a realm that starts again is as it was saved. */
+  private settled = false;
 
   /**
    * A drawn town: the paving by one of its meeting spots, nobody else's tile while one is free (two rolls, whatever is
@@ -288,12 +362,148 @@ export class Folk implements FolkLink {
     return this.w.placeName(a.x, a.y);
   }
 
+  // ------------------------------------------------------------------ what the counters are owed (people.md §3)
+  private inside(x: number, y: number): boolean {
+    return !!this.town && insideTown(this.town, Math.floor(x) - this.capital.x, Math.floor(y) - this.capital.y);
+  }
+  /** In the streets, or on an errand there, in sight of a player. */
+  private inTown(a: AgentState, b: Body): boolean {
+    return b.live && (this.inside(b.x, b.y) || this.inside(a.x, a.y));
+  }
+
+  holds(a: AgentState, kind: OwedKind): boolean {
+    const b = this.bodies.get(a.id);
+    if (!b || !this.inTown(a, b)) return false;
+    // (at their work, or doing it at a meeting spot for want of a place; a stop is neither, but for the Post's)
+    const there = b.phase === 'work' && !this.stop.has(b);
+    if (kind === 'craft') return !(b.act === 'craft' && there);
+    if (kind === 'trade') return !(b.at === 'market' || (b.act === 'trade' && there));
+    return true;
+  }
+
+  owe(a: AgentState, kind: OwedKind, part = 1) {
+    const b = this.bodies.get(a.id);
+    if (!b) return;
+    const o = (b.owed ??= { craft: 0, trade: 0, self: 0 });
+    o[kind] = Math.min(OWED_MAX[kind], o[kind] + part);
+  }
+
+  /** Book what they owe of one kind (`least`: so much at any rate). Struck off first: whatever happens, never twice. */
+  private pay(a: AgentState, b: Body, kind: OwedKind, aloud: boolean, least = 0) {
+    const n = Math.max(least, b.owed?.[kind] ?? 0);
+    if (b.owed) b.owed[kind] = 0;
+    if (n > 0) this.g.sim.payOwed(a, kind, n, aloud);
+  }
+
+  /** All they owe, silent. */
+  private payRest(a: AgentState, b: Body) {
+    if (!b.owed) return;
+    try {
+      for (const kind of OWED) this.pay(a, b, kind, false);
+    } catch (e) {
+      this.report('owed', e);
+    }
+  }
+
+  leave(a: AgentState) {
+    const b = this.bodies.get(a.id);
+    if (b) this.payRest(a, b);
+  }
+  payAll() {
+    for (const [id, b] of this.bodies) {
+      const a = b.owed && this.g.sim.byId(id);
+      if (a) this.payRest(a, b);
+    }
+  }
+
+  // ------------------------------------------------------------------ what the town hears
+  tell(kind: NewsKind, at: string, what: string, who: string[], n?: number): boolean {
+    const now = this.g.now;
+    const key = kind === 'fall' ? `fall:${what}` : kind;
+    if (now - (this.toldAt.get(key) ?? -Infinity) < NEWS_REST[kind]) return false;
+    this.toldAt.set(key, now);
+    const row: NewsRow = { id: ++this.newsId, t: now, kind, at, what, who };
+    if (n !== undefined) row.n = n;
+    this.news = [...this.news.filter((x) => now - x.t < NEWS_LIFE), row].slice(-NEWS_KEEP);
+    return true;
+  }
+
+  made(a: AgentState, station: Station['id'], mat: string, piece?: string) {
+    const b = this.bodies.get(a.id);
+    if (!b?.live || b.at !== station) return;
+    if (station === 'forge' && piece) this.tell('craft', station, piece, [a.name]);
+    else if (station === 'alembic' && mat.startsWith('pot_') && MAT[mat].tier >= FINE_TIER) this.tell('craft', station, MAT[mat].name, [a.name]);
+  }
+
+  fell(a: AgentState, kind: string) {
+    if (this.bodies.get(a.id)?.live) this.tell('fall', '', kind, [a.name]);
+  }
+
+  // ------------------------------------------------------------------ gifts (people.md §5, §6)
+  /** A player is in the town: the pot and the marks move only while somebody may see it. */
+  private watched(): boolean {
+    for (const p of this.g.roster) {
+      const c = charOf(this.g, p);
+      if (this.inside(c.x, c.y)) return true;
+    }
+    return false;
+  }
+
+  /** What they could give, if they mean to give anything this time. */
+  private wish(a: AgentState): Gift | null {
+    const g = this.g;
+    if (g.now - (this.gaveAt.get(a) ?? -Infinity) < GIFT_REST_S || !this.r.chance(GIFT_CHANCE) || !this.watched()) return null;
+    const town = this.save();
+    for (const mat of POT_TAKES) if ((a.bag[mat] ?? 0) > PLENTY) return { to: 'pot', at: 'hearth', mat };
+    for (const to of MARK_IDS) {
+      const { mat, whole } = MARKS[to];
+      const m = town.marks[to];
+      if (m.npc < FOLK_GIFT[to] || m.pts >= whole) continue;
+      if (to === 'gate' ? a.gold >= GATE_PURSE && this.barsFor(a, mat) !== null : (a.bag[mat] ?? 0) >= FOLK_GIFT[to]) return { to, at: to === 'gate' ? 'forge' : to === 'awnings' ? 'market' : 'contracts', mat };
+    }
+    return null;
+  }
+
+  private save(): TownSave {
+    return (this.g.s.town ??= newTown());
+  }
+
+  /** The most they would pay for a bar, when enough are on the book at that. */
+  private barsFor(a: AgentState, mat: string): number | null {
+    const m = this.g.s.market;
+    const most = Math.floor(avgPrice(m, mat, this.g.now, 7200) * GATE_MOST * 10) / 10;
+    const ask = bestAsk(m, mat, a.id);
+    return ask && ask.price <= most && ask.qty >= FOLK_GIFT.gate ? ask.price : null;
+  }
+
+  /** At its counter: the goods leave their bags for the pot or the mark, and it is told (townnews.ts, as a player's). */
+  private give(a: AgentState, gift: Gift) {
+    const g = this.g;
+    const { to, mat } = gift;
+    const n = FOLK_GIFT[to];
+    if (to === 'gate') {
+      const price = this.barsFor(a, mat);
+      if (price === null || a.gold < GATE_PURSE) return;
+      a.gold -= price * n;
+      if (placeOrder(g.s.market, g.settlement, g.now, a.id, 'buy', mat, price, n, false) < n) return;
+    }
+    if ((a.bag[mat] ?? 0) < n) return;
+    const took = giveToTown(g, to, mat, n, a.name, true);
+    if (!took) return;
+    if ((a.bag[mat] -= took) <= 0) delete a.bag[mat];
+    const L = (g.s.ledger.matOut ??= {});
+    const reason = to === 'pot' ? 'pot' : 'marks';
+    L[reason] = (L[reason] ?? 0) + MAT[mat].baseValue * took;
+    this.gaveAt.set(a, g.now);
+  }
+
   /** One body's turn of the second: its errand, whether a player is near, its far step. */
   private second(a: AgentState, b: Body | undefined, seconds: number): Body {
     if (!b) b = this.errand(a);
     else if (a.deaths !== b.deaths) {
       // they woke at home (a coarse death moves nobody: the body does)
       [a.x, a.y] = this.home(a);
+      this.payRest(a, b);
       b.live = false;
       b = this.errand(a);
     }
@@ -307,13 +517,17 @@ export class Folk implements FolkLink {
         a.y = s[1] + 0.5;
         b.live = true;
         this.g.sim.runtimeOf(a).path = [];
+        this.byWay(a, b);
       }
     } else if (b.live && d > LIVE_OUT) {
       b.live = false;
       this.foeAt.delete(b);
       this.still(this.g.sim.runtimeOf(a), a.id);
     }
-    if (!b.live) this.far(a, b, seconds);
+    // (out of the gate, or out of sight)
+    if (b.owed && !this.inTown(a, b)) this.payRest(a, b);
+    if (b.live) this.callUp(a, b);
+    else this.far(a, b, seconds);
     this.g.sim.grid.move(a);
     return this.bodies.get(a.id)!;
   }
@@ -362,7 +576,10 @@ export class Folk implements FolkLink {
       if (spot) ({ at, yields } = spot);
       else act = 'idle';
     } else if (act === 'craft') {
-      if (this.benches.length) at = this.untaken(a, r.pick(this.benches));
+      // (nothing to make: at any bench of theirs all the same, as they always were)
+      const id = this.g.sim.benchFor(a);
+      const tiles = (id && this.benches.get(id)) ?? r.pick([...this.benches].filter(([k]) => k !== 'yard' || isMason(a)))?.[1];
+      if (tiles) at = this.untaken(a, tiles);
     } else if (act === 'trade') at = this.stall(a);
     return this.send(a, act, at ?? this.home(a), yields);
   }
@@ -508,6 +725,9 @@ export class Folk implements FolkLink {
 
   /** Set them off on an errand to (at): whatever they were about is left. */
   private send(a: AgentState, act: Act, at: [number, number], yields: string): Body {
+    const old = this.bodies.get(a.id);
+    // (crafts still owed as they leave the bench for good: the rest waits for the Post, or the gate)
+    if (old?.owed?.craft && act !== 'craft') this.pay(a, old, 'craft', false);
     const b: Body = {
       act,
       phase: 'go',
@@ -515,18 +735,57 @@ export class Folk implements FolkLink {
       y: at[1],
       way: this.way(a.x, a.y, at[0], at[1]),
       until: 0,
-      live: this.bodies.get(a.id)?.live ?? false,
+      live: old?.live ?? false,
       wait: 0,
       stuck: 0,
       yields,
       deaths: a.deaths,
     };
+    if (old?.owed) b.owed = old.owed;
     a.task = { kind: act, until: this.g.now + 600 };
     this.still(this.g.sim.runtimeOf(a), a.id);
     this.bodies.set(a.id, b);
     const c = this.counters.get(at);
     if (c) this.bound.set(b, c);
+    this.byWay(a, b);
     return b;
+  }
+
+  /**
+   * On their way to an errand in town, in sight of a player: by the Forge first with worn gear, and a trader takes a gift to
+   * its counter before they sell what they carry. (A crafter's or an idler's gift comes after: `round`.)
+   */
+  private byWay(a: AgentState, b: Body) {
+    if (!b.live || b.phase !== 'go' || this.turnOf.has(b) || b.apart || this.before.has(b) || !this.inside(b.x, b.y)) return;
+    const mine = this.bound.get(b);
+    const list: Station['id'][] = [];
+    if (mine?.id !== 'forge' && lowestDurFrac(a.gear) < MEND_AT) list.push('forge');
+    const w = this.wish(a);
+    if (w) {
+      this.gift.set(b, w);
+      if (b.act === 'trade' && w.at !== mine?.id && !list.includes(w.at)) list.push(w.at);
+    }
+    this.before.set(b, list.length);
+    this.toStop(a, b, { to: list, back: { at: [b.x, b.y], counter: mine } });
+  }
+
+  /** To the next of these stops; none (left): nothing, false. */
+  private toStop(a: AgentState, b: Body, s: Stop): boolean {
+    let c: Counter | undefined;
+    while (!c && s.to.length) if (!(c = this.desks.get(s.to[0]))) s.to.shift();
+    if (!c) return false;
+    this.quit(b);
+    this.stop.set(b, s);
+    this.walkTo(a, b, this.untaken(a, c.tiles));
+    return true;
+  }
+
+  /** Away from the counter they are at: their place is free. */
+  private quit(b: Body) {
+    b.phase = 'go';
+    b.at = undefined;
+    this.bound.delete(b);
+    this.turnOf.delete(b);
   }
 
   /** Places taken at a counter, the ones walking up from the line included. */
@@ -556,10 +815,22 @@ export class Folk implements FolkLink {
 
   /** No place at the counter for them now: they do what they came for at one of the town's meeting spots instead. */
   private aside(a: AgentState, b: Body) {
-    this.bound.delete(b);
-    this.turnOf.delete(b);
+    this.wants.set(b, this.bound.get(b)!);
+    this.quit(b);
     b.apart = true;
     this.walkTo(a, b, this.untaken(a, this.r.pick(this.meets).tiles));
+  }
+
+  /** At work apart, and their bench has a place now with nobody in line: they go up to it, for what is left of their time. */
+  private callUp(a: AgentState, b: Body) {
+    if (!b.apart || b.act !== 'craft' || b.phase !== 'work' || this.stop.has(b) || b.until - this.g.now < CALL_UP_S) return;
+    const c = this.wants.get(b);
+    if (!c || this.held(c) >= AT_COUNTER || this.ahead(c, Infinity)) return;
+    b.apart = undefined;
+    b.phase = 'go';
+    this.bound.set(b, c);
+    this.turnOf.set(b, 0);
+    this.walkTo(a, b, this.untaken(a, c.tiles));
   }
 
   /** How many wait in this counter's line. */
@@ -633,7 +904,7 @@ export class Folk implements FolkLink {
   /** Out of every player's sight: along the way, no path and no wall; then their time there. */
   private far(a: AgentState, b: Body, seconds: number) {
     if (b.phase === 'work') {
-      if (this.g.now >= b.until) this.errand(a);
+      if (this.g.now >= b.until) this.next(a, b);
       return;
     }
     let left = PACE * seconds;
@@ -654,26 +925,101 @@ export class Folk implements FolkLink {
     if (!b.way.length) this.arrive(a, b);
   }
 
-  /** At the end of the way: the work begins, unless its counter is full, when they step over to wait (false). */
-  private arrive(a: AgentState, b: Body): boolean {
+  /**
+   * At the end of the way: the work begins, unless its counter is full, when they step over to wait. In sight of a player
+   * what they owe that counter is paid there; without a place at it they pay all the same, unheard.
+   */
+  private arrive(a: AgentState, b: Body) {
+    const s = this.stop.get(b);
+    if (s) return this.arriveStop(a, b, s);
     const n = this.turnOf.get(b);
     // (in line: `turn` calls them up)
-    if (n) return false;
+    if (n) return;
     const c = this.bound.get(b);
     if (c && n === undefined) {
-      if (this.held(c) >= AT_COUNTER || this.ahead(c, Infinity)) {
-        if (this.line(c) >= IN_LINE) return this.aside(a, b), false;
+      if (!this.room(c)) {
+        if (this.line(c) >= IN_LINE) return this.aside(a, b);
         this.turnOf.set(b, ++this.numbers);
         this.lineAt.set(b, this.g.now);
-        this.walkTo(a, b, this.untaken(a, c.meet.tiles));
-        return false;
+        return this.walkTo(a, b, this.untaken(a, c.meet.tiles));
       }
       this.turnOf.set(b, 0);
     }
     b.phase = 'work';
     b.stuck = 0;
-    b.until = this.g.now + (b.act === 'trade' ? this.r.range(20, 60) : b.act === 'idle' ? this.r.range(30, 90) : this.r.range(120, 420));
-    return true;
+    // (called up to their bench: the time they had left)
+    if (b.until <= this.g.now) b.until = this.g.now + (b.act === 'trade' ? this.r.range(20, 60) : b.act === 'idle' ? this.r.range(30, 90) : this.r.range(120, 420));
+    if (c) b.at = c.id;
+    if (b.act === 'fight' || b.act === 'gather') return;
+    const sim = this.g.sim;
+    if (!b.live) {
+      if (this.settled && this.inside(b.x, b.y)) sim.mendAt(a);
+      return;
+    }
+    // (first, while they still have it)
+    this.offer(a, b);
+    if (b.act === 'trade' && this.stalls.length) this.pay(a, b, 'trade', !b.apart, 1);
+    if (b.at === 'forge') sim.mendAt(a, true);
+    if (b.act === 'craft') this.pay(a, b, 'craft', !b.apart);
+  }
+
+  /** A place at that counter for one who was not in its line. */
+  private room(c: Counter): boolean {
+    return this.held(c) < AT_COUNTER && !this.ahead(c, Infinity);
+  }
+
+  /** Their gift, if this is its counter. */
+  private offer(a: AgentState, b: Body) {
+    const w = this.gift.get(b);
+    if (!w || w.at !== b.at) return;
+    this.gift.delete(b);
+    this.give(a, w);
+  }
+
+  /** At a stop: their business, a few seconds; with no place at the counter it is done unheard and they go on (a gift is tried once more on their way out). */
+  private arriveStop(a: AgentState, b: Body, s: Stop) {
+    const c = this.desks.get(s.to[0])!;
+    const place = b.live && this.room(c);
+    if (place) {
+      this.bound.set(b, c);
+      this.turnOf.set(b, 0);
+      b.phase = 'work';
+      b.stuck = 0;
+      b.at = c.id;
+      b.until = this.g.now + this.r.range(...STOP_S);
+      this.offer(a, b);
+    } else if (!s.back && this.gift.get(b)?.at === c.id) this.gift.delete(b);
+    if (c.id === 'forge') this.g.sim.mendAt(a, place);
+    if (c.id === 'market' && b.live) this.pay(a, b, 'trade', place);
+    if (!place) this.next(a, b);
+  }
+
+  /** Their time there is over: on to the errand itself, to the next stop, or out on a new errand. */
+  private next(a: AgentState, b: Body) {
+    const s = this.stop.get(b);
+    if (s) {
+      s.to.shift();
+      this.stop.delete(b);
+      if (b.live && this.toStop(a, b, s)) return;
+      if (s.back) {
+        this.quit(b);
+        b.until = 0;
+        if (s.back.counter) this.bound.set(b, s.back.counter);
+        return this.walkTo(a, b, s.back.at);
+      }
+    } else if (b.live && b.stops?.length && this.toStop(a, b, { to: b.stops })) return;
+    this.errand(a);
+  }
+
+  /** The stops they still make before they leave: where their gift goes, and the Post when they owe it a visit. */
+  private round(a: AgentState, b: Body): Station['id'][] {
+    const out: Station['id'][] = [];
+    if (!this.inTown(a, b)) return out;
+    const w = this.gift.get(b);
+    if (w) out.push(w.at);
+    if (b.owed?.trade && b.act !== 'trade' && w?.at !== 'market') out.push('market');
+    const left = STOPS - (this.before.get(b) ?? 0);
+    return left > 0 ? out.slice(-left) : [];
   }
 
   /** A tick of a body near a player: walk the path, then work, or plan the next hop. */
@@ -705,8 +1051,7 @@ export class Folk implements FolkLink {
     while (b.way.length > 1 && dist(a.x, a.y, b.way[0][0], b.way[0][1]) < 3) b.way.shift();
     if (b.way.length === 1 && dist(a.x, a.y, b.way[0][0], b.way[0][1]) < 0.5) b.way.shift();
     if (!b.way.length) {
-      // (at the market, within a player's hearing: their trade, once)
-      if (this.arrive(a, b) && b.act === 'trade' && this.stalls.length) g.sim.tradeAtPost(a);
+      this.arrive(a, b);
       return;
     }
     let [x, y] = b.way[0];
@@ -774,8 +1119,10 @@ export class Folk implements FolkLink {
   }
 
   private work(a: AgentState, b: Body, rt: Runtime, dt: number) {
-    if (this.g.now >= b.until) {
-      this.errand(a);
+    if (!b.stops && this.g.now >= b.until - STOPS_LEAD && !this.stop.has(b)) b.stops = this.round(a, b);
+    // (a little early when there is somewhere to pass by)
+    if (this.g.now >= b.until || (b.stops?.length && !this.stop.has(b))) {
+      this.next(a, b);
       return;
     }
     if (!working(b.act)) return;
@@ -901,6 +1248,7 @@ export class Folk implements FolkLink {
   /** Bodies of who is no longer online. */
   private prune() {
     const sim = this.g.sim;
+    if (this.news.length && this.g.now - this.news[0].t >= NEWS_LIFE) this.news = this.news.filter((x) => this.g.now - x.t < NEWS_LIFE);
     for (const id of this.bodies.keys()) {
       if (sim.byId(id)?.online) continue;
       this.bodies.delete(id);
@@ -968,6 +1316,7 @@ export class Folk implements FolkLink {
 
   /** A body that threw: dropped, its adventurer home; the next second gives a new one. */
   private drop(a: AgentState, e: unknown) {
+    this.leave(a);
     this.bodies.delete(a.id);
     const rt = this.g.sim.rt.get(a.id);
     if (rt) this.still(rt, a.id);

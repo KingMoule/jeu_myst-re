@@ -23,6 +23,39 @@ export function holdName(left: number, top: number, right: number, bottom: numbe
   out.edge = Math.max(own, held);
 }
 
+/** A name moves this far at most to come out from under the HUD (px; a building is wide, a sign is not), and keeps this gap to it. */
+const HUD_MOST = 120;
+const HUD_SIGN = 64;
+const HUD_GAP = 4;
+
+/**
+ * A held name (its box as `holdName` left it, its door at (doorX, doorY)) that lies under a panel of the HUD: the
+ * shortest way out, down (a building's name, while its door stands clear under it), up or to a side, added to `out`. No way
+ * near enough, one that ends under another panel or off the screen, or a door that is itself under a panel: left where it is.
+ */
+export function clearHud(left: number, top: number, right: number, bottom: number, doorX: number, doorY: number, roof: boolean, width: number, rects: readonly { x: number; y: number; w: number; h: number }[], out: { dx: number; dy: number }) {
+  const under = (dx: number, dy: number, gap: number) => rects.find((r) => left + dx < r.x + r.w + gap && right + dx > r.x - gap && top + dy < r.y + r.h + gap && bottom + dy > r.y - gap);
+  const r = under(0, 0, HUD_GAP);
+  if (!r || rects.some((q) => doorX > q.x && doorX < q.x + q.w && doorY > q.y && doorY < q.y + q.h)) return;
+  let best = roof ? HUD_MOST : HUD_SIGN;
+  let bx = 0;
+  let by = 0;
+  const way = (dx: number, dy: number, fits: boolean) => {
+    const far = Math.abs(dx) + Math.abs(dy);
+    if (fits && far <= best && !under(dx, dy, 0)) ((best = far), (bx = dx), (by = dy));
+  };
+  const down = r.y + r.h + HUD_GAP - top;
+  way(0, down, roof && bottom + down + 8 <= doorY);
+  const up = r.y - HUD_GAP - bottom;
+  way(0, up, top + up >= HOLD_EDGE);
+  const west = r.x - HUD_GAP - right;
+  way(west, 0, left + west >= HOLD_EDGE);
+  const east = r.x + r.w + HUD_GAP - left;
+  way(east, 0, right + east <= width - HOLD_EDGE);
+  out.dx += bx;
+  out.dy += by;
+}
+
 // On a crowded screen most pairs cannot overlap vertically. Store each rectangle once,
 // by its top edge. A query only visits bands that could reach it, even for tall tags.
 const BAND = 32;

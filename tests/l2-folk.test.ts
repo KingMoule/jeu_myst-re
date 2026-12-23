@@ -10,6 +10,7 @@ import { Game } from '../src/game/game';
 import { goalCount, justArrived } from '../src/game/goalmarker';
 import { GOALS, REALM_CLOSED_GOALS } from '../src/game/goals';
 import { pickAgent } from '../src/game/profile';
+import { restore } from '../src/game/repair';
 import { startFolk, type Folk } from '../src/game/realm/folk';
 import type { Act, Body } from '../src/game/realm/folkkit';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
@@ -211,7 +212,9 @@ describe('the adventurers of a drawn town', () => {
     f.bodies.clear();
     const list = g.sim.online().slice(0, 8);
     // (all eight at the door's ground at once, their errand the market)
+    // (their gear sound: who has worn gear goes by the Forge first, townacts.test.ts)
     for (const a of list) {
+      for (const it of Object.values(a.gear)) if (it) restore(it);
       const at = t.stall(a);
       [a.x, a.y] = at;
       t.send(a, 'trade', at, '');

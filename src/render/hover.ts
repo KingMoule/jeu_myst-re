@@ -5,9 +5,10 @@ import { ruinAt } from '../game/ruins';
 import { hiddenAt, placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { skyLift } from '../game/behaviors';
-import { pickTown, townUnder, type TownHit, type TownPickOpts } from '../game/townpick';
+import { pickTown, residentName, townUnder, type TownHit, type TownPickOpts } from '../game/townpick';
 import type { Station } from '../game/world';
 import type { TownPlan } from '../data/towns/types';
+import { TOWNSFOLK, TOWN_BODIES } from '../data/townsfolk';
 import { plotSpec } from './three/kit/dress';
 import { behind, buildKit } from './three/kit/kit';
 import { streetName } from '../ui/fingerpost';
@@ -121,10 +122,25 @@ function doorHover(g: Game, st: Station, out: HoverHit): HoverHit {
   return set(out, 'friend', st);
 }
 
-/** A drawn town's hit as a hover. A home has no line yet, and hides whatever a click would not reach. */
+/** A drawn town's hit as a hover. A home says whose it is, and hides whatever a click would not reach. */
 function townHover(g: Game, h: TownHit, out: HoverHit): HoverHit {
   if (h.kind === 'agent') return set(out, 'ally', h.agent);
-  if (h.kind === 'home') return set(out, null, null);
+  if (h.kind === 'home') {
+    if (h.home) {
+      out.label = h.home;
+      out.lx = h.x;
+      out.ly = h.y + 0.9;
+    }
+    return set(out, null, null);
+  }
+  if (h.kind === 'resident') {
+    const { seat, body } = TOWN_BODIES[h.body];
+    const at = g.residentAt(body.key)!;
+    out.label = `${residentName(h)} · "${TOWNSFOLK[seat].question}"`;
+    out.lx = at.x;
+    out.ly = at.y + 0.62;
+    return set(out, 'friend', body);
+  }
   if (h.station) return doorHover(g, h.station, out);
   out.label = 'Fingerpost · click to find your way';
   // (at the post's foot)

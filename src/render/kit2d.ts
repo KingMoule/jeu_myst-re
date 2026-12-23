@@ -6,7 +6,8 @@
  */
 import type { TownPlan } from '../data/towns/types';
 import { VS } from './three/consts';
-import { dressTown, type TownBody } from './three/kit/dress';
+import { dressTown, staged, type TownBody } from './three/kit/dress';
+import { NO_MARKS, type TownMarks } from './townmarks';
 import { buildKit, edgeRun, type Kit } from './three/kit/kit';
 import { LOOKS } from './three/kit/looks';
 import { SH, sheetPixels, SW } from './three/kit/sheet';
@@ -270,6 +271,9 @@ export interface TownPicture<C> extends TownPiece {
 }
 /** What of a town is still to be drawn up: its pictures cover (x0, y0)-(x1, y1) at the most. */
 interface Job {
+  /** Its pictures' keys start here (`TownPiece.key`), and the body of a mark it draws. */
+  key: number;
+  body?: TownBody;
   x0: number;
   y0: number;
   x1: number;
@@ -281,18 +285,18 @@ interface Job {
 const TALL = 7, CELL = 12;
 
 /** A town's jobs: its bodies, and its wall cut into squares so that no one of them is long. */
-function* survey(plan: TownPlan): Generator<void, Job[]> {
+function* survey(plan: TownPlan, marks: TownMarks): Generator<void, Job[]> {
   const { bodies, edges } = dressTown(plan), jobs: Job[] = [];
   yield;
   sheetPixels();
   yield;
-  const job = (x0: number, y0: number, x1: number, y1: number, work: Job['work']) => jobs.push({ x0, y0, x1, y1, work, started: false });
+  const job = (x0: number, y0: number, x1: number, y1: number, work: Job['work'], body?: TownBody) => jobs.push({ x0, y0, x1, y1, work, started: false, key: jobs.length * 1000, body });
   for (const b of bodies) {
     // (as in kittown.ts: a prop whose ticket is still open leaves its place empty)
     if (!b.house && !KIT_DEFS[b.spec.type]?.build) continue;
     // (a gate is turned, and its leaves reach past its ends)
     const out = b.spec.type === 'gateposts' ? Math.max(b.w, b.h) / 2 + 2 : 1;
-    job(b.x - out, b.y - out - TALL, b.x + b.w + out, b.y + b.h + out, bodyWork(b, jobs.length * 1000));
+    job(b.x - out, b.y - out - TALL, b.x + b.w + out, b.y + b.h + out, bodyWork(staged(b, marks), jobs.length * 1000), b.mark ? b : undefined);
   }
   for (const [i, e] of edges.entries()) {
     const k = edgeRun(e.line, e.edge, LOOKS.wall, 5 + i), cells = new Map<string, { pos: number[]; nor: number[]; col: number[]; uv: number[] }>();
@@ -314,6 +318,9 @@ interface Raising<C> {
   survey: Generator<void, Job[]>;
   /** Null until the survey is done. */
   jobs: Job[] | null;
+  /** The stages it is drawn at, and the jobs that show one, to be done again when it changes. */
+  marks: TownMarks;
+  marked: Job[];
 }
 
 /**
@@ -338,16 +345,17 @@ export class FlatTowns<C> {
    * All that the view (x0, y0)-(x1, y1), in the plan's tiles, needs; then what is nearest to its middle, for as long as
    * `ms` allows (at least one slice of work). True once the whole town is there.
    */
-  step(plan: TownPlan, x0: number, y0: number, x1: number, y1: number, ms: number): boolean {
+  step(plan: TownPlan, x0: number, y0: number, x1: number, y1: number, ms: number, marks: TownMarks = NO_MARKS): boolean {
     let r = this.made.get(plan);
-    if (!r) this.made.set(plan, (r = { list: [], survey: survey(plan), jobs: null }));
+    if (!r) this.made.set(plan, (r = { list: [], survey: survey(plan, marks), jobs: null, marks, marked: [] }));
+    if (r.marks !== marks && r.jobs) this.again(r, marks);
     if (r.jobs && !r.jobs.length) return true;
     const t0 = performance.now(), [ox, oy] = plan.origin, here = x1 > ox && x0 < ox + plan.rows[0].length && y1 > oy && y0 < oy + plan.rows.length;
     let worked = false;
     while (!r.jobs) {
       if (worked && !here && performance.now() - t0 >= ms) return false;
       const n = r.survey.next();
-      if (n.done) r.jobs = n.value;
+      if (n.done) (r.jobs = n.value), (r.marked = n.value.filter((j) => j.body));
       worked = true;
     }
     const jobs = r.jobs;
@@ -369,6 +377,19 @@ export class FlatTowns<C> {
       worked = true;
     }
     return !jobs.length;
+  }
+
+  /** A mark's stage changed: the pictures that show it go, and are drawn up again before the next frame needs them. */
+  private again(r: Raising<C>, marks: TownMarks) {
+    const was = r.marks;
+    r.marks = marks;
+    for (const m of r.marked) {
+      const id = m.body!.mark!;
+      if (marks[id] === was[id]) continue;
+      r.list = r.list.filter((p) => Math.floor(p.key / 1000) !== m.key / 1000);
+      r.jobs = r.jobs!.filter((j) => j.key !== m.key);
+      r.jobs.push({ ...m, work: bodyWork(staged(m.body!, marks), m.key), started: false });
+    }
   }
 
   /** One slice of a job; true when that was its last, its pictures then in their places. */

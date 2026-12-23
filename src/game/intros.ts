@@ -3,6 +3,7 @@
 // under its title. Each shows once per station: the flags are saved (GameState.intros), and nothing in the sim reads
 // them. The card queue (IntroQueue) waits behind goal changes and toasts instead of stacking on them.
 import { dist } from '../core/util';
+import { TOWN_BODIES } from '../data/townsfolk';
 import { mine } from './actor';
 import type { Game } from './game';
 import type { GameState } from './state';
@@ -21,6 +22,8 @@ export interface IntroDef {
   range?: number;
   /** Already familiar to this player (an older save that has used it): both flags are set silently. */
   known?: (g: Game) => boolean;
+  /** The small label beside the name (default: New place). */
+  tag?: string;
 }
 
 export const INTRO_RANGE = 5;
@@ -84,7 +87,18 @@ export const INTROS: IntroDef[] = [
   },
 ];
 
-export const INTRO: Record<string, IntroDef> = Object.fromEntries(INTROS.map((d) => [d.id, d]));
+/** The people of a drawn town (townsfolk.ts): said once, beside the first of them, and never to who has met one. */
+export const FOLK_INTRO: IntroDef = {
+  id: 'townsfolk',
+  name: 'Townsfolk',
+  icon: '💬',
+  card: 'People with a trade under their name will talk. Click one: each has an answer for you.',
+  sub: 'Each of them answers one question.',
+  tag: 'New faces',
+  range: 6,
+};
+
+export const INTRO: Record<string, IntroDef> = Object.fromEntries([...INTROS, FOLK_INTRO].map((d) => [d.id, d]));
 
 export interface IntrosSave {
   /** Stations whose card has been shown. */
@@ -119,6 +133,10 @@ export function settleKnownIntros(g: Game) {
 /** The nearest station within its intro range whose card has not been shown yet (none below ground). */
 export function introNear(g: Game): IntroDef | null {
   if (g.delve) return null;
+  if (!introSeen(g.s, 'card', FOLK_INTRO.id) && TOWN_BODIES.some(({ body }) => {
+    const at = g.residentAt(body.key);
+    return !!at && dist(g.p.x, g.p.y, at.x, at.y) <= FOLK_INTRO.range!;
+  })) return FOLK_INTRO;
   let best: IntroDef | null = null;
   let bd = Infinity;
   for (const st of g.world.stations) {
@@ -137,6 +155,31 @@ export function takePanelIntro(s: GameState, id: string): string | null {
   markIntro(s, 'panel', id);
   markIntro(s, 'card', id);
   return d.sub;
+}
+
+/** A realm's page has no save of its own: what this browser was shown is kept there (null: nowhere). */
+export interface IntroStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+const KEPT = 'hollowmarch.intros';
+
+export function loadIntros(s: GameState, store: IntroStore | null) {
+  try {
+    s.intros = JSON.parse(store?.getItem(KEPT) ?? 'null') ?? undefined;
+  } catch {
+    s.intros = undefined;
+  }
+  ensureIntros(s);
+}
+
+export function keepIntros(s: GameState, store: IntroStore | null) {
+  try {
+    const now = JSON.stringify(s.intros);
+    if (store && now && store.getItem(KEPT) !== now) store.setItem(KEPT, now);
+  } catch {
+    // (a full or closed store: they are shown again)
+  }
 }
 
 /** Seconds a card stays up, and the calm after a goal change before one may show. */

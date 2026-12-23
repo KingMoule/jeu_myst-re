@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOLD_EDGE, LabelSpace, holdName, labelOpacity } from '../src/render/labelspace';
+import { HOLD_EDGE, LabelSpace, clearHud, holdName, labelOpacity } from '../src/render/labelspace';
 import { RNG } from '../src/core/rng';
 
 describe('screen label placement', () => {
@@ -78,5 +78,36 @@ describe('screen label placement', () => {
     expect(alpha(20, 20)).toBe(1);
     expect(alpha(20, 7)).toBe(0.5);
     for (const [x, y] of [[-1, 15], [10, 0], [159, 15], [10, 75]]) expect(alpha(x, y)).toBe(0);
+  });
+});
+
+describe('a name under the HUD', () => {
+  const chip = { x: 500, y: 8, w: 280, h: 22 };
+  const move = (l: number, t: number, doorY: number, roof = true, rects = [chip]) => {
+    const out = { dx: 0, dy: 0 };
+    clearHud(l, t, l + 80, t + 20, l + 40, doorY, roof, 1280, rects, out);
+    return [out.dx, out.dy];
+  };
+  it('steps down from under the chip while its door is clear, else aside, else stays', () => {
+    expect(move(600, 13, 200)).toEqual([0, 21]);
+    // (it comes back up as the roof comes down: no jump)
+    expect(move(600, 33, 200)).toEqual([0, 1]);
+    expect(move(600, 34, 200)).toEqual([0, 0]);
+    // the door just under it, or a low thing's name: to the nearer side
+    expect(move(440, 13, 50)).toEqual([-24, 0]);
+    expect(move(760, 13, 200, false)).toEqual([24, 0]);
+    // no short way out
+    expect(move(600, 13, 50)).toEqual([0, 0]);
+    // up from under the chat; a building's name goes further than a sign's
+    const chat = [{ x: 10, y: 480, w: 430, h: 130 }];
+    expect(move(100, 475, 640, true, chat)).toEqual([0, -19]);
+    expect([move(100, 520, 640, true, chat), move(100, 520, 640, false, chat)]).toEqual([[0, -64], [0, -64]]);
+    expect([move(100, 530, 640, true, chat), move(100, 530, 640, false, chat)]).toEqual([[0, -74], [0, 0]]);
+    // its door is under the panel as well: nothing to name
+    expect(move(100, 475, 600, true, chat)).toEqual([0, 0]);
+    // not under another panel, nor off the screen
+    expect(move(600, 13, 200, true, [chip, { x: 590, y: 34, w: 100, h: 30 }])).toEqual([0, 0]);
+    expect(move(20, 20, 30, true, [{ x: 40, y: 10, w: 300, h: 60 }])).toEqual([0, 0]);
+    expect(move(900, 300, 400)).toEqual([0, 0]);
   });
 });

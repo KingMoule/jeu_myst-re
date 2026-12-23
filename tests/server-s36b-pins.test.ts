@@ -22,13 +22,14 @@ const hash = (v: unknown) => createHash('sha1').update(coarse(v)).digest('hex').
 
 /** S36_PRINT=1 prints the table. (near, far, walk re-pinned for the drawn capital, docs/design/town, end of wave 4: they set out from other ground;
  * the paths are as long as on v0.214.4, 6 and 347 tiles, in as many pieces. far, walk again for Bridge Gate's two
- * open leaves: the way steps round one, still 347 tiles; without them the older pins hold.) */
+ * open leaves: the way steps round one, still 347 tiles; without them the older pins hold.)
+ * walk again for the residents: the key `gs.town` is new, without it in viewer.ts the older pin holds. */
 const PINS: Record<string, string> = {
   heard: 'b23d43b52bc3bd57',
   tail: '40 bf6ff3dceba9391b',
   near: '6 d144a4dd1a86e883',
   far: '347 d59eee56c6b2584c',
-  walk: 'eaa9ee466ec4e334',
+  walk: 'f048f81f207d77fe',
   stop: '[]',
   paths: '{"queued":0,"planned":2,"pieces":8,"deferred":0}',
 };

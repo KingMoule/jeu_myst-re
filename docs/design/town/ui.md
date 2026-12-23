@@ -47,7 +47,7 @@ The street comes from the plot (first letter raised); the props' and the croft's
 | 0 | Monster | as today (0.6 in `pickAgent`) | nothing here: returns `[]`, so `clickWorld` attacks |
 | 1 | **Service** | its footprint; **the door or stand tile, exactly**; in 3D the rows its roof covers behind it, `rows(st)` = `Math.round(hides())`; boards and the runestone: 1 row behind. Tilled Field: only its stand tile here, people walk on it. Croft: only tiles that block, as today | `g.clickWorld(st.x + 0.5, st.y + 0.5)`: always the door, never the raw point (a raw point on a roof is the ground behind it). The croft: the blocking tile that was clicked (its door is open yard, where a click opens nothing) |
 | 2 | **Fingerpost** | x from -0.5 to 1.5, y from -1.5 to 1 round its tile | the list |
-| 3 | **Resident** (B) | circle of 0.7 round (x, y - 0.5), or their scroll | their card, by `use` at **their** position |
+| 3 | **Resident** (B) | circle of 0.7 round (x, y - 0.5) (B2: or their scroll). **Their own body goes before a wall they stand in front of** (Linus, Dorcas and Ressa work right under one), never before a door tile or a roof they are behind | their card, by `use` at **their** position |
 | 4 | Adventurer or player | circle of 0.55 round (x, y - 0.4), nearest first | profile, as today |
 | 5 | **Home** | footprint and roof rows | walk to its door; B adds whose it is |
 | 6 | Loot, node, site, other props, a front's other tiles, ground | as today | `clickWorld` |
@@ -55,7 +55,7 @@ The street comes from the plot (first letter raised); the props' and the croft's
 - **Touch**: circles grow to `max(r, 22 / (16 x zoom))`, 1.1 at most, so 44 px across at any zoom; the post's box grows by the same. **Doors do not grow**: buildings are big enough, and a wider door would eat the people beside it.
 - **Roof rows are off** in classic 2D and for a building the player stands behind (it is cut open then): there the ground and people behind it are clickable.
 - **One change to today**: a person *standing on the door tile* always gives way, body included. `layout.md` ticket 8 let a click on the body above the tile pick the person; that spot is the door itself on screen, and up to three people queue there.
-- **B, a trap in the plan**: Linus (-12,-14) and Ressa (-5,15), and Sabeth and Hilde in the rain, stand **on the front row** of a service, which `useSite` counts as the station (`ty <= by + h`). Server and page must look for a seat before the front row, after the door tile.
+- **B, a trap in the plan**: Linus (-12,-14) and Ressa (-5,15), and Sabeth and Hilde in the rain, stand **on the front row** of a service, which `useSite` counts as the station (`ty <= by + h`). Server and page must look for a seat before the front row, after the door tile. **They walk**: nobody holds them up (where they are is the same for all); the one who clicked goes after them, and walks along at their pace while the card is open, until they stand, or until a click, a key or closing it. **First time**: beside one, the intro card `Townsfolk` in the goal's slot, once a browser (`FOLK_INTRO`).
 - **The person behind**: right-click, or a long press on touch (`touch.ts` sends it as a tap today; new hook `longWorld(x, y): boolean`, true = handled). It opens `ui.ctxMenu` with every hit within 1.2 tiles, in the order above, 6 at most: `Open the Forge`, `Fingerpost`, `Hilde Toll, smith`, `Maelis_77 · Lv 12`. With fewer than two hits, right-click does nothing and a long press is a tap. `ctxMenu` places itself from its real height (`offsetHeight`), not 28 px a row. Nothing urgent depends on it: a resident's every answer is in the station too.
 - **Hover label** (`renderer.badge`, one line; services and homes at the door's foot, y + 1.4; the ring stays). Mouse only: on touch nothing may exist only on hover.
 
@@ -65,7 +65,7 @@ The street comes from the plot (first letter raised); the props' and the croft's
 | Fingerpost | `Fingerpost · click to find your way` |
 | Resident | `Hilde Toll, smith · "What should I wear next?"` |
 | Adventurer | today's line |
-| Home (B; a tap says it as a toast) | `Dunstan and Tib live here.` / `Hilde Toll lives here.` / no named resident: `Nobody you know lives here.` In A: no label |
+| Home (B; a tap says it as a toast) | `Wilf and Tib live here.` / `Hilde Toll lives here.` / no named resident: `Nobody you know lives here.` In A: no label |
 
 **Tests**: an adventurer on the Forge's door tile, click on tile and on the body: Forge first, adventurer second; the same one two tiles aside: profile; click on the Vault's roof two rows behind: the Vault, and the point sent is its door; the same with the player behind it, or in 2D: not the Vault; adventurer in the field: profile, on its stand: field; a slime on a door: attack; two adventurers 0.3 apart: the nearer; pad at zoom 1.25 is 1.1, at 2.5 is 0.55; Linus at his spot: his card, the Vault's door: the Vault; `pickHover` and `tapWorld` agree on 500 seeded points; solo: byte for byte today's picks.
 
@@ -79,18 +79,18 @@ The street comes from the plot (first letter raised); the props' and the croft's
 - **What gives way, first to last**: adventurers' level line, far adventurers, near adventurers, residents' trade, residents, party. Never: services, you, whoever is hovered.
 - **Cap by screen**: `crowdCap(w, h) = clamp(round(w * h / 40000), 6, 24)`: 8 names on 390 x 844, 24 on 1920 x 1080. `crowdRoom` takes it as a parameter (default `CROWD_CAP`).
 - **Services reserve their room first.** Today their names are painted last, over people's. Before `flushLabels`, push each service label's box into `badgeRoom`: crowd, residents and party then step aside (`fits`). You and the hovered name keep their right to overlap.
-- **Never under 11 px, never hidden**: `serviceLabel(name, widthAt, tilesW, zoom): { px, lines }`: today's size if it fits; else shrink to 11 px; else two lines at the space (`Contract` / `Board`), 11 px, centred. Used for planned hubs in both views; `stationLabelPx` stays for the rest. While its door is in view a name is held inside the screen, a building's at the top edge too (`holdName`): a big roof runs past the top at zoom 2.5.
+- **Never under 11 px, never hidden**: `serviceLabel(name, widthAt, tilesW, zoom): { px, lines }`: today's size if it fits; else shrink to 11 px; else two lines at the space (`Contract` / `Board`), 11 px, centred. Used for planned hubs in both views; `stationLabelPx` stays for the rest. While its door is in view a name is held inside the screen, a building's at the top edge too (`holdName`): a big roof runs past the top at zoom 2.5. Under a HUD panel, the card or the road's chip, it steps out by the shortest way (`clearHud`), unless its door is covered too.
 - The edge arrow and its `Pine Tree · 37m` are drawn before service names today and get written over (seen by the Alembic): draw the goal pointer **after** them, its label on the plate of `realmmarks.ts`. A target under a HUD panel (the Forge under the minimap, 1280 wide) counts as out of view: the edge arrow, stopped beside the panel (`covered`).
 - Residents: `nameTag`, priority -120 (after party -150, before all others, no fading), pale sage `#c4d6b0`, trade as second line, no bar. Scroll: 22 x 18 px at every zoom, 4 px above the name, or above the head when there is none; it bobs 2 px (still under reduced motion).
 - **Tests**: caps for 390 x 844, 768 x 1024, 1920 x 1080 (8, 20, 24); with the 16 services' boxes and 40 adventurers seeded within 8 tiles of the well at 390 x 844, zoom 2.5 and 1.6: no two people's names touch, none but yours touches a service's, at most 8 adventurers named; at zooms 1.25 to 4, every service gets 11 px or more, in `max(its width, 3) + 1` tiles at most; a resident beats a nearer adventurer. **Shots**: `mobile` and 1920 wide at zoom 1.25, 1.6, 2.5 with 40 in the square.
 
 ## 4. The resident's card (U4, slice B)
-One component for all seats: `class ResidentCard` (`open(seat)`, `close()`, `update(dt)`, as `Profile`), a `#resident.panel.frame` with `#profile`'s place and width on desktop and the common sheet on phones. Card and profile close each other. It does not open the bags. `ui.closeAll` (Escape) closes it; focus goes to the panel, then Tab through the rows.
+One component for all seats: `class ResidentCard` (`open(seat)`, `close()`, `update(dt)`, as `Profile`), a `#resident.panel.frame` `#profile`'s width, in the left column under the player's frame on desktop (`ui.underFrame`: the map stays free) and the common sheet on phones. Card and profile close each other. It does not open the bags, and closes them where they would lie under it. `ui.closeAll` (Escape) closes it; focus goes to the panel, then Tab through the rows.
 Data, from `townanswers.ts` (pure): `CardModel { seat; name; trade; place; question; line: { who?: string; text: string }[]; rows: CardRow[]; quest?: { label; id }; station: Station['id'] }`, `CardRow { id; icon; text; sub?; act?: { label; op; args; cost?: number }; why?: string }`. The UI escapes every string.
 Top to bottom, in this order for every seat:
 1. `h2.title`: `Hilde Toll`, sub `smith · Bell Yard`, ✕.
 2. **The question, always printed**, in Georgia italics, gold: `What should I wear next?` No hover needed.
-3. The greeting: one line of `voice.md`, in quotes, `role="status"`. The wardens: two short lines, `Dunstan:` and `Tib:`.
+3. The greeting: one line of `voice.md`, in quotes, `role="status"`. The wardens: two short lines, `Wilf:` and `Tib:`.
 4. A quest to give or a step to hand in: one row with the scroll, button `Hear it` / `Hand over` (`.primary`).
 5. The answer: at most 3 `.recipe` rows, each with its number and one button (44 px on touch).
 6. Foot: `Open the Forge` (plain button, opens the panel).
@@ -98,9 +98,9 @@ Top to bottom, in this order for every seat:
 | State | Shows |
 |---|---|
 | Action unavailable | button disabled **and the reason written under the row** (`.bad.fs-xs`, tied by `aria-describedby`): `You have 40 gold. This is 62.` / `Your bags are full.` / `Needs Smithing 14. You have 11.` / `Nobody is selling any.` / `Somebody was first. Your goods are still yours.` |
-| It costs gold | two steps in place: `Fill my belt · 84g`, then `Pay 84g` and `Not now`. If the price rose: nothing is taken, the new total is shown, step one again |
+| It costs gold | two steps in place: `Fill my belt · 84g`, then `Pay 84g` and `Not now`. If the price rose: nothing is taken, the new total is shown, step one again. **A gift** (`Give 9`, `Put in`) asks once more in the same button, `Give 9 for free?`: 5 s, or until anything else is pressed; a double click or tap is no yes |
 | Done | the row turns to `✓ Sold 12 Copper Ore · 54g`, the greeting to the matching reply, for 4 s, then a fresh answer. Nothing to say: no rows, the honest line, the foot |
-| Waiting for the server | the pressed button is disabled; after 5 s `No answer. Try again.` |
+| Waiting for the server | the pressed button is disabled; after 5 s `No answer. Try again.` The outcome is the op's own answer (`src/net/opecho.ts`), never guessed: "Sold" only after a yes, and every refusal is written, `That did not work.` at least |
 | More than 4.5 tiles from the person **and** from their station; server restart | the card closes, as a station does |
 
 Redraw once a second, only if the HTML changed, and never while a pointer is down on it (a row must not move under the finger). The rows part is exported: `answerHtml(model)` / `bindAnswer(el, ...)`, and the station's slate uses the same one, so card and slate can never differ.

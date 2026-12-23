@@ -1,0 +1,98 @@
+// The probe behind crowds.md (2026-12-22, on be848e44: before ticket P8). Not built, not a test: the reference for C1, C4, C5
+// and the start of `scripts/crowds.ts` (C0). It patches `Folk` from outside; copy it into scripts/ as a .ts file to run it:
+//   npx vite-node scripts/<copy>.ts <seed> <hub id the player stands at> <base | homes | pull> [minutes] [hour of day] [online]
+// base: today. homes: a home by level, town errands to the nearest town. pull: and a watched town calls its own people in,
+// for a reason (worn gear, full bags, a craft), the others to rest. online: that many stay in, nobody comes or goes.
+import { Game } from '../src/game/game';
+import { startFolk, Folk } from '../src/game/realm/folk';
+import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
+import { levelForXp } from '../src/data/skills';
+import { lowestDurFrac } from '../src/game/repair';
+import { avgPrice } from '../src/game/market';
+const [seedS, at, mode, minsS] = process.argv.slice(2);
+const seed = Number(seedS), mins = Number(minsS ?? 60);
+const hash = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; };
+const BENCH = ['forge', 'workbench', 'hearth', 'alembic', 'lodge', 'tannery'];
+const F = Folk.prototype as any;
+const orig = { errand: F.errand, home: F.home, company: F.company };
+let towns: any[] = [];
+const HOMES: [string, number, number, number][] = [ // hub, from, to, weight
+  ['brindlehollow', 1, 99, 4], ['sallowmere', 1, 14, 2], ['gullwick', 1, 12, 2], ['hollin_cross', 11, 30, 3], ['sallowmere_stockade', 13, 24, 2], ['lampwrights_landing', 15, 32, 2], ['scorchwell', 26, 46, 3], ['beaconhold', 38, 99, 2]];
+const homeOf = (a: any) => { const cl = levelForXp(a.xp.combat); const c = HOMES.filter((h) => cl >= h[1] && cl <= h[2]); let u = hash('home' + a.id) * c.reduce((s, h) => s + h[3], 0); for (const h of c) if ((u -= h[3]) < 0) return h[0]; return 'brindlehollow'; };
+function read(f: any) {
+  const plan = f.w.big.plan;
+  towns = plan.hubs().filter((h: any) => h.woven).map((h: any) => {
+    const st = f.w.big.sitesIn(h.x - h.safe, h.y - h.safe, h.x + h.safe, h.y + h.safe).filter((s: any) => s.kind === 'station');
+    const door = st.find((s: any) => s.ref === 'market' || s.ref === 'factor');
+    if (h.kind === 'capital') return { h, id: h.id, benches: f.benches, stalls: f.stalls, meets: f.meets };
+    return { h, id: h.id, benches: st.filter((s: any) => BENCH.includes(s.ref)).map((s: any) => f.standing(s)).filter((b: any) => b.length), stalls: f.standing(door, 5), meets: [] };
+  });
+}
+const WANT: any = { brindlehollow: 24, sallowmere: 8, gullwick: 6, hollin_cross: 10, sallowmere_stockade: 4, lampwrights_landing: 8, scorchwell: 6, beaconhold: 5 };
+const cap = () => towns.find((t) => t.id === 'brindlehollow');
+const by = (id: string) => towns.find((t) => t.id === id);
+const use = (f: any, t: any) => { f.capital = t.h; f.benches = t.benches; f.stalls = t.stalls; f.meets = t.meets; };
+const near = (a: any, ok: (t: any) => boolean) => { const h = homeOf(a); let b: any = null, bd = 1e9; for (const t of towns) if (ok(t)) { const d = Math.hypot(t.h.x - a.x, t.h.y - a.y) * (t.id === h ? 0.6 : 1); if (d < bd) (bd = d), (b = t); } return b; };
+if (mode !== 'base') {
+  F.stall = function (a: any) { use(this, near(a, () => true)); const r = this.untaken(a, this.stalls); use(this, cap()); return r; };
+  F.home = function (a: any) { if (!towns.length) return orig.home.call(this, a); use(this, by(homeOf(a))); const r = orig.home.call(this, a); use(this, cap()); return r; };
+  F.errand = function (a: any) { const t = near(a, (t) => t.benches.length > 0); const keep = this.benches; this.benches = t.benches; const b = orig.errand.call(this, a); this.benches = keep; return b; };
+}
+const inside = (h: any, x: number, y: number) => Math.abs(x - h.x) <= h.safe && Math.abs(y - h.y) <= h.safe;
+const calls: any = { worn: 0, full: 0, craft: 0, rest: 0, none: 0 }; const last = new Map<string, number>(); const bagOf = (a: any) => { let q = 0; for (const k in a.bag) q += a.bag[k]; return q; };
+if (mode === 'pull') F.company = function () {
+  orig.company.call(this);
+  const g = this.g; const c = g.p;
+  for (const t of towns) {
+    if (Math.max(Math.abs(c.x - t.h.x), Math.abs(c.y - t.h.y)) > 160) continue;
+    const want = WANT[t.id];
+    let n = 0, rest = 0; for (const a of g.sim.online()) { const b = this.bodies.get(a.id); if (b && inside(t.h, b.x, b.y)) { n++; if (b.long === 'rest') rest++; } }
+    const cand = g.sim.online().map((a: any) => ({ a, b: this.bodies.get(a.id), d: Math.hypot(a.x - t.h.x, a.y - t.h.y) })).filter(({ a, b, d }: any) => b && !b.live && !inside(t.h, b.x, b.y) && homeOf(a) === t.id && d < 400 && g.now - (last.get(a.id) ?? -1e9) > 1200).sort((x: any, y: any) => x.d - y.d);
+    let k = 0;
+    for (const pass of [0, 1]) for (const { a } of cand) {
+      if (k >= 2 || n >= want) break;
+      if (last.get(a.id) === g.now) continue;
+      const why = lowestDurFrac(a.gear) < 0.75 ? 'worn' : bagOf(a) > 60 ? 'full' : t.benches.length && (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && g.sim.pickRecipe(a) ? 'craft' : 'rest';
+      if (why === 'rest' && (pass === 0 || rest >= Math.max(1, Math.floor(want / 3)))) continue;
+      use(this, t);
+      const at = why === 'craft' ? this.untaken(a, this.r.pick(this.benches)) : why === 'rest' ? orig.home.call(this, a) : this.untaken(a, this.stalls);
+      use(this, cap());
+      const b = this.send(a, why === 'craft' ? 'craft' : why === 'rest' ? 'idle' : 'trade', at, ''); b.long = why; if (why === 'rest') rest++; calls[why]++; last.set(a.id, g.now); n++; k++;
+    }
+    if (k === 0 && n < want) calls.none++;
+  }
+};
+const oa = F.arrive; F.arrive = function (a: any, b: any) { const r = oa.call(this, a, b); if (r && b.long && b.long !== 'craft') b.until = this.g.now + (b.long === 'rest' ? this.r.range(120, 300) : this.r.range(45, 110)); return r; };
+const cfg = harnessRealm();
+const g = new Game(harnessState('Probe', seed), seed, cfg, buildHarnessWorld(cfg)) as any;
+const HOUR = Number(process.argv[6] ?? 3); g.wallClock = () => new Date(2027, 0, 15, HOUR).getTime();
+startFolk(g, 0);
+const probe = new (Folk as any)(g); read(probe);
+// people
+const g2 = new Game(harnessState('Probe', seed), seed, cfg, buildHarnessWorld(cfg)) as any; g2.wallClock = g.wallClock; startFolk(g2, 320);
+const G = g2, f = G.sim.folk;
+const LESS = Number(process.argv[7] ?? 0); if (LESS) { const on = [...G.sim.online()].sort((x: any, y: any) => hash(x.id + seed) - hash(y.id + seed)); for (const a of on.slice(LESS)) { G.sim.setOnline(a, false); G.sim.schedule(a, G.now + 86400); } for (const a of G.s.agents) if (!a.online) G.sim.schedule(a, G.now + 86400); else G.sim.schedule(a, G.now + 86400); }
+const T = by(at) ?? cap(); G.p.x = T.h.musterX + 0.5; G.p.y = T.h.musterY + 0.5; G.p.xp.combat = 1e6;
+let crafts = 0, visits = 0, arr: any = {};
+const sim = Object.getPrototypeOf(G.sim); const oc = sim.craftOnce; sim.craftOnce = function (...x: any[]) { crafts++; return oc.apply(this, x); };
+const om = sim.craftMany; if (om) sim.craftMany = function (...x: any[]) { crafts += typeof x[2] === 'number' ? x[2] : 1; return om.apply(this, x); };
+const ot = sim.tradeAtPost; sim.tradeAtPost = function (a: any) { visits++; return ot.call(this, a); };
+const od = Folk.prototype as any; const oar = od.arrive; od.arrive = function (a: any, b: any) { const r = oar.call(this, a, b); if (r) { const t = towns.find((t) => inside(t.h, a.x, a.y)); const k = t ? t.id : 'wild'; arr[k] = (arr[k] ?? 0) + 1; } return r; };
+let ticks: number[] = [];
+const run = (s: number) => { for (let i = 0; i < 20 * s; i++) { const t = performance.now(); G.update(0.05); ticks.push(performance.now() - t); } };
+run(20 * 60); crafts = visits = 0; arr = {}; ticks = [];
+const led = () => JSON.parse(JSON.stringify([G.s.ledger ?? G.settlement?.ledger ?? {}, G.s.ledger?.in]));
+const L0 = JSON.parse(JSON.stringify(G.s.ledger ?? {}));
+const gold = () => G.s.agents.reduce((s: number, a: any) => s + a.gold, 0);
+const g0 = gold(); const pop: any = {}; let live = 0, go = 0, on = 0, dl = 0; const d0 = G.s.agents.reduce((s: number, a: any) => s + a.deaths, 0);
+const why: any = {}; let lows = 0; const land: any = {}; const seenAt: number[] = [];
+for (let m = 0; m < mins * 2; m++) { run(30); for (const t of towns) { const n = G.sim.online().filter((a: any) => inside(t.h, a.x, a.y)).length; pop[t.id] = (pop[t.id] ?? 0) + n; if (t === T) seenAt.push(n); }
+  if (m % 10 === 0) for (const a of G.sim.online()) { const h = homeOf(a); const R = (why[h] ??= { n: 0, worn: 0, full: 0, craft: 0, any: 0 }); R.n++; let any = false; if (lowestDurFrac(a.gear) < 0.75) R.worn++, any = true; let v = 0; for (const k in a.bag) v += a.bag[k] * (a.beliefs[k] ?? 0); let q = 0; for (const k in a.bag) q += a.bag[k]; if (q > 60) R.full++, any = true; if (G.sim.pickRecipe(a)) R.craft++, any = true; if (any) R.any++; }
+  for (const a of G.sim.online()) { on++; const b = f.bodies.get(a.id); if (b?.live) live++; if (b?.phase === 'go') go++; } }
+const N = mins * 2; for (const k in pop) pop[k] = +(pop[k] / N).toFixed(1);
+const L1 = G.s.ledger ?? {}; const diff: any = {}; for (const s of ['goldIn', 'goldOut', 'in', 'out']) if (L1[s]) { diff[s] = Object.values(L1[s]).reduce((x: any, y: any) => x + y, 0) as number - (Object.values(L0[s] ?? {}).reduce((x: any, y: any) => x + y, 0) as number); diff[s] = Math.round(diff[s]); }
+const P: any = {}; for (const m of ['plank_iron', 'plank_oak', 'bar_iron', 'bar_copper', 'ore_iron', 'log_oak', 'log_pine', 'food_trout', 'food_pike', 'pot_heal_2', 'pot_heal_3', 'herb_dawnpetal', 'herb_mirewort', 'hide_rough', 'ore_cobalt', 'bar_cobalt']) P[m] = +avgPrice(G.s.market, m, G.now, 3600).toFixed(1);
+let tr = 0, vol = 0; for (const h of Object.values(G.s.market.history) as any[]) for (const x of h) { const q = Array.isArray(x) ? x : [x.t, x.p, x.q]; if (q[0] > G.now - 3600) { tr++; vol += (q[1] ?? 0) * (q[2] ?? 0); } }
+ticks.sort((a, b) => a - b); seenAt.sort((a, b) => a - b);
+const homes: any = {}; for (const a of G.s.agents) homes[homeOf(a)] = (homes[homeOf(a)] ?? 0) + 1;
+console.log(JSON.stringify({ hour: HOUR, why, calls, seed, at, mode, pop, here: [seenAt[0], seenAt[Math.floor(N * .1)], seenAt[N >> 1], seenAt[N - 1]], live: +(live / N).toFixed(1), on: +(on / N).toFixed(0), walk: +(go / on).toFixed(3), arr, crafts, visits, tr, vol: Math.round(vol), led: diff, dGold: Math.round(gold() - g0), deaths: G.s.agents.reduce((s: number, a: any) => s + a.deaths, 0) - d0, P, tick: [ticks.reduce((a, b) => a + b, 0) / ticks.length, ticks[Math.floor(ticks.length * .95)]].map((x) => +x.toFixed(3)), homes, needs: G.s.contracts?.needs?.posted }));

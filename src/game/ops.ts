@@ -62,10 +62,20 @@ import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
 import { playerFill } from './needs';
 import { isNotice } from './notices';
-import { playerRepairAll } from './repair';
+import { playerRepairAll, playerRepairCost, playerRepairables, repairEverything } from './repair';
 import { playerOffer, wearFlourish, weaveFlourish } from './seasons';
 import { deliverBlocks } from './works';
 import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, listGear, marketBuy, marketSell, sellCommonGear, sortBags } from './playerops';
+import { BOONS } from '../data/items';
+import { MARK_IDS, MARKS, POT_BOON, type MarkId, type SeatId } from '../data/townsfolk';
+import { PATRON_BY_ID, playerRep } from './contracts';
+import { addMat, canAddMat, countMat, removeMat } from './inventory';
+import { ordersFor, placeOrder } from './market';
+import { realmDay } from './ruins';
+import { beltPlan } from './townanswers/gear';
+import { MARK_STANDING } from './townkit';
+import { giveToTown } from './townnews';
+import { newTown, potEat, potWorth } from './townwork';
 
 /**
  * Argument kinds (a trailing `?` makes one optional: absent or null):
@@ -123,6 +133,116 @@ const STRUCT_IDS = oneOf(STRUCTS.map((s) => s.id));
 const UPGRADE_IDS = oneOf(UPGRADES.map((u) => u.id));
 const DECOR_IDS = oneOf(DECORS.map((d) => d.id));
 const HALL_LINES = oneOf(HALL.map((h) => h.id));
+
+// ---- the residents of the starting town (docs/design/town/people.md §7; their arguments: `CardOp` in townkit.ts). Each is
+// done at the person or at their station in their town (`Game.nearSeat`). What a card showed may be gone by now, so each
+// looks again, then takes and gives at once: 'ok', or a refusal code with nothing changed.
+
+const byResident = (seat: SeatId) => (g: Game) => g.nearSeat(seat);
+
+/** Goods given away for good, at base value (ledger `matOut`). */
+function sunk(g: Game, key: 'pot' | 'marks', mat: string, n: number) {
+  const L = (g.s.ledger.matOut ??= {});
+  L[key] = (L[key] ?? 0) + n * MAT[mat].baseValue;
+}
+
+/** To the standing bids of others at `price` or better, as many as they take now; nothing stays on the book. */
+function sellToBids(g: Game, mat: string, qty: number, price: number): string {
+  const me = refOf(g);
+  const have = countMat(g.p.inv, mat);
+  if (!have) return 'missing';
+  let depth = 0;
+  for (const o of ordersFor(g.s.market, mat)) if (o.side === 'buy' && o.owner !== me && o.price >= price) depth += o.qty;
+  const q = Math.min(qty, have, depth);
+  if (!q) return 'first';
+  removeMat(g.p.inv, mat, q);
+  placeOrder(g.s.market, g.settlement, g.now, me, 'sell', mat, price, q, false);
+  g.emit('inv');
+  g.checkGoals();
+  return 'ok';
+}
+
+/** From the Vault to the bags, all that was asked (or all the Vault holds), or nothing. */
+function fetchFromVault(g: Game, mat: string, qty: number): string {
+  const q = Math.min(qty, countMat(g.p.stash, mat));
+  if (!q) return 'gone';
+  if (!canAddMat(g.p.inv, mat, q)) return 'bags';
+  removeMat(g.p.stash, mat, q);
+  addMat(g.p.inv, mat, q);
+  g.emit('inv');
+  return 'ok';
+}
+
+/** Dorcas's basket, made again from the book as it is now; refused when it costs more than the `total` shown. */
+function fillBelt(g: Game, total: number): string {
+  const plan = beltPlan(g);
+  if (!plan.qty) return 'stock';
+  if (plan.total > total) return 'risen';
+  if (g.p.gold < plan.total) return 'gold';
+  const buys = plan.halves.flatMap((h) => h.buys);
+  const room = g.p.inv.map((e) => e && { ...e });
+  if (buys.some(([mat, , n]) => addMat(room, mat, n) > 0)) return 'bags';
+  const me = refOf(g);
+  for (const [mat, price, n] of buys) {
+    g.p.gold -= price * n;
+    placeOrder(g.s.market, g.settlement, g.now, me, 'buy', mat, price, n, false);
+  }
+  g.emit('gold');
+  g.emit('inv');
+  g.checkGoals();
+  return 'ok';
+}
+
+/** Hilde's mending, for the bill as it stands; refused when it comes to more than the `total` shown. */
+function mendGear(g: Game, total: number): string {
+  if (playerRepairCost(g, playerRepairables(g)) > total) return 'risen';
+  return repairEverything(g) ? 'ok' : 'said';
+}
+
+function putInPot(g: Game, mat: string, qty: number): string {
+  if (!potWorth(mat)) return 'bad';
+  const n = Math.min(qty, countMat(g.p.inv, mat));
+  if (!n) return 'missing';
+  const took = giveToTown(g, 'pot', mat, n, g.p.name);
+  if (!took) return 'full';
+  removeMat(g.p.inv, mat, took);
+  sunk(g, 'pot', mat, took);
+  g.emit('inv');
+  g.checkGoals();
+  return 'ok';
+}
+
+function eatBowl(g: Game): string {
+  const mine = g.p.town ?? {};
+  const r = potEat((g.s.town ??= newTown()), mine, realmDay(g.now));
+  if (r !== 'ok') return r;
+  g.p.town = mine;
+  const b = BOONS[POT_BOON];
+  g.p.tonics = [...(g.p.tonics ?? []).filter((t) => t.id !== POT_BOON), { id: POT_BOON, until: g.now + b.buff.dur }];
+  g.recalc();
+  g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
+  g.toast(`A bowl from the common pot. ${b.name}: +${b.buff.value} health a second for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
+  g.emit('equip');
+  return 'ok';
+}
+
+/** A gift to a mark: at its own keeper (which one is the argument's, so the range is checked here and not by `near`). */
+function mendMark(g: Game, id: MarkId, qty: number): string {
+  const { seat, mat, patron } = MARKS[id];
+  if (!g.nearSeat(seat)) return 'range';
+  const n = Math.min(qty, countMat(g.p.inv, mat));
+  if (!n) return 'missing';
+  const took = giveToTown(g, id, mat, n, g.p.name);
+  if (!took) return 'whole';
+  removeMat(g.p.inv, mat, took);
+  sunk(g, 'marks', mat, took);
+  // (rounded down, so that giving one at a time earns no more than giving all at once)
+  const standing = Math.floor((took * MAT[mat].baseValue * MARK_STANDING) / 100);
+  if (standing) playerRep(g, PATRON_BY_ID[patron].name, standing);
+  g.emit('inv');
+  g.checkGoals();
+  return 'ok';
+}
 
 /** Every op. Names never change once released (a client of another build is refused at hello anyway). */
 export const OPS = {
@@ -258,6 +378,14 @@ export const OPS = {
   // not in the realm yet: a delve takes the Game below ground (the view does not follow it there before S3)
   beginDelve: { args: ['idx', 'id?'], run: (g: Game, d: number, sigil?: string) => beginDelve(g, d, sigil ?? undefined), solo: true, sent: null },
   inviteAlly: { args: ['id', 'idx'], run: (g: Game, id: string, depth: number) => inviteAlly(g, g.sim.byId(id)!, depth), solo: true, sent: { ok: false, why: 'realm' } },
+  // ---- the residents' cards and slates (a planned town with residents only: nowhere else is anybody near them)
+  townSell: { args: ['mat', 'qty', 'price'], run: sellToBids, near: byResident('trader'), ok: okWord, sent: 'ok' },
+  townFetch: { args: ['mat', 'qty'], run: fetchFromVault, near: byResident('vault_clerk'), ok: okWord, sent: 'ok' },
+  townBelt: { args: ['price'], run: fillBelt, near: byResident('apothecary'), ok: okWord, sent: 'ok' },
+  townRepair: { args: ['price'], run: mendGear, near: byResident('smith'), ok: okWord, sent: 'ok' },
+  potGive: { args: ['mat', 'qty'], run: putInPot, near: byResident('innkeeper'), ok: okWord, sent: 'ok' },
+  potEat: { args: [], run: eatBowl, near: byResident('innkeeper'), ok: okWord, sent: 'ok' },
+  markGive: { args: [oneOf(MARK_IDS), 'qty'], run: mendMark, ok: okWord, sent: 'ok' },
 } satisfies Record<string, OpDef>;
 
 export type OpName = keyof typeof OPS;
@@ -387,4 +515,10 @@ export const REFUSAL: Record<string, string> = {
   blocked: 'That cannot happen right now.',
   refused: 'That did not work.',
   busy: 'Too many actions at once: slow down.',
+  first: 'Somebody was first. Your goods are still yours.',
+  risen: 'The price has gone up. Nothing was taken.',
+  had: 'You have had your bowl today.',
+  empty: 'The pot is empty.',
+  full: 'The pot is full.',
+  whole: 'That is whole already.',
 };

@@ -9,7 +9,8 @@
 //   wins), `revoked` (or a new key was given), `broken` (the character cannot be opened, or was put out for errors),
 //   `idle`, `flood`. After these the client does not come back by itself; after `starting` and `error` it does.
 // - **Intents** (wire.ts): checked for shape, rate-limited (RULES.intents, then dropped and counted), validated and run
-//   by `RealmHost.intent`; each one with a sequence number `s` gets an `ack { s, ok, err? }`.
+//   by `RealmHost.intent`; each one with a sequence number `s` gets an `ack { s, ok, err? }`. A dropped op or line is
+//   answered too (`busy`, `slow`): the page waits on it.
 // - **State down**: after every tick the realm calls back; every `hz / SEND_HZ` ticks each joined socket gets its
 //   delta (wire.ts `ViewEncoder`). A socket the client closes with code 1000 leaves the realm (its character saved);
 //   one that ends in any other way keeps the seat GRACE_MS (`RealmHost.drop`).
@@ -200,7 +201,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     const cfg = realm.config;
     send(s, {
       t: 'welcome',
-      d: { proto: PROTO, build: o.version, realm: { id: realm.id, seed: cfg.seed, genVersion: cfg.genVersion }, pid: s.pid, hz: realm.hz, sendHz: SEND_HZ, time: g.now },
+      d: { proto: PROTO, build: o.version, realm: { id: realm.id, seed: cfg.seed, genVersion: cfg.genVersion }, pid: s.pid, hz: realm.hz, sendHz: SEND_HZ, time: g.now, wall: g.wallClock() },
     });
     send(s, { t: 'snap', d: snap });
   };
@@ -254,7 +255,11 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
       const snap = realm.view(s.pid, () => enc.snap(), true);
       return snap ? void send(s, { t: 'snap', d: snap }) : bye(s, 'error');
     }
-    if (!buckets.take(`ws:${s.pid}`, RULES.intents).ok) return refuse(s);
+    if (!buckets.take(`ws:${s.pid}`, RULES.intents).ok) {
+      refuse(s);
+      if (s.last === null && (m.t === 'op' || m.t === 'chat')) answer(s, m.s, { err: m.t === 'op' ? 'busy' : 'slow' });
+      return;
+    }
     // L2: a typed line. A failed one is answered, never dropped in silence; what it says goes in no log
     if (m.t === 'chat') {
       const d = (m.d ?? {}) as { x?: unknown; w?: unknown };

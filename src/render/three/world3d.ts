@@ -23,6 +23,7 @@ import { SwingTrails } from './trails';
 import { lookStandIns, ShaderWarm } from './shaderwarm';
 import { GrassTufts, TUFT_DRY, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftKind, tuftZoomK, type TuftGround } from './grass';
 import { GroundLayer } from './groundlayer';
+import type { TownMarks } from '../townmarks';
 import { MergedTown } from './townmerge';
 import { KitTown, TOWN_REACH } from './kittown';
 import { kitMaterial, movePort, portOpen } from './kit/material';
@@ -1639,6 +1640,8 @@ export class World3D {
   /** The planned town near the view (one at a time: hubs lie far apart), and the material every such town wears. */
   private kitTown: KitTown | null = null;
   private kitMat: THREE.Material | null = null;
+  /** How far the planned town's marks are mended (townmarks.ts), set by the renderer every frame. */
+  marks: TownMarks | null = null;
 
   /** A planned town comes up a few milliseconds a frame before it is in sight, or at once when one arrives inside it. */
   private raiseTown() {
@@ -1649,6 +1652,7 @@ export class World3D {
       this.stations.add(t.group);
       break;
     }
+    if (t && this.marks) t.setMarks(this.marks);
     if (t && !t.ready) t.step(RAISE_MS, KitTown.near(t, this.camX, this.camY, 30));
   }
   /** How high the name of a planned town's building hangs, or undefined for any other station. */
