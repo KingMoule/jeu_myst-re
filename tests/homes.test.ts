@@ -102,6 +102,35 @@ describe('homes', () => {
     expect(ordersBy(g.s.market, a.id)).toEqual([]);
   });
 
+  it('an empty shelf of such goods is filled before the store has any, where there are homes', () => {
+    const g = realm();
+    const a = someone(g, 500);
+    const id = 'kit_mend_2';
+    const visit = (n: number) => {
+      Object.assign(a, { personality: 'grinder', goal: undefined, bag: { [id]: n, log_pine: 9 } });
+      a.beliefs[id] = a.beliefs.log_pine = 0;
+      g.sim.tradeAtPost(a);
+    };
+    const mine = () => ordersBy(g.s.market, a.id).filter((o) => o.side === 'sell' && o.mat === id).reduce((n, o) => n + o.qty, 0);
+    g.s.market.orders = g.s.market.orders.filter((o) => o.mat !== id);
+    visit(5);
+    expect(mine()).toBe(5);
+    expect(a.bag.log_pine ?? 0).toBe(0);
+    expect(ordersBy(g.s.market, a.id).filter((o) => o.side === 'sell' && o.mat === 'log_pine')).toEqual([]);
+    // enough of them there: the rest goes to the store, as before
+    visit(3);
+    expect(mine()).toBe(5);
+    expect(a.bag[id] ?? 0).toBe(0);
+    // no homes, no such rule
+    const { homes } = g.realm.pop;
+    g.realm.pop.homes = undefined;
+    g.s.market.orders = g.s.market.orders.filter((o) => o.mat !== id);
+    visit(5);
+    g.realm.pop.homes = homes;
+    expect(mine()).toBe(0);
+    expect(a.bag[id] ?? 0).toBe(0);
+  });
+
   it('a visit while the last bid still stands: what comes of it is for the house all the same, and what they want themselves is theirs', () => {
     const g = realm();
     const a = someone(g, 10000);

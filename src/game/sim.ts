@@ -34,7 +34,7 @@ import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOr
 import { restoreRiftBoss } from './shares';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
-import { homeOrders, homeUses, homeVisit, type HomeWork } from './homes';
+import { homeOrders, homeUses, homeVisit, shelfWants, type HomeWork } from './homes';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
@@ -3244,7 +3244,7 @@ export class Sim {
       if (surplus <= 0) continue;
       const bid = bestBid(m, mat);
       const belief = a.beliefs[mat];
-      if (belief <= vendorFloor(mat) * 1.05 && (!bid || bid.price < vendorFloor(mat))) {
+      if (belief <= vendorFloor(mat) * 1.05 && (!bid || bid.price < vendorFloor(mat)) && !(this.folk && shelfWants(g, mat))) {
         // not worth the market: dump to the vendor
         // (Economy 9: a whole day's haul of one good is paid down past the first units; vendorglut.ts)
         const v = vendorTake(a, mat, vendorFloor(mat), surplus, now);

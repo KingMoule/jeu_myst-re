@@ -5,7 +5,7 @@
 import { RNG } from '../core/rng';
 import { MAT, type MaterialDef } from '../data/items';
 import type { Game } from './game';
-import { avgPrice, ordersBy, placeOrder } from './market';
+import { avgPrice, bookDepth, ordersBy, placeOrder } from './market';
 import type { AgentState } from './state';
 
 export interface AgentHome {
@@ -36,6 +36,12 @@ export const forTheRoad = (id: string): boolean => {
   if (tier <= 2 && (heal || mend || id.startsWith('fish_') || id.startsWith('bar_'))) return true;
   return tier <= 3 && (buff?.stat === 'dmgPct' || buff?.stat === 'ward');
 };
+/**
+ * And where there are homes, nobody sells such a good to the store while fewer than this many of it are for sale at the Post: they
+ * put it up there. Few adventurers ask for some of them (the stitcher's roll), so at the store's price every one went to the store.
+ */
+const SHELF = 5;
+export const shelfWants = (g: Game, id: string): boolean => !!g.realm.pop.homes && forTheRoad(id) && bookDepth(g.s.market, id, 'sell') < SHELF;
 /** -1: nothing to speak of yet. */
 export const homeRank = (v: number): number => HOME_NAMES.filter(([at]) => v >= at).length - 1;
 
