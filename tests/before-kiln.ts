@@ -6,4 +6,4 @@
  */
 import { vi } from 'vitest';
 
-vi.mock('../src/data/kilnopen', () => ({ KILN_OPEN: false, whenKiln: () => [] }));
+vi.mock('../src/data/kilnopen', () => ({ KILN_OPEN: false, whenKiln: () => [], KILN_MORE: false, whenMore: () => [] }));

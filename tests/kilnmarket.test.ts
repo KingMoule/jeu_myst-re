@@ -23,6 +23,11 @@ vi.mock('../src/game/kilnfolk', async (original) => {
       const [a, , cap] = args;
       for (const id in cap) if (id.startsWith('ware_')) seen.caps.set(`${a.id} ${id}`, cap[id]);
     },
+    moreWants: (...args: Parameters<typeof real.moreWants>) => {
+      real.moreWants(...args);
+      const [a, , , , , cap] = args;
+      for (const id in cap) if (id.startsWith('ware_')) seen.caps.set(`${a.id} ${id}`, cap[id]);
+    },
   };
 });
 vi.mock('../src/game/market', async (original) => {
@@ -97,8 +102,14 @@ async function run(g: Game, warm: number) {
   seen.over.length = 0;
   seen.bids = 0;
   const me = refOf(g);
-  for (const w of WARE_ROWS) placeOrder(m, g.settlement, g.now, me, 'sell', w.ware, MAT[w.ware].baseValue, LISTED);
+  // (the ware no row takes is seen where it is used up, at the water and in the rows)
+  const spend = (g.sim as unknown as { spendWare(a: AgentState, w: string, n: number): void }).spendWare.bind(g.sim);
+  vi.spyOn(g.sim as unknown as { spendWare(a: AgentState, w: string, n: number): void }, 'spendWare').mockImplementation((a, w, n) => ((used[w] = (used[w] ?? 0) + n), spend(a, w, n)));
+  const LOOSE = ['ware_sinker', 'ware_seedpot'];
+  for (const id of [...new Set(WARE_ROWS.map((w) => w.ware)), ...LOOSE]) placeOrder(m, g.settlement, g.now, me, 'sell', id, MAT[id].baseValue, LISTED);
   await pass(g, 24);
+  const unsold = (id: string) => g.s.market.orders.filter((o) => o.owner === me && o.side === 'sell' && o.mat === id).reduce((s, o) => s + o.qty, 0);
+  const loose = LOOSE.map((id) => ({ id, worth: MAT[id].baseValue, sold: LISTED - unsold(id), used: used[id] ?? 0, gain: NaN, lost: 0, able: NaN, plainDay: NaN, bids: bookDepth(m, id, 'buy'), best: +(bestBid(m, id)?.price ?? 0).toFixed(1) }));
   const rows = WARE_ROWS.map((w) => {
     const left = g.s.market.orders.filter((o) => o.owner === me && o.side === 'sell' && o.mat === w.ware).reduce((s, o) => s + o.qty, 0);
     const row = RECIPE[w.row];
@@ -114,7 +125,7 @@ async function run(g: Game, warm: number) {
       console.log(w.ware, who.map((a) => `${a.personality} ${a.online ? 'on' : 'off'} ${levelForXp(a.xp[RECIPE[w.row].skill])}: ${a.bag[w.ware]} with ${a.bag[main.id] ?? 0}, ${Math.round(a.gold)} gold`).join(' | '));
     }
   const price = (id: string) => `${id} ${avgPrice(m, id, g.now, 24 * HOUR).toFixed(1)}/${MAT[id].baseValue}`;
-  return { rows, prices: process.env.HM_KILN_PRICES?.split(',').filter((id) => MAT[id]).map(price).join('  ') };
+  return { rows: [...rows, ...loose], prices: process.env.HM_KILN_PRICES?.split(',').filter((id) => MAT[id]).map(price).join('  ') };
 }
 
 /** 3.2's gate: most sold at worth in a day, half of that used, no bid over its cap, nobody the poorer for it. */

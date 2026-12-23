@@ -31,7 +31,7 @@ describe('cultivation', () => {
       expect(Math.floor(MAT[c.seed].baseValue * 0.35)).toBeLessThan(c.seedPrice);
     }
     const uses = RECIPES.filter((r) => r.inputs.some((i) => i.id.startsWith('crop_')));
-    expect(uses.length).toBe(13); // + undercroft tonic and lantern stew (ML3), + hearthroot bake (homestead 4), + honeycake (homestead 3), + sharing pasty (contracts 6.0), fenland jerky, rootmash and pepperlure bait (trapping), rootstew and rootmend (cultivation 2.0)
+    expect(uses.length).toBe(15); // eel with hearthroot, bream with barley (their crock rows are PLAYER_RECIPES), + undercroft tonic and lantern stew (ML3), + hearthroot bake (homestead 4), + honeycake (homestead 3), + sharing pasty (contracts 6.0), fenland jerky, rootmash and pepperlure bait (trapping), rootstew and rootmend (cultivation 2.0)
     for (const r of uses) for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();
   });
 

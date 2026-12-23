@@ -281,5 +281,30 @@ How times read: `fireAt(now)` has played every second *before* `now`; a log thro
 - **Aims that wear gear**: `fish_eel` (11), `fish_barbel` (24), a sinker one catch in ten; `cook_barbel`. Then the same engine for Mining and Herbalism.
 - **Quest** `q_holds_water` "Something That Holds" (Dorcas; its solo step is "fire 4 more flasks", never a sale), the board's `wants`, clay of tiers 3 and 4, a potter among the residents, a Trout Run on the solo map.
 
+### 6.1 Built, 2026-12-23 (behind `KILN_MORE`, data/kilnopen.ts; where these differ from the lines above, these hold)
+The rules of 3.2 set the numbers: a ware is worth at most 90% of what it wins at the *vendor's* prices, and costs less than its worth.
+| Lv | Ware | Clay for 8 | Colour, held | XP each | Pine to bank | Worth | Cost each: true / plain / banked | Used up by |
+|---|---|---|---|---|---|---|---|---|
+| 5 | `ware_sinker` | 8 red | cherry 40 s | 25 | 4 | 6 | 3.6 / 4.5 / 4.0 | eel and barbel, one catch in ten |
+| 10 | `ware_seedpot` | 16 red | orange 50 s | 44 | 6 | 10 | 6.0 / 7.5 / 7.0 | a seed sown at the Tilled Field: a quarter grown (all head starts together: three quarters at most) |
+| 19 | `ware_crock_stone` | 16 blue | orange 50 s | 82 | 6 | 24 | 15.6 / 19.5 / 19.0 | `cook_breamcrock` |
+
+| Aim | Node | Lv | XP, time | Worth |
+|---|---|---|---|---|
+| `fish_eel` | Shallows | 11 | 21, 3.5 s | 10 |
+| `fish_barbel` | Trout Run, and any shoal over blue clay | 24 | 49, 3.9 s | 20 |
+
+- **Blue water**: where the bank is blue the shoal has the bream and the barbel of the Trout Run (`blueWater`). So the solo map, which has no Trout Run, has both at two shoals, and the hole of section 4 is closed without a new water.
+- **Two plain rows were added**, `cook_eel` (11) and `cook_breambarley` (22): eels needed a buyer who has no crock, and a ware row needs a plain row to better (`WARE_ROWS`). One hearthroot and not four: the root sells for three times its worth, and a dish that eats four is never made.
+
+| Row | Lv | In | Out | XP, time |
+|---|---|---|---|---|
+| `cook_eel` / `cook_eelcrock` | 11 / 12 | 4 eel, 1 hearthroot (and a hearth crock) | 3 / 5 `food_eelcrock` (worth 22, heals 110) | 64, 3.4 s / 110, 4.0 s |
+| `cook_breambarley` / `cook_breamcrock` | 22 / 23 | 5 bream, 2 moonbarley (and a stone crock) | 2 / 4 `food_breamcrock` (worth 60, heals 190) | 140, 4.2 s / 240, 5.0 s |
+| `cook_barbel` | 25 | 1 barbel | 1 `food_barbel` (worth 32, heals 140) | 44, 1.8 s |
+
+- **Adventurers** (`moreWants`, `gearAim`): a fisher who would earn more with a sinker keeps three, and fishes with what they hold; a grower keeps two seedpots, three more of the crop for each; fighters of 12-26, 22-36 and 24-46 keep two of a dish. Others' bids stop at 24 (40 for the two fish), at 1.15 times worth.
+- **Left for later**: seedpots in the croft's beds (another lane held the homes), the ash crucible, the urn, potters, the quest, clay of tiers 3 and 4.
+
 ## 7. What the critics asked, and where it went
 One log at a time, words, exact lists, starts that differ: 3.1, 3.2. Banking that respects a trained hand: 3.1. Links that pay: 3.3 and its test. A clear beginning: 3.4. Clay in reach, counted: 3.5. Buyers before release: 3.7, Gate B. Goods' table and the three files without an owner: 3.3, tickets 1.1 and 1.5. One night: 5; the rest: 6.

@@ -8,7 +8,8 @@ import { BASE, EVASION_CAP, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type Inv
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { KILN_OPEN } from '../data/kilnopen';
 import { CLAYS } from '../data/kiln';
-import { aimOf, type Catch } from './aims';
+import { AIM_WEAR } from '../data/aims';
+import { aimOf, blueWater, type Catch } from './aims';
 import { clayCut, cutUnder, digClay, digTime, type ClayCut } from './kiln';
 import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
 import { HORN_DROP } from '../data/talismans';
@@ -1676,7 +1677,7 @@ export class Game {
   /** The player's time for one harvest of a node: gear, tonics, gathering attunements and lore (the action bar's pace). */
   playerGatherTime(node: GatherNode) {
     const gt = gatherTuning(playerGatherSet(this.p), node.def.skill);
-    return this.gatherTime(node, this.level(node.def.skill), this.stats.gatherSpeed + gt.speed + loreTuning(this.s, node.def, this.actor.mine).speed, aimOf(this.p, node.def));
+    return this.gatherTime(node, this.level(node.def.skill), this.stats.gatherSpeed + gt.speed + loreTuning(this.s, node.def, this.actor.mine).speed, aimOf(this.p, node.def, blueWater(this.world, node)));
   }
 
   useAbility(i: number) {
@@ -2558,7 +2559,7 @@ export class Game {
           this.action = null;
           break;
         }
-        const c = aimOf(p, n.def); // what they are after there: the plain catch unless they chose another
+        const c = aimOf(p, n.def, blueWater(this.world, n)); // what they are after there: the plain catch unless they chose another
         if (!canAddMat(p.inv, c.yields, 1)) {
           this.toast('Your bags are full!', '#ff7070');
           this.action = null;
@@ -2588,6 +2589,12 @@ export class Game {
             }
           }
           this.addXp(n.def.skill, Math.round(c.xp * gt.xpMul * lt.xpMul));
+          if (c.gear && this.r.chance(AIM_WEAR)) {
+            removeMat(p.inv, c.gear, 1);
+            const left = countMat(p.inv, c.gear);
+            this.float(n.x + 0.5, n.y - 0.7, `${MAT[c.gear].name} lost`, '#d8a088');
+            if (!left) this.toast(`That was your last ${MAT[c.gear].name}. Back to ${MAT[n.def.yields].name}.`, '#e8c890');
+          }
           this.emit('sfx', 'gather', n.def.skill);
           this.addFx('chip', n.x + 0.5, n.y + 0.9, n.def.id);
           const spare = lt.spare ? 1 - (1 - gt.spare) * (1 - lt.spare) : gt.spare;

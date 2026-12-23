@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AIM_IDS } from '../src/data/aims';
+import { NODE_AIMS } from '../src/data/aims';
 import { MAT, NODE_DEF } from '../src/data/items';
 import { RECIPE, RECIPES } from '../src/data/recipes';
 import { SKILLS, xpForLevel } from '../src/data/skills';
@@ -133,12 +133,12 @@ describe('what is made of the aims\' goods', () => {
     const bids = (price: (m: string) => number, mason = true) => {
       const needs: Record<string, number> = {};
       const cap: Record<string, number> = {};
-      aimBids({ ...cook({}), xp: Object.fromEntries(SKILLS.map((k) => [k.id, xpForLevel(60)])) } as AgentState, needs, cap, mason, price);
+      aimBids({ ...cook({}), xp: Object.fromEntries(SKILLS.map((k) => [k.id, xpForLevel(60)])) } as AgentState, needs, cap, mason, price, () => 0);
       expect(Object.keys(cap).sort()).toEqual(Object.keys(needs).sort());
       return cap;
     };
     const worth = bids((m) => MAT[m].baseValue);
-    expect(Object.keys(worth).every((m) => AIM_IDS.includes(m))).toBe(true);
+    expect(Object.keys(worth).every((m) => NODE_AIMS.some((x) => x.id === m))).toBe(true);
     expect(worth.fish_perch).toBeGreaterThan(0);
     expect(worth.fish_perch * perch.inputs[0].qty).toBeLessThan(MAT.food_perch.baseValue * perch.outMat!.qty);
     expect(worth.burl_oak).toBeGreaterThan(0);

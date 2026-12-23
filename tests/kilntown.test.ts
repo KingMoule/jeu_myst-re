@@ -7,7 +7,7 @@ import { forgeHearth } from '../src/render/three/kit/types/forge';
 
 async function load(open: boolean) {
   vi.resetModules();
-  vi.doMock('../src/data/kilnopen', () => ({ KILN_OPEN: open, whenKiln: <T>(rows: readonly T[]) => (open ? rows : []) }));
+  vi.doMock('../src/data/kilnopen', () => ({ KILN_OPEN: open, whenKiln: <T>(rows: readonly T[]) => (open ? rows : []), KILN_MORE: open, whenMore: <T>(rows: readonly T[]) => (open ? rows : []) }));
   // one after the other: after resetModules, imports side by side deadlock on an import cycle
   const gate = await import('../src/data/kilnopen');
   const realm = await import('../src/data/realm2');

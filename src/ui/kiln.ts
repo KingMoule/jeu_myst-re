@@ -7,9 +7,10 @@
  */
 import { KilnCues, burnOf } from '../audio/kilncues';
 import { sfx } from '../audio/sfx';
-import { BANK_LOG, BANK_PLACES, BANK_SECS, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARE, WARES, WARE_ROWS, bankSlots, type ColourId, type Ware } from '../data/kiln';
+import { BANK_LOG, BANK_PLACES, BANK_SECS, FUELS, KILN_BATCH, KILN_TRUE, SEEDPOT_HEAD, TRUE_HANDS, WARE, WARES, WARE_ROWS, bankSlots, type ColourId, type Ware } from '../data/kiln';
 import { MAT } from '../data/items';
 import { KILN_RECIPES, RECIPES, STATION_NAMES } from '../data/recipes';
+import { matIcon } from './maticon';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { startHeat } from '../game/kiln';
@@ -19,7 +20,7 @@ import './kiln.css';
 
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
 /** What a flask is called in the line "Too hot for a ...". */
-const SHORT: Readonly<Record<string, string>> = { ware_flask: 'flask', ware_crock: 'crock', ware_crucible: 'crucible', ware_flask_glazed: 'glazed flask', ware_crucible_blue: 'blue crucible' };
+const SHORT: Readonly<Record<string, string>> = { ware_sinker: 'sinker', ware_seedpot: 'seedpot', ware_crock_stone: 'stone crock', ware_flask: 'flask', ware_crock: 'crock', ware_crucible: 'crucible', ware_flask_glazed: 'glazed flask', ware_crucible_blue: 'blue crucible' };
 
 /** The one line under the mouth: the colour's name, then what it means (§3.1, the table of words). */
 export function fireLine(f: Pick<Fire, 'word' | 'cue' | 'done' | 'trueFired'>, ware: string): string {
@@ -50,6 +51,16 @@ const SPOKEN: Readonly<Record<string, string>> = {
   bar_iron: 'iron bars',
   herb_mirewort: 'mirewort',
   pot_heal_2: 'draughts',
+  fish_eel: 'eels',
+  fish_bream: 'bream',
+  crop_moonbarley: 'barley',
+  food_eelcrock: 'slow eels',
+  food_breamcrock: 'bream under barley',
+};
+/** The ware no row takes, and who wants it. */
+const ELSEWHERE: Readonly<Record<string, string>> = {
+  ware_sinker: 'At the water: on the line for eel and barbel. One catch in ten keeps it.',
+  ware_seedpot: `The Tilled Field: a seed sown in one is ${Math.round(SEEDPOT_HEAD * 100)}% grown when it goes in.`,
 };
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const PLACE = ['', 'a first', 'a second', 'a third', 'a fourth', 'a fifth', 'a sixth', 'a seventh', 'an eighth'];
@@ -64,14 +75,20 @@ function howHtml(level: number): string {
 
 /** Who uses the ware up: the station, what goes in with it, and what comes out where less came without it. */
 function wantsLine(ware: string): string {
-  const use = WARE_ROWS.find((r) => r.ware === ware);
-  const plain = RECIPES.find((r) => r.id === use?.plain);
-  const row = KILN_RECIPES.find((r) => r.id === use?.row);
+  if (ELSEWHERE[ware]) return ELSEWHERE[ware];
+  return WARE_ROWS.filter((r) => r.ware === ware).map(rowLine).filter(Boolean).join(' ');
+}
+
+function rowLine(use: (typeof WARE_ROWS)[number]): string {
+  const { ware } = use;
+  const plain = RECIPES.find((r) => r.id === use.plain);
+  const row = KILN_RECIPES.find((r) => r.id === use.row);
   if (!plain?.outMat || !row?.outMat) return '';
   const inp = row.inputs.find((i) => i.id !== ware)!;
   const came = (plain.outMat.qty * inp.qty) / plain.inputs[0].qty;
   const said = (id: string) => SPOKEN[id] ?? MAT[id].name;
-  return `The ${STATION_NAMES[row.station]}: ${COUNT[inp.qty]} ${said(inp.id)} and a ${SHORT[ware]} make ${COUNT[row.outMat.qty]} ${said(row.outMat.id)} where ${COUNT[came]} came.`;
+  const goes = row.inputs.filter((i) => i.id !== ware).map((i) => `${COUNT[i.qty]} ${said(i.id)}`);
+  return `The ${STATION_NAMES[row.station]}: ${goes.join(', ')} and a ${SHORT[ware]} make ${COUNT[row.outMat.qty]} ${said(row.outMat.id)} where ${COUNT[came]} came.`;
 }
 
 /** The mouth: one drawing. `paint` is the fire's colour (kiln.css fades from the last one); null: no fire. */
@@ -105,7 +122,7 @@ export function kilnHtml(g: Game): string {
   // (where a fire starts is said until its first log)
   const why = !on || (!k!.f && !on.fire.done) ? startHeat(g).why : [];
   let top = mouthHtml(on ? on.fire.word : null, on?.fire.cue === 'sinking' && !on.fire.done, why.includes('Still warm from your last fire.'));
-  if (on) top += `<p class="kiln-word" aria-live="polite">${fireLine(on.fire, on.ware.id)}</p><p class="kiln-on dim fs-xs">${MAT[on.ware.id].icon} ${MAT[on.ware.id].name} in the fire</p>`;
+  if (on) top += `<p class="kiln-word" aria-live="polite">${fireLine(on.fire, on.ware.id)}</p><p class="kiln-on dim fs-xs">${matIcon(on.ware.id)} ${MAT[on.ware.id].name} in the fire</p>`;
   top += why.map((line) => `<p class="kiln-why dim">${line}</p>`).join('');
   if (on && !on.fire.done) {
     // (they rest while a log burns, but are never `disabled`: that would drop the keyboard's focus at every throw. The last
@@ -120,7 +137,7 @@ export function kilnHtml(g: Game): string {
   if (draw || clear) top += `<div class="kiln-acts">${draw ? '<button class="primary" data-kdraw>Draw</button>' : ''}${clear ? '<button data-kclear>Clear the kiln</button>' : ''}</div>`;
 
   const shelf = banked.length
-    ? `<h3>Banked</h3>${banked.map(([id, done]) => `<div class="row kiln-banked"><span>${MAT[id].icon} ${MAT[id].name}</span><span class="spacer"></span><span class="${done <= g.now ? 'gold' : 'dim'}">${done <= g.now ? 'ready' : `${Math.ceil((done - g.now) / 60)} min`}</span></div>`).join('')}`
+    ? `<h3>Banked</h3>${banked.map(([id, done]) => `<div class="row kiln-banked"><span>${matIcon(id)} ${MAT[id].name}</span><span class="spacer"></span><span class="${done <= g.now ? 'gold' : 'dim'}">${done <= g.now ? 'ready' : `${Math.ceil((done - g.now) / 60)} min`}</span></div>`).join('')}`
     : '';
 
   const wares = WARES.map((w) => {
@@ -129,7 +146,7 @@ export function kilnHtml(g: Game): string {
     const short = locked || !!on || w.clay.some((c) => have(c.id) < c.qty);
     const cost = w.clay.map((c) => `<span class="${have(c.id) >= c.qty ? '' : 'bad'}">${c.qty}× ${MAT[c.id].name} <span class="dim">(${have(c.id)})</span></span>`).join(', ');
     const wants = wantsLine(w.id);
-    return `<div class="kiln-ware${locked ? ' locked' : ''}" data-ware="${w.id}"><span class="ic" style="color:${m.color}">${m.icon}</span>
+    return `<div class="kiln-ware${locked ? ' locked' : ''}" data-ware="${w.id}"><span class="ic" style="color:${m.color}">${matIcon(w.id)}</span>
       <div class="kiln-what"><div>${m.name} <span class="dim">×${KILN_BATCH}</span> <span class="fs-xs ${locked ? 'bad' : 'dim'}">Lv ${w.level}</span></div>
         <div class="fs-xs">${cost}</div>
         <div class="fs-xs dim">wants ${w.colour} · true ${Math.min(TRUE_HANDS, k?.t?.[w.id] ?? 0)} of ${TRUE_HANDS}</div>

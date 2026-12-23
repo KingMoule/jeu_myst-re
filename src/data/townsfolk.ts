@@ -3,7 +3,7 @@
 // (src/data/towns, `seats`, by body), their words src/data/townlines.ts, what they answer src/game/townanswers/.
 import type { Station } from '../game/world';
 import { WAYSIDERS, type WaysideId } from './waysiders';
-import { whenKiln } from './kilnopen';
+import { whenKiln, whenMore } from './kilnopen';
 
 /** The hub they live in (HubDef.id). A hub gets residents when its plan has `seats` for them and its own cast is written. */
 export const TOWNSFOLK_HUB = 'brindlehollow';
@@ -122,6 +122,7 @@ export const POT_TAKES: readonly string[] = [
   'crop_hearthroot', 'crop_moonbarley', 'crop_cinderpepper', 'crop_frostgourd', 'crop_undercap', 'crop_gloomroot',
   'food_minnow', 'food_trout', 'food_pike', 'food_glow',
   ...whenKiln(['fish_perch', 'fish_bream', 'food_perch', 'food_bream']),
+  ...whenMore(['fish_eel', 'fish_barbel', 'food_eelcrock', 'food_barbel', 'food_breamcrock']),
 ];
 /** The bowl's gift (data/items.ts BOONS). */
 export const POT_BOON = 'boon_commonpot';

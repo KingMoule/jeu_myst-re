@@ -40,7 +40,7 @@ import { patchHtml } from './patch';
 import { matIcon } from './maticon';
 import { sfx } from '../audio/sfx';
 import { KILN_OPEN } from '../data/kilnopen';
-import { aimOf, aimsAt } from '../game/aims';
+import { aimOf, aimsAt, blueWater } from '../game/aims';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from './tannery';
 import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
@@ -106,21 +106,27 @@ function hudText(selector: string, value: string) {
   if (el.textContent !== value) el.textContent = value;
 }
 
+/** Aims this many levels ahead are not shown yet. */
+const CHIP_AHEAD = 13;
 /**
  * The chips over the action bar while gathering (docs/design/skills-next.md §4): the plain catch, then the node's aims, a
- * locked one with its level. '' where there is nothing to choose (and while Kilncraft is closed: `aimsAt` has nothing).
+ * locked one with its level, one that wants gear with how much of it is in the bags. '' where there is nothing to choose (and while Kilncraft is closed: `aimsAt` has nothing).
  */
 export function aimChipsHtml(g: Game): string {
   const a = g.action;
   if (a?.type !== 'gather') return '';
   const def = a.node.def;
-  const aims = aimsAt(def.id);
-  if (!aims.length) return '';
-  const on = aimOf(g.p, def).yields;
+  const blue = blueWater(g.world, a.node);
   const lvl = g.level(def.skill);
-  const chip = (id: string, level: number) =>
-    `<button data-aim="${id}"${id === on ? ' class="on" aria-pressed="true"' : ''}${lvl < level ? ' disabled' : ''}>${MAT[id].name}${lvl < level ? ` <span class="fs-xs">Lv ${level}</span>` : ''}</button>`;
-  return `<span class="aim-for">${SKILL_BY_ID[def.skill].name} for:</span>${chip(def.yields, def.level)}${aims.map((x) => chip(x.id, x.level)).join('')}`;
+  const aims = aimsAt(def.id, blue).filter((x) => x.level <= lvl + CHIP_AHEAD);
+  if (!aims.length) return '';
+  const on = aimOf(g.p, def, blue).yields;
+  const chip = (id: string, level: number, gear?: string) => {
+    const held = gear ? countMat(g.p.inv, gear) : 1;
+    const note = lvl < level ? `Lv ${level}` : !gear ? '' : held ? `${matIcon(gear)} ${held}` : `wants a ${MAT[gear].name}`;
+    return `<button data-aim="${id}"${id === on ? ' class="on" aria-pressed="true"' : ''}${lvl < level || !held ? ' disabled' : ''}>${MAT[id].name}${note ? ` <span class="fs-xs">${note}</span>` : ''}</button>`;
+  };
+  return `<span class="aim-for">${SKILL_BY_ID[def.skill].name} for:</span>${chip(def.yields, def.level)}${aims.map((x) => chip(x.id, x.level, x.gear)).join('')}`;
 }
 
 /** `ask`, let through at most once a second of `clock` (ms); false when it is held back. */

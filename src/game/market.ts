@@ -604,6 +604,11 @@ export function placeOrder(m: MarketState, s: Settlement, now: number, owner: st
   // Buys round DOWN to the 0.1g tick and refund the difference, so the escrow the
   // caller took (limit*qty) always matches what the book holds (price*qty).
   price = tick(side, price);
+  // (a bid under the smallest coin buys nothing: lifted to it, the book would pay out gold nobody put in)
+  if (side === 'buy' && price > limit + 1e-9) {
+    s.credit(owner, limit * qty, 'refund');
+    return 0;
+  }
   if (side === 'buy' && limit > price) s.credit(owner, (limit - price) * qty, 'refund');
   let left = qty;
   while (left > 0) {
