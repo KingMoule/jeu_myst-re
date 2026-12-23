@@ -1215,6 +1215,6 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] (QA, v0.218) Cuttings chain: Undercroft tonic and stew stall after 2-3 days of catch-up, ~20 unfilled bids each; the tonic's cap (`UNDERCROFT_CAP`, 322g) is under what its rimebell makes it cost (200-230g for one worth 62). Another herb or a higher worth (game-designer; check more seeds first).
 - [ ] Notices: a few words on a bounty's card hinting that a harder affix has a better spoil (ui-ux-designer).
 - [ ] Graphics: audit the other unlit ground marks for a glow at night in 3D (reuse the pool's `night` mix).
-- [x] (vNEXT) The first lands (docs/design/first-lands.md): fights by size near the town, twelve places, three people outside the walls, four quests.
+- [x] (v0.227.0) The first lands (docs/design/first-lands.md): fights by size near the town, twelve places, three people outside the walls, four quests.
 - [ ] First lands, next: the other six quests of the plan; what its "Watch after release" list shows; the lake's far bank.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.

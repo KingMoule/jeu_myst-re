@@ -3643,7 +3643,7 @@
 - Re-pinned: `s34c-save`, `server-s36-pins`, `server-s36b-pins`; diffed, only the new-page toasts and the saved notes moved.
 - Left: release B (new drop rows, `lean`, `carry`, hearsay, elites' rule; its gate, plan §4.5). Snagroot's two unfound goods share one shape (both logs).
 
-## vNEXT — The first lands: places, people and quests round the starting town (world, narrative, UI/UX; QA gate, newcomer critic)
+## v0.227.0 — The first lands: places, people and quests round the starting town (world, narrative, UI/UX; QA gate, newcomer critic)
 - Plan: docs/design/first-lands.md. The first fights are nearer and by size (`FIRST_HAUNTS`, realm/firsthaunts.ts): creatures from 5 to 12 have a ground near the town, the Stair's pocket grows harder by depth.
 - Twelve places by hand on every side of the wall, each with something to do; three people outside the walls who welcome a new player; four quests of the ten, one of them a riddle whose clues are all in its text.
 - After the critic (4 of 5): a scroll over whoever has a quest, the slime goal hands over to a person, "Tap" on a phone and "Click" at a desk, clearer steps, place plates clear of names and of the HUD.
