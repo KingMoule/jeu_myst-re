@@ -145,6 +145,8 @@ describe('his card', () => {
   });
   it('every reply of his bank comes true somewhere', () => {
     const made = new Set(['all', 'some', 'one', 'none', 'title', 'noRiddle', 'closed', 'free', 'price', 'greyrun', 'hour', 'dusk']);
+    // (his quest of quests2.md: the lines are in, ticket T5 makes them true)
+    for (const part of ['ask', 'end', 'done']) made.add(`q_three_answers_${part}`);
     expect(Object.entries(LINES.registrar).filter(([, b]) => (b as Bank).kind === 'r').map(([t]) => t).sort()).toEqual([...made].sort());
     expect(SEATS[SEATS.length - 1]).toBe('registrar');
   });

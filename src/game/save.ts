@@ -26,6 +26,7 @@ import { BASE_MOST, MARK_FLOOR, POT_FULL, SLATE_NAMES, SLATE_PLAYERS, SUPPER_KEP
 import { MONSTER } from '../data/monsters';
 import { mendParcels } from './parcels';
 import { NAMES_KEPT, NAMES_WHILE, newTown } from './townwork';
+import { mendThanks } from './townthanks';
 import { sanitizeBounties } from './questboard';
 import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
@@ -340,6 +341,8 @@ export function sanitizeTown(raw: any): void {
         .map((x: [string, string]) => [x[0], x[1]]),
     };
   }
+  const thanks = mendThanks(was.thanks);
+  if (thanks) town.thanks = thanks;
   raw.town = town;
 }
 

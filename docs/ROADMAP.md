@@ -126,7 +126,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Residents, follow-ups: patrons do not take notices by hand (needs an op); the wardens' red crests look like toy soldiers (plain steel); too many objects with feelings in the lines; Sabeth in the Trading Post goal; `worn again` marks untested; no line when `MARK_LINES` lacks one; a Waystone course finished that day is forgotten after a restart.
   - [x] Town sound and first frames (v0.217.0). Next: realm generation blocks 1.0-1.3 s behind the loading bar; on a phone the town sound was not run.
   - [x] Town slice B2: supper at dusk, tally, parcels, Pell (people.md Part II) (v0.218.0). Left: the supper's drawing costs 0.1-0.3 ms (cache it), quests in 2D and by touch not played by hand.
-  - [ ] Town quests 2: eight quests given by the residents, four riddles and four chains (docs/design/town/quests2.md), after B2's runner.
+  - [x] Town quests 2: eight quests given by the residents, four riddles and four chains (docs/design/town/quests2.md) (vNEXT).
   - [ ] **ON HOLD (owner, 2026-12-22): do not start before the owner has tried the starting town.** Town slice D: the other towns, one at a time (towns.md, decisions.md D1-D7); the first ticket is a crowd per hub.
   - [ ] Town: adventurers at the meeting spots only stand: give them something to do (P8).
   - [ ] Realm, low priority: on seed 2 the river covers the croft gate (13,42 from the hub), so no path home. Every realm runs on seed 1122, where it is fine; `tests/townwalk.test.ts` keeps it as `it.fails`.

@@ -100,6 +100,33 @@ describe('the banks', () => {
     }
     expect([...over]).toEqual([]);
   });
+  it("the eight quests of quests2.md: an ask, an end and two memories at the giver's seat; one chance to be heard, no habit mark", () => {
+    const givers: [string, SeatId][] = [
+      ['q_no_name', 'courier'], ['q_fair_day', 'trader'], ['q_old_patient', 'apothecary'], ['q_left_over', 'vault_clerk'],
+      ['q_twenty_three', 'innkeeper'], ['q_truer_note', 'smith'], ['q_three_answers', 'registrar'], ['q_tibs_list', 'gate_wardens'],
+    ];
+    const extra: Record<string, string[]> = { q_twenty_three: ['yes'], q_tibs_list: ['1', '2', '3', '4', '5', '6', '7'] };
+    const named: string[] = [];
+    for (const [quest, seat] of givers) {
+      const banks = LINES[seat] as Record<string, Bank>;
+      for (const part of ['ask', 'end', ...(extra[quest] ?? [])]) {
+        const t = `${quest}_${part}`;
+        named.push(`${seat}.${t}`);
+        expect(banks[t], t).toMatchObject({ kind: 'r', rung: 1, slots: '' });
+        expect(banks[t].says, t).not.toMatch(/ \/ |\*/);
+        // (what is still true at the next visit is said once)
+        expect(!!banks[t].once, t).toBe(part === 'ask' || /\d/.test(part));
+      }
+      const t = `${quest}_done`;
+      named.push(`${seat}.${t}`);
+      expect(banks[t], t).toMatchObject({ kind: 'r', rung: 2, slots: '' });
+      const two = banks[t].says.split(' / ');
+      expect(two, t).toHaveLength(2);
+      // (after a habit line, one of the two can still be said)
+      expect(two.filter((v) => v.endsWith('*')).length, t).toBeLessThan(2);
+    }
+    expect(BANKS.map((x) => x.id).filter((id) => id.includes('.q_')).sort()).toEqual(named.sort());
+  });
   it('MARK_LINES has the three marks, HOME_LINES a line for every plot voice.md names, each a plot key of the plan', () => {
     expect(Object.keys(MARK_LINES).sort()).toEqual([...MARK_IDS].sort());
     for (const id of MARK_IDS) {

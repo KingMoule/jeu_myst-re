@@ -4,8 +4,8 @@ import { COOP_COST, HIVE_COST } from '../../data/homestead';
 import { MAT, MATERIALS, SLOT_NAMES, type Slot } from '../../data/items';
 import { BEACON_FLAME, BEACON_FUEL, LANTERN_OIL } from '../../data/places';
 import type { Cond } from '../../data/quests';
-import type { Facts } from '../../data/townlines';
-import { MARKS, type MarkId } from '../../data/townsfolk';
+import { LINES, type Facts } from '../../data/townlines';
+import { MARKS, type MarkId, type SeatId } from '../../data/townsfolk';
 import { fmtNum } from '../../core/util';
 import { arrowFor } from '../../render/signposts';
 import { dayPhase, timeOfDay } from '../../render/daylight';
@@ -16,10 +16,11 @@ import { currentGoal } from '../goalmarker';
 import { FIRST_COURSE_BLOCKS } from '../goals';
 import { countMat } from '../inventory';
 import { playerPay } from '../needs';
-import { activeRuns, bookOpen } from '../quests';
+import { activeRuns, bookOpen, goodTold } from '../quests';
 import { realmDay } from '../ruins';
 import { seasonAt } from '../seasons';
 import { NEWS_LIFE, fitTier, markLacks, townWire, type CardRow, type NewsRow } from '../townkit';
+import { questFor } from './quests';
 import { lastMended } from './tasks';
 
 /** Goods somebody wants from the acting player. */
@@ -31,6 +32,8 @@ export interface Want {
   qty: number;
   /** Who or what for: a quest's title, a patron's or an adventurer's name. */
   by: string;
+  /** A riddle's good that no hint has named yet: kept back from a sale, never shown or spoken of. */
+  quiet?: true;
   /** What the player is paid for it (gold), quests aside. */
   pay?: number;
 }
@@ -55,7 +58,7 @@ export function wantsOf(g: Game, now: number): Want[] {
       else if ('act' in c && c.act === 'give' && c.id) want(c.id, c.n - run.c);
     }
     for (const h of st.holding ?? []) want(h.id, h.qty);
-    for (const [mat, qty] of goods) out.push({ kind: 'quest', id: `quest:${def.id}:${mat}`, mat, qty, by: def.title });
+    for (const [mat, qty] of goods) out.push({ kind: 'quest', id: `quest:${def.id}:${mat}`, mat, qty, by: def.title, ...(goodTold(def, run, mat) ? {} : { quiet: true as const }) });
   }
   const paid: Want[] = [];
   const me = refOf(g);
@@ -240,5 +243,20 @@ export function hourFacts(g: Game, now: number): Facts {
   const s = seasonAt(now);
   f[s.def.id] = {};
   if (realmDay(now) === realmDay(s.start)) f.season = {};
+  return f;
+}
+
+/**
+ * The residents' quests (quests2.md §4, townlines.ts): the triggers named after a quest, those `seat` has a line for.
+ * `<quest>_ask`: their card offers it. `<quest>_<n>`: it runs, and step n is the last one done. `<quest>_done`: done.
+ * (`_end` and `_yes` follow a press: the card's to say, ui/townsfolk.ts.)
+ */
+export function questFacts(g: Game, seat: SeatId): Facts {
+  const f: Facts = {};
+  const say = (trigger: string) => void (Object.hasOwn(LINES[seat], trigger) && (f[trigger] = {}));
+  const row = questFor(g, seat);
+  if (row?.acts[0]?.op === 'questAccept') say(`${row.id}_ask`);
+  for (const [d, run] of activeRuns(g)) if (run.s < d.steps.length) say(`${d.id}_${run.s}`);
+  for (const id of g.p.quests?.d ?? []) say(`${id}_done`);
   return f;
 }

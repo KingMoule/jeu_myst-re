@@ -851,7 +851,8 @@ Stacked on S3.3b: patterns P1-P4 ("Build plan S3.3" §2) and R1-R6 ("Build plan 
 - **They join**: `addActor` hands `away[ref]` over in the same turn, as them: the entry is taken off the realm first, then
   gold to the purse (earned now, each sale one of theirs), goods and gear to the bags, the rest to their mailbox, and one
   toast. At most `AWAY_GEAR` (200) pieces of gear are kept per ref, past it a piece comes as its vendor price (ledger `vendor`);
-  goods add up per kind and gold is one number, so nothing else grows. Quests do not count fills made while away.
+  goods add up per kind and gold is one number, so nothing else grows. Fills made while away are kept in order (`AwayMail.fills`, at
+  most 64) and count for the running quest steps at the join.
 - **In the game, wherever they stand**: paid at once, as in solo (purse; bags, then mailbox).
 - **Tax and ledger**: the seller's net is what is mailed; the tax was taken at the fill. `away`, mailboxes and all purses in the
   game are in `moneySupply(s, g)`; a purse outside the game is not. Nothing is written to the ledger when mail is handed over.

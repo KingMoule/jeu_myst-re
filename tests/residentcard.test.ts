@@ -519,6 +519,40 @@ describe('the card', () => {
     expect([k.card.isOpen, k.el.innerHTML]).toEqual([false, '']);
   });
 
+  it("a resident's quest claimed on the card: their word on it, once the realm says so (quests2.md)", () => {
+    const def: QuestDef = {
+      id: 'q_fair_day', kind: 'chain', title: 'One Fair Day', giver: { person: 'trader' }, band: [1, 9],
+      steps: [{ text: 'Look.', sys: 'hearth', goal: { act: 'use', id: 'gw_lookout', n: 1 }, mark: 'none' }], reward: { gold: 10 }, journal: 'Done.',
+    };
+    const was: [number, QuestDef | undefined, QuestDef | undefined] = [QUESTS.findIndex((d) => d.id === def.id), QUEST[def.id], REALM_QUEST[def.id]];
+    const had = QUESTS[was[0]];
+    if (had) QUESTS[was[0]] = def;
+    else QUESTS.push(def);
+    QUEST[def.id] = REALM_QUEST[def.id] = def;
+    try {
+      const k = staged();
+      k.g.p.goalsDone = ['gear'];
+      k.g.p.quests = { ...newQuestSave(), a: { [def.id]: { s: 1, c: 0, t: 0 } } };
+      k.atStation('trader');
+      k.card.open('trader');
+      const button = { dataset: { do: 'quest', act: '0' }, disabled: false, closest: () => null };
+      k.part('answer').onclick!({ target: { closest: () => button }, detail: 1 });
+      expect(k.sent.map((s) => s[0])).toEqual(['questClaim']);
+      delete k.g.p.quests!.a[def.id];
+      k.g.p.quests!.d.push(def.id);
+      k.answer('questClaim');
+      k.pass(500);
+      expect(k.part('line').innerHTML).toContain('I was a boot once');
+    } finally {
+      if (had) QUESTS[was[0]] = had;
+      else QUESTS.splice(QUESTS.indexOf(def), 1);
+      if (was[1]) QUEST[def.id] = was[1];
+      else delete QUEST[def.id];
+      if (was[2]) REALM_QUEST[def.id] = was[2];
+      else delete REALM_QUEST[def.id];
+    }
+  });
+
   it('the wardens: two lines on one card', () => {
     const k = staged();
     k.atStation('gate_wardens');
@@ -917,6 +951,58 @@ describe('slice B2 on the card (ticket B2-10)', () => {
     k.g.p.town = { parcel: { day: realmDay(k.g.now), n: 1, id: 7 } };
     expect(done(desk, take7)).toContain('✓ Yours · 64g on delivery<');
     expect(desk.reply).toEqual({ did: 'parcelTaken', slots: { dest: 'Sallowmere' } });
+  });
+
+  it("of the town's own two bags, the one pressed: Kit names its hub, and a refusal is said of it", () => {
+    const k = town();
+    k.page();
+    wire(k.g, { posts: HUBS });
+    const bag = (id: string, hub: string): CardRow => ({ id, icon: '📦', text: `The town's own bag for ${hub}`, act: { label: 'Take it', op: 'parcelTake', args: [0, hub] } });
+    const [first, second] = [bag('parcel', 'sallowmere'), bag('parcel:1', 'gullwick')];
+    const desk = deskOf(k.g, 'courier');
+    desk.press(second, 1, 'go', 0);
+    expect(k.sent.at(-1)).toEqual(['parcelTake', [0, 'gullwick']]);
+    k.answer('parcelTake');
+    desk.tick(100);
+    desk.tick(100 + SHOW_MS);
+    expect(desk.reply).toEqual({ did: 'parcelTaken', slots: { dest: 'Gullwick' } });
+    desk.done = desk.reply = undefined;
+    desk.press(second, 1, 'go', 5000);
+    k.answer('parcelTake', 'gone');
+    // (the other one gone, it moves up: its word goes with it; it goes too, and is named)
+    const up = model(k.g, 'courier', [{ ...second, id: 'parcel' }]);
+    desk.sync(up);
+    expect(answerHtml(up, desk).match(/Somebody was first\./g)).toHaveLength(1);
+    const left = model(k.g, 'courier', [first]);
+    desk.sync(left);
+    expect(answerHtml(left, desk)).toContain('The one for Gullwick: somebody was first.');
+    expect(answerHtml(left, desk)).not.toContain('Somebody was first.');
+  });
+
+  it("a riddle asked about on another quest's row: its button comes second to the row's own, the answer stands there under the riddle's name", () => {
+    const k = town();
+    k.page();
+    const quest: CardQuest = { id: 'q_no_name', title: 'No Name on It', text: 'A letter.', acts: [{ label: 'Take it on', op: 'questAccept', args: ['q_no_name'] }, { label: 'Ask about A Light Kept', op: 'townTalk', args: ['courier', 'q_light_kept', ''] }] };
+    const m = model(k.g, 'courier', [], quest);
+    const desk = deskOf(k.g, 'courier');
+    expect([...answerHtml(m, desk).matchAll(/<button( class="primary")? data-do="quest"[^>]*>([^<]*)</g)].map((b) => [!!b[1], b[2]])).toEqual([[true, 'Take it on'], [false, 'Ask about A Light Kept']]);
+    desk.ask(quest, 1, 1000);
+    desk.tell('q_light_kept', 'Not the right name.');
+    k.answer('townTalk');
+    desk.tick(1100);
+    expect(desk.sent).toBeUndefined();
+    const html = answerHtml(m, desk);
+    expect(ids(html)).toEqual(['quest:q_no_name']);
+    expect(html).toContain('<div class="tf-said" role="status"><div class="tf-title">A Light Kept</div>Not the right name.</div>');
+  });
+
+  it('the keyboard stays on the quest button that was pressed, by its words: never on the one that comes in its place', () => {
+    const had = (label: string) => ({ tagName: 'BUTTON', dataset: { act: '0' }, getAttribute: () => label, closest: () => ({ dataset: { row: 'quest:q' } }) });
+    const el = { innerHTML: '', contains: () => true };
+    vi.stubGlobal('document', { activeElement: had('Say "yes": Toll') });
+    const put = (ResidentCard.prototype as unknown as { put(this: unknown, ...a: unknown[]): unknown }).put;
+    expect(put.call({ html: { answer: '' }, el: { querySelector: () => el } }, 'answer', '.tf-answer', '<p>', true)).toEqual({ row: 'quest:q', sel: '[data-row="quest:q"] button[aria-label="Say \\"yes\\": Toll"]:not([disabled])' });
+    vi.unstubAllGlobals();
   });
 
   it('the refusals in words: missing "Not twelve yet.", gone "Somebody was first.", had, locked, blocked', () => {

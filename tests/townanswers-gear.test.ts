@@ -422,12 +422,12 @@ describe('Kit Arley: where do I find it?', () => {
 
   it('lacksOf: a quest before a notice before a recipe, each once; bars become the ore they are made of', () => {
     const g = fresh();
-    // any quest step that asks for something a node gives
+    // any quest step that asks for something a node gives (a riddle's once all its hints are out: `p`)
     const mat = (() => {
       for (const d of QUESTS)
         for (let s = 0; s < d.steps.length; s++) {
-          g.p.quests = { ...newQuestSave(), a: { [d.id]: { s, c: 0, t: g.now } as QuestRun } };
-          const w = wantsOf(g, g.now).find((x) => gathered.has(x.mat));
+          g.p.quests = { ...newQuestSave(), a: { [d.id]: { s, c: 0, t: g.now, p: 1e9 } as QuestRun } };
+          const w = wantsOf(g, g.now).find((x) => !x.quiet && gathered.has(x.mat));
           if (w) return w.mat;
         }
       throw new Error('no quest asks for a gathered good');

@@ -356,7 +356,8 @@ describe('Where to find it', () => {
     expect(html).toContain('92 tiles by road · Lv 15-17</div>');
     expect(html).toContain('392 tiles by road · <span class="bad">Lv 16-20</span></div>');
     // the first row is, to the letter, the card's answer for that ground
-    expect(html).toContain(answerHtml({ ...townAnswer(k.g, 'courier', k.g.now), rows: [slate[0]] }, {}, 'slate'));
+    // (quests2.md: Kit's card now offers a quest too, which is no ground row)
+    expect(html).toContain(answerHtml({ ...townAnswer(k.g, 'courier', k.g.now), quest: undefined, rows: [slate[0]] }, {}, 'slate'));
   });
 
   it('pin, unpin, pin another; the pin stays when the window closes; the choice stays too', () => {

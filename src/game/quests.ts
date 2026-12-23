@@ -38,6 +38,8 @@ import { SKILL_BY_ID } from '../data/skills';
 import { PERSON, type PersonId } from '../data/townsfolk';
 import { residentsTown } from './townkit';
 import { giveToTown } from './townnews';
+import { thank } from './townthanks';
+import { newTown } from './townwork';
 import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, REALM_CLOSED_QUESTS, REALM_QUEST, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Choice, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
 /** One quest the player has taken (or shelved): its step, the step's count, when it was taken. */
@@ -533,8 +535,9 @@ function settle(g: Game, id: string) {
  * The act bus's listener (Game.act): the current step of each running quest whose goal it matches counts it. With a
  * time, a place or goods asked for, the act counts only when they hold; otherwise the step answers with a near-miss line.
  * An act no running step asked for may still be a riddle's wrong guess (`strayWord`): one answer, however many riddles run.
+ * With `only` (a talk or a hand-over made through a quest's own button) that quest alone hears it.
  */
-export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number, extra?: string) {
+export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number, extra?: string, only?: string) {
   const a = g.p.quests?.a;
   if (!a) return;
   // opening a stand-in's station: a word on what they wait for (the goods go only through the book's Hand over)
@@ -543,6 +546,7 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
   let asked = false;
   let stray: string | undefined;
   for (const qid in a) {
+    if (only !== undefined && qid !== only) continue;
     const run = a[qid];
     const def = defOf(g, qid);
     if (run.x || !def || run.s >= def.steps.length) continue;
@@ -929,7 +933,7 @@ export function handOverTo(g: Game, qid: string): true | string {
   g.toast(`You hand ${qtyName(h.c.id!, h.want)} to ${h.name}.`, QUEST_COLOR);
   if (into && mended < h.want) g.toast(into === 'pot' ? 'The pot is full. The rest is kept for the next one.' : 'It is whole for now. The rest is kept for its next wear.', QUEST_COLOR);
   g.emit('inv');
-  g.act('give', h.c.id!, h.want, h.c.extra!);
+  g.act('give', h.c.id!, h.want, h.c.extra!, qid);
   return true;
 }
 
@@ -997,11 +1001,11 @@ export function talkTo(g: Game, who: PersonId, qid: string, choice?: string): tr
       return true;
     }
     const at = run.s;
-    g.act('talk', who, 1, c.id);
+    g.act('talk', who, 1, c.id, qid);
     if (c.keep && run.s > at) keepChoice(g.p.quests!, qid, c.id);
     return true;
   }
-  g.act('talk', who);
+  g.act('talk', who, 1, undefined, qid);
   return true;
 }
 
@@ -1061,6 +1065,8 @@ export function claim(g: Game, id: string): boolean {
     const first = id === WEEK_ID ? g.s.questRealm?.first?.[`w${weekIndex(acceptedAt)}`] : undefined;
     if (first && !first.agent && first.by === g.p.name) g.system(`You are the first in the realm to answer this week's riddle.`, QUEST_COLOR);
   } else q.d.push(id);
+  // the town writes down who did a resident's quest (quests2.md §4): on a realm only, a solo save stays as it was
+  if ('person' in def.giver && residentsTown(g)) thank((g.s.town ??= newTown()), id, g.p.name);
   if (q.pin === id) q.pin = undefined;
   const ks = r.keepsake ? KEEPSAKE[r.keepsake] : undefined;
   // a keepsake hangs at once if the wall has a free hook (+1% xp)
@@ -1073,7 +1079,7 @@ export function claim(g: Game, id: string): boolean {
     r.title ? `the title ${r.title}` : '',
   ].filter(Boolean);
   g.system(`Quest reward: ${def.title}${bits.length ? ` (${bits.join(', ')})` : ''}.`, QUEST_COLOR);
-  if (ks) g.system(`The ${ks.name} is yours: hang it on the trophy wall at your croft, where it counts like a trophy.`, QUEST_COLOR);
+  if (ks) g.system(`${/^(The|An?|\w+'s) /.test(ks.name) ? '' : 'The '}${ks.name} is yours: hang it on the trophy wall at your croft, where it counts like a trophy.`, QUEST_COLOR);
   g.toast(`Quest complete: ${def.title}`, QUEST_COLOR);
   // (with the reward paid: a notice claimed late is another week's by now, and so is its def)
   g.emit('quest', 'claim', id, r);
@@ -1137,6 +1143,20 @@ export interface QuestView {
   handOver?: string;
 }
 
+/** A riddle whose hour is one of the things to find: no countdown says it before its clue or a nudge shown has. */
+function hourHidden(def: QuestDef, nudges: readonly string[]): boolean {
+  if (def.kind !== 'riddle') return false;
+  const told = [def.clue ?? '', ...nudges].join(' ');
+  return !!def.facts?.some((f) => f.kind === 'part' && !told.includes(f.v));
+}
+
+/** Whether a running quest has said this good's name to the player yet: always, but for a riddle, only once its clue or a nudge shown has. */
+export function goodTold(def: QuestDef, run: { p?: number }, mat: string): boolean {
+  if (def.kind !== 'riddle') return true;
+  const shown = (def.nudges ?? []).filter((_, i) => (run.p ?? 0) >= NUDGE_AT[i]);
+  return [def.clue ?? '', ...shown].join(' ').includes(MAT[mat].name);
+}
+
 export function questView(g: Game, id: string): QuestView | null {
   const def = defOf(g, id);
   if (!def) return null;
@@ -1169,7 +1189,7 @@ export function questView(g: Game, id: string): QuestView | null {
     v.have = c.have;
     v.need = c.need;
     const part = def.steps[run.s].when?.part;
-    if (part) {
+    if (part && !hourHidden(def, v.nudges)) {
       v.waitMs = msUntilPart(g.wallClock(), part);
       v.waitPart = part[0];
     }

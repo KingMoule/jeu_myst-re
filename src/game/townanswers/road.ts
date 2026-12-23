@@ -19,8 +19,8 @@ import { realmDay, untilNextDay } from '../ruins';
 import { BOWL, POT_FULL, ROWS_MAX, bowlsIn, compass, farWord, townWire, type BeastState, type CardRow, type HauntRow, type SeatAnswer } from '../townkit';
 import { atGoal, beginner } from './common';
 import type { Camp } from '../world';
-import { TOO_STRONG, goalGoods, goalNeed, hourFacts, keptBack, levelText, markFacts, markRow, newsOf, roadTo, tooStrong, wantedOf, wantsOf, wayText } from './common';
-import { parcelFacts, parcelRow, tallyFacts, tallyRow } from './tasks';
+import { TOO_STRONG, goalGoods, goalNeed, hourFacts, keptBack, levelText, markFacts, markRow, newsOf, questFacts, roadTo, tooStrong, wantedOf, wantsOf, wayText } from './common';
+import { parcelCards, parcelFacts, tallyFacts, tallyRow } from './tasks';
 
 /** A row of the wardens' slate: a chip with a word goes beside it. */
 export interface BeastRowModel extends CardRow {
@@ -104,7 +104,7 @@ export function wardens(g: Game, now: number): SeatAnswer {
   if (held && !starting) facts.camp = { camp: campKind(held).name };
   const gate = markFacts(g, 'gate', now, { broken: 'gateBroken', worn: 'gateWorn', mending: 'gateMending', sound: 'gateWhole', mine: 'mendMine' });
   const lamps = markFacts(g, 'lamps', now, { worn: 'lampsWorn', mending: 'lampsMending', sound: 'lampsWhole', mine: 'mendMine' });
-  return { rows, mark: markRow(g, 'lamps'), facts: { ...facts, ...gate, ...lamps, ...tallyFacts(g, now), ...hourFacts(g, now) } };
+  return { rows, mark: markRow(g, 'lamps'), facts: { ...facts, ...gate, ...lamps, ...tallyFacts(g, now), ...hourFacts(g, now), ...questFacts(g, 'gate_wardens') } };
 }
 
 /**
@@ -134,7 +134,7 @@ function lacking(g: Game, now: number): { mats: string[]; goal: number } {
   for (const [mat, n] of goalGoods(g)) if (held(mat) < n) lack(mat);
   const goal = out.length;
   const wants = wantsOf(g, now);
-  for (const w of wants) if (held(w.mat) < wantedOf(wants, w.mat)) lack(w.mat);
+  for (const w of wants) if (!w.quiet && held(w.mat) < wantedOf(wants, w.mat)) lack(w.mat);
   for (const s of SKILLS) {
     const lvl = g.level(s.id);
     let top: (typeof RECIPES)[number] | undefined;
@@ -160,7 +160,7 @@ export function groundRows(g: Game, mat: string): CardRow[] {
 }
 
 /**
- * Kit. Rows: `parcelRow`; then for each of `lacksOf`'s goods that has a ground, its nearest ground not marked too strong
+ * Kit. Rows: `parcelCards`; then for each of `lacksOf`'s goods that has a ground, its nearest ground not marked too strong
  * (else its nearest), the text `<material name> · <district>`; the marked ones after all the others, three rows in all.
  * Facts (`FactsOf<'courier'>`): `nothing` {} when nothing is lacking; `nowhere` { mat } when the first good lacking has no
  * ground; else, of the first row: `hard` { mat, dir } when it is marked; `goal` { mat, dir, far } when its good is the
@@ -169,8 +169,8 @@ export function groundRows(g: Game, mat: string): CardRow[] {
  * add: townvoice.ts `Memory`.)
  */
 export function kit(g: Game, now: number): SeatAnswer {
-  const parcel = parcelRow(g, now);
-  const rows: CardRow[] = parcel ? [parcel] : [];
+  const parcels = parcelCards(g, now);
+  const rows = parcels.slice();
   const facts: FactsOf<'courier'> = {};
   const { grounds } = townWire(g);
   if (grounds) {
@@ -194,7 +194,7 @@ export function kit(g: Game, now: number): SeatAnswer {
       else facts.found = told;
     }
   }
-  return { rows, facts: { ...facts, ...parcelFacts(g, now, parcel), ...hourFacts(g, now) } };
+  return { rows, facts: { ...facts, ...parcelFacts(g, now, parcels), ...hourFacts(g, now), ...questFacts(g, 'courier') } };
 }
 
 /**
@@ -256,7 +256,7 @@ export function ressa(g: Game, now: number): SeatAnswer {
   else facts.bowls = { n: bowls };
   if (atGoal(g, 'cook') && countMat(g.p.inv, 'fish_minnow')) facts.catch = {};
   if (g.p.hp < g.stats.maxHp / 2) facts.hurt = {};
-  return { rows, facts: { ...facts, ...hourFacts(g, now) } };
+  return { rows, facts: { ...facts, ...hourFacts(g, now), ...questFacts(g, 'innkeeper') } };
 }
 
 /** Under a bowl, in words: the nearest plain fraction, "about" when it is not that very one. */

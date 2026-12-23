@@ -38,7 +38,8 @@ const SEED = 4242;
 const T0 = 1_800_000_000_000;
 const C4 = 'q_bread_bristles';
 /** Bytes of a book holding the residents' quests done and nothing else. */
-const TOWN_BOOK = 225;
+// (quests2.md: eight more residents' quests in it, and their titles)
+const TOWN_BOOK = 548;
 
 /** A character just past goal `gear` (the book opens), standing in town. */
 function pastGear(goals: 'some' | 'all' = 'some'): Game {

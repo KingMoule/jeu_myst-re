@@ -393,7 +393,7 @@ export const OPS = {
   // slice B2 (until their tickets land each refuses; no button sends them)
   tallyTake: { args: [], run: (g: Game) => tallyTake(g), near: byResident('gate_wardens'), ok: okWord, sent: 'ok' },
   tallyPay: { args: [], run: (g: Game) => tallyPay(g), near: byResident('gate_wardens'), ok: okWord, sent: 'ok' },
-  parcelTake: { args: ['idx'], run: (g: Game, id: number) => parcelTake(g, id), near: byResident('courier'), ok: okWord, sent: 'ok' },
+  parcelTake: { args: ['idx', 'id?'], run: (g: Game, id: number, hub?: string | null) => parcelTake(g, id, hub), near: byResident('courier'), ok: okWord, sent: 'ok' },
   weigh: { args: ['quest', 'text', 'text', 'text'], run: (g: Game, q: string, place: string, part: string, item: string) => weigh(g, q, { place, part, item }), near: byResident('registrar'), ok: okWord, sent: 'ok' },
   // (by the person themselves: `talkTo` looks)
   townTalk: { args: [oneOf(Object.keys(PERSON)), 'quest', 'text?'], run: (g: Game, who: PersonId, q: string, c?: string | null) => talkTo(g, who, q, c || undefined), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },

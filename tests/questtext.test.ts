@@ -115,6 +115,8 @@ describe('quest text: every card', () => {
       'q_threefold', 'q_ring_company', 'q_sleepers_count', 'q_masons_debt', 'q_kiln_letters', 'q_borrowed_beat',
       'q_smoke_first', 'q_twice_lost', 'q_looping_hand', 'q_door_below', 'q_laid_table',
       'q_light_owed', 'q_light_kept', 'q_gate_sticks',
+      // (quests2.md: the residents' eight, four riddles then four chains)
+      'q_no_name', 'q_old_patient', 'q_twenty_three', 'q_three_answers', 'q_fair_day', 'q_left_over', 'q_truer_note', 'q_tibs_list',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
@@ -166,6 +168,7 @@ describe('quest text: every card', () => {
       it('has a journal entry, a reward and at least one step', () => {
         expect(d.journal.length).toBeGreaterThan(40);
         expect(d.steps.length).toBeGreaterThan(0);
+        for (const [i, st] of d.steps.entries()) expect(st.text.trim(), `step ${i + 1} says nothing`).not.toBe('');
         expect(d.reward.gold ?? d.reward.xp ?? d.reward.title).toBeTruthy();
       });
 
