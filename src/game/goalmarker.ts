@@ -8,17 +8,18 @@ import type { Station } from './world';
  * What a goal points at in the world: a spot is one of MarkerWorld.spots by kind (a place, a warren, the Stair); a
  * zone is a whole land (a quest step's 'zone' mark: "somewhere in the Mirefen"), pointed at only from outside it.
  */
-export type GoalTargetSpec = { node: string } | { station: string } | { monster: true } | { spot: string } | { zone: number[] };
+export type GoalTargetSpec = { node: string } | { station: string } | { monster: true; near?: string } | { spot: string } | { zone: number[] };
 
 /** Goals with a meaningful world target. Goals not listed here (levels, gold, gear slots...) show no marker. */
 export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   chop: { node: 'tree_pine' },
-  slime: { monster: true },
+  slime: { monster: true, near: 'tree_pine' },
   post: { station: 'market' },
   fish: { node: 'fish_minnow' },
   cook: { station: 'hearth' },
   herbs: { node: 'herb_dawnpetal' },
   brew: { station: 'alembic' },
+  quaff: { monster: true, near: 'tree_pine' },
   mine: { node: 'rock_copper' },
   smelt: { station: 'forge' },
   disenchant: { station: 'runestone' },
@@ -45,6 +46,14 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   claim: { station: 'homestead' },
   raise: { station: 'homestead' },
   kitchen: { station: 'homestead' },
+};
+
+/** What a goal's work uses up, and the node that gives it: with none of it left, the marker leads there and not to the bench. */
+export const GOAL_FEEDS: Readonly<Record<string, { needs: readonly [mat: string, qty: number]; or?: readonly [mat: string, qty: number]; node: string }>> = {
+  plank: { needs: ['log_pine', 2], node: 'tree_pine' },
+  cook: { needs: ['fish_minnow', 1], node: 'fish_minnow' },
+  brew: { needs: ['herb_dawnpetal', 2], node: 'herb_dawnpetal' },
+  smelt: { needs: ['ore_copper', 2], or: ['bar_copper', 2], node: 'rock_copper' },
 };
 
 /** A marked spot in the world for goals that point at no node, station or monster. */
@@ -166,10 +175,15 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
   let best: GoalTarget | null = null;
   let bestScore = Infinity;
   for (const m of w.monsters) {
-    if (m.dead || m.boss || m.elite) continue;
+    if (m.dead || m.boss || m.elite || (spec.near && !m.name.includes('Slime'))) continue; // (a goal that says slimes: never the wolf beside them)
     const dd = d(m.x, m.y);
     const score = dd + m.level * 1.5;
     if (score < bestScore) (bestScore = score), (best = { x: m.x, y: m.y, kind: 'monster', label: m.name, ref: '', dist: dd });
+  }
+  // (none in sight, as from inside a realm's town, where only what is close is known: where they live)
+  if (!best && spec.near) {
+    const home = findTarget({ node: spec.near }, w);
+    return home && { ...home, kind: 'monster', label: 'Slimes', ref: '' };
   }
   return best;
 }

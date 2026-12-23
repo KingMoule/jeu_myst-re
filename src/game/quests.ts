@@ -26,7 +26,7 @@ import { playerTitle, qtyName } from './contracts';
 import { croftOwner } from './homestead';
 import { OUTPOST_SHORT } from '../data/outpost';
 import { placeFound } from './places';
-import { GOAL_TARGETS, currentGoal, pageGoals, type GoalTargetSpec } from './goalmarker';
+import { GOAL_FEEDS, GOAL_TARGETS, currentGoal, pageGoals, type GoalTargetSpec } from './goalmarker';
 import { seasonDef, seasonIndex } from './seasons';
 import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
@@ -1253,7 +1253,21 @@ export function questHud(g: Game): QuestHud {
  */
 export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | null {
   const way = pageGoals.way;
-  return way ? { key: `way:${way.station}`, spec: { station: way.station } } : ownMarker(g);
+  if (way) return { key: `way:${way.station}`, spec: { station: way.station } };
+  const own = ownMarker(g);
+  if (!own) return null;
+  // the goods for it are used up (and none is being worked): where they grow, not the bench they are for
+  const feed = GOAL_FEEDS[own.key];
+  if (feed && g.action?.type !== 'craft') {
+    const short = ([mat, n]: readonly [string, number]) => g.craftHave(mat) < n;
+    if (short(feed.needs) && (!feed.or || short(feed.or))) return { key: `${own.key}:feed`, spec: { node: feed.node } };
+  }
+  // the tonic was sold or thrown away: what makes another, first
+  if (own.key === 'quaff' && !g.p.inv.some((e) => e?.kind === 'mat' && e.id.startsWith('pot_') && MAT[e.id]?.heal))
+    return g.craftHave('herb_dawnpetal') >= 2 || g.action?.type === 'craft' ? { key: 'quaff:brew', spec: { station: 'alembic' } } : { key: 'quaff:feed', spec: { node: 'herb_dawnpetal' } };
+  // (a draught wants a scratch first: once hurt, nothing more to walk to)
+  if (own.key === 'quaff' && g.p.hp < g.stats.maxHp) return { key: own.key };
+  return own;
 }
 
 /** The marker the goal or the pinned quest asks for, whatever way is being shown (the fingerpost's list reads it). */

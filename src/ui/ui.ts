@@ -17,7 +17,7 @@ import { bindFactor, factorHtml, factorTitle } from './factor';
 import { PLAYER_RECIPES, RECIPE, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { XpRate, hudSkill, savedPin, skillPctLabel, skillXpLine, togglePin, xpRateLine } from './skillrow';
-import { plural, urgentSummary } from './text';
+import { plural, recipeMakes, urgentSummary } from './text';
 import { snareTipHtml } from './trapping';
 import { loreHalvesHtml, loreTabHtml, type LoreHalf, type LoreView } from './lore';
 import { beastTabHtml, favourLine, sourcesLine, wireBeastKeys } from './beastlore';
@@ -39,7 +39,7 @@ import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroH
 import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
 import { compareGear, deltaParts, pickCompareTarget } from './tooltipcompare';
-import { placeTip } from './tipplace';
+import { MENU_CALM, placeMenu, placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
@@ -47,6 +47,7 @@ import { FOLK_INTRO, INTRO, IntroQueue, introNear, keepIntros, loadIntros, markI
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { playerLineHtml } from './playerline';
 import { currentGoal, goalCount } from '../game/goalmarker';
+import { goalTally } from '../game/goals';
 import { countMat, freeSlots } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { durability, isBroken, maxDurability, playerRepairCost, playerRepairables } from '../game/repair';
@@ -665,12 +666,14 @@ export class UI {
   // ------------------------------------------------------------------ context menu
   ctxMenu(x: number, y: number, items: [string, () => void][]) {
     const el = $('#ctx');
+    const since = performance.now();
     el.innerHTML = '';
     for (const [label, fn] of items) {
       const d = document.createElement('div');
       d.textContent = label;
       d.onclick = (e) => {
         e.stopPropagation();
+        if (performance.now() - since < MENU_CALM) return; // (the second of a double-click, never meant for a line of it)
         this.hideCtx();
         fn();
       };
@@ -679,8 +682,9 @@ export class UI {
     this.hideTip();
     el.style.display = 'block';
     const z = uiScale();
-    el.style.left = Math.max(4, Math.min(window.innerWidth / z - el.offsetWidth - 10, x / z)) + 'px';
-    el.style.top = Math.max(4, Math.min(window.innerHeight / z - el.offsetHeight - 10, y / z)) + 'px';
+    const at = placeMenu(x / z, y / z, el.offsetWidth, el.offsetHeight, window.innerWidth / z, window.innerHeight / z);
+    el.style.left = at.left + 'px';
+    el.style.top = at.top + 'px';
   }
   hideCtx() {
     $('#ctx').style.display = 'none';
@@ -871,7 +875,7 @@ export class UI {
     const a = g.action;
     let at = '';
     if (a?.type === 'gather') at = `${SKILL_BY_ID[a.node.def.skill].name}: ${a.node.def.name} (${a.node.charges} left)`;
-    else if (a?.type === 'craft') at = `Crafting ${a.recipe.name} — ${a.left} left`;
+    else if (a?.type === 'craft') at = `Crafting ${recipeMakes(a.recipe)}: ${a.left} left`;
     else if (a?.type === 'attack') at = `Fighting ${a.monster.name} (Lv ${a.monster.level})`;
     hudText('#actionbar', at);
     this.realmTimer -= 0.1;
@@ -897,7 +901,7 @@ export class UI {
       const done = this.g.p.goalsDone.length;
       const d = done >= 2 ? introNear(this.g) : null;
       // (the third goal sends one into the town: its people are told of on the way in)
-      if (d && (done >= 3 || d === FOLK_INTRO)) this.introQ.offer(d.id);
+      this.introQ.near(d && (done >= 3 || d === FOLK_INTRO) ? d.id : null);
       if (this.g.remoteOp) keepIntros(this.g.s, newsStore());
     }
     const busy = $('#toasts').children.length > 0;
@@ -935,8 +939,9 @@ export class UI {
     }
     el.style.display = 'block';
     const count = goalCount(g.p.goalsDone);
+    const tally = next && goalTally(g, next);
     const html = next
-      ? `<div class="g-title">🎯 ${next.title}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${count.done}/${count.of} done</div>${quest}`
+      ? `<div class="g-title">🎯 ${next.title}${tally ? ` <span class="g-n">${tally}</span>` : ''}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${count.done}/${count.of} done</div>${quest}`
       : quest;
     if (html !== this.goalsHtml) {
       el.innerHTML = html;
@@ -1004,6 +1009,8 @@ export class UI {
         const e = g.p.inv[i];
         if (!e) return;
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
+        // at a counter a click asks what to do with it (sell it, first of all); a log used to do nothing, and food was eaten
+        if (this.stationKind === 'vendor' || this.stationKind === 'market') return c.oncontextmenu!(ev);
         if (this.stationKind === 'vault') return (noteStore(g, i), g.stashDeposit(i), this.hideTip());
         if (this.stationKind === 'homestead' && e.kind === 'mat' && isCurio(e.id) && !shelfBlock(g, e.id)) return (act(g, 'setOnShelf', e.id), this.hideTip());
         if (this.stationKind === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (act(g, 'storeMat', e.id), this.hideTip());
@@ -1048,7 +1055,9 @@ export class UI {
             ]);
         }
         opts.push(['Destroy', () => this.confirmDestroy(i)]);
-        this.ctxMenu(ev.clientX, ev.clientY, opts);
+        // (a click made with the keyboard has no place of its own: the item's)
+        const at = c.getBoundingClientRect();
+        this.ctxMenu(ev.clientX || at.left + at.width / 2, ev.clientY || at.top + at.height / 2, opts);
       };
     });
   }
@@ -1521,7 +1530,7 @@ export class UI {
     const lp = levelProgress(g.p.xp[skill]);
     const el = this.stationShell(
       `${this.outpostStation()?.name ?? STATION_NAMES[st]} <span class="sub">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
-      `${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
+      `${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${escapeHtml(recipeMakes(busy.recipe))} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (noteCraft(g, b.dataset.c!), g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
@@ -1544,7 +1553,7 @@ export class UI {
     const sutler = this.outpostStation();
     const el = this.stationShell(
       sutler?.name ?? 'General Goods',
-      `<p class="dim">${sutler ? '"Out here I buy what you can\'t carry home. Don\'t expect town prices."' : '"I\'ll buy anything you drag in here. Not for much, mind."'} — ${keyHints('Shift-click or right-click items in your bags to sell them.')}</p>${stock}
+      `<p class="dim">${sutler ? '"Out here I buy what you can\'t carry home. Don\'t expect town prices."' : '"I\'ll buy anything you drag in here. Not for much, mind."'} — ${keyHints('Click an item in your bags to sell it.')}</p>${stock}
        <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim fs-xs">Rarer gear usually sells for far more at the Trading Post.</span></div>${sutler ? '' : this.collectorHtml()}
        <div class="row" style="margin-top:10px"><button id="repairall"${rcost > 0 && g.p.gold >= rcost ? '' : ' disabled'}>Repair all${rcost > 0 ? ` (${fmtGold(rcost)})` : ''}</button><span class="dim fs-xs">${rcost > 0 ? `${rItems.length} worn item${rItems.length > 1 ? 's' : ''}. Broken gear gives no stats.` : 'Your gear is in good shape.'}</span></div>`,
     );

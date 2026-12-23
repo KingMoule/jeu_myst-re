@@ -1434,7 +1434,8 @@ export class Game {
     const me = this.actor.ref; // (only this player's foes lose them: another player's fights go on)
     for (const m of this.monsters) if (m.target === me) m.target = null;
     this.system(`You were slain by ${src}. You lost ${fmtGold(lost)} and woke up in ${wake.where}. Your gear took a beating.`, '#ff7070');
-    this.toast('You died', '#ff5555');
+    // (the first ones say what would have helped: nobody has told them that food is for the fight)
+    this.toast(`${src} got the better of you. You wake in ${wake.where}.${this.p.stats.deaths <= 3 ? ' Eat when you are hurt.' : ''}`, '#ff5555');
     this.emit('death');
     this.sim.band?.fell(me);
   }
@@ -1729,6 +1730,7 @@ export class Game {
     this.eatTimer = 1.2;
     this.emit('inv');
     this.act(e.id.startsWith('pot_') ? 'quaff' : 'eat', e.id);
+    if (e.id.startsWith('pot_')) (this.p.stats.quaffs = (this.p.stats.quaffs ?? 0) + 1), this.checkGoals(); // (Q and a click in the bags drink a draught too)
   }
 
   /** Drink an alchemy tonic: a timed buff. Same effect refreshes; a stronger one replaces. */

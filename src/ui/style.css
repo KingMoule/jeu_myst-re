@@ -632,6 +632,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 .q-wgo { font-weight: 600; padding-left: 18px; padding-right: 18px; }
 .modal.q-riddle { max-width: 460px; }
 /* the HUD's quest line: under the guided goal ("Quest: ..."), or the whole goal card once the path is done */
+#goals .g-n { margin-left: 4px; color: #fff2d2; font-weight: 600; font-variant-numeric: tabular-nums; }
 #goals .q-line { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid #6b533299; cursor: pointer; display: flex; align-items: baseline; gap: var(--sp-2); border-radius: 0 0 var(--radius) var(--radius); }
 #goals .q-line:hover .q-t { color: #fff2d2; }
 #goals .q-line .q-ic { flex: none; }
@@ -665,6 +666,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   /* Give the text its own row. Counters used to squeeze it out of the narrow column. */
   #goals .q-line { min-height: 44px; flex-wrap: wrap; align-content: center; }
   #goals .q-line .q-t { flex: 1 1 70%; }
+  /* (under a goal there is no room for the step as well: a tap on the line opens the quest) */
+  #goals .q-line:not(.slot) .q-step { display: none; }
   #goals .q-wait, #goals .q-n { white-space: normal; overflow-wrap: anywhere; }
   #goals .q-foot { color: #d2c3a4; }
   #ui:has(.panel.open) #toasts { top: max(5px, env(safe-area-inset-top)); bottom: auto; }

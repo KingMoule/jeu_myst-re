@@ -131,7 +131,7 @@ type Goods = readonly (readonly [mat: string, n: number])[];
 const listed = (mats: readonly { id: string; qty: number }[]): Goods => mats.map((m) => [m.id, m.qty] as const);
 /** The goods each guided goal asks for, as goals.ts words it (`firstcourse` aside). Infinity: as many as can be had. */
 const GOAL_GOODS: Readonly<Record<string, Goods>> = {
-  chop: [['log_pine', 5]],
+  chop: [['log_pine', 6]],
   fish: [['fish_minnow', 5]],
   cook: [['fish_minnow', 5]],
   herbs: [['herb_dawnpetal', 5]],

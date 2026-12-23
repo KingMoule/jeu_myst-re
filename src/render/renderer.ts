@@ -32,7 +32,7 @@ import { WORK_LOOKS, workSites, workStage } from './workstages';
 import { catchMul, coursesDone } from '../game/works';
 import { WORK } from '../data/works';
 import { warrenDrawables } from './trapping';
-import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, type HoverHit, type HoverKind } from './hover';
+import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, treeOver, type HoverHit, type HoverKind } from './hover';
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
@@ -1048,6 +1048,25 @@ export class Renderer implements Host3D {
     if (this.three) return this.three.unproject(sx, sy);
     const s = this.scale;
     return [(sx - this.canvas.width / 2) / s + this.camX, (sy - this.canvas.height / 2) / s + this.camY];
+  }
+  private aimed: HoverHit = newHoverHit();
+  private treeSize = (id: string) => {
+    const [kind, leaf, trunk] = TREE_LOOK[id] ?? TREE_LOOK.tree_pine;
+    const spr = treeSprite(kind, leaf, trunk);
+    return { w: (spr.width / TS) * 1.15, h: (spr.height / TS) * 1.15 };
+  };
+  /**
+   * The world point the pointer means: the ground under it, or the tree whose crown it is on. Whatever else a click would
+   * act on there (a monster, a person, a house) keeps it. For the click and the hover alike.
+   */
+  aim(sx: number, sy: number): [number, number] {
+    const at = this.screenToWorld(sx, sy);
+    const g = this.g;
+    if (g.delve || this.waysiderAt(at[0], at[1])) return at;
+    const hit = pickHover(g, at[0], at[1], this.aimed, !!this.three);
+    if (hit.kind && !(hit.kind === 'gather' && hit.obj === g.world.nodeOn(Math.floor(at[0]), Math.floor(at[1])))) return at;
+    const n = treeOver(g.world, at[0], at[1], sx, sy, (x, y, h) => this.worldToScreen(x, y, h), this.treeSize);
+    return n ? [n.x + 0.5, n.y + 0.5] : at;
   }
   /** `h`: height above the ground, in tiles as seen on screen (the 2D view just shifts it up). */
   worldToScreen(wx: number, wy: number, h = 0): [number, number] {

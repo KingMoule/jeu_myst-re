@@ -333,10 +333,9 @@ describe('First hours 2: goals', () => {
       done.push(g.id);
     }
     expect(currentGoal(done)).toBeUndefined();
-    // (Gathering 2's lore goal follows the planks: thirty harvests of one kind)
-    expect(path.slice(0, 15)).toEqual(['chop', 'slime', 'post', 'sell', 'plank', 'lore', 'fish', 'cook', 'lookout', 'cache', 'seeds', 'snare', 'herbs', 'brew', 'quaff']);
-    expect(path.indexOf('cairn')).toBe(path.indexOf('quaff') + 1);
-    expect(path.indexOf('rootgrubber')).toBe(path.indexOf('smelt') + 1);
+    // the planks before the sale (it would take their logs), and the woods past the Lookout after a blade of their own
+    expect(path.slice(0, 18)).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'lookout', 'cairn', 'cache', 'seeds', 'snare', 'lore']);
+    expect(path.indexOf('rootgrubber')).toBe(path.indexOf('lore') + 1);
     expect(path.indexOf('stair')).toBe(path.indexOf('repair') + 1);
   });
 
@@ -376,15 +375,13 @@ describe('First hours 2: goals', () => {
     for (const id of ['lookout', 'cache', 'snare', 'cairn', 'rootgrubber']) expect(g.p.goalsDone).not.toContain(id);
     expect(toasts).toEqual(['4 goals complete (+115g)']);
     expect(g.p.gold).toBe(gold + 115);
-    // the panel now points the veteran at the new places (after Gathering 2's lore goal, slotted after the planks:
-    // lore is not counted back from old harvests)
-    expect(currentGoal(g.p.goalsDone)?.id).toBe('lore');
-    expect(currentGoal([...g.p.goalsDone, 'lore'])?.id).toBe('lookout');
+    // the panel now points the veteran at the new places
+    expect(currentGoal(g.p.goalsDone)?.id).toBe('lookout');
   });
 
   it('a sale (vendor or market) counts for the sell goal', () => {
     const g = game();
-    g.p.goalsDone = ['chop', 'slime', 'post'];
+    g.p.goalsDone = ['chop', 'slime', 'plank', 'post'];
     expect(currentGoal(g.p.goalsDone)?.id).toBe('sell');
     const slot = g.p.inv.findIndex((e) => e?.kind === 'mat');
     g.sellToVendor(slot);

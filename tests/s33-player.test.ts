@@ -29,12 +29,12 @@ const second = (g: Game, name = 'Bryn') => {
 const as = <T,>(g: Game, a: Actor, fn: () => T): T => g.withActor(a, fn);
 
 describe('S3.3 goals per player', () => {
-  it('b holds 5 pine logs, a none: after 2.1 s of g.update, b has goal "chop" in goalsDone and its reward in gold, a has neither', () => {
+  it('b holds 6 pine logs, a none: after 2.1 s of g.update, b has goal "chop" in goalsDone and its reward in gold, a has neither', () => {
     const g = fresh();
     const a = g.actor;
     const b = second(g);
     const reward = GOALS.find((x) => x.id === 'chop')!.reward;
-    addMat(charOf(g, b).inv, 'log_pine', 5);
+    addMat(charOf(g, b).inv, 'log_pine', 6);
     const goldA = charOf(g, a).gold;
     const goldB = charOf(g, b).gold;
     for (let i = 0; i < 21; i++) g.update(0.1);
@@ -47,7 +47,7 @@ describe('S3.3 goals per player', () => {
   it('the goal toast and "Goal complete" line are said as the finisher (g.toast spied: g.actor is b when b completes)', () => {
     const g = fresh();
     const b = second(g);
-    addMat(charOf(g, b).inv, 'log_pine', 5);
+    addMat(charOf(g, b).inv, 'log_pine', 6);
     const toasts: { by: string; text: string }[] = [];
     const lines: { by: string; text: string }[] = [];
     vi.spyOn(g, 'toast').mockImplementation((text: string) => void toasts.push({ by: g.actor.id, text }));
