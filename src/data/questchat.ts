@@ -186,7 +186,7 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
   },
   q_laid_table: {
     accept: [
-      '{p} took the notice about the table. I am hungry already',
+      '{p} took the quest about the table. I am hungry already',
       'a table for strangers, {p}? I can be a stranger. I have had practice',
       'somebody is laying a table at Thistledown at last, and it is {p}',
       'good of {p} to take that one. half of us live on trail bread',
@@ -221,7 +221,7 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
     accept: [
       '{p} took the long round. pack a second pair of socks',
       'the board\'s long round has {p} now. see you when you are back, then',
-      'three jobs on one notice, {p}. the board drives a hard bargain',
+      'three jobs in one round, {p}. the board drives a hard bargain',
       'I read the long round, sat down again, and then {p} took it',
       'somebody has to walk the long round, {p}. good of you to be somebody',
     ],

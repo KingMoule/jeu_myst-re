@@ -16,7 +16,7 @@ import { answerHtml, bindAnswer, deskOf } from './townsfolk';
 export type SlateTab = 'where' | 'beasts';
 export type BoardTab = 'notices' | SlateTab;
 
-const TABS: readonly (readonly [BoardTab, string])[] = [['notices', 'Notices'], ['where', 'Where to find it'], ['beasts', 'Beasts']];
+const TABS: readonly (readonly [BoardTab, string])[] = [['notices', 'Contracts'], ['where', 'Where to find it'], ['beasts', 'Beasts']];
 /** Whose answer a slate is. */
 const SEAT: Readonly<Record<SlateTab, SeatId>> = { where: 'courier', beasts: 'gate_wardens' };
 /** A beast's chip: always a word, never the colour alone. */

@@ -303,7 +303,7 @@ function postLine(g: Game, n: Need): string {
   const at = hubName(n.hub);
   switch (n.kind) {
     case 'gear':
-      return `My ${n.why} has fallen behind me. Paying ${pay} for a ${needTitle(n)}, notice is up at ${at}.`;
+      return `My ${n.why} has fallen behind me. Paying ${pay} for a ${needTitle(n)}, the Need is up at ${at}.`;
     case 'supplies':
       return `Out of ${MAT[n.mat!].name} before I head back to ${n.why}. ${pay} for ${needTitle(n)} at ${at}.`;
     default:
@@ -529,7 +529,7 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
     if (!n.short && needMul(n, now) >= SHORTAGE_AT) {
       n.short = true;
       changed = true;
-      if (announce) g.say('', `Shortage at ${hubName(n.hub)}: nobody has answered ${n.name}'s notice for ${needTitle(n)}, and the pay is up by half.`, 'event', SHORT_COLOR);
+      if (announce) g.say('', `Shortage at ${hubName(n.hub)}: nobody has answered ${n.name}'s Need for ${needTitle(n)}, and the pay is up by half.`, 'event', SHORT_COLOR);
     }
   }
   const p = (LOOK_P * dt) / 5;

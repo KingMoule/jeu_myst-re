@@ -61,7 +61,7 @@ export function bindNeedsBoard(el: HTMLElement, g: Game, done: () => void) {
       (b.onclick = () => {
         const r = act(g, 'playerFill', +b.dataset.nd!);
         if (r === 'missing') g.toast('You do not carry what they need.', '#ff8080');
-        else if (r === 'gone') g.toast('That notice has already come down.', '#cccccc');
+        else if (r === 'gone') g.toast('That Need has already come down.', '#cccccc');
         done();
       }),
   );

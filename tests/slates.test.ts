@@ -204,7 +204,7 @@ function beasts(g: Game, state: BeastState[], levels = [14, 20, 30, 9], roads = 
 }
 
 describe('the board: its tabs', () => {
-  it("a click opens Notices: the three tabs over today's board, unchanged", () => {
+  it("a click opens Contracts: the three tabs over today's board, unchanged", () => {
     const k = town();
     notice(k.g, 1, 'log_pine', 4);
     const before = uiOn(k.g, false);
@@ -216,7 +216,7 @@ describe('the board: its tabs', () => {
     ui.openStation(k.board);
     const tabs = ui.slates!.tabsHtml('notices');
     expect(win.innerHTML).toBe(today.replace('<div class="body">', `<div class="body">${tabs}`).replace(/<div class="intro-sub">.*?<\/div>/, ''));
-    expect([...tabs.matchAll(/data-bt="([a-z]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([['notices', 'Notices'], ['where', 'Where to find it'], ['beasts', 'Beasts']]);
+    expect([...tabs.matchAll(/data-bt="([a-z]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([['notices', 'Contracts'], ['where', 'Where to find it'], ['beasts', 'Beasts']]);
     expect(tabs).toContain('data-bt="notices" class="on"');
     expect(tabs).toContain('flex-wrap:nowrap');
   });
@@ -239,7 +239,7 @@ describe('the board: its tabs', () => {
     const load = vi.fn();
     Object.assign(ui, { loadSlates: load });
     ui.openStation(board);
-    expect(win.innerHTML).toContain('Notices pinned by the townsfolk');
+    expect(win.innerHTML).toContain('Contracts pinned by the townsfolk');
     expect(win.innerHTML).not.toMatch(/data-bt|tabs2/);
     expect(load).not.toHaveBeenCalled();
   });
@@ -253,7 +253,7 @@ describe('the board: its tabs', () => {
     k.g.world.stations.push(away);
     [k.g.p.x, k.g.p.y] = [away.x + 0.5, away.y + 0.5];
     ui.openStation(away);
-    expect(win.innerHTML).toContain('Notices pinned by the townsfolk');
+    expect(win.innerHTML).toContain('Contracts pinned by the townsfolk');
     expect(win.innerHTML).not.toContain('data-bt');
     k.g.world.stations.pop();
   });
@@ -284,11 +284,11 @@ describe('the board: its tabs', () => {
     win.querySelector('.sl')!.onpointerdown!();
     ui.openStation(null);
     ui.openStation(k.board);
-    expect(win.innerHTML).toContain('Notices pinned by the townsfolk');
+    expect(win.innerHTML).toContain('Contracts pinned by the townsfolk');
     tab('where');
     expect(win.innerHTML).toContain('Elsewhere');
     tab('notices');
-    expect(win.innerHTML).toContain('Notices pinned by the townsfolk');
+    expect(win.innerHTML).toContain('Contracts pinned by the townsfolk');
   });
 });
 
@@ -467,7 +467,7 @@ describe("a resident's foot button", () => {
     return { ...k, ui, card, foot };
   }
 
-  it("Kit's opens the board on Kit's slate, the wardens' on theirs; a click on the board, on Notices", () => {
+  it("Kit's opens the board on Kit's slate, the wardens' on theirs; a click on the board, on Contracts", () => {
     const k = staged();
     for (const [seat, tabId] of [['courier', 'where'], ['gate_wardens', 'beasts']] as const) {
       k.card.open(seat);

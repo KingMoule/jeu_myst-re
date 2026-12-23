@@ -58,7 +58,7 @@ export const INTROS: IntroDef[] = [
     name: 'Contract Board',
     icon: '📜',
     card: 'Townsfolk pin requests here. Bring the goods first for gold, skill xp and their favour.',
-    sub: 'Fill a notice from your bags before it comes down, or before someone else does.',
+    sub: 'Fill a contract from your bags before it comes down, or before someone else does.',
     known: (g) => (g.s.contracts?.byPlayer ?? 0) > 0,
   },
   {

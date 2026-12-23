@@ -33,7 +33,7 @@ import { seasonAt } from '../game/seasons';
 import { RITES } from '../data/questrites';
 import { currentGoal } from '../game/goalmarker';
 import { liveNotices } from '../game/questboard';
-import { BOUNTY_BAND, BOUNTY_SHARE, articleFor } from '../data/questboard';
+import { BOUNTY_BAND, BOUNTY_SHARE, articleFor, spoilWord } from '../data/questboard';
 import { ELITE_MOD } from '../data/elites';
 import { MONSTER } from '../data/monsters';
 
@@ -42,7 +42,7 @@ export const BOOK_TABS: readonly [BookTab, string][] = [
   ['active', 'Active'],
   ['available', 'Available'],
   ['done', 'Done'],
-  ['notices', 'Notices'],
+  ['notices', 'Timed'],
   ['journal', 'Journal'],
 ];
 /** The book's colour (the runner's chat lines use the same). */
@@ -270,7 +270,7 @@ export function hudArea(g: Game, id: string): HudArea | undefined {
   const def = defOf(g, id);
   if (!run || run.x || !def || run.s >= def.steps.length) return undefined;
   const st = def.steps[run.s];
-  if (st.role && run.who && run.who !== STAND_IN && roleNeed(g.s, id)) return { icon: '📜', text: 'Their notice is on the Contract Board', here: false };
+  if (st.role && run.who && run.who !== STAND_IN && roleNeed(g.s, id)) return { icon: '📜', text: 'Their Need is on the Contract Board', here: false };
   if (st.mark !== 'zone') return undefined;
   const zones = stepZones(g, def, st);
   if (!zones.length) return undefined;
@@ -404,7 +404,7 @@ export function noticeCards(g: Game) {
     return {
       title: `Wanted: ${b.name}`,
       what: `${articleFor(modLabel) === 'an' ? 'An' : 'A'} ${modLabel} ${MONSTER[b.kind]?.name.toLowerCase() ?? 'beast'} in ${ZONES[BOUNTY_BAND[b.band].zone].name} (level ${b.level}). ${mod.desc}`,
-      pay: `${b.gold}g and a rare-or-better spoil; a second spoil if you take it without dying. Anyone who struck it in the last ${Math.round(BOUNTY_SHARE / 60)} minutes before it falls gets a share.`,
+      pay: `${b.gold}g and a rare-or-better spoil; a second spoil if you take it without dying. ${spoilWord(b.mod)} Anyone who struck it in the last ${Math.round(BOUNTY_SHARE / 60)} minutes before it falls gets a share.`,
       endsIn: Math.max(0, b.endsAt - g.now),
       claimedBy: c ? (c.by === g.p.name ? 'you' : c.by) : null,
       paid: c?.paid ?? 0,
@@ -547,7 +547,7 @@ export function welcomeHtml(): string {
     <p>${esc(QUEST_WELCOME)}</p>
     <ul class="q-how">
       <li><b>Available</b>: errands and riddles on offer. Take the ones you like.</li>
-      <li><b>Notices</b>: what comes and goes by the day, the week and the season.</li>
+      <li><b>Timed</b>: what comes and goes by the day, the week and the season.</li>
       <li><b>Pin</b> a quest to follow it on screen. Steps ahead show only their icon.</li>
       <li>Riddles are solved by reading the clue: a place, a time of day, the right things in your bags.</li>
       <li>Setting a quest aside keeps your progress.</li>
@@ -593,7 +593,7 @@ export function bookTally(active: readonly { status: string }[]): string {
   return [run ? `${run} running` : '', ready ? `${ready} ready` : ''].filter(Boolean).join(' · ');
 }
 
-/** The Notices tab: bounties, this week's riddle and round, this season's rite. `isFolded` is null on desktop only. */
+/** The Timed tab (id `notices`): bounties, this week's riddle and round, this season's rite. `isFolded` is null on desktop only. */
 function noticesHtml(m: QuestbookModel, isFolded: (id: string) => boolean | null): string {
   // (R2-live: a realm's page does not list what would be posted: bounties are not)
   if (!m.notices.length && !m.board.length) return `<div class="q-empty dim">${m.sighted ? 'Nothing is pinned up right now.' : EMPTY.notices}</div>`;

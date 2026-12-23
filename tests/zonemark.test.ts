@@ -94,7 +94,7 @@ describe('quests: zone marks and the role board', () => {
     expect(run.who).not.toBe(STAND_IN);
     expect(roleNeed(g.s, C1)).toBeTruthy();
     expect(markerSpec(g)).toEqual({ key: `q:${C1}:2:r`, spec: { station: 'contracts' } });
-    expect(hudArea(g, C1)?.text).toBe('Their notice is on the Contract Board');
+    expect(hudArea(g, C1)?.text).toBe('Their Need is on the Contract Board');
     const html = needsBoardHtml(g);
     expect(html).toContain('nd-reserved');
     expect(html).toContain('Kept for you: Stakes Against the Silt');
