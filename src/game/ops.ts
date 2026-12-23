@@ -92,7 +92,7 @@ import { newTown, potEat, potWorth } from './townwork';
  * - `id`: a content or record id (letters, digits, `_ : . -`); `text`: free text up to 64 characters
  * - `bool`; `gear`: an equipment slot; `where`: a worn talisman slot or a bag slot
  * - `enum:a|b|c`: one of those words
- * - `quest`: a quest id this build knows, or a rotating notice's; `quests`: a list of them (at most 32, no repeats)
+ * - `quest`: a quest id this build knows, or a rotating notice's; `quests`: a list of them (at most 64: every quest and notice, no repeats)
  * - `mat`: a material id this build knows (S2.4: never a name an object has of its own, like `constructor`)
  */
 export type ArgKind = string;
@@ -458,7 +458,7 @@ function argOf(kind: string, v: unknown, g: Game): { v: unknown } | undefined {
     case 'mat':
       return isMat(v) ? { v } : undefined;
     case 'quests':
-      return Array.isArray(v) && v.length <= 32 && v.every(isQuest) && new Set(v).size === v.length ? { v: [...v] } : undefined;
+      return Array.isArray(v) && v.length <= 64 && v.every(isQuest) && new Set(v).size === v.length ? { v: [...v] } : undefined;
   }
   return undefined;
 }
