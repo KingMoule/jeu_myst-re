@@ -426,7 +426,8 @@ const ITEM_KEYS = ['uid', 'base', 'tier', 'ilvl', 'rarity', 'affixes', 'dmg', 'a
 const AFFIXES_AT = ITEM_KEYS.indexOf('affixes');
 
 function toItemRow(it: any): unknown {
-  if (!it || typeof it !== 'object' || !Array.isArray(it.affixes)) return it;
+  // (a uid or a base that is no text would read back as a damaged row: see fromItemRow)
+  if (!it || typeof it.uid !== 'string' || typeof it.base !== 'string' || !Array.isArray(it.affixes)) return it;
   const affixes: unknown[] = [];
   for (const f of it.affixes) {
     if (!f || typeof f.stat !== 'string' || !Number.isFinite(f.value)) return it;
