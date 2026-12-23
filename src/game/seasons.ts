@@ -98,12 +98,12 @@ export function ensureOwnSeason(v: SeasonOwn): SeasonOwn {
 export function ownSeason(g: Game): SeasonOwn {
   const w = mine(g);
   if (w === g.s) return ensureSeason(g.s);
-  if (!w.season || typeof w.season !== 'object') w.season = {};
+  if (!w.season || typeof w.season !== 'object' || Array.isArray(w.season)) w.season = {};
   return ensureOwnSeason(w.season);
 }
 
 export function ensureSeason(s: GameState): SeasonSave {
-  if (!s.season || typeof s.season !== 'object') s.season = { idx: seasonIndex(s.time), turns: 0 };
+  if (!s.season || typeof s.season !== 'object' || Array.isArray(s.season)) s.season = { idx: seasonIndex(s.time), turns: 0 };
   const v = s.season;
   if (!Number.isFinite(v.idx)) v.idx = seasonIndex(s.time);
   if (!(v.turns >= 0) || !Number.isFinite(v.turns)) v.turns = 0;

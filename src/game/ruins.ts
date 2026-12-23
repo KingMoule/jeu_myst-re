@@ -66,9 +66,9 @@ export interface RuinsSave {
 }
 
 export function ensureRuins(s: Pick<GameState, 'ruins'>): RuinsSave {
-  if (!s.ruins || typeof s.ruins !== 'object') s.ruins = { d: {}, dry: 0, n: 0, relics: 0 };
+  if (!s.ruins || typeof s.ruins !== 'object' || Array.isArray(s.ruins)) s.ruins = { d: {}, dry: 0, n: 0, relics: 0 };
   const r = s.ruins;
-  if (!r.d || typeof r.d !== 'object') r.d = {};
+  if (!r.d || typeof r.d !== 'object' || Array.isArray(r.d)) r.d = {};
   for (const k in r.d) if (!Number.isFinite(r.d[k])) delete r.d[k];
   if (!(r.dry >= 0)) r.dry = 0;
   if (!(r.n >= 0)) r.n = 0;
