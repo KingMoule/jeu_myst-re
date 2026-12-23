@@ -3699,7 +3699,7 @@
 - Tests: `firsthalfhour`, `qa_welcome`; `questtown2` "bought" clears richer bids first (one realm in 14 had one).
 - Left: the boars round the Old Lookout (being measured), the "How to play" wall of keys, the Trading Post goal that ends by walking past; three slimes at level 2 without eating are tight.
 
-## vNEXT — Looks: gear seen on the body, creatures with their own shape (technical artist, QA)
+## v0.233.0 — Looks: gear seen on the body, creatures with their own shape (technical artist, QA)
 - Figures (`render/figures.ts`): helm, chest, legs, hands, feet, crest and cloak are laid over one body, shields on the arm; idle people look about and shift their weight. Eleven creatures have their own shape (`render/foes.ts`) in place of shared pictures. Dust under steps and falls.
 - Shared realm: what gear shows travels with an adventurer or player coming into view (`game/realm/worn.ts`, 10 bytes); an older page ignores it, a page without it guesses as before.
 - At most 480 figure pictures are kept, with their 3D models: with 1,020 people met in 3 minutes the page holds about 120 MB where it reached 440 after 5. Names and health bars clear tall helms; campers take off the helm only.
