@@ -13,7 +13,7 @@
  * land woven, a beacon lit) apply to the client's world as they come, and a click's walk starts at once along a path
  * planned here (predicted) until the server's own path arrives.
  */
-import { FolkView } from './folkview';
+import { FolkView, othersOf } from './folkview';
 import { joinMarket } from './marketview';
 import { RealmTalk, pageStore } from './realmtalk';
 import type { ChatMsg, Floater, Fx, Game, GroundLoot, Monster, Projectile } from '../game/game';
@@ -30,7 +30,7 @@ import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { tellCroftVisits, type CroftVisits } from '../game/croftvisit';
-import { skyLift } from '../game/behaviors';
+import { mirrorHazards, skyLift } from '../game/behaviors';
 
 /** Other entities are drawn this far in the past (s), between two server positions. */
 export const INTERP_S = 0.1;
@@ -493,6 +493,9 @@ export function bindGame(
   g.loot = [];
   // the hour is the server's, however wrong this computer's clock is
   g.wallClock = () => Date.now() + view.wallOff;
+  // the other players in view (`p:<n>`) are found by their ref too (what clings to them, what holds them)
+  const posOf = g.posOf.bind(g);
+  g.posOf = (ref) => posOf(ref) ?? othersOf(g).find((a) => a.id === ref) ?? null;
   // S2.3: the game shows a copy of the server's character; the guard puts back what the server did not do
   let serverCore = '';
   const fromServer = (keepPos: boolean) => {
@@ -841,6 +844,8 @@ export function bindGame(
       list.push(m);
     }
     g.monsters = list;
+    // the marks on the ground (nothing here ticks a behaviour): read off what the server said of each
+    mirrorHazards(g, list);
     view.folk.step(g, rt, dt);
     g.loot = [...view.loot.values()].filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // the chunks round the player (the client's own static world), and the server's node charges on them

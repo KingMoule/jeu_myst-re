@@ -801,6 +801,42 @@ export function hazardMonsters(g: Game): readonly Monster[] {
   return list;
 }
 
+/** The front of whatever rolls (a boulder, a charger, spines, a wave, a pulse) brought up to `now`, by the law it is judged by. */
+function rollOn(now: number, m: Monster) {
+  const lane = (L: Lane, speed: number) => {
+    if (now >= L.off) L.at = Math.max(L.at, Math.min(L.len, (now - L.off) * speed));
+  };
+  if (m.hurl) {
+    lane(m.hurl, HURL_SPEED);
+    if (m.hurl.twin) lane(m.hurl.twin, HURL_SPEED);
+  }
+  if (m.charge) lane(m.charge, CHARGE_SPEED * (m.charge.fast ? CHARGE_FAST : 1));
+  if (m.volley) {
+    for (const L of m.volley.spokes) lane(L, SPINE_SPEED);
+    if (m.volley.echo) for (const L of m.volley.echo) lane(L, SPINE_SPEED);
+  }
+  const W = m.surge;
+  if (W && now >= W.off) W.at = Math.max(W.at, Math.min(W.to, W.from + (now - W.off) * SURGE_SPEED));
+  const P = m.thrum;
+  if (P && now >= P.off) P.at = Math.max(P.at, Math.min(THRUM_R, (now - P.off) * THRUM_SPEED));
+}
+
+/**
+ * A page of the shared realm (net/realmview.ts), each step: no behaviour ticks there to mark anything, so its marks are
+ * read off the monsters the server told it of (`list`: all of them, so one that died or left takes its marks along).
+ */
+export function mirrorHazards(g: Game, list: readonly Monster[]) {
+  let s = HAZARDS.get(g.world);
+  if (!s) HAZARDS.set(g.world, (s = new Set()));
+  s.clear();
+  listed = null;
+  for (const m of list) {
+    if (!hasHazard(m)) continue;
+    s.add(m);
+    rollOn(g.now, m);
+  }
+}
+
 /**
  * Everyone who could be standing in harm's way at (x, y) per `test`: every player (join order), then the companions
  * below or the online adventurers up top. Collected first: a blow may end the delve or someone's life.
@@ -2763,22 +2799,22 @@ function thrumTick(g: Game, m: Monster): boolean {
   return true;
 }
 
-/** The pulse rolls on: whoever its front passed this frame, with nothing solid between, is struck and thrown back. */
+/**
+ * The pulse rolls on: whoever its front has come past, with nothing solid between, is struck and thrown back. Each is
+ * judged once, the first time they are behind it (`hit`: struck or sheltered), so running into it is no way through.
+ */
 function rollPulse(g: Game, m: Monster, P: Pulse) {
   const a0 = P.at;
   const a1 = Math.min(THRUM_R, Math.max(a0, (g.now - P.off) * THRUM_SPEED));
   P.at = a1;
   const dmg = m.dmg * (m.thrums === 1 ? THRUM_FIRST_MUL : THRUM_MUL);
   let struck = false;
-  const passed = (x: number, y: number) => {
-    const d = dist(P.x, P.y, x, y);
-    return d <= a1 && (d > a0 || a0 === 0) && !g.world.safeAt(x, y) && inPulse(g.world, P, x, y);
-  };
-  for (const ref of victims(g, passed)) {
+  for (const ref of victims(g, (x, y) => dist(P.x, P.y, x, y) <= a1)) {
     if (P.hit.includes(ref)) continue;
     P.hit.push(ref);
     const p = g.posOf(ref);
-    if (p) throwBack(g, P, p);
+    if (!p || g.world.safeAt(p.x, p.y) || !inPulse(g.world, P, p.x, p.y)) continue;
+    throwBack(g, P, p);
     floatOnPlayer(g, ref, 'Thrown back!', '#f0c08a');
     g.monsterStrike(m, ref, dmg, false);
     struck = true;
@@ -2840,7 +2876,7 @@ function ringTick(g: Game, m: Monster, dt: number): boolean {
   if (!t) {
     // nobody left to ring: the fire dies down
     m.ring = m.ringAt = m.rings = undefined;
-    return false;
+    return clamber(g, m, m.homeX, m.homeY, dt);
   }
   const R = m.ring;
   if (R) {
@@ -2867,6 +2903,7 @@ function ringTick(g: Game, m: Monster, dt: number): boolean {
     return false;
   }
   if (winded(g, m)) return true;
+  if (clamber(g, m, t.x, t.y, dt)) return true;
   if (m.ringAt === undefined) {
     m.ringAt = now + RING_FIRST;
     return false;
@@ -2882,6 +2919,31 @@ function ringTick(g: Game, m: Monster, dt: number): boolean {
   m.atkTimer = Math.max(m.atkTimer, RING_WIND + RING_RUN + 0.4);
   markHazard(g, m);
   g.floatSeen(m.x, m.y - 1.1 * m.size, 'its back kindles…', '#ffb35a', false, true);
+  return true;
+}
+
+/**
+ * Its run cut short on top of a trunk or a rock (no way out of there for a walk): it clambers on over it, onto the open
+ * tile that is least out of its way to (tx, ty). True while it does.
+ */
+function clamber(g: Game, m: Monster, tx: number, ty: number, dt: number): boolean {
+  const w = g.world;
+  const [cx, cy] = [Math.floor(m.x), Math.floor(m.y)];
+  if (w.walkable(cx, cy)) return false;
+  let best = Infinity;
+  let bx = m.homeX;
+  let by = m.homeY;
+  for (let y = cy - 3; y <= cy + 3; y++)
+    for (let x = cx - 3; x <= cx + 3; x++) {
+      if (!w.walkable(x, y) || w.safeAt(x + 0.5, y + 0.5)) continue;
+      const d = dist(m.x, m.y, x + 0.5, y + 0.5) + dist(x + 0.5, y + 0.5, tx, ty);
+      if (d < best) [best, bx, by] = [d, x + 0.5, y + 0.5];
+    }
+  const d = dist(m.x, m.y, bx, by);
+  const k = d > 0 ? Math.min(1, (m.def.speed * dt) / d) : 0;
+  m.face = Math.sign(bx - m.x) || m.face;
+  m.x += (bx - m.x) * k;
+  m.y += (by - m.y) * k;
   return true;
 }
 

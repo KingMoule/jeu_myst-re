@@ -282,7 +282,7 @@ export interface Monster {
 
 /**
  * Realm 2.0: a thrummer's pulse (behaviors.ts). Its throat swells at (x, y) until `off`, then the pulse rolls out, its
- * front at `at` tiles, striking each of `hit` once; `again`: a second beat follows once this one is spent. `wind`: how
+ * front at `at` tiles, judging everyone it comes past once (`hit`: struck, or sheltered from it); `again`: a second beat follows once this one is spent. `wind`: how
  * long its throat swells for this beat.
  */
 export interface Pulse {
