@@ -461,7 +461,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] S3.6b also: MAX_SOCKETS 48 keeps the cap of 4 per key; a client that floods (over 1,000 messages refused in 10 s) is closed, not only ignored; a character whose document cannot be read hears a last word ("your character cannot be opened, tell the host", no retry) in place of "starting" every few seconds, and the log says it once. — v0.211.0: done.
   - [ ] S3.6b follow-up: a newcomer whose socket drops mid-check can still cost an idle player their seat.
   - [ ] S3.6c also: `/status` counts the players put out.
-  - [ ] S3.6c (engine): the rift boss's own health, answered omens, the far outpost's flag, 40 resting orders per player, deleting a character, faucets per head in /status.
+  - [x] (vNEXT) S3.6c (engine): the rift boss's own health, answered omens, the far outpost's flag, 40 resting orders per player, deleting a character, faucets per head in /status.
   - [ ] S3.6d (engine): scripts/realmload.ts with 16 clients, idle monster stepping, staggered sends, roster loops if the profile says so.
   - [ ] S3.6d also: measure with the full warm-up (scripts/realmsoak.ts starts cold: its p95 is chunk making, not players).
   - [x] v0.209.1 — S3.6 follow-up: `adjustBond` / `addOffer` must drop `KEEPER_REF` before calling `useKeeper` (values written in realm phases would be stored under the keeper).
