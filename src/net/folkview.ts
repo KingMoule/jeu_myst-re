@@ -119,6 +119,10 @@ function tell(a: AgentState, [, name, personality, combat, total, gold, kills, d
   a.task.kind = act as Act;
 }
 
+/** Farther than this between two words of the server (tiles) is no walk; and the health (of 100) under which it was a fall. */
+const STRUCK_JUMP = 8;
+const STRUCK_HP = 45;
+
 export class FolkView {
   private readonly seen = new Map<number, Seen>();
   /** Ids of those dropped since the last step: they go to OFF. */
@@ -149,6 +153,7 @@ export class FolkView {
       if (!s) continue;
       const x = qx / Q;
       const y = qy / Q;
+      if (Math.abs(x - s.bx) + Math.abs(y - s.by) > STRUCK_JUMP) this.fell(s);
       // as the monsters': a new position (or a keyframe's) makes the last one the start of the way
       if (m.all || x !== s.bx || y !== s.by) {
         s.ax = s.bx;
@@ -167,8 +172,14 @@ export class FolkView {
   private drop(n: number) {
     const s = this.seen.get(n);
     if (!s) return;
+    this.fell(s);
     this.gone.push(s.id);
     this.seen.delete(n);
+  }
+
+  /** Out of a fight at one bound, and badly hurt in it: they were struck down (the page is not told), and the picture lets them fall. */
+  private fell(s: Seen) {
+    if (s.ghost && s.doing === 2 && s.hp < STRUCK_HP) s.ghost.deaths++;
   }
 
   /** The bodies onto the game's adventurers, `rt` the moment shown (the monsters' INTERP_S in the past). */

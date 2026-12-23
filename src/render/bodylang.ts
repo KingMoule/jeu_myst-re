@@ -40,6 +40,9 @@ export interface Gait {
   /** The way it last faced for a reason, and when that was (`idleFace`). */
   face: number;
   faced: number;
+  /** Its health when last drawn, and when it last lost some (`stung`). */
+  hp: number;
+  hurt: number;
 }
 
 /** A bend of the model: `lean` tiles sideways per tile of height (+ to the right), its width and height, its lift. */
@@ -50,7 +53,7 @@ export interface Pose {
   lift: number;
 }
 
-export const newGait = (x: number, y: number): Gait => ({ x, y, seen: -9, v: 0, dir: 0, phase: 0, walk: 0, hunting: false, noticed: -9, lost: -9, watched: -9, timed: -9, timer: Infinity, fought: false, blow: -9, back: 0, carry: 1, foot: 0, fell: false, face: 0, faced: -9 });
+export const newGait = (x: number, y: number): Gait => ({ x, y, seen: -9, v: 0, dir: 0, phase: 0, walk: 0, hunting: false, noticed: -9, lost: -9, watched: -9, timed: -9, timer: Infinity, fought: false, blow: -9, back: 0, carry: 1, foot: 0, fell: false, face: 0, faced: -9, hp: 0, hurt: -9 });
 export const newPose = (): Pose => ({ lean: 0, sx: 1, sy: 1, lift: 0 });
 
 /** How a kind of body moves. */
@@ -94,6 +97,10 @@ const MOVES: Record<string, Move> = {
   wolf: { stride: 1.6, rise: 0.07, lean: 0.07, rock: 0, breath: 0.026 },
   boar: { stride: 1.15, rise: 0.035, lean: 0.05, rock: 0.02, breath: 0.03 },
   whelp: { stride: 1, rise: 0.09, lean: 0.07, rock: 0, breath: 0.035 },
+  skulk: { stride: 1.2, rise: 0.04, lean: 0.14, rock: 0.03, breath: 0.035, shift: 0.04 },
+  hound: { stride: 1.5, rise: 0.055, lean: 0.05, rock: 0.02, breath: 0.032 },
+  stalker: { stride: 1.9, rise: 0.04, lean: 0.06, rock: 0, breath: 0.022 },
+  heaver: { stride: 1.5, rise: 0.05, lean: 0.04, rock: 0.075, breath: 0.028, shift: 0.03 },
   wraith: FLOATER,
   wisp: FLOATER,
   golem: HEAVY,
@@ -116,7 +123,7 @@ const AWAY = 1;
 
 /** It is drawn now, at (x, y). One coming back into view starts from rest: the ground it covered unseen is no step, and what it drew back for is past. */
 export function sight(b: Gait, x: number, y: number, t: number): void {
-  if (!(t - b.seen < AWAY)) ((b.x = x), (b.y = y), (b.v = b.dir = b.phase = b.walk = b.back = 0));
+  if (!(t - b.seen < AWAY)) ((b.x = x), (b.y = y), (b.v = b.dir = b.phase = b.walk = b.back = b.hp = 0));
   b.seen = t;
 }
 
@@ -293,6 +300,40 @@ export function squeeze(since: number, k: number, hold = 0): number {
   if (!(since >= 0) || !(k > 0)) return 0;
   const u = Math.max(0, since - hold) / 0.2;
   return u >= 1 ? 0 : 0.26 * k * (1 - u) * (1 - u);
+}
+
+/** Seconds since somebody last lost health in view. A loss under a hundredth of it (a poison, a burn) is no blow. */
+export function stung(b: Gait, hp: number, maxHp: number, t: number): number {
+  if (hp < b.hp - maxHp * 0.01) b.hurt = t;
+  b.hp = hp;
+  return t - b.hurt;
+}
+
+/** How far a body slides along as the last blow fells it (tiles, at size 1), `u` (0..1) of its fall gone by. */
+export const thrown = (u: number): number => 0.34 * (1 - (1 - Math.min(1, Math.max(0, u))) ** 2);
+
+/** How a body goes down: on its side (what stands tall), over on its back with its legs up (a beast), or in a heap (what has no bones). */
+export type Fall = 'side' | 'over' | 'heap';
+const HEAPS = new Set(['slime', 'wraith', 'wisp']);
+const UPRIGHT = new Set(['humanoid', 'captain', 'warlord', 'treeling', 'golem', 'brute', 'imp', 'troll', 'colossus', 'boss', 'horror']);
+export const fallOf = (shape: string): Fall => (HEAPS.has(shape) ? 'heap' : UPRIGHT.has(shape) ? 'side' : 'over');
+
+/** A body on its way down: its turn across the view (radians, + to the right), how high its middle is (tiles), its width and height. */
+export interface Down {
+  roll: number;
+  mid: number;
+  sx: number;
+  sy: number;
+}
+/** Into `out`: a body of `w` by `h` tiles, `u` of the way down (0..1). It always touches the ground, but for the toss of one going over. */
+export function falling(how: Fall, w: number, h: number, u: number, dir: number, out: Down): Down {
+  out.sx = 1 + (how === 'heap' ? 0.4 * u : 0);
+  out.sy = 1 - (how === 'heap' ? 0.72 * u : 0);
+  out.roll = how === 'heap' ? 0 : dir * u * (how === 'side' ? 1.45 : 2.85);
+  const c = Math.abs(Math.cos(out.roll)), s = Math.abs(Math.sin(out.roll));
+  // (a figure is narrower than its picture: arms and all it lies lower than that)
+  out.mid = 0.5 * (h * c + (how === 'side' ? 0.75 * w : w) * s) * out.sy + (how === 'over' ? 0.16 * Math.sin(Math.PI * Math.min(1, u)) : 0);
+  return out;
 }
 
 /** A small glad hop, `since` seconds after something came to hand. */

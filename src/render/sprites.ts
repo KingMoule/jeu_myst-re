@@ -3,7 +3,7 @@
  * into offscreen canvases (with an automatic dark outline) and cached by key.
  */
 
-import { BANDIT_ROWS, BOG_ROWS, BULWARK_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS } from './foes';
+import { BANDIT_ROWS, BOG_ROWS, BULWARK_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS, HEAVER_ROWS, HOUND_ROWS, SKULK_ROWS, STALKER_ROWS } from './foes';
 
 export type Palette = Record<string, string>;
 
@@ -301,16 +301,16 @@ export const WHELP_ROWS: string[][] = [
 ];
 /** Creatures that wear a picture of their own (by monster id; the kind they belong to in the rules stays the same). */
 const LOOKS: Record<string, string> = {
-  boar: 'boar', wolf: 'wolf', stalker: 'wolf', kindlehound: 'wolf', thicket_whelp: 'whelp', cinder_mole: 'mole', drift_lurker: 'drift',
+  boar: 'boar', wolf: 'wolf', stalker: 'stalker', kindlehound: 'hound', ember_skulk: 'skulk', snowheaver: 'heaver', thicket_whelp: 'whelp', cinder_mole: 'mole', drift_lurker: 'drift',
   bandit: 'bandit', husk: 'husk', raider: 'raider', troll: 'troll', rime_bulwark: 'bulwark', lurker: 'bog', fen_tender: 'tender', mud_gulper: 'gulper', fen_leaper: 'leaper',
 };
 export const lookOfMonster = (id: string, shape: string): string => LOOKS[id] ?? shape;
 /** How much higher than most a look stands (tiles, at size 1): horns and hoods its name and health bar make way for. */
 export const headroom = (look: string): number => Math.max(0, (FOES[look]?.[0].length ?? 0) - 14) / 16;
 /** The pictures of those in foes.ts, by look (as many as its walk has). */
-const FOES: Record<string, string[][]> = { mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS };
+const FOES: Record<string, string[][]> = { skulk: SKULK_ROWS, hound: HOUND_ROWS, stalker: STALKER_ROWS, heaver: HEAVER_ROWS, mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS };
 /** Kinds with a picture for each step of the walk (0 standing, 1, 2); the others have two in all. */
-export const STRIDES = new Set(['beast', 'boar', 'wolf', 'whelp', 'humanoid', 'mole', 'drift', 'bandit', 'husk', 'raider']);
+export const STRIDES = new Set(['beast', 'boar', 'wolf', 'whelp', 'humanoid', 'mole', 'drift', 'bandit', 'husk', 'raider', 'skulk', 'hound', 'stalker']);
 const SLIME = [
   '................',
   '................',

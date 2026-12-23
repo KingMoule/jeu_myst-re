@@ -238,14 +238,14 @@ export class RealmView {
         this.moveTo(m, kf[i + 1], kf[i + 2]);
         m.hp = kf[i + 3];
       }
-      for (const id of [...this.monsters.keys()]) if (!ents.has(id)) this.monsters.delete(id);
+      for (const id of [...this.monsters.keys()]) if (!ents.has(id)) this.gone(id);
       const loot = new Set<number>((d.la ?? []).map((a: unknown[]) => a[0] as number));
       for (const id of [...this.loot.keys()]) if (!loot.has(id)) this.loot.delete(id);
     }
     if (d.me) this.hot(d.me);
     for (const a of d.add ?? []) this.add(a);
     if (d.u) this.upd(d.u);
-    for (const id of d.del ?? []) this.monsters.delete(id);
+    for (const id of d.del ?? []) this.gone(id);
     if (d.fk) this.folk.apply(d.fk, d.time);
     for (const l of d.la ?? []) this.putLoot(l);
     for (const l of d.lu ?? []) this.putLoot(l);
@@ -337,6 +337,17 @@ export class RealmView {
     this.setFlags(m, flags);
     if (extra) this.setExtra(m, extra);
     this.monsters.set(id, m);
+  }
+
+  /**
+   * The server names it no more. It does not say why: one that was hurt or had a quarry was killed (they leave the view
+   * far off the screen), and the picture lets it fall instead of taking it away.
+   */
+  private gone(id: number) {
+    const m = this.monsters.get(id);
+    if (!m) return;
+    this.monsters.delete(id);
+    if (m.hp < m.maxHp || m.target) m.dead = true;
   }
 
   private setFlags(m: ViewMonster, flags: number) {

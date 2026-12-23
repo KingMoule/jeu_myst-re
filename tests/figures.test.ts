@@ -62,7 +62,7 @@ describe('people as they are dressed', () => {
 });
 
 describe('creatures with a body of their own', () => {
-  it('has rows of one width, and no two kinds of the solo lands in the same picture but the hounds', () => {
+  it('has rows of one width, and no two kinds in the same picture', () => {
     for (const [name, set] of Object.entries(foes)) {
       for (const f of set) {
         expect(f, name).toHaveLength(set[0].length);
@@ -72,10 +72,10 @@ describe('creatures with a body of their own', () => {
     const by = new Map<string, string[]>();
     for (const m of MONSTERS) by.set(lookOfMonster(m.id, m.shape), [...(by.get(lookOfMonster(m.id, m.shape)) ?? []), m.id]);
     const shared = [...by].filter(([, ids]) => ids.length > 1).map(([, ids]) => ids.join(' '));
-    expect(shared).toEqual(['wolf kindlehound stalker', 'imp ember_skulk', 'slagheaver snowheaver']);
+    expect(shared).toEqual([]);
   });
   it('walks each as what it is', () => {
-    for (const id of ['bandit', 'husk', 'raider', 'mole', 'drift']) expect(STRIDES.has(id)).toBe(true);
+    for (const id of ['bandit', 'husk', 'raider', 'mole', 'drift', 'skulk', 'hound', 'stalker']) expect(STRIDES.has(id)).toBe(true);
     expect(moveOf('leaper').hops).toBe(true);
     expect(moveOf('tender').rise).toBe(0);
   });

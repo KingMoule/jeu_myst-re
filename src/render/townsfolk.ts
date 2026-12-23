@@ -135,7 +135,7 @@ const LOOKS: Record<string, Look> = {
     pal: { o: '#d8702e', O: '#a84e1c', s: '#d29468', e: EYE, r: '#c4b49a', k: '#34303a', K: '#5a5462', g: '#ffd45e', p: '#4a3c30', B: '#1e1814' },
     hand: [0.5, 0.36, 0.18], side: 1, beat: 2.6, tap: true,
   },
-  // the watch: steel caps with a brass brim and a red comb, brindle-striped tabards; he is tall
+  // the watch: steel caps with a brass brim and a plain steel comb, brindle-striped tabards; he is tall
   gate_warden_1: {
     rows: [
       '......rr......',
@@ -158,7 +158,7 @@ const LOOKS: Record<string, Look> = {
     ],
     stand: ['...tbt..tbt...', '....pp..pp....', '....BB..BB....'],
     step: ['...tbt..tbt...', '...pp....pp...', '...BB....BB...'],
-    pal: { m: '#66788c', M: '#9fb2c4', r: '#d63b2e', g: '#dba63c', s: '#d8a078', e: EYE, j: '#6a4a30', t: '#f0d49a', b: '#7a4524', l: '#8f8a86', L: '#3a281c', p: '#4a4a56', B: '#221a16' },
+    pal: { m: '#66788c', M: '#9fb2c4', r: '#c6d2dc', g: '#dba63c', s: '#d8a078', e: EYE, j: '#6a4a30', t: '#f0d49a', b: '#7a4524', l: '#8f8a86', L: '#3a281c', p: '#4a4a56', B: '#221a16' },
     hand: [0.42, 0.45, 0.2], side: -1, beat: 1.2,
   },
   // ...she is short, her cap a size too large
@@ -179,7 +179,7 @@ const LOOKS: Record<string, Look> = {
     ],
     stand: ['...tbtbbtbt...', '....pp..pp....', '....BB..BB....'],
     step: ['...tbtbbtbt...', '...pp...pp....', '...BB...BB....'],
-    pal: { m: '#66788c', M: '#9fb2c4', r: '#d63b2e', g: '#dba63c', h: '#c8742e', s: '#ecc09a', e: EYE, t: '#f0d49a', b: '#7a4524', l: '#8f8a86', L: '#3a281c', p: '#4a4a56', B: '#221a16' },
+    pal: { m: '#66788c', M: '#9fb2c4', r: '#c6d2dc', g: '#dba63c', h: '#c8742e', s: '#ecc09a', e: EYE, t: '#f0d49a', b: '#7a4524', l: '#8f8a86', L: '#3a281c', p: '#4a4a56', B: '#221a16' },
     hand: [0.28, 0.27, 0.34], side: -1, beat: 0.8,
   },
   // always leaning, a bright red scarf blown out behind, patched knees
