@@ -3,7 +3,7 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
-- [ ] (critics 2026-12-23, must-have; game-designer then gameplay-programmer) Scarcity draws hands in solo too: 39-49 of 152 goods sit above 2.7x base and as many under 0.45x after 3 days; the big realm's rule (work goes where goods are dear, `sim.ts` `gatherSkill` and the hunt's pick) only runs with `folk`. Several seeds, economy gate; moves the simhash.
+- [ ] (spec: docs/design/hands2.md, measured, not greenlit: read its Producer's note first; it covers the next two lines too) (critics 2026-12-23, must-have; game-designer then gameplay-programmer) Scarcity draws hands in solo too: 39-49 of 152 goods sit above 2.7x base and as many under 0.45x after 3 days; the big realm's rule (work goes where goods are dear, `sim.ts` `gatherSkill` and the hunt's pick) only runs with `folk`. Several seeds, economy gate; moves the simhash.
 - [ ] (critics 2026-12-23; game-designer) Purses inflate: 13.7M gold in against 6.5M out over 72 h (seed 7), the median purse 1.1k at 6 h, 18.4k at 72 h. Try a steeper upkeep above about 10k.
 - [ ] (critics 2026-12-23; game-designer) The works run out: all four stood finished after 3 days on two seeds. A small seasonal repair that keeps their effect, so there is always something to build.
 - [ ] Monster lore (docs/design/monster-lore.md): release A (the hunter's notes) shipped in v0.226.0; release B (drop tables, favoured gear, carried uniques, hearsay) after A is live, through its gate (§4.5).
