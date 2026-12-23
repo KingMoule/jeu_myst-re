@@ -16,7 +16,7 @@ import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
-import { CROWD_CAP, LINE_REST, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
+import { CROWD_CAP, LINE_REST, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
 import { glintInk, glintLevel, glintOf, type Ink } from './nightglint';
@@ -810,6 +810,11 @@ export class Renderer implements Host3D {
   private crowdN = 0;
   private crowdEased = 0;
   private nameUntil = new Map<string, number>();
+  private sightAt = new Map<string, number>();
+  /** This frame: how far those names reach, and half the view (tiles). */
+  private reach = TAG_RADIUS;
+  private viewHW = 0;
+  private viewHH = 0;
   /** The house fronts in view this frame (the first `frontN`; reused). */
   private frontBoxes: Rect[] = [];
   private frontN = 0;
@@ -2474,6 +2479,9 @@ export class Renderer implements Host3D {
     // (the starter town of a solo world is as crowded: the same rules for its people's names)
     this.nameTown = this.inTown || (!g.delve && !g.world.towns && g.world.inTown(Math.floor(g.p.x), Math.floor(g.p.y)));
     this.crowdN = 0;
+    this.reach = crowdReach(this.crowdEased);
+    this.viewHW = cw / (2 * this.scale);
+    this.viewHH = ch / (2 * this.scale);
     this.footing();
     for (const d of list) d.f();
     if (!three && day && day.night > 0.01) {
@@ -4073,10 +4081,9 @@ export class Renderer implements Host3D {
     let far = prio + hov < -100 ? 1 : crowd && !crowdTagged(d, false) ? 0 : labelFade(d, this.farZo);
     if (crowd && far > 0) {
       // (counted before they thin out, or the count would sway with what it decides)
-      const s = 2 * this.scale;
-      if (Math.abs(x - p.x) * s < this.canvas.width && Math.abs(y + h - p.y) * s < this.canvas.height) this.crowdN++;
-      far *= crowdFar(d, crowdReach(this.crowdEased));
-      if (far > 0 && this.three?.outOfSight(x, y + h)) far = 0;
+      if (Math.abs(x - p.x) < this.viewHW && Math.abs(y + h - p.y) < this.viewHH) this.crowdN++;
+      far *= crowdFar(d, this.reach);
+      if (far > 0 && this.three && this.unseen(key, x, y + h)) far = 0;
     }
     // far away and already faded out: no label work at all
     if (far < 0.03 && !this.labelAlpha.has(key)) return;
@@ -4095,6 +4102,18 @@ export class Renderer implements Host3D {
     l.glyph = glyph;
     l.crowd = crowd;
     this.labels.push(l);
+  }
+
+  /** Whether that person is out of sight behind a house: asked five times a second, each in their own time. */
+  private unseen(key: string, x: number, y: number): boolean {
+    // (the time to ask again, below 0 while they are hidden)
+    const was = this.sightAt.get(key);
+    if (was !== undefined && this.t < Math.abs(was)) return was < 0;
+    if (this.sightAt.size > 400) this.sightAt.clear();
+    const hid = this.three!.outOfSight(x, y);
+    const next = this.t + 0.15 + (this.sightAt.size % 8) * 0.0125;
+    this.sightAt.set(key, hid ? -next : next);
+    return hid;
   }
 
   /** Is the cursor over the unit whose name tag would stand at (x, y)? */
@@ -4642,7 +4661,7 @@ export class Renderer implements Host3D {
     }
     ctx.restore();
     st.tests += placed.tests;
-    for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key), this.nameUntil.delete(key);
+    for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key), this.nameUntil.delete(key), this.sightAt.delete(key);
     for (const key of this.lineAlpha.keys()) if (!seen.has(key)) this.lineAlpha.delete(key), this.lineUntil.delete(key);
     L.length = 0;
   }
