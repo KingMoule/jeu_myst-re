@@ -1,5 +1,5 @@
 // A realm of many adventurers (docs/design/r2-live.md §13): room in the town, a realm that grows, and hands that go where goods are dear.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { MAT } from '../src/data/items';
 import { xpForLevel } from '../src/data/skills';
 import type { Game } from '../src/game/game';
@@ -16,6 +16,9 @@ const arrivals = (g: Game) => (g.sim as unknown as { arrive(): void }).arrive();
 const inTown = (f: Folk) => [...f.bodies.values()].filter((b) => turns(f).inside(b.x, b.y)).length;
 
 describe('a realm of many', () => {
+  // (the plan of the realm is made once a file, some ten seconds: not on the first test's time)
+  beforeAll(() => void peopled(1), 120_000);
+
   it('the town has room for 48 errands: whoever comes after works or rests by a road, clear of every hub; craft is still craft', () => {
     const g = peopled(160);
     const f = g.sim.folk as Folk;

@@ -141,13 +141,15 @@ function twenty(n: number, px: number, py: number) {
 
 describe('twenty minutes of walks', () => {
   // [adventurers, where the player stands, walks given up on v0.214.4 (the same realm before the town), walks not given up then]
+  // (the last three's walks are of the larger realm: with room in the town for 48 errands (folk.ts TOWN_ROOM) the others walk farther, so
+  // there are fewer walks; without the rule 1241, 1276 and 1232, within a twentieth of v0.214.4's 1282, 1251 and 1283)
   const RUNS: [number, number, number, number, number][] = [
     [40, 0, 0, 1, 150],
     [40, 112, 0, 7, 169],
     [40, -90, 20, 7, 165],
-    [340, 0, 0, 1, 1282],
-    [340, 112, 0, 13, 1251],
-    [340, -90, 20, 36, 1283],
+    [340, 0, 0, 1, 1191],
+    [340, 112, 0, 13, 1205],
+    [340, -90, 20, 36, 1200],
   ];
   for (const [n, px, py, before, errands] of RUNS)
     it(`${n} adventurers, seen from ${px},${py}: no more walks given up than before the town, nobody stands ten seconds on the way`, () => {
