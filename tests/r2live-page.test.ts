@@ -120,7 +120,7 @@ function seasonLine(g: Game): El {
   return el;
 }
 
-/** The Questbook's Notices tab for a character past the guided path, on a realm's page or in the solo game. */
+/** The Questbook's Timed tab for a character past the guided path, on a realm's page or in the solo game. */
 function notices(g: Game, done: string[], phone = false) {
   g.p.goalsDone = done;
   g.p.xp.combat = xpForLevel(60);
@@ -358,7 +358,7 @@ describe('R2-live: the page and its adventurers', () => {
     expect(chronicleHtml(s.g)).toContain('Colossi —');
   });
 
-  it('the Notices: no bounties, no season countdown, no Long Round waiting on the Stair', () => {
+  it('the Timed tab: no bounties, no season countdown, no Long Round waiting on the Stair', () => {
     const done = GOAL_ORDER.map((x) => x.id).filter((id) => id !== 'stair');
     for (const phone of [false, true]) {
       const html = notices(page(), done, phone);

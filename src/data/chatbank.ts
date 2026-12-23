@@ -50,7 +50,7 @@ export const BANK: Partial<Record<ChatKind, string[]>> = {
   priceDown: ['bought {mat} cheap today, thank you sellers', '{mat} is sliding again', 'everyone and their cousin has {mat} to sell now', 'if you need {mat}, now is the time', 'selling {mat} feels like giving it away', 'the {mat} market is asleep', '{mat} prices fell off a cliff, mind your step'],
   riftOpen: ['{zone} is cracked open, bring a friend', 'a rift in {zone}! coming from the town', 'rift at {zone}, I need a few more hands', 'who is near {zone}? something just tore open', '{zone} rift is up. heal me and I will hit things', 'rift! {zone}! keep your potions close'],
   riftDone: ['it is closed, back to the hearth', 'that was close at the end', 'the rift has shut. everyone alive?', 'nice work, all of you', 'my arms are tired. good rift though', 'loot was fine, company was better', 'rift down, feet up'],
-  idle: ['does anyone actually read the notice board?', 'the hearth is the best seat in town', 'my boots have not been dry in a week', 'anyone else hear that humming at night?', 'bread tastes better after a long walk', 'I swear the road is longer today', 'the market square smells like rain', 'what is everyone saving up for?', 'this season suits the croft folk', 'quiet day. I like those'],
+  idle: ['does anyone actually read the contract board?', 'the hearth is the best seat in town', 'my boots have not been dry in a week', 'anyone else hear that humming at night?', 'bread tastes better after a long walk', 'I swear the road is longer today', 'the market square smells like rain', 'what is everyone saving up for?', 'this season suits the croft folk', 'quiet day. I like those'],
   replyHi: ['well met, {p}', 'hello {p}, come sit', 'oh hey {p}', 'good day {p}', 'there you are, {p}', 'hi {p}, mind the mud'],
   replyQ: ['could be, could be', 'ask at the hearth, they know', 'I wondered that too', 'give it a day and see', 'wish I knew', 'maybe? I would not bet gold on it', 'good question, honestly'],
   newPlayer: ['hello, is the road safe to the south?', 'just arrived, where is the smith?', 'new face here, say hi', 'freshly off the road, any advice?', 'hi everyone, first time in the market', 'what should a beginner do first?', 'is it normal to be this lost?', 'hello! what is that big gate over there?'],
@@ -491,7 +491,7 @@ export function pickChatLine(kind: ChatKind, personality: Personality | undefine
  * per Need when the trip starts. Slots: {mat} (the material's name). `any` suits every node; `bySkill` adds a voice.
  */
 export const NEED_GATHER_TALK: { any: string[]; bySkill: Record<string, string[]> } = {
-  any: ["nobody's selling {mat}, guess I'll cut it myself", 'board notice for {mat} is still up. fine, off to get it', 'bench is waiting on {mat}. heading out'],
+  any: ["nobody's selling {mat}, guess I'll cut it myself", 'my Need for {mat} is still up. fine, off to get it', 'bench is waiting on {mat}. heading out'],
   bySkill: {
     mining: ['no {mat} on the post again. pick and patience then'],
     logging: ["can't buy {mat} for love or gold. axe it is"],

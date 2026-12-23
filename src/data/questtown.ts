@@ -410,7 +410,7 @@ export const TOWN_QUESTS: QuestDef[] = [
       { text: 'Cure 4 Barktan Leather at the Tannery.', sys: 'tannery', goal: { act: 'craft', id: 'leather_barktan', n: 4 }, mark: { station: 'tannery' } },
       { text: 'Sell 2 Barktan Leather on the Trading Post, to whoever asks.', sys: 'market', goal: { act: 'sell', id: 'leather_barktan', n: 2, extra: 'book' }, mark: { station: 'market' } },
       {
-        text: 'Answer one notice on the Contract Board.',
+        text: 'Fill any one request on the Contract Board.',
         sys: 'contracts',
         goal: { any: [{ act: 'contract', n: 1, extra: 'request' }, { act: 'contract', n: 1, extra: 'need' }, { act: 'contract', n: 1, extra: 'gear' }] },
         mark: { station: 'contracts' },
@@ -562,7 +562,7 @@ export const TOWN_QUESTS: QuestDef[] = [
         mark: { station: 'alembic' },
       },
       {
-        text: 'Answer one notice on the Contract Board: the town still comes first.',
+        text: 'Fill any one request on the Contract Board: the town still comes first.',
         sys: 'contracts',
         goal: { any: [{ act: 'contract', n: 1, extra: 'request' }, { act: 'contract', n: 1, extra: 'need' }, { act: 'contract', n: 1, extra: 'gear' }] },
         mark: { station: 'contracts' },

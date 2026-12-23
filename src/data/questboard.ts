@@ -72,7 +72,7 @@ export const BOUNTY_LOG = 12;
  */
 export const BOUNTY_CLAIM_LINES = [
   'took the bounty on {mob}. the board owes me',
-  '{mob} is down in {zone}. that notice is mine',
+  '{mob} is down in {zone}. that bounty is mine',
   'bounty done: {mob}. that {kind} fought like it knew',
   'claimed {mob}. anyone who chipped in, the board pays you too',
   'got {mob} before anyone else did. sorry, {zone}',

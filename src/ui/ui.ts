@@ -1793,10 +1793,10 @@ export class UI {
       .join('');
     const el = this.stationShell(
       `Contract Board <span class="sub">${sub}</span>`,
-      `${tabs}<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
+      `${tabs}<p class="dim">Contracts pinned by the townsfolk, sealed in red wax. Bring what they ask before the contract comes down — and before someone else does.</p>
        ${this.gatheringHtml()}
        ${this.grandHtml()}
-       ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}
+       ${rows || '<p class="dim">The board is bare. New contracts go up every few minutes.</p>'}
        ${this.gearOrdersHtml()}
        ${needsBoardHtml(g)}
        ${this.patronsHtml()}`,
@@ -1858,7 +1858,7 @@ export class UI {
         (b.onclick = () => {
           const r = act(g, 'playerHandIn', +b.dataset.ct!);
           if (r === 'missing') g.toast('You do not carry enough.', '#ff8080');
-          else if (r === 'gone') g.toast('That notice has already come down.', '#cccccc');
+          else if (r === 'gone') g.toast('That contract has already come down.', '#cccccc');
           this.hideTip();
           this.dirty.station = true;
         }),

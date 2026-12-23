@@ -59,7 +59,7 @@ function finish(g: Game, id: string) {
   expect(claim(g, id)).toBe(true);
 }
 
-describe('the Notices tab', () => {
+describe('the Timed tab (notices)', () => {
   it('the tabs keep their order; the board holds the riddle, the round, then the rite, each with its time left', () => {
     expect(BOOK_TABS.map(([t]) => t)).toEqual(['active', 'available', 'done', 'notices', 'journal']);
     const g = reader();
@@ -175,7 +175,7 @@ describe('the Notices tab', () => {
     expect(claim(g, ROUND_ID)).toBe(true);
     listedIn('done');
   });
-  it('nothing posted (no bounty, an empty board): the empty text of quests3b-text.md §5, on desktop and phone; before the book opens the board holds nothing; the Welcome page tells of Notices right after Available', () => {
+  it('nothing posted (no bounty, an empty board): the empty text of quests3b-text.md §5, on desktop and phone; before the book opens the board holds nothing; the Welcome page tells of Timed right after Available', () => {
     const g = reader();
     const bareBook = { ...questbookModel(g), notices: [], board: [] };
     for (const folded of [desk, phone]) {
@@ -188,8 +188,8 @@ describe('the Notices tab', () => {
     expect(questbookModel(shut).open).toBe(false);
     expect(questbookModel(shut).board).toEqual([]);
     const page = welcomeHtml();
-    expect([...page.matchAll(/<li>(?:<b>(\w+)<\/b>)?/g)].map((m) => m[1]).slice(0, 3)).toEqual(['Available', 'Notices', 'Pin']);
-    expect(page).toContain('<li><b>Notices</b>: what comes and goes by the day, the week and the season.</li>');
+    expect([...page.matchAll(/<li>(?:<b>(\w+)<\/b>)?/g)].map((m) => m[1]).slice(0, 3)).toEqual(['Available', 'Timed', 'Pin']);
+    expect(page).toContain('<li><b>Timed</b>: what comes and goes by the day, the week and the season.</li>');
   });
   it('the panel: offers shown on the tab are marked seen when the book closes; a claimed round\'s "Reward:" toast tells what was paid (its def is already the posted week\'s), an authored quest has one too', () => {
     const g = reader();

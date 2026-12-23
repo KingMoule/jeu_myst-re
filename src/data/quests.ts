@@ -350,7 +350,7 @@ export const QUESTS: QuestDef[] = [
       },
     ],
     reward: { gold: 150, xp: [{ skill: 'cooking', n: 400 }], chest: { small: true }, title: 'Good Company' },
-    journal: 'Quills for the brushes, roots for the pot, a board notice, a camp cleared, and a fire shared. Brindlehollow knows your face now.',
+    journal: 'Quills for the brushes, roots for the pot, a contract filled, a camp cleared, and a fire shared. Brindlehollow knows your face now.',
   },
   {
     id: 'q_red_hour',
@@ -991,7 +991,7 @@ export const QUESTS: QuestDef[] = [
     ],
     clue: 'A notice in a neat hand: "Somebody once meant to lay a table at Thistledown for whoever came by, and never got past the brambles. You have. Grow it, bake it, sell the spare at the gate, do a neighbour a good turn, and keep a plate for whoever asks."',
     nudges: [
-      'Bees fill their combs faster beside sown beds, and they carry on while you are away. Nobody stops at a gate for a price they would not pay in town. A neighbour is anyone with a notice up.',
+      'Bees fill their combs faster beside sown beds, and they carry on while you are away. Nobody stops at a gate for a price they would not pay in town. A neighbour is anyone with a Need on the board.',
       'A Honeycake takes 2 honeycombs and 1 Moonbarley. Price the stall a little under the Trading Post. With no gathering on, fill any Need on the Contract Board.',
     ],
     steps: [
@@ -1078,7 +1078,7 @@ const REALM_WORDS: Record<string, RealmWords> = {
       'Reward chest: a chest with one piece of gear, rolled for your level.',
     ],
     nudges: [
-      'Bees fill their combs faster beside sown beds, and they carry on while you are away. Nobody stops at a gate for a price they would not pay in town. A neighbour is anyone with a notice up.',
+      'Bees fill their combs faster beside sown beds, and they carry on while you are away. Nobody stops at a gate for a price they would not pay in town. A neighbour is anyone with a Need on the board.',
       'A Honeycake takes 2 honeycombs and 1 Moonbarley. Price the stall a little under the Trading Post. Any Need on the Contract Board will do for the good turn.',
     ],
     steps: { 4: 'Fill an adventurer\'s Need on the Contract Board.' },
