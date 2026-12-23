@@ -7,7 +7,7 @@ import { isMe, refOf } from './actor';
 import type { Game } from './game';
 import { countMat, removeMat } from './inventory';
 import { mailboxOf, tellSeller } from './mail';
-import { buyListing, cancelOrder, delistItem, listItem, placeOrder } from './market';
+import { buyListing, cancelOrder, delistItem, listItem, orderBlocked, placeOrder } from './market';
 import type { Listing } from './state';
 
 /** The bags sorted: gear first (rarest, then highest level), then materials by id; empty slots last. */
@@ -65,20 +65,25 @@ const known = (mat: string) => Object.prototype.hasOwnProperty.call(MAT, mat);
 /** The book's smallest price: a bid under it would rest at it, holding more coin than was paid. */
 const MIN_BID = 0.1;
 
-/** A buy order for `qty` of `mat` at `price` each, paid up front. Units filled at once, or -1 if the purse is short. */
+/**
+ * A buy order for `qty` of `mat` at `price` each, paid up front. Units filled at once, or -1 if the purse is short, -2 if they
+ * have too many orders waiting (`orderBlocked`).
+ */
 export function marketBuy(g: Game, mat: string, price: number, qty: number): number {
   if (!known(mat) || !(price >= MIN_BID) || !(qty >= 1)) return -1;
   const cost = qty * price;
   if (g.p.gold < cost) return -1;
+  if (orderBlocked(g, 'buy', mat, price, qty)) return -2;
   g.p.gold -= cost;
   return placeOrder(g.s.market, g.settlement, g.now, refOf(g), 'buy', mat, price, qty);
 }
 
-/** A sell order for up to `qty` of `mat` from the bags at `price` each. [filled, offered], or null if none carried. */
+/** A sell order for up to `qty` of `mat` from the bags at `price` each. [filled, offered], null if none carried, [-1, 0] if `orderBlocked`. */
 export function marketSell(g: Game, mat: string, price: number, qty: number): [number, number] | null {
   if (!known(mat) || !(price > 0)) return null;
   const q = Math.min(qty, countMat(g.p.inv, mat));
   if (q <= 0) return null;
+  if (orderBlocked(g, 'sell', mat, price, q)) return [-1, 0];
   removeMat(g.p.inv, mat, q);
   const f = placeOrder(g.s.market, g.settlement, g.now, refOf(g), 'sell', mat, price, q);
   g.emit('inv');

@@ -28,6 +28,7 @@ import { L_OUT, L_PLAYER, addressee, cleanLine } from '../src/game/realm/talk';
 import { FORWARD_EVENTS, VIEW_R, checkName, nameKey, realmVoice, type Intent } from '../src/game/realm/wire';
 import { OPS, opArgs, opAt, opSame, type OpDef } from '../src/game/ops';
 import { freeSeat } from '../src/game/socialops';
+import { forgetPlayer } from '../src/game/forget';
 import { MAT } from '../src/data/items';
 import { RealmPlan } from '../src/game/realm/plan';
 import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
@@ -52,6 +53,7 @@ import {
   GRACE_MS,
   IDLE_MS,
   MAX_PLAYERS,
+  NobodyThere,
   RealmFull,
   STRIKES,
   VIEW_CLEAR_MS,
@@ -111,6 +113,13 @@ const keep = <T>(list: T[], v: T, max: number) => {
 export class NameError extends Error {
   constructor(readonly why: 'name' | 'short' | 'chars' | 'taken' | 'kept') {
     super(`name: ${why}`);
+  }
+}
+
+/** S3.6c: a character cannot be deleted: there is none, they are in the realm, or `character` is not the name that was given. */
+export class DeleteError extends Error {
+  constructor(readonly why: 'not_found' | 'in_realm' | 'name', readonly character?: string) {
+    super(`delete: ${why}`);
   }
 }
 
@@ -184,6 +193,13 @@ export interface RealmStatus {
   boot: { chunks: number; of: number; ms: number; warmMs: number; planMs: number };
   chunks: { made: number; awake: number; kB: number };
   players: number;
+  /** S3.6c: stays the server ended since boot, by reason. */
+  out: Record<OutReason, number>;
+  /**
+   * S3.6c: the coin that came to the players who are in, over the hours they have played (their play data): `made`, the realm gave
+   * it (kills, quests, the vendor...); `traded`, it came from others at the Trading Post.
+   */
+  faucets: { players: number; hours: number; made: number; traded: number; madePerHour: number; tradedPerHour: number };
   /**
    * S3.1b: player reads made in the Game's realm phases since boot (`Game.strayP`): code that still reads "the player"
    * where no player acts. Grows every tick until the S3 sweeps and S3.2-S3.12 convert it; S3.14 asserts 0.
@@ -203,6 +219,8 @@ export interface RealmStatus {
 
 const DOC_SEGMENT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const round2 = (n: number) => Math.round(n * 100) / 100;
+/** Reasons of a player's coin (`tele.p.gold`) that are others' coin. */
+const TRADED = new Set(['market sale', 'gear sale', 'mailbox']);
 
 /** A slice of the warm-up: every chunk, row by row, yielding between slices. */
 const yieldTurn = () => new Promise<void>((ok) => setImmediate(ok));
@@ -249,6 +267,9 @@ export class RealmHost {
   /** S3.6b: the last lines everyone heard (what a newcomer reads), and until when who was put out for errors stays out. */
   private readonly lines: Line[] = [];
   private readonly bench = new Map<string, number>();
+  /** S3.6c: characters being deleted right now: nobody comes in as one. */
+  private readonly deleting = new Set<string>();
+  private readonly outs: Record<OutReason, number> = { broken: 0, idle: 0, revoked: 0, flood: 0 };
   /** The game's update is under way (`onActorError`). */
   private ticking = false;
   private readonly intents = { ok: 0, refused: 0 };
@@ -304,7 +325,7 @@ export class RealmHost {
         if (from === 1) await this.splitRealm(doc, JSON.parse(old));
         await this.unpack(doc);
       }
-      await this.readmit(doc);
+      const half = await this.readmit(doc);
 
       const cfg = this.config;
       const tp = performance.now();
@@ -349,6 +370,9 @@ export class RealmHost {
       this.lastSaveAt = this.now();
       // the split of an S2 realm is on disk before anyone plays on it (one write: all of it, or none)
       if (doc && from === 1) await this.save('split');
+      // S3.6c: (a deletion the last stop cut short; and an older `state` put back may still know somebody deleted since)
+      for (const { n } of this.names.gone ?? []) forgetPlayer(this.game, refFor(n));
+      if (half.length) await this.finishDeleting(half);
       if (this.o.loop !== false && !this.aborted) this.schedule(true);
     } catch (e) {
       this.state = 'failed';
@@ -440,7 +464,7 @@ export class RealmHost {
       const own = (await this.o.storage.readDoc<{ seq?: unknown }>(`realms/${this.id}/players/${pid}`))?.doc;
       const seq = Number(own?.seq) || 0;
       this.seq = Math.max(this.seq, seq, Number(d.seq) || 0);
-      if (!own || (Number(d.seq) || 0) > seq) this.seats.parked.set(pid, d);
+      if ((!own || (Number(d.seq) || 0) > seq) && !this.tombOf(pid, d.n)) this.seats.parked.set(pid, d);
     }
     const n = this.seats.parked.size;
     if (n) this.o.log(`realm ${this.id}: ${n} character(s) taken from the realm's own document (theirs is older or not there)`);
@@ -455,16 +479,24 @@ export class RealmHost {
     return read;
   }
 
-  /** S3.6a: characters the register does not know (it was lost, or is an older copy) are in it again before anyone new asks for a name. */
-  private async readmit(doc: RealmDoc | null) {
+  /**
+   * S3.6a: characters the register does not know (it was lost, or is an older copy) are in it again before anyone new asks for a name.
+   * S3.6c: not the deleted ones: the server stopped before all of theirs was gone (`finishDeleting`); they are the answer.
+   */
+  private async readmit(doc: RealmDoc | null): Promise<{ pid: string; n: number }[]> {
     const { storage, log } = this.o;
     const lost: PlayerDoc[] = [];
+    const half: { pid: string; n: number }[] = [];
     // (someone new may be in the realm's save only: the server stopped before their own first document)
     for (const pid of new Set([...(await storage.listDocs(`realms/${this.id}/players`)), ...Object.keys(doc?.carry ?? {})])) {
       if (this.names.who[pid]) continue;
       try {
         const raw = doc?.carry[pid] ?? (await storage.readDoc(`realms/${this.id}/players/${pid}`))?.doc;
-        if (raw) lost.push(migratePlayerDoc(JSON.parse(JSON.stringify(raw)), pid));
+        if (!raw) continue;
+        const d = migratePlayerDoc(JSON.parse(JSON.stringify(raw)), pid);
+        const tomb = this.tombOf(pid, d.n);
+        if (tomb) half.push({ pid, n: tomb.n });
+        else lost.push(d);
       } catch (e) {
         log(`error: realm ${this.id}: ${pid} is not in the register: ${(e as Error).message}`);
       }
@@ -472,6 +504,77 @@ export class RealmHost {
     // (those who have a number first: the others take what is free)
     for (const d of lost.sort((a, b) => (b.n ? 1 : 0) - (a.n ? 1 : 0))) this.register(d.id, String(d.character?.name ?? ''), d.n);
     if (lost.length) log(`realm ${this.id}: ${lost.length} character(s) put back in the register`);
+    return half;
+  }
+
+  /**
+   * S3.6c: the tombstone of the deleted character this document (player `pid`, number `n`) is of, if it is of one. The pid
+   * counts only for a document with no number (version 1): whoever begins anew after a deletion has one.
+   */
+  private tombOf(pid: string, n: unknown) {
+    const numbered = Number.isInteger(n) && (n as number) > 0;
+    return this.names.gone?.find((e) => (numbered ? e.n === n : e.pid === pid));
+  }
+
+  /** S3.6c: nobody comes in while the character they had is being deleted (the error has a code: they are told to come again). */
+  private notDeleting(pid: string) {
+    if (this.deleting.has(pid)) throw Object.assign(new Error('their character is being deleted'), { code: 'EBUSY' });
+  }
+
+  /** S3.6c: a player's document as they left it: parked, else from the disk. A deleted character's is nobody's. */
+  private async docOf(pid: string): Promise<unknown> {
+    const doc = this.seats.parked.get(pid) ?? (await this.readOwn(`players/${pid}`))?.doc;
+    return doc && !this.tombOf(pid, (doc as { n?: unknown }).n) ? doc : null;
+  }
+
+  /**
+   * S3.6c: the admin deletes the character of player `pid`, who is not in the realm (`name`: the character's, so that nobody deletes
+   * another one by mistake). Their key goes on working: they may begin anew. The register is the deletion: a stop at any moment after
+   * it is finished by the next boot. Then the realm forgets them (`forgetPlayer`), and their documents go. Backups keep them.
+   */
+  async deleteCharacter(pid: string, name: string): Promise<{ n: number; name: string }> {
+    if (this.state !== 'running') throw new Error(`the realm is ${this.state}`);
+    const who = Object.hasOwn(this.names.who, pid) ? this.names.who[pid] : undefined;
+    if (!who || this.deleting.has(pid)) throw new DeleteError('not_found');
+    if (this.seats.in.has(pid) || this.seats.entering(pid)) throw new DeleteError('in_realm');
+    if (name.toLowerCase() !== who.name.toLowerCase()) throw new DeleteError('name', who.name);
+    this.deleting.add(pid);
+    try {
+      const gone = this.names.gone;
+      this.names.gone = [...(gone ?? []), { n: who.n, name: who.name, pid }];
+      delete this.names.who[pid];
+      try {
+        await this.saveNames();
+      } catch (e) {
+        // (not on disk: not deleted)
+        this.names.who[pid] = who;
+        if (gone) this.names.gone = gone;
+        else delete this.names.gone;
+        throw e;
+      }
+      await this.finishDeleting([{ pid, n: who.n }]);
+    } finally {
+      this.deleting.delete(pid);
+    }
+    return { ...who };
+  }
+
+  /** S3.6c: the realm forgets these deleted characters; once that is saved, their documents go (else the next boot does it). */
+  private async finishDeleting(list: { pid: string; n: number }[]) {
+    for (const { pid, n } of list) {
+      this.seats.parked.delete(pid);
+      forgetPlayer(this.game, refFor(n));
+    }
+    try {
+      await this.save('delete');
+      for (const { pid, n } of list) {
+        await this.o.storage.removeDoc(`realms/${this.id}/players/${pid}`);
+        await this.o.storage.removeDoc(`realms/${this.id}/damaged/${pid}`);
+        this.o.log(`realm ${this.id}: character ${n} (${pid}) is deleted`);
+      }
+    } catch (e) {
+      this.o.log(`error: realm ${this.id}: a deletion is not finished on disk (the next start does it): ${(e as Error)?.message ?? e}`);
+    }
   }
 
   /** S3.6a: the public number of a player: the register's, else `n` if it is free, else the next one. */
@@ -556,9 +659,9 @@ export class RealmHost {
 
   /**
    * A player comes in: their character and their own world (or a new one, at the start hub) take a seat. One join at a
-   * time per character: a second waits for the first and finds the seat taken by themselves.
+   * time per character: a second waits for the first and finds the seat taken by themselves. `there`: is whoever asks still there?
    */
-  join(pid: string, name?: string): Promise<PlayerState> {
+  join(pid: string, name?: string, there: () => boolean = () => true): Promise<PlayerState> {
     if (!DOC_SEGMENT.test(pid)) return Promise.reject(new Error('bad player id'));
     if (this.state !== 'running') return Promise.reject(new Error(`the realm is ${this.state}`));
     if ((this.bench.get(pid) ?? 0) > this.now()) return Promise.reject(new BrokenCharacter('put out for errors a moment ago'));
@@ -569,6 +672,8 @@ export class RealmHost {
     if (!this.idlest()) return Promise.reject(new RealmFull());
     return this.canEnter(pid, name).then(
       () => {
+        // (S3.6c: their connection went while their character was read: nobody waits any more, and nobody gives a seat up)
+        if (!there()) throw new NobodyThere('gone before there was room');
         if (this.state === 'running' && this.seats.full(pid)) this.makeRoom(); // (none any more: `enter` says full)
         return enter();
       },
@@ -578,7 +683,8 @@ export class RealmHost {
 
   /** S3.6b: would `enter` let them in? Throws what it would: no name or a bad one, a document that cannot be opened. Changes nothing. */
   private async canEnter(pid: string, name?: string): Promise<void> {
-    const doc = this.seats.parked.get(pid) ?? (await this.readOwn(`players/${pid}`))?.doc;
+    this.notDeleting(pid);
+    const doc = await this.docOf(pid);
     if (doc) openPlayer(migratePlayerDoc(JSON.parse(JSON.stringify(doc)), pid), this.game.s);
     else this.newName(pid, name);
   }
@@ -589,7 +695,8 @@ export class RealmHost {
     const c = checkName(name);
     if ('why' in c) throw new NameError(c.why);
     const low = c.name.toLowerCase();
-    if (Object.entries(this.names.who).some(([id, e]) => id !== pid && e.name.toLowerCase() === low)) throw new NameError('taken');
+    const others = Object.entries(this.names.who).filter(([id]) => id !== pid).map(([, e]) => e);
+    if ([...others, ...(this.names.gone ?? [])].some((e) => e.name.toLowerCase() === low)) throw new NameError('taken');
     if (realmVoice(c.name)) throw new NameError('kept');
     const key = nameKey(c.name);
     if (this.game.s.agents.some((a) => nameKey(a.name) === key)) throw new NameError('taken');
@@ -604,6 +711,7 @@ export class RealmHost {
   }
 
   private async enter(pid: string, name?: string): Promise<PlayerState> {
+    this.notDeleting(pid);
     const here = this.seats.in.get(pid);
     if (here) {
       // (back within the grace, or on another device: they never left)
@@ -611,15 +719,14 @@ export class RealmHost {
       here.heardAt = this.now();
       return charOf(this.game, here.actor);
     }
-    const parked = this.seats.parked.get(pid);
-    const read = parked ? null : await this.readOwn(`players/${pid}`);
+    const doc = await this.docOf(pid);
     const g = this.game;
     let ch: PlayerState;
     let world: Actor['mine'] = {};
     let n: number;
-    if (parked || read) {
-      // (a copy: the parked document may be on its way to the disk)
-      const raw = parked ? JSON.parse(JSON.stringify(parked)) : read!.doc;
+    if (doc) {
+      // (a copy: a parked document may be on its way to the disk)
+      const raw = JSON.parse(JSON.stringify(doc));
       const kept = JSON.stringify(raw);
       const d = migratePlayerDoc(raw, pid);
       const back = openPlayer(d, g.s);
@@ -674,7 +781,8 @@ export class RealmHost {
   async hasCharacter(pid: string): Promise<boolean> {
     if (!DOC_SEGMENT.test(pid)) return false;
     if (this.seats.in.has(pid) || this.seats.parked.has(pid)) return true;
-    return !!(await this.o.storage.readDoc(`realms/${this.id}/players/${pid}`));
+    const doc = (await this.o.storage.readDoc<{ n?: unknown }>(`realms/${this.id}/players/${pid}`))?.doc;
+    return !!doc && !this.tombOf(pid, doc.n);
   }
 
   /**
@@ -727,8 +835,14 @@ export class RealmHost {
 
   /** S3.6b: the server ends their stay: their sockets hear why, then they leave as anyone does (parked, saved). */
   putOut(pid: string, why: OutReason) {
+    this.countOut(why);
     this.onOut?.(pid, why);
     void this.leave(pid).catch(() => {}); // (a save that failed is in the log, and they stay parked)
+  }
+
+  /** S3.6c: one more stay the server ended (`/status`). */
+  countOut(why: OutReason) {
+    this.outs[why]++;
   }
 
   /** S3.6b: after a tick, never inside one: who is out for errors, and whose connection has been gone too long. */
@@ -1273,6 +1387,20 @@ export class RealmHost {
     return { sendMeanMs: round2(n ? sum / n : 0), sendMaxMs: round2(max) };
   }
 
+  private faucets(): RealmStatus['faucets'] {
+    let made = 0;
+    let traded = 0;
+    let s = 0;
+    for (const { actor } of this.seats.in.values()) {
+      const p = actor.mine.tele?.p;
+      for (const [why, v] of Object.entries(p?.gold ?? {})) if (Number.isFinite(v)) TRADED.has(why) ? (traded += v) : (made += v);
+      for (const v of Object.values(p?.time ?? {})) if (Number.isFinite(v)) s += v;
+    }
+    const h = s / 3600;
+    const per = (v: number) => (h > 0 ? Math.round(v / h) : 0);
+    return { players: this.seats.in.size, hours: round2(h), made: Math.round(made), traded: Math.round(traded), madePerHour: per(made), tradedPerHour: per(traded) };
+  }
+
   status(): RealmStatus {
     const t = this.now();
     return {
@@ -1280,6 +1408,8 @@ export class RealmHost {
       boot: { chunks: this.boot.chunks, of: this.boot.of, ms: Math.round(this.boot.ms), warmMs: Math.round(this.boot.warmMs), planMs: Math.round(this.boot.planMs) },
       chunks: { made: this.big?.store.size ?? 0, awake: this.world ? this.world.awakeChunks().length : 0, kB: this.big ? Math.round(this.big.store.bytes / 1024) : 0 },
       players: this.seats.in.size,
+      out: { ...this.outs },
+      faucets: this.faucets(),
       strayP: this.game ? this.game.strayP : 0,
       timeS: this.game ? Math.floor(this.game.now) : 0,
       saves: { count: this.saves.count, lastAgoS: this.saves.lastAt ? Math.max(0, Math.floor((t - this.saves.lastAt) / 1000)) : null, lastMs: Math.round(this.saves.lastMs), failures: this.saves.failures },

@@ -101,7 +101,7 @@ describe('QA S3.3a the moon with three players', () => {
 });
 
 describe('QA S3.3a outposts: found by a joiner only, then the joiner leaves', () => {
-  it('caravans take the Scorchwell road while b is in, flip back when b leaves; a wagon already bound keeps its road', () => {
+  it('caravans take the Scorchwell road once b found it, and still when b has left (S3.6c); a wagon already bound keeps its road', () => {
     const g = scorchGame();
     const a = g.actor;
     const b = join(g, 'Bryn');
@@ -125,7 +125,7 @@ describe('QA S3.3a outposts: found by a joiner only, then the joiner leaves', ()
     const cv = startCaravan(g, slot);
     expect(cv?.dest).toBe('scorchwell');
     g.removeActor(b.id);
-    expect(toScorch(g, slot)).toBe(false);
+    expect(toScorch(g, slot)).toBe(true);
     expect(someMine(g, (w) => !!w.outpost?.found.includes(SCORCH_ID))).toBe(false);
     a.rt.invuln = 1e9;
     for (let i = 0; i < 600; i++) g.update(0.1);

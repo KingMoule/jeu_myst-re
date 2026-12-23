@@ -5,6 +5,7 @@
 //   players            every player: id, label, created, last seen, revoked
 //   revoke <id>        the player's key stops working
 //   rekey <id>         a new link for a lost or leaked one (the old one stops working)
+//   delete <id> "<character>"   the player's character in the realm is deleted for good (without the name: says which it is)
 import { readFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { resolve } from 'node:path';
@@ -50,6 +51,7 @@ const USAGE = [
   '  players            list the players',
   '  revoke <id>        stop a player key',
   '  rekey <id>         a new invite link for a player (the old one stops)',
+  '  delete <id> ["<character name>"]   delete the player\'s character in the realm for good (their key goes on working)',
 ];
 
 const ago = (s: number | null) => (s === null ? 'never' : s < 120 ? `${s} s ago` : s < 7200 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`);
@@ -59,7 +61,7 @@ export async function runAdmin(args: string[], out: (line: string) => void = con
   const rest = [...args];
   const flag = rest.indexOf('--config');
   if (flag >= 0) rest.splice(flag, 2);
-  const [cmd, arg] = rest;
+  const [cmd, arg, name] = rest;
   let dataDir: string;
   try {
     dataDir = loadConfig({ ...o, argv: args }).config.dataDir;
@@ -114,6 +116,20 @@ export async function runAdmin(args: string[], out: (line: string) => void = con
       out(`new link for ${arg} (the old one no longer works). Send it privately:`);
       out(String(r.body.link));
     }
+    return 0;
+  }
+  if (cmd === 'delete' && arg !== undefined && (rest.length === 2 || rest.length === 3)) {
+    const r = await call('POST', `/api/admin/players/${encodeURIComponent(arg)}/delete`, name === undefined ? {} : { name });
+    if (!r) return 1;
+    if (r.body.error === 'name') {
+      out(`the character of ${arg} is "${String(r.body.character)}". Deleting is for good: bags, gear, coin, orders and mail. It cannot be undone here. To do it:`);
+      out(`  npm run server:admin -- delete ${arg} "${String(r.body.character)}"`);
+      return 1;
+    }
+    if (r.body.error === 'in_realm') return out(`${arg} is in the realm: ask them to leave first (or revoke their key)`), 1;
+    if (!r.body.ok) return failed(r);
+    out(`deleted "${(r.body.character as { name: string }).name}" of ${arg}. Nobody can take that name again.`);
+    out('Still holding the character: backups made before (until they age out) and the copies under v1/ (those are never removed by themselves).');
     return 0;
   }
   for (const line of USAGE) out(line);

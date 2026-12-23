@@ -19,12 +19,12 @@
 //   (`gs`). A new character needs a name: `hello { name }`, else `bye { reason: 'name', why }` (the client asks).
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { HttpError, route, type Route } from './api';
+import { HttpError, badRequest, objectWith, readJson, route, type Route } from './api';
 import type { Auth } from './auth';
 import type { Buckets } from './limits';
 import { RULES } from './limits';
-import { NameError, type OpAnswer, type RealmHost } from './realm';
-import { BrokenCharacter, RealmFull } from './seats';
+import { DeleteError, NameError, type OpAnswer, type RealmHost } from './realm';
+import { BrokenCharacter, NobodyThere, RealmFull, type OutReason } from './seats';
 import { MAX_UP, PROTO, SEND_HZ, ViewEncoder, parseIntent, parseOp, tooDeep, type EncoderOptions } from '../src/game/realm/wire';
 import { WS_LIMITS, WsConn, isUpgrade, refuseUpgrade, type WsLimits } from './wsock';
 import { randomBytes } from 'node:crypto';
@@ -109,8 +109,9 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
   const elsewhere = (s: Session) => [...sessions].some((x) => x !== s && x.pid === s.pid && (x.state === 'in' || x.state === 'joining'));
   const leave = (pid: string) => void realm.leave(pid).catch((e) => log(`error: realm leave: ${(e as Error)?.message ?? e}`));
   /** S3.6b: the server ends this socket for good: its last word, and the seat is given back at once (unless another of theirs has it). */
-  const end = (s: Session, reason: string) => {
+  const end = (s: Session, reason: OutReason) => {
     if (s.state === 'gone') return;
+    if (s.state === 'in') realm.countOut(reason);
     s.state = 'gone';
     bye(s, reason);
     if (!elsewhere(s)) leave(s.pid);
@@ -173,8 +174,9 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
   const join = async (s: Session) => {
     s.state = 'joining';
     try {
-      await realm.join(s.pid, s.name);
+      await realm.join(s.pid, s.name, () => s.state === 'joining' && !s.conn.closed);
     } catch (e) {
+      if (e instanceof NobodyThere) return bye(s, 'full');
       if (e instanceof NameError) return bye(s, 'name', { why: e.why });
       if (e instanceof RealmFull) return bye(s, 'full');
       if (e instanceof BrokenCharacter) {
@@ -302,6 +304,18 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
       const ticket = randomBytes(24).toString('base64url');
       tickets.set(ticket, { pid: player!.id, keyHash: player!.keyHash, until: t + TICKET_MS });
       return { ok: true, ticket, expiresInS: TICKET_MS / 1000 };
+    }),
+    // S3.6c: a player's character is deleted for good (their key goes on working); the wrong name, or none: the answer says which it is
+    route('POST', '/api/admin/players/:id/delete', 'admin', async ({ req, params }) => {
+      const { name } = objectWith(await readJson(req), ['name']);
+      if (name !== undefined && typeof name !== 'string') throw badRequest('name');
+      if (realm.state !== 'running') throw new HttpError(503, 'starting');
+      try {
+        return { ok: true, character: await realm.deleteCharacter(params[0], name ?? '') };
+      } catch (e) {
+        if (!(e instanceof DeleteError)) throw e;
+        throw e.why === 'not_found' ? new HttpError(404, 'not_found') : new HttpError(409, e.why, e.character ? { character: e.character } : {});
+      }
     }),
   ];
 

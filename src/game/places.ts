@@ -104,7 +104,7 @@ import type { Game, Monster, Ref } from './game';
 import { free } from './hunters';
 import { makeItem, randomDrop, rollRarity, tierForIlvl } from './loot';
 import { realmDay, ruinSearched, untilNextDay } from './ruins';
-import type { AgentState } from './state';
+import type { AgentState, GameState } from './state';
 import type { HiddenSite, PlaceSite } from './world';
 import { QUEST, type Cond } from '../data/quests';
 import { dayPhase, timeOfDay } from '../render/daylight';
@@ -1109,7 +1109,9 @@ export function placesRuntime(g: Game): PlacesRuntime {
       r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, boarBy: '', nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0, combs: 0,
       omens: new Map(), omenCheck: -1e9, omenLog: [],
     };
-    // omens the realm answered before the game was last saved: known by the players' unread ones (the latest per place)
+    // omens the realm answered before the game was last saved: a shared realm keeps them (S3.6c); solo they are known by the
+    // player's unread ones (the latest per place)
+    for (const [id, [key, endAt]] of Object.entries(g.s.omens ?? {})) rt.omens.set(id, { key, endAt });
     for (const a of g.roster)
       for (const o of a.mine.places?.om ?? []) {
         const c = rt.omens.get(o.site);
@@ -1244,8 +1246,10 @@ function omensTick(g: Game, rt: PlacesRuntime, force = false) {
   g.eachPlayer(() => agePlayerOmens(g, live));
   for (const [id, om] of rt.omens) {
     const age = omenAge(g, om, live);
+    if (age === 'live' || age === 'waits') continue;
     if (age === 'passes') om.endAt = g.now;
-    else if (age === 'gone') rt.omens.delete(id);
+    else rt.omens.delete(id);
+    keepRealmOmens(g, rt);
   }
   if (!live.rift && !live.boss) return;
   for (const id of OMEN_SITES) {
@@ -1262,6 +1266,26 @@ function omensTick(g: Game, rt: PlacesRuntime, force = false) {
     const kind = omenDue(rt.omens.get(id), by);
     if (kind) realmOmen(g, rt, site, kind, by[kind], threat[kind]);
   }
+}
+
+/**
+ * S3.6c: a shared realm keeps the events it answered (`GameState.omens`): after a restart, whoever comes back first, no
+ * adventurer answers one twice. Solo they are not saved: the player's own unread omens tell (`placesRuntime`).
+ */
+function keepRealmOmens(g: Game, rt: PlacesRuntime) {
+  if (!g.keeper && g.roster.length < 2) return;
+  if (rt.omens.size) g.s.omens = Object.fromEntries([...rt.omens].map(([id, o]) => [id, [o.key, o.endAt]]));
+  else delete g.s.omens;
+}
+
+/** S3.6c: `GameState.omens` of a save, repaired: only known landmarks, each with an event and a time. */
+export function ensureRealmOmens(s: Pick<GameState, 'omens'>) {
+  const raw: unknown = s.omens;
+  const ok = Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(
+    ([id, v]) => (OMEN_SITES as readonly string[]).includes(id) && Array.isArray(v) && typeof v[0] === 'string' && Number.isFinite(v[1]) && v[1] >= 0,
+  );
+  if (ok.length) s.omens = Object.fromEntries(ok.map(([id, v]) => [id, [v[0], v[1]]]));
+  else delete s.omens;
 }
 
 /** The acting player's omens pass with their threat (kept if they helped beat it) and fade. */
@@ -1297,6 +1321,7 @@ function startOmen(g: Game, site: PlaceSite, kind: Omen['kind'], key: string, th
 /** The realm's half of an omen, once per event and place: the Chronicle's log, and the adventurer who saw it. */
 function realmOmen(g: Game, rt: PlacesRuntime, site: PlaceSite, kind: Omen['kind'], key: string, threat: string) {
   rt.omens.set(site.id, { key, endAt: 0 });
+  keepRealmOmens(g, rt);
   rt.omenLog.push({ t: g.now, site: site.id, kind, threat });
   if (rt.omenLog.length > 24) rt.omenLog.shift();
   // an adventurer close by saw it happen: they remember it, and may say so

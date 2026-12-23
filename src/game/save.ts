@@ -13,7 +13,7 @@ import { sanitizeContracts5 } from './gatherings';
 import { sanitizeNeeds } from './needs';
 import { repairGranary } from './granary';
 import { ensureRuins, realmDay } from './ruins';
-import { ensurePlaces } from './places';
+import { ensurePlaces, ensureRealmOmens } from './places';
 import { ensureOutpost } from './outpost';
 import { ensureHomestead } from './homestead';
 import { ensureWorks } from './works';
@@ -148,6 +148,9 @@ export function migrate(raw: any): GameState {
   if (raw.ruins !== undefined) ensureRuins(raw);
   // Greenwood places (optional): repaired here, created when the player first walks near one
   if (raw.places !== undefined) ensurePlaces(raw);
+  if (raw.omens !== undefined) ensureRealmOmens(raw);
+  // a damaged record of who hurt the rift's guardian: empty (the tick reads it)
+  if (raw.rift && (typeof raw.rift.contrib !== 'object' || !raw.rift.contrib)) raw.rift.contrib = {};
   // the outpost (optional): repaired here, created when the player first sees it
   if (raw.outpost !== undefined) ensureOutpost(raw);
   // the homestead (optional): repaired here, created when the player buys the claim

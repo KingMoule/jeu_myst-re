@@ -74,7 +74,7 @@ import { tallyPay, tallyTake } from './tally';
 import { weigh } from './weigh';
 import { PATRON_BY_ID, playerRep } from './contracts';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
-import { ordersFor, placeOrder } from './market';
+import { ORDERS_FULL, ordersFor, placeOrder } from './market';
 import { realmDay, untilNextDay } from './ruins';
 import { beltPlan } from './townanswers/gear';
 import { MARK_STANDING } from './townkit';
@@ -271,8 +271,8 @@ export const OPS = {
   destroySlot: { args: ['bag'], run: (g: Game, i: number) => destroySlot(g, i), ok: truthy, sent: true },
   listGear: { args: ['bag', 'price'], run: (g: Game, i: number, p: number) => listGear(g, i, p), at: MARKET, ok: truthy, sent: null },
   buyGearListing: { args: ['idx'], run: (g: Game, id: number) => buyGearListing(g, id), at: MARKET, ok: (r: unknown) => (r ? null : 'gone'), sent: null },
-  marketBuy: { args: ['id', 'price', 'qty'], run: (g: Game, mat: string, p: number, q: number) => marketBuy(g, mat, p, q), at: MARKET, ok: (r: number) => (r >= 0 ? null : 'gold'), sent: 0 },
-  marketSell: { args: ['id', 'price', 'qty'], run: (g: Game, mat: string, p: number, q: number) => marketSell(g, mat, p, q), at: MARKET, ok: (r: unknown) => (r ? null : 'missing'), sent: [0, 1] },
+  marketBuy: { args: ['id', 'price', 'qty'], run: (g: Game, mat: string, p: number, q: number) => marketBuy(g, mat, p, q), at: MARKET, ok: (r: number) => (r >= 0 ? null : r === -2 ? 'refused' : 'gold'), msg: (r: number) => (r === -2 ? ORDERS_FULL : undefined), sent: 0 },
+  marketSell: { args: ['id', 'price', 'qty'], run: (g: Game, mat: string, p: number, q: number) => marketSell(g, mat, p, q), at: MARKET, ok: (r: [number, number] | null) => (!r ? 'missing' : r[0] < 0 ? 'refused' : null), msg: (r: [number, number] | null) => (r && r[0] < 0 ? ORDERS_FULL : undefined), sent: [0, 1] },
   cancelMyOrder: { args: ['idx'], run: (g: Game, id: number) => cancelMyOrder(g, id), at: MARKET, ok: (r: boolean) => (r ? null : 'gone'), sent: true },
   delistMine: { args: ['idx'], run: (g: Game, id: number) => delistMine(g, id), at: MARKET, ok: (r: boolean) => (r ? null : 'gone'), sent: true },
   claimMailbox: { args: [], run: (g: Game) => claimMailbox(g), at: MARKET },

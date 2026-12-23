@@ -93,7 +93,7 @@ import { growth, rollHarvest, sownAt } from './farming';
 import { cropLore, playerFieldLore } from './lore';
 import { free } from './hunters';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
-import { avgPrice, bestBid, placeOrder } from './market';
+import { ORDERS_FULL, avgPrice, bestBid, orderBlocked, placeOrder } from './market';
 import { QUEST_COLOR, countingStep } from './quests';
 import { realmDay, untilNextDay } from './ruins';
 import type { AgentState, GameState, PlotState, Stats } from './state';
@@ -641,14 +641,20 @@ export function sendToPost(g: Game, nowMs = g.wallClock()): { sold: number; list
   if (!h || !nearCroft(g)) return out;
   settleRack(h, nowMs);
   const before = g.p.gold;
+  let kept = false;
   for (const [id, qty] of Object.entries(h.ready)) {
+    if (orderBlocked(g, 'sell', id, carterPrice(g, id), qty)) {
+      kept = true; // (S3.6c: it waits on the rack)
+      continue;
+    }
     const f = placeOrder(g.s.market, g.settlement, g.now, refOf(g), 'sell', id, carterPrice(g, id), qty);
     out.sold += f;
     out.listed += qty - f;
     delete h.ready[id];
   }
   out.gold = g.p.gold - before;
-  if (out.sold + out.listed === 0) return (g.toast('Nothing is ready yet.', '#cccccc'), out);
+  if (kept) g.toast(ORDERS_FULL, '#ff8080');
+  if (out.sold + out.listed === 0) return (kept || g.toast('Nothing is ready yet.', '#cccccc'), out);
   g.toast(out.sold ? `The carter sold ${out.sold} at the Trading Post${out.listed ? `, ${out.listed} wait on the book` : ''}.` : `The carter put ${out.listed} up for sale at the Trading Post.`, '#ffd700');
   g.emit('homestead');
   g.checkGoals();

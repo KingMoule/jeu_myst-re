@@ -32,6 +32,9 @@ export class RealmFull extends Error {
   }
 }
 
+/** S3.6c: whoever asked to come in is gone before there was room for them. */
+export class NobodyThere extends Error {}
+
 /** The character cannot be opened, or was put out for errors a moment ago: asking again at once will not help. */
 export class BrokenCharacter extends Error {}
 
@@ -104,6 +107,11 @@ export class Seats {
   full(pid: string): boolean {
     if (this.in.has(pid) || this.joining.has(pid)) return false;
     return new Set([...this.in.keys(), ...this.joining.keys()]).size >= this.max;
+  }
+
+  /** Is this player on their way in? */
+  entering(pid: string): boolean {
+    return this.joining.has(pid);
   }
 
   /** The lock: one join at a time per character, in the order asked; `RealmFull` when there is no seat for them. */
