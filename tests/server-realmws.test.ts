@@ -229,7 +229,9 @@ describe('the realm over /ws (S2.2)', () => {
       const fb0 = client.bytesIn;
       client.send({ t: 'atk', id: target.id });
       await sleep(10);
-      const fightTicks = await run(host, 20 * 60, () => !g.monsters.some((m) => m.id === target.id));
+      let fightTicks = await run(host, 20 * 60, () => !g.monsters.some((m) => m.id === target.id));
+      // (a rate over five seconds at least, a keyframe's round: a boar that falls at the first blow is half a second of nothing else)
+      if (fightTicks < 5 * host.hz) fightTicks += await run(host, 5 * host.hz - fightTicks);
       await settle(client);
       const fightBps = (client.bytesIn - fb0) / (fightTicks / host.hz);
       expect(g.monsters.some((m) => m.id === target.id)).toBe(false);

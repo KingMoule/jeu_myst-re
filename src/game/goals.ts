@@ -74,8 +74,9 @@ export const GOALS: Goal[] = [
   // First hours 2: more of the realm in the first hour (skills, the market, the Greenwood's places), small rewards
   { id: 'sell', title: 'A Little Coin', hint: "Sell something you don't need: General Goods pays at once, the Trading Post pays better when a buyer bites.", reward: 15, requires: 'post', after: 'post', check: (g) => (g.p.stats.sales ?? 0) >= 1 || g.p.stats.goldEarned >= 5000 },
   { id: 'plank', title: 'Plank by Plank', hint: 'Saw Pine Logs into planks at the Workbench (east side of town). Make 3 Pine Planks.', reward: 20, requires: 'chop', after: 'slime', check: (g) => countMat(g.p.inv, 'plank_pine') >= 3 || lvl(g, 'woodcraft') >= 2, count: has('plank_pine'), of: 3 },
-  // (a fighting lesson before the woods: at Combat 1 a boar wins, and nobody has yet asked them to use what they forged)
-  { id: 'steel', title: 'Breaking It In', hint: `Click your new sword in your bags to wear it, then try it on the slimes outside town. Defeat ${FIRST_FIGHTS} monsters in all, and press Q (or click the 🍗 slot) to eat when hurt.`, reward: 25, requires: 'smelt', after: 'smelt', check: (g) => g.p.stats.kills >= FIRST_FIGHTS, count: (g) => g.p.stats.kills, of: FIRST_FIGHTS },
+  // (a fighting lesson before the woods: at Combat 1 a boar wins, and nobody has yet asked them to use what they forged; whoever has
+  // climbed the Lookout already is past it, and keeps their place in the list)
+  { id: 'steel', title: 'Breaking It In', hint: `Click your new sword in your bags to wear it, then try it on the slimes outside town. Defeat ${FIRST_FIGHTS} monsters in all, and press Q (or click the 🍗 slot) to eat when hurt.`, reward: 25, requires: 'smelt', after: 'smelt', check: (g) => g.p.stats.kills >= FIRST_FIGHTS || g.p.goalsDone.includes('lookout'), count: (g) => g.p.stats.kills, of: FIRST_FIGHTS },
   // Kilncraft: the first errand that ends at a fire, close to town, between the first blade's lesson and the woods
   ...whenKiln<Goal>([
     { id: 'fire', title: 'By the Colour of It', hint: "Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln in the Mason's Yard.", reward: 30, requires: 'brew', after: 'steel', check: (g) => (g.p.kiln?.n ?? 0) >= 1 },

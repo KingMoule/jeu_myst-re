@@ -1,4 +1,5 @@
 // What a red rag on a stake says to whoever comes near it (data/firstwalks.ts): the dens past it, as they stand.
+import { plural } from '../data/caravans';
 import { CAMP_KIND } from '../data/monsters';
 import { RAG_NEAR, RAG_TITLE, ragLine } from '../data/firstwalks';
 import type { Game } from './game';
@@ -18,7 +19,7 @@ function read(w: GameWorld, x: number, y: number): Rag {
   const past: { name: string; lo: number; hi: number; d: number }[] = [];
   const d = (o: { x: number; y: number }) => Math.hypot(o.x - x, o.y - y);
   for (const c of w.awakeCamps?.() ?? w.camps ?? []) if (d(c) <= PAST) past.push({ name: `the ${CAMP_KIND[c.zone]?.name ?? 'camp'}`, lo: c.level, hi: c.level + 2, d: d(c) });
-  for (const s of w.spawnersIn(x - PAST, y - PAST, x + PAST + 1, y + PAST + 1)) if (s.def.aggro > 0 && d(s) <= PAST) past.push({ name: `${s.def.name}s`, lo: s.level, hi: s.level, d: d(s) });
+  for (const s of w.spawnersIn(x - PAST, y - PAST, x + PAST + 1, y + PAST + 1)) if (s.def.aggro > 0 && d(s) <= PAST) past.push({ name: plural(s.def.name), lo: s.level, hi: s.level, d: d(s) });
   past.sort((a, b) => a.d - b.d);
   const names = [...new Set(past.map((p) => p.name))].slice(0, 2);
   const told = past.filter((p) => names.includes(p.name));

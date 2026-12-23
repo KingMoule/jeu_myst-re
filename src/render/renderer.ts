@@ -2658,7 +2658,8 @@ export class Renderer implements Host3D {
     // a red rag on a stake says what lives past it, likewise
     const rag = g.delve ? null : ragNear(g);
     if (rag) {
-      this.badge(rag.title, rag.x + 0.5, rag.y - 0.95, '#ff9a86');
+      const px = Math.round(9 + this.zoom * 1.2); // (a row above the line, in pixels: 3D's low tilt would lay one on the other)
+      this.badge(rag.title, rag.x + 0.5, rag.y - 0.5, '#ff9a86', 1, -Math.ceil(px * 1.3) - 1);
       this.badge(rag.line, rag.x + 0.5, rag.y - 0.5, '#cfc6b0');
     }
     if (hid.length) this.hiddenMarks(hid);

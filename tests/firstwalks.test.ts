@@ -62,12 +62,15 @@ describe('the solo Greenwood', () => {
     const g = new Game(newGame('Orla', 7), 7);
     const rags = g.world.decor.filter((d) => d.kind === 'rag');
     expect(rags.length).toBeGreaterThanOrEqual(3);
+    const said: string[] = [];
     for (const r of rags) {
       expect(g.world.walkable(r.x, r.y)).toBe(true);
       g.p.x = r.x + 0.5;
       g.p.y = r.y + 1.5;
       expect(ragNear(g)!.line).toMatch(/^Past here: .+, Lv \d+(-\d+)?$/);
+      said.push(ragNear(g)!.line);
     }
+    expect(said.some((l) => l.includes('Grey Wolves'))).toBe(true); // (never "Grey Wolfs")
     g.p.x = TOWN_X + 0.5;
     g.p.y = TOWN_Y + 2.5;
     expect(ragNear(g)).toBeNull();
@@ -181,5 +184,18 @@ describe('a first blade before the woods', () => {
     };
     expect(at(steel.of! - 1)).toEqual([false, 0]);
     expect(at(steel.of!)).toEqual([true, steel.reward]);
+  });
+
+  it('a save already past the Lookout with few fights keeps its place in the list', () => {
+    for (const realm of [false, true]) {
+      const s = newGame('Orla', 7);
+      const g = new Game(migrate(JSON.parse(JSON.stringify(s))), 7);
+      while (currentGoal(g.p.goalsDone, realm)!.id !== 'cache') g.p.goalsDone.push(currentGoal(g.p.goalsDone, realm)!.id);
+      g.p.goalsDone = g.p.goalsDone.filter((id) => id !== 'steel'); // (as an older build left it)
+      g.p.stats.kills = 4;
+      expect(currentGoal(g.p.goalsDone, realm)!.id).toBe('steel');
+      g.checkGoals();
+      expect(currentGoal(g.p.goalsDone, realm)!.id).toBe('cache');
+    }
   });
 });

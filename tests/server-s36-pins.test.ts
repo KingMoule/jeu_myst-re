@@ -56,7 +56,7 @@ const PINS: Record<string, string> = {
   rest: '20 ddf66e8b875bf9fb',
   post: '95 edcfed04b77e59b0',
   ruin: '84 88d883defbed1ad5', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
-  place: '84 7c718c2973379302',
+  place: '84 0a4151fed4e6bb8b',
   fight: '183 b7c17d5941165cf0',
   walk: '61 352b2cdd9af0fefc',
   back: '41 59aa3ce316b81d70',
