@@ -1,4 +1,5 @@
 import { dist } from '../core/util';
+import { plural } from '../data/caravans';
 import { MAT } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RAID_COLOR, RAID_GAP, RAID_LINES, RAID_PACK, RAID_SPOILS, RAID_STAY, TRAP_TIER, TRAP_TIERS, type TrapTierDef } from '../data/trapping';
@@ -208,7 +209,7 @@ function endRaid(g: Game, repelled: boolean) {
   if (!repelled) {
     rt.fled++;
     for (const m of r.pack) m.dead = true;
-    g.say('', `The ${mob} pack slinks away from the ${tier.name}. The ${tier.critter}s creep back out.`, 'event', '#b0a090');
+    g.say('', `The ${mob} pack slinks away from the ${tier.name}. The ${plural(tier.critter)} creep back out.`, 'event', '#b0a090');
     return;
   }
   rt.repelled++;

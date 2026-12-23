@@ -18,6 +18,9 @@ import { migrate, saveJson, unpackSave } from '../src/game/save';
 import { spawnWorldBoss } from '../src/game/worldboss';
 import type { PlaceSite } from '../src/game/world';
 
+// his weapon was uncommon or better when the pin was recorded (rare since): told with the old floor, the pin still holds
+vi.mock('../src/data/places', async (old) => ({ ...(await old<typeof import('../src/data/places')>()), ROOTGRUBBER_RARITY: 1 }));
+
 const FIXED = 1797000000000;
 const packed: string = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'save-v1-quests.json'), 'utf8'));
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
