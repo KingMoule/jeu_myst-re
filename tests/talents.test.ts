@@ -24,7 +24,7 @@ function game(level: number, weapon = 'sword') {
 }
 
 function plainMonster(g: Game): Monster {
-  const sp = g.world.spawners.find((s) => s.level >= 5)!;
+  const sp = g.world.spawners.find((s) => s.def.id === 'boar' && s.level >= 5)!;
   const m = g.spawnMonster(sp.idx);
   m.elite = undefined;
   m.x = g.p.x + 1;

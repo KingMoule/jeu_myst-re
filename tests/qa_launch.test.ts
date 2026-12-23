@@ -274,7 +274,9 @@ describe('a new character on the realm', () => {
       expect(p.me((g) => g.p.goalsDone), goal.id).toContain(goal.id);
     }
     // the first path to its end, and to the second land; what is left is far places, a purse and levels
-    expect(done).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'steel', 'fire', 'lookout', 'cairn', 'cache', 'seeds', 'lore', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire']);
+    // (three pinions may come of the kites met on the way, by the hour's luck: that goal is then paid before it is asked)
+    const early = done.includes('pinion') ? '' : 'pinion';
+    expect(done).toEqual(['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'steel', 'fire', 'lookout', 'cairn', 'cache', 'seeds', 'lore', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire'].filter((id) => id !== early));
     expect(currentGoal(p.me((g) => g.p.goalsDone), true)!.id).toBe('ferryman');
     // the Questbook opened on the way, with something on offer
     expect(p.me((g) => offer(g)).length).toBeGreaterThan(0);

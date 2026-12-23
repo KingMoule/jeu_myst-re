@@ -47,7 +47,7 @@ describe('the Keeping Pool', () => {
       if (!s) continue;
       hosted++;
       expect(w.places.at(-1)).toBe(s);
-      expect(w.decor.at(-1)!.kind).toBe('pool');
+      expect(w.decor.filter((d) => d.kind !== 'rag').at(-1)!.kind).toBe('pool'); // (but for the first walks' rags, step 31)
       expect(w.zoneAt(s.x, s.y)).toBe(2);
       const herb = w.nodes.filter((n) => n.def.id === 'herb_mirewort').map((n) => Math.hypot(n.x - s.x, n.y - s.y));
       expect(Math.min(...herb)).toBeLessThanOrEqual(PLACE[ID].grove!.r[1] * 2);

@@ -9,6 +9,7 @@
 // hours away and three live minutes with the player's orders and listing on the book. A failure on this branch means
 // solo changed: never re-pin to pass.
 import './before-kiln'; // the pins are older than Kilncraft
+import './before-walks'; // the pins are older than the first walks (haunts that changed places, a goal)
 import { oldWords } from './before-names';
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
