@@ -45,3 +45,5 @@ builds a world first.
 - Lesson: a text or sim change must run the line pins first (`s34b-save`, `s34c-save`, `questpin12`, `questpin3a`) and `savediet`: they cost two CI rounds. A new roll gets its own dice stream, never the one of the thing it is added to.
 - Next: slate supply for the fence, `market.history` as rows, goal 4's rest (Perf 4e); 7:30: retrospective with the critics' playtest.
 - 05:30 session (10:34 UTC): one combined release: two rows for the weekly round, the works' looks and night marks, a QA hunt on v0.224-v0.227. ACK P5-e01077f read again, nothing new for the cloud. No open player report.
+- Same session, second release: the price series as rows, the great boar's weapon. The slate ticket found no defect: measure a roadmap line again before planning on it.
+- Lesson: the pull request's checks took about 9 minutes tonight (not 30): two releases fit in an hour.

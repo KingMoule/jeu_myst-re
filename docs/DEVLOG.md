@@ -3657,3 +3657,11 @@
 - Polish: the warren fence has thin wire on posts in 3D (one more instanced draw); the mill-race has a channel, with water once finished; scorch, bedrolls and mud no longer glow at night in 3D (`render/nightink.ts`; rings, warnings and embers still do).
 - QA hunt on v0.224-v0.227, solo: Beasts, fittings, saved rows, export and import, the first goals hold (`tests/qa_n1223.test.ts`). Fixed: a damaged save with a list in place of `places`, `outpost`, `ruins` or `season` lost what was written there at every reload, and paid Rootgrubber's hoard again. The Hot Meal goal says how much fish it takes.
 - Not checked: the frame cost of the new looks, the fence and camp at night in classic 2D, a phone.
+
+## v0.228.1 — Smaller saves, third slice; a sure find that stays found (engine, QA, gameplay)
+- Save diet 2, third slice (owner priority 3): `saveGame` writes the Trading Post's price series as text, one a material (`market.histRows`, src/game/save.ts). 6-day realm: the series 293k -> 57k raw, the save 609k -> 491k packed (-19%); save and load times as before. Lossless; a series that does not fit stays plain. Exports and the realm's documents stay plain. Core simhash unchanged.
+- A build from before loads such a save without its price history (charts, averages) and hands the rows over; back on the new build both are joined.
+- Old Rootgrubber's sure weapon goes into the bags (or the mail): on the ground, a reload before the pickup lost it for good.
+- Slate (ML4 follow-up, correcting v0.225.0's note): it does reach the warren fence, 8 of 8 seeds after 3 days away; a test holds it (`workingworks`). The sim is unchanged.
+- Polish (UI, phone): in landscape the rift, boss and caravan banners stop left of the goal card; six goal hints are shorter, so none of the 48 scrolls at 390x844.
+- `s33b-save`: one toast is reworded; told in its old words the pin holds as recorded.

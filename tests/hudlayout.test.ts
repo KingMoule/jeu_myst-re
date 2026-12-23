@@ -40,3 +40,15 @@ describe('phone toasts', () => {
     expect(ui.indexOf('<div id="toasts"')).toBeGreaterThan(ui.indexOf('<div id="hudright">'));
   });
 });
+
+describe('phone on its side', () => {
+  it('keeps the event banners in the lane left of the goal card, as the toasts', () => {
+    const side = css.slice(css.indexOf('@media (min-width: 540px) and (pointer: coarse) and (max-height: 500px)'));
+    const rule = side.split('\n').find((l) => l.includes('#rift, #wboss, #cvhud {')) ?? '';
+    expect(rule).toContain('left: 8px');
+    expect(rule).toContain('transform: none');
+    // the column's own width (--gw), 8px on its right, 8px between, 8px on the left
+    expect(rule).toContain('width: calc(100 * var(--vw) - 24px - var(--gw))');
+    expect(side).toContain('#hudright { width: var(--gw);');
+  });
+});
