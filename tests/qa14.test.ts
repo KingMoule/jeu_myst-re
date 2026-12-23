@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RNG } from '../src/core/rng';
+import { lookPrice } from '../src/game/playerops';
 import { Game } from '../src/game/game';
 import { ledgerTotals, moneySupply } from '../src/game/history';
 import { migrate, newGame, exportSave, importSave } from '../src/game/save';
@@ -369,6 +370,7 @@ describe('QA14: a fresh player\'s first half hour', () => {
           const st = g.world.station('market');
           g.action = { type: 'station', station: st } as any;
           g.walkTo(st.x, st.y);
+          if (g.nearStation('market', 3)) lookPrice(g, 'log_pine');
         } else if (!done.includes('fish')) {
           const n = near(pond).find((n) => n.charges > 0);
           if (n) g.startGather(n);

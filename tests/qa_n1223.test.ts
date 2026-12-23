@@ -11,6 +11,7 @@ import { WORK, fitTotal, workTotal } from '../src/data/works';
 import { beastPage } from '../src/game/beastlore';
 import { applyElite } from '../src/game/elites';
 import { Game, type Monster } from '../src/game/game';
+import { lookPrice } from '../src/game/playerops';
 import { addMat, countMat } from '../src/game/inventory';
 import { ensureOutpost } from '../src/game/outpost';
 import { ensureRuins } from '../src/game/ruins';
@@ -99,6 +100,8 @@ describe('a newcomer', () => {
       if (m) g.clickWorld(m.x, m.y - 0.3 * m.size);
     });
     goTo('market');
+    expect(did('post')).toBe(false);
+    lookPrice(g, 'log_pine');
     until('post', 5, () => did('post'));
     expect(g.p.stats.deaths).toBe(0);
     // the notes were opened by the first kills, and say no more than what happened

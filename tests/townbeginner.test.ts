@@ -9,6 +9,7 @@ import { SEATS, TOWNSFOLK, type SeatId } from '../src/data/townsfolk';
 import { dayPhase, DAY_CYCLE_MS } from '../src/render/daylight';
 import type { Game } from '../src/game/game';
 import { GOALS, goalText } from '../src/game/goals';
+import { OPS, opAt } from '../src/game/ops';
 import { addMat } from '../src/game/inventory';
 import { NIGHT_AT } from '../src/game/realm/townsfolk';
 import { townAnswer } from '../src/game/townanswers';
@@ -155,17 +156,16 @@ describe('the goals that name a resident', () => {
     expect(card(NAMED[goal]).facts[fact]).toBeUndefined();
   });
 
-  it('beside Sabeth on any side is a visit to the Trading Post', () => {
-    const post = GOALS.find((x) => x.id === 'post')!;
+  it('beside Sabeth on any side is near enough to look a price up at the Trading Post', () => {
     me((g) => {
       const t = residentsTown(g)!;
       const [x, y] = t.plan.seats.trader.work[0];
       for (const [dx, dy] of [[1.2, 0], [0, 1.2], [0.85, 0.85], [-1.2, 0]]) {
         [g.p.x, g.p.y] = [t.x + x + 0.5 + dx, t.y + y + 0.5 + dy];
-        expect(post.check(g), `${dx},${dy}`).toBe(true);
+        expect(opAt(OPS.lookPrice, g), `${dx},${dy}`).toBe(true);
       }
       [g.p.x, g.p.y] = [t.x + 0.5, t.y + 0.5];
-      expect(post.check(g)).toBe(false);
+      expect(opAt(OPS.lookPrice, g)).toBe(false);
     });
   });
 });

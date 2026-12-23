@@ -17,7 +17,7 @@ import { addItem, addMat, countMat } from '../src/game/inventory';
 import { makeItem } from '../src/game/loot';
 import { LISTING_TAX, MARKET_TAX } from '../src/game/market';
 import { WEEK_ID, weekIndex } from '../src/game/notices';
-import { claimMailbox, delistMine, listGear, marketBuy, marketSell } from '../src/game/playerops';
+import { claimMailbox, delistMine, listGear, lookPrice, marketBuy, marketSell } from '../src/game/playerops';
 import { bountySlot, ensureBounties } from '../src/game/questboard';
 import { accept, bookOpen, claim, offer, questStatus, questView, sanitizeQuests } from '../src/game/quests';
 import { migrate, newGame, saveJson } from '../src/game/save';
@@ -346,7 +346,7 @@ describe('a new character', () => {
   const MEET: Record<string, (g: Game) => void> = {
     chop: (g) => addMat(g.p.inv, 'log_pine', 6),
     slime: (g) => (g.p.stats.kills = 3),
-    post: (g) => toTown(g, 'market'),
+    post: (g) => (toTown(g, 'market'), expect(lookPrice(g, 'plank_pine')).toBe(true)),
     fish: (g) => addMat(g.p.inv, 'fish_minnow', 5),
     cook: (g) => (g.p.xp.cooking = xpForLevel(2)),
     herbs: (g) => addMat(g.p.inv, 'herb_dawnpetal', 5),

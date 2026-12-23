@@ -12,6 +12,7 @@ import { TOWN_PLANS } from '../src/data/towns';
 import { ChatPace, HUSH, HUSH_GAP, PACE_KEPT, PACE_MOST } from '../src/game/chatdirector';
 import { FRESH, HEARING, Words, fillLine, goodsName, partOfDay, turnsOf } from '../src/game/chatter';
 import { awayFrom } from '../src/game/chatfolk';
+import { RNG } from '../src/core/rng';
 import { Game } from '../src/game/game';
 import { startFolk, type Folk } from '../src/game/realm/folk';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
@@ -190,6 +191,7 @@ describe('chatter: the solo game', () => {
     const run = (on: boolean) => {
       const g = new Game(newGame('T', 7), 7);
       g.wallClock = () => 1_797_000_000_000 + g.now * 1000;
+      g.r = new RNG(7); // (the game's own dice go by the hour otherwise, and fall otherwise in each run)
       if (!on) g.sim.chatter.tick = () => {};
       const lines = hear(g, 240).length;
       return { lines, r: g.sim.r.state, who: g.s.agents.map((a) => [a.id, a.x, a.y, a.gold, a.lastChat, a.kills, a.online]) };

@@ -255,6 +255,7 @@ export class Fingerpost {
 
   private open(t: PlannedTown) {
     if (document.querySelector('.modal-back')) return;
+    this.ui.learnt('places');
     const g = this.g;
     const hub = REALM2_HUBS.find((h) => h.id === t.plan.hub)!;
     const rows = fingerpostRows(t.plan, { x: t.x, y: t.y, services: hub.services }, g.world.stations, g.p, ownMarker(g)?.spec, pageGoals.way);

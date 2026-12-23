@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BODY_LOD, CROWD_CAP, LINE_REST, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdRoom, crowdTagged, lineRest, pickLabels, plainBody, secondLine } from '../src/render/crowdlod';
+import { BODY_LOD, CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdRoom, crowdTagged, lineRest, palsOf, pickLabels, plainBody, secondLine } from '../src/render/crowdlod';
 import { LABEL_NEAR } from '../src/render/seethrough';
 import { LabelSpace } from '../src/render/labelspace';
 import { Renderer } from '../src/render/renderer';
@@ -91,7 +91,7 @@ function square(zoom: number, cw = 390, ch = 844, at = { x: -3, y: 5 }) {
   Object.assign(r, {
     g: { p: at, delve: null, world: { towns: [{ plan: PLAN, x: 0, y: 0 }], stations: stations() } },
     zoom, ctx, canvas: { width: cw, height: ch }, camX: at.x, camY: at.y, three: null, decalMode: false, hover: null, inTown: true, farZo: 0,
-    labels: [], labelPool: [], badgeRoom: [], placed: new LabelSpace(), seenKeys: new Set(), labelAlpha: new Map(), lines: [], lineAlpha: new Map(), lineUntil: new Map(), held: { dx: 0, dy: 0, edge: 0 }, nameHud: [], chip: null, hudRects: () => [], t: 0,
+    labels: [], labelPool: [], badgeRoom: [], placed: new LabelSpace(), seenKeys: new Set(), labelAlpha: new Map(), lines: [], lineAlpha: new Map(), lineUntil: new Map(), held: { dx: 0, dy: 0, edge: 0 }, nameHud: [], signBoxes: [], signBoxN: 0, signSee: new Map(), standBoxes: [], bodyN: 0, pals: new Set(), palFeet: [], palN: 0, lifts: new Map(), calm: false, feet: [0, 0, 0, 0], feetN: 0, frameDt: 1, hotKey: '', crowdN: 0, crowdEased: 0, nameUntil: new Map(), sightAt: new Map(), reach: 19, viewHW: 99, viewHH: 99, frontBoxes: [], frontN: 0, chip: null, hudRects: () => [], t: 0,
     signs: [], signN: 0, signText: new WeakMap(), stationFonts: [], textWidths: new Map(), textWidthN: 0, textSprites: new Map(),
     tagSprites: new Map(), labelFont: '', tagKey: '', shelf: { x: 0, y: 0, h: 0 }, atlas: null, atlasCtx: null,
     labelStats: { queued: 0, tests: 0, drawn: 0, plain: 0 },
@@ -201,6 +201,62 @@ describe('names in a crowded square', () => {
     s.tag(-3, 7, 'Hilde Toll', 'smith', RESIDENT_NAME, RESIDENT_PRIO);
     s.r.flushLabels(1);
     expect(s.drawn.map((d) => d.text)).toEqual(['Party_Friend', 'Lv 9', 'Hilde Toll']);
+  });
+
+  it('the company is the party without the player, and the mates of the outing', () => {
+    const out = new Set(['a9']);
+    expect([...palsOf(out, 'player', ['a4', 'player', 'a7'], undefined)]).toEqual(['a4', 'a7']);
+    expect([...palsOf(out, 'player', undefined, [{ n: 12 }, { n: 3 }])]).toEqual(['a12', 'a3']);
+    expect(palsOf(out, 'player', undefined, undefined).size).toBe(0);
+  });
+
+  it("the company's names stand over a service's, which fades there; nobody else's do", () => {
+    const at = (who: 'mate' | 'party of others' | 'elite') => {
+      const s = square(3);
+      const forge = { ...stations()[0], x: -3, y: 2, bx: -3, by: 2, w: 1, h: 1 };
+      s.r.g.world.stations = [forge];
+      s.r.townNames(390, 844);
+      const [sign] = s.r.signs;
+      expect(sign.edge).toBe(1);
+      const [x, y] = [(sign.sx - 195) / s.scale - 3, (sign.sy - 422) / s.scale + 5];
+      s.r.labels.length = s.r.badgeRoom.length = 0;
+      if (who === 'mate') s.r.pals.add('a5');
+      expect(s.r.company('a5', x, y + 1.25)).toBe(who === 'mate');
+      s.r.nameTag(x, y, 'Walker', '#ffcf60', undefined, 'aa5', who === 'mate' ? PAL_PRIO : who === 'elite' ? -200 : PARTY_PRIO);
+      s.r.standing();
+      s.r.townNames(390, 844);
+      s.r.flushLabels(1);
+      return [s.drawn.some((d) => d.text === 'Walker'), s.r.signs[0].edge < 1];
+    };
+    expect(at('mate')).toEqual([true, true]);
+    expect(at('party of others')).toEqual([false, false]);
+    expect(at('elite')).toEqual([false, false]);
+  });
+
+  it("a companion's name goes up over the player's instead of out, stays there, and comes down with room to spare", () => {
+    const s = square(3);
+    const step = (dx: number) => {
+      s.drawn.length = s.r.labels.length = 0;
+      s.tag(-3, 5, 'You_Yourself', undefined, '#ffd75a', -1000);
+      s.tag(-3 + dx, 5, 'Companion', undefined, '#ffcf60', PAL_PRIO);
+      s.r.flushLabels(1);
+      return s.drawn.find((d) => d.text === 'You_Yourself')!.y - (s.drawn.find((d) => d.text === 'Companion')?.y ?? NaN);
+    };
+    expect(step(1.7)).toBe(0);
+    expect(step(0.5)).toBe(s.lh + 3);
+    expect(step(1.7)).toBe(s.lh + 3);
+    expect(step(1.8)).toBe(0);
+  });
+
+  it.each([0, PAL_PRIO, -200])('names the one under the pointer before a neighbour nearer the player (its priority: %s)', (prio) => {
+    const s = square(3);
+    s.r.hover = { wx: -1, wy: 6.3 };
+    s.r.hotKey = 'Under_Pointer';
+    s.tag(-1.4, 5.2, 'Neighbour', undefined, '#ffcf60', prio);
+    s.tag(-1, 5.2, 'Under_Pointer');
+    s.r.flushLabels(1);
+    expect(s.drawn[0].text).toBe('Under_Pointer');
+    expect(s.drawn.length).toBe(prio === PAL_PRIO ? 2 : 1); // (a companion's goes up)
   });
 
   it('a level line that lost its room rests before it comes back, one that never showed does not', () => {

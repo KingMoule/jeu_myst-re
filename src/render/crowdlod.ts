@@ -37,9 +37,21 @@ export function crowdRoom(crowd: boolean, shown: number, cap = CROWD_CAP): boole
   return !crowd || shown < cap;
 }
 
-/** A name tag's priority (lower goes first; the distance in tiles is added): a partymate's, then a resident's. */
+/** A name tag's priority (lower goes first; the distance in tiles is added): the player's own company's (after the hovered
+ *  at -400, before the elites at -200), then another party's or another player's, then a resident's. */
+export const PAL_PRIO = -250;
 export const PARTY_PRIO = -150;
 export const RESIDENT_PRIO = -120;
+/** Under it a name may lie over a badge or a station's name (which turns see-through there): the player's company, the hovered, the target. */
+const OVER_BADGES = -200;
+
+/** Who goes with the player, as adventurer ids, into `out`: their party, and the mates of their outing on the realm (by number). */
+export function palsOf(out: Set<string>, me: string, party: readonly string[] | undefined, mates: readonly { n: number }[] | undefined): Set<string> {
+  out.clear();
+  if (party) for (const id of party) if (id !== me) out.add(id);
+  if (mates) for (const m of mates) out.add('a' + m.n);
+  return out;
+}
 /** A resident's name, pale sage: not an ordinary adventurer's colour, so no cap and no dimming. */
 export const RESIDENT_NAME = '#c4d6b0';
 
@@ -53,16 +65,29 @@ export function secondLine(town: boolean, zoom: number, keep: boolean): boolean 
 
 /**
  * May a tag take its place: its name of width `w` with its baseline at (sx, sy), and with `two` its second line under
- * it? Books it if so. A `prio` under -900 (the player) always may; under -300 (the hovered) may lie over badges.
+ * it, and `gap` px free round it? Books it if so. A `prio` under -900 (the player) always may; under OVER_BADGES it may lie over badges.
  */
-export function takePlace(placed: LabelSpace, sx: number, sy: number, w: number, lh: number, two: boolean, prio: number, crowd: boolean, shown: number, cap: number): boolean {
+export function takePlace(placed: LabelSpace, sx: number, sy: number, w: number, lh: number, two: boolean, prio: number, crowd: boolean, shown: number, cap: number, gap = 0): boolean {
   const x0 = sx - w / 2 - 2;
   const x1 = sx + w / 2 + 2;
   const y0 = sy - lh;
   const y1 = sy + (two ? lh : 0) + 3;
-  const free = prio < -900 || (crowdRoom(crowd, shown, cap) && placed.fits(x0, y0, x1, y1, prio < -300));
+  const free = prio < -900 || (crowdRoom(crowd, shown, cap) && placed.fits(x0 - gap, y0 - gap / 2, x1 + gap, y1 + gap / 2, prio < OVER_BADGES));
   if (free) placed.reserve(x0, y0, x1, y1);
   return free;
+}
+
+/** A company name goes at most this many lines over its place, a line and its margin at a time. */
+export const LIFT_MOST = 3;
+
+/**
+ * Whose name was refused in its own place (one of the player's company, beside the player or each other): how many lines
+ * over it the name alone goes, books it, or -1: nowhere. `was`, its last lift, is kept while there is room.
+ */
+export function takeLifted(placed: LabelSpace, sx: number, sy: number, w: number, lh: number, prio: number, was: number): number {
+  if (was > 0 && takePlace(placed, sx, sy - was * (lh + 3), w, lh, false, prio, false, 0, 0)) return was;
+  for (let n = 1; n <= LIFT_MOST; n++) if (n !== was && takePlace(placed, sx, sy - n * (lh + 3), w, lh, false, prio, false, 0, 0)) return n;
+  return -1;
 }
 
 /** May a second line of width `w` go under a name already placed at (sx, sy)? Books it if so. */

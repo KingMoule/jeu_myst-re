@@ -4,7 +4,8 @@ import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS, type Item } from '../data/items';
 import { crownOf, figureFrame, figureOf, figurePic, figureTold, LYING, PLAYER_CLOTH, PLAYER_HAIR, PLAYER_SKIN, shieldTint, SITTING, sweepFigures, type Figure, type Pic } from './figures';
 import type { BurstOpts } from './three/debris';
-import { isPlayerRef, mine } from '../game/actor';
+import { isPlayerRef, mine, refOf } from '../game/actor';
+import { bandOf } from '../game/realm/bandkit';
 import { othersOf, wornGuessed } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
 import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
@@ -16,8 +17,10 @@ import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
-import { CROWD_CAP, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
+import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
+import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
+import { glintInk, glintLevel, glintOf, type Ink } from './nightglint';
 import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
@@ -298,7 +301,7 @@ const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
 /** The stockade's trunks: round-ish logs, a quarter tile thick. */
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
-import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, houseStyle, houseWindows, serviceLabel, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
+import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, markAnchor, houseStyle, houseWindows, serviceLabel, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, covered, edgePoint, findTarget, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
 import { markerSpec, shownTitle } from '../game/quests';
@@ -360,6 +363,10 @@ interface Label {
   glyph?: { t: string; c: string };
   /** An ordinary adventurer's name (not party, hovered or pinned): it dims a little in a crowd (seethrough crowdDim). */
   crowd: boolean;
+  /** Tiles from the player. */
+  d: number;
+  /** One of the player's company: refused its place, the name goes up instead of out. */
+  pal: boolean;
 }
 /** The name colour of adventurers outside the player's party. */
 const ADV_NAME = '#9fd8ff';
@@ -401,6 +408,7 @@ interface SignText {
   font: string;
   lines: string[];
 }
+const isHouse = (st: Station) => wallTop(st) !== null;
 /** The top of a drawn town's fingerpost (tiles up: three/kit/props/square.ts). */
 const POST_TOP = 1.96;
 /** The map under `k` in `m`, made on first use (keys of the atlas caches, one level per argument). */
@@ -783,6 +791,8 @@ export class Renderer implements Host3D {
   private labelAlpha = new Map<string, number>();
   /** The player stands in a drawn town: its rules for names hold this frame (docs/design/town/ui.md §3). */
   private inTown = false;
+  /** They stand in a town, drawn or not: a crowd's names thin out as they do there. */
+  private nameTown = false;
   /** Adventurers' level lines waiting until every name has its place (flushLabels), and their eased opacity. */
   private lines: Label[] = [];
   private lineAlpha = new Map<string, number>();
@@ -792,6 +802,31 @@ export class Renderer implements Host3D {
   private signN = 0;
   private readonly held = { dx: 0, dy: 0, edge: 0 };
   private signText = new WeakMap<object, SignText>();
+  /** Every station's name and plate on the screen this frame (the first `n`; reused), and those that are see-through now. */
+  private signBoxes: Rect[] = [];
+  private signBoxN = 0;
+  private signSee = new Map<object, number>();
+  /** The boxes (x0, y0, x1, y1) of the player, their target and their company, name and all: no station's name covers them. */
+  private standBoxes = [0, 0, 0, 0, 0, 0, 0, 0];
+  private bodyN = 0;
+  /** Who goes with the player (crowdlod.ts palsOf), and those drawn this frame (the first `palN`; reused): feet and name key. */
+  private pals = new Set<string>();
+  private palFeet: { x: number; y: number; key: string }[] = [];
+  private palN = 0;
+  /** Their names that went up over another (takeLifted): by name key, how many lines, and how far that is by now. */
+  private lifts = new Map<string, { n: number; at: number }>();
+  /** Names in a town (nameroom.ts): the ordinary adventurers in view, counted and eased, and until when each lost name rests. */
+  private crowdN = 0;
+  private crowdEased = 0;
+  private nameUntil = new Map<string, number>();
+  private sightAt = new Map<string, number>();
+  /** This frame: how far those names reach, and half the view (tiles). */
+  private reach = TAG_RADIUS;
+  private viewHW = 0;
+  private viewHH = 0;
+  /** The house fronts in view this frame (the first `frontN`; reused). */
+  private frontBoxes: Rect[] = [];
+  private frontN = 0;
   /** How zoomed out the view is for the far-label fade (seethrough zoomOut), eased so a wheel step never pops a label. */
   private farZo = 0;
   /** Feet that trees and walls must not hide this frame (x, y of the soles): the player's, then their target's. */
@@ -896,6 +931,8 @@ export class Renderer implements Host3D {
   /** What a click would hit right now (filled in place by pickHover), for the hover highlight and the cursor. */
   private pick: HoverHit = newHoverHit();
   private hot: object | null = null;
+  /** The name key of that person or monster ('' when it is neither). */
+  private hotKey = '';
   /** The moon is full today (ruins.ts); the standing stones sing after dusk. */
   fullMoon = false;
   /** Pin the full moon on (true) or off (false) when testing; undefined follows the clock. */
@@ -2450,6 +2487,12 @@ export class Renderer implements Host3D {
     this.badgeRoom.length = 0;
     this.labelStats.queued = this.labelStats.tests = this.labelStats.drawn = this.labelStats.plain = 0;
     this.inTown = !g.delve && !!g.world.towns && !!townUnder(g.world.towns, g.p.x, g.p.y);
+    // (the starter town of a solo world is as crowded: the same rules for its people's names)
+    this.nameTown = this.inTown || (!g.delve && !g.world.towns && g.world.inTown(Math.floor(g.p.x), Math.floor(g.p.y)));
+    this.crowdN = 0;
+    this.reach = crowdReach(this.crowdEased);
+    this.viewHW = cw / (2 * this.scale);
+    this.viewHH = ch / (2 * this.scale);
     this.footing();
     for (const d of list) d.f();
     if (!three && day && day.night > 0.01) {
@@ -2463,6 +2506,7 @@ export class Renderer implements Host3D {
     }
     this.flushGlows();
     if (KILN_OPEN) this.kilnFire(cw, ch);
+    this.standing();
     this.townNames(cw, ch);
     this.stationNames(cw, ch);
     this.flushLabels(dt);
@@ -3016,7 +3060,7 @@ export class Renderer implements Host3D {
     clearHud(sx - half + held.dx, Math.min(sy - up, mid - wide / 2) + held.dy, sx + half + held.dx, Math.max(sy + px * 0.35, mid + wide / 2) + held.dy, doorX, doorY, roof, cw, this.nameHud, held);
     sx += held.dx;
     sy += held.dy;
-    this.bookSign(sx, sy, edge, half, wide, badge, text, sy - up);
+    this.bookSign(key, sx, sy, edge, half, wide, badge, text, sy - up);
   }
 
   /**
@@ -3045,13 +3089,86 @@ export class Renderer implements Host3D {
       const wide = badge ? badge.width * Math.max(1, Math.ceil(this.zoom - 0.1)) : 0;
       const half = (this.textW(ctx, text.font, st.name) + (wide && wide + 5)) / 2 + 2;
       const edge = labelOpacity(sx - half, sy - px, sx + half, sy + px * 0.35, cw, ch);
-      if (edge) this.bookSign(sx, sy, edge, half, wide, badge, text, sy - px);
+      if (edge) this.bookSign(st, sx, sy, edge, half, wide, badge, text, sy - px);
+      // (elsewhere the plate is part of the roof, under the name: the people's names keep off it too)
+      if (edge && !badge && townMark(st)) {
+        const m = three ? markAnchor(st, this.labelAt) : null;
+        const [mx, my] = m ? this.worldToScreen(m.x, m.y, m.h) : this.worldToScreen(st.bx + st.w / 2, st.by + (Math.floor(st.h * TS * 0.55) - 7.5) / TS);
+        const r = (6 / TS) * this.scale;
+        this.bookBox(mx - r, my - r, mx + r, my + r);
+      }
+    }
+  }
+
+  /** Books a box of a station's name or plate: the people's names step aside for it, and so does the goal's pointer. */
+  private bookBox(x0: number, y0: number, x1: number, y1: number) {
+    this.badgeRoom.push(x0, y0, x1, y1);
+    const b = (this.signBoxes[this.signBoxN++] ??= { x: 0, y: 0, w: 0, h: 0 });
+    b.x = x0;
+    b.y = y0;
+    b.w = x1 - x0;
+    b.h = y1 - y0;
+  }
+
+  /** Where the player, their target and their company stand on the screen, up to the top of their names (`standBoxes`). */
+  private standing() {
+    this.signBoxN = this.bodyN = 0;
+    const a = this.g.action;
+    const foe = a?.type === 'attack' ? 'm' + a.monster.id : '';
+    for (let i = 0; i < this.feetN + this.palN; i++) {
+      const pal = i < this.feetN ? null : this.palFeet[i - this.feetN];
+      const [sx, sy] = pal ? this.worldToScreen(pal.x, pal.y) : this.worldToScreen(this.feet[i * 2], this.feet[i * 2 + 1]);
+      let half = 0.4 * this.scale;
+      let top = sy - 1.1 * this.scale;
+      const key = pal ? pal.key : i ? foe : 'p';
+      for (const l of this.labels)
+        if (l.key === key) {
+          const px = Math.round(9 + this.zoom * 1.4);
+          half = Math.max(half, this.textW(this.ctx, `${i ? '' : 'bold '}${px}px sans-serif`, l.text) / 2);
+          top = Math.min(top, l.sy - px);
+          break;
+        }
+      const b = this.standBoxes;
+      b[this.bodyN++] = sx - half;
+      b[this.bodyN++] = top;
+      b[this.bodyN++] = sx + half;
+      b[this.bodyN++] = sy;
+    }
+  }
+
+  /** The house fronts round the player, on the screen (`frontBoxes`). */
+  private fronts() {
+    const { p, world } = this.g;
+    this.frontN = 0;
+    for (const f of houseFronts(world, isHouse)) {
+      if (f.x0 > p.x + 20 || f.x1 < p.x - 20 || Math.abs(f.y - p.y) > 16) continue;
+      const [x0, y1] = this.worldToScreen(f.x0, f.y);
+      const [x1, y0] = this.worldToScreen(f.x1, f.y, f.up);
+      const b = (this.frontBoxes[this.frontN++] ??= { x: 0, y: 0, w: 0, h: 0 });
+      b.x = x0;
+      b.y = y0;
+      b.w = x1 - x0;
+      b.h = y1 - y0;
     }
   }
 
   /** Books a station's name (top at `y0`) in badgeRoom and files it for drawTownNames. */
-  private bookSign(sx: number, sy: number, edge: number, half: number, wide: number, badge: HTMLCanvasElement | null, text: TownSign['text'], y0: number) {
-    this.badgeRoom.push(sx - half, y0, sx + half, sy + text.px * 0.35);
+  private bookSign(key: object, sx: number, sy: number, edge: number, half: number, wide: number, badge: HTMLCanvasElement | null, text: TownSign['text'], y0: number) {
+    // (its plate is the taller)
+    const mid = sy - (text.lines.length - 1) * (text.px + 1) / 2 - text.px * 0.34;
+    const y1 = Math.max(sy + text.px * 0.35, mid + wide / 2);
+    y0 = Math.min(y0, mid - wide / 2);
+    this.bookBox(sx - half, y0, sx + half, y1);
+    // over the player, their target or their company it turns see-through with its plate, as the building does
+    let over = false;
+    for (let i = 0; i < this.bodyN; i += 4) over ||= sx - half < this.standBoxes[i + 2] && sx + half > this.standBoxes[i] && y0 < this.standBoxes[i + 3] && y1 > this.standBoxes[i + 1];
+    const was = this.signSee.get(key) ?? 1;
+    if (over || was < 1) {
+      const see = easeSign(was, over, this.frameDt);
+      if (see < 1) this.signSee.set(key, see);
+      else this.signSee.delete(key);
+      edge *= see;
+    }
     const s = (this.signs[this.signN++] ??= { sx, sy, edge, half, wide, badge, text });
     s.sx = sx;
     s.sy = sy;
@@ -3169,7 +3286,10 @@ export class Renderer implements Host3D {
       p.lx = at.x;
       p.ly = at.y + 0.62;
     }
-    this.hot = p.obj;
+    if (this.hot !== p.obj || !p.obj) {
+      this.hot = p.obj;
+      this.hotKey = !p.obj ? '' : p.kind === 'ally' ? 'a' + (p.obj as AgentState).id : p.kind === 'foe' ? 'm' + (p.obj as Monster).id : '';
+    }
     if (p.kind) this.hlKind = p.kind;
     const cur = p.kind ? HOVER_CURSOR[p.kind] : '';
     if (cur !== this.cursor) {
@@ -3968,28 +4088,48 @@ export class Renderer implements Host3D {
     if (this.zoom < 1.6) return;
     const p = this.g.p;
     const d = Math.hypot(x - p.x, y - p.y);
-    // hovered things jump the queue, then nearer ones
-    const hov = this.hoveredTag(x, y) ? -400 : 0;
+    // the one under the pointer jumps the queue, then those beside it, then nearer ones
+    const rank = key === this.hotKey ? Math.min(prio, -450) : this.hoveredTag(x, y) ? Math.min(prio, -400) : prio;
     // the player, their party, their target, hovered units and named foes never recede; others fade with distance
-    const crowd = color === ADV_NAME && prio + hov >= -100;
+    const crowd = color === ADV_NAME && rank >= -100;
     // (Scale 4) an ordinary adventurer beyond the tag radius wears no name: it eases out (crowdlod.ts)
-    const far = prio + hov < -100 ? 1 : crowd && !crowdTagged(d, false) ? 0 : labelFade(d, this.farZo);
+    let far = rank < -100 ? 1 : crowd && !crowdTagged(d, false) ? 0 : labelFade(d, this.farZo);
+    if (crowd && far > 0) {
+      // (counted before they thin out, or the count would sway with what it decides)
+      if (Math.abs(x - p.x) < this.viewHW && Math.abs(y + h - p.y) < this.viewHH) this.crowdN++;
+      far *= crowdFar(d, this.reach);
+      if (far > 0 && this.three && this.unseen(key, x, y + h)) far = 0;
+    }
     // far away and already faded out: no label work at all
     if (far < 0.03 && !this.labelAlpha.has(key)) return;
     const [sx, sy] = this.worldToScreen(x, y + h, h);
     let l = this.labelPool[this.labels.length];
-    if (!l) this.labelPool.push((l = { free: false, shown: 0, sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false }));
+    if (!l) this.labelPool.push((l = { free: false, shown: 0, sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false, d: 0, pal: false }));
     l.sx = sx;
     l.sy = sy;
     l.text = text;
     l.color = color;
     l.sub = sub;
     l.key = key;
-    l.prio = prio + hov + d;
+    l.prio = rank + d - (crowd && (this.labelAlpha.get(key) ?? 0) > HELD_FROM ? HELD_RANK : 0);
+    l.d = d;
     l.far = far;
     l.glyph = glyph;
     l.crowd = crowd;
+    l.pal = prio === PAL_PRIO;
     this.labels.push(l);
+  }
+
+  /** Whether that person is out of sight behind a house: asked five times a second, each in their own time. */
+  private unseen(key: string, x: number, y: number): boolean {
+    // (the time to ask again, below 0 while they are hidden)
+    const was = this.sightAt.get(key);
+    if (was !== undefined && this.t < Math.abs(was)) return was < 0;
+    if (this.sightAt.size > 400) this.sightAt.clear();
+    const hid = this.three!.outOfSight(x, y);
+    const next = this.t + 0.15 + (this.sightAt.size % 8) * 0.0125;
+    this.sightAt.set(key, hid ? -next : next);
+    return hid;
   }
 
   /** Is the cursor over the unit whose name tag would stand at (x, y)? */
@@ -4018,6 +4158,16 @@ export class Renderer implements Host3D {
     return this.tagShows(x, y, keep);
   }
 
+  /** Is this adventurer of the player's own company? Then where they stand is noted: no station's name covers them (`standing`). */
+  private company(id: string, x: number, y: number): boolean {
+    if (!this.pals.has(id)) return false;
+    const f = (this.palFeet[this.palN++] ??= { x, y, key: '' });
+    f.x = x;
+    f.y = y + 0.05;
+    f.key = 'a' + id;
+    return true;
+  }
+
   /** The feet trees and walls must not hide this frame: the player's, and their target's while they fight it. */
   private footing() {
     const g = this.g;
@@ -4025,6 +4175,8 @@ export class Renderer implements Host3D {
     f[0] = g.p.x;
     f[1] = g.p.y + 0.05;
     this.feetN = 1;
+    this.palN = 0;
+    palsOf(this.pals, refOf(g), g.sim.parties.playerParty?.members, bandOf(g)?.run?.mates);
     const a = g.action;
     if (a?.type === 'attack' && !a.monster.dead) {
       f[2] = a.monster.x;
@@ -4168,6 +4320,20 @@ export class Renderer implements Host3D {
     ctx.restore();
   }
 
+  /** The stations' names and plates of this frame, for the pointer to keep off. */
+  private signRects(): Rect[] {
+    this.signBoxes.length = this.signBoxN;
+    return this.signBoxes;
+  }
+  /** How far the goal's pointer and its label stand from their plain places (px), eased; at once when the pointer is new. */
+  private goalAt: Record<'up' | 'back' | 'x' | 'y', { v: number; t: number }> = { up: { v: 0, t: -1 }, back: { v: 0, t: -1 }, x: { v: 0, t: -1 }, y: { v: 0, t: -1 } };
+  private glide(k: 'up' | 'back' | 'x' | 'y', to: number): number {
+    const o = this.goalAt[k];
+    o.v = this.calm || this.t - o.t > 0.3 ? to : o.v + (to - o.v) * Math.min(1, this.frameDt * 8);
+    o.t = this.t;
+    return o.v;
+  }
+
   /** A bobbing chevron over the target when on screen, a small edge arrow toward it when not. */
   private goalPointer(gm: GoalTarget & { a: number; h: number }, cw: number, ch: number) {
     const ctx = this.ctx;
@@ -4185,8 +4351,10 @@ export class Renderer implements Host3D {
     ctx.lineJoin = 'round';
     if (onScreen) {
       const bob = Math.sin(this.t * 2.6) * 0.12;
-      const [x, y] = this.worldToScreen(gm.x, gm.y, gm.h + 0.35 + bob);
+      const at = this.worldToScreen(gm.x, gm.y, gm.h + 0.35 + bob);
       const r = Math.max(6, Math.min(11, 5 + this.zoom * 2));
+      // (it goes up over a station's name, and glides there)
+      const x = at[0], y = at[1] - this.glide('up', liftOver(at[0], at[1], r * 2 + 4, r * 0.9 + 4, this.signRects()));
       ctx.beginPath();
       ctx.moveTo(x - r, y - r * 0.9);
       ctx.lineTo(x, y);
@@ -4208,7 +4376,10 @@ export class Renderer implements Host3D {
       if (e) {
         const ang = Math.atan2(by - ay, bx - ax);
         const pulse = 1 + Math.sin(this.t * 2.6) * 0.06;
-        const [ex, ey] = e;
+        // off the stations' names: a little back along its way
+        const back = this.glide('back', drawBack(ax, ay, e[0], e[1], this.signRects(), 18, 110));
+        const far = Math.hypot(ax - e[0], ay - e[1]) || 1;
+        const ex = e[0] + ((ax - e[0]) / far) * back, ey = e[1] + ((ay - e[1]) / far) * back;
         ctx.fillStyle = 'rgba(14,12,20,0.62)';
         ctx.strokeStyle = 'rgba(255,226,150,0.55)';
         ctx.lineWidth = 1.5;
@@ -4232,7 +4403,8 @@ export class Renderer implements Host3D {
         ctx.font = '11px sans-serif';
         const tw = ctx.measureText(label).width;
         const town = this.inTown;
-        const [lx, ly] = labelSpot(ex, ey, ang, tw / 2 + (town ? 6 : 2), town ? 9 : 8, 19, cw, ch, this.hudRects());
+        const spot = labelSpot(ex, ey, ang, tw / 2 + (town ? 6 : 2), town ? 9 : 8, 19, cw, ch, this.hudRects(), this.signRects());
+        const lx = ex + this.glide('x', spot[0] - ex), ly = ey + this.glide('y', spot[1] - ey);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (town) {
@@ -4424,16 +4596,20 @@ export class Renderer implements Host3D {
     const ch = this.canvas.height;
     const st = this.labelStats;
     st.queued = L.length;
-    let crowd = 0;
     // ordinary adventurers' names placed so far: past CROWD_CAP the rest ease out without an overlap test (crowdlod.ts)
     let crowdShown = 0;
     // a drawn town: the cap follows the screen, and an adventurer's level line waits until every name has its place
-    const town = this.inTown;
+    const town = this.nameTown || this.inTown;
     const cap = town ? crowdCap(cw, ch) : CROWD_CAP;
     const later = this.lines;
     later.length = 0;
-    for (const l of L) if (l.crowd && l.far >= 0.03 && l.sx > 0 && l.sx < cw && l.sy > 0 && l.sy < ch) crowd++;
-    const dim = crowdDim(crowd);
+    this.crowdEased += (this.crowdN - this.crowdEased) * Math.min(1, dt * 2);
+    const dim = crowdDim(this.crowdEased);
+    const hud = this.hudRects();
+    // (the road's chip lies over the names, as the panels do)
+    if (this.chip) placed.reserve(this.chip.x, this.chip.y, this.chip.x + this.chip.w, this.chip.y + this.chip.h, true);
+    if (town) this.fronts();
+    else this.frontN = 0;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
@@ -4469,10 +4645,30 @@ export class Renderer implements Host3D {
       const after = town && l.crowd && !!l.sub;
       let sub = after ? undefined : l.sub;
       const nw = tw + gw;
-      let free = takePlace(placed, l.sx, l.sy, after ? nw : w, lh, !!sub, l.prio, l.crowd, crowdShown, cap);
+      const held = prev > HELD_FROM;
+      const until = l.crowd ? (this.nameUntil.get(l.key) ?? 0) : 0;
+      // an ordinary name rests after it lost its place, and keeps off the panels and (a far one) the house fronts
+      const off = l.crowd && (this.t < until || onRects(x0, y0, x1, y1, hud) || (l.d > FRONT_NEAR && onRects(x0, y0, x1, y1, this.frontBoxes, this.frontN)));
+      const lifted = l.pal && (this.lifts.get(l.key)?.n ?? 0) > 0;
+      let free = !off && takePlace(placed, l.sx, l.sy, after ? nw : w, lh, !!sub, l.prio, l.crowd, crowdShown, cap, l.crowd ? nameGap(held, l.d) : lifted ? 6 : 0);
       // there a resident's trade (a partymate's level) gives way before their name does
-      if (!free && town && sub && !me && takePlace(placed, l.sx, l.sy, nw, lh, false, l.prio, l.crowd, crowdShown, cap)) (free = true), (sub = undefined);
+      if (!free && (town || l.pal) && sub && !me && takePlace(placed, l.sx, l.sy, nw, lh, false, l.prio, l.crowd, crowdShown, cap, lifted ? 6 : 0)) (free = true), (sub = undefined);
+      if (l.pal) {
+        const up = this.lifts.get(l.key);
+        // (it comes down once there is some room to spare, or it would hop)
+        const n = free ? 0 : takeLifted(placed, l.sx, l.sy, nw, lh, l.prio, up?.n ?? 0);
+        if (n > 0) (free = true), (sub = undefined);
+        if (up || n > 0) {
+          const q = up ?? { n: 0, at: 0 };
+          if (!up) this.lifts.set(l.key, q);
+          if (n >= 0) q.n = n;
+          q.at = this.calm || prev < 0.03 ? q.n : q.at + (q.n - q.at) * k;
+          if (!q.n && q.at < 0.02) this.lifts.delete(l.key);
+          else l.sy -= q.at * (lh + 3);
+        }
+      }
       if (free && l.crowd) crowdShown++;
+      if (l.crowd && held && !free && this.t >= until) this.nameUntil.set(l.key, this.t + LINE_REST);
       // eased toward shown (free) times what its distance leaves of it: overlaps, distance, zoom steps and hover
       // changes never pop a name in or out
       const alpha = prev + ((free ? Math.max(0, l.far) * (l.crowd ? dim : 1) : 0) - prev) * k;
@@ -4508,7 +4704,7 @@ export class Renderer implements Host3D {
     }
     ctx.restore();
     st.tests += placed.tests;
-    for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key);
+    for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key), this.nameUntil.delete(key), this.sightAt.delete(key), this.lifts.delete(key);
     for (const key of this.lineAlpha.keys()) if (!seen.has(key)) this.lineAlpha.delete(key), this.lineUntil.delete(key);
     L.length = 0;
   }
@@ -4832,11 +5028,13 @@ export class Renderer implements Host3D {
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
+    const pal = !al && this.company(a.id, a.x, a.y);
+    const near = !!pc || mate || pal;
     if (pc) this.partyRing(a.x, a.y, pc);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
-    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || mate || this.hl > 0);
+    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), near || this.hl > 0);
     if (plain) this.labelStats.plain++;
     const seed = rnd * 6.3;
     const wk = weaponKind(a.gear.weapon?.base);
@@ -4858,12 +5056,12 @@ export class Renderer implements Host3D {
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
     if (!plain) this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0));
     if (aHeld === 'rod' && working && !plain) this.fishLine(rt!.node!, a.x * 3);
-    const shield = !plain && (this.zoom >= SHIELD_ZOOM || !!pc || mate) && this.shield(a.x, a.y, face, a.gear.offhand, aHeld, pose);
+    const shield = !plain && (this.zoom >= SHIELD_ZOOM || near) && this.shield(a.x, a.y, face, a.gear.offhand, aHeld, pose);
     const ah = al ? 0 : rnd;
     if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, shield || twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames && this.advTagShows(a.x, tagY, !!pc || mate)) {
+    if (g.s.settings.showNames && this.advTagShows(a.x, tagY, near)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
@@ -4871,8 +5069,8 @@ export class Renderer implements Host3D {
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      const line = secondLine(this.inTown, this.zoom, !!pc || mate || this.hoveredTag(a.x, tagY));
-      this.nameTag(a.x, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
+      const line = secondLine(this.nameTown, this.zoom, near || this.hoveredTag(a.x, tagY));
+      this.nameTag(a.x, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pal ? PAL_PRIO : pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, tagY + 0.15, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, tagY)), a.y - tagY - 0.15);
@@ -5051,6 +5249,7 @@ export class Renderer implements Host3D {
     if (!body) return;
     this.shadow(a.x, a.y, lie ? 1.1 : 0.85);
     const pc = g.sim.parties.colorOf(a.id);
+    const pal = this.company(a.id, a.x, a.y);
     this.hl = this.hlFor(a);
     this.drawSprite(body, a.x, a.y + 0.05);
     this.hl = 0;
@@ -5062,10 +5261,10 @@ export class Renderer implements Host3D {
       const doing = hovered ? roadCampDoing(g, a) : null;
       // sleepers keep their names to themselves (a crowded camp's tags piled up): they show on hover, or for party
       // members; whoever sits up by the fire carries "N asleep" under their own name instead
-      if (!lie || hovered || pc) {
+      if (!lie || hovered || pc || pal) {
         const asleep = !lie && !doing ? campSleepers(g, a) : 0;
         const sub = doing ?? (asleep ? `${asleep} asleep by the fire` : undefined);
-        this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? ADV_NAME, sub, 'a' + a.id, 0, this.roleGlyph(a.id));
+        this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? ADV_NAME, sub, 'a' + a.id, pal ? PAL_PRIO : pc ? PARTY_PRIO : 0, this.roleGlyph(a.id));
       }
     }
     const maxHp = g.sim.stats(a).maxHp;
@@ -5206,6 +5405,7 @@ export class Renderer implements Host3D {
     this.hl = this.hlFor(m);
     if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, size, this.shadeTmp));
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift, bent);
+    if (this.night > 0.35 && !m.boss && form >= 1) this.nightGlint(m, spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, lift, bent);
     this.seen(m, spr, kx);
     if (m.def.shape === 'moth' || m.def.shape === 'salamander') this.ownLight(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
     if (crack > 0 && !this.three && m.flash <= 0) {
@@ -5264,6 +5464,32 @@ export class Renderer implements Host3D {
     // of boars across the screen no longer wears a forest of tags; hovering one still shows its card)
     if (m.boss || (this.zoom > 2.0 && plainTagged(m, this.g.p.x, this.g.p.y, this.zoom)))
       this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m), undefined, m.y - top + 0.15);
+  }
+
+  /** After dark: the eyes of a foe near the player, and a slime's wet crown, give their light back (nightglint.ts). */
+  private nightGlint(m: Monster, spr: HTMLCanvasElement, x: number, y: number, size: number, lift: number, pose: Pose) {
+    const a = this.g.action;
+    const k = glintLevel(this.night, Math.hypot(m.x - this.g.p.x, m.y - this.g.p.y), m === this.hot || (a?.type === 'attack' && a.monster === m));
+    if (k < 0.05) return;
+    const g = glintOf(spr, m.def.shape === 'slime');
+    if (!g) return;
+    const ink = glintInk(m.color);
+    if (this.three) return this.three.glint(g, k, ink);
+    const { ctx } = this;
+    const z = this.zoom * size;
+    const [sx, sy] = this.worldToScreen(x, y, lift + pose.lift);
+    const zx = z * pose.sx, zy = z * pose.sy;
+    const paint = (list: number[], c: Ink, alpha: number) => {
+      ctx.fillStyle = `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
+      ctx.globalAlpha = alpha;
+      for (let i = 0; i < list.length; i += 2) {
+        const up = (spr.height - list[i + 1]) * zy;
+        ctx.fillRect(Math.round(sx + (list[i] - g.w / 2) * zx + pose.lean * up), Math.round(sy - up), Math.ceil(zx), Math.ceil(zy));
+      }
+    };
+    paint(g.rim, ink.rim, 0.8 * k);
+    paint(g.eyes, ink.eyes, k);
+    ctx.globalAlpha = 1;
   }
 
   /**

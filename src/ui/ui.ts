@@ -49,7 +49,10 @@ import { MENU_CALM, placeMenu, placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
-import { FOLK_INTRO, INTRO, IntroQueue, introNear, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
+import { FOLK_INTRO, INTRO, IntroQueue, introNear, introSeen, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro, unmarkCard } from '../game/intros';
+import { KEY_HINT, hintNow, hintWords, settleHints } from '../game/keyhints';
+import { windingUp } from '../game/behaviors';
+import { telegraphs } from '../game/worldboss';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { playerLineHtml } from './playerline';
 import { currentGoal, goalCount } from '../game/goalmarker';
@@ -256,7 +259,7 @@ export class UI {
       if (amount > 0) this.xpGain = true;
     });
     g.on('levelup', () => ((this.dirty.char = true), (this.dirty.skills = true)));
-    g.on('goals', () => ((this.dirty.goals = true), this.introQ.hold(this.introClock)));
+    g.on('goals', () => ((this.dirty.goals = true), this.stationKind === 'market' && (this.dirty.station = true), this.introQ.hold(this.introClock)));
     g.on('station', (st: Station | null) => this.openStation(st));
     g.on('resident', (seat: SeatId) => void this.meet(seat));
     // (the connection to the realm went or came back: nobody answers what the card asked)
@@ -278,6 +281,7 @@ export class UI {
     // first-visit intros: an older save's familiar stations are settled at once; nothing shows in the first moments
     if (g.remoteOp) loadIntros(g.s, newsStore());
     settleKnownIntros(g);
+    settleHints(g);
     this.introQ.hold(0, 5);
   }
 
@@ -340,7 +344,7 @@ export class UI {
         }),
     );
     const input = $<HTMLInputElement>('#chatin');
-    input.onfocus = () => ((this.chatFocused = true), (this.chatIdle.focus = true), engageChat(this.chatIdle), this.syncChatIdle());
+    input.onfocus = () => (this.learnt('chat'), (this.chatFocused = true), (this.chatIdle.focus = true), engageChat(this.chatIdle), this.syncChatIdle());
     input.onblur = () => ((this.chatFocused = false), (this.chatIdle.focus = false));
     const chat = $('#chat');
     chat.addEventListener('pointerenter', () => ((this.chatIdle.hover = true), engageChat(this.chatIdle), this.syncChatIdle()));
@@ -374,6 +378,11 @@ export class UI {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-place]');
       const at = el ? placeSpot(this.g, el.dataset.place!) : null;
       if (at) this.r.pingMap(at.x, at.y);
+    });
+    // (a press on a slot of the hotbar is the key learnt)
+    $('#hotbar').addEventListener('click', (e) => {
+      const slot = (e.target as HTMLElement).closest<HTMLElement>('.slot-ab');
+      if (slot) this.learnt(slot.dataset.eat ? 'eat' : slot.dataset.pot ? 'drink' : 'strike');
     });
     $('#minimap').onclick = () => this.toggleMap();
     $('#bigmap').onclick = () => this.toggleMap();
@@ -415,6 +424,7 @@ export class UI {
   private bagsCame = false;
 
   toggle(id: string, force?: boolean) {
+    if (force === undefined && (id === 'inv' || id === 'skills')) this.learnt(id === 'inv' ? 'bags' : 'skills'); // (by their own hand)
     if (id === 'inv') this.bagsCame = false;
     if (id === 'quests') return void (this.book.toggle(force), this.hideTip());
     const el = $('#' + id);
@@ -562,6 +572,7 @@ export class UI {
   bandEnd: { close(): boolean } | null = null;
 
   toggleMap() {
+    this.learnt('map');
     if (this.realmMap) return this.realmMap.toggle();
     const el = $('#bigmap');
     el.classList.toggle('open');
@@ -948,25 +959,59 @@ export class UI {
   /**
    * First-visit intros: every half second, the nearest new station within reach joins the queue (once the first
    * goals are behind the player, so the opening path speaks alone); the queue shows one card at a time in the goal
-   * card's own slot, never while a toast is up or right after a goal changed.
+   * card's own slot, never while a toast is up or right after a goal changed. A key or gesture that would help now
+   * (game/keyhints.ts) waits behind the place one stands by, and never shows under an open window.
    */
   private introTick(dt: number) {
     this.introClock += dt;
     this.introScan -= dt;
+    const busy = $('#toasts').children.length > 0;
     if (this.introScan <= 0) {
       this.introScan = 0.5;
       const done = this.g.p.goalsDone.length;
       const d = done >= 2 ? introNear(this.g) : null;
       // (the third goal sends one into the town: its people are told of on the way in)
-      this.introQ.near(d && (done >= 3 || d === FOLK_INTRO) ? d.id : null);
+      const place = d && (done >= 3 || d === FOLK_INTRO) ? d.id : null;
+      const hint = this.hintScan();
+      if (hint?.urgent) {
+        this.introQ.near(hint.id, true);
+        // (a tip that can wait makes room at once, and comes back later if it was only just up; a place's card is let finish)
+        const up = this.introShown ? KEY_HINT[this.introShown] : undefined;
+        const unread = up && !up.urgent && !busy ? this.introQ.giveWay(this.introClock) : null;
+        if (unread) unmarkCard(this.g.s, unread);
+      } else this.introQ.near(place ?? hint?.id ?? null);
       if (this.g.remoteOp) keepIntros(this.g.s, newsStore());
     }
-    const busy = $('#toasts').children.length > 0;
     const id = this.introQ.tick(this.introClock, busy);
     if (id === this.introShown) return;
     this.introShown = id;
     if (id) markIntro(this.g.s, 'card', id);
     this.renderGoals();
+  }
+
+  private hintHp = 0;
+  private hurtAt = -Infinity;
+  private zoom0 = 0;
+  /** What the player has been doing since the last look, and the key or gesture that would help them now (null: none). */
+  private hintScan() {
+    const g = this.g;
+    if (g.p.hp < this.hintHp - 0.5) this.hurtAt = this.introClock;
+    this.hintHp = g.p.hp;
+    if (g.path.length || g.keys.x || g.keys.y) this.learnt('walk');
+    if (this.r.zoom !== (this.zoom0 ||= this.r.zoom)) this.learnt('zoom');
+    if (this.chatFocused || document.querySelector('.modal-back, #ui .panel.open, #bigmap.open, #realmmap.open, #menubar.open')) return null;
+    const near = (x: number, y: number) => Math.hypot(x - g.p.x, y - g.p.y) < 14;
+    const marked = telegraphs(g).length > 0 || g.monsters.some((m) => !m.dead && near(m.x, m.y) && windingUp(g.now, m));
+    return hintNow(g, { open: this.introClock, sinceHurt: this.introClock - this.hurtAt, marked });
+  }
+
+  /** The player just did what the key hint `id` teaches: it is not told any more, and leaves at once if it is up. */
+  learnt(id: string) {
+    const key = `key:${id}`;
+    if (this.introShown === key) (this.introQ.dismiss(), this.introTick(0));
+    if (introSeen(this.g.s, 'card', key)) return;
+    markIntro(this.g.s, 'card', key);
+    this.introQ.drop(key);
   }
 
   private goalsHtml = '';
@@ -975,12 +1020,13 @@ export class UI {
     const g = this.g;
     const next = currentGoal(g.p.goalsDone);
     const el = $('#goals');
-    const intro = this.introShown ? INTRO[this.introShown] : null;
+    const key = this.introShown ? KEY_HINT[this.introShown] : null;
+    const intro = this.introShown ? INTRO[this.introShown] ?? key : null;
     el.classList.toggle('intro', !!intro);
     if (intro) {
       el.style.display = 'block';
       this.goalsHtml = '';
-      el.innerHTML = `<div class="g-title">${intro.icon} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
+      el.innerHTML = `<div class="g-title">${intro.icon} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${key ? escapeHtml(hintWords(key, matchMedia('(pointer: coarse)').matches, phoneLayout())) : keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
       el.onclick = () => (this.introQ.dismiss(), this.introTick(0));
       return;
     }
@@ -1106,7 +1152,7 @@ export class UI {
               'Sell on Trading Post…',
               () => {
                 this.mk.tab = 'commodities';
-                this.mk.mat = e.id;
+                this.pickGood(e.id);
                 this.dirty.station = true;
               },
             ]);
@@ -1574,6 +1620,8 @@ export class UI {
     const read = (kind && this.reads?.doorHtml(kind)) || '';
     const d = kind && this.introSub === kind ? INTRO[kind] : null;
     if (kind === 'homestead' && shownCroft(this.g).owner) return ''; // (another player's croft: nothing to claim there)
+    const post = kind === 'market' && currentGoal(this.g.p.goalsDone)?.id === 'post';
+    if (post) return `<div class="intro-sub">🎯 ${keyHints('Click any good in the list: who sells it, who buys it, and for how much.')}</div>${read}`;
     return (d ? `<div class="intro-sub">${d.icon} ${keyHints(escapeHtml(d.sub))}</div>` : '') + read;
   }
 
@@ -2058,7 +2106,12 @@ export class UI {
     if (claim) claim.onclick = () => this.claimMailbox();
     el.querySelectorAll<HTMLElement>('[data-cancel]').forEach((b) => (b.onclick = () => (act(g, 'cancelMyOrder', +b.dataset.cancel!), this.renderMarket())));
     el.querySelectorAll<HTMLElement>('[data-delist]').forEach((b) => (b.onclick = () => (act(g, 'delistMine', +b.dataset.delist!), this.renderMarket())));
-    el.querySelectorAll<HTMLElement>('[data-mat]').forEach((b) => (b.onclick = () => ((mk.mat = b.dataset.mat!), (mk.buyP = 0), (mk.sellP = 0), this.renderMarket())));
+    el.querySelectorAll<HTMLElement>('[data-mat]').forEach((b) => (b.onclick = () => {
+      this.pickGood(b.dataset.mat!);
+      this.renderMarket();
+      // (a phone has the good's book under the list, out of sight: it comes up)
+      if (phoneLayout()) $('.mk .detail', el)?.scrollIntoView({ block: 'start' });
+    }));
     el.querySelectorAll<HTMLElement>('[data-slot]').forEach((b) => (b.onclick = () => ((mk.slot = b.dataset.slot as any), this.renderMarket())));
     el.querySelectorAll<HTMLElement>('[data-buyl]').forEach(
       (b) =>
@@ -2075,6 +2128,12 @@ export class UI {
     );
     if (mk.tab === 'commodities') this.bindTrade(el);
     if (mk.tab === 'caravan') bindCaravanBoard(el, g, () => (this.hideTip(), this.renderMarket()));
+  }
+
+  /** A good picked in the Trading Post's list: its book and price show, and the first look counts for the goal there. */
+  private pickGood(mat: string) {
+    Object.assign(this.mk, { mat, buyP: 0, sellP: 0 });
+    if (!this.g.p.stats.priced && !this.g.p.goalsDone.includes('post')) act(this.g, 'lookPrice', mat);
   }
 
   private claimMailbox() {
@@ -2363,7 +2422,8 @@ export class UI {
     this.modal(
       `<h1 class="title">How to play</h1>
       <p class="touch-help"><span class="kbd">Tap</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">Drag</span> walk · <span class="kbd">Pinch</span> zoom<br>
-      <span class="kbd">Long-press</span> an item for its menu · <span class="kbd">Tap</span> any icon to see its details · bottom bar: techniques, eat, draught${this.g.chunked ? ' · <span class="kbd">Places</span> in the menu: where everything is, in town' : ''}</p>
+      <span class="kbd">Long-press</span> an item for its menu · <span class="kbd">Tap</span> any icon to see its details · <span class="kbd">Tap</span> the small map for the big one<br>
+       Bar at the bottom: techniques, eat, draught${this.g.chunked ? ' · <span class="kbd">Places</span> in the menu: where everything is, in town' : ''}</p>
       <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
       <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close${this.g.chunked ? ' · <span class="kbd">F</span> where everything is, in town' : ''}</p>

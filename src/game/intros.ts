@@ -122,6 +122,12 @@ export function markIntro(s: GameState, kind: keyof IntrosSave, id: string) {
   if (!v[kind].includes(id)) v[kind].push(id);
 }
 
+/** Not shown after all (another card took its place before it could be read). */
+export function unmarkCard(s: GameState, id: string) {
+  const v = s.intros ?? ensureIntros(s);
+  v.card = v.card.filter((x) => x !== id);
+}
+
 /** Set both flags of every intro this player already knows its way around (older saves): no card for old haunts. */
 export function settleKnownIntros(g: Game) {
   for (const d of INTROS) if (!(introSeen(g.s, 'card', d.id) && introSeen(g.s, 'panel', d.id)) && d.known?.(g)) {
@@ -196,13 +202,16 @@ export class IntroQueue {
   queue: string[] = [];
   showing: { id: string; until: number } | null = null;
   private calmUntil = 0;
+  /** The waiting card is needed this moment (health running low): it does not sit out the calm. */
+  private urgent = false;
 
   offer(id: string) {
     if (this.showing?.id !== id && !this.queue.includes(id)) this.queue.push(id);
   }
   /** The one card worth waiting for: the place beside the player now (null: none). What they walked past is offered again there. */
-  near(id: string | null) {
+  near(id: string | null, urgent = false) {
     this.queue = id && this.showing?.id !== id ? [id] : [];
+    this.urgent = urgent;
   }
   /** Drop a waiting card (its window opened first). */
   drop(id: string) {
@@ -215,10 +224,17 @@ export class IntroQueue {
   dismiss() {
     if (this.showing) this.showing.until = -Infinity;
   }
+  /** The card that is up leaves its place to the urgent one waiting. Its id if it was not up long enough to be read, else null. */
+  giveWay(now: number): string | null {
+    const up = this.showing;
+    if (!up || !this.urgent || !this.queue.length) return null;
+    this.showing = null;
+    return up.until - now > CARD_SECS / 2 ? up.id : null;
+  }
   /** Advance: what to show now (a station id), or null when nothing should be on screen. */
   tick(now: number, busy: boolean): string | null {
     if (this.showing && now >= this.showing.until) (this.showing = null), this.hold(now, CARD_GAP);
-    if (!this.showing && !busy && now >= this.calmUntil && this.queue.length) {
+    if (!this.showing && !busy && (this.urgent || now >= this.calmUntil) && this.queue.length) {
       this.showing = { id: this.queue.shift()!, until: now + CARD_SECS };
     }
     return this.showing?.id ?? null;

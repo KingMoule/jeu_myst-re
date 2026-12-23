@@ -48,7 +48,7 @@ const forged = (g: Game) =>
 export const GOALS: Goal[] = [
   { id: 'chop', title: 'First Timber', hint: 'Click a Pine Tree outside the town walls to chop it. Get 6 Pine Logs.', reward: 15, check: (g) => countMat(g.p.inv, 'log_pine') >= FIRST_LOGS || g.p.stats.gathered >= 10, count: has('log_pine'), of: FIRST_LOGS },
   { id: 'slime', title: 'Pest Control', hint: 'Click a slime to attack it: they only hit back. Defeat 3 monsters. When hurt, press Q (or click the 🍗 slot) to eat.', reward: 20, requires: 'chop', check: (g) => g.p.stats.kills >= 3, count: (g) => g.p.stats.kills, of: 3 },
-  { id: 'post', title: 'The Trading Post', hint: 'Visit the Trading Post in town (north-west building). Adventurers trade everything there.', reward: 10, requires: 'slime', check: (g) => g.nearStation('market', g.chunked ? 4.5 : 3) },
+  { id: 'post', title: 'The Trading Post', hint: 'Click the Trading Post, the north-west building in town, then pick any good in its list to see its price. Adventurers trade everything there.', reward: 10, requires: 'slime', check: (g) => (g.p.stats.priced ?? 0) >= 1 },
   { id: 'fish', title: 'Gone Fishing', hint: 'Fish at the pond south-west of town. Catch 5 Raw Minnows.', reward: 20, requires: 'post', check: (g) => countMat(g.p.inv, 'fish_minnow') >= 5 || lvl(g, 'fishing') >= 3, count: has('fish_minnow'), of: 5 },
   { id: 'cook', title: 'Hot Meal', hint: 'Cook 5 Raw Minnows at the Hearth (south-west building). Eating them mends you.', reward: 20, requires: 'fish', check: (g) => (g.p.xp.cooking ?? 0) >= 5 * MINNOW_XP, count: (g) => Math.floor((g.p.xp.cooking ?? 0) / MINNOW_XP), of: 5 },
   // side path (alchemy): unlocks after the Hearth goal and runs alongside the main path
@@ -142,11 +142,10 @@ export const REALM_CLOSED_GOALS: ReadonlySet<string> = new Set([
 
 /**
  * Hints that name a place of the solo town, as the realm's capital needs them said (data/towns/brindlehollow.ts), and the
- * resident who helps there. The building is always named too: most of them are home at Night. (`post`: its check reaches as
- * far as the Post's window opens, so also from the far side of Sabeth.)
+ * resident who helps there. The building is always named too: most of them are home at Night.
  */
 export const GOAL_TEXT_REALM: Readonly<Record<string, string>> = {
-  post: 'Visit the Trading Post on the Cartmarket, west of the well. Adventurers trade everything there. By day, Sabeth Crane at its door says what sells.',
+  post: 'Click the Trading Post on the Cartmarket, west of the well, then pick any good in its list to see its price. By day, Sabeth Crane at its door says what sells.',
   plank: 'Saw Pine Logs into 3 Pine Planks at the Workbench, south-east of the well. Each plank takes 2 logs.',
   sell: "Sell something: a plank will do. Click it in your bags at General Goods, which pays at once, or ask Sabeth at the Trading Post what buyers want.",
   lore: 'Harvest one kind 30 times (pines will do). See Lore in Skills.',
