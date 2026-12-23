@@ -357,6 +357,9 @@ Decisions:
 - **Pay (§8 holds)**: 22 x the band's top level (308 / 616 / 968 g), about 10% under the fair value of the same
   elite's own drop at that level for every kind (coin x3 + mats x2 + its two pieces: 381-1268 g, `itemValue`); a
   sharer gets half. The rare-floor roll and the clean-kill roll stay (the arpg must-have). Tested.
+- **Bounties 4 (2026-12-23)**: band `t4` (Whitewold: `wraith`, `troll`, `stalker`; 22 x 62 = 1364 g base, 78-86% of
+  fair value), `BOUNTY_LOG` 12. The affix weighs the pay (`BOUNTY_AFFIX`: gold x0.8-1.1, spoil's rarity bonus 0.3-1.5,
+  both averaging 1; the best paid notice still stays under the fair value) and the claimer's line may speak of it.
 - **Kinds**: T2 `toad` for `mud_gulper`, T3 `imp` for `kindlehound` (unreleased, so no ID rule applies).
 - **Save**: `GameState.bounties` is optional and `ensureBounties` fills it: old saves need no migration.
 - **Simhash** (recorded here): main v0.197.0 full 72292be3 / `--core` 18357dc4; with Q7 full

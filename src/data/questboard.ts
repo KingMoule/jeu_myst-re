@@ -20,6 +20,8 @@ export const BOUNTY_BANDS: BountyBand[] = [
   { id: 't1', zone: 1, kinds: ['boar', 'wolf', 'bandit'], label: 'Greenwood' },
   { id: 't2', zone: 2, kinds: ['lurker', 'husk', 'toad'], label: 'Mirefen' },
   { id: 't3', zone: 3, kinds: ['golem', 'raider', 'imp'], label: 'Ashen Reach' },
+  // (appended, never reordered: a band's place in this list seeds its notices)
+  { id: 't4', zone: 4, kinds: ['wraith', 'troll', 'stalker'], label: 'Whitewold' },
 ];
 export const BOUNTY_BAND: Record<string, BountyBand> = Object.fromEntries(BOUNTY_BANDS.map((b) => [b.id, b]));
 
@@ -46,10 +48,23 @@ export const BOUNTY_PULL_SHARE = 8;
 export const BOUNTY_PULL_MAX = 3;
 /** Affixes a notice may give its target (one each). */
 export const BOUNTY_MODS: EliteModId[] = ['hardened', 'swift', 'vampiric', 'frenzied', 'volatile', 'warded'];
+/**
+ * What the target's affix does to the pay: a harder one pays more (`gold`, times the band's gold) and its spoil is
+ * likelier to beat a rare (`loot`, the rarity bonus of the roll; keep it under 2, where `rollRarity` opens its top tier).
+ * Both average 1 over the six, so the board pays what it always did; even the best paid stays under §8's fair value.
+ */
+export const BOUNTY_AFFIX: Record<EliteModId, { gold: number; loot: number }> = {
+  hardened: { gold: 1.1, loot: 1.5 },
+  swift: { gold: 1.1, loot: 1.4 },
+  warded: { gold: 1.05, loot: 1.1 },
+  vampiric: { gold: 1, loot: 1 },
+  frenzied: { gold: 0.95, loot: 0.7 },
+  volatile: { gold: 0.8, loot: 0.3 },
+};
 /** Notice epithets per affix: "Wanted: Grimtooth the Restless". */
 export const BOUNTY_COLOR = '#e8c46a';
-/** Claims kept in the save (most recent first). */
-export const BOUNTY_LOG = 9;
+/** Claims kept in the save (most recent first): three half-days of every band. */
+export const BOUNTY_LOG = 12;
 
 /**
  * What the claimer says on the kill (said only when an adventurer really landed the killing blow on the notice's
@@ -62,6 +77,15 @@ export const BOUNTY_CLAIM_LINES = [
   'claimed {mob}. anyone who chipped in, the board pays you too',
   'got {mob} before anyone else did. sorry, {zone}',
 ];
+/** The same, about the affix the target really bore: drawn with the lines above, kept on the claim and on its card. */
+export const BOUNTY_TALES: Record<EliteModId, string[]> = {
+  hardened: ['{mob} would not go down. I have dents in my dents', 'like chopping an anvil, but {mob} fell in the end'],
+  swift: ['{mob} was never where I swung. it only had to be once', 'blinked and {mob} was behind me. glad that {kind} is done'],
+  vampiric: ['{mob} drank back half of what I dealt. not the other half', 'every bite made {mob} stronger. so I stopped getting bitten'],
+  frenzied: ['{mob} got angrier the closer it came to falling. what a finish', 'never corner a {kind} in {zone}. {mob} went wild at the end'],
+  volatile: ['{mob} went off like a powder keg. I can still smell my eyebrows', 'tip for {zone}: when {mob} drops, do not stand there'],
+  warded: ['broke the ward on {mob}, and it raised another. rude', 'half that fight was with the shield, not with {mob}'],
+};
 /** What a sharer (dealt damage, did not land the blow) says, sometimes. {who} the claimer. */
 export const BOUNTY_SHARE_LINES = ['{who} got the last hit on {mob}, but I was there. share is fair', 'nice one {who}. {mob} had it coming'];
 /** The event line every listener sees. */
