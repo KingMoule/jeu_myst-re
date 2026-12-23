@@ -18,6 +18,7 @@ import { seasonAt } from '../seasons';
 import { holdSupper, serveSupper } from '../supper';
 import { NEWS_KEEP, NEWS_LIFE, SUPPER_READ, bowlsIn, residentsTown, setTownWire, supperLook, type BeastState, type GroundRow, type HauntRow, type HuntRow, type PostRow, type SupperWire, type TownWire } from '../townkit';
 import { markTurned } from '../townnews';
+import { thanksCount, thanksRows } from '../townthanks';
 import { fairStep, markWear, newTown, slateOf, stageOf } from '../townwork';
 import { coursesDone } from '../works';
 import type { PlannedTown } from '../worldlike';
@@ -306,6 +307,8 @@ export function makeTownWire(g: Game, minute = true): TownWire {
   if (st.gather) now.gather = st.gather;
   if (town.parcels?.length) now.parcels = parcelRows(g);
   if (st.supper.wire) now.supper = st.supper.wire;
+  const thanks = thanksRows(town);
+  if (thanks) now.thanks = thanks;
   // (told before they were read, a page would take a good to grow nowhere)
   if (st.lands) for (const k of STILL) (now as unknown as Record<string, unknown>)[k] = st.found[k];
   let same = !!was && Object.keys(now).length === Object.keys(was).length;
@@ -369,7 +372,7 @@ function wireTick(g: Game, st: State): void {
   if (st.courses >= 0 && courses > st.courses) st.courseDay = realmDay(g.now);
   st.courses = courses;
   const news = g.sim.folk?.news;
-  let seen = `${town ? `${town.pot.pts} ${town.pot.by[0]} ${MARK_IDS.map((id) => town.marks[id].pts).join()}` : ''} ${news?.[news.length - 1]?.id ?? 0} ${courses} ${st.supper.wire?.at}`;
+  let seen = `${town ? `${town.pot.pts} ${town.pot.by[0]} ${MARK_IDS.map((id) => town.marks[id].pts).join()}` : ''} ${news?.[news.length - 1]?.id ?? 0} ${courses} ${st.supper.wire?.at} ${thanksCount(town)}`;
   for (const p of town?.parcels ?? []) seen += ` ${p.id}${p.who ? 't' : ''}`;
   const dusk = duskOf(g);
   dateMarks(g, st, dusk);
@@ -387,7 +390,7 @@ const PARTS: readonly [Part, (g: Game, st: State) => void][] = [
 
 /**
  * After each tick of the realm's game (the keeper acting), once a second: the parcels, the supper, then the wire, which is new
- * once a minute, a second at most after a gift, a bowl, a mark, a parcel or a row of news, and as a Dusk is about to begin.
+ * once a minute, a second at most after a gift, a bowl, a mark, a parcel, a quest's thanks or a row of news, and as a Dusk is about to begin.
  * An error in one of the three rests that one a minute (the last wire stands), and is thrown on once the others are done (the
  * caller says it in the log).
  */

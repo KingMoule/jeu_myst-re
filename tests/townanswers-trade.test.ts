@@ -100,7 +100,7 @@ describe('Linus Thrupp: what do I already have that somebody wants?', () => {
 
   it("a running quest's goods come first, whatever a notice pays", () => {
     const g = fresh();
-    const def = QUESTS.find((d) => d.steps.some((s) => s.holding))!;
+    const def = QUESTS.find((d) => d.kind !== 'riddle' && d.steps.some((s) => s.holding))!; // (a riddle's goods stay unsaid: qa_q2gate)
     const s = def.steps.findIndex((x) => x.holding);
     const { id, qty } = def.steps[s].holding![0];
     g.p.quests = { ...newQuestSave(), a: { [def.id]: { s, c: 0, t: g.now } as QuestRun } };

@@ -175,7 +175,7 @@ Two voices, one lantern: **every step is read by both**, she as she was told it,
 A player meets them over 40 levels. At a brisk two a week that is **about 105 g a day for four weeks** (the tally pays 80 a day at level 20), then nothing. Against some 290,000 g an hour of adventurers' income it is noise, and no repeating faucet is added. Five full chests and three small ones. After release: `goldIn.quest` up by well under 1% of all gold in, small new bids for motes and Thornveil, the diag's prices unmoved.
 
 ## 6. Missing acts
-**None beyond B2.** Used from it: `Giver.person`, `talk`, `haul`, seat stand-ins, `Fact 'who'`. Three clarifications for whoever builds B2, each a few lines: (a) a `Fact 'who'` may be an **answer** of a `talk` step, and a wrong answer takes nothing; (b) `haul` always finds a bag for a hub a running step asks for (the town's own, no fee); (c) a `give` to a seat whose mark or pot is full still counts, and says so.
+**None beyond B2.** Used from it: `Giver.person`, `talk`, `haul`, seat stand-ins, `Fact 'who'`. Three clarifications for whoever builds B2, each a few lines: (a) a `Fact 'who'` may be an **answer** of a `talk` step, and a wrong answer takes nothing; (b) `haul` always finds a bag for a hub a running step asks for (the town's own, no fee). Built: Kit's card has a row for each hub asked for, two at most, a paid parcel for it before the town's bag, and the player takes the one they want (`parcelTake [0, hub]`); (c) a `give` to a seat whose mark or pot is full still counts, and says so.
 Not bought: guild deeds (one new act, about 30 lines and two tests); the Undercroft (free, the day the realm opens it).
 
 ## 7. Build table

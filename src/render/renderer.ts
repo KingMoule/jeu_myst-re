@@ -684,6 +684,8 @@ export class Renderer implements Host3D {
   }
   private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
+  /** What can be read beside the player (ui/towncard.ts): said on the hover's plate while the mouse is on nothing. */
+  word: { text: string; x: number; y: number } | null = null;
   /** This frame's queued name labels (objects reused from `labelPool`: no allocation per label per frame). */
   private labels: Label[] = [];
   private labelPool: Label[] = [];
@@ -2381,6 +2383,7 @@ export class Renderer implements Host3D {
     }
     // a drawn town's door or fingerpost under the cursor: what a click would open (townpick.ts)
     if (this.hover && this.pick.label) this.badge(this.pick.label, this.pick.lx, this.pick.ly, '#cfe0ff');
+    else if (this.word && !this.hot) this.badge(this.word.text, this.word.x, this.word.y, '#cfe0ff');
     // a hovered adventurer: what they are up to, under their feet (their name is already above them)
     if (this.pick.kind === 'ally' && this.hot) {
       const a = this.hot as AgentState;
@@ -3701,7 +3704,7 @@ export class Renderer implements Host3D {
     c.at = this.t + 0.5;
     c.rects = [];
     const cr = this.canvas.getBoundingClientRect();
-    for (const el of document.querySelectorAll<HTMLElement>('#pframe, #mapbox, #menubar, #goals, #hotbar, #actionbar, #chat, #rift, #wboss, #resident')) {
+    for (const el of document.querySelectorAll<HTMLElement>('#pframe, #mapbox, #menubar, #goals, #hotbar, #actionbar, #chat, #rift, #wboss, #resident, #towncard')) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) c.rects.push({ x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height });

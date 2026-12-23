@@ -60,7 +60,7 @@ import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { campRestMul } from './roadcamps';
-import { awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
+import { awayFill, awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -604,7 +604,9 @@ export class Game {
         const pb = actorOf(this, buyer);
         const ps = actorOf(this, seller);
         if (pb) this.withActor(pb, () => this.act('buy', mat, q, 'book'));
+        else if (isPlayerRef(buyer)) awayFill(this, buyer, 'buy', mat, q); // (not in the game: it counts as they join)
         if (ps && ps !== pb) this.withActor(ps, () => this.act('sell', mat, q, 'book'));
+        else if (!ps && isPlayerRef(seller)) awayFill(this, seller, 'sell', mat, q);
       },
     };
     this.sim = new Sim(this, seed);
@@ -625,10 +627,10 @@ export class Game {
   /**
    * The act bus (docs/design/quests.md §2): the player did something a quest may ask for (`id` and `extra` by kind:
    * data/quests.ts ActKind). The player's alone; it only listens (no rng, no state unless a quest is running), then
-   * emits 'act' for anyone else who wants it.
+   * emits 'act' for anyone else who wants it. `quest`: the one quest it was done for (its own button); no other counts it.
    */
-  act(kind: ActKind, id?: string, n = 1, extra?: string) {
-    if (this.p.quests) onAct(this, kind, id, n, extra);
+  act(kind: ActKind, id?: string, n = 1, extra?: string, quest?: string) {
+    if (this.p.quests) onAct(this, kind, id, n, extra, quest);
     if (this.listeners.act?.length) this.emit('act', kind, id, n, extra);
   }
 

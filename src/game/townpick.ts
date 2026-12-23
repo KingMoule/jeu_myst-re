@@ -1,6 +1,6 @@
 // What a click means in a drawn town (docs/design/town/ui.md §2). One list, best first, for the click and for the hover
 // alike, so the hover never lies: a monster (nothing here: clickWorld attacks), a service, the fingerpost, a resident, an
-// adventurer, a home; anything else is today's clickWorld. Outside a drawn town every click is today's. DOM-free; the hover asks on
+// adventurer, a thing with words on it (ui.md §6), a home; anything else is today's clickWorld. Outside a drawn town every click is today's. DOM-free; the hover asks on
 // every pointer move, so the list and its hits are reused (read them before the next ask).
 import type { TownPlan, XY } from '../data/towns/types';
 import { homeLine } from '../data/townhomes';
@@ -13,7 +13,7 @@ import type { Station } from './world';
 import type { PlannedTown } from './worldlike';
 
 export interface TownHit {
-  kind: 'service' | 'post' | 'resident' | 'agent' | 'home';
+  kind: 'service' | 'post' | 'resident' | 'agent' | 'read' | 'home';
   /** A service's station, a home's house. */
   station: Station | null;
   agent: AgentState | null;
@@ -21,6 +21,8 @@ export interface TownHit {
   body: number;
   /** Whose a home is (townhomes.ts), and '' for anything else. */
   home: string;
+  /** The reading card of a thing (towncards.ts CardId), and '' for anything else. */
+  read: string;
   /** The point a click sends: the door (the croft: the blocking tile meant), the post's tile, a point on the person. */
   x: number;
   y: number;
@@ -36,6 +38,30 @@ export interface TownPickOpts {
   /** 0: what is under the point. More: whoever is within that many tiles (the menu of the person behind). */
   reach: number;
 }
+
+/** A card under a point, and where its hover is said (world tiles: the thing's foot). */
+export interface ReadHit {
+  id: string;
+  x: number;
+  y: number;
+}
+/**
+ * What can be read in the town (ui/towncard.ts, which a realm's page loads by itself): asked through here, so that neither
+ * the words nor the card are in the solo game. Until it is there nothing can be read.
+ */
+export interface TownReads {
+  /** The card of a thing of its own (no house, no service) under a point, its box grown by `grow`. */
+  at(t: PlannedTown, wx: number, wy: number, grow: number): ReadHit | null;
+  /** The card on a house that is no service, by its plot. */
+  plot(id: string): string | null;
+  /** Its title, for the hover, and what the menu and the buttons say. */
+  title(id: string): string;
+  act(id: string): string;
+}
+let reads: TownReads | null = null;
+export const setTownReads = (r: TownReads | null): void => void (reads = r);
+/** `The well · click to read`. */
+export const readLabel = (id: string): string => (reads ? `${reads.title(id)} · click to read` : '');
 
 /** The menu lists what is within this of the point (tiles), and this many of them at most. */
 export const MENU_REACH = 1.2;
@@ -56,10 +82,11 @@ const pool: TownHit[] = [];
 let used = 0;
 
 /** Puts a hit at its place: a lower rank is better. */
-function add(rank: number, kind: TownHit['kind'], station: Station | null, agent: AgentState | null, x: number, y: number, body = -1, home = '') {
-  const h = (pool[used++] ??= { kind, station, agent, body, home, x, y });
+function add(rank: number, kind: TownHit['kind'], station: Station | null, agent: AgentState | null, x: number, y: number, body = -1, home = '', read = '') {
+  const h = (pool[used++] ??= { kind, station, agent, body, home, read, x, y });
   h.body = body;
   h.home = home;
+  h.read = read;
   h.kind = kind;
   h.station = station;
   h.agent = agent;
@@ -192,7 +219,11 @@ function home(g: Game, t: PlannedTown, wx: number, wy: number, o: TownPickOpts) 
     if (!p || p.service || !p.door) continue;
     for (const st of g.world.houses ?? []) {
       if (st.plot !== p.id || st.bx !== t.x + p.rect[0]) continue;
-      if (ty >= st.by || ty >= st.by - o.rows(st)) return add(3, 'home', st, null, st.x + 0.5, st.y + 0.5, -1, t.plan.hub === TOWNSFOLK_HUB ? homeLine(p.key) : '');
+      if (ty < st.by && ty < st.by - o.rows(st)) continue;
+      // (a house with words on it is read; its card says whose it is)
+      const read = t.plan.hub === TOWNSFOLK_HUB ? reads?.plot(p.id) : null;
+      if (read) return add(2.9, 'read', null, null, st.x + 0.5, st.y + 0.5, -1, '', read);
+      return add(3, 'home', st, null, st.x + 0.5, st.y + 0.5, -1, t.plan.hub === TOWNSFOLK_HUB ? homeLine(p.key) : '');
     }
   }
 }
@@ -225,6 +256,9 @@ export function pickTown(g: Game, wx: number, wy: number, o: TownPickOpts): read
     const d = Math.hypot(a.x - wx, a.y - 0.4 - wy);
     if (d < r) add(2 + d / 10, 'agent', null, a, a.x, a.y);
   }
+  // (after people: they move on, the thing stays)
+  const read = t.plan.hub === TOWNSFOLK_HUB ? reads?.at(t, wx, wy, near || Math.max(0, o.pad - BODY)) : null;
+  if (read) add(2.5, 'read', null, null, read.x, read.y, -1, '', read.id);
   // (a home has no name in the menu)
   if (!near) home(g, t, wx, wy, o);
   else if (hits.length > MENU_MAX) hits.length = MENU_MAX;
@@ -242,6 +276,7 @@ export function townMenuLabel(g: Game, h: TownHit): string {
   if (h.agent) return `${h.agent.name} · Lv ${g.sim.combatLevel(h.agent)}`;
   if (h.kind === 'post') return 'Fingerpost';
   if (h.kind === 'resident') return residentName(h);
+  if (h.kind === 'read') return reads?.act(h.read) ?? '';
   // (General Goods and the croft's name take no article)
   const bare = h.station!.id === 'vendor' || h.station!.id === 'homestead';
   return `Open ${bare ? '' : 'the '}${h.station!.name}`;
@@ -251,6 +286,8 @@ export function townMenuLabel(g: Game, h: TownHit): string {
 export interface ClickUi {
   post(x: number, y: number): boolean;
   profile(id: string): void;
+  /** Opens a reading card. */
+  read?(id: string): void;
   /** Says a line: whose the home is that was clicked. */
   say?(text: string): void;
 }
@@ -261,6 +298,11 @@ export function actTown(g: Game, h: TownHit, ui: ClickUi): boolean {
     const id = h.agent.id;
     if (!g.clickAgent(id)) ui.profile(id);
   } else if (h.kind === 'post') return ui.post(h.x, h.y);
+  else if (h.kind === 'read') {
+    // (words are read from where one stands: no walk, nothing sent)
+    ui.read?.(h.read);
+    return true;
+  }
   // (a service or a home: always its door, never the raw point, which on a roof is the ground behind it)
   else {
     if (h.home) ui.say?.(h.home);

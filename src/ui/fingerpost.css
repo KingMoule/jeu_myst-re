@@ -12,6 +12,7 @@
 .fingerpost .fp-goal { color: var(--gold); font-size: var(--fs-xs); margin-left: var(--sp-3); }
 .fingerpost .recipe button { flex: none; scroll-margin-top: 72px; }
 .fingerpost .fp-here { flex: none; }
+.fingerpost .fp-foot { margin-top: var(--sp-4); text-align: center; }
 
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   .modal-back:has(.fingerpost) { align-items: flex-end; }
@@ -20,6 +21,7 @@
     border-radius: 10px 10px 0 0; padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
   .fingerpost .recipe { min-height: 52px; }
+  .fingerpost .fp-foot button { min-height: 44px; }
 }
 
 @media (max-height: 500px) { .modal.fingerpost { max-height: calc(88 * var(--vh)); } }

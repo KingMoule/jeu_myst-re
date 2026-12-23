@@ -11,7 +11,7 @@ import { canAddMat, countMat, freeSlots } from '../inventory';
 import { mailboxOf } from '../mail';
 import { MARKET_TAX, avgPrice, bestAsk, bestBid, ordersFor } from '../market';
 import { ROWS_MAX, each, type CardRow, type PriceEvent, type SeatAnswer } from '../townkit';
-import { beginner, goldWord, hourFacts, keptBack, markFacts, markRow, wantsOf } from './common';
+import { beginner, goldWord, hourFacts, keptBack, markFacts, markRow, questFacts, wantsOf } from './common';
 
 /** A good Sabeth would sell: `q` at the best bid `price` (`net` of tax), against General Goods' `shop`. */
 interface Sale {
@@ -150,7 +150,7 @@ export function sabeth(g: Game, now: number): SeatAnswer {
   hour.hour = open;
   if (hour.dusk) hour.dusk = open;
   const cloth = markFacts(g, 'awnings', now, { worn: 'clothWorn', mending: 'clothMending', sound: 'clothWhole', mine: 'clothMine' });
-  return { rows, mark: markRow(g, 'awnings'), facts: { ...facts, ...cloth, ...hour } };
+  return { rows, mark: markRow(g, 'awnings'), facts: { ...facts, ...cloth, ...hour, ...questFacts(g, 'trader') } };
 }
 
 /**
@@ -198,6 +198,7 @@ export function linus(g: Game, now: number): SeatAnswer {
   const left = new Map<string, [bag: number, vault: number]>();
   let n = 0;
   for (const w of wantsOf(g, now)) {
+    if (w.quiet) continue;
     let have = left.get(w.mat);
     if (!have) left.set(w.mat, (have = [countMat(g.p.inv, w.mat), countMat(g.p.stash, w.mat)]));
     if (have[0] + have[1] < w.qty) continue;
@@ -226,5 +227,5 @@ export function linus(g: Game, now: number): SeatAnswer {
   if (free < 10) facts.full = { n: free };
   const guild = g.sim.guilds.guildOf(refOf(g));
   if (guild) facts.guild = { guild: guild.name, gold: goldWord(guild.bank) };
-  return { rows, facts: { ...facts, ...hourFacts(g, now) } };
+  return { rows, facts: { ...facts, ...hourFacts(g, now), ...questFacts(g, 'vault_clerk') } };
 }

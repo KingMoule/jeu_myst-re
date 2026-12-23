@@ -99,7 +99,9 @@ describe('q_light_owed, the worked example', () => {
   it('whom to ask is not given away: every card offers to be asked, no scroll; the wrong one and the wrong hour are answered', () => {
     const { g, heard, by } = toLinus();
     expect(scrollsOf(g)).toEqual(new Set(['gate_wardens']));
-    for (const seat of SEATS) expect(questFor(g, seat)!.acts[0], seat).toEqual({ label: 'Ask', op: 'townTalk', args: [seat, 'q_light_owed', ''] });
+    // (whoever has something of their own keeps it, and the question is a button more)
+    for (const seat of SEATS) expect(questFor(g, seat)!.acts.at(-1), seat).toEqual({ label: seat === 'gate_wardens' ? 'Ask about A Light Owed' : 'Ask', op: 'townTalk', args: [seat, 'q_light_owed', ''] });
+    expect(questFor(g, 'gate_wardens')).toMatchObject({ acts: [{ op: 'questAccept' }, {}] });
     by('innkeeper');
     expect(talkTo(g, 'innkeeper', 'q_light_owed')).toBe(true);
     expect(heard.pop()).toBe(TOWN_QUESTS[0].steps[1].miss!.place);
@@ -224,10 +226,10 @@ function op(g: Game, name: keyof typeof OPS, ...args: unknown[]) {
   const def = OPS[name] as OpDef;
   return def.ok!(def.run(g, ...opArgs(def, args, g)!));
 }
-/** The button of a resident's card, pressed beside them. */
+/** The button of a resident's card, pressed beside them (a riddle's "Ask" names it on the card of somebody else's matter). */
 function press(t: Town, who: PersonId, label: string) {
   t.by(who);
-  const act = questFor(t.g, who)?.acts.find((a) => a.label === label);
+  const act = questFor(t.g, who)?.acts.find((a) => a.label === label || (label === 'Ask' && a.label.startsWith('Ask about ')));
   expect(act, `${who}: "${label}"`).toBeTruthy();
   return op(t.g, act!.op as keyof typeof OPS, ...act!.args!);
 }
@@ -274,13 +276,16 @@ function claimOnce(t: Town, giver: PersonId, id: string, gold: number) {
 
 describe('the three quests are offered to whoever has what they ask for, and to nobody else', () => {
   /** A character with exactly what the quest asks for. */
+  // (quests2.md: a card offers one quest at a time, so the giver's earlier ones are claimed)
   function fit(t: Town, id: string) {
     const d = QUEST[id];
     t.g.p.goalsDone = ['gear', ...(d.needs?.goals ?? [])];
     t.g.p.xp.combat = xpForLevel(d.band[0] - 3);
     // (the quest whose answer it asks for is claimed)
+    const who = (x: QuestDef) => (x.giver as { person: PersonId }).person;
+    const earlier = TOWN_QUESTS.slice(0, TOWN_QUESTS.indexOf(d)).filter((x) => who(x) === who(d)).map((x) => x.id);
     if (d.needs?.choice) t.g.p.quests = { ...newQuestSave(), d: [d.needs.choice[0]], ch: { [d.needs.choice[0]]: d.needs.choice[1] } };
-    else t.g.p.quests = undefined;
+    else t.g.p.quests = earlier.length ? { ...newQuestSave(), d: earlier } : undefined;
   }
   for (const d of TOWN_QUESTS) {
     it(d.id, () => {

@@ -270,7 +270,11 @@ export interface AwayMail extends Mailbox {
   stats?: Partial<Record<'caravans' | 'sponsored' | 'sponsorGold', number>>;
   /** S3.5a: festival keepsakes they were thanked with meanwhile. */
   keepsakes?: number;
+  /** Their orders on the book that filled meanwhile, in order (mail.ts AWAY_FILLS): a quest's step counts them at the join. */
+  fills?: AwayFill[];
 }
+/** Whether the player bought or sold, what, and how many. */
+export type AwayFill = [side: 'buy' | 'sell', mat: string, qty: number];
 
 export interface MarketState {
   orders: Order[];
@@ -372,7 +376,7 @@ export interface GameState {
   intros?: IntrosSave;
   /** Realm 2.0, a chunked realm only (solo never writes it): the character's own map memory (realm/explored.ts). */
   realm2?: Realm2PlayerSave;
-  /** What the starting town remembers: the pot, the marks, fair prices (optional; townwork.ts). A chunked realm only; not what a page is told (townkit `TownWire`). */
+  /** What the starting town remembers: the pot, the marks, fair prices, who did its quests (optional; townwork.ts). A chunked realm only; not what a page is told (townkit `TownWire`). */
   town?: TownSave;
 }
 

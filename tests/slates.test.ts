@@ -299,7 +299,7 @@ describe('Where to find it', () => {
     let asked = '';
     for (const d of QUESTS) {
       for (let s = 0; s < d.steps.length && !asked; s++) {
-        k.g.p.quests = { ...newQuestSave(), a: { [d.id]: { s, c: 0, t: k.g.now } as QuestRun } };
+        k.g.p.quests = { ...newQuestSave(), a: { [d.id]: { s, c: 0, t: k.g.now, p: 1e9 } as QuestRun } }; // (p: a riddle names its goods once its hints are out)
         asked = wantsOf(k.g, k.g.now).find((x) => gathered.has(x.mat) && x.mat !== 'log_pine' && x.mat !== 'ore_iron')?.mat ?? '';
       }
       if (asked) break;
@@ -356,7 +356,8 @@ describe('Where to find it', () => {
     expect(html).toContain('92 tiles by road · Lv 15-17</div>');
     expect(html).toContain('392 tiles by road · <span class="bad">Lv 16-20</span></div>');
     // the first row is, to the letter, the card's answer for that ground
-    expect(html).toContain(answerHtml({ ...townAnswer(k.g, 'courier', k.g.now), rows: [slate[0]] }, {}, 'slate'));
+    // (quests2.md: Kit's card now offers a quest too, which is no ground row)
+    expect(html).toContain(answerHtml({ ...townAnswer(k.g, 'courier', k.g.now), quest: undefined, rows: [slate[0]] }, {}, 'slate'));
   });
 
   it('pin, unpin, pin another; the pin stays when the window closes; the choice stays too', () => {

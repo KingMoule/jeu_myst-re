@@ -5,7 +5,7 @@ import { ruinAt } from '../game/ruins';
 import { hiddenAt, placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { skyLift } from '../game/behaviors';
-import { pickTown, residentName, townUnder, type TownHit, type TownPickOpts } from '../game/townpick';
+import { pickTown, readLabel, residentName, townUnder, type TownHit, type TownPickOpts } from '../game/townpick';
 import type { Station } from '../game/world';
 import type { TownPlan } from '../data/towns/types';
 import { TOWNSFOLK, TOWN_BODIES } from '../data/townsfolk';
@@ -132,6 +132,12 @@ function townHover(g: Game, h: TownHit, out: HoverHit): HoverHit {
       out.ly = h.y + 0.9;
     }
     return set(out, null, null);
+  }
+  if (h.kind === 'read') {
+    out.label = readLabel(h.read);
+    out.lx = h.x;
+    out.ly = h.y + 0.9;
+    return set(out, 'friend', null);
   }
   if (h.kind === 'resident') {
     const { seat, body } = TOWN_BODIES[h.body];

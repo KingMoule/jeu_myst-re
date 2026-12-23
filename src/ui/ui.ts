@@ -22,6 +22,7 @@ import { loreTabHtml, type LoreView } from './lore';
 import { FerryBox } from './ferrydialog';
 import { Fingerpost } from './fingerpost';
 import type { ResidentCard } from './townsfolk';
+import type { TownCard } from './towncard';
 import type { BoardTab, Slates } from './slates';
 import { noteCraft, noteStore } from './deeds';
 import type { SeatId } from '../data/townsfolk';
@@ -56,6 +57,7 @@ import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, biomeLabel, isSigil, ownedSigi
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
+import { MARKET_GROUPS } from './marketgroups';
 import { mountMenuSheet, phoneLayout, setBadge } from './menusheet';
 import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from './chatidle';
 import { mountHotbar } from './hotbar';
@@ -134,6 +136,8 @@ export class UI {
   fingerpost!: Fingerpost;
   /** A resident's card (townsfolk.ts); none until somebody is met, so never in the solo game or a town without them. */
   resident: ResidentCard | null = null;
+  /** The town's reading cards (towncard.ts): a realm's page only (main.ts loads them). */
+  reads: TownCard | null = null;
   /** The row a card asked to see in a station's window; `seen`: it has been marked there once. */
   private asked: { kind: Station['id']; sel: string; seen?: boolean } | null = null;
   /** The town board's slates (slates.ts): none until that board is first open. */
@@ -381,6 +385,7 @@ export class UI {
   /** Beside a resident: their card, its module loaded the first time. */
   private async meet(seat: SeatId) {
     const { ResidentCard } = await import('./townsfolk');
+    this.reads?.close();
     (this.resident ??= new ResidentCard(this, this.g)).open(seat);
     // (who has met one needs no word about them)
     markIntro(this.g.s, 'card', FOLK_INTRO.id);
@@ -459,6 +464,10 @@ export class UI {
     // Escape folds the phone menu sheet before anything else
     if (this.menu.close()) return true;
     let any = false;
+    if (this.reads?.isOpen) {
+      any = true;
+      this.reads.close();
+    }
     if (this.resident?.isOpen) {
       any = true;
       this.resident.leave();
@@ -711,6 +720,7 @@ export class UI {
     this.hudTimer -= dt;
     this.profile.update(dt);
     this.resident?.update(dt);
+    this.reads?.update(dt);
     tickChatIdle(this.chatIdle, dt);
     this.panelTimer -= dt;
     if (this.hudTimer <= 0) {
@@ -1320,6 +1330,7 @@ export class UI {
       return;
     }
     this.resident?.close();
+    this.reads?.close();
     if (this.asked && this.asked.kind !== st.id) this.asked = null;
     // (a click on the board shows the notices; a resident's foot button, their slate)
     this.boardTab = st.id === 'contracts' ? this.boardAsked : 'notices';
@@ -1394,11 +1405,12 @@ export class UI {
     return el;
   }
 
-  /** The station window's first-open line (empty after its first opening). */
+  /** Under a station window's title: its first-open line (empty after its first opening), and what can be read there. */
   introSubHtml(kind: string | null): string {
+    const read = (kind && this.reads?.doorHtml(kind)) || '';
     const d = kind && this.introSub === kind ? INTRO[kind] : null;
     if (kind === 'homestead' && shownCroft(this.g).owner) return ''; // (another player's croft: nothing to claim there)
-    return d ? `<div class="intro-sub">${d.icon} ${keyHints(escapeHtml(d.sub))}</div>` : '';
+    return (d ? `<div class="intro-sub">${d.icon} ${keyHints(escapeHtml(d.sub))}</div>` : '') + read;
   }
 
   private scrollKey = '';
@@ -1914,20 +1926,7 @@ export class UI {
     const g = this.g;
     const m = g.s.market;
     const mk = this.mk;
-    const groups: [string, string[]][] = [
-      ['Logs', ['log_pine', 'log_oak', 'log_ash', 'log_iron']],
-      ['Ore', ['ore_copper', 'ore_iron', 'ore_cobalt', 'ore_star']],
-      ['Fish', ['fish_minnow', 'fish_trout', 'fish_pike', 'fish_glow']],
-      ['Bars', ['bar_copper', 'bar_iron', 'bar_cobalt', 'bar_star']],
-      ['Planks', ['plank_pine', 'plank_oak', 'plank_ash', 'plank_iron']],
-      ['Food', ['food_minnow', 'food_trout', 'food_pike', 'food_glow']],
-      ['Monster parts', ['hide', 'essence', 'cinder', 'frost_shard', 'rift_ember']],
-      ['The Hollow Stair', ['warden_shard', 'sigil_gloam', 'sigil_thorn', 'sigil_gilt']],
-      ['The Undercroft', ['seed_undercap', 'seed_gloomroot', 'crop_undercap', 'crop_gloomroot', 'pot_undercap', 'food_lanternstew']],
-      ['Old-realm ruins', ['ruin_relic', 'pot_graven']],
-      ['Curios', CURIO_IDS],
-    ];
-    const list = groups
+    const list = MARKET_GROUPS
       .map(
         ([title, ids]) =>
           `<tr><th colspan="4">${title}</th></tr>` +

@@ -13,7 +13,7 @@ import { QUEST, type QuestDef } from '../src/data/quests';
 import { KEEPSAKE, STRUCT, TROPHY_SLOTS, structMax } from '../src/data/homestead';
 import { accept, claim, shownTitle, wearTitle } from '../src/game/quests';
 import { PITY_CAP, PITY_STEP, chaseOdds, chestIlvl, chestSpec, rollChest } from '../src/game/questrewards';
-import { build, buildBlock, claimCroft, keepsakeEarned, mountedTrophies, swapMount } from '../src/game/homestead';
+import { aTrophy, build, buildBlock, claimCroft, keepsakeEarned, mountedTrophies, swapMount } from '../src/game/homestead';
 import { setPlayerTitle, PATRONS } from '../src/game/contracts';
 import { questbookModel, rewardBits } from '../src/ui/questbook';
 
@@ -303,5 +303,11 @@ describe('Q5: titles worn', () => {
     expect(wearTitle(g, 'Roadfriend')).toBe(true);
     expect(g.s.contracts.title).toBe('');
     expect(shownTitle(g.s)).toBe('Roadfriend');
+  });
+});
+
+describe('a visitor names what hangs on the wall', () => {
+  it('with the right article, or none', () => {
+    expect(['Rift Shard', 'Old Hinge', 'The Fourth Rubbing', 'A Closed Line', "Tib's Pencil", 'Elite Pelts'].map(aTrophy)).toEqual(['a Rift Shard', 'an Old Hinge', 'The Fourth Rubbing', 'A Closed Line', "Tib's Pencil", 'Elite Pelts']);
   });
 });

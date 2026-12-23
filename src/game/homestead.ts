@@ -88,6 +88,7 @@ import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
 import { SOLO_REF, actorOf, mine, refOf, someMine, type Actor, type PlayerWorld } from './actor';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
 import type { Game, Ref } from './game';
+import { articleFor } from '../data/questboard';
 import { growth, rollHarvest, sownAt } from './farming';
 import { cropLore, playerFieldLore } from './lore';
 import { free } from './hunters';
@@ -741,6 +742,8 @@ export const pieceEarned = (s: GameState, id: string, w: PlayerWorld = s): boole
 
 /** The wall's hooks at its level. */
 export const wallSlots = (w: PlayerWorld): number => TROPHY_SLOTS[w.homestead?.lv.trophywall ?? 0] ?? 0;
+/** "a Rift Shard", "an Old Hinge", but "The Fourth Rubbing", "Tib's Pencil" and "Elite Pelts" as they are. */
+export const aTrophy = (name: string): string => (/^(an?|the) |'s |s$/i.test(name) ? name : `${articleFor(name)} ${name}`);
 
 /**
  * What hangs on the wall: the pieces the player hung (`wall`, once they swapped one) that are earned, then the other
@@ -974,7 +977,7 @@ export function visitLine(g: Game, r: RNG): string | null {
   const mounts = mountedTrophies(g.s, mine(g));
   if (mounts.length) {
     const tr = mounts[Math.floor(r.next() * mounts.length)];
-    opts.push(...HOME_LINES.trophywall.map((t) => fill(t, { p, s: name('trophywall'), t: tr.name, n: mounts.length })));
+    opts.push(...HOME_LINES.trophywall.map((t) => fill(t.replace('a {t}', aTrophy(tr.name)), { p, s: name('trophywall'), t: tr.name, n: mounts.length })));
   }
   // Homestead 5: the decorations standing at the croft
   const dec = placedDecor(h);

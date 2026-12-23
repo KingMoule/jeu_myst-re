@@ -36,6 +36,15 @@ const b = (rung: Bank['rung'], slots: string, says: string): Bank => ({ kind: 'b
 /**
  * By seat, then by trigger: rung by rung, and inside a rung the first that is true wins (rung 4: all that are true
  * together). Trigger ids are the code's own, never shown: they may be renamed.
+ *
+ * The residents' eight quests (docs/design/town/quests2.md, ticket T4) are named by the quest, so whoever wires them can
+ * build the name from its id:
+ * - `<quest>_ask`: the card's quest row offers it. A word before the clue, which the row prints: it never repeats it.
+ * - `<quest>_end`: its reward was just taken here.
+ * - `<quest>_done`: the player has done it. A hook: those that pass (an hour, a season) come before it, lasting ones after.
+ * - `q_tibs_list_1` to `_7`: that step is the last one done, and the quest still runs: one at a time.
+ * - `<quest>_yes`: a right answer was just given here. (To a wrong one the quest's own `miss` line is said.)
+ * A line that has one chance to be heard carries no `*`, habit or not: after a habit line, a `*` would silence it.
  */
 export const LINES = {
   // Sabeth
@@ -44,6 +53,10 @@ export const LINES = {
     sold: r(1, 'gold', "{gold} gold, and nobody cried.* / Fair weight, fair coin. That's {gold}."),
     /** Row 4, r1 4: you just gave hides. */
     gaveHides: r(1, 'qty mat', "{qty} {mat}, {player}. That's a dry stall for somebody you'll never meet.* / Into the awnings it goes. I'll tell the stalls whose it was."),
+    /** Quests2: just claimed. */
+    q_fair_day_end: r(1, '', 'Not even. Closer than most. I was a boot once, {player}. I never got this close.'),
+    /** Quests2: on offer. */
+    q_fair_day_ask: r(1, '', "You have an honest face, {player}. I'd like the loan of it for a day.", true),
     /** Row 2, r1 3: an order of yours filled: gold waits in the mailbox. */
     filled: r(1, 'gold', '{gold} gold is waiting for you, {player}. Count it here, not in the street.'),
     /** Row 2, r1 2: your last sale here, on a later visit. */
@@ -62,6 +75,8 @@ export const LINES = {
     emptyNew: r(1, '', "An empty bag is a clean page, {player}. Fill it, and I'll tell you what sells. / Nothing to weigh yet. Fill that bag, and I'll say what each thing fetches."),
     /** Row 4, r1 5: your name is among the givers. */
     clothMine: r(1, '', 'Some of that cloth is yours, {player}. I look up more than I admit.', true),
+    /** Quests2: done. */
+    q_fair_day_done: r(2, '', 'Six hides, start to end, {player}. When the offers get silly, I think of those.* / I kept your page. Paid on the left, got on the right, and nothing in the margin.'),
     /** Row 7, r2 1: you wear a bow. */
     bow: r(2, '', "That bow is strung too tight. Don't ask me how I know, {player}."),
     /** Row 5, b2 1: the awnings turn whole. */
@@ -97,6 +112,10 @@ export const LINES = {
     gone: r(1, '', 'Somebody filled that one first. Your goods are still yours, all of them.'),
     /** Row 2, r1 4: just stored (n: slots in use). */
     stored: r(1, 'n mat', "That's {n} on your shelves, {player}. {n}. Yes. I did check.* / I've put your {mat} next to something quiet."),
+    /** Quests2: just claimed. */
+    q_left_over_end: r(1, '', "It's right. It's right again. There's one key too many on this ring, but the sum is right."),
+    /** Quests2: on offer. */
+    q_left_over_ask: r(1, '', "One favour, {player}. One. It has seven parts, but I'm calling it one.", true),
     /** Row 1, r1 3: the first row is for a quest step. */
     errand: r(1, 'qty mat', "{qty} {mat}, for that errand of yours. You have enough. You can stop looking. / You already own the {mat} you need. Look no further."),
     /** Row 1, r1 4: the first row needs the Vault and the bags together. */
@@ -115,6 +134,8 @@ export const LINES = {
     nothingNew: r(1, '', "What you can't carry, I keep, {player}. If somebody asks for it, I'll tell you. / When somebody wants a thing you own, I tell you, and fetch it. Today nobody does."),
     /** Row 4, r2 4: the first realm day of a season. */
     season: r(2, '', 'New season, every box dusted. One of them was done before I got there.'),
+    /** Quests2: done. */
+    q_left_over_done: r(2, '', 'I look in the old ledger now and then, to see your seven lines closed. They are. They are.* / That old ledger sits flat on the shelf now, {player}. It never used to.'),
     /** Row 3, r3 1: your guild has a chest. */
     guild: r(3, 'guild gold', "{guild}: {gold} in the chest. {gold} exactly. I do love an exactly.* / {gold} in your guild's chest. It's a pleasure to dust."),
     /** Row 3, b4 2: Dusk, at each lock. */
@@ -136,6 +157,10 @@ export const LINES = {
     total: r(1, 'gold', '{gold} gold for the lot, taken once. Cheaper than a funeral.* / {gold} gold. I looked for the honest sellers first.'),
     /** Beginners: at the goal of the first brew, with the Dawnpetals for it. */
     petals: r(1, '', "Two Dawnpetals make a Mending Tonic, {player}. The Alembic is right here. Go on."),
+    /** Quests2: just claimed. */
+    q_old_patient_end: r(1, '', 'All three dressings? Good. For stings, a cold spoon, twice. For pride, nothing.'),
+    /** Quests2: on offer. */
+    q_old_patient_ask: r(1, '', "One of my patients never visits, {player}. Not once. I've stopped taking it badly.", true),
     /** Row 1, r1 1: something to buy (n: how many draughts and meals you lack). */
     short: r(1, 'n', "Ten draughts, ten meals. Before the gate, not after it.* / You're {n} short of sensible, {player}. Let me fill that belt. / That belt has gaps. I can see daylight through it. / You'd go out like that? No. Look at the list first. / {n} more things on that belt and I'll stop frowning. / Nobody has ever come back to tell me they packed too much."),
     /** Row 2, r1 3: nothing to buy: a draught or a meal you lack is only sold too dear. */
@@ -154,6 +179,8 @@ export const LINES = {
     dusk: r(2, '', 'A short walk, once a day, at this hour. My own orders.*'),
     /** Row 4, r2 5: you carry Mirewort. */
     mirewort: r(2, '', "Is that Mirewort, {player}? If ever it's spare, I burn a little. Don't ask."),
+    /** Quests2: done. */
+    q_old_patient_done: r(2, '', 'Your patient is humming. Lower. That is good. / No change in your patient, {player}. At that age, I call that a cure.'),
     /** Row 3, b2 2: a strong draught brewed at the Alembic. */
     strong: b(2, 'who item', "{who} brewed the {item} here. Rest, water, praise. In that order.* / That's a proper {item}, {who}. I'd drink it. I don't say that."),
     /** Row 3, b2 1: a herb is dear. */
@@ -173,6 +200,10 @@ export const LINES = {
     repaired: r(1, '', "There. Knock on it. Go on, everyone wants to.* / That's the wear out of it. Go and put some back in."),
     /** Row 4, r1 3: you just gave bars. */
     gaveBars: r(1, '', "Good iron, {player}. I'll put it where you can lean on it. / That's for the hinge. You'll walk past it for years."),
+    /** Quests2: just claimed. */
+    q_truer_note_end: r(1, '', "Nobody turned round. Only us two. If you still hear it, {player}, don't tell me."),
+    /** Quests2: on offer. */
+    q_truer_note_ask: r(1, '', "Come round this side, {player}. I don't like to say it where the bell can hear.", true),
     /** Row 2, r1 2: the card: first press on Repair all. */
     cost: r(1, 'gold', '{gold} gold for all of it, and you walk out whole.'),
     /** Beginners: at the goal of the first bars, with copper in the bags. */
@@ -199,6 +230,8 @@ export const LINES = {
     nothing: r(1, '', "Nothing you could buy today beats what you have. That's rare. Enjoy it. / I can't fault it, {player}. I did try."),
     /** Row 5, r2 5: Dusk: the bell has rung. */
     dusk: r(2, '', 'That was the dusk bell. Tired? Yes. You have a good ear. Leave it there.*'),
+    /** Quests2: done. */
+    q_truer_note_done: r(2, '', "I tap the small one on my way past. Still true, {player}. That's your cobalt talking.* / I used to hold my breath at dusk. Now I only put the hammer down."),
     /** Row 4, b2 5: the gate turns whole. */
     gateTurns: b(2, 'who', "The gate's whole. {who} gave the most iron. Shake that hand, if you meet it."),
     /** Row 3, b2 1: a rare piece made at the Forge. */
@@ -228,6 +261,24 @@ export const LINES = {
     tallyPaid: r(1, 'gold', "W: Tallied. {gold} gold. T: That's his pleased face. Look quickly."),
     /** Row 4, r1 4: you just gave tapers. */
     gaveTapers: r(1, '', "W: Much obliged for the light. T: That's him weeping, that is. / W: That'll burn a while. T: Walk home the long way. See."),
+    /** Quests2: just claimed. */
+    q_tibs_list_end: r(1, '', 'W: You can go, then. T: Tomorrow.'),
+    /** Quests2: step 1 is the last one done (the pike stews). */
+    q_tibs_list_1: r(1, '', "W: Four. Sensible. T: He'd have said three.", true),
+    /** Quests2: step 2 is the last one done (the parcel to the Redoubt). */
+    q_tibs_list_2: r(1, '', "W: One well? I'd have built two. T: He would. He'd guard both.", true),
+    /** Quests2: step 3 is the last one done (the twelve raiders). */
+    q_tibs_list_3: r(1, '', "W: Twelve is a lot of men. T: He's impressed.", true),
+    /** Quests2: step 4 is the last one done (the Banked Forge). */
+    q_tibs_list_4: r(1, '', 'W: You did tell me. T: Still lit. I told you.', true),
+    /** Quests2: step 5 is the last one done (the Ash Warlord). */
+    q_tibs_list_5: r(1, '', 'W: Somebody did. T: Did, he says.', true),
+    /** Quests2: step 6 is the last one done (the draughts or the hones). */
+    q_tibs_list_6: r(1, '', 'W: For a dull watch? T: For mine.', true),
+    /** Quests2: step 7 is the last one done (the notice). */
+    q_tibs_list_7: r(1, '', "W: That is the job. T: That's his job.", true),
+    /** Quests2: on offer. */
+    q_tibs_list_ask: r(1, '', 'W: Tib has a thing to ask you. T: We both have. He told me to go first.', true),
     /** Row 2, r1 2: you brought down the last named beast that fell. */
     mine: r(1, 'beast', "W: {player}. Who dropped {beast}. T: He's practised saying that."),
     /** Row 2, r1 1: your last pin here, on a later visit. */
@@ -248,6 +299,8 @@ export const LINES = {
     fair: r(1, '', "W: Moss Slimes, past the wall. T: They never start it. A good first fight. / W: Start with a Moss Slime. T: Slow, soft, and out in the grass."),
     /** Row 6, r2 5. */
     dusk: r(2, '', "W: I'll take the Bridge Gate tonight. T: He always does. Ask him why."),
+    /** Quests2: done. */
+    q_tibs_list_done: r(2, '', "W: What else is out there? T: Listen to him. He never used to ask. / W: Never mind the last line on that list. T: It's in his writing. I mind it daily."),
     /** Row 1, b2 5: a named beast has fallen. */
     fallen: b(2, 'beast who', "W: {beast} fell to {who}. T: It's on the board. I spelled it right. / W: No more {beast}. T: For now, he means. Well done, {who}.* / W: {who} brought down {beast}. T: I'd have paid to watch."),
     /** Row 5, b2 1: the lamps turn whole (the gate's turn is Hilde's to tell). */
@@ -289,6 +342,10 @@ export const LINES = {
     parcelBack: r(1, 'who', 'Back? Fine. No harm. {who} has the coin again.'),
     /** B2, parcels, second row 2: a parcel of yours reached Gullwick. */
     sawSea: r(1, '', 'Gullwick. You saw it. The sea. Loud? How loud?', true),
+    /** Quests2: just claimed. */
+    q_no_name_end: r(1, '', "Read it again. The bit about the water. Slower. Good. I've got it by heart now."),
+    /** Quests2: on offer. */
+    q_no_name_ask: r(1, '', "Got a minute? Got a letter. Not yours. Not anybody's. That's the trouble.", true),
     /** B2, parcels, second row 1: a parcel of yours was delivered. */
     wentTo: r(1, 'dest', "{dest}. You went. All the way? What's it like? Quick.", true),
     /** Row 2, r1 2: you now carry the good you pinned. */
@@ -309,6 +366,8 @@ export const LINES = {
     nowhere: r(1, 'mat', '{mat}? Nowhere. Nowhere you can walk. Try the Trading Post.* / Nobody can walk to {mat} just now. Try the Trading Post.'),
     /** Row 1, r1 4: you lack nothing. */
     nothing: r(1, '', "You don't need a thing. Strange. Go somewhere anyway."),
+    /** Quests2: done. */
+    q_no_name_done: r(2, '', "You can't see the water from the stable roof. I've checked. Twice. Taller roof, maybe.* / That letter's in my satchel. It's the only one I'm in no hurry to hand over."),
     /** Row 3, r2 4: you have pinned from the board's slate. */
     slate: r(2, '', 'The board says the same as me. I said it. Somebody else wrote it.'),
     /** Row 2, r4 3: always. */
@@ -330,6 +389,12 @@ export const LINES = {
     ate: r(1, '', "All gone? Good. That'll hold you a while. Off with you.* / Clean bowl. That's all the thanks a pot wants."),
     /** Row 1, r1 4: just now: another took the last bowl. */
     lastBowl: r(1, '', 'Somebody beat you to the last bowl. Fill it up and be first.*'),
+    /** Quests2: just answered, and right: "The one who was here." */
+    q_twenty_three_yes: r(1, '', "That's all any of us know. Put the cup down there, love. Mind the crust."),
+    /** Quests2: just claimed. */
+    q_twenty_three_end: r(1, '', 'Take this hook home, {player}. Put your own cup on it. Then come back here and eat.'),
+    /** Quests2: on offer. */
+    q_twenty_three_ask: r(1, '', "Sit down, {player}. No, properly. This one isn't about soup.", true),
     /** Row 2, r1 3: you have had today's. */
     had: r(1, '', "You've had yours today. One each. I count, you know.* / One bowl a day, love. It's the rule, and it's mine."),
     /** Beginners: at the goal of the first meal, with fish for it. */
@@ -356,6 +421,8 @@ export const LINES = {
     small: b(2, '', 'A small supper tonight. Small ones are easier to talk over.'),
     /** Row 4, r2 5: Night. */
     chair: r(2, '', "Sit anywhere. Not there. Anywhere else, love, there's plenty."),
+    /** Quests2: done. */
+    q_twenty_three_done: r(2, '', "I lay that place last thing every night, love. It's no trouble. A cup's a cup. / You came in at dead of night with a pie, {player}. Are you sleeping at all?*"),
     /** Row 2, b2 5: somebody gave. */
     gift: b(2, 'who mat', "That's {who}'s {mat} in the pot. Say thank you when you see them.* / {who} put in {mat}. Good manners make good soup. / {mat}, from {who}. That's on the slate, so nobody argue."),
     /** Row 3, b2 4: an adventurer fell to a real blow. */
@@ -387,6 +454,10 @@ export const LINES = {
     one: r(1, '', 'One is right. You looked pleased at the wrong moment.'),
     /** r1 3: none. */
     none: r(1, '', 'None of it, {player}. Boldly done, all the same.'),
+    /** Quests2: just claimed. */
+    q_three_answers_end: r(1, '', 'Take the fourth rubbing, {player}. One name on it I shall not spell. Note: do not ask.'),
+    /** Quests2: on offer. */
+    q_three_answers_ask: r(1, '', 'I have the question at last, {player}. Note: only the question. One must not be greedy.', true),
     /** r1 5: you wear a title. */
     title: r(1, 'title', '{player}, called {title}. Entered. The ink is good for a century.', true),
     /** r1 4: a beginner, without the Questbook. */
@@ -399,6 +470,8 @@ export const LINES = {
     price: r(1, 'qty mat', '{qty} {mat} for another. Note: it is for the ink. Note: it is not.*'),
     /** r2 5: the Greyrun. */
     greyrun: r(2, '', 'Drizzle darkens the old stones. Note: only the old ones. Go and look.*'),
+    /** Quests2: done. */
+    q_three_answers_done: r(2, '', 'Every rubbing in the Hall now says TOP at the top. Note: it was thirty years, {player}.* / Your answer is entered, {player}. I left the line beneath it blank. It seemed polite.'),
     /** b2 1: the week's riddle was answered. */
     weekDone: b(2, '', "The board's riddle is answered. Note: not by me. Nobody enquired.*"),
     /** r4 3: always. */

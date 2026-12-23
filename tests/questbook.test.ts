@@ -120,7 +120,10 @@ describe('questbook: the cards', () => {
     expect(html).not.toContain('Hearthroot Stew'); // step 3's words stay hidden
     expect(html).toContain('data-qa="abandon"');
     const r1 = m.active.find((c) => c.id === R1)!;
-    expect(r1.wait).toMatch(/^Dusk (now|in \d+ min)$/);
+    // (its hour is one of the things to find: the countdown waits until the second hint has named it)
+    expect(r1.wait).toBeFalsy();
+    g.p.quests!.a[R1].p = 1e6;
+    expect(questbookModel(g).active.find((c) => c.id === R1)!.wait).toMatch(/^Dusk (now|in \d+ min)$/);
     expect(r1.nextHint).toMatch(/A hint after 20 more minutes/);
     // phone: folded cards keep the clue for later
     const folded = cardHtml(r1, true);

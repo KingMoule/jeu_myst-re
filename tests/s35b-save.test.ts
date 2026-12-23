@@ -14,7 +14,7 @@ import { RNG } from '../src/core/rng';
 import { DECORS, KEEPSAKES, STRUCTS, UPGRADES } from '../src/data/homestead';
 import { CURIO_IDS } from '../src/data/lore';
 import { NODE_DEFS } from '../src/data/items';
-import { TOWN_QUESTS } from '../src/data/questtown';
+import { QUESTS } from '../src/data/quests';
 import { adjustBond, affinity } from '../src/game/bonds';
 import { croftWalkRuntime, growerRound, seedSwap } from '../src/game/croftguests';
 import { Game } from '../src/game/game';
@@ -29,10 +29,10 @@ const FIXED = 1797000000000;
 const packed: string = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'save-v1-quests.json'), 'utf8'));
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 /**
- * The keepsakes the script earns: not those of the residents' quests (B2-14), which the solo croft can never earn. With
+ * The keepsakes the script earns: not those of the residents' quests (B2-14, quests2.md), which the solo croft can never earn. With
  * them claimed here the wall's swap would take another piece than the one pinned; without, the old pin still holds.
  */
-const SOLO_KEEPSAKES = KEEPSAKES.filter((k) => !TOWN_QUESTS.some((q) => q.id === k.quest));
+const SOLO_KEEPSAKES = KEEPSAKES.filter((k) => QUESTS.some((q) => q.id === k.quest && !('person' in q.giver)));
 let clock = FIXED;
 
 function start(s: Game['s'], log: string[]): Game {

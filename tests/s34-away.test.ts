@@ -38,7 +38,7 @@ describe('S3.4a the owner is away', () => {
     expect(agentOrder(g, w, 'buy', 'log_ash', 10, 15)).toBe(15);
     expect(agentOrder(g, w, 'sell', 'hide', 4, 25)).toBe(25);
     const net = 200 * (1 - MARKET_TAX);
-    expect(g.s.market.away?.[b.ref]).toEqual({ gold: expect.closeTo(net, 6), mats: { hide: 25 }, items: [], sales: 2 });
+    expect(g.s.market.away?.[b.ref]).toEqual({ gold: expect.closeTo(net, 6), mats: { hide: 25 }, items: [], sales: 2, fills: [['sell', 'log_ash', 20], ['buy', 'hide', 25]] });
     // no coin made or lost: the realm holds b's, the tax is in the ledger; a got nothing
     expect(drift(g)).toBeCloseTo(d0, 6);
     expect(charOf(g, a).gold).toBe(500);
@@ -129,7 +129,7 @@ describe('S3.4a the owner is away', () => {
     const sword = makeItem(new RNG(3), 'sword', 1, 9, 2);
     g.giveItem(b.ref, sword);
     const net = 200 * (1 - MARKET_TAX);
-    expect(g.s.market.away?.[b.ref]).toEqual({ gold: expect.closeTo(net, 6), mats: { hide: 25 }, items: [sword], sales: 1 });
+    expect(g.s.market.away?.[b.ref]).toEqual({ gold: expect.closeTo(net, 6), mats: { hide: 25 }, items: [sword], sales: 1, fills: [['sell', 'log_ash', 20], ['buy', 'hide', 25]] });
     const g2 = new Game(migrate(JSON.parse(saveJson(g.s))), SEED);
     expect(g2.s.market.away).toEqual(g.s.market.away);
     const said = heard(g2);

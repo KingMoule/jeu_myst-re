@@ -318,6 +318,8 @@ async function boot() {
   // the residents of a drawn town and its marks (nobody where no town has them)
   renderer.residents.on = true;
   const ui = new UI(g, renderer);
+  // what can be read in the town: its words and its card come by themselves, and never in the solo game
+  if (g.chunked) void import('./ui/towncard').then((m) => (ui.reads = new m.TownCard(ui, g, (w) => (renderer.word = w)))).catch((e) => console.warn('town cards', e));
   if (big && renderer.realmTiles) ui.realmMap = big.map(g, renderer.realmTiles);
   if (remote && renderer.realmTiles) ui.realmMap = remote.map(g, renderer.realmTiles);
   // S2.3: the server wove a land in (or lit a beacon): the ground is drawn again
@@ -613,7 +615,7 @@ async function boot() {
     updateKeys();
   });
   // (a town's fingerpost is a sign: read at once from anywhere, no walk and no intent)
-  const clickUi: ClickUi = { post: (x, y) => ui.fingerpost.tap(x, y), profile: (id) => ui.profile.open(id), say: (text) => ui.toast(text) };
+  const clickUi: ClickUi = { post: (x, y) => ui.fingerpost.tap(x, y), profile: (id) => ui.profile.open(id), say: (text) => ui.toast(text), read: (id) => ui.reads?.open(id) };
   /** True when it opened a list, which has taken the focus. */
   const tapWorld = (x: number, y: number, touch = false): boolean => {
     ui.hideCtx();

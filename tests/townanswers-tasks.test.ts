@@ -231,7 +231,7 @@ describe('parcelRow', () => {
     g.p.quests = { ...newQuestSave(), a: { [HAUL.id]: { s: 0, c: 0, t: g.now } } };
     expect(parcelRow(g, g.now)).toEqual({
       id: 'parcel', icon: '📦', text: "The town's own bag for Gullwick", sub: expect.stringMatching(/^. 1776 tiles by road · No fee\. A quest asks for it\.$/u),
-      act: { label: 'Take it', op: 'parcelTake', args: [0] },
+      act: { label: 'Take it', op: 'parcelTake', args: [0, 'gullwick'] },
     });
     expect(townAnswer(g, 'courier', g.now).facts.parcel).toBeUndefined();
   });

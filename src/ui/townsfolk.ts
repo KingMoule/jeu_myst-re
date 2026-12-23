@@ -5,7 +5,7 @@ import { escapeHtml, fmtGold } from '../core/util';
 import { hash2 } from '../core/rng';
 import { REALM2_HUBS } from '../data/realm2';
 import { MARKS, SEATS, TOWNSFOLK, type MarkId, type SeatId } from '../data/townsfolk';
-import type { Facts, Slots } from '../data/townlines';
+import { LINES, type Facts, type Slots } from '../data/townlines';
 import { mine } from '../game/actor';
 import { madeOf, takeStored } from './deeds';
 import { PATRON_BY_ID, REP_TIERS, qtyName, repOf, repTier } from '../game/contracts';
@@ -14,7 +14,7 @@ import { countMat } from '../game/inventory';
 import { OPS, refusalOf, act as sendOp, type OpDef, type OpName } from '../game/ops';
 import { TOWN_SENDER, carriedRow, parcelRows, questBag } from '../game/parcels';
 import { insideTown, townOf } from '../game/realm/town';
-import { questView } from '../game/quests';
+import { defOf, questView } from '../game/quests';
 import { realmDay } from '../game/ruins';
 import { mobsName, tallyView } from '../game/tally';
 import { townAnswer } from '../game/townanswers';
@@ -72,8 +72,8 @@ export interface AnswerState {
   sent?: { id: string };
   /** A row just done: its words, where it stood. */
   done?: { id: string; at: number; icon: string; text: string };
-  /** A word under a row: a refusal, or no answer. `said`: a resident's own answer about a quest. */
-  note?: { id: string; at: number; icon: string; text: string; said?: true };
+  /** A word under a row: a refusal, or no answer. `said`: a resident's own answer, and about which quest. */
+  note?: { id: string; at: number; icon: string; text: string; said?: { quest: string; title: string } };
   /** What to do next in the quest just taken on, or moved on, here. */
   next?: NextStep;
   /** A riddle's row, by its id: without this it is its words alone. */
@@ -127,10 +127,10 @@ interface Acts {
 
 const hubName = (g: Game, hub: string): string => townWire(g).posts?.find((p) => p[0] === hub)?.[1] ?? REALM2_HUBS.find((h) => h.id === hub)?.name ?? hub;
 
-/** The row `parcelTake` [id] is about to take. */
-function parcelOf(g: Game, id: number): ParcelRow | undefined {
+/** The row `parcelTake` [id, hub] is about to take. */
+function parcelOf(g: Game, id: number, hub?: string): ParcelRow | undefined {
   if (id !== 0) return (g.remoteOp ? townWire(g).parcels : parcelRows(g))?.find((r) => r[0] === id);
-  const to = questBag(g, g.now);
+  const to = hub ?? questBag(g, g.now);
   return to ? [0, TOWN_SENDER, to, 0, g.now, 0, 0] : undefined;
 }
 
@@ -207,7 +207,7 @@ export class Desk implements AnswerState {
   gift?: AnswerState['gift'] & { since: number };
   sent?: Sent;
   done?: AnswerState['done'] & { until: number };
-  /** `parcel`: the one refused, whose row the next parcel takes over (`sync`). */
+  /** `parcel`: the one refused (a bag of the town's: 0, told by its hub), whose row the next parcel takes over (`sync`). */
   note?: AnswerState['note'] & { parcel?: { id: number; to?: string; code: string } };
   /** The quest last taken on or moved on here, while the card is open (`next`). */
   after?: string;
@@ -238,11 +238,12 @@ export class Desk implements AnswerState {
     this.guesses.set(id, { ...this.guesses.get(id), [part]: name });
   }
 
-  /** What a resident says about a quest (`ResidentCard.hears`): under its row. */
+  /** What a resident says about a quest (`ResidentCard.hears`): under the row it was asked from (a riddle's may stand on another quest's). */
   tell(quest: string, text: string) {
-    const id = `quest:${quest}`;
-    this.note = { id, at: 0, icon: '📜', text, said: true };
-    if (this.sent?.id === id) this.sent.told = true;
+    const s = this.sent;
+    const asked = s && (s.op === 'townTalk' ? s.args[1] : s.op === 'questHandOver' ? s.args[0] : undefined) === quest;
+    this.note = { id: asked ? s.id : `quest:${quest}`, at: 0, icon: '📜', text, said: { quest, title: defOf(this.g, quest)?.title ?? '' } };
+    if (asked) s.told = true;
     this.dirty = true;
   }
 
@@ -331,7 +332,7 @@ export class Desk implements AnswerState {
 
   private send(id: string, at: number, icon: string, op: Sending, args: (string | number)[], now: number) {
     this.note = this.done = undefined;
-    const parcel = op === 'parcelTake' ? parcelOf(this.g, Number(args[0])) : undefined;
+    const parcel = op === 'parcelTake' ? parcelOf(this.g, Number(args[0]), args[1] as string | undefined) : undefined;
     const lack = op === 'townBelt' ? beltLack(this.g) : 0;
     const mob = op === 'tallyTake' || op === 'tallyPay' ? tallyView(this.g, this.g.now)?.mob : undefined;
     const s: Sent = (this.sent = { id, at, icon, op, args, before: probe(this.g, op, args), gold: this.g.p.gold, lack, since: now, parcel, mob });
@@ -525,15 +526,26 @@ export class Desk implements AnswerState {
         // (what they greeted with may not hold any more: "You carry no riddle.")
         this.reply = 'fresh';
         return;
+      // (their own word on it, where the quest has one: quests2.md)
       case 'questClaim':
         this.after = undefined;
-        return;
+        return this.say(`${s.args[0]}_end`);
       case 'questHandOver':
-      case 'townTalk':
-        if (fell > 0) this.after = String(s.args[s.op === 'townTalk' ? 1 : 0]);
+      case 'townTalk': {
+        // (a right answer moves the step on; what is said to any other is the runner's: `tell`)
+        if (fell <= 0) return;
+        const quest = String(s.args[s.op === 'townTalk' ? 1 : 0]);
+        this.after = quest;
+        if (s.op === 'townTalk') this.say(`${quest}_yes`);
         return;
+      }
     }
     this.done = { id: s.id, at: s.at, icon: s.icon, text: `✓ ${text}`, until: now + DONE_MS };
+  }
+
+  /** Their reply of this trigger, where their bank has one. */
+  private say(did: string) {
+    if (Object.hasOwn(LINES[this.seat], did)) this.reply = { did, slots: {} };
   }
 
   /** The model as it is now: a gift that is no longer the one asked about is not asked; a second step whose price rose (or whose row no longer offers one) goes back to the first. */
@@ -542,9 +554,10 @@ export class Desk implements AnswerState {
     // (a refused parcel's row is the next one's as soon as the realm tells it: the word is not said of that one)
     if (note?.parcel) {
       const { id, to, code } = note.parcel;
-      const act = model.rows.find((r) => r.id === note.id)?.act;
-      if (act?.op !== 'parcelTake' || act.args[0] !== id)
-        this.note = code === 'gone' ? { id: `parcel:${id}`, at: note.at, icon: note.icon, text: to ? `The one for ${hubName(this.g, to)}: somebody was first.` : note.text } : undefined;
+      const row = model.rows.find(({ act }) => act?.op === 'parcelTake' && act.args[0] === id && (id || (act.args[1] ?? to) === to));
+      // (two of them may stand there, and change places)
+      if (row) note.id = row.id;
+      else this.note = code === 'gone' ? { id: `gone:${id}`, at: note.at, icon: note.icon, text: to ? `The one for ${hubName(this.g, to)}: somebody was first.` : note.text } : undefined;
     }
     if (gift && ![...model.rows, model.mark].some((r) => r?.id === gift.id && !r.why && giftAsk(r.act) === gift.ask)) this.gift = undefined;
     const a = this.armed;
@@ -617,7 +630,9 @@ function barHtml({ bar, text }: CardRow): string {
   return `<div class="bar" role="progressbar" aria-label="${escapeHtml(text)}" aria-valuemin="0" aria-valuenow="${n}" aria-valuemax="${of}"><i style="width:${Math.round(Math.min(1, Math.max(0, n / of || 0)) * 100)}%"></i></div>`;
 }
 
-const noteHtml = (note: NonNullable<AnswerState['note']>): string => `<div ${note.said ? 'class="tf-said" role="status"' : 'class="fs-xs bad"'}>${escapeHtml(note.text)}</div>`;
+/** `under`: the quest whose row it stands in; an answer about another one names it. */
+const noteHtml = ({ said, text }: NonNullable<AnswerState['note']>, under?: string): string =>
+  `<div ${said ? 'class="tf-said" role="status"' : 'class="fs-xs bad"'}>${said && said.quest !== under ? `<div class="tf-title">${escapeHtml(said.title)}</div>` : ''}${escapeHtml(text)}</div>`;
 
 /** The quest just taken on or moved on: what to do next. No button: the Questbook has it from here. */
 const nextHtml = (n: NextStep): string =>
@@ -631,9 +646,13 @@ function questHtml(quest: CardQuest, state: AnswerState, rid: string): string {
   const buttons = quest.acts.map((act, i) => {
     const why = waiting ? undefined : act.why;
     if (why) reasons += `<div class="fs-xs bad" id="${rid}-${i}">${escapeHtml(why)}</div>`;
-    return `<button class="primary" data-do="quest" data-act="${i}" aria-label="${escapeHtml(`${act.label}: ${quest.title}`)}"${why || waiting ? ' disabled' : ''}${why ? ` aria-describedby="${rid}-${i}"` : ''}>${escapeHtml(act.label)}</button>`;
+    // (another quest's, on this row: never the first thing to press)
+    const own = act.args[act.op === 'townTalk' ? 1 : 0] === quest.id;
+    return `<button${own ? ' class="primary"' : ''} data-do="quest" data-act="${i}" aria-label="${escapeHtml(own ? `${act.label}: ${quest.title}` : act.label)}"${why || waiting ? ' disabled' : ''}${why ? ` aria-describedby="${rid}-${i}"` : ''}>${escapeHtml(act.label)}</button>`;
   });
-  if (state.note?.id === id) reasons += noteHtml(state.note);
+  if (state.note?.id === id) reasons += noteHtml(state.note, quest.id);
+  // (just taken on, and its first step is with them: the clue has made room for the answers)
+  if (state.next?.id === quest.id && state.next.where) reasons += `<div class="fs-xs dim">${escapeHtml(state.next.where)}</div>`;
   return `<div class="recipe tf-quest" data-row="${escapeHtml(id)}"><span class="ic">📜</span><div class="tf-main"><div class="tf-title">${escapeHtml(quest.title)}</div><div class="fs-xs">${escapeHtml(quest.text)}</div>${reasons}</div><span class="tf-acts">${buttons.join('')}</span></div>`;
 }
 
@@ -813,8 +832,8 @@ export class ResidentCard {
   private visits = 0;
   /** Linus's notices on the card, and when they come down (game time): one that goes before was filled. */
   private board = new Map<number, number>();
-  /** The row whose button had the keyboard and is away (waiting, or done): it gets it back. */
-  private back: string | null = null;
+  /** The button that had the keyboard and is away (waiting, or done): it gets it back. */
+  private back: { row: string; sel: string } | null = null;
   /** By seat, the page time a card that threw may be tried again. */
   private rest = new Map<SeatId, number>();
 
@@ -991,11 +1010,10 @@ export class ResidentCard {
     // the button that had the keyboard keeps it; away for a moment, it has it again when it is back
     if (box) {
       const to = this.el.querySelector<HTMLElement>(box.sel);
-      this.back = to ? null : box.row;
+      this.back = to ? null : box;
       (to ?? this.el).focus({ preventScroll: true });
     } else if (this.back !== null) {
-      const row = `[data-row="${this.back}"]`;
-      const to = document.activeElement === this.el ? (this.el.querySelector<HTMLElement>(`${row} button:not([disabled])`) ?? this.el.querySelector<HTMLElement>(`${row} select`)) : null;
+      const to = document.activeElement === this.el ? (this.el.querySelector<HTMLElement>(this.back.sel) ?? this.el.querySelector<HTMLElement>(`[data-row="${this.back.row}"] select`)) : null;
       if (to || document.activeElement !== this.el) this.back = null;
       to?.focus({ preventScroll: true });
     }
@@ -1032,9 +1050,9 @@ export class ResidentCard {
     if (row === undefined) return null;
     const pick = had!.dataset?.pick;
     if (pick !== undefined) return { row, sel: `[data-row="${row}"] select[data-pick="${pick}"]` };
-    // (the quest row has a button an answer: the same one)
-    const nth = had!.dataset?.act;
-    return { row, sel: `[data-row="${row}"] button${nth === undefined ? '' : `[data-act="${nth}"]`}:not([disabled])` };
+    // (the quest row has a button an answer: that very one, by its words. Enter pressed again is never another answer)
+    const says = had!.dataset?.act === undefined ? '' : `[aria-label="${(had!.getAttribute('aria-label') ?? '').replace(/["\\]/g, '\\$&')}"]`;
+    return { row, sel: `[data-row="${row}"] button${says}:not([disabled])` };
   }
 
   /** The seat's station in the town. */

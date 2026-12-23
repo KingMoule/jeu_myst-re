@@ -9,12 +9,14 @@ import type { Game, Ref } from './game';
 import { addItem } from './inventory';
 import { vendorPrice } from './loot';
 import { LISTING_TAX } from './market';
-import type { AwayMail, Listing, Mailbox } from './state';
+import type { AwayFill, AwayMail, Listing, Mailbox } from './state';
 
 /** Pieces of gear kept for one absent player; past it a piece comes as its vendor price. Goods and gold never pile up. */
 export const AWAY_GEAR = 200;
 /** Lines kept for one absent player (the oldest go first). */
 export const AWAY_NOTES = 12;
+/** Fills kept for one absent player's quests (a run of the same side and good is one). */
+export const AWAY_FILLS = 64;
 /** The counters that can go up for an absent player. */
 export type AwayStat = keyof NonNullable<AwayMail['stats']>;
 const AWAY_STATS: readonly AwayStat[] = ['caravans', 'sponsored', 'sponsorGold'];
@@ -31,6 +33,8 @@ const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v ===
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 const has = (o: object, k: unknown) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
+const isFill = (f: unknown): f is AwayFill => Array.isArray(f) && (f[0] === 'buy' || f[0] === 'sell') && has(MAT, f[1]) && count(f[2]) > 0;
+
 /** A held entry with every part in shape: a part a hand edited realm damaged starts at nothing (never a throw in a fill or a join). */
 function sound(v: unknown): AwayMail {
   const m = (record(v) ? v : {}) as unknown as AwayMail;
@@ -41,6 +45,10 @@ function sound(v: unknown): AwayMail {
   if (m.rep !== undefined && !record(m.rep)) delete m.rep;
   if (m.notes !== undefined && !Array.isArray(m.notes)) delete m.notes;
   if (m.stats !== undefined && !record(m.stats)) delete m.stats;
+  if (m.fills !== undefined) {
+    m.fills = Array.isArray(m.fills) ? m.fills.filter(isFill).slice(0, AWAY_FILLS) : [];
+    if (!m.fills.length) delete m.fills;
+  }
   return m;
 }
 
@@ -73,6 +81,21 @@ export function awayItem(g: Game, ref: Ref, item: Item) {
   const v = vendorPrice(item);
   g.ledger('in', 'vendor', v);
   m.gold += v;
+}
+
+/**
+ * An order of a player who is not in the game filled: kept in order, so that only the quest step running at that moment
+ * counts it (`collectAway`; nobody's quests move while they are away). A full list still adds to a side and good it
+ * holds, never a new one.
+ */
+export function awayFill(g: Game, ref: Ref, side: AwayFill[0], mat: string, qty: number) {
+  if (!(qty > 0)) return;
+  const l = (awayOf(g, ref).fills ??= []);
+  let i = l.length - 1;
+  if (l.length >= AWAY_FILLS) while (i >= 0 && (l[i][0] !== side || l[i][1] !== mat)) i--;
+  const f = l[i];
+  if (f && f[0] === side && f[1] === mat) f[2] += qty;
+  else if (l.length < AWAY_FILLS) l.push([side, mat, qty]);
 }
 
 /** `playerRep` for a player who is not in the game (contracts.ts `playerRepFor`). */
@@ -155,10 +178,16 @@ export function collectAway(g: Game) {
   if (count(m.keepsakes)) addKeepsakes(g, m.keepsakes!);
   const notes = (m.notes ?? []).filter((t) => typeof t === 'string');
   for (const t of notes) g.system(t, '#e8b86a');
-  if (!gold && !goods.length) return;
+  if (gold || goods.length) tellAway(g, gold, goods, notes.length > 0);
+  // their fills count for the quest steps that waited for them, told last (the goods are in the bags by now)
+  for (const [side, mat, q] of m.fills ?? []) g.act(side, mat, q, 'book');
+}
+
+/** The one toast of `collectAway`. */
+function tellAway(g: Game, gold: number, goods: string[], noted: boolean) {
   const got = [...(gold ? [`+${Math.round(gold)}g`] : []), ...goods.slice(0, 3), ...(goods.length > 3 ? [`${goods.length - 3} more`] : [])];
   // (with a line of its own above, not all of it came from the order book)
-  const what = notes.length ? 'Waiting for you' : `Your ${!goods.length ? 'sell orders' : gold ? 'orders' : 'buy orders'} filled while you were away`;
+  const what = noted ? 'Waiting for you' : `Your ${!goods.length ? 'sell orders' : gold ? 'orders' : 'buy orders'} filled while you were away`;
   g.toast(`${what}: ${got.join(', ')}`, '#ffd700');
 }
 

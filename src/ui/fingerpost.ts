@@ -20,6 +20,8 @@ import './fingerpost.css';
 export const NEAR = 2.6;
 /** A way is forgotten this far outside the town's outline. */
 export const LEAVE = 20;
+/** The post's own reading card (data/towncards.ts). */
+const POST_CARD = 'fingerpost';
 
 /** The hub a list is of: where its middle stands, and what it offers. */
 export interface FpHub {
@@ -160,10 +162,11 @@ function rowHtml(r: FpRow, i: number): string {
   return `<div class="recipe${r.at ? '' : ' locked'}${r.goal ? ' nd-reserved' : ''}" data-row="${i}"><span class="ic">${r.icon}</span><div class="fp-main"><div>${name}${r.goal ? '<span class="fp-goal">Your goal leads here</span>' : ''}</div><div class="fs-xs ${r.shown ? 'gold' : 'dim'}">${escapeHtml(line)}</div></div>${end}</div>`;
 }
 
-export function fingerpostHtml(town: string, rows: readonly FpRow[]): string {
+/** `read`: the button to what is carved on the post itself (towncard.ts), when there is something. */
+export function fingerpostHtml(town: string, rows: readonly FpRow[], read = ''): string {
   const list = rows.map((r, i) => (r.group === rows[i - 1]?.group ? '' : `<div class="title sect">${r.group}</div>`) + rowHtml(r, i)).join('');
   return `<h2 class="title">${escapeHtml(town)}<span class="sub">Where everything is</span><button class="x" data-close aria-label="Close">✕</button></h2>
-    <div class="fp-list">${list || '<p class="dim">The arms are bare. Nobody trades here.</p>'}</div>`;
+    <div class="fp-list">${list || '<p class="dim">The arms are bare. Nobody trades here.</p>'}</div>${read && `<div class="fp-foot"><button data-read>${escapeHtml(read)}</button></div>`}`;
 }
 
 /** Is a way done with? One is at the door, or far outside the town (`inTown20`: within LEAVE tiles of its outline). */
@@ -254,14 +257,18 @@ export class Fingerpost {
     const hub = REALM2_HUBS.find((h) => h.id === t.plan.hub)!;
     const rows = fingerpostRows(t.plan, { x: t.x, y: t.y, services: hub.services }, g.world.stations, g.p, ownMarker(g)?.spec, pageGoals.way);
     this.ui.openStation(null);
+    const { reads } = this.ui;
+    reads?.close();
     this.ui.hideTip();
-    this.ui.modal(fingerpostHtml(hub.name, rows), (m, close) => this.bind(m, hub.name, rows, close));
+    this.ui.modal(fingerpostHtml(hub.name, rows, reads?.has(POST_CARD) ? reads.act(POST_CARD) : ''), (m, close) => this.bind(m, hub.name, rows, close));
   }
 
   private bind(m: HTMLElement, town: string, rows: FpRow[], close: () => void) {
     m.classList.add('fingerpost');
     m.setAttribute('aria-label', `${town}: where everything is`);
     m.querySelector<HTMLButtonElement>('[data-close]')!.onclick = close;
+    const read = m.querySelector<HTMLButtonElement>('[data-read]');
+    if (read) read.onclick = () => (close(), this.ui.reads?.open(POST_CARD));
     const list = m.querySelector<HTMLElement>('.fp-list')!;
     const rowEl = (i: number) => list.querySelector<HTMLElement>(`[data-row="${i}"]`);
     // the whole row is the target (a button's press comes up to it too)

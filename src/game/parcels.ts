@@ -93,22 +93,43 @@ export function sendParcel(g: Game, a: AgentState, posts: readonly PostRow[]): b
   return true;
 }
 
+/** The running quest that asks a haul to `hub`, by its title: of two, the one `hubsAsked` puts it first for. */
+export function askerOf(g: Game, hub: string): string | undefined {
+  let either: string | undefined;
+  for (const [def, run] of activeRuns(g)) {
+    const goal = def.steps[run.s]?.goal;
+    if (!goal || !haulsOf(goal).includes(hub)) continue;
+    if (!('any' in goal && goal.any.some((c) => !haulsOf(c).length))) return def.title;
+    either ??= def.title;
+  }
+  return either;
+}
+
+/** The hubs the acting player's running quests ask a haul to, each once: first those of a step that nothing else would do. */
+export function hubsAsked(g: Game): string[] {
+  const only: string[] = [];
+  const either: string[] = [];
+  for (const [def, run] of activeRuns(g)) {
+    const goal = def.steps[run.s]?.goal;
+    if (goal) ('any' in goal && goal.any.some((c) => !haulsOf(c).length) ? either : only).push(...haulsOf(goal));
+  }
+  return [...new Set([...only, ...either])];
+}
+
 /**
- * The town's own bag: the hub of the first running quest step that asks for a `haul` the player could not begin otherwise: no row
- * they carry goes there and no waiting one they may take does (`parcelBar`). null: none is needed. A bag of the town pays
- * nothing, counts among neither the three waiting nor the three a day, and asks no level: it is the quest that sends them.
+ * The town's own bags: of the hubs asked for (`hubsAsked`, in that order), those the player could not begin otherwise: no row
+ * they carry goes there and no waiting one they may take does (`parcelBar`). A bag of the town pays nothing, counts among
+ * neither the three waiting nor the three a day, and asks no level: it is the quest that sends them.
  */
-export function questBag(g: Game, now: number): string | null {
+export function questBags(g: Game, now: number): string[] {
+  const hubs = hubsAsked(g);
+  if (!hubs.length) return hubs;
   const carried = carriedRow(g)?.[2];
   const rows = (g.remoteOp ? townWire(g).parcels : parcelRows(g)) ?? [];
-  const begun = (hub: string) => hub === carried || rows.some((row) => row[2] === hub && !parcelBar(g, row, now));
-  for (const [def, run] of activeRuns(g)) {
-    const st = def.steps[run.s];
-    const hub = st && haulsOf(st.goal).find((h) => !begun(h));
-    if (hub) return hub;
-  }
-  return null;
+  return hubs.filter((hub) => hub !== carried && !rows.some((row) => row[2] === hub && !parcelBar(g, row, now)));
 }
+/** The first of them, or null: none is needed. */
+export const questBag = (g: Game, now: number): string | null => questBags(g, now)[0] ?? null;
 
 /** Why the acting player cannot take a parcel now: 'blocked' (one is carried already), 'had' (PARCELS_DAY today), 'locked' (its road is over their level: `lv > combat + PARCEL_OVER`), 'gone'; or null. The card's reason and the op's are this one. */
 export function parcelBar(g: Game, row: ParcelRow | undefined, now: number): 'blocked' | 'had' | 'locked' | 'gone' | null {
@@ -122,10 +143,11 @@ export function parcelBar(g: Game, row: ParcelRow | undefined, now: number): 'bl
   return lv > g.level('combat') + PARCEL_OVER ? 'locked' : null;
 }
 
-/** Op `parcelTake` [id]. 0: the bag `questBag` names, a new row { by: TOWN_SENDER, name: 'the town', gold: 0, who }, `n` as it was. Else the row gets `who`, the player `parcel = { day, n: n + 1, id }` (another day: n = 1). `at` stays: the day runs from Kit's hand. 'ok' or `parcelBar`'s word. */
-export function parcelTake(g: Game, id: number): string {
+/** Op `parcelTake` [id, hub]. 0: the town's bag for `hub`, one of `questBags` (no hub: the first of them, `questBag`), a new row { by: TOWN_SENDER, name: 'the town', gold: 0, who }, `n` as it was. Else the row gets `who`, the player `parcel = { day, n: n + 1, id }` (another day: n = 1). `at` stays: the day runs from Kit's hand. 'ok' or `parcelBar`'s word. */
+export function parcelTake(g: Game, id: number, hub?: string | null): string {
   if (id === 0) {
-    const to = questBag(g, g.now);
+    const bags = questBags(g, g.now);
+    const to = hub ? bags.find((h) => h === hub) : bags[0];
     if (!to) return 'gone';
     if (carriedRow(g)) return 'blocked';
     point(g, addRow(g, { by: TOWN_SENDER, name: 'the town', to, gold: 0, at: g.now, who: refOf(g) }), false);

@@ -15,7 +15,7 @@ import { ordersFor } from '../market';
 import { durability, maxDurability, playerRepairCost, playerRepairables } from '../repair';
 import type { Listing } from '../state';
 import { ceilingOf, fitTier, type CardRow, type SeatAnswer } from '../townkit';
-import { BELT_EACH, SLOT_WORDS, atGoal, fitting, goldWord, hourFacts, markFacts, markRow, slotName, type BeltKind } from './common';
+import { BELT_EACH, SLOT_WORDS, atGoal, fitting, goldWord, hourFacts, markFacts, markRow, questFacts, slotName, type BeltKind } from './common';
 
 export { BELT_EACH };
 
@@ -181,7 +181,7 @@ export function dorcas(g: Game, now: number): SeatAnswer {
   else facts.noSeller = {};
   if (atGoal(g, 'brew') && countMat(g.p.inv, 'herb_dawnpetal') >= 2) facts.petals = {};
   if (countMat(g.p.inv, 'herb_mirewort')) facts.mirewort = {};
-  return { rows, facts: { ...facts, ...hourFacts(g, now) } };
+  return { rows, facts: { ...facts, ...hourFacts(g, now), ...questFacts(g, 'apothecary') } };
 }
 
 /** Hilde's advice: one slot, what is worn there, and the two ways to better it. */
@@ -342,5 +342,5 @@ export function hilde(g: Game, now: number): SeatAnswer {
   else if (SLOTS.some((s) => bestListing(g, s, g.p.equip[s] ?? null, false) || bestRecipe(g, s, g.p.equip[s] ?? null, false))) facts.notYet = {};
   else facts.nothing = {};
   const gate = markFacts(g, 'gate', now, { broken: 'gateBroken', worn: 'gateWorn', mending: 'gateMending', sound: 'gateWhole', mine: 'barsMine' });
-  return { rows, mark: markRow(g, 'gate'), facts: { ...facts, ...gate, ...hourFacts(g, now) } };
+  return { rows, mark: markRow(g, 'gate'), facts: { ...facts, ...gate, ...hourFacts(g, now), ...questFacts(g, 'smith') } };
 }

@@ -10,7 +10,7 @@ import { activeRuns } from '../quests';
 import { realmDay } from '../ruins';
 import { ROWS_MAX, WEIGH_COST, WEIGH_MAT, type CardAct, type CardRow, type SeatAnswer } from '../townkit';
 import { weighable, type Guess } from '../weigh';
-import { beginner, hourFacts } from './common';
+import { beginner, hourFacts, questFacts } from './common';
 
 /** Is today's free weighing still to come? */
 const isFree = (g: Game, now: number): boolean => g.p.town?.weigh?.day !== realmDay(now);
@@ -41,7 +41,7 @@ export function pell(g: Game, now: number): SeatAnswer {
     if (isFree(g, now)) facts.free = {};
     else facts.price = { qty: WEIGH_COST, mat: WEIGH_MAT };
   } else if (!activeRuns(g).some(([d]) => d.kind === 'riddle')) facts[beginner(g) ? 'closed' : 'noRiddle'] = {};
-  return { rows, facts: { ...facts, ...hourFacts(g, now) } };
+  return { rows, facts: { ...facts, ...hourFacts(g, now), ...questFacts(g, 'registrar') } };
 }
 
 /** The button under the three pickers, with its price from the day's second on; `why`: it cannot be pressed now. */

@@ -9,6 +9,7 @@ import type { XY } from '../data/towns/types';
 import type { Game } from './game';
 import type { Band, PlannedTown } from './worldlike';
 import type { Station } from './world';
+import type { ThanksRow, ThanksSave } from './townthanks';
 
 // ------------------------------------------------------------------------------------------------ what is saved
 /** What one mark holds. */
@@ -74,6 +75,8 @@ export interface TownSave {
   parcels?: ParcelSave[];
   sent?: number;
   supper?: SupperSave;
+  /** Who has done the residents' quests, by quest (townthanks.ts). Absent: nobody yet. */
+  thanks?: Record<string, ThanksSave>;
 }
 
 /** B2: the wardens' tally of a player (tally.ts). */
@@ -163,6 +166,8 @@ export interface TownWire {
   parcels?: ParcelRow[];
   /** B2: tonight's supper, from the start of a Dusk to its end. */
   supper?: SupperWire;
+  /** Whose names the town's walls carry (townthanks.ts): once whole on joining, and whole again when somebody is added. */
+  thanks?: ThanksRow[];
 }
 /** B2: `at`: game time it was handed over. */
 export type ParcelRow = [id: number, name: string, to: string, gold: number, at: number, taken: 0 | 1, back: 0 | 1];

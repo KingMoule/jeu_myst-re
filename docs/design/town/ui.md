@@ -119,3 +119,43 @@ Tabs (`.tabs2`, as the Realm panel) under the title: **`Notices`** (today's body
 - **Tally** (B2 only; before that, no trace of it), on top: offered `12 Hedge Bandits · 80g and the wardens' thanks`, `Take the tally`; running: bar and `7 of 12`; done: `Hand it in · 80g` (`.primary`); said for 4 s: `✓ Tally taken · 12 Hedge Bandits`, `✓ 12 Hedge Bandits tallied · 80g`; both kept: `2 tallies waiting`; none left: `The tally is clear. The next is chalked in 5h 12m.`
 
 **Tests**: order of the chips on a state with one quest, one notice and one recipe; the ground rows equal Kit's card; pin, unpin, pin another; a beast that falls loses its button and shows no time; order of five beasts in mixed states; tally offered, 7 of 12, done, paid, none left; tab and scroll kept across a redraw; a click on the board opens `Notices`; B1 build holds no word of the tally.
+
+## 6. The town's reading cards (ticket T1; words: `voice.md` §5, names: `quests2.md` §4)
+**What it is.** Somebody walks up to a thing, taps it, and reads what is on it. No list of what can be read, no count, no sound, no picture on the card, nothing over the street until one asks. Solo never loads the words, the card or its css: `main.ts` imports `ui/towncard.ts` behind `g.chunked`; `townpick.ts` asks through `TownReads`.
+
+**What can be read** (`src/data/towncards.ts`: ids, titles, places in the plan, buttons, heads of the names pages; all decided there)
+| Kind | Which | One reads it by |
+|---|---|---|
+| Things in the street | axle, stone, well, toll plate, green lamp, three gate signs, Quiet Street's sign, the garden's gatepost, the bell's frame | a click or tap on the thing |
+| Houses that are no service | Lamp-House, Hall of Records, Osgood's, gatehouse (the notice); the tower (the fire-watch board) | the same, roof included. It reads **instead of** walking to the door; the line that said whose it is stands at the card's foot |
+| On a service | pot slate, Forge door, Tannery fence, chalk; market sign, Alembic's jar, Vault's step | a small button under the title of that service's window: `Read the pot slate`. **The click on the building stays the service's** |
+| The fingerpost | its carving | a button under its list, `Read what is carved up the post`: the list closes, the card opens |
+
+**How one sees that it can be read**
+- **Hover**: `The well · click to read`, on today's plate, at the thing's foot. Same order as the click: monster, service, post, resident, adventurer or player, **thing to read**, home. People first: they move on, the thing stays; the menu (right-click, long press) has both.
+- **Beside it, for touch and for whoever does not hover**: standing still 0.6 s within 1.6 tiles, the same plate says `The well · tap to read`. One at most, gone with the first step, never with a window or a card open, never again for a card read since the page was opened. The mysteries (stone, toll plate, green lamp) say nothing by themselves: whoever tries them finds.
+- No icon, no glow, no mark on the map.
+
+**One card for all** (`TownCard`, `#towncard.panel.frame`): the frame, place, width and variables of the resident's card (left column under the player's frame; the common sheet on phones), its title row and its `✕`. Then the words and nothing else, centred: what is cut or painted in Georgia at 15 px, what one only sees in dim italics. The foot has one button for each page not shown.
+- **Pages**: front; back (`Turn it over` / `Turn it back`, or `Look closer` / `Step back`); names (`Read the names`). A press writes the page in place: the frame does not move, the focus goes to the first button of the foot, `aria-live` reads the words.
+- **It opens at once, from any distance, without walking**, as the fingerpost: nothing is sent. The same thing clicked again: nothing changes.
+- **Walking**: one may walk about with it open. It closes 4 tiles farther off than where it was opened, never within 9 tiles.
+- **Never two at once**: it closes the resident's card, the profile and the station's window (the board and its slates with it); each of those, and the fingerpost's list, closes it. The bags close only where they would lie under it (`clearOf`).
+- **Keyboard**: focus on the panel (not out of the chat box), Tab to the foot's buttons and `✕`, Enter or Space, Escape closes. The game's own keys go on working: it is no dialog that holds them. Buttons 44 px on touch.
+- **390 px**: the sheet is as high as its words; the stone's 22 names in two columns; no line is cut, long ones wrap.
+
+**The page of names.** The head, cut (`READ TO KIT BY`), up to 8 names, newest first, yours in gold; past 8, `And 4 before them.` No date, no rank, no "be the first".
+- **Nobody yet**: no button, no page, not a word of it. The four places that hold only names (market sign, jar, step, bell's frame) cannot be read at all then: no hover, no button, no plate. The first claim makes them.
+- An open card is written again once a second if its words changed (the pot, a new name).
+- **Kept** in `town.thanks[quest] = { n, names }` (`townthanks.ts`; optional, no `SAVE_VERSION`). **Sent** as `TownWire.thanks`: whole on joining, whole again when somebody is added, else nothing; under 1,600 bytes at its fullest.
+
+**No place in the plan** (nothing was moved): the **bench on the Long Wait** and the **toll-token** (nothing to hold in `q_gate_sticks`): `at: null`, words typed, nobody can open them. **No object of their own is drawn** for the fire-watch board (the tower stands for it), the wardens' notice (the gatehouse), Quiet Street's sign (its lamp-post) and the gatepost (the gap in the garden's fence): the card works, the picture is the technical artist's to add; then only `at` changes.
+
+**Tickets** (after this skeleton; T1a and T1b share no file but the test, where each keeps to its own `describe`s)
+| # | For | Files | Work |
+|---|---|---|---|
+| T1w | data-clerk, first | `src/data/towncards.ts` | `sides` of the 18 texts still empty, as the comment over each row says |
+| T1a | builder | `src/game/townthanks.ts`; "who is thanked", "the wire" | four bodies; their callers in `save.ts` and `townview.ts` stand |
+| T1b | builder, after T1w | `src/ui/towncard.ts`; the other `describe`s | the TODO bodies; their callers stand; `.css` is done |
+
+**Shots, for the review**: the well, the stone (both sides), the pot slate from the Hearth's window, a names page of 8 and of 1, at 1280 x 720 and 390 x 844; `?2d` once.
