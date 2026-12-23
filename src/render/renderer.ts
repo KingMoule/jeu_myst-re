@@ -5,8 +5,8 @@ import { MAT, RARITY_COLORS } from '../data/items';
 import { isPlayerRef, mine } from '../game/actor';
 import { othersOf } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
-import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
-import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
+import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
+import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
@@ -16,7 +16,7 @@ import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, u
 import { STRIDES, boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
-import { LabelSpace, clearHud, holdName, labelOpacity } from './labelspace';
+import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
@@ -197,7 +197,14 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 export { strike };
 import { lampBurns } from './townmarks';
 import { Residents, residentSprite, scrollSprite, type Resident } from './townsfolk';
-import { TownSpeech, plateRow } from './townspeech';
+import { TownSpeech, plateRow, SPEECH_FADE, SPEECH_SHOWN, wrapSpeech } from './townspeech';
+import { Waysiders, type Wayside } from './waysiders';
+import { touchWords } from '../ui/touch';
+import { SACK } from '../data/firstlands';
+import { WAYSIDERS, type WaysideId } from '../data/waysiders';
+import { landNear } from '../game/firstlands';
+import { sackAt, sackRun, type SackSwing } from '../game/firstlands/sack';
+import { waysideBubble, type BubbleMemory } from '../game/townanswers/wayside';
 import { TOWN_BODIES, tradeOf } from '../data/townsfolk';
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
@@ -310,6 +317,12 @@ interface Label {
 const ADV_NAME = '#9fd8ff';
 /** What stands under a resident's name, by body. */
 const trades: Record<string, string> = Object.fromEntries(TOWN_BODIES.map(({ seat, body }) => [body.key, tradeOf(seat)]));
+/** A waysider's hover line, as a resident's (render/hover.ts). */
+const waysideLabels = Object.fromEntries(Object.values(WAYSIDERS).map((w) => [w.id, `${w.name}, ${w.trade} · "${w.question}"`])) as Record<WaysideId, string>;
+/** A place's plate moves this many of its lines at most, to lie on nobody. */
+const PLATE_MOST = 8;
+/** What is open over the world: no waysider speaks up behind it. */
+const WAYSIDE_COVERED = '#wayside.open, #resident.open, #bigmap.open, #realmmap.open, .modal-back';
 /** The player's own name colour; it is also drawn bold, so it stands out in a crowd. */
 const PLAYER_NAME = '#ffd75a';
 
@@ -733,6 +746,22 @@ export class Renderer implements Host3D {
   /** The residents of the planned town and its marks (townsfolk.ts): nothing of them shows while `residents.on` is false. */
   readonly residents = new Residents();
   private readonly speech = new TownSpeech();
+  /** The three outside the walls (waysiders.ts): nobody where no town is. */
+  private readonly waysiders = new Waysiders();
+  /** Their one bubble (game/townanswers/wayside.ts): asked a few times a second, up as long as a resident's. */
+  private readonly heard: BubbleMemory = { said: [] };
+  private spoken: { who: WaysideId; lines: string[]; until: number } | null = null;
+  private askAt = 0;
+  /** The Swinging Sack's ring: the kites' own, so what `drawHazards` reads of a swooper over its mark. */
+  private readonly sackMark = { swoopOff: 0, swoopX: 0, swoopY: 0, size: (SACK.ring - 0.7) / 0.25 } as Monster;
+  private readonly sackMarks: readonly Monster[] = [this.sackMark];
+  private readonly sackSw = {} as SackSwing;
+  private readonly sackHost: GroundHost = {
+    toScreen: (x, y) => this.worldToScreen(x, y),
+    ry: (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : this.scale * r * 0.46),
+    inView: () => true,
+  };
+  private readonly sackPaint = (ctx: CanvasRenderingContext2D, s: number) => drawHazards(this.g, ctx, s, this.t, this.sackMarks, this.sackHost);
   /** Trees and walls being seen through (by tile), with their eased opacity; absent: opaque. */
   private seeA = new Map<number, number>();
   private lowHp = 0;
@@ -2054,6 +2083,8 @@ export class Renderer implements Host3D {
     this.night = day?.night ?? 0;
     this.fullMoon = !g.delve && (this.moonOverride ?? isFullMoon(g.wallClock()));
     this.residents.update(g, this.t);
+    this.waysiders.watching = !!g.chunked && sackRun(g) !== null;
+    this.waysiders.update(g);
     if (three) (three.day = day), (three.marks = this.residents.marks);
     this.glows.length = 0;
     // a frame that threw may have left the context mid-save: start clean
@@ -2167,6 +2198,8 @@ export class Renderer implements Host3D {
     for (const h of hid) this.onGround((gc, gs) => (h.id === 'dg_flagstone' ? this.flagstoneGround(gc, gs, h.x + 0.5, h.y + 0.5) : this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3)));
     // the Keeping Pool: the black water under its frame
     if (!g.delve) for (const p of g.world.places ?? []) if (placeDef(p)?.kind === 'pool' && inView(p.x, p.y)) this.onGround((gc, gs) => this.poolGround(gc, gs, p));
+
+    if (g.chunked && !g.delve) this.sackRing(inView);
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
@@ -2291,6 +2324,7 @@ export class Renderer implements Host3D {
     for (const d of delveProps(g, this.t, this.propHost, inView)) list.push(d);
     this.residents.supper.drawables(list, this.croftHost, this.propHost, inView);
     for (const r of this.residents.list) if (r.out && inView(r.x, r.y)) list.push({ y: r.y, f: () => this.drawResident(r) });
+    if (!g.delve) this.waysiders.drawables(list, this.croftHost, inView, this.drawWayside);
     if (!three) this.townDrawables(list, wx0, wy0, wx1, wy1);
     this.fallen(list, inView);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
@@ -2321,6 +2355,7 @@ export class Renderer implements Host3D {
     this.flushScrolls();
     // what a resident says aloud, over the plates already placed
     this.speech.draw(ctx, g, this.residents, this.placed, this, !!this.reducedMotion && this.reducedMotion.matches);
+    this.waysideSpeech(cw, ch);
     delveLabels(g, ctx, (x, y, h) => this.worldToScreen(x, y, h), s, inView);
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
@@ -2456,13 +2491,11 @@ export class Renderer implements Host3D {
       this.badge(line, site.x + 0.5, site.y - 1.15, ruinSearched(g, i) ? '#a8a090' : '#cfc6b0');
     }
     // a Greenwood place: its name and what a click would do
-    if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.places ?? []).includes(this.hot as PlaceSite)) {
-      const site = this.hot as PlaceSite;
-      const [title, line, col] = placeBadge(g, site);
-      const top = site.y + 0.2 - placeHeight(site.id);
-      this.badge(title, site.x + 0.5, top - 0.45, '#e8d8a8');
-      this.badge(line, site.x + 0.5, top, col);
-    }
+    const under = this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.places ?? []).includes(this.hot as PlaceSite) ? (this.hot as PlaceSite) : null;
+    if (under) this.placePlate(under);
+    // the nearest first land says its name and its line with no mouse on it, on every device
+    const near = g.chunked ? landNear(g) : null;
+    if (near && near !== under) this.placePlate(near);
     if (hid.length) this.hiddenMarks(hid);
     // Quests Q4: a hidden thing under the cursor: dark mud out of its hours, then itself
     if (this.hover && this.pick.kind === 'gather' && this.hot && (g.world.hidden ?? []).includes(this.hot as HiddenSite)) {
@@ -2790,10 +2823,12 @@ export class Renderer implements Host3D {
     return c;
   }
 
-  /** A small label on a dark plate, centred on a world position. */
-  private badge(text: string, x: number, y: number, color: string, alpha = 1) {
+  /** A small label on a dark plate, centred on a world position (`dy` px under it). */
+  private badge(text: string, x: number, y: number, color: string, alpha = 1, dy = 0, dx = 0) {
     const ctx = this.ctx;
-    const [sx, sy] = this.worldToScreen(x, y);
+    const [mid, foot0] = this.worldToScreen(x, y);
+    const sx = mid + dx;
+    const sy = foot0 + dy;
     const px = Math.round(9 + this.zoom * 1.2);
     const font = `${px}px sans-serif`;
     const half = this.textW(ctx, font, text) / 2 + 4;
@@ -3010,6 +3045,15 @@ export class Renderer implements Host3D {
   private hoverPick() {
     const h = this.hover;
     const p = h ? pickHover(this.g, h.wx, h.wy, this.pick, !!this.three) : ((this.pick.kind = null), (this.pick.obj = null), this.pick);
+    const who = h ? this.waysiderAt(h.wx, h.wy) : null;
+    const at = who && this.g.residentAt(who);
+    if (who && at) {
+      p.kind = 'friend';
+      p.obj = WAYSIDERS[who].bodies[0];
+      p.label = waysideLabels[who];
+      p.lx = at.x;
+      p.ly = at.y + 0.62;
+    }
     this.hot = p.obj;
     if (p.kind) this.hlKind = p.kind;
     const cur = p.kind ? HOVER_CURSOR[p.kind] : '';
@@ -3272,6 +3316,13 @@ export class Renderer implements Host3D {
       case 'lantern':
       case 'hive':
       case 'pool':
+      case 'gauge':
+      case 'weir':
+      case 'sack':
+      case 'bowl':
+      case 'knock':
+      case 'rub':
+      case 'rows':
         return this.drawPlace(kind, x, y);
       case 'stake': {
         // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it
@@ -3855,7 +3906,7 @@ export class Renderer implements Host3D {
     c.at = this.t + 0.5;
     c.rects = [];
     const cr = this.canvas.getBoundingClientRect();
-    for (const el of document.querySelectorAll<HTMLElement>('#pframe, #mapbox, #menubar, #goals, #hotbar, #actionbar, #chat, #rift, #wboss, #resident, #towncard')) {
+    for (const el of document.querySelectorAll<HTMLElement>('#pframe, #mapbox, #menubar, #goals, #hotbar, #actionbar, #chat, #rift, #wboss, #resident, #towncard, #wayside')) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) c.rects.push({ x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height });
@@ -4093,27 +4144,35 @@ export class Renderer implements Host3D {
     return t;
   }
 
-  /** The scrolls over the residents who have a quest for this player: the same size at any zoom, over the name or the head. */
+  /** The scrolls over the residents and waysiders who have a quest for this player: the same size at any zoom, over the name or the head. */
   private flushScrolls() {
     const { scrolls, list } = this.residents;
     if (!scrolls.size) return;
-    const spr = scrollSprite(), w = spr.width * 2, h = spr.height * 2;
-    const bob = this.reducedMotion && this.reducedMotion.matches ? 0 : Math.round(Math.sin(this.t * 2.6) * 2);
     let last = '';
     for (const r of list) {
       // (the wardens are one card: one scroll, over the first)
       if (!r.out || r.seat === last || !scrolls.has(r.seat)) continue;
       last = r.seat;
-      const named = this.zoom < 1.6 ? 0 : this.labelAlpha.get(r.body.key) ?? 0;
-      const [sx, sy] = this.worldToScreen(r.x, r.y - r.top);
-      const over = sy - 4 - named * (2 * (11 + this.zoom) + 5);
-      this.ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(over - h) + bob, w, h);
+      this.scrollOver(r.x, r.y - r.top, r.body.key);
     }
+    if (this.g.delve) return;
+    // (scrollsOf gives every person with something for you, the three outside the walls with the seats)
+    for (const p of this.waysiders.list) if (p.out && (scrolls as ReadonlySet<string>).has(p.id)) this.scrollOver(p.x, p.y - p.top, p.body.key);
+  }
+
+  /** One scroll, over the head at (x, y), clear of the name `key` while it shows. */
+  private scrollOver(x: number, y: number, key: string) {
+    const spr = scrollSprite(), w = spr.width * 2, h = spr.height * 2;
+    const bob = this.reducedMotion && this.reducedMotion.matches ? 0 : Math.round(Math.sin(this.t * 2.6) * 2);
+    const named = this.zoom < 1.6 ? 0 : this.labelAlpha.get(key) ?? 0;
+    const [sx, sy] = this.worldToScreen(x, y);
+    const over = sy - 4 - named * (2 * (11 + this.zoom) + 5);
+    this.ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(over - h) + bob, w, h);
   }
 
   private flushLabels(dt: number) {
     const L = this.labels;
-    if (!L.length && !this.labelAlpha.size) return;
+    if (!L.length && !this.labelAlpha.size) return this.placed.clear();
     const ctx = this.ctx;
     L.sort((a, b) => a.prio - b.prio);
     const bigPx = Math.round(9 + this.zoom * 1.4);
@@ -4532,6 +4591,135 @@ export class Renderer implements Host3D {
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));
+  }
+
+  /**
+   * The waysider a click at (wx, wy) is for: after a monster and a door, before anything else. The hover here and the tap
+   * (main.ts) both ask it.
+   */
+  waysiderAt(wx: number, wy: number): WaysideId | null {
+    const g = this.g;
+    // (nobody drawn near the point: nothing is worked out)
+    if (g.delve || !this.waysiders.list.some((w) => w.out && Math.abs(w.x - wx) < 2 && Math.abs(w.y - wy) < 2)) return null;
+    const tx = Math.floor(wx), ty = Math.floor(wy);
+    if (g.world.stations.some((s) => s.x === tx && s.y === ty)) return null;
+    for (const m of g.monsters) if (!m.dead && Math.hypot(m.x - wx, m.y - 0.3 * m.size - wy) / m.size < 0.6) return null;
+    return g.waysideUnder(wx, wy);
+  }
+
+  /** One of the three outside the walls, what is in their hands and their name, as a resident's. */
+  private readonly drawWayside = (w: Wayside) => {
+    if (!w.spr) return;
+    this.shadow(w.x, w.y, 1.15);
+    this.hl = this.hlFor(w.body);
+    this.drawSprite(w.spr, w.x, w.y + 0.05);
+    this.waysiders.drawTool(w);
+    this.hl = 0;
+    this.nameTag(w.x, w.y - w.top - 0.1 - (14 + this.zoom) / this.scale, w.body.name, RESIDENT_NAME, WAYSIDERS[w.id].trade, w.body.key, RESIDENT_PRIO);
+  };
+
+  /** What one of them says to this player alone, over their name (as townspeech.ts draws a resident's). */
+  private waysideSpeech(cw: number, ch: number) {
+    const g = this.g;
+    if (!g.chunked || g.delve) return;
+    if (this.t >= this.askAt) {
+      this.askAt = this.t + 0.25;
+      // (nothing is asked behind a card: a first word is said once, and would be lost)
+      const said = document.querySelector(WAYSIDE_COVERED) ? null : waysideBubble(g, this.heard);
+      if (said) this.spoken = { who: said.who, lines: wrapSpeech(`"${said.text}"`), until: this.t + SPEECH_SHOWN };
+    }
+    const b = this.spoken;
+    const w = b && this.t < b.until ? this.waysiders.list.find((p) => p.id === b.who) : undefined;
+    if (!b || !w?.out) return;
+    const ctx = this.ctx;
+    const px = Math.round(8 + this.zoom), step = px + 2;
+    ctx.save();
+    ctx.font = `${px}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    const half = Math.max(...b.lines.map((l) => ctx.measureText(l).width)) / 2 + 6, tall = b.lines.length * step + 6;
+    const [sx, sy] = this.worldToScreen(w.x, w.y - w.top - 0.1 - (14 + this.zoom) / this.scale);
+    const x = Math.round(Math.min(cw - half, Math.max(half, sx)));
+    // (over the scroll, where one shows)
+    let bottom = sy - Math.round(11 + this.zoom) - 2 - ((this.residents.scrolls as ReadonlySet<string>).has(w.id) ? 20 : 0);
+    for (let lift = 0; lift < 4 && !this.placed.fits(x - half, bottom - tall, x + half, bottom); lift++) bottom -= step;
+    if (sx > 0 && sx < cw && bottom - tall >= 0 && bottom <= ch) {
+      this.placed.reserve(x - half, bottom - tall, x + half, bottom);
+      ctx.globalAlpha = this.reducedMotion && this.reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (this.t - b.until + SPEECH_SHOWN) / SPEECH_FADE, (b.until - this.t) / SPEECH_FADE));
+      ctx.fillStyle = 'rgba(14,12,20,0.72)';
+      ctx.beginPath();
+      ctx.roundRect(x - half, bottom - tall, 2 * half, tall, 6);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillStyle = RESIDENT_NAME;
+      b.lines.forEach((l, j) => {
+        const y = Math.round(bottom - 6 - (b.lines.length - 1 - j) * step);
+        ctx.strokeText(l, x, y);
+        ctx.fillText(l, x, y);
+      });
+    }
+    ctx.restore();
+  }
+
+  /** The ring round the Swinging Sack's post, on the ground while it shows: the same ring as a kite's. */
+  private sackRing(inView: (x: number, y: number) => boolean) {
+    const g = this.g;
+    for (const site of g.world.places ?? []) {
+      if (site.id !== 'fl_sack' || !inView(site.x, site.y)) continue;
+      const sw = sackAt(g.wallClock(), sackRun(g) ?? 0, this.sackSw);
+      if (!sw.on) continue;
+      this.sackMark.swoopX = site.x + 0.5;
+      this.sackMark.swoopY = site.y + 0.5;
+      this.sackMark.swoopOff = g.now + (1 - sw.fill) * SWOOP_WIND;
+      this.onGround(this.sackPaint);
+    }
+  }
+
+  /** Asked once, at the first plate. */
+  private onTouch: boolean | null = null;
+
+  /** A place's name, and what a click would do. */
+  private placePlate(site: PlaceSite) {
+    const [title, words, col] = placeBadge(this.g, site);
+    const line = touchWords(words, (this.onTouch ??= isTouchDevice()));
+    const x = site.x + 0.5;
+    const top = site.y + 0.2 - placeHeight(site.id);
+    const px = Math.round(9 + this.zoom * 1.2);
+    const row = px + Math.ceil(px * 0.3) + 1;
+    const dy = this.plateShift(site.id, x, top, title, line, px, row);
+    this.badge(title, x, top, '#e8d8a8', 1, dy - row, this.plateWas.dx);
+    this.badge(line, x, top, col, 1, dy, this.plateWas.dx);
+  }
+
+  /** The plate shown last: where it was to go, and where it is on its way there (px). */
+  private readonly plateWas = { id: '', to: 0, dy: 0, dx: 0 };
+  /**
+   * How far a place's plate moves (px) so that it lies on none of the names and words drawn this frame, nor on the
+   * player, another plate or a panel of the HUD: they were all booked before it. It eases there.
+   */
+  private plateShift(id: string, x: number, y: number, title: string, line: string, px: number, row: number): number {
+    const { ctx, placed } = this;
+    const { p } = this.g;
+    const [hx, hy] = this.worldToScreen(p.x, p.y - 1.25);
+    placed.reserve(hx - this.scale * 0.45, hy, hx + this.scale * 0.45, this.worldToScreen(p.x, p.y + 0.1)[1]);
+    for (const r of this.hudRects()) placed.reserve(r.x, r.y, r.x + r.w, r.y + r.h);
+    const font = `${px}px sans-serif`;
+    const half = Math.max(this.textW(ctx, font, title), this.textW(ctx, font, line)) / 2 + 4;
+    const [sx, sy] = this.worldToScreen(x, y);
+    const y0 = sy - px - row, y1 = sy + Math.ceil(px * 0.3);
+    const was = this.plateWas;
+    const same = was.id === id;
+    const to = clearShift(placed, sx - half, y0, sx + half, y1, row, PLATE_MOST, same ? was.to : 0, this.canvas.height);
+    was.id = id;
+    was.to = to;
+    was.dy = same ? was.dy + (to - was.dy) * 0.25 : to;
+    if (Math.abs(to - was.dy) < 0.5) was.dy = to;
+    // (a wide plate by a panel, on a phone: nothing above or below was free, so it slides out from under it)
+    const dx = slideClear(sx - half, y0 + to, sx + half, y1 + to, this.canvas.width, this.hudRects());
+    was.dx = same && Math.abs(dx - was.dx) >= 0.5 ? was.dx + (dx - was.dx) * 0.25 : dx;
+    placed.reserve(sx - half + dx, y0 + to, sx + half + dx, y1 + to);
+    return was.dy;
   }
 
   /** A resident, and what they hold (townsfolk.ts). Their name and scroll are ticket U4's: `r.top` is how high the head is. */

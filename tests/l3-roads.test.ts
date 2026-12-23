@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { REALM2_SEED } from '../src/data/realm2';
 import { xpForLevel } from '../src/data/skills';
 import { BigWorld, CAMP_BERTH, realm2Realm } from '../src/game/realm/bigworld';
@@ -11,7 +11,7 @@ import { realm2Plan } from '../src/game/realm/plan';
 import { T } from '../src/game/world';
 import { ensureNeeds, playerPay } from '../src/game/needs';
 import { justArrived } from '../src/game/goalmarker';
-import { WICK, as, open, put, viewer } from './s36-kit';
+import { CLOCK, WICK, as, open, put, viewer } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-l3-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -160,7 +160,10 @@ describe('the realm\'s Needs', () => {
   }, 60_000);
 
   it('a crowded realm still has notices up: several goods, and a new one is left to the players for a while', async () => {
+    // (a realm's people are rolled from the day it opens: one day for all runs, or the board stands at 3 to 6 by the date)
+    const day = vi.spyOn(Date, 'now').mockReturnValue(CLOCK);
     const o = await open(join(root, 'm'), { folk: 320 });
+    day.mockRestore();
     const g = o.host.game;
     const N = ensureNeeds(g.s);
     for (let i = 0; i < 20 * 240; i++) o.host.tick();

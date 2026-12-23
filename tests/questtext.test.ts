@@ -16,6 +16,8 @@ import { CHAT_PLACES } from '../src/ui/chatplaces';
 import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
 import { PERSON, type PersonId } from '../src/data/townsfolk';
 import { TOWN_QUESTS } from '../src/data/questtown';
+import { FIRST_LAND } from '../src/data/firstlands';
+import { WAYSIDERS } from '../src/data/waysiders';
 import { QUESTS, ROLE_LINES, STAND_INS, type ActKind, type Cond, type Fact, type QuestDef, type StepDef } from '../src/data/quests';
 import { accept, claim, questStatus, questView, tickQuests } from '../src/game/quests';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
@@ -39,7 +41,7 @@ function idKnown(kind: ActKind, id: string): boolean {
   switch (kind) {
     case 'kill': return !!MONSTER[id];
     case 'boss': return !!WORLD_BOSS[id];
-    case 'use': return !!PLACE[id] || stationIds.has(id) || id === 'roadcamp' || id === 'ring' || id === RUIN_ACT;
+    case 'use': return !!PLACE[id] || !!FIRST_LAND[id] || stationIds.has(id) || id === 'roadcamp' || id === 'ring' || id === RUIN_ACT;
     case 'camp': return /^camp_\d+$/.test(id);
     case 'search': return id === 'ruin' || !!HIDDEN_DEF[id];
     case 'party': return ['join', 'mate', 'roadcamp'].includes(id);
@@ -71,7 +73,9 @@ const RUINS = 'Old-realm ruins';
 const bare = (n: string) => n.replace(/^The /, '').toLowerCase();
 const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").toLowerCase();
 
-const placeNames = new Set([...Object.values(PLACE).map((p) => p.name), ...OUTPOSTS.flatMap((o) => [o.name, o.short]), ...stationNames, ...CHAT_PLACES.map((p) => p.name), RUINS]);
+const placeNames = new Set([...Object.values(PLACE).map((p) => p.name), ...Object.values(FIRST_LAND).map((l) => l.name), ...OUTPOSTS.flatMap((o) => [o.name, o.short]), ...stationNames, ...CHAT_PLACES.map((p) => p.name), RUINS]);
+/** Everybody a card can name: the town's residents and the waysiders outside the walls (data/waysiders.ts). */
+const peopleNames = new Set([...Object.values(PERSON).map((p) => p.name), ...Object.values(WAYSIDERS).map((w) => w.name)]);
 const itemNames = new Set(Object.values(MAT).map((m) => m.name));
 const seasonNames = new Set(SEASONS.flatMap((s) => [s.name, s.name.replace(/^The /, '')]));
 const placeIdByName = (v: string) => Object.values(PLACE).find((p) => p.name === v)?.id;
@@ -117,6 +121,8 @@ describe('quest text: every card', () => {
       'q_light_owed', 'q_light_kept', 'q_gate_sticks',
       // (quests2.md: the residents' eight, four riddles then four chains)
       'q_no_name', 'q_old_patient', 'q_twenty_three', 'q_three_answers', 'q_fair_day', 'q_left_over', 'q_truer_note', 'q_tibs_list',
+      // (first-lands.md §4, the first night: data/questlands.ts)
+      'q_cold_morning', 'q_what_weir_keeps', 'q_three_clean', 'q_button_short',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
@@ -173,7 +179,7 @@ describe('quest text: every card', () => {
       });
 
       it('names ids the game has (live goals) and stays within its sites', () => {
-        for (const s of d.sites ?? []) expect(stationIds.has(s) || !!PLACE[s], `site ${s}`).toBe(true);
+        for (const s of d.sites ?? []) expect(stationIds.has(s) || !!PLACE[s] || !!FIRST_LAND[s], `site ${s}`).toBe(true);
         for (const [i, st] of d.steps.entries()) {
           for (const c of leaves(st.goal)) {
             const at = `step ${i + 1}`;
@@ -182,7 +188,7 @@ describe('quest text: every card', () => {
             if ('have' in c) expect(MAT[c.have]).toBeTruthy();
           }
           for (const h of st.holding ?? []) expect(MAT[h.id], `holding ${h.id}`).toBeTruthy();
-          if (st.where?.site) expect(PLACE[st.where.site] || stationIds.has(st.where.site), `where ${st.where.site}`).toBeTruthy();
+          if (st.where?.site) expect(PLACE[st.where.site] || FIRST_LAND[st.where.site] || stationIds.has(st.where.site), `where ${st.where.site}`).toBeTruthy();
         }
       });
 
@@ -210,7 +216,8 @@ describe('quest text: every card', () => {
               continue;
             }
             expect('act' in st.goal && st.goal.act === 'use' && (!!PLACE[st.goal.id!] || st.goal.id === RUIN_ACT), `${at} guess: a use at a named place`).toBe(true);
-            expect(st.holding?.length, `${at} guess: goods`).toBeGreaterThan(0);
+            // (a step may ask for no goods: its word then comes at every other named place)
+            if (st.holding) expect(st.holding.length, `${at} guess: goods`).toBeGreaterThan(0);
           }
         }
         expect(DAY_CYCLE_MS).toBe(36 * 60_000);
@@ -273,7 +280,7 @@ function factShown(f: Fact): boolean {
     case 'season': return seasonNames.has(f.v);
     case 'moon': return f.v === 'Full moon';
     // (somebody of the town, or the right answer among a step's choices)
-    case 'who': return Object.values(PERSON).some((p) => p.name === f.v) || ALL.some((d) => d.facts?.includes(f) && answersOf(d).includes(f.v));
+    case 'who': return peopleNames.has(f.v) || ALL.some((d) => d.facts?.includes(f) && answersOf(d).includes(f.v));
   }
 }
 

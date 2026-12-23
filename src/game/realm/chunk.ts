@@ -36,6 +36,8 @@ import { REALM2_CELLS, REALM2_REGIONS } from '../../data/realm2';
 import { CROFT_H, CROFT_W, T, type GatherNode, type Warren } from '../world';
 import { CROFT_AT, CROFT_HUB, stampCroft } from './croftsite';
 import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, clearVerges, placeContent, tierOfBand, warmContent, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
+import { placeFirstHaunts } from './firsthaunts';
+import { stampFirstLands } from './firstlands';
 import { GEO_BIOMES, geoMix, type GeoBiome } from './geo';
 import { LAND_BIOMES_EXTRA, type LandBiome } from './lands';
 import type { RealmCore, RealmPlan, RouteEdge } from './plan';
@@ -986,8 +988,10 @@ export function realm2Chunk(plan: RealmPlan, cx: number, cy: number): RealmChunk
   for (let k = 0; k < CC; k++) if (area[k] && !walk(tiles, solid, k)) area[k] = 0;
   const ctx = { plan, seed: cc.seed, c: chunk, reach, roads: bits, area, tileAt: (x: number, y: number) => realm2TileAt(plan, x, y), onRoad: (x: number, y: number) => x >= 0 && y >= 0 && x < CN * CHUNK && y < CN * CHUNK && onRoad(cc, plan, x, y) };
   placeContent(ctx);
+  placeFirstHaunts(ctx);
   clearVerges(ctx);
   stampCroft(ctx);
+  stampFirstLands(ctx);
   return chunk;
 }
 

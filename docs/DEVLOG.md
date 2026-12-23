@@ -3642,3 +3642,12 @@
 - Tests: `beast*`, `qa_beasts`, `lore*` (TZ=UTC), both typechecks, build, core simhash. Looked at: realm list, a first drop in 3D, desktop and phone.
 - Re-pinned: `s34c-save`, `server-s36-pins`, `server-s36b-pins`; diffed, only the new-page toasts and the saved notes moved.
 - Left: release B (new drop rows, `lean`, `carry`, hearsay, elites' rule; its gate, plan §4.5). Snagroot's two unfound goods share one shape (both logs).
+
+## v0.227.0 — The first lands: places, people and quests round the starting town (world, narrative, UI/UX; QA gate, newcomer critic)
+- Plan: docs/design/first-lands.md. The first fights are nearer and by size (`FIRST_HAUNTS`, realm/firsthaunts.ts): creatures from 5 to 12 have a ground near the town, the Stair's pocket grows harder by depth.
+- Twelve places by hand on every side of the wall, each with something to do; three people outside the walls who welcome a new player; four quests of the ten, one of them a riddle whose clues are all in its text.
+- After the critic (4 of 5): a scroll over whoever has a quest, the slime goal hands over to a person, "Tap" on a phone and "Click" at a desk, clearer steps, place plates clear of names and of the HUD.
+- Tests: `fl-*`, `questlands`, `firstlands*` and theirs; solo hashes unchanged (the realm only); s36 ruin to back re-pinned (without `placeFirstHaunts` the old pins hold).
+- QA: under 80 g a day from the places for a character, a restart gives nothing twice; the goals take as long as before (to smelting 20.6 min against 20.3).
+- Tests: five long ones pause now and then (`tests/rest.ts`): one that keeps the thread for 60 s on GitHub failed a run with every test green.
+- Left: the plan's other six quests, the lake's far bank, the watch list of the plan ("Watch after release").

@@ -38,8 +38,10 @@ const SEED = 4242;
 const T0 = 1_800_000_000_000;
 const C4 = 'q_bread_bristles';
 /** Bytes of a book holding the residents' quests done and nothing else. */
-// (quests2.md: eight more residents' quests in it, and their titles)
-const TOWN_BOOK = 548;
+// (quests2.md: eight more residents' quests in it, and their titles: 548. first-lands.md §4: the first night's four, given
+// by the waysiders, and two titles more: 723. Today's content measured, not a budget: that is the 2 kB of docs/design/quests.md,
+// for the whole book. Whoever adds a person's quest moves this number by what its id and title take, and no more.)
+const TOWN_BOOK = 723;
 
 /** A character just past goal `gear` (the book opens), standing in town. */
 function pastGear(goals: 'some' | 'all' = 'some'): Game {

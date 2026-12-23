@@ -2,6 +2,7 @@
 // pot takes. Data only. Ids are content ids once released: add, never rename. The spots they stand on are the plan's
 // (src/data/towns, `seats`, by body), their words src/data/townlines.ts, what they answer src/game/townanswers/.
 import type { Station } from '../game/world';
+import { WAYSIDERS, type WaysideId } from './waysiders';
 
 /** The hub they live in (HubDef.id). A hub gets residents when its plan has `seats` for them and its own cast is written. */
 export const TOWNSFOLK_HUB = 'brindlehollow';
@@ -76,9 +77,11 @@ export const TOWNSFOLK: Readonly<Record<SeatId, TownsfolkDef>> = {
 };
 export const SEATS = Object.keys(TOWNSFOLK) as SeatId[];
 
-/** Whom a quest may name: a giver, a stand-in, somebody to talk to. Every one has a seat. */
-export type PersonId = SeatId;
-export const PERSON: Readonly<Record<PersonId, TownsfolkDef>> = TOWNSFOLK;
+/** Whom a quest may name: a giver, a stand-in, somebody to talk to: a resident by their seat, or a wayside person. */
+export type PersonId = SeatId | WaysideId;
+/** What the two have in common. (A wayside person has no station: one stands by them, or nowhere.) */
+export type PersonDef = Pick<TownsfolkDef, 'name' | 'trade' | 'place' | 'question'> & { bodies: readonly { key: string; name: string }[]; station?: Station['id'] };
+export const PERSON: Readonly<Record<PersonId, PersonDef>> = { ...TOWNSFOLK, ...WAYSIDERS };
 
 /** Every body, with its seat, in a fixed order (the hash of who is late and the places round a gathering follow it). */
 export const TOWN_BODIES: readonly { seat: SeatId; body: TownBody }[] = SEATS.flatMap((seat) => TOWNSFOLK[seat].bodies.map((body) => ({ seat, body })));

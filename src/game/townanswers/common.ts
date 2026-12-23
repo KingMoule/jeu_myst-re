@@ -16,7 +16,8 @@ import { currentGoal } from '../goalmarker';
 import { FIRST_COURSE_BLOCKS } from '../goals';
 import { countMat } from '../inventory';
 import { playerPay } from '../needs';
-import { activeRuns, bookOpen, goodTold } from '../quests';
+import { activeRuns, goodTold } from '../quests';
+import { BOOK_GOAL } from '../../data/quests';
 import { realmDay } from '../ruins';
 import { seasonAt } from '../seasons';
 import { NEWS_LIFE, fitTier, markLacks, townWire, type CardRow, type NewsRow } from '../townkit';
@@ -162,10 +163,10 @@ export function goalGoods(g: Game): Goods {
 export const goalNeed = (g: Game, mat: string): number => goalGoods(g).reduce((n, [id, qty]) => (id === mat ? n + qty : n), 0);
 
 /**
- * A player in their first hours: the Questbook has not opened yet. Their cards leave out what they can do nothing about (a
+ * A player in their first hours: the goal that opens the Questbook is still ahead (an early quest may have opened the book). Their cards leave out what they can do nothing about (a
  * gift of goods they lack, a beast that would kill them); later it is shown, with its reason.
  */
-export const beginner = (g: Game): boolean => !bookOpen(g);
+export const beginner = (g: Game): boolean => !g.p.goalsDone.includes(BOOK_GOAL);
 /** Is this the goal the panel shows? */
 export const atGoal = (g: Game, id: string): boolean => currentGoal(g.p.goalsDone, g.chunked)?.id === id;
 

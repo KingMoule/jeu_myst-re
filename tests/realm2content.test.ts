@@ -227,13 +227,16 @@ describe('realm2 chunk content (R1.3)', () => {
           expect(s.level).toBe(s.def.band![1]);
           continue;
         }
-        expect(s.level, `${s.def.id} at ${s.x},${s.y}`).toBeGreaterThanOrEqual(d.band[0]);
-        expect(s.level).toBeLessThanOrEqual(d.band[1]);
+        // (the first town's hunting grounds and the Hollow Stair have levels of their own: tests/firstlands.test.ts)
+        const wild = plan.wildAt(s.x, s.y);
+        const band = wild?.band ?? d.band;
+        expect(s.level, `${s.def.id} at ${s.x},${s.y}`).toBeGreaterThanOrEqual(Math.min(band[0], s.def.band?.[1] ?? 99));
+        expect(s.level).toBeLessThanOrEqual(band[1]);
         if (s.kind === 'signature') {
           sig++;
           expect(s.def.region).toBe(r.id);
           // (its band fits the district's by 2+ levels; at a level of both)
-          expect(signatureFits(d.band, s.def.band!), `${s.def.id} in ${d.band}`).toBe(true);
+          if (!wild) expect(signatureFits(d.band, s.def.band!), `${s.def.id} in ${d.band}`).toBe(true);
           expect(s.level).toBeGreaterThanOrEqual(s.def.band![0]);
           expect(s.level).toBeLessThanOrEqual(s.def.band![1]);
         } else {

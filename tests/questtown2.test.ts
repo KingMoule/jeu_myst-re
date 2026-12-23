@@ -13,7 +13,7 @@ import { QUEST, campActId, type QuestDef } from '../src/data/quests';
 import { RECIPES } from '../src/data/recipes';
 import { xpForLevel, type SkillId } from '../src/data/skills';
 import type { CardId } from '../src/data/towncards';
-import { PERSON, type PersonId } from '../src/data/townsfolk';
+import { PERSON, type PersonId, type SeatId } from '../src/data/townsfolk';
 import { mine, refOf } from '../src/game/actor';
 import { CAMP_RESPAWN, CAMP_RESPAWN_JITTER } from '../src/game/camps';
 import { Game } from '../src/game/game';
@@ -168,7 +168,7 @@ class Realm {
   }
   /** Beside a resident. */
   by(who: PersonId) {
-    this.station(PERSON[who].station);
+    this.station(PERSON[who].station!);
     const where = this.me((g) => PERSON[who].bodies.map((b) => g.residentAt(b.key)).find((x) => x));
     expect(where, `${who} is out of doors`).toBeTruthy();
     this.put(where!.x, where!.y);
@@ -898,7 +898,7 @@ describe('each played from its offer to its claim, the realm saved and opened ag
       step(r);
       expect(r.g.s.ledger.goldIn.quest ?? 0, `${id} step ${i} pays nothing itself`).toBe(gold);
       // Wilf and Tib have a line for each step done
-      if (id === 'q_tibs_list' && r.s(id) < 8) expect(r.me((g) => questFacts(g, giver))).toHaveProperty(`${id}_${r.s(id)}`);
+      if (id === 'q_tibs_list' && r.s(id) < 8) expect(r.me((g) => questFacts(g, giver as SeatId))).toHaveProperty(`${id}_${r.s(id)}`);
     }
 
     await r.restart();
@@ -918,7 +918,7 @@ describe('each played from its offer to its claim, the realm saved and opened ag
       if (reward.keepsake) expect(keepsakeEarned(g.s, reward.keepsake)).toBe(true);
     });
     expect(['questClaim', 'questAccept'].map((op) => r.op(op, id))).toEqual(['refused', 'refused']);
-    expect(r.me((g) => questFacts(g, giver))).toHaveProperty(`${id}_done`);
+    expect(r.me((g) => questFacts(g, giver as SeatId))).toHaveProperty(`${id}_done`);
 
     // the town writes the name, and the card shows it
     const written = () => {

@@ -240,7 +240,7 @@ export class BigWorld implements WorldLike {
 
   bandAt(x: number, y: number): Band {
     const d = this.district(x, y);
-    return d < 0 ? NO_BAND : this.plan.districts()[d].band;
+    return d < 0 ? NO_BAND : (this.plan.wildAt(x, y, d)?.band ?? this.plan.districts()[d].band);
   }
 
   /** The land (index into the plan's regions), -1 on open sea. */
@@ -255,7 +255,10 @@ export class BigWorld implements WorldLike {
 
   /** The level the ground has in its district's band (R1.3: the level the spawners there take, content.ts). */
   dangerAt(x: number, y: number): number {
-    const b = this.bandAt(x, y);
+    const d = this.district(x, y);
+    const wild = this.plan.wildAt(x, y, d);
+    if (wild) return wild.level;
+    const b = d < 0 ? NO_BAND : this.plan.districts()[d].band;
     return realm2LevelAt(this.seed, b[0], b[1], Math.floor(x), Math.floor(y));
   }
 

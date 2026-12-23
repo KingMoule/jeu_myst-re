@@ -2,6 +2,7 @@
 // stepCount). docs/design/quests3a-build.md §2.4. The first test is the worked example: a stand-in def, no real row.
 import { afterEach, describe, expect, it } from 'vitest';
 import { PLACE } from '../src/data/places';
+import { LAND_QUESTS } from '../src/data/questlands';
 import { QUEST, QUESTS, type QuestDef } from '../src/data/quests';
 import { addMat, removeMat } from '../src/game/inventory';
 import { WEEK_ID, weekIndex, weekRiddle } from '../src/game/notices';
@@ -87,7 +88,8 @@ describe('a wrong place answers', () => {
     const week = weekRiddle(g, weekIndex(g.now))!.def;
     // (B2-14: a talk with `guess` asks whom to see, so it has no place to use and no goods. That every such step answers
     // the wrong resident with its miss.place is proved in tests/questpeople.test.ts)
-    for (const st of [...QUESTS, week].flatMap((q) => q.steps).filter((x) => x.guess)) {
+    // (the first lands' riddle looks for a thing, it brings none: tests/questlands.test.ts tries every wrong place of it)
+    for (const st of [...QUESTS.filter((q) => !LAND_QUESTS.includes(q)), week].flatMap((q) => q.steps).filter((x) => x.guess)) {
       if ('act' in st.goal && st.goal.act === 'talk') continue;
       expect('act' in st.goal && st.goal.act === 'use' && (!!PLACE[st.goal.id!] || st.goal.id === RUIN_ACT), st.text).toBe(true);
       expect(st.holding?.length, st.text).toBeGreaterThan(0);

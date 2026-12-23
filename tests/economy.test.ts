@@ -1,3 +1,4 @@
+import { rest } from './rest';
 import { guildBankTotal } from '../src/game/guilds';
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
@@ -25,7 +26,7 @@ const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate']);
 const THIN = new Set(['leather_miretan']);
 
 describe('economy balance', () => {
-  it('stays bounded and consistent over ~30 simulated days', () => {
+  it('stays bounded and consistent over ~30 simulated days', async () => {
     // Seed the game + sim RNGs so this long run is reproducible (CI flaked on rare top-tier goods that happened not
     // to trade in an unlucky realm). Override with ECON_SEED=<n> to explore other realms.
     const seed = Number((globalThis as any).process?.env?.ECON_SEED ?? 1_765_000_000);
@@ -35,6 +36,7 @@ describe('economy balance', () => {
     let ledger0 = sum(g.s.ledger.goldIn) - sum(g.s.ledger.goldOut);
     // 30 days in 3-day chunks, coarse 30-minute steps to keep the test fast
     for (let d = 0; d < 30; d += 3) {
+      await rest();
       const before = goldSupply(g);
       g.sim.catchUp(3 * 86400, { maxSeconds: 3 * 86400, step: 1800 });
       const after = goldSupply(g);

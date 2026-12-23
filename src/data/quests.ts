@@ -6,6 +6,7 @@ import type { GoalTargetSpec } from '../game/goalmarker';
 import type { DayPart } from '../render/daylight';
 import type { MarkId, PersonId } from './townsfolk';
 import { TOWN_QUESTS } from './questtown';
+import { LAND_QUESTS } from './questlands';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
@@ -42,6 +43,8 @@ export type ActKind =
  * - raid: a warren defended, for each player with a fair share of the raiders (raids.ts); no id, no extra.
  * - rift: a Rift guardian brought down, for each player with a share of it (sim.ts onRiftBossKilled); no id, no extra.
  *   `use` 'ruin': a click within reach of any old-realm ruins, searched today or not (ruins.ts RUIN_ACT).
+ *   `use` of a first land (game/firstlands.ts): extra, which of its acts: `load` (the gauge), `stone` and `lift` (the weir),
+ *   `clean3` and `clean6` (the sack: that many clean swings in a row), `pull` and `seed` (the rows); none for the others.
  * - talk (docs/design/town/people.md §8): a resident spoken to about a quest, on their card, standing by their person
  *   (quests.ts `talkTo`, never sent by merely opening the card): a PersonId; extra the answer picked (Choice.id), if any.
  * - haul: a parcel or a return bag brought to its hub (parcels.ts): the hub's id.
@@ -125,7 +128,7 @@ export interface StepDef {
   mark?: GoalTargetSpec | 'zone' | 'none';
   /**
    * Q11 H11: a guess at a wrong place is answered. On a step that asks for a `use` at a named place: a `use` of any
-   * other named place, with every good of `holding` in the bags, says `miss.place` (quests.ts `strayWord`). Set only
+   * other named place, with every good of `holding` (if any) in the bags, says `miss.place` (quests.ts `strayWord`). Set only
    * where `miss.place` was written to be read anywhere; chapters 1 and 2 keep their silence.
    * On a `talk` step: whom to ask is the riddle. Every resident's card offers to be asked, none carries a scroll, and
    * the wrong one answers with `miss.place`.
@@ -179,7 +182,7 @@ export interface RoleDef {
 export interface StandIn {
   /** As the text says it ("the factor"). */
   name: string;
-  /** Their station (World.stations id) and, for an outpost's building, its site. */
+  /** Their station (World.stations id; '' for a wayside person) and, for an outpost's building, its site. */
   station: string;
   site?: 'outpost' | 'scorchwell';
   /** A resident: found by their person or their station in their own town (Game.nearSeat), nowhere else. */
@@ -196,6 +199,10 @@ export const STAND_INS: Record<string, StandIn> = {
   courier: { name: 'Kit', station: 'contracts', person: 'courier' },
   innkeeper: { name: 'Ressa', station: 'hearth', person: 'innkeeper' },
   registrar: { name: 'Pell', station: 'guildhall', person: 'registrar' },
+  // (outside the walls: no station, the person alone)
+  cutter: { name: 'Hessa', station: '', person: 'cutter' },
+  weirkeeper: { name: 'Marten', station: '', person: 'weirkeeper' },
+  sparrer: { name: 'Dunstan', station: '', person: 'sparrer' },
 };
 /** A role holder away this long (world seconds: offline, or in a rift) gives the role up to another. */
 export const ROLE_AWAY = 600;
@@ -275,6 +282,11 @@ export interface QuestDef {
   giver: Giver;
   /** Combat levels it is written for ("Level 8-14"); offered from band[0] - 3 unless `offerAt` says otherwise. */
   band: [number, number];
+  /**
+   * Offered (by its person or place) before the Questbook opens: taking it opens the book, and no window. For the first
+   * minutes' quests alone (docs/design/first-lands.md §4).
+   */
+  early?: true;
   /** The Combat level it is offered from (the book's first page is offered as soon as the book opens). */
   offerAt?: number;
   /** `choice`: an answer kept from an earlier quest (Choice.keep). `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
@@ -1050,6 +1062,8 @@ export const QUESTS: QuestDef[] = [
   },
   // the town's residents' quests (data/questtown.ts), last
   ...TOWN_QUESTS,
+  // the first lands' first night (data/questlands.ts, first-lands.md §4)
+  ...LAND_QUESTS,
 ];
 
 /**

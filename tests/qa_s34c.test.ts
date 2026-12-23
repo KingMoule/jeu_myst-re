@@ -35,6 +35,7 @@ import { as, fresh, heard, SEED, second, withKeeper } from './s33b-kit';
 import { type Away, clearBook, drift, inRealm, leave, purse, rejoin, stock } from './s34-kit';
 import { beside, buyCargo, calm, found, nearEnd, nearHome, noAgents, off, raider, roll, send, stockPost, tick, wagon } from './s34c-kit';
 import { oneActs } from './s36-kit';
+import { rest } from './rest';
 
 // the wall clock and Math.random pinned: whole saves are compared
 let rnd = 1;
@@ -918,7 +919,7 @@ describe('QA S3.4c: a keeper over ten minutes', () => {
   const FILES = /game[\\/](caravans|mail)\.ts/;
   const EARLY = 1500;
   /** `ticks` updates (6000: ten minutes): wagons in turn (b's, the realm's, c's, a's), their packs and all, three players walking beside them, b and c coming and going. */
-  function run(ticks: number) {
+  async function run(ticks: number) {
     rnd = 55;
     const { g, a, b } = withKeeper();
     let x = b;
@@ -956,6 +957,7 @@ describe('QA S3.4c: a keeper over ten minutes', () => {
     let early = '';
     try {
       for (; i < ticks; i++) {
+        if (i % 300 === 299) await rest();
         if (!activeCaravan(g) && i >= nextAt) {
           staging = true;
           const d = drift(g);
@@ -1001,10 +1003,10 @@ describe('QA S3.4c: a keeper over ten minutes', () => {
     }
     return { g, said, bad: [...bad], worst, early, owed, sent, rt, k: g.keeper!, wagons: turn };
   }
-  let first: ReturnType<typeof run>;
+  let first: Awaited<ReturnType<typeof run>>;
 
-  it('no stray read from caravans.ts and mail.ts, coin and ledger agree, the keeper earns nothing; every muster, unloading, loss and return is told once and names its sponsor; every guard owed a share hears of it once, now or at their join', () => {
-    first = run(6000);
+  it('no stray read from caravans.ts and mail.ts, coin and ledger agree, the keeper earns nothing; every muster, unloading, loss and return is told once and names its sponsor; every guard owed a share hears of it once, now or at their join', async () => {
+    first = await run(6000);
     const { g, said, rt, owed, sent, wagons } = first;
     expect(first.bad).toEqual([]);
     expect(first.worst).toBeLessThan(1e-3);
@@ -1035,9 +1037,9 @@ describe('QA S3.4c: a keeper over ten minutes', () => {
     expect(n(/^(Your|While you were away, your) caravan reached /) + n(/its cargo and the fee are lost/) + n(/aravan turned back short of /)).toBe(sent.length - (g.s.sponsorCargo ? 1 : 0));
   }, 300_000);
 
-  it('the same script again gives the same bytes (its first 1500 updates: the save, both documents, everything said)', () => {
+  it('the same script again gives the same bytes (its first 1500 updates: the save, both documents, everything said)', async () => {
     expect(first.early.length).toBeGreaterThan(1000);
-    expect(run(EARLY).early === first.early).toBe(true);
+    expect((await run(EARLY)).early === first.early).toBe(true);
   }, 300_000);
 });
 

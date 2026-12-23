@@ -23,6 +23,7 @@ import { migrate, newGame, saveJson } from '../src/game/save';
 import { as, fresh, heard, SEED, second, withKeeper } from './s33b-kit';
 import { agentOrder, type Away, bargains, clearBook, drift, fillBags, leave, purse, rejoin, stock, tradeAtPost } from './s34-kit';
 import { oneActs } from './s36-kit';
+import { rest } from './rest';
 
 // the wall clock and Math.random pinned: whole saves are compared
 let rnd = 1;
@@ -422,7 +423,7 @@ describe('QA S3.4a: a keeper over ten minutes', () => {
   const FILES = /game[\\/](market|mail|bonds|telemetry|chronicle|history|playerops)\.ts/;
   const EARLY = 1500;
   /** `ticks` updates (6000: ten minutes) of three players' bargains, adventurers at the post, b and c coming and going at odd moments. */
-  function run(ticks: number) {
+  async function run(ticks: number) {
     rnd = 99;
     const { g, a, b } = withKeeper();
     let c = second(g, 'Cara');
@@ -444,6 +445,7 @@ describe('QA S3.4a: a keeper over ten minutes', () => {
     let early = '';
     const state = () => saveJson(g.s) + JSON.stringify([x, c].map((p) => [charOf(g, p), p.mine])).replace(/"created":\d+/g, '');
     for (let i = 0; i < ticks; i++) {
+      if (i % 300 === 299) await rest();
       if (i % 700 === 300) docB = leave(g, x);
       if (i % 700 === 650) {
         if (g.s.market.away?.[x.ref]) paid++;
@@ -466,10 +468,10 @@ describe('QA S3.4a: a keeper over ten minutes', () => {
     g.onStray = null;
     return { bad: [...bad], worst, paid, early, g, k: g.keeper! };
   }
-  let first: ReturnType<typeof run>;
+  let first: Awaited<ReturnType<typeof run>>;
 
-  it('no stray read from the economy, coin and ledger agree at every step, b really was paid while away, the keeper owns nothing', () => {
-    first = run(6000);
+  it('no stray read from the economy, coin and ledger agree at every step, b really was paid while away, the keeper owns nothing', async () => {
+    first = await run(6000);
     expect(first.bad).toEqual([]);
     expect(first.worst).toBeLessThan(1e-3);
     expect(first.paid).toBeGreaterThan(0);
@@ -477,9 +479,9 @@ describe('QA S3.4a: a keeper over ten minutes', () => {
     expect(first.g.s.market.orders.some((o) => o.owner === '~keeper')).toBe(false);
   }, 180_000);
 
-  it('the same script again gives the same bytes (its first 1500 updates: leaves, joins and mail among them)', () => {
+  it('the same script again gives the same bytes (its first 1500 updates: leaves, joins and mail among them)', async () => {
     expect(first.early.length).toBeGreaterThan(1000);
-    expect(run(EARLY).early === first.early).toBe(true);
+    expect((await run(EARLY)).early === first.early).toBe(true);
   }, 180_000);
 });
 

@@ -46,6 +46,8 @@ import { CARAVAN_REF, SCORCH_CV_REF, caravanPos, caravanSale, caravanTick, hurtC
 import { onRaiderDeath, raidTick } from './raids';
 import { seasonAt, seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { PERSON, TOWNSFOLK, type PersonId, type SeatId } from '../data/townsfolk';
+import { WAYSIDE_IDS, isWayside, type WaysideId } from '../data/waysiders';
+import { waysideAt, type WaysideAt } from './realm/waysiders';
 import { TOWNSFOLK_PACE, seatNear, whereIs, type Whereabouts } from './realm/townsfolk';
 import { insideTown, townOf } from './realm/town';
 import { residentsTown, townWire } from './townkit';
@@ -520,6 +522,8 @@ export const POTION_CD = 12;
 
 // residents (tiles): a click's circle on one, where one stops beside them, how far their ops are done from
 const RESIDENT_CLICK = 0.7;
+/** `residentAt`'s own, for a wayside person. */
+const WAYSIDE = { home: false } as WaysideAt;
 const RESIDENT_BESIDE = 1.2;
 const RESIDENT_RANGE = 4.5;
 /** The way after a walking resident is looked for again once its end is this far from them. */
@@ -1839,8 +1843,9 @@ export class Game {
   }
 
   // ---------- the residents of a drawn town (docs/design/town/people.md; nothing where no town has them) ----------
-  /** Where a resident's body (`TownBody.key`) stands on the map now; null: indoors, or nobody here. Read it before the next call. */
+  /** Where a resident's body (`TownBody.key`), or a wayside person, stands on the map now; null: indoors, or nobody here. Read it before the next call. */
   residentAt(key: string): Whereabouts | null {
+    if (isWayside(key)) return waysideAt(this, key, WAYSIDE);
     const t = residentsTown(this);
     if (!t || this.delve) return null;
     const w = whereIs(townOf(t.plan.hub)!, key, this.wallClock(), seasonAt(this.now).def.id, townWire(this).gather, RESIDENT);
@@ -1870,13 +1875,25 @@ export class Game {
     return { seat, key };
   }
 
+  /** The wayside person a click at (wx, wy) is on, by the residents' rule. */
+  waysideUnder(wx: number, wy: number): WaysideId | null {
+    let found: WaysideId | null = null;
+    let best = RESIDENT_CLICK;
+    for (const id of WAYSIDE_IDS) {
+      const at = this.residentAt(id);
+      const d = at ? dist(at.x, at.y - 0.5, wx, wy) : Infinity;
+      if (d <= best) ((best = d), (found = id));
+    }
+    return found;
+  }
+
   /** Within `range` of a seat's person, or of their station in their own town: where the residents' ops are done from. */
   nearSeat(seat: PersonId, range = RESIDENT_RANGE): boolean {
     const t = residentsTown(this);
     if (!t || this.delve) return false;
     const town = townOf(t.plan.hub)!;
     const { station } = PERSON[seat];
-    for (const s of this.world.stations) if (s.id === station && insideTown(town, s.x - t.x, s.y - t.y) && dist(this.p.x, this.p.y, s.x + 0.5, s.y + 0.5) <= range) return true;
+    if (station) for (const s of this.world.stations) if (s.id === station && insideTown(town, s.x - t.x, s.y - t.y) && dist(this.p.x, this.p.y, s.x + 0.5, s.y + 0.5) <= range) return true;
     return this.nearPerson(seat, range);
   }
 
@@ -2414,7 +2431,8 @@ export class Game {
         if (!this.path.length) {
           this.action = null;
           const used = usePlace(this, a.site);
-          if (used !== 'far' && used !== 'none') this.act('use', a.site.id);
+          // (a first land counts its own acts, by name)
+          if (used !== 'far' && used !== 'none' && used !== 'land' && used !== 'card') this.act('use', a.site.id);
         }
         break;
       case 'hidden':

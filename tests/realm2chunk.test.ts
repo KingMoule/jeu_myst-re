@@ -328,7 +328,7 @@ describe('realm2 chunks: the chunk pass (R1.2)', () => {
   });
 
   it('chunk code uses exact maths only', () => {
-    for (const f of ['src/game/realm/chunk.ts', 'src/game/realm/content.ts', 'src/game/realm/chunkworld.ts', 'src/game/realm/geo.ts']) {
+    for (const f of ['src/game/realm/chunk.ts', 'src/game/realm/content.ts', 'src/game/realm/chunkworld.ts', 'src/game/realm/firsthaunts.ts', 'src/game/realm/firstlands.ts', 'src/game/realm/geo.ts']) {
       const src = readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
       expect(src, f).not.toMatch(/Math\.(sin|cos|tan|asin|acos|atan2?|hypot|pow|exp|expm1|log\w*|cbrt|random|round)\b/);
       expect(src, f).not.toMatch(/\*\*/);

@@ -900,7 +900,7 @@ describe('slice B2 on the card (ticket B2-10)', () => {
     const warden = residents.list.find((r) => r.seat === 'gate_wardens' && r.out)!;
     const drawn = (named: number) => {
       const at: number[] = [];
-      const self = { residents, t: 0, zoom: 2.5, reducedMotion: null, labelAlpha: new Map([[warden.body.key, named]]), ctx: { drawImage: (_: unknown, _x: number, y: number) => void at.push(y) }, worldToScreen: (x: number, y: number) => [x * 40, y * 40] };
+      const self = { __proto__: Renderer.prototype, residents, waysiders: { list: [] }, g: k.g, t: 0, zoom: 2.5, reducedMotion: null, labelAlpha: new Map([[warden.body.key, named]]), ctx: { drawImage: (_: unknown, _x: number, y: number) => void at.push(y) }, worldToScreen: (x: number, y: number) => [x * 40, y * 40] };
       (Renderer.prototype as unknown as { flushScrolls(): void }).flushScrolls.call(self);
       return at;
     };
