@@ -213,7 +213,7 @@ No other lore line is owed: neither quest adds a unique, a place or an item, and
 | State | Where | Text |
 |---|---|---|
 | No quest with a unique claimed yet | Journal | Nothing: the section stays hidden (as today) |
-| Some owed | Journal, under the title | `Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.` |
+| Some owed | Journal, under the title | `Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so. Other quests' unique chests, and bounties, can turn one up too.` |
 | None owed, which is the same as all found | Journal | `Nothing is owed to you: you have every unique your finished quests can pay. If one leaves your hands, it is owed again.` |
 | Some owed | Q5's card, reward line | `a reward chest ({n}% chance of a unique owed to you)` (the round's words) |
 | Some owed | Q5's card, above the names | `The chest may hold one of these:` then each name with its lore line (the round's block) |

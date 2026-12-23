@@ -9,6 +9,9 @@
 // - A chest with `owed` (Q11b, the Long Round) may hold one of the uniques the player is owed (`owedUniques`), at OWED_ODDS
 //   plus the same pity; with nothing owed it is a plain full chest and leaves the pity alone. `follow`: its item level is
 //   the player's Combat level, never above what their deepest floor of the Hollow Stair gives, never below FOLLOW_FLOOR.
+// - A missed chase item is not lost: every other chase chest that misses its own, and every bounty paid
+//   (questboard.ts payPlayer), may turn up one the player is owed (`rollOwed`: flat OWED_ODDS, only a unique its item
+//   level allows). With nothing owed neither draws anything. A chest that pays one settles the pity; a bounty leaves it.
 // - Rolls draw only at claim, from their own stream (a hash of the realm seed, the quest, its accept time and the
 //   claim count), never from the game's rng: claiming changes nothing else's dice, and a reload can't reroll a chest.
 // - Every item a chest pays goes in the ledger at its fair value (`gearIn.quest`), next to the gold (`goldIn.quest`).
@@ -72,6 +75,18 @@ export function owedUniques(g: Game): UniqueDef[] {
   for (const l of g.s.market.listings) if (l.seller === me && l.item.uniqueId) due.delete(l.item.uniqueId);
   return [...due].map((id) => UNIQUE[id]);
 }
+
+/**
+ * One roll at OWED_ODDS for a unique owed to the acting player, at item level `ilvl` (one that needs a higher level
+ * waits for a better source); `not`: uniques already rolled for. Null on a miss; draws nothing when none qualifies.
+ */
+export function rollOwed(g: Game, r: RNG, ilvl: number, not: readonly string[] = []): Item | null {
+  const due = owedUniques(g).filter((u) => u.minIlvl <= ilvl && !not.includes(u.id));
+  return due.length && r.next() < OWED_ODDS ? makeUnique(r, r.pick(due), ilvl) : null;
+}
+
+/** The dice of a bounty's owed roll: the same notice always rolls the same for the same player, off the game's rng. */
+export const bountyOwedRng = (g: Game, band: string, slot: number): RNG => new RNG(hash(`${g.s.seed}|${band}|${slot}|${refOf(g)}|owed`));
 
 /** What the realm's stirring adds to the next chase chest (the Journal: "the realm stirs"), 0 when nothing. */
 export const pityBonus = (q: QuestSave | undefined): number => Math.min(PITY_CAP, PITY_STEP * (q?.pity ?? 0));
@@ -155,9 +170,9 @@ export function chestFloor(g: Game, spec: ChestSpec, slot: Slot, ilvl: number): 
 
 /**
  * Roll a chest's piece (no side effects but the quest save's pity and the item id counter). `unique`: the chase item
- * came up.
+ * came up; `owed`: it is one the player was owed.
  */
-export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: QuestSave): { item: Item; unique: boolean } {
+export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: QuestSave): { item: Item; unique: boolean; owed?: boolean } {
   const ilvl = chestIlvl(g, def);
   const due = spec.owed ? owedUniques(g) : [];
   const chase = due.length ? r.pick(due) : spec.chase ? UNIQUE[chaseOf(g, spec)!] ?? UNIQUE[spec.chase] : undefined;
@@ -165,7 +180,13 @@ export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: Qu
     const odds = chaseOdds(spec, q.pity, due.length);
     if (r.next() < odds) {
       q.pity = 0;
-      return { item: makeUnique(r, chase, Math.max(chase.minIlvl, ilvl)), unique: true };
+      return { item: makeUnique(r, chase, Math.max(chase.minIlvl, ilvl)), unique: true, owed: !!spec.owed };
+    }
+    // missed: one owed from an earlier quest may turn up instead
+    const late = spec.owed ? null : rollOwed(g, r, ilvl, chestUniques(spec));
+    if (late) {
+      q.pity = 0;
+      return { item: late, unique: true, owed: true };
     }
     q.pity = Math.min(q.pity + 1, 99);
   }
@@ -188,14 +209,14 @@ export function openChest(g: Game, def: QuestDef, acceptedAt: number): Item | nu
   const q = g.p.quests;
   if (!spec || !q) return null;
   const r = chestRng(g, def, acceptedAt, q.d.length);
-  const { item, unique } = rollChest(g, r, def, spec, q);
+  const { item, unique, owed } = rollChest(g, r, def, spec, q);
   const L = (g.s.ledger.gearIn ??= {});
   L.quest = (L.quest ?? 0) + itemValue(item);
   teleLoot(g, item.rarity);
   g.p.stats.bestDrop = Math.max(g.p.stats.bestDrop, item.rarity);
   g.giveItem(refOf(g), item);
   const kind = isSpecial(item) ? `a ${itemRarityName(item)} item` : `${itemRarityName(item)} ${BASE[item.base].name}`;
-  g.say('', `Reward chest: ${kind}, [${item.name}]${unique ? (spec.owed ? '. The realm pays what it owed you.' : '. The realm stirs, and settles.') : ''}`, 'loot', itemColor(item));
+  g.say('', `Reward chest: ${kind}, [${item.name}]${unique ? (owed ? '. The realm pays what it owed you.' : '. The realm stirs, and settles.') : ''}`, 'loot', itemColor(item));
   // (a toast, not a floater: a floater's jitter would draw on the game's dice)
   g.toast(`Reward chest: ${item.name}`, itemColor(item));
   g.emit('sfx', 'loot', item.rarity);
