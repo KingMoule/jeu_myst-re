@@ -899,7 +899,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).
 - [x] (v0.212.0) Chronicle: the headline "…; an absent wayfarer Toasted" needs a capital or a name.
 - [x] (v0.214.0) Phone, landscape: the goal card clips its last line (it scrolls); a shorter card there.
-- [ ] Phone: keep the rift and boss banners left of the goal card in landscape; 6 of 48 goals still scroll at 390x844 (trim their hints).
+- [x] (v0.228.1) Phone: keep the rift and boss banners left of the goal card in landscape; no goal scrolls at 390x844.
+- [ ] Phone, landscape: the rift and boss banners cover each other when both are up, and the caravan's overlaps them by 14 px.
 - [x] (v0.212.0) Polish: the off-screen quest marker's arrow covers part of its label (QA Q11b, not from that branch).
 - [x] (v0.220.0) Polish (3D): the Garland Crown's leaf ring is hidden behind the player's name (also on main; QA S3.5a).
 

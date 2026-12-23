@@ -3663,3 +3663,5 @@
 - A build from before loads such a save without its price history (charts, averages) and hands the rows over; back on the new build both are joined.
 - Old Rootgrubber's sure weapon goes into the bags (or the mail): on the ground, a reload before the pickup lost it for good.
 - Slate (ML4 follow-up, correcting v0.225.0's note): it does reach the warren fence, 8 of 8 seeds after 3 days away; a test holds it (`workingworks`). The sim is unchanged.
+- Polish (UI, phone): in landscape the rift, boss and caravan banners stop left of the goal card; six goal hints are shorter, so none of the 48 scrolls at 390x844.
+- `s33b-save`: one toast is reworded; told in its old words the pin holds as recorded.
