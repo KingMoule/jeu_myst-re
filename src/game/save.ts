@@ -840,7 +840,8 @@ function trimHistories(raw: any) {
       const h = mh[id];
       if (!Array.isArray(h)) delete mh[id];
       else {
-        const ok = h.filter((b: any) => b && Number.isFinite(b.t) && Number.isFinite(b.p) && Number.isFinite(b.q));
+        // (a bucket later than the clock, from a damaged text: it would stay in every average until the clock got there)
+        const ok = h.filter((b: any) => b && Number.isFinite(b.t) && !(b.t > now && now >= 0) && Number.isFinite(b.p) && Number.isFinite(b.q));
         if (!ok.length) delete mh[id];
         else {
           if (ok.length !== h.length) mh[id] = ok;

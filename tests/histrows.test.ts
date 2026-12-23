@@ -75,7 +75,9 @@ describe('price series rows', () => {
       expect(same(s)[A]).toEqual(h);
     }
     const edges = [b(0, 0, 0), b(0, 0.01, 1), b(1.0000000000000002, 46, 46), b(1.9999999999999998, 45.77, 47), b(12, 0.29, 2208), b(12, 1.15, 2209), b(524287.99999999994, 9999999.99, Number.MAX_SAFE_INTEGER)];
-    expect(same(traded({ [A]: edges }))[A]).toEqual(edges);
+    const s = traded({ [A]: edges });
+    s.time = 524288; // (a bucket later than the clock is damage)
+    expect(same(s)[A]).toEqual(edges);
   });
 
   it('what does not fit the text is written as it is, and the materials keep their order', () => {
