@@ -914,6 +914,8 @@ interface StandInGive {
   name: string;
   st: StepDef;
 }
+/** A stand-in who is more than one (the wardens): they wait, she waits. */
+const plural = (h: StandInGive): boolean => h.name.endsWith('wardens');
 /** The branches of a step done by a gift to a stand-in: each `extra` is a STAND_INS key. */
 export const giveBranches = (st: StepDef | undefined): ActCond[] => (st ? leaves(st.goal).filter((c): c is ActCond => 'act' in c && c.act === 'give' && !!c.id && !!c.extra && !!STAND_INS[c.extra]) : []);
 
@@ -967,8 +969,8 @@ export function handOverTo(g: Game, qid: string): true | string {
   const who = `${h.name[0].toUpperCase()}${h.name.slice(1)}`;
   const { person } = STAND_INS[h.c.extra!];
   if (why === 'far' && person && residentsTown(g)) return findFirst(g, person);
-  if (why === 'far') return `${who} waits at the ${standInAt(g, h.c.extra!)?.name ?? 'stockade'}. Go there first.`;
-  if (why === 'short') return `${who} is waiting for ${qtyName(h.c.id!, h.want)}.`;
+  if (why === 'far') return `${who} ${plural(h) ? 'wait' : 'waits'} at the ${standInAt(g, h.c.extra!)?.name ?? 'stockade'}. Go there first.`;
+  if (why === 'short') return `${who} ${plural(h) ? 'are' : 'is'} waiting for ${qtyName(h.c.id!, h.want)}.`;
   // (its hour and its other goods before anything is taken: the act would refuse, and the goods be gone)
   const miss = missWhy(g, h.st);
   if (miss) return h.st.miss?.[miss] ?? MISS_DEFAULT[miss];
@@ -1071,7 +1073,7 @@ function standInWord(g: Game) {
     if (why === 'none' || why === 'far') continue;
     const h = standInGive(g, qid)!;
     const who = `${h.name[0].toUpperCase()}${h.name.slice(1)}`;
-    g.toast(why === 'short' ? `${who} is waiting for ${qtyName(h.c.id!, h.want)}.` : `${who} can take your ${qtyName(h.c.id!, h.want)}: hand them over from the Questbook.`, '#cfc0a0');
+    g.toast(why === 'short' ? `${who} ${plural(h) ? 'are' : 'is'} waiting for ${qtyName(h.c.id!, h.want)}.` : `${who} can take your ${qtyName(h.c.id!, h.want)}: hand them over from the Questbook.`, '#cfc0a0');
     return;
   }
 }

@@ -164,7 +164,7 @@ export const WEB_QUESTS: QuestDef[] = [
     band: [36, 46],
     offerAt: 37,
     needs: { quests: ['q_not_even_the_smell'], skill: ['alchemy', 34] },
-    gloss: ["Dorcas Venn: the town's apothecary.", 'Lore: your notes on one kind of beast. Its kills fill them, and its elites count five times.', CHEST_LINE],
+    gloss: ["Dorcas Venn: the town's apothecary.", 'Lore: your notes on one kind of beast. Its kills fill them, and its elites count five times.', 'The wardens: Wilf and Tib. What is for them can be handed over at the Contract Board.', CHEST_LINE],
     clue: 'Dorcas has a burnt sleeve. "It walks through its own smoke and never blisters. Learn how it lives. Bring home the plates and render them down. One dose on yourself first, that is only manners. Then three for the gate, in flasks that keep things in, when the wardens\' day ends."',
     nudges: [
       'In the Ashen Reach something carries its own chimney on its back. Your notes keep a page for each beast, under Skills, Lore, Beasts. Its plates render down at the Alembic, and the card of the plate says what for.',
@@ -265,7 +265,7 @@ export const WEB_QUESTS: QuestDef[] = [
       {
         text: 'Fell an elite or a camp leader in the ash country.',
         sys: 'elites',
-        goal: { any: [{ act: 'kill', n: 1, extra: 'elite' }, { act: 'kill', n: 1, extra: 'leader' }] },
+        goal: { any: [{ act: 'kill', n: 1, extra: 'elite' }, { act: 'kill', n: 1, extra: 'leader' }, { act: 'kill', n: 1, extra: 'regional' }] },
         where: { zone: 3 },
         miss: { place: 'A good fight, and the wrong ground. Hilde said out where the ash is.' },
         mark: 'zone',
@@ -286,7 +286,7 @@ export const WEB_QUESTS: QuestDef[] = [
     offerAt: 51,
     needs: { quests: ['q_shell_side_out', 'q_cold_note', 'q_star_under_hammer'] },
     sites: ['gw_lookout'],
-    gloss: ['Wilf and Tib: the wardens of the Bridge Gate.', ELITE_LINE, LEADER_LINE, CHEST_LINE],
+    gloss: ['Wilf and Tib: the wardens of the Bridge Gate. They also take goods at the Contract Board.', ELITE_LINE, LEADER_LINE, CHEST_LINE],
     clue: "Wilf has Hilde's hook, Kit's letter and a map with nothing on its top edge. \"Somebody is out there.\" Tib: \"So we answer. A lamp, where you heard them. Good glass, star iron to hold it, and something for whoever tends it.\" Wilf: \"After dark. By day it is only a hook.\"",
     nudges: [
       'Each thing they ask for, you have made before: a flask glazed all over, bars that fell from far away. What a healer pours for the worst wounds is new. And you know the place: a feather left from it, and something rang back.',
@@ -297,7 +297,7 @@ export const WEB_QUESTS: QuestDef[] = [
       {
         text: 'See that the road is safe: join a party, or fell 3 elites or camp leaders.',
         sys: 'party',
-        goal: { any: [{ act: 'party', id: 'join', n: 1 }, { act: 'kill', n: 3, extra: 'elite' }, { act: 'kill', n: 3, extra: 'leader' }] },
+        goal: { any: [{ act: 'party', id: 'join', n: 1 }, { act: 'kill', n: 3, extra: 'elite' }, { act: 'kill', n: 3, extra: 'leader' }, { act: 'kill', n: 3, extra: 'regional' }] },
         mark: 'none',
       },
       { text: 'Hand the wardens 2 Mending Philters, for whoever tends the lamp.', sys: 'adventurers', goal: { act: 'give', id: 'pot_heal_4', n: 2, extra: 'gate_wardens' }, mark: 'none' },

@@ -107,7 +107,6 @@ export function lookoutSideLegs(): string[] {
   return rows;
 }
 export const LOOKOUT_SIDE_LEGS = lookoutSideLegs();
-/** Rows (sprite pixels) under each part's base, and how far (tiles) the faces stand from the centre. */
 /** The lamp of `q_light_past_the_wall`: a star-iron hook off the right post, four panes under it. */
 export const LOOKOUT_LAMP = ['ss.', '.s.', 'sss', 'sgs', 'sgs', 'sss'];
 const LAMP_PAL = [{ s: '#8c88a8', g: '#5f7a78' }, { s: '#b6b0d8', g: '#ffe08a' }];
@@ -120,6 +119,7 @@ function lookoutLampRows(): string[] {
   });
 }
 export const lookoutLamp = (lit: boolean): HTMLCanvasElement => fromMatrix(`place:lookoutlamp:${+lit}`, LOOKOUT_LAMP, LAMP_PAL[+lit]);
+/** Rows (sprite pixels) under each part's base, and how far (tiles) the faces stand from the centre. */
 export const LOOKOUT_LIFT = { deck: LOOKOUT_LEGS.length, rail: LOOKOUT_LEGS.length + 2, roof: LOOKOUT_LEGS.length + 6 };
 export const LOOKOUT_HALF = 0.375;
 const LOOKOUT_PAL = { r: '#6e3b2a', R: '#93523a', p: '#5a3e26', b: '#8a6440', P: '#a8804f', D: '#4a3220', l: '#5f4128', L: '#b8925e', x: '#4e3520' };

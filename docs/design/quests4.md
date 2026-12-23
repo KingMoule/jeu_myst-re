@@ -29,7 +29,7 @@ Dorcas  4 Not Even the Smell ....................... 7 The Shell Side Out ......
 | **A** | 2 | `q_pot_with_a_lid` | chain, 4 | 4-12 | 1 | Ressa | Kilncraft 4 |
 | **A** | 4 | `q_not_even_the_smell` | riddle, hard | 12-24 | 9 | Dorcas | Kilncraft 16 |
 | **A** | 6 | `q_held_to_straw` | chain, 5 | 28-38 | 18 | Hilde | Kilncraft 22, quest 2 |
-| B | 7 | `q_shell_side_out` | chain, 5 | 36-46 | 34 | Dorcas | Alchemy 34, quest 4 |
+| B | 7 | `q_shell_side_out` | chain, 5 | 36-46 | 37 | Dorcas | Alchemy 34, quest 4 |
 | B | 8 | `q_cold_note` | riddle, hard | 44-56 | 41 | Kit | quest 1 |
 | B | 9 | `q_star_under_hammer` | chain, 4 | 48-58 | 46 | Hilde | Smithing 45, quest 6 |
 | B | 10 | `q_light_past_the_wall` | chain, 5, hardest | 54-66 | 51 | the wardens | quests 7, 8, 9 |
@@ -54,7 +54,7 @@ Full rows and every word: `quests4-build.md` §2. In one line each:
 - **10 A Light Past the Wall** (the wardens): hold 2 Mending Philters; company, or 3 elites or camp leaders; hand over the philters; hold 4 Glazed Flasks; hang the lamp on the Old Lookout at Night (4 flasks, 2 star bars). Reward 1500g, Alchemy 1800, Smithing 1200, a chest of the chest owed, title "Lamp Past the Wall", keepsake "The Other Light".
 
 **Changed since the panel, from measurements** (a plain bot on foot, straight to the ground, magic gear of its level, eight draughts; and duels one against one):
-- 7: the camp is out. Its leader is level 34-39 and the bot never beat it at Combat 31, 34 or 37; 6 Cinder Imps take its place (one against one at Combat 31-37: won 12 of 12). The hunt is offered from 34, not 31: at 34 and 37 the bot dies before its fifteenth mark (0 of 8 solo; 1 of 4 at 37 by Scorchwell), at 40 it does half the time (4 of 8). The shipped yardstick, the 12 raiders of `q_tibs_list` (from Combat 33), is no easier for it: 0 of 8 at 33, 1 of 8 at 36, 0 of 4 on the realm. Marks are kept over a death, so the hunt may be several trips.
+- 7: the camp is out. Its leader is level 34-39 and the bot never beat it at Combat 31, 34 or 37; 6 Cinder Imps take its place (one against one at Combat 31-37: won 12 of 12). The hunt is offered from 37, not 31: at 34 and 37 the bot dies before its fifteenth mark (0 of 8 solo; 1 of 4 at 37 by Scorchwell), at 40 it does half the time (4 of 8). The shipped yardstick, the 12 raiders of `q_tibs_list` (from Combat 33), is no easier for it: 0 of 8 at 33, 1 of 8 at 36, 0 of 4 on the realm. Marks are kept over a death, so the hunt may be several trips.
 - 8 from 41: the solo walk for rimebell is done 7 times in 8 at 41. On the realm it is a walk for Combat 47 and up (3 of 4), so there the hint also names the Trading Post (on sale 8 hours in 12).
 - 9 from 46, not 43: solo ore 6 of 8 at 43, 7 of 8 at 46. An elite in magic gear is close to an even fight at 43 and safe at 47 (one of level 42: 12 of 12). A camp leader counts too: on the realm one spawn in 80 is an elite. Ore is on sale there 11 hours in 12.
 - 10: two philters, held and not only brewed, since one costs about 590g on the Trading Post.
