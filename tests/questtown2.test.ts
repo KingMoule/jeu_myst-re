@@ -254,9 +254,12 @@ class Realm {
   }
   /** Buys `qty` that an adventurer offers on the Trading Post. */
   buy(mat: string, qty: number) {
+    this.station('market');
+    // (whoever bids that much already would have it at once: what the player buys must reach them)
+    const m = this.g.s.market;
+    m.orders = m.orders.filter((o) => o.mat !== mat || o.side !== 'buy' || o.price < 50);
     this.order('sell', mat, 50, qty);
     this.me((g) => void (g.p.gold = 10_000));
-    this.station('market');
     expect(this.op('marketBuy', mat, 50, qty)).toBeNull();
   }
   /** One notice of the Contract Board answered: a patron's request, an adventurer's Need or a gear order. */
