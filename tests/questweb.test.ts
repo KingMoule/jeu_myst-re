@@ -317,7 +317,7 @@ describe('the chains, step by step', () => {
   const slain = (g: Game, id: string, o: Partial<Monster> = {}) => noteBeast(g, { def: MONSTER[id], ...o } as Monster);
   for (const [name, make] of WORLDS) {
     it(`${name}: The Shell Side Out: fifteen marks, the salve out in the ash, the flasks at the gate`, () => {
-      const g = make(34, 24);
+      const g = make(37, 24);
       level(g, 'alchemy', 33);
       g.p.quests = { ...newQuestSave(), d: [SMELL] };
       expect(questStatus(g, SHELL)).toBe('locked');

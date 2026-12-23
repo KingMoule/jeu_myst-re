@@ -162,7 +162,7 @@ export const WEB_QUESTS: QuestDef[] = [
     found: 'Found at the Alembic, with Dorcas Venn',
     zones: [0, 3],
     band: [36, 46],
-    offerAt: 34,
+    offerAt: 37,
     needs: { quests: ['q_not_even_the_smell'], skill: ['alchemy', 34] },
     gloss: ["Dorcas Venn: the town's apothecary.", 'Lore: your notes on one kind of beast. Its kills fill them, and its elites count five times.', CHEST_LINE],
     clue: 'Dorcas has a burnt sleeve. "It walks through its own smoke and never blisters. Learn how it lives. Bring home the plates and render them down. One dose on yourself first, that is only manners. Then three for the gate, in flasks that keep things in, when the wardens\' day ends."',
