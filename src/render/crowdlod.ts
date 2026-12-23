@@ -53,14 +53,14 @@ export function secondLine(town: boolean, zoom: number, keep: boolean): boolean 
 
 /**
  * May a tag take its place: its name of width `w` with its baseline at (sx, sy), and with `two` its second line under
- * it? Books it if so. A `prio` under -900 (the player) always may; under -300 (the hovered) may lie over badges.
+ * it, and `gap` px free round it? Books it if so. A `prio` under -900 (the player) always may; under -300 (the hovered) may lie over badges.
  */
-export function takePlace(placed: LabelSpace, sx: number, sy: number, w: number, lh: number, two: boolean, prio: number, crowd: boolean, shown: number, cap: number): boolean {
+export function takePlace(placed: LabelSpace, sx: number, sy: number, w: number, lh: number, two: boolean, prio: number, crowd: boolean, shown: number, cap: number, gap = 0): boolean {
   const x0 = sx - w / 2 - 2;
   const x1 = sx + w / 2 + 2;
   const y0 = sy - lh;
   const y1 = sy + (two ? lh : 0) + 3;
-  const free = prio < -900 || (crowdRoom(crowd, shown, cap) && placed.fits(x0, y0, x1, y1, prio < -300));
+  const free = prio < -900 || (crowdRoom(crowd, shown, cap) && placed.fits(x0 - gap, y0 - gap / 2, x1 + gap, y1 + gap / 2, prio < -300));
   if (free) placed.reserve(x0, y0, x1, y1);
   return free;
 }

@@ -13,10 +13,11 @@ import * as THREE from 'three';
 import { delveEntrance, type DelveFloor } from '../../game/dungeon';
 import { MAP_H, MAP_W, T, soloMap, type Station, type World } from '../../game/world';
 import type { GameWorld } from '../../game/worldlike';
+import type { Glint, Ink } from '../nightglint';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { bend, type Pose } from '../bodylang';
-import { forgetVoxels, voxelGeometry, type VoxelOpts } from './voxel';
+import { PX, forgetVoxels, voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
@@ -2077,6 +2078,30 @@ export class World3D {
     // see-through (a tree over the player's feet, a blink) but still standing there: it keeps its shadow
     if (alpha < 0.98) return this.ghost(geo, alpha, tint, true);
     this.instance(geo, tint);
+  }
+
+  /**
+   * The glints (render/nightglint.ts) of the model just stood by `sprite`, at strength `k`: small unlit cubes set in its own
+   * eyes and crown, in the sparks' one draw call. They grow in, for a dim unlit cube would be a dark spot.
+   */
+  glint(g: Glint, k: number, ink: { eyes: Ink; rim: Ink }) {
+    const z = (g.z - 0.4) * PX;
+    const at = (list: number[], ink: Ink, s: number) => {
+      const c = this.col.setRGB(ink[0], ink[1], ink[2], THREE.SRGBColorSpace);
+      for (let i = 0; i < list.length; i += 2) this.sparks.still(this.m4, (list[i] + 0.5 - g.w / 2) * PX, (g.base - list[i + 1] - 0.5) * PX, z, s * PX, c);
+    };
+    at(g.eyes, ink.eyes, 1.06 * k);
+    at(g.rim, ink.rim, 1.04 * k);
+  }
+
+  /** Is somebody with their feet at (x, y) out of sight behind a house? Not behind one that is seen through just now. */
+  outOfSight(x: number, y: number): boolean {
+    if (this.delve) return false;
+    // (the head too: up to 0.7 tiles nearer the wall it still shows over the roof)
+    const kit = this.kitTown;
+    if (kit && kit.hidden(x, y) && kit.hidden(x, y - 0.7)) return Math.hypot(x - this.camX, y - this.camY) > 2.5;
+    for (const b of this.built) if (b.k > 0.6 && hidesPlayer(b.st, x, y) && hidesPlayer(b.st, x, y - 0.4)) return true;
+    return false;
   }
 
   /**

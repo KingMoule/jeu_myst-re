@@ -203,6 +203,17 @@ export function stationLabelAnchor(st: Station, out: { x: number; y: number; h: 
   return out;
 }
 
+/** The trade's brass plate on a house's front slope (dressRoof): its middle, as stationLabelAnchor gives a name's. */
+export function markAnchor(st: Station, out: { x: number; y: number; h: number }): { x: number; y: number; h: number } {
+  const { wall, rise } = houseDims(st);
+  const run = (st.h - 0.2) / 2 + 0.18;
+  const k = Math.min(0.23, 0.5 / Math.hypot(rise * VS, run));
+  out.x = st.bx + st.w / 2;
+  out.y = st.by + st.h + 0.18 - run * k;
+  out.h = wall + rise * k;
+  return out;
+}
+
 /** Where a house's front wall tops out (guild banners hang there). Null for non-houses. */
 export function wallTop(st: Station): number | null {
   if (notHouse(st)) return null;
