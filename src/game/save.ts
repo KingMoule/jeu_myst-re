@@ -877,14 +877,18 @@ function ordersFromRows(m: unknown) {
   const rows = m[ORDER_FIELD];
   delete m[ORDER_FIELD];
   if (!isRow(rows)) return;
-  const back: Order[] = [];
+  let back: Order[] = [];
   for (const mat of Object.keys(rows)) if (Object.hasOwn(MAT, mat) && typeof rows[mat] === 'string') ordersFromText(mat, rows[mat], back);
   if (!back.length) return;
   back.sort((a, b) => a.id - b.id);
   const orders: unknown[] = [];
+  const plain: any[] = Array.isArray(m.orders) ? m.orders : [];
+  // (an id is one order: written both ways, or taken by a damaged row, it must not pay out twice nor hide a player's)
+  const taken = new Set<unknown>(plain.map((o) => o?.id));
+  back = back.filter((o) => !taken.has(o.id) && taken.add(o.id));
   let i = 0;
   // (an entry without a readable id keeps its place; sanitizeMarket judges it)
-  for (const o of Array.isArray(m.orders) ? m.orders : []) {
+  for (const o of plain) {
     while (i < back.length && back[i].id < o?.id) orders.push(back[i++]);
     orders.push(o);
   }

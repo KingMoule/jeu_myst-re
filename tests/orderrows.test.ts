@@ -128,6 +128,19 @@ describe('order rows', () => {
     }
   });
 
+  it('QA: an id is one order: in the book already, or twice in the rows, it does not come back again', () => {
+    const raw = JSON.parse(storedJson(book(FEW)));
+    raw.market.orders = structuredClone(FEW);
+    expect(migrate(raw).market.orders).toEqual(FEW);
+    // a damaged first step (5 -> 6) takes the id of the player's order: theirs is the one kept
+    const hurt = JSON.parse(storedJson(book(FEW)));
+    hurt.market.orderRows[A] = '&' + hurt.market.orderRows[A].slice(1);
+    expect(migrate(hurt).market.orders.filter((x) => x.id === 6)).toEqual([FEW[1]]);
+    const twice = JSON.parse(storedJson(book([FEW[2]])));
+    twice.market.orderRows[A] = twice.market.orderRows[B];
+    expect(migrate(twice).market.orders).toHaveLength(1);
+  });
+
   it('after an older build: its new orders go behind the rows, the stale ones are refunded, nothing is lost', () => {
     const g = new Game(newGame('Rows', SEED), SEED);
     const [x, y] = g.s.agents;
