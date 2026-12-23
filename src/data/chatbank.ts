@@ -21,7 +21,7 @@ export const CHAT_SLOTS: Record<ChatKind, string[]> = {
   priceUp: ['mat', 'price'],
   priceDown: ['mat'],
   riftOpen: ['zone'],
-  trapline: ['qty', 'good', 'critter'],
+  trapline: ['qty', 'good', 'critter', 'critters'],
   traprare: ['critter', 'good'],
   trapraid: ['mob', 'warren'],
   trapworn: ['kit'],
