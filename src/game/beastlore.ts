@@ -4,12 +4,14 @@ import { ELITE_BASE } from '../data/elites';
 import { BASE, MAT, type Item, type Slot } from '../data/items';
 import { LORE_COLOR, LORE_RANK_NAMES } from '../data/lore';
 import { BEHAVIOR_HINTS, CAMP_KINDS, MONSTER, monsterStats, NESTS, ZONES, type DropRow, type MonsterDef } from '../data/monsters';
+import { FIRST_HAUNTS } from '../data/firstlands';
 import { REALM2_REGIONS } from '../data/realm2';
 import { UNIQUE, UNIQUE_COLOR } from '../data/uniques';
 import { charOf, mine, refOf } from './actor';
 import { PLAYER_SIGHT } from './chatdirector';
 import type { Game, Monster } from './game';
 import { loreProgress, rankFor } from './lore';
+import { STAIR_FALL, STAIR_TOP } from './realm/firsthaunts';
 import { SIGNATURE_CHANCE } from './regionals';
 import { makeUnique } from './sets';
 import type { PlayerState } from './state';
@@ -123,12 +125,22 @@ const lowestLevel = (def: MonsterDef): number => def.band?.[0] ?? ZONES[def.zone
 const inCamp = (def: MonsterDef): boolean => CAMP_KINDS.some((c) => c.leader === def.id || c.alt?.id === def.id || c.members.includes(def.id));
 const leads = (def: MonsterDef): boolean => CAMP_KINDS.some((c) => c.leader === def.id);
 
+/** The zone whose kinds live round the first town (ZONES). */
+const FIRST_ZONE = 1;
+
 /**
  * The level no beast of the kind stands under, on this map: what its page says ("Level 7 and up"). A haunt rolls a level either side of
  * its table, and a camp's leader follows its camp. The shared realm spawns the same kinds from its own lands' floors (realm/content.ts,
  * steps 11 to 15), so a siltcoil of 15 on the solo map is met there from 1.
  */
 function levelFloor(def: MonsterDef, realm: boolean): number {
+  const lo = landFloor(def, realm);
+  if (!realm || def.band || ZONES[def.zone].id !== FIRST_ZONE) return lo;
+  // (the first town's hunting grounds and the Stair's pocket set their own levels: realm/firsthaunts.ts)
+  return Math.min(lo, STAIR_TOP - STAIR_FALL, ...FIRST_HAUNTS.filter((h) => h.kind === def.id).map((h) => h.levels[0]));
+}
+
+function landFloor(def: MonsterDef, realm: boolean): number {
   if (def.band) return def.band[0];
   const nest = def.nests ? NESTS.find((n) => n.id === def.id) : undefined;
   if (!realm) return nest ? nest.lo : Math.max(1, lowestLevel(def) - (leads(def) ? 2 : 1));

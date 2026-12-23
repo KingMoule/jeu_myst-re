@@ -41,6 +41,8 @@ import type { RealmConfig } from '../realm';
 import type { Band } from '../worldlike';
 import { geoMix, RealmGeo, type GeoBiome, type GeoCourse, type GeoLake, type GeoRange, type GeoRiver, type GeoWater } from './geo';
 import { REALM2_TOPOLOGY, realm2Lands, sketchRegion, RealmLands, type LandBiome, type SketchFeature } from './lands';
+import { FIRST_HAUNTS } from '../../data/firstlands';
+import { FIRST_HUB, STAIR_POCKET, firstWild, stairWild, type Wild } from './firsthaunts';
 import { insideTown, joinRoads, townOf, type Town } from './town';
 
 /** What the plan needs of a realm config (server-s1 §10: `{ plan: 'realm2', mapW: 2048, mapH: 2048, chunk: 64 }`). */
@@ -1352,6 +1354,10 @@ export class RealmPlan {
   private my = NaN;
   private mDistrict = -1;
 
+  /** The first town's middle and its land, the Hollow Stair's disc: where `wildAt` has a say. */
+  private readonly first: { x: number; y: number; region: number } | null;
+  private readonly stair: { d: number; x: number; y: number } | null;
+
   constructor(cfg: PlanConfig, state?: { woven?: Iterable<RegionId>; built?: Iterable<string>; lit?: Iterable<string> }) {
     if (cfg.mapW !== S || cfg.mapH !== S || cfg.chunk !== C) throw new Error(`a realm2 plan is ${S}x${S} in ${C}-tile chunks`);
     const t0 = performance.now();
@@ -1365,6 +1371,9 @@ export class RealmPlan {
     this.districtsInfo = this.core.districts;
     this.hubsInfo = this.core.hubs.map((h) => ({ ...h }));
     this.towns = this.hubsInfo.map((h) => townOf(h.id));
+    const fh = this.hubsInfo.find((h) => h.id === FIRST_HUB);
+    this.first = fh ? { x: fh.x, y: fh.y, region: fh.region } : null;
+    this.stair = this.core.pockets.find((p) => this.districtsInfo[p.d].id === STAIR_POCKET) ?? null;
     this.nodes = this.core.nodes.map((n) => ({ ...n }));
     this.edges = this.core.edges.map((e) => ({ ...e }));
     if (state?.woven) for (const id of state.woven) this.woven.add(this.regionOf(id));
@@ -1421,6 +1430,34 @@ export class RealmPlan {
   bandAt(x: number, y: number): Band {
     this.locate(x, y);
     return this.mDistrict < 0 ? NO_BAND : this.districtsInfo[this.mDistrict].band;
+  }
+
+  /**
+   * The ground's own level and band where the first town's haunts are set by hand or the Hollow Stair grades them
+   * (firsthaunts.ts), else null: the district's band speaks. One truth: the haunts take it (chunk.ts), the worlds'
+   * `bandAt` and `dangerAt`, the HUD, the maps and the signs read it. `d`: the tile's district, when it is known.
+   */
+  wildAt(x: number, y: number, d = this.districtAt(Math.floor(x), Math.floor(y))): Wild | null {
+    if (d < 0) return null;
+    x = Math.floor(x);
+    y = Math.floor(y);
+    if (this.stair && d === this.stair.d) return stairWild(x - this.stair.x, y - this.stair.y);
+    const f = this.first;
+    return f && !this.districtsInfo[d].pocket && this.districtsInfo[d].region === f.region ? firstWild(x - f.x, y - f.y) : null;
+  }
+
+  /** The first town's hunting grounds (their middles) and their levels, for the realm map. */
+  firstGrounds(): { x: number; y: number; band: Band }[] {
+    const f = this.first;
+    if (!f || !this.regionsInfo[f.region].woven) return [];
+    return FIRST_HAUNTS.map((r) => ({ x: f.x + r.at[0], y: f.y + r.at[1], band: r.levels })).filter((g) => this.wildAt(g.x, g.y));
+  }
+
+  /** The band shown for a tile: `wildAt`'s, else its district's. */
+  groundBandAt(x: number, y: number): Band {
+    x = Math.floor(x);
+    y = Math.floor(y);
+    return this.wildAt(x, y)?.band ?? this.bandAt(x, y);
   }
 
   /** The family (today's zone key, 1-4) of the tile's land: monsters, nodes, herbs and ground (WorldLike.zoneAt). */

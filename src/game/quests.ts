@@ -242,7 +242,7 @@ function needsMet(g: Game, def: QuestDef): boolean {
 
 export function questStatus(g: Game, id: string): QuestStatus {
   const def = defOf(g, id);
-  if (!def || !bookOpen(g)) return 'locked';
+  if (!def || !(bookOpen(g) || def.early)) return 'locked';
   const q = g.p.quests;
   if (q?.d.includes(id)) return 'done';
   const run = q?.a[id];
@@ -255,8 +255,8 @@ export function questStatus(g: Game, id: string): QuestStatus {
   return needsMet(g, def) ? 'available' : 'locked';
 }
 
-/** The quests on offer now (a shelved one included: taking it again resumes it). */
-export const offer = (g: Game): QuestDef[] => (bookOpen(g) ? [...QUESTS, ...postedNotices(g)].filter((d) => questStatus(g, d.id) === 'available') : []);
+/** The quests on offer now (a shelved one included: taking it again resumes it); before the book opens, the early ones alone. */
+export const offer = (g: Game): QuestDef[] => (bookOpen(g) ? [...QUESTS, ...postedNotices(g)] : QUESTS.filter((d) => d.early)).filter((d) => questStatus(g, d.id) === 'available');
 
 /** Running (or ready to claim) quests. */
 export function activeRuns(g: Game): [QuestDef, QuestRun][] {
@@ -481,10 +481,10 @@ function missBy(g: Game, who: PersonId, qid: string, st: StepDef, why: keyof typ
   g.toast(st.miss?.[why] ?? MISS_PERSON[why], '#cfc0a0', who, qid);
 }
 
-/** Q11 H11: what a step with `guess` says to a `use` of another named place while every good it asks for is carried. */
+/** Q11 H11: what a `use` step with `guess` says to a `use` of another named place while every good it asks for (if any) is carried. */
 function strayWord(g: Game, st: StepDef, kind: ActKind, id: string | undefined): string | undefined {
-  if (!st.guess || kind !== 'use' || !id || !PLACE[id] || !st.holding?.length) return undefined;
-  for (const h of st.holding) if (countMat(g.p.inv, h.id) < h.qty) return undefined;
+  if (!st.guess || kind !== 'use' || !id || !PLACE[id] || !leaves(st.goal).some((c) => 'act' in c && c.act === 'use')) return undefined;
+  for (const h of st.holding ?? []) if (countMat(g.p.inv, h.id) < h.qty) return undefined;
   return st.miss?.place ?? MISS_DEFAULT.place;
 }
 

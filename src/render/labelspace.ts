@@ -91,3 +91,18 @@ export class LabelSpace {
     return true;
   }
 }
+
+/**
+ * How far (px, whole lines of `step`) a plate goes up (-) or down (+) to lie on nothing booked in `space`, nearest first;
+ * `was`, where it was sent the last time, is kept while it does. Nowhere within `most` lines: 0.
+ */
+export function clearShift(space: LabelSpace, x0: number, y0: number, x1: number, y1: number, step: number, most: number, was: number, height: number): number {
+  const clear = (d: number) => y0 + d >= 0 && y1 + d <= height && space.fits(x0, y0 + d, x1, y1 + d);
+  if (clear(0)) return 0;
+  if (was && Math.abs(was) <= most * step && clear(was)) return was;
+  for (let n = 1; n <= most; n++) {
+    if (clear(-n * step)) return -n * step;
+    if (clear(n * step)) return n * step;
+  }
+  return 0;
+}

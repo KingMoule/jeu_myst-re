@@ -109,7 +109,9 @@ describe('the Realm 2.0 dev harness (R1.5)', () => {
           const node = best;
           const before = g.p.stats.gathered;
           g.clickWorld(node.x + 0.5, node.y + 0.5);
-          run(g, 30, () => g.p.stats.gathered > before);
+          // (struck off its harvest by something it fought, it moves on: it does not stand there until it falls)
+          run(g, 30, () => g.p.stats.gathered > before || g.action === null);
+          g.p.hp = g.stats.maxHp;
           if (g.p.stats.gathered > before) gathers++;
           g.action = null;
         }

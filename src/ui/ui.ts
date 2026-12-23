@@ -27,6 +27,7 @@ import { FerryBox } from './ferrydialog';
 import { Fingerpost } from './fingerpost';
 import type { ResidentCard } from './townsfolk';
 import type { TownCard } from './towncard';
+import type { WaysideCard } from './waysidecard';
 import type { BoardTab, Slates } from './slates';
 import { noteCraft, noteStore } from './deeds';
 import type { SeatId } from '../data/townsfolk';
@@ -143,6 +144,8 @@ export class UI {
   resident: ResidentCard | null = null;
   /** The town's reading cards (towncard.ts): a realm's page only (main.ts loads them). */
   reads: TownCard | null = null;
+  /** The waysiders' and the first lands' cards (waysidecard.ts), loaded the same way. */
+  wayside: WaysideCard | null = null;
   /** The row a card asked to see in a station's window; `seen`: it has been marked there once. */
   private asked: { kind: Station['id']; sel: string; seen?: boolean } | null = null;
   /** The town board's slates (slates.ts): none until that board is first open. */
@@ -205,7 +208,7 @@ export class UI {
     g.on('chat', (m: ChatMsg) => this.appendChat(m));
     // (what a resident answers is said on their card while it is open, never over it)
     g.on('toast', (t: string, c: string, from?: string, of?: string) => {
-      if (!from || !this.resident?.hears(t, from, of)) this.toast(t, c);
+      if (!from || !(this.resident?.hears(t, from, of) || this.wayside?.hears(t, from, of))) this.toast(t, c);
     });
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
     g.on('equip', () => (this.dirty.char = true));
@@ -393,6 +396,7 @@ export class UI {
   private async meet(seat: SeatId) {
     const { ResidentCard } = await import('./townsfolk');
     this.reads?.close();
+    this.wayside?.close();
     (this.resident ??= new ResidentCard(this, this.g)).open(seat);
     // (who has met one needs no word about them)
     markIntro(this.g.s, 'card', FOLK_INTRO.id);
@@ -478,6 +482,10 @@ export class UI {
     if (this.resident?.isOpen) {
       any = true;
       this.resident.leave();
+    }
+    if (this.wayside?.isOpen) {
+      any = true;
+      this.wayside.leave();
     }
     if (this.profile.isOpen) {
       any = true;
@@ -727,6 +735,7 @@ export class UI {
     this.hudTimer -= dt;
     this.profile.update(dt);
     this.resident?.update(dt);
+    this.wayside?.update(dt);
     this.reads?.update(dt);
     tickChatIdle(this.chatIdle, dt);
     this.panelTimer -= dt;
@@ -1361,6 +1370,7 @@ export class UI {
       return;
     }
     this.resident?.close();
+    this.wayside?.close();
     this.reads?.close();
     if (this.asked && this.asked.kind !== st.id) this.asked = null;
     // (a click on the board shows the notices; a resident's foot button, their slate)

@@ -38,16 +38,18 @@ const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)
  * Place to back re-pinned for the far lands' new creatures: the shrine stands in the Mirefen, whose haunts now hold lampmoths in the stead of
  * some toads and lurkers; as many frames as before, and nothing moved before the player went there.
  * Place to walk re-pinned for the creatures' blows: a creature with a foe says when its next blow is due (flag 4 and a time), so the page
- * can lean it back before the blow. That field is all that moved in any frame.) S36_LOG=<file> writes every frame (diff two of them). */
+ * can lean it back before the blow. That field is all that moved in any frame.
+ * Ruin to back re-pinned for the first town's hunting grounds, realm/firsthaunts.ts: other haunts round the walls, so other monster ids and
+ * rolls from there on; as many frames as before, and without `placeFirstHaunts` the old pins hold.) S36_LOG=<file> writes every frame (diff two of them). */
 const PINS: Record<string, string> = {
   snap: '1 4a04cc5166a28ec0',
   rest: '20 ddf66e8b875bf9fb',
   post: '95 edcfed04b77e59b0',
-  ruin: '84 27cfa7278a79e070', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
-  place: '84 4516648a69b660ac',
-  fight: '183 43894b1c7377a445',
-  walk: '61 fbc3e0ee4d0a350a',
-  back: '41 4d6627d4bf75021f',
+  ruin: '84 43b568608dcf29d5', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
+  place: '84 192604937b4e1639',
+  fight: '183 ce251abb127956ae',
+  walk: '61 6f1e433d782c44c2',
+  back: '41 8e4b9bc64b61acc5',
 };
 
 describe('S3.6: one player on the realm host sees what the S2 host showed', () => {

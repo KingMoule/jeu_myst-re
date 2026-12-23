@@ -397,6 +397,10 @@ export interface RealmPlaceDef {
   land: RegionId;
   /** Straight-line tiles from a hub, or from a place placed before it in this list. */
   from: { hub?: string; place?: string; ring: readonly [number, number] };
+  /**
+   * Its own spot, from that hub's middle, when that is dry ground of the land, 24 tiles off the other places; else the ring's pick. Old Rootgrubber's: near enough for the goal that sends new players to him.
+   */
+  at?: readonly [number, number];
   /** In a district whose band reaches this level (Old Rootgrubber's wallow: his level). */
   level?: number;
   /** By water (the skiff). */
@@ -409,7 +413,7 @@ export const REALM2_PLACES: readonly RealmPlaceDef[] = [
   { id: 'gw_lookout', land: 'A', from: { hub: 'brindlehollow', ring: [50, 110] } },
   { id: 'gw_cairn', land: 'A', from: { hub: 'brindlehollow', ring: [40, 90] } },
   { id: 'gw_cache', land: 'A', from: { hub: 'brindlehollow', ring: [50, 130] } },
-  { id: 'gw_den', land: 'A', from: { hub: 'brindlehollow', ring: [80, 220] }, level: 7 },
+  { id: 'gw_den', land: 'A', from: { hub: 'brindlehollow', ring: [80, 220] }, level: 7, at: [-112, 4] },
   { id: 'gw_beetree', land: 'A', from: { hub: 'brindlehollow', ring: [40, 140] }, grove: 'tree_pine' },
   { id: 'mf_skiff', land: 'B', from: { hub: 'sallowmere', ring: [40, 180] }, shore: true },
   { id: 'mf_shrine', land: 'D', from: { hub: 'lampwrights_landing', ring: [60, 220] } },

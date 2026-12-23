@@ -17,6 +17,7 @@ import type { RealmGameWorld } from '../game/realm/harness';
 import type { HubInfo, RealmPlan } from '../game/realm/plan';
 import { REGIONAL_COLOR } from '../game/regionals';
 import { ELITE_COLOR } from '../data/elites';
+import { FIRST_LANDS } from '../data/firstlands';
 import { PLACES, placeDef } from '../data/places';
 import { placeSeen } from '../game/places';
 import { lookTileColor, COARSE_KIND, LOOK_NAMES, type RealmTiles } from '../render/realmlooks';
@@ -388,7 +389,7 @@ export class RealmMap {
       if (d && d.kind !== 'page') this.seenPlaces.set(site.id, { x: site.x, y: site.y, name: d.name, spent: false });
     }
     // on their map from an earlier session, its chunk asleep: about where it stands, until they come by again
-    for (const d of PLACES) {
+    for (const d of [...PLACES, ...FIRST_LANDS]) {
       if (d.kind === 'page' || this.seenPlaces.has(d.id) || !placeSeen(g, d.id)) continue;
       const at = this.w.placeSpot(d.id);
       if (at) this.seenPlaces.set(d.id, { x: at.x, y: at.y, name: d.name, spent: false });
@@ -841,7 +842,7 @@ export class RealmMap {
     this.el.querySelectorAll<HTMLButtonElement>('[data-z]').forEach((b) => b.classList.toggle('on', +b.dataset.z! === nearestStop(this.scale, stops)));
     const where = this.plan.regionAt(this.g.p.x, this.g.p.y);
     const whereEl = this.el.querySelector<HTMLElement>('.rm-where')!;
-    const whereText = where >= 0 ? `${this.plan.regionName(where)} · ${bandText(this.plan.bandAt(this.g.p.x, this.g.p.y))}` : '';
+    const whereText = where >= 0 ? `${this.plan.regionName(where)} · ${bandText(this.plan.groundBandAt(this.g.p.x, this.g.p.y))}` : '';
     if (whereEl.textContent !== whereText) whereEl.textContent = whereText;
     if (!this.field) {
       this.status.textContent = `Unrolling the map… ${Math.round(this.fieldDone * 100)}%`;
@@ -1287,6 +1288,17 @@ export class RealmMap {
       L.reserve(x - w / 2, y - 8, w, 16);
       chip(ctx, text, x, y, w, dz.ink);
     }
+    // (the first town's hunting grounds, each with its own levels)
+    if (detail === 2)
+      for (const b of this.plan.firstGrounds()) {
+        const [x, y] = this.toScreen(b.x, b.y);
+        if (x < -40 || y < -20 || x > this.W + 40 || y > this.H + 20) continue;
+        const text = bandText(b.band);
+        const w = L.width(text, 11, 'bold', 0, 'sans-serif') + 12;
+        if (!L.free(x - w / 2, y - 8, w, 16)) continue;
+        L.reserve(x - w / 2, y - 8, w, 16);
+        chip(ctx, text, x, y, w, DANGER[dangerFor(b.band, lvl)].ink);
+      }
     for (const e of this.elites()) {
       if (!e.regional) continue;
       const [x, y] = this.toScreen(e.x, e.y);

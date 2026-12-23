@@ -1,0 +1,16 @@
+/* The first lands' cards (waysidecard.ts): a resident's frame (townsfolk.css, whose .tf-answer rows they use). */
+#wayside { background: var(--bg2-solid); outline: none; left: 10px; top: 100px; width: 360px; max-height: calc(80 * var(--vh)); overflow-y: auto; overscroll-behavior: contain; }
+#wayside .tf-q { font-family: Georgia, serif; font-style: italic; color: var(--gold); margin-bottom: var(--sp-3); }
+#wayside .tf-line { line-height: 1.4; margin-bottom: var(--sp-3); overflow-wrap: anywhere; }
+
+@media (pointer: coarse) {
+  #wayside button { min-height: 44px; }
+  #wayside button.x { width: 44px; height: 44px; }
+}
+
+/* phones: the common sheet along the bottom */
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #wayside { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: calc(86 * var(--vh)); z-index: 20; }
+  #wayside button { min-height: 44px; }
+  #wayside button.x { width: 44px; height: 44px; }
+}

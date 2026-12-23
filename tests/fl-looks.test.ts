@@ -1,0 +1,125 @@
+// Ticket D (docs/design/first-lands.md §2 "What is drawn", §3): the first lands and the waysiders drawn, by state and by pose.
+import { describe, expect, it, vi } from 'vitest';
+import { FIRST_LANDS, SACK } from '../src/data/firstlands';
+import { WAYSIDERS, WAYSIDE_IDS, type WaysidePose } from '../src/data/waysiders';
+import type { Game } from '../src/game/game';
+import { dawnsAt } from '../src/game/firstlands/weir';
+import { waysideAt, type WaysideAt } from '../src/game/realm/waysiders';
+import { LAND_HEIGHT, LAND_LOOKS, landPicture, landSprite, sackSwing } from '../src/render/firstlands';
+import type { SupperHost } from '../src/render/supper';
+import { voxelFromPixels } from '../src/render/three/voxel';
+import { spritePixels } from '../src/render/sprites';
+import { Waysiders, lookAt, stepping, waysiderSprite, waysiderTool, type WaysideLook } from '../src/render/waysiders';
+
+vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }) });
+vi.mock('../src/game/realm/waysiders', () => ({ waysideAt: vi.fn() }));
+vi.mock('../src/game/actor', async (real) => ({ ...(await real<object>()), mine: (g: { mine: object }) => g.mine }));
+
+const POSES: WaysidePose[] = ['stand', 'chop', 'fish', 'sit', 'step'];
+const solid = (c: HTMLCanvasElement) => spritePixels(c)!.data.filter((v, i) => i % 4 === 3 && v >= 250).length;
+const site = (id: string) => ({ id, x: 0, y: 0 }) as never;
+
+describe('the seven places', () => {
+  it('each has a picture for every state, as high as its plate believes, no two of a size', () => {
+    const sizes = new Set<string>();
+    for (const { kind } of FIRST_LANDS) {
+      const all = Object.keys(LAND_LOOKS[kind]).map((l) => landPicture(kind, l));
+      expect(new Set(all.map((c) => `${c.width}x${c.height}`)).size, kind).toBe(1);
+      for (const c of all) {
+        expect(solid(c), kind).toBeGreaterThan(150);
+        expect(voxelFromPixels(spritePixels(c)!.data, c.width, c.height).getAttribute('position').count).toBeGreaterThan(100);
+      }
+      expect(Math.abs((all[0].height - 2) / 16 - LAND_HEIGHT[kind]), kind).toBeLessThan(0.15);
+      sizes.add(`${all[0].width}x${all[0].height}`);
+    }
+    expect(sizes.size).toBe(FIRST_LANDS.length);
+  });
+  it('shows what this player did there', () => {
+    const wall = 1e9 * 1000, places = { d: {} as Record<string, number>, n: {} as Record<string, number>, seen: [], found: [] };
+    const g = { mine: { places }, now: 0, wallClock: () => wall } as unknown as Game, see = (id: string) => landSprite(g, site(id));
+    expect(see('fl_weir')).toBe(landPicture('weir', 'open0'));
+    places.n.fl_weir = dawnsAt(wall) + 1;
+    expect(see('fl_weir')).toBe(landPicture('weir', 'shut'));
+    places.n.fl_weir = dawnsAt(wall);
+    expect(see('fl_weir')).toBe(landPicture('weir', 'full0'));
+    expect(see('fl_rows')).toBe(landPicture('rows', '2'));
+    places.n.fl_rows = 5;
+    expect(see('fl_rows')).toBe(landPicture('rows', '5'));
+    for (const id of ['fl_gauge', 'fl_bowl', 'fl_rows']) {
+      const before = see(id);
+      places.d[id] = 0;
+      expect(see(id), id).not.toBe(before);
+      expect(see(id)).toBe(see(id));
+    }
+  });
+  it('the sack strikes at the whole five seconds, drawn back while the ring shows', () => {
+    const every = SACK.every * 1000;
+    expect(sackSwing(7 * every - 600)).toBe(1);
+    expect(sackSwing(7 * every)).toBe(0);
+    expect(sackSwing(7 * every + 200)).toBe(-2);
+    expect(sackSwing(7 * every + 2500)).toBe(0);
+  });
+});
+
+describe('the waysiders', () => {
+  it('have a picture for every pose at every moment, and tools of the body’s own size', () => {
+    for (const id of WAYSIDE_IDS)
+      for (const pose of POSES)
+        for (let t = -2; t < 60; t += 0.1) {
+          const look = lookAt(id, pose, t);
+          for (const flip of [false, true]) {
+            const c = waysiderSprite(id, look, flip), tool = waysiderTool(id, look, flip);
+            expect(waysiderSprite(id, look, flip)).toBe(c);
+            if (solid(c) < 100) throw new Error(`${id} ${look}`);
+            if (tool && (tool.width !== c.width || tool.height !== c.height)) throw new Error(`${id} ${look} tool`);
+          }
+        }
+  });
+  it('do what they are said to: three strokes and a log; a fish held, turned, eaten; a step out before the blow', () => {
+    const seen = (id: (typeof WAYSIDE_IDS)[number], pose: WaysidePose, secs: number) => {
+      const out: WaysideLook[] = [];
+      for (let t = 0; t < secs; t += 0.05) if (out.at(-1) !== lookAt(id, pose, t)) out.push(lookAt(id, pose, t));
+      return out;
+    };
+    // (nine seconds, the walk there taken off)
+    const chop = seen('cutter', 'chop', 6.8);
+    expect([chop.filter((l) => l === 'strike').length, chop.filter((l) => l === 'load').length]).toEqual([3, 1]);
+    const fish = seen('weirkeeper', 'fish', WAYSIDERS.weirkeeper.round[1].s);
+    expect([fish[0], fish.at(-2), fish.at(-1)]).toEqual(['reach', 'eat', 'sit']);
+    expect(fish.filter((l) => l === 'turn').length).toBeGreaterThan(1);
+    expect(stepping(SACK.every * 3)).toBe(1); // out as it strikes
+    expect(stepping(SACK.every * 3 - SACK.shown[0][1])).toBe(0); // in the ring as it shows
+    expect(stepping(2.5)).toBe(0);
+  });
+  it('are drawn in both views, a lantern each at Night, and nothing is made from one frame to the next', () => {
+    const at = (id: string): Partial<WaysideAt> => ({ x: 10.5, y: 10.5, moving: false, fx: id === 'weirkeeper' ? 0 : -1, fy: id === 'weirkeeper' ? 1 : 0, home: false, t: 3, pose: id === 'cutter' ? 'chop' : id === 'sparrer' ? 'step' : 'fish' });
+    let lamp = false;
+    vi.mocked(waysideAt).mockImplementation((_g, id, out) => Object.assign(out!, at(id), { lamp }));
+    const g = { p: { x: 10, y: 10 }, wallClock: () => 5e6, world: { walkable: () => true, nodeOn: () => null } } as unknown as Game;
+    for (const three of [true, false]) {
+      const w = new Waysiders(), drawn: unknown[] = [];
+      let lights = 0;
+      const host: SupperHost = { three, t: 1, night: 0, draw: (c) => void drawn.push(c), shadow() {}, light: () => void lights++ };
+      const frame = (night: boolean, inView = true) => {
+        lamp = night;
+        drawn.length = lights = 0;
+        w.update(g);
+        const list: { y: number; f: () => void }[] = [];
+        w.drawables(list, host, () => inView);
+        for (const d of list) d.f();
+        return list;
+      };
+      const day = frame(false);
+      expect([day.length, drawn.length, lights]).toEqual([5, 8, 1]); // three bodies, two tools; block, fire and basket
+      expect(frame(false).every((d, i) => d === day[i])).toBe(true);
+      frame(true);
+      expect(lights).toBe(4);
+      expect(frame(true, false)).toHaveLength(0);
+      // somebody else draws the person: the tool is theirs to ask for
+      const bodies: string[] = [], list: { y: number; f: () => void }[] = [];
+      w.drawables(list, host, () => true, (b) => void bodies.push(b.id));
+      for (const d of list) d.f();
+      expect(bodies).toEqual([...WAYSIDE_IDS]);
+    }
+  });
+});

@@ -222,8 +222,9 @@ interface StationPlan {
 
 /** R1.9's anchors (steps 17-20). */
 interface ExtraAnchor extends Anchor {
-  /** A unique place's def. */
+  /** A unique place's def; `own`: it stands at its own spot (`at`), where no road need cross the chunk. */
   place?: RealmPlaceDef;
+  own?: true;
   /** A pocket's district (hearts). */
   d?: number;
   /** A camp's level (lairs and guards). */
@@ -752,6 +753,20 @@ function extraAnchors(
     placed.set(def.id, a);
     out.push(a);
   });
+  // a place with a spot of its own (`at`): the others were picked as if it stood where its ring put it, so none moves
+  for (const a of out) {
+    const at = a.place?.at;
+    const hub = at && core.hubs.find((h) => h.id === a.place!.from.hub);
+    if (!at || !hub) continue;
+    const x = hub.x + at[0];
+    const y = hub.y + at[1];
+    const d = plan.districtAt(x, y);
+    if (d < 0 || core.districts[d].region !== a.region || core.districts[d].pocket || plan.geo.waterAt(x, y)) continue;
+    if (out.some((b) => b !== a && d2(b, x, y) < 24 * 24) || avoid.some((b) => d2(b, x, y) < 8 * 8)) continue;
+    a.x = x;
+    a.y = y;
+    a.own = true;
+  }
   // the pockets' hearts
   for (const d of core.districts) {
     if (!d.pocket) continue;
@@ -1388,7 +1403,7 @@ export function placeContent(ctx: ContentCtx): void {
       };
       const grove = (i: number, j: number) => c.nodes.some((n) => n.def.id === def.grove && Math.abs(n.x - x0 - i) <= 6 && Math.abs(n.y - y0 - j) <= 6);
       const ok = (strict: boolean) => (i: number, j: number, k: number) =>
-        area[k] === 1 && byRoad[k] === 1 && sameLand(k) && !inPocket(k) && !road2[k] && gladeOk(i, j, 1) && free(x0 + i, y0 + j, 5) && !haunt(x0 + i, y0 + j, 4) && !nearE(c.camps, x0 + i, y0 + j, 10) && standable(i, j, i, j, 1) && (!def.shore || wet(i, j)) && (!strict || !def.grove || grove(i, j));
+        area[k] === 1 && (a.own ? reach[k] : byRoad[k]) === 1 && sameLand(k) && !inPocket(k) && !road2[k] && gladeOk(i, j, 1) && free(x0 + i, y0 + j, 5) && !haunt(x0 + i, y0 + j, 4) && !nearE(c.camps, x0 + i, y0 + j, 10) && standable(i, j, i, j, 1) && (!def.shore || wet(i, j)) && (!strict || !def.grove || grove(i, j));
       spot = spiral(a.x, a.y, 24, ok(true)) ?? (def.grove ? spiral(a.x, a.y, 24, ok(false)) : null);
       if (spot) {
         glade(spot[0], spot[1], 1);

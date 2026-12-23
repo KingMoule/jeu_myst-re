@@ -6,6 +6,9 @@
  * forge's coals dim once read for the day, the sleeper's page leaves his hand and his cloak is drawn over his face,
  * the beacon fills with Ashwood and burns once lit (or flares on its own for an omen), the harp's strings come back.
  */
+import { FIRST_LAND } from '../data/firstlands';
+import { landPlate } from '../game/firstlands';
+import { LAND_HEIGHT, landSprite } from './firstlands';
 import { MAT } from '../data/items';
 import { BEE_SMOKE, BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, LANTERN_OIL, LANTERN_STAGES, PLACE, SHRINE_STAGES, SLEEPER_PAGES, placeDef } from '../data/places';
 import type { Game } from '../game/game';
@@ -622,6 +625,7 @@ export const cairnTier = (stones: number) => (stones >= CAIRN_TIERS[1] ? 2 : sto
 
 /** The sprite standing at a place right now (`t`: seconds, for the pages' flutter). */
 export function placeSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement {
+  if (FIRST_LAND[site.id]) return landSprite(g, site, t);
   switch (placeDef(site)?.kind) {
     case 'lookout':
       return lookoutSprite();
@@ -689,6 +693,8 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
   const def = placeDef(site);
   if (!def) return ['', '', '#cfc6b0'];
   const spent = '#a8a090';
+  const land = landPlate(g, site.id);
+  if (land) return [land.name, land.line, land.spent ? spent : '#cfc6b0'];
   const om = placeOmen(g, site.id);
   if (om && om.endAt === 0) return [def.name, `Restless: ${om.threat} is near`, om.kind === 'rift' ? '#d8a8ff' : '#ffb090'];
   if (omenReady(g, site.id)) return [def.name, 'The omen has passed. Click to read what it left', '#e0c8ff'];
@@ -760,7 +766,7 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
 
 /** How high (tiles) a place's piece stands: badges go above it, the goal chevron over it. */
 const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65, lantern: 1.8, hive: 1.8, pool: 1.45 };
-export const placeHeight = (id: string) => HEIGHT[PLACE[id]?.kind ?? ''] ?? 0.55;
+export const placeHeight = (id: string) => HEIGHT[PLACE[id]?.kind ?? ''] ?? LAND_HEIGHT[FIRST_LAND[id]?.kind] ?? 0.55;
 
 /**
  * Quests Q4: the Sunk Chest, half swallowed by the fen mud at the Stilt Lantern's foot, its lid tilted up out of the

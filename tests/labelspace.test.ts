@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOLD_EDGE, LabelSpace, clearHud, holdName, labelOpacity } from '../src/render/labelspace';
+import { HOLD_EDGE, LabelSpace, clearHud, clearShift, holdName, labelOpacity } from '../src/render/labelspace';
 import { RNG } from '../src/core/rng';
 
 describe('screen label placement', () => {
@@ -109,5 +109,23 @@ describe('a name under the HUD', () => {
     expect(move(600, 13, 200, true, [chip, { x: 590, y: 34, w: 100, h: 30 }])).toEqual([0, 0]);
     expect(move(20, 20, 30, true, [{ x: 40, y: 10, w: 300, h: 60 }])).toEqual([0, 0]);
     expect(move(900, 300, 400)).toEqual([0, 0]);
+  });
+});
+
+describe("a place's plate", () => {
+  it('lies on no name: the nearest clear line, kept while it stays clear, back once its own is free', () => {
+    const name = [100, 90, 160, 110];
+    const shift = (boxes: number[], was = 0, height = 720) => {
+      const space = new LabelSpace();
+      for (let i = 0; i < boxes.length; i += 4) space.reserve(boxes[i], boxes[i + 1], boxes[i + 2], boxes[i + 3]);
+      return clearShift(space, 80, 80, 200, 104, 13, 8, was, height);
+    };
+    expect(shift([300, 90, 360, 110])).toBe(0);
+    expect(shift(name)).toBe(-26); // up two lines: its foot is at 78, the name's top at 90
+    expect(shift([...name, 100, 40, 160, 80])).toBe(39); // somebody above as well: down
+    expect(shift(name, 39)).toBe(39); // no hop between two ways out
+    expect(shift([300, 90, 360, 110], 39)).toBe(0);
+    expect(shift([0, 0, 400, 720])).toBe(0); // nowhere: where it always was
+    expect(shift(name, 0, 110)).toBe(-26);
   });
 });

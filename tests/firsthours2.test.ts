@@ -5,7 +5,7 @@ import { MAP_H, MAP_W, TOWN_X, TOWN_Y, World, type PlaceSite } from '../src/game
 import { GOALS, GOAL_ORDER } from '../src/game/goals';
 import { GOAL_TARGETS, currentGoal, findGoalTarget } from '../src/game/goalmarker';
 import { delveEntrance } from '../src/game/dungeon';
-import { BOONS, MAT } from '../src/data/items';
+import { BASE, BOONS, MAT } from '../src/data/items';
 import { CACHE_GOLD, CACHE_GOODS, CAIRN_BOON, PLACE, PLACES, PLACE_LINES, ROOTGRUBBER, placeZone } from '../src/data/places';
 import { countMat } from '../src/game/inventory';
 import { RUIN_DAY } from '../src/game/ruins';
@@ -237,7 +237,9 @@ describe('First hours 2: Greenwood places', () => {
     expect(b2.dead).toBe(true);
     expect(placeFound(g, 'gw_den')).toBe(true);
     const drops = g.loot.slice(loot);
-    expect(drops.some((l) => l.entry?.kind === 'item' && l.entry.item.rarity >= 1)).toBe(true);
+    // (a weapon of the kind in hand)
+    const kind = BASE[g.p.equip.weapon?.base ?? '']?.weapon ?? 'sword';
+    expect(drops.some((l) => l.entry?.kind === 'item' && l.entry.item.rarity >= 1 && BASE[l.entry.item.base].weapon === kind)).toBe(true);
     // never again for this character
     expect(usePlace(g, den)).toBe('done');
     expect(rootgrubber(g)).toBeNull();

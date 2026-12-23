@@ -10,6 +10,8 @@
 // S2.4 (docs/design/s24-ops.md): the homestead's, the guild's and the party's panels as ops too (`home*`, `guild*`,
 // `party*`); a croft op needs the player at their croft (`near`), and the guild's founding and joining wait for S3.2.
 // DOM-free (the server imports it).
+import { FIRST_LANDS } from '../data/firstlands';
+import { landAct } from './firstlands';
 import { fmtDuration } from '../core/util';
 import { MAT, SLOTS, type InvEntry, type Slot } from '../data/items';
 import { DECORS, STRUCTS, UPGRADES, type HomeStructId, type UpgradeId } from '../data/homestead';
@@ -78,6 +80,7 @@ import { ORDERS_FULL, ordersFor, placeOrder } from './market';
 import { realmDay, untilNextDay } from './ruins';
 import { beltPlan } from './townanswers/gear';
 import { MARK_STANDING } from './townkit';
+import { waysideSwap } from './townanswers/wayside';
 import { giveToTown } from './townnews';
 import { newTown, potEat, potWorth } from './townwork';
 
@@ -112,6 +115,9 @@ export interface OpDef {
   /** Not in the realm yet (S2.3): refused on the client with a word, never sent. */
   solo?: boolean;
 }
+
+/** `true`, or why not in words (as questHandOver reads it). */
+const trueOr = { ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined) };
 
 const VENDOR: OpDef['at'] = [['vendor'], 4.5];
 const VAULT: OpDef['at'] = [['vault'], 4.5];
@@ -396,6 +402,10 @@ export const OPS = {
   tallyPay: { args: [], run: (g: Game) => tallyPay(g), near: byResident('gate_wardens'), ok: okWord, sent: 'ok' },
   parcelTake: { args: ['idx', 'id?'], run: (g: Game, id: number, hub?: string | null) => parcelTake(g, id, hub), near: byResident('courier'), ok: okWord, sent: 'ok' },
   weigh: { args: ['quest', 'text', 'text', 'text'], run: (g: Game, q: string, place: string, part: string, item: string) => weigh(g, q, { place, part, item }), near: byResident('registrar'), ok: okWord, sent: 'ok' },
+  // a button of a first land's card (`landAct` looks: near enough, the goods there, the act open)
+  landAct: { args: [oneOf(FIRST_LANDS.map((l) => l.id)), 'text'], run: (g: Game, id: string, a: string) => landAct(g, id, a), ...trueOr, sent: true },
+  // (Marten's swap, on his card: `waysideSwap` looks, too)
+  waysideSwap: { args: [], run: (g: Game) => waysideSwap(g), ...trueOr, sent: true },
   // (by the person themselves: `talkTo` looks)
   townTalk: { args: [oneOf(Object.keys(PERSON)), 'quest', 'text?'], run: (g: Game, who: PersonId, q: string, c?: string | null) => talkTo(g, who, q, c || undefined), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },
 } satisfies Record<string, OpDef>;

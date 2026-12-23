@@ -37,7 +37,7 @@ export interface MaterialDef {
 }
 
 /** Stats a drinkable tonic can boost for a while. */
-export type BuffStat = 'dmgPct' | 'armorPct' | 'gatherSpeed' | 'xpGain' | 'ward' | 'regen';
+export type BuffStat = 'dmgPct' | 'armorPct' | 'gatherSpeed' | 'xpGain' | 'ward' | 'regen' | 'moveSpeed' | 'evasion';
 export const BUFF_LABELS: Record<BuffStat, string> = {
   dmgPct: '+{v}% Damage',
   armorPct: '+{v}% Armor',
@@ -45,6 +45,8 @@ export const BUFF_LABELS: Record<BuffStat, string> = {
   xpGain: '+{v}% Experience',
   ward: '-{v}% Damage Taken',
   regen: '+{v} Health per second',
+  moveSpeed: '+{v}% Walking Speed',
+  evasion: '+{v}% Evasion',
 };
 
 export const MATERIALS: MaterialDef[] = [
@@ -278,6 +280,9 @@ export const BOONS: Record<string, BoonDef> = {
   // a landmark's omen (places.ts), read once the rift or the colossus near it has passed; stronger if you helped beat it
   // the Stilt Lantern (places.ts, First hours 5): its wick trimmed once a realm day
   boon_lantern: { id: 'boon_lantern', name: "Lampwright's Path", icon: '🏮', color: '#c8e08a', buff: { stat: 'xpGain', value: 8, dur: 1200 } },
+  // the first lands (firstlands.ts): a load left at the gauge (GAUGE_LOADS sets how long), three clean swings at the sack
+  boon_lightload: { id: 'boon_lightload', name: 'Light Load', icon: '🎒', color: '#d8b888', buff: { stat: 'moveSpeed', value: 8, dur: 900 } },
+  boon_lightfeet: { id: 'boon_lightfeet', name: 'Light Feet', icon: '🥾', color: '#cfe0f0', buff: { stat: 'evasion', value: 4, dur: 600 } },
   boon_omen: { id: 'boon_omen', name: 'Heeded Omen', icon: '🕯', color: '#d8b0ff', buff: { stat: 'ward', value: 6, dur: 900 } },
   boon_omen_kept: { id: 'boon_omen_kept', name: 'Kept Watch', icon: '🕯', color: '#ffd890', buff: { stat: 'xpGain', value: 15, dur: 1800 } },
   // a bowl from the common pot at the Hearth, once a realm day (docs/design/town/people.md §6)

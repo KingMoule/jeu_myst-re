@@ -477,6 +477,8 @@ export function applyTonics(st: Stats, tonics: ActiveTonic[] | undefined, now: n
     else if (b.stat === 'xpGain') st.xpGain += b.value;
     else if (b.stat === 'ward') st.ward = (st.ward ?? 0) + b.value;
     else if (b.stat === 'regen') st.regen += b.value;
+    else if (b.stat === 'moveSpeed') st.moveSpeed += b.value;
+    else if (b.stat === 'evasion') st.evasion = (st.evasion ?? 0) + b.value;
   }
   return st;
 }

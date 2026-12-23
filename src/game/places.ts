@@ -1,7 +1,10 @@
 import type { GameWorld } from './worldlike';
+import { FIRST_LAND } from '../data/firstlands';
+import { landPlate, useFirstLand } from './firstlands';
+import { sackTick } from './firstlands/sack';
 import { RNG } from '../core/rng';
 import { dist, fmtGold } from '../core/util';
-import { BOONS, MAT, RARITY_NAMES, type Rarity } from '../data/items';
+import { BASE, BOONS, DROP_BASES, MAT, RARITY_NAMES, type Rarity } from '../data/items';
 import {
   BEACON_ANSWER,
   HIDDEN_DEF,
@@ -102,7 +105,7 @@ import { levelForXp } from '../data/skills';
 import { campHeld, campKind } from './camps';
 import type { Game, Monster, Ref } from './game';
 import { free } from './hunters';
-import { makeItem, randomDrop, rollRarity, tierForIlvl } from './loot';
+import { makeItem, rollRarity, tierForIlvl } from './loot';
 import { realmDay, ruinSearched, untilNextDay } from './ruins';
 import type { AgentState, GameState } from './state';
 import type { HiddenSite, PlaceSite } from './world';
@@ -193,6 +196,8 @@ export interface PlacesSave {
   ss?: Record<string, number>;
   /** Omens not yet read (optional): a reload keeps them glowing and readable. */
   om?: OmenSave[];
+  /** The realm's (`g.s.places`, optional): the best run at the Swinging Sack, chalked on its post. */
+  best?: { n: number; name: string };
 }
 
 /** An omen as saved (the Omen fields that matter after a reload). */
@@ -211,7 +216,9 @@ function cleanOmen(o: unknown): OmenSave | null {
 /** What a click on a place did. */
 export type PlaceUse =
   | 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' | 'clear' | 'reveal' | 'bless' | 'read' | 'page' | 'rest'
-  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung' | 'look' | 'sink' | 'haul';
+  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung' | 'look' | 'sink' | 'haul'
+  // a first land (firstlands.ts): its act done and counted there (`land`), or it only has a card to show (`card`)
+  | 'land' | 'card';
 
 /** How close (tiles from the place's centre) the player must stand to use it, and to pin it on the map. */
 export const PLACE_REACH = 2.1;
@@ -261,6 +268,8 @@ export function ensurePlaces(s: Pick<PlayerWorld, 'places'>): PlacesSave {
     if (list.length) p.om = list;
     else delete p.om;
   }
+  const b = p.best;
+  if (b !== undefined && !(b && typeof b === 'object' && Number.isInteger(b.n) && b.n > 0 && typeof b.name === 'string' && b.name.length <= 40)) delete p.best;
   return p;
 }
 
@@ -316,6 +325,7 @@ export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined 
 export function placeSpent(g: Game, id: string): boolean {
   // a realm site: a land's cairn shares the Wayfarer's Cairn's stone of the day; a realm prop only shows its state
   if (id.startsWith(REALM_PLACE_PREFIX)) return /_cairn_\d+$/.test(id) ? usedToday(g, 'gw_cairn') : false;
+  if (FIRST_LAND[id]) return landPlate(g, id)!.spent;
   if (omenReady(g, id)) return false;
   if (PLACE[id]?.kind === 'hive') return usedToday(g, id);
   if (PLACE[id]?.kind === 'pool') return !!poolState(g, id).sunk && !poolState(g, id).days;
@@ -463,6 +473,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
   if ((!def && !site.realm) || g.delve) return 'none';
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > PLACE_REACH) return 'far';
   if (site.realm || !def) return lookAtRealmSite(g, site);
+  if (FIRST_LAND[site.id]) return useFirstLand(g, site);
   // a passed omen waits to be read first (one click, one thing); the place's own use is the next click
   const om = RUNTIME.has(g) ? placeOmen(g, site.id) : undefined;
   if (om && om.endAt > 0 && !om.claimed) return readOmen(g, site, om);
@@ -1146,6 +1157,7 @@ export function rootgrubber(g: Game): Monster | null {
  * settles once his players leave. Skipped while every player is below the Stair (solo: while the player is).
  */
 export function placesTick(g: Game, force = false) {
+  sackTick(g);
   if (everyBelow(g)) return;
   const rt = placesRuntime(g);
   if (!force && Math.abs(g.now - rt.check) < 0.25) return;
@@ -1376,9 +1388,10 @@ function firstBoar(g: Game, m: Monster) {
   const save = ensurePlaces(mine(g));
   if (!mark(save, 'gw_den', true)) return;
   g.dropLoot(m.x, m.y, null, ROOTGRUBBER_GOLD);
-  // a sure piece of gear: never plain
-  let it = randomDrop(g.r, ROOTGRUBBER_ILVL, g.stats.magicFind, 1);
-  if (it.rarity < 1) it = makeItem(g.r, it.base, it.tier, ROOTGRUBBER_ILVL, 1);
+  // a sure weapon of the kind they fight with (a sword's, bare-handed): never plain
+  const kind = BASE[g.p.equip.weapon?.base ?? '']?.weapon ?? 'sword';
+  const base = g.r.pick(DROP_BASES.filter((b) => b.slot === 'weapon' && b.weapon === kind));
+  const it = makeItem(g.r, base.id, tierForIlvl(ROOTGRUBBER_ILVL), ROOTGRUBBER_ILVL, Math.max(1, rollRarity(g.r, g.stats.magicFind, 1)) as Rarity);
   g.dropLoot(m.x + 0.4, m.y + 0.3, { kind: 'item', item: it }, 0);
   g.system(PLACE_LORE.gw_den, '#e8d8a8');
   g.toast(`Old Rootgrubber is down! It drops ${RARITY_NAMES[it.rarity]} gear.`, '#ffcf6a');

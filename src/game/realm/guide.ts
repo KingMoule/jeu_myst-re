@@ -59,7 +59,7 @@ export function signText(big: BigWorld, site: RealmSite): GuideSign {
   if (node) {
     if (node.kind === 'crossing') title = REALM2_CROSSINGS.find((c) => c.id === node.id)?.name ?? title;
     else if (node.kind === 'hub') title = plan.hub(node.id)?.name ?? title;
-    else if (node.region >= 0) title = `${plan.regionName(node.region)}${node.band ? ` · ${bandText(node.band)}` : ''}`;
+    else if (node.region >= 0) title = `${plan.regionName(node.region)}${node.band ? ` · ${bandText(node.kind === 'district' ? plan.groundBandAt(site.x, site.y) : node.band)}` : ''}`;
   }
   const lines: string[] = [];
   if (node) {

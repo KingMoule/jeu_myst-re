@@ -16,7 +16,9 @@
 // The save is in memory only (`memoryOnly`, save.ts): the harness never writes the player's solo save.
 import type { RNG } from '../../core/rng';
 import { MAT } from '../../data/items';
-import { PLACE, REALM_PLACE_PREFIX } from '../../data/places';
+import { FIRST_LAND } from '../../data/firstlands';
+import { PLACE, REALM_PLACE_PREFIX, placeDef } from '../../data/places';
+import { firstLandChunk } from './firstlands';
 import { CROFT_NAME } from '../../data/homestead';
 import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS } from '../../data/realm2';
 import { pageGoals } from '../goalmarker';
@@ -390,6 +392,7 @@ export class RealmGameWorld implements GameWorld {
 
   /** Q10b: where a place stands, its chunk awake or not (`exact`: its own tile, its chunk made on the first ask). */
   placeSpot(id: string, exact = false): { x: number; y: number } | null {
+    if (FIRST_LAND[id]) return this.landSpot(id);
     const a = PLACE[id] ? realmAnchor(this.big.plan, id) : undefined;
     if (!a) return null;
     const s = exact ? this.siteById(id) : null;
@@ -399,6 +402,7 @@ export class RealmGameWorld implements GameWorld {
   /** By the plan alone: no chunk is made or woken. */
   siteOpen(id: string): boolean {
     const plan = this.big.plan;
+    if (FIRST_LAND[id]) return !!this.landSpot(id);
     const a = PLACE[id] ? realmAnchor(plan, id) : undefined;
     if (a) return plan.isWoven(a.region);
     if (id === 'homestead') return !!this.croft;
@@ -425,6 +429,21 @@ export class RealmGameWorld implements GameWorld {
     const plan = this.big.plan;
     const r = plan.regionAt(x, y);
     return r < 0 ? 0 : plan.isWoven(r) ? plan.regions()[r].family : -1;
+  }
+
+  /**
+   * A first land's own tile, or null where this seed has no ground for it. Whether it stands is its chunk's to say: that
+   * chunk, by the first town, is made on the first ask, and the answer kept.
+   */
+  private readonly landSpots = new Map<string, { x: number; y: number } | null>();
+  private landSpot(id: string): { x: number; y: number } | null {
+    let at = this.landSpots.get(id);
+    if (at === undefined) {
+      const ch = firstLandChunk(this.big.plan, id);
+      const s = ch && recSites(this.big.store.rec(ch[1] * CN + ch[0])).find((x) => x.id === id);
+      this.landSpots.set(id, (at = s ? { x: s.x, y: s.y } : null));
+    }
+    return at;
   }
 
   /** A site by id: its anchor's chunk (a site stands in its anchor's chunk). */
@@ -610,7 +629,7 @@ export class RealmGameWorld implements GameWorld {
         if (s.ref === 'watchfire' && piece) this.decor.push({ x: s.x, y: s.y, kind: 'watchfire' });
         return;
       case 'place': {
-        const def = PLACE[s.ref ?? s.id];
+        const def = placeDef({ id: s.ref ?? s.id });
         if (!def || !piece) return;
         this.places.push({ id: def.id, x: s.x, y: s.y });
         this.decor.push({ x: s.x, y: s.y, kind: def.kind });

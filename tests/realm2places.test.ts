@@ -49,7 +49,8 @@ describe('Realm 2.0 places, pockets, lairs and guards (R1.9)', () => {
       expect(s!.pieces, def.id).toEqual([[s!.x, s!.y]]);
       const d = plan.core.districts[plan.districtAt(s!.x, s!.y)];
       expect(d.pocket, `${def.id} off the pockets`).toBe(false);
-      if (def.level !== undefined) expect(d.band[0] <= def.level + 2 && d.band[1] >= def.level - 2, `${def.id} band ${d.band}`).toBe(true);
+      // (a place with a spot of its own stands on the ground it was given: tests/firstlands.test.ts)
+      if (def.level !== undefined && !def.at) expect(d.band[0] <= def.level + 2 && d.band[1] >= def.level - 2, `${def.id} band ${d.band}`).toBe(true);
     }
     // once in the whole realm: no other chunk's site takes a place id (the anchors are the only source)
     const ids = anchors.filter((a) => a.kind === 'place').map((a) => a.id);

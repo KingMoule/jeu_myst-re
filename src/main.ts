@@ -10,12 +10,16 @@ import { UI } from './ui/ui';
 import { mountPartyUI } from './ui/partyui';
 import { mountGuildUI } from './ui/guildui';
 import { mountTouch } from './ui/touch';
-import { escapeHtml, fmtDuration, fmtGold } from './core/util';
+import { dist, escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
 import { justArrived } from './game/goalmarker';
 import { MENU_REACH, actTown, clickAt, pickTown, touchPad, townMenuLabel, type ClickUi } from './game/townpick';
-import { townOpts } from './render/hover';
+import { newHoverHit, pickHover, townOpts, type HoverHit } from './render/hover';
+import { FIRST_LAND } from './data/firstlands';
+import type { WaysideId } from './data/waysiders';
+import { PLACE_REACH, placeAt } from './game/places';
+import type { PlaceSite } from './game/world';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 import { hookQuestCues } from './audio/questcues';
 import { hookRiddleNews, riddleNewsHeard } from './ui/riddlenews';
@@ -354,6 +358,8 @@ async function boot() {
   const ui = new UI(g, renderer);
   // what can be read in the town: its words and its card come by themselves, and never in the solo game
   if (g.chunked) void import('./ui/towncard').then((m) => (ui.reads = new m.TownCard(ui, g, (w) => (renderer.word = w)))).catch((e) => console.warn('town cards', e));
+  // the waysiders' and the first lands' cards, the same way
+  if (g.chunked) void import('./ui/waysidecard').then((m) => (ui.wayside = new m.WaysideCard(ui, g))).catch((e) => console.warn('wayside cards', e));
   if (big && renderer.realmTiles) ui.realmMap = big.map(g, renderer.realmTiles);
   if (remote && renderer.realmTiles) ui.realmMap = remote.map(g, renderer.realmTiles);
   if (big || remote) await breathe();
@@ -630,6 +636,7 @@ async function boot() {
         e.preventDefault();
         break;
       case 'escape':
+        goingTo = null;
         if (!e.repeat && !ui.closeAll()) g.stopAction();
         break;
     }
@@ -643,11 +650,63 @@ async function boot() {
     updateKeys();
   });
   // (a town's fingerpost is a sign: read at once from anywhere, no walk and no intent)
-  const clickUi: ClickUi = { post: (x, y) => ui.fingerpost.tap(x, y), profile: (id) => ui.profile.open(id), say: (text) => ui.toast(text), read: (id) => ui.reads?.open(id) };
+  const clickUi: ClickUi = { post: (x, y) => ui.fingerpost.tap(x, y), profile: (id) => ui.profile.open(id), say: (text) => ui.toast(text), read: (id) => (ui.wayside?.close(), ui.reads?.open(id)) };
+  // the first lands and the waysiders (docs/design/first-lands.md §2c, §3): a card opens once the player stands by
+  /** Tapped and not stood by yet: a waysider, or a place that opens a card. */
+  let goingTo: { who: WaysideId } | { land: PlaceSite } | null = null;
+  let wentAt = 0;
+  let walks = 0;
+  const under: HoverHit = newHoverHit();
+  /** Near enough to a waysider that nobody walks (tiles). */
+  const BESIDE = 2;
+  /** To a tile beside them, on the player's side: never onto a tree or a place that the click would take instead. */
+  const walkBeside = (at: { x: number; y: number }) => {
+    const d = dist(g.p.x, g.p.y, at.x, at.y) || 1;
+    let x = at.x + ((g.p.x - at.x) / d) * 1.2, y = at.y + ((g.p.y - at.y) / d) * 1.2;
+    if (g.world.nodeOn(Math.floor(x), Math.floor(y)) || placeAt(g, Math.floor(x), Math.floor(y))) (x = at.x), (y = at.y);
+    g.clickWorld(x, y);
+    wentAt = performance.now();
+    walks++;
+  };
+  /** Every frame: open what was walked to. A step of the player's own, or a delve, gives it up. */
+  const arrive = () => {
+    const card = ui.wayside;
+    if (!goingTo || !card) return;
+    if (g.keys.x || g.keys.y || g.p.hp <= 0 || g.delve) return void (goingTo = null);
+    if ('land' in goingTo) {
+      const { id, x, y } = goingTo.land;
+      if (g.path.length || dist(g.p.x, g.p.y, x + 0.5, y + 0.5) > PLACE_REACH) return;
+      card.openPlace(id);
+    } else {
+      const at = g.residentAt(goingTo.who);
+      if (!at) return void (goingTo = null);
+      if (dist(g.p.x, g.p.y, at.x, at.y) > BESIDE) {
+        // (the walk ended short, or they moved on: after them again, then let be)
+        if (g.path.length || performance.now() - wentAt < 1000) return;
+        if (walks < 3) return walkBeside(at);
+        if (!g.nearPerson(goingTo.who)) return void (goingTo = null);
+      }
+      card.openPerson(goingTo.who);
+    }
+    goingTo = null;
+  };
   /** True when it opened a list, which has taken the focus. */
   const tapWorld = (x: number, y: number, touch = false): boolean => {
     ui.hideCtx();
     const [wx, wy] = renderer.screenToWorld(x, y);
+    goingTo = null;
+    // (a door, then a person, then a place)
+    const who = renderer.waysiderAt(wx, wy);
+    if (who) {
+      goingTo = { who };
+      walks = 0;
+      const at = g.residentAt(who);
+      if (at && dist(g.p.x, g.p.y, at.x, at.y) > BESIDE) walkBeside(at);
+      return false;
+    }
+    // (a place with a card: the click walks there, as to any place; `arrive` opens it)
+    const site = placeAt(g, Math.floor(wx), Math.floor(wy));
+    if (site && FIRST_LAND[site.id]?.opens === 'card' && pickHover(g, wx, wy, under, !!renderer.three).obj === site) goingTo = { land: site };
     return clickAt(g, wx, wy, townOpts(g, !!renderer.three, touch ? touchPad(renderer.zoom) : 0), clickUi);
   };
   /** A right-click or a long press where a drawn town has more than one thing: a menu of them. True when it opened. */
@@ -762,6 +821,7 @@ async function boot() {
     const t1 = guarded(() => renderer.render(dt));
     const t2 = guarded(() => ui.update(dt));
     guarded(() => ambUpdate(dt));
+    guarded(arrive);
     recordFrame(perf, dt * 1000, t0 - tu, steps, t1 - t0, t2 - t1);
   };
   /** Run one part of a frame; report an error once (not every frame) and carry on. Returns the end time. */
