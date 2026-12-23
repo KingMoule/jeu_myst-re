@@ -106,6 +106,10 @@ export class Guide implements RealmGuide {
   private lx = NaN;
   private ly = NaN;
   private readonly made = new Map<string, GuideSign>();
+  /** `tilesTo`'s answers, and where the player stood for them. */
+  private readonly tiles = new Map<string, number | null>();
+  private tx = NaN;
+  private ty = NaN;
 
   constructor(
     readonly big: BigWorld,
@@ -146,6 +150,24 @@ export class Guide implements RealmGuide {
     if (this.pin?.ground) this.pin = null;
   }
 
+  tilesTo(x: number, y: number, px: number, py: number): number | null {
+    (x = Math.floor(x)), (y = Math.floor(y));
+    const { pin } = this;
+    if (pin?.ground && Math.floor(pin.x) === x && Math.floor(pin.y) === y) return pin.dist;
+    if (!(Math.abs(px - this.tx) + Math.abs(py - this.ty) < PIN_MOVE)) {
+      this.tiles.clear();
+      this.tx = px;
+      this.ty = py;
+    }
+    const k = `${x},${y}`;
+    let d = this.tiles.get(k);
+    if (d === undefined) {
+      const way = this.toGround(px, py, x, y);
+      this.tiles.set(k, (d = way && Math.round(way.d)));
+    }
+    return d;
+  }
+
   update(px: number, py: number, now: number): void {
     let g = this.ground;
     if (g && Math.hypot(g.x + 0.5 - px, g.y + 0.5 - py) <= GROUND_NEAR) {
@@ -162,9 +184,8 @@ export class Guide implements RealmGuide {
     this.lx = px;
     this.ly = py;
     const plan = this.big.plan;
-    // a hub ends on its own route node; a ground is left from the nearest node to it that a road reaches
-    let best: ReturnType<Guide['way']> = null;
-    for (const tn of g ? this.big.roads.nearestOpen(g.x, g.y, JOIN) : [plan.node(h!.id)!.index]) if ((best = this.way(px, py, tn, to.x, to.y))) break;
+    // (a hub ends on its own route node)
+    const best = g ? this.toGround(px, py, g.x, g.y) : this.way(px, py, plan.node(h!.id)!.index, to.x, to.y);
     if (!best) {
       this.pin = null;
       return;
@@ -191,6 +212,15 @@ export class Guide implements RealmGuide {
 
   /** Inside a drawn town's walls (as the world's `inWalls`). */
   private readonly inWalls = (x: number, y: number): boolean => this.towns.some((t) => insideTown(t.town, x - t.x - 0.5, y - t.y - 0.5));
+
+  /** The way to a ground: left from the nearest route node to it that a road reaches. */
+  private toGround(px: number, py: number, x: number, y: number): ReturnType<Guide['way']> {
+    for (const tn of this.big.roads.nearestOpen(x, y, JOIN)) {
+      const best = this.way(px, py, tn, x, y);
+      if (best) return best;
+    }
+    return null;
+  }
 
   /** The shortest way from (px, py) to the point (ex, ey), left from the route node `tn`: its points, where one is on them, the tiles left. */
   private way(px: number, py: number, tn: number, ex: number, ey: number): { pts: (readonly [number, number])[]; i: number; d: number } | null {

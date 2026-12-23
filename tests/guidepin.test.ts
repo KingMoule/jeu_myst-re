@@ -1,7 +1,7 @@
 // The road guide led to a ground (docs/design/town/people.md §7, ticket P6): `Guide.setGround`, src/game/realm/guide.ts.
 // A guide on a real map: `const cfg = harnessRealm(); const guide = buildHarnessWorld(cfg).guide` (src/game/realm/harness.ts, as
 // tests/r2live-kit.ts); a ground to lead to: the middle of a district of `plan.core.districts`, some 300 tiles off.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Guide, GROUND_NEAR } from '../src/game/realm/guide';
 import { buildHarnessWorld, harnessRealm } from '../src/game/realm/harness';
 import type { GroundTarget } from '../src/game/worldlike';
@@ -28,6 +28,22 @@ describe('a pin on a ground', () => {
     expect(g.pin!.dist).toBeGreaterThan(crow(far));
     // asking the way makes and wakes no chunk
     expect(big.store.made).toBe(made);
+  });
+
+  it('tilesTo says what the pin will, pinned or not, and keeps it while the player stands', () => {
+    const g = guide();
+    for (const to of grounds) {
+      const told = g.tilesTo(to.x + 0.5, to.y + 0.5, start.x, start.y);
+      g.setGround(to);
+      g.update(start.x, start.y, 0);
+      expect(told, to.name).toBe(g.pin!.dist);
+      g.setGround(null);
+    }
+    const near = vi.spyOn(big.roads, 'nearestOpen');
+    const there = g.tilesTo(far.x, far.y, start.x + 2, start.y);
+    expect(near).not.toHaveBeenCalled();
+    expect(g.tilesTo(far.x, far.y, start.x + 40, start.y)).not.toBe(there);
+    near.mockRestore();
   });
 
   it('walking the aim points one after the other ends within 6 tiles of it', () => {

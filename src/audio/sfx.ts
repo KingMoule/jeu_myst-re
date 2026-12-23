@@ -185,6 +185,7 @@ export class Sfx {
     o.type = type;
     o.frequency.setValueAtTime(f0, at);
     if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), at + dur);
+    g.gain.value = 0.0001;
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(vol, at + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
@@ -206,6 +207,7 @@ export class Sfx {
     f.frequency.value = freq;
     f.Q.value = q;
     const g = c.createGain();
+    g.gain.value = 0; // (a source may start one sample before its envelope: at full gain, a click)
     g.gain.setValueAtTime(vol, at);
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
     src.connect(f).connect(g).connect(this.master!);

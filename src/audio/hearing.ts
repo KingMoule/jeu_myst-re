@@ -89,6 +89,11 @@ export interface Hearing {
   /** The nearest hearth fire (a settlement's hearth, the croft's cottage once built): distance and offset. */
   fireD: number;
   fireDx: number;
+  // ---- a hand-drawn town (townear.ts sets them after the scan)
+  /** How much roof the drizzle drums on here, 0..1; -1: as `settled` says. */
+  roofs: number;
+  /** The side the nearest eaves drip on; NaN: anywhere. */
+  eavesPan: number;
 }
 
 export function newHearing(): Hearing {
@@ -130,6 +135,8 @@ export function newHearing(): Hearing {
     guestDx: 0,
     fireD: Infinity,
     fireDx: 0,
+    roofs: -1,
+    eavesPan: NaN,
   };
 }
 
@@ -178,6 +185,8 @@ export function scanRealm(g: Game, h: Hearing, night: number, wind = 0.55): void
   h.busy = h.tax = 0;
   h.settled = h.fest = h.rain = false;
   h.guest = null;
+  h.roofs = -1;
+  h.eavesPan = NaN;
   for (let i = 0; i < h.near.length; i++) h.near[i] = null;
   for (let i = 0; i < h.steppers.length; i++) h.steppers[i] = null;
   // coins changing hands at the post since the last look (counted below ground too, so coming up is no burst)

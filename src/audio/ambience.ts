@@ -14,7 +14,7 @@ import { IDLE_STOP } from './scene';
 export type AmbientEvent = 'bird' | 'cricket' | 'owl' | 'frog' | 'crackle' | 'drip' | 'lap' | 'clank' | 'patter';
 
 /** What the ground under a footstep sounds like. */
-export type StepKind = 'grass' | 'stone' | 'sand' | 'mud' | 'ash' | 'snow' | 'wood';
+export type StepKind = 'grass' | 'stone' | 'sand' | 'mud' | 'ash' | 'snow' | 'wood' | 'earth' | 'gravel' | 'wet';
 
 export interface AmbienceSpec {
   /** The bed: band-passed noise at `freq` Hz (`q`), at `gain` (0..1, relative to the ambience level). */
@@ -204,7 +204,17 @@ export class Ambience {
     else if (k === 'snow') this.noise(ctx, master, t, 0.11, 0.04, 'bandpass', 1500 * j, 0.02);
     else if (k === 'mud') this.noise(ctx, master, t, 0.12, 0.04, 'lowpass', 380 * j, 0.02);
     else if (k === 'ash') this.noise(ctx, master, t, 0.06, 0.035, 'bandpass', 1100 * j);
-    else if (k === 'wood') {
+    else if (k === 'earth') {
+      // (a hand-drawn town's paving: townear.ts groundStep)
+      this.noise(ctx, master, t, 0.08, 0.045, 'lowpass', 520 * j);
+      this.noise(ctx, master, t + 0.01, 0.03, 0.01, 'bandpass', 1500 * j);
+    } else if (k === 'gravel') {
+      this.noise(ctx, master, t, 0.05, 0.03, 'bandpass', 1900 * j);
+      this.noise(ctx, master, t + 0.035, 0.07, 0.024, 'bandpass', 2700 * j);
+    } else if (k === 'wet') {
+      this.noise(ctx, master, t, 0.1, 0.035, 'bandpass', 1000 * j, 0.015);
+      this.tone(ctx, master, 'sine', 520 * j, 900 * j, t + 0.04, 0.05, 0.012);
+    } else if (k === 'wood') {
       this.tone(ctx, master, 'triangle', 190 * j, 150, t, 0.08, 0.05);
       this.noise(ctx, master, t, 0.04, 0.02, 'bandpass', 700 * j);
     } else {
@@ -273,6 +283,7 @@ export class Ambience {
     o.type = type;
     o.frequency.setValueAtTime(f0, at);
     if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), at + dur);
+    g.gain.value = 0.0001;
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(vol, at + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
@@ -296,6 +307,7 @@ export class Ambience {
     f.type = type;
     f.frequency.value = freq;
     const g = ctx.createGain();
+    g.gain.value = 0.0001;
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(vol, at + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur);

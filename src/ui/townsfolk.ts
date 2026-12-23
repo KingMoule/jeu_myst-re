@@ -15,6 +15,7 @@ import { insideTown, townOf } from '../game/realm/town';
 import { realmDay } from '../game/ruins';
 import { townAnswer } from '../game/townanswers';
 import { goldWord } from '../game/townanswers/common';
+import { beltPlan } from '../game/townanswers/gear';
 import { ROWS_MAX, compass, residentsTown, type CardLine, type CardModel, type CardOp, type CardRow } from '../game/townkit';
 import { greet, type Memory } from '../game/townvoice';
 import type { Station } from '../game/world';
@@ -69,10 +70,15 @@ interface Sent {
   /** The count that falls when it is done (`probe`), and the purse, as they were when it left. */
   before: number;
   gold: number;
+  /** `townBelt`: how many the belt lacked then. */
+  lack: number;
   since: number;
   /** The realm said yes (page time, from the first tick after it). */
   yes?: number;
 }
+
+/** Draughts and meals the belt lacks, together. */
+const beltLack = (g: Game): number => beltPlan(g).halves.reduce((n, h) => n + h.lack, 0);
 
 /** Your last act at each counter, kept until the page is loaded again (never saved, never sent). */
 interface Acts {
@@ -165,7 +171,7 @@ export class Desk implements AnswerState {
     }
     this.note = this.done = undefined;
     const op = act.op;
-    const s: Sent = (this.sent = { id: row.id, at, icon: row.icon, op, args: act.args, before: probe(this.g, op, act.args), gold: this.g.p.gold, since: now });
+    const s: Sent = (this.sent = { id: row.id, at, icon: row.icon, op, args: act.args, before: probe(this.g, op, act.args), gold: this.g.p.gold, lack: op === 'townBelt' ? beltLack(this.g) : 0, since: now });
     if (this.g.remoteOp) this.out.push({ desk: this, s });
     const answer = (sendOp as (g: Game, op: OpName, ...a: (string | number)[]) => unknown)(this.g, op, ...act.args);
     // (with no server the op has run: what it returned is its answer)
@@ -264,11 +270,18 @@ export class Desk implements AnswerState {
         }
         break;
       }
-      case 'townBelt':
-        text = `Belt filled${paid}`;
-        this.acts.filled = true;
-        reply('ready');
+      case 'townBelt': {
+        const lack = beltLack(g);
+        const n = s.lack - lack;
+        // (the purse or the sellers covered a part of it: it is not full, and she does not say it is)
+        if (lack) text = `Bought ${n > 0 ? `${n} ` : ''}for your belt${paid}`;
+        else {
+          text = `Belt filled${paid}`;
+          this.acts.filled = true;
+          reply('ready');
+        }
         break;
+      }
       case 'townRepair':
         text = `All mended${paid}`;
         this.acts.mended = true;

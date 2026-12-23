@@ -212,5 +212,7 @@ export interface RealmGuide {
    * when the ground is taken off (null) or reached (6 tiles). Ticket P6 (docs/design/town/people.md).
    */
   setGround?(at: GroundTarget | null): void;
+  /** Tiles left by road from (px, py) to a spot of the map, as its pin would count them; null: no road leads there. Kept until the player has moved a few tiles. */
+  tilesTo?(x: number, y: number, px: number, py: number): number | null;
   update(px: number, py: number, now: number): void;
 }

@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core';
 
-export async function launch() {
-  const flags = ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-webgl'];
+export async function launch(more = []) {
+  const flags = [...more, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-webgl'];
   const tries = [process.env.SHOT_CHANNEL && { channel: process.env.SHOT_CHANNEL }, {}, { channel: 'chrome' }, { channel: 'msedge' }, { channel: 'chromium' }].filter(Boolean);
   for (const t of tries) {
     try {
