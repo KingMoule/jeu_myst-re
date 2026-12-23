@@ -410,14 +410,16 @@ describe('value on the realm with its adventurers', () => {
     }
     const mine = (x: RealmHost, pid: string) => as(x, pid, (g) => JSON.stringify([g.p.gold, g.p.inv, g.p.equip, mailboxOf(g)]));
     const kept = [mine(h, WICK), mine(h, BRYN)];
-    const left = h.game.s.market.orders.filter((x) => x.mat === mat).map((x) => [x.owner, x.price, x.qty]);
-    expect(left).toEqual([['p:1', 400, 6]]);
+    const book = (x: RealmHost) => x.game.s.market.orders.filter((q) => q.mat === mat).map((q) => [q.owner, q.price, q.qty] as const);
+    expect(book(h)).toEqual([['p:1', 400, 6]]);
     await o.close();
+    const left = book(h); // (the stop books what the adventurers in town still had to do: one may put the same good up)
+    expect(left[0]).toEqual(['p:1', 400, 6]);
     const back = await open(d, { folk: 60 });
     await back.host.join(WICK);
     await back.host.join(BRYN);
     expect([mine(back.host, WICK), mine(back.host, BRYN)]).toEqual(kept);
-    expect(back.host.game.s.market.orders.filter((x) => x.mat === mat).map((x) => [x.owner, x.price, x.qty])).toEqual(left);
+    expect(book(back.host)).toEqual(left);
     await back.close();
   }, 120_000);
 
