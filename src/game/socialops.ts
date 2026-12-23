@@ -39,7 +39,7 @@ export function guildLeave(g: Game): boolean {
 
 /**
  * The realm server's seat changes hands (a player joins or leaves: S2 has one 'player' at a time): the seat leaves its
- * party and drops the offers made to it, so the next player never inherits them. Guild membership is not touched
+ * party (and whoever is out with it) and drops the offers made to it, so the next player never inherits them. Guild membership is not touched
  * (founding and joining are solo until S3.2). Never called in the solo game.
  */
 export function freeSeat(g: Game): void {
@@ -47,4 +47,5 @@ export function freeSeat(g: Game): void {
   if (P.playerParty) P.leave(refOf(g));
   P.invite = null;
   g.sim.guilds.invite = null;
+  g.sim.band?.gone(refOf(g));
 }

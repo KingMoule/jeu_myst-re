@@ -412,11 +412,11 @@ export class UI {
     if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) this.toggle('inv', false);
   }
 
-  /** A card in the column on the left, under the player's frame and the party's: clear of the map and of the one spoken to (phones: the sheet). */
+  /** A card in the column on the left, under the player's frame, the party's and the company's: clear of the map and of the one spoken to (phones: the sheet). */
   underFrame(el: HTMLElement) {
     let top = 0;
     if (!phoneLayout())
-      for (const id of ['pframe', 'partyframe']) {
+      for (const id of ['pframe', 'partyframe', 'bandframe']) {
         const a = document.getElementById(id);
         if (a?.offsetHeight) top = Math.max(top, a.offsetTop + a.offsetHeight + 8);
       }
@@ -507,6 +507,7 @@ export class UI {
       $('#bigmap').classList.remove('open');
     }
     if (this.realmMap?.close()) any = true;
+    if (this.bandEnd?.close()) any = true;
     if (this.dismissModal()) any = true;
     this.stationKind = null;
     this.hideTip();
@@ -519,6 +520,9 @@ export class UI {
    * map button open it instead of the solo map (which stays as it is everywhere else).
    */
   realmMap: { toggle(): void; close(): boolean; tick(): void } | null = null;
+
+  /** The card that sums an outing up (bandui.ts sets it, on a page of the realm). `close`: true if it was open. */
+  bandEnd: { close(): boolean } | null = null;
 
   toggleMap() {
     if (this.realmMap) return this.realmMap.toggle();

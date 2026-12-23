@@ -26,6 +26,7 @@ import { FAIR_MATS, MARK_IDS, MARKS } from '../data/townsfolk';
 import { BASE_MOST, MARK_FLOOR, POT_FULL, SLATE_NAMES, SLATE_PLAYERS, SUPPER_KEPT, TALLY_KEPT, TALLY_KILLS, type PlayerTown } from './townkit';
 import { MONSTER } from '../data/monsters';
 import { mendParcels } from './parcels';
+import { mendCompany, mendCompanyDay } from './realm/bandmemory';
 import { NAMES_KEPT, NAMES_WHILE, newTown } from './townwork';
 import { mendThanks } from './townthanks';
 import { sanitizeBounties } from './questboard';
@@ -300,6 +301,12 @@ export function sanitizeTown(raw: any): void {
   if (player.town !== undefined) {
     if (!record(player.town)) delete player.town;
     else player.town = mendPlayerTown(player.town, raw.time);
+  }
+  if (player.company !== undefined) player.company = mendCompany(player.company);
+  if (player.companyDay !== undefined) {
+    const day = mendCompanyDay(player.companyDay);
+    if (day) player.companyDay = day;
+    else delete player.companyDay;
   }
   const was = raw.town;
   if (was === undefined) return;

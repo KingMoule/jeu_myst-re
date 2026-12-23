@@ -5,7 +5,7 @@ import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, tierForIlvl } from './loot';
-import { KEEPER_REF, isPlayerRef, refOf } from './actor';
+import { KEEPER_REF, SOLO_REF, isPlayerRef, refOf } from './actor';
 import { fillLine } from './chatter';
 import type { Sim } from './sim';
 import type { AgentGoal, AgentState } from './state';
@@ -156,7 +156,10 @@ export function adjustBond(a: AgentState, ref: Ref, d: number) {
   else bondBooks.delete(b);
 }
 
-/** Old feelings fade a little (called on each login). */
+/**
+ * Old feelings fade a little (called on each login). One that does not (realm-parties.md §2.6): a friendship with a player of
+ * the shared realm (`p:<n>`) never fades below FRIEND; deeds against them still lower it.
+ */
 export function fadeBonds(a: AgentState, f = 0.97) {
   if (!a.bonds) return;
   // (perf 4d: a map with a book keeps it, in step: only values change and bonds go, in key order)
@@ -164,7 +167,9 @@ export function fadeBonds(a: AgentState, f = 0.97) {
   const k: string[] = [];
   const vs: number[] = [];
   for (const id of Object.keys(a.bonds)) {
-    const v = clamp(a.bonds[id] * f);
+    const was = a.bonds[id];
+    let v = clamp(was * f);
+    if (v > 0 && v < FRIEND && was >= FRIEND && id !== SOLO_REF && isPlayerRef(id)) v = FRIEND;
     if (Math.abs(v) < 1) delete a.bonds[id];
     else {
       const nv = (a.bonds[id] = Math.round(v * 10) / 10);
@@ -287,6 +292,8 @@ export class Bonds {
         else adjustBond(a, refOf(this.g), BOND.sharedKill);
         continue;
       }
+      // (out together: it was theirs both, and the outing itself is what they remember)
+      if (this.sim.band?.together(ref, killer)) continue;
       adjustBond(a, killer, BOND.kSteal);
       if (affinity(a, killer) <= RIVAL && this.r.chance(0.5)) this.say(a, BOND_LINES.kSteal, { f: k?.name ?? this.g.p.name, mob: m.name }, [1.5, 4]);
     }

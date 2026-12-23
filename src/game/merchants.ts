@@ -371,6 +371,8 @@ export class Merchants {
       this.finish(c, k, undefined, 'stale');
       return;
     }
+    // (out with a player on the realm: the scheme waits for them)
+    if (this.sim.band?.has(a)) return;
     if (k.phase === 'buy') {
       if (a.online) this.buyUp(a, k);
       if (!k.gossip && k.bought >= 15) {

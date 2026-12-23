@@ -69,7 +69,8 @@ export function holdSupper(g: Game, dusk: number, at: number): SupperWire | null
     if (g.byRef.has(giver[0])) players.push(giver);
     else {
       const a = g.sim.byId(giver[0]);
-      if (a?.online && shape && insideTown(shape, a.x - drawn.x, a.y - drawn.y)) folk.push(giver);
+      // (one out with a player is not read out: they do not come)
+      if (a?.online && !g.sim.band?.has(a) && shape && insideTown(shape, a.x - drawn.x, a.y - drawn.y)) folk.push(giver);
     }
   }
   const guests = [...players, ...folk].slice(0, SUPPER_SIT[look]);

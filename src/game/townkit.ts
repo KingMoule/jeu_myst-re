@@ -213,12 +213,13 @@ export interface CardLine {
  * - `potGive` [mat, qty]. `potEat` []. `markGive` [MarkId, qty].
  * B2: `tallyTake` []. `tallyPay` []. `parcelTake` [parcel id]. `weigh` [quest, place, day part, good]: names as the
  * game shows them (weigh.ts `weighLists`), '' for one not named.
+ * `bandAsk` [key, number]: an adventurer comes along (realm/bandkit.ts `Offer`).
  * `townTalk` [PersonId, quest, choice or '']. `questAccept` / `questHandOver` / `questClaim` [quest]: the Questbook's own.
  * The others are the page's own (the card, ticket U4), nothing is sent:
  * - `pin` [x, y, name, lo, hi]: `g.world.guide.setGround`. `unpin` [].
  * - `show` ['listing', id] or ['recipe', id]: opens the station's panel on that listing or recipe.
  */
-export type CardOp = 'townSell' | 'townFetch' | 'townBelt' | 'townRepair' | 'potGive' | 'potEat' | 'markGive' | 'tallyTake' | 'tallyPay' | 'parcelTake' | 'weigh' | 'pin' | 'unpin' | 'show';
+export type CardOp = 'townSell' | 'townFetch' | 'townBelt' | 'townRepair' | 'potGive' | 'potEat' | 'markGive' | 'tallyTake' | 'tallyPay' | 'parcelTake' | 'weigh' | 'bandAsk' | 'pin' | 'unpin' | 'show';
 export interface CardAct {
   label: string;
   op: CardOp;

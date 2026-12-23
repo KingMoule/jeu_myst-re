@@ -4,7 +4,7 @@ import { levelForXp } from '../data/skills';
 import { charOf, isPlayerRef } from './actor';
 import { eliteOnHit } from './elites';
 import type { Ember, FireRing, Game, Lane, Monster, Pulse, Ref, Smoke, Sweep, Wave, Web } from './game';
-import { unscale } from './shares';
+import { scaleForCompany, unscale } from './shares';
 import { T } from './world';
 import type { WorldLike } from './worldlike';
 
@@ -405,6 +405,8 @@ export const THORN_GAP = 0.35;
  * THORN_BURST_MUL of a blow; its ring fills over the coat's last THORN_BURST_WIND (it shows faint from the bristling).
  */
 export const THORN_BURST_EVERY = 3;
+/** The same with two or more of a company on it (docs/design/realm-parties.md §2.6). */
+export const THORN_BURST_COMPANY = 2;
 export const THORN_BURST_R = 3.4;
 export const THORN_BURST_WIND = 1;
 export const THORN_BURST_MUL = 0.8;
@@ -656,6 +658,7 @@ export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean, dea
     m.mendAt = g.now + MEND_EVERY / 2;
     g.floatSeen(m.x, m.y - 1, 'interrupted!', '#ffd27a', false, true);
   }
+  if (m.def.regional) scaleForCompany(g, m);
   if (m.def.behavior === 'thorns') prick(g, m, src);
   if (m.def.behavior === 'shellup') shellCount(g, m, dealt);
   if (m.rallyOff !== undefined) {
@@ -2502,9 +2505,9 @@ function thornTick(g: Game, m: Monster): boolean {
   if (now < m.thornAt || g.world.safeAt(m.x, m.y)) return false;
   m.thornOff = now + THORN_WIND;
   m.thornUntil = m.thornOff + THORN_COAT;
-  // every third coat a fight bursts as it falls (its wider ring shows from now)
+  // every third coat a fight (every second against a company) bursts as it falls (its wider ring shows from now)
   m.thornCoats = (m.thornCoats ?? 0) + 1;
-  if (m.thornCoats % THORN_BURST_EVERY === 0) m.thornBurst = true;
+  if (m.thornCoats % ((g.sim.band?.strikers(m) ?? 0) >= 2 ? THORN_BURST_COMPANY : THORN_BURST_EVERY) === 0) m.thornBurst = true;
   markHazard(g, m);
   g.floatSeen(m.x, m.y - 1.1 * m.size, m.thornBurst ? 'bristles, thorns swelling…' : 'bristles…', '#b6e07a', false, true);
   return false;
@@ -3119,8 +3122,9 @@ function noticed(id: string, mid: number, at: number, wits: number): boolean {
  * An adventurer (or companion) standing in a leap's or a swoop's mark, a boulder's lane, on embers, in a web (or where a
  * glob is bound) or in a closing ring of roots it noticed steps out, at `speed` tiles/s (slower in a web; not at all
  * when held fast). Returns true when it spent the frame stepping (the caller skips its swing and its path).
+ * `fights`: they are at it; one who is not leaves a banner standing.
  */
-export function sidestep(g: Game, who: { id: string; x: number; y: number }, speed: number, dt: number, wits = SIDESTEP_WITS): boolean {
+export function sidestep(g: Game, who: { id: string; x: number; y: number }, speed: number, dt: number, wits = SIDESTEP_WITS, fights = true): boolean {
   const hz = hazardMonsters(g);
   if (!hz.length || !(dt > 0)) return false;
   const now = g.now;
@@ -3276,7 +3280,7 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
       near = m;
     }
     const BN = m.banner;
-    if (BN && now >= BN.up && noticed(who.id, m.id, BN.up, wits)) {
+    if (fights && BN && now >= BN.up && noticed(who.id, m.id, BN.up, wits)) {
       const d = dist(who.x, who.y, BN.x, BN.y);
       if (d > BANNER_FOOT * 0.7 && d <= BANNER_R) toward(BN.x, BN.y);
     }

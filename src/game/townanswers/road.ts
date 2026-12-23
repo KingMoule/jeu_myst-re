@@ -20,6 +20,7 @@ import { BOWL, POT_FULL, ROWS_MAX, bowlsIn, compass, farWord, townWire, type Bea
 import { atGoal, beginner } from './common';
 import type { Camp } from '../world';
 import { TOO_STRONG, goalGoods, goalNeed, hourFacts, keptBack, levelText, markFacts, markRow, newsOf, questFacts, roadTo, tooStrong, wantedOf, wantsOf, wayText } from './common';
+import { withCompany } from './company';
 import { parcelCards, parcelFacts, tallyFacts, tallyRow } from './tasks';
 
 /** A row of the wardens' slate: a chip with a word goes beside it. */
@@ -44,8 +45,8 @@ export function beastRows(g: Game): BeastRowModel[] {
   });
 }
 
-/** The named beasts the town knows a haunt of, in the slate's order. */
-function sighted(g: Game): { id: string; state: BeastState; title: string; haunt: HauntRow }[] {
+/** The named beasts the town knows a haunt of, in the slate's order. (Who would come for them: realm/band.ts.) */
+export function sighted(g: Game): { id: string; state: BeastState; title: string; haunt: HauntRow }[] {
   const { beasts, haunts } = townWire(g);
   const combat = g.level('combat');
   const out: { id: string; state: BeastState; title: string; haunt: HauntRow; rank: number }[] = [];
@@ -60,24 +61,24 @@ function sighted(g: Game): { id: string; state: BeastState; title: string; haunt
 }
 
 /**
- * The wardens. Rows: `tallyRow`, then `beastRows` without the fallen, three in all (the chip's word is the card's to add,
- * from `state`).
+ * The wardens. Rows: `tallyRow`, then `beastRows` without the fallen, and whoever would come (`withCompany`), three in all
+ * (the chip's word is the card's to add, from `state`).
  * Facts (`FactsOf<'gate_wardens'>`): `danger` { beast } when the first row (up or due back) is marked too strong; else `up`
  * { beast, dir: compass(...) from the player, far: farWord(roadTo) } when the first row is up; `due` { beast } for the first one due back; `clear` {} when the wire names beasts and none is up or due back;
  * `mine` { beast } when the newest `beast` news row (`newsOf`) has the player's name in `who`; `camp` { camp: campKind(c).name }
  * for the camp of `g.world.awakeCamps?.()` nearest to the player, 120 tiles away at most, with `campBackAt(g.s, c.i) <= now`.
- * A beginner: no row, `danger` or `due` of a beast too strong, no `camp`; `fair` {} when no row is left.
+ * A beginner: no row, `danger` or `due` of a beast too strong, no `camp`; `fair` {} when no beast's row is left.
  * Then `markFacts` of the gate (`gateBroken`, `gateWorn`, `gateMending`, `gateWhole`, mine: `mendMine`) and of the lamps
  * (`lampsWorn`, `lampsMending`, `lampsWhole`, mine: `mendMine`), `tallyFacts` and `hourFacts`. `mark`: `markRow(g, 'lamps')`.
  */
 export function wardens(g: Game, now: number): SeatAnswer {
   const tally = tallyRow(g, now);
-  const rows: CardRow[] = [...(tally ? [tally] : []), ...beastRows(g).filter((r) => r.state !== 0)].slice(0, ROWS_MAX);
-  const facts: FactsOf<'gate_wardens'> = {};
   // a beginner hears of what they can fight, and of nothing else: no beast too strong, no warning
   const starting = beginner(g);
-  if (starting) rows.splice(0, rows.length, ...rows.filter((r) => !r.danger));
-  if (starting && !rows.some((r) => r !== tally)) facts.fair = {};
+  const rowed = beastRows(g).filter((r) => r.state !== 0 && !(starting && r.danger));
+  const rows = withCompany(g, tally, rowed);
+  const facts: FactsOf<'gate_wardens'> = {};
+  if (starting && !rowed.length) facts.fair = {};
   const all = sighted(g).filter((b) => !starting || !tooStrong(g, b.haunt[2]));
   // (the slate's first row and the first of these are the same: the fallen come last)
   const first = all[0];
