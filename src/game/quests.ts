@@ -203,10 +203,11 @@ export function readWelcome(g: Game) {
 
 /**
  * Does this realm have the station or place `id`, somewhere a player can go (a quest's `sites` must all be)? A chunked realm
- * answers from its plan (`siteOpen`: the same for everyone, wherever they stand), the solo map from its lists.
+ * answers from its plan (`siteOpen`: the same for everyone, wherever they stand), the solo map from its lists. From
+ * down the Hollow Stair it is the realm above that is asked: the book reads the same there.
  */
 function siteExists(g: Game, id: string): boolean {
-  const w = g.chunked && g.delve ? g.delve.over.world : g.world;
+  const w = g.delve ? g.delve.over.world : g.world;
   if (w.siteOpen) return w.siteOpen(id);
   return w.stations.some((s) => s.id === id) || (w.places ?? []).some((p) => p.id === id);
 }

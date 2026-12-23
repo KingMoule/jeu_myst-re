@@ -4,9 +4,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isSfxKind } from '../src/audio/sfx';
 import { CHALLENGE_LEFT, CONTEST_LEFT, CONTEST_OFF } from '../src/data/bonds';
+import { QUESTS } from '../src/data/quests';
+import { xpForLevel } from '../src/data/skills';
+import { beginDelve } from '../src/game/dungeon';
 import { Game } from '../src/game/game';
+import { GOAL_ORDER } from '../src/game/goals';
+import { accept, offer, sanitizeQuests } from '../src/game/quests';
 import { migrate, newGame, saveJson } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
+import { awayLines, awayMark } from '../src/ui/awayreport';
 
 const fresh = (seed = 431) => new Game(newGame('Tess', seed), seed);
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -102,6 +108,30 @@ describe('a damaged Trading Post', () => {
     expect(s.market).toMatchObject({ orders: [], listings: [], history: {}, mailbox: { gold: 0, mats: {}, items: [] } });
     const g = new Game(s, 431);
     for (let i = 0; i < 100; i++) g.update(0.1);
+  });
+});
+
+describe('the solo book and the welcome-back report', () => {
+  it('the quests on offer are the same down the Hollow Stair as above it', () => {
+    const g = fresh();
+    g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
+    for (const k of Object.keys(g.p.xp) as (keyof typeof g.p.xp)[]) g.p.xp[k] = xpForLevel(50);
+    g.p.quests = sanitizeQuests(g.p);
+    const above = offer(g).map((d) => d.id);
+    expect(QUESTS.filter((q) => q.sites && above.includes(q.id)).length).toBeGreaterThan(5);
+    beginDelve(g, 1);
+    expect(offer(g).map((d) => d.id)).toEqual(above);
+    const q = QUESTS.find((d) => d.sites && above.includes(d.id))!;
+    expect(accept(g, q.id)).toBe(true);
+  });
+
+  it('more of a good that already waited in the mailbox is told', () => {
+    const g = fresh();
+    g.s.market.mailbox.mats.hide = 3;
+    const mark = awayMark(g);
+    expect(awayLines(g, mark)).toEqual([]);
+    g.s.market.mailbox.mats.hide = 23;
+    expect(awayLines(g, mark).map((l) => l.text)).toEqual(['New items wait in your Trading Post mailbox.']);
   });
 });
 
