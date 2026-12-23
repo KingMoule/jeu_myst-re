@@ -230,7 +230,7 @@ describe('kilnui', () => {
     expect(breath).not.toHaveBeenCalled();
     light(g, 'ware_flask', 50);
     expect(press('kfeed', 'log_pine')).toEqual(['kilnFeed', 'log_pine']);
-    expect(breath).toHaveBeenLastCalledWith(150);
+    expect(breath).toHaveBeenLastCalledWith(150, 'steady');
     expect(press('kclear')).toEqual(['kilnClear']);
     light(g, 'ware_flask', 50, { q: 40 });
     expect(press('kdraw')).toEqual(['kilnDraw']);

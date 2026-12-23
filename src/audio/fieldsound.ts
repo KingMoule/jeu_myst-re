@@ -50,7 +50,7 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
   private spare = spot();
 
   constructor() {
-    super(['weir'], FIELD_CAPS);
+    super(['weir'], FIELD_CAPS, { blow: 'near', beast: 'near' });
   }
   protected make(_k: 'weir', ctx: AudioContext): AudioNode {
     return this.weir(ctx);

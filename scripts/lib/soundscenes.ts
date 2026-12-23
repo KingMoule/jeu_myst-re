@@ -7,6 +7,9 @@ import { newFieldEar, scanField } from '../../src/audio/field';
 import { FIELD_LEVEL, FieldSound } from '../../src/audio/fieldsound';
 import { newHearing, scanRealm } from '../../src/audio/hearing';
 import { RealmSound } from '../../src/audio/realm';
+import { newRoadEar, scanRoad } from '../../src/audio/roadear';
+import { RoadSound } from '../../src/audio/roadsound';
+import { throng } from '../../src/audio/synth';
 import { Sfx, type SfxKind } from '../../src/audio/sfx';
 import { groundStep, newTownEar, scanTown, thingsOf, townBed } from '../../src/audio/townear';
 import { TownSound } from '../../src/audio/townsound';
@@ -15,6 +18,8 @@ import { newWildEar, scanWild, wildBed } from '../../src/audio/wildear';
 import { WildSound } from '../../src/audio/wildsound';
 import { BRINDLEHOLLOW as plan } from '../../src/data/towns/brindlehollow';
 import { MONSTER } from '../../src/data/monsters';
+import { caravanRuntime, type Caravan } from '../../src/game/caravans';
+import { campRuntime } from '../../src/game/roadcamps';
 import type { Game, Monster } from '../../src/game/game';
 import { buildHarnessWorld, harnessRealm, type RealmGameWorld } from '../../src/game/realm/harness';
 import { townOf } from '../../src/game/realm/town';
@@ -50,6 +55,16 @@ export interface Scene {
   gang?: number;
   /** Creatures standing about, by id. */
   herd?: string[];
+  /** A wagon that rolls from one spot to another over the scene, or stands (tiles from where the player starts). */
+  wagon?: { from: [number, number]; to: [number, number] };
+  /** A fire by the road that far away. */
+  fire?: [number, number];
+  /** As a phone plays it (synth.ts `Throng`). */
+  lite?: boolean;
+  /** Every param worked out at every sample, as before `slow` (synth.ts): what does that cost? */
+  fine?: boolean;
+  /** Left out (what does each part cost?): town, wild, field, realm, bed, cues, road, warn. */
+  without?: string[];
   /** Of a melee, heard: all of it, the player's own cues alone, all but them (soundmask). */
   bus?: 'cues' | 'rest';
 }
@@ -87,7 +102,7 @@ function fakeGame(s: Scene): Game {
     s: { agents, rift: {}, market: { taxCollected: 0, history: {} }, seed: 1 },
     sim: { rt, byId: () => undefined },
     world: s.lands ? lands() : {
-      towns: [{ plan, x: HUB.x, y: HUB.y }], croft: null, outpost: null, outposts: [], decor: [], ruins: [], rings: [], mapW: 0, mapH: 0,
+      towns: [{ plan, x: HUB.x, y: HUB.y }], croft: null, outpost: null, outposts: [], nodes: [], warrens: [], decor: [], ruins: [], rings: [], mapW: 0, mapH: 0,
       stations: [{ id: 'hearth', bx: HUB.x - 11, by: HUB.y + 10, w: 8, h: 5 }],
       zoneAt: () => 1, tile: () => 1, inTown: () => true, inOutpost: () => false, outpostAt: () => null,
     },
@@ -112,6 +127,17 @@ for (const C of [OscillatorNode, AudioBufferSourceNode]) {
   };
 }
 
+const RATE = Object.getOwnPropertyDescriptor(AudioParam.prototype, 'automationRate')!;
+/** Every node made (what a minute asks of the page), counted since the last render began. */
+let made = 0;
+for (const k of ['createOscillator', 'createGain', 'createBufferSource', 'createBiquadFilter', 'createStereoPanner', 'createDelay'] as const) {
+  const make = BaseAudioContext.prototype[k] as () => AudioNode;
+  (BaseAudioContext.prototype as any)[k] = function (this: BaseAudioContext) {
+    made++;
+    return make.call(this);
+  };
+}
+
 async function render(s: Scene) {
   const secs = s.secs ?? 30;
   const sr = 44100;
@@ -129,7 +155,7 @@ async function render(s: Scene) {
   const g = fakeGame(s);
   const own = cues(ctx, mine);
   const sounded: [number, string][] = [];
-  const fight = s.melee || s.gang || s.herd ? new Melee(g, s, (kind, arg) => own.play(kind, arg) && sounded.push([ctx.currentTime, kind])) : null;
+  const fight = s.melee || s.gang || s.herd ? new Melee(g, s, (kind, arg) => !s.without?.includes('cues') && own.play(kind, arg) && sounded.push([ctx.currentTime, kind])) : null;
   const marks = s.marks;
   if (marks !== undefined) setTownWire(g, { beasts: [], pot: [0, []], marks: [['gate', 0, marks, []], ['lamps', 0, marks, []]], heads: 0, news: [], fair: {} });
   const folk = new Residents();
@@ -146,7 +172,17 @@ async function render(s: Scene) {
   const warn = new Warnings();
   const field = new FieldSound();
   const fieldEar = newFieldEar();
+  const road = new RoadSound();
+  const roadEar = newRoadEar();
+  throng.lite = !!s.lite;
+  if (s.fine) Object.defineProperty(AudioParam.prototype, 'automationRate', { set() {}, configurable: true });
+  else Object.defineProperty(AudioParam.prototype, 'automationRate', RATE);
+  throng.held = 0;
+  const [sx, sy] = [g.p.x, g.p.y];
+  if (s.fire) campRuntime(g).camps.push({ lit: 1, x: sx + s.fire[0], y: sy + s.fire[1] } as never);
   spans.length = 0;
+  made = 0;
+  let pageMs = 0;
   let scan = 0;
   let scans = 0;
   let frames = 0;
@@ -159,8 +195,8 @@ async function render(s: Scene) {
   // (the chunks about are made before the clock runs)
   if (s.lands) for (const [x, y] of [s.at, s.to ?? s.at]) for (let k = 0; k < 9; k++) lands().follow(x, y, 9);
   const step = (t: number) => {
-    if (s.danger) threaten(g, s.danger, t);
     fight?.step(t);
+    if (s.danger) threaten(g, s.danger, t, fight?.foes);
     const phase = (s.phase + (t * 1000) / DAY_CYCLE_MS) % 1;
     const night = daylight(phase).night;
     folk.clock = g.clock = (1000 + phase) * DAY_CYCLE_MS;
@@ -172,6 +208,10 @@ async function render(s: Scene) {
       g.p.y = y;
       if (walked >= 1.3) (walked = 0), !s.alone && bed.step(groundStep(g, x, y), out);
     }
+    if (s.wagon) {
+      const { from, to } = s.wagon;
+      caravanRuntime(g).cv = { slot: 1, x: sx + from[0] + ((to[0] - from[0]) * t) / secs, y: sy + from[1] + ((to[1] - from[1]) * t) / secs } as Caravan;
+    }
     folk.update(g, t);
     const wind = s.wind ?? windAt(t);
     scan -= FRAME;
@@ -182,40 +222,45 @@ async function render(s: Scene) {
       scanTown(g, h, ear, { phase, night, residents: folk });
       scanWild(g, h, ear, wildEar, { phase, night });
       scanField(g, fieldEar);
+      scanRoad(g, roadEar);
       costScan += performance.now() - a;
       scans++;
       spec = wildBed(townBed(ambienceFor(h.zone, night, false, s.season ?? 0), ear), wildEar);
     }
     const o = s.cut && t >= s.cut[0] && t < s.cut[1] ? null : out;
     const a = performance.now();
-    warn.update(FRAME, g, o);
-    town.update(FRAME, ear, h.wind, o);
-    wild.update(FRAME, wildEar, h.wind, o, warn.telling);
-    field.update(FRAME, g, fieldEar, t, night, o, own.own, warn.telling);
+    const skip = (k: string) => (s.without?.includes(k) ? null : o);
+    warn.update(FRAME, g, skip('warn'));
+    town.update(FRAME, ear, h.wind, skip('town'));
+    wild.update(FRAME, wildEar, h.wind, skip('wild'), warn.telling);
+    field.update(FRAME, g, fieldEar, t, night, skip('field'), own.own, warn.telling);
+    road.update(FRAME, roadEar, skip('road'), warn.telling);
     costFrame += performance.now() - a;
     frames++;
-    if (!s.alone) bed.update(FRAME, spec, o, h.wind), realm.update(FRAME, h, o);
-    voices = Math.max(voices, town.busy(t) + wild.busy(t) + warn.busy(t) + field.busy(t));
+    if (!s.alone) bed.update(FRAME, spec, skip('bed'), h.wind), realm.update(FRAME, h, skip('realm'));
+    voices = Math.max(voices, town.busy(t) + wild.busy(t) + warn.busy(t) + field.busy(t) + road.busy(t));
   };
   step(0);
   for (let k = 1; k * FRAME < secs - 0.02; k++) void ctx.suspend(k * FRAME).then(() => {
     // (a step that fails is told, and the render goes on: it would wait for ever)
+    const a = performance.now();
     try {
       step(ctx.currentTime);
     } finally {
+      pageMs += performance.now() - a;
       void ctx.resume();
     }
   });
   const t0 = performance.now();
   const buf = await ctx.startRendering();
   const took = performance.now() - t0;
-  return { buf, took, voices, scanMs: costScan / scans, frameMs: costFrame / frames, played: { ...town.played, ...wild.played, ...warn.played, ...field.played }, sources: together(secs), cues: sounded };
+  return { buf, took, made, pageMs: pageMs / secs, drawMs: (took - pageMs) / secs, voices, scanMs: costScan / scans, frameMs: costFrame / frames, played: { ...town.played, ...wild.played, ...warn.played, ...field.played, ...road.played }, held: throng.held, sources: together(secs), cues: sounded };
 }
 
 /** A stand-up fight, a work gang, a herd: who strikes when follows its own fixed dice (never the sound's). */
 class Melee {
   private seed = 11;
-  private foes: Monster[] = [];
+  foes: Monster[] = [];
   private men: { a: any; rt: any; foe: number }[] = [];
   private own = 0.6;
   private hurt = 1.4;
@@ -284,18 +329,19 @@ class Melee {
 }
 
 /** A creature 5 tiles east begins its next move every three seconds. */
-function threaten(g: Game, whom: 'mine' | 'others', t: number) {
+function threaten(g: Game, whom: 'mine' | 'others', t: number, foes: Monster[] = []) {
   const k = Math.floor(t / 3) % MOVES.length;
   const off = Math.floor(t / 3) * 3 + 2.2;
   const F = ['charge', 'volley', 'surge', 'sweep', 'thornOff', 'thornBurst', 'shellSnap', 'lungeOff', 'rallyOff', 'leapOff', 'hurl', 'swoopOff', 'webOff', 'rootOff', 'dragOff', 'smokeOff', 'dustOff', 'thrum', 'ring', 'banner'][k];
-  const m = (g.monsters[0] as any)?.k === k ? g.monsters[0] : ({ k, x: 0, y: 0, dead: false, target: whom === 'mine' ? 'player' : 'other', size: 1, hp: 1, maxHp: 2, def: { aggro: 5, shape: 'beast' } } as any);
+  const was = g.monsters.find((x: any) => x.k === k);
+  const m = was ?? ({ k, x: 0, y: 0, dead: false, target: whom === 'mine' ? 'player' : 'other', size: 1, hp: 1, maxHp: 2, def: { aggro: 5, shape: 'beast' } } as any);
   m.x = g.p.x + 5;
   m.y = g.p.y;
   const from: number = ((g as any).from ??= g.now);
   g.now = from + t;
   const at = from + off;
   if (t % 3 >= 1) Object.assign(m, F === 'thornBurst' ? { thornBurst: true, thornUntil: at } : F === 'shellSnap' ? { shellSnap: true, shellUntil: at } : { [F]: F.endsWith('Off') ? at : { off: at, end: at, up: at } });
-  g.monsters = [m];
+  g.monsters = [...foes, m as Monster];
 }
 
 function together(secs: number): number {
@@ -355,6 +401,7 @@ async function solo(kind: string) {
   const s = { v: 1, hz: 12000, pan: 0 };
   const [of, name] = kind.split(':');
   const field = new FieldSound() as any;
+  const road = new RoadSound() as any;
   const fieldEar = newFieldEar();
   fieldEar.on = true;
   const idle = { fx: [], p: {}, wallClock: () => 0 };
@@ -380,6 +427,12 @@ async function solo(kind: string) {
       else if (name === 'rope' || name === 'sack') field.sack(s, name === 'rope');
       else if (name.startsWith('hit-')) field.hit(name.split('-')[1], name.endsWith('hard'), field.at('blow', s, 0.3, 'x'), FIELD_LEVEL.blow);
       else field.work(name, s, 1);
+      return;
+    }
+    if (of === 'road') {
+      road.update(0.0001, { ...newRoadEar(), on: true }, { ctx, master });
+      if (name === 'laying' || name === 'fitting') road.strokes(ctx, s, 4, name === 'fitting');
+      else road[name](ctx, s);
       return;
     }
     if (of === 'warn') return void warn.tell({ ctx, master }, { size: 1 }, 3, 0, true, MOVES[+name].voice, MOVES[+name].hz, 1.2, 1);
@@ -435,7 +488,7 @@ async function soloCue(name: string) {
   master.connect(ctx.destination);
   const s = cues(ctx, master);
   (s as any).throttle.gaps = {};
-  for (let k = 0; k < 8; k++) void ctx.suspend(k * GAPS + 0.5).then(() => (s.play(kind as SfxKind, arg), ctx.resume()));
+  for (let k = 0; k < 8; k++) void ctx.suspend(k * GAPS + 0.5).then(() => (kind === 'fire' ? s.kilnFire(arg === 'low' ? 90 : arg === 'high' ? 255 : 160, arg as never) : s.play(kind as SfxKind, arg), ctx.resume()));
   const x = (await ctx.startRendering()).getChannelData(0);
   let peak = 0;
   let most = -99;
@@ -594,9 +647,11 @@ function wav(buf: AudioBuffer): string {
 (window as any).soundsolo = solo;
 /** Every cue of the player's own, with the arguments that change it. */
 const CUES = ['hit', 'crit', 'hurt', 'kill', 'death', 'levelup', 'loot.0', 'loot.1', 'loot.3', 'loot.5', 'gather.mining', 'gather.herbalism', 'gather.fishing', 'gather.woodcraft', 'craft', 'coin', 'rift', 'click', 'drink',
-  'questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'questSolve', 'questSolveFar', 'questBell', 'bounty', 'bountyFar', 'pickup', 'rare', 'page', 'ring', 'ring.full', 'wash', 'pull'];
+  'questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'questSolve', 'questSolveFar', 'questBell', 'bounty', 'bountyFar', 'pickup', 'rare', 'page', 'ring', 'ring.full', 'wash', 'pull',
+  'kilnlog', 'kilnring', 'kilnset', 'kilnset.bank', 'kilnclear', 'kilnfall', 'kilndone', 'kilndone.true', 'fire.low', 'fire.steady', 'fire.sinking', 'fire.climbing', 'fire.high'];
+const ROAD = ['wheels', 'hoof', 'harness', 'snort', 'bell', 'crackle', 'flutter', 'settle', 'laying', 'fitting'];
 const FIELD = ['hit-sword', 'hit-axe', 'hit-bow', 'hit-staff', 'hit-fist', 'hit-sword-hard', 'chop', 'mining', 'stonewright', 'herbalism', 'rope', 'sack'];
-(window as any).soundkinds = [...CUES.map((k) => `sfx:${k}`), ...FIELD.map((k) => `field:${k}`), ...Object.keys(CRY_SECS).flatMap((k) => [`cry:${k}`, `fall:${k}`]), ...WILD_ALONE.map((k) => `wild:${k}`), ...MOVES.map((_, i) => `warn:${i}`)];
+(window as any).soundkinds = [...CUES.map((k) => `sfx:${k}`), ...FIELD.map((k) => `field:${k}`), ...ROAD.map((k) => `road:${k}`), ...Object.keys(CRY_SECS).flatMap((k) => [`cry:${k}`, `fall:${k}`]), ...WILD_ALONE.map((k) => `wild:${k}`), ...MOVES.map((_, i) => `warn:${i}`)];
 (window as any).soundmoves = MOVES.map((m) => m.voice);
 /** The same chances every run, so two runs can be compared. */
 function dice() {

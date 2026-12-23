@@ -41,7 +41,7 @@ import {
   windGain,
   windHz,
 } from './scene';
-import { VoiceCap, aim, burst, filter, tone, type Aim, type Out } from './synth';
+import { VoiceCap, aim, burst, filter, slow, throng, tone, type Aim, type Out, type Rank } from './synth';
 
 export interface RumbleSpec {
   /** Full loudness within `near` tiles, silent past `far`. */
@@ -456,7 +456,7 @@ export class RealmSound {
     if (typeof ctx.createStereoPanner === 'function') {
       const p = ctx.createStereoPanner();
       p.connect(dest);
-      return { node: p, pan: p.pan };
+      return { node: p, pan: slow(p.pan) };
     }
     const g = ctx.createGain();
     g.connect(dest);
@@ -498,6 +498,7 @@ export class RealmSound {
   /** The tail every layer shares: [air low-pass] → gain → pan → out; it takes the sources made since the last one. */
   private tail(ctx: AudioContext, gr: Graph, from: AudioNode, air: boolean): Layer {
     const g = this.gain(ctx, 0);
+    slow(g.gain);
     let a: BiquadFilterNode | null = null;
     if (air) {
       a = filter(ctx, 'lowpass', airCutoff(0), 0.5);
@@ -619,11 +620,13 @@ export class RealmSound {
   // ------------------------------------------------------------ one-shot voices
 
   /** A channel for a voice from `at` lasting `dur` (panned toward `pan`), or null when the kind is at its cap. */
-  private voice(cap: VoiceCap, chans: Channel[], at: number, dur: number, pan: number): Channel | null {
+  private voice(cap: VoiceCap, chans: Channel[], at: number, dur: number, pan: number, worth: Rank = 'small'): Channel | null {
     const i = cap.take(at, dur);
     if (i < 0) return null;
+    if (!throng.take(this.gr!.ctx, worth, at, dur)) return cap.free(i), null;
     const ch = chans[i];
-    ch.pan?.setValueAtTime(pan, at);
+    // (a block of samples early: in place when the sound begins)
+    ch.pan?.setValueAtTime(pan, Math.max(0, at - 0.004));
     return ch;
   }
 
@@ -687,7 +690,7 @@ export class RealmSound {
     if (vol <= 0.001) return;
     const ctx = out.ctx;
     const at = ctx.currentTime + 0.01 + Math.min(0.45, d * 0.004);
-    const ch = this.voice(this.caps.booms, gr.booms, at, 1, panToward(dx, d));
+    const ch = this.voice(this.caps.booms, gr.booms, at, 1, panToward(dx, d), 'first');
     if (!ch) return;
     this.played.booms++;
     const c = closeness(d, BOOM.near, BOOM.far);

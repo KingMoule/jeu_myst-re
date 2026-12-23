@@ -124,13 +124,13 @@ export function aimChipsHtml(g: Game): string {
 }
 
 /** `ask`, let through at most once a second of `clock` (ms); false when it is held back. */
-export function onceASecond(ask: (heat: number) => boolean, clock: () => number): (heat: number) => boolean {
+export function onceASecond<A extends [heat: number, ...more: unknown[]]>(ask: (...a: A) => boolean, clock: () => number): (...a: A) => boolean {
   let last = -Infinity;
-  return (heat) => {
+  return (...a) => {
     const t = clock();
     if (t - last < 1000) return false;
     last = t;
-    return ask(heat);
+    return ask(...a);
   };
 }
 // the Kiln's window asks for its fire's breath on every redraw, and bags or buttons redraw it between two seconds
