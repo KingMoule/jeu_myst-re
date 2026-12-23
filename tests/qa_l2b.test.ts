@@ -18,7 +18,7 @@ const fresh = () => join(root, `d${++dirs}`);
 describe('the verges', () => {
   it('no land has become empty: each keeps 80% of the haunts v0.211.0 had, all its kinds, and its elite where it stood', () => {
     const was: Record<string, number> = { A: 3697, B: 3113, C: 2961, D: 1770, E: 1024, F: 2349, G: 648, H: 588, I: 1132, J: 667, K: 219, L: 253 };
-    const elites: Record<string, string> = { hackthorn: '1263,837', old_clatterjack: '1683,1010', wat_coppersmile: '672,1029', gristlejaw: '439,1189' };
+    const elites: Record<string, string> = { hackthorn: '1263,837', old_clatterjack: '1683,1010', wat_coppersmile: '672,1029', gristlejaw: '439,1189', thrumgill: '1206,1579', ashbanner_vell: '856,931' };
     const plan = realm2Plan(REALM2_SEED);
     const now: Record<string, number> = {};
     const stand: Record<string, string> = {};

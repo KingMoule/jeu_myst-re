@@ -93,7 +93,7 @@ describe('Realm 2.0, land B: the Reedback Snapper (data)', () => {
     expect(MONSTERS.some((m) => m.id === SNAP)).toBe(false);
     // appended: earlier Realm 2.0 ids keep their places (chunk records index this list)
     const ids = REALM2_MONSTERS.map((x) => x.id);
-    expect(ids.slice(-2)).toEqual([SNAP, 'gristlejaw']);
+    expect(ids.slice(6, 8)).toEqual([SNAP, 'gristlejaw']);
     for (const dr of d.drops) expect(dr.chance).toBeGreaterThan(0);
   });
 });

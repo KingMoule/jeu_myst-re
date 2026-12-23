@@ -7,12 +7,25 @@
  * turn) and a surger's wave (the band it will sweep, its front of foam, the dry lee behind its maker in green); land E a
  * sweeper's arc (filling from its antlers out, then the swept crescent; a wide one rimmed twice) and a thorn-coat's ring
  * of briars (green while it bristles, a spiky ring while its coat is up, a pale gauge of the coat's time left round it;
- * a coat that will burst adds its wider warm ring, faint until it fills over the coat's last second). All are ground marks (Renderer.onGround: painted on the 3D ground
+ * a coat that will burst adds its wider warm ring, faint until it fills over the coat's last second); land D a duster's
+ * ring (the pool under its lamp in green) and a thrummer's pulse (its reach cut short behind anything solid); land G a
+ * ring-runner's circle and a banner's ground (its foot in green, a gauge as it is pulled down). All are ground marks (Renderer.onGround: painted on the 3D ground
  * layer under feet and walls, or straight on the classic 2D view before anything stands on it). Timing curves and
  * colours are pure and unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
 import {
+  BANNER_FOOT,
+  BANNER_R,
+  DUST_LIGHT,
+  DUST_R,
+  THRUM_R,
+  dustWindup,
+  plantWindup,
+  pulseReach,
+  ringPoint,
+  ringRun,
+  thrumWindup,
   LUNGE_CD,
   lungeRadius,
   lungeWindup,
@@ -62,7 +75,7 @@ import {
   webLive,
   webWindup,
 } from '../game/behaviors';
-import type { Game, Lane, Monster, Smoke, Wave, Web } from '../game/game';
+import type { FireRing, Game, Lane, Monster, Pulse, Smoke, WarBanner, Wave, Web } from '../game/game';
 import { lerpHex } from './daylight';
 
 /** A leap's mark: the same warm warning on every ground (reads on grass, mud, ash and snow alike). */
@@ -162,6 +175,12 @@ export function posed(m: Monster, now: number, t: number, frozen = false): numbe
   // beat after it bursts up (its next lunge is then a full LUNGE_CD away, never so near after the first one is set)
   if (m.def.shape === 'snapper' && shellShut(now, m)) return snapWindup(now, m) >= SNAP_OPEN ? 3 : 2;
   if (m.def.shape === 'pike' && m.lungeAt !== undefined && m.lungeOff === undefined && now < m.lungeAt - LUNGE_CD + PIKE_BURST) return 2;
+  // land D: a moth with its wings thrown high as it sheds; a newt with its throat swelled, then slack as it booms
+  if (m.def.shape === 'moth' && m.dustOff !== undefined) return 2;
+  if (m.def.shape === 'newt' && m.thrum) return now < m.thrum.off ? 2 : 3;
+  // land G: a salamander alight, legs flying, round its ring; a warlord driving her banner in
+  if (m.def.shape === 'salamander' && m.ring) return frozen || now < m.ring.off ? 2 : 2 + (Math.floor(t * 14 + m.id) % 2);
+  if (m.def.shape === 'warlord' && m.banner && now < m.banner.up) return 2;
   return -1;
 }
 
@@ -467,6 +486,17 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
     if (shellShut(now, m) && host.inView(m.x, m.y)) drawShell(ctx, s, t, m, shellLeft(now, m), snapWindup(now, m), host);
     // land B: a lunger's ripples round the spot it will burst at
     if (m.lungeOff !== undefined && now < m.lungeOff && host.inView(m.lungeX!, m.lungeY!)) drawRipples(ctx, s, t, m, lungeWindup(now, m), host);
+    // land D: a duster's ring with the lamplight in its middle, the dust clinging to whoever it caught; a pulse
+    if (m.dustOff !== undefined && host.inView(m.x, m.y)) drawDust(ctx, s, t, m, Math.max(0, dustWindup(now, m)), host);
+    if (m.dusted && m.dustUntil !== undefined && now < m.dustUntil)
+      for (const ref of m.dusted) {
+        const p = g.posOf(ref);
+        if (p && host.inView(p.x, p.y)) drawDusted(ctx, s, t, p.x, p.y, Math.min(1, m.dustUntil - now), host);
+      }
+    if (m.thrum && host.inView(m.thrum.x, m.thrum.y)) drawPulse(g, ctx, s, t, m.thrum, thrumWindup(now, m), host);
+    // land G: a circle of fire; a banner's ground
+    if (m.ring && host.inView(m.ring.x, m.ring.y)) drawFireRing(ctx, s, t, m.ring, now, host);
+    if (m.banner && host.inView(m.banner.x, m.banner.y)) drawBannerGround(ctx, s, t, m.banner, plantWindup(now, m), host);
   }
   ctx.restore();
 }
@@ -1115,6 +1145,239 @@ function drawRipples(ctx: CanvasRenderingContext2D, s: number, t: number, m: Mon
     ctx.ellipse(sx, sy, rx * u, ry * u, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
+}
+
+/** A lampmoth's dust. */
+export const DUST_GOLD = '#ffe08a';
+
+/**
+ * A duster's ring (land D): the warm ground its dust will settle on, filling from the rim in, motes sinking all over it;
+ * the pool of light under its lamp is cut out of it, green with a solid rim (step in, and keep up with it).
+ */
+function drawDust(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, fill: number, host: GroundHost) {
+  const [sx, sy] = host.toScreen(m.x, m.y);
+  const rx = DUST_R * s;
+  const ry = host.ry(m.x, m.y, sy, DUST_R);
+  const lx = DUST_LIGHT * s;
+  const ly = host.ry(m.x, m.y, sy, DUST_LIGHT);
+  const pulse = markPulse(t, fill);
+  const band = (k: number) => {
+    // (the ring from its rim in to `k` of the way to the lamplight, the middle left out: even-odd)
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, sy, rx + (lx - rx) * k, ry + (ly - ry) * k, 0, 0, Math.PI * 2);
+    ctx.fill('evenodd');
+  };
+  ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.08 * pulse);
+  band(1);
+  ctx.fillStyle = rgba(MARK_FILL, 0.22 + 0.14 * fill);
+  band(fill);
+  // motes of dust, turning slowly and sinking in toward the ground
+  ctx.fillStyle = rgba(DUST_GOLD, 0.45 + 0.4 * fill);
+  for (let k = 0; k < 26; k++) {
+    const a = k * 2.399 + t * 0.35;
+    const u = Math.sqrt(((k * 0.618) % 1) * 0.86 + 0.12);
+    const r = Math.max(1, s * (0.035 + 0.02 * ((k * 7) % 3)));
+    ctx.beginPath();
+    ctx.ellipse(sx + Math.cos(a) * rx * u, sy + Math.sin(a) * ry * u, r, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+  ctx.lineDashOffset = -t * s * 1.2;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = rgba(LEE_GREEN, 0.24 + 0.1 * pulse);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, lx, ly, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(LEE_GREEN, 0.9);
+  ctx.stroke();
+}
+
+/** Dust clinging to somebody's feet (land D): a loose gold ring of motes that thins as it falls off (`k` 1..0). */
+function drawDusted(ctx: CanvasRenderingContext2D, s: number, t: number, x: number, y: number, k: number, host: GroundHost) {
+  const [sx, sy] = host.toScreen(x, y);
+  const rx = 0.5 * s;
+  const ry = host.ry(x, y, sy, 0.5);
+  ctx.fillStyle = rgba(DUST_GOLD, 0.2 * k);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = rgba(DUST_GOLD, 0.9 * k);
+  const r = Math.max(1, s * 0.045);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + t * 0.8;
+    ctx.beginPath();
+    ctx.ellipse(sx + Math.cos(a) * rx, sy + Math.sin(a) * ry, r, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Rays a pulse's reach is drawn with. */
+const PULSE_RAYS = 72;
+/** Each pulse's reach along its rays (what stands about does not move while it sounds). */
+const PULSE_SHAPE = new Map<string, number[]>();
+
+/** How far a pulse reaches along each of PULSE_RAYS rays round it: cut short behind anything solid (land D). */
+export function pulseShape(g: Game, P: Pulse): number[] {
+  const key = `${g.world.seed}:${P.x}:${P.y}:${P.off}`;
+  let s = PULSE_SHAPE.get(key);
+  if (!s) {
+    s = [];
+    for (let k = 0; k < PULSE_RAYS; k++) {
+      const a = (k / PULSE_RAYS) * Math.PI * 2;
+      s.push(pulseReach(g.world, P.x, P.y, Math.cos(a), Math.sin(a), THRUM_R));
+    }
+    if (PULSE_SHAPE.size > 16) PULSE_SHAPE.clear();
+    PULSE_SHAPE.set(key, s);
+  }
+  return s;
+}
+
+/**
+ * A thrummer's pulse (land D): the ground it will reach, notched behind every trunk and rock (stand in a notch, or clear
+ * of the rim), filling from its throat out as it swells; then its front rolling out, bright. `fill` -1 once it rolls.
+ */
+function drawPulse(g: Game, ctx: CanvasRenderingContext2D, s: number, t: number, P: Pulse, fill: number, host: GroundHost) {
+  const shape = pulseShape(g, P);
+  const [sx, sy] = host.toScreen(P.x, P.y);
+  const k = host.ry(P.x, P.y, sy, 1) / s;
+  const path = (r: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < PULSE_RAYS; i++) {
+      const a = (i / PULSE_RAYS) * Math.PI * 2;
+      const d = Math.min(shape[i], r) * s;
+      if (i) ctx.lineTo(sx + Math.cos(a) * d, sy + Math.sin(a) * d * k);
+      else ctx.moveTo(sx + Math.cos(a) * d, sy + Math.sin(a) * d * k);
+    }
+    ctx.closePath();
+  };
+  const u = fill < 0 ? 1 : fill;
+  const pulse = markPulse(t, u);
+  ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.08 * pulse);
+  path(THRUM_R);
+  ctx.fill();
+  if (fill >= 0) {
+    ctx.fillStyle = rgba(MARK_FILL, 0.2 + 0.14 * fill);
+    path(THRUM_R * fill);
+    ctx.fill();
+  }
+  ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+  ctx.lineDashOffset = -t * s * 1.2;
+  path(THRUM_R);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (fill >= 0) return;
+  // the front rolling out, a paler ring close behind it (only where it still rolls)
+  for (const [back, a, w] of [[0, 0.95, 0.16], [0.45, 0.45, 0.08]]) {
+    const r = P.at - back;
+    if (r <= 0) continue;
+    ctx.strokeStyle = rgba('#ffe6bc', a);
+    ctx.lineWidth = Math.max(2, s * w);
+    ctx.beginPath();
+    for (let i = 0; i <= PULSE_RAYS; i++) {
+      const j = i % PULSE_RAYS;
+      const an = (j / PULSE_RAYS) * Math.PI * 2;
+      const x = sx + Math.cos(an) * r * s;
+      const y = sy + Math.sin(an) * r * s * k;
+      if (i && shape[j] >= r && shape[(i - 1) % PULSE_RAYS] >= r) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+
+/**
+ * A ring-runner's circle (land G): the ground that will burn warming as the circle closes; the line still to be run in
+ * marching dashes (stand on it to trip the runner), the line it has run alight behind it.
+ */
+function drawFireRing(ctx: CanvasRenderingContext2D, s: number, t: number, R: FireRing, now: number, host: GroundHost) {
+  const [sx, sy] = host.toScreen(R.x, R.y);
+  const rx = R.r * s;
+  const ry = host.ry(R.x, R.y, sy, R.r);
+  const u = ringRun(now, R);
+  const pulse = markPulse(t, u);
+  ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.06 * pulse + 0.26 * u);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const arc = (u0: number, u1: number) => {
+    const a = R.a0 + R.dir * u0 * Math.PI * 2;
+    const b = R.a0 + R.dir * u1 * Math.PI * 2;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, a, b, R.dir < 0);
+    ctx.stroke();
+  };
+  if (u < 1) {
+    ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+    ctx.lineDashOffset = -t * s * 1.2;
+    arc(u, 1);
+    ctx.setLineDash([]);
+  }
+  if (u <= 0) return;
+  for (const [col, a, w] of [['#ff5a2a', 0.6, 0.34], ['#ffb35a', 0.9, 0.18], ['#fff0c0', 0.95, 0.07]] as const) {
+    ctx.strokeStyle = rgba(col, a);
+    ctx.lineWidth = Math.max(1.5, s * w);
+    arc(0, u);
+  }
+  // little flames licking inward off the burning line
+  ctx.strokeStyle = rgba('#ffb35a', 0.8);
+  ctx.lineWidth = Math.max(1.5, s * 0.06);
+  ctx.beginPath();
+  for (let i = 0; i < 28 * u; i++) {
+    const [x, y] = ringPoint(R, i / 28);
+    const [fx, fy] = host.toScreen(x, y);
+    const l = 0.12 + 0.07 * Math.sin(t * 13 + i * 2.1);
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx + (sx - fx) * l, fy + (sy - fy) * l);
+  }
+  ctx.stroke();
+}
+
+/** A war banner's red. */
+export const BANNER_RED = '#d8482e';
+
+/**
+ * A war banner's ground (land G): the ground its bearer is shielded on, a thin red ring (it harms nobody); round the foot
+ * of the pole a green ring to stand in, a pale gauge on it filling as the banner is pulled down. `plant` 0..1 while it
+ * goes in, -1 once it stands.
+ */
+function drawBannerGround(ctx: CanvasRenderingContext2D, s: number, t: number, B: WarBanner, plant: number, host: GroundHost) {
+  const [sx, sy] = host.toScreen(B.x, B.y);
+  const grow = plant < 0 ? 1 : 0.15 + 0.85 * plant;
+  const rx = BANNER_R * grow * s;
+  const ry = host.ry(B.x, B.y, sy, BANNER_R) * grow;
+  ctx.fillStyle = rgba(BANNER_RED, 0.07);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(BANNER_RED, plant < 0 ? 0.75 : 0.45);
+  ctx.lineWidth = Math.max(1.5, s * 0.06);
+  ctx.stroke();
+  const fx = BANNER_FOOT * s;
+  const fy = host.ry(B.x, B.y, sy, BANNER_FOOT);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+  ctx.fillStyle = rgba(LEE_GREEN, plant < 0 ? 0.16 + 0.1 * pulse : 0.08);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, fx, fy, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(LEE_GREEN, plant < 0 ? 0.9 : 0.4);
+  ctx.lineWidth = Math.max(2, s * 0.07);
+  ctx.stroke();
+  if (B.torn <= 0) return;
+  ctx.strokeStyle = rgba('#ffffff', 0.95);
+  ctx.lineWidth = Math.max(3, s * 0.13);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, fx, fy, 0, -Math.PI / 2, -Math.PI / 2 + B.torn * Math.PI * 2);
+  ctx.stroke();
 }
 
 /**

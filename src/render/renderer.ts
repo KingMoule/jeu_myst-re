@@ -4,7 +4,7 @@ import { MAT, RARITY_COLORS } from '../data/items';
 import { isPlayerRef, mine } from '../game/actor';
 import { othersOf } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, snapWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
+import { burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, plantWindup, thrumWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, snapWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
@@ -2211,6 +2211,11 @@ export class Renderer implements Host3D {
         if (inView(bx, by)) list.push({ y: by + 0.01, f: () => this.drawBoulder(m, 0, L) });
       }
     }
+    // Realm 2.0, land G: a war banner stands where it was planted
+    for (const m of hz) {
+      const B = m.banner;
+      if (B && g.now >= B.up && inView(B.x, B.y)) list.push({ y: B.y, f: () => this.drawSprite(bannerSprite(Math.floor(this.t * 4 + m.id), false, m.color, m.accent), B.x, B.y + 0.05, 1, 1, undefined, THIN) });
+    }
     const cv = g.delve ? null : activeCaravan(g);
     if (cv && inView(cv.x, cv.y)) this.caravanDrawables(cv, list);
     // Keep the two rosters exclusive. An unbraced else here binds to the visibility test.
@@ -2394,7 +2399,11 @@ export class Renderer implements Host3D {
     if (this.pick.kind === 'foe' && this.hot) {
       const m = this.hot as Monster;
       const hint = m.half ? HALF_HINT : m.def.behavior && !m.boss ? BEHAVIOR_HINTS[m.def.behavior] : undefined;
-      if (hint && !m.dead && !m.lurk && !burrowed(m)) this.badge(hint, m.x, m.y + 0.62, '#e8c8b8');
+      if (hint && !m.dead && !m.lurk && !burrowed(m)) {
+        this.badge(hint, m.x, m.y + 0.62, '#e8c8b8');
+        // (Realm 2.0: what the realm says of it)
+        if (m.def.lore) this.badge(m.def.lore, m.x, m.y + 1.07, '#b8b0a0');
+      }
     }
     this.placeOverlays(inView);
     // old-realm ruins: searchable once a realm day
@@ -4499,9 +4508,17 @@ export class Renderer implements Host3D {
                                 ? thornWindup(now, m)
                                 : m.shellSnap
                                   ? snapWindup(now, m)
-                                  : -1;
+                                  : m.dustOff !== undefined
+                                    ? dustWindup(now, m)
+                                    : m.thrum
+                                      ? thrumWindup(now, m)
+                                      : m.ring
+                                        ? 1
+                                        : m.banner
+                                          ? plantWindup(now, m)
+                                          : -1;
     const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump + (sky > 0 && !diving ? Math.sin(this.t * 5 + m.id) * 0.05 : 0);
-    const bob = !this.three && (m.def.shape === 'wraith' || m.def.shape === 'wisp') && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
+    const bob = !this.three && HOVERING.has(m.def.shape) && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     // a hoarwisp's half still forming out of the shards: it grows into its size (Monsters 7)
     const form = m.formUntil !== undefined ? Math.max(0, Math.min(1, 1 - (m.formUntil - now) / SPLIT_FORM)) : 1;
     const size = m.size * (0.45 + 0.55 * form);

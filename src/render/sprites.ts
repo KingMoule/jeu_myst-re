@@ -934,6 +934,246 @@ export const PIKE_ROWS: string[][] = [
 ];
 
 /**
+ * Realm 2.0, land D. The Lampmoth: broad dusky wings with a pale eye on each, feathered horns, a furred body and a lamp
+ * of its own light (the accent) hung under it: frames 0-1 the wings up and down, 2 thrown high, the lamp blazing (it
+ * sheds its dust).
+ */
+export const MOTH_ROWS: string[][] = [
+  [
+    '................',
+    '.....l....l.....',
+    '......l..l......',
+    'cCc...HHHH...cCc',
+    'ccHcc.eHHe.ccHcc',
+    'cHwHccHHHHccHwHc',
+    'ccHccccllccccHcc',
+    '.CccccCHHCccccC.',
+    '..CccCCllCCccC..',
+    '...CC..HH..CC...',
+    '.......ll.......',
+    '......waaw......',
+    '......aaaa......',
+    '......waaw......',
+    '.......ww.......',
+  ],
+  [
+    '................',
+    '.....l....l.....',
+    '......l..l......',
+    '......HHHH......',
+    '......eHHe......',
+    '..CcccHHHHcccC..',
+    '.CccHccllccHccC.',
+    'CccHwHcHHcHwHccC',
+    'ccccHcCllCcHcccc',
+    'cCcccC.HH.CcccCc',
+    '.C.CC..ll..CC.C.',
+    '......waaw......',
+    '......aaaa......',
+    '......waaw......',
+    '.......ww.......',
+  ],
+  [
+    'cc............cc',
+    'cHc..l....l..cHc',
+    'cwHc..l..l..cHwc',
+    'cHwcc.HHHH.ccwHc',
+    '.cHcc.eHHe.ccHc.',
+    '.CcHccHHHHccHcC.',
+    '..CccccllccccC..',
+    '...CccCHHCccC...',
+    '....CC.ll.CC....',
+    '.......HH.......',
+    '......aaaa......',
+    '.....waaaaw.....',
+    '.....aaaaaa.....',
+    '.....waaaaw.....',
+    '......wwww......',
+  ],
+];
+/**
+ * Thrumgill, the drumming newt: a long wet newt with a ragged crest down its back, a paddle of a tail and a bright
+ * throat (the accent): frames 0-1 wading, 2 its throat swelled like a drum, 3 the throat slack, jaws wide (the boom).
+ */
+export const NEWT_ROWS: string[][] = [
+  [
+    '................',
+    '................',
+    '................',
+    '...l..l.l.l.....',
+    'C..HlHHlHlHcc...',
+    'Cc.cHccHccHcccc.',
+    '.CccCccccCcccecc',
+    '..CccccccccccccH',
+    '...CcCccccCccaan',
+    '....wwwwwwwwaaa.',
+    '...cc.C...cc.C..',
+    '..ll..l..ll..l..',
+  ],
+  [
+    '................',
+    '................',
+    '................',
+    '...l..l.l.l.....',
+    '.C.HlHHlHlHcc...',
+    'CC.cHccHccHcccc.',
+    'CcccCccccCcccecc',
+    '.CccccccccccccHH',
+    '...CcCccccCccaan',
+    '....wwwwwwwwaaa.',
+    '....cc.C.cc..C..',
+    '....ll.l.ll..l..',
+  ],
+  [
+    '................',
+    '..l..l.l.l......',
+    'C.HlHHlHlHccc...',
+    'Cc.cHccHccccecc.',
+    '.CccCccccCccccHH',
+    '..CcccccccccccCn',
+    '...CcCcccaaaaaa.',
+    '....wwwwaaHHaaaa',
+    '....wwwaaHHaaaaa',
+    '...cc.CaaaaaaaaC',
+    '..ll..lwaaaaaaw.',
+    '........wwwwww..',
+  ],
+  [
+    '................',
+    '...........cc...',
+    '...l..l.l.cccce.',
+    'C..HlHHlHlHcccHH',
+    'Cc.cHccHccHccnnn',
+    '.CccCccccCccnnnn',
+    '..CcccccccccHnnn',
+    '...CcCccccCccccc',
+    '....wwwwwwwwCaa.',
+    '....wwwwwwwwaa..',
+    '...cc.C...cc.C..',
+    '..ll..l..ll..l..',
+  ],
+];
+/**
+ * Realm 2.0, land G. The Ashrunner: a low, long salamander, sooty, with a seam of live coals down its back (the accent)
+ * and a whip of a tail: frames 0-1 on the prowl, 2-3 alight from nape to tail, legs flying (it runs its ring).
+ */
+export const SALAMANDER_ROWS: string[][] = [
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    'C...........cc..',
+    'Cc...acaca.cccc.',
+    '.Cc.aHaHaHacceHH',
+    '..CccccccccccccC',
+    '...CcCccCccCcww.',
+    '....wwwwwwwww...',
+    '...c..C..c..C...',
+    '..ll..l.ll..l...',
+  ],
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '............cc..',
+    'CC...acaca.cccc.',
+    'CCc.aHaHaHacceHH',
+    '.CcccccccccccccC',
+    '...CcCccCccCcww.',
+    '....wwwwwwwww...',
+    '....c.C...c.C...',
+    '....ll.l..ll.l..',
+  ],
+  [
+    '................',
+    '....a...a.......',
+    '.a.a..a...a.....',
+    'a..aa.aa.aa..cc.',
+    'aa.aHaaHaaHaccc.',
+    'CaawaaHaawaacceH',
+    '.CacccccccccccHH',
+    '..CcCccCccCccccC',
+    '....wwwwwwwwww..',
+    '..cc.C....cc.C..',
+    '.l...l...l....l.',
+    '................',
+  ],
+  [
+    '................',
+    '..a...a..a......',
+    '....a...a..a....',
+    '.a.aa.aaa.a..cc.',
+    'aa.aaHaaHaHaccc.',
+    'aCaaHaawaaHacceH',
+    '.CacccccccccccHH',
+    '..CcCccCccCccccC',
+    '....wwwwwwwwww..',
+    '....cC.....cC...',
+    '....l.l....l.l..',
+    '................',
+  ],
+];
+/**
+ * Ashbanner Vell, the raiders' warlord: a tall woman in soot-dark plates, a red crest (the accent) on her helm, a red
+ * cloak and a hooked blade: frames 0-1 walking, 2 both arms high on the pole she drives in. `s` is her skin.
+ */
+export const WARLORD_ROWS: string[][] = [
+  [
+    '.....aaaa.......',
+    '....aallll......',
+    '...aalHHHll.....',
+    '...a.lnsesn.....',
+    '......ssss......',
+    '...HHccccccHH...',
+    '..lHCcCHHCcCHl..',
+    '.aacCccHHccCca..',
+    '.aac.cCccCc.c.H.',
+    '.aas.nnaann.s.HH',
+    '.aa..cCccCc.nnnH',
+    '.aa..CccccC...H.',
+    '.wa..ll..ll.....',
+    '..w..ll..ll.....',
+    '.....nn..nn.....',
+  ],
+  [
+    '.....aaaa.......',
+    '....aallll......',
+    '...aalHHHll.....',
+    '...a.lnsesn.....',
+    '......ssss......',
+    '...HHccccccHH...',
+    '..lHCcCHHCcCHl..',
+    '.aacCccHHccCca..',
+    '.aac.cCccCc.c.H.',
+    'aaas.nnaann.s.HH',
+    'aaa..cCccCc.nnnH',
+    'aa...CccccC...H.',
+    'wa..ll....ll....',
+    '.w..ll....ll....',
+    '....nn....nn....',
+  ],
+  [
+    '.....aaaa..s.s..',
+    '....aallll.csc..',
+    '...aalHHHllcc...',
+    '...a.lnsesncc...',
+    '......ssss.c....',
+    '...HHccccccHH...',
+    '..lHCcCHHCcC....',
+    '.aacCccHHccC....',
+    '.aa..cCccCc.....',
+    '.aa..nnaann.....',
+    'aaa..cCccCc.....',
+    'aaa..CccccC.....',
+    'wa...ll...ll....',
+    'w...ll.....ll...',
+    '....nn.....nn...',
+  ],
+];
+
+/**
  * Realm 2.0 (map2 §2.12), land C. The Shingle Urchin: a squat dome of a shore beast bristling with spines (dark shafts,
  * pale tips in the accent) on a fringe of tube feet: frames 0-1 creeping, 2 curled with every spine on end (its volley's wind-up),
  * 3 its spines flung off, the bare body splayed (just loosed).
@@ -1200,6 +1440,20 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     case 'pike':
       rows = PIKE_ROWS[Math.min(2, frame)];
+      break;
+    // land D: a moth's 2 is its wings thrown high (shedding dust); a newt's 2 its throat swelled, 3 its boom
+    case 'moth':
+      rows = MOTH_ROWS[Math.min(2, frame)];
+      break;
+    case 'newt':
+      rows = NEWT_ROWS[frame & 3];
+      break;
+    // land G: a salamander's 2-3 are alight, running its ring; a warlord's 2 drives the banner in
+    case 'salamander':
+      rows = SALAMANDER_ROWS[frame & 3];
+      break;
+    case 'warlord':
+      rows = WARLORD_ROWS[Math.min(2, frame)];
       break;
     default: {
       // humanoid monsters reuse the human body

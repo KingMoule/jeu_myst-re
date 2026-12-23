@@ -257,6 +257,68 @@ export interface Monster {
   lungeY?: number;
   lunges?: number;
   lungeWide?: boolean;
+  /**
+   * Realm 2.0, land D (runtime only, behaviors.ts): a duster's next shedding, when its dust settles, who it clings to
+   * and until when; a thrummer's next pulse, the pulse it swells for (or that rolls) and how many it has sounded this
+   * fight.
+   */
+  dustAt?: number;
+  dustOff?: number;
+  dusted?: Ref[];
+  dustUntil?: number;
+  thrumAt?: number;
+  thrum?: Pulse;
+  thrums?: number;
+  /**
+   * Realm 2.0, land G (runtime only, behaviors.ts): a ring-runner's next ring, the ring it runs and how many it has run
+   * this fight; a banner-bearer's next banner and the one it plants (or that stands).
+   */
+  ringAt?: number;
+  ring?: FireRing;
+  rings?: number;
+  bannerAt?: number;
+  banner?: WarBanner;
+}
+
+/**
+ * Realm 2.0: a thrummer's pulse (behaviors.ts). Its throat swells at (x, y) until `off`, then the pulse rolls out, its
+ * front at `at` tiles, striking each of `hit` once; `again`: a second beat follows once this one is spent. `wind`: how
+ * long its throat swells for this beat.
+ */
+export interface Pulse {
+  x: number;
+  y: number;
+  off: number;
+  wind: number;
+  at: number;
+  hit: Ref[];
+  again?: boolean;
+}
+
+/**
+ * Realm 2.0: a ring-runner's ring round (x, y), `r` tiles wide (behaviors.ts). It takes its place at angle `a0` until
+ * `off`, then runs the circle (`dir` 1 or -1) and closes it at `end`: everything inside burns.
+ */
+export interface FireRing {
+  x: number;
+  y: number;
+  r: number;
+  a0: number;
+  dir: number;
+  off: number;
+  end: number;
+}
+
+/**
+ * Realm 2.0: a war banner at (x, y) (behaviors.ts): planted from `up` until `until`, or until it is pulled down (`torn`
+ * 0..1: how far whoever stands at its foot has got).
+ */
+export interface WarBanner {
+  x: number;
+  y: number;
+  up: number;
+  until: number;
+  torn: number;
 }
 
 /**
