@@ -3581,7 +3581,7 @@
 - QA of solo play after v0.211-v0.217: the realm releases broke nothing found. Fixed: quests with sites vanished from the book down the Hollow Stair (`siteExists` asked the delve's map); a rival who leaves the realm in a contest is told; `migrate` repairs a damaged market or mailbox; the welcome-back report tells of more of a good already in the mailbox. A guard test for sound kinds.
 - Open: the cuttings chain stalls after 2-3 days of catch-up (one realm): the tonic is capped at 322g while its rimebell trades at 200-230g. Not checked: the sound, a real phone.
 
-## vNEXT — The sound of the open lands; housekeeping of the shared realm (sound, engine; QA gates)
+## v0.221.0 — The sound of the open lands; housekeeping of the shared realm (sound, engine; QA gates)
 - Every kind of country has its own bed of sound, placed round the player; a danger that matters is told by ear before it falls, and the telling stops when its cause goes (creature dead, gone, stopped, or it lost its quarry).
 - S3.6c: the rift boss's own health, answered omens and the far outpost's flag belong to the realm; at most 40 resting orders a player; deleting a character leaves nothing of theirs behind (orders, seats, shares, guild), with a tombstone holding the player id; faucets per head in /status.
 - QA found and we fixed: version-1 documents of a deleted character came back; a damaged rift record stopped the load; a warning outlived its creature.
