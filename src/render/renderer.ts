@@ -1993,7 +1993,7 @@ export class Renderer implements Host3D {
     const s = this.scale;
     const three = this.three;
     const day = g.delve ? null : daylight(this.dayOverride ?? dayPhase(g.wallClock()));
-    if (day) overSnow(day, this.snowShare(dt));
+    if (three && day) overSnow(day, this.snowShare(dt));
     this.night = day?.night ?? 0;
     this.fullMoon = !g.delve && (this.moonOverride ?? isFullMoon(g.wallClock()));
     this.residents.update(g, this.t);
@@ -2494,7 +2494,7 @@ export class Renderer implements Host3D {
     const ctx = this.ctx;
     ctx.globalCompositeOperation = 'multiply';
     ctx.globalAlpha = Math.min(1, 0.5 * day.night);
-    ctx.fillStyle = lerpHex(lerpHex('#ffb07a', '#f0ccc4', Math.max(0, this.snowK)), '#4a5596', Math.min(1, Math.max(0, (day.night - 0.2) / 0.6)));
+    ctx.fillStyle = lerpHex('#ffb07a', '#4a5596', Math.min(1, Math.max(0, (day.night - 0.2) / 0.6)));
     ctx.fillRect(-20, -20, cw + 40, ch + 40);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';

@@ -9,7 +9,7 @@ import {
   CHEST_HALF,
   CHEST_LID,
   CHEST_LID_BACK,
-  STAIRWELL,
+  STAIRWELL, sealRows,
   STEPS,
   STEP_DEPTH,
   STEP_HALF,
@@ -152,5 +152,18 @@ describe('the stairwell', () => {
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) expect(STAIRWELL[y + dy]?.[x + dx] ?? '.').not.toBe('.');
       }),
     );
+  });
+});
+
+describe('the seal over a shut way down', () => {
+  it('is an even, mirrored ring that lies inside the stairwell (it centres on its tile)', () => {
+    const rows = sealRows();
+    expect(rows.length % 2).toBe(0);
+    expect(rows.length).toBeLessThan(STAIRWELL.length);
+    for (const [i, r] of rows.entries()) {
+      expect(r).toHaveLength(22);
+      expect(r).toBe([...r].reverse().join(''));
+      expect(r).toBe(rows[rows.length - 1 - i]);
+    }
   });
 });

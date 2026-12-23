@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_CYCLE_MS, DAY_KEYS, dayPhase, daylight } from '../src/render/daylight';
+import { DAY_CYCLE_MS, DAY_KEYS, dayPhase, daylight, overSnow } from '../src/render/daylight';
 
 const close = (a: ReturnType<typeof daylight>, b: ReturnType<typeof daylight>) => {
   for (const k of ['sun', 'sunX', 'sunY', 'hemi', 'night'] as const) expect(Math.abs(a[k] - b[k]), k).toBeLessThan(0.05);
@@ -53,5 +53,20 @@ describe('day/night cycle', () => {
     for (let t = 0; t < 1; t += 0.01) if (daylight(t).night > 0.9) dark++;
     expect(dark).toBeGreaterThan(15);
     expect(dark).toBeLessThan(40);
+  });
+
+  it('softens a low sun over snow, and leaves noon, night and other ground alone', () => {
+    const warmth = (hex: string) => parseInt(hex.slice(1, 3), 16) - parseInt(hex.slice(5, 7), 16);
+    const dusk = daylight(0.62);
+    expect(warmth(overSnow(daylight(0.62), 1).sunColor)).toBeLessThan(warmth(dusk.sunColor) * 0.65);
+    // (still a warm light: it is dusk)
+    expect(warmth(overSnow(daylight(0.62), 1).sunColor)).toBeGreaterThan(30);
+    expect(overSnow(daylight(0.62), 0)).toEqual(dusk);
+    for (const t of [0.1, 0.3, 0.5, 0.8]) expect(overSnow(daylight(t), 1)).toEqual(daylight(t));
+    // no step anywhere in the day
+    for (let t = 0; t < 1; t += 0.001) {
+      const [a, b] = [overSnow(daylight(t), 1), overSnow(daylight(t + 0.001), 1)];
+      expect(Math.abs(warmth(a.sunColor) - warmth(b.sunColor))).toBeLessThan(12);
+    }
   });
 });
