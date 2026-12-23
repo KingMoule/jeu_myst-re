@@ -64,7 +64,8 @@ export const FIRST_LANDS: readonly FirstLand[] = [
   { id: 'fl_rub', kind: 'rub', name: 'The Boar Rub', gate: 'Kindling Gate', at: [-74, -6], clear: 2, opens: 'act', hint: 'Rubbed smooth to the height of a boar. Click to read it' },
   { id: 'fl_rows', kind: 'rows', name: 'The Runaway Rows', gate: 'Croft Gate', at: [6, 60], clear: 2, opens: 'card', hint: "Hearthroot, and nobody's field. Click to pull some", spent: 'Leave it to grow' },
 ];
-export const FIRST_LAND: Readonly<Record<string, FirstLand>> = Object.fromEntries(FIRST_LANDS.map((l) => [l.id, l]));
+// (no prototype: ids come from players and saves, and 'constructor' is no land)
+export const FIRST_LAND: Readonly<Record<string, FirstLand>> = Object.assign(Object.create(null), Object.fromEntries(FIRST_LANDS.map((l) => [l.id, l])));
 
 /** Minnow shoals, each on the water nearest its spot beside a reached bank: the lake past Bridge Gate. */
 export const FIRST_SHOALS: readonly (readonly [number, number])[] = [[84, -43], [90, -47], [78, -38], [79, -32]];
