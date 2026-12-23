@@ -25,11 +25,11 @@ function page(): Game {
   const cfg = harnessRealm();
   return new Game(harnessState('Page', 7), 7, cfg, buildHarnessWorld(cfg));
 }
-/** `n` adventurers about the player, live. */
+/** `n` adventurers about the player, live, and somebody else walking by who is not: how many come to a realm goes by the clock. */
 function crowd(n: number) {
-  const g = peopled(n);
+  const g = peopled(n + 1);
   const all = g.sim.agents.slice(0, n);
-  g.sim.folk!.live = () => true;
+  g.sim.folk!.live = (a) => all.includes(a);
   g.sim.folk!.body = () => undefined;
   all.forEach((a, i) => {
     a.x = g.p.x - 14 + 3 * (i % 10);
@@ -37,6 +37,11 @@ function crowd(n: number) {
     g.sim.setOnline(a, true);
     g.sim.grid.move(a);
   });
+  for (const a of g.sim.agents.slice(n)) {
+    [a.x, a.y] = [g.p.x + 1, g.p.y + 1];
+    g.sim.setOnline(a, true);
+    g.sim.grid.move(a);
+  }
   return { g, all, enc: new FolkEncoder(g) };
 }
 const num = (a: AgentState) => Number(a.id.slice(1));
@@ -55,6 +60,18 @@ describe('what they wear, as one number', () => {
     const bare: Worn = {};
     wear(bare, wornCode({ weapon: it0('sword', 3, 3), ring: it0('ring', 0) }));
     expect(bare).toEqual({});
+  });
+
+  it('a code nobody could have sent dresses them all the same: no throw, no piece out of the pictures', () => {
+    const odd: unknown[] = [-1, NaN, null, 'x', 1.5, 2 ** 40, {}, Infinity, 0xffffffff, ...Array.from({ length: 500 }, (_, i) => (i * 2654435761) >>> 0)];
+    for (const c of odd) {
+      const g: Worn = {};
+      wear(g, c as number);
+      for (const it of Object.values(g)) expect([it.tier >= 0 && it.tier <= 4, it.rarity >= 0 && it.rarity <= 5]).toEqual([true, true]);
+      const back: Worn = {};
+      wear(back, wornCode(g));
+      expect(seen(back)).toEqual(seen(g));
+    }
   });
 
   it('an adventurer dressed anew in view is told once, and the page dresses the same figure without a halt', () => {
