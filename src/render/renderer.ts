@@ -4,7 +4,8 @@ import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS, type Item } from '../data/items';
 import { crownOf, figureFrame, figureOf, figurePic, figureTold, LYING, PLAYER_CLOTH, PLAYER_HAIR, PLAYER_SKIN, shieldTint, SITTING, sweepFigures, type Figure, type Pic } from './figures';
 import type { BurstOpts } from './three/debris';
-import { isPlayerRef, mine } from '../game/actor';
+import { isPlayerRef, mine, refOf } from '../game/actor';
+import { bandOf } from '../game/realm/bandkit';
 import { othersOf, wornGuessed } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
 import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
@@ -16,7 +17,7 @@ import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
-import { CROWD_CAP, LINE_REST, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
+import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
 import { glintInk, glintLevel, glintOf, type Ink } from './nightglint';
@@ -364,6 +365,8 @@ interface Label {
   crowd: boolean;
   /** Tiles from the player. */
   d: number;
+  /** One of the player's company: refused its place, the name goes up instead of out. */
+  pal: boolean;
 }
 /** The name colour of adventurers outside the player's party. */
 const ADV_NAME = '#9fd8ff';
@@ -803,9 +806,15 @@ export class Renderer implements Host3D {
   private signBoxes: Rect[] = [];
   private signBoxN = 0;
   private signSee = new Map<object, number>();
-  /** The boxes (x0, y0, x1, y1) of the player, then of their target, name and all: no station's name covers them. */
+  /** The boxes (x0, y0, x1, y1) of the player, their target and their company, name and all: no station's name covers them. */
   private standBoxes = [0, 0, 0, 0, 0, 0, 0, 0];
   private bodyN = 0;
+  /** Who goes with the player (crowdlod.ts palsOf), and those drawn this frame (the first `palN`; reused): feet and name key. */
+  private pals = new Set<string>();
+  private palFeet: { x: number; y: number; key: string }[] = [];
+  private palN = 0;
+  /** Their names that went up over another (takeLifted): by name key, how many lines, and how far that is by now. */
+  private lifts = new Map<string, { n: number; at: number }>();
   /** Names in a town (nameroom.ts): the ordinary adventurers in view, counted and eased, and until when each lost name rests. */
   private crowdN = 0;
   private crowdEased = 0;
@@ -922,6 +931,8 @@ export class Renderer implements Host3D {
   /** What a click would hit right now (filled in place by pickHover), for the hover highlight and the cursor. */
   private pick: HoverHit = newHoverHit();
   private hot: object | null = null;
+  /** The name key of that person or monster ('' when it is neither). */
+  private hotKey = '';
   /** The moon is full today (ruins.ts); the standing stones sing after dusk. */
   fullMoon = false;
   /** Pin the full moon on (true) or off (false) when testing; undefined follows the clock. */
@@ -3099,16 +3110,17 @@ export class Renderer implements Host3D {
     b.h = y1 - y0;
   }
 
-  /** Where the player and their target stand on the screen, up to the top of their names (`standBoxes`). */
+  /** Where the player, their target and their company stand on the screen, up to the top of their names (`standBoxes`). */
   private standing() {
     this.signBoxN = this.bodyN = 0;
     const a = this.g.action;
     const foe = a?.type === 'attack' ? 'm' + a.monster.id : '';
-    for (let i = 0; i < this.feetN; i++) {
-      const [sx, sy] = this.worldToScreen(this.feet[i * 2], this.feet[i * 2 + 1]);
+    for (let i = 0; i < this.feetN + this.palN; i++) {
+      const pal = i < this.feetN ? null : this.palFeet[i - this.feetN];
+      const [sx, sy] = pal ? this.worldToScreen(pal.x, pal.y) : this.worldToScreen(this.feet[i * 2], this.feet[i * 2 + 1]);
       let half = 0.4 * this.scale;
       let top = sy - 1.1 * this.scale;
-      const key = i ? foe : 'p';
+      const key = pal ? pal.key : i ? foe : 'p';
       for (const l of this.labels)
         if (l.key === key) {
           const px = Math.round(9 + this.zoom * 1.4);
@@ -3147,7 +3159,7 @@ export class Renderer implements Host3D {
     const y1 = Math.max(sy + text.px * 0.35, mid + wide / 2);
     y0 = Math.min(y0, mid - wide / 2);
     this.bookBox(sx - half, y0, sx + half, y1);
-    // over the player or their target it turns see-through with its plate, as the building does
+    // over the player, their target or their company it turns see-through with its plate, as the building does
     let over = false;
     for (let i = 0; i < this.bodyN; i += 4) over ||= sx - half < this.standBoxes[i + 2] && sx + half > this.standBoxes[i] && y0 < this.standBoxes[i + 3] && y1 > this.standBoxes[i + 1];
     const was = this.signSee.get(key) ?? 1;
@@ -3274,7 +3286,10 @@ export class Renderer implements Host3D {
       p.lx = at.x;
       p.ly = at.y + 0.62;
     }
-    this.hot = p.obj;
+    if (this.hot !== p.obj || !p.obj) {
+      this.hot = p.obj;
+      this.hotKey = !p.obj ? '' : p.kind === 'ally' ? 'a' + (p.obj as AgentState).id : p.kind === 'foe' ? 'm' + (p.obj as Monster).id : '';
+    }
     if (p.kind) this.hlKind = p.kind;
     const cur = p.kind ? HOVER_CURSOR[p.kind] : '';
     if (cur !== this.cursor) {
@@ -4073,12 +4088,12 @@ export class Renderer implements Host3D {
     if (this.zoom < 1.6) return;
     const p = this.g.p;
     const d = Math.hypot(x - p.x, y - p.y);
-    // hovered things jump the queue, then nearer ones
-    const hov = this.hoveredTag(x, y) ? -400 : 0;
+    // the one under the pointer jumps the queue, then those beside it, then nearer ones
+    const rank = key === this.hotKey ? Math.min(prio, -450) : this.hoveredTag(x, y) ? Math.min(prio, -400) : prio;
     // the player, their party, their target, hovered units and named foes never recede; others fade with distance
-    const crowd = color === ADV_NAME && prio + hov >= -100;
+    const crowd = color === ADV_NAME && rank >= -100;
     // (Scale 4) an ordinary adventurer beyond the tag radius wears no name: it eases out (crowdlod.ts)
-    let far = prio + hov < -100 ? 1 : crowd && !crowdTagged(d, false) ? 0 : labelFade(d, this.farZo);
+    let far = rank < -100 ? 1 : crowd && !crowdTagged(d, false) ? 0 : labelFade(d, this.farZo);
     if (crowd && far > 0) {
       // (counted before they thin out, or the count would sway with what it decides)
       if (Math.abs(x - p.x) < this.viewHW && Math.abs(y + h - p.y) < this.viewHH) this.crowdN++;
@@ -4089,18 +4104,19 @@ export class Renderer implements Host3D {
     if (far < 0.03 && !this.labelAlpha.has(key)) return;
     const [sx, sy] = this.worldToScreen(x, y + h, h);
     let l = this.labelPool[this.labels.length];
-    if (!l) this.labelPool.push((l = { free: false, shown: 0, sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false, d: 0 }));
+    if (!l) this.labelPool.push((l = { free: false, shown: 0, sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false, d: 0, pal: false }));
     l.sx = sx;
     l.sy = sy;
     l.text = text;
     l.color = color;
     l.sub = sub;
     l.key = key;
-    l.prio = prio + hov + d - (crowd && (this.labelAlpha.get(key) ?? 0) > HELD_FROM ? HELD_RANK : 0);
+    l.prio = rank + d - (crowd && (this.labelAlpha.get(key) ?? 0) > HELD_FROM ? HELD_RANK : 0);
     l.d = d;
     l.far = far;
     l.glyph = glyph;
     l.crowd = crowd;
+    l.pal = prio === PAL_PRIO;
     this.labels.push(l);
   }
 
@@ -4142,6 +4158,16 @@ export class Renderer implements Host3D {
     return this.tagShows(x, y, keep);
   }
 
+  /** Is this adventurer of the player's own company? Then where they stand is noted: no station's name covers them (`standing`). */
+  private company(id: string, x: number, y: number): boolean {
+    if (!this.pals.has(id)) return false;
+    const f = (this.palFeet[this.palN++] ??= { x, y, key: '' });
+    f.x = x;
+    f.y = y + 0.05;
+    f.key = 'a' + id;
+    return true;
+  }
+
   /** The feet trees and walls must not hide this frame: the player's, and their target's while they fight it. */
   private footing() {
     const g = this.g;
@@ -4149,6 +4175,8 @@ export class Renderer implements Host3D {
     f[0] = g.p.x;
     f[1] = g.p.y + 0.05;
     this.feetN = 1;
+    this.palN = 0;
+    palsOf(this.pals, refOf(g), g.sim.parties.playerParty?.members, bandOf(g)?.run?.mates);
     const a = g.action;
     if (a?.type === 'attack' && !a.monster.dead) {
       f[2] = a.monster.x;
@@ -4621,9 +4649,24 @@ export class Renderer implements Host3D {
       const until = l.crowd ? (this.nameUntil.get(l.key) ?? 0) : 0;
       // an ordinary name rests after it lost its place, and keeps off the panels and (a far one) the house fronts
       const off = l.crowd && (this.t < until || onRects(x0, y0, x1, y1, hud) || (l.d > FRONT_NEAR && onRects(x0, y0, x1, y1, this.frontBoxes, this.frontN)));
-      let free = !off && takePlace(placed, l.sx, l.sy, after ? nw : w, lh, !!sub, l.prio, l.crowd, crowdShown, cap, l.crowd ? nameGap(held, l.d) : 0);
+      const lifted = l.pal && (this.lifts.get(l.key)?.n ?? 0) > 0;
+      let free = !off && takePlace(placed, l.sx, l.sy, after ? nw : w, lh, !!sub, l.prio, l.crowd, crowdShown, cap, l.crowd ? nameGap(held, l.d) : lifted ? 6 : 0);
       // there a resident's trade (a partymate's level) gives way before their name does
-      if (!free && town && sub && !me && takePlace(placed, l.sx, l.sy, nw, lh, false, l.prio, l.crowd, crowdShown, cap)) (free = true), (sub = undefined);
+      if (!free && (town || l.pal) && sub && !me && takePlace(placed, l.sx, l.sy, nw, lh, false, l.prio, l.crowd, crowdShown, cap, lifted ? 6 : 0)) (free = true), (sub = undefined);
+      if (l.pal) {
+        const up = this.lifts.get(l.key);
+        // (it comes down once there is some room to spare, or it would hop)
+        const n = free ? 0 : takeLifted(placed, l.sx, l.sy, nw, lh, l.prio, up?.n ?? 0);
+        if (n > 0) (free = true), (sub = undefined);
+        if (up || n > 0) {
+          const q = up ?? { n: 0, at: 0 };
+          if (!up) this.lifts.set(l.key, q);
+          if (n >= 0) q.n = n;
+          q.at = this.calm || prev < 0.03 ? q.n : q.at + (q.n - q.at) * k;
+          if (!q.n && q.at < 0.02) this.lifts.delete(l.key);
+          else l.sy -= q.at * (lh + 3);
+        }
+      }
       if (free && l.crowd) crowdShown++;
       if (l.crowd && held && !free && this.t >= until) this.nameUntil.set(l.key, this.t + LINE_REST);
       // eased toward shown (free) times what its distance leaves of it: overlaps, distance, zoom steps and hover
@@ -4661,7 +4704,7 @@ export class Renderer implements Host3D {
     }
     ctx.restore();
     st.tests += placed.tests;
-    for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key), this.nameUntil.delete(key), this.sightAt.delete(key);
+    for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key), this.nameUntil.delete(key), this.sightAt.delete(key), this.lifts.delete(key);
     for (const key of this.lineAlpha.keys()) if (!seen.has(key)) this.lineAlpha.delete(key), this.lineUntil.delete(key);
     L.length = 0;
   }
@@ -4985,11 +5028,13 @@ export class Renderer implements Host3D {
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
+    const pal = !al && this.company(a.id, a.x, a.y);
+    const near = !!pc || mate || pal;
     if (pc) this.partyRing(a.x, a.y, pc);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
-    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || mate || this.hl > 0);
+    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), near || this.hl > 0);
     if (plain) this.labelStats.plain++;
     const seed = rnd * 6.3;
     const wk = weaponKind(a.gear.weapon?.base);
@@ -5011,12 +5056,12 @@ export class Renderer implements Host3D {
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
     if (!plain) this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0));
     if (aHeld === 'rod' && working && !plain) this.fishLine(rt!.node!, a.x * 3);
-    const shield = !plain && (this.zoom >= SHIELD_ZOOM || !!pc || mate) && this.shield(a.x, a.y, face, a.gear.offhand, aHeld, pose);
+    const shield = !plain && (this.zoom >= SHIELD_ZOOM || near) && this.shield(a.x, a.y, face, a.gear.offhand, aHeld, pose);
     const ah = al ? 0 : rnd;
     if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, shield || twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames && this.advTagShows(a.x, tagY, !!pc || mate)) {
+    if (g.s.settings.showNames && this.advTagShows(a.x, tagY, near)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
@@ -5024,8 +5069,8 @@ export class Renderer implements Host3D {
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      const line = secondLine(this.nameTown, this.zoom, !!pc || mate || this.hoveredTag(a.x, tagY));
-      this.nameTag(a.x, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
+      const line = secondLine(this.nameTown, this.zoom, near || this.hoveredTag(a.x, tagY));
+      this.nameTag(a.x, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pal ? PAL_PRIO : pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, tagY + 0.15, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, tagY)), a.y - tagY - 0.15);
@@ -5204,6 +5249,7 @@ export class Renderer implements Host3D {
     if (!body) return;
     this.shadow(a.x, a.y, lie ? 1.1 : 0.85);
     const pc = g.sim.parties.colorOf(a.id);
+    const pal = this.company(a.id, a.x, a.y);
     this.hl = this.hlFor(a);
     this.drawSprite(body, a.x, a.y + 0.05);
     this.hl = 0;
@@ -5215,10 +5261,10 @@ export class Renderer implements Host3D {
       const doing = hovered ? roadCampDoing(g, a) : null;
       // sleepers keep their names to themselves (a crowded camp's tags piled up): they show on hover, or for party
       // members; whoever sits up by the fire carries "N asleep" under their own name instead
-      if (!lie || hovered || pc) {
+      if (!lie || hovered || pc || pal) {
         const asleep = !lie && !doing ? campSleepers(g, a) : 0;
         const sub = doing ?? (asleep ? `${asleep} asleep by the fire` : undefined);
-        this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? ADV_NAME, sub, 'a' + a.id, 0, this.roleGlyph(a.id));
+        this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? ADV_NAME, sub, 'a' + a.id, pal ? PAL_PRIO : pc ? PARTY_PRIO : 0, this.roleGlyph(a.id));
       }
     }
     const maxHp = g.sim.stats(a).maxHp;
