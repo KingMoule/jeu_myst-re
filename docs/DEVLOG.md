@@ -3556,7 +3556,7 @@
 - Residents: roads counted from where the player stands, by the pin's own measure; a belt filled in part is not called full.
 - QA: PASS, 10 realm loads, 4 solo, 22 quick returns, 10 minutes of town sound without growth. Open: a slow shader driver could hold the picture up to 2 s (world3d.ts, by reading); a realm load still blocks 1.0-1.3 s behind the bar; nobody has judged the hammer over a long evening.
 
-## vNEXT — The evenings and errands of the starting town, and a kinder first hour (gameplay, UI/UX, narrative, art; swarm built)
+## v0.218.0 — The evenings and errands of the starting town, and a kinder first hour (gameplay, UI/UX, narrative, art; swarm built)
 - Town slice B2 (docs/design/town/people.md Part II), realm only: the supper at Dusk (`game/supper.ts`, furniture and seats in one place, `game/supperyard.ts`, drawn by `render/supper.ts`), the wardens' tally (`game/tally.ts`), Kit's parcels and return bags with the fee in escrow (`game/parcels.ts`), Pell's weighing (`game/weigh.ts`), three quests given by residents.
 - A full supper takes a player's gift: adventurers leave 20 bowls, a full evening is 24 (`SUPPER_FULL`). Parcel fees on their way count in the realm's coin.
 - A resident's answer, a miss or a refusal is said on the open card, no toast; "Take it on" shows the next step.
