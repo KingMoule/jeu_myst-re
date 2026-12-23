@@ -3600,7 +3600,7 @@
 - Fixed with them: a player's own dust and roots are seen; a runner tripped inside a trunk climbs off; a pulse catches who runs into it.
 - Known: a charging ram's body trails its line's front by about 0.8 tile (the page's 100 ms delay).
 
-## vNEXT — A larger realm: 800 adventurers, growing to 1,000 (gameplay-programmer; QA gate)
+## v0.223.0 — A larger realm: 800 adventurers, growing to 1,000 (gameplay-programmer; QA gate)
 - The shared realm's `folk` is 800 by default (was 320; 1,000 at most). A realm that has fewer grows by arrivals, about seven an hour: nobody is made at once.
 - Room in the town: 48 errands at once, the rest craft or rest by an open road or go out again. On the screen in the town: 20 on average (11 at 320, 36 without the rule).
 - Work goes where goods are dear (gathering, rows and traps, hunting, crafts), only with `folk`: fewer goods at the ceiling, unfilled bids down 39 %. Nobody bids for what the realm does not have (`absentGoods`, sim.ts: a system that opens takes its goods out of the set).

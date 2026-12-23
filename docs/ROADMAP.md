@@ -397,7 +397,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] R2-live 2: season turns and feasts.
   - [ ] R2-live 2: hubs beyond the capital as homes, once they have a market or factor (every hub has a Factor's Post since v0.211.0).
   - [ ] R2-live 2: a richer adventurer profile card on the page.
-  - [x] vNEXT — A realm of many (r2-live.md §13): `folk` 800 growing to 1,000, room in the town, work follows dear goods. Left: gold in 2-3 x gold out, a use for low logs, shards and cinders.
+  - [x] v0.223.0 — A realm of many (r2-live.md §13): `folk` 800 growing to 1,000, room in the town, work follows dear goods. Left: gold in 2-3 x gold out, a use for low logs, shards and cinders.
   - [ ] R2-live: the state document's save (1.6-2 MB) is a hitch of tens of ms once a minute (R2.8's shards); trade is by courier (later: at a counter only); levels run 1-68 from the first day (no pace governor).
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a
   view (intents, nearby state, interpolation, predicted movement); one player first.
