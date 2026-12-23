@@ -3564,3 +3564,4 @@
 - Tests: `supper`, `supperyard`, `tally`, `parcels`, `weigh`, `questpeople`, `qa_townlife`, `qa_townlife_econ`, `qa_townlife_page` and more cases in the town tests. Three older tests leaned on chance (what an adventurer carries, spent fishing spots) and no longer do. Both solo simhashes unchanged.
 - QA: rules and saves PASS after one fix; economy after two (drift 0.00 over 3 h, 100 parcels balanced); page after six (seats inside tables, a wrong answer half hidden, lists redrawn while typing). Server tick 0.56 -> 0.59 ms; snapshot +4 kB; supper drawn for 0.1-0.3 ms.
 - Not in it: the residents' eight further quests (quests2.md, next), other towns (waiting for the owner's try).
+- Workflow: tokens measured (docs/WORKFLOW.md "Tokens"), one `AGENTS.md` for Claude and Codex, tests split over six machines in CI (27 -> about 7 minutes, 455 files counted), tasks offered to Codex (`docs/CODEX_TASKS.md`).
