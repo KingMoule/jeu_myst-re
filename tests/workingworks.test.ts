@@ -232,4 +232,14 @@ describe('Working works', () => {
       expect(JSON.stringify(new Game(migrate(JSON.parse(text)), seed).s)).toBe(text);
     }
   }, 60000);
+
+  it('masons reach slate by themselves: three days in, the fence has blocks on most seeds', () => {
+    const laid = [1, 2, 3].map((seed) => {
+      const g = new Game(newGame('Slater', seed), seed);
+      // the cap is two days unless it is asked for
+      g.sim.catchUp(3 * 86400, { maxSeconds: 3 * 86400 });
+      return laidOn(g.s, FENCE);
+    });
+    expect(laid.filter((n) => n > 0).length, `laid ${laid}`).toBeGreaterThanOrEqual(2);
+  }, 120000);
 });
