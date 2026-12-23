@@ -3538,7 +3538,7 @@
 - Not in it: the residents (slice B), the other towns (slice D). Known: on seed 2 the river covers the croft gate (`it.fails` in townwalk).
 - Measures (the owner's PC, forty adventurers in the square, 4 runs of 60 s each, v0.214.3 -> town): median frame 3.0 -> 3.1 ms at night, 2.8 -> 3.0 by day; longest frame (median of runs) 18.7 -> 18.2 and 12.3 -> 12.8; worst single night frame 25.5 -> 36.5 (realm tick and garbage collection, in both); first long frame on load 0.57 -> 0.72 s; no shader compiled in play. Given-up walks of 340 adventurers in 20 min: 48 with the wall alone, 0 now. Not measured: weak cards, a real phone.
 
-## vNEXT — The people of the starting town (gameplay, UI/UX, narrative, art, engine, world; swarm built)
+## v0.216.0 — The people of the starting town (gameplay, UI/UX, narrative, art, engine, world; swarm built)
 - Town slice B1 (docs/design/town/people.md): seven seats, nine residents of the realm's capital. Each answers one question from the realm's real state (book, notices, Needs, beasts, grounds, gear, the pot) with at most three rows and a button that does it. Rule: a card never lies; every number is the one its button gives.
 - Whole state in `GameState.town` and `p.town` (optional, no migration): the common pot, three shared marks that wear and are mended by all, the day's fair price. Ops go up the wire and are acknowledged one by one (`src/net/opecho.ts`); an op dropped by the rate limit is refused, never lost.
 - Residents walk by the hour, the season and the rain, computed alike by server and page (`game/realm/townsfolk.ts` `whereIs`): no position on the wire. A save keeps which Dusk was settled, so a restart moves nobody.

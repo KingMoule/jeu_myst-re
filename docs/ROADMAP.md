@@ -122,7 +122,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
   - [x] Town slice A: the starting town rebuilt from a drawn plan (docs/design/town/) — v0.215.0: ground, walls, gates, services, homes, the building kit, streets for adventurers, the fingerpost.
-  - [x] Town slice B1: the first residents (docs/design/town/people.md; voice.md) (vNEXT).
+  - [x] Town slice B1: the first residents (docs/design/town/people.md; voice.md) (v0.216.0).
   - [ ] Residents, follow-ups: patrons do not take notices by hand (needs an op); the wardens' red crests look like toy soldiers (plain steel); too many objects with feelings in the lines; Sabeth in the Trading Post goal; `worn again` marks untested; no line when `MARK_LINES` lacks one; a Waystone course finished that day is forgotten after a restart.
   - [ ] Town slice B2: supper at dusk, tally, parcels, Pell (people.md Part II).
   - [ ] Town quests 2: eight quests given by the residents, four riddles and four chains (docs/design/town/quests2.md), after B2's runner.

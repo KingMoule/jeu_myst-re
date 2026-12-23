@@ -10,7 +10,6 @@ import { Game } from '../src/game/game';
 import { goalCount, justArrived } from '../src/game/goalmarker';
 import { GOALS, REALM_CLOSED_GOALS } from '../src/game/goals';
 import { pickAgent } from '../src/game/profile';
-import { restore } from '../src/game/repair';
 import { startFolk, type Folk } from '../src/game/realm/folk';
 import type { Act, Body } from '../src/game/realm/folkkit';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
@@ -18,7 +17,7 @@ import { GROUNDS, townOf } from '../src/game/realm/town';
 import { newGame } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
 import { newHoverHit, pickHover } from '../src/render/hover';
-import { peopled } from './r2live-kit';
+import { peopled, plain } from './r2live-kit';
 
 describe('a click on a door', () => {
   it('on the realm opens the station whoever stands there, at every station; beside the door, or off it, the adventurer', () => {
@@ -212,9 +211,9 @@ describe('the adventurers of a drawn town', () => {
     f.bodies.clear();
     const list = g.sim.online().slice(0, 8);
     // (all eight at the door's ground at once, their errand the market)
-    // (their gear sound: who has worn gear goes by the Forge first, townacts.test.ts)
+    // (straight there: no stop at the Forge, no gift on the way)
     for (const a of list) {
-      for (const it of Object.values(a.gear)) if (it) restore(it);
+      plain(a);
       const at = t.stall(a);
       [a.x, a.y] = at;
       t.send(a, 'trade', at, '');
