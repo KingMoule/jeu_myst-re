@@ -72,7 +72,7 @@ describe('S3.3b Old Rootgrubber', () => {
     expect(click(g, a)).toBe('wake');
   });
 
-  it('a and b at half his health each: gw_den found for both (g.s.places and b.mine.places); each owns one ROOTGRUBBER_GOLD pile and at least one gear item of rarity 1 or more (loot `owner` = their ref); GOALS "rootgrubber" check true for both', () => {
+  it('a and b at half his health each: gw_den found for both (g.s.places and b.mine.places); each owns one ROOTGRUBBER_GOLD pile and one more gear item of rarity 1 or more in their own bags (saved with them: he pays once); GOALS "rootgrubber" check true for both', () => {
     const { g, a, b } = two();
     const m = wake(g, a);
     const goal = GOALS.find((x) => x.id === 'rootgrubber')!;
@@ -80,13 +80,14 @@ describe('S3.3b Old Rootgrubber', () => {
       expect(found(g, p)).toBe(false);
       expect(as(g, p, () => goal.check(g))).toBe(false);
     }
+    const fine = (p: Actor) => charOf(g, p).inv.filter((e) => e?.kind === 'item' && e.item.rarity >= 1).length;
+    const had = new Map([a, b].map((p) => [p, fine(p)]));
     fell(g, m, a.ref, [[a, 0.5], [b, 0.5]]);
     expect(g.s.places?.found).toContain('gw_den');
     expect(b.mine.places?.found).toContain('gw_den');
     for (const p of [a, b]) {
       expect(hoards(g, p).length).toBe(1);
-      const gear = g.loot.filter((l) => l.owner === p.ref && l.entry?.kind === 'item' && l.entry.item.rarity >= 1);
-      expect(gear.length).toBeGreaterThanOrEqual(1);
+      expect(fine(p)).toBe(had.get(p)! + 1);
       expect(as(g, p, () => goal.check(g))).toBe(true);
     }
   });

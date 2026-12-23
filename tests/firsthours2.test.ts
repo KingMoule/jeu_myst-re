@@ -232,14 +232,14 @@ describe('First hours 2: Greenwood places', () => {
     expect(usePlace(g, den)).toBe('wake');
     const b2 = rootgrubber(g)!;
     expect(b2).not.toBe(boar);
-    const loot = g.loot.length;
+    const had = new Set(g.p.inv);
     g.hitMonster(b2, b2.maxHp * 10, 'player');
     expect(b2.dead).toBe(true);
     expect(placeFound(g, 'gw_den')).toBe(true);
-    const drops = g.loot.slice(loot);
-    // (a weapon of the kind in hand)
+    const got = g.p.inv.filter((e) => e && !had.has(e));
+    // (a weapon of the kind in hand, in the bags at once: a reload before a pickup lost it for good)
     const kind = BASE[g.p.equip.weapon?.base ?? '']?.weapon ?? 'sword';
-    expect(drops.some((l) => l.entry?.kind === 'item' && l.entry.item.rarity >= 1 && BASE[l.entry.item.base].weapon === kind)).toBe(true);
+    expect(got.some((e) => e!.kind === 'item' && e!.item.rarity >= 1 && BASE[e!.item.base].weapon === kind)).toBe(true);
     // never again for this character
     expect(usePlace(g, den)).toBe('done');
     expect(rootgrubber(g)).toBeNull();
