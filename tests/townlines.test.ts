@@ -8,9 +8,12 @@ import { LINES, MARK_LINES, type Bank, type Facts } from '../src/data/townlines'
 import { CLOSED_TALK } from '../src/data/realmclosed';
 import { BRINDLEHOLLOW } from '../src/data/towns/brindlehollow';
 import { MARK_IDS, POT_TAKES, SEATS, type SeatId } from '../src/data/townsfolk';
-import { qtyName } from '../src/game/contracts';
+import { QUESTS } from '../src/data/quests';
+import { TOWN_QUESTS } from '../src/data/questtown';
+import { PATRONS, qtyName } from '../src/game/contracts';
 import { SLOT_WORDS } from '../src/game/townanswers/common';
 import type { NewsRow } from '../src/game/townkit';
+import { mobsName } from '../src/game/tally';
 import { bubbleFor, fill, greet, lineFor, newsFacts, priceFacts, type Memory } from '../src/game/townvoice';
 
 const BANKS = SEATS.flatMap((seat) => Object.entries(LINES[seat]).map(([t, b]) => ({ id: `${seat}.${t}`, seat, b: b as Bank })));
@@ -47,7 +50,7 @@ describe('the banks', () => {
     for (const { id, b } of BANKS) {
       expect(b.says, id).not.toMatch(/\b(an?|A|An) \{/);
       expect(b.says, id).not.toMatch(/\b[Tt]he \{guild\}/);
-      expect(b.says, id).not.toMatch(/\{qty\} (?!\{mat\}|wanted\b|together\b)[a-z]/);
+      expect(b.says, id).not.toMatch(/\{qty\} (?!\{mat\}|wanted\b|together\b|so far\b)[a-z]/);
       if (id.startsWith('smith.')) expect(b.says, id).not.toMatch(/\b[Tt]hat \{item\}|\{item\} (is|was|has)\b/);
     }
   });
@@ -79,6 +82,8 @@ describe('the banks', () => {
       guild: 'G'.repeat(24),
       slot: longest(Object.values(SLOT_WORDS)),
       dir: 'south-east', far: 'A fair walk',
+      mobs: longest(Object.keys(MONSTER).map(mobsName)), dest: longest(['Sallowmere Stockade', 'Scorchwell Redoubt', "Lampwright's Landing"]), who2: 'X'.repeat(16),
+      title: longest([...QUESTS, ...TOWN_QUESTS].map((d) => d.reward.title ?? '').concat(PATRONS.map((p) => p.title))),
     };
     const over = new Set<string>();
     for (const { id, seat, b } of BANKS) {

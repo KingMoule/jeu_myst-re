@@ -193,7 +193,10 @@ export class UI {
       () => phoneLayout(),
     );
     g.on('chat', (m: ChatMsg) => this.appendChat(m));
-    g.on('toast', (t: string, c: string) => this.toast(t, c));
+    // (what a resident answers is said on their card while it is open, never over it)
+    g.on('toast', (t: string, c: string, from?: string, of?: string) => {
+      if (!from || !this.resident?.hears(t, from, of)) this.toast(t, c);
+    });
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
     g.on('equip', () => (this.dirty.char = true));
     g.on('gold', () => (this.dirty.station = true));

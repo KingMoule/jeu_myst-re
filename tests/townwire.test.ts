@@ -12,17 +12,22 @@ import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
 import { HARNESS_START, RealmGameWorld, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { RealmPlan } from '../src/game/realm/plan';
 import { cellBlocks, townOf } from '../src/game/realm/town';
-import { DAWN_AT, DUSK_AT, whereIs } from '../src/game/realm/townsfolk';
+import { DAWN_AT, DUSK_AT, NIGHT_AT, whereIs } from '../src/game/realm/townsfolk';
 import { DUSK_LEAD_MS, makeTownWire, prepareTown, townTick } from '../src/game/realm/townview';
 import { MIRROR_EVERY, PROTO, ViewEncoder, takeGs } from '../src/game/realm/wire';
 import { migrate, newGame, saveJson } from '../src/game/save';
 import { SEASON_LEN, currentSeason, seasonAt } from '../src/game/seasons';
-import { NEWS_KEEP, NEWS_LIFE, POT_FULL, residentsTown, townWire, type MarkSave, type NewsKind, type NewsRow, type TownSave, type TownWire } from '../src/game/townkit';
+import { parcelBar, parcelTake, sendParcel } from '../src/game/parcels';
+import { realmDay } from '../src/game/ruins';
+import { noteGiver } from '../src/game/supper';
+import { talliesLeft } from '../src/game/tally';
+import { BOWL, NEWS_KEEP, NEWS_LIFE, PARCEL_LIFE, POT_FULL, SLATE_NAMES, SUPPER_READ, residentsTown, setTownWire, townWire, type MarkSave, type NewsKind, type NewsRow, type TownSave, type TownWire } from '../src/game/townkit';
 import { markGive, newTown, potEat, potGive } from '../src/game/townwork';
 import { DAY_CYCLE_MS, dayPhase } from '../src/render/daylight';
 import { RealmView, bindGame, clickIntent } from '../src/net/realmview';
 import { RealmClient, type RealmClientEnv } from '../src/net/realmclient';
 import { addMat, countMat } from '../src/game/inventory';
+import { peopled } from './r2live-kit';
 import { startServer, VERSION, type ServerApp } from '../server/app';
 import { adminKeyFile } from '../server/auth';
 import { defaultConfig } from '../server/config';
@@ -63,7 +68,12 @@ describe('the save', () => {
     await layOut(home, v1());
     const o = await open(home);
     await o.host.join(WICK);
-    seconds(o.host, 130); // (two minutes' ticks: wear and prices)
+    // (two minutes' ticks, and a Dusk begins and has its names read in them: wear, prices, an evening nobody gave for)
+    const dusk = (Math.floor(CLOCK / DAY_CYCLE_MS) + DUSK_AT) * DAY_CYCLE_MS;
+    const from = o.host.game.now;
+    o.host.game.wallClock = () => dusk - 30_000 + (o.host.game.now - from) * 1000;
+    seconds(o.host, 130);
+    expect(townWire(o.host.game).supper).toEqual({ at: Math.floor(from + 30), look: 0, names: [] });
     expect(townWire(o.host.game).marks.map((m) => m[1])).toEqual(MARK_IDS.map((id) => MARKS[id].start));
     await o.host.save('test');
     const read = async () => (await o.storage.readDoc(doc('state')))!.doc as any;
@@ -133,6 +143,18 @@ describe('the save', () => {
     expect([load(undefined, 5), load(undefined, { bowl: 'x' }), load(undefined, { bowl: 4 })].map((s) => s.player.town)).toEqual([undefined, {}, { bowl: 4 }]);
   });
 
+  it('a tally whose day is damaged comes back with none waiting, and the next on the day after', () => {
+    for (const day of [undefined, null, 'x', -1, 2.5]) {
+      const s = newGame('Probe', 7) as any;
+      s.time = 86_400 * 5 + 7;
+      s.player.town = { bowl: 5, tally: { day, left: 2, run: { mob: 'boar', lv: 20, n: 12 } } };
+      const back = migrate(copy(s));
+      expect(back.player.town, String(day)).toEqual({ bowl: 5, tally: { day: 5, left: 0 } });
+      const at = { p: back.player } as Game;
+      expect([talliesLeft(at, s.time), talliesLeft(at, s.time + 86_400)]).toEqual([0, 1]);
+    }
+  });
+
   it('with every name the record can hold it stays small', () => {
     const t = newTown();
     potGive(t, MEAL, 40, 'Sixteen Letters.');
@@ -182,6 +204,18 @@ describe('the wire', () => {
       const s = big.spawnersIn(cx, cy, cx + CHUNK, cy + CHUNK).find((q) => q.def.id === id)!;
       expect([s.kind, s.x, s.y, s.level]).toEqual(['elite', x, y, level]);
     }
+  });
+
+  it('where a tally is hunted and where a parcel goes: told before the first tick, in open lands, nearest first', () => {
+    const { hunts, posts } = townWire(g) as Required<TownWire>;
+    // (the numbers of tests/townreach.test.ts, which reads every chunk of the plan)
+    expect(Object.keys(hunts)).toHaveLength(20);
+    expect(hunts.bandit[0]).toEqual(['Briarholt', 987, 1077, 21, 27, 465]);
+    expect(posts.map((p) => [p[0], p[4], p[5]])).toEqual([
+      ['hollin_cross', 388, 13], ['sallowmere', 676, 8], ['sallowmere_stockade', 890, 15], ['scorchwell', 912, 30], ['lampwrights_landing', 1224, 16], ['beaconhold', 1678, 24], ['gullwick', 1776, 24],
+    ]);
+    expect(JSON.stringify([hunts, posts])).not.toMatch(/Greyfell/);
+    expect(JSON.stringify(hunts).length).toBeLessThan(4000);
   });
 
   it('a beast is up, fallen, then due back in its last ten minutes', () => {
@@ -263,6 +297,227 @@ describe('the wire', () => {
     g.wallClock = () => CLOCK;
   });
 
+  describe('slice B2 (ticket B2-3)', () => {
+    const CYCLE = DAY_CYCLE_MS / 1000;
+    const agent = () => ({ id: 'a1', name: 'Bram', gold: 5000, online: false, x: 0, y: 0 }) as never;
+    /** The realm's state in a game started now, two minutes before a Dusk: its clocks go on together from there. */
+    let wall0: number;
+    let t0: number;
+    const clocks = (q: Game) => void (q.wallClock = () => wall0 + (q.now - t0) * 1000);
+    const start = (state: Game['s']) => {
+      const cfg = realm2Realm();
+      const q = new Game(state, 7, cfg, new RealmGameWorld(big, HARNESS_START));
+      clocks(q);
+      prepareTown(q);
+      return q;
+    };
+    const fresh = () => {
+      const state = harnessState('Probe', 7);
+      state.time = t0 = 86_400 * 41 + 3 * 3600;
+      wall0 = (20_000 + DUSK_AT) * DAY_CYCLE_MS - 120_000;
+      return start(state);
+    };
+    const restart = (q: Game) => start(migrate(JSON.parse(saveJson(q.s))));
+    /** To `s` seconds after the Dusk begins (before it: negative). */
+    const go = (q: Game, s: number) => {
+      while (q.now < t0 + 120 + s) (q.s.time = Math.min(q.now + 1, t0 + 120 + s)), townTick(q);
+      return townWire(q).supper;
+    };
+    const hearth = (q: Game) => {
+      const t = residentsTown(q)!;
+      const door = t.plan.plots.find((p) => p.service === 'hearth')!.door!;
+      [q.p.x, q.p.y] = [t.x + door[0] + 0.5, t.y + door[1] + 0.5];
+    };
+
+    it('a parcel: on the wire within a second, whoever carries it unnamed; a restart and a page just in know its hub; it is paid at the post by the tick; the last one gone, so is the part', () => {
+      let q = fresh();
+      townTick(q);
+      expect(townWire(q)).not.toHaveProperty('parcels');
+      // (one arrival in three has something to send)
+      for (let k = 0; !q.s.town?.parcels && k < 40; k++) (q.s.time += 60), sendParcel(q, agent(), townWire(q).posts!);
+      const row = q.s.town!.parcels![0];
+      q.s.time += 1;
+      townTick(q);
+      expect(townWire(q).parcels).toEqual([[row.id, 'Bram', 'sallowmere', row.gold, Math.floor(row.at), 0, 0]]);
+      // before any tick of a new start, and on a page from its snapshot alone
+      q = restart(q);
+      expect(parcelBar(q, townWire(q).parcels![0], q.now)).not.toBe('gone');
+      const gs: Record<string, unknown> = {};
+      takeGs(gs, copy((new ViewEncoder(q, () => ({}), {}, { mirror: () => ({ town: townWire(q) }) }).snap() as any).gs));
+      const page = new Game(harnessState('Probe', 7), 7, harnessRealm(), new RealmGameWorld(big, HARNESS_START));
+      page.p.xp = q.p.xp;
+      setTownWire(page, gs.town as TownWire);
+      expect(parcelBar(page, townWire(page).parcels![0], q.now)).toBe(parcelBar(q, townWire(q).parcels![0], q.now));
+      vi.spyOn(q, 'level').mockReturnValue(30);
+      expect(parcelTake(q, row.id)).toBe('ok');
+      q.s.time += 1;
+      townTick(q);
+      expect(townWire(q).parcels![0][5]).toBe(1);
+      expect(JSON.stringify(townWire(q).parcels)).not.toMatch(/player|p:/);
+      const [, , x, y] = townWire(q).posts!.find((p) => p[0] === 'sallowmere')!;
+      [q.p.x, q.p.y] = [x, y];
+      const { gold } = q.p;
+      q.s.time += 1;
+      townTick(q);
+      expect([q.p.gold - gold, q.s.town!.parcels]).toEqual([row.gold, []]);
+      expect(townWire(q)).not.toHaveProperty('parcels');
+    });
+
+    it('the supper: not in the lead, held as the Dusk begins, read once a minute in, told until Night; the next Dusk another', () => {
+      const q = fresh();
+      const town = (q.s.town = newTown());
+      town.pot.pts = 24 * BOWL;
+      noteGiver(town, 'player', 'Probe');
+      hearth(q);
+      expect(go(q, -1)).toBeUndefined();
+      expect(town.supper!.dusk).toBe(-1);
+      expect(go(q, 0)).toEqual({ at: t0 + 120, look: 2, names: ['Probe'] });
+      go(q, SUPPER_READ - 1);
+      expect(q.p.town).toBeUndefined();
+      expect(go(q, SUPPER_READ)).toBeDefined();
+      expect([q.p.town!.bowl, town.pot.pts, town.supper!.givers]).toEqual([realmDay(q.now), 23 * BOWL, []]);
+      // (a gift after the reading is the next supper's)
+      noteGiver(town, 'player', 'Probe');
+      expect(go(q, (NIGHT_AT - DUSK_AT) * CYCLE - 1)).toBeDefined();
+      expect(town.supper!.givers).toHaveLength(1);
+      expect(go(q, (NIGHT_AT - DUSK_AT) * CYCLE)).toBeUndefined();
+      expect(go(q, CYCLE)).toEqual({ at: t0 + 120 + CYCLE, look: 1, names: ['Probe'] });
+    });
+
+    it('a restart in the first minute: held no second time, and read; one after the hour of the reading: not read, the givers wait for the next', () => {
+      let q = fresh();
+      q.s.town = newTown();
+      q.s.town.pot.pts = 5 * BOWL;
+      noteGiver(q.s.town, 'player', 'Probe');
+      go(q, 10);
+      q = restart(q);
+      hearth(q);
+      expect(go(q, 11)).toEqual({ at: t0 + 120, look: 1, names: [] }); // (told again, no name twice)
+      expect(q.s.town!.supper!.givers).toHaveLength(1);
+      go(q, SUPPER_READ);
+      expect([q.p.town!.bowl, q.s.town!.supper!.givers]).toEqual([realmDay(q.now), []]);
+      // (down from before the Dusk until after the reading)
+      q = fresh();
+      q.s.town = newTown();
+      noteGiver(q.s.town, 'player', 'Probe');
+      go(q, -10);
+      q.s.time = t0 + 120 + SUPPER_READ + 5;
+      q = restart(q);
+      go(q, SUPPER_READ + 30);
+      expect([townWire(q).supper!.look, q.s.town!.supper!.givers.length]).toEqual([0, 1]);
+    });
+
+    it('nobody ever gave: the evening is told, and the save still has no town', () => {
+      const q = fresh();
+      expect(go(q, 1)).toEqual({ at: t0 + 120, look: 0, names: [] });
+      go(q, SUPPER_READ + 5);
+      expect(q.s.town).toBeUndefined();
+    });
+
+    it('each of the three rests by itself: with one that throws the others go on', () => {
+      const q = fresh();
+      q.s.town = newTown();
+      const thrown = () => {
+        q.s.time += 1;
+        try {
+          townTick(q);
+          return '';
+        } catch (e) {
+          return (e as Error).message;
+        }
+      };
+      thrown();
+      // the parcels: the wire tells of a gift all the same
+      q.s.town.parcels = [{ id: 1, by: 'a99', name: 'Bram', to: 'sallowmere', gold: 64, at: q.now }];
+      const spy = vi.spyOn(q.s.town.parcels!, 'slice').mockImplementation(() => {
+        throw new Error('bad parcels');
+      });
+      expect(thrown()).toContain('bad parcels');
+      potGive(q.s.town, MEAL, 1, 'Wick');
+      expect(thrown()).toBe('');
+      expect(townWire(q).pot[1]).toEqual(['Wick']);
+      expect(spy).toHaveBeenCalledTimes(1);
+      spy.mockRestore();
+      for (let k = 0; k < 60; k++) thrown();
+      // the wire: a parcel whose day is out goes back all the same
+      q.s.town.parcels = [{ id: 1, by: 'a99', name: 'Bram', to: 'sallowmere', gold: 64, at: q.now - PARCEL_LIFE + 3 }];
+      const { marks } = q.s.town;
+      q.s.town.marks = null as never;
+      expect(thrown()).not.toBe('');
+      for (let k = 0; k < 4; k++) expect(thrown()).toBe('');
+      expect(q.s.town.parcels).toEqual([]);
+      q.s.town.marks = marks;
+    });
+
+    it('a mark tells who mended it last as a fifth part; the pot its slate, players of the day first; what did not change is the same object, and what the plan decides is in no later message', () => {
+      const q = fresh();
+      const town = (q.s.town = newTown());
+      markGive(town, 'gate', 1, 'Bram', false, 41);
+      for (let k = 0; k < 9; k++) potGive(town, MEAL, 1, `Name ${k}`);
+      Object.assign(town.pot, { players: ['Wick'], day: realmDay(q.now) });
+      townTick(q);
+      const a = townWire(q);
+      expect(a.marks.map((m) => [m[0], m.length, m[4]])).toEqual(MARK_IDS.map((id) => (id === 'gate' ? [id, 5, 'Bram'] : [id, 4, undefined])));
+      expect([a.pot[1][0], a.pot[1].length]).toEqual(['Wick', SLATE_NAMES]);
+      const enc = new ViewEncoder(q, () => ({}), {}, { mirror: () => ({ town: townWire(q) }) });
+      expect(Object.keys((enc.snap() as any).gs.town)).toEqual(expect.arrayContaining(['hunts', 'posts', 'grounds', 'haunts']));
+      let sent = '';
+      for (let s = 0; s < 200; s++) {
+        q.s.time += 1;
+        if (s % 7 === 0) potGive(town, MEAL, 1, `Name ${s % 3}`);
+        townTick(q);
+        for (let k = 0; k < MIRROR_EVERY; k++) sent += JSON.stringify((enc.delta() as any).gs ?? '');
+      }
+      expect(sent).toMatch(/"pot".*"supper"/);
+      expect(sent).not.toMatch(/"hunts"|"posts"|"grounds"|"haunts"/);
+      const b = townWire(q);
+      expect([b.hunts === a.hunts, b.posts === a.posts, b.marks === a.marks, b.pot === a.pot]).toEqual([true, true, true, false]);
+    });
+
+    it('160 adventurers, a minute of the realm round a Dusk: under 60 B/s a player', () => {
+      const q = peopled(160);
+      const dusk = (20_000 + DUSK_AT) * DAY_CYCLE_MS;
+      const from = q.now;
+      q.wallClock = () => dusk - 10_000 + (q.now - from) * 1000;
+      prepareTown(q);
+      const enc = new ViewEncoder(q, () => ({}), {}, { mirror: () => ({ town: townWire(q) }) });
+      enc.snap();
+      let bytes = 0;
+      for (let k = 0; k < 60 * 10; k++) {
+        q.update(0.1);
+        townTick(q);
+        const { gs } = enc.delta() as any;
+        if (gs) bytes += JSON.stringify({ gs }).length;
+      }
+      expect(townWire(q).supper).toBeDefined();
+      console.log(`gs.town among 160 adventurers: ${(bytes / 60).toFixed(1)} B/s a client`);
+      expect(bytes / 60).toBeLessThan(60);
+    }, 60_000);
+
+    it('what its second costs', () => {
+      const q = fresh();
+      const town = (q.s.town = newTown());
+      town.parcels = [1, 2, 3].map((id) => ({ id, by: `a${id}`, name: 'Sixteen Letter 1', to: 'gullwick', gold: 152, at: q.now }));
+      const cost = (busy: boolean) => {
+        const ms: number[] = [];
+        for (let k = 0; k < 600; k++) {
+          q.s.time += 1;
+          if (busy) potGive(town, MEAL, 1, `Name ${k % 9}`);
+          const a = performance.now();
+          townTick(q);
+          ms.push(performance.now() - a);
+        }
+        ms.sort((a, b) => a - b);
+        return { median: ms[300], p99: ms[594], mean: ms.reduce((a, b) => a + b) / 600 };
+      };
+      const says = (c: ReturnType<typeof cost>) => `mean ${c.mean.toFixed(3)} ms, median ${c.median.toFixed(3)}, p99 ${c.p99.toFixed(3)}`;
+      const [still, busy] = [cost(false), cost(true)];
+      console.log(`the town's second: nothing new ${says(still)}; a gift every second ${says(busy)}`);
+      expect(still.median).toBeLessThan(1);
+      expect(busy.median).toBeLessThan(3);
+    });
+  });
+
   it('16 clients for ten busy minutes: under 60 B/s each; the same frozen object for all; every page ends with what the server tells', () => {
     const cfg = harnessRealm();
     const q = new Game(harnessState('Probe', 7), 7, cfg, buildHarnessWorld(cfg));
@@ -277,7 +532,7 @@ describe('the wire', () => {
       takeGs(gs, JSON.parse(first));
       return { enc, gs, first: first.length, bytes: 0 };
     });
-    expect(pages[0].first).toBeLessThan(3000);
+    expect(pages[0].first).toBeLessThan(8000);
     const from = q.s.time;
     for (let s = 1; s <= 600; s++) {
       q.s.time = from + s;
@@ -288,6 +543,10 @@ describe('the wire', () => {
         else markGive(town, 'awnings', 1, who, false, 1);
         folk.tell('gave', s % 20 ? 'pot' : 'awnings', MEAL, [who], 2);
       }
+      // a parcel handed over, taken and brought every two minutes
+      if (s % 120 === 10) (town.parcels ??= []).push({ id: s, by: 'a1', name: 'Sixteen Letter 5', to: 'lampwrights_landing', gold: 108, at: q.now });
+      if (s % 120 === 50) town.parcels![0].who = 'p:3';
+      if (s % 120 === 110) town.parcels!.shift();
       if (s % 60 === 5) folk.tell('craft', 'forge', 'Balanced Steel Hatchet of the Fen', ['Sixteen Letter 3']);
       townTick(q);
       const seen = new Set<string>();

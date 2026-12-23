@@ -2221,6 +2221,7 @@ export class Renderer implements Host3D {
       }
     }
     for (const d of delveProps(g, this.t, this.propHost, inView)) list.push(d);
+    this.residents.supper.drawables(list, this.croftHost, this.propHost, inView);
     for (const r of this.residents.list) if (r.out && inView(r.x, r.y)) list.push({ y: r.y, f: () => this.drawResident(r) });
     if (!three) this.townDrawables(list, wx0, wy0, wx1, wy1);
     this.fallen(list, inView);
@@ -4322,6 +4323,8 @@ export class Renderer implements Host3D {
     if (rt?.path?.length) face = rt.path[0][0] + 0.5 < a.x ? -1 : 1;
     else if (rt?.target) face = rt.target.x < a.x ? -1 : 1;
     else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
+    // (a guest at the Hearth's supper looks to their table)
+    else if (!al) face = this.residents.supper.faceAt(a.x, a.y) || 1;
     this.shadow(a.x, a.y, 1);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
@@ -4379,7 +4382,7 @@ export class Renderer implements Host3D {
     this.hl = 0;
     // (high enough that the trade under the name clears a hat)
     this.nameTag(r.x, plateRow(r, this.zoom, this.scale), r.body.name, RESIDENT_NAME, trades[r.body.key], r.body.key, RESIDENT_PRIO);
-    const held = heldSprite(r.body.tool, '#bbb', r.face < 0), ang = heldAngle(held, r.face, r.swing);
+    const held = heldSprite(r.tool, '#bbb', r.face < 0), ang = heldAngle(held, r.face, r.swing);
     const [ahead, up, front] = r.hand, hx = r.x + r.face * ahead, gy = r.y + 0.05, three = this.three;
     if (three) three.held(held.spr, hx, gy, up, ang, held.pivX, held.pivY, front);
     else {
@@ -4390,10 +4393,10 @@ export class Renderer implements Host3D {
       ctx.drawImage(held.spr, -held.gripX * z, -held.gripY * z, held.spr.width * z, held.spr.height * z);
       ctx.restore();
     }
-    const k = r.body.tool === 'lantern' ? lanternGlow(this.night) : 0;
+    const k = r.tool === 'lantern' ? lanternGlow(this.night) : 0;
     if (k <= 0) return;
     // the watch's lantern: a wide warm pool at their feet, and a glow round the glass
-    const t = tipOffset(r.body.tool, r.face < 0, ang, this.tipOff), lx = hx + t.x * PX, h = up + (t.y - 5) * PX;
+    const t = tipOffset(r.tool, r.face < 0, ang, this.tipOff), lx = hx + t.x * PX, h = up + (t.y - 5) * PX;
     if (three) {
       three.lamp(lx, gy, h, '#ffc27a', 0.8);
       three.lightPool(lx, gy, 4.2, 3.4, 0.8 * k, this.glowDiscCanvas());

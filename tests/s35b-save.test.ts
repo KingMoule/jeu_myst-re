@@ -14,6 +14,7 @@ import { RNG } from '../src/core/rng';
 import { DECORS, KEEPSAKES, STRUCTS, UPGRADES } from '../src/data/homestead';
 import { CURIO_IDS } from '../src/data/lore';
 import { NODE_DEFS } from '../src/data/items';
+import { TOWN_QUESTS } from '../src/data/questtown';
 import { adjustBond, affinity } from '../src/game/bonds';
 import { croftWalkRuntime, growerRound, seedSwap } from '../src/game/croftguests';
 import { Game } from '../src/game/game';
@@ -27,6 +28,11 @@ import { coarse, pinNumbers, pinZone } from './tzpin';
 const FIXED = 1797000000000;
 const packed: string = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'save-v1-quests.json'), 'utf8'));
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
+/**
+ * The keepsakes the script earns: not those of the residents' quests (B2-14), which the solo croft can never earn. With
+ * them claimed here the wall's swap would take another piece than the one pinned; without, the old pin still holds.
+ */
+const SOLO_KEEPSAKES = KEEPSAKES.filter((k) => !TOWN_QUESTS.some((q) => q.id === k.quest));
 let clock = FIXED;
 
 function start(s: Game['s'], log: string[]): Game {
@@ -121,12 +127,12 @@ function play(log: string[]): Game {
   // the wall and the shelf
   Object.assign(g.p.stats, { rifts: 1, worldBosses: 2, camps: 3, eliteKills: 12, kills: 2000, bestDrop: 4 });
   g.p.deepest = 12;
-  (g.p as { quests?: { d: string[] } }).quests?.d.push(...KEEPSAKES.map((k) => k.quest).filter((q) => !g.p.quests!.d.includes(q)));
+  (g.p as { quests?: { d: string[] } }).quests?.d.push(...SOLO_KEEPSAKES.map((k) => k.quest).filter((q) => !g.p.quests!.d.includes(q)));
   g.recalc();
   const wall = () => H.mountedTrophies(g.s).map((t) => t.id);
   note('wall', [wall(), H.wallSlots(g.s), H.trophyEarned(g.s, 'tusk')]);
   g.s.places!.found.push('gw_den');
-  const spare = H.pieceEarned(g.s, 'tusk') ? [...KEEPSAKES].reverse().find((k) => !wall().includes(k.id))?.id : undefined;
+  const spare = H.pieceEarned(g.s, 'tusk') ? [...SOLO_KEEPSAKES].reverse().find((k) => !wall().includes(k.id))?.id : undefined;
   note('swap', [spare, spare && H.swapMount(g, wall()[1], spare), wall(), g.stats.xpGain]);
   for (const id of L.setCurios('logging')) addMat(g.p.inv, id, 1);
   note('shelf', [L.setCurios('logging').map((id) => L.setOnShelf(g, id)), L.shelfBlock(g, CURIO_IDS[0]), L.completeSets(g.s), L.loreTuning(g.s, NODE_DEFS.find((n) => n.skill === 'logging')!), L.takeFromShelf(g, L.setCurios('logging')[0]), L.shelfSlots(g.s)]);

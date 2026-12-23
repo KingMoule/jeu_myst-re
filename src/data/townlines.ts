@@ -216,6 +216,8 @@ export const LINES = {
   },
   // Wilf and Tib
   gate_wardens: {
+    /** B2, the tally 4: just paid. */
+    tallyPaid: r(1, 'gold', "W: Tallied. {gold} gold. T: That's his pleased face. Look quickly."),
     /** Row 4, r1 4: you just gave tapers. */
     gaveTapers: r(1, '', "W: Much obliged for the light. T: That's him weeping, that is. / W: That'll burn a while. T: Walk home the long way. See."),
     /** Row 2, r1 2: you brought down the last named beast that fell. */
@@ -224,6 +226,12 @@ export const LINES = {
     lastPin: r(1, 'beast dir', 'W: Still after {beast}? T: Same way as before. {dir}.', true),
     /** Row 1, r1 6: the first row is a beast more than 5 levels over the player. A warning, said plainly. */
     danger: r(1, 'beast', "W: {beast} is too strong for you yet. T: He's right. Stay away from it. / W: Not {beast}. Not yet. T: It would kill you. We mean that."),
+    /** B2, the tally 3: one runs (qty: counted, n: to go). */
+    tallyWay: r(1, 'qty n', "W: {qty} so far. {n} to go. T: He's only counting. He likes you."),
+    /** B2, the tally 2: two wait. */
+    tallyTwo: r(1, '', "W: Two tallies with your name on. T: No rush. They don't go off."),
+    /** B2, the tally 1: one waits. */
+    tallyNew: r(1, 'n mobs', 'W: {n} {mobs}, if you please. T: He says please now. I taught him.'),
     /** Row 1, r1 1: the first row is a beast that is up. */
     up: r(1, 'beast dir far', "W: {beast} is up, {dir} of here. T: {far}. Farther, running back. / W: {beast}. Walking about. T: Stalking about. It's different.* / W: I'd not go {dir} alone. T: He means {beast}. He won't say it.* / W: {beast} is out to the {dir}. T: {far}. Take bread."),
     /** Row 4, r1 5: your name is on the gate or the lamps. */
@@ -265,12 +273,24 @@ export const LINES = {
   },
   // Kit
   courier: {
+    /** B2, parcels 2: just taken. */
+    parcelTaken: r(1, 'dest', "Yours. {dest}. Don't shake it. Don't sit on it."),
+    /** B2, parcels 3: its day ran out, since this page was loaded. */
+    parcelBack: r(1, 'who', 'Back? Fine. No harm. {who} has the coin again.'),
+    /** B2, parcels, second row 2: a parcel of yours reached Gullwick. */
+    sawSea: r(1, '', 'Gullwick. You saw it. The sea. Loud? How loud?', true),
+    /** B2, parcels, second row 1: a parcel of yours was delivered. */
+    wentTo: r(1, 'dest', "{dest}. You went. All the way? What's it like? Quick.", true),
     /** Row 2, r1 2: you now carry the good you pinned. */
     have: r(1, 'mat', "You've got {mat}. So the road was right. What was it like?", true),
     /** Row 2, r1 1: your last pin here, on a later visit. */
     lastPin: r(1, 'mat dir', "Still after {mat}? The road hasn't moved. {dir}. / You're still here. The {mat} is still {dir}. One of you should move.", true),
     /** Row 1, r1 5: the first row is what the current goal needs, on a ground of level 1. */
     goal: r(1, 'mat dir far', "{mat} first? Good start. That's {dir} of here. {far}. / Everybody starts with {mat}. It's {dir} of here. Stay near the gate."),
+    /** B2, parcels 4: three taken today, none in hand. */
+    parcelsDone: r(1, '', 'Three. Done. Enough. Feet up.'),
+    /** B2, parcels 1: one waits that you may take. */
+    parcel: r(1, 'dest gold who', "Parcel. {dest}. {gold} gold. Clean hands? / {who} wants this in {dest}, and pays {gold}. I'd go myself. I can't."),
     /** Row 1, r1 1: the first row is a ground of your level. */
     found: r(1, 'mat dir far', "{mat}? {dir}. {far}. Go.* / For {mat}, go {dir}, and stay on the road. The short way isn't. / {mat} is {dir} of here. {far}. I'd run it for you, but look at me. / You want {mat}. That's {dir}, by the road. Tell me what it's like. / Easy one. {dir} for {mat}. The road does most of the work. / {mat}. {dir}. By road. Simple. Next.*"),
     /** Row 1, r1 2: its nearest ground is more than 5 levels over you. */
@@ -292,6 +312,8 @@ export const LINES = {
   },
   // Ressa
   innkeeper: {
+    /** B2, the supper, r1: you gave, and came to eat it. */
+    came: r(1, '', 'You put in, and you came to eat it. That bowl will last you longer.*'),
     /** Row 2, r1 1: you just put something in. */
     gave: r(1, 'qty mat', "{qty} {mat} from {player}. That's your name on the slate. / That's supper for somebody. The slate will say whose it was. / In it goes. I'll not say it needed it. It needed it."),
     /** Row 2, r1 2: you just ate. */
@@ -308,6 +330,16 @@ export const LINES = {
     bowls: r(1, 'n', "{n} bowls in the pot, {player}, and one's yours. Sit, then talk.* / There's a bowl for you. It isn't fancy, but it's been thinking all day. / Pot's warm. Take a bowl while there's a spoon to go with it. / You've the look of somebody who walked past breakfast. Bowl.* / {n} bowls left, and not a bad one among them. / Good timing, {player}. Or a good nose. Bowls are there."),
     /** Row 2, r1 4: your last gift here, on a later visit. */
     lastGift: r(1, 'mat', "Your {mat} went in last time. The pot was better for it. I told the spoon. / I know you. You're the one with the {mat}. Come in, come in.", true),
+    /** B2, the supper 1: two names. */
+    table: b(2, 'who who2', "{who} and {who2}. That's whose supper this is. Eat up. / Thank {who}, and thank {who2}. They're pretending not to hear. / {who} gave, and so did {who2}. That's how a table gets long."),
+    /** B2, the supper 2: one name. */
+    one: b(2, 'who', "This one's {who}'s doing. Lift your cups."),
+    /** B2, the supper 3: 20 bowls or more. */
+    full: b(2, '', "Every lamp lit and every bench full. Budge up, there's always one more."),
+    /** B2, the supper 4: 5 to 19. */
+    half: b(2, '', "Half a pot, and good company. That's most of a supper already."),
+    /** B2, the supper 5: under five. */
+    small: b(2, '', 'A small supper tonight. Small ones are easier to talk over.'),
     /** Row 4, r2 5: Night. */
     chair: r(2, '', "Sit anywhere. Not there. Anywhere else, love, there's plenty."),
     /** Row 2, b2 5: somebody gave. */
@@ -330,6 +362,33 @@ export const LINES = {
     greyrun: r(4, '', 'Wet things by the door. The drizzle stays outside.*'),
     /** Row 4, r4 4. */
     stillwhite: r(4, '', "There's frost on your collar. The fire's that way."),
+  },
+  // Pell (slice B2). Not typed, for want of what makes them true: a guild founded (no news tells it), Kit's letter.
+  registrar: {
+    /** r1 1: all right. */
+    all: r(1, '', 'All of it. The place is not in this room, so why are you?'),
+    /** r1 1: some right (n: two or more). */
+    some: r(1, 'n', '{n} are right, {player}. Note: I shall not say which.* / {n} are sound. That is all I am permitted to say, and I do the permitting.'),
+    /** r1 2: one. */
+    one: r(1, '', 'One is right. You looked pleased at the wrong moment.'),
+    /** r1 3: none. */
+    none: r(1, '', 'None of it, {player}. Boldly done, all the same.'),
+    /** r1 5: you wear a title. */
+    title: r(1, 'title', '{player}, called {title}. Entered. The ink is good for a century.', true),
+    /** r1 4: no riddle runs. */
+    noRiddle: r(1, '', 'You carry no riddle. The board keeps one a week. Read it slowly.'),
+    /** r1 2: the day's first. */
+    free: r(1, '', "The day's first weighing is free. Spend it on a doubt, not on a hope."),
+    /** r1 3: the next has a price. */
+    price: r(1, 'qty mat', '{qty} {mat} for another. Note: it is for the ink. Note: it is not.*'),
+    /** r2 5: the Greyrun. */
+    greyrun: r(2, '', 'Drizzle darkens the old stones. Note: only the old ones. Go and look.*'),
+    /** b2 1: the week's riddle was answered. */
+    weekDone: b(2, '', "The board's riddle is answered. Note: not by me. Nobody enquired.*"),
+    /** r4 3: always. */
+    hour: r(4, '', 'The Hall is open. I am merely available. / You may look at anything, {player}. With the eyes. / I have read every book in here, {player}. I disagree with most of them. / Old letters on a stone, {player}? Read them aloud. Somebody ought to. / Quiet, please. Note: not you, {player}. The door.* / Questions are welcome, {player}. Answers are filed.'),
+    /** r4 4. */
+    dusk: r(4, '', "Supper. I dine alone. It isn't unfriendly. Note: it is filing.*"),
   },
 } as const satisfies Record<SeatId, Record<string, Bank>>;
 

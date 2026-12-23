@@ -20,6 +20,7 @@ import { activeRuns } from '../quests';
 import { realmDay } from '../ruins';
 import { seasonAt } from '../seasons';
 import { NEWS_LIFE, fitTier, markLacks, townWire, type CardRow, type NewsRow } from '../townkit';
+import { lastMended } from './tasks';
 
 /** Goods somebody wants from the acting player. */
 export interface Want {
@@ -181,12 +182,14 @@ export const levelText = (lo: number, hi = lo): string => (lo === hi ? `Lv ${lo}
 /** News of the last ten minutes, newest first, that `ok` keeps. */
 export const newsOf = (g: Game, now: number, ok: (r: NewsRow) => boolean): NewsRow[] => townWire(g).news.filter((r) => now - r.t < NEWS_LIFE && ok(r)).reverse();
 
-/** A keeper's fourth, thin row. Undefined before the server told of the mark. */
+/** A keeper's fourth, thin row, with who mended it last. Undefined before the server told of the mark. */
 export function markRow(g: Game, id: MarkId): CardRow | undefined {
   const m = townWire(g).marks.find((x) => x[0] === id);
   if (!m) return undefined;
   const { label, unit, mat, whole } = MARKS[id];
   const row: CardRow = { id: `mark:${id}`, icon: MAT[mat].icon, text: `${label}: ${m[1]} of ${whole} ${unit}` };
+  const last = lastMended(g, id);
+  if (last) row.sub = last;
   const lacks = markLacks(id, m[1]);
   if (!lacks) return row;
   // never a quest's goods, the current goal's or the belt's

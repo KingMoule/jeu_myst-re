@@ -1,5 +1,5 @@
 // Acts at the counter (docs/design/town/people.md §3, ticket P8). `peopled(n)` of r2live-kit.ts stages the realm.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RECIPE, type Recipe } from '../src/data/recipes';
 import { durability, lowestDurFrac, maxDurability } from '../src/game/repair';
 import { Game } from '../src/game/game';
@@ -14,7 +14,16 @@ import type { AgentState } from '../src/game/state';
 import type { Station } from '../src/game/world';
 import { giveToTown } from '../src/game/townnews';
 import { newTown } from '../src/game/townwork';
+import { sendParcel } from '../src/game/parcels';
+import { holdSupper } from '../src/game/supper';
+import { PARCELS_MOST, parcelFee, setTownWire, townWire, type PostRow } from '../src/game/townkit';
+import { DAY_CYCLE_MS } from '../src/render/daylight';
 import { peopled } from './r2live-kit';
+
+vi.mock('../src/game/parcels', async (real) => {
+  const m = await real<typeof import('../src/game/parcels')>();
+  return { ...m, sendParcel: vi.fn(m.sendParcel) };
+});
 
 const DT = 0.05;
 const town = townOf('brindlehollow')!;
@@ -417,5 +426,229 @@ describe('gifts', () => {
     expect(g.sim.folk).toBeNull();
     for (let i = 0; i < 200; i++) g.update(DT);
     expect(g.s.town).toBeUndefined();
+  });
+});
+
+describe('parcels and the supper, the bodies\' side (slice B2, ticket B2-12)', () => {
+  const POSTS: PostRow[] = [['sallowmere', 'Sallowmere', 700, 900, 675, 8], ['hollin_cross', 'Hollin Cross', 816, 1164, 388, 13], ['scorchwell', 'Scorchwell', 1200, 500, 900, 30], ['gullwick', 'Gullwick', 400, 400, 1700, 40]];
+  const sent = vi.mocked(sendParcel);
+  /** The day's hour (0 to 1): Kit is by the Post early in the day, at the Hearth at dusk, indoors at night. */
+  const hour = (g: Game, part: number) => void (g.wallClock = () => DAY_CYCLE_MS * (1000 + part));
+  /** Kit stands at the Post, or not at any counter of these. */
+  const kitAt = (s: ReturnType<typeof stage>, x: number, y: number) => {
+    for (let p = 0; p < 1; p += 0.005) {
+      hour(s.g, p);
+      const k = s.g.residentAt('courier');
+      if (k && !k.moving && Math.hypot(k.x - s.h.x - 0.5 - x, k.y - s.h.y - 0.5 - y) < 0.1) return;
+    }
+    throw new Error(`Kit never stands at ${x},${y}`);
+  };
+  /** They come to that counter, on foot from a few steps away. */
+  const come = (s: ReturnType<typeof stage>, a: AgentState, act: Act, at: [number, number]) => {
+    [a.x, a.y] = at;
+    own(s.f).send(a, act, at, '');
+    live(s.g, 5, () => s.f.body(a)!.phase === 'work');
+    expect(s.f.body(a)!.phase).toBe('work');
+  };
+  const held = (g: Game) => (g.s.town?.parcels ?? []).reduce((n, p) => n + p.gold, 0);
+
+  it('one arrival at Kit\'s counter is one call, whatever they came for; a third of those with 600 g send, the fee is in one place, three wait at most', () => {
+    const s = stage(4);
+    const a = alone(s, 'trade', own(s.f).stalls[0]);
+    s.g.sim.tradeAtPost = () => {};
+    setTownWire(s.g, { ...townWire(s.g), posts: POSTS });
+    kitAt(s, -18, -1);
+    const near = own(s.f).stalls.reduce((x, y) => (Math.hypot(y[0] - s.h.x + 18, y[1] - s.h.y + 1) < Math.hypot(x[0] - s.h.x + 18, x[1] - s.h.y + 1) ? y : x));
+    a.gold = 700;
+    let some = 0;
+    const N = 240;
+    for (let i = 0; i < N; i++) {
+      s.g.s.town = undefined;
+      s.g.s.time += 60;
+      a.gold = 700;
+      sent.mockClear();
+      come(s, a, 'trade', near);
+      expect(sent).toHaveBeenCalledTimes(1);
+      live(s.g, 3);
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(a.gold + held(s.g)).toBe(700);
+      if (held(s.g)) some++, expect(s.g.s.town!.parcels).toMatchObject([{ by: a.id, name: a.name, to: 'sallowmere', gold: parcelFee(675) }]);
+    }
+    expect(some / N).toBeGreaterThan(0.24);
+    expect(some / N).toBeLessThan(0.43);
+    // (one who owns less, and one who has a parcel waiting: they come and go as ever)
+    s.g.s.town = undefined;
+    for (let i = 0; i < 20; i++) (s.g.s.time += 60), (a.gold = 599), come(s, a, 'trade', near);
+    expect(held(s.g)).toBe(0);
+    // the board is his at every hour; a bench he is not beside is not, nor is any while he is indoors
+    const crafts = () => (own(s.f).send(a, 'craft', bench(s, 'workbench'), ''), come(s, a, 'craft', bench(s, 'workbench')));
+    sent.mockClear();
+    crafts();
+    hour(s.g, 0.9);
+    expect(s.g.residentAt('courier')).toBeNull();
+    come(s, a, 'trade', near);
+    expect(sent).not.toHaveBeenCalled();
+    const board = (s.f as unknown as { desks: Map<string, { tiles: [number, number][] }> }).desks.get('contracts')!.tiles[0];
+    come(s, a, 'idle', board);
+    expect(sent).toHaveBeenCalledTimes(1);
+    // at dusk he is by the Hearth: a cook may send
+    kitAt(s, -3, 16);
+    come(s, a, 'craft', bench(s, 'hearth'));
+    expect(sent).toHaveBeenCalledTimes(2);
+    // far from everybody nothing is handed over, nor by one with no place at the counter
+    kitAt(s, -18, -1);
+    s.f.body(a)!.live = false;
+    [s.g.p.x, s.g.p.y] = [8.5, 8.5];
+    come(s, a, 'trade', near);
+    expect(sent).toHaveBeenCalledTimes(2);
+  }, 60_000);
+
+  it('a crowd of the rich: never more than three wait, and no gold is made or lost', () => {
+    const s = stage(40);
+    s.g.sim.tradeAtPost = () => {};
+    own(s.g.sim).abstractAct = () => {};
+    setTownWire(s.g, { ...townWire(s.g), posts: POSTS });
+    kitAt(s, -18, -1);
+    for (const a of s.g.s.agents) {
+      [a.x, a.y] = own(s.f).stalls[0];
+      a.gold = 2000;
+      a.bag = {};
+      wear(a, 1);
+      s.g.sim.grid.move(a);
+      own(s.f).send(a, 'trade', own(s.f).stalls[0], '');
+    }
+    // (nobody goes out to hunt: a beast's gold is new)
+    (s.f as unknown as { errand(a: AgentState): Body }).errand = (a) => own(s.f).send(a, 'trade', own(s.f).stalls[Math.floor(s.f.r.range(0, 60))], '');
+    const all = () => s.g.s.agents.reduce((n, a) => n + a.gold, 0) + held(s.g);
+    const was = all();
+    live(s.g, 1200, () => (expect(s.g.s.town?.parcels?.length ?? 0).toBeLessThanOrEqual(PARCELS_MOST), false));
+    expect(s.g.s.town!.parcels).toHaveLength(3);
+    expect(new Set(s.g.s.town!.parcels!.map((p) => p.by)).size).toBe(3);
+    expect(all()).toBeCloseTo(was, 6);
+  }, 60_000);
+
+  /** Fourteen about the town: at a bench, at the Post, on their way, at rest. */
+  function evening() {
+    const s = stage(14);
+    s.g.sim.tradeAtPost = () => {};
+    const door = [s.h.x - 6.5, s.h.y + 17.1];
+    const of = s.g.s.agents.slice(0, 14);
+    const work: [Act, [number, number]][] = [['craft', bench(s, 'forge')], ['trade', own(s.f).stalls[9]], ['craft', bench(s, 'workbench')], ['idle', [s.h.x + 7.5, s.h.y + 24.5]]];
+    of.forEach((a, i) => {
+      a.bag = {};
+      a.gold = 100;
+      wear(a, 1);
+      const [act, at] = work[i % 4];
+      [a.x, a.y] = i % 3 ? at : [s.h.x + 0.5, s.h.y + 6.5];
+      s.g.sim.grid.move(a);
+      own(s.f).send(a, act, at, '');
+    });
+    live(s.g, 3);
+    const table = (s.f as unknown as { table: [number, number][] }).table;
+    const guests = (s.f as unknown as { guest: WeakMap<Body, unknown> }).guest;
+    const sits = (a: AgentState) => guests.has(s.f.body(a)!);
+    return { ...s, of, table, sits, door };
+  }
+
+  it('twelve called to the Hearth stand there 40 s later, each on a tile of their own; the 13th is not moved; within a minute of its end all are gone, the crafters to their bench', () => {
+    const s = evening();
+    // (room for everybody and for the cooks; none a door, a stand or a resident's seat)
+    expect(s.table.length).toBeGreaterThanOrEqual(12);
+    for (const [x, y] of s.table) {
+      const at = `${Math.floor(x) - s.h.x},${Math.floor(y) - s.h.y}`;
+      expect(['-5,15', '-5,16', '-3,16', '-11,16']).not.toContain(at);
+    }
+    const until = s.g.now + 300;
+    const crafts = s.of.slice(0, 12).filter((a) => s.f.body(a)!.act === 'craft');
+    s.f.sup(s.of.slice(0, 13).map((a) => a.id), until);
+    live(s.g, 40);
+    const at = s.of.slice(0, 12).map((a) => `${Math.floor(a.x)},${Math.floor(a.y)}`);
+    expect(new Set(at).size).toBe(12);
+    for (const a of s.of.slice(0, 12)) {
+      expect(s.table.some(([x, y]) => Math.hypot(a.x - x, a.y - y) < 0.6), `${a.name} ${s.f.body(a)!.act}`).toBe(true);
+      // (nothing in their hands, no place at a counter kept)
+      expect(s.f.body(a)).toMatchObject({ phase: 'work', apart: true, at: undefined });
+    }
+    expect(s.sits(s.of[12])).toBe(false);
+    live(s.g, until - s.g.now - 1);
+    expect(s.of.slice(0, 12).every(s.sits)).toBe(true);
+    live(s.g, 60);
+    expect(s.g.s.agents.filter((a) => s.f.body(a) && s.sits(a))).toEqual([]);
+    expect(crafts.length).toBeGreaterThan(3);
+    const back = crafts.filter((a) => s.f.body(a)!.act === 'craft');
+    expect(back.length).toBeGreaterThan(crafts.length / 2);
+    for (const a of back) expect(s.table.some(([x, y]) => a.x === x && a.y === y && s.f.body(a)!.phase === 'work' && !s.f.body(a)!.at && !s.f.body(a)!.apart)).toBe(false);
+  }, 60_000);
+
+  it('one out for a hunt, or logged out, is not pulled; one back in time comes; one who dies or leaves in the evening keeps no place', () => {
+    const s = evening();
+    const [hunt, off, dies, leaves, late, stays] = s.of;
+    own(s.f).send(hunt, 'fight', [s.h.x + 0.5, s.h.y + 100.5], '');
+    own(s.f).send(late, 'gather', [s.h.x + 0.5, s.h.y + 100.5], '');
+    s.g.sim.setOnline(off, false);
+    s.f.sup([hunt, off, dies, leaves, late, stays].map((a) => a.id), s.g.now + 300);
+    live(s.g, 30);
+    expect([hunt, late].map(s.sits)).toEqual([false, false]);
+    expect(s.f.body(hunt)!.act).toBe('fight');
+    expect([dies, leaves, stays].map(s.sits)).toEqual([true, true, true]);
+    // (home early: the meal still stands)
+    [late.x, late.y] = [s.h.x + 0.5, s.h.y + 6.5];
+    own(s.f).send(late, 'idle', [s.h.x + 0.5, s.h.y + 6.5], '');
+    dies.deaths++;
+    s.g.sim.setOnline(leaves, false);
+    live(s.g, 2);
+    expect(s.sits(late)).toBe(true);
+    expect(s.sits(dies)).toBe(false);
+    expect(s.f.body(leaves)).toBeUndefined();
+    s.g.sim.setOnline(leaves, true);
+    s.g.sim.setOnline(off, true);
+    live(s.g, 5);
+    expect([dies, leaves, off].map((a) => !!s.f.body(a) && s.sits(a))).toEqual([false, false, false]);
+    // an evening that is over, or has no end, calls nobody
+    live(s.g, 330);
+    s.f.sup([stays.id], s.g.now - 5);
+    s.f.sup([stays.id], NaN);
+    live(s.g, 5);
+    expect(s.sits(stays)).toBe(false);
+    s.f.sup([stays.id], Infinity);
+    own(s.f).send(stays, 'idle', [s.h.x + 0.5, s.h.y + 6.5], '');
+    live(s.g, 680);
+    expect(s.sits(stays)).toBe(false);
+  }, 60_000);
+
+  it('at the table nothing is made, sold or spent; what falls due is owed, and paid later', () => {
+    const s = evening();
+    const a = s.of[2];
+    expect(s.f.body(a)!.act).toBe('craft');
+    s.f.sup(s.of.slice(0, 12).map((x) => x.id), s.g.now + 300);
+    live(s.g, 40);
+    expect(s.sits(a)).toBe(true);
+    const goods = () => JSON.stringify(s.of.slice(0, 12).map((x) => [x.gold, x.bag]));
+    const was = goods();
+    const booked = { ...s.n };
+    step(s.g, a);
+    live(s.g, 200);
+    expect(goods()).toBe(was);
+    expect(s.n).toEqual(booked);
+    expect(s.f.body(a)!.owed!.craft).toBe(1);
+    live(s.g, 160, () => s.f.body(a)!.at === 'workbench');
+    expect(s.f.body(a)!.at).toBe('workbench');
+    expect(s.n.crafts).toBe(booked.crafts + 1);
+  }, 60_000);
+
+  it('a gift to the pot is a place at the next supper, for an adventurer too', () => {
+    const s = stage(4);
+    const a = alone(s, 'idle', own(s.f).stalls[0]);
+    a.bag = { fish_trout: 20 };
+    s.f.r.chance = () => true;
+    own(s.f).send(a, 'craft', bench(s, 'hearth'), '');
+    own(s.g.sim).abstractAct = () => {};
+    live(s.g, 60, () => (a.bag.fish_trout ?? 0) < 20);
+    expect(s.g.s.town!.supper!.givers).toEqual([[a.id, a.name]]);
+    const held = holdSupper(s.g, 5, s.g.now)!;
+    expect(held.names).toEqual([a.name]);
+    live(s.g, 40);
+    const table = (s.f as unknown as { table: [number, number][] }).table;
+    expect(table.some(([x, y]) => Math.hypot(a.x - x, a.y - y) < 0.6)).toBe(true);
   });
 });

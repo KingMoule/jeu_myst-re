@@ -66,7 +66,10 @@ export function moneySupply(s: GameState, g?: Game): number {
   // S3.4a: what the realm holds for absent players
   const away = s.market.away;
   if (away) for (const ref in away) mail += fin(away[ref]?.gold ?? 0);
-  return gold + agents + fin(escrow) + mail + guildBankTotal(s) + purses;
+  // the fees of the parcels on their way (parcels.ts): out of the sender's purse, in nobody's yet
+  let fees = 0;
+  for (const p of s.town?.parcels ?? []) fees += fin(p.gold);
+  return gold + agents + fin(escrow) + mail + guildBankTotal(s) + purses + fees;
 }
 
 export function ledgerTotals(s: GameState): { gin: number; gout: number } {

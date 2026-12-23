@@ -35,7 +35,10 @@ import { MAT } from '../data/items';
 import { PLACE } from '../data/places';
 import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID } from '../data/skills';
-import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, REALM_CLOSED_QUESTS, REALM_QUEST, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
+import { PERSON, type PersonId } from '../data/townsfolk';
+import { residentsTown } from './townkit';
+import { giveToTown } from './townnews';
+import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, REALM_CLOSED_QUESTS, REALM_QUEST, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Choice, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
 /** One quest the player has taken (or shelved): its step, the step's count, when it was taken. */
 export interface QuestRun {
@@ -74,6 +77,8 @@ export interface QuestSave {
   pity: number;
   /** The welcome page has been read. */
   w?: 1;
+  /** Answers kept (Choice.keep), by quest, sorted: a later quest may ask for one, and some may still be changed. */
+  ch?: Record<string, string>;
 }
 
 export type QuestStatus = 'locked' | 'available' | 'active' | 'ready' | 'done';
@@ -104,6 +109,7 @@ export const newQuestSave = (): QuestSave => ({
   rc: {},
   pity: 0,
   w: undefined,
+  ch: undefined,
 });
 /** A run in canonical key order. */
 const newRun = (s: number, c: number, t: number): QuestRun => ({ s, c, t, who: undefined, p: undefined, x: undefined });
@@ -151,6 +157,10 @@ export function sanitizeQuests(p: PlayerState): QuestSave {
   if (typeof o.title === 'string' && q.titles.includes(o.title)) q.title = o.title;
   q.pity = num(o.pity);
   if (o.w === 1) q.w = 1;
+  if (o.ch && typeof o.ch === 'object' && !Array.isArray(o.ch)) {
+    const kept = Object.entries(o.ch).filter((x): x is [string, string] => qid(x[0]) && typeof x[1] === 'string' && qid(x[1])).slice(0, QUEST_CAPS.rc);
+    if (kept.length) q.ch = Object.fromEntries(kept.sort((x, y) => (x[0] < y[0] ? -1 : 1)));
+  }
   if (o.rc && typeof o.rc === 'object' && !Array.isArray(o.rc))
     for (const k of Object.keys(o.rc).slice(0, QUEST_CAPS.rc).sort()) if (k.length < 60 && Number.isFinite((o.rc as any)[k])) q.rc[k] = (o.rc as any)[k];
   let running = 0;
@@ -216,6 +226,8 @@ function needsMet(g: Game, def: QuestDef): boolean {
   const done = g.p.quests?.d ?? [];
   const shut = (id: string) => g.chunked && REALM_CLOSED_QUESTS.has(id);
   if (shut(def.id)) return false;
+  if ('person' in def.giver && !residentsTown(g)) return false;
+  if (n?.choice && g.p.quests?.ch?.[n.choice[0]] !== n.choice[1]) return false;
   if (n?.goals && !n.goals.every((x) => g.p.goalsDone.includes(x))) return false;
   if (n?.quests && !n.quests.every((x) => done.includes(x) || shut(x))) return false;
   if (n?.skill && g.level(n.skill[0]) < n.skill[1]) return false;
@@ -263,6 +275,9 @@ export function accept(g: Game, id: string): true | string {
   if (run && isNotice(id) && noticeCycle(id, run.t) !== noticeCycle(id, g.now)) (run = undefined), delete q.a[id];
   if (run) run.x = undefined;
   else (q.a[id] = newRun(0, 0, g.now)), sortRuns(q);
+  // (begun anew, a notice is another riddle: what Pell said of the last one goes)
+  const weigh = g.p.town?.weigh;
+  if (!run && weigh?.said?.[0] === id) weigh.said = undefined;
   addSeen(g, q, id);
   g.system(`Quest taken: ${defOf(g, id)!.title}.`, QUEST_COLOR);
   g.emit('quest', 'accept', id);
@@ -446,7 +461,22 @@ const MISS_DEFAULT = {
   place: 'Nothing happens here. Perhaps somewhere else.',
   items: 'Nothing happens. Something is missing.',
   some: 'Nothing happens yet. Something is still missing.',
+  answer: 'No. Not that. Think again.',
 };
+
+/** The same from a resident, who stands there and answers (`talkTo`, a give). */
+const MISS_PERSON = {
+  time: 'Not at this hour. Another, perhaps.',
+  place: 'A shake of the head. It is somebody else.',
+  items: 'A look at your hands. Something is missing.',
+  some: 'A look at your hands. Something is still missing.',
+  answer: MISS_DEFAULT.answer,
+};
+
+/** What a resident answers when a step is not done: their card says it while it is open, else a toast (Game.toast). */
+function missBy(g: Game, who: PersonId, qid: string, st: StepDef, why: keyof typeof MISS_PERSON) {
+  g.toast(st.miss?.[why] ?? MISS_PERSON[why], '#cfc0a0', who, qid);
+}
 
 /** Q11 H11: what a step with `guess` says to a `use` of another named place while every good it asks for is carried. */
 function strayWord(g: Game, st: StepDef, kind: ActKind, id: string | undefined): string | undefined {
@@ -525,7 +555,9 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
     asked = true;
     const why = missWhy(g, st);
     if (why) {
-      g.toast(st.miss?.[why] ?? MISS_DEFAULT[why], '#cfc0a0');
+      const who = kind === 'talk' ? id : kind === 'give' ? extra : undefined;
+      if (who && Object.hasOwn(PERSON, who)) missBy(g, who as PersonId, qid, st, why);
+      else g.toast(st.miss?.[why] ?? MISS_DEFAULT[why], '#cfc0a0');
       continue;
     }
     run.c += n;
@@ -825,27 +857,50 @@ function standInAt(g: Game, key: string) {
   return best;
 }
 
+interface StandInGive {
+  c: ActCond;
+  want: number;
+  name: string;
+  st: StepDef;
+}
+/** The branches of a step done by a gift to a stand-in: each `extra` is a STAND_INS key. */
+export const giveBranches = (st: StepDef | undefined): ActCond[] => (st ? leaves(st.goal).filter((c): c is ActCond => 'act' in c && c.act === 'give' && !!c.id && !!c.extra && !!STAND_INS[c.extra]) : []);
+
 /**
  * The current step's give to a stand-in that is open now: the step gives to them (`extra` a STAND_INS key) and, on a
  * role step, no adventurer holds the role (while one does, the goods go to them through their Need). Null otherwise.
  */
-function standInGive(g: Game, qid: string): { c: ActCond; want: number; name: string; st: StepDef } | null {
+function standInGive(g: Game, qid: string): StandInGive | null {
   const run = g.p.quests?.a[qid];
   const def = defOf(g, qid);
   if (!run || run.x || !def || run.s >= def.steps.length) return null;
   const st = def.steps[run.s];
   if (st.role && run.who !== STAND_IN) return null;
-  for (const c of leaves(st.goal))
-    if ('act' in c && c.act === 'give' && c.id && c.extra && STAND_INS[c.extra]) return { c, want: Math.max(1, c.n - run.c), name: STAND_INS[c.extra].name, st };
-  return null;
+  // (of several gives that would do, the one that can be done here and now; else one whose taker is near; else the first)
+  let best: StandInGive | null = null;
+  let bestAt = Infinity;
+  for (const c of giveBranches(st)) {
+    const h = { c, want: Math.max(1, c.n - run.c), name: STAND_INS[c.extra!].name, st };
+    const why = giveBlock(g, h);
+    const at = !why ? 0 : why === 'short' ? 1 : 2;
+    if (at < bestAt) (best = h), (bestAt = at);
+  }
+  return best;
 }
 
 /** Why the player cannot hand a step's goods to its stand-in now ('none': no such give open; 'far'; 'short'), or null. */
 export function handOverBlock(g: Game, qid: string): 'none' | 'far' | 'short' | null {
   const h = standInGive(g, qid);
-  if (!h) return 'none';
-  const at = standInAt(g, h.c.extra!);
-  if (!at || g.delve || dist(g.p.x, g.p.y, at.x + 0.5, at.y + 0.5) > HAND_REACH) return 'far';
+  return h ? giveBlock(g, h) : 'none';
+}
+function giveBlock(g: Game, h: StandInGive): 'far' | 'short' | null {
+  const { person } = STAND_INS[h.c.extra!];
+  if (person) {
+    if (!g.nearSeat(person)) return 'far';
+  } else {
+    const at = standInAt(g, h.c.extra!);
+    if (!at || g.delve || dist(g.p.x, g.p.y, at.x + 0.5, at.y + 0.5) > HAND_REACH) return 'far';
+  }
   return countMat(g.p.inv, h.c.id!) < h.want ? 'short' : null;
 }
 
@@ -859,14 +914,94 @@ export function handOverTo(g: Game, qid: string): true | string {
   const why = handOverBlock(g, qid);
   if (!h || why === 'none') return 'Nobody here is waiting for that.';
   const who = `${h.name[0].toUpperCase()}${h.name.slice(1)}`;
+  const { person } = STAND_INS[h.c.extra!];
+  if (why === 'far' && person) return findFirst(person);
   if (why === 'far') return `${who} waits at the ${standInAt(g, h.c.extra!)?.name ?? 'stockade'}. Go there first.`;
   if (why === 'short') return `${who} is waiting for ${qtyName(h.c.id!, h.want)}.`;
   removeMat(g.p.inv, h.c.id!, h.want);
   const L = (g.s.ledger.matOut ??= {});
-  L.quest = (L.quest ?? 0) + (MAT[h.c.id!]?.baseValue ?? 0) * h.want;
+  const each = MAT[h.c.id!]?.baseValue ?? 0;
+  // (into a mark of the town or the pot, with their name, and told as any gift; what it cannot take the keeper holds)
+  const { into } = h.st;
+  const mended = into ? giveToTown(g, into, h.c.id!, h.want, g.p.name, false, refOf(g)) : 0;
+  if (mended) L[into === 'pot' ? 'pot' : 'marks'] = (L[into === 'pot' ? 'pot' : 'marks'] ?? 0) + each * mended;
+  if (h.want > mended) L.quest = (L.quest ?? 0) + each * (h.want - mended);
   g.toast(`You hand ${qtyName(h.c.id!, h.want)} to ${h.name}.`, QUEST_COLOR);
+  if (into && mended < h.want) g.toast(into === 'pot' ? 'The pot is full. The rest is kept for the next one.' : 'It is whole for now. The rest is kept for its next wear.', QUEST_COLOR);
   g.emit('inv');
   g.act('give', h.c.id!, h.want, h.c.extra!);
+  return true;
+}
+
+// ---------------------------------------------------------------- talking to a resident (docs/design/town/people.md §8, §9)
+
+/** "Hilde", "Pell", "the wardens": as the quests call them. */
+const called = (who: PersonId): string => STAND_INS[who].name;
+const findFirst = (who: PersonId): string => `Find ${called(who)} first: ${PERSON[who].place}.`;
+
+/** The branches of a step done by talking: each `id` is whom to. */
+export const talkBranches = (st: StepDef | undefined): ActCond[] => (st ? leaves(st.goal).filter((c): c is ActCond => 'act' in c && c.act === 'talk') : []);
+
+/** The answers a step offers at `who`: the right ones at their own person, a wrong one at every person of the step. */
+export function choicesAt(st: StepDef, who: PersonId): Choice[] {
+  const to = talkBranches(st);
+  return (st.choices ?? []).filter((c) => {
+    const right = to.filter((b) => b.extra === c.id);
+    return (right.length ? right : to).some((b) => b.id === who);
+  });
+}
+
+/** Keep an answer (`QuestSave.ch`, sorted). */
+function keepChoice(q: QuestSave, qid: string, choice: string) {
+  q.ch = Object.fromEntries(Object.entries({ ...q.ch, [qid]: choice }).sort((x, y) => (x[0] < y[0] ? -1 : 1)));
+}
+
+/** The answers of a finished quest that may still be picked at `who` instead of the one kept (Choice.later). */
+export function laterChoices(g: Game, qid: string, who: PersonId): Choice[] {
+  const q = g.p.quests;
+  const kept = q?.ch?.[qid];
+  const st = kept !== undefined && q!.d.includes(qid) ? defOf(g, qid)?.steps.find((x) => x.choices?.some((c) => c.id === kept)) : undefined;
+  return st ? choicesAt(st, who).filter((c) => c.keep && c.later && c.id !== kept) : [];
+}
+
+/**
+ * The player speaks to a resident about a quest (op `townTalk`): by the person, never from their station alone. The step
+ * must be a talk; its hour and its goods are the act's to judge (`onAct`: `miss.time`, `miss.items`). True: it was
+ * answered, right or wrong (`missBy` says which); else the reason in words, and nothing happened.
+ */
+export function talkTo(g: Game, who: PersonId, qid: string, choice?: string): true | string {
+  const run = g.p.quests?.a[qid];
+  const def = defOf(g, qid);
+  const st = run && !run.x ? def?.steps[run.s] : undefined;
+  const to = talkBranches(st);
+  const later = to.length ? [] : laterChoices(g, qid, who);
+  if (!to.length && !later.length) return 'They have nothing to say about that.';
+  if (!g.nearPerson(who)) return findFirst(who);
+  if (!st || !run || !to.length) {
+    const c = later.find((x) => x.id === choice);
+    if (!c) return 'They have nothing to say about that.';
+    keepChoice(g.p.quests!, qid, c.id);
+    g.emit('quests');
+    return true;
+  }
+  if (!to.some((b) => b.id === who)) {
+    if (!st.guess) return 'They have nothing to say about that.';
+    missBy(g, who, qid, st, 'place');
+    return true;
+  }
+  if (st.choices) {
+    const c = choicesAt(st, who).find((x) => x.id === choice);
+    if (!c) return 'Pick an answer.';
+    if (!to.some((b) => b.id === who && (b.extra === undefined || b.extra === c.id))) {
+      missBy(g, who, qid, st, 'answer');
+      return true;
+    }
+    const at = run.s;
+    g.act('talk', who, 1, c.id);
+    if (c.keep && run.s > at) keepChoice(g.p.quests!, qid, c.id);
+    return true;
+  }
+  g.act('talk', who);
   return true;
 }
 

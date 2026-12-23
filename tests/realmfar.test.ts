@@ -58,7 +58,8 @@ describe('the quests of a chunked realm', () => {
   }, 60_000);
 
   it('what is on offer: every quest not held closed whose places stand in open lands', () => {
-    expect(book(atHub('scorchwell'))).toEqual(['q_drowned_asks', 'q_laid_table', 'q_looping_hand', 'q_masons_debt', 'q_red_hour', 'q_ring_company', 'q_threefold', 'q_twice_lost']);
+    // (B2-14: q_gate_sticks and q_light_owed, the residents' quests, are offered too: the capital's town is in the realm)
+    expect(book(atHub('scorchwell'))).toEqual(['q_drowned_asks', 'q_gate_sticks', 'q_laid_table', 'q_light_owed', 'q_looping_hand', 'q_masons_debt', 'q_red_hour', 'q_ring_company', 'q_threefold', 'q_twice_lost']);
     const g = atHub('brindlehollow');
     for (const id of REALM_CLOSED_QUESTS) expect(questStatus(g, id), id).toBe('locked');
   }, 20_000);

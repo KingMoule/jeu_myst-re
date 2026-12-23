@@ -12,7 +12,7 @@ import { newContracts, sanitizeAftermath, sanitizeContracts3, sanitizeContracts4
 import { sanitizeContracts5 } from './gatherings';
 import { sanitizeNeeds } from './needs';
 import { repairGranary } from './granary';
-import { ensureRuins } from './ruins';
+import { ensureRuins, realmDay } from './ruins';
 import { ensurePlaces } from './places';
 import { ensureOutpost } from './outpost';
 import { ensureHomestead } from './homestead';
@@ -22,7 +22,9 @@ import { sanitizeLore } from './lore';
 import { sanitizeQuests } from './quests';
 import { sanitizeQuestRealm } from './notices';
 import { FAIR_MATS, MARK_IDS, MARKS } from '../data/townsfolk';
-import { BASE_MOST, MARK_FLOOR, POT_FULL } from './townkit';
+import { BASE_MOST, MARK_FLOOR, POT_FULL, SLATE_NAMES, SLATE_PLAYERS, SUPPER_KEPT, TALLY_KEPT, TALLY_KILLS, type PlayerTown } from './townkit';
+import { MONSTER } from '../data/monsters';
+import { mendParcels } from './parcels';
 import { NAMES_KEPT, NAMES_WHILE, newTown } from './townwork';
 import { sanitizeBounties } from './questboard';
 import { newHistory, thinSnaps, type EconHistory } from './history';
@@ -287,16 +289,19 @@ export function sanitizeTown(raw: any): void {
   const count = (v: unknown, most: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(most, Math.max(0, v)) : or);
   const { player } = raw;
   if (player.town !== undefined) {
-    const bowl = player.town?.bowl;
     if (!record(player.town)) delete player.town;
-    else player.town = Number.isInteger(bowl) && bowl >= 0 ? { bowl } : {};
+    else player.town = mendPlayerTown(player.town, raw.time);
   }
   const was = raw.town;
   if (was === undefined) return;
   if (!record(was)) return void delete raw.town;
   const town = newTown();
   town.pot.pts = count(was.pot?.pts, POT_FULL, 0);
-  if (Array.isArray(was.pot?.by)) town.pot.by = [...new Set<string>(was.pot.by.filter((x: unknown) => typeof x === 'string'))].slice(0, 5);
+  if (Array.isArray(was.pot?.by)) town.pot.by = [...new Set<string>(was.pot.by.filter((x: unknown) => typeof x === 'string'))].slice(0, SLATE_NAMES);
+  if (Array.isArray(was.pot?.players) && isDay(was.pot.day)) {
+    town.pot.players = [...new Set<string>(was.pot.players.filter((x: unknown) => typeof x === 'string'))].slice(0, SLATE_PLAYERS);
+    town.pot.day = was.pot.day;
+  }
   for (const id of MARK_IDS) {
     const m = was.marks?.[id];
     if (!record(m)) continue;
@@ -313,13 +318,52 @@ export function sanitizeTown(raw: any): void {
         .filter((x: unknown) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1]) && x[1] > 0)
         .slice(0, mended ? NAMES_KEPT : NAMES_WHILE)
         .map((x: [string, number]) => [x[0], x[1]]);
+    if (typeof m.last === 'string' && m.last) to.last = m.last;
   }
   if (Number.isInteger(was.day) && was.day >= 0) town.day = was.day;
   for (const mat of FAIR_MATS) {
     const v = record(was.fair) ? was.fair[mat] : undefined;
     if (typeof v === 'number' && Number.isFinite(v) && v > 0) town.fair[mat] = Math.min(v, BASE_MOST * MAT[mat].baseValue); // (more than that is never paid: `ceilingOf`)
   }
+  // (a parcel holds gold: every sound one is kept)
+  if (was.parcels !== undefined) town.parcels = mendParcels(was.parcels);
+  const sent = Math.max(isDay(was.sent) ? was.sent : 0, ...(town.parcels ?? []).map((p) => p.id));
+  if (sent) town.sent = sent;
+  if (record(was.supper) && Number.isInteger(was.supper.dusk)) {
+    const givers = Array.isArray(was.supper.givers) ? was.supper.givers : [];
+    const seen = new Set<string>();
+    town.supper = {
+      dusk: was.supper.dusk,
+      givers: givers
+        .filter((x: unknown): x is [string, string] => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' && !seen.has(x[0]) && !!seen.add(x[0]))
+        .slice(-SUPPER_KEPT)
+        .map((x: [string, string]) => [x[0], x[1]]),
+    };
+  }
   raw.town = town;
+}
+
+const isDay = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+const isRow = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** A player's own part of the town, field by field: a damaged one goes, never in their favour (a tally with no sound day has none waiting: the next comes tomorrow). */
+function mendPlayerTown(was: Record<string, any>, now: number): PlayerTown {
+  const mine: PlayerTown = {};
+  if (isDay(was.bowl)) mine.bowl = was.bowl;
+  const t = was.tally;
+  if (isRow(t) && isDay(t.day)) {
+    const run = isRow(t.run) && typeof t.run.mob === 'string' && Object.hasOwn(MONSTER, t.run.mob) && isDay(t.run.lv) && t.run.lv > 0 && t.run.lv < 1000 && isDay(t.run.n);
+    mine.tally = { day: t.day, left: isDay(t.left) ? Math.min(TALLY_KEPT, t.left) : 0, ...(run && { run: { mob: t.run.mob, lv: t.run.lv, n: Math.min(TALLY_KILLS, t.run.n) } }) };
+  } else if (isRow(t)) mine.tally = { day: realmDay(now), left: 0 };
+  const p = was.parcel;
+  if (isRow(p) && isDay(p.day) && isDay(p.n)) mine.parcel = { day: p.day, n: p.n, ...(isDay(p.id) && { id: p.id }) };
+  const w = was.weigh;
+  if (isRow(w) && isDay(w.day)) {
+    const s = w.said;
+    const said = Array.isArray(s) && typeof s[0] === 'string' && s[0].length < 60 && isDay(s[1]) && s[1] <= 3 && (s[2] === 0 || s[2] === 1);
+    mine.weigh = { day: w.day, ...(said && { said: [s[0], s[1], s[2]] as [string, number, 0 | 1] }) };
+  }
+  return mine;
 }
 
 /** The JSON a save is written as (saveGame, exportSave): the state with its number rows (see KEYS_FIELD). */

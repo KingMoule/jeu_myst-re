@@ -32,10 +32,13 @@ import {
   tickQuests,
   welcomeDue,
 } from '../src/game/quests';
+import { peopled } from './r2live-kit';
 
 const SEED = 4242;
 const T0 = 1_800_000_000_000;
 const C4 = 'q_bread_bristles';
+/** Bytes of a book holding the residents' quests done and nothing else. */
+const TOWN_BOOK = 225;
 
 /** A character just past goal `gear` (the book opens), standing in town. */
 function pastGear(goals: 'some' | 'all' = 'some'): Game {
@@ -403,15 +406,34 @@ describe('quests: saves', () => {
   it('stays small: under 2 kB with every quest done', () => {
     const g = pastGear('all');
     g.p.xp.combat = xpForLevel(60); // chapter 1 reaches into the Mirefen (offered from Combat 13), chapter 2 up to Combat 43
-    for (const d of QUESTS) {
+    // (B2-14: the residents' quests are offered in their town alone, so no solo book can take them: their own bound is below)
+    const solo = QUESTS.filter((d) => !('person' in d.giver));
+    for (const d of solo) {
       accept(g, d.id);
       g.p.quests!.a[d.id].s = d.steps.length;
       claim(g, d.id);
     }
     g.s.places = { found: ['gw_lookout', 'gw_cache', 'gw_cairn', 'gw_den', 'mf_skiff', 'mf_shrine', 'ar_forge', 'ww_sleeper'], seen: [], d: {}, stones: 0 };
     tickQuests(g);
-    expect(g.p.quests!.d.length).toBe(QUESTS.length);
+    expect(g.p.quests!.d.length).toBe(solo.length);
     expect(JSON.stringify(g.p.quests).length).toBeLessThan(2048);
+  });
+
+  it("stays small: the residents' quests, all done in their town", () => {
+    const g = peopled(0);
+    g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
+    g.p.xp.combat = xpForLevel(60);
+    const town = QUESTS.filter((d) => 'person' in d.giver);
+    for (const d of town) {
+      expect(accept(g, d.id), d.id).toBe(true);
+      g.p.quests!.a[d.id].s = d.steps.length;
+      // (the longer of the two answers, which also opens the second riddle)
+      if (d.id === 'q_light_owed') g.p.quests!.ch = { q_light_owed: 'declare' };
+      expect(claim(g, d.id), d.id).toBe(true);
+    }
+    expect(g.p.quests!.d).toEqual(town.map((d) => d.id));
+    // the size of that book as B2-14 offered them
+    expect(JSON.stringify(g.p.quests).length).toBeLessThanOrEqual(TOWN_BOOK);
   });
 
   describe('the v1 fixture (a real packed v0.188 save past goal gear, guided goals open)', () => {

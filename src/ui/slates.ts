@@ -1,6 +1,7 @@
 // The two slates on the Contract Board of the residents' town (docs/design/town/ui.md §5): Kit's answer and the
 // wardens', at every hour, whoever is home. The rows are the card's own (townanswers/road.ts), drawn and pressed by the
 // card's own code (townsfolk.ts). ui.ts holds the tab and writes the window. Loaded the first time that board is open.
+// The wardens' tally stands over their beasts (slice B2): the card's row, drawn and pressed through their desk.
 import { escapeHtml } from '../core/util';
 import { MAT, NODE_DEFS } from '../data/items';
 import { SKILLS } from '../data/skills';
@@ -8,6 +9,7 @@ import { TOWNSFOLK, type SeatId } from '../data/townsfolk';
 import type { Game } from '../game/game';
 import { levelText } from '../game/townanswers/common';
 import { beastRows, groundRows, lacksOf, type BeastRowModel } from '../game/townanswers/road';
+import { tallyRow } from '../game/townanswers/tasks';
 import { townWire, type BeastState, type CardModel, type CardRow } from '../game/townkit';
 import { answerHtml, bindAnswer, deskOf } from './townsfolk';
 
@@ -55,10 +57,24 @@ function beastHtml(row: BeastRowModel): string {
   return html.slice(0, at) + chip + html.slice(at);
 }
 
+/**
+ * The tally, as the wardens' card draws it, with what their desk is doing about it: a button out on the card is out here.
+ * The card is closed under the board, so what left from here is settled here, each time the slate is drawn.
+ */
+function tallyHtml(g: Game): string {
+  const desk = deskOf(g, 'gate_wardens');
+  desk.tick(performance.now());
+  const row = tallyRow(g, g.now);
+  if (!row) return '';
+  // (only what is the tally's: a row drawn alone would show what was done about the card's mark as its own)
+  const own = <T extends { id: string }>(x: T | undefined) => (x?.id === row.id ? x : undefined);
+  return answerHtml(modelOf('gate_wardens', [row]), { sent: desk.sent, done: own(desk.done), note: own(desk.note) }, 'slate');
+}
+
 export function beastsHtml(g: Game): string {
   const rows = beastRows(g);
   const none = rows.length && rows.every((r) => r.state === 0) ? '<p>Nothing with a name out there. Plenty without one.</p>' : '';
-  return `<p class="dim">Chalked by the wardens. Tib checks the spelling.</p>${none}<div class="tf-answer">${rows.map(beastHtml).join('')}</div>`;
+  return `<p class="dim">Chalked by the wardens. Tib checks the spelling.</p><div class="tf-answer">${tallyHtml(g)}${none}${rows.map(beastHtml).join('')}</div>`;
 }
 
 /** Kit's slate: the goods lacking as chips (`chips`, `lacksOf`), any other in a list, the grounds of the one picked. */
@@ -75,9 +91,22 @@ export function whereHtml(g: Game, chips: readonly string[], mat: string | undef
     <div class="tf-answer">${mat ? groundsHtml(g, mat) : ''}</div>`;
 }
 
+/** The control of the board's window that has the keyboard, as a selector: the window is written anew under it. */
+function focused(): string | null {
+  const had = document.activeElement as HTMLElement | null;
+  if (!had?.closest?.('#station')) return null;
+  const { bt, good } = had.dataset;
+  if (bt) return `[data-bt="${bt}"]`;
+  if (good) return `[data-good="${good}"]`;
+  const row = had.closest<HTMLElement>('[data-row]')?.dataset.row;
+  return row ? `[data-row="${row}"] button` : had.tagName === 'SELECT' ? '.sl select' : null;
+}
+
 export class Slates {
   /** The good Kit's slate shows: the first chip until one is picked, kept while the page is open. */
   private mat?: string;
+  /** What had the keyboard as the slate was last asked for. */
+  private focus: string | null = null;
   /** A pointer is down on a slate: it is not written again under a finger. */
   held = false;
 
@@ -85,10 +114,13 @@ export class Slates {
 
   /** The board's three tabs, on one row (a phone too). */
   tabsHtml(tab: BoardTab): string {
-    return `<div class="tabs2" style="flex-wrap:nowrap">${TABS.map(([id, label]) => `<button data-bt="${id}" class="${id === tab ? 'on' : ''}" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>`;
+    // (no row, no word of it)
+    const tally = !!tallyRow(this.g, this.g.now);
+    return `<div class="tabs2" style="flex-wrap:nowrap">${TABS.map(([id, label]) => `<button data-bt="${id}" class="${id === tab ? 'on' : ''}" aria-pressed="${id === tab}">${tally && id === 'beasts' ? 'Beasts and tally' : label}</button>`).join('')}</div>`;
   }
 
   html(tab: SlateTab): string {
+    this.focus = focused();
     if (tab === 'beasts') return `<div class="sl">${beastsHtml(this.g)}</div>`;
     const chips = lacksOf(this.g, this.g.now);
     this.mat ??= chips[0];
@@ -109,7 +141,10 @@ export class Slates {
     box.querySelectorAll<HTMLElement>('[data-good]').forEach((b) => (b.onclick = () => pick(b.dataset.good!)));
     const other = box.querySelector<HTMLSelectElement>('select');
     if (other) other.onchange = () => pick(other.value);
-    const rows = tab === 'beasts' ? beastRows(this.g) : this.mat ? groundRows(this.g, this.mat) : [];
+    const tally = tab === 'beasts' ? tallyRow(this.g, this.g.now) : null;
+    const rows = tab === 'beasts' ? [...(tally ? [tally] : []), ...beastRows(this.g)] : this.mat ? groundRows(this.g, this.mat) : [];
     bindAnswer(box.querySelector<HTMLElement>('.tf-answer')!, modelOf(SEAT[tab], rows), deskOf(this.g, SEAT[tab]), () => {}, changed);
+    // (a button gone, or waiting: the tab it is on, never the top of the page)
+    if (this.focus) (el.querySelector<HTMLElement>(`${this.focus}:not([disabled])`) ?? el.querySelector<HTMLElement>(`[data-bt="${tab}"]`))?.focus({ preventScroll: true });
   }
 }

@@ -28,6 +28,7 @@ import { roadMul } from './works';
 import { History } from './history';
 import { GOALS, goalOpen } from './goals';
 import { onAct, tickQuests } from './quests';
+import { tallyKill } from './tally';
 import { hookQuestTalk } from './questtalk';
 import { noticesTick } from './notices';
 import type { ActKind } from '../data/quests';
@@ -44,7 +45,7 @@ import { factorProceeds, factorReturn } from './factor';
 import { CARAVAN_REF, SCORCH_CV_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorOf, sponsorSale, sponsorUnsold } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
 import { seasonAt, seasonTick, seasonalGather, seasonalMonster } from './seasons';
-import { TOWNSFOLK, type SeatId } from '../data/townsfolk';
+import { PERSON, TOWNSFOLK, type PersonId, type SeatId } from '../data/townsfolk';
 import { TOWNSFOLK_PACE, seatNear, whereIs, type Whereabouts } from './realm/townsfolk';
 import { insideTown, townOf } from './realm/town';
 import { residentsTown, townWire } from './townkit';
@@ -839,8 +840,13 @@ export class Game {
   system(text: string, color?: string) {
     this.say('', text, 'system', color);
   }
-  toast(text: string, color = '#ffd47a') {
-    this.emit('toast', text, color);
+  /**
+   * `from`: whose words they are, a resident's (PersonId; `of`: the quest they are about) or a refused op's ('op'; `of`: its
+   * name). An open resident's card says those itself, in the toast's place (ui/townsfolk.ts `hears`).
+   */
+  toast(text: string, color = '#ffd47a', from?: string, of?: string) {
+    if (from) this.emit('toast', text, color, from, of);
+    else this.emit('toast', text, color);
   }
   /** Words for the acting player alone: gains, prices, names of things (the default; `floatSeen` for what others may read). */
   float(x: number, y: number, text: string, color: string, big = false, small = false) {
@@ -1185,7 +1191,7 @@ export class Game {
     // S3.2: who is paid and how much (shares.ts; solo: the old rule, weight 1); each paid player as the acting one
     const pay = killPayees(this, m, killer, allyKill);
     const kind = m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined;
-    for (const { a, w } of pay) this.withActor(a, () => (teleKill(this, m), this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), this.act('kill', m.def.id, 1, kind)));
+    for (const { a, w } of pay) this.withActor(a, () => (teleKill(this, m), this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
     const credited = pay.length > 0;
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, pay);
@@ -1787,13 +1793,18 @@ export class Game {
   }
 
   /** Within `range` of a seat's person, or of their station in their own town: where the residents' ops are done from. */
-  nearSeat(seat: SeatId, range = RESIDENT_RANGE): boolean {
+  nearSeat(seat: PersonId, range = RESIDENT_RANGE): boolean {
     const t = residentsTown(this);
     if (!t || this.delve) return false;
     const town = townOf(t.plan.hub)!;
-    const { station, bodies } = TOWNSFOLK[seat];
+    const { station } = PERSON[seat];
     for (const s of this.world.stations) if (s.id === station && insideTown(town, s.x - t.x, s.y - t.y) && dist(this.p.x, this.p.y, s.x + 0.5, s.y + 0.5) <= range) return true;
-    return bodies.some((b) => {
+    return this.nearPerson(seat, range);
+  }
+
+  /** Within `range` of the person themselves, out of doors: where one talks to them (quests.ts `talkTo`). */
+  nearPerson(seat: PersonId, range = RESIDENT_RANGE): boolean {
+    return PERSON[seat].bodies.some((b) => {
       const at = this.residentAt(b.key);
       return !!at && dist(this.p.x, this.p.y, at.x, at.y) <= range;
     });

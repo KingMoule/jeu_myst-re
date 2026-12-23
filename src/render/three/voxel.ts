@@ -24,6 +24,8 @@ export interface VoxelOpts {
    * rigid. The model's geometry carries it as `userData.sway`; World3D draws such models with a swaying material.
    */
   sway?: number;
+  /** The bare rows under the sprite's lowest pixel are air: the model hangs that high (a bowl on a table). By default it stands on its lowest row. */
+  air?: boolean;
 }
 
 /** Contact shading: rows within AO_ROWS pixels of a model's base fade from AO_MIN up to full brightness. */
@@ -98,7 +100,7 @@ export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS)
   if (!seen) byOpts.set(spr, (seen = new WeakMap()));
   const quick = seen.get(opts);
   if (quick) return quick;
-  const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}:${opts.ao === false ? 0 : 1}:${opts.crease === false ? 0 : 1}:${opts.sway ?? 0}`;
+  const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}:${opts.ao === false ? 0 : 1}:${opts.crease === false ? 0 : 1}:${opts.sway ?? 0}:${opts.air ? 1 : 0}`;
   let per = cache.get(spr);
   if (!per) cache.set(spr, (per = new Map()));
   let g = per.get(key);
@@ -166,7 +168,7 @@ export function voxelFromPixels(data: Uint8ClampedArray, w: number, h: number, o
   const fc = (cx: number, cy: number, d: number) => (crease ? creaseAt(hz, cx, cy, d) : 0);
   const scr = (kind: number, plane: number, c: number, z: number) => (crease ? sideCreaseAt(hz, kind, plane, c, z) : 0);
 
-  const base = maxY + 1; // feet on the ground: the lowest solid row
+  const base = opts.air ? h - 1 : maxY + 1; // feet on the ground: the lowest solid row (`air`: the sprite's last, above its outline's)
   const X = (x: number) => (x - w / 2) * PX;
   const Y = (y: number) => (base - y) * PX;
   const Z = (z: number) => z * PX;

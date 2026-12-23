@@ -14,13 +14,16 @@ import { avgPrice, bestAsk, placeOrder } from '../market';
 import { dropBroke } from '../needs';
 import { lowestDurFrac } from '../repair';
 import { seasonSkill } from '../seasons';
+import { sendParcel } from '../parcels';
 import { GATHER_SKILLS, MASON_SKILLS, MEND_AT, isMason, type Runtime } from '../sim';
 import type { AgentState } from '../state';
-import { NEWS_KEEP, NEWS_LIFE, OWED_MAX, type NewsKind, type NewsRow, type OwedKind, type TownSave } from '../townkit';
+import { noteGiver } from '../supper';
+import { yardSeats, yardTiles, type Look } from '../supperyard';
+import { NEWS_KEEP, NEWS_LIFE, OWED_MAX, SUPPER_SEATS, townWire, type NewsKind, type NewsRow, type OwedKind, type TownSave } from '../townkit';
 import { giveToTown } from '../townnews';
 import { FOLK_GIFT, newTown } from '../townwork';
 import type { GatherNode, Station } from '../world';
-import { MARKS, MARK_IDS, POT_TAKES, type MarkId } from '../../data/townsfolk';
+import { MARKS, MARK_IDS, POT_TAKES, TOWNSFOLK, type MarkId } from '../../data/townsfolk';
 import { CHUNK } from './chunk';
 import { CN } from './chunkstore';
 import { COMPANY, CROWD, LIVE_OUT, LIVE_R, PLANS_PER_TICK, type Act, type Body, type FolkLink } from './folkkit';
@@ -71,6 +74,15 @@ const GIFT_CHANCE = 0.25;
 const GIFT_REST_S = 7200;
 const GATE_PURSE = 600;
 const GATE_MOST = 1.25;
+/** Kit is out and this near (tiles) to the counter they come to: it is his. */
+const KIT_R = 8;
+/** The supper: a guest without a place at a table stands this near the Hearth's door; one called away from a counter has this long (s) to end what they do there; nobody sets out for less than this of it (s); they rise one after the other within so long (s) of its end, and a supper is never longer than this (s). */
+const TABLE_R = 4;
+const SUPPER_LEAVE: readonly [number, number] = [4, 10];
+const SUPPER_LEAST = 30;
+const SUPPER_RISE = 15;
+const SUPPER_MOST = 600;
+const LOOKS: readonly Look[] = [0, 1, 2];
 /** News of one kind no oftener than this (s); falls: by each kind of beast. */
 const NEWS_REST: Readonly<Record<NewsKind, number>> = { craft: 60, gave: 60, beast: 0, fall: 600, mark: 0 };
 /** A draught of this tier is news. */
@@ -117,6 +129,20 @@ interface Gift {
   to: MarkId | 'pot';
   at: Station['id'];
   mat: string;
+}
+
+/** One called to the supper who has not come yet: when it ends, from when they may leave a counter, their deaths as they were called. */
+interface Call {
+  until: number;
+  from: number;
+  deaths: number;
+  look: Look;
+}
+
+/** One at the supper, or on their way to it: when they rise, and what they go back to (`left`: the seconds of work still to do there). */
+interface Guest {
+  until: number;
+  back?: { at: [number, number]; counter: Counter | undefined; left: number; apart: boolean };
 }
 
 /** What a district holds for the errands. */
@@ -180,6 +206,14 @@ export class Folk implements FolkLink {
   private readonly gift = new WeakMap<Body, Gift>();
   /** How many stops they made before their errand (set once they set out for it in sight of a player). */
   private readonly before = new WeakMap<Body, number>();
+  /** Called to the supper and not there yet, by their id; the guests; and where they may stand: by the tables, then other open ground by the Hearth; nobody's seat or stand, and in no evening's furniture. */
+  private readonly calls = new Map<string, Call>();
+  private readonly guest = new WeakMap<Body, Guest>();
+  private readonly table: readonly [number, number][];
+  /** The places beside the tables of each evening, by its look. */
+  private readonly places: readonly (readonly [number, number][])[];
+  /** The tiles the supper's furniture stands on, on any evening (y * mapW + x): no errand ends there. */
+  private readonly laid = new Set<number>();
   /** When each adventurer last gave something. */
   private readonly gaveAt = new WeakMap<AgentState, number>();
   news: readonly NewsRow[] = [];
@@ -210,6 +244,14 @@ export class Folk implements FolkLink {
     const h = this.capital;
     this.town = townOf(h.id) ?? null;
     const stations = this.w.big.sitesIn(h.x - h.safe, h.y - h.safe, h.x + h.safe, h.y + h.safe).filter((s) => s.kind === 'station');
+    const yard = this.town?.plan.meet.hearth_yard;
+    const inYard = (x: number, y: number): [number, number] => [h.x + yard![0] + x, h.y + yard![1] + y];
+    if (yard)
+      for (const look of LOOKS)
+        for (const t of yardTiles(look)) {
+          const [x, y] = inYard(...t);
+          this.laid.add(y * this.w.mapW + x);
+        }
     const benches = stations.flatMap((s) => {
       const id = BENCHES[s.ref ?? ''];
       const tiles = id ? this.standing(s) : [];
@@ -218,7 +260,18 @@ export class Folk implements FolkLink {
     this.benches = new Map(benches.map((b) => [b.id, b.tiles]));
     const door = stations.find((s) => s.ref === 'market');
     this.stalls = door ? this.standing(door, SQUARE_R) : [];
-    this.meets = this.meetings();
+    const hearth = stations.find((s) => s.ref === 'hearth');
+    const kept = this.kept();
+    this.meets = this.meetings(kept);
+    const free = ([x, y]: readonly [number, number]) => !kept.has(`${Math.floor(x) - h.x},${Math.floor(y) - h.y}`);
+    this.places = LOOKS.map((look) =>
+      !yard ? [] : yardSeats(look).flatMap((s) => {
+        const [x, y] = inYard(s.x, s.y);
+        return this.clear(x, y) && free([x, y]) ? [[x + 0.5, y + 0.5] as [number, number]] : [];
+      }),
+    );
+    const byDoor = hearth ? this.standing(hearth, TABLE_R).filter((t) => dist(t[0], t[1], hearth.x + 0.5, hearth.y + 0.5) <= TABLE_R && free(t)) : [];
+    this.table = this.meets.length ? [...new Map([...this.places.flat(), ...byDoor].map((t) => [`${t}`, t])).values()] : [];
     if (this.meets.length) {
       for (const b of benches) this.counter(b.id, b.s, b.tiles);
       if (door) this.counter('market', door, this.stalls);
@@ -234,23 +287,30 @@ export class Folk implements FolkLink {
     });
   }
 
-  /** A drawn town's meeting spots, each with its free paving: no seat of a resident's, no door, no stand. */
-  private meetings(): Meet[] {
-    const h = this.capital;
-    const town = townOf(h.id);
-    if (!town) return [];
-    const { seats, plots, props, meet } = town.plan;
+  /** The tiles of a drawn town where nobody lingers: a resident's seat, a door, a stand ("x,y" from its middle). */
+  private kept(): ReadonlySet<string> {
     const kept = new Set<string>();
+    if (!this.town) return kept;
+    const { seats, plots, props } = this.town.plan;
     const keep = (p: readonly [number, number] | null | undefined) => p && kept.add(`${p[0]},${p[1]}`);
     for (const s of Object.values(seats)) for (const p of [...s.work, s.rain, ...s.dusk, s.night]) keep(p);
     for (const p of plots) keep(p.door);
     for (const p of props) keep(p.stand);
+    return kept;
+  }
+
+  /** A drawn town's meeting spots, each with its free paving. */
+  private meetings(kept: ReadonlySet<string>): Meet[] {
+    const h = this.capital;
+    const town = this.town;
+    if (!town) return [];
+    const { meet } = town.plan;
     const out: Meet[] = [];
     for (const [mx, my] of Object.values(meet)) {
       const tiles: [number, number][] = [];
       for (let dy = my - MEET_R; dy <= my + MEET_R; dy++)
         for (let dx = mx - MEET_R; dx <= mx + MEET_R; dx++)
-          if (PAVING.includes(town.cell(dx, dy)) && !kept.has(`${dx},${dy}`) && this.w.walkable(h.x + dx, h.y + dy)) tiles.push([h.x + dx + 0.5, h.y + dy + 0.5]);
+          if (PAVING.includes(town.cell(dx, dy)) && !kept.has(`${dx},${dy}`) && this.clear(h.x + dx, h.y + dy)) tiles.push([h.x + dx + 0.5, h.y + dy + 0.5]);
       if (tiles.length) out.push({ x: h.x + mx, y: h.y + my, tiles });
     }
     return out;
@@ -264,11 +324,16 @@ export class Folk implements FolkLink {
     for (const t of tiles) this.counters.set(t, c);
   }
 
-  /** The middles of the walkable tiles within `r` of a station, its door's own left free. */
+  /** Open ground, and nothing of the supper's on it. */
+  private clear(x: number, y: number): boolean {
+    return this.w.walkable(x, y) && !this.laid.has(y * this.w.mapW + x);
+  }
+
+  /** The middles of the clear tiles within `r` of a station, its door's own left free. */
   private standing(s: RealmSite, r = STALL_R): [number, number][] {
     const out: [number, number][] = [];
     for (let dy = -r; dy <= r; dy++)
-      for (let dx = -r; dx <= r; dx++) if ((dx || dy) && this.w.walkable(s.x + dx, s.y + dy)) out.push([s.x + dx + 0.5, s.y + dy + 0.5]);
+      for (let dx = -r; dx <= r; dx++) if ((dx || dy) && this.clear(s.x + dx, s.y + dy)) out.push([s.x + dx + 0.5, s.y + dy + 0.5]);
     return out;
   }
 
@@ -374,8 +439,8 @@ export class Folk implements FolkLink {
   holds(a: AgentState, kind: OwedKind): boolean {
     const b = this.bodies.get(a.id);
     if (!b || !this.inTown(a, b)) return false;
-    // (at their work, or doing it at a meeting spot for want of a place; a stop is neither, but for the Post's)
-    const there = b.phase === 'work' && !this.stop.has(b);
+    // (at their work, or doing it at a meeting spot for want of a place; a stop is neither, but for the Post's, nor is the supper)
+    const there = b.phase === 'work' && !this.stop.has(b) && !this.guest.has(b);
     if (kind === 'craft') return !(b.act === 'craft' && there);
     if (kind === 'trade') return !(b.at === 'market' || (b.act === 'trade' && there));
     return true;
@@ -407,7 +472,11 @@ export class Folk implements FolkLink {
 
   leave(a: AgentState) {
     const b = this.bodies.get(a.id);
-    if (b) this.payRest(a, b);
+    this.calls.delete(a.id);
+    if (!b) return;
+    this.payRest(a, b);
+    // (their place at the table is free: whoever comes back begins anew)
+    if (this.guest.has(b)) this.bodies.delete(a.id);
   }
   payAll() {
     for (const [id, b] of this.bodies) {
@@ -495,6 +564,76 @@ export class Folk implements FolkLink {
     const reason = to === 'pot' ? 'pot' : 'marks';
     L[reason] = (L[reason] ?? 0) + MAT[mat].baseValue * took;
     this.gaveAt.set(a, g.now);
+    if (to === 'pot') noteGiver(this.save(), a.id, a.name);
+  }
+
+  // ------------------------------------------------------------------ parcels and the supper (people.md §8)
+  /**
+   * Is this Kit's counter now? The board he answers for, or whichever they stand at while he is out and beside it: the Post in
+   * the morning, the Forge's street, the well, the Hearth at dusk (as `Game.nearSeat` has it for a player).
+   */
+  private byKit(b: Body): boolean {
+    if (!b.at || !this.town) return false;
+    const { station, bodies } = TOWNSFOLK.courier;
+    if (b.at === station) return true;
+    const kit = this.g.residentAt(bodies[0].key);
+    return !!kit && dist(kit.x, kit.y, b.x, b.y) <= KIT_R;
+  }
+
+  /** They have come to a counter and done what they came for: if it is Kit's, they may have a parcel to send (parcels.ts). */
+  private handOver(a: AgentState, b: Body) {
+    if (b.live && this.byKit(b)) sendParcel(this.g, a, townWire(this.g).posts ?? []);
+  }
+
+  sup(ids: readonly string[], until: number, look: Look = 2) {
+    const now = this.g.now;
+    if (!this.table.length || !(until - now >= SUPPER_LEAST)) return;
+    for (const id of ids.slice(0, SUPPER_SEATS)) {
+      const a = this.g.sim.byId(id);
+      if (a?.online) this.calls.set(id, { until: Math.min(until, now + SUPPER_MOST), from: now + this.r.range(...SUPPER_LEAVE), deaths: a.deaths, look });
+    }
+  }
+
+  /** One called: they go as soon as they are free in the town. Who died since, or comes too late, is expected no more. */
+  private called(a: AgentState, b: Body) {
+    const c = this.calls.get(a.id);
+    if (!c) return;
+    const now = this.g.now;
+    if (a.deaths !== c.deaths || c.until - now < SUPPER_LEAST) return void this.calls.delete(a.id);
+    // (out for a hunt or a ground: only if they are back in time; at a counter: they end what they do)
+    if (working(b.act) || !this.inside(a.x, a.y) || !this.inside(b.x, b.y) || (b.at && now < c.from)) return;
+    this.calls.delete(a.id);
+    this.seat(a, b, c.until + this.r.range(0, SUPPER_RISE), c.look);
+  }
+
+  /** To the Hearth, each on a tile of their own, beside a table while there is a place; what they were about waits, unless it was as good as done. */
+  private seat(a: AgentState, b: Body, until: number, look: Look) {
+    const now = this.g.now;
+    const s = this.stop.get(b);
+    const c = this.bound.get(b);
+    const left = Math.max(0, b.until - now);
+    let back: Guest['back'];
+    if (s) back = s.back && { ...s.back, left: 0, apart: false };
+    // (one in line goes back to the counter, not to the spot they wait at)
+    else if (b.phase === 'go') back = { at: c && this.turnOf.get(b) ? this.untaken(a, c.tiles) : [b.x, b.y], counter: c, left, apart: !!b.apart };
+    else if (b.act === 'craft' && left >= CALL_UP_S) back = { at: [b.x, b.y], counter: c, left, apart: !!b.apart };
+    this.stop.delete(b);
+    this.quit(b);
+    b.apart = true;
+    this.guest.set(b, { until, back });
+    const places = this.vacant(a, this.places[look]);
+    this.walkTo(a, b, places.length ? this.r.pick(places) : this.untaken(a, this.table));
+  }
+
+  /** The supper is over for them: back to what they did, or out on a new errand. */
+  private rise(a: AgentState, b: Body, { back }: Guest) {
+    this.guest.delete(b);
+    if (!back) return void this.errand(a);
+    this.quit(b);
+    b.apart = back.apart || undefined;
+    b.until = back.left && this.g.now + back.left;
+    if (back.counter) this.bound.set(b, back.counter);
+    this.walkTo(a, b, back.at);
   }
 
   /** One body's turn of the second: its errand, whether a player is near, its far step. */
@@ -508,6 +647,12 @@ export class Folk implements FolkLink {
       b = this.errand(a);
     }
     if (this.turnOf.get(b)) this.turn(a, b);
+    if (this.calls.size) this.called(a, b);
+    const seat = this.guest.get(b);
+    if (seat && this.g.now >= seat.until) {
+      this.rise(a, b, seat);
+      b = this.bodies.get(a.id)!;
+    }
     const d = this.nearest(a);
     if (!b.live && d <= LIVE_R) {
       // (no ground to stand on: they stay far, unseen)
@@ -590,10 +735,14 @@ export class Folk implements FolkLink {
 
   /** One of these tiles where nobody else stands or is going to stand (any of them when all are taken). */
   private untaken(a: AgentState, tiles: readonly [number, number][]): [number, number] {
+    const open = this.vacant(a, tiles);
+    return this.r.pick(open.length ? open : (tiles as [number, number][]));
+  }
+
+  private vacant(a: AgentState, tiles: readonly [number, number][]): [number, number][] {
     const taken = new Set<number>();
     for (const [id, b] of this.bodies) if (id !== a.id) taken.add(Math.floor(b.y) * this.w.mapW + Math.floor(b.x));
-    const open = tiles.filter(([x, y]) => !taken.has(Math.floor(y) * this.w.mapW + Math.floor(x)));
-    return this.r.pick(open.length ? open : (tiles as [number, number][]));
+    return tiles.filter(([x, y]) => !taken.has(Math.floor(y) * this.w.mapW + Math.floor(x)));
   }
 
   /** The place of a fight or gather errand: beside a player (60 %, not over CROWD), else in a district. */
@@ -756,7 +905,7 @@ export class Folk implements FolkLink {
    * its counter before they sell what they carry. (A crafter's or an idler's gift comes after: `round`.)
    */
   private byWay(a: AgentState, b: Body) {
-    if (!b.live || b.phase !== 'go' || this.turnOf.has(b) || b.apart || this.before.has(b) || !this.inside(b.x, b.y)) return;
+    if (!b.live || b.phase !== 'go' || this.guest.has(b) || this.turnOf.has(b) || b.apart || this.before.has(b) || !this.inside(b.x, b.y)) return;
     const mine = this.bound.get(b);
     const list: Station['id'][] = [];
     if (mine?.id !== 'forge' && lowestDurFrac(a.gear) < MEND_AT) list.push('forge');
@@ -823,7 +972,7 @@ export class Folk implements FolkLink {
 
   /** At work apart, and their bench has a place now with nobody in line: they go up to it, for what is left of their time. */
   private callUp(a: AgentState, b: Body) {
-    if (!b.apart || b.act !== 'craft' || b.phase !== 'work' || this.stop.has(b) || b.until - this.g.now < CALL_UP_S) return;
+    if (!b.apart || b.act !== 'craft' || b.phase !== 'work' || this.stop.has(b) || this.guest.has(b) || b.until - this.g.now < CALL_UP_S) return;
     const c = this.wants.get(b);
     if (!c || this.held(c) >= AT_COUNTER || this.ahead(c, Infinity)) return;
     b.apart = undefined;
@@ -932,6 +1081,14 @@ export class Folk implements FolkLink {
   private arrive(a: AgentState, b: Body) {
     const s = this.stop.get(b);
     if (s) return this.arriveStop(a, b, s);
+    const seat = this.guest.get(b);
+    if (seat) {
+      // (at the table: nothing is made, sold or paid; `second` sees them rise)
+      b.phase = 'work';
+      b.stuck = 0;
+      b.until = Infinity;
+      return;
+    }
     const n = this.turnOf.get(b);
     // (in line: `turn` calls them up)
     if (n) return;
@@ -961,6 +1118,7 @@ export class Folk implements FolkLink {
     if (b.act === 'trade' && this.stalls.length) this.pay(a, b, 'trade', !b.apart, 1);
     if (b.at === 'forge') sim.mendAt(a, true);
     if (b.act === 'craft') this.pay(a, b, 'craft', !b.apart);
+    this.handOver(a, b);
   }
 
   /** A place at that counter for one who was not in its line. */
@@ -991,7 +1149,8 @@ export class Folk implements FolkLink {
     } else if (!s.back && this.gift.get(b)?.at === c.id) this.gift.delete(b);
     if (c.id === 'forge') this.g.sim.mendAt(a, place);
     if (c.id === 'market' && b.live) this.pay(a, b, 'trade', place);
-    if (!place) this.next(a, b);
+    if (place) this.handOver(a, b);
+    else this.next(a, b);
   }
 
   /** Their time there is over: on to the errand itself, to the next stop, or out on a new errand. */
@@ -1119,6 +1278,7 @@ export class Folk implements FolkLink {
   }
 
   private work(a: AgentState, b: Body, rt: Runtime, dt: number) {
+    if (this.guest.has(b)) return;
     if (!b.stops && this.g.now >= b.until - STOPS_LEAD && !this.stop.has(b)) b.stops = this.round(a, b);
     // (a little early when there is somewhere to pass by)
     if (this.g.now >= b.until || (b.stops?.length && !this.stop.has(b))) {

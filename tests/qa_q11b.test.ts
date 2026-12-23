@@ -582,7 +582,9 @@ describe('old saves', () => {
     questbookModel(g);
     const b = reload(g);
     expect(Object.keys(b.s).sort()).toEqual(expect.arrayContaining(keys));
-    expect(Object.keys(b.p.quests!).sort()).toEqual(['a', 'd', 'j', 'pin', 'pity', 'rc', 'seen', 'title', 'titles', 'v', 'w']);
+    // (`ch`, the answers kept, is the residents' slice's key: in every book's shape, unset until an answer is kept)
+    expect(Object.keys(b.p.quests!).sort()).toEqual(['a', 'ch', 'd', 'j', 'pin', 'pity', 'rc', 'seen', 'title', 'titles', 'v', 'w']);
+    expect(b.p.quests!.ch).toBeUndefined();
     const young = hero(20);
     expect([questStatus(young, ROUND_ID), questStatus(young, LOOP)]).toEqual(['locked', 'locked']);
     expect(offer(young).map((d) => d.id)).not.toContain(LOOP);

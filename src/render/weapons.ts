@@ -10,7 +10,7 @@ import type { TradeTool } from '../data/townsfolk';
 import { fromMatrix, memoArgs, shade } from './sprites';
 import { PX } from './three/voxel';
 
-export type HeldKind = 'sword' | 'axe' | 'bow' | 'staff' | 'pick' | 'sickle' | 'rod' | TradeTool;
+export type HeldKind = 'sword' | 'axe' | 'bow' | 'staff' | 'pick' | 'sickle' | 'rod' | TradeTool | 'tome';
 
 interface HeldDef {
   rows: string[];
@@ -124,6 +124,14 @@ export const HELD_DEFS: Record<HeldKind, HeldDef> = {
     rest: 0,
     arc: 0.1,
   },
+  // the archivist's: shut, clasped, held flat against the chest
+  tome: {
+    rows: ['gvvvvvg', 'vVVVVVv', 'vVVgVVv', 'vVgVgVv', 'vVVgVVv', 'vVVVVVv', 'gvvvvvg', 'wwwwwww', 'vvvvvvv'],
+    grip: [3, 5],
+    tip: [3, 0],
+    rest: 0.1,
+    arc: 0.05,
+  },
   satchel: {
     rows: ['...s...', '..s.s..', '.s...s.', '.ww.w.s', 'cwwwwcc', 'cCCCCCc', 'cCCyCCc', 'ccccccc', 'ccccccc', '.ccccc.'],
     grip: [3, 0],
@@ -194,6 +202,8 @@ function palette(kind: HeldKind, tint: string): Record<string, string> {
       return { h: '#7a5230', p: '#4a3020', k: '#2e2a2c', Y: '#ffc25a', W: '#fff2c4' };
     case 'book':
       return { w: '#f4ead0', l: '#8a7a62', b: '#8a2f2a', c: '#a83c34' };
+    case 'tome':
+      return { v: '#6e2430', V: '#a03a44', g: '#e8b84a', w: '#f4ead0' };
     case 'satchel':
       return { s: '#7a5230', c: '#8a5a30', C: '#b27a44', y: '#f0cc6a', w: '#f4ead0' };
     case 'ladle':

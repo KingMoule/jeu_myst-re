@@ -41,7 +41,7 @@ describe('the residents drawn', () => {
     r.on = true;
     for (const g of [game(undefined), game([{ plan: { ...plan, hub: 'elsewhere' }, x: 0, y: 0 }]), game(town, {})]) { r.update(g, 1); expect([out(), Object.keys(r.marks).length]).toEqual([0, 0]); }
     r.update(game(town), 1);
-    expect([out(), r.marks.gate]).toEqual([8, 0]);
+    expect([out(), r.marks.gate]).toEqual([TOWN_BODIES.length, 0]);
     r.stages = null;
     r.update(game(town), 1);
     expect(r.marks).toEqual({}); // the wire says nothing yet: the town as it is without them

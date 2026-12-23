@@ -180,7 +180,7 @@ The fallback is enough for five of the seven that ask. **Only Gullwick needs rea
 
 Measured at zoom 1.25: seven residents and two more adventurers with their tools added 17 models and **no draw call** (84 with and without). Children: the same figure at scale 0.75. Names are hidden below zoom 1.6 today: the scroll must show at every zoom.
 
-Built (P11): `src/render/townsfolk.ts` (`Renderer.residents`: `on`, `list` with each body's x, y, `top`, face; `stages` and `clock` by hand for tests) and `src/render/townmarks.ts` (stages, which lamps burn). A new mark: give its body a `mark` in `dress.ts`, read `opt.stage` in its kit file; both views rebuild that body alone.
+Built (P11): `src/render/townsfolk.ts` (`Renderer.residents`: `on`, `list` with each body's x, y, `top`, face; `stages` and `clock` by hand for tests) and `src/render/townmarks.ts` (stages, which lamps burn). A new mark: give its body a `mark` in `dress.ts`, read `opt.stage` in its kit file; both views rebuild that body alone. The supper (B2-15): `src/render/supper.ts`, in the yard at `meet.hearth_yard`; `Renderer.residents.supper.look` by hand for tests.
 
 ## 7. Costs
 **The study** (RTX 5070, 1920 x 1080, zoom 1.25, whole plan, three runs each, noisy): 84 draw calls against 90; GPU median 1.14, 1.34, 1.10 ms against 1.00, 1.09, 1.13 (**+11%**, allowed +20%). Frame times are **not measured again** with the core, which has fewer vertices:

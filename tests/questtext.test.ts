@@ -14,9 +14,12 @@ import { OUTPOSTS, OUTPOST_ID } from '../src/data/outpost';
 import { SEASONS } from '../src/data/seasons';
 import { CHAT_PLACES } from '../src/ui/chatplaces';
 import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
+import { PERSON, type PersonId } from '../src/data/townsfolk';
+import { TOWN_QUESTS } from '../src/data/questtown';
 import { QUESTS, ROLE_LINES, STAND_INS, type ActKind, type Cond, type Fact, type QuestDef, type StepDef } from '../src/data/quests';
 import { accept, claim, questStatus, questView, tickQuests } from '../src/game/quests';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
+import { REALM2_HUBS } from '../src/data/realm2';
 import { GOAL_ORDER } from '../src/game/goals';
 import { RNG } from '../src/core/rng';
 import { TALISMANS } from '../src/data/talismans';
@@ -29,7 +32,7 @@ const DAY_PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
 /** The acts the runner hears today: every kind has its hook (Q1a, Q1b). */
 const LIVE_ACTS = new Set<ActKind>([
   'kill', 'camp', 'boss', 'gather', 'craft', 'cook', 'brew', 'eat', 'quaff', 'use', 'search', 'lay', 'delve', 'buy', 'sell',
-  'contract', 'caravan', 'give', 'plant', 'harvest', 'enchant', 'carve', 'party', 'raid', 'rift',
+  'contract', 'caravan', 'give', 'plant', 'harvest', 'enchant', 'carve', 'party', 'raid', 'rift', 'talk', 'haul',
 ]);
 /** The ids a hook reports, by kind (data/quests.ts ActKind's notes); null: anything the kind's table has. */
 function idKnown(kind: ActKind, id: string): boolean {
@@ -44,6 +47,8 @@ function idKnown(kind: ActKind, id: string): boolean {
     case 'enchant': return ['temper', 'reforge', 'inscribe', 'ascend'].includes(id);
     case 'caravan': return ['far', 'stockade', 'scorchwell'].includes(id);
     case 'raid': case 'rift': return false; // (these have no id)
+    case 'talk': return Object.hasOwn(PERSON, id);
+    case 'haul': return REALM2_HUBS.some((h) => h.id === id);
     default: return !!MAT[id] || !!BASE[id];
   }
 }
@@ -54,6 +59,8 @@ const JARGON: [string, RegExp][] = [
   ['Regional', /\bregional\b/i],
   ['Need', /\bNeed\b/],
 ];
+/** Every quest there is text for: the town's too, before they are offered (data/questtown.ts). */
+const ALL = [...QUESTS, ...TOWN_QUESTS.filter((d) => !QUESTS.includes(d))];
 const MAX = { title: 32, step: 100, miss: 130, clue: 280, nudge: 230, journal: 220, gloss: 100, found: 60, title2: 24 };
 
 const g0 = new Game(newGame('T', 4242), 4242);
@@ -82,6 +89,7 @@ function texts(d: QuestDef): { what: string; s: string; max: number }[] {
   if (d.clue) out.push({ what: 'clue', s: d.clue, max: MAX.clue });
   d.nudges?.forEach((s, i) => out.push({ what: `nudge ${i + 1}`, s, max: MAX.nudge }));
   d.gloss?.forEach((s, i) => out.push({ what: `gloss ${i + 1}`, s, max: MAX.gloss }));
+  for (const c of d.steps.flatMap((st) => st.choices ?? [])) out.push({ what: `choice ${c.id}`, s: c.label, max: 24 });
   if (d.reward.title) out.push({ what: 'reward title', s: d.reward.title, max: MAX.title2 + 8 });
   d.steps.forEach((st, i) => {
     out.push({ what: `step ${i + 1}`, s: st.text, max: MAX.step });
@@ -93,7 +101,10 @@ function texts(d: QuestDef): { what: string; s: string; max: number }[] {
 
 const leaves = (c: Cond): Cond[] => ('any' in c ? c.any.flatMap(leaves) : [c]);
 const isLive = (c: Cond) => leaves(c).some((l) => !('act' in l) || LIVE_ACTS.has(l.act));
-const pendingSteps = QUESTS.flatMap((d) => d.steps.map((st, i) => ({ d, st, i })).filter((x) => x.st.hook?.length));
+/** The right answers of a quest's talks where a wrong one is offered too (an answer that is kept is a choice, not a fact). */
+const answersOf = (d: QuestDef): string[] =>
+  d.steps.flatMap((st) => (st.choices ?? []).filter((c) => !c.keep && leaves(st.goal).some((b) => 'act' in b && b.act === 'talk' && b.extra === c.id)).map((c) => c.label));
+const pendingSteps = ALL.flatMap((d) => d.steps.map((st, i) => ({ d, st, i })).filter((x) => x.st.hook?.length));
 /** Whole text of the quest as one lowercase blob (for the jargon and the code-word checks). */
 const blob = (d: QuestDef) => texts(d).map((t) => t.s).join('\n');
 
@@ -103,16 +114,17 @@ describe('quest text: every card', () => {
       'q_bread_bristles', 'q_red_hour', 'q_drowned_asks', 'q_palisade',
       'q_threefold', 'q_ring_company', 'q_sleepers_count', 'q_masons_debt', 'q_kiln_letters', 'q_borrowed_beat',
       'q_smoke_first', 'q_twice_lost', 'q_looping_hand', 'q_door_below', 'q_laid_table',
+      'q_light_owed', 'q_light_kept', 'q_gate_sticks',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
   });
 
-  for (const d of QUESTS) {
+  for (const d of ALL) {
     describe(d.id, () => {
       it('says where it starts, and in which zone', () => {
         expect(d.found, 'found').toMatch(/^Found at /);
-        const name = d.giver as { place?: string; station?: string; factor?: string; tale?: true; board?: true };
+        const name = d.giver as { place?: string; station?: string; factor?: string; tale?: true; board?: true; person?: PersonId };
         let real: string[] = [];
         if (name.place) real = [PLACE[name.place]?.name ?? ''];
         else if (name.station) real = [g0.world.stations.find((s) => s.id === name.station)?.name ?? ''];
@@ -120,6 +132,7 @@ describe('quest text: every card', () => {
         // a tale (a camp's fire) or the board: the card says so in words
         if (name.tale) expect(norm(d.found!)).toMatch(/camp.*tale/);
         else if (name.board) expect(norm(d.found!)).toContain('board');
+        else if (name.person) expect(norm(d.found!)).toContain(norm(PERSON[name.person].name));
         else {
           expect(real[0], 'the giver is a real place or station').toBeTruthy();
           expect(norm(d.found!)).toContain(bare(real[0]));
@@ -188,6 +201,11 @@ describe('quest text: every card', () => {
           // with goods to tell a guess by
           if (st.guess) {
             expect(d.kind, `${at} guess`).toBe('riddle');
+            // (or a talk: any resident may be asked)
+            if ('act' in st.goal && st.goal.act === 'talk') {
+              expect(st.miss?.place, `${at} miss.place`).toBeTruthy();
+              continue;
+            }
             expect('act' in st.goal && st.goal.act === 'use' && (!!PLACE[st.goal.id!] || st.goal.id === RUIN_ACT), `${at} guess: a use at a named place`).toBe(true);
             expect(st.holding?.length, `${at} guess: goods`).toBeGreaterThan(0);
           }
@@ -199,7 +217,7 @@ describe('quest text: every card', () => {
 });
 
 describe('quest text: chains', () => {
-  for (const d of QUESTS.filter((q) => q.kind === 'chain')) {
+  for (const d of ALL.filter((q) => q.kind === 'chain')) {
     it(`${d.id} touches at least two systems, and a role step has its fallback`, () => {
       expect(new Set(d.steps.map((s) => s.sys)).size, 'systems').toBeGreaterThanOrEqual(2);
       expect(d.steps.length).toBeGreaterThanOrEqual(3);
@@ -251,6 +269,8 @@ function factShown(f: Fact): boolean {
     case 'part': return DAY_PARTS.includes(f.v as DayPart);
     case 'season': return seasonNames.has(f.v);
     case 'moon': return f.v === 'Full moon';
+    // (somebody of the town, or the right answer among a step's choices)
+    case 'who': return Object.values(PERSON).some((p) => p.name === f.v) || ALL.some((d) => d.facts?.includes(f) && answersOf(d).includes(f.v));
   }
 }
 
@@ -260,7 +280,7 @@ const hooked = (d: QuestDef) => d.steps.some((s) => s.hook?.length);
 const factStep = (d: QuestDef) => d.steps.find((s) => s.holding?.length || s.when) ?? d.steps[0];
 
 describe('riddle fairness lint', () => {
-  const riddles = QUESTS.filter((q) => q.kind === 'riddle');
+  const riddles = ALL.filter((q) => q.kind === 'riddle');
   it('has riddles to check', () => expect(riddles.length).toBeGreaterThanOrEqual(2));
 
   for (const d of riddles) {
@@ -300,7 +320,11 @@ describe('riddle fairness lint', () => {
         const venues = new Set<string>(d.sites ?? []);
         const usedParts: string[] = [];
         const usedItems: string[] = [];
+        const usedPeople: string[] = [];
         for (const st of d.steps) {
+          // (whom to ask is a fact while it is the riddle; a step that offers answers names its people)
+          if (st.guess) for (const c of leaves(st.goal)) if ('act' in c && c.act === 'talk') usedPeople.push(PERSON[c.id as PersonId].name);
+          usedPeople.push(...answersOf({ ...d, steps: [st] }));
           if (st.where?.site && st.where.site !== giverPlace) asked.add(st.where.site);
           const station = typeof st.mark === 'object' ? (st.mark as { station?: string }).station : undefined;
           if (station) venues.add(station);
@@ -316,7 +340,9 @@ describe('riddle fairness lint', () => {
         expect(factPlaces.every(Boolean), 'every place fact is a place or a station').toBe(true);
         for (const p of asked) expect(factPlaces, `${p} is asked for but is no fact`).toContain(p);
         for (const p of factPlaces) expect(asked.has(p!) || venues.has(p!), `the fact ${p} is never used`).toBe(true);
-        expect(usedParts).toEqual(facts.filter((f) => f.kind === 'part').map((f) => f.v));
+        expect(usedPeople).toEqual(facts.filter((f) => f.kind === 'who').map((f) => f.v));
+        // (an hour asked for twice is one fact)
+        expect([...new Set(usedParts)]).toEqual(facts.filter((f) => f.kind === 'part').map((f) => f.v));
         expect(usedItems.sort()).toEqual(facts.filter((f) => f.kind === 'item').map((f) => matIdByName(f.v)).sort());
       });
 
@@ -334,7 +360,7 @@ describe('steps waiting on something not built yet (skipped on purpose)', () => 
   }
   it('flags exactly the steps that cannot be done yet', () => {
     const wrong: string[] = [];
-    for (const d of QUESTS) {
+    for (const d of ALL) {
       d.steps.forEach((st: StepDef, i) => {
         if (!isLive(st.goal)) wrong.push(`${d.id} step ${i + 1}: an act with no hook`);
         // once what it waits for is a real thing in the realm, the flag must go
@@ -442,7 +468,8 @@ describe('riddles are solvable from their facts alone (headless)', () => {
     for (const id of items) if (st.take) expect(countMat(g.p.inv, id), `${id} is taken`).toBe(0);
   }
 
-  for (const d of QUESTS.filter((q) => q.kind === 'riddle' && !hooked(q))) {
+  // (the residents' riddles need their town: tests/questpeople.test.ts)
+  for (const d of ALL.filter((q) => q.kind === 'riddle' && !hooked(q) && !('person' in q.giver))) {
     it(`${d.id}: wrong guesses are answered, the facts finish every step, goods are taken`, () => {
       const g = new Game(newGame('R', 4242), 4242);
       g.p.goalsDone = GOAL_ORDER.map((x) => x.id);

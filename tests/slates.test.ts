@@ -1,5 +1,5 @@
-// The two slates on the town's Contract Board (docs/design/town/ui.md §5, ticket U5, slice B1): their html, and the
-// board's window driven on a stand-in element (there is no DOM in the tests).
+// The two slates on the town's Contract Board (docs/design/town/ui.md §5, ticket U5, slice B1; the tally, B2-9): their
+// html, and the board's window driven on a stand-in element (there is no DOM in the tests).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAT, NODE_DEFS } from '../src/data/items';
 import { MONSTER } from '../src/data/monsters';
@@ -14,14 +14,14 @@ import { newGame } from '../src/game/save';
 import { townAnswer } from '../src/game/townanswers';
 import { wantsOf } from '../src/game/townanswers/common';
 import { groundRows, lacksOf } from '../src/game/townanswers/road';
-import { setTownWire, type BeastState, type GroundRow, type TownWire } from '../src/game/townkit';
+import { tallyRow } from '../src/game/townanswers/tasks';
+import { RUIN_DAY, realmDay } from '../src/game/ruins';
+import { setTownWire, type BeastState, type GroundRow, type HuntRow, type TallySave, type TownWire } from '../src/game/townkit';
 import type { Station } from '../src/game/world';
 import { Slates, beastsHtml, whereHtml } from '../src/ui/slates';
-import { ResidentCard, answerHtml, deskOf } from '../src/ui/townsfolk';
+import { DONE_MS, ResidentCard, WAIT_MS, answerHtml, deskOf } from '../src/ui/townsfolk';
 import { UI } from '../src/ui/ui';
 import { peopled } from './r2live-kit';
-
-const source = Object.values(import.meta.glob('../src/ui/slates.ts', { query: '?raw', import: 'default', eager: true }))[0] as string;
 
 /** An element as far as the board's window uses one: its html, and a stand-in for each thing looked up in it. */
 class El {
@@ -418,7 +418,8 @@ describe('Beasts', () => {
     // each row but its chip is the card's own
     const card = townAnswer(k.g, 'gate_wardens', k.g.now);
     const bare = html.replace(/<span class="fs-xs (good|warn|dim)" style="[^"]*">[^<]*<\/span>/g, '');
-    for (const row of card.rows) expect(bare).toContain(answerHtml({ ...card, rows: [row], mark: undefined }, {}, 'slate'));
+    // (the board draws no quest row: the wardens' quest, offered since B2-14, is on their card alone)
+    for (const row of card.rows) expect(bare).toContain(answerHtml({ ...card, rows: [row], mark: undefined, quest: undefined }, {}, 'slate'));
   });
 
   it('one that falls loses its button; all fallen is said', () => {
@@ -452,13 +453,6 @@ describe('Beasts', () => {
     expect(deskOf(k.g, 'gate_wardens').acts.pin).not.toHaveProperty('mat');
     clickRow(first);
     expect(pins.pin).toBeNull();
-  });
-
-  it('this slice holds no word of the tally', () => {
-    const k = town();
-    beasts(k.g, [0, 1, 2, 1]);
-    const slates = new Slates(k.g);
-    expect([slates.tabsHtml('beasts'), slates.html('beasts'), slates.html('where'), source].join()).not.toMatch(/tally/i);
   });
 });
 
@@ -500,5 +494,130 @@ describe("a resident's foot button", () => {
     k.g.clickWorld(k.g.p.x, k.g.p.y + 3);
     arrive();
     expect(k.ui.boardTab).toBe('notices');
+  });
+});
+
+describe('the tally on the board (slice B2, ticket B2-9)', () => {
+  /** At level 20 only the boar serves (three kinds serve it at all, so the level counts as open). */
+  const HUNTS: Record<string, HuntRow[]> = {
+    boar: [['Vale', 458, 1001, 2, 24, 70]],
+    golem: [['Reach', 835, 921, 31, 54, 317]],
+    imp: [['Reach', 893, 749, 27, 53, 443]],
+  };
+  const boars = (n: number) => ({ mob: 'boar', lv: 20, n });
+  const tally = (g: Game, left: number, run?: TallySave['run']): void => void (g.p.town = { tally: { day: realmDay(g.now), left, run } });
+  /** The capital at level 20 on day 100, its beasts (fallen or up) and the lands told. */
+  function staged(state: BeastState = 1) {
+    const k = town();
+    k.g.s.time = 100 * RUIN_DAY;
+    k.g.p.xp.combat = xpForLevel(20);
+    tell(k.g, state);
+    return k;
+  }
+  function tell(g: Game, state: BeastState): void {
+    const haunts = Object.fromEntries(BEASTS.map((id) => [id, [g.p.x + 50, g.p.y, 20, 10] as [number, number, number, number]]));
+    wire(g, { beasts: BEASTS.map((id) => [id, state]), haunts, hunts: HUNTS });
+  }
+  /** The board open on the wardens' slate. */
+  function onSlate() {
+    const k = staged();
+    guide(k.g);
+    const ui = uiOn(k.g);
+    ui.openStation(k.board);
+    tab('beasts');
+    return { ...k, ui };
+  }
+  const desk = (g: Game) => deskOf(g, 'gate_wardens');
+  /** The wardens' card's rows as it draws them now, under the slate's ids. */
+  const card = (g: Game) => answerHtml(townAnswer(g, 'gate_wardens', g.now), desk(g), 'slate');
+  const tallyPart = (html: string) => /<div class="recipe[^"]*" data-row="tally">.*?(?=<div class="recipe|<p>|<\/div>$)/s.exec(html)?.[0] ?? '';
+
+  it('the tab reads "Beasts and tally"; its first row is `tallyRow`, drawn as on the card (a button a row: take, then the pin, then hand in), over the beasts and over "Nothing with a name out there."', () => {
+    const k = staged();
+    expect(new Slates(k.g).tabsHtml('beasts')).toContain('>Beasts and tally</button>');
+    const buttons = () => [...tallyPart(beastsHtml(k.g)).matchAll(/<button[^>]*>([^<]+)</g)].map((m) => m[1]);
+    for (const [run, label] of [[undefined, 'Take the tally'], [boars(7), 'Pin the way'], [boars(12), 'Hand it in · 80g']] as const) {
+      tally(k.g, 1, run);
+      const html = beastsHtml(k.g);
+      expect([rowIds(html)[0], rowIds(html).length]).toEqual(['tally', BEASTS.length + 1]);
+      expect(buttons()).toEqual([label]);
+      // (without the wardens' quest, as above)
+      const own = answerHtml({ ...townAnswer(k.g, 'gate_wardens', k.g.now), rows: [tallyRow(k.g, k.g.now)!], mark: undefined, quest: undefined }, {}, 'slate');
+      expect(html).toContain(own);
+    }
+    tell(k.g, 0);
+    const html = beastsHtml(k.g);
+    const none = html.indexOf('Nothing with a name out there.');
+    expect(html.indexOf('data-row="tally"')).toBeLessThan(none);
+    expect(none).toBeLessThan(html.indexOf('data-row="beast:'));
+  });
+
+  it('running: the bar and "7 of 12"; twelve: "Hand it in · 80g", primary; none left: "The tally is clear." and when the next is chalked, no button', () => {
+    let clock = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const k = onSlate();
+    expect(tallyPart(win.innerHTML)).toContain('12 Thornback Boars · 80g and the wardens&#39; thanks');
+    clickRow('tally');
+    expect(k.g.p.town?.tally?.run).toMatchObject({ mob: 'boar', lv: 20, n: 0 });
+    clock += DONE_MS;
+    k.g.p.town!.tally!.run!.n = 7;
+    k.ui.renderStation();
+    expect(tallyRow(k.g, k.g.now)!.bar).toEqual([7, 12]);
+    expect(tallyPart(win.innerHTML)).toContain('Thornback Boars: 7 of 12');
+    expect(tallyPart(win.innerHTML)).toContain('>Pin the way</button>');
+    k.g.p.town!.tally!.run!.n = 12;
+    k.ui.renderStation();
+    expect(tallyPart(win.innerHTML)).toMatch(/<button class="primary" data-do="go"[^>]*>Hand it in · 80g</);
+    expect(tallyPart(win.innerHTML).match(/class="primary"/g)).toHaveLength(1);
+    const gold = k.g.p.gold;
+    clickRow('tally');
+    expect([k.g.p.gold - gold, k.g.p.town?.tally?.run]).toEqual([80, undefined]);
+    // what was done stands on its line a moment, then the fresh row
+    expect(win.innerHTML).toContain('tf-main good');
+    clock += DONE_MS;
+    k.ui.renderStation();
+    expect(tallyPart(win.innerHTML)).toContain('The tally is clear.');
+    expect(tallyPart(win.innerHTML)).toMatch(/The next is chalked in [^<]+\.</);
+    expect(tallyPart(win.innerHTML)).not.toContain('<button');
+    spy.mockRestore();
+  });
+
+  it('no lands told: no row, and the tab reads "Beasts"', () => {
+    const k = town();
+    beasts(k.g, [0, 1, 2, 1]);
+    const slates = new Slates(k.g);
+    expect(slates.tabsHtml('beasts')).toContain('>Beasts</button>');
+    const html = [slates.tabsHtml('beasts'), slates.html('beasts'), slates.html('where')].join();
+    expect(html).not.toMatch(/tally/i);
+  });
+
+  it("pressed here and pressed on the wardens' card are one desk: what is out here is disabled there", () => {
+    let clock = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const k = onSlate();
+    const sent: string[] = [];
+    k.g.remoteOp = (name: string) => (sent.push(name), 'ok');
+    const off = /data-do="go"[^>]* disabled/;
+    clickRow('tally');
+    expect(sent).toEqual(['tallyTake']);
+    expect(tallyPart(win.innerHTML)).toMatch(off);
+    expect(tallyPart(card(k.g))).toMatch(off);
+    // a refusal is written under the row, here as there
+    k.g.emit('op', 'tallyTake', false, 'none', undefined, 0);
+    k.ui.renderStation();
+    expect(tallyPart(win.innerHTML)).not.toMatch(off);
+    expect(tallyPart(win.innerHTML)).toContain('class="fs-xs bad" id="slate-why-gate_wardens-0"');
+    // out from the card: out here too; with no answer the slate itself gives up on it
+    desk(k.g).press(tallyRow(k.g, k.g.now)!, 0, 'go', clock);
+    k.ui.renderStation();
+    expect(tallyPart(win.innerHTML)).toMatch(off);
+    clock += WAIT_MS;
+    k.ui.renderStation();
+    expect(tallyPart(win.innerHTML)).not.toMatch(off);
+    expect(tallyPart(win.innerHTML)).toContain('No answer. Try again.');
+    // what was done about the card's mark is not the tally's to show
+    desk(k.g).done = { id: 'mark:lamps', at: 0, icon: 'x', text: 'Gave 3 Tapers', until: clock + DONE_MS };
+    expect(beastsHtml(k.g)).not.toContain('Gave 3 Tapers');
+    spy.mockRestore();
   });
 });

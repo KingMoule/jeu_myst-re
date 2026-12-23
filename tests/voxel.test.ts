@@ -56,6 +56,13 @@ describe('voxel models', () => {
     expect(tris).toBeLessThan(solid * 4);
   });
 
+  it('stands on its lowest row, or hangs over its bare ones (`air`)', () => {
+    // (the last row of a sprite's canvas is its outline's)
+    const { d, w, h } = pixels(['...', '.a.', '...', '...', '...'], PAL);
+    const low = (air: boolean) => { const p = voxelFromPixels(d, w, h, { air }).getAttribute('position'); return Math.min(...Array.from({ length: p.count }, (_, i) => p.getY(i))) / PX; };
+    expect([low(false), low(true)]).toEqual([0, 2]);
+  });
+
   it('opposite sides balance (a closed surface)', () => {
     const { out } = areas(['.ab.', 'abca', 'acca', '.aa.'], PAL);
     expect(out['1,0,0']).toBeCloseTo(out['-1,0,0']);

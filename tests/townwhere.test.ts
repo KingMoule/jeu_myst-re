@@ -101,7 +101,7 @@ describe('whereIs', () => {
     expect(out.map((_, i) => last(i))).toEqual(plan.seats.courier.work);
   });
 
-  it('Night: the wardens and Ressa are out, the five others home, at their own door', () => {
+  it('Night: the wardens and Ressa are out, the others home, at their own door', () => {
     const out: string[] = [];
     for (const key of keys) {
       const w = whereIs(town, key, at(0.8), seasons[0]);
@@ -121,7 +121,7 @@ describe('whereIs', () => {
     }
   });
 
-  it('a gather: eight different open tiles round it at Dusk, and home or on watch from there', () => {
+  it('a gather: as many different open tiles as there are bodies round it at Dusk, and home or on watch from there', () => {
     for (const g of gathers) {
       const tiles = keys.map((key) => {
         const w = whereIs(town, key, at(DUSK_AT, 120), seasons[0], g);
@@ -137,7 +137,7 @@ describe('whereIs', () => {
         expect(spot(night), key).toEqual(night.home ? doorOf(key) : plan.seats[key].night);
         return `${w.x},${w.y}`;
       });
-      expect(new Set(tiles).size).toBe(8);
+      expect(new Set(tiles).size).toBe(TOWN_BODIES.length);
     }
   });
 

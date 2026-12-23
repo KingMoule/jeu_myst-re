@@ -81,7 +81,8 @@ describe('old and damaged saves', () => {
     expect(SAVE_VERSION).toBe(2);
     const g = new Game(migrate(v1()), SEED);
     for (const id of [Q1, Q2]) expect(saveJson(g.s)).not.toContain(id);
-    expect(Object.keys(g.p.quests ?? {}).filter((k) => !['v', 'a', 'd', 'j', 'pin', 'title', 'titles', 'seen', 'rc', 'pity', 'w'].includes(k))).toEqual([]);
+    // (`ch`, the answers kept, is the residents' slice's key: unset in an old save, so never written)
+    expect(Object.keys(g.p.quests ?? {}).filter((k) => !['v', 'a', 'd', 'j', 'pin', 'title', 'titles', 'seen', 'rc', 'pity', 'w', 'ch'].includes(k))).toEqual([]);
   });
 
   it('a save mid any step of chapters 1 and 2 loads to the same book and card; the new two join the offer, nothing else moves', () => {
