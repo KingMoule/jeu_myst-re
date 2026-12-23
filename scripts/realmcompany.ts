@@ -166,6 +166,7 @@ class Page {
       why = `${o.name}, level ${o.lv} ${o.pers}: ${whyWords(o)}`;
       this.c.op('bandAsk', ['tally', o.n]);
     });
+    if (!came) say(`nobody for ${this.name}:`, JSON.stringify(bandOf(this.g)), JSON.stringify(this.tally), 'at', Math.round(this.g.p.x), Math.round(this.g.p.y), 'online', this.g.sim.online().length);
     return came ? why : null;
   }
   mates = () => (this.run?.mates ?? []).map((m) => `${m.name} ${m.doing} ${m.far} tiles ${m.hp}%`).join(', ');
