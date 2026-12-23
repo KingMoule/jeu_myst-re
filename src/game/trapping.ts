@@ -9,6 +9,7 @@ import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { playerFieldLore, warrenLore, warrenTuning } from './lore';
 import type { SnareState } from './state';
 import type { Warren } from './world';
+import { catchMul } from './works';
 
 /**
  * Trapping: the player sets snares at warrens in the wilds. A set snare fills with catches over real time (ms
@@ -28,9 +29,9 @@ export function warrenTier(w: Warren): TrapTierDef {
 export function snareKit(s: SnareState): SnareKitDef | undefined {
   return s.k ? SNARE_KIT[s.k] : undefined;
 }
-/** Real seconds per catch for this snare at this warren tier. */
-export function snareEvery(s: SnareState, tier: TrapTierDef): number {
-  return tier.every / (snareKit(s)?.speed ?? 1);
+/** Real seconds per catch for this snare at this warren tier (`mul`: ML4 works' fill speed at the warren, catchMul). */
+export function snareEvery(s: SnareState, tier: TrapTierDef, mul = 1): number {
+  return tier.every / (snareKit(s)?.speed ?? 1) / mul;
 }
 /** Catches this snare holds before it stops filling. */
 export function snareCap(s: SnareState): number {
@@ -38,17 +39,17 @@ export function snareCap(s: SnareState): number {
 }
 
 /** Catches waiting in a snare at real time `nowMs`. */
-export function snareCatches(s: SnareState, tier: TrapTierDef, nowMs: number): number {
+export function snareCatches(s: SnareState, tier: TrapTierDef, nowMs: number, mul = 1): number {
   const el = (nowMs - s.at) / 1000;
   if (!(el > 0)) return 0;
-  return Math.min(snareCap(s), Math.floor(el / snareEvery(s, tier)));
+  return Math.min(snareCap(s), Math.floor(el / snareEvery(s, tier, mul)));
 }
 
 /** Seconds until the next catch (0 when full). */
-export function snareNext(s: SnareState, tier: TrapTierDef, nowMs: number): number {
-  if (snareCatches(s, tier, nowMs) >= snareCap(s)) return 0;
+export function snareNext(s: SnareState, tier: TrapTierDef, nowMs: number, mul = 1): number {
+  if (snareCatches(s, tier, nowMs, mul) >= snareCap(s)) return 0;
   const el = Math.max(0, (nowMs - s.at) / 1000);
-  const every = snareEvery(s, tier);
+  const every = snareEvery(s, tier, mul);
   return every - (el % every);
 }
 
@@ -120,9 +121,10 @@ export function snareViews(g: Game, nowMs = Date.now()): SnareView[] {
     const warren = g.world.warrens[s.w];
     if (!warren) continue;
     const tier = warrenTier(warren);
-    const catches = snareCatches(s, tier, nowMs);
+    const cm = catchMul(g, warren.x, warren.y);
+    const catches = snareCatches(s, tier, nowMs, cm);
     const cap = snareCap(s);
-    out.push({ s, warren, tier, catches, cap, next: snareNext(s, tier, nowMs), full: catches >= cap });
+    out.push({ s, warren, tier, catches, cap, next: snareNext(s, tier, nowMs, cm), full: catches >= cap });
   }
   return out;
 }
@@ -138,6 +140,7 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
   if (!w) return 'none';
   if (dist(g.p.x, g.p.y, w.x + 0.5, w.y + 0.5) > 1.9) return (g.toast('Stand next to the warren.', '#ff8080'), 'none');
   const tier = warrenTier(w);
+  const cm = catchMul(g, w.x, w.y);
   const snares = playerSnares(g);
   const mine = snares.find((s) => s.w === wi);
   if (!mine) {
@@ -155,13 +158,13 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
     snares.push(s);
     g.addXp('trapping', Math.round(tier.xp * 0.15));
     g.float(w.x + 0.5, w.y - 0.2, kit ? MAT[kit.id].name : 'Snare set', '#e8d8a8');
-    g.toast(`${kit ? MAT[kit.id].name : 'Snare'} set at the ${tier.name}${bait ? `, baited with ${MAT[bait].name}` : ''}. A catch every ${fmtLeft(snareEvery(s, tier))}.`, '#e8d8a8');
+    g.toast(`${kit ? MAT[kit.id].name : 'Snare'} set at the ${tier.name}${bait ? `, baited with ${MAT[bait].name}` : ''}. A catch every ${fmtLeft(snareEvery(s, tier, cm))}.`, '#e8d8a8');
     g.emit('inv');
     g.emit('sfx', 'gather', 'herbalism');
     g.emit('snares');
     return 'set';
   }
-  const n = snareCatches(mine, tier, nowMs);
+  const n = snareCatches(mine, tier, nowMs, cm);
   if (n <= 0) {
     // an untouched kit (no catches taken yet) folds back into the bags, bait and all
     const kit = snareKit(mine);
@@ -172,13 +175,13 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
     if (bait && canAddMat(g.p.inv, bait, 1)) addMat(g.p.inv, bait, 1);
     snares.splice(snares.indexOf(mine), 1);
     g.float(w.x + 0.5, w.y - 0.2, 'Snare lifted', '#cccccc');
-    g.toast(`You lift your ${kit ? MAT[kit.id].name : 'snare'}${fresh ? ' and pack it away' : ''} (next catch was due in ${fmtLeft(snareNext(mine, tier, nowMs))}).`, '#cccccc');
+    g.toast(`You lift your ${kit ? MAT[kit.id].name : 'snare'}${fresh ? ' and pack it away' : ''} (next catch was due in ${fmtLeft(snareNext(mine, tier, nowMs, cm))}).`, '#cccccc');
     g.emit('inv');
     g.emit('snares');
     return 'lift';
   }
   if (!canAddMat(g.p.inv, tier.good, n * (tier.yield[1] + 1) + 1) || !canAddMat(g.p.inv, tier.rareGood, n)) return (g.toast('Your bags are full!', '#ff7070'), 'none');
-  const every = snareEvery(mine, tier);
+  const every = snareEvery(mine, tier, cm);
   const full = n >= snareCap(mine);
   const kitName = mine.k ? MAT[mine.k].name : '';
   const lt = warrenTuning(g.s, tier.tier, mineOf(g));

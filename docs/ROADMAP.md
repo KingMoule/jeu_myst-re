@@ -116,8 +116,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     on the lines, a toast when an order matches the player's bags, a ledger sub-line for aftermath gold.
   - [x] (v0.170.0) ML2 Mending kits (gameplay-programmer): forge/tannery/yard kits restore durability in the wilds, adventurers buy
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
-  - [ ] (hand-off 2026-12-19: built on branch `wip/works2`, QA gate PASS, but the full suite fails 10 tests: save -> load -> save no longer byte-identical (qa14/16), long-realm book invariants (qa15-19, qa-recent), qa_0934 benefactor finish (6 vs 2), outpost2_haulers potions; fix there, renumber, ship) ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
+  - [x] (v0.225.0) ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
     effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).
+  - [ ] ML4 follow-ups: more slate on the market (the fence gets no block for days; also ML5's wish); the fence's wire is slab-like in 3D; seed 4242 starts no hauler trip in 10 minutes (cause unknown); a mill-race seen up close in 2D.
+  - [ ] Economy (game-designer): miretan leather hardly trades (3-20 lots in 30 days on v0.223.0, sometimes none): the hands that cure it use it themselves.
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
@@ -138,7 +140,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     post (move UNDERCROFT_MATS / UNDERCROFT_RECIPES into MATERIALS / RECIPES, simhash moves on purpose); the
     two crop sprites; a goal or chat line on the
     first cutting; the Lantern Stew / tonic in delvers' kit.
-- [ ] (v0.221.1: worn gear as rows, 4.4 kB raw an adventurer; next: beliefs, deeds, vend/spec floats, listings) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
+- [ ] (v0.221.1: worn gear as rows; v0.225.0: beliefs, vend and spec as rows, 3.8 kB raw an adventurer; next: `market.history` ~118 kB raw, orders ~40, bags ~30, listings ~25, deeds ~14) Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:
   the play-data market digest now covers ~2 h of trades.

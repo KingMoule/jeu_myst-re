@@ -20,6 +20,9 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight'].includes(m.id)).map((m) => m.id));
 // (and the slate block: a Stonewright 15+ mason dresses it, and the one binding hones from it is often the same hand)
 const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate']);
+// Miretan is mostly used by the hand that cures it: 3 to 48 trades in 30 days over seven of eight realms (v0.223.0 and
+// v0.224.0, four seeds each), none in the eighth
+const THIN = new Set(['leather_miretan']);
 
 describe('economy balance', () => {
   it('stays bounded and consistent over ~30 simulated days', () => {
@@ -65,6 +68,12 @@ describe('economy balance', () => {
     // besides the one curing them; v0.134 traded neither in the same 30 days at ECON_SEED=1, and Smokecured only twice
     // at this seed, so any change to the sim's streams could tip it. Their prices are still checked above.)
     const untraded = MATERIALS.filter((m) => !LIVE_ONLY.has(m.id) && !SLOW_LEATHER.has(m.id) && !(g.s.market.history[m.id]?.length > 0)).map((m) => m.id);
-    expect(untraded).toEqual([]);
-  }, 90000);
+    // a thin good may miss one realm's month, never two: it must have changed hands in a second realm
+    expect(untraded.filter((id) => !THIN.has(id))).toEqual([]);
+    if (untraded.length) {
+      const g2 = new Game(newGame('Economist', seed + 1), seed + 1);
+      g2.sim.catchUp(30 * 86400, { maxSeconds: 30 * 86400, step: 1800 });
+      expect(untraded.filter((id) => !(g2.s.market.history[id]?.length > 0))).toEqual([]);
+    }
+  }, 180000);
 });

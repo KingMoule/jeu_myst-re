@@ -7,6 +7,7 @@
 // this branch means solo changed: never re-pin to pass. S35B_LOG=<file> writes the lines: diff two of them.
 import './before-ml3'; // the pins are older than ML3 slice 2
 import './before-t4'; // and older than Bounties 4 and Chat 8
+import './before-ml4'; // and older than ML4 (the works that take fittings)
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';

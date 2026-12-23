@@ -3615,3 +3615,14 @@
 - Tests: `chattalk`, `qa_y_looks`, `s36b-client` and theirs. Both solo hashes unchanged; the realm's played session re-pinned for the one new field. Five scripted solo sessions (`s34b`, `s34c`, `s35`, `s35b`, `s36b-camps`) re-pinned: state and ledger the same byte for byte, only the words said differ (their `*_LIVE` pins are not redone).
 - QA's second look (`qa_trio`): no lean in the middle of a trick, nothing replayed when a body comes back into view, hours and lamps told right.
 - Known: with 40 ms of network jitter a fighter shows 105 of 134 swings (strict interval in src/net/folkview.ts); the join's 30 ms wait is throttled in a hidden tab.
+
+## v0.225.0 — Works that help their country, and smaller saves (gameplay, engine, QA)
+- ML4 Working works (docs/design/loops.md; owner priorities 1 and 4; middle levels; feeds fishing and trapping, draws on woodcutting, smithing and masonry): a course can ask for fittings (planks, bars) beside its blocks, and a finished one helps its zone: a mill-race (fish come back faster) and a warren fence (snares fill faster). Adventurers bring fittings as masons bring blocks.
+- Why it was held on 2026-12-19: `ensureWorks` reordered saved keys, so save -> load -> save was not identical. Fixed, checked on several seeds with the book invariants. No migration. Not offered on the chunked realm.
+- QA fixed: benefactors' stone went first to works that only lacked fittings; the fence has its own sprite.
+- Economy (6 paired seeds, 3 days away): the works sink about doubles (5.7k -> 11.8k g), adventurers' gold unchanged. The simhash moves on purpose; older pins hold with `tests/before-ml4.ts`.
+- Open: the mill-race does nothing in the coarse catch-up (no nodes run out there); slate is scarce, so the fence had no block after 3 days on 7 of 8 seeds.
+- Save diet 2, second slice (owner priority 3): `saveGame` writes beliefs as text (3 characters a material), and vend and spec as rows (`memRows`, src/game/save.ts). Exports and the realm's documents stay plain. 6-day realm: packed 597k -> 551k (-7.6%), an adventurer 4383 -> 3814 B raw. Save 29 -> 33 ms, load 15-18 -> 18-19 ms.
+- Nothing is rounded that was not before; this part alone leaves the simhash as it was. `memKeys` marks the material list the rows were written against.
+- An older build loads such a save: the player and every listing are the same, adventurers start again from base prices; back on the new build what it rebuilt stays.
+- Tests: `memrows` (with a save packed by v0.222.0).

@@ -1,6 +1,6 @@
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
-import { agentLay, benefactorTick, benefactorWork, roadMul } from './works';
-import { BENEFACTOR_BANK, BENEFACTOR_CHANCE, BENEFACTOR_GOLD } from '../data/works';
+import { agentFit, agentLay, benefactorTick, benefactorWork, catchMul, regrowMul, roadMul, tierCatchMul } from './works';
+import { BENEFACTOR_BANK, BENEFACTOR_CHANCE, BENEFACTOR_GOLD, WORKS } from '../data/works';
 import { SEASONS } from '../data/seasons';
 import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
 import { RNG, hash2 } from '../core/rng';
@@ -110,6 +110,8 @@ const KIT_WALK = 0.7;
 const HONES: string[] = MATERIALS.filter((m) => m.edge).sort((x, y) => y.edge!.value - x.edge!.value).map((m) => m.id);
 /** Stonewright 2: the stone tier of each block (masonDressed). */
 const STONE_BY_BLOCK = new Map<string, StoneTier>(STONE_TIERS.map((t) => [t.block, t]));
+/** ML4: the planks and bars some work takes as fittings (fitterMade). */
+const FITTING_MATS = new Set<string>(WORKS.flatMap((w) => (w.fitting ? [w.fitting.mat] : [])));
 /** A mason's pull toward the crags, against their other gathering skills' (1 + level) weights. */
 const MASON_PULL = 6;
 /** Everything that heals when consumed, weakest first (food and draughts). */
@@ -2609,7 +2611,7 @@ export class Sim {
       a.task.ty = undefined;
       return;
     }
-    const y = agentTrapLine(a.bag, tl, rt.timer * (rt.charm ? 1.25 : 1), this.r);
+    const y = agentTrapLine(a.bag, tl, rt.timer * (rt.charm ? 1.25 : 1) * catchMul(this.g, a.task.tx, a.task.ty!), this.r);
     rt.timer = 0;
     if (y.qty <= 0 && y.rare <= 0) return;
     this.addXp(a, 'trapping', y.xp);
@@ -2698,7 +2700,7 @@ export class Sim {
       this.addXp(a, n.def.skill, Math.round(n.def.xp * gt.xpMul));
       if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
       if (n.charges <= 0) {
-        n.respawnAt = g.now + n.def.respawn * this.r.range(0.8, 1.3);
+        n.respawnAt = g.now + n.def.respawn * this.r.range(0.8, 1.3) * regrowMul(g, n.def.skill, n.x, n.y);
         rt.node = null;
       }
       if (this.bagCount(a) > 60) a.task.until = 0;
@@ -3283,6 +3285,15 @@ export class Sim {
     this.addXp(a, rcp.skill, rcp.xp * k);
     if (!this.quiet) this.folk?.made(a, rcp.station, rcp.outMat!.id);
     if (STONE_BY_BLOCK.has(rcp.outMat!.id)) this.masonDressed(a, rcp.outMat!.id, rcp.outMat!.qty * k);
+    else if (FITTING_MATS.has(rcp.outMat!.id)) this.fitterMade(a, rcp.outMat!.id, rcp.outMat!.qty * k);
+  }
+
+  /**
+   * ML4 Working works: a woodcrafter or smith who just made planks or bars a work takes carries FIT_SHARE of them to it
+   * (works.ts agentFit; live and offline alike, no dice). Lines only on a real delivery, never while quiet.
+   */
+  private fitterMade(a: AgentState, mat: string, k: number) {
+    agentFit(this.g, a, mat, k, a.online && !this.quiet ? (text) => this.masonSay(a, text) : null);
   }
 
   /**
@@ -3335,6 +3346,7 @@ export class Sim {
         this.addXp(a, rcp.skill, rcp.xp);
         return this.masonDressed(a, rcp.outMat.id, rcp.outMat.qty);
       }
+      if (FITTING_MATS.has(rcp.outMat.id)) this.fitterMade(a, rcp.outMat.id, rcp.outMat.qty);
     } else if (rcp.outGear) {
       const l = lv(a, rcp.skill);
       const rr = this.r.next();
@@ -3630,7 +3642,7 @@ export class Sim {
       const rg = bestTrapTierFor(lv(a, 'trapping')).rareGood;
       const charm = (a.bag[rg] ?? 0) > 0 && this.r.chance(Math.min(0.8, dt / 1500));
       if (charm) (a.bag[rg]--, a.bag[rg] <= 0 && delete a.bag[rg]);
-      const y = agentTrapLine(a.bag, lv(a, 'trapping'), dt * this.r.range(0.4, 0.8) * (charm ? 1.1 : 1), this.r);
+      const y = agentTrapLine(a.bag, lv(a, 'trapping'), dt * this.r.range(0.4, 0.8) * (charm ? 1.1 : 1) * tierCatchMul(this.g, bestTrapTierFor(lv(a, 'trapping')).tier), this.r);
       this.addXp(a, 'trapping', y.xp);
       agentFieldFind(this.g, a, warrenLore(y.tier.tier), y.qty + y.rare, false);
     } else {

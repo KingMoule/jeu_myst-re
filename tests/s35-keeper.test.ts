@@ -12,7 +12,7 @@ import { agentLay, ensureWorks, laidOn } from '../src/game/works';
 import type { Game } from '../src/game/game';
 import { as, heard, withKeeper } from './s33b-kit';
 import { drift, inRealm, leave, purse, rejoin, stock } from './s34-kit';
-import { WAY, closeFest, feels, offers, openFest, upkeep } from './s35-kit';
+import { WAY, closeFest, feels, offers, onlyTheWay, openFest, upkeep } from './s35-kit';
 
 /** A stack that runs through one of the step's files. */
 const CODE = /game[\\/](works|ties|favors|seasons|mail)\.ts/;
@@ -71,6 +71,7 @@ function longRun() {
   const keeperAtStart = keeper();
   opinions(g, a, b);
   const def = WORK[WAY];
+  onlyTheWay(g);
   ensureWorks(g.s).laid[WAY] = def.courses[0] - 2;
   const mason = g.s.agents[0];
   const d0 = drift(g);
@@ -140,6 +141,7 @@ describe('S3.5a realm phases with a keeper', () => {
   // The worked example: one realm act under `watch`, its effect, no stray, nothing in the keeper's own world.
   it('an adventurer\'s blocks go up in a realm phase without a player being read', () => {
     const { g, k } = withKeeper();
+    onlyTheWay(g);
     const w = g.s.agents[0];
     stock(w, 0, { blk_field: 20 });
     let laid = 0;
@@ -154,6 +156,7 @@ describe('S3.5a realm phases with a keeper', () => {
     const { g, a, b, k } = withKeeper();
     const w = g.s.agents[0];
     const def = WORK[WAY];
+    onlyTheWay(g);
     ensureWorks(g.s).laid[WAY] = def.courses[0] - 2;
     stock(w, 0, { [def.block]: 20 });
     const said = heard(g);

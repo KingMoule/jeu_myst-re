@@ -28,7 +28,7 @@ import { floorPalette, nearAt } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 import { drawFieldSoil, fieldDrawables } from './field';
 import { WORK_LOOKS, workSites, workStage } from './workstages';
-import { coursesDone } from '../game/works';
+import { catchMul, coursesDone } from '../game/works';
 import { WORK } from '../data/works';
 import { warrenDrawables } from './trapping';
 import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, type HoverHit, type HoverKind } from './hover';
@@ -2395,8 +2395,9 @@ export class Renderer implements Host3D {
         let line = `Lv ${t.level} · click to set a snare`;
         if (g.level('trapping') < t.level) line = `Needs Trapping ${t.level}`;
         if (s) {
-          const n = snareCatches(s, t, now);
-          const nx = snareNext(s, t, now);
+          const cm = catchMul(g, wr.x, wr.y);
+          const n = snareCatches(s, t, now, cm);
+          const nx = snareNext(s, t, now, cm);
           const nm = s.k ? MAT[s.k].name : 'Your snare';
           line = n > 0 ? `${nm}: ${n} catch${n > 1 ? 'es' : ''}${nx ? ` · next in ${Math.ceil(nx / 60)}m` : ' · full'} · click to collect` : `${nm}: next catch in ${Math.ceil(nx / 60)}m · click to lift`;
         }

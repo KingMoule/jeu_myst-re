@@ -1,6 +1,7 @@
 import { TRAP_TIER } from '../data/trapping';
 import type { Game } from '../game/game';
 import { snareCatches } from '../game/trapping';
+import { catchMul } from '../game/works';
 import { raidedWarren } from '../game/raids';
 import { RAID_COLOR } from '../data/trapping';
 import { snareSprite, warrenSprite } from './sprites';
@@ -24,7 +25,7 @@ export function warrenDrawables(
     const t = TRAP_TIER[w.tier];
     if (!t) continue;
     const s = mine.get(w.i);
-    const n = s ? snareCatches(s, t, now) : 0;
+    const n = s ? snareCatches(s, t, now, catchMul(g, w.x, w.y)) : 0;
     out.push({
       y: w.y + 0.9,
       f: () => {

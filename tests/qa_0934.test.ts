@@ -181,6 +181,8 @@ describe('QA 0934: benefactors', () => {
     g.s.market.orders.length = 0;
     const a = patron(g);
     const def = WORK.wk_brindle_way;
+    // (ML4: the mill-race takes fieldstone too: full of blocks, it leaves the waystone the one work these can go to)
+    ensureWorks(g.s).laid.wk_greenwood_millrace = workTotal(WORK.wk_greenwood_millrace);
     ensureWorks(g.s).laid.wk_brindle_way = workTotal(def) - 2;
     ask(g, 'blk_field', 12, 20);
     const said: string[] = [];

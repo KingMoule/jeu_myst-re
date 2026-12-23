@@ -11,6 +11,7 @@
 import './before-ml3'; // the pins are older than ML3 slice 2
 import './before-t4'; // and older than Bounties 4 and Chat 8
 import { oldWords } from './before-names'; // and than the naming pass
+import './before-ml4'; // and older than ML4 (the works that take fittings)
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';

@@ -1,11 +1,12 @@
 import { MAT } from '../data/items';
-import { BENEFACTOR_DAILY, BENEFACTOR_DAY, BENEFACTOR_MAX, BENEFACTOR_PRICE_CAP, BENEFACTOR_SPEND, COURSE_NAMES, COURSE_SAID, MASON_LAY_SHARE, WORK, WORKS, WORKS_CHAT, workTotal, type WorkDef } from '../data/works';
+import { BENEFACTOR_DAILY, BENEFACTOR_DAY, BENEFACTOR_MAX, BENEFACTOR_PRICE_CAP, BENEFACTOR_SPEND, COURSE_NAMES, COURSE_SAID, FIT_SHARE, fitTotal, MASON_LAY_SHARE, WORK, WORKS, WORKS_CHAT, workTotal, type WorkDef } from '../data/works';
 import { bestAsk, placeOrder } from './market';
 import { countMat, removeMat } from './inventory';
 import { T } from './world';
 import type { AgentState, GameState } from './state';
 import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
 import type { Game, Ref } from './game';
+import type { GameWorld } from './worldlike';
 import type { Guild } from './guilds';
 
 /**
@@ -29,6 +30,8 @@ export interface WorksSave {
   mine: Record<string, number>;
   /** ML5 Benefactors: [realm day, blocks bought for the works that day] (optional: older saves have none). */
   benef?: [number, number];
+  /** ML4: fittings (planks, bars) delivered to each work that takes them (optional: older saves have none). */
+  fit?: Record<string, number>;
 }
 
 /** Plaque rows kept per work (the player's count is kept apart and always shown). */
@@ -36,19 +39,47 @@ const MARKS_KEPT = 24;
 /** How close to the Yard's door the player must stand to lay blocks. */
 export const YARD_RANGE = 4;
 
-/** Normalise a saved `works` (unknown ids dropped, counts clamped to the course totals, marks repaired). */
+/**
+ * ML4: the works a world offers. A work with a `zone` needs that zone's own waters or warrens: a chunked realm (its zones are
+ * families of lands, it has no such site) does not offer it, so nothing is laid there on something that cannot work.
+ */
+export const worksIn = (w: GameWorld): readonly WorkDef[] => (w.farZoneAt ? ZONELESS : WORKS);
+const ZONELESS: readonly WorkDef[] = WORKS.filter((d) => d.zone === undefined);
+/** The works offered in the realm the game runs (also while its player is down the Hollow Stair; no player is read). */
+export const worksOf = (g: Game): readonly WorkDef[] => (g.chunked ? ZONELESS : WORKS);
+
+/**
+ * Normalise a saved `works` (unknown ids dropped, counts clamped to the course totals, marks repaired). The keys keep the
+ * order they were saved in (the order of the first deliveries): a save loaded and saved again is the same text.
+ */
 export function ensureWorks(s: GameState): WorksSave {
   const raw = (s as any).works;
   const w: WorksSave = { laid: {}, marks: {}, mine: {} };
   const num = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), max) : 0);
   if (raw && typeof raw === 'object') {
-    for (const def of WORKS) {
-      const tot = workTotal(def);
-      const n = num(raw.laid?.[def.id], tot);
+    const known = (o: unknown): WorkDef[] => (o && typeof o === 'object' ? Object.keys(o).filter((id) => Object.prototype.hasOwnProperty.call(WORK, id)).map((id) => WORK[id]) : []);
+    for (const def of known(raw.laid)) {
+      const n = num(raw.laid[def.id], workTotal(def));
       if (n) w.laid[def.id] = n;
-      const m = num(raw.mine?.[def.id], n);
+    }
+    for (const k of Object.keys(raw)) {
+      if (k === 'fit')
+        for (const def of known(raw.fit)) {
+          const f = num(raw.fit[def.id], fitTotal(def));
+          if (f) (w.fit ??= {})[def.id] = f;
+        }
+      const b = raw.benef;
+      if (k === 'benef' && Array.isArray(b) && Number.isFinite(b[0]) && Number.isFinite(b[1]) && b[1] > 0) w.benef = [Math.floor(b[0]), Math.min(Math.floor(b[1]), BENEFACTOR_DAILY)];
+    }
+    for (const def of known(raw.mine)) {
+      // (a work full of blocks still takes the player's stone for their mark: their count may then pass what is laid)
+      const n = w.laid[def.id] ?? 0;
+      const m = num(raw.mine[def.id], n >= workTotal(def) ? n + fitTotal(def) : n + (w.fit?.[def.id] ?? 0));
       if (m) w.mine[def.id] = m;
-      const rows = Array.isArray(raw.marks?.[def.id]) ? raw.marks[def.id] : [];
+    }
+    for (const def of known(raw.marks)) {
+      const tot = workTotal(def) + fitTotal(def);
+      const rows = Array.isArray(raw.marks[def.id]) ? raw.marks[def.id] : [];
       const ok: Mark[] = [];
       for (const r of rows) {
         if (!Array.isArray(r) || typeof r[0] !== 'string' || !r[0] || !(num(r[1], tot) > 0)) continue;
@@ -59,8 +90,6 @@ export function ensureWorks(s: GameState): WorksSave {
       if (ok.length) w.marks[def.id] = ok.slice(0, MARKS_KEPT);
     }
   }
-  const b = raw?.benef;
-  if (Array.isArray(b) && Number.isFinite(b[0]) && Number.isFinite(b[1]) && b[1] > 0) w.benef = [Math.floor(b[0]), Math.min(Math.floor(b[1]), BENEFACTOR_DAILY)];
   s.works = w;
   return w;
 }
@@ -76,13 +105,15 @@ export function myBlocks(g: Game): Record<string, number> {
   return w === g.s ? save(g.s).mine : (w.works ??= { mine: {} }).mine;
 }
 
-/** S3.5a (S3.6 calls it as they join): a player's own saved count in shape: known works, whole blocks, at most a work's total. */
+/** S3.5a (S3.6 calls it as they join): a player's own saved count in shape: known works, whole blocks, at most a work's total, in the order saved. */
 export function ensureOwnWorks(w: PlayerWorld) {
   const raw = w.works?.mine as unknown;
   const own: Record<string, number> = {};
-  if (raw && typeof raw === 'object') for (const def of WORKS) {
-    const n = Math.min(workTotal(def), Math.floor(Number((raw as Record<string, unknown>)[def.id])));
-    if (n > 0) own[def.id] = n;
+  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) {
+    const def = Object.prototype.hasOwnProperty.call(WORK, id) ? WORK[id] : undefined;
+    if (!def) continue;
+    const n = Math.min(workTotal(def) + fitTotal(def), Math.floor(Number((raw as Record<string, unknown>)[id])));
+    if (n > 0) own[id] = n;
   }
   if (w.works !== undefined) w.works = { mine: own };
 }
@@ -96,7 +127,7 @@ function rank(rows: Mark[]) {
 /** `k` more blocks are the acting player's (at most the work's total); not the solo player: their row on the plaque says so too. */
 function mark(g: Game, def: WorkDef, k: number) {
   const own = myBlocks(g);
-  const n = (own[def.id] = Math.min(workTotal(def), (own[def.id] ?? 0) + k));
+  const n = (own[def.id] = Math.min(workTotal(def) + fitTotal(def), (own[def.id] ?? 0) + k));
   const ref = refOf(g);
   if (ref === SOLO_REF) return;
   const rows = (save(g.s).marks[def.id] ??= []);
@@ -107,14 +138,65 @@ function mark(g: Game, def: WorkDef, k: number) {
 }
 
 export const laidOn = (s: GameState, id: string): number => s.works?.laid[id] ?? 0;
+/** ML4: fittings delivered to a work. */
+export const fitOn = (s: GameState, id: string): number => s.works?.fit?.[id] ?? 0;
 
-/** Finished courses of a work (0-3). */
+/** Courses `n` items fill against course sizes `c` (0-3). */
+const filled = (n: number, c: [number, number, number]) => (n < c[0] ? 0 : n < c[0] + c[1] ? 1 : n < c[0] + c[1] + c[2] ? 2 : 3);
+
+/** Finished courses of a work (0-3): its blocks, and its fittings when it takes some, both in. */
 export function coursesDone(s: GameState, id: string): number {
   const def = WORK[id];
-  const n = laidOn(s, id);
-  if (!def || n < def.courses[0]) return 0;
-  if (n < def.courses[0] + def.courses[1]) return 1;
-  return n < workTotal(def) ? 2 : 3;
+  if (!def) return 0;
+  const b = filled(laidOn(s, id), def.courses);
+  return def.fitting ? Math.min(b, filled(fitOn(s, id), def.fitting.courses)) : b;
+}
+
+/** ML4: the fittings on the course being fitted now (index 3 once all are in), or null for a work without fittings. */
+export function fitProgress(s: GameState, def: WorkDef): { i: number; have: number; need: number } | null {
+  if (!def.fitting) return null;
+  let left = fitOn(s, def.id);
+  for (let i = 0; i < 3; i++) {
+    if (left < def.fitting.courses[i]) return { i, have: left, need: def.fitting.courses[i] };
+    left -= def.fitting.courses[i];
+  }
+  return { i: 3, have: 0, need: 0 };
+}
+
+/**
+ * ML4: the summed value (percent) of the finished works of `kind` standing in zone `zone` (for `regrow`, those of
+ * gather skill `of`). 0 when none. Cheap: a walk over a handful of works.
+ */
+export function workEffect(s: GameState, kind: 'regrow' | 'catch', zone: number, of?: string): number {
+  if (!s.works) return 0;
+  let v = 0;
+  for (const def of WORKS) if (def.kind === kind && def.zone === zone && (of === undefined || def.of === of)) v += workValue(s, def.id);
+  return v;
+}
+
+/** ML4: the respawn factor of a gather node of `skill` at (x, y): 1 without a work, (1 - value%) with one. */
+export function regrowMul(g: Game, skill: string, x: number, y: number): number {
+  // (a floor of the Hollow Stair has no nodes; the realm ticks on above with its own world swapped in)
+  if (!g.s.works) return 1;
+  const v = workEffect(g.s, 'regrow', g.world.zoneAt(x, y), skill);
+  return v ? Math.max(0.25, 1 - v / 100) : 1;
+}
+
+/** ML4: the fill speed factor of a snare at a warren at (x, y): 1 without a work, (1 + value%) with one. */
+export function catchMul(g: Game, x: number, y: number): number {
+  if (!g.s.works) return 1;
+  const v = workEffect(g.s, 'catch', g.world.zoneAt(x, y));
+  return v ? 1 + v / 100 : 1;
+}
+
+/** ML4: the same for a coarse line on tier `tier` warrens, wherever they are: the mean of catchMul over that tier's warrens. */
+export function tierCatchMul(g: Game, tier: number): number {
+  const w = g.s.works;
+  if (!w?.fit) return 1;
+  let sum = 0;
+  let n = 0;
+  for (const r of g.world.warrens) if (r.tier === tier) ((sum += catchMul(g, r.x, r.y)), n++);
+  return n ? sum / n : 1;
 }
 
 /** The course being laid now: its index, blocks laid on it and its size (index 3 once the work is finished). */
@@ -150,11 +232,11 @@ export function footingRest(s: GameState, base: number): number {
 }
 
 /** The open work of a tier with the fewest blocks laid on its current course (by share), or null. */
-export function openWorkFor(s: GameState, tier: number): WorkDef | null {
+export function openWorkFor(s: GameState, tier: number, list: readonly WorkDef[] = WORKS): WorkDef | null {
   let best: WorkDef | null = null;
   let bestFill = Infinity;
-  for (const def of WORKS) {
-    if (def.tier !== tier || coursesDone(s, def.id) >= 3) continue;
+  for (const def of list) {
+    if (def.tier !== tier || laidOn(s, def.id) >= workTotal(def)) continue;
     const fill = laidOn(s, def.id) / workTotal(def);
     if (fill < bestFill) ((best = def), (bestFill = fill));
   }
@@ -162,22 +244,24 @@ export function openWorkFor(s: GameState, tier: number): WorkDef | null {
 }
 
 /** The work a block goes to. */
-export const workForBlock = (s: GameState, block: string): WorkDef | null => {
+export const workForBlock = (s: GameState, block: string, list: readonly WorkDef[] = WORKS): WorkDef | null => {
   const tier = MAT[block]?.tier;
-  return tier ? openWorkFor(s, tier) : null;
+  return tier ? openWorkFor(s, tier, list) : null;
 };
 
 /**
  * Lay up to `n` blocks on a work (who: the player, or an adventurer's name). Returns what was laid (the work's room
  * caps it) and how many courses it finished. Blocks are destroyed: ledger `matOut.works`.
  */
-function lay(g: Game, def: WorkDef, n: number, who: 'player' | string): { laid: number; finished: number[] } {
+function lay(g: Game, def: WorkDef, n: number, who: 'player' | string, fit = false): { laid: number; finished: number[] } {
   const w = save(g.s);
   const before = coursesDone(g.s, def.id);
-  const room = workTotal(def) - (w.laid[def.id] ?? 0);
+  if (fit && !def.fitting) return { laid: 0, finished: [] };
+  const room = fit ? fitTotal(def) - fitOn(g.s, def.id) : workTotal(def) - laidOn(g.s, def.id);
   const k = Math.max(0, Math.min(n, room));
   if (!k) return { laid: 0, finished: [] };
-  w.laid[def.id] = (w.laid[def.id] ?? 0) + k;
+  const into = fit ? (w.fit ??= {}) : w.laid;
+  into[def.id] = (into[def.id] ?? 0) + k;
   if (who === 'player') mark(g, def, k);
   else {
     const rows = (w.marks[def.id] ??= []);
@@ -187,7 +271,7 @@ function lay(g: Game, def: WorkDef, n: number, who: 'player' | string): { laid: 
     rank(rows);
   }
   const L = (g.s.ledger.matOut ??= {});
-  L.works = (L.works ?? 0) + k * (MAT[def.block]?.baseValue ?? 0);
+  L.works = (L.works ?? 0) + k * (MAT[fit ? def.fitting!.mat : def.block]?.baseValue ?? 0);
   const after = coursesDone(g.s, def.id);
   const finished: number[] = [];
   for (let c = before; c < after; c++) finished.push(c);
@@ -207,7 +291,7 @@ function lay(g: Game, def: WorkDef, n: number, who: 'player' | string): { laid: 
 export const MARK_MAX = 10;
 
 /**
- * Q10b: a finished work still takes the player's own stone, for their mark on the plaque: no quest or goal is closed by
+ * Q10b: a work with all its blocks still takes the player's own stone, for their mark on the plaque: no quest or goal is closed by
  * what the adventurers built. The blocks are destroyed as ever (ledger `matOut.works`) and count as the player's
  * (`mine`, at most the work's total); the work itself (`laid`, courses, effect) does not change. Returns `k`.
  */
@@ -221,13 +305,13 @@ function layMark(g: Game, def: WorkDef, k: number): number {
 
 /** The player lays `n` blocks from their bags on a work, at the Mason's Yard. Returns the number laid. */
 export function deliverBlocks(g: Game, id: string, n: number): number {
-  const def = Object.prototype.hasOwnProperty.call(WORK, id) ? WORK[id] : undefined; // (a server op's id: never `constructor`)
+  const def = worksOf(g).find((d) => d.id === id); // (a server op's id, or a work this realm does not offer: none)
   if (!def) return 0;
   if (g.delve || !g.nearStation('yard', YARD_RANGE)) return (g.toast('Blocks are laid from the Mason\'s Yard.', '#ff8080'), 0);
   const have = countMat(g.p.inv, def.block);
   if (!have) return (g.toast(`You carry no ${MAT[def.block].name}.`, '#ff8080'), 0);
   const k = Math.min(n, have);
-  const laid = coursesDone(g.s, id) >= 3 ? layMark(g, def, Math.min(k, MARK_MAX)) : lay(g, def, k, 'player').laid;
+  const laid = laidOn(g.s, id) >= workTotal(def) ? layMark(g, def, Math.min(k, MARK_MAX)) : lay(g, def, k, 'player').laid;
   if (!laid) return 0;
   removeMat(g.p.inv, def.block, laid);
   g.float(g.p.x, g.p.y - 1, `+${laid} on the ${def.name}`, '#e8d8a8');
@@ -249,6 +333,39 @@ export function toppedBy(g: Game, id: string): string | undefined {
   return solo && n > best ? charOf(g, solo).name : undefined;
 }
 
+/** ML4: the player hands `n` fittings (planks or bars) from their bags to a work, at the Mason's Yard. Returns delivered. */
+export function deliverFittings(g: Game, id: string, n: number): number {
+  const def = worksOf(g).find((d) => d.id === id);
+  if (!def?.fitting) return 0;
+  const mat = def.fitting.mat;
+  if (g.delve || !g.nearStation('yard', YARD_RANGE)) return (g.toast('Fittings are handed in at the Mason\'s Yard.', '#ff8080'), 0);
+  if (fitOn(g.s, id) >= fitTotal(def)) return (g.toast(`The ${def.name} has all its ${MAT[mat].name}s.`, '#cccccc'), 0);
+  const have = countMat(g.p.inv, mat);
+  if (!have) return (g.toast(`You carry no ${MAT[mat].name}.`, '#ff8080'), 0);
+  const r = lay(g, def, Math.min(n, have), 'player', true);
+  if (!r.laid) return 0;
+  removeMat(g.p.inv, mat, r.laid);
+  g.float(g.p.x, g.p.y - 1, `+${r.laid} ${MAT[mat].name} on the ${def.name}`, '#e8d8a8');
+  g.emit('sfx', 'gather', 'woodcraft');
+  g.emit('inv');
+  g.checkGoals();
+  return r.laid;
+}
+
+/** ML4: the open work that takes fitting `mat` (fittings still wanted), the least fitted first, or null. */
+export function workForFitting(s: GameState, mat: string, list: readonly WorkDef[] = WORKS): WorkDef | null {
+  let best: WorkDef | null = null;
+  let bestFill = Infinity;
+  for (const def of list) {
+    if (def.fitting?.mat !== mat) continue;
+    const ft = fitTotal(def);
+    const f = fitOn(s, def.id);
+    if (f >= ft) continue;
+    if (f / ft < bestFill) ((best = def), (bestFill = f / ft));
+  }
+  return best;
+}
+
 /** Fractional share of blocks owed to the works, per adventurer (runtime only: a reload loses a fraction of a block). */
 const OWED = new WeakMap<Game, Map<string, number>>();
 
@@ -257,7 +374,7 @@ const OWED = new WeakMap<Game, Map<string, number>>();
  * Live and in the coarse catch-up alike (no rng drawn). `say` is a line to the world chat (null when quiet). Returns laid.
  */
 export function agentLay(g: Game, a: AgentState, block: string, k: number, say: ((text: string) => void) | null): number {
-  const def = workForBlock(g.s, block);
+  const def = workForBlock(g.s, block, worksOf(g));
   if (!def) return 0;
   let m = OWED.get(g);
   if (!m) OWED.set(g, (m = new Map()));
@@ -283,6 +400,33 @@ export function agentLay(g: Game, a: AgentState, block: string, k: number, say: 
 }
 
 /**
+ * ML4: a woodcrafter or smith made `k` of `mat`: FIT_SHARE of them (over time) go to the work that takes that fitting,
+ * like a mason's blocks (same plaque; live and offline alike, no dice). `say` gets the line on a real delivery.
+ */
+export function agentFit(g: Game, a: AgentState, mat: string, k: number, say: ((text: string) => void) | null): number {
+  const def = workForFitting(g.s, mat, worksOf(g));
+  if (!def) return 0;
+  let m = OWED.get(g);
+  if (!m) OWED.set(g, (m = new Map()));
+  const key = `${a.id}|${mat}`;
+  const owe = (m.get(key) ?? 0) + k * FIT_SHARE;
+  const n = Math.min(Math.floor(owe), a.bag[mat] ?? 0);
+  m.set(key, Math.min(owe - n, 3));
+  if (n <= 0) return 0;
+  const r = lay(g, def, n, a.name, true);
+  if (!r.laid) return 0;
+  a.bag[mat] -= r.laid;
+  if (a.bag[mat] <= 0) delete a.bag[mat];
+  if (say) {
+    const pick = (l: string[]) => l[(a.id.length + fitOn(g.s, def.id)) % l.length];
+    const vars = (t: string) => t.split('{work}').join(def.name).split('{n}').join(String(r.laid)).split('{fit}').join(MAT[mat].name.toLowerCase() + 's');
+    if (r.finished.length) say(vars(pick(WORKS_CHAT.course)).split('{course}').join(COURSE_NAMES[r.finished[r.finished.length - 1]]));
+    else if (r.laid >= 2) say(vars(pick(WORKS_CHAT.fitted)));
+  }
+  return r.laid;
+}
+
+/**
  * The plaque: the top marks of a work, the player's row merged in (`you` set on it). S3.5a: `own`, `me`: the player who looks
  * (the solo player by default, and the client's own).
  */
@@ -297,19 +441,22 @@ export function plaque(s: GameState, id: string, playerName: string, top = 3, ow
 /** The player's share of a work's laid blocks (0-1). */
 export function myShare(s: GameState, id: string, own: PlayerWorld = s): number {
   const n = laidOn(s, id);
-  return n ? (own.works?.mine[id] ?? 0) / n : 0;
+  // (ML4: fittings count on the share as blocks do; Q10b: marks on a work whose blocks are all in may pass what is laid)
+  const all = n + fitOn(s, id);
+  return all ? Math.min(1, (own.works?.mine[id] ?? 0) / all) : 0;
 }
 
 /**
  * ML5: the open work whose current course is the lowest (ties: the least filled share), or null when all stand.
  * `ok` narrows the choice (a benefactor only looks at works whose block is on the book at a fair price).
  */
-export function lowestOpenWork(s: GameState, ok?: (def: WorkDef) => boolean): WorkDef | null {
+export function lowestOpenWork(s: GameState, ok?: (def: WorkDef) => boolean, list: readonly WorkDef[] = WORKS): WorkDef | null {
   let best: WorkDef | null = null;
   let bestC = 4;
   let bestFill = Infinity;
-  for (const def of WORKS) {
-    const c = coursesDone(s, def.id);
+  for (const def of list) {
+    // (ML4: by its blocks alone: a work that only waits for its fittings does not draw the stone first)
+    const c = filled(laidOn(s, def.id), def.courses);
     if (c >= 3) continue;
     const fill = laidOn(s, def.id) / workTotal(def);
     if ((c < bestC || (c === bestC && fill < bestFill)) && (!ok || ok(def))) ((best = def), (bestC = c), (bestFill = fill));
@@ -329,7 +476,7 @@ export function benefactorWork(g: Game, buyer: string): WorkDef | null {
   return lowestOpenWork(g.s, (def) => {
     const ask = bestAsk(g.s.market, def.block, buyer);
     return !!ask && ask.price <= (MAT[def.block]?.baseValue ?? 0) * BENEFACTOR_PRICE_CAP;
-  });
+  }, worksOf(g));
 }
 
 /**

@@ -40,3 +40,7 @@ builds a world first.
 - 23:30 session (04:31 UTC): goals 1, 2 and 3 in one combined release (v0.218.0). The hunt found one open economy defect (the cuttings chain, on the roadmap): first pick for the game designer.
 - Lesson: `git stash` is shared by all worktrees; one agent popped another's entry. Agents in worktrees commit instead of stashing.
 - The first local run (19 minutes) failed 2 tests, neither a game defect: `qa_q7_bounties` read the real hour, `s34-keeper` counted on goods left unsold. A step that moves the sim: run `git grep -l tradeAtPost -- tests` and the long live sessions first.
+- 02:30 session: v0.221.1 (saves); its other three branches were finished but unreleased when its usage limit stopped it.
+- 03:30 session (08:34 UTC): released that work as v0.223.0 (owed finds, delvers, names, banner hints), then ML4 Working works (held since Dec 19) and the second save slice. ACK P5-e01077f read again, nothing new for the cloud. No open player report.
+- Lesson: a text or sim change must run the line pins first (`s34b-save`, `s34c-save`, `questpin12`, `questpin3a`) and `savediet`: they cost two CI rounds. A new roll gets its own dice stream, never the one of the thing it is added to.
+- Next: slate supply for the fence, `market.history` as rows, goal 4's rest (Perf 4e); 7:30: retrospective with the critics' playtest.

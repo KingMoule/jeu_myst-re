@@ -10,7 +10,7 @@ import { MARK_MAX, agentLay, courseProgress, coursesDone, ensureOwnWorks, ensure
 import { worksHtml } from '../src/ui/works';
 import { SEED, as, fresh, heard, second } from './s33b-kit';
 import { inRealm, leave, rejoin, stock } from './s34-kit';
-import { WAY, lays } from './s35-kit';
+import { WAY, lays, onlyTheWay } from './s35-kit';
 
 describe('S3.5a the works by player', () => {
   // The worked example: both players lay, then each looks at the plaque with their own world and ref.
@@ -65,7 +65,7 @@ describe('S3.5a the works by player', () => {
   });
 
   it('a namesake adventurer never shares a row with a player: two rows, two counts', () => {
-    const g = fresh();
+    const g = onlyTheWay(fresh());
     const b = second(g);
     const def = WORK[WAY];
     const w = g.s.agents[0];
@@ -101,7 +101,7 @@ describe('S3.5a the works by player', () => {
   });
 
   it('an adventurer finishing a course names the player whose mark beats every adventurer\'s, in the game or away (toppedBy)', () => {
-    const g = fresh();
+    const g = onlyTheWay(fresh());
     const a = g.actor;
     const b = second(g);
     const def = WORK[WAY];
@@ -137,7 +137,7 @@ describe('S3.5a the works by player', () => {
     expect(finishes(0, 2)).toEqual([]); // that adventurer's two lays beat both players
     expect(toppedBy(g, WAY)).toBeUndefined();
 
-    const h = fresh(); // the solo player alone, beaten by an adventurer
+    const h = onlyTheWay(fresh()); // the solo player alone, beaten by an adventurer
     lays(h, h.actor, 3);
     expect(toppedBy(h, WAY)).toBe(charOf(h, h.actor).name);
     stock(h.s.agents[0], 0, { [def.block]: 20 });
