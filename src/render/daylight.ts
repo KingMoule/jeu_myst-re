@@ -72,8 +72,8 @@ export function daylight(phase: number): Daylight {
   };
 }
 
-/** The low sun over snow: a pale rose-gold, its shade a cool lilac (the plain dusk turned the white ground salmon). */
-const SNOW_LOW = { sunColor: '#ffd9c0', sky: '#c3bfd6', fog: '#bfb3c0' };
+/** The low sun over snow: a pale gold, its shade a soft lilac (the plain dusk turned the white ground salmon). */
+const SNOW_LOW = { sunColor: '#ffcba4', sky: '#cbb4c4', fog: '#c4aeb4' };
 
 /** How warm a low sun is, 0 (day, night) .. 1 (sunset), read from its colour. */
 function lowSun(sunColor: string): number {
