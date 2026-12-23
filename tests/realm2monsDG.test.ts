@@ -420,6 +420,24 @@ describe("Realm 2.0: lands D and G's pairs wear their own shapes", () => {
 });
 
 describe("Realm 2.0: lands D and G's marks on the ground", () => {
+  it('as the ground lies: in classic 2D, seen straight from above, a circle is round and its runner on the line', () => {
+    const { g, m } = setup(RUNNER);
+    tick(g, RING_FIRST + 0.1);
+    const R = m.ring!;
+    const rounds: number[][] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (o, k: string) => (k in o ? o[k] : (...a: number[]) => void (k === 'ellipse' && rounds.push(a))),
+      set: (o, k: string, v) => ((o[k] = v), true),
+    }) as unknown as CanvasRenderingContext2D;
+    // (classic 2D's host: flat marks squashed to 0.46 of their height)
+    drawHazards(g, ctx, 32, 0, [m], { toScreen: (x, y) => [x * 32, y * 32], ry: (_x, _y, _sy, r) => r * 32 * 0.46, inView: () => true });
+    expect(rounds.length).toBeGreaterThan(0);
+    for (const [, , rx, ry] of rounds) {
+      expect(rx).toBeCloseTo(R.r * 32);
+      expect(ry).toBeCloseTo(rx);
+    }
+  });
+
   it('drawn all through a fight, on finite spots and sizes', () => {
     for (const id of [MOTH, NEWT, RUNNER, VELL]) {
       const { g, m } = setup(id);

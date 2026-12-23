@@ -1147,6 +1147,12 @@ function drawRipples(ctx: CanvasRenderingContext2D, s: number, t: number, m: Mon
   }
 }
 
+/**
+ * The vertical radius of a ground circle as the ground lies: classic 2D shows it straight from above, so a circle is
+ * round there (GroundHost.ry flattens it: a ring-runner ran off its own line, a trunk's notch fell beside the trunk).
+ */
+const groundR = (host: GroundHost, x: number, y: number, sy: number, r: number) => Math.max(0.01, host.toScreen(x, y + r)[1] - sy);
+
 /** A lampmoth's dust. */
 export const DUST_GOLD = '#ffe08a';
 
@@ -1157,9 +1163,9 @@ export const DUST_GOLD = '#ffe08a';
 function drawDust(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, fill: number, host: GroundHost) {
   const [sx, sy] = host.toScreen(m.x, m.y);
   const rx = DUST_R * s;
-  const ry = host.ry(m.x, m.y, sy, DUST_R);
+  const ry = groundR(host, m.x, m.y, sy, DUST_R);
   const lx = DUST_LIGHT * s;
-  const ly = host.ry(m.x, m.y, sy, DUST_LIGHT);
+  const ly = groundR(host, m.x, m.y, sy, DUST_LIGHT);
   const pulse = markPulse(t, fill);
   const band = (k: number) => {
     // (the ring from its rim in to `k` of the way to the lamplight, the middle left out: even-odd)
@@ -1245,7 +1251,7 @@ export function pulseShape(g: Game, P: Pulse): number[] {
 function drawPulse(g: Game, ctx: CanvasRenderingContext2D, s: number, t: number, P: Pulse, fill: number, host: GroundHost) {
   const shape = pulseShape(g, P);
   const [sx, sy] = host.toScreen(P.x, P.y);
-  const k = host.ry(P.x, P.y, sy, 1) / s;
+  const k = groundR(host, P.x, P.y, sy, 1) / s;
   const path = (r: number) => {
     ctx.beginPath();
     for (let i = 0; i < PULSE_RAYS; i++) {
@@ -1300,7 +1306,7 @@ function drawPulse(g: Game, ctx: CanvasRenderingContext2D, s: number, t: number,
 function drawFireRing(ctx: CanvasRenderingContext2D, s: number, t: number, R: FireRing, now: number, host: GroundHost) {
   const [sx, sy] = host.toScreen(R.x, R.y);
   const rx = R.r * s;
-  const ry = host.ry(R.x, R.y, sy, R.r);
+  const ry = groundR(host, R.x, R.y, sy, R.r);
   const u = ringRun(now, R);
   const pulse = markPulse(t, u);
   ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.06 * pulse + 0.26 * u);
@@ -1354,7 +1360,7 @@ function drawBannerGround(ctx: CanvasRenderingContext2D, s: number, t: number, B
   const [sx, sy] = host.toScreen(B.x, B.y);
   const grow = plant < 0 ? 1 : 0.15 + 0.85 * plant;
   const rx = BANNER_R * grow * s;
-  const ry = host.ry(B.x, B.y, sy, BANNER_R) * grow;
+  const ry = groundR(host, B.x, B.y, sy, BANNER_R) * grow;
   ctx.fillStyle = rgba(BANNER_RED, 0.07);
   ctx.beginPath();
   ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
@@ -1363,7 +1369,7 @@ function drawBannerGround(ctx: CanvasRenderingContext2D, s: number, t: number, B
   ctx.lineWidth = Math.max(1.5, s * 0.06);
   ctx.stroke();
   const fx = BANNER_FOOT * s;
-  const fy = host.ry(B.x, B.y, sy, BANNER_FOOT);
+  const fy = groundR(host, B.x, B.y, sy, BANNER_FOOT);
   const pulse = 0.5 + 0.5 * Math.sin(t * 5);
   ctx.fillStyle = rgba(LEE_GREEN, plant < 0 ? 0.16 + 0.1 * pulse : 0.08);
   ctx.beginPath();
