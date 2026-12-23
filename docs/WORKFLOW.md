@@ -148,3 +148,5 @@ Facts: code.claude.com/docs/en/ memory, sub-agents, prompt-caching, costs.
   open logs, PNG sets or whole source files that an executor can summarise.
 - Git: every branch is cut from origin/main (`wt.mjs add`); never build on unmerged sibling work; cherry-pick only
   your own commits. Releases are serial: one `release-clerk` at a time.
+
+**Tests before a release (2026-12-23).** `scripts/release.mjs prepare` runs the affected tests on this computer only up to 120 files; above that it is nearly the whole suite, and the pull request's six machines run all of it before the merge. Builders and testers still run the named tests of what they touched.
