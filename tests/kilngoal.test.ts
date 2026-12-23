@@ -6,17 +6,17 @@ import { withClay } from '../src/game/kiln';
 import { newGame } from '../src/game/save';
 
 const fire = () => GOALS.find((x) => x.id === 'fire')!;
-const upToBrew = () => {
+const upToSmelt = () => {
   const ids = GOAL_ORDER.map((x) => x.id);
-  return ids.slice(0, ids.indexOf('brew') + 1);
+  return ids.slice(0, ids.indexOf('smelt') + 1);
 };
 const world = (over: Partial<MarkerWorld> = {}): MarkerWorld => ({ px: 0, py: 0, nodes: [], stations: [], monsters: [], ...over });
 
 describe('By the Colour of It', () => {
-  it('stands last in the list and right after the first brew on the path', () => {
-    expect(GOALS[GOALS.length - 1].id).toBe('fire');
-    expect(fire()).toMatchObject({ title: 'By the Colour of It', reward: 30, requires: 'brew', after: 'brew' });
-    expect(currentGoal(upToBrew())?.id).toBe('fire');
+  it('comes right after the first forged blade on the path, before the woods', () => {
+    expect(GOAL_ORDER[GOAL_ORDER.findIndex((x) => x.id === 'fire') + 1].id).toBe('lookout');
+    expect(fire()).toMatchObject({ title: 'By the Colour of It', reward: 30, requires: 'brew', after: 'smelt' });
+    expect(currentGoal(upToSmelt())?.id).toBe('fire');
   });
 
   it('says where the Kiln is, solo and on the realm', () => {
@@ -27,7 +27,7 @@ describe('By the Colour of It', () => {
 
   it('is done once a first batch is drawn, and pays 30 gold', () => {
     const g = new Game(newGame('Potter'));
-    g.p.goalsDone = upToBrew();
+    g.p.goalsDone = upToSmelt();
     expect(fire().check(g)).toBe(false);
     g.p.kiln = { w: '', at: 0, h: 0, n: 1 };
     expect(fire().check(g)).toBe(true);

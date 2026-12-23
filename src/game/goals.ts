@@ -72,6 +72,10 @@ export const GOALS: Goal[] = [
   // First hours 2: more of the realm in the first hour (skills, the market, the Greenwood's places), small rewards
   { id: 'sell', title: 'A Little Coin', hint: "Sell something you don't need: General Goods pays at once, the Trading Post pays better when a buyer bites.", reward: 15, requires: 'post', after: 'post', check: (g) => (g.p.stats.sales ?? 0) >= 1 || g.p.stats.goldEarned >= 5000 },
   { id: 'plank', title: 'Plank by Plank', hint: 'Saw Pine Logs into planks at the Workbench (east side of town). Make 3 Pine Planks.', reward: 20, requires: 'chop', after: 'slime', check: (g) => countMat(g.p.inv, 'plank_pine') >= 3 || lvl(g, 'woodcraft') >= 2, count: has('plank_pine'), of: 3 },
+  // Kilncraft: the first errand that ends at a fire, close to town, between the first blade and the woods
+  ...whenKiln<Goal>([
+    { id: 'fire', title: 'By the Colour of It', hint: "Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln in the Mason's Yard.", reward: 30, requires: 'brew', after: 'smelt', check: (g) => (g.p.kiln?.n ?? 0) >= 1 },
+  ]),
   { id: 'lookout', title: 'A View of the Greenwood', hint: 'Climb the Old Lookout in the woods outside town and see what the forest is hiding.', reward: 25, requires: 'cook', after: 'smelt', check: (g) => placeFound(g, 'gw_lookout') },
   { id: 'cache', title: "The Poacher's Sack", hint: 'Someone hid a sack in a hollow stump in the Greenwood. Find it before anyone else does.', reward: 20, requires: 'lookout', after: 'lookout', check: (g) => placeFound(g, 'gw_cache') },
   { id: 'seeds', title: 'Seeds in the Ground', hint: 'Plant Hearthroot Seeds on the Tilled Field north of town (General Goods sells more). Crops grow while you are away.', reward: 20, requires: 'cook', after: 'cache', check: (g) => (g.p.plots ?? []).some(Boolean) || lvl(g, 'cultivation') >= 2 },
@@ -112,10 +116,6 @@ export const GOALS: Goal[] = [
   { id: 'firstcourse', title: 'First Course', hint: "Cut fieldstone at a crag, dress it at the Mason's Yard east of town and lay 10 blocks on the Brindle Waystone there. Each finished course helps everyone, for good; a finished work still takes stone.", reward: 50, requires: 'mine', after: 'satchel', check: (g) => (mine(g).works?.mine.wk_brindle_way ?? 0) >= FIRST_COURSE_BLOCKS },
   // Homestead 4: a hen coop in the yard's corner (the garden's rows feed the hens)
   { id: 'coop', title: 'Straw and Feathers', hint: 'Build a hen coop in the Garden tab (planks, hearthroot, gold, Cultivation 10). Hens lay while you are away, faster with beds sown. Collect the eggs once.', reward: 90, requires: 'skep', after: 'skep', check: (g) => (mine(g).homestead?.eggs ?? 0) >= 1 },
-  // Kilncraft: the first errand that ends at a fire, right after the first brew
-  ...whenKiln<Goal>([
-    { id: 'fire', title: 'By the Colour of It', hint: "Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln in the Mason's Yard.", reward: 30, requires: 'brew', after: 'smelt', check: (g) => (g.p.kiln?.n ?? 0) >= 1 },
-  ]),
 ];
 
 /** GOALS in the order the guided path shows them: each goal, then those slotted in `after` it (in list order). */

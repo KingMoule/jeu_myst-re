@@ -375,8 +375,9 @@ describe('First hours 2: goals', () => {
     for (const id of ['lookout', 'cache', 'snare', 'cairn', 'rootgrubber']) expect(g.p.goalsDone).not.toContain(id);
     expect(toasts).toEqual(['4 goals complete (+115g)']);
     expect(g.p.gold).toBe(gold + 115);
-    // the panel now points the veteran at the new places
-    expect(currentGoal(g.p.goalsDone)?.id).toBe('lookout');
+    // the panel now points the veteran at the new fire, then at the new places
+    expect(currentGoal(g.p.goalsDone)?.id).toBe('fire');
+    expect(currentGoal([...g.p.goalsDone, 'fire'])?.id).toBe('lookout');
   });
 
   it('a sale (vendor or market) counts for the sell goal', () => {
