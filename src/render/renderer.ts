@@ -266,9 +266,9 @@ import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './re
 import { REGIONAL_COLOR } from '../game/regionals';
 import { drawPoolGround, poolRope } from './keepingpool';
 import { nightInk } from './nightink';
-import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
+import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutLamp, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
-import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
+import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lampHung, lampLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
 import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
 import { OUTPOST_NAME, SCORCH_ID, SCORCH_NAME } from '../data/outpost';
@@ -3619,6 +3619,7 @@ export class Renderer implements Host3D {
     if (kind === 'forge') this.forgeLight(site, x, y);
     if (kind === 'beacon') this.beaconLight(site, x, y);
     if (kind === 'lantern') this.lanternLight(site, x, y);
+    if (kind === 'lookout') this.lookoutLight(x, y);
     this.omenLight(site, x, y);
   }
 
@@ -3766,6 +3767,18 @@ export class Renderer implements Host3D {
     this.glows.push({ x: sx, y: sy, r: this.scale * (1.1 + 0.7 * this.night) * flick, rgb: '220,240,140', k: 0.5 + 0.6 * this.night });
   }
 
+  /** The lamp a player hung on the Old Lookout (`q_light_past_the_wall`): it burns from Dusk to Dawn. */
+  private lookoutLight(x: number, y: number) {
+    if (!lampHung(this.g) || !lampLit(this.g)) return;
+    const cx = x + 0.5 + 0.5;
+    const by = y + 0.95 + (this.three ? LOOKOUT_HALF : 0);
+    const h = (LOOKOUT_LIFT.deck + 2) / 16;
+    const flick = 0.93 + Math.sin(this.t * 3.1 + x) * 0.05;
+    if (this.three) this.three.lamp(cx, by, h, '#ffe08a', 1.1 * flick, true);
+    const [sx, sy] = this.worldToScreen(cx, by, h);
+    this.glows.push({ x: sx, y: sy, r: this.scale * (1.2 + 0.8 * this.night) * flick, rgb: '255,224,138', k: 0.5 + 0.6 * this.night });
+  }
+
   /** The Old Beacon's fire once lit (or flaring for an omen): a real fire light and a column of smoke in 3D, a glow. */
   private beaconLight(site: PlaceSite, x: number, y: number) {
     const om = liveOmen(this.g, site.id);
@@ -3832,6 +3845,7 @@ export class Renderer implements Host3D {
     three.turned(lookoutPart('rail'), cx, by - D, rail, 0, 1, 1, tint, LOOKOUT_FACE);
     three.turned(lookoutPart('srail'), cx - D, by, rail, F, 1, 1, tint, LOOKOUT_FACE);
     three.turned(lookoutPart('srail'), cx + D, by, rail, F, 1, 1, tint, LOOKOUT_FACE);
+    if (lampHung(this.g)) three.turned(lookoutLamp(lampLit(this.g)), cx + 8 * PX, by + D, LOOKOUT_LIFT.deck * PX, 0, 1, 1, tint, LOOKOUT_FACE);
     three.turned(lookoutPart('roof'), cx, by, LOOKOUT_LIFT.roof * PX, 0, 1, 1, tint, LOOKOUT_ROOF_VOX);
   }
 

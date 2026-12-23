@@ -97,6 +97,7 @@ function texts(d: QuestDef): { what: string; s: string; max: number }[] {
   if (d.reward.title) out.push({ what: 'reward title', s: d.reward.title, max: MAX.title2 + 8 });
   d.steps.forEach((st, i) => {
     out.push({ what: `step ${i + 1}`, s: st.text, max: MAX.step });
+    if (st.said) out.push({ what: `step ${i + 1} said`, s: st.said, max: 160 });
     if (st.role) out.push({ what: `step ${i + 1} role.alone`, s: st.role.alone, max: MAX.step }, { what: `step ${i + 1} role.why`, s: st.role.why, max: 40 });
     for (const [k, s] of Object.entries(st.miss ?? {})) out.push({ what: `step ${i + 1} miss.${k}`, s: s as string, max: MAX.miss });
   });
@@ -125,6 +126,7 @@ describe('quest text: every card', () => {
       'q_cold_morning', 'q_what_weir_keeps', 'q_three_clean', 'q_button_short',
       // (quests4.md, the three threads: data/questweb.ts)
       'q_feathers_opinion', 'q_pot_with_a_lid', 'q_not_even_the_smell', 'q_held_to_straw',
+      'q_shell_side_out', 'q_cold_note', 'q_star_under_hammer', 'q_light_past_the_wall',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
@@ -188,6 +190,7 @@ describe('quest text: every card', () => {
             if ('act' in c && c.id && !st.hook?.length) expect(idKnown(c.act, c.id), `${at} ${c.act} ${c.id}`).toBe(true);
             if ('act' in c && c.extra && c.extra !== 'role' && c.act === 'give') expect(STAND_INS[c.extra] || c.extra === 'gathering', `${at} give to ${c.extra}`).toBeTruthy();
             if ('have' in c) expect(MAT[c.have]).toBeTruthy();
+            if ('lore' in c) expect([!!MONSTER[c.lore[0]], c.lore[1] >= 1 && c.lore[1] <= 4], `${at} lore ${c.lore}`).toEqual([true, true]);
           }
           for (const h of st.holding ?? []) expect(MAT[h.id], `holding ${h.id}`).toBeTruthy();
           if (st.where?.site) expect(PLACE[st.where.site] || FIRST_LAND[st.where.site] || stationIds.has(st.where.site), `where ${st.where.site}`).toBeTruthy();

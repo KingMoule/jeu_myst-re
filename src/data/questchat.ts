@@ -286,6 +286,58 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
       '{p} fires, the forge pours. I would not stand between them',
     ],
   },
+  q_shell_side_out: {
+    accept: [
+      '{p} is off to learn how a beast lives. most of us only learn the other half',
+      'the apothecary has a burnt sleeve and {p} has an errand. I see how that went',
+      'if it smokes, {p}, stand somewhere else. that is all I know about it',
+    ],
+    claim: [
+      'the gate smells of something new, and nobody there minds the brazier now. ask {p}',
+      'gz {p}. tried on your own skin first, I hear. good manners',
+      '{p} knows those shells better than they do',
+      'one of the wardens keeps putting a hand over the coals to show people. thanks, {p}',
+    ],
+  },
+  q_cold_note: {
+    accept: [
+      'somebody wrote to {p}. no name on it. I would have slept badly',
+      '{p} has a letter with no name and is going to answer it anyway',
+      'who writes to {p} from up there? nobody lives up there',
+    ],
+    claim: [
+      '{p} answered that letter. and got an answer. I am not joking',
+      'gz {p}. somebody is still there, then. good',
+      'the courier has made {p} tell it four times now',
+      'I listened north for an hour after what {p} said. nothing. I will try again',
+    ],
+  },
+  q_star_under_hammer: {
+    accept: [
+      '{p} is pouring stars for the smith. mind your feet',
+      'that ore fell a long way to be hit with a hammer. be kind, {p}',
+      '{p} has the good ore and a hard errand. fair trade',
+    ],
+    claim: [
+      'the smith finished something today that has sat on her shelf forty years. {p} brought the metal',
+      'gz {p}. star iron, and it sang when she tapped it',
+      '{p} hit something hard with something harder',
+      'she will not say what it is for. {p} might, if you ask nicely',
+    ],
+  },
+  q_light_past_the_wall: {
+    accept: [
+      'the wardens and {p} are bent over a map with nothing on the top of it',
+      '{p} is making a lamp for somebody nobody has met',
+      'good glass, star iron, and {p} to carry it. I would sleep better for that',
+    ],
+    claim: [
+      '{p} hung a lamp for whoever is out there. and whoever is out there hung one back',
+      'gz {p}. there are two lights now, and we only know one of them',
+      'I always thought the map just stopped. {p} says it does not',
+      'the wardens look north now, too. that is {p}\'s doing',
+    ],
+  },
   rt_sapwake: {
     accept: [
       '{p} took the Sapwake rite. the woods are loud, go and listen',

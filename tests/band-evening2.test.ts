@@ -1,6 +1,6 @@
 // Company on the realm, whole (docs/design/realm-parties.md §1; ticket B3), the rest of band-evening.test.ts: for a named
 // beast; the player falls and comes back, or does not; a mate falls; the player leaves.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MONSTER } from '../src/data/monsters';
 import type { AgentState } from '../src/game/state';
 import { evening, far, open, shut, type XY } from './band-stage';
@@ -19,7 +19,11 @@ describe('company: what comes in the middle of it', () => {
   /** Out with two, on the way. */
   const out = (n = 40) => {
     const e = evening(7, 'tally', 2, { n, clock: undefined, settle: 20, staged: true });
+    // (each who comes is a quest's 'join a party')
+    const acts = vi.spyOn(e.g, 'act');
     expect(e.all()).toBe(2);
+    expect(acts.mock.calls.filter(([kind]) => kind === 'party')).toEqual([['party', 'join'], ['party', 'join']]);
+    acts.mockRestore();
     e.run(10);
     return { ...e, folk: e.mates.map((m) => m.a) };
   };

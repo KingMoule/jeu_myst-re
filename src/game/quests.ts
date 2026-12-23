@@ -19,6 +19,7 @@ import type { AgentState, GameState, PlayerState } from './state';
 import { openChest } from './questrewards';
 import { KEEPSAKE } from '../data/homestead';
 import { countMat, removeMat } from './inventory';
+import { beastRank } from './beastlore';
 import { HUB_NAMES, NEED_HUB, postRoleNeed, roleNeed, rolePay, withdrawRoleNeed } from './needs';
 import { isMason } from './sim';
 import { sendToStockade } from './outpost';
@@ -40,6 +41,8 @@ import { residentsTown } from './townkit';
 import { giveToTown } from './townnews';
 import { thank } from './townthanks';
 import { newTown } from './townwork';
+import { beastAt } from '../data/beastlore';
+import { MONSTER } from '../data/monsters';
 import { WEB_THREADS } from '../data/questweb';
 import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, REALM_CLOSED_QUESTS, REALM_QUEST, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Choice, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
@@ -284,7 +287,8 @@ export function gates(g: Game): Gate[] {
     const at = def.offerAt ?? def.band[0] - 3;
     const needs: Gate['needs'] = skill && g.level(skill[0]) < skill[1] ? [skill] : [];
     if (g.level('combat') < at) needs.push(['combat', at]);
-    out.push({ id: def.id, who: STAND_INS[def.giver.person].name, needs });
+    const who = STAND_INS[def.giver.person].name;
+    out.push({ id: def.id, who: who[0].toUpperCase() + who.slice(1), needs });
   }
   return out;
 }
@@ -370,6 +374,7 @@ function stateHolds(g: Game, c: Cond): boolean {
   if ('any' in c) return c.any.some((x) => stateHolds(g, x));
   if ('have' in c) return countMat(g.p.inv, c.have) >= c.n;
   if ('level' in c) return g.level(c.level[0]) >= c.level[1];
+  if ('lore' in c) return beastRank(g.p, c.lore[0]) >= c.lore[1];
   if ('depth' in c) return (g.p.deepest ?? 0) >= c.depth;
   if ('found' in c) return placeFound(g, c.found);
   return false;
@@ -419,6 +424,10 @@ export function stepCount(g: Game, def: QuestDef, run: QuestRun): { have: number
     if ('act' in c) return { have: Math.min(run.c, c.n), need: c.n };
     if ('have' in c) return { have: Math.min(countMat(g.p.inv, c.have), c.n), need: c.n };
     if ('level' in c) return { have: Math.min(g.level(c.level[0]), c.level[1]), need: c.level[1] };
+    if ('lore' in c) {
+      const need = beastAt(MONSTER[c.lore[0]])[c.lore[1]];
+      return { have: Math.min(g.p.beasts?.[c.lore[0]] ?? 0, need), need };
+    }
     if ('depth' in c) return { have: Math.min(g.p.deepest ?? 0, c.depth), need: c.depth };
     return { have: placeFound(g, c.found) ? 1 : 0, need: 1 };
   };
@@ -539,6 +548,7 @@ function finishStep(g: Game, id: string, def: QuestDef, run: QuestRun) {
   run.s++;
   run.c = 0;
   run.who = undefined;
+  if (st.said) g.system(st.said, QUEST_COLOR);
   if (run.s >= def.steps.length) {
     // the first solver is whoever answers first, in the riddle's own week (§3c: a late answer only pays)
     if (id === WEEK_ID && weekIndex(run.t) === weekIndex(g.now)) noteSolve(g, weekIndex(run.t), g.p.name, false);
@@ -956,7 +966,7 @@ export function handOverTo(g: Game, qid: string): true | string {
   if (!h || why === 'none') return 'Nobody here is waiting for that.';
   const who = `${h.name[0].toUpperCase()}${h.name.slice(1)}`;
   const { person } = STAND_INS[h.c.extra!];
-  if (why === 'far' && person && residentsTown(g)) return findFirst(person);
+  if (why === 'far' && person && residentsTown(g)) return findFirst(g, person);
   if (why === 'far') return `${who} waits at the ${standInAt(g, h.c.extra!)?.name ?? 'stockade'}. Go there first.`;
   if (why === 'short') return `${who} is waiting for ${qtyName(h.c.id!, h.want)}.`;
   // (its hour and its other goods before anything is taken: the act would refuse, and the goods be gone)
@@ -981,7 +991,10 @@ export function handOverTo(g: Game, qid: string): true | string {
 
 /** "Hilde", "Pell", "the wardens": as the quests call them. */
 const called = (who: PersonId): string => STAND_INS[who].name;
-const findFirst = (who: PersonId): string => `Find ${called(who)} first: ${PERSON[who].place}.`;
+const findFirst = (g: Game, who: PersonId): string => {
+  const { place, dusk } = PERSON[who];
+  return `Find ${called(who)} first: ${(dayPart(g) === 'Dusk' && dusk) || place}.`;
+};
 
 /** The branches of a step done by talking: each `id` is whom to. */
 export const talkBranches = (st: StepDef | undefined): ActCond[] => (st ? leaves(st.goal).filter((c): c is ActCond => 'act' in c && c.act === 'talk') : []);
@@ -1020,7 +1033,7 @@ export function talkTo(g: Game, who: PersonId, qid: string, choice?: string): tr
   const to = talkBranches(st);
   const later = to.length ? [] : laterChoices(g, qid, who);
   if (!to.length && !later.length) return 'They have nothing to say about that.';
-  if (!g.nearPerson(who)) return findFirst(who);
+  if (!g.nearPerson(who)) return findFirst(g, who);
   if (!st || !run || !to.length) {
     const c = later.find((x) => x.id === choice);
     if (!c) return 'They have nothing to say about that.';

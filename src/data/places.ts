@@ -305,6 +305,7 @@ export const LOOKOUT_VIEW = {
   cache: 'Down to the {dir}, a sack is wedged in a hollow stump.',
   cairn: 'By the road to the {dir}, a cairn of stones.',
   crowd: '{n} adventurers are out in the Greenwood.',
+  north: 'Far north, past the edge of the map, a small light answers yours.',
   calm: 'The Greenwood is quiet. Wind in the pines, and the town smoke behind you.',
 };
 
