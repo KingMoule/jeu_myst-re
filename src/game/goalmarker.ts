@@ -175,7 +175,7 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
   let best: GoalTarget | null = null;
   let bestScore = Infinity;
   for (const m of w.monsters) {
-    if (m.dead || m.boss || m.elite) continue;
+    if (m.dead || m.boss || m.elite || (spec.near && !m.name.includes('Slime'))) continue; // (a goal that says slimes: never the wolf beside them)
     const dd = d(m.x, m.y);
     const score = dd + m.level * 1.5;
     if (score < bestScore) (bestScore = score), (best = { x: m.x, y: m.y, kind: 'monster', label: m.name, ref: '', dist: dd });

@@ -1730,6 +1730,7 @@ export class Game {
     this.eatTimer = 1.2;
     this.emit('inv');
     this.act(e.id.startsWith('pot_') ? 'quaff' : 'eat', e.id);
+    if (e.id.startsWith('pot_')) (this.p.stats.quaffs = (this.p.stats.quaffs ?? 0) + 1), this.checkGoals(); // (Q and a click in the bags drink a draught too)
   }
 
   /** Drink an alchemy tonic: a timed buff. Same effect refreshes; a stronger one replaces. */

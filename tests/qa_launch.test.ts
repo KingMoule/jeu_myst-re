@@ -138,7 +138,7 @@ describe('a new character on the realm', () => {
       post: () => p.station('market'),
       sell: () => (p.station('vendor'), expect(p.op('sellToVendor', p.me((g) => g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'plank_pine')), false)).toBeNull()),
       plank: () => p.craft(making('plank_pine'), 3),
-      lore: () => p.gather('tree_pine', 'log_pine', 32),
+      lore: () => { while (p.me((g) => g.p.lore?.n.tree_pine ?? 0) < 30) p.gather('tree_pine', 'log_pine', 4); }, // (harvests, not logs: a harvest may give two)
       fish: () => p.gather('fish_minnow', 'fish_minnow', 5),
       cook: () => p.craft(making('food_minnow'), 5),
       lookout: () => p.place('gw_lookout'),
