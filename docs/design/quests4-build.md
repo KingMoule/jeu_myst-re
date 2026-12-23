@@ -216,7 +216,7 @@ index f2bab793..25720f61 100644
 +    accept: [
 +      '{p} is off to ask a feather for directions. I have followed worse guides',
 +      'so {p} heard the carter\'s tale too. nobody ever gets the end of it out of him',
-+      'mind the brown birds, {p}. they only look sleepy',
++      'ask it nicely, {p}. a feather remembers who was rude to it',
 +    ],
 +    claim: [
 +      '{p} let a feather go and will not say which way it went. typical',
@@ -242,13 +242,13 @@ index f2bab793..25720f61 100644
 +    accept: [
 +      '{p} is after something a cork cannot hold. I gave up after the first cork',
 +      'an errand for the apothecary, {p}? do exactly what she says, and only as often',
-+      'if it stings, {p}, do not run. or do. I always do',
++      'go gently, {p}. her patients do not like to be hurried',
 +    ],
 +    claim: [
-+      '{p} came back with an empty flask, and it hums. I am not asking',
++      '{p} came back with something that hums. I am not asking',
 +      'gz {p}. who else would carry a breath across a wood',
 +      'the apothecary has something new for bad sleepers. ask {p} how it got there',
-+      '{p} has held a flask to one ear all evening. it must be good',
++      '{p} has held something to one ear all evening. it must be good',
 +    ],
 +  },
 +  q_held_to_straw: {

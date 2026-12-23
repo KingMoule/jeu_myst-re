@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { MAT } from '../src/data/items';
 import { WARE } from '../src/data/kiln';
 import { PLACE } from '../src/data/places';
+import { QUEST_BY_ID } from '../src/data/questchat';
 import { QUEST, STAND_INS, type QuestDef } from '../src/data/quests';
 import { WEB_QUESTS, WEB_THREADS } from '../src/data/questweb';
 import { xpForLevel, type SkillId } from '../src/data/skills';
@@ -150,6 +151,10 @@ describe('the riddles, from their cards alone', () => {
           expect(questStatus(g, id)).toBe('done');
         }
       });
+  it('what the adventurers say of a riddle aloud, taken or solved, names nothing that only a hint names', () => {
+    const kept = { [FEATHER]: /bird|kite|\bpinion|lookout|dawn/i, [SMELL]: /flask|kiln|glaz|\bbees?\b|sting|\boak\b|dusk|night/i };
+    for (const [id, words] of Object.entries(kept)) for (const line of [...QUEST_BY_ID[id].accept!, ...QUEST_BY_ID[id].claim]) expect(line, id).not.toMatch(words);
+  });
   it('the hen\'s feather is no answer to the first', () => {
     const g = solo(5);
     accept(g, FEATHER);
