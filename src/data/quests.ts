@@ -1121,7 +1121,8 @@ export const REALM_QUEST: Record<string, QuestDef> = Object.assign(
   Object.create(null),
   QUEST,
   Object.fromEntries(
-    Object.entries(REALM_WORDS).map(([id, w]) => {
+    // (none for a quest that is not in: the kiln's, while its switch is off)
+    Object.entries(REALM_WORDS).filter(([id]) => QUEST[id]).map(([id, w]) => {
       const q = QUEST[id];
       return [id, { ...q, gloss: w.gloss ?? q.gloss, nudges: w.nudges ?? q.nudges, steps: q.steps.map((st, i) => (w.steps?.[i] ? { ...st, text: w.steps[i] } : st)) }];
     }),
