@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { windingUp } from '../src/game/behaviors';
 import { Game } from '../src/game/game';
 import { GOALS, goalText } from '../src/game/goals';
-import { CARD_GAP, CARD_SECS, GOAL_CALM, IntroQueue, introSeen, loadIntros, keepIntros, markIntro } from '../src/game/intros';
+import { CARD_GAP, CARD_SECS, GOAL_CALM, IntroQueue, introSeen, loadIntros, keepIntros, markIntro, unmarkCard } from '../src/game/intros';
 import { addMat } from '../src/game/inventory';
 import { FIGHT_CALM, HINTS_END, KEY_HINT, KEY_HINTS, STAND_SECS, hintNow, hintWords, settleHints, type HintView } from '../src/game/keyhints';
 import { OPS, act, opArgs, opAt } from '../src/game/ops';
@@ -168,6 +168,34 @@ describe('key hints: the queue', () => {
     r.near('key:zoom');
     expect(r.tick(GOAL_CALM + CARD_SECS * 2, false)).toBeNull();
     expect(r.tick(GOAL_CALM + CARD_SECS * 2 + CARD_GAP - 1, false)).toBeNull();
+  });
+});
+
+describe('key hints: food takes the place of a tip that can wait', () => {
+  it('at once, and the tip comes back only if it was not up long enough to be read', () => {
+    const q = new IntroQueue();
+    q.near('key:strike');
+    expect(q.tick(0, false)).toBe('key:strike');
+    expect(q.giveWay(1)).toBeNull(); // (nothing urgent waits: it stays)
+    expect(q.tick(1, false)).toBe('key:strike');
+    q.near('key:eat', true);
+    expect(q.giveWay(1)).toBe('key:strike');
+    expect(q.tick(1, false)).toBe('key:eat');
+    const r = new IntroQueue();
+    r.near('key:strike');
+    r.tick(0, false);
+    r.near('key:eat', true);
+    expect(r.giveWay(CARD_SECS - 1)).toBeNull();
+    expect(r.tick(CARD_SECS - 1, false)).toBe('key:eat');
+  });
+
+  it('a tip put back is told again', () => {
+    const g = fresh();
+    markIntro(g.s, 'card', 'key:strike');
+    markIntro(g.s, 'card', 'key:walk');
+    unmarkCard(g.s, 'key:strike');
+    expect(introSeen(g.s, 'card', 'key:strike')).toBe(false);
+    expect(introSeen(g.s, 'card', 'key:walk')).toBe(true);
   });
 });
 

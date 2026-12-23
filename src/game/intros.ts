@@ -122,6 +122,12 @@ export function markIntro(s: GameState, kind: keyof IntrosSave, id: string) {
   if (!v[kind].includes(id)) v[kind].push(id);
 }
 
+/** Not shown after all (another card took its place before it could be read). */
+export function unmarkCard(s: GameState, id: string) {
+  const v = s.intros ?? ensureIntros(s);
+  v.card = v.card.filter((x) => x !== id);
+}
+
 /** Set both flags of every intro this player already knows its way around (older saves): no card for old haunts. */
 export function settleKnownIntros(g: Game) {
   for (const d of INTROS) if (!(introSeen(g.s, 'card', d.id) && introSeen(g.s, 'panel', d.id)) && d.known?.(g)) {
@@ -217,6 +223,13 @@ export class IntroQueue {
   }
   dismiss() {
     if (this.showing) this.showing.until = -Infinity;
+  }
+  /** The card that is up leaves its place to the urgent one waiting. Its id if it was not up long enough to be read, else null. */
+  giveWay(now: number): string | null {
+    const up = this.showing;
+    if (!up || !this.urgent || !this.queue.length) return null;
+    this.showing = null;
+    return up.until - now > CARD_SECS / 2 ? up.id : null;
   }
   /** Advance: what to show now (a station id), or null when nothing should be on screen. */
   tick(now: number, busy: boolean): string | null {

@@ -49,7 +49,7 @@ import { MENU_CALM, placeMenu, placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
-import { FOLK_INTRO, INTRO, IntroQueue, introNear, introSeen, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
+import { FOLK_INTRO, INTRO, IntroQueue, introNear, introSeen, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro, unmarkCard } from '../game/intros';
 import { KEY_HINT, hintNow, hintWords, settleHints } from '../game/keyhints';
 import { windingUp } from '../game/behaviors';
 import { telegraphs } from '../game/worldboss';
@@ -965,6 +965,7 @@ export class UI {
   private introTick(dt: number) {
     this.introClock += dt;
     this.introScan -= dt;
+    const busy = $('#toasts').children.length > 0;
     if (this.introScan <= 0) {
       this.introScan = 0.5;
       const done = this.g.p.goalsDone.length;
@@ -972,11 +973,15 @@ export class UI {
       // (the third goal sends one into the town: its people are told of on the way in)
       const place = d && (done >= 3 || d === FOLK_INTRO) ? d.id : null;
       const hint = this.hintScan();
-      if (hint?.urgent) this.introQ.near(hint.id, true);
-      else this.introQ.near(place ?? hint?.id ?? null);
+      if (hint?.urgent) {
+        this.introQ.near(hint.id, true);
+        // (a tip that can wait makes room at once, and comes back later if it was only just up; a place's card is let finish)
+        const up = this.introShown ? KEY_HINT[this.introShown] : undefined;
+        const unread = up && !up.urgent && !busy ? this.introQ.giveWay(this.introClock) : null;
+        if (unread) unmarkCard(this.g.s, unread);
+      } else this.introQ.near(place ?? hint?.id ?? null);
       if (this.g.remoteOp) keepIntros(this.g.s, newsStore());
     }
-    const busy = $('#toasts').children.length > 0;
     const id = this.introQ.tick(this.introClock, busy);
     if (id === this.introShown) return;
     this.introShown = id;
