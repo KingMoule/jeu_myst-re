@@ -3,7 +3,7 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
-- [ ] Monster lore (docs/design/monster-lore.md): release A (the hunter's notes) shipped in vNEXT; release B (drop tables, favoured gear, carried uniques, hearsay) after A is live, through its gate (§4.5).
+- [ ] Monster lore (docs/design/monster-lore.md): release A (the hunter's notes) shipped in v0.226.0; release B (drop tables, favoured gear, carried uniques, hearsay) after A is live, through its gate (§4.5).
 - [ ] **Owner request (2026-12-19): quests and a questbook after the intro goals** (spec: docs/design/quests.md;
   panel REWORK x4, must-haves answered in its "Critics" section; Producer to decide). Some quests complicated with
   clear clues (riddles), some complicated and multi-step across systems (chains), plus rotating notices. Phase 1 =

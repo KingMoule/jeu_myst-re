@@ -3627,7 +3627,7 @@
 - An older build loads such a save: the player and every listing are the same, adventurers start again from base prices; back on the new build what it rebuilt stays.
 - Tests: `memrows` (with a save packed by v0.222.0).
 
-## vNEXT — A larger realm, and notes on beasts (gameplay, UI/UX, narrative; QA gates)
+## v0.226.0 — A larger realm, and notes on beasts (gameplay, UI/UX, narrative; QA gates)
 - The shared realm's `folk` is 800 by default (was 320; 1,000 at most). A realm that has fewer grows by arrivals, about seven an hour: nobody is made at once.
 - Room in the town: 48 errands at once, the rest craft or rest by an open road or go out again. On the screen in the town: 20 on average (11 at 320, 36 without the rule).
 - Work goes where goods are dear (gathering, rows and traps, hunting, crafts), only with `folk`: fewer goods at the ceiling, unfilled bids down 39 %. Nobody bids for what the realm does not have (`absentGoods`, sim.ts: a system that opens takes its goods out of the set).
