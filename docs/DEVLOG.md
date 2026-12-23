@@ -3593,3 +3593,9 @@
 - Items with a damaged uid or base stay plain. Durability is not rounded: 80 B gained, and a reloaded realm would play on differently.
 - Tests: `gearrows` (with a save packed by v0.221.0), `qa_gearrows`. Both simhashes unchanged. Not tested: a live upload to the server.
 - Left for the 3 kB goal: beliefs, deeds, vend and spec floats, listings.
+
+## v0.222.0 — Marks of danger on the shared realm; four creatures of the far lands (world, gameplay; QA gates)
+- Fix, live since the shared realm opened: no creature's ground marks were drawn on a realm page (`markHazard` ran on the server only). The page now works out every mark from what was already sent (casts, starts, places); 3 bytes more per held or dusted player. `tests/netmarks.test.ts`: 27 creature cases, marks drawn against blows judged.
+- The Mirefen and the Ashen Reach get a signature creature and a regional elite each, with their own tricks, light, war banner and drops; adventurers fight them.
+- Fixed with them: a player's own dust and roots are seen; a runner tripped inside a trunk climbs off; a pulse catches who runs into it.
+- Known: a charging ram's body trails its line's front by about 0.8 tile (the page's 100 ms delay).

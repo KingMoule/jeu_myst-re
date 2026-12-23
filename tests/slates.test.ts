@@ -194,7 +194,8 @@ const chipIds = (html: string) => [...html.matchAll(/data-good="([^"]*)"/g)].map
 
 const BEASTS = Object.values(MONSTER)
   .filter((m) => m.regional)
-  .map((m) => m.id);
+  .map((m) => m.id)
+  .slice(0, 4);
 function beasts(g: Game, state: BeastState[], levels = [14, 20, 30, 9], roads = [10, 20, 900, 147]): void {
   g.p.xp.combat = xpForLevel(14);
   wire(g, {

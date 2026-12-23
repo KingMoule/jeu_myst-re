@@ -28,6 +28,7 @@
 // the game's own events (toast, sfx, levelup, inv...) and the station opened. `w`: the realm's site state by key (plan
 // state, camps held, ruins, places, works); `n`: nodes' charges [x, y, charges, ...] as they change.
 // DOM-free (src/game).
+import { SOLO_REF } from '../actor';
 import type { Floater, Fx, Game, Monster, Projectile, Ref } from '../game';
 import { canTake } from '../shares';
 import { FolkEncoder } from './folkwire';
@@ -177,8 +178,11 @@ const NOT_EXTRA = new Set([
   'bounty',
 ]);
 
+/** The behaviour fields that name who is held or dusted: `me`, the player whose view it is, reads `player` (as on their page). */
+const HOLDS = ['rootHeld', 'dusted'] as const;
+
 /** The behaviour state the renderer draws: every optional field set on the monster. */
-export function monsterExtra(m: Monster): Record<string, unknown> | null {
+export function monsterExtra(m: Monster, me: Ref = SOLO_REF): Record<string, unknown> | null {
   let out: Record<string, unknown> | null = null;
   for (const k in m) {
     if (NOT_EXTRA.has(k)) continue;
@@ -186,6 +190,7 @@ export function monsterExtra(m: Monster): Record<string, unknown> | null {
     if (v === undefined) continue;
     (out ??= {})[k] = v;
   }
+  if (out && me !== SOLO_REF) for (const k of HOLDS) if (m[k]?.includes(me)) out[k] = m[k]!.map((r) => (r === me ? SOLO_REF : r));
   return out;
 }
 
@@ -607,7 +612,7 @@ export class ViewEncoder {
       const y = Math.round(m.y * Q);
       const hp = Math.round(m.hp);
       const flags = flagsOf(m, this.g.actor.ref);
-      const ex = monsterExtra(m);
+      const ex = monsterExtra(m, this.g.actor.ref);
       const extra = ex ? tight(ex) : '';
       if (!known) {
         const d = defWire(m.def);

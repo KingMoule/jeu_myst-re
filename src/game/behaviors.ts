@@ -3,9 +3,10 @@ import { MONSTER, monsterStats, type MonsterDef } from '../data/monsters';
 import { levelForXp } from '../data/skills';
 import { charOf, isPlayerRef } from './actor';
 import { eliteOnHit } from './elites';
-import type { Ember, Game, Lane, Monster, Ref, Smoke, Sweep, Wave, Web } from './game';
+import type { Ember, FireRing, Game, Lane, Monster, Pulse, Ref, Smoke, Sweep, Wave, Web } from './game';
 import { unscale } from './shares';
 import { T } from './world';
+import type { WorldLike } from './worldlike';
 
 /**
  * Monster behaviours (MonsterDef.behavior), all runtime only:
@@ -101,6 +102,26 @@ import { T } from './world';
  *   Hold off and let it open. Every SNAP_EVERY-th shutting of a fight (never the first) it opens with a snap: a ring
  *   SNAP_R round it shows faint from the shutting and fills over the shell's last SNAP_WIND, then everyone inside is
  *   struck once (SNAP_MUL of a blow). Step out of the ring before it opens.
+ * - dust (Realm 2.0, land D: the Lampmoth): DUST_FIRST into a fight and every DUST_CD after, with its quarry within
+ *   DUST_RANGE, it sheds dust for DUST_WIND, drifting back from its quarry at DUST_DRIFT with the ring (DUST_R) round it;
+ *   then the dust settles: whoever is in the ring is struck (DUST_MUL of a blow) and slowed to DUST_SLOW for DUST_TIME,
+ *   but for the pool of light right under its lamp (DUST_LIGHT). Keep up with the lamp, or get out of the ring. The dust
+ *   blows off when the moth dies.
+ * - thrum (Realm 2.0, land D: Thrumgill): THRUM_FIRST into a fight and every THRUM_CD after, its throat swells for
+ *   THRUM_WIND, then a pulse rolls out from it at THRUM_SPEED to THRUM_R: whoever its front passes is struck once
+ *   (THRUM_MUL of a blow; THRUM_FIRST_MUL for the first pulse of a fight) and thrown back THRUM_THROW, unless something
+ *   solid stands between (a trunk, a rock, a wall; water does not stop it). Shelter, or run clear. Every
+ *   THRUM_TWICE_EVERY-th pulse sounds a second beat THRUM_GAP after the first is spent: stay put.
+ * - ringfire (Realm 2.0, land G: the Ashrunner): RING_FIRST into a fight and every RING_CD after, it takes its place on a
+ *   circle round its quarry's spot (RING_WIND, the whole circle showing), then runs it in RING_RUN, fire in its wake;
+ *   when the circle closes all of it burns (RING_MUL of a blow; RING_FIRST_MUL for the first of a fight). Get out of it,
+ *   or stand on the line ahead of the runner: it trips over whoever is in its way (within RING_TRIP), the fire goes out
+ *   and it lies winded for RING_FALL.
+ * - banner (Realm 2.0, land G: Ashbanner Vell): BANNER_FIRST into a fight and BANNER_CD after each one falls, it plants a
+ *   banner (BANNER_WIND) at its back, away from its quarry. While it stands (BANNER_LIFE at most), blows on its bearer
+ *   and on the bearer's kin (`rally`) within BANNER_R of it land for BANNER_GUARD. Whoever stands at its foot
+ *   (BANNER_FOOT) pulls it down in BANNER_TEAR (a gauge; it does not slip back): its bearer reels for BANNER_REEL. Or
+ *   draw them out from under it.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -330,6 +351,8 @@ export const SURGE_SPEED = 7;
 export const SURGE_BACK = 5.5;
 export const SURGE_PAST = 3.5;
 export const SURGE_HALF = 3.5;
+/** How far (tiles) from its maker a wave minds who it has come past (nobody farther gets into the band while it rolls). */
+const SURGE_NEAR = 16;
 /** The dry lee behind its maker: this deep (tiles), and surgeLee to either side (its shell's breadth). */
 export const SURGE_LEE_LEN = 3;
 export const surgeLee = (m: Monster) => 0.45 + 0.4 * m.size;
@@ -406,6 +429,55 @@ export const LUNGE_WIDE_R = 2.3;
 export const LUNGE_FIRST_MUL = 1.1;
 export const LUNGE_MUL = 1.5;
 export const lungeRadius = (m: Monster) => (m.lungeWide ? LUNGE_WIDE_R : LUNGE_R);
+/** Land D: dust (see above). Its drift is slower than any walk; standing still leaves its quarry in the ring. */
+export const DUST_FIRST = 1.8;
+export const DUST_CD = 7;
+export const DUST_RANGE = 2.6;
+export const DUST_WIND = 1.4;
+export const DUST_DRIFT = 0.9;
+export const DUST_R = 3.3;
+export const DUST_LIGHT = 1;
+export const DUST_MUL = 0.6;
+export const DUST_SLOW = 0.5;
+export const DUST_TIME = 3;
+/** Land D: thrum. */
+export const THRUM_FIRST = 3;
+export const THRUM_CD = 8;
+export const THRUM_RANGE = 4;
+export const THRUM_WIND = 2;
+export const THRUM_R = 5;
+export const THRUM_SPEED = 6;
+export const THRUM_MUL = 1.5;
+export const THRUM_FIRST_MUL = 1.2;
+export const THRUM_THROW = 2;
+export const THRUM_TWICE_EVERY = 3;
+export const THRUM_GAP = 1.2;
+export const THRUM_REST = 0.5;
+/** Land G: ringfire (a smaller circle, RING_R_TIGHT, where the wide one does not fit). */
+export const RING_FIRST = 2;
+export const RING_CD = 8;
+export const RING_RANGE = 5;
+export const RING_WIND = 0.6;
+export const RING_RUN = 1.6;
+export const RING_R = 2.6;
+export const RING_R_TIGHT = 2;
+/** It scrambles over this many trunks and rocks on its way round (of 24 spots; never a wall or water). */
+export const RING_OVER = 6;
+export const RING_MUL = 1.6;
+export const RING_FIRST_MUL = 1.2;
+export const RING_TRIP = 0.75;
+export const RING_FALL = 2;
+/** Land G: banner. */
+export const BANNER_FIRST = 2.5;
+export const BANNER_CD = 7;
+export const BANNER_WIND = 1;
+export const BANNER_BACK = 2.5;
+export const BANNER_LIFE = 14;
+export const BANNER_R = 5;
+export const BANNER_GUARD = 0.5;
+export const BANNER_FOOT = 1.1;
+export const BANNER_TEAR = 1.4;
+export const BANNER_REEL = 2;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
 const LEASH = 13;
 
@@ -434,6 +506,13 @@ export function behaviorTakenMul(g: Game, m: Monster, src: Ref): number {
     return SHELL_MUL;
   }
   if (winded(g, m)) return WINDED_MUL;
+  if (underBanner(g, m)) {
+    if (g.now >= (m.guardFxAt ?? 0)) {
+      m.guardFxAt = g.now + 1.2;
+      g.floatSeen(m.x, m.y - 1.1 * m.size, 'the banner holds', '#ff9a7a', false, true);
+    }
+    return BANNER_GUARD;
+  }
   if (shrouded(g, m)) {
     // lost in its own smoke (Monsters 7): the blow finds it only half the time
     if (g.now >= (m.guardFxAt ?? 0)) {
@@ -629,6 +708,10 @@ export function behaviorTick(g: Game, m: Monster, dt: number): boolean {
   if (b === 'thorns') return thornTick(g, m);
   if (b === 'shellup') return shellTick(g, m);
   if (b === 'lunge') return lungeTick(g, m);
+  if (b === 'dust') return dustTick(g, m, dt);
+  if (b === 'thrum') return thrumTick(g, m);
+  if (b === 'ringfire') return ringTick(g, m, dt);
+  if (b === 'banner') return bannerTick(g, m, dt);
   if (b === 'drag') return dragTick(g, m, dt);
   if (b === 'smoke') return smokeTick(g, m);
   if (b === 'split') return splitTick(g, m);
@@ -701,7 +784,7 @@ function markHazard(g: Game, m: Monster) {
 
 const hasHazard = (m: Monster) =>
   !m.dead &&
-  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined || m.shellUntil !== undefined || m.lungeOff !== undefined);
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined || m.shellUntil !== undefined || m.lungeOff !== undefined || m.dustOff !== undefined || m.dusted !== undefined || m.thrum !== undefined || m.ring !== undefined || m.banner !== undefined);
 
 /**
  * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
@@ -718,6 +801,42 @@ export function hazardMonsters(g: Game): readonly Monster[] {
   }
   listed = { world: g.world, now: g.now, list };
   return list;
+}
+
+/** The front of whatever rolls (a boulder, a charger, spines, a wave, a pulse) brought up to `now`, by the law it is judged by. */
+function rollOn(now: number, m: Monster) {
+  const lane = (L: Lane, speed: number) => {
+    if (now >= L.off) L.at = Math.max(L.at, Math.min(L.len, (now - L.off) * speed));
+  };
+  if (m.hurl) {
+    lane(m.hurl, HURL_SPEED);
+    if (m.hurl.twin) lane(m.hurl.twin, HURL_SPEED);
+  }
+  if (m.charge) lane(m.charge, CHARGE_SPEED * (m.charge.fast ? CHARGE_FAST : 1));
+  if (m.volley) {
+    for (const L of m.volley.spokes) lane(L, SPINE_SPEED);
+    if (m.volley.echo) for (const L of m.volley.echo) lane(L, SPINE_SPEED);
+  }
+  const W = m.surge;
+  if (W && now >= W.off) W.at = Math.max(W.at, Math.min(W.to, W.from + (now - W.off) * SURGE_SPEED));
+  const P = m.thrum;
+  if (P && now >= P.off) P.at = Math.max(P.at, Math.min(THRUM_R, (now - P.off) * THRUM_SPEED));
+}
+
+/**
+ * A page of the shared realm (net/realmview.ts), each step: no behaviour ticks there to mark anything, so its marks are
+ * read off the monsters the server told it of (`list`: all of them, so one that died or left takes its marks along).
+ */
+export function mirrorHazards(g: Game, list: readonly Monster[]) {
+  let s = HAZARDS.get(g.world);
+  if (!s) HAZARDS.set(g.world, (s = new Set()));
+  s.clear();
+  listed = null;
+  for (const m of list) {
+    if (!hasHazard(m)) continue;
+    s.add(m);
+    rollOn(g.now, m);
+  }
 }
 
 /**
@@ -1408,7 +1527,8 @@ export function inRootRing(g: Game, x: number, y: number, pad = 0): boolean {
 }
 
 /**
- * How fast `ref` standing at (x, y) can move (a multiplier on its pace): 0 held fast by roots, WEB_SLOW in a web.
+ * How fast `ref` standing at (x, y) can move (a multiplier on its pace): 0 held fast by roots, WEB_SLOW in a web,
+ * DUST_SLOW with a lampmoth's dust clinging to it.
  * Cheap when nothing is on the ground (the hazard list is empty).
  */
 export function moveMul(g: Game, ref: Ref, x: number, y: number): number {
@@ -1419,6 +1539,7 @@ export function moveMul(g: Game, ref: Ref, x: number, y: number): number {
   for (const m of hz) {
     if (m.rootHeld && now < m.rootUntil! && m.rootHeld.includes(ref)) return 0;
     if (k === 1 && m.webs?.length && inWebOf(now, m, x, y)) k = WEB_SLOW;
+    else if (k === 1 && m.dusted && now < m.dustUntil! && m.dusted.includes(ref)) k = DUST_SLOW;
   }
   return k;
 }
@@ -2238,22 +2359,25 @@ function surgeTick(g: Game, m: Monster): boolean {
   return true;
 }
 
-/** The wave rolls on: whoever its front passed this frame, in its band and out of the lee, is struck (once a wave). */
+/**
+ * The wave rolls on: whoever its front has come past, in its band and out of the lee, is struck. Each is judged once,
+ * the first time they are behind it (`hit`: struck, or dry), so running into it is no way through and stepping into the
+ * band once it has gone by is safe.
+ */
 function rollWave(g: Game, m: Monster, W: Wave) {
-  const a0 = W.at;
-  const a1 = Math.min(W.to, Math.max(a0, W.from + (g.now - W.off) * SURGE_SPEED));
+  const a1 = Math.min(W.to, Math.max(W.at, W.from + (g.now - W.off) * SURGE_SPEED));
   W.at = a1;
-  const hit = victims(g, (x, y) => {
-    const [a, l] = waveFrame(W, x, y);
-    return a >= a0 && a <= a1 && Math.abs(l) <= W.half && !inLee(W, x, y) && !g.world.safeAt(x, y);
-  });
+  const hit = victims(g, (x, y) => dist(W.x, W.y, x, y) <= SURGE_NEAR && waveFrame(W, x, y)[0] <= a1);
   const dmg = m.dmg * (m.surges === 1 && !W.wash ? SURGE_FIRST_MUL : SURGE_MUL);
   let struck = false;
   for (const ref of hit) {
     if (W.hit.includes(ref)) continue;
     W.hit.push(ref);
     const p = g.posOf(ref);
-    if (p) g.addFx('slam', p.x, p.y, '0.5');
+    if (!p || g.world.safeAt(p.x, p.y) || inLee(W, p.x, p.y)) continue;
+    const [a, l] = waveFrame(W, p.x, p.y);
+    if (a < W.from || Math.abs(l) > W.half) continue;
+    g.addFx('slam', p.x, p.y, '0.5');
     floatOnPlayer(g, ref, 'Swept!', '#9fe0ff');
     g.monsterStrike(m, ref, dmg, false);
     struck = true;
@@ -2541,6 +2665,397 @@ function lungeBurst(g: Game, m: Monster) {
   m.lungeAt = g.now + LUNGE_CD;
 }
 
+// ------------------------------------------------------------------ Realm 2.0, land D (map2 §2.12)
+// ---- dust
+/** How far through its shedding a duster is (0 .. 1 the dust settles), or -1 when it is not. */
+export function dustWindup(now: number, m: Monster): number {
+  if (m.dustOff === undefined || now >= m.dustOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.dustOff - now) / DUST_WIND));
+}
+
+/** Is (x, y) where this duster's dust will settle (in its ring, out of the light under its lamp)? */
+export function inDustOf(m: Monster, x: number, y: number): boolean {
+  const d = dist(x, y, m.x, m.y);
+  return d <= DUST_R && d > DUST_LIGHT;
+}
+
+function dustTick(g: Game, m: Monster, dt: number): boolean {
+  const now = g.now;
+  if (m.dusted && now >= m.dustUntil!) m.dusted = m.dustUntil = undefined;
+  if (!m.target) {
+    m.dustAt = m.dustOff = undefined;
+    return false;
+  }
+  const t = g.posOf(m.target);
+  if (m.dustOff !== undefined) {
+    if (now < m.dustOff) {
+      // it drifts back from its quarry, the ring and the lamplight with it
+      const d = t ? dist(m.x, m.y, t.x, t.y) : 0;
+      if (t && d > 1e-3) {
+        const k = (DUST_DRIFT * dt) / d;
+        g.moveEntity(m, (m.x - t.x) * k, (m.y - t.y) * k);
+        m.face = Math.sign(t.x - m.x) || m.face;
+      }
+      return true;
+    }
+    settleDust(g, m);
+    return false;
+  }
+  if (m.dustAt === undefined) {
+    m.dustAt = now + DUST_FIRST;
+    return false;
+  }
+  if (now < m.dustAt || !t || dist(m.x, m.y, t.x, t.y) > DUST_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
+  m.dustOff = now + DUST_WIND;
+  m.atkTimer = Math.max(m.atkTimer, DUST_WIND + 0.3);
+  markHazard(g, m);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, 'drifts back, shedding dust…', '#ffe08a', false, true);
+  return true;
+}
+
+/** The dust settles: it clings to everyone in the ring but those under the lamp. */
+function settleDust(g: Game, m: Monster) {
+  m.dustOff = undefined;
+  m.dustAt = g.now + DUST_CD;
+  const hit = victims(g, (x, y) => inDustOf(m, x, y) && !g.world.safeAt(x, y));
+  if (!hit.length) return;
+  m.dusted = hit;
+  m.dustUntil = g.now + DUST_TIME;
+  const dmg = m.dmg * DUST_MUL;
+  for (const ref of hit) {
+    floatOnPlayer(g, ref, 'Dusted!', '#ffe08a');
+    g.monsterStrike(m, ref, dmg, false);
+  }
+  if (m.elite) eliteOnHit(m, dmg);
+}
+
+// ---- thrum
+/** How far a thrummer's throat has swelled (0 .. 1 it booms), or -1 when it is not swelling. */
+export function thrumWindup(now: number, m: Monster): number {
+  const P = m.thrum;
+  if (!P || now >= P.off) return -1;
+  return Math.max(0, Math.min(1, 1 - (P.off - now) / P.wind));
+}
+
+/** Does something solid (a trunk, a rock, a wall: not water) stand on tile (tx, ty)? */
+function stands(w: WorldLike, tx: number, ty: number): boolean {
+  if (w.walkable(tx, ty)) return false;
+  const t = w.tile(tx, ty);
+  return t !== T.WATER && t !== T.DEEP && t !== T.LAVA;
+}
+
+/** How far a pulse from (x, y) rolls along (ux, uy), up to `want` tiles, before something solid stops it. */
+export function pulseReach(w: WorldLike, x: number, y: number, ux: number, uy: number, want: number): number {
+  const ox = Math.floor(x);
+  const oy = Math.floor(y);
+  for (let d = 0.15; d < want; d += 0.15) {
+    const tx = Math.floor(x + ux * d);
+    const ty = Math.floor(y + uy * d);
+    if ((tx !== ox || ty !== oy) && stands(w, tx, ty)) return d;
+  }
+  return want;
+}
+
+/** Will the pulse find (x, y): within its reach, with nothing solid between? */
+export function inPulse(w: WorldLike, P: Pulse, x: number, y: number, pad = 0): boolean {
+  const d = dist(P.x, P.y, x, y);
+  if (d > THRUM_R + pad) return false;
+  if (d < 1e-3) return true;
+  return pulseReach(w, P.x, P.y, (x - P.x) / d, (y - P.y) / d, d) >= d;
+}
+
+function thrumTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  const P = m.thrum;
+  if (P) {
+    // it braces (no step, no swing) while its throat swells and until the pulse is spent
+    if (now < P.off) {
+      const t = m.target ? g.posOf(m.target) : null;
+      if (t) m.face = Math.sign(t.x - m.x) || m.face;
+      return true;
+    }
+    rollPulse(g, m, P);
+    if (P.at < THRUM_R) return true;
+    if (P.again && m.target) {
+      m.thrum = { x: P.x, y: P.y, off: now + THRUM_GAP, wind: THRUM_GAP, at: 0, hit: [] };
+      g.floatSeen(m.x, m.y - 1.1 * m.size, 'and again…', '#f0c08a', false, true);
+      return true;
+    }
+    m.thrum = undefined;
+    m.thrumAt = now + THRUM_CD;
+    m.atkTimer = Math.max(m.atkTimer, THRUM_REST);
+    return false;
+  }
+  if (!m.target) {
+    m.thrumAt = m.thrums = undefined;
+    return false;
+  }
+  if (m.thrumAt === undefined) {
+    m.thrumAt = now + THRUM_FIRST;
+    return false;
+  }
+  const t = g.posOf(m.target);
+  if (now < m.thrumAt || !t || dist(m.x, m.y, t.x, t.y) > THRUM_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
+  m.thrums = (m.thrums ?? 0) + 1;
+  const again = m.thrums % THRUM_TWICE_EVERY === 0;
+  m.thrum = { x: m.x, y: m.y, off: now + THRUM_WIND, wind: THRUM_WIND, at: 0, hit: [], ...(again ? { again } : {}) };
+  markHazard(g, m);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, again ? 'its throat swells, twice over…' : 'its throat swells…', '#f0c08a', false, true);
+  return true;
+}
+
+/**
+ * The pulse rolls on: whoever its front has come past, with nothing solid between, is struck and thrown back. Each is
+ * judged once, the first time they are behind it (`hit`: struck or sheltered), so running into it is no way through.
+ */
+function rollPulse(g: Game, m: Monster, P: Pulse) {
+  const a0 = P.at;
+  const a1 = Math.min(THRUM_R, Math.max(a0, (g.now - P.off) * THRUM_SPEED));
+  P.at = a1;
+  const dmg = m.dmg * (m.thrums === 1 ? THRUM_FIRST_MUL : THRUM_MUL);
+  let struck = false;
+  for (const ref of victims(g, (x, y) => dist(P.x, P.y, x, y) <= a1)) {
+    if (P.hit.includes(ref)) continue;
+    P.hit.push(ref);
+    const p = g.posOf(ref);
+    if (!p || g.world.safeAt(p.x, p.y) || !inPulse(g.world, P, p.x, p.y)) continue;
+    throwBack(g, P, p);
+    floatOnPlayer(g, ref, 'Thrown back!', '#f0c08a');
+    g.monsterStrike(m, ref, dmg, false);
+    struck = true;
+  }
+  if (struck && m.elite) eliteOnHit(m, dmg);
+}
+
+/** Thrown THRUM_THROW tiles straight away from the pulse's heart, or until something is in the way. */
+function throwBack(g: Game, P: Pulse, p: { x: number; y: number }) {
+  const d = dist(P.x, P.y, p.x, p.y);
+  const ux = d > 1e-3 ? (p.x - P.x) / d : 1;
+  const uy = d > 1e-3 ? (p.y - P.y) / d : 0;
+  for (let k = 0; k < THRUM_THROW / 0.2 - 1e-9; k++) g.moveEntity(p, ux * 0.2, uy * 0.2);
+}
+
+// ------------------------------------------------------------------ Realm 2.0, land G (map2 §2.12)
+// ---- ringfire
+/** How far round its circle a ring-runner is (0 not off yet .. 1 it closes). */
+export const ringRun = (now: number, R: FireRing) => Math.max(0, Math.min(1, (now - R.off) / (R.end - R.off)));
+
+/** The point of the circle `u` (0..1) of the way round. */
+export function ringPoint(R: FireRing, u: number): [number, number] {
+  const a = R.a0 + R.dir * u * Math.PI * 2;
+  return [R.x + Math.cos(a) * R.r, R.y + Math.sin(a) * R.r];
+}
+
+/** Is (x, y) inside a circle about to burn, of any ring-runner about? */
+export function inFireRing(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) if (m.ring && dist(x, y, m.ring.x, m.ring.y) <= m.ring.r + pad) return true;
+  return false;
+}
+
+/**
+ * The circle it would run round (tx, ty), from the point nearest it: the widest on open ground (a few trunks or rocks on
+ * the line are no bother, RING_OVER; walls, water and safe ground are); or null.
+ */
+export function aimRing(g: Game, m: Monster, tx: number, ty: number): FireRing | null {
+  const w = g.world;
+  const a0 = dist(m.x, m.y, tx, ty) > 0.05 ? Math.atan2(m.y - ty, m.x - tx) : 0;
+  const dir = ((m.rings ?? 0) + m.id) % 2 ? 1 : -1;
+  for (const r of [RING_R, RING_R_TIGHT]) {
+    const R: FireRing = { x: tx, y: ty, r, a0, dir, off: g.now + RING_WIND, end: g.now + RING_WIND + RING_RUN };
+    let over = 0;
+    for (let k = 0; k < 24 && over <= RING_OVER; k++) {
+      const [x, y] = ringPoint(R, k / 24);
+      if (w.walkable(Math.floor(x), Math.floor(y)) && !w.safeAt(x, y)) continue;
+      const t = w.tile(Math.floor(x), Math.floor(y));
+      // (it ends where it starts: that spot must be clear)
+      over += !k || t === T.WALL || t === T.WATER || t === T.DEEP || t === T.LAVA || w.safeAt(x, y) ? 99 : 1;
+    }
+    if (over <= RING_OVER) return R;
+  }
+  return null;
+}
+
+function ringTick(g: Game, m: Monster, dt: number): boolean {
+  const now = g.now;
+  const t = m.target ? g.posOf(m.target) : null;
+  if (!t) {
+    // nobody left to ring: the fire dies down
+    m.ring = m.ringAt = m.rings = undefined;
+    return clamber(g, m, m.homeX, m.homeY, dt);
+  }
+  const R = m.ring;
+  if (R) {
+    if (now < R.off) {
+      // out to its place on the circle
+      const [sx, sy] = ringPoint(R, 0);
+      const k = Math.min(1, dt / Math.max(dt, R.off - now));
+      m.x += (sx - m.x) * k;
+      m.y += (sy - m.y) * k;
+      m.face = Math.sign(R.x - m.x) || m.face;
+      return true;
+    }
+    const u = ringRun(now, R);
+    const [x, y] = ringPoint(R, u);
+    m.face = Math.sign(x - m.x) || m.face;
+    m.x = x;
+    m.y = y;
+    if (u < 1) {
+      const way = victims(g, (vx, vy) => dist(vx, vy, x, y) <= RING_TRIP);
+      if (way.length) trip(g, m, way[0]);
+      return true;
+    }
+    closeRing(g, m, R);
+    return false;
+  }
+  if (winded(g, m)) return true;
+  if (clamber(g, m, t.x, t.y, dt)) return true;
+  if (m.ringAt === undefined) {
+    m.ringAt = now + RING_FIRST;
+    return false;
+  }
+  if (now < m.ringAt || dist(m.x, m.y, t.x, t.y) > RING_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
+  const ring = aimRing(g, m, t.x, t.y);
+  if (!ring) {
+    m.ringAt = now + 1;
+    return false;
+  }
+  m.rings = (m.rings ?? 0) + 1;
+  m.ring = ring;
+  m.atkTimer = Math.max(m.atkTimer, RING_WIND + RING_RUN + 0.4);
+  markHazard(g, m);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, 'its back kindles…', '#ffb35a', false, true);
+  return true;
+}
+
+/**
+ * Its run cut short on top of a trunk or a rock (no way out of there for a walk): it clambers on over it, onto the open
+ * tile that is least out of its way to (tx, ty). True while it does.
+ */
+function clamber(g: Game, m: Monster, tx: number, ty: number, dt: number): boolean {
+  const w = g.world;
+  const [cx, cy] = [Math.floor(m.x), Math.floor(m.y)];
+  if (w.walkable(cx, cy)) return false;
+  let best = Infinity;
+  let bx = m.homeX;
+  let by = m.homeY;
+  for (let y = cy - 3; y <= cy + 3; y++)
+    for (let x = cx - 3; x <= cx + 3; x++) {
+      if (!w.walkable(x, y) || w.safeAt(x + 0.5, y + 0.5)) continue;
+      const d = dist(m.x, m.y, x + 0.5, y + 0.5) + dist(x + 0.5, y + 0.5, tx, ty);
+      if (d < best) [best, bx, by] = [d, x + 0.5, y + 0.5];
+    }
+  const d = dist(m.x, m.y, bx, by);
+  const k = d > 0 ? Math.min(1, (m.def.speed * dt) / d) : 0;
+  m.face = Math.sign(bx - m.x) || m.face;
+  m.x += (bx - m.x) * k;
+  m.y += (by - m.y) * k;
+  return true;
+}
+
+/** Somebody stood in its way: it goes sprawling, its fire out. */
+function trip(g: Game, m: Monster, ref: Ref) {
+  m.ring = undefined;
+  m.ringAt = g.now + RING_CD;
+  m.windedUntil = g.now + RING_FALL;
+  m.atkTimer = Math.max(m.atkTimer, RING_FALL);
+  g.addFx('dig', m.x, m.y);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, 'Tripped!', '#c8e0ff', true);
+  floatOnPlayer(g, ref, 'Cut off!', '#ffe0a0');
+}
+
+/** The circle closes: everyone inside burns. */
+function closeRing(g: Game, m: Monster, R: FireRing) {
+  m.ring = undefined;
+  m.ringAt = g.now + RING_CD;
+  const dmg = m.dmg * (m.rings === 1 ? RING_FIRST_MUL : RING_MUL);
+  g.addFx('slam', R.x, R.y, R.r.toFixed(2));
+  const hit = victims(g, (x, y) => dist(x, y, R.x, R.y) <= R.r && !g.world.safeAt(x, y));
+  for (const ref of hit) {
+    floatOnPlayer(g, ref, 'Burned!', '#ff9a4a');
+    g.monsterStrike(m, ref, dmg, false);
+  }
+  if (hit.length && m.elite) eliteOnHit(m, dmg);
+}
+
+// ---- banner
+/** How far through planting its banner a bearer is (0 .. 1 it stands), or -1 when it is not. */
+export function plantWindup(now: number, m: Monster): number {
+  const B = m.banner;
+  if (!B || now >= B.up) return -1;
+  return Math.max(0, Math.min(1, 1 - (B.up - now) / BANNER_WIND));
+}
+
+/** The kinds a banner can shield: its bearers and their kin. */
+const BANNER_KIN = new Set(Object.values(MONSTER).flatMap((d) => (d.behavior === 'banner' ? [d.id, d.rally ?? d.id] : [])));
+
+/** Does a standing banner shield `m` (its bearer, or the bearer's kin, within BANNER_R of the pole)? */
+export function underBanner(g: Game, m: Monster): boolean {
+  if (!BANNER_KIN.has(m.def.id)) return false;
+  // (the raw list: a blow asks this, and must not settle the moment's cached one before it lands)
+  for (const b of HAZARDS.get(g.world) ?? NONE) {
+    const B = b.banner;
+    if (B && !b.dead && g.now >= B.up && (b === m || b.def.rally === m.def.id) && dist(m.x, m.y, B.x, B.y) <= BANNER_R) return true;
+  }
+  return false;
+}
+
+/** Where it plants: BANNER_BACK behind it, away from its quarry; hemmed in there, the side with the most room. */
+function plantSpot(g: Game, m: Monster, t: { x: number; y: number }): [number, number] {
+  const back = Math.atan2(m.y - t.y, m.x - t.x);
+  let best = 0;
+  let spot: [number, number] = [m.x, m.y];
+  for (const o of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, Math.PI]) {
+    const ux = Math.cos(back + o);
+    const uy = Math.sin(back + o);
+    const len = laneReach(g, m.x, m.y, ux, uy, BANNER_BACK);
+    if (len > best) {
+      best = len;
+      spot = [m.x + ux * len, m.y + uy * len];
+    }
+    if (best >= BANNER_BACK - 0.3) break;
+  }
+  return spot;
+}
+
+function bannerTick(g: Game, m: Monster, dt: number): boolean {
+  const now = g.now;
+  const t = m.target ? g.posOf(m.target) : null;
+  if (!t) {
+    m.banner = m.bannerAt = undefined;
+    return false;
+  }
+  const B = m.banner;
+  if (B) {
+    if (now < B.up) return true; // it plants: no step, no swing
+    if (now >= B.until) {
+      m.banner = undefined;
+      m.bannerAt = now + BANNER_CD;
+      return false;
+    }
+    if (victims(g, (x, y) => dist(x, y, B.x, B.y) <= BANNER_FOOT).length) B.torn = Math.min(1, B.torn + dt / BANNER_TEAR);
+    if (B.torn < 1) return false; // it fights on under its banner
+    m.banner = undefined;
+    m.bannerAt = now + BANNER_REEL + BANNER_CD;
+    m.windedUntil = now + BANNER_REEL;
+    m.atkTimer = Math.max(m.atkTimer, BANNER_REEL);
+    g.addFx('dig', B.x, B.y);
+    g.floatSeen(B.x, B.y - 1.2, 'The banner is down!', '#ffd27a', true);
+    return true;
+  }
+  if (winded(g, m)) return true;
+  if (m.bannerAt === undefined) {
+    m.bannerAt = now + BANNER_FIRST;
+    return false;
+  }
+  if (now < m.bannerAt || dist(m.x, m.y, t.x, t.y) > BANNER_R || g.world.safeAt(m.x, m.y)) return false;
+  const [x, y] = plantSpot(g, m, t);
+  m.banner = { x, y, up: now + BANNER_WIND, until: now + BANNER_WIND + BANNER_LIFE, torn: 0 };
+  m.atkTimer = Math.max(m.atkTimer, BANNER_WIND + 0.3);
+  markHazard(g, m);
+  g.floatSeen(m.x, m.y - 1.1 * m.size, 'plants the ash banner…', '#ff9a7a', false, true);
+  return true;
+}
+
 // ---- holding off (the player's auto-attack and adventurers)
 /**
  * Should a fighter at (x, y), out of reach of `m`, hold its ground rather than close in? While a siltcoil churns (its
@@ -2556,6 +3071,12 @@ export function holdOff(g: Game, m: Monster, x: number, y: number): boolean {
   if (m.thornUntil !== undefined && g.now < m.thornUntil) return true;
   // (land B: a snapping shell, from out of its ring)
   if (m.shellSnap && shellShut(g.now, m) && dist(x, y, m.x, m.y) > SNAP_R) return true;
+  // (land D: a duster, from out of its ring; a thrummer, from out of its pulse or in shelter)
+  if (m.dustOff !== undefined && dist(x, y, m.x, m.y) > DUST_R) return true;
+  if (m.thrum && !inPulse(g.world, m.thrum, x, y)) return true;
+  // (land G: a ring-runner is never chased; whoever is pulling a banner down stays at it)
+  if (m.ring) return true;
+  if (m.banner && g.now >= m.banner.up && dist(x, y, m.banner.x, m.banner.y) <= BANNER_FOOT) return true;
   const S = m.smoke;
   return !!S && smokeLive(g.now, S) && inSmoke(S, m.x, m.y) && !inSmoke(S, x, y);
 }
@@ -2702,6 +3223,36 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
     if (m.shellSnap && m.shellUntil !== undefined && now < m.shellUntil && dist(who.x, who.y, m.x, m.y) < SNAP_R + 0.2 && noticed(who.id, m.id, m.shellUntil, wits)) {
       push(m.x, m.y, SNAP_R + 0.2);
       near = m;
+    }
+    // land D: with a duster's lamp when close enough to keep up with it, else out of its ring; out of a pulse's reach
+    const toward = (x: number, y: number) => {
+      const d = dist(who.x, who.y, x, y);
+      if (d < 1e-3) return;
+      ex += (x - who.x) / d;
+      ey += (y - who.y) / d;
+      near = m;
+    };
+    if (m.dustOff !== undefined && now < m.dustOff && noticed(who.id, m.id, m.dustOff, wits)) {
+      const d = dist(who.x, who.y, m.x, m.y);
+      if (d > DUST_LIGHT * 0.7 && d < DUST_LIGHT + 1) toward(m.x, m.y);
+      else if (d >= DUST_LIGHT + 1 && d < DUST_R + 0.2) {
+        push(m.x, m.y, DUST_R + 0.2);
+        near = m;
+      }
+    }
+    if (m.thrum && inPulse(g.world, m.thrum, who.x, who.y, 0.3) && noticed(who.id, m.id, m.thrum.off, wits)) {
+      push(m.thrum.x, m.thrum.y, THRUM_R + 0.3);
+      near = m;
+    }
+    // land G: out of a circle about to burn; to the foot of a banner, to pull it down
+    if (m.ring && dist(who.x, who.y, m.ring.x, m.ring.y) < m.ring.r + 0.3 && noticed(who.id, m.id, m.ring.end, wits)) {
+      push(m.ring.x, m.ring.y, m.ring.r + 0.3);
+      near = m;
+    }
+    const BN = m.banner;
+    if (BN && now >= BN.up && noticed(who.id, m.id, BN.up, wits)) {
+      const d = dist(who.x, who.y, BN.x, BN.y);
+      if (d > BANNER_FOOT * 0.7 && d <= BANNER_R) toward(BN.x, BN.y);
     }
     const W = m.surge;
     if (W && inSurge(W, who.x, who.y, 0.3) && noticed(who.id, m.id, W.off, wits)) {

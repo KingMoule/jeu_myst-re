@@ -4,7 +4,7 @@ import { MAT, RARITY_COLORS } from '../data/items';
 import { isPlayerRef, mine } from '../game/actor';
 import { othersOf } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, snapWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
+import { burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, plantWindup, thrumWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, snapWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
@@ -212,6 +212,12 @@ import { STAKE_POST_L, STAKE_SIDE, STAKE_STONE } from '../game/world';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
 const THIN: VoxelOpts = { maxHalf: 1 };
+/** A war banner (Realm 2.0, land G): the soot of its device on the red, its size, where its bearer grips it (tiles ahead). */
+const BANNER_SOOT = '#2a2024';
+const BANNER_SCALE = 1.15;
+const BANNER_GRIP = 0.27;
+/** How far on its way to its spot a war banner is: held for the first half of the planting, then flung (1 it stands). */
+const bannerFlight = (plant: number) => (plant < 0 ? 1 : Math.max(0, (plant - 0.5) * 2));
 /** The lookout's posts and boards: a boxy frame rather than a pillow (classic 2D keeps the flat sprite). */
 const LOOKOUT_VOX: VoxelOpts = { maxHalf: 3, flat: true };
 /** The 3D lookout's parts: thin braced faces, a plank deck and a roof as deep as the tower (render/places.ts). */
@@ -783,6 +789,8 @@ export class Renderer implements Host3D {
   private fxEcho = new WeakSet<object>();
   private plateTint = new Color();
   private crouchTint = new Color();
+  /** A war banner's red holds after dark (it is what to go for). */
+  private bannerTint = new Color();
   /** Monsters 7 (3D): silt and smoke mote colours. */
   private siltCols = [new Color(SILT), new Color(SILT_DARK), new Color(lerpHex(SILT, '#ffffff', 0.3))];
   private smokeCols = [new Color(SOOT), new Color(SMOKE_GREY), new Color(lerpHex(SMOKE_GREY, SOOT, 0.5))];
@@ -2211,6 +2219,16 @@ export class Renderer implements Host3D {
         if (inView(bx, by)) list.push({ y: by + 0.01, f: () => this.drawBoulder(m, 0, L) });
       }
     }
+    // Realm 2.0, land G: a war banner, held high as its bearer rears back, flung to its spot, then standing there
+    for (const m of hz) {
+      const B = m.banner;
+      if (!B || !inView(B.x, B.y)) continue;
+      const u = bannerFlight(plantWindup(g.now, m));
+      const x = u < 1 ? (m.x + BANNER_GRIP * m.size * (m.face < 0 ? -1 : 1)) * (1 - u) + B.x * u : B.x;
+      const y = u < 1 ? m.y * (1 - u) + B.y * u : B.y;
+      const lift = u < 1 ? 0.3 * m.size * (1 - u) + 3 * u * (1 - u) : 0;
+      list.push({ y: y + 0.01, f: () => this.drawSprite(bannerSprite(Math.floor(this.t * 4 + m.id), false, m.accent, BANNER_SOOT), x, y + 0.05, BANNER_SCALE, 1, this.bannerTint.setScalar(1.25 + 1.1 * this.night), THIN, lift) });
+    }
     const cv = g.delve ? null : activeCaravan(g);
     if (cv && inView(cv.x, cv.y)) this.caravanDrawables(cv, list);
     // Keep the two rosters exclusive. An unbraced else here binds to the visibility test.
@@ -2394,7 +2412,11 @@ export class Renderer implements Host3D {
     if (this.pick.kind === 'foe' && this.hot) {
       const m = this.hot as Monster;
       const hint = m.half ? HALF_HINT : m.def.behavior && !m.boss ? BEHAVIOR_HINTS[m.def.behavior] : undefined;
-      if (hint && !m.dead && !m.lurk && !burrowed(m)) this.badge(hint, m.x, m.y + 0.62, '#e8c8b8');
+      if (hint && !m.dead && !m.lurk && !burrowed(m)) {
+        this.badge(hint, m.x, m.y + 0.62, '#e8c8b8');
+        // (Realm 2.0: what the realm says of it)
+        if (m.def.lore) this.badge(m.def.lore, m.x, m.y + 1.07, '#b8b0a0');
+      }
     }
     this.placeOverlays(inView);
     // old-realm ruins: searchable once a realm day
@@ -4499,9 +4521,17 @@ export class Renderer implements Host3D {
                                 ? thornWindup(now, m)
                                 : m.shellSnap
                                   ? snapWindup(now, m)
-                                  : -1;
+                                  : m.dustOff !== undefined
+                                    ? dustWindup(now, m)
+                                    : m.thrum
+                                      ? thrumWindup(now, m)
+                                      : m.ring
+                                        ? 1
+                                        : m.banner
+                                          ? plantWindup(now, m)
+                                          : -1;
     const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump + (sky > 0 && !diving ? Math.sin(this.t * 5 + m.id) * 0.05 : 0);
-    const bob = !this.three && (m.def.shape === 'wraith' || m.def.shape === 'wisp') && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
+    const bob = !this.three && HOVERING.has(m.def.shape) && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     // a hoarwisp's half still forming out of the shards: it grows into its size (Monsters 7)
     const form = m.formUntil !== undefined ? Math.max(0, Math.min(1, 1 - (m.formUntil - now) / SPLIT_FORM)) : 1;
     const size = m.size * (0.45 + 0.55 * form);
@@ -4552,6 +4582,7 @@ export class Renderer implements Host3D {
     if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, size, this.shadeTmp));
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift);
     this.seen(m, spr, kx);
+    if (m.def.shape === 'moth' || m.def.shape === 'salamander') this.ownLight(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
     if (crack > 0 && !this.three && m.flash <= 0) {
       // classic 2D: the cold flicker added over the sprite
       const z = this.zoom * size;
@@ -4608,6 +4639,22 @@ export class Renderer implements Host3D {
     // of boars across the screen no longer wears a forest of tags; hovering one still shows its card)
     if (m.boss || (this.zoom > 2.0 && plainTagged(m, this.g.p.x, this.g.p.y, this.zoom)))
       this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
+  }
+
+  /**
+   * Realm 2.0: the light a creature carries. A lampmoth's lamp (faint by day, brighter as it sheds its dust) and the
+   * coals down an Ashrunner's back (dull after dark, ablaze round its ring), each with a pool on the ground at night.
+   */
+  private ownLight(m: Monster, x: number, y: number, lift: number) {
+    const moth = m.def.shape === 'moth';
+    const lit = moth ? m.dustOff !== undefined : !!m.ring;
+    const k = (moth ? 0.35 : 0) + (lit ? 0.4 : 0) + (moth ? 0.6 : 0.5) * this.night;
+    if (k <= 0) return;
+    const [sx, sy] = this.worldToScreen(x, y, lift + (moth ? (lit ? 0.3 : 0.2) - (this.three ? 0.12 : 0) : 0.35) * m.size);
+    this.glows.push({ x: sx, y: sy, r: this.scale * m.size * (0.45 + (moth ? 0.35 : 0.1) * this.night + (lit ? 0.35 : 0)), rgb: moth ? '255,224,138' : '255,138,61', k });
+    // (after dark the lamp itself shines out of the dusk, not only the air round it)
+    if (moth && this.night > 0) this.glows.push({ x: sx, y: sy, r: this.scale * m.size * (lit ? 0.5 : 0.38), rgb: '255,224,138', k: 1.7 * this.night });
+    if (this.three && this.night > 0) this.three.lightPool(x, y, lit ? 3.2 : moth ? 2.6 : 1.7, lit ? 2.6 : moth ? 2.1 : 1.35, (moth || lit ? 0.8 : 0.45) * this.night, this.tintDisc(WHITE), m.accent);
   }
 
   /**

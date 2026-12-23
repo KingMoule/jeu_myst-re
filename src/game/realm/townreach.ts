@@ -65,7 +65,8 @@ export function huntsFrom(lairs: readonly Lair[], road: (x: number, y: number) =
       const near = rows.find((r) => r[3] <= lv && lv <= r[4]);
       if (near) kept.add(near);
     }
-    if (kept.size) out[id] = rows.filter((r) => kept.has(r));
+    // (a district named as the row before's is left '': the wire stays light, and nobody says a hunt's district)
+    if (kept.size) out[id] = rows.filter((r) => kept.has(r)).map((r, i, all): HuntRow => (i && all[i - 1][0] === r[0] ? ['', r[1], r[2], r[3], r[4], r[5]] : r));
   }
   return out;
 }

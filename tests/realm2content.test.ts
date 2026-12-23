@@ -32,21 +32,23 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
  * attacking kinds' haunts within VERGE tiles of a road are gone and the rest numbered anew (13 chunks); nothing moved.
  * Re-pinned for Brindlehollow's drawn town (docs/design/town/layout.md §5, ticket 4): 8,15 alone, its stations, homes,
  * props and lamps come from the plan. Once more for the plan's own carts, oaks, moved lamps and beginners' nodes.
+ * Re-pinned for lands D and G's pairs (vNEXT): a share of their haunts are now the Lampmoth's (12,21 18,23) and the
+ * Ashrunner's (15,11 18,12 19,12); every haunt, node and site stands where it stood.
  */
 const GOLDEN: [number, number, string][] = [
   [8, 15, '30fc73e4'],
   [8, 23, 'ecee93d0'],
   [26, 15, '1dad4b0d'],
   [11, 15, '595e5a35'],
-  [12, 21, '329005f1'],
-  [15, 11, '3e8864ed'],
-  [18, 12, '59216963'],
+  [12, 21, '302fd699'],
+  [15, 11, '3f466488'],
+  [18, 12, 'cfba1274'],
   [26, 11, 'c7f512d5'],
-  [19, 12, '13cc3381'],
+  [19, 12, '05e4492c'],
   [7, 6, '79f155af'],
   [19, 2, 'a4b53240'],
   [22, 10, '35a10005'],
-  [18, 23, '2ec8d310'],
+  [18, 23, '5ff22efd'],
   [1, 1, '811c9dc5'],
   [24, 24, '27852956'],
   [4, 18, '0b165c83'],

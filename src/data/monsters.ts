@@ -1,4 +1,4 @@
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab' | 'stag' | 'bear' | 'snapper' | 'pike';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab' | 'stag' | 'bear' | 'snapper' | 'pike' | 'moth' | 'newt' | 'salamander' | 'warlord';
 
 /**
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
@@ -32,8 +32,14 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * glance off it and it does not bite while shut; every third shutting of a fight it opens with a snap at everyone
  * close (a ring fills round it first: step out); `lunge` ones sink out of sight while ripples ring their quarry's spot,
  * then burst up through it: be out of the ripples when they break (every third, a wider ring).
+ * Land D: `dust` ones shed a wide ring of clinging dust as they drift back, all but the pool of light under their lamp:
+ * keep up with the lamp, or get out of the ring; `thrum` ones swell their throat, then a pulse rolls out over the ground
+ * and throws back whoever it reaches, but it stops at anything solid: put a trunk or a rock between, or run clear.
+ * Land G: `ringfire` ones run a circle round their quarry and the ground inside burns when they close it: stand in their
+ * way to trip them, or get out of it; `banner` ones plant a banner under which blows on them and their kin land for
+ * half: stand at its foot to pull it down, or draw them out from under it.
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup' | 'lunge';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup' | 'lunge' | 'dust' | 'thrum' | 'ringfire' | 'banner';
 
 export interface MonsterDef {
   id: string;
@@ -71,8 +77,10 @@ export interface MonsterDef {
   band?: readonly [lo: number, hi: number];
   /** Realm 2.0: a regional elite, unique and named (`title`; `name` is what it is, e.g. a hedge captain). */
   regional?: { title: string };
-  /** `rally`: the kind its call brings in (an id in MONSTER). */
+  /** `rally`: the kind its call brings in; `banner`: the kin its banner shields too (an id in MONSTER). */
   rally?: string;
+  /** Realm 2.0: what the realm says of it, in a line (under its trick's hint when hovered). */
+  lore?: string;
 }
 
 export interface ZoneDef {
@@ -158,6 +166,12 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   { id: 'reedback_snapper', name: 'Reedback Snapper', shape: 'snapper', color: '#5f6b3a', accent: '#c9d27a', zone: 1, levelOffset: 5, hpMul: 1.2, dmgMul: 1.05, speed: 1.6, aggro: 4, behavior: 'shellup', realm: 'realm2', region: 'B', band: [4, 12], drops: [{ id: 'fish_minnow', chance: 0.4, min: 1, max: 2 }, { id: 'hide', chance: 0.45, min: 1, max: 1 }], size: 1.05 },
   // and the old delta pike of its channels
   { id: 'gristlejaw', name: 'Delta Pike', shape: 'pike', color: '#5d7468', accent: '#e8e0b0', zone: 1, levelOffset: 13, hpMul: 3.6, dmgMul: 1.25, speed: 2.4, aggro: 6, behavior: 'lunge', realm: 'realm2', region: 'B', band: [14, 14], regional: { title: 'Gristlejaw' }, drops: [{ id: 'fish_trout', chance: 0.6, min: 1, max: 3 }, { id: 'hide', chance: 0.5, min: 1, max: 2 }], size: 1.4 },
+  // Land D, the Mirefen (band 13-28, fen): its signature moth, a lamp hung under its body, and the old drumming newt
+  { id: 'lampmoth', name: 'Lampmoth', shape: 'moth', color: '#8f86a8', accent: '#ffe08a', zone: 2, levelOffset: 6, hpMul: 1.05, dmgMul: 1.1, speed: 2.4, aggro: 4, behavior: 'dust', realm: 'realm2', region: 'D', band: [16, 28], lore: 'Ferrymen used to steer by them. The fen kept the ferrymen.', drops: [{ id: 'essence', chance: 0.4, min: 1, max: 2 }, { id: 'weaver_silk', chance: 0.45, min: 1, max: 2 }], size: 1.15 },
+  { id: 'thrumgill', name: 'Drumming Newt', shape: 'newt', color: '#3f6f62', accent: '#f0a24a', zone: 2, levelOffset: 15, hpMul: 3.8, dmgMul: 1.25, speed: 2.0, aggro: 6, behavior: 'thrum', realm: 'realm2', region: 'D', band: [30, 30], regional: { title: 'Thrumgill' }, lore: 'On still nights Mirefen counts his beats. Nobody likes it when he stops.', drops: [{ id: 'essence', chance: 0.7, min: 1, max: 3 }, { id: 'hide', chance: 0.7, min: 1, max: 3 }], size: 1.5 },
+  // Land G, the Ashen Reach (band 27-44, ash hills): its signature salamander, and the warlord of the raiders
+  { id: 'ashrunner', name: 'Ashrunner', shape: 'salamander', color: '#3b3436', accent: '#ff8a3d', zone: 3, levelOffset: 8, hpMul: 1.15, dmgMul: 1.2, speed: 3.0, aggro: 5, behavior: 'ringfire', realm: 'realm2', region: 'G', band: [30, 44], lore: 'It never bites first. It draws a line round you and lets the hill do it.', drops: [{ id: 'cinder', chance: 0.45, min: 1, max: 2 }, { id: 'hide', chance: 0.45, min: 1, max: 2 }], size: 1.2 },
+  { id: 'ashbanner_vell', name: 'Raider Warlord', shape: 'warlord', color: '#4a3a38', accent: '#d8482e', zone: 3, levelOffset: 19, hpMul: 3.8, dmgMul: 1.3, speed: 2.5, aggro: 6, behavior: 'banner', rally: 'raider', realm: 'realm2', region: 'G', band: [46, 46], regional: { title: 'Ashbanner Vell' }, lore: 'She has lost every fight she had without the banner. Both of them.', drops: [{ id: 'cinder', chance: 0.9, min: 2, max: 4 }, { id: 'ore_cobalt', chance: 0.6, min: 1, max: 3 }], size: 1.35 },
 ];
 
 export const MONSTER: Record<string, MonsterDef> = Object.fromEntries([...MONSTERS, ...REALM2_MONSTERS].map((m) => [m.id, m]));
@@ -227,6 +241,10 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   thorns: 'Bristles with thorns that prick close blows back: step off until they fall, well off when its ring swells',
   lunge: 'Sinks out of sight while ripples ring your spot, then bursts up there: step out before they break',
   shellup: 'Shuts its shell after every third blow, and blows glance off: wait it out, and step clear when its snap ring fills',
+  dust: 'Drifts back shedding dust that clings and slows: keep up under its lamp, or get out of the ring',
+  thrum: 'Swells its throat, then booms: put a trunk or a rock between you, or run clear of the pulse',
+  ringfire: 'Runs a ring of fire round you: stand in its way to trip it, or get out before the ring closes',
+  banner: 'Blows land for half under its banner: stand at the pole to pull it down, or draw it away',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 

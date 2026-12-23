@@ -133,7 +133,7 @@ export type BeastState = 0 | 1 | 2;
 export type GroundRow = [district: string, x: number, y: number, band: Band, road: number];
 /** Where a named beast haunts: world tiles, its level, tiles by road from the town. */
 export type HauntRow = [x: number, y: number, level: number, road: number];
-/** B2: a district to hunt a kind in: the point a pin leads to, the tally levels it serves (`from` to `to`), tiles by road. */
+/** B2: a district to hunt a kind in: the point a pin leads to, the tally levels it serves (`from` to `to`), tiles by road. `district` '': named as the row before's. */
 export type HuntRow = [district: string, x: number, y: number, from: number, to: number, road: number];
 /** B2: an open hub a parcel may go to: where its muster is, tiles by road, the highest floor level of the lands on the way. */
 export type PostRow = [hub: string, name: string, x: number, y: number, road: number, lv: number];

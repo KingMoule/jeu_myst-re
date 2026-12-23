@@ -36,7 +36,7 @@ const kindsAt = (lv: number) => Object.keys(hunts).filter((id) => hunts[id].some
 describe('the hunts', () => {
   it('every level from 1 to 57 has a kind to hunt, the beasts of the open lands and no named one', () => {
     for (let lv = 1; lv <= 57; lv++) expect(kindsAt(lv).length, `level ${lv}`).toBeGreaterThan(0);
-    expect(Object.keys(hunts).length).toBe(20);
+    expect(Object.keys(hunts).length).toBe(22);
     expect(kindsAt(50)).toEqual(['golem', 'imp', 'sootshell']);
     expect(hunts.wat_coppersmile).toBeUndefined();
   });
