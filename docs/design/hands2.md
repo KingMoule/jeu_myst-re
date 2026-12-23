@@ -122,3 +122,8 @@ Then the gate (H3, fresh seeds once), REVIEW, `qa-tester`.
 
 **Watch after release:** the high tail in the digests, the first hour's sale prices, complaints of goods "always bought out", top purses.
 **Out of scope:** the live hunt, trap and farm picks (they keep today's rule), the belief clamp, vendor floors, monster gold, the realms.
+
+## Producer's note (2026-12-23)
+Not greenlit yet: the panel (`critic-editor`, `critic-sim`, `critic-skiller`) sits before H1. Two points to settle first:
+- The gate's row for beginner's raws (.60 of base at 6 h) was set just under what the prototype gave (.65; .97 on main), so it cannot fail on the harm it is there for. Hold it at .85 at 6 h, or have the panel accept the drop in so many words.
+- The richest tenth hold 78% of the gold against 58%, cause unknown. Find it before release 1 ships.
