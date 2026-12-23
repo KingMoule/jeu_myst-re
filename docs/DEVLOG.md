@@ -3672,7 +3672,7 @@
 - Economy gate (§4.5): passed narrowly on the six tuning seeds after some ten tables, so measured again on eight fresh ones: every mean holds (monster gold -1.0%, vendor -2.7%, an hour in a land +12.2% at most); one price on one seed a hair over (essence 46.2, limit 45), accepted: the old tables miss it on one seed in six.
 - Solo hashes move on purpose (core `ceff62c3a71f7dbc1eeeb2f5facdeea3b535e73f`); older pins hold with `tests/before-beasts.ts` imported first.
 
-## vNEXT — Company on the shared realm, switched off (gameplay; QA gate)
+## v0.229.1 — Company on the shared realm, switched off (gameplay; QA gate)
 - docs/design/realm-parties.md: adventurers of a realm who would go the same way can be asked along for an evening's errand (tally or named beast): asked, walked, fought, paid, sat by the fire, parted; a memory of who went with whom. **Closed** (`REALM_OPEN.party` false): with it off nothing changes, the solo hash is the same and no pin moved.
 - QA with the switch on found two ways to be paid too much; both closed: a company is ONE party at a beast (its summed damage goes through `killPayees`' rule, then the weights), and a pair's bond counts once a realm day whoever came between. Standing idle pays nothing: the player must have struck.
 - Tests of whole evenings use other realms since the beasts' new goods: who comes depends on who hunts what.
