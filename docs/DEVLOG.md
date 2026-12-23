@@ -3572,7 +3572,7 @@
 - A riddle keeps its answer: no countdown tells its hour, and nobody names its goods, before a hint shown has (`hourHidden`, `goodTold`; goods still kept back from a sale as `Want.quiet`). Older riddles too.
 - Tests: `questtown2`, `questown`, `qa_quests2`, `qa_q2gate`, `marketgroups`. Two older tests took a riddle as "any quest": now an ordinary one, or a riddle with its hints out. Both solo simhashes unchanged.
 
-## vNEXT — A frost notice, sellers who answer, a look batch and solo QA (gameplay-programmer, technical-artist, qa-tester)
+## v0.220.0 — A frost notice, sellers who answer, a look batch and solo QA (gameplay-programmer, technical-artist, qa-tester)
 - Bounties 4 (owner priorities 1 and 4; late game): a fourth band in the Whitewold (wraith, troll, stalker; base 22 x 62 = 1364g). `BOUNTY_AFFIX`: the target's affix weighs the gold (0.8 to 1.1) and the spoil's rarity bonus (0.3 to 1.5), both averaging 1; every notice stays under the fair value of §8. The notices of t1-t3 are the same. The claimer's tale can speak of the affix (`BOUNTY_TALES`).
 - Chat 8: the seller of a bargain, when online and within 16 tiles, sometimes answers the buyer (side rng, budgets only read, one per seller per 240 s).
 - Economy: bounty gold 0.22% -> 0.48% of the gold in (diag, one seed); over 4 seeds of 3 days it rises about 45%, adventurers' median gold -5% to +3%, no direction.
