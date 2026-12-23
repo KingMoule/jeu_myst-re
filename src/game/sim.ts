@@ -3237,11 +3237,11 @@ export class Sim {
     const base = MAT[mat].baseValue;
     return Math.min(3, Math.max(0.35, (a.beliefs[mat] ?? base) / base)) ** 1.5;
   }
-  /** How dear what a beast leaves is, by how often it leaves it. */
-  private dropPull(a: AgentState, drops: readonly { id: string; chance: number }[]): number {
+  /** How dear what a beast leaves them is, by how often it leaves it (a player's own rows, `own`, are nothing to them). */
+  private dropPull(a: AgentState, drops: readonly { id: string; chance: number; own?: true }[]): number {
     let v = 0;
     let n = 0;
-    for (const d of drops) (v += d.chance * this.pull(a, d.id)), (n += d.chance);
+    for (const d of drops) if (!d.own) (v += d.chance * this.pull(a, d.id)), (n += d.chance);
     return n > 0 ? v / n : 0.2;
   }
   /** What they go out to gather: any skill of theirs, the season's first; on the realm, sooner what sells. */

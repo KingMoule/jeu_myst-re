@@ -1,14 +1,14 @@
 // QA of monster lore, release A (docs/design/monster-lore.md): what the pages claim against the worlds as they are, the record against a
-// long hunt counted apart, what each of two clients is sent, a restart, a player away, an old save, and release B asleep.
+// long hunt counted apart, what each of two clients is sent, a restart, a player away, an old save. Release B (the rows, the gear, the uniques, the tellings): by rank here, the rest in qa_beasts_b.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { beastAt, BEAST_TUNING, DROP_HINTS, ELITE_MARKS, HABITS } from '../src/data/beastlore';
-import { MAT } from '../src/data/items';
+import { beastAt, DROP_HINTS, ELITE_MARKS, HABITS, howOften, oddsWords, RARE_ROW } from '../src/data/beastlore';
+import { BASE, MAT } from '../src/data/items';
 import { BEHAVIOR_HINTS, MONSTER } from '../src/data/monsters';
 import { REALM2_REGIONS } from '../src/data/realm2';
-import { UNIQUES } from '../src/data/uniques';
+import { UNIQUE, UNIQUES } from '../src/data/uniques';
 import { SOLO_REF, mine } from '../src/game/actor';
 import { beastPage, sourcesOf } from '../src/game/beastlore';
 import { applyElite } from '../src/game/elites';
@@ -88,7 +88,13 @@ describe('monster lore, QA of release A', () => {
       expect(p.habits.length, id).toBeGreaterThan(30);
       expect(p.trick, id).toBe(BEHAVIOR_HINTS[MONSTER[id].behavior!]);
       expect(p.where, id).toBe(land);
-      expect(p.boxes.map((b) => [b.dark, !!b.often]), id).toEqual([[true, true], [true, true]]);
+      // (Practised: how often each good falls; of the gear and the unique, their shapes alone)
+      const d = MONSTER[id];
+      expect(p.boxes.map((b) => [b.what, b.dark, !!b.often]), id).toEqual([
+        ...d.drops.map(() => ['good', true, true]),
+        ...(d.lean ?? []).map(() => ['gear', true, false]),
+        ...(d.carry ? [['unique', true, false]] : []),
+      ]);
     }
   });
 
@@ -117,19 +123,34 @@ describe('monster lore, QA of release A', () => {
     }
   });
 
-  it('release B sleeps: goods alone, no word of gear, uniques, or tellings on any page at any rank', () => {
-    expect(BEAST_TUNING).toEqual({ hearsay: 0, eliteRow: 0 });
+  it('release B, by rank: goods, gear and uniques stay dark until their rank or their day, and no page names a dark one', () => {
     const g = new Game(newGame('Wick', 3), 3);
+    const nameOf = (what: string, id: string) => (what === 'good' ? MAT[id] : what === 'gear' ? BASE[id] : UNIQUE[id]).name;
     for (const d of KINDS) {
-      if (UNIQUES.some((u) => u.regional === d.id)) continue; // (a signature falls today, its own way: the next test)
-      expect([d.lean, d.carry, d.drops.some((r) => r.own)], d.id).toEqual([undefined, undefined, false]);
+      const own = UNIQUE[d.carry ?? '']?.regional === d.id;
+      const listed = [...d.drops.map((r) => ['good', r.id]), ...(d.lean ?? []).map((id) => ['gear', id]), ...(d.carry ? [['unique', d.carry]] : [])];
       for (const rank of [1, 2, 3, 4]) {
         const p = pageAt(g, d.id, rank);
-        expect(p.boxes.every((b) => b.what === 'good')).toBe(true);
+        const at = `${d.id} ${rank}`;
+        expect(p.rank, at).toBe(rank);
+        expect(p.boxes.map((b) => b.what), at).toEqual(listed.map(([what]) => what));
         const tips: string[] = [];
-        const html = beastTabHtml([{ zone: p.zone, name: 'Land', met: [d.id], unmet: 1 }], () => p, (fn) => (tips.push(fn()), 't')) + tips.join('') + beastTipHtml(p);
-        expect(html, `${d.id} ${rank}`).not.toMatch(/favour|of its own|carries? it|had one|undefined|NaN/i);
-        for (const b of d.drops) if (p.boxes[d.drops.indexOf(b)].dark) expect(html.replace(p.habits, '').replace(p.trick, ''), `${d.id} ${rank}`).not.toContain(MAT[b.id].name);
+        const html = (beastTabHtml([{ zone: p.zone, name: 'Land', met: [d.id], unmet: 1 }], () => p, (fn) => (tips.push(fn()), 't')) + tips.join('') + beastTipHtml(p)).replaceAll(p.habits, '').replaceAll(p.trick, '');
+        expect(html, at).not.toMatch(/undefined|NaN|had one|Your \d/);
+        p.boxes.forEach((b, i) => {
+          const [what, id] = listed[i];
+          const row = what === 'good' ? d.drops[i] : undefined;
+          // Seasoned names the gear and the goods that are not rare; Steeped names all
+          const known = rank === 4 || (rank === 3 && (what === 'gear' || (!!row && row.chance >= RARE_ROW)));
+          expect([b.dark, b.name], `${at} ${id}`).toEqual(known ? [false, nameOf(what, id)] : [true, undefined]);
+          const often = row ? (rank < 2 ? undefined : known ? oddsWords(row.chance) : howOften(row.chance)) : what === 'unique' && rank === 4 ? (own ? 'about 1 in 5' : oddsWords(d.regional ? 0.03 : 0.01)) : undefined;
+          expect(b.often, `${at} ${id}`).toBe(often);
+          if (what === 'unique') expect(b.note, at).toBe(rank < 3 ? undefined : d.regional ? 'It carries this itself' : 'Only its elites carry it');
+          if (!known && what !== 'gear') expect(html, `${at} ${id}`).not.toContain(nameOf(what, id));
+          if (!known) expect(b.id, `${at} ${id}`).toBeUndefined();
+          if (!known && rank === 3) expect(b.hint, `${at} ${id}`).toBe(DROP_HINTS[id]);
+        });
+        expect(html.includes('The gear it favours'), at).toBe(!!d.lean);
       }
     }
   });
@@ -155,8 +176,13 @@ describe('monster lore, QA of release A', () => {
       if (paid) {
         kills[def.id] = (kills[def.id] ?? 0) + 1;
         marks[def.id] = (marks[def.id] ?? 0) + (elite ? ELITE_MARKS : 1);
-        for (const l of g.loot) if (!before.has(l) && l.entry?.kind === 'mat' && def.drops.some((d) => d.id === (l.entry as { id: string }).id)) (first[def.id] ??= {})[(l.entry as { id: string }).id] ??= kills[def.id];
-        for (const l of g.loot) if (!before.has(l) && l.entry?.kind === 'item' && l.entry.item.uniqueId && l.entry.item.uniqueId === def.carry) (first[def.id] ??= {})[def.carry] ??= kills[def.id];
+        const listed = [...def.drops.map((d) => d.id), ...(def.lean ?? []), def.carry];
+        for (const l of g.loot) {
+          if (before.has(l) || !l.entry) continue;
+          // (a unique is noted as itself, never as the plain piece it is made on)
+          const id = l.entry.kind === 'mat' ? l.entry.id : (l.entry.item.uniqueId ?? l.entry.item.base);
+          if (listed.includes(id)) (first[def.id] ??= {})[id] ??= kills[def.id];
+        }
       }
       g.monsters.pop();
       g.loot.length = 0;
@@ -191,15 +217,25 @@ describe('monster lore, QA of release A', () => {
     expect([g.p.beasts!.hoarwisp, beastPage(g, 'hoarwisp')!.boxes[0].from]).toEqual([10, 'Your 6th hoarwisp']);
   });
 
-  it('a player who has met everything: the notes weigh under 3 kB, and load as they were', () => {
+  it('a player who has met everything: the notes weigh what the tables allow and no more, and load as they were', () => {
     const g = new Game(newGame('Wick', 3), 3);
     const bare = saveJson(g.s).length;
+    const boxes = (d: (typeof KINDS)[number]) => [...d.drops.map((r) => r.id), ...(d.lean ?? []), ...(d.carry ? [d.carry] : [])];
+    const weigh = () => saveJson(g.s).length - bare;
     g.p.beasts = Object.fromEntries(KINDS.map((d) => [d.id, beastAt(d).at(-1)!]));
-    g.p.beastSeen = Object.fromEntries(KINDS.map((d) => [d.id, Object.fromEntries(d.drops.map((r) => [r.id, 1234]))]));
-    const json = saveJson(g.s);
-    expect(json.length - bare).toBeLessThan(3000);
-    const back = migrate(JSON.parse(json)).player;
-    expect([back.beasts, back.beastSeen]).toEqual([g.p.beasts, g.p.beastSeen]);
+    g.p.beastSeen = Object.fromEntries(KINDS.map((d) => [d.id, Object.fromEntries(boxes(d).map((id) => [id, 1234]))]));
+    g.p.beastDry = Object.fromEntries(KINDS.filter((d) => d.carry).map((d) => [d.id, 1000]));
+    // One number a kind and one a box, never one a kill: only a new kind or a new row moves this. 42 kinds hold some 190 boxes since
+    // release B (3 kB was release A's, with goods alone); a kind is 100 to 110 bytes whole.
+    expect(weigh()).toBeLessThan(KINDS.length * 120);
+    // the most there can be: everything that can be told, told by somebody with the longest name there is (spec §2.6: under 6 kB)
+    for (const d of KINDS) {
+      for (const [i, r] of d.drops.entries()) if (i && !r.own && r.chance <= 0.1) g.p.beastSeen[d.id][r.id] = 'W'.repeat(24);
+      if (d.carry) g.p.beastSeen[d.id][d.carry] = 'W'.repeat(24);
+    }
+    expect(weigh()).toBeLessThan(6000);
+    const back = migrate(JSON.parse(saveJson(g.s))).player;
+    expect([back.beasts, back.beastSeen, back.beastDry]).toEqual([g.p.beasts, g.p.beastSeen, g.p.beastDry]);
   });
 
   it("the realm: each client is sent its own notes alone; a restart keeps them; one away gains nothing; an old character is told once", async () => {

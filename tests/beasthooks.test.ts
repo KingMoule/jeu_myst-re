@@ -61,12 +61,13 @@ const idOf = (l: GroundLoot) => (l.entry!.kind === 'mat' ? l.entry!.id : (l.entr
 const fallen = (g: Game, from: number) => g.loot.slice(from).filter((l) => l.entry).map(idOf).sort();
 const noted = () => vi.mocked(noteDrop).mock.calls.map((c) => c[2]).sort();
 
+const AWAKE = { ...BEAST_TUNING };
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(rollCarried).mockReturnValue(null);
 });
 afterEach(() => {
-  BEAST_TUNING.eliteRow = 0;
+  Object.assign(BEAST_TUNING, AWAKE);
 });
 
 describe('monster lore: the hooks (A2)', () => {
@@ -154,7 +155,7 @@ describe('monster lore: the hooks (A2)', () => {
     expect(charOf(g, b).stats.eliteKills).toBe(1);
   });
 
-  it('with BEAST_TUNING.eliteRow 0 an elite leaves every row at twice its most (today); with 3, the first row so, the others at 3 times their chance and their usual quantity; a named beast keeps today\'s rule', () => {
+  it('with BEAST_TUNING.eliteRow 0 an elite leaves every row at twice its most (as before); with 3 (today), the first row so, the others at 3 times their chance and their usual quantity; a named beast keeps the old rule', () => {
     const spoils = (more: Partial<Monster['def']> = {}) => {
       const g = fresh();
       const m = beast(g, true);
@@ -168,7 +169,7 @@ describe('monster lore: the hooks (A2)', () => {
       return { qty, asked: chance.mock.calls.map((c) => c[0]) };
     };
     const today = { hide: 2 * ELITE_LOOT.matMul, essence: 4 * ELITE_LOOT.matMul, trap_quill: 1 * ELITE_LOOT.matMul };
-    expect(BEAST_TUNING.eliteRow).toBe(0);
+    BEAST_TUNING.eliteRow = 0;
     expect(spoils().qty).toEqual(today);
 
     BEAST_TUNING.eliteRow = 3;
@@ -196,7 +197,7 @@ describe('monster lore: the hooks (A2)', () => {
       onEliteDeath(g, m, SOLO_REF, [{ a: g.actor, w: 1 }]);
       return { plain, asked: vi.mocked(randomDrop).mock.calls.map((c) => c[4]), next: g.r.next() };
     };
-    const without = run({});
+    const without = run({ lean: undefined });
     const with_ = run({ lean });
     expect(with_.plain).toBeGreaterThan(0);
     expect(with_.asked).toHaveLength(with_.plain + ELITE_LOOT.items);

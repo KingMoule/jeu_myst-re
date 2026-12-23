@@ -531,7 +531,9 @@ const ROWS: Row[] = [
         expect(r.op('marketSell', 'leather_barktan', 500, 2)).toBeNull();
         r.tick(20);
         expect(r.s(id)).toBe(2);
-        r.order('buy', 'leather_barktan', 500, 2);
+        // (a buyer who takes what others ask less for first: hunters bring some leather to the book too)
+        const cheaper = r.g.s.market.orders.reduce((s, o) => s + (o.mat === 'leather_barktan' && o.side === 'sell' && o.price < 500 ? o.qty : 0), 0);
+        r.order('buy', 'leather_barktan', 500, 2 + cheaper);
       }],
       [3, (r) => {
         const id = 'q_fair_day';

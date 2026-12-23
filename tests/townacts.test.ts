@@ -621,6 +621,8 @@ describe('parcels and the supper, the bodies\' side (slice B2, ticket B2-12)', (
 
   it('at the table nothing is made, sold or spent; what falls due is owed, and paid later', () => {
     const s = evening();
+    // (the counts are everybody's: a stranger whose own gear is worn would be mended at the Forge meanwhile)
+    for (const x of s.g.s.agents) if (!s.of.includes(x)) s.g.sim.setOnline(x, false);
     const a = s.of[2];
     expect(s.f.body(a)!.act).toBe('craft');
     s.f.sup(s.of.slice(0, 12).map((x) => x.id), s.g.now + 300);

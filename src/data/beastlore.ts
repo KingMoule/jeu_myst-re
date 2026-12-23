@@ -7,14 +7,14 @@ import type { MonsterDef } from './monsters';
  */
 
 /**
- * What release A leaves asleep; release B (ticket B1) sets both and the rows with them, in a commit of its own.
- * An object, so that a test can wake them (and must put them back).
+ * Asleep (0) in release A, awake since release B, with the revised rows. An object, so that a test can change them (and must
+ * put them back).
  */
 export const BEAST_TUNING = {
-  /** An adventurer's find is worth telling from a row at this chance or less. 0: nobody tells. Release B: 0.1. */
-  hearsay: 0,
-  /** An elite's rows after the first: their chance times this. 0: today's rule (every row, sure, at twice its most). Release B: 3. */
-  eliteRow: 0,
+  /** An adventurer's find is worth telling from a row at this chance or less. 0: nobody tells. */
+  hearsay: 0.1,
+  /** An elite's rows after the first: their chance times this. 0: today's rule (every row, sure, at twice its most). */
+  eliteRow: 3,
 };
 
 /** Marks for each rank (index: rank), by how often a kind is met. */
@@ -210,3 +210,21 @@ export const BEAST_LINES: string[] = [
   'If anyone asks where I got {item}, it was the {mob}. Honest.',
   'Look what the {mob} left me: {item}.',
 ];
+
+/**
+ * What each kind shed before v0.229.0 gave it goods of its own (kind:goods): an older save's kills say nothing of the newer rows, so
+ * `adoptBeasts` credits these alone. Frozen; a kind that is not here has the rows it always had.
+ */
+export const SHED_BEFORE: ReadonlyMap<string, readonly string[]> = new Map(
+  `
+  moss_slime:essence boar:hide wolf:hide bandit:hide thicket_whelp:hide bramblekite:kite_pinion mossweaver:weaver_silk
+  snagroot:log_pine,log_oak toad:hide lurker:essence husk:essence mud_gulper:hide,essence fen_leaper:essence siltcoil:coil_skin,essence
+  fen_tender:essence imp:cinder golem:cinder raider:cinder ember_skulk:cinder kindlehound:cinder slagheaver:cinder sootshell:soot_scute,cinder
+  cinder_mole:cinder,hide wraith:frost_shard troll:frost_shard stalker:frost_shard,hide drift_lurker:frost_shard,hide
+  snowheaver:frost_shard,hide hoarwisp:frost_shard rime_bulwark:frost_shard stonebrow_ram:hide shingle_urchin:fish_minnow,essence
+  hollin_stag:hide,essence reedback_snapper:fish_minnow,hide lampmoth:essence,weaver_silk ashrunner:cinder,hide`
+    .trim()
+    .split(/\s+/)
+    .map((x) => x.split(':'))
+    .map(([kind, goods]) => [kind, goods.split(',')]),
+);

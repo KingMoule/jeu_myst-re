@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
-import { CAMP_KINDS, MONSTER, MONSTERS } from '../src/data/monsters';
+import { CAMP_KINDS, MONSTER, MONSTERS, type MonsterDef } from '../src/data/monsters';
+import { MAT } from '../src/data/items';
 import { xpForLevel } from '../src/data/skills';
 import {
   HURL_CD,
@@ -96,6 +97,9 @@ function untilHeave(g: Game, m: Monster, secs = HURL_FIRST + 0.5) {
   expect(hurling(m)).toBe(true);
 }
 
+/** A kill's goods at base value. */
+const worth = (d: MonsterDef) => d.drops.reduce((s, r) => s + r.chance * ((r.min + r.max) / 2) * MAT[r.id].baseValue, 0);
+
 describe('Monsters 5.1: data', () => {
   it('hurl is given to a new camp kind in each of zones 3 and 4, standing in for a kind it mirrors', () => {
     const hurl = MONSTERS.filter((m) => m.behavior === 'hurl');
@@ -110,10 +114,10 @@ describe('Monsters 5.1: data', () => {
       expect(k.members).toContain(was.id);
       expect(k.members).not.toContain(d.id);
       expect(k.members.length).toBe(3);
-      // same strength and drops: the camp's economy is unchanged
+      // same strength, and its own goods worth about the same (monster-lore.md): the camp's economy is unchanged
       expect(d.hpMul).toBe(was.hpMul);
       expect(d.dmgMul).toBe(was.dmgMul);
-      expect(d.drops).toEqual(was.drops);
+      expect(Math.abs(worth(d) / worth(was) - 1), d.id).toBeLessThan(0.15);
       expect(d.levelOffset).toBe(was.levelOffset);
     }
     // the eight older behaviours are all still given out

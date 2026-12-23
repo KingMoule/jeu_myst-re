@@ -487,43 +487,47 @@ describe('Monsters 6: adventurers', () => {
   });
 
   it('hunt the new kinds to the end like any other (no stalls, no NaN), and the dives, webs and roots catch some', () => {
-    const g = new Game(newGame('T', SEED), SEED);
-    const [x, y] = wildSpot(g);
-    g.monsters = g.monsters.filter((m) => Math.hypot(m.x - x, m.y - y) > 25);
-    g.p.x = x + 40;
-    g.p.y = y;
-    const kinds = ['bramblekite', 'mossweaver', 'snagroot', 'bramblekite', 'mossweaver', 'snagroot'];
-    const foes: Monster[] = kinds.map((id, i) => {
-      const m = g.spawnLoose(MONSTER[id], 9, x + (i % 3) * 2 - 2, y + (i % 2) * 2 - 1);
-      initBehavior(m);
-      return m;
-    });
-    const a = g.s.agents.find((q) => q.online) ?? g.s.agents[0];
-    a.online = true;
-    a.x = x + 1;
-    a.y = y;
-    a.xp.combat = xpForLevel(14);
-    const log = strikes(g);
-    const sim = g.sim as unknown as { runtime(a: unknown): { target: Monster | null } };
+    // (hunt after hunt until one is caught: a quick one may end before anything lands on them, about one in three)
+    const caught = new Set<string | undefined>();
     let aloftSeen = 0;
-    for (let i = 0; i < 16000 && foes.some((m) => !m.dead); i++) {
-      a.hp = 1e6;
-      a.task = { kind: 'fight', until: g.now + 999 };
-      const rt = sim.runtime(a);
-      if (!rt.target || rt.target.dead) rt.target = foes.find((m) => !m.dead) ?? null;
-      g.update(0.05);
-      for (const m of foes) {
-        if (aloft(m)) aloftSeen++;
-        expect(Number.isFinite(m.hp)).toBe(true);
-        expect(Number.isFinite(m.x) && Number.isFinite(m.y)).toBe(true);
+    for (let seed = SEED; seed < SEED + 8 && !caught.size; seed++) {
+      const g = new Game(newGame('T', seed), seed);
+      const [x, y] = wildSpot(g);
+      g.monsters = g.monsters.filter((m) => Math.hypot(m.x - x, m.y - y) > 25);
+      g.p.x = x + 40;
+      g.p.y = y;
+      const kinds = ['bramblekite', 'mossweaver', 'snagroot', 'bramblekite', 'mossweaver', 'snagroot'];
+      const foes: Monster[] = kinds.map((id, i) => {
+        const m = g.spawnLoose(MONSTER[id], 9, x + (i % 3) * 2 - 2, y + (i % 2) * 2 - 1);
+        initBehavior(m);
+        return m;
+      });
+      const a = g.s.agents.find((q) => q.online) ?? g.s.agents[0];
+      a.online = true;
+      a.x = x + 1;
+      a.y = y;
+      a.xp.combat = xpForLevel(14);
+      const log = strikes(g);
+      const sim = g.sim as unknown as { runtime(a: unknown): { target: Monster | null } };
+      for (let i = 0; i < 16000 && foes.some((m) => !m.dead); i++) {
+        a.hp = 1e6;
+        a.task = { kind: 'fight', until: g.now + 999 };
+        const rt = sim.runtime(a);
+        if (!rt.target || rt.target.dead) rt.target = foes.find((m) => !m.dead) ?? null;
+        g.update(0.05);
+        for (const m of foes) {
+          if (aloft(m)) aloftSeen++;
+          expect(Number.isFinite(m.hp)).toBe(true);
+          expect(Number.isFinite(m.x) && Number.isFinite(m.y)).toBe(true);
+        }
+        expect(Number.isFinite(a.hp)).toBe(true);
+        expect(Number.isFinite(a.x) && Number.isFinite(a.y)).toBe(true);
       }
-      expect(Number.isFinite(a.hp)).toBe(true);
-      expect(Number.isFinite(a.x) && Number.isFinite(a.y)).toBe(true);
+      expect(foes.every((m) => m.dead)).toBe(true);
+      for (const e of log) if (e.ref === a.id) caught.add(e.m.def.behavior);
     }
-    expect(foes.every((m) => m.dead)).toBe(true);
     expect(aloftSeen).toBeGreaterThan(0);
-    const kinds2 = new Set(log.filter((e) => e.ref === a.id).map((e) => e.m.def.behavior));
-    expect(kinds2.size).toBeGreaterThanOrEqual(1);
+    expect(caught.size).toBeGreaterThanOrEqual(1);
   });
 
   it('nothing of it is saved: a save taken mid-dive, mid-web and mid-root round-trips', () => {

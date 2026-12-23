@@ -61,8 +61,9 @@ const RARE: DropRow[] = [row('hide', 0.1), row('ore_iron', 0.1, true), row('trap
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(1_765_000_000_000);
 });
+const AWAKE = { ...BEAST_TUNING };
 afterEach(() => {
-  BEAST_TUNING.hearsay = 0;
+  Object.assign(BEAST_TUNING, AWAKE);
   vi.restoreAllMocks();
   vi.mocked(noteHearsay).mockClear();
   vi.mocked(randomDrop).mockClear();
@@ -85,6 +86,7 @@ describe('monster lore: the adventurers (A3)', () => {
   });
 
   it('with BEAST_TUNING.hearsay 0 nothing is told, whatever falls', () => {
+    BEAST_TUNING.hearsay = 0;
     const { a, sim } = fresh();
     const say = vi.spyOn(sim.director, 'beastFind');
     kills(sim, a, defOf([...RARE, row('mote_bright', 0.001)]), 3000);

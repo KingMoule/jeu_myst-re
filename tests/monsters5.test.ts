@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CAMP_KINDS, MONSTER, MONSTERS, monsterStats } from '../src/data/monsters';
+import { CAMP_KINDS, MONSTER, MONSTERS, monsterStats, type MonsterDef } from '../src/data/monsters';
+import { MAT } from '../src/data/items';
 import {
   DART_FIRST,
   EMBER_KINDLE,
@@ -61,6 +62,9 @@ function tick(g: Game, secs: number, dt = 0.02, each?: () => void) {
   }
 }
 
+/** A kill's goods at base value. */
+const worth = (d: MonsterDef) => d.drops.reduce((s, r) => s + r.chance * ((r.min + r.max) / 2) * MAT[r.id].baseValue, 0);
+
 describe('Monsters 5.0: data', () => {
   it('both behaviours are given out, spread over zones 1 to 4', () => {
     const leap = MONSTERS.filter((m) => m.behavior === 'leap');
@@ -87,7 +91,8 @@ describe('Monsters 5.0: data', () => {
       expect(k.members.length).toBe(3);
       expect(d.hpMul).toBe(MONSTER[was].hpMul);
       expect(d.dmgMul).toBe(MONSTER[was].dmgMul);
-      expect(d.drops).toEqual(MONSTER[was].drops);
+      // (its own goods since the tables of monster-lore.md, worth about the same: tests/beastdrops.test.ts)
+      expect(Math.abs(worth(d) / worth(MONSTER[was]) - 1), id).toBeLessThan(0.15);
       expect(MONSTER[was].campOnly).toBeFalsy(); // the old kind still roams its zone
     }
   });
