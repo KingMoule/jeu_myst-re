@@ -3600,7 +3600,7 @@
 - Fixed with them: a player's own dust and roots are seen; a runner tripped inside a trunk climbs off; a pulse catches who runs into it.
 - Known: a charging ram's body trails its line's front by about 0.8 tile (the page's 100 ms delay).
 
-## vNEXT — Owed finds, a fairer shell, delvers who plan ahead; names that agree (gameplay, UI/UX, QA)
+## v0.223.0 — Owed finds, a fairer shell, delvers who plan ahead; names that agree (gameplay, UI/UX, QA)
 - Quests (critics' must-have, 2026-12-20): a chase unique missed on its chest is owed; another chase chest or a bounty may pay it (`rollOwed`, `OWED_ODDS`, own dice, only what the item level allows). A bounty's card says in words that a harder trait leaves a better spoil.
 - Far lands (owner priority 5): the Reedback Snapper shuts its shell on health lost (`SHELL_LOSS`), not on every third blow, always after a creak; Gristlejaw drops a dive whose quarry is gone or safe, and carries a signature unique (`onRegionalDeath`, 20% for each paid player).
 - Adventurers (owner priority 4; late game): those who go deep keep the tonic and the stew for the Stair; growers raise every cutting they hold; brewers leave the tonic alone in a glut (`tonicGlut`).

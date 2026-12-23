@@ -38,7 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q6 QA chapter 1 (qa-tester) — v0.193.1: every quest end to end, abandon/resume (C1 with a role), offline crop step, save size, views, phone, the realm server path (`tests/questch1.test.ts`); fixed a realm leave/join race.
   - [x] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer) — v0.199.0: notices with an affixed target per band, a bounded adventurer pull, offline claims on their own dice, the Notices tab.
   - [x] Q7 follow-up: a returning player usually finds the current notice already claimed offline (gameplay-programmer) — v0.200.0: the catch-up never claims the slot the return lands in, and live hunters wait `BOUNTY_HOLD` (10 min of play) before they are pulled to it.
-  - [x] (vNEXT: the tab is "Timed", bounties, contracts and Needs each keep their own word) Q7 follow-up: the tab name "Notices" sits close to Q8's notices and the contract board's notices; consider one naming pass (ui-ux-designer + narrative-designer).
+  - [x] (v0.223.0: the tab is "Timed", bounties, contracts and Needs each keep their own word) Q7 follow-up: the tab name "Notices" sits close to Q8's notices and the contract board's notices; consider one naming pass (ui-ux-designer + narrative-designer).
   - [ ] Q7 follow-up: vendor gold leaned 3-9% lower on three seeds with bounties (within the drift of a control run); watch it in the next balance pass.
   - [ ] Q7 follow-up: the catch-up skips a held slot even after the hold expired, so a second absence ending in the same slot never claims it offline; fixing it moves the simhash.
   - [x] S3 follow-up: bounty claims are credited through the kill hook once (gameplay-programmer) — v0.200.0: with two or more players on the target each paid player (`killPayees`) gets the bounty (killer) or the sharer cut; `bounty` is out of the wire's monster extra.
@@ -131,7 +131,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Town: adventurers at the meeting spots only stand: give them something to do (P8).
   - [ ] Realm, low priority: on seed 2 the river covers the croft gate (13,42 from the hub), so no path home. Every realm runs on seed 1122, where it is fine; `tests/townwalk.test.ts` keeps it as `it.fails`.
   - [x] ML3 slice 2 (v0.214.0): adventurers find, raise, brew and trade the Undercroft goods (docs/design/ml3-cuttings2.md; what is not in it: its last section).
-  - [ ] ML3 slice 2 follow-ups (QA): (vNEXT: both kept for the Stair by those who go deep; every cutting raised; brewers wait out a glut); watch the rimebell price (3.4x worth on two seeds, 2.6x before); open the demand on the shared realm with its Stair.
+  - [ ] ML3 slice 2 follow-ups (QA): (v0.223.0: both kept for the Stair by those who go deep; every cutting raised; brewers wait out a glut); watch the rimebell price (3.4x worth on two seeds, 2.6x before); open the demand on the shared realm with its Stair.
   - [x] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
     grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming). —
     v0.205.0, player-side slice (simhash unchanged). Follow-ups: adventurers who delve find and sell spare cuttings on the
@@ -375,7 +375,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     its quarry's spot 1.5 s, it bursts out there; a gentler first lunge, every third wide). v0.203.1: own shapes ('snapper': shut
     and jaw-open frames; 'pike': a burst frame). Left: a home-distance check before a dive, shots of the rings in 3D and 2D,
     the sunk pike's mound as a fin in the water, B's material for a recipe line, a narrative pass on the hint and floats.
-  - [x] (vNEXT) QA12 follow-up (land B): Gristlejaw bursts at its quarry's old spot even after the quarry died or recalled to town (the burst is empty, but it lands far from home); consider dropping a dive whose quarry is gone or in a safe spot at burst time. Shell glances and DoT ticks: check whether a damage-over-time tick counts as a blow toward a shutting once DoTs reach Realm 2.0 monsters.
+  - [x] (v0.223.0) QA12 follow-up (land B): Gristlejaw bursts at its quarry's old spot even after the quarry died or recalled to town (the burst is empty, but it lands far from home); consider dropping a dive whose quarry is gone or in a safe spot at burst time. Shell glances and DoT ticks: check whether a damage-over-time tick counts as a blow toward a shutting once DoTs reach Realm 2.0 monsters.
   - [x] v0.180.0 — Polish: sprite pass on the stag, the briar bear, the urchin and the ram (voxel models follow).
     Next: a glow on spine and thorn tips during wind-ups, deeper antler tines in 3D.
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
@@ -1192,10 +1192,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.199.2 Polish: a tap on a skill row pins it to the health frame (tap again to unpin; session only, not saved).
 - [x] v0.205.2 Polish: move the latest toast above phone sheets, including a stacked pair.
 - [ ] Tooling: add the remaining station windows to the phone shot set (`scripts/shot.mjs`).
-- [ ] UI follow-ups (v0.185.0): (vNEXT: the event banners have their hint) purpose hints on
+- [ ] UI follow-ups (v0.185.0): (v0.223.0: the event banners have their hint) purpose hints on
   town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
 - [x] (v0.207.4, Sound 7) (critics 2026-12-20, must-have, editor) Q8: a 'solve' sound cue and a toast or flourish when the week's riddle is solved (the player's and an adventurer's).
-- [x] (vNEXT) (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
+- [x] (v0.223.0) (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
 - [x] (v0.212.0) The Keeping Pool, a place for the middle levels (docs/design/keeping-pool.md).
 - [ ] Leapers: every leaper slides off a player who stands still, as a place's own foe does (it may move the simhash).
 - [x] (v0.220.0) The Keeping Pool, look: at night in 3D the water beside a lantern reads as a brown disc, not a black hole (technical-artist).
