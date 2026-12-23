@@ -288,7 +288,7 @@ export class Band implements BandLink {
     return {
       a, cl: levelForXp(a.xp.combat), idle: live && this.bodies.idle(a), near: live && d <= FAR, left: a.toggleAt - now, worst: lowestDurFrac(a.gear),
       bond: affinity(a, ref), before: !!p.company?.some((r) => r[0] === numberOf(a)), drawn: null,
-      lacks: (mob) => this.lacks(a, mob),
+      lacks: (mob) => this.lacks(a, mob), bare: () => !this.g.sim.benchFor(a),
     };
   }
 
@@ -807,11 +807,12 @@ export class Band implements BandLink {
       const n = active.length + (you ? 1 : 0);
       // (nobody of them was there as it fell: each is paid as anybody is)
       if (!n) continue;
-      const w = weightOf(n);
-      const of = (lv: number) => (wholeFor({ regional: !!m.def.regional, level: m.level }, lv) ? 1 : w);
+      const dealt = (r: Ref) => m.contrib.get(r) ?? 0;
+      const all = active.reduce((sum, x) => sum + dealt(x.a.id), you ? dealt(o.ref) : 0);
+      const of = (r: Ref, lv: number) => (wholeFor({ regional: !!m.def.regional, level: m.level }, lv) ? 1 : weightOf(n, all > 0 ? dealt(r) / all : undefined));
       out ??= new Map();
-      out.set(o.ref, you ? of(levelForXp(ch.xp.combat)) : 0);
-      for (const x of o.mates) out.set(x.a.id, active.includes(x) ? of(levelForXp(x.a.xp.combat)) : 0);
+      out.set(o.ref, you ? of(o.ref, levelForXp(ch.xp.combat)) : 0);
+      for (const x of o.mates) out.set(x.a.id, active.includes(x) ? of(x.a.id, levelForXp(x.a.xp.combat)) : 0);
     }
     if (out) {
       this.share(m, killer, out);

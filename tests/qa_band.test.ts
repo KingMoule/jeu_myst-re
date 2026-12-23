@@ -230,7 +230,10 @@ describe('company, QA: nothing to farm', () => {
     const { xp, n } = { xp: s.g.p.xp.combat, n: s.g.p.town!.tally!.run!.n };
     for (let i = 0; i < 3; i++) expect(fell(false)).toEqual([[], [1]]);
     expect([s.g.p.xp.combat, s.g.p.town!.tally!.run!.n]).toEqual([xp, n]);
-    expect(fell(true)).toEqual([[0.65], [0.65]]);
+    // (the mate did all of it but a scratch)
+    const [[you], [mate]] = fell(true) as number[][];
+    expect(you).toBeCloseTo(0.3, 2);
+    expect(you + mate).toBeCloseTo(1.3, 9);
     expect(s.errors).toEqual([]);
   });
 
@@ -310,7 +313,7 @@ describe('company, QA: nothing to farm', () => {
     for (const pair of [false, true])
       for (const scratch of [1, 20, 49]) {
         const p = stranger(scratch, { pair });
-        expect([p.me, p.mate, p.other, p.theirMate], `${scratch} ${pair}`).toEqual([0.65, 0.65, 0, 0]);
+        expect([p.me, p.mate, p.other, p.theirMate], `${scratch} ${pair}`).toEqual([1, 0.3, 0, 0].map((w) => expect.closeTo(w, 9)));
       }
   });
 
@@ -345,15 +348,15 @@ describe('company, QA: nothing to farm', () => {
       const p = stranger(scratch, { pair: true });
       expect(p.all, `${scratch}`).toBeLessThanOrEqual(1.3 + 1e-9);
       expect(p.all, `${scratch}`).toBeGreaterThan(1.2);
-      expect(p.other, `${scratch}`).toBeLessThan(0.65);
     }
+    // (each pair has half of what it would have had of a beast of its own)
     const p = stranger(500, { pair: true });
-    for (const w of [p.me, p.mate, p.other, p.theirMate]) expect(w).toBeCloseTo(0.325, 6);
+    expect([p.me + p.mate, p.other + p.theirMate]).toEqual([0.65, 0.65].map((w) => expect.closeTo(w, 9)));
   });
 
   it('a scratch on what others strike down is not paid', () => {
     const [you, mates] = scratched(4);
-    expect([you, mates]).toEqual([[0.65], [0.65]]);
+    expect([you, mates]).toEqual([[expect.closeTo(1, 9)], [expect.closeTo(0.3, 9)]]);
   });
 
   it('four companies who share a beast are paid no more in all than one of them alone', () => {

@@ -3,7 +3,7 @@
 // own net code and view, over a socket), who go about it as a player does: the tally, a name on the card, the press, the walk,
 // the fight. In the middle: a lost connection (the outing goes on), a page closed (it ends), a server stopped and started
 // (it ends, nothing else is lost), a parting. Never the owner's server.
-//   npm run server:build, then: npx vite-node scripts/realmcompany.ts [--port 8931] [--folk 320] [--minutes 9]
+//   npm run server:build, then: npx vite-node scripts/realmcompany.ts [--port 8931] [--folk 800] [--minutes 9]
 import { execFileSync, fork, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,7 +23,7 @@ const arg = (k: string, d: number) => {
   const i = process.argv.indexOf(`--${k}`);
   return i >= 0 ? Number(process.argv[i + 1]) : d;
 };
-const [port, folk, minutes] = [arg('port', 8931), arg('folk', 320), arg('minutes', 9)];
+const [port, folk, minutes] = [arg('port', 8931), arg('folk', 800), arg('minutes', 9)];
 if (port === 8787) throw new Error('8787 is the owner\'s');
 const home = mkdtempSync(join(tmpdir(), 'hm-company-'));
 const env = { ...process.env, HM_REALM: '1', HM_PORT: String(port), HM_HOST: '127.0.0.1', HM_DATA_DIR: join(home, 'data'), HM_BACKUP_DIR: join(home, 'backups'), HM_FOLK: String(folk), HM_CONFIG: undefined };
@@ -174,11 +174,12 @@ class Page {
 try {
   await start();
   say('server up on', url);
-  const [a, b] = [new Page('Tamsin', invite('company a')), new Page('Orrick', invite('company b'))];
+  let [a, b] = [new Page('Hesper', invite('company a')), new Page('Orrick', invite('company b'))];
   await a.open();
   await b.open();
   say('two new characters', [a.g.p.x, a.g.p.y].map(Math.round).join(), 'level', levelForXp(a.g.p.xp.combat), 'online', a.g.s.agents.filter((x) => x.online).length);
 
+  // (by their names both are given a kind whose ground is near: tally.ts `tallyOffer`)
   // the wardens' card
   const seat = async (p: Page) => {
     const s = p.g.world.stations.find((x) => x.id === 'contracts')!;
@@ -189,7 +190,7 @@ try {
   const [ra, rb] = await Promise.all([a.ask(), b.ask()]);
   check('somebody would come with each, and comes', !!ra && !!rb, `${ra} | ${rb}`);
   const second = await a.ask(25);
-  say('a second one with Tamsin:', second ?? 'nobody');
+  say('a second one with Hesper:', second ?? 'nobody');
   check('nobody is with both', !a.run!.mates.some((m) => b.run?.mates.some((x) => x.n === m.n)));
   const [ta, tb] = [tallyView(a.g, a.g.now)!, tallyView(b.g, b.g.now)!];
   say('tallies', ta.mob, Math.round(a.far(ta.at![1], ta.at![2])), 'tiles;', tb.mob, Math.round(b.far(tb.at![1], tb.at![2])), 'tiles');
@@ -221,9 +222,13 @@ try {
   await stop();
   await sleep(1000);
   await start();
-  const back = await Promise.all([a.until(60, () => a.c.live), b.until(60, () => b.c.live)]);
-  await sleep(2500);
-  check('a restart: both are back', back.every(Boolean));
+  // (a realm that closes tells the page so, for good: each player opens it again)
+  check('a restart: each page was told', [a, b].every((p) => !p.c.live));
+  a.close();
+  b.close();
+  [a, b] = [new Page(a.name, a.key), new Page(b.name, b.key)];
+  await Promise.all([a.open(), b.open()]);
+  await sleep(1500);
   check('the outings are over, nothing else is lost', [a, b].every((p, i) => !p.run && p.tally?.n === had[i].n && p.g.p.xp.combat >= had[i].xp && p.g.p.gold >= had[i].gold && p.g.p.inv.filter(Boolean).length >= had[i].inv), JSON.stringify(had));
 
   // asked again, and to the end of it; B closes the page on the way
@@ -249,7 +254,7 @@ try {
   a.c.op('bandSeen', [end?.id]);
   await a.until(4, () => !bandOf(a.g)?.end);
   check('read once', !bandOf(a.g)?.end);
-  say('said to Tamsin:', a.heard.slice(0, 12).join(' / '));
+  say('said to Hesper:', a.heard.slice(0, 12).join(' / '));
   say('MB in', (a.c.bytesIn / 1e6).toFixed(1), (b.c.bytesIn / 1e6).toFixed(1), 'corrections', a.c.connects, b.c.connects);
   a.close();
   b2.close();

@@ -1255,11 +1255,13 @@ export class Game {
       const pa = isPlayerRef(r) ? this.byRef.get(r) : undefined;
       if (pa) this.withActor(pa, () => this.emit('sfx', 'kill'));
     }
+    let sooner: ((n: number) => void) | undefined;
     if (m.spawner >= 0) {
       const sp = this.world.spawners[m.spawner];
       sp.alive--;
       // (a Realm 2.0 regional elite takes ~30 min, map2 §2.12; every other spawner its usual 20-45 s)
       sp.nextAt = Math.max(sp.nextAt, this.now + (sp.respawn ?? 20) + this.r.range(0, 25));
+      if (!sp.respawn) sooner = (n) => void (sp.nextAt = this.now + (sp.nextAt - this.now) / n);
     }
     if (m.worldBoss) return onWorldBossDeath(this, m, killer);
     if (m.boss) {
@@ -1272,7 +1274,15 @@ export class Game {
     // (a company on the realm: its player and its adventurers by its own weights, whoever struck last)
     const company = this.sim.band?.pay(m, killer) ?? null;
     const pay = killPayees(this, m, killer, allyKill, company);
-    if (company) for (const [r, w] of company) if (!isPlayerRef(r)) this.sim.payMate(r, m, w, r === killer);
+    if (company) {
+      let n = 0;
+      for (const [r, w] of company) {
+        if (w > 0) n++;
+        if (!isPlayerRef(r)) this.sim.payMate(r, m, w, r === killer);
+      }
+      // (a ground feeds two as it feeds one: nobody is short of beasts for having asked somebody along)
+      if (n > 1) sooner?.(n);
+    }
     const kind = m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined;
     for (const { a, w, got } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), got ? rewardCounted(this, m, w, got) : this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
     const credited = pay.length > 0;

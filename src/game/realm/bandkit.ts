@@ -15,8 +15,8 @@ import type { Act } from './folkkit';
  * `often`: chance from which a good is worth coming for.
  */
 export const BAND = { most: 12, each: 2, thin: 10, look: 5, good: 35, draws: 6, near: 14, active: 10, apart: 240, still: 20, bored: 300, after: 120, long: 2700, idleBeast: 900, trail: 64, jump: 24, reach: 12, often: 0.15 } as const;
-/** §2.5: the weight of each when n are paid ([n - 1]). Only ticket B4.1's gate moves them. */
-export const WEIGHT = [1, 0.65, 0.42, 0.31, 0.25] as const;
+/** §2.5: of a beast each of a company is paid the part they did, and this much of what the others did. Only the gate (scripts/bandgate.ts) moves it. */
+export const OTHERS = 0.3;
 /** §2.6: a beast's health grows by this for each mate who struck it (further players: shares.ts `ELITE_HP_STEP`). */
 export const MATE_HP_STEP = 0.6;
 

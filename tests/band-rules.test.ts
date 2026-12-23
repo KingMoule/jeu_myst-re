@@ -13,8 +13,8 @@ const BEAST: Ground = { key: 'beast:hackthorn', at: [100, 100], mob: 'hackthorn'
 
 /** At the bar of every test of §2.1's first list, and with no reason to come. */
 function cand(c: Partial<Candidate> = {}, a: Partial<AgentState> = {}): Candidate {
-  const agent = { online: true, hp: 50, gold: 500, personality: 'casual', ...a } as AgentState;
-  return { a: agent, cl: 20, idle: true, near: false, left: 900, worst: 0.25, bond: 0, before: false, drawn: null, ...c };
+  const agent = { x: 100, y: 100, online: true, hp: 50, gold: 500, personality: 'casual', ...a } as AgentState;
+  return { a: agent, cl: 20, idle: true, near: false, left: 480, worst: 0.25, bond: 0, before: false, drawn: null, ...c };
 }
 const errand = (act: Act, at: [number, number] | null = null): Drawn => ({ act, at, yields: '' });
 const FAR: [number, number] = [161, 100];
@@ -45,7 +45,7 @@ describe('company: band-rules', () => {
     expect(g.sim.shortOf(a, ['hide'])).toBeUndefined();
   });
 
-  it('mayCome: each bar of §2.1\'s first list alone keeps them home (offline, fallen, neither idle nor near, Combat 9 away, the beast 5 over them, 14 minutes left, worst piece at 24%, bond -1)', () => {
+  it('mayCome: each bar of §2.1\'s first list alone keeps them home (offline, fallen, neither idle nor near, Combat 9 away, the beast 5 over them, too little time left, worst piece at 24%, bond -1)', () => {
     expect(mayCome(cand(), TALLY, 20)).toBe(true);
     expect(mayCome(cand({ idle: false, near: true }), TALLY, 20)).toBe(true);
     expect(mayCome(cand({}, { online: false }), TALLY, 20)).toBe(false);
@@ -59,7 +59,12 @@ describe('company: band-rules', () => {
     expect(mayCome(cand({ cl: 25 }), BEAST, 26)).toBe(false);
     // (the tally's ground has no such bar)
     expect(mayCome(cand({ cl: 20 }), { ...TALLY, lv: 25 }, 20)).toBe(true);
-    expect(mayCome(cand({ left: 840 }), TALLY, 20)).toBe(false);
+    expect(mayCome(cand({ left: 479 }), TALLY, 20)).toBe(false);
+    // (200 tiles off: a minute and a half more on foot; from very far a quarter of an hour is enough)
+    expect(mayCome(cand({ left: 579 }, { x: 300 }), TALLY, 20)).toBe(false);
+    expect(mayCome(cand({ left: 580 }, { x: 300 }), TALLY, 20)).toBe(true);
+    expect(mayCome(cand({ left: 899 }, { x: 2000 }), TALLY, 20)).toBe(false);
+    expect(mayCome(cand({ left: 900 }, { x: 2000 }), TALLY, 20)).toBe(true);
     expect(mayCome(cand({ worst: 0.24 }), TALLY, 20)).toBe(false);
     expect(mayCome(cand({ bond: -1 }), TALLY, 20)).toBe(false);
   });
@@ -79,6 +84,9 @@ describe('company: band-rules', () => {
     expect(whyCome(cand({ drawn: errand('trade') }, { gold: 59 }), TALLY)).toBe('coin');
     expect(whyCome(cand({ drawn: errand('idle') }, { gold: 59 }), TALLY)).toBe('coin');
     expect(whyCome(cand({ drawn: errand('craft') }, { gold: 59 }), TALLY)).toBeNull();
+    // (an errand to a bench where they have nothing to make earns nothing)
+    expect(whyCome(cand({ drawn: errand('craft'), bare: () => true }, { gold: 59 }), TALLY)).toBe('coin');
+    expect(whyCome(cand({ drawn: errand('craft'), bare: () => true }, { gold: 60 }), TALLY)).toBeNull();
     expect(whyCome(cand({ drawn: errand('trade') }, { gold: 60 }), TALLY)).toBeNull();
   });
 
@@ -128,8 +136,14 @@ describe('company: band-rules', () => {
     expect(isActive(true, 100, 100, 0, 0)).toBe(false);
   });
 
-  it('weightOf: 1 to 5, and past its ends', () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 12].map(weightOf)).toEqual([1, 1, 0.65, 0.42, 0.31, 0.25, 0.25, 0.25]);
+  it('weightOf: who struck it alike; else the whole of their own part, and some of the others\'', () => {
+    expect([0, 1, 2, 3, 4, 5].map((n) => +weightOf(n).toFixed(3))).toEqual([1, 1, 0.65, 0.533, 0.475, 0.44]);
+    expect(weightOf(2, 1)).toBe(1);
+    expect(weightOf(2, 0)).toBeCloseTo(0.3, 9);
+    expect(weightOf(3, 0)).toBeCloseTo(0.3, 9);
+    // (however the blows fall, a beast pays the same in all)
+    for (const [a, sum] of [[[0.9, 0.1], 1.3], [[0, 1], 1.3], [[0.2, 0.5, 0.3], 1.6], [[1, 0, 0], 1.6]] as const)
+      expect(a.reduce<number>((n, part) => n + weightOf(a.length, part), 0)).toBeCloseTo(sum, 9);
   });
 
   it('wholeFor: a named beast at 5 levels over, not at 6; a rolled elite never', () => {

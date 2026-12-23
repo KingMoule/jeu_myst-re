@@ -31,7 +31,7 @@ Alone in the evening, level 20.
 
 ### 2.1 Who is named
 Every 5 s, for a player at the wardens' card or the notice board, for each of: the running tally (under twelve); the two nearest named beasts that are up and not *too strong*. Two names at most for each.
-**They could come** (all of it, else they are not named): online, alive; inside the town, or live within 40 tiles; not at the supper nor called to it, not at work on a ground, not with somebody; Combat within 8 of the player's; the beast at most 4 levels over them; 15 minutes or more before they log off; worst piece at 25% or more; no bond under 0 with the player; places left in the realm (§2.7).
+**They could come** (all of it, else they are not named): online, alive; inside the town, or live within 40 tiles; not at the supper nor called to it, not at work on a ground, not with somebody; Combat within 8 of the player's; the beast at most 4 levels over them; time enough before they log off (8 minutes and the way there and back, 15 at most; it was 15 for a ground 60 tiles away too, and that alone kept half of a newcomer's neighbours out); worst piece at 25% or more; no bond under 0 with the player; places left in the realm (§2.7).
 **And they want to** (the first true one is the reason shown; none: not named):
 | # | `why` | On the row | True when |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Every 5 s, for a player at the wardens' card or the notice board, for each of: t
 | 3 | `friend` | glad of your company | bond of 25 or more |
 | 4 | `before` | went out with you before | a row of §2.6 with this player |
 | 5 | `fight` | out for a fight anyway | their next errand is a fight, elsewhere |
-| 6 | `coin` | short of coin | under 60 g, and their next errand is to sell or to rest |
+| 6 | `coin` | short of coin | under 60 g, and their next errand is to sell, to rest, or to a bench where they have nothing to make |
 | 7 | `goods` | needs Weaver Silk | such a beast leaves, at least 15 times in 100, a good they are short of: for the crafts they practise, by what they bid for at the Post, or for the stockpile they are building (their goal) |
 | 8 | `save` | saving for a fine Copper Helm | their goal is a piece of gear and their purse is not there yet: the one their profile and their chat tell |
 
@@ -76,21 +76,22 @@ From the *yes* to the parting, **in every phase** (coming, walking, fighting, si
 **One weight, for xp, gold and every chance of a drop.** `n` = the player and mates who are within 14 tiles of the kill, alive, and struck that beast, or: the player **struck** something in the last 10 s; a mate struck something or was struck in the last 10 s. (Chosen after QA: a player who only stands there and is struck earns nothing and is not counted, so the mate is paid as if alone; one blow of their own at the beast is enough. A mate never stands idle in a fight, so for them a blow taken counts.)
 | n | 1 | 2 | 3 | *later: 4* | *5* |
 |---|---|---|---|---|---|
-| Weight of each | 1 | 0.65 | 0.42 | *0.31* | *0.25* |
-| One beast pays in all | 1 | 1.30 | 1.26 | *1.24* | *1.25* |
+| Each, when all struck it alike | 1 | 0.65 | 0.53 | *0.48* | *0.44* |
+| One beast pays in all | 1 | 1.30 | 1.60 | *1.90* | *2.20* |
 
-Inside the company the weight is flat: who struck more does not matter (with a share for each on top, two people on two beasts would each get the whole of theirs and part of the other).
+**Your own part whole, and 30% of the others'** (2026-12-23, after the gate): the weight of each is `part + 0.3 x (1 - part)`, `part` what they struck of all the company struck (`OTHERS`, `weightOf`). The beast you brought down alone is all yours, as if you had come alone; of the one she brought down beside you 30% is yours. It was one flat weight (0.65, 0.42) whoever had struck: a mate is slower than a player, so a player gave up 35% of their own beasts for 65% of the few she felled.
+**A ground feeds a company as it feeds one**: the next beast of a spawner comes `n` times sooner after a kill that paid `n` of a company (`game.ts` `killMonster`; elites of the land never). On the real grounds beasts are what is short, not blows: two people on them struck down 3 to 16% more than one, not twice as many.
 
 **At a beast a company is one player** (`shares.ts` `sidesPaid`, `band.ts` `pay`): all its blows are summed, and today's rule for players (`killPayees`) says what share that party has earned. Each of the company gets **weight x share**.
 - Nobody else's player on it: share 1 if one of them felled it or they dealt more than 30% of its health, else 0. So the table above stands.
 - Other players or companies on it: under 5% of all the damage: 0; else `min(1, 1.2 x their part of the damage)`. Players outside are paid by the same rule, the company counted as one player.
-- **The bound**: with others *paid* for it, what the table gives companies over their shares is cut until the beast pays in all what the best of those companies would have had of it alone (1.30 for a pair; at least **1.2**, `PAY_GROUP_BONUS`). A company's total never falls under its share. An adventurer outside who strikes the last blow has their own pay on top, as today.
+- **The bound**: with others *paid* for it, what the table gives companies over their shares is cut until the beast pays in all what the best of those companies would have had of it alone (1.30 for a pair, 1.60 for three; at least **1.2**, `PAY_GROUP_BONUS`). A company's total never falls under its share. An adventurer outside who strikes the last blow has their own pay on top, as today.
 - **A passer-by** (2026-12-23): under 5% of the damage nobody is paid, and who is not paid counts for nothing: a scratch costs a pair nothing (it was 0.05 each on a common beast, and 0.40 each on a named one). From 5% on the stranger is paid as beside a lone player, and a pair loses just that much, no more, until the stranger has done a quarter of it.
 - **Nothing to earn by it**: whoever joins in, and however the blows are split, a beast never pays more than one company alone would have had. A second account beside a pair, or two pairs at one beast, share the 1.30 that one of them would have had.
 
 | One beast | Share of each party | Each person | In all |
 |---|---|---|---|
-| A pair alone, or with a stranger's 4% | 1 | 0.65 | 1.30 |
+| A pair alone, or with a stranger's 4% | 1 | 0.65 when they struck it alike (1 and 0.30 when one did it all) | 1.30 |
 | A pair, and a stranger's 10% | 1; 0.12 | 0.59, 0.59; 0.12 | 1.30 |
 | A pair, half the damage, and a lone player, the other half | 0.6, 0.6 | 0.35, 0.35; 0.60 | 1.30 |
 | Two pairs, half each | 0.6, 0.6 | 0.325 | 1.30 |
@@ -114,7 +115,7 @@ A named beast: xp and gold by the same rule with 1 for the weight (alone on it: 
 | 20 | 262 · 3,150 · 65,400 | 1.30 | 0.90 | 1.26 | 1.00 |
 | 40 | 238 · 5,700 · 139,300 | 1.30 | 0.93 | 1.26 | 1.02 |
 
-So **"one each" carries the pay**: two at level 10 must split at least a third of the time to reach 1.0. Respawns (20 to 45 s) pull down, food saved pulls up: only a run can tell.
+(This table was by hand, with the flat weight and beasts without end; the gate below replaced it.) So **"one each" carries the pay**: two at level 10 must split at least a third of the time to reach 1.0. Respawns (20 to 45 s) pull down, food saved pulls up: only a run can tell.
 **The gate** (ticket B4.1; the switch stays off until it passes): 30-minute runs at levels 10, 20, 40, with one and two mates, 5 seeds, against a lone player on the same ground **with food and potions**, the **forming time included** (from the press to the first blow). Counted per hour for the player: xp, gold, **pieces of gear, specials**. Every mean between **1.0** and **1.35**; the floor is judged at level 10 for two first. Only the weights move, 0.05 at a time.
 **The realm**: 12 places (§2.7), taken all day at 1.35, give 12 x 0.35 x 2,200 = 9,300 g/h, **+3.2%** of the 288,000 that come in: the worst case. No new source: `monster gold`.
 
@@ -186,7 +187,7 @@ realm/band.ts       class Band: offers, an outing's life, orders, the mirror
 ```ts
 // ---- realm/bandkit.ts
 export const BAND = { most: 12, each: 2, thin: 10, look: 5, good: 35, draws: 6, near: 14, active: 20, apart: 240, still: 20, bored: 300, after: 120, long: 2700, idleBeast: 900, trail: 64, jump: 24, reach: 12 } as const;
-export const WEIGHT = [1, 0.65, 0.42, 0.31, 0.25] as const;         // [n - 1]
+export const OTHERS = 0.3;                                           // §2.5
 export const MATE_HP_STEP = 0.6;
 export type Key = 'tally' | `beast:${string}`;
 export type Why = 'way' | 'beast' | 'friend' | 'before' | 'fight' | 'coin';
@@ -311,7 +312,7 @@ If a night is short, B1.9 is never what is cut: B1.7's folding and the slate of 
 |---|---|---|
 | 1 | **Work side by side**: gatherers beside you | each their own node; nothing shared; the reason is the drawn errand again |
 | 2 | **Adventurers ask you** | after 3 kills of yours and 2 of theirs within 16 tiles; one offer in 10 minutes, *Not today* until the next realm day; and asking by hand somebody who may **refuse**, with the true reason (rival, tired, worn gear, other plans) |
-| 3 | **Two players** (up to five in all) | any distance to invite, 30 s, 44 px; one pending offer a player; one beast counts for each; nobody is moved; an adventurer never decides for a player; weights 0.31 and 0.25 for 4 and 5; 2 minutes' place on a lost connection; also a company kept from one outing to the next |
+| 3 | **Two players** (up to five in all) | any distance to invite, 30 s, 44 px; one pending offer a player; one beast counts for each; nobody is moved; an adventurer never decides for a player; the gate again for 4 and 5; 2 minutes' place on a lost connection; also a company kept from one outing to the next |
 | 4 | **A quest's step** | no quest may *require* company |
 | 5 | **The ground**: to hunt on without a tally | ends at 80 tiles away |
 | 6 | **The road**: a parcel or a pinned place over 200 tiles away | the fee stays the carrier's |

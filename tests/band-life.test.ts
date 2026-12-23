@@ -502,7 +502,7 @@ describe('company: blows, pay and orders', () => {
     s.out('tally', a, b);
     const w = (m: Monster) => {
       const p = s.band.pay(m, a.id);
-      return p && ['player', a.id, b.id, c.id].map((r) => p.get(r));
+      return p && ['player', a.id, b.id, c.id].map((r) => (p.has(r) ? +p.get(r)!.toFixed(6) : undefined));
     };
     const m = beast(s);
     expect(w(m)).toBeNull();
@@ -513,7 +513,8 @@ describe('company: blows, pay and orders', () => {
     s.g.hitMonster(m, 1, 'player');
     expect([w(m), s.band.strikers(m)]).toEqual([[0.65, 0.65, 0, undefined], 2]);
     s.band.blow(b.id);
-    expect(w(m)).toEqual([0.42, 0.42, 0.42, undefined]);
+    // (in all 1.6: who is at another beast close by has their part of it too)
+    expect(w(m)).toEqual([0.65, 0.65, 0.3, undefined]);
     s.g.s.time += 11;
     expect(w(m)).toEqual([0.65, 0.65, 0, undefined]);
     s.band.blow(b.id);
@@ -523,7 +524,9 @@ describe('company: blows, pay and orders', () => {
     const by = (m: Monster, r: string) => s.band.pay(m, r)!.get('player');
     expect(by(m, c.id)).toBe(0);
     s.g.hitMonster(m, m.maxHp * 0.4, a.id);
-    expect(by(m, c.id)).toBe(0.65);
+    // (they struck once: the mate did nearly all of it)
+    expect(by(m, c.id)).toBeGreaterThan(0.3);
+    expect(by(m, c.id)).toBeLessThan(0.35);
     a.x += 20;
     s.g.p.x += 40;
     expect(w(m)).toBeNull();
@@ -540,7 +543,7 @@ describe('company: blows, pay and orders', () => {
     const pay = () => [...s.band.pay(m, 'player')!.values()];
     expect(pay()).toEqual([1, 1]);
     m.level = lv + 6;
-    expect(pay()).toEqual([0.65, 0.65]);
+    expect(pay().map((x) => +x.toFixed(6))).toEqual([0.65, 0.65]);
     m.level = lv + 5;
     const other = s.g.addActor('bryn', 'p:Bryn', newGame('Bryn', 9).player);
     m.contrib.set(other.ref, 60);
