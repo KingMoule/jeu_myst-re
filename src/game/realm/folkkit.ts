@@ -87,8 +87,8 @@ export interface FolkLink extends SupperFolk {
 
 /** What a body shows on a page: 0 stands, 1 walks, 2 fights (`to`: the monster's id), 3 gathers (`to`: y * mapW + x), 4 busy at a bench or stall. */
 export type Doing = 0 | 1 | 2 | 3 | 4;
-/** A body that comes into view: [n, name, X, Y, hp %, level, doing, to, tunic, hair, skin, weapon base | 0, its rarity, helm 0|1]. n: the number in 'a<n>' (below 0 is kept for players). X, Y in 1/Q tiles. */
-export type FolkAdd = [number, string, number, number, number, number, Doing, number, string, string, string, string | 0, number, 0 | 1];
+/** A body that comes into view: [n, name, X, Y, hp %, level, doing, to, tunic, hair, skin, weapon base | 0, its rarity, helm 0|1, what they wear]. n: the number in 'a<n>' (below 0 is kept for players). X, Y in 1/Q tiles. The last (worn.ts `wornCode`) is missing from an older server; an older page does not read it. Sent again for a body in view when its gear changes. */
+export type FolkAdd = [number, string, number, number, number, number, Doing, number, string, string, string, string | 0, number, 0 | 1, number?];
 /** One that changed: [n, X, Y, hp %, doing, to]. */
 export type FolkUpd = [number, number, number, number, Doing, number];
 /** The `fk` key of snap and d. `all`: `a` and `u` name everyone in view (a snapshot, a keyframe). */

@@ -10,7 +10,7 @@ import type { TradeTool } from '../data/townsfolk';
 import { fromMatrix, memoArgs, shade } from './sprites';
 import { PX } from './three/voxel';
 
-export type HeldKind = 'sword' | 'axe' | 'bow' | 'staff' | 'pick' | 'sickle' | 'rod' | TradeTool | 'tome';
+export type HeldKind = 'sword' | 'axe' | 'bow' | 'staff' | 'pick' | 'sickle' | 'rod' | 'shield' | TradeTool | 'tome';
 
 interface HeldDef {
   rows: string[];
@@ -84,6 +84,14 @@ export const HELD_DEFS: Record<HeldKind, HeldDef> = {
     tip: [0, 0],
     rest: -0.85,
     arc: 0.12,
+  },
+  // on the other arm, its face to the view: planks, a bound rim, a boss
+  shield: {
+    rows: ['rRRRRRr', 'RWwdwwr', 'RWwRwdr', 'RwRBRdr', 'rRwRwRr', '.rRdRr.', '...r...'],
+    grip: [3, 3],
+    tip: [3, 0],
+    rest: 0,
+    arc: 0,
   },
   // what the residents of a town hold (townsfolk.ts): drawn larger than life, so that each is known by it from afar
   scales: {
@@ -195,6 +203,8 @@ function palette(kind: HeldKind, tint: string): Record<string, string> {
       return { o: tint, O: mix(tint, '#ffffff', 0.6), c: '#c8a050', p: wood, e: '#4a3020' };
     case 'rod':
       return { t: '#e8e4d8', r: '#b98a52', R: '#7a4a24', w: '#c8a050', k: '#9aa3ad', h: '#4a3020', p: '#2e1e12' };
+    case 'shield':
+      return { r: shade(tint, -0.3), R: tint, B: shade(tint, 0.55), w: '#8a5e36', W: '#a87a4a', d: '#5f3f24' };
     case 'scales':
       return { g: '#e8b84a', G: '#b8862e', y: '#f7d878' };
     case 'keys':

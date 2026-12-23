@@ -3698,3 +3698,10 @@
 - A click on goods in the shop opens the sell menu, beside the pointer and deaf for 250 ms; the first errand shows its step under the goal; "New place" cards come one at a time, 45 s apart; the arrow for slimes means slimes, the one for a tonic leads to the Alembic or the petals; a tonic drunk with Q counts; the defeat message names the killer.
 - Tests: `firsthalfhour`, `qa_welcome`; `questtown2` "bought" clears richer bids first (one realm in 14 had one).
 - Left: the boars round the Old Lookout (being measured), the "How to play" wall of keys, the Trading Post goal that ends by walking past; three slimes at level 2 without eating are tight.
+
+## v0.233.0 — Looks: gear seen on the body, creatures with their own shape (technical artist, QA)
+- Figures (`render/figures.ts`): helm, chest, legs, hands, feet, crest and cloak are laid over one body, shields on the arm; idle people look about and shift their weight. Eleven creatures have their own shape (`render/foes.ts`) in place of shared pictures. Dust under steps and falls.
+- Shared realm: what gear shows travels with an adventurer or player coming into view (`game/realm/worn.ts`, 10 bytes); an older page ignores it, a page without it guesses as before.
+- At most 480 figure pictures are kept, with their 3D models: with 1,020 people met in 3 minutes the page holds about 120 MB where it reached 440 after 5. Names and health bars clear tall helms; campers take off the helm only.
+- Frames: no regression in alternating runs (town 147 against 140 fps, realm 260 against 254).
+- Left: the Forge sign's plate is solid over a player behind it; the caravan and camp bars keep their old height; camps were staged, not seen on a real road.

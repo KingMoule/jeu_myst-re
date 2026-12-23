@@ -1,9 +1,11 @@
 import { hash2, valueNoise } from '../core/rng';
 import { toEnd } from '../core/util';
 import { agentTitle } from '../game/contracts';
-import { MAT, RARITY_COLORS } from '../data/items';
+import { MAT, RARITY_COLORS, type Item } from '../data/items';
+import { crownOf, figureFrame, figureOf, figurePic, figureTold, LYING, PLAYER_CLOTH, PLAYER_HAIR, PLAYER_SKIN, shieldTint, SITTING, sweepFigures, type Figure, type Pic } from './figures';
+import type { BurstOpts } from './three/debris';
 import { isPlayerRef, mine } from '../game/actor';
-import { othersOf } from '../net/folkview';
+import { othersOf, wornGuessed } from '../net/folkview';
 import type { Fx, Game, Monster } from '../game/game';
 import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
@@ -13,7 +15,7 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
-import { STRIDES, boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
@@ -124,8 +126,44 @@ interface Fallen {
   light: string;
   /** An adventurer's death count when last drawn. */
   deaths: number;
+  /** It has reached the ground. */
+  down: boolean;
 }
-const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0 });
+/** Dust off the ground by zone (the town and below ground first). */
+const DUSTS = [['#a89a80', '#8d806a'], ['#8f8a5c', '#a59a70'], ['#5f6144', '#77775a'], ['#7d736c', '#5c534e'], ['#f2f7fc', '#d6e2ee']];
+const STEP_DUST: BurstOpts = { n: 2, speed: 0.35, up: 0.55, life: 0.4, size: 0.045, grav: 0.5 };
+const FALL_DUST: BurstOpts = { n: 10, speed: 1.1, up: 0.9, life: 0.55, size: 0.065, grav: 0.6 };
+/** The player as drawn, whatever they wear over it. */
+const PLAYER_LOOK = { tunic: PLAYER_CLOTH, hair: PLAYER_HAIR, skin: PLAYER_SKIN };
+/** Where a shield is worn: tiles behind the middle, up (as on screen) and in front. */
+const SHIELD_X = 0.2;
+const SHIELD_H = 0.36;
+/** 3D: higher by this, as what stands in front of the body is seen lower. */
+const SHIELD_UP = 0.07;
+const SHIELD_DZ = 0.17;
+/** Zoomed out further than this, an ordinary adventurer's is left out: a few pixels, and a model each. */
+const SHIELD_ZOOM = 1.6;
+/** Somebody's figure and its pictures, for as long as what they wear is the same. */
+interface Dressed {
+  look: { tunic: string; hair: string; skin: string };
+  told: number;
+  head?: Item;
+  chest?: Item;
+  legs?: Item;
+  hands?: Item;
+  feet?: Item;
+  /** The rarity of the first two when it was made. */
+  r0: number;
+  r1: number;
+  f: Figure;
+  /** Their pictures, by frame and facing (one let go of since has no `spr`: figures.ts). */
+  c: Pic[];
+  /** How far over a bare head what they wear on it reaches (`crownOf`). */
+  crown: number;
+  /** When to look again at what they wear. */
+  next: number;
+}
+const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0, down: false });
 /**
  * Foliage in the wind (3D): tiles of sideways bend per (tile of height)², so a tree's crown moves a few pixels at
  * most and its trunk stays planted; small plants are lighter and bend more for their size.
@@ -211,7 +249,7 @@ import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite,
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
-import { PERSON, bodyPose, follow, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
+import { PERSON, aloft, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
@@ -260,7 +298,7 @@ import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
-import { roadCampMarks, poseSprite, roadCampDrawables } from './roadcamps';
+import { roadCampMarks, roadCampDrawables } from './roadcamps';
 import { campPose, campSleepers, roadCampDoing, roadCamps, type CampPose, type RoadCamp } from '../game/roadcamps';
 import { talePin } from '../game/camptales';
 import { TALE_COLOR, TALE_PIN_PREFIX } from '../data/camptales';
@@ -2085,6 +2123,7 @@ export class Renderer implements Host3D {
     const ctx = this.ctx;
     this.shades.length = this.marks.length = 0; // (a frame that threw midway never flushed its own)
     this.t += dt;
+    figureFrame(this.t);
     const wind = this.windOverride ?? windAt(this.t);
     this.flap += dt * (1.2 + 2.6 * wind);
     if (this.three) this.three.windOverride = this.windOverride;
@@ -2573,6 +2612,7 @@ export class Renderer implements Host3D {
     this.flushShades();
     this.flushGround();
     three?.end();
+    for (const spr of sweepFigures()) three?.forget(spr);
     // low health: a slow red heartbeat creeping in from the screen edges (eased in, never a hard flash)
     const hpPct = Math.max(0, g.p.hp / g.stats.maxHp);
     this.lowHp += ((hpPct < 0.3 && g.p.hp > 0 ? 1 : 0) - this.lowHp) * Math.min(1, dt * 3);
@@ -3785,7 +3825,8 @@ export class Renderer implements Host3D {
   }
 
   /** Queue a name label; `flushLabels` places them by priority so busy spots stay readable. */
-  private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0, glyph?: { t: string; c: string }) {
+  /** `h`: how high over their feet (tiles) a tag at (x, y) stands, for it to keep over their head all over the 3D view. */
+  private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0, glyph?: { t: string; c: string }, h = 0) {
     if (this.zoom < 1.6) return;
     const p = this.g.p;
     const d = Math.hypot(x - p.x, y - p.y);
@@ -3797,7 +3838,7 @@ export class Renderer implements Host3D {
     const far = prio + hov < -100 ? 1 : crowd && !crowdTagged(d, false) ? 0 : labelFade(d, this.farZo);
     // far away and already faded out: no label work at all
     if (far < 0.03 && !this.labelAlpha.has(key)) return;
-    const [sx, sy] = this.worldToScreen(x, y);
+    const [sx, sy] = this.worldToScreen(x, y + h, h);
     let l = this.labelPool[this.labels.length];
     if (!l) this.labelPool.push((l = { free: false, shown: 0, sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false }));
     l.sx = sx;
@@ -4335,14 +4376,14 @@ export class Renderer implements Host3D {
   }
 
   /** A bar over a unit at (x, y); zoomed out, far ones fade like the names unless `keep` (see nameTag). */
-  private hpBar(x: number, y: number, pct: number, w = 0.9, color = '#d33', keep = false) {
+  private hpBar(x: number, y: number, pct: number, w = 0.9, color = '#d33', keep = false, h = 0) {
     let f = 1;
     if (!keep && this.farZo > 0) {
       const p = this.g.p;
       f = barFade(Math.hypot(x - p.x, y - p.y), this.farZo);
       if (f < 0.03) return;
     }
-    const [sx, sy] = this.worldToScreen(x, y);
+    const [sx, sy] = this.worldToScreen(x, y + h, h);
     const s = this.scale;
     const ctx = this.ctx;
     const ga = ctx.globalAlpha;
@@ -4481,6 +4522,7 @@ export class Renderer implements Host3D {
     // (kept by the game, not the character: the realm's page puts a new one in place with every word of it)
     const walk = this.gait(g, p.x, p.y, PERSON.stride);
     this.shadow(p.x, p.y, 1);
+    if (g.moving && footfall(walk, PERSON)) this.stepDust(p.x, p.y, 1);
     // gold ring under the player
     const [sx, sy] = this.worldToScreen(p.x, p.y);
     this.ctx.strokeStyle = 'rgba(255,215,0,0.55)';
@@ -4507,9 +4549,8 @@ export class Renderer implements Host3D {
     const [hoff] = knockCurve(this.t - this.hurtAt, PLAYER_REEL);
     lx += this.hurtDx * hoff;
     ly += this.hurtDy * hoff;
-    const helm = p.equip.head ? '#9aa0a8' : undefined;
-    const tunic = p.equip.chest ? shade(['#8a6a3a', '#b87333', '#8d8d95', '#3f6fd1', '#d8d2ff'][p.equip.chest.tier] ?? '#2e5a8b', -0.1) : '#2e5a8b';
-    const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', stepOf(walk), g.face < 0, helm);
+    const spr = this.agentBody(this, PLAYER_LOOK, p.equip, 0, stepOf(walk), g.face < 0)!;
+    const tagY = p.y - 1.25 - this.crown(this);
     // 3D: wading through the shallows or the marsh leaves a trail of rings
     this.three?.wade(p.x, p.y, g.moving, 0);
     const wk = weaponKind(p.equip.weapon?.base);
@@ -4526,7 +4567,8 @@ export class Renderer implements Host3D {
     const trail = fights || strikeK > 0 ? blowTrail(since, this.span) : atNode ? rhythmTrail(this.t * 9, 9, this.span) : null;
     const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
     this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock, pose, this.hold(walk, held, act?.type === 'attack' || strikeK > 0 || !!atNode));
-    this.lantern(p.x + lx, p.y + ly, g.face, 0, twoHanded(held));
+    const shield = this.shield(p.x + lx, p.y + ly, g.face, p.equip.offhand, held, pose);
+    this.lantern(p.x + lx, p.y + ly, g.face, 0, shield || twoHanded(held));
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
     const fl = wornFlourish(mine(g));
@@ -4538,7 +4580,7 @@ export class Renderer implements Host3D {
     if (ppc) this.partyRing(p.x, p.y, ppc);
     const pgt = g.sim.guilds.playerGuild?.tag;
     const pname = fl ? `${fl.icon} ${p.name} ${fl.icon}` : p.name;
-    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, PLAYER_NAME, shownTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined);
+    this.nameTag(p.x, tagY, pgt ? `<${pgt}> ${pname}` : pname, PLAYER_NAME, shownTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined, p.y - tagY);
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
@@ -4554,17 +4596,75 @@ export class Renderer implements Host3D {
   }
 
   /** An adventurer; `al` draws them as the player's companion on a delve floor instead of at their overworld spot. */
-  private bodies = new WeakMap<object, { t: string; h: string; s: string; m: boolean; c: HTMLCanvasElement[] }>();
+  private bodies = new WeakMap<object, Dressed>();
   /**
-   * An adventurer's body sprite (a walk frame, facing), kept on the adventurer: a busy view asks for a hundred every
-   * frame, and the shared memo's walk through six maps (plus a helm colour string) cost more than the drawing.
+   * A person's body sprite (a walk frame, facing) in what they wear (figures.ts), kept on the person: a busy view asks
+   * for a hundred every frame, and working out the picture's key each time would cost more than the drawing.
+   * `told`: their combat level where an older server does not tell what they wear (figures.ts `figureTold`), else -1.
+   * Null: too many are new this frame, theirs is made on one of the next (never so for the player).
    */
-  private agentBody(key: object, look: { tunic: string; hair: string; skin: string }, helm: boolean, frame: number, flip: boolean): HTMLCanvasElement {
+  private agentBody(key: object, look: { tunic: string; hair: string; skin: string }, gear: AgentState['gear'], style: number, frame: number, flip: boolean, told = -1): HTMLCanvasElement | null {
     let e = this.bodies.get(key);
-    if (!e || e.t !== look.tunic || e.h !== look.hair || e.s !== look.skin || e.m !== helm)
-      this.bodies.set(key, (e = { t: look.tunic, h: look.hair, s: look.skin, m: helm, c: [] }));
     const i = frame * 2 + (flip ? 1 : 0);
-    return (e.c[i] ??= humanSprite(look.tunic, look.hair, look.skin, frame, flip, helm ? shade(look.tunic, 0.4) : undefined));
+    // (what they wear is looked at a few times a second, not every frame; the player's at once)
+    if (e && this.t < e.next && this.t > e.next - 1) {
+      const p = e.c[i];
+      if (p?.spr) {
+        p.used = this.t;
+        return p.spr;
+      }
+    }
+    // (an item is changed in place when it is ascended or reforged: only its rarity shows)
+    if (!e || e.told !== told || e.look !== look || e.head !== gear.head || e.chest !== gear.chest || e.legs !== gear.legs || e.hands !== gear.hands || e.feet !== gear.feet || e.r0 !== (gear.head?.rarity ?? -1) || e.r1 !== (gear.chest?.rarity ?? -1)) {
+      const f = told < 0 ? figureOf(look, style, gear) : figureTold(look, style, gear, told, isPlayerRef((key as AgentState).id));
+      e = { look, told, head: gear.head, chest: gear.chest, legs: gear.legs, hands: gear.hands, feet: gear.feet, r0: gear.head?.rarity ?? -1, r1: gear.chest?.rarity ?? -1, f, c: [], crown: crownOf(f), next: 0 };
+      this.bodies.set(key, e);
+    }
+    if (key !== this) e.next = this.t + 0.3 + style * 1e-4;
+    let p: Pic | null | undefined = e.c[i];
+    if (!p?.spr) {
+      p = figurePic(e.f, frame, flip, key === this);
+      if (p) e.c[i] = p;
+      // (until the next frame: another picture of them, in the same clothes)
+      else p = frame < SITTING ? e.c.find((q, k) => q?.spr && k < SITTING * 2) : undefined;
+      if (!p) return null;
+    }
+    p.used = this.t;
+    return p.spr;
+  }
+
+  /** How far their helm reaches over a bare head (tiles): their name and health bar stand that much higher. */
+  private crown(key: object): number {
+    return this.bodies.get(key)?.crown ?? 0;
+  }
+
+  /** Their level, where what they wear is guessed from it (`agentBody`'s `told`). */
+  private toldLevel(a: AgentState): number {
+    return this.g.sim.mirrored && wornGuessed(a) ? this.g.sim.combatLevel(a) : -1;
+  }
+
+  /** The shield on somebody's other arm (none while both hands are busy). True when one is drawn. */
+  private shield(x: number, y: number, face: number, it: Item | undefined, kind: HeldKind | undefined, pose: Pose): boolean {
+    if (!it || it.base !== 'shield' || twoHanded(kind)) return false;
+    const s = heldSprite('shield', shieldTint(it), face < 0);
+    const up = SHIELD_H + pose.lift;
+    const hx = x - face * SHIELD_X + pose.lean * SHIELD_H;
+    if (this.three) this.three.held(s.spr, hx, y + 0.05, up + SHIELD_UP, 0, s.pivX, s.pivY, SHIELD_DZ);
+    else {
+      const z = this.zoom;
+      const [sx, sy] = this.worldToScreen(hx, y + 0.05 - up);
+      this.ctx.drawImage(s.spr, Math.round(sx - s.gripX * z), Math.round(sy - s.gripY * z), s.spr.width * z, s.spr.height * z);
+    }
+    return true;
+  }
+
+  /** A puff off dry ground as a foot, or with `o` a whole body, comes down (3D, zoomed in enough for it to be seen). */
+  private stepDust(x: number, y: number, size: number, o: BurstOpts = STEP_DUST) {
+    const three = this.three;
+    if (!three || three.quality < 1 || this.calm || this.zoom < 1.8) return;
+    const t = this.g.world.tile(Math.floor(x), Math.floor(y));
+    if (t === T.WATER || t === T.DEEP || t === T.SWAMP) return;
+    three.burst(x, y, 0.03 * size, this.g.delve ? DUSTS[0] : (DUSTS[this.g.world.zoneAt(Math.floor(x), Math.floor(y))] ?? DUSTS[0]), o, false, false);
   }
 
   private drawAgent(ag: AgentState, al?: DelveAlly) {
@@ -4576,24 +4676,28 @@ export class Renderer implements Host3D {
     if (camp) return this.drawCamper(ag, camp);
     const moving = al ? al.moving : !!rt && rt.path.length > 0;
     const walk = this.gait(al ?? ag, a.x, a.y, PERSON.stride);
-    let face = al ? al.face : 1;
+    let face = al ? al.face : 0;
     if (rt?.path?.length) face = rt.path[0][0] + 0.5 < a.x ? -1 : 1;
     else if (rt?.target) face = rt.target.x < a.x ? -1 : 1;
     else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
     // (a guest at the Hearth's supper looks to their table)
-    else if (!al) face = this.residents.supper.faceAt(a.x, a.y) || 1;
+    else if (!al) face = this.residents.supper.faceAt(a.x, a.y);
+    const rnd = hash01(ag.id);
+    // (with nothing to look at, they look about them)
+    face = idleFace(walk, face, this.t, rnd * 6.3, this.calm);
+    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), stepOf(walk), face < 0, this.toldLevel(ag));
+    if (!body) return;
+    const tagY = a.y - 1.25 - this.crown(ag);
     this.shadow(a.x, a.y, 1);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
     if (pc) this.partyRing(a.x, a.y, pc);
-    const body = this.agentBody(ag, a.look, !!a.gear.head, stepOf(walk), face < 0);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
     const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || mate || this.hl > 0);
     if (plain) this.labelStats.plain++;
-    const rnd = hash01(ag.id);
     const seed = rnd * 6.3;
     const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
@@ -4614,11 +4718,12 @@ export class Renderer implements Host3D {
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
     if (!plain) this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0));
     if (aHeld === 'rod' && working && !plain) this.fishLine(rt!.node!, a.x * 3);
+    const shield = !plain && (this.zoom >= SHIELD_ZOOM || !!pc || mate) && this.shield(a.x, a.y, face, a.gear.offhand, aHeld, pose);
     const ah = al ? 0 : rnd;
-    if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
+    if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, shield || twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames && this.advTagShows(a.x, a.y - 1.25, !!pc || mate)) {
+    if (g.s.settings.showNames && this.advTagShows(a.x, tagY, !!pc || mate)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
@@ -4626,11 +4731,11 @@ export class Renderer implements Host3D {
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      const line = secondLine(this.inTown, this.zoom, !!pc || mate || this.hoveredTag(a.x, a.y - 1.25));
-      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? PARTY_PRIO : 0, rg);
+      const line = secondLine(this.inTown, this.zoom, !!pc || mate || this.hoveredTag(a.x, tagY));
+      this.nameTag(a.x, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
-    if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));
+    if (a.hp < maxHp * 0.98) this.hpBar(a.x, tagY + 0.15, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, tagY)), a.y - tagY - 0.15);
   }
 
   /**
@@ -4801,10 +4906,11 @@ export class Renderer implements Host3D {
   private drawCamper(a: AgentState, pose: CampPose) {
     const g = this.g;
     const lie = pose.kind === 'lie';
+    // (nobody keeps a helm on by the fire)
+    const body = this.agentBody(a, a.look, a.gear, Math.floor(hash01(a.id) * 1000), lie ? LYING : SITTING, pose.face < 0, this.toldLevel(a));
+    if (!body) return;
     this.shadow(a.x, a.y, lie ? 1.1 : 0.85);
     const pc = g.sim.parties.colorOf(a.id);
-    const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
-    const body = poseSprite(pose.kind, a.look.tunic, a.look.hair, a.look.skin, pose.face < 0, helm);
     this.hl = this.hlFor(a);
     this.drawSprite(body, a.x, a.y + 0.05);
     this.hl = 0;
@@ -4847,7 +4953,8 @@ export class Renderer implements Host3D {
       : walk.walk > 0 ? +(walk.phase < 0.5)
       : look === 'bird' && tick % 11 === 0 ? 1 : 0;
     // (in 3D a flier aloft and a floating wraith get their own shade below, groundshade.ts)
-    if (!this.three || (sky <= 0 && !HOVERING.has(m.def.shape))) this.shadow(m.x, m.y, m.size * (sky > 0 ? Math.max(0.55, 1 - sky * 0.3) : 1));
+    if (!this.three || (sky <= 0 && !HOVERING.has(m.def.shape))) this.shadow(m.x, m.y, m.size * (sky > 0 ? Math.max(0.55, 1 - sky * 0.3) : this.calm ? 1 : 1 - aloft(walk, move) * 1.4));
+    if ((move.hops || m.size >= 1.2) && !burrowed(m) && footfall(walk, move)) this.stepDust(m.x, m.y, m.size);
     // a wraith floats: in 3D it hovers over a soft shade on the ground, classic 2D bobs it up and down the screen
     // a leaper in the air rides its arc (its shade stays on the ground); crouched over its mark, it shivers and glows
     // (as does a kite hanging over its mark, a weaver rearing to spit and a snagroot drawing in its roots)
@@ -4993,30 +5100,30 @@ export class Renderer implements Host3D {
     }
     // a boulder held overhead: the name and the bar ride above it
     const held = crouch >= 0 && m.hurl ? boulderAt(this.g.now, m) : null;
-    const top = m.y - (m.size * 0.95 + 0.1) - jump - (held ? Math.max(0, held.lift + held.scale * 0.875 - m.size * 0.95) : 0);
+    const top = m.y - (m.size * (0.95 + headroom(look)) + 0.1) - jump - (held ? Math.max(0, held.lift + held.scale * 0.875 - m.size * 0.95) : 0);
     if (m.elite) {
       // (a regional elite of a chunked realm wears its own colour, as on its far mark)
       const ec = m.def.regional ? REGIONAL_COLOR : ELITE_COLOR;
-      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ec, true);
-      if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff', true);
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ec, true, m.y - top);
+      if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff', true, m.y - top + 0.09);
       const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
       // (a regional elite of Realm 2.0 wears no rolled affixes: what it is instead, e.g. "Hedge Captain")
       const sub = m.def.regional ? `${m.def.name} · Lv ${m.level}` : `Lv ${m.level} ${mods}`;
-      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ec, sub, 'm' + m.id, -200 + this.targetPrio(m));
+      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ec, sub, 'm' + m.id, -200 + this.targetPrio(m), undefined, m.y - top + 0.2);
       return;
     }
     if (m.leader) {
-      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, '#ffb35a', true);
-      this.nameTag(m.x, top - 0.15, m.name, '#ffb35a', `Camp leader · Lv ${m.level}`, 'm' + m.id, -150 + this.targetPrio(m));
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, '#ffb35a', true, m.y - top);
+      this.nameTag(m.x, top - 0.15, m.name, '#ffb35a', `Camp leader · Lv ${m.level}`, 'm' + m.id, -150 + this.targetPrio(m), undefined, m.y - top + 0.15);
       return;
     }
-    if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33', m.boss || (this.farZo > 0 && (this.targetPrio(m) < 0 || this.hoveredTag(m.x, top - 0.15))));
+    if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33', m.boss || (this.farZo > 0 && (this.targetPrio(m) < 0 || this.hoveredTag(m.x, top - 0.15))), m.y - top);
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
     // a plain monster is named when it matters: close by, after you, hurt, or with the view zoomed right in (a herd
     // of boars across the screen no longer wears a forest of tags; hovering one still shows its card)
     if (m.boss || (this.zoom > 2.0 && plainTagged(m, this.g.p.x, this.g.p.y, this.zoom)))
-      this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
+      this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m), undefined, m.y - top + 0.15);
   }
 
   /**
@@ -5185,6 +5292,8 @@ export class Renderer implements Host3D {
     const since = (this.t - c.t0) * c.slow;
     const { angle, sink, alpha } = toppleAt(since);
     const lean = -c.dir * angle * 0.25;
+    // the ground answers as it lands
+    if (!c.down && since >= TOPPLE_FALL) ((c.down = true), this.stepDust(c.x, c.y - 0.3 * c.scale, c.scale, FALL_DUST));
     if (c.light && this.three && since < TOPPLE_TIME) this.three.beam(c.x, c.y, c.light, 0.9 * alpha, 3.2 * c.scale);
     if (this.three) return this.three.topple(c.spr, c.x, c.y, c.scale, angle, lean, sink, alpha);
     // classic 2D: the body folds down onto its foot (a vertical squash) with a little lean

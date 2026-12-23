@@ -122,9 +122,12 @@ Keep the probe's structure and numbers; clean code, no `any`, and these differen
 - **Other players** (built with the traffic fix): `fk` rows with n = -(the number of their ref `p:<n>`), with or without
   adventurers in the realm. Told: every actor of `g.roster` in view but the viewer and whoever is in the Stair (a viewer
   in the Stair is told of none). **Grace**: one whose connection was just lost is told like any other, with no mark: their
-  character stands there and can be hurt. Their look is the figure their own page draws (tunic by chest tier); a new
-  weapon, helm, chest or level sends the add row again. The page keeps them out of `g.s.agents`, `Sim`'s index and grid:
+  character stands there and can be hurt. Their look is the figure their own page draws; a new weapon, piece of armour,
+  shield or level sends the add row again. The page keeps them out of `g.s.agents`, `Sim`'s index and grid:
   `othersOf(g)` (`net/folkview.ts`) lists them for the renderer alone, so nothing counts them, and a click on one walks there.
+- **What they wear** (`worn.ts`): the add row's last number packs the tier and leather of each piece, the rarity of helm,
+  chest and shield. A change in view sends the row in full again, for adventurers as for players; the page keeps the ghost
+  and its walk. Missing (an older server): the page guesses as before. Not read by an older page.
 
 ## 6. The market by parts (`server/marketwire.ts`, `server/viewer.ts`, `net/marketview.ts`, W1.2)
 - `marketParts(g, me)`: `{ 'mo.<mat>': [[id, owner, 0 buy | 1 sell, price, qty, created], …] in book order, 'mh.<mat>':

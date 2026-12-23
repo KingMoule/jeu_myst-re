@@ -6,7 +6,7 @@
  * sprites are cached canvases, so this runs once per look.
  */
 import * as THREE from 'three';
-import { spritePixels } from '../sprites';
+import { depthOf, spritePixels } from '../sprites';
 
 export const PX = 1 / 16; // one sprite pixel in world tiles
 
@@ -113,12 +113,21 @@ export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS)
   return g;
 }
 
+/** The models made of a picture nobody will draw again, no longer kept here. */
+export function forgetVoxels(spr: HTMLCanvasElement): Iterable<THREE.BufferGeometry> {
+  const per = cache.get(spr);
+  cache.delete(spr);
+  byOpts.delete(spr);
+  return per ? per.values() : [];
+}
+
 function build(spr: HTMLCanvasElement, opts: VoxelOpts): THREE.BufferGeometry {
   const w = spr.width;
   const h = spr.height;
   // matrix sprites keep the pixels they were painted from: reading the canvas back from the GPU stalls a frame
   const data = !w || !h ? new Uint8ClampedArray(0) : (spritePixels(spr)?.data ?? spr.getContext('2d')!.getImageData(0, 0, w, h).data);
-  return voxelFromPixels(data, w, h, opts);
+  const deep = depthOf.get(spr);
+  return voxelFromPixels(data, w, h, deep && opts.maxHalf === undefined ? { ...opts, maxHalf: deep } : opts);
 }
 
 /** The voxel model of RGBA pixels (`w` × `h`); exported for tests. */

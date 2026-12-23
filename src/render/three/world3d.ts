@@ -16,7 +16,7 @@ import type { GameWorld } from '../../game/worldlike';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { bend, type Pose } from '../bodylang';
-import { voxelGeometry, type VoxelOpts } from './voxel';
+import { forgetVoxels, voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
@@ -2659,6 +2659,16 @@ export class World3D {
       this.swayMats.set(k, m);
     }
     return m;
+  }
+
+  /** After a frame: a picture that is let go of (figures.ts). Its models leave the batches and the graphics card. */
+  forget(spr: HTMLCanvasElement) {
+    for (const geo of forgetVoxels(spr)) {
+      this.mixed.forget(geo);
+      const b = this.batches.get(geo);
+      if (b) (this.scene.remove(b.mesh), b.mesh.dispose(), this.batches.delete(geo));
+      geo.dispose();
+    }
   }
 
   private instance(geo: THREE.BufferGeometry, tint?: THREE.Color) {

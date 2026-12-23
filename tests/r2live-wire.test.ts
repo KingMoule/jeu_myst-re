@@ -97,7 +97,7 @@ describe('R2-live: bodies on the wire', () => {
     d.online = false; // (still binned: the encoder's own check is what keeps them out)
     a.hp = s.g.sim.stats(a).maxHp / 2;
     expect(s.enc.diff(false)).toEqual({
-      a: [[num(a), a.name, Math.round(a.x * Q), Math.round(a.y * Q), 50, s.g.sim.combatLevel(a), 0, 0, a.look.tunic, a.look.hair, a.look.skin, 'bow', 3, 1]],
+      a: [[num(a), a.name, Math.round(a.x * Q), Math.round(a.y * Q), 50, s.g.sim.combatLevel(a), 0, 0, a.look.tunic, a.look.hair, a.look.skin, 'bow', 3, 1, 1]],
     });
     // coming within VIEW_R adds them
     s.at(b, VIEW_R - 1);
@@ -471,7 +471,7 @@ describe('R2-live: bodies on the wire', () => {
       bryn.ch.equip = { weapon: makeItem(new RNG(3), 'bow', 0, 1, 3), head: makeItem(new RNG(4), 'helm', 0, 1, 0) };
       bryn.ch.hp = bryn.rt.stats.maxHp / 2;
       const row = say()!.a!;
-      expect(row).toEqual([[-2, 'Bryn', Math.round(bryn.ch.x * Q), Math.round(bryn.ch.y * Q), 50, levelForXp(bryn.ch.xp.combat), 0, 0, '#2e5a8b', '#6b4423', '#f1c6a5', 'bow', 3, 1]]);
+      expect(row).toEqual([[-2, 'Bryn', Math.round(bryn.ch.x * Q), Math.round(bryn.ch.y * Q), 50, levelForXp(bryn.ch.xp.combat), 0, 0, '#2e5a8b', '#6b4423', '#f1c6a5', 'bow', 3, 1, 1]]);
       expect(say()).toBeNull();
       // each sees the other, and not themselves
       expect(g.withActor(bryn, () => new FolkEncoder(g).diff(true, true))!.a!.map((r) => r[0])).toEqual([-1]);

@@ -18,6 +18,8 @@ export class MixedBatch {
   readonly mesh: THREE.BatchedMesh;
   /** The models copied in: batch geometry id, frame last drawn. */
   private ids = new Map<THREE.BufferGeometry, { id: number; used: number }>();
+  /** Batch geometry ids of models let go of (`forget`): their room is taken back at the next packing. */
+  private dead: number[] = [];
   /** Instance ids, one per slot: the first `n` are drawn this frame, the rest are spares (hidden at end()). */
   private slots: number[] = [];
   private n = 0;
@@ -32,8 +34,9 @@ export class MixedBatch {
   constructor(mat: THREE.Material, verts = 1 << 16, instances = 128) {
     this.room = verts;
     this.mesh = new THREE.BatchedMesh(instances, verts, verts * 2, mat);
-    // its instances move every frame: they are culled one by one (against the view, and the sun's view for shadows)
-    this.mesh.frustumCulled = false;
+    // only what is in view is ever added (Renderer's lists), and opaque models need no order: no work per instance and
+    // pass in three.js (measured: a busy square asked for the bounds of 300 of them twice a frame)
+    this.mesh.frustumCulled = this.mesh.perObjectFrustumCulled = this.mesh.sortObjects = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.visible = false;
   }
@@ -73,6 +76,14 @@ export class MixedBatch {
     this.frame++;
   }
 
+  /** Let go of a model that will not be drawn again (between frames). Its slots and its room are left as they are until `makeRoom`. */
+  forget(geo: THREE.BufferGeometry) {
+    const e = this.ids.get(geo);
+    if (!e) return;
+    this.ids.delete(geo);
+    this.dead.push(e.id);
+  }
+
   private copyIn(geo: THREE.BufferGeometry): { id: number; used: number } | null {
     const verts = geo.getAttribute('position')?.count ?? 0;
     if (!verts) return null;
@@ -89,7 +100,7 @@ export class MixedBatch {
   private makeRoom(verts: number) {
     const m = this.mesh;
     const stale = [...this.ids].filter(([, e]) => this.frame - e.used > KEEP);
-    if (stale.length) {
+    if (stale.length || this.dead.length) {
       // a spare slot may still point at a stale model, and deleting a model deletes its instances: free the spares
       for (let k = this.n; k < this.slots.length; k++) m.deleteInstance(this.slots[k]);
       this.slots.length = this.n;
@@ -97,6 +108,8 @@ export class MixedBatch {
         m.deleteGeometry(e.id);
         this.ids.delete(geo);
       }
+      for (const id of this.dead) m.deleteGeometry(id);
+      this.dead.length = 0;
       m.optimize();
     }
     const used = this.room - m.unusedVertexCount;

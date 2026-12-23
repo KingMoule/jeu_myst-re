@@ -3,6 +3,8 @@
  * into offscreen canvases (with an automatic dark outline) and cached by key.
  */
 
+import { BANDIT_ROWS, BOG_ROWS, BULWARK_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS } from './foes';
+
 export type Palette = Record<string, string>;
 
 const cache = new Map<string, HTMLCanvasElement>();
@@ -57,6 +59,8 @@ export function spritePixels(c: HTMLCanvasElement): ImageData | undefined {
   return pixelsOf.get(c);
 }
 
+/** Half how deep a picture's 3D model is at its thickest, in pixels, where the picture's own size should not tell (voxel.ts). */
+export const depthOf = new WeakMap<HTMLCanvasElement, number>();
 const rgbaCache = new Map<string, number[] | null>();
 /** A CSS colour as [r, g, b, a(0..255)]: '#rgb', '#rrggbb', 'rgb()' and 'rgba()' (null for anything else). */
 export function parseRgba(css: string): number[] | null {
@@ -88,7 +92,13 @@ export function fromMatrix(key: string, matrix: string[] | (() => string[]), pal
   // a palette may come as a function: its shades are only worked out on a miss (sprites are asked for every frame)
   const pal = typeof palette === 'function' ? palette() : palette;
   // so may the rows: a builder that works them out is only run on a miss too
-  const rows = typeof matrix === 'function' ? matrix() : matrix;
+  const c = paintMatrix(typeof matrix === 'function' ? matrix() : matrix, pal, outline, flip);
+  cache.set(k, c);
+  return c;
+}
+
+/** The picture `fromMatrix` keeps, painted anew and kept by nobody (for those with a cache of their own: figures.ts). */
+export function paintMatrix(rows: string[], pal: Palette, outline: string, flip: boolean): HTMLCanvasElement {
   const h = rows.length;
   let w = 0;
   for (const r of rows) if (r.length > w) w = r.length;
@@ -149,7 +159,6 @@ export function fromMatrix(key: string, matrix: string[] | (() => string[]), pal
         ctx.fillRect(x + 1, y + 1, 1, 1);
       }
   }
-  cache.set(k, c);
   return c;
 }
 
@@ -290,11 +299,18 @@ export const WHELP_ROWS: string[][] = [
   [...WHELP_BODY, '..ll..l..l.ll...', '..l....l.l...l..'],
   [...WHELP_BODY, '....ll...lll....', '....l.l...l.....'],
 ];
-/** Beasts that wear a picture of their own (by monster id; the kind they belong to in the rules stays `beast`). */
-const LOOKS: Record<string, string> = { boar: 'boar', wolf: 'wolf', stalker: 'wolf', kindlehound: 'wolf', thicket_whelp: 'whelp' };
-export const lookOfMonster = (id: string, shape: string): string => (shape === 'beast' ? (LOOKS[id] ?? shape) : shape);
+/** Creatures that wear a picture of their own (by monster id; the kind they belong to in the rules stays the same). */
+const LOOKS: Record<string, string> = {
+  boar: 'boar', wolf: 'wolf', stalker: 'wolf', kindlehound: 'wolf', thicket_whelp: 'whelp', cinder_mole: 'mole', drift_lurker: 'drift',
+  bandit: 'bandit', husk: 'husk', raider: 'raider', troll: 'troll', rime_bulwark: 'bulwark', lurker: 'bog', fen_tender: 'tender', mud_gulper: 'gulper', fen_leaper: 'leaper',
+};
+export const lookOfMonster = (id: string, shape: string): string => LOOKS[id] ?? shape;
+/** How much higher than most a look stands (tiles, at size 1): horns and hoods its name and health bar make way for. */
+export const headroom = (look: string): number => Math.max(0, (FOES[look]?.[0].length ?? 0) - 14) / 16;
+/** The pictures of those in foes.ts, by look (as many as its walk has). */
+const FOES: Record<string, string[][]> = { mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS };
 /** Kinds with a picture for each step of the walk (0 standing, 1, 2); the others have two in all. */
-export const STRIDES = new Set(['beast', 'boar', 'wolf', 'whelp', 'humanoid']);
+export const STRIDES = new Set(['beast', 'boar', 'wolf', 'whelp', 'humanoid', 'mole', 'drift', 'bandit', 'husk', 'raider']);
 const SLIME = [
   '................',
   '................',
@@ -1534,6 +1550,8 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       rows = WARLORD_ROWS[Math.min(2, frame)];
       break;
     default: {
+      const own = FOES[shape];
+      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip);
       // humanoid monsters reuse the human body
       const p = (): Palette => ({ h: accent, s: shade(color, 0.2), e: '#ff3030', t: color, T: shade(color, -0.3), c: accent, b: '#222', p: shade(color, -0.4), B: '#111' });
       return fromMatrix(`mh:${color}:${accent}:${frame}`, HUMAN_ROWS[frame] ?? HUMAN_ROWS[0], p, 'rgba(10,5,5,0.95)', flip);

@@ -34,6 +34,12 @@ export interface Gait {
   back: number;
   /** How far down its weapon or tool is (0 raised for use .. 1 carried). */
   carry: number;
+  /** The foot that came down last (0 or 1), and whether one did this frame (`footfall`). */
+  foot: number;
+  fell: boolean;
+  /** The way it last faced for a reason, and when that was (`idleFace`). */
+  face: number;
+  faced: number;
 }
 
 /** A bend of the model: `lean` tiles sideways per tile of height (+ to the right), its width and height, its lift. */
@@ -44,7 +50,7 @@ export interface Pose {
   lift: number;
 }
 
-export const newGait = (x: number, y: number): Gait => ({ x, y, seen: -9, v: 0, dir: 0, phase: 0, walk: 0, hunting: false, noticed: -9, lost: -9, watched: -9, timed: -9, timer: Infinity, fought: false, blow: -9, back: 0, carry: 1 });
+export const newGait = (x: number, y: number): Gait => ({ x, y, seen: -9, v: 0, dir: 0, phase: 0, walk: 0, hunting: false, noticed: -9, lost: -9, watched: -9, timed: -9, timer: Infinity, fought: false, blow: -9, back: 0, carry: 1, foot: 0, fell: false, face: 0, faced: -9 });
 export const newPose = (): Pose => ({ lean: 0, sx: 1, sy: 1, lift: 0 });
 
 /** How a kind of body moves. */
@@ -58,13 +64,15 @@ export interface Move {
   rock: number;
   /** Depth of its breath, standing. */
   breath: number;
+  /** How far it leans from one leg to the other, standing. */
+  shift?: number;
   /** Moves by leaping off the ground: crouch, spring, land. */
   hops?: boolean;
 }
 
-export const PERSON: Move = { stride: 1.5, rise: 0.05, lean: 0.09, rock: 0.012, breath: 0.016 };
+export const PERSON: Move = { stride: 1.5, rise: 0.05, lean: 0.09, rock: 0.012, breath: 0.016, shift: 0.022 };
 const WALKER: Move = { stride: 1.4, rise: 0.05, lean: 0.08, rock: 0, breath: 0.026 };
-const HEAVY: Move = { stride: 1.7, rise: 0.05, lean: 0.03, rock: 0.055, breath: 0.022 };
+const HEAVY: Move = { stride: 1.7, rise: 0.05, lean: 0.03, rock: 0.055, breath: 0.022, shift: 0.02 };
 const FLOATER: Move = { stride: 2, rise: 0, lean: 0.13, rock: 0, breath: 0.03 };
 const MOVES: Record<string, Move> = {
   slime: { stride: 0.95, rise: 0.17, lean: 0.05, rock: 0, breath: 0.05, hops: true },
@@ -72,6 +80,17 @@ const MOVES: Record<string, Move> = {
   imp: { stride: 1.1, rise: 0.09, lean: 0.12, rock: 0, breath: 0.03 },
   humanoid: PERSON,
   captain: PERSON,
+  bandit: { stride: 1.4, rise: 0.05, lean: 0.12, rock: 0.012, breath: 0.018, shift: 0.04 },
+  husk: { stride: 1.2, rise: 0.02, lean: 0.05, rock: 0.07, breath: 0.03, shift: 0.05 },
+  raider: { stride: 1.5, rise: 0.05, lean: 0.07, rock: 0.03, breath: 0.022, shift: 0.02 },
+  mole: { stride: 0.8, rise: 0.02, lean: 0.03, rock: 0.05, breath: 0.035 },
+  drift: { stride: 1.5, rise: 0.03, lean: 0.05, rock: 0.02, breath: 0.03 },
+  bog: { stride: 1.6, rise: 0, lean: 0.08, rock: 0.05, breath: 0.045, shift: 0.035 },
+  tender: { stride: 2, rise: 0, lean: 0.13, rock: 0, breath: 0.02, shift: 0.03 },
+  gulper: { stride: 1.2, rise: 0.12, lean: 0.04, rock: 0, breath: 0.07, hops: true },
+  leaper: { stride: 1.7, rise: 0.3, lean: 0.1, rock: 0, breath: 0.03, hops: true },
+  troll: { stride: 1.7, rise: 0.05, lean: 0.05, rock: 0.07, breath: 0.03, shift: 0.03 },
+  bulwark: { stride: 1.5, rise: 0.03, lean: 0.01, rock: 0.05, breath: 0.012 },
   wolf: { stride: 1.6, rise: 0.07, lean: 0.07, rock: 0, breath: 0.026 },
   boar: { stride: 1.15, rise: 0.035, lean: 0.05, rock: 0.02, breath: 0.03 },
   whelp: { stride: 1, rise: 0.09, lean: 0.07, rock: 0, breath: 0.035 },
@@ -118,6 +137,33 @@ export function follow(b: Gait, x: number, y: number, dt: number, stride: number
   b.walk = goes ? Math.min(1, b.walk + dt * 9) : Math.max(0, b.walk - dt * 6);
   if (b.walk <= 0) b.phase = 0;
   else b.phase = (b.phase + d / stride) % 1;
+  const foot = b.phase < 0.5 ? 0 : 1;
+  b.fell = goes && b.walk > 0.6 && foot !== b.foot;
+  b.foot = foot;
+}
+
+/** Did a foot come down this frame (a hopper: did it land)? */
+export const footfall = (b: Gait, m: Move): boolean => b.fell && (!m.hops || b.foot === 0);
+
+/** How far off the ground its walk has it now (tiles): its shade on the ground draws in with it. */
+export function aloft(b: Gait, m: Move): number {
+  if (b.walk <= 0 || !m.hops || b.phase < 0.3) return 0;
+  return m.rise * Math.sin(((b.phase - 0.3) / 0.7) * Math.PI) * b.walk;
+}
+
+/** Seconds somebody goes on looking the way they last had a reason to. */
+const LOOKS_ON = 4;
+/**
+ * The way a person faces (1 right, -1 left): `for_` where they walk, fight or work, 0 with no reason. Then, after a
+ * moment, they look about them, each in their own time (`still`: they keep to one side of their own).
+ */
+export function idleFace(b: Gait, for_: number, t: number, seed: number, still = false): number {
+  if (for_) {
+    b.faced = t;
+    return (b.face = for_);
+  }
+  if (b.face && t - b.faced < LOOKS_ON) return b.face;
+  return Math.sin(seed * 7) + (still ? 0 : 0.9 * Math.sin(t * 0.23 + seed * 5) + 0.5 * Math.sin(t * 0.61 + seed * 3)) < 0 ? -1 : 1;
 }
 
 /** The walking picture: 0 standing (and passing), 1 and 2 the two steps. */
@@ -136,6 +182,7 @@ export function bodyPose(b: Gait, m: Move, t: number, seed: number, out: Pose): 
   let sy = 1 + Math.sin(t * 2.2 + seed) * m.breath * (1 - w);
   let lift = 0;
   let lean = b.dir * m.lean * w;
+  if (w < 1 && m.shift) lean += m.shift * Math.sin(t * 0.8 + seed * 1.7) * (1 - w);
   if (w > 0) {
     if (m.hops) {
       // gather on the ground, spring, stretch in the air

@@ -7,7 +7,7 @@ import type { Slot } from '../data/items';
 import { LORE_COLOR, LORE_MAX, LORE_RANK_NAMES } from '../data/lore';
 import { MONSTER } from '../data/monsters';
 import type { BeastBox, BeastLand, BeastPage } from '../game/beastlore';
-import { monsterSprite } from '../render/sprites';
+import { lookOfMonster, monsterSprite } from '../render/sprites';
 import type { LoreView } from './lore';
 import { plural } from './text';
 import './beastlore.css';
@@ -43,7 +43,7 @@ function picture(kind: string): string {
   let src = pictures.get(kind);
   if (src === undefined) {
     const def = MONSTER[kind];
-    src = def && typeof document !== 'undefined' ? monsterSprite(def.shape, def.color, def.accent, 0, false).toDataURL() : '';
+    src = def && typeof document !== 'undefined' ? monsterSprite(lookOfMonster(def.id, def.shape), def.color, def.accent, 0, false).toDataURL() : '';
     pictures.set(kind, src);
   }
   return `<span class="bl-pic" aria-hidden="true">${src ? `<img src="${src}" alt="" draggable="false">` : ''}</span>`;

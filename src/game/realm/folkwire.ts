@@ -7,10 +7,11 @@ import type { Game } from '../game';
 import type { AgentState } from '../state';
 import type { Doing, FolkAdd, FolkMsg, FolkUpd } from './folkkit';
 import { NEAR_R, Q, VIEW_LEAVE, VIEW_R } from './wire';
+import { wornCode } from './worn';
 
-/** A player's figure as their own page draws it (renderer.ts `drawPlayer`): the tunic by the chest piece's tier. */
-const TUNIC = '#2e5a8b';
-const TUNICS = ['#7c5f34', '#a6682e', '#7f7f86', '#3964bc', '#c2bde6'];
+/** A player's figure (renderer.ts `drawPlayer`): the cloth all of them have, on an older page the chest piece's tier. */
+const CLOTH = '#2e5a8b';
+export const TUNICS = ['#7c5f34', '#a6682e', '#7f7f86', '#3964bc', '#c2bde6'];
 const HAIR = '#6b4423';
 const SKIN = '#f1c6a5';
 
@@ -22,8 +23,12 @@ interface Sent {
   doing: Doing;
   to: number;
   call: number;
-  /** A player's add row but for where they are and what they do: what they wear can change in view. */
-  look?: string;
+  /** What they held and wore: told anew, the row in full, when it changes in view. */
+  arm: string | 0;
+  rarity: number;
+  worn: number;
+  /** A player's level (an adventurer's is in the realm's list). */
+  level: number;
 }
 
 /** One view's bodies: what it last sent of each. Asked inside `withActor` (the viewer acts). */
@@ -72,10 +77,14 @@ export class FolkEncoder {
         const body = folk!.body(ag);
         if (body && body.phase === 'work' && !body.apart && (body.act === 'craft' || body.act === 'trade')) doing = 4;
       }
-      if (!known) {
-        const w = ag.gear.weapon;
-        a.push([n, ag.name, x, y, hp, sim.combatLevel(ag), doing, to, ag.look.tunic, ag.look.hair, ag.look.skin, w ? w.base : 0, w ? w.rarity : 0, ag.gear.head ? 1 : 0]);
-        this.sent.set(n, { x, y, hp, doing, to, call });
+      const w = ag.gear.weapon;
+      const arm = w ? w.base : 0;
+      const rarity = w ? w.rarity : 0;
+      const worn = wornCode(ag.gear);
+      if (!known || known.worn !== worn || known.arm !== arm || known.rarity !== rarity) {
+        const level = sim.combatLevel(ag);
+        a.push([n, ag.name, x, y, hp, level, doing, to, ag.look.tunic, ag.look.hair, ag.look.skin, arm, rarity, ag.gear.head ? 1 : 0, worn]);
+        this.sent.set(n, { x, y, hp, doing, to, call, arm, rarity, worn, level });
         continue;
       }
       known.call = call;
@@ -132,16 +141,19 @@ export class FolkEncoder {
     } else if (act?.type === 'craft') doing = 4;
     const { weapon, head, chest } = c.equip;
     const level = levelForXp(c.xp.combat);
-    const tunic = chest ? (TUNICS[chest.tier] ?? TUNIC) : TUNIC;
-    const look = `${level} ${tunic} ${weapon?.base} ${weapon?.rarity} ${!!head}`;
-    if (known?.look === look) {
+    const arm = weapon ? weapon.base : 0;
+    const rarity = weapon ? weapon.rarity : 0;
+    const worn = wornCode(c.equip);
+    if (known && known.worn === worn && known.level === level && known.arm === arm && known.rarity === rarity) {
       known.call = call;
       if (!all && known.x === x && known.y === y && known.hp === hp && known.doing === doing && known.to === to) return;
       Object.assign(known, { x, y, hp, doing, to });
       u.push([n, x, y, hp, doing, to]);
       return;
     }
-    a.push([n, c.name, x, y, hp, level, doing, to, tunic, HAIR, SKIN, weapon ? weapon.base : 0, weapon ? weapon.rarity : 0, head ? 1 : 0]);
-    this.sent.set(n, { x, y, hp, doing, to, call, look });
+    // (the tunic by the chest piece's tier is for older pages, which do not read `worn`)
+    const tunic = chest ? (TUNICS[chest.tier] ?? CLOTH) : CLOTH;
+    a.push([n, c.name, x, y, hp, level, doing, to, tunic, HAIR, SKIN, arm, rarity, head ? 1 : 0, worn]);
+    this.sent.set(n, { x, y, hp, doing, to, call, arm, rarity, worn, level });
   }
 }
