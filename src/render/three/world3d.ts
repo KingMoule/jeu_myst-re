@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 // TODO(R1.7): terrain, shore and water fields span the whole solo World; streaming 3D builds them per chunk
-import { delveEntrance } from '../../game/dungeon';
+import { delveEntrance, type DelveFloor } from '../../game/dungeon';
 import { MAP_H, MAP_W, T, soloMap, type Station, type World } from '../../game/world';
 import type { GameWorld } from '../../game/worldlike';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
@@ -32,6 +32,7 @@ import { kitSheet } from './kit/sheet';
 import { townGround } from '../townground';
 import { windowGlow, type Daylight } from '../daylight';
 import { shopLight } from '../towncraft';
+import { PoolSheet } from './poolsheet';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
 import {
   CLOUD, cloudShade, cloudStep, cloudWrap, fadeStep, frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_AIR, rainFalls, rainLean, RAIN_LIFE, rainShare, SNOW_AIR, snowFalls, snowShare, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn,
@@ -59,6 +60,8 @@ export interface Host3D {
    * whole-map passes; R1.7 brings back its grass tufts and contact shade from its chunks. TODO(R1.7+): a chunked
    * realm's shore foam and water depth (a windowed shore field, made off the frame), lava pools, falling leaves). */
   readonly world: GameWorld;
+  /** The Hollow Stair's floor while `world` is one: its pools take their sheen from it (poolsheet.ts). */
+  floor?(): DelveFloor | null;
   /** Ground texture of a chunk (tiles + what lies flat under stations). */
   ground(cx: number, cy: number): HTMLCanvasElement;
   /** The same picture, painted a few rows at a time. */
@@ -747,6 +750,10 @@ export class World3D {
   private groundU = { uLava: this.lavaU.uLava, uFrost: this.frostU };
   private groundCompile = groundShader(this.groundU, false);
   private lavaCompile = groundShader(this.groundU, true);
+  /** Still water on the Hollow Stair's floors (one call with a pool in view, none above ground). */
+  private poolSheet = new PoolSheet();
+  /** Reduced motion, set by the renderer every frame: the Stair's pools lie quite still. */
+  calm = false;
   private pools: LavaPool[] = [];
   private lavaLight = new THREE.Color('#ff7a33');
   private emberT = 0;
@@ -990,7 +997,7 @@ export class World3D {
     this.ripMesh.visible = false;
     this.ripMesh.renderOrder = 1.5; // over the water, under the ground marks
     this.scene.add(still(this.ripMesh));
-    this.scene.add(still(this.ground.mesh));
+    this.scene.add(still(this.poolSheet.mesh), still(this.ground.mesh));
     this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.trails.mesh), this.grass.mesh);
     this.scene.add(this.rainSheet.mesh, this.snowSheet.mesh, this.clouds.mesh);
     // asking the driver for a shader's messages waits for it: only while developing
@@ -1004,6 +1011,7 @@ export class World3D {
         ground: [this.groundMaterial(white, false), this.groundMaterial(white, true)],
       }),
     );
+    this.warm.looks.push(this.poolSheet.standIn);
     for (const tinted of [false, true]) this.warm.looks.push(this.poolMesh(speckCanvas(), tinted, 1).mesh);
     // the terrain's shadow casters: positions only, so another shadow shader; a town without a raised block near it would
     // first need it at a bluff, in play
@@ -1268,6 +1276,7 @@ export class World3D {
     this.beamN = 0;
     this.trails.begin();
     this.viewRect();
+    this.poolSheet.update(dt, delve && this.quality >= 1, this.calm, this.dx0, this.dy0, this.dx1, this.dy1);
     this.sky(dt, d, night);
     // grass tufts over the view (placed again only when the view leaves their window); none below ground
     this.grass.update(delve ? null : (this.world ?? this.tuftGround()), this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * (this.tuftK = tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0), this.tuftK)));
@@ -1808,6 +1817,7 @@ export class World3D {
     this.world = soloMap(this.cur);
     this.oaks = null;
     this.ripples.clear();
+    this.poolSheet.set(this.host.floor?.() ?? null);
     const w = this.world;
     this.pools = w ? lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H) : [];
     if (!w) this.shore = null;
