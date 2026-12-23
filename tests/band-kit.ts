@@ -1,5 +1,6 @@
 // The company tests' shared staging (docs/design/realm-parties.md §4): each part of it can be tested without the others.
 // No assertions here.
+import { ensureNeeds } from '../src/game/needs';
 import type { Game, Monster, Ref } from '../src/game/game';
 import type { AskWord, BandBodies, BandLink, BandMirror, Drawn, Order } from '../src/game/realm/bandkit';
 import type { AgentState } from '../src/game/state';
@@ -156,6 +157,9 @@ type Fn = (...x: unknown[]) => unknown;
  * doors that pay or cost them by the realm's books, the gold that moved and is not in the ledger.
  */
 export function audit(g: Game, a: AgentState) {
+  // (what they had asked for on the board before they came is theirs to pay for, whenever somebody brings it: not asked here)
+  const board = ensureNeeds(g.s);
+  board.open = board.open.filter((n) => n.by !== a.id);
   const through: Record<string, number> = {};
   const loose: string[] = [];
   const books: string[] = [];
