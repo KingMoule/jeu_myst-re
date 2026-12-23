@@ -144,7 +144,7 @@ describe('his card', () => {
     expect(greet('registrar', facts, mem, 100_000, 1, 'Maelis', 0)[0].text).toContain('free');
   });
   it('every reply of his bank comes true somewhere', () => {
-    const made = new Set(['all', 'some', 'one', 'none', 'title', 'noRiddle', 'free', 'price', 'greyrun', 'hour', 'dusk']);
+    const made = new Set(['all', 'some', 'one', 'none', 'title', 'noRiddle', 'closed', 'free', 'price', 'greyrun', 'hour', 'dusk']);
     expect(Object.entries(LINES.registrar).filter(([, b]) => (b as Bank).kind === 'r').map(([t]) => t).sort()).toEqual([...made].sort());
     expect(SEATS[SEATS.length - 1]).toBe('registrar');
   });

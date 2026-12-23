@@ -55,9 +55,11 @@ export const LINES = {
     /** Row 1, r1 3: no bid beats General Goods for what you carry. */
     shop: r(1, 'shop mat', "{shop} across the way for that {mat}, less here. Go on. I won't sulk.* / General Goods pays more for {mat} today. Take it there. I can bear it."),
     /** Row 1, r1 4: no bid on anything you carry. */
-    nobid: r(1, '', 'Nobody is bidding on a thing you carry. List it, and go for a walk. / No buyers today for any of that. Name your own price and let it sit.'),
+    nobid: r(1, '', 'Nobody is bidding on a thing you carry. List it, or General Goods pays at once. / No buyers today. Name your own price and let it sit, or General Goods pays at once.'),
     /** Row 1, r1 5: nothing to sell in your bags. */
     empty: r(1, '', 'An empty bag is a clean page, {player}. / Nothing to sell? Then look at what people are asking for.'),
+    /** Beginners: nothing to sell yet. */
+    emptyNew: r(1, '', "An empty bag is a clean page, {player}. Fill it, and I'll tell you what sells. / Nothing to weigh yet. Fill that bag, and I'll say what each thing fetches."),
     /** Row 4, r1 5: your name is among the givers. */
     clothMine: r(1, '', 'Some of that cloth is yours, {player}. I look up more than I admit.', true),
     /** Row 7, r2 1: you wear a bow. */
@@ -109,6 +111,8 @@ export const LINES = {
     full: r(1, 'n', "Room for {n} more, {player}. Please don't test it."),
     /** Row 1, r1 5: no row. */
     nothing: r(1, '', "Nothing of yours is wanted. I looked. I looked again. I could look again.* / Nobody is asking for any of it today. It's quite safe, if that helps. / No notices for you, {player}. Your things are being very well behaved."),
+    /** Beginners: no row. */
+    nothingNew: r(1, '', "What you can't carry, I keep, {player}. If somebody asks for it, I'll tell you. / When somebody wants a thing you own, I tell you, and fetch it. Today nobody does."),
     /** Row 4, r2 4: the first realm day of a season. */
     season: r(2, '', 'New season, every box dusted. One of them was done before I got there.'),
     /** Row 3, r3 1: your guild has a chest. */
@@ -130,6 +134,8 @@ export const LINES = {
     rose: r(1, '', 'The price has moved. Look again, then decide once.'),
     /** Row 1, r1 2: the card: first press, the total is shown. */
     total: r(1, 'gold', '{gold} gold for the lot, taken once. Cheaper than a funeral.* / {gold} gold. I looked for the honest sellers first.'),
+    /** Beginners: at the goal of the first brew, with the Dawnpetals for it. */
+    petals: r(1, '', "Two Dawnpetals make a Mending Tonic, {player}. The Alembic is right here. Go on."),
     /** Row 1, r1 1: something to buy (n: how many draughts and meals you lack). */
     short: r(1, 'n', "Ten draughts, ten meals. Before the gate, not after it.* / You're {n} short of sensible, {player}. Let me fill that belt. / That belt has gaps. I can see daylight through it. / You'd go out like that? No. Look at the list first. / {n} more things on that belt and I'll stop frowning. / Nobody has ever come back to tell me they packed too much."),
     /** Row 2, r1 3: nothing to buy: a draught or a meal you lack is only sold too dear. */
@@ -169,6 +175,8 @@ export const LINES = {
     gaveBars: r(1, '', "Good iron, {player}. I'll put it where you can lean on it. / That's for the hinge. You'll walk past it for years."),
     /** Row 2, r1 2: the card: first press on Repair all. */
     cost: r(1, 'gold', '{gold} gold for all of it, and you walk out whole.'),
+    /** Beginners: at the goal of the first bars, with copper in the bags. */
+    copper: r(1, '', "That's copper I hear, {player}. Into the Forge with it: bars first, then gear."),
     /** Row 1, r1 2: a slot with nothing in it (slot: SLOT_WORDS). */
     emptySlot: r(1, 'slot', "I can hear the wind on you. Nothing on your {slot}. Start there.* / Nothing at all on your {slot}? The weather gets in that way."),
     /** Row 2, r1 1: a worn piece under half its durability. */
@@ -236,6 +244,8 @@ export const LINES = {
     up: r(1, 'beast dir far', "W: {beast} is up, {dir} of here. T: {far}. Farther, running back. / W: {beast}. Walking about. T: Stalking about. It's different.* / W: I'd not go {dir} alone. T: He means {beast}. He won't say it.* / W: {beast} is out to the {dir}. T: {far}. Take bread."),
     /** Row 4, r1 5: your name is on the gate or the lamps. */
     mendMine: r(1, '', "W: You helped mend that. T: So lean on it. You've paid.", true),
+    /** Beginners: no beast near their level. (Moss Slimes never strike first, and are all round the town.) */
+    fair: r(1, '', "W: Moss Slimes, past the wall. T: They never start it. A good first fight. / W: Start with a Moss Slime. T: Slow, soft, and out in the grass."),
     /** Row 6, r2 5. */
     dusk: r(2, '', "W: I'll take the Bridge Gate tonight. T: He always does. Ask him why."),
     /** Row 1, b2 5: a named beast has fallen. */
@@ -322,6 +332,10 @@ export const LINES = {
     lastBowl: r(1, '', 'Somebody beat you to the last bowl. Fill it up and be first.*'),
     /** Row 2, r1 3: you have had today's. */
     had: r(1, '', "You've had yours today. One each. I count, you know.* / One bowl a day, love. It's the rule, and it's mine."),
+    /** Beginners: at the goal of the first meal, with fish for it. */
+    catch: r(1, '', "Is that fish, love? My fire's lit. Cook it at the Hearth here, and eat it warm."),
+    /** Beginners: no bowl in the pot, and nothing to put in. */
+    emptyNew: r(1, '', "Pot's bare, love, but the fire's lit. Bring a catch, and cook it at the Hearth here."),
     /** Row 1, r1 3: no bowl in the pot. */
     empty: r(1, '', "Pot's bare, love. Fish, roots, anything honest. In it goes.* / Nothing in there but the spoon. We start again."),
     /** Row 1, r1 2: under five bowls. */
@@ -375,6 +389,8 @@ export const LINES = {
     none: r(1, '', 'None of it, {player}. Boldly done, all the same.'),
     /** r1 5: you wear a title. */
     title: r(1, 'title', '{player}, called {title}. Entered. The ink is good for a century.', true),
+    /** r1 4: a beginner, without the Questbook. */
+    closed: r(1, '', 'No riddle is yours to weigh yet, {player}. Bring me one when you carry a Questbook.'),
     /** r1 4: no riddle runs. */
     noRiddle: r(1, '', 'You carry no riddle. The board keeps one a week. Read it slowly.'),
     /** r1 2: the day's first. */

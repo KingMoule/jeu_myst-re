@@ -106,6 +106,7 @@ describe('the card: its html', () => {
 
   it('three rows at most, then the thin one; a button that cannot be pressed says why', () => {
     const { g } = town();
+    g.p.goalsDone = ['gear']; // (past the beginning: tests/townbeginner.test.ts)
     wire(g, { pot: [0, ['Bram']], marks: [['gate', 0, 0, []], ['lamps', 3, 0, []], ['awnings', 3, 0, []]] });
     let disabled = 0;
     for (const seat of SEATS) {

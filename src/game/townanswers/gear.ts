@@ -15,7 +15,7 @@ import { ordersFor } from '../market';
 import { durability, maxDurability, playerRepairCost, playerRepairables } from '../repair';
 import type { Listing } from '../state';
 import { ceilingOf, fitTier, type CardRow, type SeatAnswer } from '../townkit';
-import { BELT_EACH, SLOT_WORDS, fitting, goldWord, hourFacts, markFacts, markRow, slotName, type BeltKind } from './common';
+import { BELT_EACH, SLOT_WORDS, atGoal, fitting, goldWord, hourFacts, markFacts, markRow, slotName, type BeltKind } from './common';
 
 export { BELT_EACH };
 
@@ -160,7 +160,8 @@ const fits = (g: Game, h: BeltHalf): boolean => h.buys.every(([mat]) => canAddMa
  *    'townBelt', args: [total], cost: total }`; `why`, the first that holds: `You have 40 gold. This is 84.` (gold rounded
  *    down); `Your bags are full.` when `canAddMat` refuses either half (the two halves tried on their own is enough).
  * Facts (`FactsOf<'apothecary'>`): lack in either half: `short` { n: both lacks together } when `qty > 0`, else `foolish` {}
- * if either half is 'dear', else `noSeller` {}; no lack: `ready` {}. `mirewort` {} when the bags hold `herb_mirewort`. Then
+ * if either half is 'dear', else `noSeller` {}; no lack: `ready` {}. `petals` {} at the goal `brew` with the
+ * Dawnpetals for it. `mirewort` {} when the bags hold `herb_mirewort`. Then
  * `...hourFacts(g, now)`. No `mark`.
  */
 export function dorcas(g: Game, now: number): SeatAnswer {
@@ -178,6 +179,7 @@ export function dorcas(g: Game, now: number): SeatAnswer {
   else if (qty > 0) facts.short = { n: lack };
   else if (halves.some((h) => h.short === 'dear')) facts.foolish = {};
   else facts.noSeller = {};
+  if (atGoal(g, 'brew') && countMat(g.p.inv, 'herb_dawnpetal') >= 2) facts.petals = {};
   if (countMat(g.p.inv, 'herb_mirewort')) facts.mirewort = {};
   return { rows, facts: { ...facts, ...hourFacts(g, now) } };
 }
@@ -291,7 +293,7 @@ function whyNot(g: Game, r: Recipe): string {
  * under one half; `emptySlot` { slot: SLOT_WORDS[slot] } when the advised slot is empty; `better` { item, price:
  * fmtGold(price) }; `make` { item: recipe name } when recipeWhy is ''; `weakest` { item: the worn piece's name } when there is
  * one and a listing or a recipe betters it; when the advice is bare and the slot is not empty, `notYet` {} if some slot has
- * a better listing or recipe the player cannot equip yet, else `nothing` {}. Then
+ * a better listing or recipe the player cannot equip yet, else `nothing` {}; `copper` {} at the goal `smelt`, with some. Then
  * `...markFacts(g, 'gate', now, { broken: 'gateBroken', worn: 'gateWorn', mending: 'gateMending', sound: 'gateWhole', mine:
  * 'barsMine' })` and `...hourFacts(g, now)`. `mark`: `markRow(g, 'gate')`.
  */
@@ -333,6 +335,7 @@ export function hilde(g: Game, now: number): SeatAnswer {
       share = left;
     }
   }
+  if (atGoal(g, 'smelt') && (countMat(g.p.inv, 'ore_copper') || countMat(g.p.inv, 'bar_copper'))) facts.copper = {};
   if (worst) facts.worn = { item: worst.name };
   if (!worn) facts.emptySlot = { slot: SLOT_WORDS[slot] };
   else if (listing || recipe) facts.weakest = { item: worn.name };

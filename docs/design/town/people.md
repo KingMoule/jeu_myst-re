@@ -87,7 +87,7 @@ The town's day is 36 minutes of wall clock (`render/daylight.ts`): Dawn 4.7, Day
 | Dorcas | the Alembic (13,-12) | walks to the green lamp (-13,26) | home | (14,-13) |
 | Hilde | Bell Yard (14,-2) | listens to the bell (18,-3), then the Hearth | home | (14,-3) |
 | Wilf and Tib | Bridge Gate, either side of the gatehouse door (44,-2), (47,-2) | Levels Gate, one lantern | **on watch**, Bridge Gate | (45,-2), (47,-2), under its eave |
-| Kit | Cartmarket, Axle Street, Well Square, a third of the day each | the Hearth, first there | home | (-17,-3) |
+| Kit | Cartmarket, Axle Street, Well Square, a third of the day each | the Hearth, first there | Well Square, (-3,0): a newcomer always finds one | (-17,-3) |
 | Ressa | the Hearth's door (-5,15) | the same, counting heads | **up late** | the same |
 
 - **Hours never close a service**; the longest wait for a face is 8.3 minutes. Each starts 0-40 s late (hash of the seat, so the wardens go together). Home = indoors: not drawn, not clickable, the window lit.

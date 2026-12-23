@@ -51,8 +51,8 @@ describe('the residents drawn', () => {
     expect(smith.top).toBeGreaterThan(1);
     r.clock = night;
     r.update(game(town), 1);
-    expect(r.list.filter((q) => q.out).map((q) => q.body.key)).toEqual(expect.arrayContaining(['gate_warden_1', 'gate_warden_2', 'innkeeper']));
-    expect(out()).toBe(3);
+    expect(r.list.filter((q) => q.out).map((q) => q.body.key)).toEqual(expect.arrayContaining(['gate_warden_1', 'gate_warden_2', 'courier', 'innkeeper']));
+    expect(out()).toBe(4);
   });
 });
 

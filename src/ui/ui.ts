@@ -411,7 +411,8 @@ export class UI {
   /** A station's window from afar: at once within reach of its door, else after walking there. `tab`: the board's. */
   goToStation(st: Station, tab: BoardTab = 'notices') {
     const g = this.g;
-    const near = Math.hypot(g.p.x - st.x - 0.5, g.p.y - st.y - 0.5) <= 4.5;
+    // (as near as its recipes ask, `nearStation`: from further off, the player walks up to it first)
+    const near = Math.hypot(g.p.x - st.x - 0.5, g.p.y - st.y - 0.5) <= 3.2;
     if (!near) g.clickWorld(st.x + 0.5, st.y + 0.5);
     // (set after: setting off closes the window and drops what was asked before)
     this.boardAsked = tab;
@@ -2197,9 +2198,9 @@ export class UI {
   help() {
     this.modal(
       `<h1 class="title">How to play</h1>
-      <p class="touch-help"><span class="kbd">Tap</span> move, attack, gather, talk to buildings · <span class="kbd">Drag</span> walk · <span class="kbd">Pinch</span> zoom<br>
+      <p class="touch-help"><span class="kbd">Tap</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">Drag</span> walk · <span class="kbd">Pinch</span> zoom<br>
       <span class="kbd">Long-press</span> an item for its menu · <span class="kbd">Tap</span> any icon to see its details · bottom bar: techniques, eat, draught${this.g.chunked ? ' · <span class="kbd">Places</span> in the menu: where everything is, in town' : ''}</p>
-      <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
+      <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
       <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close${this.g.chunked ? ' · <span class="kbd">F</span> where everything is, in town' : ''}</p>
       ${this.g.chunked ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}

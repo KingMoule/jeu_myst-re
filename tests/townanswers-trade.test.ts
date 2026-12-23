@@ -22,6 +22,8 @@ function fresh(): Game {
   g.s.market.orders = [];
   g.p.inv.fill(null);
   g.p.stash.fill(null);
+  // (past the beginning: what a beginner reads is tests/townbeginner.test.ts)
+  g.p.goalsDone = ['gear'];
   return g;
 }
 const notice = (g: Game, id: number, mat: string, qty: number, over: Partial<Contract> = {}): Contract => {

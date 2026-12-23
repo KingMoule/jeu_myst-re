@@ -10,7 +10,7 @@ import { activeRuns } from '../quests';
 import { realmDay } from '../ruins';
 import { ROWS_MAX, WEIGH_COST, WEIGH_MAT, type CardAct, type CardRow, type SeatAnswer } from '../townkit';
 import { weighable, type Guess } from '../weigh';
-import { hourFacts } from './common';
+import { beginner, hourFacts } from './common';
 
 /** Is today's free weighing still to come? */
 const isFree = (g: Game, now: number): boolean => g.p.town?.weigh?.day !== realmDay(now);
@@ -25,7 +25,7 @@ function lastSaid(right: number, all: 0 | 1): string {
 /**
  * Rows: for each of `weighable(g)`, id `weigh:<quest>`, icon '⚖️', text `<title>: what do you make of it?`, sub the last answer
  * when it was of this riddle (`weigh.said`: a count, never which). No act: a guess is made of three (ticket B2-16).
- * Facts (`FactsOf<'registrar'>`): `title` { title } for a title worn (a quest's, else a patron's); `noRiddle` {} when no riddle runs at
+ * Facts (`FactsOf<'registrar'>`): `title` { title } for a title worn (a quest's, else a patron's); `noRiddle` {} (a beginner: `closed`) when no riddle runs at
  * all; with one to weigh, `free` {} before the day's first, else `price` { qty, mat }. Then `hourFacts`. No `mark`.
  */
 export function pell(g: Game, now: number): SeatAnswer {
@@ -40,7 +40,7 @@ export function pell(g: Game, now: number): SeatAnswer {
   if (riddles.length) {
     if (isFree(g, now)) facts.free = {};
     else facts.price = { qty: WEIGH_COST, mat: WEIGH_MAT };
-  } else if (!activeRuns(g).some(([d]) => d.kind === 'riddle')) facts.noRiddle = {};
+  } else if (!activeRuns(g).some(([d]) => d.kind === 'riddle')) facts[beginner(g) ? 'closed' : 'noRiddle'] = {};
   return { rows, facts: { ...facts, ...hourFacts(g, now) } };
 }
 
