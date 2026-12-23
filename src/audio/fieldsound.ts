@@ -138,7 +138,7 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
       }
       if (at < 0) continue;
       const m = this.known[at]!;
-      this.voice(this.gr!.ctx, m.def, m.size, hear(f.x - g.p.x, f.y - g.p.y, FIELD_REACH.fall, this.spare), true);
+      this.voice(this.gr!.ctx, m.def, m.size, hear(f.x - g.p.x, f.y - g.p.y, ear.fall, this.spare), true);
     }
     // (kept past the look that no longer finds the dead)
     for (let i = 0; i < this.known.length; i++) this.known[i] = i < ear.beasts.n ? ear.beasts.at[i].m : null;
@@ -152,7 +152,7 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
       // (the same one twice running only when it is alone)
       if (!free(m) || (m.id === this.last && ear.idle > 1)) continue;
       this.last = m.id;
-      return this.voice(ctx, m.def, m.size, hear(m.x - g.p.x, m.y - g.p.y, FIELD_REACH.call, this.spare), false);
+      return this.voice(ctx, m.def, m.size, hear(m.x - g.p.x, m.y - g.p.y, ear.call, this.spare), false);
     }
   }
 

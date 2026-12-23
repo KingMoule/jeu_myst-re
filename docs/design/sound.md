@@ -125,6 +125,7 @@ At most 3 blows, 2 strokes of work, 2 creatures and 1 thing at once.
 - **Nothing twice alike.** `hit`, `crit`, `hurt`, `kill` and `gather` change pitch (never within 3% of the last), weight and
   length at each play. A worker strikes 4 to 8 times, then rests.
 - **A melee is no market.** One who fights adds a fifth to the crowd's murmur (`FIGHTS_HUSH`, `hearing.ts`).
+- **Nothing given away below.** In the delve calls and falls stop where the player's light does (`delveLight`).
 - The far din of a camp's fight (`realm.ts`) gives way as one comes close: there each blow is heard for itself.
 
 It all follows "Ambient sounds of the land", Sound, the volume and the hidden tab.

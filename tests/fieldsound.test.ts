@@ -15,14 +15,14 @@ import { fake } from './fakeaudio';
 const beast = (o: Record<string, unknown> = {}, kind = 'wolf') => ({ id: 1, def: MONSTER[kind], x: 54, y: 50, size: 1, hp: 10, maxHp: 10, target: null, dead: false, ...o }) as any;
 interface Man { x: number; y: number; target?: any; node?: any; timer?: number; path?: number[][]; online?: boolean }
 
-function stage(o: { men?: Man[]; beasts?: any[]; places?: any[]; delve?: boolean } = {}) {
+function stage(o: { men?: Man[]; beasts?: any[]; places?: any[]; delve?: boolean | 'lightless' } = {}) {
   const rt = new Map<string, any>();
   const agents = (o.men ?? []).map((m, i) => {
     rt.set('a' + i, { target: m.target ?? null, node: m.node ?? null, path: m.path ?? [], timer: m.timer ?? 1, stats: { atkInterval: 1 } });
     return { id: 'a' + i, name: 'N' + i, online: m.online ?? true, x: m.x, y: m.y, gear: { weapon: { base: 'sword' } }, task: { kind: 'fight' } };
   });
   const g = {
-    delve: o.delve ? {} : null, p: { x: 50, y: 50 }, monsters: o.beasts ?? [], fx: [] as any[], now: 0,
+    delve: o.delve ? { floor: { biome: { mod: { id: o.delve === 'lightless' ? 'lightless' : 'none' } } } } : null, p: { x: 50, y: 50 }, monsters: o.beasts ?? [], fx: [] as any[], now: 0,
     s: { agents, rift: {}, market: { taxCollected: 0, history: {} } }, sim: { rt, byId: () => undefined },
     world: { places: o.places ?? [], stations: [], tile: () => 1, zoneAt: () => 1, inTown: () => false, inOutpost: () => false, outpostAt: () => null },
     wallClock: () => clock * 1000,
@@ -129,6 +129,30 @@ describe('what is done about the player', () => {
       s.run(0.2);
       expect(s.count()).toBe(1);
     }
+  });
+  it('below ground no creature is heard past the light of the player, calling or falling', () => {
+    for (const [delve, light] of [[true, 7.5], ['lightless', 4.2]] as const) {
+      const at = (d: number) => stage({ beasts: [beast({ x: 50 + d })], delve });
+      const unseen = at(light + 0.1);
+      unseen.run(300);
+      expect(unseen.count()).toBe(0);
+      const seen = at(light - 1.5);
+      seen.run(300);
+      expect(seen.count()).toBeGreaterThan(3);
+      // (seen a moment ago, felled out in the dark)
+      const m = beast({ x: 50 + light - 0.2, target: 'player' });
+      const s = stage({ beasts: [m], delve });
+      s.run(0.5);
+      expect(s.ear.beasts.n).toBe(1);
+      Object.assign(m, { dead: true, x: 50 + light + 0.5 });
+      s.g.fx = [{ kind: 'death', x: m.x, y: m.y, t: 0 }];
+      s.run(1);
+      expect(s.count()).toBe(0);
+    }
+    // (the same creature in the open is heard)
+    const open = stage({ beasts: [beast({ x: 58 })] });
+    open.run(300);
+    expect(open.count()).toBeGreaterThan(3);
   });
   it('a chest that bursts open or a caravan lost beside a living creature is no creature that falls', () => {
     const s = stage({ beasts: [beast({ target: 'player' }, 'bandit')] });

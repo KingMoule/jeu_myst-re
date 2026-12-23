@@ -10,6 +10,7 @@
  */
 import type { MonsterDef } from '../data/monsters';
 import { burrowed } from '../game/behaviors';
+import { delveLight } from '../game/dungeon';
 import type { Game, Monster } from '../game/game';
 import { waysideAt, type WaysideAt } from '../game/realm/waysiders';
 import type { Runtime } from '../game/sim';
@@ -29,6 +30,10 @@ export const FIELD_REACH = {
   sack: [1.5, 17],
   weir: [1, 12],
 } as const satisfies Record<string, readonly [number, number]>;
+
+/** Below ground no creature is heard past the player's light: a call out of the dark would give away what is not seen yet. */
+const LIT: readonly [number, number] = [2, delveLight()];
+const LIGHTLESS: readonly [number, number] = [2, delveLight('lightless')];
 
 /** The nearest kept: fighters, those at work, creatures. */
 export const FIELD_KEEP = { fighters: 8, workers: 5, beasts: 10 };
@@ -60,6 +65,9 @@ export interface FieldEar {
   fighters: Near<Doer>;
   workers: Near<Doer>;
   beasts: Near<Beast>;
+  /** How far a creature's call and its fall carry here. */
+  call: readonly [number, number];
+  fall: readonly [number, number];
   /** All who fight in earshot, not only those kept. */
   crowd: number;
   /** Creatures free to call (kept ones in nobody's fight). */
@@ -74,7 +82,7 @@ const doers = (n: number): Near<Doer> => ({ n: 0, at: Array.from({ length: n }, 
 export function newFieldEar(): FieldEar {
   return {
     on: false, open: false, fighters: doers(FIELD_KEEP.fighters), workers: doers(FIELD_KEEP.workers),
-    beasts: { n: 0, at: Array.from({ length: FIELD_KEEP.beasts }, () => ({ m: null, d2: 0 })) }, crowd: 0, idle: 0, cutter: null, sack: null, weir: spot(),
+    beasts: { n: 0, at: Array.from({ length: FIELD_KEEP.beasts }, () => ({ m: null, d2: 0 })) }, call: FIELD_REACH.call, fall: FIELD_REACH.fall, crowd: 0, idle: 0, cutter: null, sack: null, weir: spot(),
   };
 }
 
@@ -119,7 +127,10 @@ export function scanField(g: Game, ear: FieldEar): void {
   ear.on = true;
   ear.open = !g.delve;
   ear.fighters.n = ear.workers.n = ear.beasts.n = ear.crowd = ear.idle = 0;
-  const callFar = FIELD_REACH.call[1] ** 2;
+  const below = g.delve ? (g.delve.floor.biome?.mod.id === 'lightless' ? LIGHTLESS : LIT) : null;
+  ear.call = below ?? FIELD_REACH.call;
+  ear.fall = below ?? FIELD_REACH.fall;
+  const callFar = ear.call[1] ** 2;
   for (const m of g.monsters) {
     const d2 = (m.x - x) ** 2 + (m.y - y) ** 2;
     if (d2 >= callFar || m.dead) continue;

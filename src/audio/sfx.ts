@@ -150,7 +150,7 @@ export class Sfx {
         this.master.gain.value = this.masterGain;
         this.master.connect(this.ctx.destination);
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {}); // (refused: the next gesture asks again)
     } catch {
       this.ctx = null;
     }

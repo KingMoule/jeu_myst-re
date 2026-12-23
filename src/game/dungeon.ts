@@ -92,6 +92,8 @@ export const depthIlvl = (depth: number) => depthLevel(depth) + 2 + Math.floor(d
 // ------------------------------------------------------------------ biomes + modifiers (every 5 floors)
 /** Floors per band; every band boundary (5, 10, 15...) is also a checkpoint. */
 export const BAND = 5;
+/** How far the player's own light reaches below ground (tiles): what is drawn (render/delve.ts) and what is heard (audio/field.ts). */
+export const delveLight = (mod?: DelveModId): number => (mod === 'lightless' ? 4.2 : 7.5);
 export type DelveModId = 'none' | 'bloodtithe' | 'hoard' | 'lightless' | 'mending' | 'quickened' | 'teeming' | 'omen' | 'hoarddark' | 'wrathward' | 'gildtithe';
 export interface DelveMod {
   id: DelveModId;
