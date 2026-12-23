@@ -159,14 +159,14 @@ describe('questbook: the cards', () => {
     expect(bookHtml(questbookModel(g), 'active', () => null)).toContain('Pick one from Available');
     g.p.goalsDone = g.p.goalsDone.filter((x) => x !== 'cairn');
     g.p.xp.combat = 0;
-    expect(questbookModel(g).available.map((c) => c.id)).toEqual([C4]);
+    expect(questbookModel(g).available.map((c) => c.id)).toEqual([C4, 'q_feathers_opinion']);
   });
 
   it('a riddle newly on offer gets its card once (seen afterwards)', () => {
     const g = pastGear();
     readWelcome(g);
     expect(freshRiddle(g)?.id).toBe(R1);
-    questOp(g, 'questSeen', [R1]);
+    questOp(g, 'questSeen', [R1, 'q_feathers_opinion']);
     expect(freshRiddle(g)).toBeNull();
   });
 });

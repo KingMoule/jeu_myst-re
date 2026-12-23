@@ -105,7 +105,7 @@ describe('old and damaged saves', () => {
     g.p.quests = { v: 1, a: {}, d: [...CH12], j: [], titles: [], seen: [], rc: {}, pity: 2, w: 1 };
     const b = reload(g);
     const notices = postedNotices(b).map((d) => d.id);
-    expect(offer(b).map((d) => d.id).filter((id) => !notices.includes(id))).toEqual([Q1, Q2, 'q_looping_hand', 'q_door_below', 'q_laid_table']);
+    expect(offer(b).map((d) => d.id).filter((id) => !notices.includes(id))).toEqual([Q1, Q2, 'q_looping_hand', 'q_door_below', 'q_laid_table', 'q_feathers_opinion']);
     expect(b.p.quests!.pity).toBe(2);
   });
 

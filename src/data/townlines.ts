@@ -159,6 +159,9 @@ export const LINES = {
     petals: r(1, '', "Two Dawnpetals make a Mending Tonic, {player}. The Alembic is right here. Go on."),
     /** Quests2: just claimed. */
     q_old_patient_end: r(1, '', 'All three dressings? Good. For stings, a cold spoon, twice. For pride, nothing.'),
+    /** The three threads (data/questweb.ts): on offer, just claimed. */
+    q_not_even_the_smell_ask: r(1, '', "I need one breath fetched, {player}. One. Don't laugh. I've thought about the dose.", true),
+    q_not_even_the_smell_end: r(1, '', 'One breath, well stoppered. At bedtime, twice a week. Never before a watch.'),
     /** Quests2: on offer. */
     q_old_patient_ask: r(1, '', "One of my patients never visits, {player}. Not once. I've stopped taking it badly.", true),
     /** Row 1, r1 1: something to buy (n: how many draughts and meals you lack). */
@@ -179,6 +182,8 @@ export const LINES = {
     dusk: r(2, '', 'A short walk, once a day, at this hour. My own orders.*'),
     /** Row 4, r2 5: you carry Mirewort. */
     mirewort: r(2, '', "Is that Mirewort, {player}? If ever it's spare, I burn a little. Don't ask."),
+    /** The three threads (data/questweb.ts): done. */
+    q_not_even_the_smell_done: r(2, '', "It still hums, {player}. I hold it to my ear once a day. No more than that. / One hum, then the stopper back. I tell them that twice. It isn't soup.*"),
     /** Quests2: done. */
     q_old_patient_done: r(2, '', 'Your patient is humming. Lower. That is good. / No change in your patient, {player}. At that age, I call that a cure.'),
     /** Row 3, b2 2: a strong draught brewed at the Alembic. */
@@ -202,6 +207,9 @@ export const LINES = {
     gaveBars: r(1, '', "Good iron, {player}. I'll put it where you can lean on it. / That's for the hinge. You'll walk past it for years."),
     /** Quests2: just claimed. */
     q_truer_note_end: r(1, '', "Nobody turned round. Only us two. If you still hear it, {player}, don't tell me."),
+    /** The three threads (data/questweb.ts): on offer, just claimed. */
+    q_held_to_straw_ask: r(1, '', "Somebody fired a pot that rings true, {player}. Hear it? I want a word with you.", true),
+    q_held_to_straw_end: r(1, '', 'Flick the rim. No, listen. That is a pot nobody ever lied to.'),
     /** Quests2: on offer. */
     q_truer_note_ask: r(1, '', "Come round this side, {player}. I don't like to say it where the bell can hear.", true),
     /** Row 2, r1 2: the card: first press on Repair all. */
@@ -230,6 +238,8 @@ export const LINES = {
     nothing: r(1, '', "Nothing you could buy today beats what you have. That's rare. Enjoy it. / I can't fault it, {player}. I did try."),
     /** Row 5, r2 5: Dusk: the bell has rung. */
     dusk: r(2, '', 'That was the dusk bell. Tired? Yes. You have a good ear. Leave it there.*'),
+    /** The three threads (data/questweb.ts): done. */
+    q_held_to_straw_done: r(2, '', "Yours is on the nail, {player}. Quiet when it pours. Quiet iron is good iron.* / You can hear a cracked crucible across the street. I don't hear yours."),
     /** Quests2: done. */
     q_truer_note_done: r(2, '', "I tap the small one on my way past. Still true, {player}. That's your cobalt talking.* / I used to hold my breath at dusk. Now I only put the hammer down."),
     /** Row 4, b2 5: the gate turns whole. */
@@ -344,6 +354,9 @@ export const LINES = {
     sawSea: r(1, '', 'Gullwick. You saw it. The sea. Loud? How loud?', true),
     /** Quests2: just claimed. */
     q_no_name_end: r(1, '', "Read it again. The bit about the water. Slower. Good. I've got it by heart now."),
+    /** The three threads (data/questweb.ts): on offer, just claimed. */
+    q_feathers_opinion_ask: r(1, '', "Got a tale. Not mine. A carter's. Got a minute? It's short. Most of it.", true),
+    q_feathers_opinion_end: r(1, '', "North. Over the trees. You're sure? What's north, {player}? Nobody ever says."),
     /** Quests2: on offer. */
     q_no_name_ask: r(1, '', "Got a minute? Got a letter. Not yours. Not anybody's. That's the trouble.", true),
     /** B2, parcels, second row 1: a parcel of yours was delivered. */
@@ -366,6 +379,8 @@ export const LINES = {
     nowhere: r(1, 'mat', '{mat}? Nowhere. Nowhere you can walk. Try the Trading Post.* / Nobody can walk to {mat} just now. Try the Trading Post.'),
     /** Row 1, r1 4: you lack nothing. */
     nothing: r(1, '', "You don't need a thing. Strange. Go somewhere anyway."),
+    /** The three threads (data/questweb.ts): done. */
+    q_feathers_opinion_done: r(2, '', "Asked the next carter. Same tale. Same hush at the end. That makes two. And you.* / Your feather went north. I lean that way now. Have you noticed?"),
     /** Quests2: done. */
     q_no_name_done: r(2, '', "You can't see the water from the stable roof. I've checked. Twice. Taller roof, maybe.* / That letter's in my satchel. It's the only one I'm in no hurry to hand over."),
     /** Row 3, r2 4: you have pinned from the board's slate. */
@@ -393,6 +408,9 @@ export const LINES = {
     q_twenty_three_yes: r(1, '', "That's all any of us know. Put the cup down there, love. Mind the crust."),
     /** Quests2: just claimed. */
     q_twenty_three_end: r(1, '', 'Take this hook home, {player}. Put your own cup on it. Then come back here and eat.'),
+    /** The three threads (data/questweb.ts): on offer, just claimed. */
+    q_pot_with_a_lid_ask: r(1, '', "There's clay on your sleeves, {player}. Good. Don't you dare wash it off yet.", true),
+    q_pot_with_a_lid_end: r(1, '', 'Four pots, four lids. Now sit down, {player}, and let somebody feed you for once.'),
     /** Quests2: on offer. */
     q_twenty_three_ask: r(1, '', "Sit down, {player}. No, properly. This one isn't about soup.", true),
     /** Row 2, r1 3: you have had today's. */
@@ -421,6 +439,8 @@ export const LINES = {
     small: b(2, '', 'A small supper tonight. Small ones are easier to talk over.'),
     /** Row 4, r2 5: Night. */
     chair: r(2, '', "Sit anywhere. Not there. Anywhere else, love, there's plenty."),
+    /** The three threads (data/questweb.ts): done. */
+    q_pot_with_a_lid_done: r(2, '', "Your lids hold, {player}. I lift one and the steam says thank you.* / That cracked pot has a flower in it now. It suits it. Sit, sit."),
     /** Quests2: done. */
     q_twenty_three_done: r(2, '', "I lay that place last thing every night, love. It's no trouble. A cup's a cup. / You came in at dead of night with a pie, {player}. Are you sleeping at all?*"),
     /** Row 2, b2 5: somebody gave. */

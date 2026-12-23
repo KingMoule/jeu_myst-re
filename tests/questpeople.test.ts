@@ -74,7 +74,7 @@ describe('a person as giver', () => {
   it('offered in the realm where they live, never in the solo game', () => {
     const { g } = town();
     expect(questStatus(g, 'q_light_owed')).toBe('available');
-    expect(scrollsOf(g)).toEqual(new Set(['gate_wardens', 'registrar']));
+    expect(scrollsOf(g)).toEqual(new Set(['gate_wardens', 'registrar', 'courier']));
     expect(questFor(g, 'registrar')!.acts).toEqual([{ label: 'Take it on', op: 'questAccept', args: ['q_light_owed'] }]);
     const solo = new Game(newGame('T', 4242), 4242);
     solo.p.goalsDone = ['gear'];
@@ -98,9 +98,9 @@ describe('q_light_owed, the worked example', () => {
   }
   it('whom to ask is not given away: every card offers to be asked, no scroll; the wrong one and the wrong hour are answered', () => {
     const { g, heard, by } = toLinus();
-    expect(scrollsOf(g)).toEqual(new Set(['gate_wardens']));
+    expect(scrollsOf(g)).toEqual(new Set(['gate_wardens', 'courier']));
     // (whoever has something of their own keeps it, and the question is a button more)
-    for (const seat of SEATS) expect(questFor(g, seat)!.acts.at(-1), seat).toEqual({ label: seat === 'gate_wardens' ? 'Ask about A Light Owed' : 'Ask', op: 'townTalk', args: [seat, 'q_light_owed', ''] });
+    for (const seat of SEATS) expect(questFor(g, seat)!.acts.at(-1), seat).toEqual({ label: seat === 'gate_wardens' || seat === 'courier' ? 'Ask about A Light Owed' : 'Ask', op: 'townTalk', args: [seat, 'q_light_owed', ''] });
     expect(questFor(g, 'gate_wardens')).toMatchObject({ acts: [{ op: 'questAccept' }, {}] });
     by('innkeeper');
     expect(talkTo(g, 'innkeeper', 'q_light_owed')).toBe(true);

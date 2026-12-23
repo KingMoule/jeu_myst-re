@@ -233,6 +233,59 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
       'long round done, {p}? come on then, what was in the chest',
     ],
   },
+  // ---- The three threads (data/questweb.ts) ----
+  q_feathers_opinion: {
+    accept: [
+      '{p} is off to ask a feather for directions. I have followed worse guides',
+      'so {p} heard the carter\'s tale too. nobody ever gets the end of it out of him',
+      'ask it nicely, {p}. a feather remembers who was rude to it',
+    ],
+    claim: [
+      '{p} let a feather go and will not say which way it went. typical',
+      'gz {p}. I would have kept the feather',
+      'the carter\'s tale has an end now, and {p} knows it',
+      'a feather with an opinion, {p}? you should have asked it about prices',
+    ],
+  },
+  q_pot_with_a_lid: {
+    accept: [
+      'clay up to the elbows and in a hurry, {p}? somebody must have asked you nicely',
+      '{p} is firing pots for the Hearth. about time that stew had a lid',
+      'a pot with a lid, {p}. there are harder ways to earn a supper',
+    ],
+    claim: [
+      'the stew stays in the pot these days. that is {p}\'s doing',
+      'gz {p}. a good lid beats a good sword, if you are hungry enough',
+      '{p} fired the new pots at the Hearth. square work, and the lids fit',
+      'first pots, first customer. watch out, {p}, it only gets busier',
+    ],
+  },
+  q_not_even_the_smell: {
+    accept: [
+      '{p} is after something a cork cannot hold. I gave up after the first cork',
+      'an errand for the apothecary, {p}? do exactly what she says, and only as often',
+      'go gently, {p}. her patients do not like to be hurried',
+    ],
+    claim: [
+      '{p} came back with something that hums. I am not asking',
+      'gz {p}. who else would carry a breath across a wood',
+      'the apothecary has something new for bad sleepers. ask {p} how it got there',
+      '{p} has held something to one ear all evening. it must be good',
+    ],
+  },
+  q_held_to_straw: {
+    accept: [
+      '{p} wants a fire that does not wander. good luck, mine all do',
+      'blue clay on your boots, {p}? then it is the smith who is asking',
+      'a whole batch and not one dull piece, {p}? that I would like to see',
+    ],
+    claim: [
+      '{p} held a fire steady from the first log to the ring. the smith went quiet',
+      'gz {p}. iron runs out of those as clean as water',
+      'every one of {p}\'s pots rang the same note. I heard the smith checking',
+      '{p} fires, the forge pours. I would not stand between them',
+    ],
+  },
   rt_sapwake: {
     accept: [
       '{p} took the Sapwake rite. the woods are loud, go and listen',

@@ -410,7 +410,8 @@ describe('quests: saves', () => {
     const g = pastGear('all');
     g.p.xp.combat = xpForLevel(60); // chapter 1 reaches into the Mirefen (offered from Combat 13), chapter 2 up to Combat 43
     // (B2-14: the residents' quests are offered in their town alone, so no solo book can take them: their own bound is below)
-    const solo = QUESTS.filter((d) => !('person' in d.giver));
+    const solo = QUESTS.filter((d) => !('person' in d.giver) || d.giver.station);
+    g.p.xp.kilncraft = xpForLevel(22);
     for (const d of solo) {
       accept(g, d.id);
       g.p.quests!.a[d.id].s = d.steps.length;
@@ -426,7 +427,7 @@ describe('quests: saves', () => {
     const g = peopled(0);
     g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
     g.p.xp.combat = xpForLevel(60);
-    const town = QUESTS.filter((d) => 'person' in d.giver);
+    const town = QUESTS.filter((d) => 'person' in d.giver && !d.giver.station);
     for (const d of town) {
       expect(accept(g, d.id), d.id).toBe(true);
       g.p.quests!.a[d.id].s = d.steps.length;

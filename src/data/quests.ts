@@ -7,6 +7,8 @@ import type { DayPart } from '../render/daylight';
 import type { MarkId, PersonId } from './townsfolk';
 import { TOWN_QUESTS } from './questtown';
 import { LAND_QUESTS } from './questlands';
+import { WEB_QUESTS } from './questweb';
+import { whenKiln } from './kilnopen';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
@@ -22,7 +24,7 @@ export type ActKind =
  * - kill: the monster kind (MonsterDef id); extra 'elite', 'leader' or 'regional'.
  * - camp: `camp_<zone>` (the camp kind, CAMP_KINDS). boss: the colossus (WORLD_BOSSES id); extra 'top' for a top-3 share.
  * - gather: the material got (a node's yield, a snare's catch). craft / cook / brew / carve: the material or gear base
- *   made (n = how many; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
+ *   made (n = how many; a kiln's batch of ten: extra 'true'; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
  * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed; harvest: the crop's material (n = how many).
  * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it;
  *   'ring': standing within a ring of standing stones wearing a talisman, only while a step asks for it: ruins.ts).
@@ -68,19 +70,19 @@ export type SysIcon =
   | 'trapping' | 'field' | 'hearth' | 'contracts' | 'camp' | 'party' | 'logging' | 'workbench' | 'adventurers'
   | 'market' | 'place' | 'crag' | 'yard' | 'hones' | 'elites' | 'works' | 'alembic' | 'caravans' | 'worldboss'
   | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans' | 'tannery'
-  | 'ruins' | 'rift' | 'factor' | 'croft';
+  | 'ruins' | 'rift' | 'factor' | 'croft' | 'kiln';
 
 export const SYS_ICON: Record<SysIcon, string> = {
   trapping: '🐾', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🔧',
   adventurers: '🧑', market: '⚖', place: '🗺', crag: '⛰', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
   alembic: '⚗', caravans: '🛒', worldboss: '🐉', dungeon: '🕳', enchanting: '✨', fishing: '🎣', mining: '⛏',
   forge: '🔨', combat: '⚔', talismans: '🦴', tannery: '🧵',
-  ruins: '🏺', rift: '🌀', factor: '💰', croft: '🏡',
+  ruins: '🏺', rift: '🌀', factor: '💰', croft: '🏡', kiln: '🔥',
 };
 
 /** Who gives the quest (where it starts: Q2 shows "Found at ..."). */
-/** `person`: a resident of the starting town (people.md §9): offered only in a realm where they live. */
-export type Giver = { place: string } | { station: string } | { factor: string } | { tale: true } | { board: true } | { person: PersonId };
+/** `person`: a resident of the starting town (people.md §9): offered only in a realm where they live, or, with a `station`, at that station where nobody does. */
+export type Giver = { place: string } | { station: string } | { factor: string } | { tale: true } | { board: true } | { person: PersonId; station?: string };
 
 /** A fact a riddle's clue encodes, of a kind the game shows (the lint in tests/questtext.test.ts reads them). */
 export interface Fact {
@@ -119,7 +121,7 @@ export interface StepDef {
   /** Goods checked when the goal fires (and taken with `take`). */
   holding?: { id: string; qty: number }[];
   take?: true;
-  /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. */
+  /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. On a `craft` step with an `extra`, `some` is for the thing made without it, which also opens the first hint. */
   miss?: { time?: string; place?: string; items?: string; some?: string; answer?: string };
   /** A `talk` step's answers. */
   choices?: Choice[];
@@ -1064,6 +1066,8 @@ export const QUESTS: QuestDef[] = [
   ...TOWN_QUESTS,
   // the first lands' first night (data/questlands.ts, first-lands.md §4)
   ...LAND_QUESTS,
+  // the three threads (data/questweb.ts): they need the Kiln
+  ...whenKiln(WEB_QUESTS),
 ];
 
 /**
@@ -1097,13 +1101,28 @@ const REALM_WORDS: Record<string, RealmWords> = {
     ],
     steps: { 4: 'Fill an adventurer\'s Need on the Contract Board.' },
   },
+  // (its nearest blue clay is not the fen's, but beside the trout east of the town)
+  q_not_even_the_smell: {
+    nudges: [
+      'The patient is a split oak in the Greenwood, and what hums in it can sting. Dorcas shuts her book when the sky goes red. One flask from the Kiln has a card that boasts about smells: read them all.',
+      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 4 Pine Resin and 8 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow. 3 Pine Logs carried keep the bees asleep.',
+    ],
+  },
+  q_held_to_straw: {
+    nudges: [
+      'Blue Clay is dug beside a Trout Run in the Greenwood, far east of Brindlehollow. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
+      'Hold straw to the ring: ten pieces is a true batch. A Blue Crucible pours 6 Iron Bars from 8 Iron Ore, so 3 pours do. A Rivet Pouch is 1 Iron Bar and 2 Rough Hide. Hand over 3, with 2 crucibles still in your bags.',
+    ],
+    steps: { 0: 'Hold 16 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow.' },
+  },
 };
 /** QUEST as the server's realm words it (quests.ts `defOf`): the same goals, sites and rewards. */
 export const REALM_QUEST: Record<string, QuestDef> = Object.assign(
   Object.create(null),
   QUEST,
   Object.fromEntries(
-    Object.entries(REALM_WORDS).map(([id, w]) => {
+    // (none for a quest that is not in: the kiln's, while its switch is off)
+    Object.entries(REALM_WORDS).filter(([id]) => QUEST[id]).map(([id, w]) => {
       const q = QUEST[id];
       return [id, { ...q, gloss: w.gloss ?? q.gloss, nudges: w.nudges ?? q.nudges, steps: q.steps.map((st, i) => (w.steps?.[i] ? { ...st, text: w.steps[i] } : st)) }];
     }),

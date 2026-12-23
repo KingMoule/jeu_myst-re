@@ -123,6 +123,8 @@ describe('quest text: every card', () => {
       'q_no_name', 'q_old_patient', 'q_twenty_three', 'q_three_answers', 'q_fair_day', 'q_left_over', 'q_truer_note', 'q_tibs_list',
       // (first-lands.md §4, the first night: data/questlands.ts)
       'q_cold_morning', 'q_what_weir_keeps', 'q_three_clean', 'q_button_short',
+      // (quests4.md, the three threads: data/questweb.ts)
+      'q_feathers_opinion', 'q_pot_with_a_lid', 'q_not_even_the_smell', 'q_held_to_straw',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);

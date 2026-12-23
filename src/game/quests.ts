@@ -34,12 +34,13 @@ import { DAY_CYCLE_MS, dayPhase, timeOfDay, type DayPart } from '../render/dayli
 import { MAT } from '../data/items';
 import { PLACE } from '../data/places';
 import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
-import { SKILL_BY_ID } from '../data/skills';
+import { SKILL_BY_ID, type SkillId } from '../data/skills';
 import { PERSON, type PersonId } from '../data/townsfolk';
 import { residentsTown } from './townkit';
 import { giveToTown } from './townnews';
 import { thank } from './townthanks';
 import { newTown } from './townwork';
+import { WEB_THREADS } from '../data/questweb';
 import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, REALM_CLOSED_QUESTS, REALM_QUEST, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Choice, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
 /** One quest the player has taken (or shelved): its step, the step's count, when it was taken. */
@@ -229,7 +230,7 @@ function needsMet(g: Game, def: QuestDef): boolean {
   const done = g.p.quests?.d ?? [];
   const shut = (id: string) => g.chunked && REALM_CLOSED_QUESTS.has(id);
   if (shut(def.id)) return false;
-  if ('person' in def.giver && !residentsTown(g)) return false;
+  if ('person' in def.giver && !def.giver.station && !residentsTown(g)) return false;
   if (n?.choice && g.p.quests?.ch?.[n.choice[0]] !== n.choice[1]) return false;
   if (n?.goals && !n.goals.every((x) => g.p.goalsDone.includes(x))) return false;
   if (n?.quests && !n.quests.every((x) => done.includes(x) || shut(x))) return false;
@@ -257,6 +258,36 @@ export function questStatus(g: Game, id: string): QuestStatus {
 
 /** The quests on offer now (a shelved one included: taking it again resumes it); before the book opens, the early ones alone. */
 export const offer = (g: Game): QuestDef[] => (bookOpen(g) ? [...QUESTS, ...postedNotices(g)] : QUESTS.filter((d) => d.early)).filter((d) => questStatus(g, d.id) === 'available');
+
+/** A thread's next quest, held back by levels alone: whose it is, and the levels still to reach. */
+export interface Gate {
+  id: string;
+  who: string;
+  needs: [SkillId, number][];
+}
+
+/**
+ * The next locked quest of each thread begun (WEB_THREADS): one of its quests is done, or its first waits on a skill the
+ * player has started. A quest held back by anything but levels (a place this realm has not, a goal) is not told.
+ */
+export function gates(g: Game): Gate[] {
+  if (!bookOpen(g)) return [];
+  const done = g.p.quests?.d ?? [];
+  const out: Gate[] = [];
+  for (const ids of WEB_THREADS) {
+    const i = ids.findIndex((id) => !done.includes(id));
+    const def = i < 0 ? undefined : defOf(g, ids[i]);
+    if (!def || !('person' in def.giver) || questStatus(g, def.id) !== 'locked') continue;
+    const skill = def.needs?.skill;
+    if (i === 0 && !(skill && (g.p.xp[skill[0]] ?? 0) > 0)) continue;
+    if (!needsMet(g, { ...def, offerAt: 0, needs: { ...def.needs, skill: undefined } })) continue;
+    const at = def.offerAt ?? def.band[0] - 3;
+    const needs: Gate['needs'] = skill && g.level(skill[0]) < skill[1] ? [skill] : [];
+    if (g.level('combat') < at) needs.push(['combat', at]);
+    out.push({ id: def.id, who: STAND_INS[def.giver.person].name, needs });
+  }
+  return out;
+}
 
 /** Running (or ready to claim) quests. */
 export function activeRuns(g: Game): [QuestDef, QuestRun][] {
@@ -554,6 +585,11 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
     const st = def.steps[run.s];
     const b = actBranch(st.goal, kind, id, extra, run.who);
     if (!b) {
+      // (the right thing made, but not the way the step asks, as a kiln's batch of eight: told why, and its first hint opens now)
+      if (kind === 'craft' && st.miss?.some && leaves(st.goal).some((c) => 'act' in c && c.act === kind && c.id === id && c.extra !== undefined)) {
+        g.toast(st.miss.some, '#cfc0a0');
+        if (def.nudges && (run.p ?? 0) < NUDGE_AT[0]) (run.p = NUDGE_AT[0]), (changed = true), g.emit('quest', 'nudge', qid);
+      }
       stray ??= strayWord(g, st, kind, id);
       continue;
     }
@@ -561,7 +597,7 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
     const why = missWhy(g, st);
     if (why) {
       const who = kind === 'talk' ? id : kind === 'give' ? extra : undefined;
-      if (who && Object.hasOwn(PERSON, who)) missBy(g, who as PersonId, qid, st, why);
+      if (who && Object.hasOwn(PERSON, who) && residentsTown(g)) missBy(g, who as PersonId, qid, st, why);
       else g.toast(st.miss?.[why] ?? MISS_DEFAULT[why], '#cfc0a0');
       continue;
     }
@@ -900,7 +936,7 @@ export function handOverBlock(g: Game, qid: string): 'none' | 'far' | 'short' | 
 }
 function giveBlock(g: Game, h: StandInGive): 'far' | 'short' | null {
   const { person } = STAND_INS[h.c.extra!];
-  if (person) {
+  if (person && residentsTown(g)) {
     if (!g.nearSeat(person)) return 'far';
   } else {
     const at = standInAt(g, h.c.extra!);
@@ -920,9 +956,12 @@ export function handOverTo(g: Game, qid: string): true | string {
   if (!h || why === 'none') return 'Nobody here is waiting for that.';
   const who = `${h.name[0].toUpperCase()}${h.name.slice(1)}`;
   const { person } = STAND_INS[h.c.extra!];
-  if (why === 'far' && person) return findFirst(person);
+  if (why === 'far' && person && residentsTown(g)) return findFirst(person);
   if (why === 'far') return `${who} waits at the ${standInAt(g, h.c.extra!)?.name ?? 'stockade'}. Go there first.`;
   if (why === 'short') return `${who} is waiting for ${qtyName(h.c.id!, h.want)}.`;
+  // (its hour and its other goods before anything is taken: the act would refuse, and the goods be gone)
+  const miss = missWhy(g, h.st);
+  if (miss) return h.st.miss?.[miss] ?? MISS_DEFAULT[miss];
   removeMat(g.p.inv, h.c.id!, h.want);
   const L = (g.s.ledger.matOut ??= {});
   const each = MAT[h.c.id!]?.baseValue ?? 0;

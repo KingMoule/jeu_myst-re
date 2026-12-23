@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hash2 } from '../src/core/rng';
 import { QUEST, QUESTS, REALM_QUEST, type QuestDef } from '../src/data/quests';
+import { WEB_QUESTS } from '../src/data/questweb';
 import { LINES, type Bank } from '../src/data/townlines';
 import { PERSON, type SeatId } from '../src/data/townsfolk';
 import { xpForLevel } from '../src/data/skills';
@@ -41,9 +42,10 @@ const PLAIN: QuestDef = { ...made('q_test_plain', 'trader', 1), giver: { station
 
 const before = { list: [...QUESTS], one: new Map<string, [QuestDef | undefined, QuestDef | undefined]>() };
 beforeAll(() => {
+  // (without the threads' quests, which the same people offer: tests/questweb.test.ts)
   const all = [...MADE, PLAIN];
   // (first in the list: a resident offers theirs before any other of their own)
-  QUESTS.splice(0, QUESTS.length, ...all, ...before.list.filter((d) => !all.some((x) => x.id === d.id)));
+  QUESTS.splice(0, QUESTS.length, ...all, ...before.list.filter((d) => ![...all, ...WEB_QUESTS].some((x) => x.id === d.id)));
   for (const d of all) {
     before.one.set(d.id, [QUEST[d.id], REALM_QUEST[d.id]]);
     QUEST[d.id] = REALM_QUEST[d.id] = d;

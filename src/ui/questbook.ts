@@ -13,7 +13,7 @@
 // - Phone: the book is a bottom sheet; cards are folded (title, current step, Pin or Claim) and unfold on a tap to show
 //   the clue and the rest. Buttons are 44 px there.
 import type { Game } from '../game/game';
-import { STAND_IN, activeRuns, bookOpen, defOf, newOffers, offer, offerSeen, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
+import { STAND_IN, activeRuns, bookOpen, defOf, gates, newOffers, offer, offerSeen, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
 import { roleNeed } from '../game/needs';
 import { zoneLabel } from '../game/goalmarker';
 import { act } from '../game/ops';
@@ -336,6 +336,7 @@ export function questbookModel(g: Game) {
     badge: bookBadge(g),
     active: L.active.map(card),
     available: L.available.map(card),
+    gates: gates(g).map((x) => `${x.who}: ${x.needs.map(([s, n]) => `${SKILL_BY_ID[s].name} ${n}`).join(', ')}`),
     done,
     journal: {
       titles: q?.titles ?? [],
@@ -639,9 +640,10 @@ export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string)
   }).join('');
   const list = tab === 'journal' || tab === 'notices' ? null : m[tab];
   const body = tab === 'notices' ? noticesHtml(m, isFolded) : list ? (list.length ? list.map((c) => cardHtml(c, isFolded(c.id))).join('') : `<div class="q-empty dim">${EMPTY[tab]}</div>`) : journalHtml(m);
+  const gated = tab === 'available' && m.gates.length ? `<div class="sect title">Not yet</div><div class="q-card">${m.gates.map((t) => `<div class="q-next dim fs-xs">${esc(t)}</div>`).join('')}</div>` : '';
   const tally = bookTally(m.active);
   const sub = tally ? `<span class="sub">${tally}</span>` : '';
-  return `<h2 class="title">${BOOK_ICON} Questbook${sub}${close}</h2><div class="q-tabs" role="tablist">${tabs}</div><div class="q-body">${body}</div>`;
+  return `<h2 class="title">${BOOK_ICON} Questbook${sub}${close}</h2><div class="q-tabs" role="tablist">${tabs}</div><div class="q-body">${body}${gated}</div>`;
 }
 
 // ------------------------------------------------------------------ the riddle card

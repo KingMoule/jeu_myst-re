@@ -23,6 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
+  { v: '0.235.0', lines: ['Two of the townspeople have more on their minds than they let on.', 'The Questbook says what it is waiting for.'] },
   { v: '0.234.0', lines: ['An old fire has been lit again in town, and someone will teach you to read it.', 'The woods and waters let you choose a little more.'] },
   { v: '0.233.0', lines: ['People wear what they own, and it shows.', 'Some creatures look more like themselves.'] },
   { v: '0.232.0', lines: ['The first steps in the realm are clearer, and shorter.', 'Trees are easier to reach for.'] },
