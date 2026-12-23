@@ -154,7 +154,12 @@ describe('S3.3b solo places keep their bytes', () => {
     expect(g.s.places?.found).toContain('gw_den');
     expect(g.s.places?.om?.length).toBeGreaterThan(0);
     for (const s of ['ar_beacon=omen', 'live boss', 'gw_den=warn', 'gw_den=wake', 'gw_den=done']) expect(log).toContain(s);
-    expect(sha1(JSON.stringify([g.s.places, g.p.tonics, log]))).toBe(SCRIPT);
+    // (v0.228.1: the great boar's sure weapon goes into the bags, and his toast says so. Told in the old words, the pin
+    // holds as recorded: nothing else moved.)
+    const now = /^!Old Rootgrubber is down! It had (\w+) gear under it: yours now\.$/;
+    expect(log.filter((l) => now.test(l))).toHaveLength(1);
+    const then = log.map((l) => l.replace(now, '!Old Rootgrubber is down! It drops $1 gear.'));
+    expect(sha1(JSON.stringify([g.s.places, g.p.tonics, then]))).toBe(SCRIPT);
     if (!process.env.S33B_LIVE) return;
     live(g, log);
     expect([sha1(saveJson(g.s)), sha1(log.join('\n'))]).toEqual(LIVE);
