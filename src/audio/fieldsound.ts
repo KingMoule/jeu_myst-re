@@ -1,0 +1,309 @@
+/**
+ * The sounds of what is done about the player (procedural WebAudio, no files), from what field.ts says is there: others'
+ * blows by their weapon and by what they strike, the strokes of those at work, creatures that call and fall (beasts.ts),
+ * the sack, the weir and the woodcutter of the first lands.
+ * All of it stands under the player's own feedback: softer than a blow of theirs, thinned as the crowd grows
+ * (`crowdShare`, `blowGap`), silent for a moment after each cue of their own (`HOLD`) and while a creature gives warning.
+ * Eight channels and one long layer at most (placed.ts, `FIELD_CAPS`). Follows "Ambient sounds of the land".
+ */
+import { SACK } from '../data/firstlands';
+import type { Game, Monster } from '../game/game';
+import { lookAt } from '../render/waysiders';
+import { cry, cryOf, CRY_SECS } from './beasts';
+import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, crowdShare, free, hardHide, hear, strokeOf, weaponOf, workOf, type Doer, type FieldEar, type Weapon, type Work } from './field';
+import { Pace, PlacedSound, spot, type Spot } from './placed';
+import { burst, filter, rnd, tone, type Out } from './synth';
+
+/** Loudness of each sound where it stands (the master volume, 0.6 at first, comes on top). */
+export const FIELD_LEVEL = { blow: 0.075, work: 0.05, call: 0.04, fall: 0.055, chop: 0.06, sack: 0.05, weir: 0.03 };
+/** Most at once. */
+export const FIELD_CAPS = { blow: 3, work: 2, beast: 2, thing: 1 };
+/** Seconds after a cue of the player's own in which no blow of another's begins. */
+export const HOLD = 0.12;
+/** What is left of it all while a creature gives warning. */
+const STEP_BACK = 0.4;
+/** A run of strokes at work, then a rest (in strokes): never a machine's beat. */
+const RUN = [4, 5] as const;
+const REST = [5, 9] as const;
+/** A fall is heard from a creature this near to where it fell (tiles). */
+const FELL_BY = 1.5;
+
+interface Seen {
+  /** The renderer's time it was last looked at, its attack timer then, the stroke it was on, strokes left (below 0: of rest). */
+  t: number;
+  timer: number;
+  stroke: number;
+  left: number;
+}
+
+export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
+  private seen = new WeakMap<object, Seen>();
+  private fallen = new WeakSet<object>();
+  /** The creatures about at the last frame. */
+  private known = new Array<Monster | null>(FIELD_KEEP.beasts).fill(null);
+  private calls = new Pace();
+  private drops = new Pace();
+  private nextBlow = 0;
+  private last = -1;
+  private struck = false;
+  private sackWas = -1;
+  private spare = spot();
+
+  constructor() {
+    super(['weir'], FIELD_CAPS);
+  }
+  protected make(_k: 'weir', ctx: AudioContext): AudioNode {
+    return this.weir(ctx);
+  }
+
+  /**
+   * Each frame: `ear` from scanField, `clock` the renderer's (it says when a tool lands), `own` the context's time of the
+   * player's last cue (sfx.ts), `back`: a warning sounds.
+   */
+  update(dt: number, g: Game, ear: FieldEar, clock: number, night: number, out: Out | null, own = -9, back = false) {
+    if (!this.gr && !ear.on) return;
+    const on = this.begin(out, ear.on, back ? STEP_BACK : 1, back ? 0.12 : 0.3);
+    // (looked at though nothing may sound: what is not heard now is not heard late)
+    this.falls(g, ear, on);
+    if (!this.gr) return;
+    this.layer('weir', on ? FIELD_LEVEL.weir * ear.weir.v : 0, ear.weir);
+    const { ctx } = this.gr;
+    const t = ctx.currentTime;
+    this.blows(g, ear, clock, on && !back && t - own > HOLD, t);
+    this.strokes(g, ear, clock, on && !back);
+    this.things(g, ear, on && !back);
+    if (!on) return this.rest();
+    const step = Math.min(dt, 0.1);
+    if (ear.weir.v > 0 && this.drops.due(0.7 * step)) this.drop(ctx, ear.weir);
+    if (!back && this.calls.due(callRate(ear.idle, night) * step)) this.call(ctx, g, ear);
+  }
+
+  // ------------------------------------------------------------ who does what
+  private look(o: object, clock: number): Seen {
+    let s = this.seen.get(o);
+    if (!s) this.seen.set(o, (s = { t: -9, timer: Infinity, stroke: 0, left: 1 + Math.floor(Math.random() * RUN[1]) }));
+    // (out of sight a while: what it did meanwhile is gone by)
+    if (clock - s.t > 0.5) (s.timer = Infinity), (s.stroke = NaN);
+    s.t = clock;
+    return s;
+  }
+
+  private blows(g: Game, ear: FieldEar, clock: number, may: boolean, t: number) {
+    const { fighters } = ear;
+    for (let i = 0; i < fighters.n; i++) {
+      const f = fighters.at[i];
+      const s = this.look(f.rt!, clock);
+      const { timer } = f.rt!;
+      const struck = timer > s.timer + 0.05;
+      s.timer = timer;
+      if (!struck || !may || t < this.nextBlow) continue;
+      if (this.blow(g, f, crowdShare(ear.crowd))) this.nextBlow = t + blowGap(ear.crowd) * rnd(0.8, 1.5);
+    }
+  }
+
+  private strokes(g: Game, ear: FieldEar, clock: number, may: boolean) {
+    const { workers } = ear;
+    for (let i = 0; i < workers.n; i++) {
+      const { a, rt } = workers.at[i];
+      const kind = rt!.node && workOf(rt!.node.def.skill);
+      if (!kind) continue;
+      const s = this.look(rt!, clock);
+      const k = strokeOf(clock, a!.x);
+      const fresh = k !== s.stroke && s.stroke === s.stroke;
+      s.stroke = k;
+      if (!fresh) continue;
+      if (s.left === 0) s.left = -REST[0] - Math.floor(Math.random() * REST[1]);
+      if (s.left < 0) {
+        if (++s.left === 0) s.left = RUN[0] + Math.floor(Math.random() * RUN[1]);
+        continue;
+      }
+      s.left--;
+      if (may) this.work(kind, hear(a!.x - g.p.x, a!.y - g.p.y, FIELD_REACH.work, this.spare), 1 / Math.sqrt(workers.n));
+    }
+  }
+
+  /** What dies near by, whoever felled it (g.fx: the puff one sees, in the solo game and on the realm's page alike). */
+  private falls(g: Game, ear: FieldEar, may: boolean) {
+    for (const f of g.fx) {
+      if (f.kind !== 'death' || this.fallen.has(f)) continue;
+      this.fallen.add(f);
+      if (!may) continue;
+      let best = FELL_BY * FELL_BY;
+      let at = -1;
+      for (let i = 0; i < this.known.length; i++) {
+        const m = this.known[i];
+        const d2 = m ? (m.x - f.x) ** 2 + (m.y - f.y) ** 2 : best;
+        if (d2 < best) (best = d2), (at = i);
+      }
+      if (at < 0) continue;
+      const m = this.known[at]!;
+      this.voice(this.gr!.ctx, m.def, m.size, hear(f.x - g.p.x, f.y - g.p.y, FIELD_REACH.fall, this.spare), true);
+    }
+    // (kept past the look that no longer finds the dead)
+    for (let i = 0; i < this.known.length; i++) this.known[i] = i < ear.beasts.n ? ear.beasts.at[i].m : null;
+  }
+
+  private call(ctx: AudioContext, g: Game, ear: FieldEar) {
+    const { n, at } = ear.beasts;
+    const from = Math.floor(Math.random() * n);
+    for (let i = 0; i < n; i++) {
+      const m = at[(from + i) % n].m!;
+      // (the same one twice running only when it is alone)
+      if (!free(m) || (m.id === this.last && ear.idle > 1)) continue;
+      this.last = m.id;
+      return this.voice(ctx, m.def, m.size, hear(m.x - g.p.x, m.y - g.p.y, FIELD_REACH.call, this.spare), false);
+    }
+  }
+
+  private things(g: Game, ear: FieldEar, may: boolean) {
+    const c = ear.cutter;
+    if (c) {
+      const down = lookAt('cutter', c.pose, c.t) === 'strike';
+      if (down && !this.struck && may) this.chop(hear(c.x - g.p.x, c.y - g.p.y, FIELD_REACH.chop, this.spare), 1);
+      this.struck = down;
+    }
+    if (ear.sack) {
+      // drawn back while its ring shows, then let go: 0 hanging, 1 drawn
+      const left = SACK.every - ((g.wallClock() / 1000) % SACK.every);
+      const now = left < SACK.shown[0][1] ? 1 : 0;
+      if (this.sackWas >= 0 && now !== this.sackWas && may) this.sack(hear(ear.sack.x + 0.5 - g.p.x, ear.sack.y + 0.5 - g.p.y, FIELD_REACH.sack, this.spare), now === 1);
+      this.sackWas = now;
+    } else this.sackWas = -1;
+  }
+
+  // ------------------------------------------------------------ the sounds
+  private voice(ctx: AudioContext, def: Parameters<typeof cryOf>[0], size: number, s: Spot, fall: boolean) {
+    const [throat, hz] = cryOf(def);
+    const c = this.at('beast', s, CRY_SECS[throat], throat);
+    if (!c) return;
+    // (a great body speaks lower)
+    cry(ctx, this.white!, c.to, c.t, [throat, hz / Math.sqrt(Math.max(0.6, size || 1))], (fall ? FIELD_LEVEL.fall : FIELD_LEVEL.call * rnd(0.65, 1)) * s.v, fall);
+  }
+
+  private blow(g: Game, f: Doer, share: number): boolean {
+    const m = f.rt!.target;
+    const s = hear((m ?? f.a!).x - g.p.x, (m ?? f.a!).y - g.p.y, FIELD_REACH.blow, this.spare);
+    // (never as bright as the player's own, however near)
+    s.hz = Math.min(s.hz, 4200);
+    const kind = weaponOf(f.a!);
+    const c = this.at('blow', s, 0.3, kind);
+    if (!c) return false;
+    this.hit(kind, !!m && hardHide(m.def), c, FIELD_LEVEL.blow * s.v * share * rnd(0.55, 1));
+    return true;
+  }
+
+  /** What the weapon does in the air, then what it does to the hide. */
+  private hit(kind: Weapon, hard: boolean, { to, t }: { to: AudioNode; t: number }, v: number) {
+    const { ctx } = this.gr!;
+    const w = this.white!;
+    const j = rnd(0.86, 1.16);
+    let at = t;
+    if (kind === 'sword') {
+      burst(ctx, w, to, t, 0.045, v * 0.6, 'bandpass', 3100 * j, 0.004, 1.5);
+      tone(ctx, to, 'sine', 1080 * j, 1060 * j, t + 0.012, 0.13, v * 0.22, 0.002);
+    } else if (kind === 'axe') {
+      burst(ctx, w, to, t, 0.1, v * 0.5, 'bandpass', 900 * j, 0.05);
+      at = t + 0.05;
+    } else if (kind === 'bow') {
+      tone(ctx, to, 'triangle', 410 * j, 250 * j, t, 0.075, v * 0.7, 0.002);
+      at = t + 0.09;
+    } else if (kind === 'staff') {
+      burst(ctx, w, to, t, 0.16, v * 0.8, 'bandpass', 720 * j, 0.06, 2);
+      tone(ctx, to, 'sine', 620 * j, 370 * j, t + 0.03, 0.14, v * 0.45, 0.02);
+      at = t + 0.09;
+    }
+    if (hard) {
+      tone(ctx, to, 'triangle', 660 * j, 520 * j, at, 0.05, v * 0.8, 0.002);
+      burst(ctx, w, to, at, 0.03, v * 0.7, 'bandpass', 1900 * j, 0.002, 2);
+    } else {
+      tone(ctx, to, 'sine', 150 * j, 78 * j, at, 0.1, v * 1.1, 0.003);
+      burst(ctx, w, to, at, 0.05, v * 0.5, 'lowpass', 600 * j, 0.003);
+    }
+  }
+
+  private work(kind: Work, s: Spot, share: number) {
+    if (kind === 'logging') return this.chop(s, 0.7 * share);
+    // (a line is only cast now and then)
+    if (kind === 'fishing' && Math.random() < 0.8) return;
+    const c = this.at('work', s, 0.3, kind);
+    if (!c) return;
+    const { ctx } = this.gr!;
+    const w = this.white!;
+    const v = FIELD_LEVEL.work * s.v * share * rnd(0.55, 1);
+    const j = rnd(0.92, 1.09);
+    if (kind === 'mining') {
+      tone(ctx, c.to, 'sine', 1560 * j, 1540 * j, c.t, 0.16, v * 0.3, 0.002);
+      tone(ctx, c.to, 'triangle', 470 * j, 330 * j, c.t, 0.05, v * 0.7, 0.002);
+      burst(ctx, w, c.to, c.t, 0.035, v * 0.8, 'bandpass', 2500 * j, 0.002);
+      if (Math.random() < 0.35) burst(ctx, w, c.to, c.t + rnd(0.1, 0.17), 0.06, v * 0.35, 'bandpass', 1400 * j, 0.01);
+    } else if (kind === 'stonewright') {
+      burst(ctx, w, c.to, c.t, 0.03, v, 'bandpass', 2000 * j, 0.002, 2);
+      tone(ctx, c.to, 'triangle', 760 * j, 730 * j, c.t, 0.05, v * 0.6, 0.002);
+    } else if (kind === 'herbalism') {
+      burst(ctx, w, c.to, c.t, 0.13, v * 0.6, 'bandpass', 2700 * j, 0.05);
+    } else {
+      tone(ctx, c.to, 'sine', 340 * j, 610 * j, c.t, 0.1, v * 0.8, 0.008);
+      burst(ctx, w, c.to, c.t + 0.02, 0.18, v * 0.6, 'lowpass', 800, 0.02);
+    }
+  }
+
+  /** A blade into wood. */
+  private chop(s: Spot, k: number) {
+    const c = this.at('work', s, 0.25, 'chop');
+    if (!c) return;
+    const { ctx } = this.gr!;
+    const v = FIELD_LEVEL.chop * s.v * k * rnd(0.7, 1);
+    const j = rnd(0.9, 1.1);
+    burst(ctx, this.white!, c.to, c.t, 0.05, v, 'bandpass', 830 * j, 0.002, 1.6);
+    tone(ctx, c.to, 'triangle', 215 * j, 120 * j, c.t, 0.09, v * 0.9, 0.003);
+    if (Math.random() < 0.25) burst(ctx, this.white!, c.to, c.t + rnd(0.07, 0.12), 0.05, v * 0.4, 'bandpass', 1500 * j, 0.004);
+  }
+
+  /** The sack: the rope takes the weight as it is drawn back; let go, it comes through the air and pulls up short. */
+  private sack(s: Spot, drawn: boolean) {
+    const c = this.at('thing', s, drawn ? 0.7 : 0.6, drawn ? 'rope' : 'sack');
+    if (!c) return;
+    const { ctx } = this.gr!;
+    const v = FIELD_LEVEL.sack * s.v;
+    if (drawn) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      const f = rnd(70, 84);
+      o.frequency.setValueAtTime(f, c.t);
+      o.frequency.linearRampToValueAtTime(f * 1.5, c.t + 0.6);
+      const e = ctx.createGain();
+      e.gain.value = 0.0001;
+      e.gain.setValueAtTime(0.0001, c.t);
+      e.gain.exponentialRampToValueAtTime(Math.max(2e-4, v * 1.4), c.t + 0.35);
+      e.gain.exponentialRampToValueAtTime(0.0001, c.t + 0.62);
+      o.connect(filter(ctx, 'bandpass', 980, 5)).connect(e).connect(c.to);
+      o.start(c.t);
+      o.stop(c.t + 0.64);
+      return;
+    }
+    burst(ctx, this.white!, c.to, c.t, 0.34, v * 1.5, 'bandpass', 540, 0.1, 0.8);
+    tone(ctx, c.to, 'sine', 118, 66, c.t + 0.16, 0.18, v * 1.6, 0.006);
+  }
+
+  /** The withies: the water combed through them, narrow and even, and a rustle of stems. */
+  private weir(ctx: AudioContext): AudioNode {
+    const mix = this.times(ctx, 1);
+    const comb = filter(ctx, 'bandpass', 1050, 2);
+    this.lfo(ctx, 0.23, 190, comb.frequency);
+    const src = this.loop(ctx, 0.83);
+    src.connect(comb).connect(mix);
+    const g = this.times(ctx, 0.3);
+    this.lfo(ctx, 1.3, 0.16, g.gain);
+    src.connect(filter(ctx, 'bandpass', 2500, 1.2)).connect(g).connect(mix);
+    return mix;
+  }
+
+  private drop(ctx: AudioContext, s: Spot) {
+    const c = this.at('thing', s, 0.12, 'drop');
+    if (!c) return;
+    const f = rnd(480, 900);
+    tone(ctx, c.to, 'sine', f, f * rnd(1.3, 1.6), c.t, 0.06, FIELD_LEVEL.weir * 0.5 * s.v * rnd(0.4, 1), 0.008);
+  }
+}
+
+export const fieldSound = new FieldSound();

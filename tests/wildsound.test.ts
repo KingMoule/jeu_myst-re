@@ -10,7 +10,7 @@ import { newTownEar } from '../src/audio/townear';
 import { MOVES, TURNS, WARN_CAPS, WARN_REACH, Warnings, moveOf } from '../src/audio/warnings';
 import { GROUND, PERCHES, WILD_REACH, newWildEar, scanWild, wildBed, type WildEar } from '../src/audio/wildear';
 import { RATES, WILD_CAPS, WildSound, leafGain } from '../src/audio/wildsound';
-import { MONSTERS } from '../src/data/monsters';
+import { MONSTERS, REALM2_MONSTERS } from '../src/data/monsters';
 import { REALM2_REGIONS } from '../src/data/realm2';
 import type { Game, Monster } from '../src/game/game';
 import { SEASON_LEN } from '../src/game/seasons';
@@ -307,6 +307,7 @@ describe('danger told before it falls', () => {
     const marks: Partial<Monster>[] = [
       { charge: lane(at) }, { volley: lane(at) }, { surge: lane(at) }, { sweep: lane(at) }, { thornOff: at }, { thornBurst: true, thornUntil: at - 0.2 }, { shellSnap: true, shellUntil: at - 0.2 },
       { lungeOff: at }, { rallyOff: at }, { leapOff: at }, { hurl: lane(at) }, { swoopOff: at }, { webOff: at }, { rootOff: at }, { dragOff: at }, { smokeOff: at },
+      { dustOff: at }, { thrum: lane(at) as never }, { ring: { end: at } as never }, { banner: { up: at } as never },
     ];
     expect(marks.length).toBe(MOVES.length);
     marks.forEach((o, i) => {
@@ -355,7 +356,7 @@ describe('danger told before it falls', () => {
     expect(s.count()).toBe(0);
   });
   it('every creature that may start a fight has a voice, and warnings carry over the screen', () => {
-    for (const d of MONSTERS) if (d.aggro > 0) expect(TURNS[d.shape], d.id).toBeTruthy();
+    for (const d of [...MONSTERS, ...REALM2_MONSTERS]) if (d.aggro > 0) expect(TURNS[d.shape], d.id).toBeTruthy();
     expect(WARN_REACH[1]).toBeGreaterThan(14);
     expect(WARN_REACH[1]).toBeLessThan(WILD_REACH.river[1]);
   });

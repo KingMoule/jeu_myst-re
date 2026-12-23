@@ -75,6 +75,10 @@ export const MOVES: readonly { of: (m: Monster, now: number) => number | undefin
   { of: (m) => m.rootOff, voice: 'creak', hz: 62 },
   { of: (m) => m.dragOff, voice: 'gurgle', hz: 170 },
   { of: (m) => m.smokeOff, voice: 'breath', hz: 330 },
+  { of: (m) => m.dustOff, voice: 'breath', hz: 820 }, // wings drawn back, full of dust
+  { of: (m) => m.thrum?.off, voice: 'gurgle', hz: 98 }, // a throat that swells
+  { of: (m) => m.ring?.end, voice: 'rattle', hz: 850 }, // claws round the circle, faster until it closes
+  { of: (m) => m.banner?.up, voice: 'horn', hz: 175 },
 ];
 
 /** How each shape turns on one: a shorter word in its own voice. */
@@ -82,7 +86,7 @@ export const TURNS: Partial<Record<MonsterShape, readonly [Voice, number]>> = {
   beast: ['growl', 105], bear: ['growl', 74], toad: ['growl', 140], stag: ['breath', 620], ram: ['breath', 560], bird: ['keen', 1500],
   humanoid: ['growl', 165], captain: ['growl', 150], imp: ['keen', 1150], crawler: ['rattle', 2500], urchin: ['rattle', 2000], crab: ['rattle', 1500],
   serpent: ['breath', 2100], snapper: ['creak', 100], shell: ['creak', 80], treeling: ['creak', 62], golem: ['grind', 260], brute: ['growl', 84],
-  pike: ['gurgle', 230], wraith: ['breath', 430], wisp: ['keen', 1800],
+  pike: ['gurgle', 230], wraith: ['breath', 430], wisp: ['keen', 1800], moth: ['breath', 900], newt: ['gurgle', 120], salamander: ['breath', 1700], warlord: ['growl', 158],
 };
 
 /** The blow a creature gathers itself for: its place in MOVES, -1 for none. */

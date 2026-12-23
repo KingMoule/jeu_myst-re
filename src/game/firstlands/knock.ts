@@ -30,7 +30,7 @@ export const knock: LandHandler = {
     });
     g.toast(said.length ? `It rings: ${said.join('. ')}.` : 'It gives you back a dull sound. Nothing full near here.', said.length ? '#d8cfb0' : '#cccccc');
     g.addFx('levelup', site.x + 0.5, site.y + 0.5);
-    g.emit('sfx', 'pickup');
+    g.emit('sfx', 'ring', said.length > 0);
     return undefined;
   },
 };

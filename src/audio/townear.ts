@@ -6,6 +6,8 @@
  *  - the forge rings with Hilde's own hammer (the swing one sees) or an adventurer's at the counter, and each of the other
  *    workplaces sounds of its trade while somebody works there; keys and the pestle follow the one who holds them;
  *  - the market is as loud as the people standing in it are many, the Hearth as its guests are, most of all at supper;
+ *  - doors open as the residents come out at dawn and close behind them as they go home; the washing and the stalls' cloths
+ *    snap in the gusts of a dry day;
  *  - birds sing in the plan's own trees, most at dawn; crickets in its grass at night; its lamps catch one by one at dusk
  *    (those that burn), and the bell in its frame has never missed a dusk.
  * Loudness falls with distance, walls between dull and soften (`wallsBetween`), and what lies south of the player, behind
@@ -49,6 +51,8 @@ export const REACH = {
   pestle: [1.5, 10],
   keys: [1.5, 11],
   pot: [1.5, 8],
+  door: [2, 18],
+  cloth: [2, 13],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** The trades heard one stroke at a time, where somebody works at them. */
@@ -90,11 +94,16 @@ export interface TownEar {
   jobs: Record<Trade, Job>;
   /** The nearest grass (crickets); v 0 when there is none about. */
   green: Spot;
+  /** The nearest cloth on a line or over a stall. */
+  cloth: Spot;
   /** A wall with eaves right by, and on which side (rain). */
   eaves: Spot;
   /** Set by a scan, taken by the sound: the bell is due, and the lamps that just caught (indices in the plan). */
   ring: boolean;
   lit: number[];
+  /** Residents who just came out of their door or went in (plan's offsets): `n` of `doors` are new. */
+  doorN: number;
+  doors: { x: number; y: number; shut: boolean }[];
   // ---- where this is heard from (townsound.ts places its birds and lamps with `hearAt`)
   town: Town | null;
   /** The player, in the plan's offsets (a tile's middle is .5). */
@@ -107,13 +116,14 @@ export function newTownEar(): TownEar {
   for (const k of TRADES) jobs[k] = { n: 0, at: spot() };
   return {
     on: false, inside: false, phase: 0, night: 0, rain: false, snow: false, roofs: 0, water: spot(), forge: spot(), smith: null, inn: spot(), guests: 0, supper: 0,
-    buyers: 0, gate: spot(), creak: 0, jobs, green: spot(), eaves: spot(), ring: false, lit: [], town: null, x: 0, y: 0,
+    buyers: 0, gate: spot(), creak: 0, jobs, green: spot(), cloth: spot(), eaves: spot(), ring: false, lit: [], doorN: 0, doors: [0, 1, 2].map(() => ({ x: 0, y: 0, shut: false })), town: null, x: 0, y: 0,
   };
 }
 
 // ------------------------------------------------------------------ the plan's own things, found once
 interface Things {
   gutters: XY[];
+  cloths: XY[];
   trees: XY[];
   market: XY | null;
   hearth: XY | null;
@@ -140,6 +150,7 @@ export function thingsOf(plan: TownPlan): Things {
   const mean = (k: 0 | 1) => ground.reduce((s, p) => s + p[k], 0) / ground.length;
   t = {
     gutters,
+    cloths: [...middle('washing'), ...middle('stall')],
     trees: [...middle('oak'), ...middle('tree')],
     market: ground.length ? [mean(0), mean(1)] : null,
     hearth: doorOf('hearth'),
@@ -310,7 +321,7 @@ export function scanTown(g: Game, h: Hearing, ear: TownEar, now: TownNow): void 
   if (!at || !town) {
     ear.inside = false;
     ear.ring = false;
-    ear.lit.length = 0;
+    ear.lit.length = ear.doorN = 0;
     return;
   }
   const { plan } = town;
@@ -322,15 +333,9 @@ export function scanTown(g: Game, h: Hearing, ear: TownEar, now: TownNow): void 
   ear.rain = h.rain;
   ear.snow = season === 'stillwhite';
   about(ear, town);
-  // ---- water: the gutter's nearest tile
-  let best = Infinity;
-  let near: XY | null = null;
-  for (const p of things.gutters) {
-    const d = (p[0] + 0.5 - ear.x) ** 2 + (p[1] + 0.5 - ear.y) ** 2;
-    if (d < best) (best = d), (near = p);
-  }
-  ear.water.v = 0;
-  if (near) place(ear, near, REACH.water, ear.water);
+  // ---- water, cloth: the nearest tile of each
+  nearest(ear, things.gutters, REACH.water, ear.water);
+  nearest(ear, things.cloths, REACH.cloth, ear.cloth);
   // ---- who is where
   ear.guests = ear.buyers = 0;
   for (const k of TRADES) ear.jobs[k].n = 0;
@@ -352,6 +357,20 @@ export function scanTown(g: Game, h: Hearing, ear: TownEar, now: TownNow): void 
   };
   for (const a of g.s.agents) body(a);
   for (const a of othersOf(g)) body(a);
+  // ---- doors: who was indoors at the last look and is not now, or the other way round (not at a look after a while away)
+  const gone = now.phase - wasPhase;
+  const kept = met && gone >= 0 && gone <= 0.004;
+  ear.doorN = 0;
+  for (const r of now.residents.list) {
+    const was = OUT.get(r);
+    if (was === r.out) continue;
+    OUT.set(r, r.out);
+    if (!kept || was === undefined || ear.doorN === ear.doors.length) continue;
+    const e = ear.doors[ear.doorN++];
+    e.x = r.x - at.x;
+    e.y = r.y - at.y;
+    e.shut = !r.out;
+  }
   let forge: XY | null = null;
   for (const b of things.benches) {
     const j = ear.jobs[b.trade];
@@ -402,8 +421,7 @@ export function scanTown(g: Game, h: Hearing, ear: TownEar, now: TownNow): void 
   h.roofs = ear.inside ? Math.min(1, 0.25 + ear.roofs) : 0;
   h.eavesPan = ear.eaves.v > 0 ? ear.eaves.pan : 0;
   // ---- the dusk: the bell, then the lamps (a jump of the clock, a tab shown again: what was missed stays missed)
-  const gone = now.phase - wasPhase;
-  if (!met || gone < 0 || gone > 0.004) {
+  if (!kept) {
     ear.ring = false;
     ear.lit.length = 0;
     return;
@@ -413,6 +431,18 @@ export function scanTown(g: Game, h: Hearing, ear: TownEar, now: TownNow): void 
   if (now.night > wasNight && now.night - wasNight < 0.02) lightLamps(ear, plan, now.residents.marks, wasNight);
 }
 const SPARE = spot();
+/** Who was out of doors at the last look. */
+const OUT = new WeakMap<object, boolean>();
+function nearest(ear: TownEar, list: readonly XY[], reach: readonly [number, number], out: Spot) {
+  let best = Infinity;
+  let near: XY | null = null;
+  for (const p of list) {
+    const d = (p[0] + 0.5 - ear.x) ** 2 + (p[1] + 0.5 - ear.y) ** 2;
+    if (d < best) (best = d), (near = p);
+  }
+  out.v = 0;
+  if (near) place(ear, near, reach, out);
+}
 
 const place = (ear: TownEar, p: XY, reach: readonly [number, number], out: Spot) => hearAt(ear, p[0] + 0.5, p[1] + 0.5, reach, out);
 const still = (p: XY, x: number, y: number) => Math.abs(p[0] - x) < 0.6 && Math.abs(p[1] - y) < 0.6;

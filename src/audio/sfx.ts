@@ -34,7 +34,11 @@ export type SfxKind =
   // small finds (places, ruins, homestead, lore, outpost): an everyday pickup, a rarer find; the book's tab turned
   | 'pickup'
   | 'rare'
-  | 'page';
+  | 'page'
+  // the first lands (game/firstlands): the Knocking Stone rapped (arg: something full answers), a bowl washed, a root pulled
+  | 'ring'
+  | 'wash'
+  | 'pull';
 
 /** Minimum seconds between two plays of the same sound key. */
 const GAP: Record<SfxKind, number> = {
@@ -64,6 +68,9 @@ const GAP: Record<SfxKind, number> = {
   pickup: 0.12,
   rare: 0.6,
   page: 0.08,
+  ring: 0.5,
+  wash: 0.4,
+  pull: 0.2,
 };
 
 /** Is `k` a sound of the engine's (the game asks for them by name: `Game.emit('sfx', kind)`)? */
@@ -84,12 +91,26 @@ export class Throttle {
 
 type Ctx = AudioContext;
 
+/** What tells the player of their own fight: others' blows wait a moment for it (`Sfx.own`, fieldsound.ts). */
+const OWN: ReadonlySet<SfxKind> = new Set(['hit', 'crit', 'hurt', 'kill', 'death']);
+/** Two plays of one cue in a row differ by this share of their pitch at least. */
+export const APART = 0.03;
+/** The next play's turn of pitch, 0.92 to 1.08, never within APART of the last. */
+export function turn(last: number, rand: () => number = Math.random): number {
+  const j = 0.92 + 0.16 * rand();
+  if (Math.abs(j - last) >= APART) return j;
+  return j > 1 ? j - 2 * APART : j + 2 * APART;
+}
+
 export class Sfx {
   volume = 0.6;
   private on = true;
   private ctx: Ctx | null = null;
   private master: GainNode | null = null;
   private throttle = new Throttle();
+  /** The context's time of the last cue of the player's own fight. */
+  own = -9;
+  private last = 1;
 
   /**
    * The Sound toggle. Off silences the master gain too, so the voices that keep playing (the ambience's bed, the
@@ -172,6 +193,7 @@ export class Sfx {
     if (!this.enabled || this.volume <= 0 || !this.ctx || !this.master || this.ctx.state !== 'running') return false;
     const t = this.ctx.currentTime;
     if (!this.throttle.allow(kind, t)) return false;
+    if (OWN.has(kind)) this.own = t;
     try {
       this.synth(kind, arg, t);
       return true;
@@ -219,22 +241,26 @@ export class Sfx {
 
   private synth(kind: SfxKind, arg: unknown, t: number) {
     const jit = 1 + (Math.random() - 0.5) * 0.08;
+    // (what is heard hundreds of times an hour never comes twice alike: its pitch, its weight, its length)
+    const j = (this.last = turn(this.last));
+    const k = 0.78 + 0.26 * Math.random();
+    const long = 0.85 + 0.35 * Math.random();
     switch (kind) {
       case 'hit':
-        this.noise(t, 0.07, 0.25, 'bandpass', 1800 * jit, 1.2);
-        this.tone('triangle', 220 * jit, 110, t, 0.08, 0.15);
+        this.noise(t, 0.07 * long, 0.25 * k, 'bandpass', 1800 * j * j, 1.2);
+        this.tone('triangle', 220 * j, 110 * j, t, 0.08 * long, 0.19 - 0.05 * k);
         break;
       case 'crit':
-        this.noise(t, 0.1, 0.3, 'bandpass', 2600 * jit, 1.5);
-        this.tone('square', 440 * jit, 160, t, 0.12, 0.12);
+        this.noise(t, 0.1 * long, 0.3 * k, 'bandpass', 2600 * j, 1.5);
+        this.tone('square', 440 * j, 160 * j, t, 0.12, 0.12);
         break;
       case 'hurt':
-        this.tone('sawtooth', 180 * jit, 70, t, 0.16, 0.18);
+        this.tone('sawtooth', 180 * j, 70 * j, t, 0.16 * long, 0.18 * k);
         this.noise(t, 0.08, 0.15, 'lowpass', 700);
         break;
       case 'kill':
-        this.tone('square', 300 * jit, 60, t, 0.25, 0.12);
-        this.noise(t + 0.02, 0.2, 0.15, 'lowpass', 1200);
+        this.tone('square', 300 * j, 60, t, 0.25 * long, 0.12 * k);
+        this.noise(t + 0.02, 0.2, 0.15, 'lowpass', 1200 * j);
         break;
       case 'death':
         this.tone('sawtooth', 220, 40, t, 1.1, 0.18, 0.02);
@@ -261,17 +287,17 @@ export class Sfx {
       }
       case 'gather':
         if (arg === 'mining') {
-          this.tone('square', 1400 * jit, 900, t, 0.06, 0.08);
-          this.noise(t, 0.05, 0.18, 'highpass', 3000);
+          this.tone('square', 1400 * j, 900, t, 0.06 * long, 0.08 * k);
+          this.noise(t, 0.05 * long, 0.18 * k, 'highpass', 3000);
         } else if (arg === 'herbalism') {
-          this.noise(t, 0.14, 0.14, 'highpass', 2200 * jit);
-          this.tone('sine', 520 * jit, 780, t + 0.02, 0.08, 0.05);
+          this.noise(t, 0.14 * long, 0.14 * k, 'highpass', 2200 * j);
+          this.tone('sine', 520 * j, 780, t + 0.02, 0.08, 0.05);
         } else if (arg === 'fishing') {
-          this.noise(t, 0.18, 0.12, 'lowpass', 900);
-          this.tone('sine', 380 * jit, 640, t, 0.12, 0.08);
+          this.noise(t, 0.18 * long, 0.12 * k, 'lowpass', 900);
+          this.tone('sine', 380 * j, 640, t, 0.12, 0.08);
         } else {
-          this.noise(t, 0.09, 0.22, 'bandpass', 600 * jit, 2);
-          this.tone('triangle', 140 * jit, 90, t, 0.08, 0.12);
+          this.noise(t, 0.09 * long, 0.22 * k, 'bandpass', 600 * j, 2);
+          this.tone('triangle', 140 * j, 90, t, 0.08 * long, 0.12 * k);
         }
         break;
       case 'craft':
@@ -375,6 +401,31 @@ export class Sfx {
         // a page turned: a short rising highpass rustle, no pitch
         this.noise(t, 0.07, 0.045, 'bandpass', 2800 * jit, 0.7);
         this.noise(t + 0.04, 0.05, 0.03, 'highpass', 4000 * jit);
+        break;
+      case 'ring': {
+        // knuckles on a hollow stone; when something full lies near, the ground gives back a low note, twice, fainter
+        this.noise(t, 0.03, 0.09, 'bandpass', 1500 * jit, 2);
+        this.tone('triangle', 410 * jit, 330 * jit, t, 0.07, 0.1, 0.003);
+        if (!arg) this.tone('sine', 150, 110, t + 0.02, 0.18, 0.09);
+        else
+          for (const [at, u] of [[0.02, 1], [0.42, 0.5], [0.8, 0.25]]) {
+            this.tone('sine', 220 * jit, 219 * jit, t + at, 0.75, 0.09 * u, 0.008);
+            this.tone('sine', 220 * 2.4 * jit, 220 * 2.38 * jit, t + at, 0.35, 0.03 * u, 0.006);
+          }
+        break;
+      }
+      case 'wash':
+        // water turned round in a bowl, and what lay in the silt knocks on its side
+        this.noise(t, 0.28, 0.1, 'bandpass', 820 * jit, 0.8);
+        this.noise(t + 0.2, 0.3, 0.08, 'bandpass', 1150 * jit, 0.8);
+        this.tone('sine', 480 * jit, 760 * jit, t + 0.12, 0.08, 0.04);
+        this.tone('triangle', 1180 * jit, 1160 * jit, t + 0.46, 0.09, 0.06, 0.003);
+        break;
+      case 'pull':
+        // leaves gathered in a fist, the root gives, earth falls back
+        this.noise(t, 0.12, 0.08, 'bandpass', 2300 * jit, 0.8);
+        this.tone('sine', 120 * jit, 210 * jit, t + 0.13, 0.08, 0.13);
+        this.noise(t + 0.15, 0.16, 0.1, 'lowpass', 700);
         break;
       case 'bountyFar': {
         // the same bell, far off: no partial, no coin, scaled by the level given (0.15..1 of 0.045)

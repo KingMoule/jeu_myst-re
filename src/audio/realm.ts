@@ -751,7 +751,8 @@ export class RealmSound {
    */
   private clash(out: Out, dx: number, d: number) {
     const gr = this.gr!;
-    const vol = BATTLE.level * falloff(d, BATTLE.near, BATTLE.far);
+    // (close by, each blow is heard for itself: fieldsound.ts)
+    const vol = BATTLE.level * falloff(d, BATTLE.near, BATTLE.far) * Math.max(0.2, Math.min(1, (d - 3) / 9));
     if (vol <= 0.0005) return;
     const ctx = out.ctx;
     const at = ctx.currentTime + 0.01 + Math.min(0.3, d * 0.004);

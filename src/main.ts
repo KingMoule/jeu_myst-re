@@ -21,6 +21,8 @@ import type { WaysideId } from './data/waysiders';
 import { PLACE_REACH, placeAt } from './game/places';
 import type { PlaceSite } from './game/world';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
+import { newFieldEar, scanField } from './audio/field';
+import { fieldSound } from './audio/fieldsound';
 import { hookQuestCues } from './audio/questcues';
 import { hookRiddleNews, riddleNewsHeard } from './ui/riddlenews';
 import { Crossing, LAND_STINGS, ZONE_STINGS, ambience, ambienceFor, stepKind } from './audio/ambience';
@@ -472,10 +474,12 @@ async function boot() {
   hookRiddleNews(g, (text, color, ms) => ui.toast(text, color, ms));
   // ---- ambience: what reaches the ears is read from the game four times a second: the realm around (audio/realm.ts:
   // far rumbles, the crowd, the hearth's lute), a hand-drawn town's own sounds each from its place (townear.ts,
-  // townsound.ts), the open lands (wildear.ts, wildsound.ts), and the bed under them
+  // townsound.ts), the open lands (wildear.ts, wildsound.ts), what people and beasts do close by (field.ts,
+  // fieldsound.ts), and the bed under them
   const hearing = newHearing();
   const townEar = newTownEar();
   const wildEar = newWildEar();
+  const fieldEar = newFieldEar();
   const crossing = new Crossing();
   let realmT = 0;
   // the renderer's clock (it advances by the same frame time from the same first frame): the gusts heard are the ones
@@ -492,6 +496,7 @@ async function boot() {
     scanRealm(g, hearing, night, windAt(windT));
     scanTown(g, hearing, townEar, { phase, night, residents: renderer.residents });
     scanWild(g, hearing, townEar, wildEar, { phase, night });
+    scanField(g, fieldEar);
     // (the season's place in the year: seasonAt's idx counts every season since the realm began)
     const spec = ambienceFor(hearing.zone, night, hearing.delve, seasonAt(g.now).idx % SEASONS.length);
     ambSpec = wildBed(townBed(spec, townEar), wildEar);
@@ -502,7 +507,7 @@ async function boot() {
   const ambUpdate = (dt: number) => {
     windT += dt;
     const out = sfx.output;
-    ambience.enabled = realm.enabled = townSound.enabled = wildSound.enabled = g.s.settings.ambience !== false;
+    ambience.enabled = realm.enabled = townSound.enabled = wildSound.enabled = fieldSound.enabled = g.s.settings.ambience !== false;
     ambience.music = realm.music = g.s.settings.music !== false;
     // nothing to hear (sound off, both settings off, a hidden tab): skip the looks at the world, catch up at once after
     const hear = listening(!!out, ambience.enabled, realm.music, document.hidden);
@@ -531,11 +536,12 @@ async function boot() {
     realm.update(dt, hearing, out);
     townSound.update(dt, townEar, hearing.wind, out);
     wildSound.update(dt, wildEar, hearing.wind, out, warnings.telling);
+    fieldSound.update(dt, g, fieldEar, windT, hearing.night, out, sfx.own, warnings.telling);
   };
   document.addEventListener('visibilitychange', () => {
     ambience.setHidden(document.hidden, sfx.output);
     realm.setHidden(document.hidden, sfx.output);
-    for (const s of [townSound, wildSound, warnings]) s.setHidden(document.hidden, sfx.output);
+    for (const s of [townSound, wildSound, fieldSound, warnings]) s.setHidden(document.hidden, sfx.output);
     sfx.setHidden(document.hidden);
   });
   // an adventurer close by who speaks is heard (a few muffled syllables from where they stand)
@@ -844,7 +850,7 @@ async function boot() {
   (window as any).__game = g; // handy for debugging
   (window as any).__renderer = renderer;
   (window as any).__ambience = ambience;
-  (window as any).__realm = { realm, hearing, RealmSound, newHearing, town: townSound, townEar, wild: wildSound, wildEar, warnings };
+  (window as any).__realm = { realm, hearing, RealmSound, newHearing, town: townSound, townEar, wild: wildSound, wildEar, field: fieldSound, fieldEar, warnings };
   (window as any).__ui = ui;
   // staging hook for headless screenshots (npm run shot --eval)
   (window as any).__caravan = {

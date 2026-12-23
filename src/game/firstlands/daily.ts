@@ -19,7 +19,8 @@ const asked = (g: Game, id: string, extra: string) => actCounts(g, 'use', id, ex
 
 function done(g: Game, site: PlaceSite) {
   g.addFx('heal', site.x + 0.5, site.y + 0.5);
-  g.emit('sfx', 'pickup');
+  if (site.id === BOWL) g.emit('sfx', 'wash');
+  else g.emit('sfx', site.id === ROW ? 'pull' : 'pickup');
 }
 
 const weighed = (g: Game) => doneToday(g, GAUGE) && !asked(g, GAUGE, 'load');
