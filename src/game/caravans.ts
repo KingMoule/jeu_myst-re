@@ -529,7 +529,7 @@ export function caravanSale(g: Game, gold: number) {
 /** Materials gathered in a zone (its gathering nodes' yields). */
 function zoneGoods(g: Game, zone: number): string[] {
   const set = new Set<string>();
-  for (const n of g.world.nodes) if (g.world.zoneAt(n.x, n.y) === zone && MAT[n.def.yields]) set.add(n.def.yields);
+  for (const n of g.world.nodes) if (!n.quiet && g.world.zoneAt(n.x, n.y) === zone && MAT[n.def.yields]) set.add(n.def.yields);
   const out = [...set].sort();
   return out.length ? out : ['hide'];
 }

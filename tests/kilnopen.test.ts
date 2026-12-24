@@ -51,9 +51,9 @@ describe('Kilncraft is open', () => {
       expect(g.world.walkable(c.x, c.y)).toBe(true);
       expect(cutUnder(g, c.x, c.y)).toMatchObject({ x: c.x, y: c.y });
     }
-    // the fen's, and the one before it, in the pool west of the croft
+    // the fen's, the one before it, in the pool west of the croft, and the quiet run's (world gen step 32)
     const blue = cuts.filter((c) => c.clay === 'clay_blue');
-    expect(blue.map((c) => [c.x, c.y])).toEqual([[37, 100], [70, 90]]);
+    expect(blue.map((c) => [c.x, c.y])).toEqual([[37, 100], [70, 90], [38, 93]]);
     const near = blue[1];
     expect([near.node.x, near.node.y]).toEqual([...BLUE_BANK]);
     expect(g.world.zoneAt(near.x, near.y)).toBe(1);

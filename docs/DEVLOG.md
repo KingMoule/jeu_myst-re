@@ -3871,3 +3871,12 @@
 - An attunement was renamed (`edge_thirst`, same id): the old name belongs to another game.
 - Left: `migrate` keeps a bag entry of an unknown good, and selling it throws (never seen in play); touch screens 850-912 px wide at 150% have
   menu buttons under 44 px; who opened the book before this version and read no page may be told of it once.
+
+## v0.252.0 — A quiet water for the middle levels
+- Priority served: content (middle levels). The live solo map (seed 1337) had no Trout Run: the dice of world gen step 6 left it without one, so
+  its finds could only be bought. Step 32 puts one by the road over the Mirefen's lake, on dice of its own, as the last node (`world.ts placeQuietRun`).
+  Maps that have a run keep theirs and gain none.
+- `GatherNode.quiet`: adventurers and caravans do not know the place. Reference hashes unchanged (full d1c40783, core a934590b); the world hash of
+  `realmconfig` moved, and without the node it is the one before. A third cut of blue clay comes with it.
+- Old saves have it on loading. Tests: `quietrun`.
+- Left: a camp of levels 34-36 stands about 9 tiles off (trials of 70 seconds were safe); eight realm rows of the item book's wave 1 are never made.
