@@ -4,6 +4,7 @@
  * foes.ts. Eyes (e, n) stay flat. Those that melted into their own ground have an edge (`rim`).
  */
 import type { Coat } from './coat';
+import type { AccentName } from './icons/marks';
 import type { MatName } from './icons/materials';
 
 const of = (body: MatName, accent: MatName, more: Record<string, MatName> = {}): Coat => ({ mats: { c: body, C: body, H: body, l: body, a: accent, w: accent, ...more } });
@@ -19,5 +20,10 @@ const COATS: Readonly<Record<string, Coat>> = {
   bandit: CLOTH, raider: CLOTH, captain: CLOTH, warlord: CLOTH, husk: CLOTH, bog: { ...onMud(of('leaf', 'glow')), rim: 3 }, imp: of('leather', 'bone'), bird: of('fur', 'fur'), moth: of('cloth', 'cloth'),
   wraith: onSnow(AIR), wisp: onSnow(AIR),
 };
-/** Its coat, if it has one. */
-export const coatOf = (look: string): Coat | undefined => COATS[look];
+/** What a champion's first nature (data/elites.ts ids) lays on its coat. The swift wear nothing: size and aura tell them. */
+export const MARK: Readonly<Record<string, AccentName>> = { hardened: 'gilt', vampiric: 'blood', frenzied: 'soot', volatile: 'ember', warded: 'glow' };
+/** Its coat, if it has one; with a champion's `mark`, that accent over it (a look with no coat takes fur to carry it). */
+export function coatOf(look: string, mark = ''): Coat | undefined {
+  const coat = COATS[look], accent = MARK[mark];
+  return accent ? { ...(coat ?? FUR), accents: [accent] } : coat;
+}
