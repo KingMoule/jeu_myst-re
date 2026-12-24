@@ -576,6 +576,9 @@ function settle(g: Game, id: string) {
   if (def.steps[run.s]?.role) keepRole(g, id, def, run);
 }
 
+/** When a run last told why the right thing did not count (game time; not saved). */
+const WHY_SAID = new WeakMap<object, number>();
+
 /**
  * The act bus's listener (Game.act): the current step of each running quest whose goal it matches counts it. With a
  * time, a place or goods asked for, the act counts only when they hold; otherwise the step answers with a near-miss line.
@@ -600,7 +603,9 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
     if (!b) {
       // (the right thing made or sown, but not the way the step asks, as a kiln's batch of eight or a seed with no pot: told why, and its first hint opens now)
       if ((kind === 'craft' || kind === 'plant') && st.miss?.some && leaves(st.goal).some((c) => 'act' in c && c.act === kind && c.id === id && c.extra !== undefined)) {
-        g.toast(st.miss.some, '#cfc0a0');
+        // (a whole field sown bare is one mistake: said once)
+        if (WHY_SAID.get(run) !== g.now) g.toast(st.miss.some, '#cfc0a0');
+        WHY_SAID.set(run, g.now);
         if (def.nudges && (run.p ?? 0) < NUDGE_AT[0]) (run.p = NUDGE_AT[0]), (changed = true), g.emit('quest', 'nudge', qid);
       }
       stray ??= strayWord(g, st, kind, id);
