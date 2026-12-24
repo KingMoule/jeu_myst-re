@@ -875,7 +875,7 @@ export class World3D {
   /**
    * Models drawn at most this many times in a frame go in the mixed batch. Without WEBGL_multi_draw three.js draws a
    * batch one call per instance (a light call: no state changes between them), so there only models drawn once do:
-   * one call each either way, while a model drawn 2-4 times costs one instanced call instead of 2-4.
+   * one call each either way, while a model drawn several times costs one instanced call instead of as many.
    */
   private fewMax = FEW;
   private frameNo = 0;
