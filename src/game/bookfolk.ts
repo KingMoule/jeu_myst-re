@@ -60,11 +60,19 @@ const BID_CAP = 24;
 /** A maker thinks of something else after so long (seconds): long enough for a rare part to be bid for and come. */
 const MIND = 7200;
 
+/** So many sets of what a row takes are bought at once, where it makes goods and its key is to be had under its worth: a glut gets worked up. */
+const SETS = 4;
+
 const hash = (text: string): number => {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
   return (h ^ (h >>> 13)) >>> 0;
+};
+const mix = (h: number): number => {
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
 };
 interface Row {
   r: Recipe;
@@ -74,8 +82,10 @@ interface Row {
   worth: number;
   /** A pattern's name: no second one while the first is unsold. */
   name?: string;
+  /** Its number in a maker's draw. */
+  salt: number;
 }
-const rowOf = (r: Recipe): Row => ({ r, key: r.inputs.find((i) => BOOK.has(i.id)) ?? r.inputs[0], worth: r.inputs.reduce((s, i) => s + (MAT[i.id]?.baseValue ?? 0) * i.qty, 0), name: PATTERN[r.id]?.name });
+const rowOf = (r: Recipe): Row => ({ r, salt: hash(r.id), key: r.inputs.find((i) => BOOK.has(i.id)) ?? r.inputs[0], worth: r.inputs.reduce((s, i) => s + (MAT[i.id]?.baseValue ?? 0) * i.qty, 0), name: PATTERN[r.id]?.name });
 const ALL: readonly Row[] = BOOK_RECIPES.map(rowOf);
 const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
 /** The rows a steady good of the book goes in with nothing rare beside it: bid for by today's rule (kilnfolk.ts aimBids), not kept in mind. */
@@ -103,7 +113,7 @@ function costOf(x: Row, price: (mat: string) => number): number {
 
 /**
  * The row a maker has in mind for two hours: gear two times in three. Of what they can make and what leaves them a fifth,
- * one drawn by their own hash, more often the more it leaves, the more others bid for it, and most of all what they hold
+ * one drawn by their own hash, more often the more it leaves, the more others bid for it, the more its key lies about unsold, and most of all what they hold
  * the key of: so makers spread over the rows, and what is asked for is made. `absent`: the older goods not to be had here
  * (sim.ts absentGoods); `offer`: what a good sells for now, the best bid for it if that is more; `bidQty`: the bids standing; `unsold`: is a piece of theirs of that name still on the board?
  */
@@ -119,7 +129,9 @@ export function bookMind(
   absent?: ReadonlySet<string>,
 ): Recipe | undefined {
   if (!ALL.length) return undefined;
-  const turn = Math.floor(now / MIND + (hash(a.id) % 97) / 97);
+  const me = hash(a.id);
+  const turn = Math.floor(now / MIND + (me % 97) / 97);
+  const mine = Math.imul(me ^ turn, 0x9e3779b1);
   const rows = turn % 3 === 0 || !PIECES.length ? MADE : PIECES;
   const shut = shutHere(realm);
   let best: Row | undefined;
@@ -132,7 +144,8 @@ export function bookMind(
     if (share > PAYS || (x.name && unsold(x.name))) continue;
     const asked = r.outMat ? Math.min(3, bidQty(r.outMat.id) / r.outMat.qty) : 0;
     const held = a.bag[x.key.id] >= x.key.qty ? 4 : 0;
-    const v = (1 + PAYS - share + asked + held) * (1 + (hash(`${a.id}${r.id}${turn}`) % 1000));
+    const plenty = BOOK.has(x.key.id) ? 2 * Math.max(0, 1 - price(x.key.id) / MAT[x.key.id].baseValue) : 0;
+    const v = (1 + PAYS - share + asked + held + plenty) * (1 + (mix(mine ^ x.salt) % 1000));
     if (v > most) (best = x), (most = v);
   }
   return best?.r;
@@ -150,9 +163,11 @@ export function bookBids(
   if (!mind) return;
   const x = rowOf(mind);
   const pay = PAYS * valueOf(x, levelForXp(a.xp[mind.skill]), offer);
+  const sets = mind.outMat && BOOK.has(x.key.id) && offer(x.key.id) < 0.9 * MAT[x.key.id].baseValue ? SETS : 1;
   for (const i of mind.inputs) {
-    const held = Math.min(i.qty, a.bag[i.id] ?? 0);
-    const want = BOOK.has(i.id) && held < i.qty && bidQty(i.id) >= BID_CAP ? held : i.qty;
+    const all = i.qty * sets;
+    const held = Math.min(all, a.bag[i.id] ?? 0);
+    const want = BOOK.has(i.id) && held < all && bidQty(i.id) >= BID_CAP ? held : all;
     if (want <= 0) continue;
     needs[i.id] = Math.max(needs[i.id] ?? 0, want);
     // (an older good is bought as they always buy it: no cap of the book's on it)
@@ -202,14 +217,15 @@ export function bookWants(
   bidQty: (mat: string) => number,
 ): void {
   const shut = shutHere(realm);
+  let total = -1;
   for (const e of WANTED) {
     const { w } = e;
     if (a.gold < w.purse || (e.who && !e.who.has(a.personality)) || shut.has(e.id)) continue;
-    const lvl = w.skill === 'total' ? totalLevel(a.xp) : levelForXp(a.xp[w.skill]);
+    const lvl = w.skill === 'total' ? (total < 0 ? (total = totalLevel(a.xp)) : total) : levelForXp(a.xp[w.skill]);
     if (lvl < w.from || lvl > (w.to ?? Infinity)) continue;
     if (w.oneIn && hash(`${a.id}${e.id}${Math.floor(now / 600)}`) % w.oneIn) continue;
     const held = Math.min(w.keep ?? 1, a.bag[e.id] ?? 0);
-    const buys = onSale(e.id) || (a.gold >= 5 * believed(a, e.id) && bidQty(e.id) < BID_CAP);
+    const buys = held === (w.keep ?? 1) || onSale(e.id) || (a.gold >= 5 * believed(a, e.id) && bidQty(e.id) < BID_CAP);
     const want = buys ? w.keep ?? 1 : held;
     if (want <= 0) continue;
     needs[e.id] = Math.max(needs[e.id] ?? 0, want);

@@ -226,14 +226,14 @@ describe('monster lore, QA of release A', () => {
     g.p.beastSeen = Object.fromEntries(KINDS.map((d) => [d.id, Object.fromEntries(boxes(d).map((id) => [id, 1234]))]));
     g.p.beastDry = Object.fromEntries(KINDS.filter((d) => d.carry).map((d) => [d.id, 1000]));
     // One number a kind and one a box, never one a kill: only a new kind or a new row moves this. 42 kinds hold some 190 boxes since
-    // release B (3 kB was release A's, with goods alone); a kind is 100 to 110 bytes whole.
-    expect(weigh()).toBeLessThan(KINDS.length * 120);
-    // the most there can be: everything that can be told, told by somebody with the longest name there is (spec §2.6: under 6 kB)
+    // release B (3 kB was release A's, with goods alone); a kind is 100 to 110 bytes whole, 125 with the parts of the item book.
+    expect(weigh()).toBeLessThan(KINDS.length * 130);
+    // the most there can be: everything that can be told, told by somebody with the longest name there is (spec §2.6: under 6 kB; 6.3 with the item book's 20 parts)
     for (const d of KINDS) {
       for (const [i, r] of d.drops.entries()) if (i && !r.own && r.chance <= 0.1) g.p.beastSeen[d.id][r.id] = 'W'.repeat(24);
       if (d.carry) g.p.beastSeen[d.id][d.carry] = 'W'.repeat(24);
     }
-    expect(weigh()).toBeLessThan(6000);
+    expect(weigh()).toBeLessThan(6500);
     const back = migrate(JSON.parse(saveJson(g.s))).player;
     expect([back.beasts, back.beastSeen, back.beastDry]).toEqual([g.p.beasts, g.p.beastSeen, g.p.beastDry]);
   });

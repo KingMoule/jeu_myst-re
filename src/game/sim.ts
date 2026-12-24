@@ -4,7 +4,7 @@ import { BOOK_SHOP, ITEM, PATTERNS, type BookRow } from '../data/itembook';
 import { SEEDPOT_CROPS } from '../data/kiln';
 import { KILN_MORE, KILN_OPEN } from '../data/kilnopen';
 import { agentAim, aimsAt, gearAim, gearHeld, GEAR_SKILLS, type Catch as Haul } from './aims';
-import { agentFinds, agentPart, agentSpoils, bookSaid, ofCrew } from './bookdrops';
+import { agentFinds, agentPart, agentSpoils, bookSaid, farParts, ofCrew } from './bookdrops';
 import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, shutHere } from './bookfolk';
 import { makePattern, patternPiece, patternValue } from './bookgear';
 import { AIM_ROWS, aimBids, aimRow, aimWants, moreWants, OUTING_DISHES, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
@@ -1493,11 +1493,22 @@ export class Sim {
   /** Is a pattern's piece of theirs, of this name, still on the board? */
   private readonly unsold = (a: AgentState, name: string): boolean => this.g.s.market.listings.some((l) => l.seller === a.id && l.item.name === name);
   /** Patterns' pieces on the board: they stand beside the pieces it has room for, and push no old one to the store. */
+  /** (listings go in at the end and their ids only rise: the same length and last id are the same listings) */
   private patternsListed(): number {
-    let n = 0;
-    if (PATTERNS.length) for (const l of this.g.s.market.listings) if (patternValue(l.item) !== undefined) n++;
-    return n;
+    if (!PATTERNS.length) return 0;
+    const l = this.g.s.market.listings;
+    const c = this.patterned;
+    const last = l.length ? l[l.length - 1].id : -1;
+    if (c.of !== l.length || c.last !== last) {
+      // (one more at the end, as nearly always, or all of them anew)
+      const more = l.length === c.of + 1 && (l.length === 1 ? -1 : l[l.length - 2].id) === c.last;
+      if (!more) c.n = 0;
+      for (let i = more ? l.length - 1 : 0; i < l.length; i++) if (patternValue(l[i].item) !== undefined) c.n++;
+      (c.of = l.length), (c.last = last);
+    }
+    return c.n;
   }
+  private readonly patterned = { of: 0, last: -1, n: 0 };
 
   private disposeItem(a: AgentState, it: Item) {
     const m = this.g.s.market;
@@ -1509,7 +1520,7 @@ export class Sim {
     }
     if (agentWouldDisenchant(this.r, a, it)) return this.agentDisenchantItem(a, it);
     // broken gear is never listed (nobody would buy it); worn gear is priced down by its wear
-    if (it.rarity >= 1 && m.listings.length - this.patternsListed() < this.boardRoom() && !isBroken(it)) {
+    if (it.rarity >= 1 && (m.listings.length < this.boardRoom() || m.listings.length - this.patternsListed() < this.boardRoom()) && !isBroken(it)) {
       const price = itemValue(it) * this.r.range(0.75, 1.35) * (0.5 + 0.5 * (durability(it) / maxDurability(it)));
       listItem(m, this.g.now, a.id, a.name, it, price);
     } else {
@@ -3093,6 +3104,8 @@ export class Sim {
     }
   }
 
+  /** What the item book's makers go by: each good's price, and the best bid for it, looked up once a step for all of them. */
+  private readonly bookAt = { now: -1, price: new Map<string, number>(), offer: new Map<string, number>() };
   /** Kilncraft: the ware they keep for their rows (`rows`), and the sinkers, seedpots and dishes anybody may want (kilnfolk.ts). */
   private wantWares(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>, rows: boolean, cl: number) {
     const m = this.g.s.market;
@@ -3108,8 +3121,19 @@ export class Sim {
     // the item book: what a maker has in mind, and what anybody buys to use (bookfolk.ts)
     const realm = this.g.chunked;
     if (rows) {
-      const offer = (mat: string) => Math.max(price(mat), bestBid(m, mat)?.price ?? 0);
-      bookBids(a, bookMind(a, now, realm, isMason(a), price, offer, bidQty, (name) => this.unsold(a, name), absentGoods(this.g)), needs, priceCap, offer, bidQty);
+      const at = this.bookAt;
+      if (at.now !== now) (at.now = now), at.price.clear(), at.offer.clear();
+      const known = (mat: string) => {
+        let p = at.price.get(mat);
+        if (p === undefined) at.price.set(mat, (p = price(mat)));
+        return p;
+      };
+      const offer = (mat: string) => {
+        let p = at.offer.get(mat);
+        if (p === undefined) at.offer.set(mat, (p = Math.max(known(mat), bestBid(m, mat)?.price ?? 0)));
+        return p;
+      };
+      bookBids(a, bookMind(a, now, realm, isMason(a), known, offer, bidQty, (name) => this.unsold(a, name), absentGoods(this.g)), needs, priceCap, offer, bidQty);
     }
     bookWants(a, now, realm, needs, priceCap, (mat) => !!bestAsk(m, mat), bidQty);
     if (!KILN_MORE) return;
@@ -3966,6 +3990,7 @@ export class Sim {
       const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));
       const sm = seasonRewardMul(this.g, def.shape);
       for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm.xp, Math.round(ms.gold * sm.gold), def.drops, def.name, false, 1, def);
+      farParts(this.g, a, def.zone, ml, Math.min(kills, 40), !!this.folk);
       // now and then one of them was an elite, and left its fang (Talismanry 2; no extra gold)
       if (ml >= ELITE_MIN_LEVEL && kills > 0 && this.r.chance(Math.min(1, Math.min(kills, 40) * ELITE_CHANCE * FANG_CHANCE))) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
       // food use

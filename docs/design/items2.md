@@ -107,7 +107,7 @@ A part never replaces a kind's trade good: hides, essence, cinders and shards ke
 Old Rootgrubber, the one time he is woken, also leaves 2 `pt_boartusk`; Peatmaw 1 `pt_gulletstone`. (Bramblekite, Mossweaver and Siltcoil have goods of their own already.)
 
 ### 2.2 Finds
-Adventurers: 1 in 160 a harvest (nodes), 1 in 40 a row reaped, 1 in 45 a catch; Windbent Limb, Verdigris Bloom and Storm-Killed Oak **1 in 400** (they fell pines and dig copper all day), Heart Flint **1 in 80** (few of them quarry).
+Adventurers: 1 in 160 a harvest (nodes), 1 in 40 a row reaped, 1 in 45 a catch; Windbent Limb, Verdigris Bloom and Storm-Killed Oak **1 in 400** (they fell pines and dig copper all day), Heart Flint **1 in 80** (few of them quarry). *(24 Dec, after the gate, a quarter less each: Windbent Limb, Verdigris Bloom and Storm-Killed Oak 1 in 530; Late Bud and Iron Rose 1 in 210; Shoal Roe and Caddis 1 in 60; Toadstone 0.0113 a kill: most of them went to the shop.)*
 | Id | Name | T | Worth | Where | Icon | Text | Hint |
 |---|---|---|---|---|---|---|---|
 | `fd_windbent` | Windbent Limb | 1 | 12 | tree_pine | 🪃 `horn:wood` #c09a62 | A limb the wind has been bending for thirty years. It is a bow already. It only wants telling. | Some pine boughs grow up stubborn. |
@@ -823,7 +823,10 @@ A file alone fails the rules' tests while the goods it takes are in one not type
 3. `npx vitest run tests/itemrules.test.ts tests/itembook.test.ts tests/icons.test.ts`. What fails names the item and what is wrong.
 4. `npx vite-node scripts/items.ts --good pt_wolfruff` prints its links; without `--good`, the whole audit.
 5. `npx vite-node scripts/simhash.ts --old` must still print main's hash: the game without the book has not moved. The plain hash
-   does move with every entry (adventurers trade it): say so, and give the new one.
+   does move with every entry (adventurers trade it): say so, and give the new one. An **older** row that is changed is put back in
+   `scripts/lib/nobook.ts`, or `--old` is no longer the game before.
+6. `npx vite-node scripts/itemgate.ts` (about a minute; `--realm` for the shared one; `--out`, then `--compare new.json old.json`, several seeds joined
+   by commas) says what adventurers really did with it: rows a day, what lay unsold or went to the shop, and what moved among the older goods.
 
 ### The worked example: a part, a tool, a pattern, a second row
 ```ts
@@ -843,7 +846,7 @@ export const W1_RAW: Shelf = {
 export const W1_MADE: Shelf = {
   goods: [
     { // a MADE good, here a TOOL: its row (§2.5) is inside it, its buyers are from "Wants"
-      id: 'tool_paringhook', name: 'Paring Hook', tier: 1, worth: 48, icon: '🪝', look: 'hook:metal', color: '#c98a52', group: 'Tools',
+      id: 'tool_paringhook', name: 'Paring Hook', tier: 1, worth: 60, icon: '🪝', look: 'hook:metal', color: '#c98a52', group: 'Tools',
       desc: 'Tusk for a grip, flint for a bite. Carry it, and the beasts of woods and shore leave twice as many parts worth having. It wears out in the end.',
       tool: 1,
       made: [{ id: 'forge_paringhook', skill: 'smithing', level: 9, in: { bar_copper: 1, pt_boartusk: 1, fd_heartflint: 1 }, xp: 70, time: 2.8, name: 'Forge a paring hook' }],
@@ -893,7 +896,10 @@ coin alone sells for more over the counter, and no ring of rows breeds goods. Ol
   keeps one row in mind for two hours, drawn by their own hash among those that leave them a fifth, more often what others bid for and what
   they hold the key of; bids up to 80% of its value (a pattern's: 1.8 times its goods, `PATTERN_VALUE`), makes it as soon as all is in the
   bag, wears it or lists it; whoever `wanted` names buys and uses. A row fed by a steady good and nothing rare goes through `aimBids`.
-  A crew that clears a camp rolls each beast's part once, at the player's odds (`crewParts`).
+  A crew that clears a camp rolls each beast's part once, at the player's odds (`crewParts`). On the shared realm a hunter far from
+  every player meets the realm's own kinds and the camps' among a land's kills (`farParts`: a tenth and a twenty-fifth of them each), and everywhere the first beast of all, which they outgrow.
+  Where a row makes goods and its key lies about under its worth, a maker buys four sets at once (`SETS`): a glut gets worked up.
+- **The pouch** (`src/game/inventory.ts`): what has a `beast`, `find` or `boss` source goes behind the last bag slot by itself (§2.9).
 - **Tests of the format** use a made-up shelf with one of everything, `tests/fixtures/bookshelf.ts`: a new field gets an entry there.
 - `tests/before-kiln.ts` closes the book as well, for tests with pins older than it.
 
