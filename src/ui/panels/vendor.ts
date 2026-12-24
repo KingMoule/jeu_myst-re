@@ -22,7 +22,7 @@ export function renderVendor(ui: UI) {
       rowHtml({
         pic: goodCell(s.id),
         name: MAT[s.id].name,
-        small: `<div class="dim fs-xs">${MAT[s.id].desc}</div>`,
+        small: `<div class="dim fs-xs">${MAT[s.id].heal ? `<span class="good">heals ${MAT[s.id].heal}</span> · ` : ''}${MAT[s.id].desc}</div>`,
         right: price(s.price, g.p.gold < s.price),
         acts: `${buy(s.id, 1, s.price)}${buy(s.id, 10, s.price * 10)}`,
         tip: ui.regTip(() => ui.matTip(s.id)),

@@ -19,8 +19,8 @@ describe('the character sheet numbers', () => {
     const g = fresh();
     Object.assign(g.stats, { evasion: 3, goldFind: 5, regen: 1.25 });
     const [, guard, rest] = statCards(g);
-    expect(guard.rows.at(-1)).toEqual(['Evasion', '+3%']);
+    expect(guard.rows.slice(2)).toEqual([['Evasion', '+3%'], ['Health / sec', '+1.3']]);
     expect(rest.title).toBe('Craft and road');
-    expect(rest.rows).toEqual([['Health / sec', '+1.3'], ['Gold found', '+5%']]);
+    expect(rest.rows).toEqual([['Gold found', '+5%']]);
   });
 });

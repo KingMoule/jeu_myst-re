@@ -5,10 +5,10 @@
 #station .vd-goods .k-acts button { padding-left: 0; padding-right: 0; }
 #station .vd-gear .k-acts { display: grid; flex: none; width: 176px; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  /* a finger's width for each, under the name */
-  #station .vd-goods .recipe, #station .vd-gear .recipe { flex-wrap: wrap; }
-  #station .vd-goods .k-main { flex-basis: calc(100% - 130px); }
-  #station .vd-gear .k-main { flex-basis: calc(100% - 50px); }
-  #station .vd-goods .k-acts { flex: 1 0 100%; grid-template-columns: 1fr 1fr; }
-  #station .vd-gear .k-acts { flex: 1 0 100%; width: auto; }
+  /* one line still, so that the list shows more than two goods over the bags */
+  #station .vd-goods .recipe { gap: var(--sp-3); }
+  .vd-price { width: 38px; }
+  #station .vd-goods .k-acts { grid-template-columns: 54px 54px; }
+  #station .vd-gear .k-acts { width: 128px; }
+  #station .vd-gear .k-acts button { white-space: normal; }
 }

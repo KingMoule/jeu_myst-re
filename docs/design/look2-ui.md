@@ -48,7 +48,7 @@ Sizes: `--fs-*`, `--sp-*` as before. Titles are Georgia (`.title`), everything e
 | Window | `.panel.frame` (or `ui.modal`) | brass rail, corner caps, opaque ground. On a phone: a sheet, rail along its top |
 | Header | `headHtml({ crest, title, sub, pct })` in the `h2` or `ui.stationShell(title, body)` | crest = the menu's or fingerpost's own sign. `sub`: one fact, under 40 letters. `pct`: only a window that trains a skill |
 | Section | `sectHtml(title, n)` | from two groups up; `n` counts what is under it. In a long list it is sticky (`--ground` behind) |
-| Row | `rowHtml({ pic, name, small, right, acts, tip, data, state })` | `pic`: a cell for an item, an icon (gets a plate) for the rest. `small`: one line, or chips. `right`: one number or tag. `acts`: at most three, the main one `.primary` and last |
+| Row | `rowHtml({ pic, name, small, right, acts, tip, data, state, press })` | `press`: the whole row is pressed (then `bindCells` its list). `pic`: a cell for an item, an icon (gets a plate) for the rest. `small`: one line, or chips. `right`: one number or tag. `acts`: at most three, the main one `.primary` and last |
 | Out of reach | `state: 'locked'` + `tagHtml('Lv 15', 'lock')` | **no button that cannot be pressed**: the tag or the red chip says why. (A button may rest, disabled, when the row can still be pressed another way: 5 when there are 3) |
 | Pointed at | `state: 'nd-reserved'` | a goal, a card or a quest leads here |
 | Chips | `needsHtml([{ id, need, have, vault, tip }])` | "have/need name". A tick or a red edge says it without the colour |
@@ -97,6 +97,12 @@ takes the room the bags would (the chips already say what is carried). Seven win
 Alembic, Trophy Lodge, Tannery, Mason's Yard. The bags' cells are already the kit's, with the keyboard.
 
 ## 5. Build plan
+**Wave A, B3 and B5 are built and reviewed (2026-12-24).** What the review settled, for the waves to come:
+- On a phone a row keeps ONE line (price and buttons beside the name, the name on two lines if it must). Only a crafting
+  row gives its buttons a line. A station has half the screen there: words go under the list, never over it.
+- A window's most used action is in view at 1366 by 640 without scrolling; a list row is 32 px under a mouse, 44 under a finger.
+- An empty slot's picture is one element (`.ch-shape`), so that an emoji is a shape too.
+- "Ready" on the Contract Board holds all that can be handed in now: contracts, gear orders and needs.
 `builder` (Sonnet), one ticket each. Files never overlap within a wave. "Reads" are for looking only. P = pure functions
 to export and test.
 

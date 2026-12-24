@@ -7,7 +7,8 @@
 #char .ch-worn .cell:not(.r1, .r2, .r3, .r4, .r5, .uq, .st, .empty) { border-color: var(--border); }
 /* an empty slot: the shape of what goes there, dark */
 #char .ch-worn .cell.empty { cursor: default; border-style: dashed; }
-#char .ch-worn .cell.empty > * { filter: brightness(0) invert(0.35); }
+.ch-shape { display: grid; place-items: center; font-size: var(--fs-2xl); line-height: 1; filter: brightness(0) invert(0.35); }
+.ch-shape > .mat-ic { width: 32px; height: 32px; image-rendering: pixelated; }
 #char .ch-worn .cell.empty:not([data-tip]):hover { border-color: var(--well-edge); }
 .ch-nm { max-width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
 .ch-nm.r1 { color: var(--r1); }

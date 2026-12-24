@@ -9,6 +9,8 @@ import { newGame } from '../src/game/save';
 import { filterHtml, focusKey, found, gearCell, goodCell, gridStep, headHtml, needsHtml, rowHtml, tipHtml } from '../src/ui/kit/kit';
 import { linksHtml, linksOf, recipeState, someOf } from '../src/ui/kit/links';
 import { sheetHtml } from '../src/ui/kit/sheet';
+import { ensureNeeds, type Need } from '../src/game/needs';
+import { needsBoardHtml, readyNeeds } from '../src/ui/needsboard';
 import { craftChoices, craftKind, craftRows, craftShown } from '../src/ui/panels/crafting';
 
 const fresh = () => new Game(newGame('Kit', 5));
@@ -35,6 +37,10 @@ describe('the kit', () => {
     expect(rowHtml({ pic: goodCell('hide'), name: 'x' })).not.toContain('class="ic"');
     expect(rowHtml({ pic: '📜', name: 'x' })).not.toContain('data-tip');
     expect(tipHtml({ cell: '', name: 'x', color: '#fff', sub: '', parts: ['', 'a', ' ', 'b'] }).match(/k-part/g)).toHaveLength(1);
+  });
+  it('a row that can be pressed takes the focus, the others do not', () => {
+    expect(rowHtml({ pic: '📜', name: 'x', press: true, data: { mat: 'hide' } })).toContain('role="button" tabindex="0" data-mat="hide"');
+    expect(rowHtml({ pic: '📜', name: 'x' })).not.toContain('tabindex');
   });
   it('the header keeps its bar between nothing and full', () => {
     expect(headHtml({ title: 'x', pct: 1.4 })).toContain('width:100%');
@@ -113,5 +119,20 @@ describe('the crafting list', () => {
     expect(craftShown(rows, 'ready', '').map((x) => [x.name, x.max])).toEqual([['Copper Bar', 3]]);
     expect(craftShown(rows, '', 'rough hide').length).toBeGreaterThan(0);
     expect(craftShown(rows, '', 'rough hide').every((x) => x.r.inputs.some((i) => MAT[i.id].name === 'Rough Hide'))).toBe(true);
+  });
+});
+
+describe("the Contract Board's needs", () => {
+  it('one the player can fill stands with what is ready, and only there', () => {
+    const g = fresh();
+    const need = (id: number, mat: string): Need => ({ id, kind: 'supplies', by: 'x', name: 'Mirel', hub: 'town', mat, qty: 3, pay0: 20, postedAt: g.now, expiresAt: g.now + 900 });
+    ensureNeeds(g.s).open = [need(901, 'hide'), need(902, 'ore_iron')];
+    expect(readyNeeds(g)).toEqual([]);
+    g.giveMat('player', 'hide', 3);
+    expect(readyNeeds(g).join('')).toContain('data-nd="901"');
+    const rest = needsBoardHtml(g, true);
+    expect(rest).not.toContain('Rough Hide');
+    expect(rest).toContain('0/3');
+    expect(needsBoardHtml(g)).toContain('data-nd="901"');
   });
 });

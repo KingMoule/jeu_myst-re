@@ -20,7 +20,7 @@
 #realm .rl-online td.dim { color: var(--soft); }
 #realm .rl-num { text-align: right; white-space: nowrap; }
 /* leaderboards: a card each */
-#realm .boards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+#realm .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-4) var(--sp-5); align-items: start; }
 #realm .boards > .card { min-width: 0; margin: 0; }
 #realm .boards td:nth-child(2) { overflow-wrap: anywhere; }
 #realm .boards tr.top td { color: var(--gold); }

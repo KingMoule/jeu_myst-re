@@ -34,20 +34,19 @@ export function statCards(g: Game): StatCard[] {
         ['Combat level', String(g.level('combat'))],
         ['Damage per hit', st.dmg.toFixed(1)],
         ['Attack interval', st.atkInterval.toFixed(2) + 's'],
-        ['Weapon', `${st.weapon} (range ${st.range})`],
+        ['Weapon', st.weapon],
+        ['Range', String(st.range)],
         ['Critical chance', st.crit.toFixed(1) + '%'],
         ['Critical damage', '+' + st.critDmg.toFixed(0) + '%'],
       ],
     },
     {
       title: 'Guard',
-      rows: [['Max health', String(st.maxHp)], ['Armor', String(Math.round(st.armor))], ...opt([['Evasion', Math.min(EVASION_CAP, st.evasion ?? 0), '%']])],
+      rows: [['Max health', String(st.maxHp)], ['Armor', String(Math.round(st.armor))], ...opt([['Evasion', Math.min(EVASION_CAP, st.evasion ?? 0), '%'], ['Life per hit', st.lifeOnHit, ''], ['Health / sec', st.regen, '']])],
     },
     {
       title: 'Craft and road',
       rows: opt([
-        ['Life per hit', st.lifeOnHit, ''],
-        ['Health / sec', st.regen, ''],
         ['Movement speed', st.moveSpeed, '%'],
         ['Gold found', st.goldFind, '%'],
         ['Item rarity', st.magicFind, '%'],
@@ -79,7 +78,7 @@ function wornHtml(ui: UI, s: Slot): string {
     // monster lore: an empty slot tells which beasts are known to favour a piece for it
     const favour = favourLine(favouring(g.p, s));
     const tip = favour ? ui.regTip(() => `<div class="nm">${SLOT_NAMES[s]}</div>${favour}`) : undefined;
-    return `<div class="ch-slot">${plainCell(gearIcon(SHAPE[s]), SLOT_NAMES[s], { state: 'empty', tip })}<span class="ch-nm fs-xs dim">${SLOT_NAMES[s]}</span></div>`;
+    return `<div class="ch-slot">${plainCell(`<span class="ch-shape">${gearIcon(SHAPE[s])}</span>`, SLOT_NAMES[s], { state: 'empty', tip })}<span class="ch-nm fs-xs dim">${SLOT_NAMES[s]}</span></div>`;
   }
   const tip = ui.regTip(() => ui.itemTip(it, `${favourLine(favouring(g.p, s))}<div class="dim">Click: unequip</div>`));
   // worn gear reads at a glance: its name (in its rarity's colour) under the icon; empty slots keep the slot's name

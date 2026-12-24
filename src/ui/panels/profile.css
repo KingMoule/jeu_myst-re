@@ -9,6 +9,10 @@
 #profile .pf-gear > .cell { width: auto; height: auto; aspect-ratio: 1; cursor: default; }
 #profile .pf-goalbar { height: 7px; margin: var(--sp-1) 0 var(--sp-2); --fill: linear-gradient(var(--brass-hi), var(--brass)); }
 #profile .pf-goalbar > i { height: auto; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* (a finger's width each: five, then four) */
+  #profile .pf-gear { grid-template-columns: repeat(5, 48px); }
+}
 /* deeds: when in one column, what in the other */
 #profile .pf-deeds { list-style: none; padding: 0; }
 #profile .pf-deeds li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; }

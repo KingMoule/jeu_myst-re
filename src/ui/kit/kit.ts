@@ -68,12 +68,14 @@ export interface Row {
   acts?: string;
   tip?: string;
   data?: Data;
+  /** The whole row can be pressed (then `bindCells` its list: the keyboard goes about in it). */
+  press?: boolean;
   /** `locked` out of reach for now, `nd-reserved` what a goal or a card points at, or the panel's own. */
   state?: string;
 }
 export function rowHtml(r: Row): string {
   const pic = r.pic.startsWith('<div class="cell') ? r.pic : `<span class="ic">${r.pic}</span>`;
-  return `<div class="${cls('recipe', r.state)}"${dataHtml(r.data)}${tipAttr(r.tip)}>${pic}<div class="k-main"><div class="k-name">${r.name}</div>${r.small ?? ''}</div>${r.right ?? ''}${r.acts ? `<div class="k-acts">${r.acts}</div>` : ''}</div>`;
+  return `<div class="${cls('recipe', r.state)}"${r.press ? ' role="button" tabindex="0"' : ''}${dataHtml(r.data)}${tipAttr(r.tip)}>${pic}<div class="k-main"><div class="k-name">${r.name}</div>${r.small ?? ''}</div>${r.right ?? ''}${r.acts ? `<div class="k-acts">${r.acts}</div>` : ''}</div>`;
 }
 /** A short word about a row. `lock`: what it waits for ("Lv 15"); `gold`: something special about it. */
 export const tagHtml = (text: string, kind: '' | 'lock' | 'gold' = '', title = ''): string => `<span class="${cls('k-tag', kind)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${text}</span>`;
@@ -165,9 +167,9 @@ export function gridStep(key: string, i: number, n: number, cols: number): numbe
   const to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + cols, ArrowUp: i - cols, Home: 0, End: n - 1 }[key];
   return to === undefined ? undefined : to < 0 || to >= n ? i : to;
 }
-/** The keyboard in a grid of cells that can be pressed: one stop for Tab, the arrows go about, Enter or Space presses. */
+/** The keyboard in a grid of cells (or a list of rows) that can be pressed: one stop for Tab, the arrows go about, Enter or Space presses. */
 export function bindCells(grid: HTMLElement): void {
-  const cells = () => [...grid.querySelectorAll<HTMLElement>('.cell[role="button"]')];
+  const cells = () => [...grid.querySelectorAll<HTMLElement>(':is(.cell, .recipe)[role="button"]')];
   const stop = (at?: HTMLElement) => cells().forEach((c, i) => (c.tabIndex = (at ? c === at : !i) ? 0 : -1));
   stop();
   grid.addEventListener('focusin', (e) => stop(e.target as HTMLElement));

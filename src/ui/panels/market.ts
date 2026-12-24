@@ -14,7 +14,7 @@ import { itemColor } from '../../game/sets';
 import type { Listing } from '../../game/state';
 import { MARKET_GROUPS } from '../marketgroups';
 import { phoneLayout } from '../menusheet';
-import { emptyHtml, filterHtml, found, gearCell, goodCell, goodIcon, headHtml, rowHtml, sectHtml, tagHtml } from '../kit/kit';
+import { bindCells, emptyHtml, filterHtml, found, gearCell, goodCell, goodIcon, headHtml, rowHtml, sectHtml, tagHtml } from '../kit/kit';
 import { $, keyHints } from './shared';
 import type { UI } from '../ui';
 
@@ -91,7 +91,10 @@ export function renderMarket(ui: UI) {
         ui.renderMarket();
       }),
   );
-  if (mk.tab === 'commodities') bindTrade(ui, el);
+  if (mk.tab === 'commodities') {
+    bindTrade(ui, el);
+    bindCells($('.mk .list', el));
+  }
   if (mk.tab === 'caravan') bindCaravanBoard(el, g, () => (ui.hideTip(), ui.renderMarket()));
 }
 
@@ -125,6 +128,7 @@ function goodRowHtml(ui: UI, id: string): string {
     name: `${MAT[id].name}${have ? ` <span class="k-n">${have}</span>` : ''}`,
     right: `<span class="mk-price">${lastPrice(m, id).toFixed(1)}g</span><span class="mk-ch ${ch > 1 ? 'good' : ch < -1 ? 'bad' : 'dim'}">${change}</span>`,
     data: { mat: id },
+    press: true,
     state: ui.mk.mat === id ? 'mk-on' : '',
   });
 }

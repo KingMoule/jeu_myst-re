@@ -63,14 +63,14 @@ export function renderVault(ui: UI) {
   const find = f.find ? { attr: 'vfind', value: view.find, label: 'Find…' } : undefined;
   const el = ui.stationShell(
     headHtml({ crest: '🔒', title: 'Vault', sub: `${used} / ${p.stash.length} slots used` }),
-    `<p class="dim">"What's stored here stays here. Even when you don't." — ${keyHints('Click or drag items between your bags and the Vault.')} Town crafting stations draw on these shelves.</p>
-     <div class="tabs2">${tabs}${buy}</div>
+    `<div class="tabs2">${tabs}${buy}</div>
      ${f.choices.length || find ? filterHtml('vk', f.choices, view.pick, find) : ''}
      <div class="grid" id="vgrid">${cells}</div>
-     <div class="row vault-acts"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button><span class="dim fs-xs">Food stays in your bags.</span></div>`,
+     <div class="row vault-acts"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button></div>
+     <p class="dim">"What's stored here stays here. Even when you don't." — ${keyHints('Click or drag items between your bags and the Vault.')} Town crafting stations draw on these shelves. Food stays in your bags.</p>`,
   );
   const rename = (t: number) => {
-    const name = window.prompt(`Name ui chamber (max ${STASH_NAME_MAX} characters, empty = default):`, p.stashNames?.[t] ?? '');
+    const name = window.prompt(`Name this chamber (max ${STASH_NAME_MAX} characters, empty = default):`, p.stashNames?.[t] ?? '');
     if (name !== null && g.renameStashTab(t, name)) ui.dirty.station = true;
   };
   el.querySelectorAll<HTMLElement>('[data-vt]').forEach((b) => {

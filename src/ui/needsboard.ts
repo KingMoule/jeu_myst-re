@@ -13,7 +13,7 @@ export const NEEDS_ABOUT = 'Fellow adventurers pin what they lack. They pay from
  * Needs v1 on the Contract Board: what fellow adventurers lack, paid from their own purse, with a shortage line when
  * one has gone unanswered long enough for its pay to climb, and the last few needs filled.
  */
-export function needsBoardHtml(g: Game): string {
+export function needsBoardHtml(g: Game, apart = false): string {
   const N = ensureNeeds(g.s);
   const now = g.now;
   // a quest's reserved notice first (it waits for the player alone), then the newest
@@ -24,14 +24,21 @@ export function needsBoardHtml(g: Game): string {
         .map((n) => `${escapeHtml(n.name)}'s ${escapeHtml(needTitle(n))} now pays ${fmtGold(playerPay(n, now))}`)
         .join(' · ')}.</div>`
     : '';
-  const rows = list.map((n) => needRow(g, n)).join('');
+  // (`apart`: those the player can fill now stand in the board's first section, `readyNeeds`)
+  const rest = apart ? list.filter((n) => !canFill(g, n)) : list;
+  const rows = rest.map((n) => needRow(g, n)).join('');
   const recent = N.log.length
     ? `<div class="dim fs-xs">Recently filled: ${N.log
         .map((l) => `${escapeHtml(l.name)}'s ${escapeHtml(l.title)} by ${l.you ? '<span class="good">you</span>' : escapeHtml(l.by)} (${fmtDuration(Math.max(0, now - l.t))} ago)`)
         .join(' · ')}</div>`
     : '';
-  return `${sectHtml("Adventurers' needs", list.length)}${shortHtml}${rows || '<p class="dim fs-xs">No adventurer has pinned a need right now.</p>'}${recent}`;
+  return `${sectHtml("Adventurers' needs", rest.length)}${shortHtml}${rows || (list.length ? '' : '<p class="dim fs-xs">No adventurer has pinned a need right now.</p>')}${recent}`;
 }
+
+const canFill = (g: Game, n: Need): boolean => (n.kind === 'gear' ? !!playerGearCandidate(g, n) : countMat(g.p.inv, n.mat!) >= n.qty!);
+/** The rows of the needs the player can fill now, a quest's own first. */
+export const readyNeeds = (g: Game): string[] =>
+  ensureNeeds(g.s).open.filter((n) => canFill(g, n)).sort((a, b) => +!!b.q - +!!a.q).map((n) => needRow(g, n));
 
 function needRow(g: Game, n: Need): string {
   const now = g.now;

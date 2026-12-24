@@ -13,6 +13,7 @@ import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
 import { holdChoices, holdOff } from '../kit/holdings';
 import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, type Choice } from '../kit/kit';
+import { phoneLayout } from '../menusheet';
 import { $ } from './shared';
 import type { UI } from '../ui';
 
@@ -55,7 +56,8 @@ export function renderInv(ui: UI) {
   ui.dirty.inv = false;
   const g = ui.g;
   const el = $('#inv');
-  const f = bagsFilter(g.p.inv, view.pick, view.find);
+  // (on a phone a station takes the upper half: the bags keep their room for the cells)
+  const f = bagsFilter(ui.stationKind && phoneLayout() ? [] : g.p.inv, view.pick, view.find);
   view.pick = f.pick;
   view.find = f.typed;
   const cells = g.p.inv

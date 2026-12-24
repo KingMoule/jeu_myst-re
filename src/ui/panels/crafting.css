@@ -12,7 +12,8 @@
 .recipe[data-recipe] > .k-acts button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
 .recipe[data-recipe] > .k-tag { margin-right: var(--sp-2); }
 /* the Lodge's and the Tannery's opening speech, folded to its first sentence */
-.cr-speech { margin: var(--sp-3) 0 var(--sp-4); }
+.cr-speech { margin: 0 0 var(--sp-2); }
+.cr-speech + p { margin-top: 0; }
 .cr-speech > summary { cursor: pointer; min-height: var(--hit); display: flex; align-items: center; gap: var(--sp-3); }
 .cr-speech > summary::after { content: '\25be'; }
 .cr-speech[open] > summary::after { content: '\25b4'; }

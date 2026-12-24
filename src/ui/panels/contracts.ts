@@ -12,7 +12,7 @@ import { emptyHtml, gearIcon, goodCell, headHtml, needsHtml, plainCell, rowHtml,
 import { countMat } from '../../game/inventory';
 import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, sponsorBlock, sponsorName, sponsorWait } from '../../game/gatherings';
 import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, contractTitle, gearTitle, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearReward, playerReward, repOf, repTier, type Contract, type GearContract } from '../../game/contracts';
-import { NEEDS_ABOUT, bindNeedsBoard, needsBoardHtml } from '../needsboard';
+import { NEEDS_ABOUT, bindNeedsBoard, needsBoardHtml, readyNeeds } from '../needsboard';
 import { $ } from './shared';
 import type { UI } from '../ui';
 
@@ -85,7 +85,7 @@ export function gatheringHtml(ui: UI): string {
   const when = open ? `Ends in ${fmtDuration(Math.max(0, G.ends - g.now))}` : `Begins in ${fmtDuration(Math.max(0, G.at - g.now))}`;
   return `<div class="card ct-host" style="--tc:${k.color}">
     <div class="ct-head"><b style="color:${k.color}">${k.icon} The ${escapeHtml(k.name)} — hosted by ${escapeHtml(P.name)}${G.sponsor ? `<span class="k-n"> · sponsored by ${escapeHtml(G.sponsor === 'player' ? 'you' : sponsorName(g, G) ?? 'an adventurer')}</span>` : ''}</b><span class="k-n">${when}</span></div>
-    <div class="dim fs-xs">${escapeHtml(k.purpose)} Guests gather beside ui board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
+    <div class="dim fs-xs">${escapeHtml(k.purpose)} Guests gather beside this board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
     <div class="fs-xs">${G.came.length} guest${G.came.length === 1 ? '' : 's'} so far${here ? ` · <span class="good">you are here</span>` : ''}${G.by.player ? ` · you gave ${G.by.player}` : ''}${open && !near ? ' · <span class="bad">come closer to give</span>' : ''}</div>
     ${lines}</div>`;
 }
@@ -109,31 +109,30 @@ export function sponsorHtml(ui: UI): string {
 /** What a delivery pays: gold over experience. */
 const payHtml = (gold: number, under: string): string => `<div class="ct-pay"><div class="gold">${fmtGold(gold)}</div><div class="dim fs-xs">${under}</div></div>`;
 
-export function gearOrdersHtml(ui: UI): string {
+/** The orders for gear, by time left: those a piece in the bags answers, and the rest. */
+function gearOrders(ui: UI): { ready: string[]; rest: string[] } {
   const g = ui.g;
   const list = (g.s.contracts.gear ?? []).slice().sort((a, b) => a.expiresAt - b.expiresAt);
-  if (!list.length) return '';
-  const rows = list
-    .map((gc) => {
-      const cand = bestGearCandidate(g, gc);
-      const pt = REP_TIERS[patronTier(g.s, gc.patron)];
-      const tip = cand ? ui.regTip(() => ui.itemTip(cand.item, `<div class="dim k-part">This is what you would hand in (the least valuable match in your bags).</div>`)) : '';
-      const left = Math.max(0, gc.expiresAt - g.now);
-      return rowHtml({
-        pic: plainCell(gearIcon(gc.base), gearTitle(gc)),
-        name: `<span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span>`,
-        small: `<div class="fs-xs">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : `<span class="bad">Nothing suitable in your bags</span>${marketHint(ui, gc)}`}</div>
-          <div class="k-n">for ${escapeHtml(gc.patron)} <span style="color:${pt.color}">${pt.name}</span> · expires in ${fmtDuration(left)}${rivalHtml(ui, gc.patron, REP_GEAR)}</div>`,
-        right: payHtml(playerGearReward(g.s, gc), `+${fmtNum(playerXp(g.s, gc.patron, gc.xp))} ${SKILL_BY_ID[gc.skill].name} xp`),
-        acts: cand ? `<button data-gco="${gc.id}" class="primary">Hand in</button>` : '',
-        tip,
-      });
-    })
-    .join('');
-  return `${sectHtml('Gear orders', list.length)}${rows}`;
+  const out: { ready: string[]; rest: string[] } = { ready: [], rest: [] };
+  for (const gc of list) {
+    const cand = bestGearCandidate(g, gc);
+    const pt = REP_TIERS[patronTier(g.s, gc.patron)];
+    const tip = cand ? ui.regTip(() => ui.itemTip(cand.item, `<div class="dim k-part">This is what you would hand in (the least valuable match in your bags).</div>`)) : '';
+    const left = Math.max(0, gc.expiresAt - g.now);
+    (cand ? out.ready : out.rest).push(rowHtml({
+      pic: plainCell(gearIcon(gc.base), gearTitle(gc)),
+      name: `<span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span>`,
+      small: `<div class="fs-xs">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : `<span class="bad">Nothing suitable in your bags</span>${marketHint(ui, gc)}`}</div>
+        <div class="k-n">for ${escapeHtml(gc.patron)} <span style="color:${pt.color}">${pt.name}</span> · expires in ${fmtDuration(left)}${rivalHtml(ui, gc.patron, REP_GEAR)}</div>`,
+      right: payHtml(playerGearReward(g.s, gc), `+${fmtNum(playerXp(g.s, gc.patron, gc.xp))} ${SKILL_BY_ID[gc.skill].name} xp`),
+      acts: cand ? `<button data-gco="${gc.id}" class="primary">Hand in</button>` : '',
+      tip,
+    }));
+  }
+  return out;
 }
 
-/** " · Pell −3" when a delivery for ui patron would cool their rival. */
+/** " · Pell −3" when a delivery for this patron would cool their rival. */
 export function rivalHtml(ui: UI, patron: string, pts: number): string {
   const rc = rivalCost(ui.g.s, patron, pts);
   return rc && rc.pts > 0 ? ` · <span title="Their rival cools a little; you never drop below a rank you have reached.">${escapeHtml(rc.name)} −${rc.pts}</span>` : '';
@@ -250,14 +249,16 @@ export function renderContracts(ui: UI) {
   const open = C.open.slice().sort((a, b) => a.expiresAt - b.expiresAt);
   const ready = open.filter((c) => countMat(g.p.inv, c.mat) >= c.qty);
   const rest = open.filter((c) => !ready.includes(c));
-  const list = (title: string, cs: Contract[]) => (cs.length ? sectHtml(title, cs.length) + cs.map((c) => contractRowHtml(ui, c)).join('') : '');
+  const gear = gearOrders(ui);
+  const rows = (cs: Contract[]) => cs.map((c) => contractRowHtml(ui, c));
+  const list = (title: string, rs: string[]) => (rs.length ? sectHtml(title, rs.length) + rs.join('') : '');
   const el = ui.stationShell(
     boardHead(sub),
-    `${tabs}${list('Ready', ready)}${list('Contracts', rest)}${open.length ? '' : emptyHtml('📜', 'The board is bare. New contracts go up every few minutes.')}
-     ${gearOrdersHtml(ui)}
+    `${tabs}${list('Ready', [...rows(ready), ...gear.ready, ...readyNeeds(g)])}${list('Contracts', rows(rest))}${open.length || gear.ready.length ? '' : emptyHtml('📜', 'The board is bare. New contracts go up every few minutes.')}
+     ${list('Gear orders', gear.rest)}
      ${grandHtml(ui)}
      ${gatheringHtml(ui)}
-     ${needsBoardHtml(g)}
+     ${needsBoardHtml(g, true)}
      ${patronsHtml(ui)}
      <details id="cabout" class="ct-fold" ${view.about ? 'open' : ''}><summary class="dim">About the board</summary>
        <p class="dim">Contracts pinned by the townsfolk, sealed in red wax. Bring what they ask before the contract comes down — and before someone else does.</p>

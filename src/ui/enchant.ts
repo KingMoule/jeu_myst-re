@@ -87,8 +87,8 @@ export class EnchantPanel {
     const needs = needsHtml(cost.map((c) => ({ id: c.id, need: c.qty, have: g.craftHave(c.id), vault: g.craftHave(c.id) - countMat(g.p.inv, c.id), tip: ui.regTip(() => ui.matTip(c.id)) })));
     return rowHtml({
       pic: OP_SIGN[o.id],
-      name: o.name,
-      small: `<div class="dim fs-xs">${o.desc}</div>${needs}${extra ? `<div class="fs-xs">${extra}</div>` : ''}`,
+      name: `${o.name} <span class="dim fs-xs">${o.desc}</span>`,
+      small: `${needs}${extra ? `<div class="fs-xs">${extra}</div>` : ''}`,
       right: locked ? tagHtml(`Lv ${o.level}`, 'lock') : xpTag(opXp(o.id, it)),
       acts: why || !canAfford((id) => g.craftHave(id), cost) ? '' : `<button data-eo="${o.id}">${o.name}</button>`,
       state: locked ? 'locked' : '',
@@ -101,8 +101,8 @@ export class EnchantPanel {
     const dyText = Object.keys(dy.mats).map((id) => `${MAT[id].icon} ${MAT[id].name}`).join(', ');
     return rowHtml({
       pic: '💥',
-      name: 'Disenchant',
-      small: `<div class="dim fs-xs">Destroy the item for motes.</div><div class="fs-xs">Yields ${dyText}</div>`,
+      name: 'Disenchant <span class="dim fs-xs">Destroy the item for motes.</span>',
+      small: `<div class="fs-xs">Yields ${dyText}</div>`,
       right: xpTag(dy.xp),
       acts: `<button data-ed="1" class="${this.armed ? 'danger' : ''}">${this.armed ? 'Really?' : 'Disenchant'}</button>`,
     });
@@ -125,7 +125,7 @@ export class EnchantPanel {
       .join('');
     const choose = 'Choose an item from your bags (here or in the bag panel). Equipped gear must be unequipped first.';
     const detail = it
-      ? `${this.pieceHtml(it)}<div class="en-works">${sectHtml('Enchantments')}${ENCHANT_OPS.map((o) => this.opHtml(o, it, lvl)).join('')}${this.disenchantHtml(it)}</div>`
+      ? `${this.pieceHtml(it)}<div class="en-works">${this.disenchantHtml(it)}${sectHtml('Enchantments')}${ENCHANT_OPS.map((o) => this.opHtml(o, it, lvl)).join('')}</div>`
       : emptyHtml('✨', choose);
     const res = this.last ? `<div class="en-last${this.last.ok ? ' good' : ''}">${escapeHtml(this.last.text)}</div>` : '';
     // (the line of pieces slides on a phone: it stays where it was when the window is written anew)
