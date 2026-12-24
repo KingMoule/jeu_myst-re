@@ -3780,7 +3780,7 @@
 - Tests: `questholds` plays it whole in solo and on a host restarted between its steps.
 - Left: 'Not yet' can list the same giver twice, once a quest.
 
-## vNEXT — Look: rest in town, falls that read, the last shared bodies (technical art, QA)
+## v0.243.0 — Look: rest in town, falls that read, the last shared bodies (technical art, QA)
 - Adventurers who rest in town sit on their packs, lean, read, stretch, show a find to another, warm their hands at a fire basket (shared realm), turned to each other and not in one beat. Drawing only: no roll of the sim, nothing new on the wire.
 - Four more creatures have a body of their own; none is shared now. A hit flashes, a fall goes by the build of who falls; on the shared realm it is read from what leaves the view with its health low (`net/realmview.ts`, `net/folkview.ts`).
 - Wardens' crests are steel.
