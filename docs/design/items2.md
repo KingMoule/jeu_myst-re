@@ -342,8 +342,8 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 | `fd_starseed` | Star Seed | 4 | 135 | rock_star | 🌟 `seeds:metal+spark` #c8b8ff | A black grain from the middle of a fallen star. Everything near it leans in a little. | The sky plants things too. |
 | `fd_nightpearl` | Night Pearl | 4 | 120 | fish_glow | 🫧 `orb:gem` #3a5a8a | Dark all day. After sunset it remembers the fish. | Not everything in that water shines by day. |
 | `fd_mutebell` | Mute Bell | 4 | 120 | herb_rimebell | 🔕 `bell:petal+frost` #b8c0e0 | A rimebell that never rang. Hold it up and the wind goes quiet, waiting its turn. | In every patch there is one that listens. |
-| `fd_gourdsnow` | Gourd Snow | 4 | 125 | crop_frostgourd, reaped, Cultivation 52 | 🍧 `bowl:leaf+frost` #a8d8d0 | Cut it open and it is full of snow, clean and sweet, from no winter you were here for. | Some of them keep a little winter back. |
-| `fd_owlpellet` | Rimeowl Pellet | 4 | 120 | warren_rimeowl, Trapping 52 | 🥚 `egg:fur` #8a8078 | Fur, bones, one brass button and a speck of light. An owl does not apologise for its supper. | What an owl cannot use, it returns. |
+| `fd_gourdsnow` | Gourd Snow | 4 | 125 | crop_frostgourd, reaped, Cultivation 48 | 🍧 `bowl:leaf+frost` #a8d8d0 | Cut it open and it is full of snow, clean and sweet, from no winter you were here for. | Some of them keep a little winter back. |
+| `fd_owlpellet` | Rimeowl Pellet | 4 | 120 | warren_rimeowl, Trapping 48 | 🥚 `egg:fur` #8a8078 | Fur, bones, one brass button and a speck of light. An owl does not apologise for its supper. | What an owl cannot use, it returns. |
 
 ### 3.3 Tools and made goods
 | Id | Name | T | Worth | What it does | Icon | Text |
@@ -357,7 +357,7 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 | `food_larderstew` | Larder Stew | 3 | 80 | heal 300 | 🍲 `bowl/flame` #9a5a40 | A fox chose the meat and buried it with care. You only added water and an apology. Restores health. |
 | `food_pepperpike` | Peppered Fillet | 3 | 74 | heal 270 | 🍽️ `plate` #f0e0b0 | It bites back, which in a fish is only fair. Restores health. |
 | `food_longbroth` | Long Broth | 4 | 160 | heal 460 | 🍲 `bowl+frost` #d8c070 | Two days on the coals, and nobody was allowed to stir it but the one who started it. Restores health. |
-| `food_gourdice` | Gourd Ice | 4 | 140 | buff regen 18, 1200 s; button "Eat" | 🍨 `cup:glass+frost` #c0ece4 | Snow, honey and a pinch of salt. It mends you from the inside, slowly, and your teeth never. |
+| `food_gourdice` | Gourd Ice | 4 | 110 | buff regen 18, 1200 s; button "Eat" | 🍨 `cup:glass+frost` #c0ece4 | Snow, honey and a pinch of salt. It mends you from the inside, slowly, and your teeth never. |
 | `salt_rime` | Rime Salt | 4 | 50 | goes into larders and tanpits | 🧂 `pouch:cloth/flake` #e4f0f4 | Rime shards, boiled down on a flat stone until only the cold is left. |
 | `brick_slow` | Slow Brick | 3 | 52 | buff regen 14, 900 s; button "Warm" | 🧱 `block:clay+ember` #7a5248 | Cinders pressed between slates. Put it in your coat. Take it out again before you sit down. |
 | `hone_drip` | Blue-Drip Hone | 3 | 62 | edge 8, 900 s | 🪨 `hone/drop` #4a7ad0 | It weeps a little as it works. +8% damage for 15 minutes, twice that against elites and bosses. |
@@ -426,19 +426,19 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 | `cook_longbroth` | hearth, cooking 45 | 2 fish_glow + 1 crop_frostgourd + 1 salt_rime | 2 food_longbroth | 330, 3.2 | Keep a long broth |
 | `cook_longbroth_knuckle` | hearth, cooking 45 | 1 pt_rimeknuckle + 1 fish_glow + 1 salt_rime | 2 food_longbroth | 310, 3.2 | Boil a frozen knuckle |
 | `brew_breathheal` | alembic, alchemy 48 | 1 pt_heldbreath + 2 herb_rimebell | 2 pot_heal_4 | 340, 3 | Let out a held breath |
-| `forge_rimesaw` | forge, smithing 49 | 1 bar_star + 1 pt_rimeknuckle + 1 fd_ringingwood | 1 tool_rimesaw | 520, 3.2 | Forge a rime saw |
+| `forge_rimesaw` | forge, smithing 46 | 1 bar_star + 2 pt_rimeknuckle | 1 tool_rimesaw | 520, 3.2 | Forge a rime saw |
 | `tan_cure_salt` | tannery, leatherwork 49 | 4 hide + 2 salt_rime + 1 log_ash | 2 leather_rime | 240, 2.6 | Salt-cure hides |
-| `cook_pelletmash` | hearth, cooking 50 | 1 fd_owlpellet + 1 crop_frostgourd | 4 bait_pelletmash | 300, 2.6 | Pound a pellet mash |
+| `cook_pelletmash` | hearth, cooking 47 | 1 fd_owlpellet + 1 crop_frostgourd | 4 bait_pelletmash | 300, 2.6 | Pound a pellet mash |
 | `wood_ringplank` | workbench, woodcraft 51 | 1 fd_ringingwood + 1 log_iron | 2 plank_iron | 270, 2.6 | Saw ringing wood |
-| `brew_whitemask` | alembic, alchemy 51 | 1 pt_whitemask + 1 herb_rimebell | 1 pot_whitemask | 340, 3 | Render a white mask |
+| `brew_whitemask` | alembic, alchemy 48 | 1 pt_whitemask + 1 herb_rimebell | 1 pot_whitemask | 340, 3 | Render a white mask |
 | `brew_mutesage` | alembic, alchemy 48 | 1 fd_mutebell + 2 herb_rimebell + 2 essence | 2 pot_sage | 300, 2.8 | Steep a mute bell |
-| `cook_gourdice` | hearth, cooking 52 | 1 fd_gourdsnow + 1 honeycomb + 1 salt_rime | 2 food_gourdice | 350, 2.6 | Churn gourd ice |
-| `cook_gourdice_plain` | hearth, cooking 54 | 1 fd_gourdsnow + 1 crop_moonbarley + 1 salt_rime | 2 food_gourdice | 350, 2.6 | Churn gourd ice on barley sugar |
+| `cook_gourdice` | hearth, cooking 48 | 1 fd_gourdsnow + 1 honeycomb + 1 salt_rime | 3 food_gourdice | 350, 2.6 | Churn gourd ice |
+| `cook_gourdice_plain` | hearth, cooking 49 | 1 fd_gourdsnow + 3 crop_moonbarley | 2 food_gourdice | 350, 2.6 | Churn gourd ice on barley sugar |
 | `smelt_flux_4` | forge, smithing 52 | 3 ore_star + 1 frost_shard | 2 bar_star | 300, 3 | Quench starmetal in rime |
 | `mason_hone_star` | yard, stonewright 54 | 1 fd_starseed + 2 blk_slate | 2 hone_star | 360, 2.8 | Set star-seed hones |
-| `forge_hone_star` | forge, smithing 50 | 1 fd_starseed + 1 ore_star | 2 hone_star | 330, 2.8 | Set a star seed in starmetal |
-| `brew_quietstep` | alembic, alchemy 50 | 1 pt_quietpaw + 1 herb_rimebell | 1 pot_quietstep | 370, 3 | Simmer a quiet paw |
-| `wood_snare_owlwire` | workbench, woodcraft 51 | 1 plank_iron + 1 pt_twinspark + 1 trap_rimedown | 1 snare_owlwire | 560, 3.2 | String an owlwire snare |
+| `forge_hone_star` | forge, smithing 48 | 1 fd_starseed + 1 ore_star | 2 hone_star | 330, 2.8 | Set a star seed in starmetal |
+| `brew_quietstep` | alembic, alchemy 46 | 1 pt_quietpaw + 1 herb_rimebell | 1 pot_quietstep | 370, 3 | Simmer a quiet paw |
+| `wood_snare_owlwire` | workbench, woodcraft 48 | 1 plank_iron + 1 pt_twinspark + 1 trap_rimedown | 1 snare_owlwire | 560, 3.2 | String an owlwire snare |
 
 **Kiln**: `ware_coalpot`, level 31, 16 clay_blue + 2 pt_houndcoal, straw, 60 s, xp 130, bank 8. `ware_snowlamp`, level 46, 16 clay_blue + 2 pt_twinspark, straw, 70 s, xp 210, bank 10.
 
@@ -572,7 +572,7 @@ A lure is used outdoors: the nearest ordinary beast of its family within 8 tiles
 | `cook_cindercake` | hearth, cooking 36 | 2 crop_cinderpepper + 2 cinder + 1 pt_houndcoal | 2 lure_cindercake | 240, 2.8 | Bake cinder cakes |
 | `cook_cindercake_fox` | hearth, cooking 36 | 1 fd_foxlarder + 2 crop_cinderpepper + 2 cinder | 2 lure_cindercake | 240, 2.8 | Bake a fox's larder black |
 | `brew_hornwrath` | alembic, alchemy 44 | 1 tyrant_horn + 2 herb_emberthistle | 5 pot_wrath | 420, 3.2 | Shave a tyrant's horn |
-| `wood_whitehorn` | workbench, woodcraft 50 | 2 frost_shard + 1 pt_quietpaw + 1 log_iron | 2 lure_whitehorn | 520, 3.2 | Bore white horns |
+| `wood_whitehorn` | workbench, woodcraft 48 | 2 frost_shard + 1 pt_quietpaw + 1 log_iron | 2 lure_whitehorn | 520, 3.2 | Bore white horns |
 | `forge_sigil_ember` | forge, smithing 54 | 1 rift_ember + 3 warden_shard | 2 sigil_gilt | 700, 3.6 | Strike sigils over a rift's ember |
 
 ### 4.5 Asks, wants, quests
@@ -716,7 +716,7 @@ Adventurers of Enchanting 8 and more buy any curio that is on sale under 80% of 
 | `cook_glasseel` | hearth, cooking 49 | 2 fish_glasseel + 1 salt_rime | 2 food_glasseel | 330, 2.8 | Salt a glass eel |
 | `cook_glasseel_bell` | hearth, cooking 48 | 2 fish_glasseel + 1 herb_rimebell | 2 food_glasseel | 320, 2.8 | Steam a glass eel over rimebell |
 | `forge_kit_sky` | forge, smithing 49 | 1 ore_skyslag + 1 plank_ash | 4 kit_mend_3 | 270, 2.8 | Pack a kit with sky slag |
-| `smelt_sky` | forge, smithing 48 | 4 ore_star + 1 ore_skyslag | 3 bar_star | 330, 3 | Flux starmetal with sky slag |
+| `smelt_sky` | forge, smithing 48 | 3 ore_star + 1 ore_skyslag | 2 bar_star | 270, 3 | Flux starmetal with sky slag |
 | `cook_eelgourd` | hearth, cooking 55 | 2 fish_glasseel + 1 crop_frostgourd | 1 food_gourdfeast | 400, 3 | Roast eel in a frostgourd |
 | `brew_flask_4` | alembic, alchemy 55 | 8 herb_rimebell + 1 ware_flask_sky | 5 pot_heal_4 | 1250, 6 | Brew a sky-glazed flask full |
 
@@ -953,6 +953,24 @@ come a few a day. The three wares and the framed fern are bought (some 25 bids s
 
 **Still loose** (not one of the bold lines): of Caddis, Late Bud, Shoal Roe, Windbent Limb and Toadstone, half or more still goes to the shop on the realm, at 0.3 to 0.4 of
 their worth. Another quarter less is allowed tomorrow, or a second use in wave 2.
+
+### The goods nobody bought (game-designer, 24 December)
+In a month of a solo realm (`tests/economy.test.ts`), 15 to 18 of the book's goods never changed hands. Three causes, in this order:
+1. **The makers' choice was no draw.** The greatest of weight times a die lets no light row win among thirty. Now each row has a chance as great as its weight (`bookMind`); what lies on offer unbought counts as cheap; what others bid for weighs up to 6; a maker leans to rows near their skill, gear most of all; goods and gear take turns. This alone: 17 and 18 down to 9 and 5.
+2. **Nobody would carve the dear talismans**: a ring of tier 4 sells for half of what a trophy is worth. The book's carvings are now asked for at 1.8 times their goods, as patterns are.
+3. **Rows out of reach**: tier 4 goods asked for a mason of 47 to 54 (no realm has one in a month), a craft of 52 and more, or three rare things at once.
+
+| Good | What it is now also wanted for |
+|---|---|
+| Star Seed, Star-Seed Hone | the smith sets it (`forge_hone_star`) |
+| Old Snowball, Winter Tile | the Circle (`ench_snowtile`), two tiles a batch; a cuirass |
+| Night Pearl, Evening Lamp | the lamp takes a pearl for its Radiant Mote; a jerkin |
+| Tending Moss, Iron Rose | gloves; melted for bars |
+| The eight tier 4 trophies | their rows 3 to 6 levels lower; makers of means keep one on the wall |
+| Late Bud, Caddis, Fox's Larder, Frozen Knuckle | a second Restless Draught, fly, cinder cake and broth |
+| Sky Slag | a flux for starmetal at Smithing 48; its aim opens at 48 |
+
+**Motes**: adventurers press bright ones only while those stand a fifth over their worth, and never radiant ones. That stays: a Bright Mote fell from three times its worth to its worth, a Radiant Mote held its price. **Mote Lamp**: a sundew does for the glazed flask, so adventurers make it too; the flask's row stays the kiln's customer. **A pile unsold**: 600 was a sign of too much (their belief in the price never falls while nobody buys); they stop at 150. **Unpicking** is done at once: the spec gives way.
 
 ### Room for waves 3 and 4 (not built)
 | Need | Where it goes |

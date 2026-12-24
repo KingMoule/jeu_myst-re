@@ -119,10 +119,10 @@ function costOf(x: Row, price: (mat: string) => number): number {
 }
 
 /**
- * The row a maker has in mind for two hours: gear two times in three. Of what they can make and what leaves them a fifth,
+ * The row a maker has in mind for two hours: gear every other time. Of what they can make and what leaves them a fifth,
  * one drawn by their own hash, each with a chance as great as its weight: more the more it leaves, the more others bid for
  * it, the more its key lies about unsold, most of all what they hold the key of, and less the further it is under their
- * skill (a master does not cut whistles). So makers spread over the rows, and what is asked for is made. `absent`: the older goods not to be had here
+ * skill (gear most of all: a master does not cut whistles). So makers spread over the rows, and what is asked for is made. `absent`: the older goods not to be had here
  * (sim.ts absentGoods); `offer`: what a good sells for now, the best bid for it if that is more; `bidQty`: the bids standing; `unsold`: is a piece of theirs of that name still on the board?
  */
 export function bookMind(
@@ -140,7 +140,7 @@ export function bookMind(
   const me = hash(a.id);
   const turn = Math.floor(now / MIND + (me % 97) / 97);
   const mine = Math.imul(me ^ turn, 0x9e3779b1);
-  const rows = turn % 3 === 0 || !PIECES.length ? MADE : PIECES;
+  const rows = turn % 2 === 0 || !PIECES.length ? MADE : PIECES;
   const shut = shutHere(realm);
   let best: Row | undefined;
   let least = Infinity;
@@ -153,10 +153,11 @@ export function bookMind(
     const asked = r.outMat ? Math.min(ASKED, bidQty(r.outMat.id) / r.outMat.qty) : 0;
     const held = a.bag[x.key.id] >= x.key.qty ? 4 : 0;
     const plenty = BOOK.has(x.key.id) ? 2 * Math.max(0, 1 - price(x.key.id) / MAT[x.key.id].baseValue) : 0;
+    // (a master's name goes on a master's piece; a good that others ask for, most of them can still be had to make)
     const near = r.level / lvl;
     // (the first to come of so many clocks, each as quick as its weight: a true draw. The greatest of weight times a die is
     // none: among thirty rows the light ones never won, and what they take never sold)
-    const v = -Math.log((mix(mine ^ x.salt) + 1) / 4294967297) / ((1 + PAYS - share + asked + held + plenty) * near * near);
+    const v = -Math.log((mix(mine ^ x.salt) + 1) / 4294967297) / ((1 + PAYS - share + asked + held + plenty) * (x.name ? near * near : near));
     if (v < least) (best = x), (least = v);
   }
   return best?.r;

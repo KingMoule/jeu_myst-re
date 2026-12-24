@@ -131,7 +131,7 @@ function callsOf(g: Game): Calls {
 }
 /** The lure they would use in this land now, if any. */
 function theirs(g: Game, a: AgentState, zone: number): string | undefined {
-  if (!ANY || a.personality !== 'hunter') return undefined;
+  if (!ANY || (a.personality !== 'hunter' && a.personality !== 'casual')) return undefined;
   const id = LURE[zone];
   if (!id || !(a.bag[id] > 0)) return undefined;
   const last = callsOf(g).last.get(a.id);
