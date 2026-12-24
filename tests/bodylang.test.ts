@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { NOTICE, PERSON, WIND_UP, bend, bodyPose, follow, gladHop, holdAt, mood, moveOf, newGait, newPose, squeeze, stepOf, windUp } from '../src/render/bodylang';
+import { NOTICE, PERSON, WIND_UP, bend, bodyPose, follow, gladHop, holdAt, mood, moveOf, newGait, newPose, squeeze, stepOf, stepTo, windUp } from '../src/render/bodylang';
 import { BOAR_ROWS, HUMAN_ROWS, STRIDES, WHELP_ROWS, WOLF_ROWS, lookOfMonster } from '../src/render/sprites';
 import { HELD_DEFS } from '../src/render/weapons';
 import { MONSTERS } from '../src/data/monsters';
@@ -90,6 +90,19 @@ describe('body language', () => {
     for (let i = 0; i < 40; i++) holdAt(b, rest, carry, true, DT);
     expect(rest + holdAt(b, rest, carry, true, DT)).toBeCloseTo(rest, 1);
     expect(holdAt(newGait(0, 0), 0.1, undefined, false, DT)).toBe(0);
+  });
+  it('steps into a blow and back from it, never onto whoever it strikes', () => {
+    const out: [number, number] = [0, 0];
+    expect(stepTo(out, 0.2, 0, 0, { x: 3, y: 4 }, -1)).toBe(out);
+    expect([out[0], out[1]]).toEqual([expect.closeTo(0.12), expect.closeTo(0.16)]);
+    // back is away from them
+    expect(stepTo(out, -0.1, 1, 1, { x: 2, y: 1 }, 1)[0]).toBeCloseTo(-0.1);
+    // a great step at someone near stops at 0.8 of the way
+    expect(stepTo(out, 0.9, 0, 0, { x: 0.5, y: 0 }, 1)[0]).toBeCloseTo(0.4);
+    expect(stepTo(out, 0.3, 2, 2, { x: 2, y: 2 }, 1)).toEqual([0, 0]);
+    // nobody there: the way it faces
+    expect(stepTo(out, 0.2, 0, 0, null, -1)).toEqual([-0.2, 0]);
+    expect(stepTo(out, 0, 0, 0, { x: 1, y: 1 }, 1)).toEqual([0, 0]);
   });
   it('bends a model from its feet up', () => {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(5, 0, 7), new THREE.Quaternion(), new THREE.Vector3(2, 2.6, 2));

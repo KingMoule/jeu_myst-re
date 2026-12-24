@@ -71,8 +71,8 @@ import { townGroundSteps } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
-import { BASE } from '../data/items';
 import { DROP_SCALE, dropSprite } from './dropsprite';
+import { ARMS, bodyBlow, mixOf, newStage, stage, type Bent, type Blow } from './blows';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
 /** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
@@ -278,7 +278,7 @@ import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
 import { MeetingFires, Pastimes, bear, findSprite, handsFree, restFrame, seated, type Rest } from './pastimes';
 import { GATHER, HURT, STRIKE } from './strides';
-import { PERSON, aloft, blowShown, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
+import { PERSON, aloft, blowShown, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stepTo, stung, falling, fallOf, type Down, type Fall, thrown, watch, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type LookName, type RealmTiles, LOOK_NAMES } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
@@ -3322,6 +3322,30 @@ export class Renderer implements Host3D {
     return grow(p, -0.05 * effort);
   }
 
+  /** The blow of the body being drawn and where it stands (blows.ts): this body's until the next one's is worked out. */
+  private readonly blowSt = newStage();
+  private blowK: Blow = ARMS.fist;
+  private readonly stepXY: [number, number] = [0, 0];
+
+  /** One number of the pose of that blow (all 0 without one). */
+  private blowOf(what: keyof Bent): number {
+    return mixOf(this.blowK, this.blowSt, what);
+  }
+
+  /** A person's blow with `kind` in hand, `left` seconds before it lands and `since` after the last (blows.ts `stage`): are they in one. */
+  private personBlow(b: Gait, kind: HeldKind | undefined, left: number, since: number, every: number): boolean {
+    this.blowK = kind && kind in ARMS ? ARMS[kind as keyof typeof ARMS] : ARMS.fist;
+    stage(this.blowK, b, left, since, every, this.frameDt, this.blowSt);
+    return this.blowSt.back + this.blowSt.hit > 0.001;
+  }
+
+  /** The blow's bend on top of a pose, towards `face`; a great one (`size`) leaves the ground the higher. */
+  private blowBend(p: Pose, face: number, size = 1): void {
+    p.lean += face * this.blowOf('lean');
+    grow(p, this.blowOf('grow'));
+    p.lift += this.blowSt.lift * size;
+  }
+
   /** How far from its resting angle a person holds `kind` (bodylang.ts holdAt), raised while it is in `use`. */
   private hold(b: Gait, kind: HeldKind | undefined, use: boolean): number {
     if (!kind) return 0;
@@ -4897,10 +4921,11 @@ export class Renderer implements Host3D {
     const flip = face < 0;
     const held = heldSprite(kind, tint, flip);
     const ang = heldAngle(held, face, swing) + (face < 0 ? -hold : hold);
-    // the hand goes where the body bends
-    const up = HELD_H + (pose ? pose.lift : 0);
+    // the hand goes where the body bends, and up and forward with a blow
+    const armed = kind in ARMS;
+    const up = HELD_H + (pose ? pose.lift : 0) + (armed ? this.blowOf('raise') : 0);
     // (a bow is held out ahead: nearer, its stave lay across the face)
-    const hx = x + face * (kind === 'bow' ? HELD_X + 3 * PX : HELD_X) + (pose ? pose.lean * HELD_H : 0);
+    const hx = x + face * (kind === 'bow' ? HELD_X + 3 * PX : HELD_X) + (pose ? pose.lean * HELD_H : 0) + (armed ? face * this.blowOf('reach') : 0);
     const gy = y + 0.05;
     const three = this.three;
     if (kind === 'rod') {
@@ -4909,7 +4934,8 @@ export class Renderer implements Host3D {
     }
     const arrow = kind === 'bow' && nock > 0 ? arrowSprite(tint, flip) : null;
     // a sliding arrow starts a few pixels back along the shaft (backward is -x facing right)
-    const back = (1 - nock) * NOCK_BACK * (flip ? -1 : 1);
+    // (and is drawn back with the string)
+    const back = arrow ? ((1 - nock) * NOCK_BACK + 2.5 * this.blowSt.back) * (flip ? -1 : 1) : 0;
     const tr = trail && trail.a > 0 && HELD_DEFS[kind].trail ? trailArc(kind, face, trail, this.arc) : null;
     if (three) {
       three.held(held.spr, hx, gy, up, ang, held.pivX, held.pivY, HELD_DZ);
@@ -5014,44 +5040,39 @@ export class Renderer implements Host3D {
     this.ctx.beginPath();
     this.ctx.ellipse(sx, sy, this.scale * 0.36, this.scale * 0.14, 0, 0, Math.PI * 2);
     this.ctx.stroke();
-    // a crisp strike (and a step into it, for melee) right when a blow lands, instead of an endless wave
-    let lx = 0;
-    let ly = 0;
+    // a blow drawn back, thrown as it lands and brought home (blows.ts), with a step, instead of an endless wave
     const act = g.action;
     const interval = g.stats.atkInterval / (g.buffs.trance > g.now ? 1.5 : 1);
     const fights = act?.type === 'attack' && !act.monster.dead;
     const since = sinceBlow(walk, g.atkTimer, fights, this.t);
     const strikeK = strike(since);
-    if (fights) {
-      const dx = act.monster.x - p.x;
-      const dy = act.monster.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
-      const melee = (p.equip.weapon ? (BASE[p.equip.weapon.base]?.range ?? 1.3) : 1.3) < 2;
-      const push = (melee ? 0.1 : -0.04) * strikeK;
-      if (!melee || d < 2.4) ((lx = (dx / d) * push), (ly = (dy / d) * push));
-    }
+    const wk = weaponKind(p.equip.weapon?.base);
+    const inReach = fights && Math.hypot(act.monster.x - p.x, act.monster.y - p.y) <= g.stats.range + 0.6 + act.monster.size * 0.3;
+    // (with reduced motion there is only the stroke of the weapon, as the blow lands)
+    const blowing = this.personBlow(walk, wk, inReach && !this.calm ? g.atkTimer : Infinity, this.calm ? -1 : since, interval);
+    const into = stepTo(this.stepXY, this.blowOf('step'), p.x, p.y, fights ? act.monster : null, g.face);
     const [hoff] = knockCurve(this.t - this.hurtAt, PLAYER_REEL);
-    lx += this.hurtDx * hoff;
-    ly += this.hurtDy * hoff;
+    const lx = into[0] + this.hurtDx * hoff;
+    const ly = into[1] + this.hurtDy * hoff;
     const spr = this.agentBody(this, PLAYER_LOOK, p.equip, 0, stepOf(walk), g.face < 0)!;
     const tagY = p.y - 1.25 - this.crown(this);
     // 3D: wading through the shallows or the marsh leaves a trail of rings
     this.three?.wade(p.x, p.y, g.moving, 0);
-    const wk = weaponKind(p.equip.weapon?.base);
     // (digging clay swings like mining)
     const gathering = act?.type === 'gather' ? act.node.def.skill : act?.type === 'dig' ? 'mining' : undefined;
     const held = gathering ? toolKind(gathering, wk) : wk;
-    const swing = strikeK > 0 ? strikeK : gathering ? workSwing(held, this.t * 9) : 0;
+    const swing = blowing ? this.blowOf('swing') : this.calm && strikeK > 0 ? strikeK : gathering ? workSwing(held, this.t * 9) : 0;
     const tint = p.equip.weapon && held === wk ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc';
     // their weight goes into the blow (or the stroke of the tool); a hurt squeezes them, a find lifts them
-    const pose = this.personPose(walk, 0, g.face, strikeK > 0 ? strikeK : gathering && !g.path.length && held !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
+    const pose = this.personPose(walk, 0, g.face, !blowing && gathering && !g.path.length && held !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
+    if (!this.calm) this.blowBend(pose, g.face);
     if (!this.calm) gladHop(this.t - this.gladAt, grow(pose, -squeeze(this.t - this.hurtAt, PLAYER_REEL)));
     this.drawSprite(spr, p.x + lx, p.y + 0.05 + ly, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1, undefined, undefined, 0, pose);
     // a blow (or a tool landing at the node) leaves a short trail; a bow in a fight holds its next arrow
     const atNode = (act?.type === 'gather' || act?.type === 'dig') && !g.path.length;
     const trail = fights || strikeK > 0 ? blowTrail(since, this.span) : atNode ? rhythmTrail(this.t * 9, 9, this.span) : null;
     const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
-    this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock, pose, this.hold(walk, held, act?.type === 'attack' || strikeK > 0 || !!atNode));
+    this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock, pose, this.hold(walk, held, act?.type === 'attack' || strikeK > 0 || blowing || !!atNode));
     const shield = this.shield(p.x + lx, p.y + ly, g.face, p.equip.offhand, held, pose);
     this.lantern(p.x + lx, p.y + ly, g.face, 0, shield || twoHanded(held));
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
@@ -5194,7 +5215,7 @@ export class Renderer implements Host3D {
     const settled = al ? null : this.restOf(ag, rnd, moving || !!rt?.target || !!rt?.node);
     const rest = settled?.until ? settled : null;
     let px = a.x + (settled ? settled.ox : 0);
-    const py = a.y + (settled ? settled.oy : 0);
+    let py = a.y + (settled ? settled.oy : 0);
     const free = !rest || handsFree(rest.kind);
     if (rest) face = rest.face;
     // (with nothing to look at, they look about them)
@@ -5226,9 +5247,19 @@ export class Renderer implements Host3D {
     const since = rt ? sinceBlow(walk, rt.timer, !!rt.target, this.t) : -1;
     const struck = strike(since);
     const ph = this.t * 8 + a.x * 3;
-    const swing = rt?.target || struck > 0 ? struck : busy ? workSwing(aHeld, ph) : 0;
+    // (the plainer ones far off, those at rest and a delve's company keep the simple stroke; with reduced motion, all do)
+    const blows = !!rt && !plain && !rest && !this.calm;
+    const foe = blows ? rt.target : null;
+    const inReach = !!foe && !rt!.path.length && Math.hypot(foe.x - a.x, foe.y - a.y) <= rt!.stats.range + 0.6 + (foe.size ?? 1) * 0.3;
+    // (worked out for every one of them: the weapon drawn next reads it)
+    const blowing = this.personBlow(walk, aHeld, inReach ? rt!.timer : Infinity, blows ? since : -1, rt ? rt.stats.atkInterval : 1.6);
+    const swing = blowing ? this.blowOf('swing') : !blows && (rt?.target || struck > 0) ? struck : busy && !rt?.target ? workSwing(aHeld, ph) : 0;
     const working = !!rt?.node && !!busy && !rt.target;
-    const pose = this.personPose(walk, seed, face, rt?.target || struck > 0 ? struck : working && aHeld !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
+    const pose = this.personPose(walk, seed, face, !blows && (rt?.target || struck > 0) ? struck : !blowing && working && aHeld !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
+    if (!this.calm) this.blowBend(pose, face);
+    const into = stepTo(this.stepXY, this.blowOf('step'), a.x, a.y, rt?.target, face);
+    px += into[0];
+    py += into[1];
     if (rest) bear(rest, this.t, pose, this.calm);
     // a blow taken shows on them as on the player: pressed down, and away from the one they face
     const hurt = stung(walk, a.hp, maxHp, this.t);
@@ -5244,7 +5275,7 @@ export class Renderer implements Host3D {
     const trail = rt?.target || struck > 0 ? blowTrail(since, this.span) : working || al?.target ? rhythmTrail(ph, 8, this.span) : null;
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
     if (rest?.kind === 'show' && !plain) this.showFind(px, py, face, rest.find, pose);
-    if (!plain && free) this.weaponOverlay(px, py, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0));
+    if (!plain && free) this.weaponOverlay(px, py, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0 || blowing));
     if (aHeld === 'rod' && working && !plain) this.fishLine(rt!.node!, a.x * 3);
     const shield = !plain && free && (this.zoom >= SHIELD_ZOOM || near) && this.shield(px, py, face, a.gear.offhand, aHeld, pose);
     const ah = al ? 0 : rnd;
@@ -5555,7 +5586,11 @@ export class Renderer implements Host3D {
     // it gathers itself for a blow, throws itself into it, and one of the great ones shows a hard one taken (strides.ts;
     // what flies has its own pictures)
     const kick = this.kicks.get(m);
-    const blow = this.calm || sky > 0 ? 0 : blowShown(Math.min(sinceBlow(walk, m.atkTimer, !!m.target, this.t), m.worldBoss ? this.sinceSlam() : Infinity), kick ? this.t - kick.t : -1, kick?.k ?? 0, !!m.boss);
+    const bk = bodyBlow(look, !!m.def.ranged);
+    const since = this.calm ? Infinity : Math.min(sinceBlow(walk, m.atkTimer, !!m.target, this.t), m.worldBoss ? this.sinceSlam() : Infinity);
+    // (its own blow is shown while it is thrown and stopped there, a boss's twice as long; else one it took)
+    const threw = since < (bk.in + bk.hold) * (m.boss ? 2 : 1);
+    const blow = this.calm || sky > 0 ? 0 : threw ? 1 : blowShown(-1, kick ? this.t - kick.t : -1, kick?.k ?? 0, !!m.boss);
     const act = blow === 1 ? STRIKE : blow ? HURT : !this.calm && sky <= 0 && walk.back > 0.25 ? GATHER : 0;
     const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : act && hasPicture(look, act) ? act : frame, m.face < 0, m.elite?.mods[0]);
     // hidden or not, what it is after is followed: it starts as it bursts out, not as it comes into view
@@ -5586,12 +5621,17 @@ export class Renderer implements Host3D {
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
     // its body language: the walk, what it is about, the blow it draws back for and the one it takes
+    let lunge = 0;
     const bent = bodyPose(walk, move, this.t, m.id, this.pose);
     if (this.calm) this.still();
     else {
       mood(walk, move, this.t, m.id, !!m.target && !m.boss, m.hp / m.maxHp, bent);
       if (jump > 0 || form < 1) bent.lift = 0;
-      windUp(bent, walk, m.target && !m.def.ranged && crouch < 0 && m.atkTimer < WIND_UP && !midMove(this.g, m) && this.reaches(m) ? m.atkTimer : Infinity, m.face, this.frameDt);
+      const coming = !!m.target && crouch < 0 && m.atkTimer < bk.wind && !midMove(this.g, m) && (!!m.def.ranged || this.reaches(m));
+      this.blowK = bk;
+      stage(bk, walk, coming ? m.atkTimer : Infinity, since, (m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1), this.frameDt, this.blowSt);
+      this.blowBend(bent, Math.sign(m.face), m.size);
+      lunge = this.blowOf('step') * m.size;
       const hit = this.kicks.get(m);
       if (hit) {
         const q = squeeze(this.t - hit.t, hit.k, hit.k >= 1 ? HIT_STOP : 0) / (m.boss ? 3 : 1);
@@ -5612,10 +5652,14 @@ export class Renderer implements Host3D {
     // a cracked hoarwisp flickers cold and bright: it is about to split (Monsters 7)
     const crack = m.cracked && !m.half ? 0.5 + 0.5 * Math.sin(this.t * 9 + m.id) : 0;
     if (this.three && crack > 0 && m.flash <= 0) tint = this.crouchTint.setRGB(1 + crack * 0.35, 1 + crack * 0.6, 1 + crack * 0.9);
-    let [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
-    // (and a step back on the ground: a low, long beast hardly shows a lean)
-    if (!this.calm) lx -= Math.sign(m.face) * 0.12 * m.size * walk.back;
-    lx += crouchShiver(this.t, crouch);
+    // back as it draws, then at its quarry (the realm's page is not told whom it is after, if not the player: the way it faces);
+    // held by a hit-stop it does not lunge
+    const quarry = !lunge || !m.target ? null : m.target === 'player' ? this.g.p : this.g.sim.byId(m.target);
+    const into = stepTo(this.stepXY, frozen ? Math.min(0, lunge) : lunge, m.x, m.y, quarry, m.face);
+    const lx = into[0] + crouchShiver(this.t, crouch);
+    const ly = into[1];
+    // the weight of a smash raises dust, once, as it comes down
+    if (bk.dust && since >= bk.in && since - this.frameDt < bk.in) this.stepDust(m.x + into[0], m.y + ly, m.size);
     this.hl = this.hlFor(m);
     if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, size, this.shadeTmp));
     // (the Ember Skulk is all but lost on its own dark ground at night)
@@ -5944,22 +5988,6 @@ export class Renderer implements Host3D {
     let s = Infinity;
     for (const t of telegraphs(this.g)) if (t.hit) s = Math.min(s, this.g.now - t.at);
     return s;
-  }
-
-  /** A melee monster's hop toward its target right after it strikes. */
-  private monsterLunge(m: Monster): [number, number] {
-    if (!m.target || m.def.ranged) return [0, 0];
-    const k = strike((m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1) - m.atkTimer);
-    if (k <= 0) return [0, 0];
-    const t = m.target === 'player' ? this.g.p : this.g.sim.byId(m.target);
-    // (the realm's page is not told whom it is after, if not the player: it goes the way it faces)
-    if (!t) return [Math.sign(m.face) * 0.12 * m.size * k, 0];
-    const dx = t.x - m.x;
-    const dy = t.y - m.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 0.05 || d > 1.2 + m.size * 0.5) return [0, 0];
-    const push = 0.12 * m.size * k;
-    return [(dx / d) * push, (dy / d) * push];
   }
 
   /** The player's first blow on a kind, on a phone: its line under the foe for 4 s. */
