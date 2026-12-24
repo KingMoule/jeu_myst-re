@@ -15,6 +15,7 @@ import {
   CURIO_PITY,
   LORES,
   LORE_AT,
+  LORE_RANK_NAMES,
   LORE_BY_CURIO,
   LORE_DOUBLE,
   LORE_RESPAWN,
@@ -57,7 +58,7 @@ import { GOALS, GOAL_ORDER } from '../src/game/goals';
 import { findGoalTarget } from '../src/game/goalmarker';
 import { visitLine, type HomesteadSave } from '../src/game/homestead';
 import { trophyRows } from '../src/render/homestead';
-import { loreTabHtml } from '../src/ui/lore';
+import { article } from '../src/game/wiki';
 import { RNG } from '../src/core/rng';
 import { vendorFloor } from '../src/game/sim';
 import type { GatherNode } from '../src/game/world';
@@ -103,34 +104,26 @@ function atCroft(g: Game, wall = 1) {
 }
 
 describe('Gathering 2: lore and curios', () => {
-  it('keeps discovery and unfinished ranks independent, without awarding anything on repeated views', () => {
+  it('keeps discovery and ranks independent in the book, without awarding anything on repeated reads', () => {
     const g = game();
-    const render = (view: 'started' | 'missing') => loreTabHtml(g, () => 't', view);
-    expect(render('started')).toContain('No unfinished ranks');
-    expect(g.p.lore).toBeUndefined();
+    g.p.xp.logging = 1;
     const lo = ensureLore(g.p);
     lo.n.tree_pine = 1;
     lo.found.push('cur_sapbeetle');
     const field = ALL_LORES.find(l => l.skill === 'cultivation')!;
     lo.n[field.node] = 1;
     const before = JSON.stringify(g.s);
+    const kept = () => JSON.stringify(article(g, 'skill.logging')!.notes);
     for (let i = 0; i < 10; i++) {
-      const started = render('started');
-      const missing = render('missing');
-      expect(started).toContain('Pine lore');
-      expect(started).toContain(field.name);
-      expect(missing).not.toContain('Pine lore');
-      expect(missing).toContain(field.name);
-      expect(missing.match(/class="skill lore"/g)).toHaveLength(CURIO_IDS.length - 1);
+      expect(article(g, 'res.tree_pine')!.rank).toBe(0);
+      expect(article(g, `res.${field.node}`)!.rank).toBe(0);
+      expect(kept()).toContain(MAT.cur_sapbeetle.name);
     }
     expect(JSON.stringify(g.s)).toBe(before);
     lo.n.tree_pine = LORE_AT[LORE_AT.length - 1];
-    lo.n[field.node] = 1e6;
-    expect(render('started')).toContain('No unfinished ranks');
-    expect(render('missing')).toContain(field.name);
-    lo.found = [...CURIO_IDS];
-    expect(render('missing')).toContain('Every curio found');
-    expect(render('missing')).not.toContain('on the shelf');
+    lo.found = [];
+    expect(article(g, 'res.tree_pine')!.rank).toBe(LORE_AT.length - 1);
+    expect(kept()).not.toContain(MAT.cur_sapbeetle.name);
   });
 
   it('gives every gathering node kind a lore and an original curio that is never an ingredient', () => {
@@ -513,17 +506,16 @@ describe('Gathering 2: lore and curios', () => {
         expect(px(empty).includes(ch)).toBe(false);
       }
     }
-    // the panel: a silhouette until found, then the curio
+    // the book: not a word of a curio until it is found, then the curio
     const g = game();
-    const before = loreTabHtml(g, () => 't');
-    expect(before).toContain('Pine lore');
-    expect(before).toContain('lore-unk');
-    expect(before).toContain('0/4 on the shelf');
+    g.p.xp.logging = 1;
+    ensureLore(g.p).n.tree_pine = 1;
+    const said = () => ['res.tree_pine', 'skill.logging'].map((id) => JSON.stringify(article(g, id))).join('');
+    for (const id of CURIO_IDS) expect(said().includes(MAT[id].name), id).toBe(false);
     ensureLore(g.p).found.push('cur_sapbeetle');
     ensureLore(g.p).n.tree_pine = 160;
-    const after = loreTabHtml(g, () => 't');
-    expect(after).toContain(MAT.cur_sapbeetle.icon);
-    expect(after).toContain('Practised');
+    expect(said()).toContain(MAT.cur_sapbeetle.name);
+    expect(LORE_RANK_NAMES[article(g, 'res.tree_pine')!.rank!]).toBe('Practised');
     // the goal: once the first half hour is behind them, pointing at a pine
     const order = GOAL_ORDER.map((x) => x.id);
     expect(order.indexOf('lore')).toBeGreaterThan(order.indexOf('seeds'));

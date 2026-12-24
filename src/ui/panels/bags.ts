@@ -8,6 +8,7 @@ import { itemValue, vendorPrice } from '../../game/loot';
 import { LISTING_TAX } from '../../game/market';
 import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
+import { articleOf } from '../../game/wiki';
 import { bindCells, emptyCell, gearCell, goodCell, headHtml, keepFocus } from '../kit/kit';
 import { $ } from './shared';
 import type { UI } from '../ui';
@@ -102,6 +103,8 @@ export function renderInv(ui: UI) {
             },
           ]);
       }
+      const page = e.kind === 'mat' ? articleOf(g, { mat: e.id }) : null;
+      if (page) opts.push(['Read about it', () => ui.readAbout(page)]);
       opts.push(['Destroy', () => ui.confirmDestroy(i)]);
       // (a click made with the keyboard has no place of its own: the item's)
       const at = c.getBoundingClientRect();

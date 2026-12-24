@@ -10,6 +10,7 @@ import { MAT, NODE_DEFS } from '../data/items';
 import { LORE_RANK_NAMES } from '../data/lore';
 import { MONSTER, RIFT_BOSSES } from '../data/monsters';
 import { PEATMAW } from '../data/keepingpool';
+import { PLAYER_RECIPES } from '../data/recipes';
 import { ROOTGRUBBER } from '../data/places';
 import { SKILL_BY_ID } from '../data/skills';
 import { TRAP_TIERS } from '../data/trapping';
@@ -24,6 +25,7 @@ import { clodSprite } from '../render/kiln';
 import { placeSprite } from '../render/places';
 import { cragSprite, cropSprite, herbSprite, lookOfMonster, monsterSprite, rockSprite, snareSprite, treeSprite, warrenSprite } from '../render/sprites';
 import { matIcon } from './maticon';
+import { recipeMakes } from './text';
 import './wiki.css';
 
 // ------------------------------------------------------------------ what the window is given
@@ -257,10 +259,22 @@ export function haulHtml(h: Haul, kind: ArticleKind, title: string, open: (id: s
   return `${title ? `<h4>${title}</h4>` : ''}${count}${list}${rest}${gilt}${arms}${none}${before}`;
 }
 
+/** On a good's own tip: what has left this player one (game/wiki.ts `sourcesOf`). '' for none. */
+export const sourcesLine = (names: readonly string[]): string => (names.length ? `<div class="dim">From: ${names.map(escapeHtml).join(', ')}</div>` : '');
+
+/** A recipe's row goes by what it makes, not by its own name ("Cure tier 1 leather"). */
+const MADE: ReadonlyMap<string, string> = new Map(
+  PLAYER_RECIPES.map((r) => {
+    const trade = ` (${SKILL_BY_ID[r.skill].name})`;
+    return [r.name + trade, recipeMakes(r) + trade];
+  }),
+);
+const lineText = (l: Line): string => MADE.get(l.text) ?? l.text;
 const lineHtml = (l: Line, open: (id: string) => boolean): string =>
-  `<li>${l.link && open(l.link) ? linkHtml(l.link, l.text) : escapeHtml(l.text)}${l.mark ? ` <button type="button" class="small mb-mark" data-mark="${escapeHtml(l.mark)}">Mark on map</button>` : ''}</li>`;
+  `<li>${l.link && open(l.link) ? linkHtml(l.link, lineText(l)) : escapeHtml(lineText(l))}${l.mark ? ` <button type="button" class="small mb-mark" data-mark="${escapeHtml(l.mark)}">Mark on map</button>` : ''}</li>`;
 const noteHtml = (n: Note, open: (id: string) => boolean): string =>
-  n.lines.length ? `<aside class="mb-note by-${n.after}">${n.title ? `<h4>${escapeHtml(n.title)}</h4>` : ''}<ul class="mb-lines">${n.lines.map((l) => lineHtml(l, open)).join('')}</ul></aside>` : '';
+  // (two recipes of one good read as one line)
+  n.lines.length ? `<aside class="mb-note by-${n.after}">${n.title ? `<h4>${escapeHtml(n.title)}</h4>` : ''}<ul class="mb-lines">${[...new Set(n.lines.map((l) => lineHtml(l, open)))].join('')}</ul></aside>` : '';
 
 // ------------------------------------------------------------------ the pages
 

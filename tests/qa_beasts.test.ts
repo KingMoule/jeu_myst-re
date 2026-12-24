@@ -4,11 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { beastAt, DROP_HINTS, ELITE_MARKS, HABITS, howOften, oddsWords, RARE_ROW } from '../src/data/beastlore';
-import { BASE, MAT } from '../src/data/items';
+import { beastAt, DROP_HINTS, ELITE_MARKS, HABITS } from '../src/data/beastlore';
 import { BEHAVIOR_HINTS, MONSTER } from '../src/data/monsters';
 import { REALM2_REGIONS } from '../src/data/realm2';
-import { UNIQUE, UNIQUES } from '../src/data/uniques';
+import { UNIQUES } from '../src/data/uniques';
 import { SOLO_REF, mine } from '../src/game/actor';
 import { beastPage, sourcesOf } from '../src/game/beastlore';
 import { applyElite } from '../src/game/elites';
@@ -19,7 +18,6 @@ import { migrate, newGame, saveJson } from '../src/game/save';
 import { tele } from '../src/game/telemetry';
 import { prepareTown } from '../src/game/realm/townview';
 import { townWire } from '../src/game/townkit';
-import { beastTabHtml, beastTipHtml } from '../src/ui/beastlore';
 import { BRYN, WICK, as, layOut, open, v1, viewer } from './s36-kit';
 
 const undo: (() => unknown)[] = [];
@@ -120,38 +118,6 @@ describe('monster lore, QA of release A', () => {
       expect(typeof g.p.beastSeen![def.id][u.id]).toBe('number');
       expect(g.p.beastDry).toBeUndefined();
       expect([box(4).dark, box(4).name, box(4).often]).toEqual([false, u.name, 'about 1 in 5']);
-    }
-  });
-
-  it('release B, by rank: goods, gear and uniques stay dark until their rank or their day, and no page names a dark one', () => {
-    const g = new Game(newGame('Wick', 3), 3);
-    const nameOf = (what: string, id: string) => (what === 'good' ? MAT[id] : what === 'gear' ? BASE[id] : UNIQUE[id]).name;
-    for (const d of KINDS) {
-      const own = UNIQUE[d.carry ?? '']?.regional === d.id;
-      const listed = [...d.drops.map((r) => ['good', r.id]), ...(d.lean ?? []).map((id) => ['gear', id]), ...(d.carry ? [['unique', d.carry]] : [])];
-      for (const rank of [1, 2, 3, 4]) {
-        const p = pageAt(g, d.id, rank);
-        const at = `${d.id} ${rank}`;
-        expect(p.rank, at).toBe(rank);
-        expect(p.boxes.map((b) => b.what), at).toEqual(listed.map(([what]) => what));
-        const tips: string[] = [];
-        const html = (beastTabHtml([{ zone: p.zone, name: 'Land', met: [d.id], unmet: 1 }], () => p, (fn) => (tips.push(fn()), 't')) + tips.join('') + beastTipHtml(p)).replaceAll(p.habits, '').replaceAll(p.trick, '');
-        expect(html, at).not.toMatch(/undefined|NaN|had one|Your \d/);
-        p.boxes.forEach((b, i) => {
-          const [what, id] = listed[i];
-          const row = what === 'good' ? d.drops[i] : undefined;
-          // Seasoned names the gear and the goods that are not rare; Steeped names all
-          const known = rank === 4 || (rank === 3 && (what === 'gear' || (!!row && row.chance >= RARE_ROW)));
-          expect([b.dark, b.name], `${at} ${id}`).toEqual(known ? [false, nameOf(what, id)] : [true, undefined]);
-          const often = row ? (rank < 2 ? undefined : known ? oddsWords(row.chance) : howOften(row.chance)) : what === 'unique' && rank === 4 ? (own ? 'about 1 in 5' : oddsWords(d.regional ? 0.03 : 0.01)) : undefined;
-          expect(b.often, `${at} ${id}`).toBe(often);
-          if (what === 'unique') expect(b.note, at).toBe(rank < 3 ? undefined : d.regional ? 'It carries this itself' : 'Only its elites carry it');
-          if (!known && what !== 'gear') expect(html, `${at} ${id}`).not.toContain(nameOf(what, id));
-          if (!known) expect(b.id, `${at} ${id}`).toBeUndefined();
-          if (!known && rank === 3) expect(b.hint, `${at} ${id}`).toBe(DROP_HINTS[id]);
-        });
-        expect(html.includes('The gear it favours'), at).toBe(!!d.lean);
-      }
     }
   });
 

@@ -1,7 +1,8 @@
 import { escapeHtml, fmtDuration, fmtGold } from '../../core/util';
 import { BASE, BUFF_LABELS, MAT, SLOT_NAMES, type Item } from '../../data/items';
 import { SKILL_BY_ID } from '../../data/skills';
-import { sourcesLine } from '../beastlore';
+import { sourcesLine } from '../wiki';
+import { articleOf } from '../../game/wiki';
 import { LORE_BY_CURIO, LORE_COLOR } from '../../data/lore';
 import { collectorPrice, curioSkill } from '../../game/lore';
 import { gearTipHead, goodCell, tipHtml } from '../kit/kit';
@@ -82,12 +83,14 @@ export function specialTip(ui: UI, it: Item): string {
 }
 
 export function matTip(ui: UI, id: string, extra = ''): string {
+  ui.tipGood = id;
   const m = MAT[id];
+  const read = !isTouchDevice() && articleOf(ui.g, { mat: id }) ? '<div class="dim">L: read about it</div>' : '';
   const mk = ui.g.s.market;
   const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '') + (m.edge ? `<div class="good">Edge: +${m.edge.value}% Damage for ${fmtDuration(m.edge.dur)} (+${m.edge.value * 2}% against elites and bosses)</div>` : '');
   const lore = LORE_BY_CURIO[id];
   const curio = lore
-    ? `<div class="fs-xs" style="color:${LORE_COLOR};margin-top:4px">A curio from ${lore.from}. Set it on the curio shelf under your croft's trophy wall, or sell it to the collector at General Goods (${collectorPrice(id)}g).</div>`
+    ? `<div class="fs-xs" style="color:${LORE_COLOR};margin-top:4px">A curio${ui.g.p.lore?.found.includes(id) ? ` from ${lore.from}` : ''}. Set it on the curio shelf under your croft's trophy wall, or sell it to the collector at General Goods (${collectorPrice(id)}g).</div>`
     : '';
   const links = linksOf(ui.g, id);
   return tipHtml({
@@ -96,6 +99,6 @@ export function matTip(ui: UI, id: string, extra = ''): string {
     color: m.color,
     sub: lore ? `Curio · ${SKILL_BY_ID[curioSkill(id) ?? 'logging'].name}` : `Tier ${m.tier} material`,
     parts: [`<div>${m.desc}</div>${heal}${curio}`, sourcesLine(links.beasts) + linksHtml(links), `<div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, ui.g.now) * 10) / 10)} · Vendor: ${ui.g.matVendorPrice(id)}g</div>`],
-    keys: extra && keyHints(extra),
+    keys: (extra && keyHints(extra)) + read,
   });
 }
