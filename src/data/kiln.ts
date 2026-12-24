@@ -3,6 +3,7 @@
  * numbers. The fire itself: game/kilnfire.ts; the player's acts: game/kiln.ts; the goods: items.ts KILN_MATS; the rows
  * that take a ware: recipes.ts KILN_RECIPES.
  */
+import { BOOK_WARES } from './itembook';
 import { KILN_MATS } from './items';
 import { whenMore } from './kilnopen';
 
@@ -42,6 +43,7 @@ const ALL_WARES: Ware[] = [
     { id: 'ware_seedpot', level: 10, clay: [{ id: 'clay_red', qty: 16 }], colour: 'orange', hold: 50, xp: 44, bank: 6 },
     { id: 'ware_crock_stone', level: 19, clay: [{ id: 'clay_blue', qty: 16 }], colour: 'orange', hold: 50, xp: 82, bank: 6 },
   ]),
+  ...BOOK_WARES,
 ];
 /** By level: the order of the Kiln's shelf. */
 export const WARES: readonly Ware[] = ALL_WARES.sort((a, b) => a.level - b.level);

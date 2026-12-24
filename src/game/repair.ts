@@ -1,4 +1,5 @@
 import { BASE, MAT, type Item, type MaterialDef, type Slot } from '../data/items';
+import { ITEMS } from '../data/itembook';
 import { whenKiln } from '../data/kilnopen';
 import { removeMat } from './inventory';
 import type { RNG } from '../core/rng';
@@ -137,7 +138,7 @@ export function agentRepair(gear: Partial<Record<Slot, Item>>, gold: number): nu
 // ---------------------------------------------------------------- mending kits (ML2)
 
 /** The mending kits, by id (materials with `mend`). */
-export const KIT_IDS: string[] = ['kit_mend_1', 'kit_mend_2', 'kit_mend_3', ...whenKiln(['kit_mend_0'])];
+export const KIT_IDS: string[] = ['kit_mend_1', 'kit_mend_2', 'kit_mend_3', ...whenKiln(['kit_mend_0']), ...ITEMS.flatMap((e) => (e.mend ? [e.id] : []))];
 
 /** Whether a piece is of the kit's own kind (metal plate, leather, or arms: weapons and shields). */
 function kitBest(it: Item, best: NonNullable<MaterialDef['mend']>['best']): boolean {

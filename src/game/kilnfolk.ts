@@ -9,6 +9,7 @@ import { AIM_WEAR, GEARED, MORE_IDS, NODE_AIMS } from '../data/aims';
 import { AIM_RECIPES, RECIPE, type Recipe } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { dearness, gearAim } from './aims';
+import { AIM_FED, BOOK_ROWS, bookReady } from './bookfolk';
 import { lowestDurFrac } from './repair';
 import type { AgentState } from './state';
 
@@ -134,7 +135,8 @@ const HAS_POTS = MORE_IDS.includes('ware_seedpot');
  * level; 0: not one) the dishes of their level. Whoever would do better with a sinker on the line than at `water`, their
  * best fishing node, a few of them, for at most PAYS of what one wins them. A grower of the commons rows (`crop`: the
  * best they grow; undefined: not one) a pair of seedpots, for at most PAYS of the crops one wins them. Never over
- * OVER_WORTH x worth, no new bid while others' stand at BID_CAP. (`price`, `bidQty`, `ownQty`: as for `wareWants`.)
+ * OVER_WORTH x worth, no new bid while others' stand at BID_CAP. (`price`, `bidQty`, `ownQty`: as for `wareWants`; `spots`: their best node of any other
+ * skill with an aim that wants gear.)
  */
 export function moreWants(
   a: AgentState,
@@ -146,6 +148,7 @@ export function moreWants(
   price: (mat: string) => number,
   bidQty: (mat: string) => number,
   ownQty: (mat: string) => number,
+  spots: readonly GatherNodeDef[] = [],
 ): void {
   const want = (id: string, keep: number, pay: number) => {
     const held = Math.min(keep, a.bag[id] ?? 0);
@@ -156,17 +159,22 @@ export function moreWants(
     priceCap[id] = Math.min(pay, OVER_WORTH * MAT[id].baseValue);
   };
   for (const d of DISHES) if (cl >= d.lo && cl <= d.hi && a.gold > d.gold) want(d.id, DISH_KEEP, OVER_WORTH * MAT[d.id].baseValue);
-  const aim = a.gold > 40 ? gearAim(a, water, false) : undefined;
-  if (aim) want(aim.gear!, SINKERS, (PAYS / AIM_WEAR) * (price(aim.id) - (price(water.yields) * aim.time) / water.time));
+  const gear = (def: GatherNodeDef) => {
+    const aim = a.gold > 40 ? gearAim(a, def, false) : undefined;
+    if (aim) want(aim.gear!, SINKERS, (PAYS / AIM_WEAR) * (price(aim.id) - (price(def.yields) * aim.time) / def.time));
+  };
+  gear(water);
+  spots.forEach(gear);
   if (HAS_POTS && crop && a.gold > 80) want('ware_seedpot', POTS, PAYS * SEEDPOT_CROPS * price(crop));
 }
 
 // ---- what is made of the aims' goods (data/aims.ts): made when it pays, beside the older rows and never in their place
-/** The aims' rows; adventurers make them through `aimRow` only (none while closed). */
-export const AIM_ROWS: ReadonlySet<Recipe> = new Set(KILN_OPEN ? AIM_RECIPES : []);
+const OF_AIMS: readonly Recipe[] = KILN_OPEN ? AIM_RECIPES : [];
+/** The aims' rows and the item book's; adventurers make them through `aimRow` only (none while closed). */
+export const AIM_ROWS: ReadonlySet<Recipe> = new Set([...OF_AIMS, ...BOOK_ROWS]);
 const AIM_GOODS: ReadonlySet<string> = new Set(NODE_AIMS.map((a) => a.id));
 /** Each with its aim's good, and the rest it takes. */
-const AIM_USES = [...AIM_ROWS].map((row) => {
+const AIM_USES = [...OF_AIMS, ...AIM_FED].map((row) => {
   const aim = row.inputs.find((i) => AIM_GOODS.has(i.id))!;
   return { row, aim, rest: row.inputs.filter((i) => i !== aim), out: row.outMat! };
 });
@@ -190,9 +198,13 @@ function gain(a: AgentState, r: Recipe): number {
 /**
  * The row they make instead of today's pick `r` (null: nothing else can be made): an aim's row whose goods they hold, at
  * its level, when it pays, and pays better than `r` does; the best of them. Never put off for one: a piece of gear, a
- * mason's stone (few dress it), a good that is dear (over its worth: aims.ts). No dice.
+ * mason's stone (few dress it), a good that is dear (over its worth: aims.ts). A row of the item book they hold everything
+ * for comes before all (bookfolk.ts `bookReady`: they bought it for that). `unsold`: is a piece of theirs of that
+ * name still on the board? No dice.
  */
-export function aimRow(a: AgentState, r: Recipe | null): Recipe | null {
+export function aimRow(a: AgentState, r: Recipe | null, unsold?: (a: AgentState, name: string) => boolean): Recipe | null {
+  const own = bookReady(a, unsold);
+  if (own) return own;
   if (r && (!r.outMat || r.skill === 'stonewright' || dearness(a, r.outMat.id) > 1)) return r;
   let best = r;
   let most = NaN;

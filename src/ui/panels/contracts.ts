@@ -226,7 +226,7 @@ function contractRowHtml(ui: UI, c: Contract): string {
   return rowHtml({
     pic: goodCell(c.mat),
     name: `${escapeHtml(contractTitle(c))}${tag}`,
-    small: `${needsHtml([{ id: c.mat, need: c.qty, have, tip }])}<div class="k-n">for ${escapeHtml(c.patron)} <span style="color:${pt.color}">${pt.name}</span> · ${left < 300 ? `<span class="warn">expires in ${fmtDuration(left)}</span>` : `expires in ${fmtDuration(left)}`}${c.from && c.why ? ` · <span class="warn">to ${escapeHtml(c.why)}</span>` : ''}${rivalHtml(ui, c.patron, contractRep(c))}</div>`,
+    small: `${needsHtml([{ id: c.mat, need: c.qty, have, tip }])}<div class="k-n">for ${escapeHtml(c.patron)} <span style="color:${pt.color}">${pt.name}</span> · ${left < 300 ? `<span class="warn">expires in ${fmtDuration(left)}</span>` : `expires in ${fmtDuration(left)}`}${c.why ? ` · <span class="warn">${c.from ? 'to ' : ''}${escapeHtml(c.why)}</span>` : ''}${rivalHtml(ui, c.patron, contractRep(c))}</div>`,
     right: payHtml(playerReward(g.s, c), `+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp`),
     acts: have >= c.qty ? `<button data-ct="${c.id}" class="primary">Deliver</button>` : '',
     tip,

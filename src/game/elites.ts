@@ -199,6 +199,7 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
       const again = m.def.regional ? 0 : BEAST_TUNING.eliteRow;
       for (let i = 0; i < m.def.drops.length; i++) {
         const d = m.def.drops[i];
+        if (d.late) continue; // (rolled once, with the kill: bookdrops.ts)
         const sure = i === 0 || !again;
         if (sure ? !part() : !g.r.chance(d.chance * again * w)) continue;
         g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: d.id, qty: sure ? d.max * ELITE_LOOT.matMul : g.r.int(d.min, d.max) }, 0);

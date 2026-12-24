@@ -1,3 +1,5 @@
+import { ITEMS } from '../data/itembook';
+import { shutHere } from './bookfolk';
 import { RNG } from '../core/rng';
 import { BASE, MAT, RARITY_NAMES, type Item, type Rarity } from '../data/items';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
@@ -36,6 +38,8 @@ export interface Contract {
   /** Aftermath orders (aftermath.ts): the event that posted it, and what the goods are for. Optional, older saves lack it. */
   from?: AftermathKind;
   why?: string;
+  /** An odd ask (data/itembook.ts `ask`): `why` is the notice's reason. */
+  odd?: true;
 }
 
 /** One material line of the weekly grand contract. */
@@ -215,7 +219,7 @@ const REP_BY_GOOD_TIER = [0, 10, 14, 22, 34];
 export const WEEK = 7 * 86400;
 export const GRAND_PATRON = 'the Town Moot';
 
-const GOOD = Object.fromEntries(CONTRACT_GOODS.map((x) => [x.mat, x]));
+const GOOD = Object.fromEntries([...CONTRACT_GOODS, ...ITEMS.flatMap((e) => (e.ask ? [{ mat: e.id, skill: e.ask.skill, unitXp: e.worth }] : []))].map((x) => [x.mat, x]));
 
 export function newContracts(): ContractsState {
   return { open: [], nextId: 1, nextAt: 0, fulfilled: 0, byPlayer: 0, rep: {}, grandsDone: 0 };
@@ -225,8 +229,8 @@ export function newContracts(): ContractsState {
 // titles, counts and deliveries to the Moot on their own `mine(g).contracts` (solo: the same object).
 
 /** Whom the board is posted for: the players in the game, in join order (`g.roster`). */
-export type BoardPlayer = Pick<Actor, 'ref' | 'mine'>;
-const solo = (s: GameState): BoardPlayer[] => [{ ref: SOLO_REF, mine: s }];
+export type BoardPlayer = Pick<Actor, 'ref' | 'mine'> & Partial<Pick<Actor, 'ch'>>;
+const solo = (s: GameState): BoardPlayer[] => [{ ref: SOLO_REF, mine: s, ch: s.player }];
 
 /** A player's own contracts record, to write in (a joiner's is made on first use; its board fields stay empty). */
 export function contractsOf(w: PlayerWorld): ContractsState {
@@ -345,6 +349,32 @@ export function priced(s: GameState, r: RNG, id: number, patron: string, mat: st
   return { id, patron, mat, qty, gold, skill: good.skill, xp, postedAt: now, expiresAt: now + r.range(minLife, maxLife) };
 }
 
+/** One new notice in so many is an odd ask, while none is up. */
+const ODD_ONE_IN = 6;
+const ASKED = ITEMS.filter((e) => e.ask);
+/**
+ * An odd ask in the place of notice `id`: two or three of a strange good of the item book (more of a cheap one), of the
+ * tier its players hunt in, at a plain ask's pay. On dice of its own: no older notice moves. Null: a plain notice.
+ */
+export function oddAsk(s: GameState, id: number, now: number, players: readonly BoardPlayer[] = solo(s), realm = false): Contract | null {
+  if (!ASKED.length || !players.length || s.contracts.open.some((c) => c.odd)) return null;
+  const r = new RNG((s.seed * 1597334677 + id * 3812015801 + 0x0dd) >>> 0);
+  if (r.int(1, ODD_ONE_IN) !== 1) return null;
+  // (their level only: the acting player's `ch` may be a moment old, and that is near enough)
+  const cl = levelForXp((players[id % players.length].ch ?? s.player).xp.combat);
+  const shut = shutHere(realm);
+  for (let tier = cl < 15 ? 1 : cl < 30 ? 2 : cl < 45 ? 3 : 4; tier > 0; tier--) {
+    const pool = ASKED.filter((e) => e.tier === tier && !shut.has(e.id));
+    if (!pool.length) continue;
+    const e = r.pick(pool);
+    const qty = e.worth < 12 ? r.int(3, 6) : r.int(2, 3);
+    const c = priced(s, r, id, PATRON_BY_ID[e.ask!.patron].name, e.id, now, 3600, 7200);
+    // (`priced` asks for a load of a plain good: the same pay a piece, for a few)
+    return { ...c, qty, gold: Math.round((c.gold / c.qty) * qty), xp: Math.round((c.xp / c.qty) * qty), odd: true, why: e.ask!.why };
+  }
+  return null;
+}
+
 /** Deterministic grand order for a world-time week: two tier-2 lines and one tier-3 line. */
 export function makeGrand(s: GameState, week: number): GrandContract {
   const r = new RNG((s.seed * 2246822519 + week * 3266489917 + 0x6a4d) >>> 0);
@@ -397,7 +427,7 @@ export function qtyName(mat: string, qty: number): string {
 }
 
 /** Expire old requests and post new ones, for the players in the game (`g.roster`). Returns expired contracts. */
-export function tickContracts(s: GameState, players: readonly BoardPlayer[] = solo(s)): Contract[] {
+export function tickContracts(s: GameState, players: readonly BoardPlayer[] = solo(s), realm = false): Contract[] {
   const C = s.contracts;
   const now = s.time;
   const expired = C.open.filter((c) => c.expiresAt <= now);
@@ -409,7 +439,7 @@ export function tickContracts(s: GameState, players: readonly BoardPlayer[] = so
   let n = noticesSeen(C.open, players);
   while (n < MAX_CONTRACTS && (n < MIN_CONTRACTS || now >= C.nextAt) && guard++ < MAX_CONTRACTS) {
     const id = C.nextId++;
-    C.open.push(makeContract(s, id, now, players));
+    C.open.push(oddAsk(s, id, now, players, realm) ?? makeContract(s, id, now, players));
     n = noticesSeen(C.open, players);
     const r = new RNG((s.seed ^ (id * 7919)) >>> 0);
     C.nextAt = now + r.range(240, 600);
@@ -511,7 +541,7 @@ export function sanitizeAftermath(raw: any) {
   for (const c of Array.isArray(C.open) ? C.open : []) {
     if (!c || typeof c !== 'object') continue;
     if (c.from !== undefined && !AFTERMATH[c.from as AftermathKind]) delete c.from;
-    if (c.why !== undefined && (!c.from || typeof c.why !== 'string')) delete c.why;
+    if (c.why !== undefined && ((!c.from && !c.odd) || typeof c.why !== 'string')) delete c.why;
   }
   for (const k of ['aftermathAt', 'aftermaths', 'aftermathFilled']) if (C[k] !== undefined && !(Number.isFinite(C[k]) && C[k] >= 0)) delete C[k];
 }

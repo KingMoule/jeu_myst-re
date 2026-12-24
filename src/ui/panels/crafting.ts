@@ -9,13 +9,14 @@ import { PLAYER_RECIPES, STATION_NAMES, craftedIlvl, type Recipe, type StationId
 import { SKILL_BY_ID, levelProgress } from '../../data/skills';
 import { recipeMakes } from '../text';
 import { noteCraft } from '../deeds';
-import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from '../lodge';
+import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, virtueText, type HeldTalisman } from '../lodge';
 import { bindWorks, worksHtml } from '../works';
 import { KILN_OPEN } from '../../data/kilnopen';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from '../tannery';
 import { leatherOf, packOf } from '../../game/leatherwork';
 import { talismanOf } from '../../game/talismanry';
-import { countMat } from '../../game/inventory';
+import { bagSize, countMat } from '../../game/inventory';
+import { patternPiece, patternRange } from '../../game/bookgear';
 import { PATRON_BY_ID, REP_TIERS, SECRET_TIER } from '../../game/contracts';
 import type { Game } from '../../game/game';
 import { MARKET_GROUPS } from '../marketgroups';
@@ -48,8 +49,8 @@ export function craftRows(g: Game, st: StationId): CraftRow[] {
     const state = recipeState(g, r);
     const pack = packOf(r.id);
     // a pack you already wear, or one too big for now, is not worth a row
-    if (state === 'hidden' || (pack && g.p.inv.length >= pack.bags)) continue;
-    rows.push({ r, name: talismanOf(r.id)?.name ?? recipeMakes(r), kind: craftKind(r), state, max: state === 'open' ? g.maxCraftable(r) : 0 });
+    if (state === 'hidden' || (pack && bagSize(g.p.inv) >= pack.bags)) continue;
+    rows.push({ r, name: talismanOf(r.id)?.name ?? (patternPiece(r.id) ? r.name : recipeMakes(r)), kind: craftKind(r), state, max: state === 'open' ? g.maxCraftable(r) : 0 });
   }
   const order = [...new Set(rows.slice().sort((a, b) => a.r.level - b.r.level).map((x) => x.kind))];
   return rows.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.r.level - b.r.level);
@@ -76,18 +77,18 @@ function craftRowHtml(ui: UI, x: CraftRow): string {
   const { r, name, max } = x;
   const lvl = g.level(r.skill);
   const out = r.outMat ? MAT[r.outMat.id] : null;
-  const [pack, lea, tal] = [packOf(r.id), leatherOf(r.id), talismanOf(r.id)];
+  const [pack, lea, tal, pat] = [packOf(r.id), leatherOf(r.id), talismanOf(r.id), patternPiece(r.id)];
   const patron = r.patron ? PATRON_BY_ID[r.patron]?.name ?? '' : '';
   const secret = r.patron ? ` ${tagHtml(x.state === 'secret' ? `✦ needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(patron)}` : '✦ patron secret', 'gold', `A trade secret of ${patron}`)}` : '';
   const tip = ui.regTip(() =>
     tal ? talismanTipHtml(tal, lvl)
     : lea ? leatherTipHtml(lea, lvl)
-    : pack ? packTipHtml(pack, g.p.inv.length)
+    : pack ? packTipHtml(pack, bagSize(g.p.inv))
     : out ? ui.matTip(out.id)
     : `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`,
   );
   const needs = needsHtml(r.inputs.map((i) => ({ id: i.id, need: i.qty, have: g.craftHave(i.id), vault: g.craftHave(i.id) - countMat(g.p.inv, i.id), tip: ui.regTip(() => ui.matTip(i.id)) })));
-  const extra = tal ? talismanRowHtml(tal, lvl) : lea ? leatherRowHtml(lea, lvl) : pack ? packRowHtml(pack, g.p.inv.length) : '';
+  const extra = tal ? talismanRowHtml(tal, lvl) : lea ? leatherRowHtml(lea, lvl) : pack ? packRowHtml(pack, bagSize(g.p.inv)) : pat ? `<div class="fs-xs grain">≋ ${BASE[pat.base].name} · grain ${virtueText(pat.stat, ...patternRange(pat, Math.max(lvl, pat.level)))}</div>` : '';
   // (what cannot be made says why, once, in its level or its red chip: no buttons that cannot be pressed)
   const btn = (n: number, words: string) => `<button data-c="${r.id}" data-n="${n}"${max < n ? ' disabled' : ''}>${words}</button>`;
   const acts = max < 1 ? '' : pack ? btn(1, 'Sew') : `${btn(1, '1')}${btn(5, '5')}${btn(max, `All (${max})`)}`;
@@ -158,7 +159,7 @@ export function renderCrafting(ui: UI, st: StationId) {
   const lp = levelProgress(g.p.xp[skill]);
   const el = ui.stationShell(
     headHtml({ crest: CREST[st], title: ui.outpostStation()?.name ?? STATION_NAMES[st], sub: `${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%`, pct: lp.pct }),
-    `${KILN_OPEN ? ui.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busyHtml(g)}
+    `${KILN_OPEN ? ui.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, bagSize(g.p.inv)) : ''}${busyHtml(g)}
     ${rows.length >= CHOICES_AT ? filterHtml('ck', choices, view.pick, find) : ''}
     <div class="cr-list">${groups.join('') || emptyHtml(CREST[st] ?? '🔍', view.find ? 'Nothing by that name.' : 'Nothing can be made from what you carry.', '<button data-ck="">Show all</button>')}</div>
     ${st === 'lodge' ? recarveHtml(heldTalismans(ui), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}

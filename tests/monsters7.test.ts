@@ -3,6 +3,7 @@ import { PLACE } from '../src/data/places';
 import { AFFIXES, BASE, MAT, MATERIALS } from '../src/data/items';
 import { BEHAVIOR_HINTS, HALF_HINT, MONSTER, MONSTERS, NESTS, NEST_SHARE, NEST_SHARE_OUTER, ZONES, monsterStats, nestShare } from '../src/data/monsters';
 import { CHAT } from '../src/data/names';
+import { BOOK_TALISMANS } from '../src/data/itembook';
 import { RECIPES } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
 import { TALISMANS } from '../src/data/talismans';
@@ -173,8 +174,9 @@ describe('Monsters 7: the outer zones’ bestiary', () => {
     expect(tal.virtue).toBe('atkSpeed');
     expect(AFFIXES.find((a) => a.stat === 'atkSpeed')!.slots).toContain(BASE[tal.base].slot);
     expect(virtueLabel('atkSpeed')).not.toBe('virtue');
-    // pattern ids are content ids: the new one comes last
-    expect(TALISMANS[TALISMANS.length - 1].id).toBe('tal_coilgrip');
+    // pattern ids are content ids: the new one came last, and only the item book's stand behind it
+    expect(TALISMANS[TALISMANS.length - 1 - BOOK_TALISMANS.length].id).toBe('tal_coilgrip');
+    expect(TALISMANS.slice(TALISMANS.length - BOOK_TALISMANS.length)).toEqual(BOOK_TALISMANS);
     // the new goods sit just before Monsters 6's (Monsters 6's tail and the curios after it stay as they were)
     const ids = MATERIALS.map((m) => m.id);
     expect(ids.slice(ids.indexOf('coil_skin'), ids.indexOf('coil_skin') + 3)).toEqual(['coil_skin', 'soot_scute', 'kite_pinion']);

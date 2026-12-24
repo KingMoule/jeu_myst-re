@@ -7,7 +7,7 @@ import { migrate, newGame, exportSave, importSave } from '../src/game/save';
 import { xpForLevel } from '../src/data/skills';
 import { MAT, MATERIALS } from '../src/data/items';
 import { RECIPE } from '../src/data/recipes';
-import { addMat, countMat, freeSlots } from '../src/game/inventory';
+import { addMat, bagSize, countMat, freeSlots } from '../src/game/inventory';
 import { INV_SIZE, type AgentState } from '../src/game/state';
 import { REP_TIERS, repOf } from '../src/game/contracts';
 import { avgPrice, lastPrice } from '../src/game/market';
@@ -60,7 +60,7 @@ const drift = (g: Game) => {
 function sane(g: Game) {
   expect(badNumbers(g.s)).toEqual([]);
   expect(g.p.gold).toBeGreaterThanOrEqual(-1e-6);
-  expect(g.p.inv.length).toBe(INV_SIZE);
+  expect(bagSize(g.p.inv)).toBe(INV_SIZE); // (the slots: what a beast leaves lies in the pouch behind them, items2.md, and takes none)
   for (const e of g.p.inv) if (e?.kind === 'mat') expect(e.qty, e.id).toBeGreaterThan(0);
   for (const a of g.s.agents) {
     expect(a.gold, a.name).toBeGreaterThanOrEqual(-1e-6);

@@ -1,8 +1,12 @@
 import { plural } from '../data/caravans';
 import { AIM_WEAR, LATE_IDS } from '../data/aims';
+import { BOOK_SHOP, ITEM, PATTERNS, type BookRow } from '../data/itembook';
 import { SEEDPOT_CROPS } from '../data/kiln';
 import { KILN_MORE, KILN_OPEN } from '../data/kilnopen';
-import { agentAim, aimsAt, gearAim, type Catch as Haul } from './aims';
+import { agentAim, aimsAt, gearAim, gearHeld, GEAR_SKILLS, type Catch as Haul } from './aims';
+import { agentFinds, agentPart, agentSpoils, bookSaid, farParts, ofCrew } from './bookdrops';
+import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, forget, rowMemo, shutHere } from './bookfolk';
+import { makePattern, patternPiece, patternValue } from './bookgear';
 import { AIM_ROWS, aimBids, aimRow, aimWants, moreWants, OUTING_DISHES, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
 import { agentFit, agentLay, benefactorTick, benefactorWork, catchMul, regrowMul, roadMul, tierCatchMul } from './works';
@@ -124,6 +128,10 @@ const STONE_BY_BLOCK = new Map<string, StoneTier>(STONE_TIERS.map((t) => [t.bloc
 const FITTING_MATS = new Set<string>(WORKS.flatMap((w) => (w.fitting ? [w.fitting.mat] : [])));
 /** A mason's pull toward the crags, against their other gathering skills' (1 + level) weights. */
 const MASON_PULL = 6;
+/** Patterns' pieces the board holds beside the rest. */
+const PATTERN_ROOM = 60;
+const PATTERN_NAMES: ReadonlySet<string> = new Set(PATTERNS.map((p) => p.name));
+const BOOK_KITS = KIT_IDS.filter((id) => ITEM[id]);
 /** Everything that heals when consumed, weakest first (food and draughts). */
 const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
 const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
@@ -165,7 +173,7 @@ export interface Runtime {
   /** The Need that gather task is for (its id: one chat line per Need). */
   gatherNeed?: number;
   /** What they take at the node in hand (`Sim.haul`). */
-  haul?: { def: GatherNodeDef; xp: number; errand: boolean; geared: boolean; what: Haul };
+  haul?: { def: GatherNodeDef; xp: number; errand: boolean; geared: number; what: Haul };
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
@@ -682,6 +690,7 @@ const NEWCOMER_DAYS = 3;
 const VENDOR_FOOD = new Map<string, number>([
   ['food_minnow', 14],
   ['food_trout', 38],
+  ...BOOK_SHOP.map((s) => [s.id, s.price] as const),
 ]);
 
 /** chat7: an adventurer this fond of the player comments warmly (bonds.ts affinity). */
@@ -1481,11 +1490,54 @@ export class Sim {
     return this.folk ? Math.max(160, Math.round(this.agents.length / 4)) : 160;
   }
 
+  /**
+   * The board as it was last looked over (`seen`), and what each piece is (`is`: 1 a pattern's, 2 of a pattern's name): only what is
+   * new on it is looked at again.
+   */
+  private readonly patterned: { at: number; n: number; seen: Listing[]; is: number[] } = { at: -1, n: 0, seen: [], is: [] };
+  private lookOver() {
+    const ls = this.g.s.market.listings;
+    const { seen, is } = this.patterned;
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i];
+      if (seen[i] === l) continue;
+      // (some before it left the board, or it is new)
+      let k = 1;
+      while (k <= 8 && seen[i + k] !== l) k++;
+      if (k <= 8) seen.splice(i, k), is.splice(i, k);
+      else (seen[i] = l), (is[i] = (patternValue(l.item) !== undefined ? 1 : 0) | (PATTERN_NAMES.has(l.item.name) ? 2 : 0));
+    }
+    seen.length = is.length = ls.length;
+    return this.patterned;
+  }
+  /** Is a pattern's piece of theirs, of this name, still on the board? */
+  private readonly unsold = (a: AgentState, name: string): boolean => {
+    const { seen, is } = this.lookOver();
+    for (let i = 0; i < is.length; i++) if (is[i] & 2 && seen[i].seller === a.id && seen[i].item.name === name) return true;
+    return false;
+  };
+  /** Patterns' pieces on the board: they stand beside the pieces it has room for, and push no old one to the store. Counted once a step, those listed since added. */
+  private patternsListed(): number {
+    const c = this.patterned;
+    if (c.at !== this.g.now) {
+      (c.at = this.g.now), (c.n = 0);
+      if (PATTERNS.length) for (const x of this.lookOver().is) c.n += x & 1;
+    }
+    return c.n;
+  }
+
   private disposeItem(a: AgentState, it: Item) {
     const m = this.g.s.market;
+    // a pattern's piece goes on the board at its value to who made it, or at a plain piece's price if that is more
+    const value = patternValue(it);
+    if (value !== undefined && it.crafter === a.name && !isBroken(it) && this.patternsListed() < PATTERN_ROOM) {
+      this.patterned.n++;
+      listItem(m, this.g.now, a.id, a.name, it, Math.max(value, itemValue(it)) * (0.5 + 0.5 * (durability(it) / maxDurability(it))));
+      return;
+    }
     if (agentWouldDisenchant(this.r, a, it)) return this.agentDisenchantItem(a, it);
     // broken gear is never listed (nobody would buy it); worn gear is priced down by its wear
-    if (it.rarity >= 1 && m.listings.length < this.boardRoom() && !isBroken(it)) {
+    if (it.rarity >= 1 && (m.listings.length < this.boardRoom() || m.listings.length - this.patternsListed() < this.boardRoom()) && !isBroken(it)) {
       const price = itemValue(it) * this.r.range(0.75, 1.35) * (0.5 + 0.5 * (durability(it) / maxDurability(it)));
       listItem(m, this.g.now, a.id, a.name, it, price);
     } else {
@@ -1500,7 +1552,7 @@ export class Sim {
     const a = this.byId(id);
     if (!a) return;
     // (a hoarwisp's half rolls for gear less often: the whole one already did)
-    this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1, m.def);
+    this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1, m.def, 1, undefined, ofCrew(m));
     if (m.elite) this.onAgentEliteKill(a, m);
     this.chatter.fought(a, m);
   }
@@ -1513,7 +1565,7 @@ export class Sim {
     const a = w > 0 ? this.byId(id) : undefined;
     if (!a) return;
     const got: Got = { xp: 0, gold: 0, gear: 0 };
-    this.rewardAgentKill(a, m.level, m.xp * w, m.gold * w, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1, m.def, w, got);
+    this.rewardAgentKill(a, m.level, m.xp * w, m.gold * w, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1, m.def, w, got, ofCrew(m));
     if (m.elite) this.onAgentEliteKill(a, m, spoilsWeight(m, lv(a, 'combat'), w), got, last);
     this.band?.earned(id, got.xp, got.gold, got.gear, got.item);
   }
@@ -1538,14 +1590,14 @@ export class Sim {
     if (words) this.g.say(a.name, fillLine(words, { mob: m.name, kind: m.def.name.toLowerCase() }), 'world');
   }
 
-  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: DropRow[], mobName: string, boss = false, gearMul = 1, def?: MonsterDef, w = 1, got?: Got) {
+  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: DropRow[], mobName: string, boss = false, gearMul = 1, def?: MonsterDef, w = 1, got?: Got, crew = false) {
     a.kills++;
     teleAgentKill(this.g.s, mobName);
     // (`boss`: a share of a Rift guardian or a colossus, live or in a catch-up)
     if (boss) seenOnRoad(this.g, 'giant', a.name);
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     // ML2: a mending kit from the pack when the gear runs low out here (cheaper than the walk back to the smith)
-    if (a.bag.kit_mend_0 || a.bag.kit_mend_1 || a.bag.kit_mend_2 || a.bag.kit_mend_3) this.agentMendKit(a, KIT_LIVE_BELOW);
+    if (a.bag.kit_mend_0 || a.bag.kit_mend_1 || a.bag.kit_mend_2 || a.bag.kit_mend_3 || BOOK_KITS.some((k) => a.bag[k] > 0)) this.agentMendKit(a, KIT_LIVE_BELOW);
     const xp0 = a.xp.combat;
     this.addXp(a, 'combat', xp);
     gold *= this.guilds.goldMult(a.id);
@@ -1555,15 +1607,25 @@ export class Sim {
     this.merchants.earn(a, 'f', gold);
     for (const d of drops) {
       // (monster lore: an `own` row is for players only, skipped before the draw)
-      if (d.own || !this.r.chance(scaleChance(d.chance, w))) continue;
-      const q = this.r.int(d.min, d.max);
+      let q: number;
+      if (d.late) {
+        // (the item book's: dice of its own, bookdrops.ts)
+        q = crew ? 0 : agentPart(this.g, a, d as BookRow, def?.zone, w);
+        if (!q) continue;
+      } else {
+        if (d.own || !this.r.chance(scaleChance(d.chance, w))) continue;
+        q = this.r.int(d.min, d.max);
+      }
       // rare materials found in a party are rolled for like notable gear (parties.ts); boss spoils are
       // already shared out per contributor (rifts, world bosses), so those stay with their finder
       const win = !boss && this.parties && !this.quiet && this.parties.partyOf(a.id) ? this.parties.matRoll(a, d.id, q) : a.id;
       if (win === a.id) a.bag[d.id] = (a.bag[d.id] ?? 0) + q;
       else this.g.giveMat(win, d.id, q);
       // a find worth telling: rare enough, and not the kind's trade good
+      const told = this.director.beastLines;
       if (def && !boss && d.chance <= BEAST_TUNING.hearsay && d.id !== def.drops[0].id) this.tellFind(win === a.id ? a : this.byId(win), d.id, def);
+      // a part of the item book, in its own words (bookdrops.ts), unless it was just told as that
+      if (d.late && told === this.director.beastLines) bookSaid(this.g, win === a.id ? a : this.byId(win), 'part', { part: MAT[d.id].name, beast: def?.name ?? mobName });
     }
     if (this.r.chance(boss ? 1 : 0.18 * gearMul * w)) {
       const st = this.stats(a);
@@ -1685,7 +1747,7 @@ export class Sim {
   private agentDrinkTonic(a: AgentState, use: 'fight' | 'gather', chance = 0.6): boolean {
     const rt = this.runtime(a);
     if ((rt.tonicUntil ?? 0) > this.g.now || !this.r.chance(chance)) return false;
-    const id = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff && !(k === STAIR_TONIC && savesForStair(a)) && TONIC_USE[use].includes(MAT[k].buff!.stat));
+    const id = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff && !(k === STAIR_TONIC && savesForStair(a)) && (TONIC_USE[use].includes(MAT[k].buff!.stat) || (use === 'fight' && BOOK_HUNT_TONICS.has(k))));
     if (!id) return false;
     a.bag[id]--;
     if (a.bag[id] <= 0) delete a.bag[id];
@@ -1813,7 +1875,10 @@ export class Sim {
         }
       } else if (!isPlayerRef(id)) {
         const a = this.byId(id);
-        if (a && share >= 0.03) this.rewardAgentKill(a, m.level, m.xp * share * 2, Math.round(m.gold * share), m.def.drops, m.name, true);
+        if (a && share >= 0.03) {
+          this.rewardAgentKill(a, m.level, m.xp * share * 2, Math.round(m.gold * share), m.def.drops, m.name, true);
+          for (const boss of ['rift', `rift:${m.name}`]) agentSpoils(this.g, a, boss);
+        }
       }
     }
     const a = this.r.pick(this.online());
@@ -2020,7 +2085,7 @@ export class Sim {
   private boardTick() {
     const g = this.g;
     const posted = g.s.contracts.nextId;
-    if (tickContracts(g.s, g.roster).length || posted !== g.s.contracts.nextId) g.emit('contracts');
+    if (tickContracts(g.s, g.roster, g.chunked).length || posted !== g.s.contracts.nextId) g.emit('contracts');
     agentsTakeContracts(g, this.r, 0.006, true);
     needsTick(g, 5, true); // adventurers' needs: post, raise, fill (needs.ts)
   }
@@ -2438,7 +2503,7 @@ export class Sim {
     const pick = this.r.weighted(Object.keys(w), (k) => w[k]);
     if (pick === 'craft') {
       // (the task keeps the plain row, a held ware's first: doCraft takes the ware's while the bag has one)
-      const rcp = aimRow(a, this.pickPlain(a));
+      const rcp = aimRow(a, this.pickPlain(a), this.unsold);
       if (rcp) {
         a.task = { kind: 'craft', ref: wareFirst(a, rcp).id, until: now + 300 };
         return;
@@ -2481,7 +2546,7 @@ export class Sim {
 
   /** Today's pick, an aim's row in its place when that pays better, a held ware's row before both (kilnfolk.ts; `again`: see pickPlain). */
   private pickRecipe(a: AgentState, again = false): Recipe | null {
-    const r = aimRow(a, this.pickPlain(a, again));
+    const r = aimRow(a, this.pickPlain(a, again), this.unsold);
     return r && wareRow(a, wareFirst(a, r));
   }
 
@@ -2899,6 +2964,7 @@ export class Sim {
       }
       seasonalGather(g, a, n.def.skill, what.yields);
       agentHarvest(g, a, n.def, 1, true);
+      agentFinds(g, a, n.def.id, 1, a.xp[n.def.skill]);
       this.addXp(a, n.def.skill, Math.round(what.xp * gt.xpMul));
       if (what.gear && this.r.chance(AIM_WEAR)) this.spendWare(a, what.gear, 1);
       if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
@@ -2919,7 +2985,7 @@ export class Sim {
     const errand = !!rt.gatherFor;
     const xp = a.xp[def.skill];
     const c = rt.haul;
-    const geared = a.bag.ware_sinker > 0;
+    const geared = gearHeld(a);
     if (c && c.def === def && c.xp === xp && c.errand === errand && c.geared === geared) return c.what;
     return (rt.haul = { def, xp, errand, geared, what: agentAim(a, def, errand) }).what;
   }
@@ -3054,6 +3120,8 @@ export class Sim {
     }
   }
 
+  /** What the item book's makers go by: each good's price, and the best bid for it, looked up once a step for all of them. */
+  private readonly bookAt = { now: -1, price: new Map<string, number>(), offer: new Map<string, number>(), rows: rowMemo() };
   /** Kilncraft: the ware they keep for their rows (`rows`), and the sinkers, seedpots and dishes anybody may want (kilnfolk.ts). */
   private wantWares(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>, rows: boolean, cl: number) {
     const m = this.g.s.market;
@@ -3066,9 +3134,27 @@ export class Sim {
       aimBids(a, needs, priceCap, isMason(a), price, bidQty);
       wareWants(a, needs, priceCap, price, bidQty, ownQty);
     }
+    // the item book: what a maker has in mind, and what anybody buys to use (bookfolk.ts)
+    const realm = this.g.chunked;
+    if (rows) {
+      const at = this.bookAt;
+      if (at.now !== now) (at.now = now), at.price.clear(), at.offer.clear(), forget(at.rows);
+      const known = (mat: string) => {
+        let p = at.price.get(mat);
+        if (p === undefined) at.price.set(mat, (p = price(mat)));
+        return p;
+      };
+      const offer = (mat: string) => {
+        let p = at.offer.get(mat);
+        if (p === undefined) at.offer.set(mat, (p = Math.max(known(mat), bestBid(m, mat)?.price ?? 0)));
+        return p;
+      };
+      bookBids(a, bookMind(a, now, realm, isMason(a), known, offer, bidQty, (name) => this.unsold(a, name), absentGoods(this.g), at.rows), needs, priceCap, offer, bidQty);
+    }
+    bookWants(a, now, realm, needs, priceCap, (mat) => !!bestAsk(m, mat), bidQty);
     if (!KILN_MORE) return;
     const cult = a.personality === 'gatherer' || a.personality === 'casual' ? lv(a, 'cultivation') : 0;
-    moreWants(a, cl, bestNodeFor('fishing', lv(a, 'fishing')), cult >= 5 ? bestCropFor(cult).id : undefined, needs, priceCap, price, bidQty, ownQty);
+    moreWants(a, cl, bestNodeFor('fishing', lv(a, 'fishing')), cult >= 5 ? bestCropFor(cult).id : undefined, needs, priceCap, price, bidQty, ownQty, GEAR_SKILLS.map((k) => bestNodeFor(k, lv(a, k))));
   }
 
   /** All market decisions an agent makes when standing at the post. Also used off-screen. */
@@ -3235,6 +3321,7 @@ export class Sim {
     if (a.goal?.kind === 'mat' && a.goal.mat && MAT[a.goal.mat]) needs[a.goal.mat] = Math.max(needs[a.goal.mat] ?? 0, a.goal.qty ?? 0);
     // (R2-live: nobody bids for what the realm does not have; what they hold of it is for sale)
     if (absent) for (const id of absent) delete needs[id];
+    for (const id of shutHere(g.chunked)) delete needs[id];
     // a festival in town: offer some of the season's goods before selling the rest
     agentOffer(g, a);
     // smiths carve a sigil the post is short of (then list it below), and buy splinters and bars to carve the next
@@ -3428,10 +3515,10 @@ export class Sim {
     return Math.min(3, Math.max(0.35, (a.beliefs[mat] ?? base) / base)) ** 1.5;
   }
   /** How dear what a beast leaves them is, by how often it leaves it (a player's own rows, `own`, are nothing to them). */
-  private dropPull(a: AgentState, drops: readonly { id: string; chance: number; own?: true }[]): number {
+  private dropPull(a: AgentState, drops: readonly { id: string; chance: number; own?: true; late?: number }[]): number {
     let v = 0;
     let n = 0;
-    for (const d of drops) if (!d.own) (v += d.chance * this.pull(a, d.id)), (n += d.chance);
+    for (const d of drops) if (!d.own && !d.late) (v += d.chance * this.pull(a, d.id)), (n += d.chance);
     return n > 0 ? v / n : 0.2;
   }
   /** `x` in whole ones, the odd part by a roll (none when it is whole already). */
@@ -3702,9 +3789,11 @@ export class Sim {
       const tal = talismanOf(rcp.id);
       // ...and a leather piece its cut's grain (leatherwork.ts)
       const lea = leatherOf(rcp.id);
-      const it = tal ? makeTalisman(this.r, tal, l, rarity as 0 | 1 | 2 | 3, a.name) : lea ? makeLeather(this.r, lea, l, rarity as 0 | 1 | 2 | 3, a.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
+      const pat = patternPiece(rcp.id);
+      const it = pat ? makePattern(this.r, pat, l, rarity as 0 | 1 | 2 | 3, a.name) : tal ? makeTalisman(this.r, tal, l, rarity as 0 | 1 | 2 | 3, a.name) : lea ? makeLeather(this.r, lea, l, rarity as 0 | 1 | 2 | 3, a.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
       if (rarity >= 2) this.recordDeed(a, `Crafted ${RARITY_NAMES[rarity]} [${it.name}].`);
       if (rarity >= 2 && !this.quiet) this.folk?.made(a, rcp.station, '', it.name);
+      if (pat) bookSaid(this.g, a, 'gear', { gear: it.name });
       // a fresh carve at the Lodge is news worth a line now and then (only when it really happened, online)
       if (tal && a.online && !this.quiet && this.r.chance(0.15)) this.chat(a, 'talisman', { item: it.name, trophy: MAT[tal.inputs[0].id].name.toLowerCase(), virtue: virtueLabel(tal.virtue) });
       // a fresh stitch off the Tannery bench, likewise
@@ -3820,7 +3909,7 @@ export class Sim {
       }
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
-      tickContracts(g.s, g.roster);
+      tickContracts(g.s, g.roster, g.chunked);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
       needsTick(g, step, false);
       if (!g.chunked) {
@@ -3889,7 +3978,9 @@ export class Sim {
     const drops = [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }, HORN_DROP];
     for (const f of fighters) {
       const share = f.dps / total;
-      if (share >= 0.03) this.rewardAgentKill(f.a, level, st.xp * 12 * share * 2, Math.round(st.gold * 15 * share), drops, boss.name, true);
+      if (share < 0.03) continue;
+      this.rewardAgentKill(f.a, level, st.xp * 12 * share * 2, Math.round(st.gold * 15 * share), drops, boss.name, true);
+      for (const b of ['rift', `rift:${boss.name}`]) agentSpoils(this.g, f.a, b);
     }
   }
 
@@ -3915,6 +4006,7 @@ export class Sim {
       const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));
       const sm = seasonRewardMul(this.g, def.shape);
       for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm.xp, Math.round(ms.gold * sm.gold), def.drops, def.name, false, 1, def);
+      farParts(this.g, a, def.zone, ml, Math.min(kills, 40), !!this.folk);
       // now and then one of them was an elite, and left its fang (Talismanry 2; no extra gold)
       if (ml >= ELITE_MIN_LEVEL && kills > 0 && this.r.chance(Math.min(1, Math.min(kills, 40) * ELITE_CHANCE * FANG_CHANCE))) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
       // food use
@@ -3928,6 +4020,7 @@ export class Sim {
       if (kills > 2 && (a.bag.food_perch ?? 0) > 0) use('food_perch', 1);
       if (kills > 2 && (a.bag.food_bream ?? 0) > 0) use('food_bream', 1);
       if (kills > 2) for (const d of OUTING_DISHES) if (a.bag[d] > 0) use(d, 1);
+      if (kills > 2) for (const d of BOOK_DISHES) if (a.bag[d] > 0) use(d, 1);
       if (kills > 3 && (a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.6)) use('food_harvestpie', 1);
       // a roast before the cold fights (the frostgourd growers' best buyer, through the Hearth)
       if (kills > 5 && (a.bag.food_gourdfeast ?? 0) > 0 && this.r.chance(0.25)) use('food_gourdfeast', 1);
@@ -4010,7 +4103,7 @@ export class Sim {
       // (gear is used up one catch in ten: once the last is gone the rest of the step is the plain catch)
       const n = what.gear ? Math.min(actions, Math.round(a.bag[what.gear] / AIM_WEAR)) : actions;
       if (what.gear) this.spendWare(a, what.gear, Math.min(a.bag[what.gear], this.whole(n * AIM_WEAR)));
-      a.bag[what.yields] = (a.bag[what.yields] ?? 0) + n;
+      if (n > 0) a.bag[what.yields] = (a.bag[what.yields] ?? 0) + n; // (a step may be too short for one)
       if (n < actions) a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions - n;
       // a long gathering session uses up a gathering tonic, like a live one does (they used to pile up unused)
       if (actions > 6 && this.r.chance(0.35)) {
@@ -4019,6 +4112,7 @@ export class Sim {
       }
       seasonalGather(this.g, a, s, what.yields, actions);
       agentHarvest(this.g, a, def, actions, false);
+      agentFinds(this.g, a, def.id, actions, a.xp[s]);
       this.addXp(a, s, what.xp * n + def.xp * (actions - n));
     }
   }

@@ -3820,3 +3820,17 @@
   one card, one row, one tab, a search and a choice over long lists, worn slots as silhouettes.
 - A phone on its side: the counter and the bags stand side by side, with whole rows of each.
 - The keyboard walks lists (arrows, Enter) and keeps its place when a list changes.
+
+## vNEXT — Items 2, wave 1: everything wants something
+- The item book (src/data/itembook.ts, src/data/book/*.ts): one entry a good, from which the materials, recipes, drops, finds,
+  asks, looks and Post headings are built. New goods are rows; see docs/design/items2.md. Audit: `npx vite-node scripts/items.ts`;
+  gate before a release: scripts/itemgate.ts.
+- Wave 1 (tiers 1-2): a part of its own for the beasts of the first two lands, odd finds at nodes, warrens and rows, named gear
+  and talismans made from them, tools of the hunt, odd asks on the Contract Board, two quests.
+- A pouch ties itself to the belt at the first part or find: those take no room in the bags. Misses are counted (`p.dry`):
+  every rare good is sure in the end.
+- Every new roll has dice of its own (src/game/bookdrops.ts): with the book shut, both reference hashes and the older save pins
+  are those of v0.247.0 (tests/before-book.ts, imported first).
+- Finds and parts enter the Marchbook. The Post's list of goods moved to src/data/marketgroups.ts.
+- New references with the book: full bf38086a, core 049dd47c. Solo catch-up x1.07; a 24-day save 776k of 850k.
+- Fixed: a coarse step too short for one gathering left a line of 0 herbs in an adventurer's bag.

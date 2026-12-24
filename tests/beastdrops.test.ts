@@ -127,7 +127,7 @@ describe('the revised tables (B1)', () => {
     const land: Record<string, [number, number]> = {};
     expect(Object.keys(BEFORE).sort()).toEqual(KINDS.map((d) => d.id).sort());
     for (const d of KINDS) {
-      const [was, now] = [hour(d.id, BEFORE[d.id], 0), hour(d.id, d.drops, BEAST_TUNING.eliteRow)];
+      const [was, now] = [hour(d.id, BEFORE[d.id], 0), hour(d.id, d.drops.filter((r) => !r.late), BEAST_TUNING.eliteRow)];
       expect(now / was, d.id).toBeGreaterThan(0.9);
       expect(now / was, d.id).toBeLessThan(1 + (more[d.id] ?? 0.06));
       const l = (land[d.realm ? 'realm' : d.zone] ??= [0, 0]);

@@ -6,6 +6,7 @@ import { act } from '../../game/ops';
 import { bindCaravanBoard, caravanBoardHtml, caravanBoardOpen } from '../caravan';
 import { escapeHtml, fmtDuration, fmtGold } from '../../core/util';
 import { BASE, MAT, SLOTS, SLOT_NAMES, type Item, type Slot } from '../../data/items';
+import { shutHere } from '../../game/bookfolk';
 import { countMat } from '../../game/inventory';
 import { itemPower } from '../../game/loot';
 import { isBroken } from '../../game/repair';
@@ -137,10 +138,13 @@ export function marketCommodities(ui: UI): string {
   const g = ui.g;
   const m = g.s.market;
   const mk = ui.mk;
-  const all = MARKET_GROUPS.flatMap(([, ids]) => ids);
+  // (the item book's goods of the other game's beasts stay off the list)
+  const shut = shutHere(g.chunked);
+  const here = MARKET_GROUPS.map(([title, ids]) => [title, ids.filter((id) => !shut.has(id))] as const);
+  const all = here.flatMap(([, ids]) => ids);
   const carried = new Set(all.filter((id) => countMat(g.p.inv, id) > 0));
   const filters = filterHtml('mpick', [{ id: '', name: 'All', n: all.length }, { id: 'carried', name: 'Carried', n: carried.size }], view.pick, { attr: 'mfind', value: view.find, label: 'Find…' });
-  const list = marketShown(MARKET_GROUPS, carried, view.pick, view.find)
+  const list = marketShown(here, carried, view.pick, view.find)
     .map(([title, ids]) => sectHtml(title, ids.length) + ids.map((id) => goodRowHtml(ui, id)).join(''))
     .join('');
   const none = emptyHtml('🔍', view.find ? 'Nothing by that name.' : 'You carry none of these.', '<button data-mpick="">Show all</button>');

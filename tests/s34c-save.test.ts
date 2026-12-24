@@ -8,6 +8,7 @@
 // only: any later ticket that touches the sim moves it) is the whole save, every line and the ledger after two hours away
 // and three live minutes beside a wagon. A failure on this branch means solo changed: never re-pin to pass.
 // S34C_LOG=<file> writes the lines: diff two of them to find what moved.
+import './before-book'; // the pins are older than the item book
 import './before-ml3'; // the pins are older than ML3 slice 2
 import './before-t4'; // and older than Bounties 4 and Chat 8
 import { oldWords } from './before-names'; // and than the naming pass

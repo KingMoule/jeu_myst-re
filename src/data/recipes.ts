@@ -1,6 +1,7 @@
 import { KILN_OPEN, whenKiln, whenMore } from './kilnopen';
 import type { SkillId } from './skills';
 import { TALISMANS } from './talismans';
+import { BOOK_RECIPES, BOOK_TALISMANS } from './itembook';
 import { STONE_TIERS } from './stonewright';
 import { CURE_YIELD, LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
 
@@ -88,7 +89,7 @@ RECIPES.push({ id: 'brew_pepperfire', station: 'alembic', skill: 'alchemy', leve
 RECIPES.push({ id: 'cook_gourdfeast', station: 'hearth', skill: 'cooking', level: 46, xp: 380, time: 3.0, inputs: [{ id: 'crop_frostgourd', qty: 2 }, { id: 'fish_glow', qty: 1 }], outMat: { id: 'food_gourdfeast', qty: 1 }, name: 'Roast frostgourd' });
 // Cultivation 2.0: humble hearthroot goes into a filling stew, and stretches a mending tonic when petals are dear.
 RECIPES.push({ id: 'cook_rootstew', station: 'hearth', skill: 'cooking', level: 6, xp: 30, time: 1.8, inputs: [{ id: 'crop_hearthroot', qty: 3 }, { id: 'fish_minnow', qty: 1 }], outMat: { id: 'food_rootstew', qty: 2 }, name: 'Simmer hearthroot stew' });
-RECIPES.push({ id: 'brew_rootmend', station: 'alembic', skill: 'alchemy', level: 4, xp: 18, time: 2.0, inputs: [{ id: 'crop_hearthroot', qty: 3 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_heal_1', qty: 1 }, name: 'Brew rootmend tonic' });
+RECIPES.push({ id: 'brew_rootmend', station: 'alembic', skill: 'alchemy', level: 4, xp: 18, time: 2.0, inputs: [{ id: 'crop_hearthroot', qty: 3 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_heal_1', qty: 2 }, name: 'Brew rootmend tonic' });
 // Trapping catches feed the alembic and the hearth.
 RECIPES.push({ id: 'brew_quillguard', station: 'alembic', skill: 'alchemy', level: 10, xp: 60, time: 2.4, inputs: [{ id: 'trap_quill', qty: 3 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_quillguard', qty: 1 }, name: 'Brew quillguard' });
 RECIPES.push({ id: 'cook_fenjerky', station: 'hearth', skill: 'cooking', level: 22, xp: 120, time: 2.2, inputs: [{ id: 'trap_mirevole', qty: 2 }, { id: 'crop_hearthroot', qty: 1 }], outMat: { id: 'food_fenjerky', qty: 1 }, name: 'Smoke fenland jerky' });
@@ -131,7 +132,7 @@ RECIPES.push({ id: 'cook_gift_pasty', station: 'hearth', skill: 'cooking', level
 RECIPES.push({ id: 'forge_gift_toastcup', station: 'forge', skill: 'smithing', level: 12, xp: 70, time: 2.4, inputs: [{ id: 'bar_copper', qty: 2 }], outMat: { id: 'gift_toastcup', qty: 1 }, name: 'Hammer a toast-cup' });
 // Talismanry: the Trophy Lodge carves monster trophies into rings and amulets that keep the trophy's virtue
 // (data/talismans.ts; the item is made by game/talismanry.ts makeTalisman).
-for (const t of TALISMANS)
+for (const t of TALISMANS.filter((x) => !BOOK_TALISMANS.includes(x)))
   RECIPES.push({ id: t.id, station: 'lodge', skill: 'talismanry', level: t.level, xp: t.xp, time: 3.0, inputs: t.inputs, outGear: { base: t.base, tier: t.tier }, name: t.name });
 
 // Landmarks 4 (game/ruinwalks.ts): alchemists steep a lintel-shard's script into a long, gentle study draught.
@@ -221,7 +222,8 @@ export const AIM_RECIPES: Recipe[] = [
     { id: 'cook_breambarley', station: 'hearth', skill: 'cooking', level: 22, xp: 140, time: 4.2, inputs: [{ id: 'fish_bream', qty: 5 }, { id: 'crop_moonbarley', qty: 2 }], outMat: { id: 'food_breamcrock', qty: 2 }, name: 'Bake bream and barley in a dish' },
   ]),
 ];
-RECIPES.push(...whenKiln(AIM_RECIPES));
+// the item book's rows, patterns and talismans, last
+RECIPES.push(...whenKiln(AIM_RECIPES), ...BOOK_RECIPES);
 /** What the player's station lists show: every recipe. */
 export const PLAYER_RECIPES: Recipe[] = KILN_OPEN ? [...RECIPES, ...KILN_RECIPES] : RECIPES;
 

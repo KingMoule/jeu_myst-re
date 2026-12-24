@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAT } from '../src/data/items';
 import { MONSTER } from '../src/data/monsters';
+import { BOOK_RECIPES } from '../src/data/itembook';
 import { AIM_RECIPES, RECIPE, RECIPES, UNDERCROFT_RECIPES } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
 import { SNARE_KIT } from '../src/data/trapping';
@@ -15,7 +16,7 @@ describe('content 1: the pinion snare (combat -> woodcraft -> trapping)', () => 
   it('turns an early Greenwood drop into a snare kit, appended after every older recipe', () => {
     const r = RECIPE.wood_snare_pinion;
     expect(r).toBeTruthy();
-    expect(RECIPES[RECIPES.length - 1 - UNDERCROFT_RECIPES.length - AIM_RECIPES.length]).toBe(r); // (ML3's two and the gathering aims' came after)
+    expect(RECIPES[RECIPES.length - 1 - UNDERCROFT_RECIPES.length - AIM_RECIPES.length - BOOK_RECIPES.length]).toBe(r); // (ML3's two, the gathering aims' and the item book's came after)
     expect(r.station).toBe('workbench');
     expect(r.skill).toBe('woodcraft');
     expect(r.level).toBeLessThanOrEqual(RECIPE.wood_snare_braided.level);

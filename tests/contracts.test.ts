@@ -29,6 +29,7 @@ describe('contracts', () => {
     expect(s.contracts.open.length).toBe(MAX_CONTRACTS);
     const allowed = new Set(CONTRACT_GOODS.map((x) => x.mat));
     for (const c of s.contracts.open) {
+      if (c.odd) continue; // (the item book's own: tests/itembook.test.ts)
       expect(allowed.has(c.mat)).toBe(true);
       expect(MAT[c.mat].tier).toBeLessThanOrEqual(2);
       expect(c.qty).toBeGreaterThanOrEqual(3);

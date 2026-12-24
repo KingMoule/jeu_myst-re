@@ -10,6 +10,7 @@ import { ledgerTotals, moneySupply } from '../src/game/history';
 import { avgPrice } from '../src/game/market';
 import { migrate, newGame } from '../src/game/save';
 import { REALM_CAP } from '../src/game/sim';
+import { bagSize } from '../src/game/inventory';
 import { INV_SIZE } from '../src/game/state';
 
 // QA19: overkill shares, camp timers of vanished camps, the chunked catch-up, arrivals, burrow/mend/shield edges,
@@ -45,7 +46,7 @@ function badNumbers(v: unknown, path = 's', acc: string[] = [], seen = new Set<u
 function sane(g: Game) {
   expect(badNumbers(g.s)).toEqual([]);
   expect(g.p.gold).toBeGreaterThanOrEqual(-1e-6);
-  expect(g.p.inv.length).toBe(INV_SIZE);
+  expect(bagSize(g.p.inv)).toBe(INV_SIZE); // (the slots: what a beast leaves lies in the pouch behind them, items2.md, and takes none)
   for (const a of g.s.agents) {
     expect(a.gold, a.name).toBeGreaterThanOrEqual(-1e-6);
     expect(g.world.walkable(Math.floor(a.x), Math.floor(a.y)), `${a.name} on walkable ground`).toBe(true);

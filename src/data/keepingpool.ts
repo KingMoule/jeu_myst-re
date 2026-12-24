@@ -1,3 +1,4 @@
+import { beastRows } from './itembook';
 import type { MonsterDef } from './monsters';
 import type { SkillId } from './skills';
 
@@ -75,6 +76,7 @@ export const PEATMAW: MonsterDef = {
   drops: [
     { id: 'hide', chance: 1, min: 1, max: 2 },
     { id: 'essence', chance: 0.6, min: 1, max: 2 },
+    ...beastRows('mf_peatmaw'),
   ],
   size: 1.35,
 };
