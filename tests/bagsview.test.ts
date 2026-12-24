@@ -1,8 +1,10 @@
 // The bags (ui/panels/bags.ts, look2-ui ticket A1): when its choices and search show, what they dim, and the thing a
-// dialog is about. The look is checked by eye: npm run shot -- --views ui --only bags,destroy,list --rich
+// dialog is about; and the Vault's chambers, narrowed the same way (vault.ts, A2).
+// The look is checked by eye: npm run shot -- --views ui --only bags,destroy,list,station-vault --rich
 import { describe, expect, it } from 'vitest';
 import type { InvEntry } from '../src/data/items';
 import { bagsFilter, thingRow } from '../src/ui/panels/bags';
+import { vaultShown } from '../src/ui/panels/vault';
 
 const mat = (id: string, qty = 1): InvEntry => ({ kind: 'mat', id, qty });
 const sword: InvEntry = { kind: 'item', item: { base: 'sword', name: 'Old <Blade>', ilvl: 9, rarity: 3, affixes: [] } as never };
@@ -43,5 +45,24 @@ describe('the thing a dialog is about', () => {
     expect(h).toContain('class="cell r3"');
     expect(h).toMatch(/<span style="color:#[0-9a-f]{6}">Old &lt;Blade&gt;<\/span>/i);
     expect(h).not.toContain('<Blade>');
+  });
+});
+
+describe('the Vault, chamber by chamber', () => {
+  // chamber I: a full one (gear, a meal, copper ore); chamber II: two things
+  const stash: (InvEntry | null)[] = [...bags(30), ...bags(2)];
+  it('the open chamber is narrowed, not the whole Vault', () => {
+    const f = vaultShown(stash, 0, 'goods', '', false);
+    expect(f.off).toHaveLength(40);
+    expect(f.off.filter(Boolean)).toHaveLength(2);
+    expect(f.hits).toBeUndefined();
+    expect(vaultShown(stash, 1, 'goods', '', false)).toMatchObject({ choices: [], pick: '', find: false });
+  });
+  it('a word counts what every chamber holds of it, and its box follows to an emptier chamber', () => {
+    expect(vaultShown(stash, 0, '', 'blade', true).hits).toEqual([1, 1]);
+    expect(vaultShown(stash, 0, '', 'copper', true).hits).toEqual([28, 0]);
+    const f = vaultShown(stash, 1, '', 'blade', true);
+    expect(f).toMatchObject({ find: true, typed: 'blade' });
+    expect(f.off.slice(0, 3)).toEqual([false, true, false]);
   });
 });

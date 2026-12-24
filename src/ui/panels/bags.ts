@@ -31,10 +31,11 @@ export interface BagsFilter {
   /** Slot by slot: is it dimmed? (the cells never move) */
   off: boolean[];
 }
-export function bagsFilter(inv: readonly (InvEntry | null)[], pick: string, typed: string): BagsFilter {
+/** `box`: the search box is up whatever the count (the Vault's, while it holds a word). */
+export function bagsFilter(inv: readonly (InvEntry | null)[], pick: string, typed: string, box = false): BagsFilter {
   const full = inv.filter(Boolean).length;
   const choices = full >= CHOICES_AT ? holdChoices(inv) : [];
-  const find = full >= FIND_AT;
+  const find = box || full >= FIND_AT;
   const on = choices.some((c) => c.id === pick) ? pick : '';
   const words = find ? typed : '';
   return { choices, find, pick: on, typed: words, off: inv.map((e) => !!e && holdOff(e, on, words)) };

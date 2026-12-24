@@ -1,0 +1,7 @@
+/* The Vault's window (vault.ts): layout only, the look is kit/kit.css. */
+#station #vgrid { justify-content: center; }
+/* a chamber to open stands alone, at the far end of the tabs */
+#station .tabs2 > #vbuy { margin-left: auto; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #station .tabs2 > #vbuy { flex-basis: 100%; }
+}
