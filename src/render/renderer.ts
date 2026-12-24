@@ -637,6 +637,8 @@ function drawLodgeDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number,
   for (const [lx, ly] of [[2, 1], [8, 1], [1, 3], [9, 3], [1, 8], [9, 8], [2, 10], [8, 10]]) ctx.fillRect(fx + lx, fy + ly, 1, 1);
 }
 
+/** Something that grows wild: its picture, foot, scale and model, and how wide a shadow it has under it (0: none, and no tall crown). */
+interface Grown { kind: string; spr: HTMLCanvasElement; cx: number; by: number; size: number; vox?: VoxelOpts; shadow: number }
 /** How many beasts and things on the ground a frame keeps clear of tree crowns, at most. */
 const SHY_MAX = 24;
 /** Tiles from the player within which a plain monster wears its name tag (any distance once zoomed in past 2.8). */
@@ -3538,43 +3540,66 @@ export class Renderer implements Host3D {
     return false;
   }
 
-  /** A tree of the wild: its own shape, size and place on its tile, so that a wood has no rows. */
-  private drawTree(kind: string, leaf: string, bark: string, x: number, y: number, vox?: VoxelOpts) {
-    const cx = x + 0.5 + offTile(x, y, 0), by = y + 1 + offTile(x, y, 1), size = treeScaleAt(x, y);
-    if (vox) this.shadow(cx, by - 0.1, 1.3 * size);
-    this.drawTall(treeSprite(kind, leaf, bark, variantAt(x, y)), x, y, cx, by, size, vox);
-  }
-
   /** The land of a tile by name, for what grows there (plants.ts). */
   private landAt(x: number, y: number): LookName {
     const w = this.g.world;
     return w.lookAt ? LOOK_NAMES[w.lookAt(x, y)] : soloLook(w.zoneAt(x, y));
   }
 
+  /** What grows wild on each tile, as `grown` found it (by tile, of one world). */
+  private wild = new Map<number, Grown>();
+  private wildOf: unknown = null;
+  /** The shape, size and place of what grows on a tile, so that a wood has no rows. Null: `kind` does not grow. */
+  private grown(kind: string, x: number, y: number): Grown | null {
+    const cx = x + 0.5 + offTile(x, y, 0), by = y + 1 + offTile(x, y, 1), v = variantAt(x, y);
+    const tree = (of: string, leaf: string, bark: string, vox: VoxelOpts): Grown => {
+      const size = treeScaleAt(x, y);
+      return { kind, spr: treeSprite(of, leaf, bark, v), cx, by, size, vox, shadow: 1.3 * size };
+    };
+    const small = (spr: HTMLCanvasElement, vox?: VoxelOpts, size = 1, dx = 0, dy = 0): Grown => ({ kind, spr, cx: cx + dx, by: by + dy, size, vox, shadow: 0 });
+    switch (kind) {
+      case 'tree': {
+        const [of, leaf, bark] = woodAt(this.landAt(x, y), x, y);
+        return tree(of, leaf, bark, SWAY_TREE);
+      }
+      case 'pine':
+        return tree('pine', '#2a5e30', '#4a3020', SWAY_PINE);
+      case 'snowpine':
+        return tree('snowpine', '#3a6a5a', '#4a3020', SWAY_PINE);
+      case 'deadtree':
+        return tree('dead', '#5c4a3a', '#5c4a3a', DEAD_VOX);
+      case 'rock':
+        return small(rockSprite(stoneOf(this.landAt(x, y)), '', false, v), undefined, rockScaleAt(x, y));
+      case 'bush':
+        return small(smallSprite('bush', bushLeaf(this.landAt(x, y)), v), SWAY_BUSH);
+      case 'reed':
+        return small(smallSprite('reed', '#7a8a3a', v), SWAY_REED, rockScaleAt(x, y), offTile(x, y, 0) * 0.4, offTile(x, y, 1) * 0.6);
+      case 'flower':
+        return small(smallSprite('flower', '#3f7a35', v), SWAY_REED, 1, 0, -0.2);
+      case 'crystal':
+        return small(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff', v), undefined, rockScaleAt(x, y), 0, -0.1);
+    }
+    return null;
+  }
+
   private drawDecor(kind: string, x: number, y: number, v = 0) {
+    // (hundreds in a far view, and nothing about them changes: worked out once)
+    if (this.wildOf !== this.g.world || this.wild.size > 20000) (this.wild.clear(), (this.wildOf = this.g.world));
+    const key = y * 65536 + x;
+    let w = this.wild.get(key);
+    if (w?.kind !== kind) {
+      const n = this.grown(kind, x, y);
+      if (n) this.wild.set(key, n);
+      w = n ?? undefined;
+    }
+    if (w) {
+      if (!w.shadow) return this.drawSprite(w.spr, w.cx, w.by, w.size, 1, undefined, w.vox);
+      this.shadow(w.cx, w.by - 0.1, w.shadow);
+      return this.drawTall(w.spr, x, y, w.cx, w.by, w.size, w.vox);
+    }
     const cx = x + 0.5;
     const by = y + 1;
     switch (kind) {
-      case 'tree': {
-        const [tree, leaf, bark] = woodAt(this.landAt(x, y), x, y);
-        return this.drawTree(tree, leaf, bark, x, y, SWAY_TREE);
-      }
-      case 'pine':
-        return this.drawTree('pine', '#2a5e30', '#4a3020', x, y, SWAY_PINE);
-      case 'snowpine':
-        return this.drawTree('snowpine', '#3a6a5a', '#4a3020', x, y, SWAY_PINE);
-      case 'deadtree':
-        return this.drawTree('dead', '#5c4a3a', '#5c4a3a', x, y, DEAD_VOX);
-      case 'rock':
-        return this.drawSprite(rockSprite(stoneOf(this.landAt(x, y)), '', false, variantAt(x, y)), cx + offTile(x, y, 0), by + offTile(x, y, 1), rockScaleAt(x, y));
-      case 'bush':
-        return this.drawSprite(smallSprite('bush', bushLeaf(this.landAt(x, y)), variantAt(x, y)), cx + offTile(x, y, 0), by + offTile(x, y, 1), 1, 1, undefined, SWAY_BUSH);
-      case 'reed':
-        return this.drawSprite(smallSprite('reed', '#7a8a3a', variantAt(x, y)), cx + offTile(x, y, 0) * 1.4, by + offTile(x, y, 1) * 1.6, rockScaleAt(x, y), 1, undefined, SWAY_REED);
-      case 'flower':
-        return this.drawSprite(smallSprite('flower', '#3f7a35', variantAt(x, y)), cx + offTile(x, y, 0), by - 0.2 + offTile(x, y, 1), 1, 1, undefined, SWAY_REED);
-      case 'crystal':
-        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff', variantAt(x, y)), cx + offTile(x, y, 0), by - 0.1 + offTile(x, y, 1), rockScaleAt(x, y));
       case 'lamp': {
         const biome = this.g.delve?.floor.biome;
         const flame = biome?.def.torch ?? '255,150,60';

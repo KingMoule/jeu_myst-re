@@ -144,6 +144,9 @@ type Kept = { all?: THREE.BufferGeometry; models: (VoxelModel | undefined)[] };
 const cache = new WeakMap<HTMLCanvasElement, Map<string, Kept>>();
 /** Per sprite, what was last returned for an options object (identity), so the per-frame lookups skip the key. */
 const byOpts = new WeakMap<HTMLCanvasElement, WeakMap<object, Kept>>();
+/** The models of a picture by the very options they were asked for with. */
+interface Asked { opts: VoxelOpts; at: number; model: VoxelModel; next?: Asked }
+const asked = new WeakMap<HTMLCanvasElement, Asked>();
 const NO_OPTS: VoxelOpts = {};
 
 function kept(spr: HTMLCanvasElement, opts: VoxelOpts): Kept {
@@ -172,11 +175,16 @@ export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS)
  */
 export function voxelModel(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS, stand: Stand = UP, lamplit = false): VoxelModel {
   const at = lamplit ? 3 + stand : stand;
+  // asked for every thing of every frame: one lookup, then the few ways this picture was ever asked for
+  const first = asked.get(spr);
+  for (let a = first; a; a = a.next) if (a.opts === opts && a.at === at) return a.model;
   const { models } = kept(spr, opts);
-  const had = models[at];
-  if (had) return had;
-  const s = shapeOf(spr, opts);
-  return (models[at] = mesh(s, SEEN[stand], SHADES[lamplit ? TURN : stand], opts.sway));
+  const model = (models[at] ??= mesh(shapeOf(spr, opts), SEEN[stand], SHADES[lamplit ? TURN : stand], opts.sway));
+  let n = 0;
+  for (let a = first; a; a = a.next) n++;
+  // (options made anew at each call would never be found again: they are not let pile up)
+  asked.set(spr, { opts, at, model, next: n < 8 ? first : undefined });
+  return model;
 }
 
 /** The models made of a picture nobody will draw again, no longer kept here. */
@@ -184,6 +192,7 @@ export function forgetVoxels(spr: HTMLCanvasElement): VoxelModel[] {
   const per = cache.get(spr);
   cache.delete(spr);
   byOpts.delete(spr);
+  asked.delete(spr);
   return per ? [...per.values()].flatMap((k) => k.models.filter((m) => m !== undefined)) : [];
 }
 
