@@ -2902,7 +2902,7 @@ export class Sim {
         let best: GatherNode | null = null;
         let bd = Infinity;
         for (const n of g.world.nodes) {
-          if (n.def.yields !== gf.yields || n.charges <= 0) continue;
+          if (n.def.yields !== gf.yields || n.charges <= 0 || n.quiet) continue;
           const d = dist(a.x, a.y, n.x, n.y);
           if (d < bd) (bd = d), (best = n);
         }
@@ -2922,10 +2922,10 @@ export class Sim {
       const s = this.r.weighted(isMason(a) ? MASON_SKILLS : GATHER_SKILLS, (k) => (k === 'stonewright' ? MASON_PULL + lv(a, k) : 1 + lv(a, k)) * seasonSkillWeight(g, k) * (k === qs ? 4 : 1));
       const lvl = lv(a, s);
       const bestTier = Math.max(...NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl).map((n) => n.tier));
-      let cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
+      let cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl && !n.quiet);
       // (a sinker in the pack: to the water where it pays, when some stands charged)
       const ga = gearAim(a, bestNodeFor(s, lvl), true);
-      const at = ga ? g.world.nodes.filter((n) => n.def.id === ga.node && n.charges > 0) : [];
+      const at = ga ? g.world.nodes.filter((n) => n.def.id === ga.node && n.charges > 0 && !n.quiet) : [];
       if (at.length) cands = at;
       if (!cands.length) {
         a.task.until = 0;

@@ -20,8 +20,9 @@ function worldHash(w: World): string {
   for (const s of w.spawners) (id(s.def.id), [s.x, s.y, s.level, s.max].forEach(mix));
   return h.toString(16);
 }
-/** Today's solo world (step 31, the first walks: four hunters by the first places changed places with milder haunts): a change here means world gen changed, not R1.0. */
-const TODAY = 'b55d12fb';
+/** Today's solo world (step 32, the quiet run: one Trout Run, the last node; without it the hash is step 31's): a change here means world gen changed, not R1.0. */
+const TODAY = 'b0030981';
+const STEP_31 = 'b55d12fb';
 
 describe('RealmConfig (R1.0)', () => {
   it('the solo config is today: size, seed, zones, population, LOD and pace off', () => {
@@ -39,6 +40,7 @@ describe('RealmConfig (R1.0)', () => {
     const w = buildWorld(soloRealm());
     expect(worldHash(w)).toBe(worldHash(new World(WORLD_SEED)));
     expect(worldHash(w)).toBe(TODAY);
+    expect(worldHash(Object.create(w, { nodes: { value: w.nodes.slice(0, -1) } }))).toBe(STEP_31);
   });
 
   it('the Game defaults to the solo realm on the save seed', () => {

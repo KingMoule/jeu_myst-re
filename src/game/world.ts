@@ -44,6 +44,8 @@ export interface GatherNode {
   respawnAt: number; // world time when it refills, 0 if available
   /** Who is currently working it (player id = 'player' or agent id). */
   users: number;
+  /** A water off the beaten way (world gen step 32): the adventurers and the caravans do not know it, the player may find it. */
+  quiet?: true;
 }
 
 export interface Spawner {
@@ -587,6 +589,23 @@ export class World implements GameWorld {
     // 31. The first walks: what hunts keeps off the foot of the three places the first goals name, and red rags stand
     // where the open ground ends (no RNG; placed last: only a few haunts and one camp move, each with its number)
     this.settleWalks();
+    // 32. The quiet run: a Trout Run by the road over the Mirefen's lake, where the dice of step 6 left the map without
+    // one (own RNG stream, placed last: one node on a water tile, so nothing above moves)
+    this.placeQuietRun(new RNG((this.seed ^ 0x72a0e5) >>> 0));
+  }
+
+  /**
+   * Step 32. The spot is chosen by hand for the live map, not searched for: whoever fishes stands still, and at the
+   * nearer waters what follows them along the road and the haunts by the bank wear them down; here they are left alone.
+   */
+  private placeQuietRun(r: RNG) {
+    const def = NODE_DEFS.find((n) => n.id === 'fish_trout')!;
+    const [x, y] = [39, 93];
+    if (this.nodes.some((n) => n.def === def || Math.hypot(n.x - x, n.y - y) < 3)) return;
+    if (this.zoneAt(x, y) !== def.tier || this.tile(x, y) !== T.WATER || !this.hasReachableNeighbor(x, y)) return;
+    const node: GatherNode = { idx: this.nodes.length, def, x, y, charges: r.int(def.charges[0], def.charges[1]), respawnAt: 0, users: 0, quiet: true };
+    this.nodes.push(node);
+    this.nodeAt.set(this.idx(x, y), node);
   }
 
   /**
