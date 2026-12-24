@@ -1,0 +1,258 @@
+/* The interface kit (docs/design/look2-ui.md): what every window is made of. Loaded before style.css and before a
+   panel's own css, so both may override it. A panel's css holds layout only: colours, frames, rows, cells and states
+   come from here. Markup: kit.ts. Order: tokens, frame, header, buttons, bars, sections, rows, chips, cells, filters,
+   tooltip, empty state, then what fingers, phones and reduced motion change. */
+:root {
+  --bg: rgba(18, 14, 11, 0.92);
+  --bg2: rgba(32, 25, 19, 0.95);
+  --bg2-solid: rgb(32, 25, 19); /* under what sticks while the rest scrolls: nothing may read through it */
+  --border: #6b5332;
+  --border-hi: #b8925a;
+  --text: #e8dcc4;
+  --dim: #9a8c74;
+  --gold: #ffd75a;
+  --red: #e04848;
+  --green: #5dd36a;
+  --blue: #5aa8ff;
+  --amber: #e8a86a; /* time pressure: urgent notices, a timer running out (between dim and red) */
+  /* type scale: every UI text size comes from here (classes .fs-xs ... .fs-lg for markup built in TS) */
+  --fs-2xs: 10px; /* badges drawn over icons only: stack counts, item levels, key hints */
+  --fs-xs: 11px; /* fine print: hints, captions, timestamps */
+  --fs-sm: 12px; /* secondary text: tables, tooltips, chat */
+  --fs-md: 13px; /* body text of the HUD and panels */
+  --fs-lg: 15px; /* section titles, names, dialog text */
+  --fs-xl: 18px; /* panel and dialog titles */
+  --fs-2xl: 28px; /* hero titles (welcome, how to play) */
+  /* spacing scale */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --panel-pad: 10px;
+  --radius: 4px;
+  --radius-lg: 6px;
+  --hit: 28px; /* smallest click target (the touch layout raises it) */
+  /* interface size (ui/uiscale.ts): #ui is zoomed by --uiz; viewport units inside it go through --vh / --vw, which
+     undo the zoom so a panel capped at 80% of the window stays at 80% */
+  --uiz: 1;
+  --vh: calc(1vh / var(--uiz));
+  --vw: calc(1vw / var(--uiz));
+  --bags-w: calc(8 * var(--cell) + 7 * 3px + 2 * var(--panel-pad) + 2 * var(--frame-w)); /* the bag panel fits its 8 columns of cells */
+  /* grounds, from the deepest up */
+  --ground: #17110c; /* a window's own: also under what sticks while the list scrolls */
+  --well: #120d09; /* what holds a thing: an item cell, an icon's plate, a bar's groove, an input */
+  --well-edge: #3a2c1c;
+  --wood: #261b11;
+  --wood-hi: #3d2c1b; /* the header band */
+  --line: rgba(107, 83, 50, 0.32); /* between rows */
+  --lit: #ffd75a14; /* over a row: what is going on, what is pointed at */
+  --brass: #b8925a;
+  --brass-hi: #e4bd7a;
+  --soft: #c6b798; /* secondary text that must be read (7:1 and more on every ground); --dim is for asides */
+  /* rarity: the only place its colours are written in css (data/items.ts RARITY_COLORS has the same) */
+  --r1: #5fd35f;
+  --r2: #4da3ff;
+  --r3: #b560ff;
+  --r4: #ff9f1a;
+  --r5: #ff3d6e;
+  --r-uq: #f5d76e;
+  --r-st: #a6f04a;
+  --frame-w: 6px; /* the brass rail of a window */
+  --cell: 38px;
+  /* the rail and its corner caps, cut in nine (27px, corners of 9) */
+  --rail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='27' height='27' shape-rendering='crispEdges'%3E%3Cpath fill-rule='evenodd' fill='%23090604' d='M3 3h21v21H3zM9 9v9h9V9z'/%3E%3Cpath fill-rule='evenodd' fill='%236f5230' d='M4 4h19v19H4zM8 8v11h11V8z'/%3E%3Cpath fill='%23c79a5c' d='M4 4h19v1H4zM4 5h1v18H4zM7 19h13v1H7zM19 7h1v13h-1z'/%3E%3Cpath fill='%233f2d19' d='M7 7h13v1H7zM7 8h1v12H7zM4 22h19v1H4zM22 4h1v19h-1z'/%3E%3Cg id='c'%3E%3Cpath fill='%23090604' d='M0 0h9v9H0z'/%3E%3Cpath fill='%238a6637' d='M1 1h7v7H1z'/%3E%3Cpath fill='%23e4bd7a' d='M1 1h7v1H1zM1 2h1v6H1z'/%3E%3Cpath fill='%234f3819' d='M2 7h6v1H2zM7 2h1v6H7z'/%3E%3Cpath fill='%233a2812' d='M3 3h3v3H3z'/%3E%3Cpath fill='%23f6dfa6' d='M3 3h2v1H3zM3 4h1v1H3z'/%3E%3C/g%3E%3Cuse href='%23c' x='18'/%3E%3Cuse href='%23c' y='18'/%3E%3Cuse href='%23c' x='18' y='18'/%3E%3C/svg%3E");
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+}
+
+/* ---- frame: `.frame` for what lies on the world (HUD, tooltip, menu), `.panel.frame` / `.modal.frame` for a window */
+.frame { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px #000, inset 0 0 12px rgba(0,0,0,0.6), 0 4px 18px rgba(0,0,0,0.5); }
+/* (a window lies over names and the chat: they must not read through its rows, so its ground is whole) */
+.panel.frame, .modal.frame {
+  background: radial-gradient(120% 90% at 50% 0, #241a11 0, var(--ground) 62%);
+  border: var(--frame-w) solid transparent; border-image: var(--rail) 9 / 9px / 2px stretch;
+  border-radius: 4px; box-shadow: 0 8px 28px rgba(0,0,0,0.6);
+}
+.title { font-family: Georgia, 'Times New Roman', serif; color: var(--gold); letter-spacing: 0.5px; }
+
+/* ---- header: one for every panel and station window: (crest) title, optional .sub line, close button on the right.
+   It sticks to the top while the panel scrolls (.scrolled is set by the UI). */
+.panel { position: absolute; padding: var(--panel-pad); display: none; }
+.panel.open { display: block; }
+.panel h2 {
+  position: sticky; top: calc(-1 * var(--panel-pad)); z-index: 3; display: flex; align-items: center; gap: var(--sp-4);
+  margin: calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)) var(--panel-pad); padding: var(--sp-3) var(--panel-pad);
+  font-size: var(--fs-xl); line-height: 1.25; white-space: nowrap;
+  background: linear-gradient(var(--wood-hi), var(--wood)); border-bottom: 1px solid #6b5332; box-shadow: 0 1px 0 #000, inset 0 1px 0 #ffe3a71f;
+}
+.panel.scrolled h2 { box-shadow: 0 1px 0 #000, 0 5px 10px rgba(0,0,0,0.55), inset 0 1px 0 #ffe3a71f; }
+.panel h2 .sub, .modal h2 .sub { font-family: 'Segoe UI', Tahoma, sans-serif; font-weight: normal; letter-spacing: 0; font-size: var(--fs-sm); color: var(--soft); white-space: normal; flex: 0 1 auto; min-width: 0; }
+.panel h2 .x { margin-left: auto; flex: none; }
+/* the plate a window's own sign hangs on */
+.k-crest { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: -2px 0; font-size: 17px; line-height: 1; letter-spacing: 0; border: 1px solid #8a6a3c; border-radius: 4px; background: radial-gradient(circle at 50% 30%, #4d3a24, #1b130c 78%); box-shadow: inset 0 1px 0 #ffda9044, 0 1px 2px #000a; }
+/* the skill a window trains: its way to the next level, along the header's lower edge */
+.k-prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: #0d0906; }
+.k-prog > i { display: block; height: 100%; background: linear-gradient(#8fe89a, #3c9a48); }
+
+/* ---- buttons: one family. Plain = secondary; .primary = the main action; .danger = destroys something;
+   .small = denser text for buttons inside lists; .on = the selected toggle or tab. */
+button { font: inherit; line-height: 1.2; color: var(--text); background: linear-gradient(#4a3a26, #2e2418); border: 1px solid var(--border-hi); border-radius: var(--radius); padding: var(--sp-2) 10px; min-height: var(--hit); cursor: pointer; box-shadow: inset 0 1px 0 #ffe3a72e, inset 0 -2px 0 #0000004d, 0 1px 0 #000; }
+button:hover:not(:disabled) { background: linear-gradient(#5e4a30, #3a2e1e); color: #fff; }
+button:active:not(:disabled) { box-shadow: inset 0 2px 4px #000a; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* (at rest, not faded: its words still tell what is missing) */
+button:disabled { color: #978a74; background: #1d1610; border-color: #4a3a26; box-shadow: none; cursor: default; }
+button.primary { background: linear-gradient(#7a5a1e, #4e3810); border-color: var(--gold); }
+button.primary:hover:not(:disabled) { background: linear-gradient(#8e6a24, #5c4214); }
+button.primary:disabled { background: #1d1610; border-color: #6b5332; }
+button.danger { background: linear-gradient(#5a2a1e, #36160f); border-color: #c0503a; }
+button.danger:hover:not(:disabled) { background: linear-gradient(#70341f, #451c12); }
+button.small { font-size: var(--fs-xs); padding: var(--sp-1) var(--sp-3); }
+button.on, button.on:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); background: linear-gradient(#5a4524, #33270f); }
+/* close buttons: one square style */
+button.x { width: var(--hit); height: var(--hit); min-height: 0; padding: 0; font-size: var(--fs-md); line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--well); border: 1px solid var(--border); border-radius: 3px; padding: 3px var(--sp-3); box-shadow: inset 0 1px 3px #000a; }
+input:not([type='checkbox']):not([type='radio']):not([type='range']), select { min-height: var(--hit); }
+textarea { width: 100%; resize: vertical; user-select: text; }
+input:focus, select:focus, textarea:focus { outline: 1px solid var(--border-hi); }
+input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: #c9973e; }
+
+/* tabs: they stand on a rail, the open one is lit from below */
+.tabs2 { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-4); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
+.tabs2 button.on { box-shadow: inset 0 1px 0 #ffe3a72e, inset 0 -3px 0 #ffd75acc, 0 1px 0 #000; }
+
+/* ---- bars: a groove and a fill. `.thin` without words. The fill's colour is the bar's own (--fill). */
+.bar { position: relative; height: 14px; background: #1a0e0e; border: 1px solid #000; border-radius: 3px; overflow: hidden; box-shadow: inset 0 1px 3px #000c, 0 1px 0 #ffe3a721; }
+.bar > i { position: absolute; inset: 0 auto 0 0; display: block; background: var(--fill, linear-gradient(#5dd36a, #2a7a32)); box-shadow: inset 0 1px 0 #fff4, inset 0 -1px 0 #0004; }
+.bar > span { position: absolute; inset: 0; text-align: center; font-size: var(--fs-xs); line-height: 13px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.bar.thin { height: 7px; }
+/* a bar that runs by itself for --run seconds (a craft): no redraw needed */
+.bar.run > i { width: 100%; transform-origin: left; animation: k-run var(--run) linear var(--from, 0s) both; }
+@keyframes k-run { from { transform: scaleX(0); } }
+
+/* ---- sections: a small title and a rule that fades out; `.k-n` counts what is under it */
+.sect { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-lg); margin: var(--sp-5) 0 var(--sp-2); }
+.sect::after { content: ''; flex: 1; min-width: 12px; height: 1px; background: linear-gradient(90deg, #8a6a3c99, transparent); }
+.sect:first-child { margin-top: 0; }
+.k-n { font-family: 'Segoe UI', Tahoma, sans-serif; font-size: var(--fs-xs); letter-spacing: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+.panel hr, .modal hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-4) 0; }
+/* (a line or two of plain words between the parts) */
+.panel p { margin: var(--sp-3) 0 var(--sp-4); line-height: 1.4; }
+/* a boxed group inside a panel (guild hall, contests, the grand contract, chronicle issues) */
+.card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: rgba(0,0,0,0.2); box-shadow: inset 0 0 10px rgba(0,0,0,0.35); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
+
+/* ---- rows: an icon's plate, a name over its small print, what is said of it on the right, then the buttons */
+.recipe { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid var(--line); }
+@media (hover: hover) { .recipe:hover { background: #ffd75a0d; } }
+.recipe > .ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; font-size: 20px; line-height: 1; border: 1px solid var(--well-edge); border-radius: 3px; background: radial-gradient(circle at 50% 30%, #2c2115, var(--well) 80%); box-shadow: inset 0 1px 3px #000c; }
+.recipe > .cell { flex: none; cursor: inherit; }
+.recipe .rc-req { width: 70px; text-align: right; flex: none; }
+/* out of reach for now: its picture goes grey, its words stay readable */
+.recipe.locked { color: var(--dim); }
+.recipe.locked > .ic, .recipe.locked > .cell { filter: grayscale(1) brightness(0.7); }
+.recipe.nd-reserved { background: var(--lit); box-shadow: inset 3px 0 0 var(--gold); padding-left: var(--sp-4); }
+.recipe .nd-quest { font-size: var(--fs-xs); color: var(--gold); font-weight: 600; margin-bottom: 1px; }
+.k-main { flex: 1; min-width: 0; }
+.k-name { overflow-wrap: anywhere; }
+/* a short word about a row (its level, its xp, "patron secret") */
+.k-tag { display: inline-block; padding: 0 5px; font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; color: var(--soft); border: 1px solid var(--border); border-radius: 3px; }
+.k-tag.lock { color: #e8d6a8; background: #0a0704c7; border-style: dashed; }
+.k-tag.gold { color: var(--gold); border-color: #8a7040; }
+
+/* ---- chips: what something needs or gives, each with its picture. ✓ or the red edge says it without the colour too. */
+.k-chips { display: flex; flex-wrap: wrap; gap: 3px var(--sp-3); margin-top: 3px; }
+.k-chip { display: inline-flex; align-items: center; gap: var(--sp-2); padding: 1px 6px 1px 4px; font-size: var(--fs-xs); line-height: 17px; color: var(--soft); background: #0000003d; border: 1px solid var(--line); border-radius: 3px; }
+.k-chip > .k-i { font-size: 13px; line-height: 1; }
+.k-chip b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.k-chip.ok b::before { content: '\2713\00a0'; color: var(--green); }
+.k-chip.no { box-shadow: inset 2px 0 0 #d0563f; }
+.k-chip.no b { color: #ff8d7a; }
+
+.k-chip .k-far { color: var(--dim); }
+.k-chip .k-far::before { content: '\00b7\00a0'; }
+
+/* ---- cells: one item. Lvl or tier top left, count bottom right, rarity in the edge, the ground and the pips.
+   .empty nothing in it, .sel chosen, .off not what is looked for (filters), .hint a reason to look (gold corner). */
+.grid { display: grid; grid-template-columns: repeat(8, var(--cell)); gap: 3px; }
+.cell { --rc: var(--well-edge); width: var(--cell); height: var(--cell); background: var(--well); border: 1px solid var(--rc); border-radius: 3px; box-shadow: inset 0 1px 4px #000c; position: relative; display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; cursor: pointer; }
+@media (hover: hover) { .cell:hover { border-color: var(--brass-hi); } }
+.cell:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; z-index: 1; }
+.cell[data-tip] { background: radial-gradient(circle at 50% 35%, #30251a, var(--well) 82%); }
+.cell .q { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); line-height: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff3d8; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 1px #000; }
+.cell .tier { position: absolute; left: 2px; top: 0; font-size: var(--fs-2xs); line-height: 12px; color: var(--soft); text-shadow: 0 0 2px #000, 0 0 2px #000; }
+/* a drawn icon (.mat-ic) is 16 pixels square: twice that on a cell or a plate, once in a chip, never between */
+.cell > .mat-ic, .recipe > .ic > .mat-ic { width: 32px; height: 32px; image-rendering: pixelated; }
+.k-chip .mat-ic { width: 16px; height: 16px; vertical-align: -3px; image-rendering: pixelated; }
+.cell.r1 { --rc: var(--r1); }
+.cell.r2 { --rc: var(--r2); }
+.cell.r3 { --rc: var(--r3); }
+.cell.r4 { --rc: var(--r4); }
+.cell.r5 { --rc: var(--r5); }
+.cell.uq { --rc: var(--r-uq); }
+.cell.st { --rc: var(--r-st); }
+.cell:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) { border-color: color-mix(in srgb, var(--rc) 72%, #000); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rc) 34%, var(--well)), color-mix(in srgb, var(--rc) 9%, var(--well)) 85%); box-shadow: inset 0 0 6px color-mix(in srgb, var(--rc) 40%, transparent); }
+/* rarity without colour: one pip per step above Common in the top-right corner (the tooltip names it too) */
+.cell[class*=' r']::after { position: absolute; right: 2px; top: -2px; font-size: var(--fs-sm); line-height: 1; letter-spacing: -1px; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
+.cell.r1::after { content: '\2022'; color: var(--r1); }
+.cell.r2::after { content: '\2022\2022'; color: var(--r2); }
+.cell.r3::after { content: '\2022\2022\2022'; color: var(--r3); }
+.cell.r4::after { content: '\2022\2022\2022\2022'; color: var(--r4); }
+.cell.r5::after { content: '\2022\2022\2022\2022\2022'; color: var(--r5); }
+.cell.sel { outline: 2px solid var(--gold); outline-offset: -1px; }
+.cell.off { opacity: 0.28; }
+.cell.hint::before { content: ''; position: absolute; left: 0; bottom: 0; border: 5px solid; border-color: transparent transparent var(--gold) var(--gold); }
+
+/* ---- filters: one line of choices over a long list, and a search box; it slides sideways where it does not fit */
+.k-filter { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-4); overflow-x: auto; scrollbar-width: none; }
+.k-filter::-webkit-scrollbar { display: none; }
+.k-filter button { flex: none; padding: var(--sp-1) var(--sp-4); font-size: var(--fs-sm); background: #1d1610; border-color: var(--border); box-shadow: none; }
+.k-filter button.on { background: linear-gradient(#5a4524, #33270f); border-color: var(--gold); }
+.k-filter button:focus-visible { outline-offset: -2px; }
+.k-filter .k-n { margin-left: 3px; }
+.k-filter input { flex: 0 1 150px; min-width: 104px; margin-left: auto; }
+
+/* ---- tooltip: a head (picture, name, what it is) in the thing's own colour (--tc), then parts */
+/* (above "#ui > *" of style.css, loaded after this file: a tip that took the pointer would eat a phone's taps) */
+#ui > #tip { pointer-events: none; }
+#tip { position: fixed; z-index: 50; padding: var(--sp-4) 10px; min-width: 190px; max-width: 310px; display: none; font-size: var(--fs-sm); line-height: 1.4; background: #17110cf7; }
+#tip .nm { font-size: var(--fs-lg); font-weight: bold; line-height: 1.25; }
+.k-th { display: flex; align-items: center; gap: var(--sp-4); margin: calc(-1 * var(--sp-4)) -10px var(--sp-3); padding: var(--sp-3) 10px; border-bottom: 1px solid var(--border); border-radius: 5px 5px 0 0; background: linear-gradient(color-mix(in srgb, var(--tc) 20%, #241a11), #1a130d); box-shadow: inset 0 2px 0 var(--tc); }
+.k-th > .cell { flex: none; }
+.k-part { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.k-lead { color: var(--brass-hi); }
+#tip hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-2) 0; }
+#tip .tip-keys { margin-top: var(--sp-3); padding-top: 3px; border-top: 1px dashed var(--border); }
+#ctx { position: fixed; z-index: 60; padding: 3px; display: none; min-width: 140px; background: #17110cf7; }
+#ctx div { padding: var(--sp-2) 10px; min-height: var(--hit); display: flex; align-items: center; cursor: pointer; border-radius: 3px; }
+#ctx div:hover { background: rgba(255,215,90,0.15); }
+
+/* ---- nothing here: a picture, one line, and (where there is one) the way out of it */
+.k-empty { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: 22px var(--sp-6); text-align: center; color: var(--soft); }
+.k-empty > .k-i { font-size: 26px; line-height: 1; filter: grayscale(0.6); opacity: 0.7; }
+
+/* ---- dialogs */
+.modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 40; }
+.modal { padding: 18px 22px; width: 520px; max-width: calc(92 * var(--vw)); max-height: calc(88 * var(--vh)); overflow-y: auto; font-size: var(--fs-lg); }
+.modal:focus { outline: none; } /* (the box takes the focus when it opens; the ring is for its buttons) */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-thumb { background: #5a4629; border-radius: 4px; border: 1px solid #17110c; }
+::-webkit-scrollbar-track { background: #0000003d; }
+
+@media (pointer: coarse) {
+  :root { --hit: 44px; }
+  .k-filter button { padding: 0 var(--sp-5); }
+  .k-filter input { order: -1; margin: 0; } /* (at the far end of a line that slides, nobody would find it) */
+}
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* a sheet: the rail runs along its top only, and the room goes to eight cells of 44px on a 390px phone */
+  .panel.frame { --panel-pad: 8px; border-width: var(--frame-w) 0 0; border-image-width: 9px 0 0; border-image-outset: 2px 0 0; border-radius: 0; }
+  .panel h2 { min-height: 56px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+  .grid .cell { width: auto; height: auto; aspect-ratio: 1; }
+  .tabs2 { flex-wrap: wrap; }
+  .tabs2 button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar.run > i { animation: none; opacity: 0.35; }
+}
