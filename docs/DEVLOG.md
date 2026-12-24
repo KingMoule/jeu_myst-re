@@ -3908,7 +3908,7 @@
 - Far views share more draw calls (`FEW` 16 -> 64, `mixed.ts`): a wood at zoom 1 24.7 -> 23.0 ms (processor slowed 4x). The night fight's "10 %"
   measured as 2 %, within noise; `scripts/prof.mjs` has the scenes `wood` and `fight`.
 
-## vNEXT — Polish: ground that bends and mountains that stand
+## v0.254.0 — Polish: ground that bends and mountains that stand
 - Look 3 G1: borders between grounds are painted by blend, in curves, both views and both worlds (`src/render/groundpaint.ts`); the ragged-border
   code is gone. The season's frost follows a border through its tiles.
 - Look 3 G2: a land's rock is painted from its own plan and rises in terraces in 3D; one rule, `mountainAt` (`crag.ts`), says what is a mountain
