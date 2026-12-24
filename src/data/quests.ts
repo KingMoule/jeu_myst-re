@@ -8,6 +8,7 @@ import type { MarkId, PersonId } from './townsfolk';
 import { TOWN_QUESTS } from './questtown';
 import { LAND_QUESTS } from './questlands';
 import { WEB_QUESTS } from './questweb';
+import { QUEST_ITEMS } from './questitems';
 import { whenKiln } from './kilnopen';
 import { REALM_OPEN } from './realmclosed';
 
@@ -1073,6 +1074,8 @@ export const QUESTS: QuestDef[] = [
   ...LAND_QUESTS,
   // the three threads (data/questweb.ts): they need the Kiln
   ...whenKiln(WEB_QUESTS),
+  // the two quests of the item book (data/questitems.ts, items2.md §2.6): they need the Kiln too
+  ...whenKiln(QUEST_ITEMS),
 ];
 
 /**
