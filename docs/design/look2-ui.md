@@ -78,7 +78,7 @@ takes their place, so that a panel shows one hand and not the system's font.
 - `signs(html)` at the one place that writes the html (a toast, the chat, a station's shell, a card): every known emoji
   that shows becomes its drawing. Attributes, options and text fields stay as they are; an unknown emoji stays too.
 - `signIcon('🎒')` for a single one; `attuneIcon(node)` and `skillIcon(id)` by id. An item is never a sign: `goodIcon`, `gearIcon`.
-- A new sign is one line of `SIGNS`: a look of the icon kit with its colour at the end (`'🔒': 'lock#c8a050'`). A new
+- A new sign is one line of `SIGNS`: a look of the icon kit with its colour at the end (`'🔒': 'padlock#d8a848'`; look at it on the sheet: the kit's `lock` is a tuft of fur). A new
   attunement is one line of `ATTUNE`. A shape that does not exist yet goes to `render/icons/signshapes.ts`.
 - Look at them all: `npx --no-install vite-node scripts/iconsheet.ts signs`. `tests/icons.test.ts` refuses two that look the same and an
   attunement without one. 16 pixels in a line, 32 on a menu button, a crest or a plate.

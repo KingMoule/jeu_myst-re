@@ -22,7 +22,7 @@ export const SIGNS: Readonly<Record<string, string>> = {
   '🔍': 'lens#d0a050', '🔎': 'lens#d0a050', '🔭': 'spyglass#c89a48', '🧭': 'compass#d0a050', '⏳': 'hourglass#a87444', '⚖': 'scales#d8a848',
   // what is carried, kept, given
   '💰': 'pouch#d0a048', '📦': 'crate#b98a56', '🎁': 'gift~#f0d070#b8443c', '🧺': 'basket#c89a58', '🛒': 'basket#c89a58', '🛢': 'barrel#a06c40',
-  '🔒': 'lock#c8a050', '🗝': 'key#d0a04a', '🔑': 'key#d0a04a', '🏆': 'trophy#f0c04c', '💎': 'gem#5cc0f0', '👑': 'crown#f0c04c',
+  '🔒': 'padlock#d8a848', '🗝': 'key#d0a04a', '🔑': 'key#d0a04a', '🏆': 'trophy#f0c04c', '💎': 'gem#5cc0f0', '👑': 'crown#f0c04c',
   '🔮': 'orb#a878e8', '🔔': 'handbell#e0b04a', '📯': 'horn#d8b070', '🕯': 'candle#f0e4c0', '🏮': 'lamp#e8904a', '🔩': 'spike#a4a9b6',
   '🔗': 'chain#a9adb8', '🏷': 'label#e0c890', '🗑': 'bin#8f94a2', '🔘': 'coin#a88a68', '🗡': 'sword#c4ccd8', '🥾': 'treads#a06a40',
   // paper

@@ -753,6 +753,23 @@ export const SIGN_SHAPES = s({
     '..caa0aa0aac..',
     '.cccccccccccc.',
   ] },
+  // (the kit's own `lock` is a tuft of fur)
+  padlock: { mat: 'metal', with: { b: 'iron', d: 'dark' }, rows: [
+    '....bbbbbb....',
+    '...bbbbbbbb...',
+    '..bbb....bbb..',
+    '..bb......bb..',
+    '..bb......bb..',
+    '..bb......bb..',
+    '.aaaaaaaaaaaa.',
+    '.aAAAaaaaaaaa.',
+    '.aAAaaddaaaaa.',
+    '.aAaaddddaaaa.',
+    '.aaaaaddaaaaa.',
+    '.aaaaaddaaaaa.',
+    '.aaaaaaaaaaaa.',
+    '..aaaaaaaaaa..',
+  ] },
   bricks: { mat: 'clay', rows: [
     'aaaaa0aaaaaa0a',
     'AAAAa0AAAAAa0A',
