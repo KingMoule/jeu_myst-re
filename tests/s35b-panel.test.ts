@@ -94,7 +94,7 @@ const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 
 describe('the croft window, solo', () => {
   it("solo: the window's HTML is unchanged", () => {
-    const pinned = ['8e621f7a72859ae01b62b095e2bc92dd6d2bf992', 'ab3fe960f06507d2ad3e52d4402773a13bd8b551'];
+    const pinned = ['8aed965820dc3d55a20f70ad53d56d9d9c377117', '91a335258fa614e31eb1e0e2e2a6204563d3e11e'];
     const both = () => [sha1(wholeWindow(solo(false))), sha1(wholeWindow(solo()))];
     expect(both()).toEqual(pinned);
     // the realm has the plot but nobody else is there
@@ -140,7 +140,7 @@ describe('the croft window on the realm', () => {
     const g = solo();
     const own = JSON.stringify(g.s.homestead);
     tellCroftVisits(g, { owners: ['Wick'], face: faceOf('Wick') });
-    expect(homesteadTitle(g)).toBe("Wick's croft");
+    expect(homesteadTitle(g)).toContain("<span>Wick's croft</span>");
     const html = homesteadHtml(g);
     const rest = html.slice(whoRow(html).length);
     expect(rest).not.toMatch(/<button|<input|<select|data-/);

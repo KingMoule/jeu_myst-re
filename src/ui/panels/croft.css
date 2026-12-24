@@ -1,0 +1,18 @@
+/* The croft's window and the Tilled Field's (homestead.ts, field.ts): layout only, the look is kit/kit.css. */
+#station[data-kind="homestead"] .recipe > .k-acts, #station[data-kind="field"] .recipe > .k-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); flex: 0 1 auto; max-width: 60%; }
+/* a line of buttons over or under a list, with a word beside them */
+#station .cr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-4); }
+#station .cr-seeds { align-items: stretch; }
+#station .cr-seeds > .k-tag { display: inline-flex; align-items: center; }
+#station .cr-tabs { flex-wrap: wrap; }
+#station .cr-sign { font-style: italic; }
+#station .cr-pips { letter-spacing: 1px; white-space: nowrap; }
+#station .cr-next { margin-top: var(--sp-2); }
+/* (amber while it grows, the bar's own green once ripe) */
+#station .cr-growing { --fill: var(--amber); }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* seven parts of the croft on one line that slides */
+  #station .cr-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #station .cr-tabs::-webkit-scrollbar { display: none; }
+  #station .cr-tabs button { flex: 1 0 auto; }
+}
