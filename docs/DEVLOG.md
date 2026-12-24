@@ -3775,3 +3775,9 @@
 - Solo hashes: full `5f2b6aed7b63dfccd261a89a26dda165c79ebe1c`, core `8b4c7306eb9e6de2670a69f5ae48df1a26220589`; with `KILN_MORE` off the ones before.
 - Tests: `kilnmore`.
 - Left: the eel crock is rarely cooked by adventurers; seedpots do not serve the croft's beds; ash crucible, urn, potters, the quest and clay of tiers 3 and 4 (skills-next.md §6).
+
+## vNEXT — A quest of several crafts: Something That Holds (gameplay, QA)
+- `q_holds_water`, from Dorcas, after Ressa's pots, at Kilncraft 10, Fishing 11 and Cooking 12: six steps through the kiln, the Tilled Field, the water, the hearth and a walk at dusk. Every step can be done alone, with nothing to buy from another player.
+- Quests can ask for several skill levels (`needs.skills`); a sowing in a seedpot reports `pot`. No new saved field.
+- Tests: `questholds` plays it whole in solo and on a host restarted between its steps.
+- Left: 'Not yet' can list the same giver twice, once a quest.
