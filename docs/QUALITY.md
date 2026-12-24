@@ -1,7 +1,8 @@
 # Quality checks
 
 Use a clean worktree. Keep screenshots, raw errors and details of the game out of owner-facing messages.
-Run one heavy job at a time on the owner's PC. Never use the home server for QA.
+On the owner's PC every command below goes through `scripts/slot.sh` (`docs/AGENT_RULES.md`). Never use the home server
+for QA.
 
 ## Browser checks
 
@@ -16,7 +17,8 @@ contexts and a fake clipboard. They do not rebuild or open the owner's browser p
 | `node scripts/qa.mjs --baseline reports/before.json` | As above, also shows percentage change in startup and mean frame interval by configuration. |
 | `npm run shot` | Dev-server views and staging for manual review. A page or console error exits nonzero. |
 
-If Chromium is missing, use `npx playwright-core install --only-shell chromium` or an installed Chrome or Edge.
+If Chromium is missing: an installed Chrome or Edge is used. In the cloud, `npx playwright-core install --only-shell
+chromium`; on the owner's PC a download needs their yes.
 For a comparison, run the baseline build first, copy `reports/quality.json` to `reports/before.json`,
 build the candidate, then run with `--baseline`. Keep hardware and browser version fixed. Each run overwrites
 quality.json. Positive time deltas are slower. The 20-frame sample is a diagnostic, not a performance budget.
@@ -38,13 +40,11 @@ For a listening pass, compare the three completed airs and the encore with Sound
 ## Long tests and automation
 
 For a local performance pass, keep the machine quiet, run one command at a time and compare several runs
-on the same host. No adjustment to local limits. Run these in a fresh PowerShell session.
+on the same host. No adjustment to local limits.
 
-```powershell
-$env:HM_TEST_WORKERS = '1'
-$env:POP2_BENCH = '1'
-node node_modules/vitest/vitest.mjs run tests/pop2scale.test.ts
-node --expose-gc node_modules/vite-node/vite-node.mjs scripts/retention.ts
+```bash
+POP2_BENCH=1 bash scripts/slot.sh npx --no-install vitest run tests/pop2scale.test.ts
+bash scripts/slot.sh node --expose-gc node_modules/vite-node/vite-node.mjs scripts/retention.ts
 ```
 
 The isolated memory probe warms both market indexes and drops the market. Three false values mean all
@@ -59,14 +59,12 @@ On GitHub use **Extended quality checks** (manual dispatch, read-only, no deploy
 `SCALE=1`, storage and release tests, and the three browser cases. The artifact contains the metrics JSON only.
 The regular Test & deploy build still runs the full suite on GitHub. The quick browser check runs before upload.
 
-Local equivalent for the long tests in PowerShell, in a fresh shell:
-```powershell
-$env:HM_TEST_WORKERS = '1'
-$env:SCALE = '1'
-node node_modules/vitest/vitest.mjs run tests/scale3.test.ts tests/savediet.test.ts tests/savespace.test.ts tests/release.test.js
+Local equivalent for the long tests:
+```bash
+SCALE=1 bash scripts/slot.sh npx --no-install vitest run tests/scale3.test.ts tests/savediet.test.ts tests/savespace.test.ts tests/release.test.js
 ```
 The scale suite covers a crowded live update, an offline day and the size of a 30-day state. Compare to the
-budgets in tests/scale3.test.ts. For a pure optimization, compare `npx vite-node scripts/simhash.ts` on base and
+budgets in tests/scale3.test.ts. For a pure optimization, compare `npx --no-install vite-node scripts/simhash.ts` on base and
 candidate using the same runtime. Use `--expect <hash>` to fail on drift.
 
 ## Release checks

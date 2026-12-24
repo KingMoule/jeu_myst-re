@@ -3880,3 +3880,15 @@
   `realmconfig` moved, and without the node it is the one before. A third cut of blue clay comes with it.
 - Old saves have it on loading. Tests: `quietrun`.
 - Left: a camp of levels 34-36 stands about 9 tiles off (trials of 70 seconds were safe); eight realm rows of the item book's wave 1 are never made.
+
+## 2026-12-24 — Instructions: one place per rule (no version)
+- Owner request: a full review of the agents' instructions. `docs/README.md` says where each kind of rule lives. New: `docs/OWNER.md` (what the
+  owner wants, what is on hold), `docs/AGENT_RULES.md` (git, the PC, tests, reports: common to the 23 agents), `.claude/rules/simulation.md`.
+  The session protocol keeps only what a cloud session does differently; shipped roadmap lines are in `docs/archive/roadmap-done.md`.
+- Settled contradictions: number of heavy commands at once (a queue, `scripts/slot.sh`), worktrees against the main checkout, who gets a
+  message and who a fresh agent, report lengths. The reference hashes depend on the machine and its time zone: measured, not copied.
+- `scripts/release.mjs`: refuses a release commit that holds a fix (it would have vanished when main moved), opens a draft and gives it the
+  release's title, queues its heavy steps on the PC. `scripts/rel.sh` rides out network errors.
+- Cloud guard: a session lists the unfinished branches it leaves, so that the next hour is not skipped for them.
+- Checked by one reviewer (old rules against new) and three rehearsals (a role, an executor, a lead); `tests/instructions.test.js` holds paths,
+  commands, shared blocks and size.

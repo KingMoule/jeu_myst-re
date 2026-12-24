@@ -108,6 +108,9 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
     git('fetch', '-q', 'origin');
     if (!headRelease()) die(1, 'Release already on main.');
     if (!clean()) die(1, 'Worktree changed during fetch.');
+    // The release commit is about to be undone: a fix amended into it would vanish without a word.
+    const extra = git('diff', '--name-only', 'HEAD~1', 'HEAD').split('\n').filter((f) => f && f !== 'package.json' && !AUTO.includes(f));
+    if (extra.length) die(1, `The release commit also holds ${extra.join(', ')}: git reset --soft HEAD~1, commit those files on their own (not the version or the named notes), then prepare again.`);
     git('reset', '-q', '--keep', 'HEAD~1');
     console.log('previous release commit undone');
   }
@@ -134,7 +137,9 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
     }
   };
   const run = (name, cmd, env = {}) => {
-    const r = sh(cmd, env);
+    // On the owner's PC the heavy steps wait for their turn (Git Bash only: another shell's `bash` may be WSL's).
+    const queue = process.env.MSYSTEM && !process.env.HM_IN_SLOT && existsSync('scripts/slot.sh') ? 'bash scripts/slot.sh ' : '';
+    const r = sh(queue + cmd, env);
     if (!r.ok) {
       undo();
       // (what failed, not every passed test with "error" or a "×" in its title)
@@ -259,6 +264,10 @@ export function land() {
     if (!c.ok) die(3, `PR CREATE FAILED: ${c.err}`);
     pr = c.out;
   }
+  // A draft that ran the suite early: open it (GraphQL, so local only) and give it the release's title.
+  const opened = api(`pulls/${pr}`);
+  if (opened.draft && !gh('pr', 'ready', pr).ok) die(3, `PR #${pr} is a draft and could not be marked ready.`);
+  if (opened.title !== title && !gh('api', '-X', 'PATCH', `${REPO}/pulls/${pr}`, '-f', `title=${title}`).ok) die(3, 'PR title update failed');
   console.log(`PR #${pr}: ${title}`);
   // Verify every pushed revision, including a new release commit after a rebase.
   for (let attempt = 1; attempt <= 5; attempt++) {

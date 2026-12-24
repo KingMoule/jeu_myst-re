@@ -13,9 +13,9 @@ where a machine can tell; a judge's marks for the rest. Dev only, never in the p
 4. Judge (the grid below) and keep the marks: `npm run look -- --out after --score 3,2,3,3,2,3 --note "what changed"` adds a
    line to `docs/look/history.md`. Marks go up only for something you can point at on a sheet.
 
-`--view 3d` or `2d` runs one view; `--out` and `--against` also take a folder (another worktree's `shots/look/baseline`). The browser lock and port 5230 are needed: one run at a time on a PC. Add a subject in
+`--view 3d` or `2d` runs one view; `--out` and `--against` also take a folder (another worktree's `shots/look/baseline`). It uses port 5230: one run at a time on a PC, behind `bash scripts/slot.sh --browser-alone`. Add a subject in
 `scripts/lib/look/families.ts`; a new creature, icon, adventurer class or plot of the town is picked up by itself. After a
-change of the realm's ground: `npx vite-node scripts/lib/look/findspots.ts` (where each land is looked at), then a new baseline.
+change of the realm's ground: `npx --no-install vite-node scripts/lib/look/findspots.ts` (where each land is looked at), then a new baseline.
 
 ## Why two runs can be compared
 The page's clock and dice are pinned, the game's loop is held, and the bench draws each frame itself with the camera, hour,
