@@ -202,7 +202,8 @@ export function build(): { links: Record<string, Links>; unread: string[] } {
   for (const e of ITEMS) {
     if (e.ask) use(e.id, { kind: 'contract', what: `${ODD} ${e.ask.why}`, skill: e.ask.skill });
     if (e.lure) use(e.id, { kind: 'gear', what: `calls an elite in ${ZONES[e.lure].name}`, skill: 'combat' });
-    if (e.tool) use(e.id, { kind: 'gear', what: `doubles the parts of ${ZONES[e.tool].name}`, skill: 'combat' });
+    if (typeof e.tool === 'object') use(e.id, { kind: 'gear', what: `doubles the finds of ${e.tool.finds}`, skill: e.tool.finds === 'water' ? 'fishing' : 'mining' });
+    else if (e.tool) use(e.id, { kind: 'gear', what: `doubles the parts of ${ZONES[e.tool].name}`, skill: 'combat' });
   }
   for (const m of MOTES) src(m, { kind: 'disenchant', what: 'broken gear', skill: 'enchanting', level: 1 });
   src('ruin_relic', { kind: 'find', what: 'old-realm ruins (rare)', level: 20 });

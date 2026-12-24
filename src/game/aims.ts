@@ -3,6 +3,7 @@
  * node kind in `p.aims`; an adventurer's is worked out each time.
  */
 import { AIM_WEAR, NODE_AIMS, type NodeAim } from '../data/aims';
+import { BOOK_AIMS } from '../data/itembook';
 import { MAT, NODE_DEF, NODE_DEFS, type GatherNodeDef } from '../data/items';
 import { BLUE_BANK } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
@@ -114,6 +115,10 @@ export const dearness = (a: AgentState, good: string): number => (a.beliefs[good
 /** What a second there brings them, at the prices they believe, a tenth of the gear counted. */
 const worthOf = (a: AgentState, c: Catch): number => ((a.beliefs[c.yields] ?? MAT[c.yields].baseValue) - (c.gear ? AIM_WEAR * (a.beliefs[c.gear] ?? MAT[c.gear].baseValue) : 0)) / c.time;
 
+/** The item book's steady goods (docs/design/items2.md §5.1): they go after one from so many levels above it. */
+const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
+const STEADY_OVER = 2;
+
 /**
  * What an adventurer takes there. Whoever holds the gear of an aim (they bought it for that: `gearAim`) goes after it
  * while it brings more a second than the plain catch. Else one in four looks for what is wanted: of the aims their level allows, the good that is
@@ -136,7 +141,7 @@ export function agentAim(a: AgentState, def: GatherNodeDef, errand = false): Cat
   let best: NodeAim | undefined;
   let most = own * AIM_LEAD;
   for (const aim of aims) {
-    if (aim.level > level || aim.gear) continue;
+    if (aim.level + (STEADY.has(aim.id) ? STEADY_OVER : 0) > level || aim.gear) continue;
     const n = dearness(a, aim.id);
     if (n > most) (best = aim), (most = n);
   }

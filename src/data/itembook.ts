@@ -96,6 +96,9 @@ export interface Ask {
   why: string;
 }
 
+/** Where a finding tool doubles the finds: every water, or every vein and crag. */
+export type FindGround = 'water' | 'rock';
+
 export interface ItemEntry extends Pick<MaterialDef, 'id' | 'name' | 'icon' | 'tier' | 'color' | 'desc' | 'heal' | 'buff' | 'verb' | 'mend' | 'edge'> {
   /** Its worth in gold (MaterialDef.baseValue). */
   worth: number;
@@ -113,7 +116,7 @@ export interface ItemEntry extends Pick<MaterialDef, 'id' | 'name' | 'icon' | 't
   /** Fired at the Kiln (players only). `clay`: what one batch takes. */
   fired?: Omit<Ware, 'id' | 'clay'> & { clay: Goods };
   /** Carried, it doubles the odds of the parts of the beasts of one land family (ZONES id 1 to 4), and wears out. */
-  tool?: 1 | 2 | 3 | 4;
+  tool?: 1 | 2 | 3 | 4 | { finds: FindGround };
   /** Used outdoors, it turns an ordinary beast of that land family into an elite (game/lures.ts), and is spent. */
   lure?: 1 | 2 | 3 | 4;
   /** A trophy: it can be carved into a finished talisman at the Lodge, and pushes the roll this far (game/talismanry.ts). */
@@ -149,7 +152,7 @@ export const BOOK_MATS: readonly MaterialDef[] = ITEMS.map(({ id, name, icon, lo
   id, name, icon, look, tier, baseValue: worth, ...(heal && { heal }), ...(buff && { buff }), ...(verb && { verb }), ...(mend && { mend }), ...(edge && { edge }), color, desc,
 }));
 
-const STATION: Partial<Record<SkillId, StationId>> = { smithing: 'forge', woodcraft: 'workbench', cooking: 'hearth', alchemy: 'alembic', talismanry: 'lodge', leatherwork: 'tannery', stonewright: 'yard' };
+const STATION: Partial<Record<SkillId, StationId>> = { smithing: 'forge', woodcraft: 'workbench', cooking: 'hearth', alchemy: 'alembic', talismanry: 'lodge', leatherwork: 'tannery', stonewright: 'yard', enchanting: 'runestone' };
 const inputs = (g: Goods) => Object.entries(g).map(([id, qty]) => ({ id, qty }));
 const row = (r: RowEntry): Recipe => ({ id: r.id, station: STATION[r.skill]!, skill: r.skill, level: r.level, xp: r.xp, time: r.time, inputs: inputs(r.in), outMat: { id: r.out, qty: r.n ?? 1 }, name: r.name });
 /** After the last of RECIPES: the rows, then the patterns, then the talismans. */
@@ -225,7 +228,12 @@ export const bookGroup = (title: string): string[] => ITEMS.filter((e) => e.grou
 /** The tools of a land family. */
 export const toolsOf = (zone: number): readonly string[] => TOOLS[zone] ?? [];
 const TOOLS: Record<number, string[]> = {};
-for (const e of ITEMS) if (e.tool) (TOOLS[e.tool] ??= []).push(e.id);
+for (const e of ITEMS) if (typeof e.tool === 'number') (TOOLS[e.tool] ??= []).push(e.id);
+/** The tools that double the finds of a ground. */
+export const FIND_TOOLS: Readonly<Record<FindGround, readonly string[]>> = {
+  water: ITEMS.filter((e) => typeof e.tool === 'object' && e.tool.finds === 'water').map((e) => e.id),
+  rock: ITEMS.filter((e) => typeof e.tool === 'object' && e.tool.finds === 'rock').map((e) => e.id),
+};
 /** The land family a lure calls in, by the lure's id. */
 export const LURE_ZONE: Readonly<Record<string, number>> = Object.fromEntries(ITEMS.flatMap((e) => (e.lure ? [[e.id, e.lure]] : [])));
 /** What each trophy pushes a re-carve by. */

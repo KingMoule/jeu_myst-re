@@ -7,6 +7,7 @@ import { affixValue } from '../game/loot';
 import { ENCHANT_OPS, MOTES, affixPool, ascendChance, canAfford, disenchantYield, opBlocked, opCost, opXp, type EnchantOp } from '../game/enchanting';
 import { RNG } from '../core/rng';
 import type { UI } from './ui';
+import { bindCircle, circleHtml } from './circle';
 
 const fmtV = (v: number) => String(Math.round(v * 10) / 10);
 const affLine = (stat: string, v: string) => (AFFIXES.find((d) => d.stat === stat)?.name ?? stat).replace('{v}', v);
@@ -103,9 +104,11 @@ export class EnchantPanel {
       <div class="body">${ui.introSubHtml('runestone')}<div class="row fs-sm" style="margin-bottom:6px">${motes}</div>
       <div class="row" style="align-items:flex-start;gap:12px"><div class="grid" style="grid-template-columns:repeat(5,38px);flex:none">${cells || '<span class="dim">No gear in bags.</span>'}</div>
       <div style="flex:1">${res}${detail}</div></div>
+      ${circleHtml(g, lvl)}
       <p class="dim fs-xs">Motes come from disenchanting gear, or from other adventurers at the Trading Post.</p></div>`;
     });
     (el.querySelector('[data-close]') as HTMLElement).onclick = () => ui.openStation(null);
+    bindCircle(el, g, () => this.render());
     el.querySelectorAll<HTMLElement>('[data-es]').forEach((c) => (c.onclick = () => (this.select(+c.dataset.es!), ui.hideTip())));
     el.querySelectorAll<HTMLInputElement>('[data-ea]').forEach((r) => (r.onchange = () => (this.affixIdx = +r.dataset.ea!)));
     el.querySelectorAll<HTMLElement>('[data-eo]').forEach(

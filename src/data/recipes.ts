@@ -5,7 +5,7 @@ import { BOOK_RECIPES, BOOK_TALISMANS } from './itembook';
 import { STONE_TIERS } from './stonewright';
 import { CURE_YIELD, LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
 
-export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery' | 'yard' | 'kiln';
+export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery' | 'yard' | 'kiln' | 'runestone';
 
 export interface Recipe {
   id: string;
@@ -25,7 +25,7 @@ export interface Recipe {
   patron?: string;
 }
 
-export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge', tannery: 'Tannery', yard: "Mason's Yard", kiln: 'Kiln' };
+export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge', tannery: 'Tannery', yard: "Mason's Yard", kiln: 'Kiln', runestone: 'Runestone Circle' };
 
 const TIERS = [
   { t: 1, lvl: 1, ore: 'ore_copper', bar: 'bar_copper', log: 'log_pine', plank: 'plank_pine', fish: 'fish_minnow', food: 'food_minnow', metal: 'Copper', wood: 'Pine' },
@@ -125,7 +125,7 @@ RECIPES.push({ id: 'forge_sigil_gloam', station: 'forge', skill: 'smithing', lev
 RECIPES.push({ id: 'forge_sigil_thorn', station: 'forge', skill: 'smithing', level: 36, xp: 210, time: 3.2, inputs: [{ id: 'warden_shard', qty: 3 }, { id: 'bar_cobalt', qty: 1 }], outMat: { id: 'sigil_thorn', qty: 1 }, name: 'Carve a thornwake sigil' });
 RECIPES.push({ id: 'forge_sigil_gilt', station: 'forge', skill: 'smithing', level: 42, xp: 360, time: 3.4, inputs: [{ id: 'warden_shard', qty: 3 }, { id: 'bar_star', qty: 1 }], outMat: { id: 'sigil_gilt', qty: 1 }, name: 'Carve a gilded sigil' });
 // Old-realm ruins (game/ruins.ts): a lintel-shard stands in for warden splinters in a gloam sigil.
-RECIPES.push({ id: 'forge_relic_gloam', station: 'forge', skill: 'smithing', level: 18, xp: 120, time: 3.0, inputs: [{ id: 'ruin_relic', qty: 1 }, { id: 'bar_iron', qty: 1 }], outMat: { id: 'sigil_gloam', qty: 1 }, name: 'Set a lintel-shard in a gloam sigil' });
+RECIPES.push({ id: 'forge_relic_gloam', station: 'forge', skill: 'smithing', level: 18, xp: 120, time: 3.0, inputs: [{ id: 'ruin_relic', qty: 1 }, { id: 'bar_iron', qty: 2 }], outMat: { id: 'sigil_gloam', qty: 2 }, name: 'Set a lintel-shard in a gloam sigil' });
 // Patron gatherings (Contracts 6.0): gifts made for the hosts (gatherings.ts GATHER_KINDS[...].special).
 RECIPES.push({ id: 'wood_gift_taper', station: 'workbench', skill: 'woodcraft', level: 8, xp: 40, time: 1.8, inputs: [{ id: 'log_pine', qty: 2 }, { id: 'hide', qty: 1 }], outMat: { id: 'gift_taper', qty: 1 }, name: 'Roll tallow tapers' });
 RECIPES.push({ id: 'cook_gift_pasty', station: 'hearth', skill: 'cooking', level: 10, xp: 45, time: 2.0, inputs: [{ id: 'fish_minnow', qty: 2 }, { id: 'crop_hearthroot', qty: 1 }], outMat: { id: 'gift_pasty', qty: 1 }, name: 'Bake a sharing pasty' });

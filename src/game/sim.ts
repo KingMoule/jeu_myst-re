@@ -9,6 +9,7 @@ import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, shutHere 
 import { makePattern, patternPiece, patternValue } from './bookgear';
 import { agentCalls, agentCallsAway } from './lures';
 import { agentCarveTrophy, isTrophy, trophyWants } from './trophies';
+import { agentUnpick } from './unpick';
 import { AIM_ROWS, aimBids, aimRow, aimWants, moreWants, OUTING_DISHES, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
 import { agentFit, agentLay, benefactorTick, benefactorWork, catchMul, regrowMul, roadMul, tierCatchMul } from './works';
@@ -3461,6 +3462,7 @@ export class Sim {
       }
     }
     this.benefactor(a);
+    agentUnpick(g, a);
     this.agentEnchantTick(a);
     // clean up old agent listings that never sold: reprice or vendor
     const stale = staleListings(m, now, a.id);

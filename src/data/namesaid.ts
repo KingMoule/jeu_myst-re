@@ -5,6 +5,9 @@ export const LURE_LINES = ['rang the {lure}. something answered. it has a NAME',
 /** An adventurer who came by a trophy. {boss}, {trophy}. */
 export const TROPHY_LINES = ['{boss} is down, and I have the {trophy}. I am going to be unbearable about this', 'they let me carry the {trophy} home. it is looking at me'];
 
+/** An enchanter who took a curio apart. {curio}. */
+export const UNPICK_LINES = ['unpicked a {curio} at the Circle. sorry, small wonder'];
+
 /** Why Sabeth has a buyer today, by trophy; any other gets the last line. {trophy}. */
 export const COLLECTOR_LINES: Readonly<Record<string, string>> = {
   tr_captainplume: 'Two would-be captains are bidding for a plume.',

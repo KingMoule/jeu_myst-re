@@ -1,4 +1,4 @@
-import { ITEMS } from '../data/itembook';
+import { BOOK_AIMS, ITEMS } from '../data/itembook';
 import { shutHere } from './bookfolk';
 import { RNG } from '../core/rng';
 import { BASE, MAT, RARITY_NAMES, type Item, type Rarity } from '../data/items';
@@ -352,8 +352,10 @@ export function priced(s: GameState, r: RNG, id: number, patron: string, mat: st
 /** One new notice in so many is an odd ask, while none is up. */
 const ODD_ONE_IN = 6;
 const ASKED = ITEMS.filter((e) => e.ask);
+/** Asked for by the load, not by the piece: what a node gives all day. */
+const PLAIN: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
 /**
- * An odd ask in the place of notice `id`: two or three of a strange good of the item book (more of a cheap one), of the
+ * An odd ask in the place of notice `id`: two or three of a strange good of the item book (more of a cheap one, 6 to 12 of a steady one), of the
  * tier its players hunt in, at a plain ask's pay. On dice of its own: no older notice moves. Null: a plain notice.
  */
 export function oddAsk(s: GameState, id: number, now: number, players: readonly BoardPlayer[] = solo(s), realm = false): Contract | null {
@@ -367,7 +369,7 @@ export function oddAsk(s: GameState, id: number, now: number, players: readonly 
     const pool = ASKED.filter((e) => e.tier === tier && !shut.has(e.id));
     if (!pool.length) continue;
     const e = r.pick(pool);
-    const qty = e.worth < 12 ? r.int(3, 6) : r.int(2, 3);
+    const qty = PLAIN.has(e.id) ? r.int(6, 12) : e.worth < 12 ? r.int(3, 6) : r.int(2, 3);
     const c = priced(s, r, id, PATRON_BY_ID[e.ask!.patron].name, e.id, now, 3600, 7200);
     // (`priced` asks for a load of a plain good: the same pay a piece, for a few)
     return { ...c, qty, gold: Math.round((c.gold / c.qty) * qty), xp: Math.round((c.xp / c.qty) * qty), odd: true, why: e.ask!.why };

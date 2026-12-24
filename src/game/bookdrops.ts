@@ -5,7 +5,7 @@
  * `g.r` or `sim.r`: a new entry moves no old roll. **Bad luck.** A player's misses at a good are counted (`p.dry`, saved,
  * optional): at the row's `dry` the next is sure. A quest that waits on the good halves that. Adventurers have no count.
  */
-import { bossRows, findRows, toolsOf, type BookRow } from '../data/itembook';
+import { FIND_TOOLS, bossRows, findRows, toolsOf, type BookRow } from '../data/itembook';
 import { MAT, NODE_DEF } from '../data/items';
 import type { QuestDef } from '../data/quests';
 import { levelForXp, type SkillId } from '../data/skills';
@@ -117,6 +117,13 @@ export function crewParts(g: Game, felled: readonly Monster[], credit: ReadonlyM
   });
 }
 
+/** The tools that double the finds of a place: at water the flies, at veins and crags the glass. */
+function findTools(at: string): readonly string[] {
+  const skill = NODE_DEF[at]?.skill;
+  return skill === 'fishing' ? FIND_TOOLS.water : skill === 'mining' || skill === 'stonewright' ? FIND_TOOLS.rock : NO_TOOL;
+}
+const NO_TOOL: readonly string[] = [];
+
 /** Is their skill enough for a find that asks a level? */
 const reaches = (xp: Readonly<Record<SkillId, number>>, at: string, row: BookRow): boolean => !row.level || levelForXp(xp[skillAt(at)]) >= row.level;
 
@@ -125,9 +132,18 @@ export function playerFinds(g: Game, at: string, count: number, x: number, y: nu
   for (const row of findRows(at)) {
     if (!reaches(g.p.xp, at, row)) continue;
     let n = 0;
+    let made = 0;
+    const tool = findTools(at).find((id) => countMat(g.p.inv, id) > 0);
     // (no one count of theirs moves with every kind of harvest: the clock and the misses together do)
-    for (let k = 0; k < count && k < 200; k++) n += playerRoll(g, row, Math.floor(g.s.time * 4) * 211 + (g.p.dry?.[row.id] ?? 0) * 7 + k, 1, 1);
+    for (let k = 0; k < count && k < 200; k++) {
+      const one = playerRoll(g, row, Math.floor(g.s.time * 4) * 211 + (g.p.dry?.[row.id] ?? 0) * 7 + k, tool ? TOOL.odds : 1, 1);
+      if (one) (n += one), made++;
+    }
     if (!n) continue;
+    if (tool && ownRoll(g.s.seed, refOf(g), Math.floor(g.s.time * 4), row.late + 4) < 1 - (1 - TOOL.wear) ** made) {
+      removeMat(g.p.inv, tool, 1);
+      g.toast(`Your ${MAT[tool].name} has done its work.`, '#d8a088');
+    }
     const m = MAT[row.id];
     noteFind(g, at, row.id, n);
     g.giveMat(refOf(g), row.id, n);
@@ -142,8 +158,11 @@ export function playerFinds(g: Game, at: string, count: number, x: number, y: nu
 export function agentFinds(g: Game, a: AgentState, at: string, count: number, moved: number): void {
   for (const row of findRows(at)) {
     if (!reaches(a.xp, at, row)) continue;
-    const n = Math.floor(count * row.agents + ownRoll(g.s.seed, a.id, moved, row.late));
-    if (n > 0) a.bag[row.id] = (a.bag[row.id] ?? 0) + n;
+    const tool = findTools(at).find((id) => a.bag[id] > 0);
+    const n = Math.floor(count * row.agents * (tool ? TOOL.odds : 1) + ownRoll(g.s.seed, a.id, moved, row.late));
+    if (!(n > 0)) continue;
+    a.bag[row.id] = (a.bag[row.id] ?? 0) + n;
+    if (tool && ownRoll(g.s.seed, a.id, moved, row.late + 4) < 1 - (1 - TOOL.wear) ** n && --a.bag[tool] <= 0) delete a.bag[tool];
   }
 }
 

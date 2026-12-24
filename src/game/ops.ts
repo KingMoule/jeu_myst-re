@@ -64,6 +64,7 @@ import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, ta
 import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
 import { sellTrophy } from './trophies';
+import { unpickCurio } from './unpick';
 import { setAim } from './aims';
 import { kilnBank, kilnClear, kilnDraw, kilnFeed, kilnSet } from './kiln';
 import { playerFill } from './needs';
@@ -293,6 +294,7 @@ export const OPS = {
   // ---- other systems' player actions
   playerRepairAll: { args: [], run: (g: Game) => playerRepairAll(g), at: VENDOR, sent: 0 },
   sellToCollector: { args: ['id', 'all'], run: (g: Game, id: string, n: number) => sellToCollector(g, id, n), at: VENDOR, ok: truthy, sent: 0 },
+  unpickCurio: { args: ['id'], run: (g: Game, id: string) => unpickCurio(g, id), at: RUNES, ok: truthy, sent: false },
   sellTrophy: { args: ['id'], run: (g: Game, id: string) => sellTrophy(g, id), at: MARKET, ok: truthy, sent: 0 },
   deliverBlocks: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => deliverBlocks(g, id, n), ok: truthy, sent: 0 },
   deliverFittings: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => deliverFittings(g, id, n), ok: truthy, sent: 0 },
