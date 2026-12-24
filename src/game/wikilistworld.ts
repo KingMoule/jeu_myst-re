@@ -1,8 +1,100 @@
+import { BEHAVIOR_HINTS, MONSTER, ZONES } from '../data/monsters';
+import { PLACE, placeZone } from '../data/places';
+import type { SkillId } from '../data/skills';
+import { COLS, FACTS, LISTS } from '../data/wiki/site';
+import { BOSSES } from '../data/wikidefs';
+import { DELVE_NAME } from './dungeon';
 import type { Game } from './game';
-import type { Known } from './wikiknown';
-import type { Entry, ListPage } from './wikitypes';
+import { haulOf, STAIR_WARDEN } from './spoils';
+import { HOME, own, plain } from './wikikit';
+import { landOf, type Known } from './wikiknown';
+import { beastRank, dashNote, knownLevel } from './wikirows';
+import type { Cell, Chip, Col, Entry, ListPage, Ref, Row } from './wikitypes';
 
-/** The lists of beasts, great ones, trades, lands and places (docs/design/wiki2.md §2.5). Not built yet: docs/design/wiki2.md, "Build plan". */
-export function worldList(_g: Game, _k: Known, _e: Entry): ListPage | null {
-  return null;
+/** The lists of beasts, great ones, trades, lands and places (docs/design/wiki2.md §2.5). DOM-free; reads only. */
+export function worldList(g: Game, k: Known, e: Entry): ListPage | null {
+  const build = BUILD[e.key];
+  const members = k.listed.filter((x) => x.cats.includes(e.id));
+  if (!build || !members.length) return null;
+  const { cols, rows, sort, chips = [] } = build(g, k, members);
+  return {
+    entry: e,
+    crumbs: [HOME],
+    picture: { kind: 'none', key: '' },
+    lead: LISTS[e.key].lead,
+    facts: [],
+    chips,
+    table: { id: e.key, cols, rows, ...(sort && { sort }), ...dashNote(rows) },
+  };
 }
+
+interface Built {
+  cols: Col[];
+  /** In the order of `sort`. */
+  rows: Row[];
+  sort?: string;
+  chips?: Chip[];
+}
+
+const col = (key: string, title: string, more: Partial<Col> = {}): Col => ({ key, title, ...more });
+const nameCell = (e: Entry): Ref => ({ id: e.id, text: e.title });
+/** A land by its ZONES id; a `name` other than the zone's own (a region of the realm) has no page. */
+const landCell = (k: Known, zone: number, name: string = ZONES[zone].name): Ref => (name === ZONES[zone].name ? own(k, `land.${zone}`, name) : plain(name));
+
+/** By a column of numbers; a dash stays last either way. */
+const byNumber = (i: number, down = false) => (a: Row, b: Row): number => {
+  const x = a.cells[i] as number | null, y = b.cells[i] as number | null;
+  if (x === null || y === null) return Number(x === null) - Number(y === null);
+  return down ? y - x : x - y;
+};
+
+function beasts(g: Game, k: Known, members: readonly Entry[]): Built {
+  const onLand = new Map<number, number>();
+  const rows = members.map((e): Row => {
+    const id = e.key;
+    const def = MONSTER[id];
+    onLand.set(def.zone, (onLand.get(def.zone) ?? 0) + 1);
+    const cells: Cell[] = [nameCell(e), knownLevel(g, id), landCell(k, def.zone, landOf(id)), def.behavior ? BEHAVIOR_HINTS[def.behavior] : '', g.p.beasts?.[id] ?? null];
+    return { id: e.id, cells, ...(beastRank(g, id) === 4 && { gilt: true }), tags: [`land.${def.zone}`] };
+  });
+  // (with one level or none to go by, the count says more)
+  const byLevel = rows.filter((r) => r.cells[1] !== null).length >= 2;
+  return {
+    cols: [col('name', COLS.creature), col('level', COLS.level, { num: true }), col('land', COLS.land, { p: 2 }), col('habit', COLS.habit, { p: 3 }), col('felled', COLS.felled, { num: true })],
+    rows: rows.sort(byLevel ? byNumber(1) : byNumber(4, true)),
+    sort: byLevel ? 'level' : '-felled',
+    chips: [...onLand].sort((a, b) => a[0] - b[0]).map(([zone, n]) => ({ id: `land.${zone}`, name: ZONES[zone].name, n })),
+  };
+}
+
+function greats(g: Game, k: Known, members: readonly Entry[]): Built {
+  const rows = members.map((e): Row => {
+    const b = BOSSES.find((x) => x.key === e.key)!;
+    // (no land of its own: the Stair's warden has the Stair, any other comes out of rifts)
+    const land = b.land !== undefined ? landCell(k, b.land) : b.key === STAIR_WARDEN ? plain(DELVE_NAME) : FACTS.anyRift;
+    return { id: e.id, cells: [nameCell(e), land, haulOf(g.p, b.record)?.kills || null] };
+  });
+  return { cols: [col('name', COLS.name), col('land', COLS.where), col('felled', COLS.felled, { num: true })], rows: rows.sort(byNumber(2, true)), sort: '-felled' };
+}
+
+function trades(g: Game, _k: Known, members: readonly Entry[]): Built {
+  const rows = members.map((e): Row => ({ id: e.id, cells: [nameCell(e), g.level(e.key as SkillId)] }));
+  return { cols: [col('name', COLS.name), col('level', COLS.yours, { num: true })], rows: rows.sort(byNumber(1, true)), sort: '-level' };
+}
+
+/** In the order of the lands, which no heading says: none sorts. */
+function lands(_g: Game, _k: Known, members: readonly Entry[]): Built {
+  const rows = members.map((e): Row => {
+    const z = ZONES[Number(e.key)];
+    return { id: e.id, cells: [nameCell(e), `${z.minLevel} to ${z.maxLevel}`] };
+  });
+  return { cols: [col('name', COLS.name), col('levels', COLS.levels)], rows };
+}
+
+function places(_g: Game, k: Known, members: readonly Entry[]): Built {
+  const rows = members.map((e): Row => ({ id: e.id, cells: [nameCell(e), landCell(k, placeZone(PLACE[e.key]))] }));
+  const land = (r: Row) => (r.cells[1] as Ref).text;
+  return { cols: [col('name', COLS.name), col('land', COLS.land)], rows: rows.sort((a, b) => land(a).localeCompare(land(b), 'en')), sort: 'land' };
+}
+
+const BUILD: Readonly<Record<string, (g: Game, k: Known, members: readonly Entry[]) => Built>> = { beasts, greats, trades, lands, places };
