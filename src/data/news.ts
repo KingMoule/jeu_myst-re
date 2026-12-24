@@ -23,6 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
+  { v: 'vNEXT', lines: ['Counters and bags are tidier, and easier on a small screen.'] },
   { v: '0.245.0', lines: ['The benches in town have been put in better order.', 'What is truly great no longer troubles to hide.'] },
   { v: '0.244.0', lines: ['People have more to say to each other, and more of it is about what just happened.', 'The people of the town no longer only stand about: look at their hands.'] },
   { v: '0.243.0', lines: ['Those who rest in town have found something to do with their hands.'] },
