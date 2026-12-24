@@ -3768,15 +3768,13 @@
 - Phones: small sounds yield first, a fight's warnings never; 22 to 24% fewer audio nodes in the busiest minute, everywhere about 10% less audio time, same loudness.
 - Left: nobody has listened yet (the ox bell, the kiln's rising and falling notes first); no real phone tried; caravan arrival seen in tests only.
 
-## vNEXT — Skills, second helping: waters, fields and crocks (gameplay, QA)
+## vNEXT — Skills, second helping, and a quest of several crafts (gameplay, QA)
 - Fishing: two more aims, eel and barbel, that wear a clay sinker now and then. Kilncraft: sinker, seedpot (a sown row of the Tilled Field starts ahead), stone crock. Cooking: eel, barbel and bream dishes, plain and in a crock (`data/recipes.ts`, `game/aims.ts`, `farming.ts`, `kilnfolk.ts`).
 - Adventurers buy the ware and the dishes and use them, and fish with a sinker once they have one; they make no ware (no potters yet): the player is the maker, and without one there is no sinker, eel or barbel to buy. Twenty of each ware put up for sale all sold in 24 h (4 solo seeds, realms of 200 and 800; six more realm seeds in QA), none at the floor.
 - Fix: a bid under a tenth of a gold is given back; it was lifted to .1 without being charged (`placeOrder`).
 - Solo hashes: full `5f2b6aed7b63dfccd261a89a26dda165c79ebe1c`, core `8b4c7306eb9e6de2670a69f5ae48df1a26220589`; with `KILN_MORE` off the ones before.
 - Tests: `kilnmore`.
 - Left: the eel crock is rarely cooked by adventurers; seedpots do not serve the croft's beds; ash crucible, urn, potters, the quest and clay of tiers 3 and 4 (skills-next.md §6).
-
-## vNEXT — A quest of several crafts: Something That Holds (gameplay, QA)
 - `q_holds_water`, from Dorcas, after Ressa's pots, at Kilncraft 10, Fishing 11 and Cooking 12: six steps through the kiln, the Tilled Field, the water, the hearth and a walk at dusk. Every step can be done alone, with nothing to buy from another player.
 - Quests can ask for several skill levels (`needs.skills`); a sowing in a seedpot reports `pot`. No new saved field.
 - Tests: `questholds` plays it whole in solo and on a host restarted between its steps.
