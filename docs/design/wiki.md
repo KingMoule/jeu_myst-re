@@ -99,18 +99,20 @@ Instead a rank gives **words and use**: 1 its trick, 2 its ground, its usual lev
 Not a form, not a card in a tooltip: **a window of its own**, and two hands on every page. **Pell's column** is the prose on the game's warm ground, some 60 letters a line, 15 px on 1.6, headings in small capitals. **Your margin** runs beside it in the notes' colour (`LORE_COLOR`), a little slanted: the table, the counts, the ground, the rank. He writes, you annotate. No boxed fact sheet at the top right, no rows of blue links.
 - Top: the picture (the thing as it stands in the world, as if pasted in), the name, a line under it ("A beast of the Greenwood. Level 7 and up."), the rank's pips, and a bar: "The next section opens at 35. You are at 22."
 - Then the order of §1.2. A section opened since the last reading has a gilt initial and "new" by its heading until the page is left.
-- Foot: "See also", up to six open articles, worked out, never written.
+- Foot: "See also", up to six open articles, worked out, never written; under it the pages before and after this one on its shelf (the reader's own, so no gap shows). A leaf comes in from the side it is turned from.
+- A list of names over 14 is folded at 12 ("Read on down the list").
+- The window stands clear of the side menu, the map and the player's own frame: one may walk and read.
 ### 3.2 The links (dotted underline; one that is not open is plain text)
 beast and boss to land and to each good in the table · good to every record it stands in, to the resource it comes from, to the skill and goods of each row shown · resource to skill, land, goods · skill to resources met and goods made · land to all of its own · and `[[...]]` in the words. Back and forward, 30 pages deep.
 ### 3.3 The contents
 Left on desktop, 220 px: **Creatures** (by land), **The great ones**, **What is dug and grown** (by trade), **Trades**, **Goods** (by the Trading Post's groups), **Lands and places**. Open articles only, folded by group, a gilt dot on what has something new. An empty group is not listed. No totals but "Your copy holds 41 articles."
-**The first page**, when nothing was asked for: *Newly opened*, the last eight; *Close to opening*, the three articles nearest their next section ("Grey Wolf: 4 to go"), so there is always a small next goal; the ferryman's box (today's button in the Lore tab).
+**The first page**, when nothing was asked for: *Newly opened*, the last eight, one row an article; *Close to opening*, the three articles nearest their next section ("Grey Wolf: 4 to go"), so there is always a small next goal; the ferryman's box (today's button in the Lore tab).
 **Search**, on top: names of open articles, then the words of open sections. Nothing found, whatever was typed: "Your copy has nothing under that name."
 ### 3.4 The ways in
 | From | How |
 |---|---|
 | anywhere | **L**, or "Marchbook" in the side menu (phones: the menu sheet), a gilt dot on it while something is unread |
-| a foe, node, crop, warren or place under the mouse | **L** opens its article (none open: the first page) |
+| a foe, node, crop, warren or place under the mouse | **L** opens its article. A foe, node or good without one: the first page, which says "Your copy has no page on that yet". A place not found is nothing under the mouse: it must not show by an answer |
 | a good under the mouse (bags, vault, market, a recipe) | **L**; its tip ends with "L: read about it" when there is an article |
 | a good, right-click or long press | "Read about it" in its menu |
 | a foe or node, phones | long press, when it has an article (`TouchHooks.longWorld`) |
@@ -118,7 +120,7 @@ Left on desktop, 220 px: **Creatures** (by land), **The great ones**, **What is 
 | the toast of a new section | a click opens it there |
 
 **News** is worked out on the player's own page by comparing what is open with a moment ago (at most every 2 s), so solo and the realm do the same: "📖 Grey Wolf: Signs of it", one toast in 20 s at most, the rest only light the dot. Rank toasts stay; a section that opens with a rank adds none. Goods never toast. A last word has the `levelup` sound.
-**Phone**: a full sheet; contents and article are two screens with a back arrow; the margin's notes stand between the sections as slips the full width; rows 44 px. **Keyboard**: links and contents are buttons, Escape closes, focus goes to the title of the page opened.
+**Phone**: a full sheet; contents and article are two screens with a back arrow; the margin's notes stand between the sections as slips the full width; rows 44 px. On its side: the contents beside the first page, the notes in their margin. **Keyboard**: links and contents are buttons, Escape closes, focus goes to the title of the page opened.
 
 ## 4. How it is written
 **The voice.** Archivist Pell, at his desk in Highside: exact, dry, a little vain about it, kinder than he means to be. He reports what others saw and says who is fooling whom. He may quote the people of the town (Hilde Toll on ore, Marten Withy on water, Mother Ressa on anything edible, Hessa Loy on trees, Wilf and Tib on what walks at night), at most one quote an article. Present tense, plain words, at most one joke a section, and the joke is in the fact. Never "you will find", "legend has it", "adventurers", "respawn", or any word of the interface.

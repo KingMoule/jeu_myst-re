@@ -145,6 +145,14 @@ export function contents(heads: readonly ArticleHead[]): Shelf[] {
     return groups.length ? [{ title, groups }] : [];
   });
 }
+/** The pages before and after an article on its own shelf, in the order of the contents: the reader's own pages, so nothing shows a gap. */
+export function neighbours(heads: readonly ArticleHead[], id: string): [before?: ArticleHead, after?: ArticleHead] {
+  const shelf = contents(heads)
+    .map((s) => s.groups.flatMap((g) => g.list))
+    .find((l) => l.some((h) => h.id === id));
+  const i = shelf?.findIndex((h) => h.id === id) ?? -1;
+  return shelf ? [shelf[i - 1], shelf[i + 1]] : [];
+}
 /** A shelf this long is folded by group too. */
 const LONG = 30;
 const sizeOf = (s: Shelf): number => s.groups.reduce((n, g) => n + g.list.length, 0);
@@ -224,6 +232,9 @@ export class Trail {
 
 /** Rows shown before "the rest". */
 const ROWS = 9;
+/** The same for a list of names. */
+const LINES = 12;
+const MORE = '<button type="button" class="mb-more" data-more>Read on down the list</button>';
 /** "1,284 felled." For what is dug or grown, harvests. */
 const doneWord = (kind: ArticleKind, n: number): string => (kind === 'res' ? `${fmtNum(n)} ${n === 1 ? 'harvest' : 'harvests'}` : `${fmtNum(n)} felled`);
 
@@ -250,7 +261,7 @@ export function haulHtml(h: Haul, kind: ArticleKind, title: string, open: (id: s
   const shown = whole || things.length <= ROWS + 2 ? things : things.slice(0, ROWS);
   const row = (f: Find) => findRow(f, h.kills, open, fresh);
   const list = shown.length || own.length ? `<ul class="mb-finds">${shown.map(row).join('')}</ul>` : '';
-  const rest = shown.length < things.length ? `<button type="button" class="mb-more" data-more>Read on down the list</button>` : '';
+  const rest = shown.length < things.length ? MORE : '';
   const gilt = own.length ? `<ul class="mb-finds">${own.map(row).join('')}</ul>` : '';
   const arms = gear.length ? `<p class="mb-arms"><b>Arms and armour</b> ${h.gear === 1 ? 'One piece' : `${fmtNum(h.gear)} pieces`}: ${gear.map((f) => `${escapeHtml(f.name.toLowerCase())} ${fmtNum(f.qty)}`).join(', ')}.</p>` : '';
   const before = h.before.length ? `<p class="mb-before">Had before you began to count: ${h.before.map((t) => (t.what === 'good' && open(`item.${t.id}`) ? linkHtml(`item.${t.id}`, t.name) : escapeHtml(t.name))).join(', ')}.</p>` : '';
@@ -274,9 +285,13 @@ const MADE: ReadonlyMap<string, string> = new Map(
 const lineText = (l: Line): string => MADE.get(l.text) ?? l.text;
 const lineHtml = (l: Line, open: (id: string) => boolean): string =>
   `<li>${l.link && open(l.link) ? linkHtml(l.link, lineText(l)) : escapeHtml(lineText(l))}${l.mark ? ` <button type="button" class="small mb-mark" data-mark="${escapeHtml(l.mark)}">Mark on map</button>` : ''}</li>`;
-const noteHtml = (n: Note, open: (id: string) => boolean): string =>
-  // (two recipes of one good read as one line)
-  n.lines.length ? `<aside class="mb-note by-${n.after}">${n.title ? `<h4>${escapeHtml(n.title)}</h4>` : ''}<ul class="mb-lines">${[...new Set(n.lines.map((l) => lineHtml(l, open)))].join('')}</ul></aside>` : '';
+function noteHtml(n: Note, open: (id: string) => boolean, whole = false): string {
+  if (!n.lines.length) return '';
+  // (two recipes of one good read as one line; a remark without a heading is a sentence and ends as one)
+  const all = [...new Set(n.lines.map((l) => lineHtml(n.title || /[.!?]$/.test(l.text) ? l : { ...l, text: `${l.text}.` }, open)))];
+  const shown = whole || all.length <= LINES + 2 ? all : all.slice(0, LINES);
+  return `<aside class="mb-note by-${n.after}">${n.title ? `<h4>${escapeHtml(n.title)}</h4>` : ''}<ul class="mb-lines">${shown.join('')}</ul>${shown.length < all.length ? MORE : ''}</aside>`;
+}
 
 // ------------------------------------------------------------------ the pages
 
@@ -290,8 +305,10 @@ export interface PageOpts {
   fresh?: ReadonlySet<string>;
   /** The picture's html. */
   picture?: string;
-  /** The long table is unfolded. */
+  /** The long lists are unfolded. */
   whole?: boolean;
+  /** The pages it lies between (`neighbours`). */
+  between?: readonly [before?: ArticleHead, after?: ArticleHead];
 }
 
 const pips = (rank: number): string => {
@@ -314,7 +331,7 @@ export function pageHtml(a: ArticleView, words: Words, o: PageOpts): string {
   const head = `<header class="mb-top">${o.picture ? `<div class="mb-pic${gilt ? ' gilt' : ''}">${o.picture}</div>` : ''}<div class="mb-names"><h3 class="mb-name" tabindex="-1">${escapeHtml(a.name)}</h3><p class="mb-under">${escapeHtml(a.under)}</p>${a.rank ? pips(a.rank) : ''}${way}</div></header>`;
 
   const table = (a.spoils ?? []).map((h, i) => haulHtml(h, a.kind, i ? '' : a.kind === 'res' ? 'What it has given you' : 'What it has left you', o.open, fresh, o.whole)).join('');
-  const notes = a.notes.map((n) => noteHtml(n, o.open)).join('');
+  const notes = a.notes.map((n) => noteHtml(n, o.open, o.whole)).join('');
   // (two columns side by side; on a phone wiki.css lays the notes between the sections they belong to)
   const margin = `${table ? `<aside class="mb-note by-look">${table}</aside>` : ''}${notes}`;
 
@@ -323,7 +340,9 @@ export function pageHtml(a: ArticleView, words: Words, o: PageOpts): string {
       const heading = headingOf(a, what);
       const isNew = fresh.has(what);
       const tag = isNew ? ' <span class="mb-new">new</span>' : '';
-      return `<section class="mb-sec mb-${what}${isNew ? ' new' : ''}">${heading ? `<h4>${heading}${tag}</h4>` : tag}${text.split(/\n\n+/).map((p) => `<p>${wordsHtml(p, o.open)}</p>`).join('')}</section>`;
+      // (a gilt initial wants a paragraph beside it)
+      const short = plainWords(text).length < 90 ? ' short' : '';
+      return `<section class="mb-sec mb-${what}${isNew ? ` new${short}` : ''}">${heading ? `<h4>${heading}${tag}</h4>` : tag}${text.split(/\n\n+/).map((p) => `<p>${wordsHtml(p, o.open)}</p>`).join('')}</section>`;
     })
     .join('');
   const motto = a.motto ? `<p class="mb-motto">${escapeHtml(a.motto)}</p>` : '';
@@ -334,23 +353,31 @@ export function pageHtml(a: ArticleView, words: Words, o: PageOpts): string {
       : '';
   const see = a.see.filter(o.open);
   const foot = see.length ? `<footer class="mb-see"><h4>See also</h4><p>${see.map((id) => linkHtml(id, o.name(id))).join('<span aria-hidden="true"> · </span>')}</p></footer>` : '';
-  return `${head}<div class="mb-spread${margin ? '' : ' alone'}"><div class="mb-prose">${motto}${prose}${quiet}</div>${margin ? `<div class="mb-margin">${margin}</div>` : ''}</div>${foot}`;
+  const [before, after] = o.between ?? [];
+  const leaf = (h: ArticleHead | undefined, way: 'before' | 'after') =>
+    h ? `<button type="button" class="mb-leaf-${way}" data-go="${escapeHtml(h.id)}" data-way="${way}" aria-label="The page ${way}: ${escapeHtml(h.name)}">${way === 'before' ? '<i aria-hidden="true">‹</i>' : ''}<span>${escapeHtml(h.name)}</span>${way === 'after' ? '<i aria-hidden="true">›</i>' : ''}</button>` : '<span></span>';
+  const leaves = before || after ? `<nav class="mb-leaves" aria-label="The pages beside this one">${leaf(before, 'before')}${leaf(after, 'after')}</nav>` : '';
+  return `${head}<div class="mb-spread${margin ? '' : ' alone'}"><div class="mb-prose">${motto}${prose}${quiet}</div>${margin ? `<div class="mb-margin">${margin}</div>` : ''}</div>${foot}${leaves}`;
 }
 
 /** The first page: whose copy it is, what is new in it, and what is close. */
-export function homeHtml(o: { reader: string; heads: readonly ArticleHead[]; words: Words; newly: readonly Opened[]; ferry: boolean }): string {
+export function homeHtml(o: { reader: string; heads: readonly ArticleHead[]; words: Words; newly: readonly Opened[]; ferry: boolean; missing?: boolean }): string {
   const by = new Map(o.heads.map((h) => [h.id, h]));
-  const newly = o.newly.filter((n) => by.has(n.id)).slice(0, 8);
+  // (an article has one row, however many of its sections have opened)
+  const newly = new Map<string, SectionId[]>();
+  for (const n of o.newly) if (by.has(n.id)) newly.set(n.id, [...(newly.get(n.id) ?? []), n.what]);
+  const opened = (h: ArticleHead, what: readonly SectionId[]) => (what.includes('look') ? 'A new page' : what.length > 1 ? `${what.length} new sections` : headingOf(h, what[0]) || 'A new page');
   const near = closest(o.heads, o.words);
   const row = (h: ArticleHead, right: string, bar = '') =>
     `<li><button type="button" class="mb-row" data-go="${escapeHtml(h.id)}"><span class="mb-rn">${escapeHtml(h.name)}</span><span class="mb-rr">${right}</span>${bar}</button></li>`;
-  const news = newly.length ? `<section><h4>Newly opened</h4><ul class="mb-list">${newly.map((n) => row(by.get(n.id)!, headingOf(by.get(n.id)!, n.what) || 'A new page')).join('')}</ul></section>` : '';
+  const news = newly.size ? `<section><h4>Newly opened</h4><ul class="mb-list">${[...newly].slice(0, 8).map(([id, what]) => row(by.get(id)!, opened(by.get(id)!, what))).join('')}</ul></section>` : '';
   const close = near.length
     ? `<section><h4>Close to opening</h4><ul class="mb-list">${near.map((c) => row(c.head, `${fmtNum(c.left)} to go`, `<span class="mb-ink" aria-hidden="true"><i style="width:${Math.round(c.done * 1000) / 10}%"></i></span>`)).join('')}</ul></section>`
     : '';
   const blank = o.heads.length ? '' : '<p class="mb-blank">Its pages are empty. Cut a tree, pick a flower, put an end to something that means you harm: whatever you meet with your own hands gets a page here, and the page grows as you come to know it.</p>';
   const ferry = o.ferry ? '<button type="button" class="mb-ferry" data-ferry><span>The ferryman’s box</span><span class="mb-rr">Three airs on a comb of brass</span></button>' : '';
-  return `<div class="mb-title"><h3 class="mb-name" tabindex="-1">The Marchbook</h3><p>being an account of all that lives, lies and grows in the march</p><p class="mb-by">The words by <b>Archivist Pell</b>, who has hardly left his desk. <br>The going there by <b>${escapeHtml(o.reader)}</b>.</p><span class="mb-fleuron" aria-hidden="true"></span></div>${blank}<div class="mb-firsts">${news}${close}</div>${ferry}`;
+  const missing = o.missing ? '<p class="mb-missing" role="status">Your copy has no page on that yet. The first you fell, gather or make opens one.</p>' : '';
+  return `${missing}<div class="mb-title"><h3 class="mb-name" tabindex="-1">The Marchbook</h3><p>being an account of all that lives, lies and grows in the march</p><p class="mb-by">The words by <b>Archivist Pell</b>, who has hardly left his desk. <br>The going there by <b>${escapeHtml(o.reader)}</b>.</p><span class="mb-fleuron" aria-hidden="true"></span></div>${blank}<div class="mb-firsts">${news}${close}</div>${ferry}`;
 }
 
 export interface ContentsOpts {
@@ -364,8 +391,13 @@ export interface ContentsOpts {
 }
 const DOT = '<span class="mb-dot" role="img" aria-label="something new"></span>';
 export function contentsHtml(heads: readonly ArticleHead[], o: ContentsOpts): string {
+  const q = o.typed.trim().toLowerCase();
+  const found = (said: string): string => {
+    const i = said.toLowerCase().indexOf(q);
+    return i < 0 ? escapeHtml(said) : `${escapeHtml(said.slice(0, i))}<b>${escapeHtml(said.slice(i, i + q.length))}</b>${escapeHtml(said.slice(i + q.length))}`;
+  };
   const row = (h: ArticleHead, said = '') =>
-    `<li><button type="button" class="mb-item${h.id === o.at ? ' on' : ''}${isGilt(h, o.words) ? ' gilt' : ''}" data-go="${escapeHtml(h.id)}"${h.id === o.at ? ' aria-current="page"' : ''}><span class="mb-rn">${escapeHtml(h.name)}${said ? `<span class="mb-said">${escapeHtml(said)}</span>` : ''}</span>${o.lit(h.id) ? DOT : ''}</button></li>`;
+    `<li><button type="button" class="mb-item${h.id === o.at ? ' on' : ''}${isGilt(h, o.words) ? ' gilt' : ''}" data-go="${escapeHtml(h.id)}"${h.id === o.at ? ' aria-current="page"' : ''}><span class="mb-rn"><span class="mb-nm">${escapeHtml(h.name)}</span>${said ? `<span class="mb-said">${found(said)}</span>` : ''}</span>${o.lit(h.id) ? DOT : ''}</button></li>`;
   if (o.typed.trim()) {
     const hits = search(heads, o.words, o.typed);
     return hits.length ? `<ul class="mb-list">${hits.map((h) => row(h.head, h.said)).join('')}</ul>` : '<p class="mb-none">Your copy has nothing under that name.</p>';
@@ -532,8 +564,8 @@ export function pictureHtml(a: Pick<ArticleHead, 'id' | 'kind' | 'key'>, place?:
 // ------------------------------------------------------------------ the window
 
 const NONE: ReadonlySet<string> = new Set();
-/** Is the window laid out as a sheet, one screen at a time? (the phone rule of style.css) */
-const PHONE = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
+/** Is the first page one long sheet with the contents under it? (wiki.css; a phone on its side has them side by side) */
+const SHEET = '(max-width: 700px)';
 
 export class Marchbook {
   readonly el: HTMLElement;
@@ -543,6 +575,8 @@ export class Marchbook {
   private typed = '';
   private folds = new Map<string, boolean>();
   private whole = false;
+  /** Asked for the page of a thing that has none yet: the first page says so. */
+  private missing = false;
   /** What was new on this page when it was opened, and since: it stays lit until the page is left. */
   private lit = new Set<string>();
   /** How far down each page was left. */
@@ -575,21 +609,24 @@ export class Marchbook {
     return this.trail.at;
   }
 
-  /** At an article; at the first page when none is given or it is not open for this reader. */
-  open(id = ''): void {
+  /** At an article; at the first page when none is given or it is not open for this reader. `missing`: say there that it has no page yet. */
+  open(id = '', missing = false): void {
     if (!this.isOpen) {
       this.opener = document.activeElement;
       this.el.classList.add('open');
       if (this.state !== 'here') void this.load();
     }
-    this.turn(() => this.trail.go(id && this.src.view(id) ? id : ''));
+    this.turn(() => this.trail.go(id && this.src.view(id) ? id : ''), missing);
   }
   /** To the page before, where it was left, with the link that was followed under the hand. */
   back(): void {
     const from = this.trail.at;
     this.turn(() => void this.trail.back());
     this.again();
-    if (from && from !== this.trail.at) this.el.querySelector<HTMLElement>(`.mb-page [data-go="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
+    this.way('before');
+    if (!from || from === this.trail.at) return;
+    const row = `[data-go="${CSS.escape(from)}"]`;
+    (this.el.querySelector<HTMLElement>(`.mb-page ${row}`) ?? this.el.querySelector<HTMLElement>(`.mb-contents ${row}`))?.focus({ preventScroll: true });
   }
   forward(): void {
     this.turn(() => void this.trail.forward());
@@ -630,8 +667,8 @@ export class Marchbook {
       'page',
       '.mb-page',
       view
-        ? pageHtml(view, this.words, { open, name: (id) => names.get(id) ?? '', loading: this.state === 'loading', failed: this.state === 'failed', fresh: this.lit, picture: pictureHtml(view, this.src.place), whole: this.whole })
-        : homeHtml({ reader: this.src.reader(), heads, words: this.words, newly: this.src.newly?.() ?? [], ferry: !!this.src.ferry }),
+        ? pageHtml(view, this.words, { open, name: (id) => names.get(id) ?? '', loading: this.state === 'loading', failed: this.state === 'failed', fresh: this.lit, picture: pictureHtml(view, this.src.place), whole: this.whole, between: neighbours(heads, at) })
+        : homeHtml({ reader: this.src.reader(), heads, words: this.words, newly: this.src.newly?.() ?? [], ferry: !!this.src.ferry, missing: this.missing }),
     );
   }
 
@@ -640,7 +677,7 @@ export class Marchbook {
   }
   /** What scrolls: the page, or on a phone's first page the whole sheet. */
   private get scroller(): HTMLElement {
-    return this.el.querySelector(!this.trail.at && matchMedia(PHONE).matches ? '.mb-body' : '.mb-page')!;
+    return this.el.querySelector(!this.trail.at && matchMedia(SHEET).matches ? '.mb-body' : '.mb-page')!;
   }
 
   private async load(): Promise<void> {
@@ -680,9 +717,10 @@ export class Marchbook {
   }
 
   /** To another page: `go` moves the trail. The top of a page not read before, or where it was left when going back. */
-  private turn(go: () => void): void {
+  private turn(go: () => void, missing = false): void {
     const from = this.trail.at;
     this.leave();
+    this.missing = missing;
     go();
     const to = this.trail.at;
     const again = from === to;
@@ -699,15 +737,32 @@ export class Marchbook {
     }
     page.scrollTop = 0;
     this.scroller.scrollTop = 0;
-    this.el.querySelector<HTMLElement>('.mb-nav .on')?.scrollIntoView({ block: 'nearest' });
+    this.way('after');
+    // (its row well inside the contents, with what lies about it)
+    const nav = this.el.querySelector<HTMLElement>('.mb-contents')!;
+    const on = nav.querySelector<HTMLElement>('.on');
+    if (on) {
+      // (the interface's size scales what is measured on the screen, not what is scrolled)
+      const box = nav.getBoundingClientRect();
+      const up = ((on.getBoundingClientRect().top - box.top) * nav.offsetHeight) / (box.height || 1);
+      if (up < 40 || up > nav.clientHeight - 70) nav.scrollTop += up - nav.clientHeight * 0.4;
+    }
     page.querySelector<HTMLElement>('.mb-name')?.focus({ preventScroll: true });
+  }
+
+  /** Which way the leaf turns (wiki.css). */
+  private way(to: 'before' | 'after'): void {
+    this.el.dataset.leaf = to;
   }
 
   private click(e: Event): void {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-go],[data-back],[data-fwd],[data-home],[data-close],[data-fold],[data-more],[data-mark],[data-ferry],[data-again]');
     if (!t || !this.el.contains(t)) return;
     const d = t.dataset;
-    if (d.go !== undefined) this.open(d.go);
+    if (d.go !== undefined) {
+      this.open(d.go);
+      if (d.way === 'before') this.way('before');
+    }
     else if (d.back !== undefined) this.back();
     else if (d.fwd !== undefined) this.forward();
     else if (d.home !== undefined) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STEPS, type Words } from '../src/data/wikidefs';
 import type { Haul } from '../src/game/spoils';
 import type { ArticleHead, ArticleView } from '../src/game/wiki';
-import { closest, contents, contentsHtml, haulHtml, headingOf, homeHtml, nextLine, nextStep, openSections, pageHtml, plainWords, search, Trail, wordsHtml } from '../src/ui/wiki';
+import { closest, contents, contentsHtml, haulHtml, headingOf, homeHtml, neighbours, nextLine, nextStep, openSections, pageHtml, plainWords, search, Trail, wordsHtml } from '../src/ui/wiki';
 
 const words: Words = {
   'beast.wolf': {
@@ -170,6 +170,39 @@ describe('the contents and the first page', () => {
     expect(html).toContain('Signs of it');
     expect(html).not.toContain('beast.gone');
     expect(html).toContain('data-ferry');
+  });
+
+  it('an article has one row among the new, however many of its sections have opened', () => {
+    const newly = (...what: ('look' | 'signs' | 'life')[]) => homeHtml({ reader: 'A', heads, words: {}, newly: what.map((w) => ({ id: 'beast.wolf', what: w })), ferry: false });
+    expect(newly('life', 'signs').match(/data-go="beast.wolf"/g)).toHaveLength(1);
+    expect(newly('life', 'signs')).toContain('2 new sections');
+    expect(newly('signs', 'look')).toContain('A new page');
+  });
+
+  it('says so when it is asked for a page that is not there yet, and names nothing', () => {
+    const at = (missing: boolean) => homeHtml({ reader: 'A', heads: [], words, newly: [], ferry: false, missing });
+    expect(at(true)).toContain('no page on that yet');
+    expect(at(false)).not.toContain('no page on that yet');
+  });
+
+  it('leafs from a page to those beside it on its shelf, and no farther', () => {
+    const ids = (id: string) => neighbours(heads, id).map((h) => h?.id);
+    expect(ids('beast.wolf')).toEqual([undefined, 'beast.boar']);
+    expect(ids('beast.toad')).toEqual(['beast.boar', undefined]);
+    expect(ids('beast.gone')).toEqual([]);
+    const html = pageHtml(wolf(5), words, { open: all, name, between: neighbours(heads, 'beast.wolf') });
+    expect(html).toContain('data-go="beast.boar" data-way="after"');
+    expect(html).not.toContain('data-way="before"');
+    expect(pageHtml(good, words, { open: all, name, between: neighbours(heads, 'item.hide') })).not.toContain('mb-leaves');
+  });
+
+  it('a long list of names is folded until it is read on', () => {
+    const lines = Array.from({ length: 20 }, (_, i) => ({ text: `Thing ${i}` }));
+    const page = (whole: boolean) => pageHtml(wolf(5, { notes: [{ after: 'life', title: 'Met there', lines }] }), words, { open: all, name, whole });
+    expect(page(false)).toContain('data-more');
+    expect(page(false)).not.toContain('Thing 19');
+    expect(page(true)).toContain('Thing 19');
+    expect(page(true)).not.toContain('data-more');
   });
 });
 

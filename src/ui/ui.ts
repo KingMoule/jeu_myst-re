@@ -728,22 +728,22 @@ export class UI {
   }
 
   /** The book, at an article; at its first page when none is given or it is not open yet. */
-  readAbout(id = '') {
+  readAbout(id = '', missing = false) {
     this.hideTip();
     this.hideCtx();
-    this.marchbook.open(id);
+    this.marchbook.open(id, missing);
   }
 
   /**
-   * L: the article of what is under the mouse, in a window or in the world (`world`). With nothing there, the first page, or the book
-   * is shut if it is up.
+   * L: the article of what is under the mouse, in a window or in the world (`world`); for one that has none yet ('') the first page, which
+   * says so. With nothing there, the first page, or the book is shut if it is up.
    */
   readKey(world: () => string | null) {
     const hovered = document.querySelectorAll(':hover');
     const el = hovered[hovered.length - 1];
     const id = el && this.root.contains(el) ? articleAtElement(this.g, el, (tip) => this.goodOfTip(tip)) : world();
     if (!id && this.marchbook.isOpen) this.marchbook.close();
-    else this.readAbout(id ?? '');
+    else this.readAbout(id ?? '', id === '');
   }
 
   goodOfTip(id: string): string | undefined {

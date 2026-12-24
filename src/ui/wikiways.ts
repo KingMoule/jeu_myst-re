@@ -22,23 +22,26 @@ function bossOf(g: Game, m: Monster): string | undefined {
   return m.place;
 }
 
-/** The article of what stands at (wx, wy): a foe, a node, a warren or a place. `three`: the 3D view. */
+/**
+ * The article of what stands at (wx, wy): a foe, a node, a warren or a place; '' for a foe or a node that has none yet, null for nothing
+ * (a place not found is nothing: it must not show by an answer). `three`: the 3D view.
+ */
 export function articleAtWorld(g: Game, wx: number, wy: number, three: boolean): string | null {
   const { obj } = pickHover(g, wx, wy, hit, three);
   const m = g.monsters.find((o) => o === obj);
-  if (m) return articleOf(g, { boss: bossOf(g, m), mob: m.def.id });
+  if (m) return articleOf(g, { boss: bossOf(g, m), mob: m.def.id }) ?? '';
   if (g.delve) return null;
   const tx = Math.floor(wx), ty = Math.floor(wy);
   // (a tree cut down or a vein worked out is that tree still)
   const warren = g.world.warrenAt?.get(g.world.idx(tx, ty));
   const node = g.world.nodeOn(tx, ty)?.def.id ?? (warren && `warren_${TRAP_TIER[warren.tier].critter}`);
   const place = placeAt(g, tx, ty)?.id;
-  return articleOf(g, { node, boss: place, place });
+  return articleOf(g, { node, boss: place, place }) ?? (node ? '' : null);
 }
 
 /**
  * The article of what a window shows at `el`: a good (by its tooltip, a market row, a board chip), what a recipe makes, a skill's row,
- * or an element that names one (`data-read`). `goodOf`: which good a tooltip is about (UI.goodOfTip).
+ * or an element that names one (`data-read`); '' for a good that has none yet. `goodOf`: which good a tooltip is about (UI.goodOfTip).
  */
 export function articleAtElement(g: Game, el: Element, goodOf: (tip: string) => string | undefined): string | null {
   const near = (key: string) => el.closest<HTMLElement>(`[data-${key}]`)?.dataset[key];
@@ -46,7 +49,7 @@ export function articleAtElement(g: Game, el: Element, goodOf: (tip: string) => 
   if (read) return read;
   const tip = near('tip');
   const mat = (tip ? goodOf(tip) : undefined) ?? near('mat') ?? near('good') ?? RECIPE[near('recipe') ?? '']?.outMat?.id;
-  return articleOf(g, { mat, skill: near('pin') });
+  return articleOf(g, { mat, skill: near('pin') }) ?? (mat ? '' : null);
 }
 
 /** The beasts by their names, the longest first ("Dire Wolf" before "Wolf"). */

@@ -93,7 +93,7 @@ describe('the Marchbook: the ways in', () => {
     ui.tipCache.set('t2', () => '<div>gear</div>');
     touchless();
     const recipe = Object.values(RECIPE).find((r) => r.outMat && r.outMat.id !== 'hide' && r.skill !== 'mining')!;
-    expect([at({ tip: 't1' }), at({ mat: 'hide' }), at({ recipe: recipe.id }), at({ pin: 'mining' })]).toEqual([null, null, null, null]);
+    expect([at({ tip: 't1' }), at({ mat: 'hide' }), at({ recipe: recipe.id }), at({ pin: 'mining' })]).toEqual(['', '', '', null]); // ('': it has no page yet, and L says so)
     g.p.got = { hide: 1, [recipe.outMat!.id]: 1 };
     g.p.xp.mining = 50;
     expect([at({ tip: 't1' }), at({ mat: 'hide' }), at({ good: 'hide' }), at({ recipe: recipe.id }), at({ pin: 'mining' })]).toEqual(['item.hide', 'item.hide', 'item.hide', `item.${recipe.outMat!.id}`, 'skill.mining']);
@@ -105,12 +105,12 @@ describe('the Marchbook: the ways in', () => {
     const g = fresh();
     const m = wolfOf(g);
     const foe = () => articleAtWorld(g, m.x, m.y - 0.3 * m.size, false);
-    expect(foe()).toBeNull();
+    expect(foe()).toBe('');
     g.p.beasts = { wolf: 1 };
     expect(foe()).toBe('beast.wolf');
     const tree = g.world.nodes.find((n) => n.def.id === 'tree_pine' && !g.monsters.some((o) => Math.hypot(o.x - n.x, o.y - n.y) < 3))!;
     const at = () => articleAtWorld(g, tree.x + 0.5, tree.y + 0.5, false);
-    expect(at()).toBeNull();
+    expect(at()).toBe('');
     (g.p.lore ??= { n: {}, dry: {}, found: [] }).n.tree_pine = 1;
     expect(at()).toBe('res.tree_pine');
     tree.charges = 0; // (cut down, it is that tree still)
