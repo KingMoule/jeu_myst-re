@@ -5,6 +5,7 @@ import { mine, refOf } from '../game/actor';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { courseProgress, coursesDone, fitOn, fitProgress, laidOn, myShare, plaque, worksOf } from '../game/works';
+import { needsHtml, rowHtml } from './kit/kit';
 
 /**
  * The Mason's Yard window's works section (Stonewright 2): each work's course bar, its effect, your share and the
@@ -17,27 +18,33 @@ export function worksHtml(g: Game): string {
     const have = countMat(g.p.inv, w.block);
     const share = myShare(g.s, w.id, mine(g));
     const marks = plaque(g.s, w.id, g.p.name, 3, mine(g), refOf(g))
-      .map((m, i) => `<span${m.you ? ' style="color:#ffd75a"' : ''}>${i + 1}. ${escapeHtml(m.name)} ${m.n}</span>`)
+      .map((m, i) => `<span${m.you ? ' class="k-lead"' : ''}>${i + 1}. ${escapeHtml(m.name)} ${m.n}</span>`)
       .join(' · ');
     const effect = done ? w.effect.replace('{v}', String(w.values[done - 1])) : `first course: ${w.effect.replace('{v}', String(w.values[0]))}`;
     const full = cp.i >= 3;
     const course = done >= 3 ? 'Finished, for good. It still takes your stone, for your mark on the plaque.' : full ? 'All its blocks are laid: it waits for its fittings.' : `Course ${cp.i + 1}/3, the ${COURSE_NAMES[cp.i]}: ${cp.have} / ${cp.need} ${MAT[w.block].name}`;
-    const btn = (n: number, label: string) => `<button data-wk="${w.id}" data-n="${n}" ${have < 1 ? 'disabled' : ''}>${label}</button>`;
+    // (no button that cannot be pressed: with none in the bags, a red chip says what is missing)
+    const short = (id: string, need: number) => needsHtml([{ id, need: Math.max(1, need), have: 0 }]);
+    const btn = (n: number, label: string) => `<button data-wk="${w.id}" data-n="${n}">${label}</button>`;
     // ML4: a work that takes fittings shows their course too, with its own buttons
     const fp = fitProgress(g.s, w);
     const fm = w.fitting?.mat;
     const fhave = fm ? countMat(g.p.inv, fm) : 0;
-    const fbtn = (n: number, label: string) => `<button data-wk="${w.id}" data-wf="1" data-n="${n}" ${fhave < 1 ? 'disabled' : ''}>${label}</button>`;
-    const fitLine = !fp || !fm || done >= 3 ? '' : fp.i >= 3 ? `<div class="fs-xs">All its fittings are in (${MAT[fm].name}).</div>` : `<div class="fs-xs">Fittings ${fp.i + 1}/3: ${fp.have} / ${fp.need} ${MAT[fm].name} ${fbtn(1, '1')}${fbtn(10, '10')}${fbtn(fhave, `All (${fhave})`)}</div>`;
-    return `<div class="recipe" style="flex-wrap:wrap"><span class="ic">🧱</span><div style="flex:1;min-width:0">
-      <div>${w.name} <span class="dim fs-xs">· ${w.where}</span></div>
-      <div class="bar" style="height:8px;margin:4px 0"><i style="width:${full ? 100 : (cp.have / cp.need) * 100}%;background:linear-gradient(#e8d8a8, #8a7a52)"></i></div>
+    const fbtn = (n: number, label: string) => `<button data-wk="${w.id}" data-wf="1" data-n="${n}">${label}</button>`;
+    const fitActs = () => (fhave < 1 ? short(fm!, fp!.need - fp!.have) : `<span class="wk-fit">${fbtn(1, '1')}${fbtn(10, '10')}${fbtn(fhave, `All (${fhave})`)}</span>`);
+    const fitLine = !fp || !fm || done >= 3 ? '' : fp.i >= 3 ? `<div class="fs-xs">All its fittings are in (${MAT[fm].name}).</div>` : `<div class="fs-xs">Fittings ${fp.i + 1}/3: ${fp.have} / ${fp.need} ${MAT[fm].name} ${fitActs()}</div>`;
+    return rowHtml({
+      pic: '🧱',
+      name: `${w.name} <span class="dim fs-xs">· ${w.where}</span>`,
+      small: `<div class="bar thin"><i style="width:${full ? 100 : (cp.have / cp.need) * 100}%"></i></div>
       <div class="fs-xs">${course}</div>${fitLine}
-      <div class="fs-xs" style="color:#e8d8a8">${done ? '✓ ' : ''}${effect}</div>
-      <div class="dim fs-xs">Your share: ${Math.round(share * 100)}% of ${laidOn(g.s, w.id) + fitOn(g.s, w.id)} / ${workTotal(w) + fitTotal(w)} laid${marks ? ` · Plaque: ${marks}` : ''}</div>
-      </div>${btn(1, '1')}${btn(10, '10')}${full ? '' : btn(have, `All (${have})`)}</div>`;
+      <div class="fs-xs k-lead">${done ? '✓ ' : ''}${effect}</div>
+      <div class="dim fs-xs">Your share: ${Math.round(share * 100)}% of ${laidOn(g.s, w.id) + fitOn(g.s, w.id)} / ${workTotal(w) + fitTotal(w)} laid${marks ? ` · Plaque: ${marks}` : ''}</div>${have < 1 ? short(w.block, full ? 1 : cp.need - cp.have) : ''}`,
+      acts: have < 1 ? '' : `${btn(1, '1')}${btn(10, '10')}${full ? '' : btn(have, `All (${have})`)}`,
+      data: { work: w.id },
+    });
   }).join('');
-  return `<div class="dim fs-xs" style="margin:6px 0 4px">The realm's works: blocks laid here go up course by course. A finished course works for everyone, for good.</div>${rows}`;
+  return `<div class="dim fs-xs cr-works">The realm's works: blocks laid here go up course by course. A finished course works for everyone, for good.</div>${rows}`;
 }
 
 /** Wire the works section's buttons. */
