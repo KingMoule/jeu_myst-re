@@ -89,7 +89,7 @@ RECIPES.push({ id: 'brew_pepperfire', station: 'alembic', skill: 'alchemy', leve
 RECIPES.push({ id: 'cook_gourdfeast', station: 'hearth', skill: 'cooking', level: 46, xp: 380, time: 3.0, inputs: [{ id: 'crop_frostgourd', qty: 2 }, { id: 'fish_glow', qty: 1 }], outMat: { id: 'food_gourdfeast', qty: 1 }, name: 'Roast frostgourd' });
 // Cultivation 2.0: humble hearthroot goes into a filling stew, and stretches a mending tonic when petals are dear.
 RECIPES.push({ id: 'cook_rootstew', station: 'hearth', skill: 'cooking', level: 6, xp: 30, time: 1.8, inputs: [{ id: 'crop_hearthroot', qty: 3 }, { id: 'fish_minnow', qty: 1 }], outMat: { id: 'food_rootstew', qty: 2 }, name: 'Simmer hearthroot stew' });
-RECIPES.push({ id: 'brew_rootmend', station: 'alembic', skill: 'alchemy', level: 4, xp: 18, time: 2.0, inputs: [{ id: 'crop_hearthroot', qty: 3 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_heal_1', qty: 1 }, name: 'Brew rootmend tonic' });
+RECIPES.push({ id: 'brew_rootmend', station: 'alembic', skill: 'alchemy', level: 4, xp: 18, time: 2.0, inputs: [{ id: 'crop_hearthroot', qty: 3 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_heal_1', qty: 2 }, name: 'Brew rootmend tonic' });
 // Trapping catches feed the alembic and the hearth.
 RECIPES.push({ id: 'brew_quillguard', station: 'alembic', skill: 'alchemy', level: 10, xp: 60, time: 2.4, inputs: [{ id: 'trap_quill', qty: 3 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_quillguard', qty: 1 }, name: 'Brew quillguard' });
 RECIPES.push({ id: 'cook_fenjerky', station: 'hearth', skill: 'cooking', level: 22, xp: 120, time: 2.2, inputs: [{ id: 'trap_mirevole', qty: 2 }, { id: 'crop_hearthroot', qty: 1 }], outMat: { id: 'food_fenjerky', qty: 1 }, name: 'Smoke fenland jerky' });
