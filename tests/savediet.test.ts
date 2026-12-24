@@ -230,7 +230,8 @@ describe('the save diet: saves', () => {
     for (const h of Object.values(g.s.market.history)) expect(h.length).toBeLessThanOrEqual(HISTORY_MIN);
     expect(g.s.history!.snaps.length).toBeLessThanOrEqual(SNAP_CAP);
     // a budget in all and per adventurer (packed units; gear is now the biggest part, beliefs ~0.4 k)
-    // (750 k and 4.7 k until the item book: its first wave's 45 goods, each with its prices, its orders and what 160 people think of it, weigh 50 to 100 k)
+    // (750 k and 4.7 k until the item book; 776 k on day 12 with its first wave's 45 goods. Nothing empty is written for them: no count of
+    // none in a bag, no series of a good that never sold, no belief that is still the good's worth, which 1,387 of their 7,200 were)
     expect(day16).toBeLessThan(850_000);
     expect(day16 / g.s.agents.length).toBeLessThan(5300);
     // more days add next to nothing. One day against another swings by 4 % with the order book, both ways (measured to day
