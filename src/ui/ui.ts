@@ -498,6 +498,8 @@ export class UI {
     this.goToStation(st);
     // (set after: setting off closes whatever window is open)
     this.asked = { kind, sel };
+    // (standing by it, its window is open already, on the choice left there last time: drawn anew, the row is in it)
+    if (this.stationKind === kind) this.renderStation();
     this.markAsked();
   }
 

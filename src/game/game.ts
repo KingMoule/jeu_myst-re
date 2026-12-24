@@ -1155,7 +1155,8 @@ export class Game {
     const st = monsterStats(level, { hpMul: 16, dmgMul: 1.5 });
     const m: Monster = {
       id: this.nextMonsterId++,
-      def: { ...MONSTER['golem'], id: 'rift_boss', name, shape: 'boss', aggro: 7, speed: 2.2, ranged: false, drops: [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }, HORN_DROP] },
+      // (a great one never lies hidden: the ambusher's ways of the golem it is made from stay behind)
+      def: { ...MONSTER['golem'], behavior: undefined, id: 'rift_boss', name, shape: 'boss', aggro: 7, speed: 2.2, ranged: false, drops: [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }, HORN_DROP] },
       name,
       level,
       x,
@@ -1292,7 +1293,8 @@ export class Game {
       return;
     }
     // a companion's blow below counts for the party (the player; the Stair is one run at a time until S3.12)
-    const allyKill = !!this.delve && allyKilled(this, killer, m);
+    // (a wagon's drover is nobody's companion: the acting player's run is not asked for)
+    const allyKill = killer !== CARAVAN_REF && !!this.delve && allyKilled(this, killer, m);
     // S3.2: who is paid and how much (shares.ts; solo: the old rule, weight 1); each paid player as the acting one
     // (a company on the realm: its player and its adventurers by its own weights, whoever struck last)
     const company = this.sim.band?.pay(m, killer) ?? null;

@@ -68,7 +68,7 @@ export function gatheringHtml(ui: UI): string {
   const when = open ? `Ends in ${fmtDuration(Math.max(0, G.ends - g.now))}` : `Begins in ${fmtDuration(Math.max(0, G.at - g.now))}`;
   return `<div class="card" style="border-color:${k.color}66;background:${k.color}14;margin-top:var(--sp-3)">
     <div class="row" style="justify-content:space-between"><b style="color:${k.color}">${k.icon} The ${escapeHtml(k.name)} — hosted by ${escapeHtml(P.name)}${G.sponsor ? `<span class="dim fs-xs" style="font-weight:normal"> · sponsored by ${escapeHtml(G.sponsor === 'player' ? 'you' : sponsorName(g, G) ?? 'an adventurer')}</span>` : ''}</b><span class="dim fs-xs">${when}</span></div>
-    <div class="dim fs-xs" style="margin:2px 0 4px">${escapeHtml(k.purpose)} Guests gather beside ui board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
+    <div class="dim fs-xs" style="margin:2px 0 4px">${escapeHtml(k.purpose)} Guests gather beside this board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
     <div class="fs-xs" style="margin-bottom:2px">${G.came.length} guest${G.came.length === 1 ? '' : 's'} so far${here ? ` · <span class="good">you are here</span>` : ''}${G.by.player ? ` · you gave ${G.by.player}` : ''}${open && !near ? ' · <span class="bad">come closer to give</span>' : ''}</div>
     ${lines}</div>`;
 }
@@ -108,7 +108,7 @@ export function gearOrdersHtml(ui: UI): string {
   return `<div class="title sect">Gear orders</div><div class="dim fs-xs" style="margin-bottom:4px">Patrons want equipment, crafted or found. Hand in a piece from your bags; it earns more standing than a delivery of goods. Rings and amulets cannot be forged: find them, or buy one on the market.</div>${rows}`;
 }
 
-/** " · Pell −3" when a delivery for ui patron would cool their rival. */
+/** " · Pell −3" when a delivery for this patron would cool their rival. */
 export function rivalHtml(ui: UI, patron: string, pts: number): string {
   const rc = rivalCost(ui.g.s, patron, pts);
   return rc && rc.pts > 0 ? ` · <span style="color:#b8a0c8" title="Their rival cools a little; you never drop below a rank you have reached.">${escapeHtml(rc.name)} −${rc.pts}</span>` : '';
