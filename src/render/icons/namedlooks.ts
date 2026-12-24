@@ -10,6 +10,8 @@ import { readLook } from './kit';
 
 /** Pictures given from here, by the row's id. An id that no row has yet does nothing. */
 export const LOOKS: Readonly<Record<string, string>> = {
+  pat_stormstaff: 'forkstaff~#8fd0ff#54483c',
+  pat_tendergloves: 'mossgloves~#7da65a',
   pat_wickstaff: 'wickstaff',
   pat_clawgauntlets: 'clawgauntlet',
   pat_coalgloves: 'coalgloves',

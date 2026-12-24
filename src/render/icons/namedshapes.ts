@@ -880,6 +880,21 @@ const ARMS = g({
     '.BBBBBB0......',
     '.bbbbbb.......',
   ] },
+  // a pair hung up by the wrists, moss (b) grown over cuffs and backs
+  mossgloves: { mat: 'leather', with: { b: 'leaf' }, trim: 'b', rows: [
+    '.bbbbb..bbbbb.',
+    'bBBbBbbbBbBBbb',
+    'bbbbbb..bbbbbb',
+    '.aaaaa..aaaaa.',
+    '.aAAaa..aAAaa.',
+    '.aAbaa..aAbaaa',
+    'aaAbba..aAbbaa',
+    'aaAaba..aaabaa',
+    'a.aaaa..aaaa.a',
+    '..a0a0..0a0a..',
+    '..a0a0..0a0a..',
+    '..a0a...a0a...',
+  ] },
   // ---- rings with nothing on them, and one collar
   // cord of hide, plaited
   braidring: { mat: 'leather', with: { b: 'cord' }, trim: 'b', rows: [

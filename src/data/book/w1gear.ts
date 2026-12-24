@@ -15,7 +15,7 @@ export const W1_GEAR: Shelf = {
     { id: 'pat_springbow', name: "Leaper's Bow", skill: 'woodcraft', level: 26, in: { plank_oak: 2, pt_springsinew: 1, fd_stormoak: 1 }, base: 'bow', tier: 2, stat: 'critDmg', xp: 230, time: 3.4, look: 'recurve~#7fae5a' },
     { id: 'pat_toadtreads', name: "Fenwalker's Treads", skill: 'leatherwork', level: 26, in: { leather_miretan: 3, pt_toadstone: 1, fd_sundew: 1 }, base: 'lth_boots', tier: 2, stat: 'gatherSpeed', xp: 310, time: 3.4, look: 'toadboots~#c9a24a' },
     { id: 'pat_rosesword', name: 'Iron Rose', skill: 'smithing', level: 27, in: { bar_iron: 2, fd_ironrose: 1, fd_caddis: 1 }, base: 'sword', tier: 2, stat: 'crit', xp: 250, time: 3.4, look: 'rosesword~#b8424e' },
-    { id: 'pat_stormstaff', name: 'Storm-Killed Staff', skill: 'woodcraft', level: 28, in: { plank_oak: 1, fd_stormoak: 2, pt_unblinking: 1 }, base: 'staff', tier: 2, stat: 'dmgPct', xp: 250, time: 3.4, look: 'forkstaff~#8fd0ff#54483c' },
+    { id: 'pat_stormstaff', name: 'Storm-Killed Staff', skill: 'woodcraft', level: 28, in: { plank_oak: 1, fd_stormoak: 2, pt_unblinking: 1 }, base: 'staff', tier: 2, stat: 'dmgPct', xp: 250, time: 3.4 },
   ],
   talismans: [
     { id: 'tal_shingle', name: 'Shingle Band', base: 'ring', level: 10, tier: 1, xp: 85, inputs: [{ id: 'pt_shinglespine', qty: 2 }, { id: 'ore_copper', qty: 1 }], virtue: 'lifeOnHit', trophy: 'Two spines bent round raw copper: it takes a little back each time.', look: 'ringspines~#d4854a#9aa07a' },
