@@ -72,8 +72,9 @@ export function stageOn() {
   on = { lists: {}, decor: new Map(), monsters: g.monsters, agents: g.s.agents };
   r.binDecor = noop;
   r.residents.update = noop;
-  // (classic 2D: a house nobody is behind)
-  r.seeThrough = () => 1;
+  // (classic 2D: nobody's feet to look for behind a house)
+  r.footing = () => void (r.feetN = 0);
+  r.seeA.clear();
   // (swapped for the length of a frame only: the world goes on keeping its own lists as the camera moves)
   r.render = (dt: number) => {
     const had = LISTS.map((k) => Object.getOwnPropertyDescriptor(w, k)), bins = r.decorBins;
@@ -109,7 +110,7 @@ export function bare() {
 export function stageOff() {
   const g = G(), r = R();
   if (!on) return;
-  for (const k of ['render', 'binDecor', 'seeThrough']) delete r[k];
+  for (const k of ['render', 'binDecor', 'footing']) delete r[k];
   delete r.residents.update;
   delete r.ctx.createRadialGradient;
   if (r.three) Object.defineProperty(r.three.torch, 'intensity', { value: 0, writable: true, configurable: true });
