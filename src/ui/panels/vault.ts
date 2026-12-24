@@ -39,7 +39,7 @@ export function renderVault(ui: UI) {
      <div class="row vault-acts"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button><span class="dim fs-xs">Food stays in your bags.</span></div>`,
   );
   const rename = (t: number) => {
-    const name = window.prompt(`Name ui chamber (max ${STASH_NAME_MAX} characters, empty = default):`, p.stashNames?.[t] ?? '');
+    const name = window.prompt(`Name this chamber (max ${STASH_NAME_MAX} characters, empty = default):`, p.stashNames?.[t] ?? '');
     if (name !== null && g.renameStashTab(t, name)) ui.dirty.station = true;
   };
   el.querySelectorAll<HTMLElement>('[data-vt]').forEach((b) => {

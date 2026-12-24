@@ -3797,7 +3797,7 @@
 - The nine residents of the starting town have two small gestures of their trade each (`render/trades.ts`); reduced motion keeps them still. Drawing only.
 - Left: two adventurers on one tile overlap at the wall.
 
-## vNEXT — The interface's own kit, and great ones in the open
+## v0.245.0 — The interface's own kit, and great ones in the open
 - **The interface kit** (src/ui/kit, docs/design/look2-ui.md): one set of parts for every panel (head with a picture and a bar, choices, search, rows, tags, foot), used first by the crafting stations. ui.ts split into one file per panel (src/ui/panels), so several hands can work side by side.
 - **The icon kit** (src/render/icons): an item's picture is composed of a shape, a stuff, a mark and an accent; goods and the first gear shapes are drawn, the rest falls back to its emoji.
 - A card's link to a recipe finds its row even when the station's window stands open on another choice.
