@@ -62,6 +62,10 @@ async function openGame({ width = deskW, height = deskH, query = '', mobile = fa
   await page.keyboard.type('Shotbot', { delay: 15 });
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
+  // the first 3D frame can take ten seconds on a busy machine: a shot before it shows a blank world
+  await page
+    .waitForFunction(() => !window.__renderer.three || window.__renderer.three.stats().calls > 0, null, { timeout: 30000 })
+    .catch(() => errors.push(`[${query || 'page'}] no 3D frame drawn after 30 s`));
   await page.waitForTimeout(1500);
   await dismiss(page);
   await page.waitForTimeout(2500);
