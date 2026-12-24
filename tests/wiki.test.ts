@@ -190,8 +190,8 @@ describe('the pages', () => {
     expect(noteOf(v, 'Where you had it')!.lines).toEqual([{ text: MONSTER.wolf.name, link: 'beast.wolf' }]);
     // a riddle of who carries it is not told to one who made or gathered it
     const made = game();
-    made.p.got = { hide: 3, bar_iron: 2, log_ironbark: 1 };
-    for (const id of ['hide', 'bar_iron', 'log_ironbark']) expect(view(made, `item.${id}`).motto, id).toBeUndefined();
+    made.p.got = { hide: 3, bar_iron: 2, log_iron: 1 };
+    for (const id of ['hide', 'bar_iron', 'log_iron']) expect(view(made, `item.${id}`).motto, id).toBeUndefined();
     g.p.lore = { n: { tree_pine: 1 }, dry: {}, found: [] };
     expect(noteOf(view(g, 'item.log_pine'), 'Where you had it')!.lines).toEqual([{ text: 'Pine Tree', link: 'res.tree_pine' }]);
   });
