@@ -1,14 +1,15 @@
 /**
  * Plants (docs/design/look2.md): trees, bushes and stones grown from a few numbers instead of drawn, so that a wood is
  * not one tree a thousand times over. A crown is a handful of leafy balls, each lit from the top left and dark where it
- * passes under the next; a conifer is a stack of skirts. `grow(kind, v)` gives the rows of a sprite (sprites.ts), its
+ * passes under the next; a conifer is a stack of skirts. The small standing things (stump, rubble, reed, fern, flower,
+ * crystal, crag) are made the same way, the fern alone being drawn by hand. `grow(kind, v)` gives the rows of a sprite (sprites.ts), its
  * letters being shades of the plant's own paints (`plantPalette`). Pure and seeded: variant `v` is the same tree for
  * everyone, for ever. Few variants (VARIANTS): each is one more instanced mesh of the 3D view.
  */
 import { roll } from './icons/accents';
 import { ramp, rgb, type Rgb } from './icons/materials';
 
-export type PlantKind = 'oak' | 'pine' | 'snowpine' | 'dead' | 'bush' | 'rock' | 'birch' | 'willow';
+export type PlantKind = 'oak' | 'pine' | 'snowpine' | 'dead' | 'bush' | 'rock' | 'birch' | 'willow' | 'stump' | 'rubble' | 'reed' | 'fern' | 'flower' | 'crystal' | 'crag';
 export const VARIANTS = 3;
 /** Which of its variants stands on a tile. */
 export const variantAt = (x: number, y: number) => Math.floor(roll(x, y, 77) * VARIANTS);
@@ -135,6 +136,120 @@ function rock(v: number, vein: boolean): string[] {
   return rowsOf(g);
 }
 
+/** A felled trunk: where its cut face starts and how wide it is, then where its roots reach the ground. */
+const STUMPS: readonly (readonly [x: number, w: number, ...roots: number[]])[] = [[2, 8, 0, 1, 4, 7, 10, 11], [3, 7, 0, 1, 2, 5, 9, 10], [1, 9, 0, 3, 6, 9, 10, 11]];
+function stump(v: number): string[] {
+  const g = blank(12, 6), [x0, w, ...roots] = STUMPS[v], x1 = x0 + w - 1;
+  // bark, furrowed, lit on the left
+  for (let y = 2; y < 5; y++) for (let x = x0; x <= x1; x++) put(g, x, y, x === x0 ? 'T' : x === x0 + 1 || (x - x0) % 3 === 1 && x < x1 - 1 ? 't' : 's');
+  for (const x of roots) put(g, x, 5, x < 6 ? 't' : 's');
+  for (let x = x0 - 1; x <= x1 + 1; x++) if (roots.includes(x)) put(g, x, 4, x < 6 ? 't' : 's');
+  // the cut face over it, pale new wood (the bark paint's lightest), with a ring round its heart
+  for (let y = 0; y < 3; y++) for (let x = x0 + +(y !== 1); x <= x1 - +(y !== 1); x++) {
+    const rim = x === x0 + +(y !== 1) || x === x1 - +(y !== 1), ring = y === 1 ? x === x0 + 1 || x === x1 - 1 : !rim;
+    put(g, x, y, ring ? 't' : 'O');
+  }
+  if (v === 1) put(g, x0 + 3, 1, 't'), put(g, x0 + 4, 1, 't'); // the old heart
+  if (v === 2) put(g, x1 - 2, 0, 's'), put(g, x1 - 3, 1, 's'), put(g, x1 - 3, 2, 's'); // split by the frost
+  return rowsOf(g);
+}
+
+/** Broken stones, the ones behind first: left edge, ground row, width and height. */
+const RUBBLES: readonly (readonly (readonly [x: number, foot: number, w: number, h: number])[])[] = [
+  [[3, 3, 5, 4], [8, 5, 6, 4], [0, 5, 5, 3], [6, 5, 4, 2]],
+  [[1, 4, 5, 5], [8, 3, 4, 3], [5, 5, 5, 3], [11, 5, 3, 2], [0, 5, 3, 2]],
+  [[7, 4, 5, 5], [2, 4, 4, 3], [0, 5, 4, 2], [5, 5, 4, 3], [11, 5, 3, 3]],
+];
+function rubble(v: number): string[] {
+  const g = blank(14, 6);
+  for (const [x, foot, w, h] of RUBBLES[v]) for (let j = 0; j < h; j++) {
+    // a broken top: narrower than the body, one corner knocked off; a dark join where it lies against another
+    const y = foot - h + 1 + j, a = x + +(j === 0), b = x + w - 1 - (j === 0 ? 1 + +(w > 4) : 0);
+    for (const side of [a - 1, b + 1]) if (g.at[y * g.w + side] !== '.' && side >= 0 && side < g.w) put(g, side, y, 'k');
+    for (let i = a; i <= b; i++) put(g, i, y, j === h - 1 ? 'd' : j === 0 ? (i < a + 2 ? 'H' : 'R') : i === b ? 'd' : i === a && j === 1 ? 'R' : 'r');
+  }
+  return rowsOf(g);
+}
+
+/** Blades, the ones behind first: root and tip across, the row of the tip, and whether a brown head stands on it. */
+const REEDS: readonly (readonly (readonly [root: number, tip: number, top: number, head?: 1])[])[] = [
+  [[3, 0, 5], [6, 9, 4], [4, 2, 0, 1], [6, 7, 1, 1], [4, 4, 6], [5, 8, 8], [3, 1, 9]],
+  [[5, 9, 4], [3, 0, 3], [5, 4, 0, 1], [6, 8, 2, 1], [4, 2, 8], [6, 6, 6]],
+  [[3, 0, 6], [6, 9, 3], [3, 2, 1, 1], [5, 6, 0, 1], [5, 5, 7], [6, 8, 8], [4, 1, 9]],
+];
+/** Where a blade stands at row `y`: it leans more the higher it goes. */
+const lean = (root: number, tip: number, top: number, y: number) => Math.round(root + (tip - root) * ((11 - y) / (11 - top)) ** 2);
+function reed(v: number): string[] {
+  const g = blank(10, 12);
+  REEDS[v].forEach(([root, tip, top, head], n) => {
+    for (let y = 11; y >= top; y--) put(g, lean(root, tip, top, y), y, y > 9 ? 'd' : tip < root ? 'G' : n % 2 ? 'g' : 'd');
+    if (head) for (let y = top + 1; y < top + 5; y++) put(g, lean(root, tip, top, y), y, 'T'), put(g, lean(root, tip, top, y) + 1, y, 's');
+  });
+  return rowsOf(g);
+}
+
+/** Fronds from one root, drawn as they are: five arches, the near half of each thick, their tips drooping. */
+const FERNS: readonly (readonly string[])[] = [
+  ['.....LG.....', '..LL.LG.GG..', '.LggLLGGddG.', 'LL..gLGd..GG', 'g..LLgdGG..d', '..Lg.gd.dG..', '.....dd.....'],
+  ['.......LG...', '.LLL..LGd...', 'LgggL.LG.GGG', 'g...gLGdGddG', '..LLLgGd...d', '.Lg..gddGGG.', '.....dd...d.'],
+  ['...LG.......', '...dLG..GGG.', 'LL..LG.GddGG', 'gLL.LGGd...G', '..gLgdGGGG..', '.LLg.dd.ddG.', '.g...dd.....'],
+];
+
+/** Three blooms: the heart of each. */
+const BLOOMS: readonly (readonly (readonly [x: number, y: number])[])[] = [[[1, 2], [4, 1], [6, 3]], [[1, 1], [6, 1], [3, 3]], [[2, 3], [5, 1], [6, 4]]];
+function flower(v: number): string[] {
+  const g = blank(8, 8);
+  for (const [x, y] of BLOOMS[v]) for (let j = y + 1; j < 7; j++) put(g, x, j, 'd');
+  // the tuft they rise from
+  for (const [y, row] of [[4, ['..g..g..', '...gg...', '....g.g.'][v]], [5, ['.GGggGg.', 'G.Gggg.g', '.GGggGg.'][v]], [6, 'GGgGggdg'], [7, '.Ggggdd.']] as const) for (let x = 0; x < 8; x++) if (row[x] !== '.') put(g, x, y, row[x]);
+  for (const [x, y] of BLOOMS[v]) {
+    for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) put(g, x + dx, y + dy, dx < 0 || dy < 0 ? 'O' : 'o');
+    put(g, x, y, 'T');
+  }
+  return rowsOf(g);
+}
+
+/** Prisms, the ones behind first: the middle of the foot and of the point, the row of the point, and the width. */
+const PRISMS: readonly (readonly (readonly [foot: number, tip: number, top: number, w: number])[])[] = [
+  [[4, 1, 3, 3], [6, 9, 2, 3], [5, 5, 0, 3], [3, 2, 7, 3], [7, 8, 6, 3]],
+  [[6, 8, 0, 3], [4, 1, 4, 3], [5, 4, 3, 5], [8, 9, 7, 3]],
+  [[5, 4, 1, 3], [6, 9, 4, 3], [4, 1, 5, 3], [6, 7, 6, 3]],
+];
+function crystal(v: number): string[] {
+  const g = blank(11, 12);
+  for (const [foot, tip, top, w] of PRISMS[v]) for (let y = top; y < 12; y++) {
+    const x = Math.round(tip + ((foot - tip) * (y - top)) / (11 - top)), half = Math.min(w >> 1, y - top);
+    // a dark join where it stands before another
+    for (const side of [x - half - 1, x + half + 1]) if (side >= 0 && side < g.w && g.at[y * g.w + side] !== '.') put(g, side, y, 'k');
+    for (let d = -half; d <= half; d++) put(g, x + d, y, half === 0 ? 'L' : d < 0 ? 'G' : d > 0 ? 'd' : 'L');
+  }
+  return rowsOf(g);
+}
+
+/** The beds of a crag, top first: left end, right end (not of it), and how many rows it takes, its seam among them. */
+const BEDS: readonly (readonly (readonly [x0: number, x1: number, h: number])[])[] = [
+  [[4, 10, 3], [3, 13, 3], [1, 14, 3], [0, 16, 4]],
+  [[7, 14, 4], [3, 14, 4], [0, 16, 5]],
+  [[2, 9, 4], [2, 12, 3], [1, 13, 3], [0, 16, 3]],
+];
+function crag(v: number): string[] {
+  const g = blank(16, 13);
+  let y0 = 0;
+  BEDS[v].forEach(([x0, x1, h], n) => {
+    const split = x0 + 2 + Math.floor(roll(n, v, 91) * (x1 - x0 - 5));
+    for (let j = 0; j < h; j++) for (let x = x0; x < x1; x++) {
+      // weathered: the top bed rounded, the others bitten at one end here and there
+      if ((j === 0 && n === 0 && (x === x0 || x === x1 - 1)) || (j === 1 && n > 0 && x === (roll(n, 3, v) < 0.5 ? x0 : x1 - 1))) continue;
+      const y = y0 + j, bare = y === 0 || g.at[(y - 1) * g.w + x] === '.';
+      put(g, x, y, j === h - 1 ? 'k' : bare ? 'H' : x === split && j > 0 ? 'k' : j === 0 ? 'r' : x >= x1 - 3 ? 'd' : x === x0 ? 'R' : 'r');
+    }
+    y0 += h;
+  });
+  // moss creeping up from the foot
+  for (let x = 0; x < 16; x++) for (let y = 12, n = [2, 3, 2, 1, 0, 0, 1, 0, 0, 0, 0, 1, 2, 0, 1, 1][(x + v * 5) % 16]; n > 0; y--, n--) put(g, x, y, 'g');
+  return rowsOf(g);
+}
+
 /** The rows of a plant's variant. */
 export function grow(kind: PlantKind, v: number, vein = false): string[] {
   switch (kind) {
@@ -142,6 +257,13 @@ export function grow(kind: PlantKind, v: number, vein = false): string[] {
     case 'dead': return bare(v);
     case 'bush': return bush(v);
     case 'rock': return rock(v, vein);
+    case 'stump': return stump(v);
+    case 'rubble': return rubble(v);
+    case 'reed': return reed(v);
+    case 'fern': return [...FERNS[v]];
+    case 'flower': return flower(v);
+    case 'crystal': return crystal(v);
+    case 'crag': return crag(v);
     default: return leafy(kind, v);
   }
 }
