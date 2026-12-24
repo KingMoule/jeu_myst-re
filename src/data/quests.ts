@@ -22,7 +22,7 @@ export type ActKind =
 
 /**
  * An act's id and `extra`, by kind (a step's Cond matches the id, and the extra when it names one):
- * - kill: the monster kind (MonsterDef id); extra 'elite', 'leader' or 'regional'.
+ * - kill: the monster kind (MonsterDef id); extra 'elite', 'leader' or 'regional'. Id 'lured': an elite they called themselves (lures.ts), told beside its kind.
  * - camp: `camp_<zone>` (the camp kind, CAMP_KINDS). boss: the colossus (WORLD_BOSSES id); extra 'top' for a top-3 share.
  * - gather: the material got (a node's yield, a snare's catch). craft / cook / brew / carve: the material or gear base
  *   made (n = how many; a kiln's batch of ten: extra 'true'; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).

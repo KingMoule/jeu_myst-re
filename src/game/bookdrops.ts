@@ -14,6 +14,7 @@ import type { Game, Monster, Ref } from './game';
 import { countMat, removeMat } from './inventory';
 import { activeRuns } from './quests';
 import type { AgentState, PlayerState } from './state';
+import { noteTrophy, tellTrophy } from './trophies';
 
 /** Elites and camp leaders: their parts' odds, and how much a miss counts. */
 const STRONG = { odds: 3, count: 5 };
@@ -53,13 +54,15 @@ function playerRoll(g: Game, row: BookRow, n: number, odds: number, count: numbe
     return 0;
   }
   if (p.dry) delete p.dry[row.id];
+  noteTrophy(p, row.id);
   return between(row, ownRoll(g.s.seed, who, n, row.late + 2));
 }
 
 /** The part a paid kill leaves the acting player (Game.rewardPlayerKill), at weight `w`. The tool of its land in the bags helps, and may be used up. */
 export function playerPart(g: Game, m: Monster, row: BookRow, w: number): number {
   const strong = !m.def.regional && (m.elite || m.leader);
-  const tool = row.chance < 1 ? toolsOf(m.def.zone).find((id) => countMat(g.p.inv, id) > 0) : undefined;
+  // (a named beast's own trophy is no part: no tool helps)
+  const tool = row.chance < 1 && !m.def.regional ? toolsOf(m.def.zone).find((id) => countMat(g.p.inv, id) > 0) : undefined;
   const n = playerRoll(g, row, g.p.stats.kills, (strong ? STRONG.odds : 1) * (tool ? TOOL.odds : 1) * w, (strong ? STRONG.count : 1) * w);
   if (n && tool && ownRoll(g.s.seed, refOf(g), g.p.stats.kills, row.late + 4) < TOOL.wear) {
     removeMat(g.p.inv, tool, 1);
@@ -160,7 +163,9 @@ export function agentSpoils(g: Game, a: AgentState, boss: string, times = 1, dep
   for (const row of bossRows(boss)) {
     if (depth < (row.depth ?? 0)) continue;
     const n = Math.floor(times * row.agents + ownRoll(g.s.seed, a.id, a.kills + depthSalt(depth), row.late));
-    if (n > 0) a.bag[row.id] = (a.bag[row.id] ?? 0) + n * between(row, ownRoll(g.s.seed, a.id, a.kills, row.late + 2));
+    if (!(n > 0)) continue;
+    a.bag[row.id] = (a.bag[row.id] ?? 0) + n * between(row, ownRoll(g.s.seed, a.id, a.kills, row.late + 2));
+    tellTrophy(g, a, row.id, boss);
   }
 }
 const depthSalt = (d: number) => (Number.isFinite(d) ? d * 7919 : 0);

@@ -39,7 +39,7 @@ const LIVE_ACTS = new Set<ActKind>([
 /** The ids a hook reports, by kind (data/quests.ts ActKind's notes); null: anything the kind's table has. */
 function idKnown(kind: ActKind, id: string): boolean {
   switch (kind) {
-    case 'kill': return !!MONSTER[id];
+    case 'kill': return !!MONSTER[id] || id === 'lured';
     case 'boss': return !!WORLD_BOSS[id];
     case 'use': return !!PLACE[id] || !!FIRST_LAND[id] || stationIds.has(id) || id === 'roadcamp' || id === 'ring' || id === RUIN_ACT;
     case 'camp': return /^camp_\d+$/.test(id);

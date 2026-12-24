@@ -114,6 +114,10 @@ export interface ItemEntry extends Pick<MaterialDef, 'id' | 'name' | 'icon' | 't
   fired?: Omit<Ware, 'id' | 'clay'> & { clay: Goods };
   /** Carried, it doubles the odds of the parts of the beasts of one land family (ZONES id 1 to 4), and wears out. */
   tool?: 1 | 2 | 3 | 4;
+  /** Used outdoors, it turns an ordinary beast of that land family into an elite (game/lures.ts), and is spent. */
+  lure?: 1 | 2 | 3 | 4;
+  /** A trophy: it can be carved into a finished talisman at the Lodge, and pushes the roll this far (game/talismanry.ts). */
+  recarve?: number;
   /** Set at a warren. */
   snare?: Omit<SnareKitDef, 'id'>;
   bait?: Omit<BaitDef, 'id'>;
@@ -222,3 +226,7 @@ export const bookGroup = (title: string): string[] => ITEMS.filter((e) => e.grou
 export const toolsOf = (zone: number): readonly string[] => TOOLS[zone] ?? [];
 const TOOLS: Record<number, string[]> = {};
 for (const e of ITEMS) if (e.tool) (TOOLS[e.tool] ??= []).push(e.id);
+/** The land family a lure calls in, by the lure's id. */
+export const LURE_ZONE: Readonly<Record<string, number>> = Object.fromEntries(ITEMS.flatMap((e) => (e.lure ? [[e.id, e.lure]] : [])));
+/** What each trophy pushes a re-carve by. */
+export const BOOK_RECARVE: Readonly<Record<string, number>> = Object.fromEntries(ITEMS.flatMap((e) => (e.recarve ? [[e.id, e.recarve]] : [])));

@@ -1,4 +1,5 @@
 import { sanitizeDry } from './bookdrops';
+import { sanitizeTrophies } from './trophies';
 import { sanitizeHome } from './homes';
 import { sanitizeTies } from './ties';
 import { sanitizeFavors } from './favors';
@@ -255,6 +256,7 @@ export function migrate(raw: any): GameState {
   sanitizeNeeds(raw);
   sanitizeTown(raw);
   sanitizeDry(raw.player);
+  sanitizeTrophies(raw.player);
   return raw as GameState;
 }
 

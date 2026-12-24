@@ -68,8 +68,9 @@ import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { adoptBeasts, noteBeast, noteDrop } from './beastlore';
 import { playerFinds, playerPart, playerSpoils } from './bookdrops';
+import { useLure } from './lures';
 import { makePattern, patternPiece } from './bookgear';
-import { BOOK_SHOP, type BookRow } from '../data/itembook';
+import { BOOK_SHOP, LURE_ZONE, type BookRow } from '../data/itembook';
 import { campRestMul } from './roadcamps';
 import { awayFill, awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
@@ -109,6 +110,8 @@ export interface Monster {
   accent: string;
   /** Set when this spawn rolled as an elite champion (see elites.ts). */
   elite?: EliteInfo;
+  /** Who called this elite with a lure (lures.ts; runtime only). */
+  lured?: Ref;
   /** World boss def id (see worldboss.ts). */
   worldBoss?: string;
   /**
@@ -1113,6 +1116,11 @@ export class Game {
     return m;
   }
 
+  /** A beast that is not what it was takes a new number: the pages of a realm then hear of it afresh (a called elite, lures.ts). */
+  renumber(m: Monster) {
+    m.id = this.nextMonsterId++;
+  }
+
   /** A camp-less monster at (x, y) that wanders around that spot (warren raiders). Never an elite. */
   spawnLoose(def: MonsterDef, level: number, x: number, y: number): Monster {
     const st = monsterStats(level, def);
@@ -1816,6 +1824,7 @@ export class Game {
     else if (MAT[e.id].edge) useHone(this, slot);
     else if (MAT[e.id].mend) useKit(this, slot);
     else if (MAT[e.id].heal) this.eat(slot);
+    else if (LURE_ZONE[e.id]) useLure(this, slot);
   }
 
   /** Expire finished tonics (called from update). */

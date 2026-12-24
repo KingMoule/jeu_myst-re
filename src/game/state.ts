@@ -89,6 +89,10 @@ export interface PlayerState {
   beastDry?: Record<string, number>;
   /** The item book's bad luck (bookdrops.ts): misses in a row at each good that has a chance of its own. Optional; absent = none. */
   dry?: Record<string, number>;
+  /** World seconds of their last lure (lures.ts): one in ten minutes. Optional. */
+  lureAt?: number;
+  /** The trophies they have come by, and the realm day they last sold one to Sabeth's collectors (trophies.ts). Optional. */
+  trophies?: { had: string[]; sold?: number };
   /** The Questbook (quests.ts): made on the first write once goal `gear` is done (or by the v1 -> v2 migration). */
   quests?: QuestSave;
   /** Kilncraft: the fire, the banked batches, the hands' memory (game/kiln.ts). Optional; made at the first batch. */

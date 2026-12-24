@@ -3,6 +3,7 @@ import { AFFIXES, BASE, MAT, type Item, type StatId } from '../data/items';
 import { craftedIlvl } from '../data/recipes';
 import { TALISMANS, type TalismanDef } from '../data/talismans';
 import { RECARVE_MAX, RECARVE_TROPHIES, patternOf, recarveBlock, recarveCost, virtueCeiling, virtueRange, virtueStrength } from '../game/talismanry';
+import { isTrophy } from '../game/trophies';
 
 /** The Trophy Lodge window's extra lines (Talismanry): virtues, mastery and a word on where trophies come from. */
 
@@ -62,7 +63,9 @@ export function recarveHtml(held: HeldTalisman[], lvl: number, gold: number, hav
       if (!t || !v) return '';
       const best = virtueCeiling(t, item.ilvl);
       const done = item.recarves ?? 0;
+      // (a named trophy is offered by whoever holds one, and never spoken of before)
       const btns = Object.keys(RECARVE_TROPHIES)
+        .filter((id) => !isTrophy(id) || have(id) > 0)
         .map((id) => {
           const why = recarveBlock(item, lvl, gold, have(id));
           return `<button data-rc="${where}" data-rt="${id}"${why ? ` disabled title="${escapeHtml(why)}"` : ''}>${MAT[id].icon} ${MAT[id].name}</button>`;

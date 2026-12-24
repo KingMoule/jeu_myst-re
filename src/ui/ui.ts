@@ -76,6 +76,8 @@ import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 import { MARKET_GROUPS } from './marketgroups';
 import { rowListed, shutHere } from '../game/bookfolk';
 import { patternPiece, patternRange } from '../game/bookgear';
+import { collectorsAsk } from '../game/trophies';
+import { LURE_ZONE } from '../data/itembook';
 import { mountMenuSheet, phoneLayout, setBadge } from './menusheet';
 import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from './chatidle';
 import { mountHotbar } from './hotbar';
@@ -1087,7 +1089,7 @@ export class UI {
       .map((e, i) => {
         if (!e) return `<div class="cell" data-i="${i}"></div>`;
         if (e.kind === 'mat') {
-          const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].edge ? 'Click: hone your weapon · ' : MAT[e.id].mend ? 'Click: mend your worn gear · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
+          const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].edge ? 'Click: hone your weapon · ' : MAT[e.id].mend ? 'Click: mend your worn gear · ' : LURE_ZONE[e.id] ? 'Click: use · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
           return `<div class="cell" draggable="true" data-i="${i}" data-tip="${tip}">${matIcon(e.id)}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
@@ -1128,7 +1130,7 @@ export class UI {
         if (this.stationKind === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (act(g, 'storeMat', e.id), this.hideTip());
         if (this.stationKind === 'runestone' && e.kind === 'item') return (this.enchant.select(i), this.hideTip());
         if (e.kind === 'item') g.equip(i);
-        else if (MAT[e.id].heal || MAT[e.id].buff || MAT[e.id].edge || MAT[e.id].mend) g.useConsumable(i);
+        else if (MAT[e.id].heal || MAT[e.id].buff || MAT[e.id].edge || MAT[e.id].mend || LURE_ZONE[e.id]) g.useConsumable(i);
         this.hideTip();
       };
       c.oncontextmenu = (ev) => {
@@ -1142,6 +1144,7 @@ export class UI {
         if (e.kind === 'mat' && MAT[e.id].heal) opts.push(['Eat', () => g.eat(i)]);
         if (e.kind === 'mat' && MAT[e.id].buff) opts.push([MAT[e.id].verb ?? 'Drink', () => g.drink(i)]);
         if (e.kind === 'mat' && MAT[e.id].edge) opts.push(['Hone weapon', () => g.useConsumable(i)]);
+        if (e.kind === 'mat' && LURE_ZONE[e.id]) opts.push(['Use', () => g.useConsumable(i)]);
         if (e.kind === 'mat' && MAT[e.id].mend) opts.push(['Mend gear', () => g.useConsumable(i)]);
         if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => (noteStore(g, i), g.stashDeposit(i))]);
         if (e.kind === 'mat' && isCurio(e.id) && nearCroft(g) && !shelfBlock(g, e.id)) opts.push(['Set on the curio shelf', () => act(g, 'setOnShelf', e.id)]);
@@ -2099,7 +2102,9 @@ export class UI {
     const myListings = m.listings.filter((l) => l.seller === 'player');
     const tabs = `<div class="tabs2"><button data-mt="commodities" class="${mk.tab === 'commodities' ? 'on' : ''}">Materials</button><button data-mt="gear" class="${mk.tab === 'gear' ? 'on' : ''}">Equipment (${m.listings.length})</button><button data-mt="mine" class="${mk.tab === 'mine' ? 'on' : ''}">My orders (${myOrders.length + myListings.length})</button>${caravanBoardOpen(g) ? `<button data-mt="caravan" class="${mk.tab === 'caravan' ? 'on' : ''}">Caravan</button>` : ''}${mailCount ? `<span class="spacer"></span><button class="primary" id="claim">📬 Collect mailbox (${mailCount})</button>` : ''}</div>`;
     let body = '';
-    if (mk.tab === 'commodities') body = this.marketCommodities();
+    // Sabeth's collectors (trophies.ts): one trophy a day, sold from the bags
+    const ask = mk.tab === 'commodities' && !this.outpostStation() ? collectorsAsk(g) : null;
+    if (mk.tab === 'commodities') body = `${ask ? `<div class="row" style="margin-bottom:6px"><span>${matIcon(ask.id)} "${escapeHtml(ask.line)}"</span><span class="spacer"></span><button data-trophy="${ask.id}"${countMat(g.p.inv, ask.id) ? '' : ' disabled title="Not in your bags"'}>Sell one (${fmtGold(ask.pay)})</button></div>` : ''}${this.marketCommodities()}`;
     else if (mk.tab === 'gear') body = this.marketGear();
     else if (mk.tab === 'caravan') body = caravanBoardHtml(g);
     else {
@@ -2114,6 +2119,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-mt]').forEach((b) => (b.onclick = () => ((mk.tab = b.dataset.mt as any), this.renderMarket())));
     const claim = $('#claim', el);
     if (claim) claim.onclick = () => this.claimMailbox();
+    el.querySelectorAll<HTMLElement>('[data-trophy]').forEach((b) => (b.onclick = () => (act(g, 'sellTrophy', b.dataset.trophy!), this.renderMarket())));
     el.querySelectorAll<HTMLElement>('[data-cancel]').forEach((b) => (b.onclick = () => (act(g, 'cancelMyOrder', +b.dataset.cancel!), this.renderMarket())));
     el.querySelectorAll<HTMLElement>('[data-delist]').forEach((b) => (b.onclick = () => (act(g, 'delistMine', +b.dataset.delist!), this.renderMarket())));
     el.querySelectorAll<HTMLElement>('[data-mat]').forEach((b) => (b.onclick = () => {

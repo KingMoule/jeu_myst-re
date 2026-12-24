@@ -7,6 +7,8 @@ import { agentAim, aimsAt, gearAim, gearHeld, GEAR_SKILLS, type Catch as Haul } 
 import { agentFinds, agentPart, agentSpoils, ofCrew } from './bookdrops';
 import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, shutHere } from './bookfolk';
 import { makePattern, patternPiece, patternValue } from './bookgear';
+import { agentCalls, agentCallsAway } from './lures';
+import { agentCarveTrophy, isTrophy, trophyWants } from './trophies';
 import { AIM_ROWS, aimBids, aimRow, aimWants, moreWants, OUTING_DISHES, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
 import { agentFit, agentLay, benefactorTick, benefactorWork, catchMul, regrowMul, roadMul, tierCatchMul } from './works';
@@ -1164,7 +1166,7 @@ export class Sim {
   stats(a: AgentState): Stats {
     return this.runtime(a).stats;
   }
-  private restat(a: AgentState) {
+  restat(a: AgentState) {
     const st = computeStats(a.xp, a.gear);
     const rt = this.runtime(a);
     rt.attune = new Set(agentAttunePicks(a, st.weapon));
@@ -1562,6 +1564,13 @@ export class Sim {
     if (words) this.g.say(a.name, fillLine(words, { mob: m.name, kind: m.def.name.toLowerCase() }), 'world');
   }
 
+  /** They say something about a thing with a name (data/namesaid.ts), through the chat director's budgets. */
+  sayNamed(a: AgentState, lines: readonly string[], slots: Record<string, string>) {
+    if (this.quiet || !a.online || !this.director.allow(a, Prio.Rare)) return;
+    const words = this.chatter.own(lines, true);
+    if (words) this.g.say(a.name, fillLine(words, slots), 'world');
+  }
+
   rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: DropRow[], mobName: string, boss = false, gearMul = 1, def?: MonsterDef, w = 1, got?: Got, crew = false) {
     a.kills++;
     teleAgentKill(this.g.s, mobName);
@@ -1582,7 +1591,7 @@ export class Sim {
       let q: number;
       if (d.late) {
         // (the item book's: dice of its own, bookdrops.ts)
-        q = crew ? 0 : agentPart(this.g, a, d as BookRow, def?.zone, w);
+        q = crew ? 0 : agentPart(this.g, a, d as BookRow, def?.regional ? undefined : def?.zone, w);
         if (!q) continue;
       } else {
         if (d.own || !this.r.chance(scaleChance(d.chance, w))) continue;
@@ -2990,6 +2999,7 @@ export class Sim {
       }
       if (best) {
         rt.target = best;
+        agentCalls(g, a, best);
         return;
       }
       if (pa === 2) return; // party follower: stay with the group
@@ -3106,6 +3116,7 @@ export class Sim {
     const realm = this.g.chunked;
     if (rows) bookBids(a, bookMind(a, now, realm, isMason(a), price, bidQty, (name) => this.unsold(a, name), absentGoods(this.g)), needs, priceCap, price, bidQty);
     bookWants(a, now, realm, needs, priceCap, (mat) => !!bestAsk(m, mat), bidQty);
+    trophyWants(this.g, a, needs, priceCap, (mat) => !!bestAsk(m, mat));
     if (!KILN_MORE) return;
     const cult = a.personality === 'gatherer' || a.personality === 'casual' ? lv(a, 'cultivation') : 0;
     moreWants(a, cl, bestNodeFor('fishing', lv(a, 'fishing')), cult >= 5 ? bestCropFor(cult).id : undefined, needs, priceCap, price, bidQty, ownQty, GEAR_SKILLS.map((k) => bestNodeFor(k, lv(a, k))));
@@ -3149,6 +3160,7 @@ export class Sim {
     // Kilncraft: a ware they hold with all its row takes is used up before they buy another (as the smiths carve below):
     // hunters and merchants seldom stand at a station, and a ware on a shelf serves nobody
     if (KILN_OPEN) for (let r = wareReady(a), k = 0; r && k < 4; r = wareReady(a), k++) this.craftOnce(a, r);
+    agentCarveTrophy(g, a);
     const absent = absentGoods(g);
     // needs (perf 3e: hash-table records, see hashRecord)
     const needs = hashRecord();
@@ -3762,7 +3774,7 @@ export class Sim {
 
   /** At the Lodge bench, a carver with a spare trophy of the strong and gold to spare re-carves a worn talisman. */
   private agentRecarve(a: AgentState, lvl: number) {
-    const trophy = Object.keys(RECARVE_TROPHIES).find((id) => (a.bag[id] ?? 0) > 0);
+    const trophy = Object.keys(RECARVE_TROPHIES).find((id) => (a.bag[id] ?? 0) > 0 && !isTrophy(id)); // (the named ones: trophies.ts)
     if (!trophy) return;
     for (const slot of ['amulet', 'ring'] as const) {
       const it = a.gear[slot];
@@ -3961,6 +3973,7 @@ export class Sim {
       for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm.xp, Math.round(ms.gold * sm.gold), def.drops, def.name, false, 1, def);
       // now and then one of them was an elite, and left its fang (Talismanry 2; no extra gold)
       if (ml >= ELITE_MIN_LEVEL && kills > 0 && this.r.chance(Math.min(1, Math.min(kills, 40) * ELITE_CHANCE * FANG_CHANCE))) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
+      if (kills > 2) agentCallsAway(this.g, a, def, ml, ms.xp, ms.gold);
       // food use
       const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
       const use = (id: string, n: number) => {

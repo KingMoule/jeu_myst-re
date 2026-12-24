@@ -11,6 +11,7 @@ import { makeItem, randomDrop } from './loot';
 import { seenOnRoad } from './roundseen';
 import { rollSpecialDrop } from './sets';
 import type { Game, Monster, Ref } from './game';
+import { calledBy, fangSure } from './lures';
 import { PAY_MIN_SHARE, forPlayersNear, type Payee } from './shares';
 
 /** Runtime elite data attached to a Monster (monsters are not saved, so neither is this). */
@@ -24,6 +25,8 @@ export interface EliteInfo {
   /** Multiplier on the attack interval. */
   atkMul: number;
   color: string;
+  /** World seconds it was called at by a lure (lures.ts): it flares up for a moment. */
+  called?: number;
 }
 
 export function hasMod(m: Monster, id: EliteModId): boolean {
@@ -209,7 +212,8 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
         noteDrop(g, m, d.id);
       }
       // its fang, for the Trophy Lodge (Talismanry 2)
-      if (g.r.chance(FANG_CHANCE * w)) {
+      // (an elite they called for a quest that waits on it: sure; the roll is made all the same)
+      if (g.r.chance(FANG_CHANCE * w) || fangSure(g, m)) {
         g.dropLoot(m.x + g.r.range(-0.4, 0.4), m.y + 0.4, { kind: 'mat', id: ELITE_FANG, qty: 1 }, 0);
         noteDrop(g, m, ELITE_FANG);
       }
@@ -217,6 +221,7 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
       g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR, true);
       g.p.stats.eliteKills = (g.p.stats.eliteKills ?? 0) + 1;
       g.sim.reactToPlayerElite(m);
+      if (calledBy(g, m)) g.act('kill', 'lured');
     });
   }
 }

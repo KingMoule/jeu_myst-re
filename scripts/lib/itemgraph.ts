@@ -200,6 +200,7 @@ export function build(): { links: Record<string, Links>; unread: string[] } {
   for (const [boss, rows] of BOOK_TABLES.boss) for (const r of rows) src(r.id, { kind: 'boss', what: `${bossName(boss)} ${pct(r.chance)}${r.depth ? `, depth ${r.depth}+` : ''}`, skill: 'combat', level: bossLevelOf(boss) });
   for (const e of ITEMS) {
     if (e.ask) use(e.id, { kind: 'contract', what: `${ODD} ${e.ask.why}`, skill: e.ask.skill });
+    if (e.lure) use(e.id, { kind: 'gear', what: `calls an elite in ${ZONES[e.lure].name}`, skill: 'combat' });
     if (e.tool) use(e.id, { kind: 'gear', what: `doubles the parts of ${ZONES[e.tool].name}`, skill: 'combat' });
   }
   for (const m of MOTES) src(m, { kind: 'disenchant', what: 'broken gear', skill: 'enchanting', level: 1 });

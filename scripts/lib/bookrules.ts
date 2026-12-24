@@ -92,9 +92,10 @@ export function entryFaults(e: ItemEntry): string[] {
   say(e.buff && !(e.buff.value > 0 && e.buff.dur >= 60), 'a buff over 0, of a minute at least');
   say(e.verb && !e.buff, 'a verb is for a good with a buff');
   say(e.ask && (!PATRON_BY_ID[e.ask.patron] || !SKILL_BY_ID[e.ask.skill] || !e.ask.why || /^[A-Z]|\.$/.test(e.ask.why)), 'an ask names a patron, a skill, and a reason in small letters without a full stop');
+  say(e.recarve !== undefined && !(e.recarve > 0 && e.recarve < 0.4), 're-carves by more than 0 and less than the horn (0.4)');
   const w = e.wanted;
   say(w && ((w.skill !== 'total' && !SKILL_BY_ID[w.skill]) || (w.to ?? Infinity) < w.from || !(w.purse > 0) || (w.instead && !MAT[w.instead])), 'a want: a skill, from below to, a purse, an older good in `instead`');
-  const usedUp = e.heal || e.buff || e.mend || e.edge || e.tool || e.snare || e.bait;
+  const usedUp = e.heal || e.buff || e.mend || e.edge || e.tool || e.lure || e.snare || e.bait;
   say(usedUp && !w, 'nobody wants it: a thing that is used up says who buys it (`wanted`)');
   return out;
 }

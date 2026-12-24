@@ -29,6 +29,7 @@ import { FORWARD_EVENTS, VIEW_R, checkName, nameKey, realmVoice, type Intent } f
 import { OPS, opArgs, opAt, opSame, type OpDef } from '../src/game/ops';
 import { freeSeat } from '../src/game/socialops';
 import { forgetPlayer } from '../src/game/forget';
+import { LURE_ZONE } from '../src/data/itembook';
 import { MAT } from '../src/data/items';
 import { RealmPlan } from '../src/game/realm/plan';
 import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
@@ -1130,7 +1131,7 @@ export class RealmHost {
         const e = p.inv[it.slot];
         if (it.slot < 0 || it.slot >= p.inv.length || !e || e.kind !== 'mat') return 'bad';
         const d = MAT[e.id];
-        if (!d || !(d.heal || d.buff || d.edge || d.mend)) return 'bad';
+        if (!d || !(d.heal || d.buff || d.edge || d.mend || LURE_ZONE[e.id])) return 'bad';
         g.useConsumable(it.slot);
         return null;
       }

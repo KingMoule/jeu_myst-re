@@ -1,4 +1,5 @@
 import type { RNG } from '../core/rng';
+import { BOOK_RECARVE } from '../data/itembook';
 import { AFFIXES, type AffixDef, type Item, type Rarity, type StatId } from '../data/items';
 import { craftedIlvl } from '../data/recipes';
 import { TALISMAN, TALISMANS, type TalismanDef } from '../data/talismans';
@@ -83,7 +84,7 @@ export function makeTalisman(r: RNG, t: TalismanDef, lvl: number, rarity: Rarity
  */
 export const RECARVE_MAX = 3;
 /** The trophies a re-carve takes, and how far each pushes the roll above the carver's strength. */
-export const RECARVE_TROPHIES: Record<string, number> = { champion_fang: 0.15, tyrant_horn: 0.4 };
+export const RECARVE_TROPHIES: Record<string, number> = { champion_fang: 0.15, tyrant_horn: 0.4, ...BOOK_RECARVE };
 
 /** The pattern a talisman was carved from (names survive Reforge, Inscribe and Ascend). */
 export function patternOf(it: Item): TalismanDef | undefined {

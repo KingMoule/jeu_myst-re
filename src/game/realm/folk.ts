@@ -10,6 +10,7 @@ import { MONSTER } from '../../data/monsters';
 import { levelForXp, type SkillId } from '../../data/skills';
 import { charOf } from '../actor';
 import type { Game, Monster } from '../game';
+import { agentCalls } from '../lures';
 import { avgPrice, bestAsk, placeOrder } from '../market';
 import { dropBroke } from '../needs';
 import { lowestDurFrac } from '../repair';
@@ -1574,6 +1575,7 @@ export class Folk implements FolkLink, BandBodies {
     if (found) {
       rt.target = found;
       rt.path = [];
+      agentCalls(g, a, found);
       this.foeAt.set(b, g.now);
     } else if (since === undefined) this.foeAt.set(b, g.now);
     else if (g.now - since >= WANDER_S && !rt.path.length && this.plans < PLANS_PER_TICK) {
