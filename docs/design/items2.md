@@ -903,6 +903,43 @@ coin alone sells for more over the counter, and no ring of rows breeds goods. Ol
 - **Tests of the format** use a made-up shelf with one of everything, `tests/fixtures/bookshelf.ts`: a new field gets an entry there.
 - `tests/before-kiln.ts` closes the book as well, for tests with pins older than it.
 
+### Wave 1 through the gate (24 December)
+`scripts/itemgate.ts`, against the same game with the book shut. Solo: six seeds, two days after one of warming up (measured before the last
+small changes of rates). Realm: 1000 adventurers, three seeds, eight hours after four.
+
+| | Realm | Solo |
+|---|---|---|
+| Coin in (limit 1.05) | x1.005 | x0.96 |
+| Bars made (limit 0.90) | x1.02 | x1.01 |
+| Rows made by adventurers | 40 of 46 | 28 of 37 (three seeds) |
+| Patterns' pieces unsold for two days | none (a run too short to tell) | none |
+| The save | x1.06 | x1.07 |
+
+**A new character**, three hours by a script (half at beasts, a kill a minute; half at trees, copper, minnows and petals): a first part at 23 minutes in the
+median run (83 in the unluckiest tenth), a first find at 8, some 290 g of worth, seven kinds, no bag slot taken.
+
+**Rows no adventurer makes, and why.** `mason_ferntile`, `mason_hone_gullet`: Stonewright 26 and 21, which nobody has yet in a young realm; `mason_hone_glass`: four or
+five masons are good enough, and kilnglass is a season's. `cook_roecake_egg`: eggs come from a player's own coop. `tal_mistpearl`: the pearls come in one season only.
+`tal_silverspine`: it takes two Silver Quills, too rare and too dear. All are the player's to make. Solo, `brew_tendingmoss`, `brew_restless` and `pat_knotstaff` too: their parts
+come a few a day. The three wares and the framed fern are bought (some 25 bids stand for each) and only a player fires a kiln.
+**For wave 2**: a second, commoner use for Silver Quills; somebody who digs slate.
+
+**What was changed after the first runs**
+| What | From | To |
+|---|---|---|
+| Adventurers' rate: Windbent Limb, Verdigris Bloom, Storm-Killed Oak | 1 in 400 | 1 in 530 |
+| Late Bud, Iron Rose, Sundew | 1 in 160 | 1 in 210 |
+| Shoal Roe, Caddis | 1 in 45 | 1 in 60 |
+| Hog Truffle, Peat Nut (asked for at twice their worth) | 1 in 45 | 1 in 36 |
+| Moonmalt (the same) | 1 in 40 | 1 in 32 |
+| Toadstone, Wolf's Ruff, Unblinking Eye | 0.015 a kill | 0.0113 |
+| Hedge Token | 0.0175 | 0.0131 |
+| Far hunters on the realm: its own kinds, the camps' kinds, the first beast | nothing | 0.15, 0.02 and 0.05 of a land's kills |
+| A maker's purchase when a row's key good lies under 0.9 of its worth | one set | four |
+
+**Still loose** (not one of the bold lines): of Caddis, Late Bud, Shoal Roe, Windbent Limb and Toadstone, half or more still goes to the shop on the realm, at 0.3 to 0.4 of
+their worth. Another quarter less is allowed tomorrow, or a second use in wave 2.
+
 ### Room for waves 3 and 4 (not built)
 | Need | Where it goes |
 |---|---|
