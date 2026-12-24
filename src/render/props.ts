@@ -141,6 +141,26 @@ export function signpostSprite(flip = false): HTMLCanvasElement {
   return fromMatrix('prop:signpost', SIGNPOST, { p: '#4a3422', b: '#7a5634', B: '#a8835a' }, 'rgba(20,14,10,0.9)', flip);
 }
 
+/** A red rag on a crooked stake (data/firstwalks.ts): somebody's word that what lives past here bites. */
+const RAG = [
+  '....p....',
+  '...ppr...',
+  '...prrr..',
+  '...prRrrr',
+  '...prRRr.',
+  '...pprr..',
+  '...p.rRr.',
+  '...p..r..',
+  '...pp....',
+  '....p....',
+  '....p....',
+  '....p....',
+  '...ppp...',
+];
+export function ragSprite(): HTMLCanvasElement {
+  return fromMatrix('prop:rag', RAG, { p: '#5a4230', r: '#b3322c', R: '#d9584a' }, 'rgba(20,14,10,0.9)');
+}
+
 /** Standing stones (three shapes), weathered grey with moss low down; `v` picks the shape. */
 const MENHIRS = [
   ['..sss..', '.sSSss.', '.sSSss.', 'sSSSsss', 'sSSssss', 'sSSssss', 'sSSssds', 'sSsssds', 'sSsssds', 'sSssdds', 'sSssdds', 'sssmdds', 'smsmdds', 'mmsmmdd', 'mmmmmdd'],

@@ -105,7 +105,7 @@ describe('Q4: the Sunk Chest in the solo world', () => {
     expect(w.places.some((p) => p.id === ID)).toBe(false);
     // the Bee Tree (step 28) is still the last place and the last decor piece before it (the Keeping Pool is step 30)
     expect(w.places.filter((p) => p.id !== 'mf_pool').at(-1)!.id).toBe('gw_beetree');
-    expect(w.decor.filter((d) => d.kind !== 'pool').at(-1)!.kind).toBe('hive');
+    expect(w.decor.filter((d) => d.kind !== 'pool' && d.kind !== 'rag').at(-1)!.kind).toBe('hive');
     const bare = new World(WORLD_SEED);
     bare.hidden = [];
     expect(campSites(bare)).toEqual(campSites(w));

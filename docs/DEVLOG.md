@@ -3752,3 +3752,11 @@
 - A house leaves beginners' goods alone, and makers carry them to the Post while under five are there: the mend kit of tier 2 is absent 1% of the time.
 - Spec and measures: `docs/design/realm-purse.md`. Tests: `homes`.
 - Watch: `pot_wrath` 1.41 times dearer (.78 to 1.09 of worth); copper and iron bars fewer than a beginner wants half of the time.
+
+## v0.240.0 — First walks: a fairer road to the first woods (world, QA)
+- What hunts keeps off the places the first goals name, in solo (`World.settleWalks`) and on the shared realm (`realm/firstwalks.ts`); red rags on stakes warn where hunting ground begins, with its levels. No named beast rises there.
+- Goal "Breaking It In" after the first forged blade: wear it, a few fights near town, how to eat; then the kiln, then the Lookout. Whoever is past the Lookout keeps their place.
+- Gates: 12 realms (4 h), 6 realms (24 h), 12 solo worlds: levels, deaths and gold within the spread; every walk to the Lookout survived in both worlds.
+- Solo hashes: full `417bc2c44781913fe29c40275cee5b0c1525eec2`, core `d7d6c4d40b7262eb5b499f81e40c41999dc063de`. Older pins hold with `tests/before-walks.ts`; `server-s36-pins` re-pinned, the old pins hold without the change.
+- Tests: `firstwalks`; `keepingpool` looks at nine rolls of the dice, not one.
+- Left: at 390 px the goal card hides the rag's levels; the Poacher's Sack in solo passes a level 13 camp by design; the rag is dim at night, its words carry the warning.

@@ -172,8 +172,8 @@ describe('Realm 2.0, land E: the pair (data)', () => {
       for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
       return `${w.spawners.length}:${(h >>> 0).toString(16)}`;
     };
-    expect(sig(WORLD_SEED)).toBe('261:722229a5');
-    expect(sig(4242)).toBe('261:1f8b3d0e');
+    expect(sig(WORLD_SEED)).toBe('261:3131b41f');
+    expect(sig(4242)).toBe('261:eb1cabab');
     const g = new Game(newGame('Solo', 7), 7);
     for (let i = 0; i < 120; i++) g.update(1 / 30);
     expect(g.monsters.some((m) => m.def.realm)).toBe(false);

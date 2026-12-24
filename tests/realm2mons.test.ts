@@ -160,7 +160,7 @@ describe('Realm 2.0, land A: the pair (data)', () => {
     for (const k of CAMP_KINDS) for (const id of [...k.members, k.leader, k.alt?.id ?? '']) expect(ids).not.toContain(id);
     for (const n of [...NESTS, ...HURLER_HAUNTS]) expect(ids).not.toContain(n.id);
     for (let depth = 1; depth <= 24; depth++) for (const d of stairGuests(depth)) expect(d.realm).toBeUndefined();
-    // the solo spawner lists, pinned (count and a hash of [kind, x, y, level, max]): world gen did not move
+    // the solo spawner lists, pinned (count and a hash of [kind, x, y, level, max]; they moved once since, with world gen's step 31, the first walks)
     const sig = (seed: number) => {
       const w = new World(seed);
       for (const s of w.spawners) expect(s.def.realm).toBeUndefined();
@@ -169,8 +169,8 @@ describe('Realm 2.0, land A: the pair (data)', () => {
       for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
       return `${w.spawners.length}:${(h >>> 0).toString(16)}`;
     };
-    expect(sig(WORLD_SEED)).toBe('261:722229a5');
-    expect(sig(4242)).toBe('261:1f8b3d0e');
+    expect(sig(WORLD_SEED)).toBe('261:3131b41f');
+    expect(sig(4242)).toBe('261:eb1cabab');
     // a live solo game, a few seconds in: none of them anywhere
     const g = new Game(newGame('Solo', 7), 7);
     for (let i = 0; i < 120; i++) g.update(1 / 30);

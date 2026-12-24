@@ -6,6 +6,7 @@
 // Staging: tests/s33b-kit.ts, tests/s34-kit.ts, tests/s35-kit.ts.
 import './before-kiln'; // the solo pins are older than Kilncraft
 import './before-ml4'; // the solo pins are older than ML4 (the works that take fittings); its own keeper test: tests/workingworks.test.ts
+import './before-steel'; // and than the goal "Breaking It In"
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

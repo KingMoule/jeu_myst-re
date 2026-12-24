@@ -80,6 +80,20 @@ In a circle, every common or nest haunt **keeps its tile** and takes the row's k
 - Within 4 tiles the nearest first land shows its name and its line, on every device (`landNear`, `landPlate`).
 - A place that takes goods or gold, or has two acts (gauge, weir, rows; later plank, thorn, hut), opens a small card (`landCard`): a button an act, its cost and its gain said, and why not when it cannot be pressed. The button sends the op `landAct`. **Nothing is taken by the first tap.** The others (sack, bowl, knock, rub) are free and do their one act at the click.
 
+### 2d. The first walks (built: `data/firstwalks.ts`, `game/firstwalks.ts`, `realm/firstwalks.ts`, world.ts step 31)
+The first goals send a Combat 1-2 character to the Lookout, the cairn and the sack. Measured with `scripts/firstroads.ts` (20 walks a place; *careful* fights only what attacks them, *curious* also tries a blade for a minute on the nearest beast, *careless* strikes everything and leaves the road).
+| Lived, of 20 | Realm before: careful / curious / careless | Realm after | Solo before | Solo after |
+|---|---|---|---|---|
+| Old Lookout | 20 / 7 / 0 | 20 / 20 / 2 | 20 / 20 / 0 | 20 / 20 / 2 |
+| Wayfarer's Cairn | 19 (3 got there) / 2 / 0 | 20 / 20 / 4 | 20 / 20 / 0 | 20 / 20 / 5 |
+| Poacher's Sack | 20 / 9 / 7 | 20 / 20 / 14 | 20 (12 got there) / 15 / 0 | 20 / 20 / 3 |
+Who did it, on the realm: Hedge Bandits of the Hollow Stair's rim seven tiles from the Lookout, two Briar Hideouts 11 and 12 tiles from a foot, one five tiles off the only gap home, and named beasts, which hunt whatever their kind does and stay for days. The trees, the vein, the water and the slimes were never a danger.
+- **Room**: a camp keeps 18 tiles from a foot and 11 from the ways between them (realm); what hunts keeps 13 and 9 (solo: 12 from a foot; its one near camp stays). What is too near goes a little farther off with its number, kind and size: a camp to the nearest ground that takes it, no nearer the town if it can; a rim hunter deeper into the Stair's ground, at that ground's level; a solo hunter changes places with the nearest boar or kite off the walks, so no spot appears or goes and the road's campsites stay. **Nothing is removed.**
+- **At the foot**: young beasts of level 3 at most (solo 4) within 10 tiles; on the realm a boar within 8 (it bolts, and is chased into trouble) gives its place to a slime.
+- **No named beast** rises within 18 tiles of a foot or 11 of a way (`calmAt`). The roll is still made, so nobody else's luck changes.
+- **Red rags** on stakes stand between a foot and the nearest dens, three a foot at most; within 5 tiles one says what lives past it and its levels.
+- **The goal `steel`, "Breaking It In"**, comes between the forge and the Lookout: wear the sword, 12 fights in all, eat with Q. Its arrow means the slimes by the pines. It leaves Combat 2.
+
 ### Where each one goes on any seed
 Data: `FIRST_LANDS` rows in a new `src/data/firstlands.ts`; ids are content ids. The step (`stampFirstLands`) runs **last in a chunk's content, after `stampCroft`, without a stream**: nothing else moves.
 1. Start at `at` (the offset above). It suits when: walkable, reached from a road, off every road and pocket (the hut alone stands in one), 2 tiles free all round (1 for the bank places), 4 tiles or more from a chunk line, 3.5 from a haunt (6 if it is level 10 or more), 8 from a camp, 1 from a node; and its own `by`: `road` within 6 (1, 9, 10), `water` within 4 (2, 8, 11), none for the rest.

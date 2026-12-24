@@ -13,10 +13,10 @@ const upToSmelt = () => {
 const world = (over: Partial<MarkerWorld> = {}): MarkerWorld => ({ px: 0, py: 0, nodes: [], stations: [], monsters: [], ...over });
 
 describe('By the Colour of It', () => {
-  it('comes right after the first forged blade on the path, before the woods', () => {
+  it('comes after the first forged blade and its lesson on the path, before the woods', () => {
     expect(GOAL_ORDER[GOAL_ORDER.findIndex((x) => x.id === 'fire') + 1].id).toBe('lookout');
-    expect(fire()).toMatchObject({ title: 'By the Colour of It', reward: 30, requires: 'brew', after: 'smelt' });
-    expect(currentGoal(upToSmelt())?.id).toBe('fire');
+    expect(fire()).toMatchObject({ title: 'By the Colour of It', reward: 30, requires: 'brew', after: 'steel' });
+    expect(currentGoal([...upToSmelt(), 'steel'])?.id).toBe('fire');
   });
 
   it('says where the Kiln is, solo and on the realm', () => {

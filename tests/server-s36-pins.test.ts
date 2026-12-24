@@ -47,16 +47,19 @@ const hash = (v: unknown) => createHash('sha1').update(oldToast(coarse(JSON.pars
  * Ruin to back re-pinned for the first town's hunting grounds, realm/firsthaunts.ts: other haunts round the walls, so other monster ids and
  * rolls from there on; as many frames as before, and without `placeFirstHaunts` the old pins hold.)
  * Post to back re-pinned for the Trading Post's goal, which asks for a price looked at: a trade there notes `priced: 1` in the player's own
- * stats, and that word is all that moved in any frame. S36_LOG=<file> writes every frame (diff two of them). */
+ * stats, and that word is all that moved in any frame.
+ * Ruin to back re-pinned for the first walks, realm/firstwalks.ts: hunters and camps by the first places stand farther off, so other wanderings
+ * and rolls once those chunks wake; as many frames as before, and without `settleWalks` and `calmAt` the old ruin, place and back hold. Fight
+ * and walk had moved before it, with the first goals' new order.) S36_LOG=<file> writes every frame (diff two of them). */
 const PINS: Record<string, string> = {
   snap: '1 4a04cc5166a28ec0',
   rest: '20 ddf66e8b875bf9fb',
   post: '95 8b67a83f9d66d07b',
-  ruin: '84 977d064066e6d3c5', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
-  place: '84 0c198aa6066d0b24',
-  fight: '183 ff6721ef17393fd8',
-  walk: '61 25225137a3318769',
-  back: '41 42d01c0679cb32fa',
+  ruin: '84 5d3a68bd2ca8443f', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
+  place: '84 af9460971dd22509',
+  fight: '183 336bd33ac18e5ea2',
+  walk: '61 d3be8f422484f6b0',
+  back: '41 06eba4d0a963d188',
 };
 
 describe('S3.6: one player on the realm host sees what the S2 host showed', () => {

@@ -115,6 +115,8 @@ export interface GameWorld extends WorldLike {
    * that just woke (to fill) and those that fell asleep (their monsters leave), or null when nothing changed.
    */
   follow?(x: number, y: number, perTick?: number): { woke: number[]; slept: number[]; campsSlept?: number[] } | null;
+  /** Ground by the first walks (data/firstwalks.ts): no spawn there is rolled a named beast. */
+  calmAt?(x: number, y: number): boolean;
   /** A chunked realm only: the camps of the awake chunks (camps.ts fills and keeps only these; `camps` holds them all). */
   awakeCamps?(): readonly Camp[];
   /** A chunked realm only (dev): the road guide, its signposts and goal pin (realm/guide.ts). */
