@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { RNG } from '../src/core/rng';
 import { KEEP, MixedBatch } from '../src/render/three/mixed';
+import { castModel, type VoxelModel } from '../src/render/three/voxel';
 import { MergedTown, mergeKey } from '../src/render/three/townmerge';
 import { SHINGLE_TOP, roofTint, shingleShade } from '../src/render/three/buildings3d';
 
@@ -13,6 +14,15 @@ function model(n: number, x = 0): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  return g;
+}
+
+/** The same as a sprite's model: its corners in an index, the last three cast its shadow. */
+function voxels(n: number, x = 0, sway = 0): VoxelModel {
+  const g = model(n, x) as VoxelModel;
+  g.setIndex(Array.from({ length: n }, (_, i) => i));
+  g.setDrawRange(0, n - 3);
+  g.userData = { shade: { start: n - 3, count: 3 }, sway };
   return g;
 }
 
@@ -32,7 +42,7 @@ describe('mixed batch (few-of-a-kind models in one draw call)', () => {
 
   it('draws different models together, with their matrices and tints', () => {
     const b = new MixedBatch(mat);
-    const geos = [model(6), model(9), model(12)];
+    const geos = [voxels(6), voxels(9), voxels(12)];
     const { mats, cols } = instances([{ x: 1 }, { x: 2, tint: [2, 1, 1] }, { x: 3 }]);
     geos.forEach((g, i) => b.add(g, mats, cols, i));
     b.end();
@@ -45,9 +55,48 @@ describe('mixed batch (few-of-a-kind models in one draw call)', () => {
     expect(b.mesh.getColorAt(1, new THREE.Color()).r).toBe(2);
   });
 
+  it('draws the part that is seen of each, and its shadow from the other part', () => {
+    const b = new MixedBatch(mat);
+    const list = [voxels(6), voxels(9), voxels(12)];
+    const { mats, cols } = instances(list.map((_, x) => ({ x })));
+    list.forEach((g, i) => b.add(g, mats, cols, i));
+    b.end();
+    // as WebGLRenderer reads them (three.js keeps these to itself: a new version may name them otherwise)
+    const lists = b.mesh as unknown as { _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number };
+    const drawn = () => Array.from({ length: lists._multiDrawCount }, (_, i) => [lists._multiDrawStarts[i] / b.mesh.geometry.getIndex()!.array.BYTES_PER_ELEMENT, lists._multiDrawCounts[i]]);
+    const cam = new THREE.PerspectiveCamera();
+    const pass = (shade: boolean) => (shade ? b.mesh.onBeforeShadow({} as never, b.mesh as never, cam, cam, b.mesh.geometry, mat, null as never) : b.mesh.onBeforeRender({} as never, new THREE.Scene(), cam, b.mesh.geometry, mat, null as never), drawn());
+    expect(pass(true)).toEqual([[3, 3], [12, 3], [24, 3]]);
+    expect(pass(false)).toEqual([[0, 3], [6, 6], [15, 9]]);
+    expect(pass(true)).toEqual([[3, 3], [12, 3], [24, 3]]);
+    b.add(list[2], mats, cols, 0);
+    b.end();
+    expect([pass(true), pass(false)]).toEqual([[[24, 3]], [[15, 9]]]);
+  });
+
+  it('a mesh of one model does the same', () => {
+    const g = voxels(12);
+    const m = castModel(new THREE.Mesh(g, mat));
+    const cam = new THREE.PerspectiveCamera();
+    m.onBeforeShadow({} as never, m as never, cam, cam, g, mat, null as never);
+    expect(g.drawRange).toEqual({ start: 9, count: 3 });
+    m.onAfterShadow({} as never, m as never, cam, cam, g, mat, null as never);
+    expect(g.drawRange).toEqual({ start: 0, count: 9 });
+  });
+
+  it('each model brings its own hold of the wind, in its matrix', () => {
+    const b = new MixedBatch(mat);
+    const { mats, cols } = instances([{ x: 1 }, { x: 2 }]);
+    b.add(voxels(6, 0, 0.03), mats, cols, 0);
+    b.add(voxels(6), mats, cols, 1);
+    b.end();
+    const m = new THREE.Matrix4();
+    expect([0, 1].map((i) => +b.mesh.getMatrixAt(i, m).elements[3].toFixed(4))).toEqual([0.03, 0]);
+  });
+
   it('reuses its slots, hides the spares and goes away when idle', () => {
     const b = new MixedBatch(mat);
-    const geos = [model(6), model(9), model(12)];
+    const geos = [voxels(6), voxels(9), voxels(12)];
     const { mats, cols } = instances([{ x: 1 }, { x: 2 }, { x: 3 }]);
     geos.forEach((g, i) => b.add(g, mats, cols, i));
     b.end();
@@ -64,8 +113,8 @@ describe('mixed batch (few-of-a-kind models in one draw call)', () => {
   });
 
   it('grows past its first capacity', () => {
-    const b = new MixedBatch(mat, 64, 2);
-    const geos = Array.from({ length: 10 }, (_, i) => model(12 + i));
+    const b = new MixedBatch(mat, undefined, 64, 2);
+    const geos = Array.from({ length: 10 }, (_, i) => voxels(12 + i));
     const { mats, cols } = instances(geos.map((_, i) => ({ x: i })));
     geos.forEach((g, i) => b.add(g, mats, cols, i));
     b.end();
@@ -75,36 +124,36 @@ describe('mixed batch (few-of-a-kind models in one draw call)', () => {
   });
 
   it('drops models unused for a while to make room, and keeps what is in use', () => {
-    const b = new MixedBatch(mat, 64, 4);
+    const b = new MixedBatch(mat, undefined, 64, 4);
     const { mats, cols } = instances([{ x: 0 }, { x: 1 }]);
-    const old = model(30);
+    const old = voxels(30);
     b.add(old, mats, cols, 0);
     b.end();
     for (let f = 0; f <= KEEP; f++) b.end();
-    const keep = model(30);
+    const keep = voxels(30);
     b.add(keep, mats, cols, 0);
     b.end();
     for (let f = 0; f < 3; f++) {
       b.add(keep, mats, cols, 0);
-      b.add(model(30), mats, cols, 1);
+      b.add(voxels(30), mats, cols, 1);
       b.end();
       expect(b.drawn).toBe(2);
     }
     // the first model went unused long enough and was dropped when room ran out; the one in use stayed
     expect(b.models).toBe(4);
     // empty models draw nothing and take no slot
-    b.add(new THREE.BufferGeometry(), mats, cols, 0);
+    b.add(new THREE.BufferGeometry() as VoxelModel, mats, cols, 0);
     b.end();
     expect(b.drawn).toBe(0);
   });
 
   it('a model let go of gives its room back at the next packing, and never lends its place to a wrong one', () => {
-    const b = new MixedBatch(mat, 256, 4);
+    const b = new MixedBatch(mat, undefined, 256, 4);
     const r = new RNG(5);
     const { mats, cols } = instances([{ x: 0 }]);
     // each model's own number is in its vertices
     let made = 0;
-    const live = Array.from({ length: 6 }, () => model(12 + r.int(0, 8), ++made * 10));
+    const live = Array.from({ length: 6 }, () => voxels(12 + r.int(0, 8), ++made * 10));
     const vertices = () => b.mesh.geometry.getAttribute('position').count;
     for (let f = 0; f < 400; f++) {
       const drawn = live.filter(() => r.next() < 0.7);
@@ -118,7 +167,7 @@ describe('mixed batch (few-of-a-kind models in one draw call)', () => {
       });
       const k = r.int(0, live.length - 1);
       b.forget(live[k]);
-      live[k] = model(12 + r.int(0, 8), ++made * 10);
+      live[k] = voxels(12 + r.int(0, 8), ++made * 10);
     }
     // (400 of them came and went)
     expect(vertices()).toBeLessThanOrEqual(512);

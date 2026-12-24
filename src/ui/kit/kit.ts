@@ -17,8 +17,8 @@ const tipAttr = (tip?: string) => (tip ? ` data-tip="${tip}"` : '');
 // ---- pictures: the one door to an item's icon. The icon kit (docs/design/look2.md) comes in here, and nowhere else.
 /** The picture of a good (a material's id). */
 export const goodIcon = (id: string): string => matIcon(id);
-/** The picture of a piece of gear (its base's id). */
-export const gearIcon = (base: string): string => gearPicture(base);
+/** The picture of a piece of gear (its base's id), in what its tier is made of. */
+export const gearIcon = (base: string, tier?: number): string => gearPicture(base, tier);
 
 // ---- cells
 export interface CellOpts {
@@ -50,7 +50,7 @@ export const goodCell = (id: string, qty?: number, o: CellOpts = {}): string =>
   cellHtml({ icon: goodIcon(id), name: `${MAT[id].name}${qty === undefined ? '' : `, ${qty}`}`, lvl: MAT[id].tier, qty, ...o });
 /** A piece of gear in its cell, in its rarity. */
 export const gearCell = (it: Item, o: CellOpts = {}): string =>
-  cellHtml({ icon: gearIcon(it.base), name: `${it.name}, ${itemRarityName(it)}`, lvl: it.ilvl, rarity: `r${it.rarity}${it.uniqueId ? ' uq' : it.setId ? ' st' : ''}`, ...o });
+  cellHtml({ icon: gearIcon(it.base, it.tier), name: `${it.name}, ${itemRarityName(it)}`, lvl: it.ilvl, rarity: `r${it.rarity}${it.uniqueId ? ' uq' : it.setId ? ' st' : ''}`, ...o });
 /** Any other picture in a cell's place (a pack, a lock, gear not made yet). */
 export const plainCell = (icon: string, name: string, o: CellOpts & { lvl?: number } = {}): string => cellHtml({ icon, name, ...o });
 export const emptyCell = (data?: Data): string => `<div class="cell"${dataHtml(data)}></div>`;
@@ -156,14 +156,20 @@ export function focusKey(el: { tagName: string; id?: string; attributes: ArrayLi
 /**
  * Writes a panel anew (`draw`) and gives the focus back to the control that had it (a search box: its caret too). Only to
  * one reached with the keyboard: a button that was clicked must not press itself again when Enter is meant for the chat.
+ * What was typed in a plain text field and not used yet (a guild's name) is written back, focus or not.
  */
 export function keepFocus(root: HTMLElement, draw: () => void): void {
   const had = document.activeElement as HTMLInputElement | null;
   const key = had && root.contains(had) && had.matches(':focus-visible') ? focusKey(had) : '';
-  const caret = key && had!.type === 'search' ? had!.selectionStart : null;
+  const caret = key && (had!.type === 'search' || had!.type === 'text') ? had!.selectionStart : null;
   const like = () => (key ? [...root.querySelectorAll<HTMLInputElement>(key)] : []);
   const at = like().indexOf(had!);
+  const typed = [...root.querySelectorAll<HTMLInputElement>('input')].filter((i) => i.type === 'text' && i.value !== i.defaultValue).map((i) => [focusKey(i), i.value]);
   draw();
+  for (const [field, value] of typed) {
+    const now = field && root.querySelector<HTMLInputElement>(field);
+    if (now && now.value === now.defaultValue) now.value = value;
+  }
   const after = like();
   const now = after[at] ?? after.at(-1);
   if (!now || now === document.activeElement) return;

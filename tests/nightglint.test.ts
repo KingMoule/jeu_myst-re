@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLINT_FAR, GLINT_NEAR, glintInk, glintLevel, glintsFrom } from '../src/render/nightglint';
+import { FOUND_NEAR, foundLight, foundSpark, GLINT_FAR, GLINT_NEAR, glintInk, glintLevel, glintsFrom } from '../src/render/nightglint';
 
 /** RGBA pixels of a drawing: `e` an eye, `o` the see-through outline, any other mark the hide. */
 function pixels(rows: string[]) {
@@ -37,5 +37,25 @@ describe('small foes after dark', () => {
     expect(rim[1]).toBeGreaterThan(rim[0]);
     expect(rim[1]).toBeGreaterThan(rim[2]);
     for (let i = 0; i < 3; i++) expect(eyes[i]).toBeGreaterThan(rim[i]);
+  });
+});
+
+describe('found in the dark', () => {
+  it('lights what is near after dark, nothing by day and nothing from afar', () => {
+    expect(foundLight(0, 1)).toBe(1);
+    expect(foundLight(1, 1)).toBeCloseTo(1.35);
+    expect(foundLight(0.5, 1)).toBeCloseTo(1.175);
+    expect(foundLight(1, FOUND_NEAR)).toBe(1);
+    expect(foundLight(1, 30)).toBe(1);
+  });
+
+  it('glints once every three seconds, each tile in its own moment', () => {
+    const lit = (x: number, y: number) => Array.from({ length: 300 }, (_, i) => foundSpark(i / 100, x, y) > 0);
+    const a = lit(10, 10), starts = a.filter((on, i) => on && !a[(i + 299) % 300]).length;
+    expect(starts).toBe(1);
+    expect(a.filter(Boolean).length).toBeLessThan(45);
+    expect(lit(11, 10)).not.toEqual(a);
+    for (let t = 0; t < 9; t += 0.07) expect(foundSpark(t, 3, 4)).toBeGreaterThanOrEqual(0);
+    expect(foundSpark(1.7, 3, 4)).toBeCloseTo(foundSpark(4.7, 3, 4));
   });
 });

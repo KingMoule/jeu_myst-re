@@ -7,7 +7,7 @@ import type { BurstOpts } from './three/debris';
 import { isPlayerRef, mine, refOf } from '../game/actor';
 import { bandOf } from '../game/realm/bandkit';
 import { othersOf, wornGuessed } from '../net/folkview';
-import type { Fx, Game, Monster } from '../game/game';
+import type { Fx, Game, GroundLoot, Monster } from '../game/game';
 import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
@@ -16,11 +16,14 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
-import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { paintDebris } from './debris2d';
+import { paintLitter, soloLook } from './litter';
+import { bushLeaf, offTile, rockScaleAt, stoneOf, treeScaleAt, variantAt, woodAt } from './plants';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
-import { glintInk, glintLevel, glintOf, type Ink } from './nightglint';
+import { foundLight, foundSpark, glintInk, glintLevel, glintOf, type Ink } from './nightglint';
 import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
@@ -37,6 +40,7 @@ import { WORK_LOOKS, workSites, workStage } from './workstages';
 import { catchMul, coursesDone } from '../game/works';
 import { WORK } from '../data/works';
 import { warrenDrawables } from './trapping';
+import { bodyUnder, middleOf } from './bossaim';
 import { drawnAside, HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, treeOver, type HoverHit, type HoverKind } from './hover';
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
@@ -69,6 +73,8 @@ import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMar
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
 import { BASE } from '../data/items';
+import { DROP_SCALE, dropSprite } from './dropsprite';
+import { BASELINE, layoutNames, nameAt, ROW_H, type DropSpot, type NameRow } from './lootnames';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
 /** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
@@ -187,6 +193,8 @@ const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale:
  */
 const SWAY_TREE: VoxelOpts = { sway: 0.03 };
 const SWAY_PINE: VoxelOpts = { sway: 0.015 };
+/** A dead tree's boughs are thin: as deep as wide they were a clump. */
+const DEAD_VOX: VoxelOpts = { maxHalf: 2 };
 const SWAY_BUSH: VoxelOpts = { sway: 0.1 };
 const SWAY_REED: VoxelOpts = { sway: 0.2 };
 /** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
@@ -271,9 +279,10 @@ import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
 import { MeetingFires, Pastimes, bear, findSprite, handsFree, restFrame, seated, type Rest } from './pastimes';
-import { PERSON, aloft, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
+import { GATHER, HURT, STRIKE } from './strides';
+import { PERSON, aloft, blowShown, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
-import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
+import { BASE_TILE_COLORS, dangerOf, lookTileColor, type LookName, type RealmTiles, LOOK_NAMES } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
 import { drawPoolGround, poolRope } from './keepingpool';
 import { nightInk } from './nightink';
@@ -483,7 +492,7 @@ const TILE_COLORS: Record<number, string> = {
 const TREE_LOOK: Record<string, [string, string, string]> = {
   tree_pine: ['pine', '#2f6b35', '#5a3a22'],
   tree_oak: ['oak', '#3f7f2f', '#6b4423'],
-  tree_ash: ['oak', '#a9a99a', '#6f6f66'],
+  tree_ash: ['oak', '#c9c3a4', '#4f463e'],
   tree_iron: ['pine', '#3e4a52', '#2a2a30'],
 };
 /** Stonewright crags: stone, and the moss at its foot. */
@@ -630,6 +639,12 @@ function drawLodgeDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number,
   for (const [lx, ly] of [[2, 1], [8, 1], [1, 3], [9, 3], [1, 8], [9, 8], [2, 10], [8, 10]]) ctx.fillRect(fx + lx, fy + ly, 1, 1);
 }
 
+/** Something that grows wild: its picture, foot, scale and model, and how wide a shadow it has under it (0: none, and no tall crown). */
+interface Grown { spr: HTMLCanvasElement; cx: number; by: number; size: number; vox?: VoxelOpts; shadow: number }
+/** A thing of the land in its chunk's list; `item`: how it goes in the frame's list of what stands (made once, by `decorItem`). */
+interface DecorThing { x: number; y: number; draw: () => void; kind: string; v?: number; item?: { y: number; f: () => void } }
+/** How many beasts and things on the ground a frame keeps clear of tree crowns, at most. */
+const SHY_MAX = 24;
 /** Tiles from the player within which a plain monster wears its name tag (any distance once zoomed in past 2.8). */
 export const TAG_NEAR = 7;
 /** Whether a plain (not boss, elite or leader) monster shows its name tag. */
@@ -760,7 +775,7 @@ export class Renderer implements Host3D {
   camX = TOWN_X;
   camY = TOWN_Y;
   private chunks = new Map<number, HTMLCanvasElement>();
-  private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>();
+  private decorBins = new Map<number, DecorThing[]>();
   /** The furniture revision the decor was binned for (a chunked realm's changes as its awake ring moves). */
   private decorRev = 0;
   /** A chunked realm's minimap: a window of the awake ground round the player, and its origin in tiles. */
@@ -796,6 +811,17 @@ export class Renderer implements Host3D {
   labelStats = { queued: 0, tests: 0, drawn: 0, plain: 0 };
   /** Screen boxes (x0, y0, x1, y1) of badges drawn this frame before the names: names keep clear of them. */
   private badgeRoom: number[] = [];
+  /** The drops on screen this frame and the names laid over them (lootnames.ts); `namedUnder`: whose name the pointer is on. */
+  private dropSpots: DropSpot[] = [];
+  private dropLoot: GroundLoot[] = [];
+  private dropN = 0;
+  private dropsNamed = 0;
+  private nameRows: NameRow[] = [];
+  private nameN = 0;
+  private namedUnder: GroundLoot | null = null;
+  private nameWide = new Map<string, number>();
+  private namePx = 0;
+  private nameFont = '';
   /** Scratch for flushLabels: the boxes placed so far, and the keys seen this frame. */
   private placed = new LabelSpace();
   private seenKeys = new Set<string>();
@@ -843,6 +869,9 @@ export class Renderer implements Host3D {
   /** Feet that trees and walls must not hide this frame (x, y of the soles): the player's, then their target's. */
   private feet = [0, 0, 0, 0];
   private feetN = 0;
+  /** Beasts and things on the ground near the player, which no tree may hide (x, y pairs; the first `shyN`). */
+  private shy = new Float64Array(SHY_MAX * 2);
+  private shyN = 0;
   /** Classic 2D: the planned towns' pictures (kit2d.ts). */
   private flats = new FlatTowns(pictureCanvas);
   /** The residents of the planned town and its marks (townsfolk.ts): nothing of them shows while `residents.on` is false. */
@@ -951,6 +980,9 @@ export class Renderer implements Host3D {
   /** The kind of the thing being highlighted while drawSprite runs (its tint). */
   private hlKind: HoverKind = 'foe';
   private hlCol = new Color();
+  /** The light drawSprite gives what is found in the dark (1: none): a tint in 3D, the picture added to itself in 2D. */
+  private lit = 1;
+  private litCol = new Color();
   /** Classic 2D: each sprite's silhouette in a hover colour, built once. */
   private hlSil = new WeakMap<HTMLCanvasElement, Partial<Record<HoverKind, HTMLCanvasElement>>>();
   /** The CSS cursor last set on the canvas (changed only when it differs). */
@@ -969,7 +1001,7 @@ export class Renderer implements Host3D {
   private propHost!: PropHost;
   /** How Thistledown Croft's pieces draw (render/homestead.ts). */
   private croftHost!: CroftHost;
-  private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>; minimapBase: HTMLCanvasElement }>();
+  private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, DecorThing[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
     public canvas: HTMLCanvasElement,
@@ -1145,28 +1177,80 @@ export class Renderer implements Host3D {
     }
   };
 
+  private nameWidth(text: string): number {
+    let w = this.nameWide.get(text);
+    if (w === undefined) {
+      if (this.nameWide.size > 300) this.nameWide.clear();
+      this.ctx.font = this.nameFont;
+      this.nameWide.set(text, (w = this.ctx.measureText(text).width));
+    }
+    return w;
+  }
+  private moreWidth = (k: number) => this.nameWidth(`+${k} more`);
+  /** The drops' names find their room, and the names of the living step aside of them. */
+  private layDropNames(cw: number, ch: number) {
+    if (!this.dropsNamed) return;
+    this.nameN = layoutNames(this.dropSpots, this.dropN, this.nameRows, this.moreWidth, this.scale * 1.5, cw, ch);
+    for (let i = 0; i < this.nameN; i++) {
+      const r = this.nameRows[i];
+      this.badgeRoom.push(r.x, r.y, r.x + r.w, r.y + ROW_H);
+    }
+  }
+  private paintDropNames() {
+    if (!this.nameN) return;
+    const ctx = this.ctx;
+    ctx.font = this.nameFont;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    for (let i = 0; i < this.nameN; i++) {
+      const r = this.nameRows[i], e = r.spot < 0 ? null : this.dropLoot[r.spot].entry;
+      const color = e?.kind === 'item' ? itemColor(e.item) : '#c8c8c8';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(r.x, r.y, r.w, ROW_H);
+      if (r.spot >= 0 && this.dropSpots[r.spot].hovered) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, ROW_H - 1);
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(e?.kind === 'item' ? e.item.name : `+${r.more} more`, r.x + r.w / 2, r.y + BASELINE);
+    }
+  }
+
+  /** The world point under a screen point; on a drop's name, that drop's (the click and the hover both come this way). */
   screenToWorld(sx: number, sy: number): [number, number] {
+    const i = this.nameN ? nameAt(this.nameRows, this.nameN, sx, sy) : -1;
+    const l = (this.namedUnder = i >= 0 ? this.dropLoot[i] : null);
+    return l ? [l.x, l.y] : this.groundPoint(sx, sy);
+  }
+  private groundPoint(sx: number, sy: number): [number, number] {
     if (this.three) return this.three.unproject(sx, sy);
     const s = this.scale;
     return [(sx - this.canvas.width / 2) / s + this.camX, (sy - this.canvas.height / 2) / s + this.camY];
   }
   private aimed: HoverHit = newHoverHit();
-  private treeSize = (id: string) => {
+  private treeSize = (id: string, x: number, y: number) => {
     const [kind, leaf, trunk] = TREE_LOOK[id] ?? TREE_LOOK.tree_pine;
-    const spr = treeSprite(kind, leaf, trunk);
-    return { w: (spr.width / TS) * 1.15, h: (spr.height / TS) * 1.15 };
+    const spr = treeSprite(kind, leaf, trunk, variantAt(x, y)), k = treeScaleAt(x, y) / TS;
+    return { w: spr.width * k, h: spr.height * k };
   };
   /**
-   * The world point the pointer means: the ground under it, or the tree whose crown it is on. Whatever else a click would
-   * act on there (a monster, a person, a house) keeps it. For the click and the hover alike.
+   * The world point the pointer means: the ground under it, the boss whose drawn body it is on (bossaim.ts), or the tree
+   * whose crown it is on. Whatever else a click would act on there (a monster, a person, a house) keeps it from the tree;
+   * what stands or lies before a boss keeps it from the boss. For the click and the hover alike.
    */
   aim(sx: number, sy: number): [number, number] {
     const at = this.screenToWorld(sx, sy);
     const g = this.g;
-    if (g.delve || this.waysiderAt(at[0], at[1])) return at;
-    const hit = pickHover(g, at[0], at[1], this.aimed, !!this.three);
+    if (this.waysiderAt(at[0], at[1])) return at;
+    const hit = pickHover(g, at[0], at[1], this.aimed, !!this.three), onScreen = (x: number, y: number, h?: number) => this.worldToScreen(x, y, h);
+    const on = bodyUnder(this.drawnMons, hit, sx, sy, onScreen, !!this.three);
+    // (a tree standing before it hides it)
+    const before = on && !g.delve ? treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize) : null;
+    if (on && !(before && before.y + 0.95 > on.y)) return middleOf(on);
+    if (g.delve) return at;
     if (hit.kind && !(hit.kind === 'gather' && hit.obj === g.world.nodeOn(Math.floor(at[0]), Math.floor(at[1])))) return at;
-    const n = treeOver(g.world, at[0], at[1], sx, sy, (x, y, h) => this.worldToScreen(x, y, h), this.treeSize);
+    const n = treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize);
     return n ? [n.x + 0.5, n.y + 0.5] : at;
   }
   /** `h`: height above the ground, in tiles as seen on screen (the 2D view just shifts it up). */
@@ -1370,6 +1454,10 @@ export class Renderer implements Host3D {
           ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
         }
       }
+    // what lies about on the open ground (litter.ts)
+    if (!this.g.delve) paintLitter(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, w.lookAt ? (x, y) => LOOK_NAMES[w.lookAt!(x, y)] : (x, y) => soloLook(w.zoneAt(x, y)));
+    // and the rubble at the foot of a cliff (debris2d.ts)
+    if (!this.g.delve) paintDebris(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, (x, y) => w.safeAt(x, y));
     // Kilncraft: the clay cuts are the ground's own (those of the next chunks reach over the edge)
     if (KILN_OPEN && !this.g.delve)
       for (const n of w.nodesIn(cx * CHUNK - CUT_REACH - 1, cy * CHUNK - CUT_REACH - 1, (cx + 1) * CHUNK + CUT_REACH + 1, (cy + 1) * CHUNK + CUT_REACH + 1)) {
@@ -2262,7 +2350,7 @@ export class Renderer implements Host3D {
     }
     ctx.save();
     ctx.translate(shx, shy);
-    const [wx0, wy0, wx1, wy1] = three ? three.viewBounds() : [...this.screenToWorld(0, 0), ...this.screenToWorld(cw, ch)];
+    const [wx0, wy0, wx1, wy1] = three ? three.viewBounds() : [...this.groundPoint(0, 0), ...this.groundPoint(cw, ch)];
     const cx0 = Math.max(0, Math.floor(wx0 / CHUNK));
     const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
     const cx1 = Math.min(Math.ceil(g.world.mapW / CHUNK) - 1, Math.floor(wx1 / CHUNK));
@@ -2369,7 +2457,10 @@ export class Renderer implements Host3D {
     // a station under the cursor: a soft ring traced on the ground around its house (the click walks there and opens it)
     const hs = !g.delve && this.pick.kind === 'friend' && this.hot && 'bx' in this.hot ? (this.hot as Station) : null;
     if (hs) this.onGround((ctx, s) => this.stationRing(ctx, s, hs));
-    // ground loot
+    // ground loot (its names are laid out and painted after everything that stands: layDropNames, paintDropNames)
+    this.dropN = this.dropsNamed = this.nameN = 0;
+    const naming = this.zoom > 1.5, onName = this.hover ? this.namedUnder : null, namePx = Math.round(9 + this.zoom * 1.5);
+    if (namePx !== this.namePx) (this.nameWide.clear(), (this.namePx = namePx), (this.nameFont = `${namePx}px sans-serif`));
     for (const l of g.loot) {
       if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
       const [sx, sy] = this.worldToScreen(l.x, l.y);
@@ -2393,32 +2484,44 @@ export class Renderer implements Host3D {
         ctx.fillStyle = grd;
         ctx.fillRect(sx - s * 0.08, sy - s * 3, s * 0.16, s * 3);
         ctx.globalAlpha = 1;
+      } else if (rarity === 1) {
+        // the picture wears the thing's own colours, not its rarity's: a small pool of green says uncommon
+        if (three) three.lightPool(l.x, l.y + 0.3, 0.9, 0.75, 0.85, this.tintDisc(WHITE), color);
+        else ctx.drawImage(this.tintDisc(color), sx - s * 0.45, sy - s * 0.2, s * 0.9, s * 0.6);
       }
+      // the room its picture takes on screen: the names keep off it
+      let px = sx, hw = s * 0.22, top = sy - s * 0.15, foot = sy + s * 0.15;
       if (!l.entry && l.gold) {
         ctx.fillStyle = '#ffd700';
         ctx.beginPath();
         ctx.arc(sx, sy, s * 0.1, 0, Math.PI * 2);
         ctx.arc(sx + s * 0.12, sy + s * 0.04, s * 0.08, 0, Math.PI * 2);
         ctx.fill();
-      } else if (three) {
-        this.hl = this.hlFor(l);
-        this.drawSprite(lootSprite(color), l.x, l.y + 0.3);
-        this.hl = 0;
+      } else {
+        // the thing itself (dropsprite.ts); the bag only for what has no picture
+        const drop = dropSprite(l.entry), spr = drop ?? lootSprite(color), k = drop ? DROP_SCALE : 1;
+        if (three) {
+          // (on a name, the drop named lights up, whichever of the heap the ground there would pick)
+          this.hl = !onName ? this.hlFor(l) : l === onName && this.hot ? this.hlFor(this.hot) : 0;
+          this.drawSprite(spr, l.x, l.y + 0.3, k);
+          this.hl = 0;
+          if (naming) {
+            const [bx, by] = this.worldToScreen(l.x, l.y + 0.3);
+            ((px = bx), (hw = (spr.width * k * s) / (2 * TS)), (foot = by), (top = this.worldToScreen(l.x, l.y + 0.3, (spr.height * k) / TS)[1]));
+          }
+        } else {
+          const bw = spr.width * this.zoom * k, bh = spr.height * this.zoom * k;
+          ctx.drawImage(spr, sx - bw / 2, sy - bh / 2, bw, bh);
+          ((hw = bw / 2), (top = sy - bh / 2), (foot = sy + bh / 2));
+        }
       }
-      else {
-        const spr = lootSprite(color);
-        const bw = spr.width * this.zoom;
-        ctx.drawImage(spr, sx - bw / 2, sy - bw / 2, bw, spr.height * this.zoom);
-      }
-      if (rarity >= 1 && this.zoom > 1.5) {
-        ctx.font = `${Math.round(9 + this.zoom * 1.5)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        const name = (l.entry as any).item.name;
-        const tw = ctx.measureText(name).width;
-        ctx.fillRect(sx - tw / 2 - 3, sy - s * 0.75 - 10, tw + 6, 14);
-        ctx.fillStyle = color;
-        ctx.fillText(name, sx, sy - s * 0.75);
+      if (naming) {
+        const p = (this.dropSpots[this.dropN] ??= { x0: 0, y0: 0, x1: 0, y1: 0, nx: 0, ny: 0, w: 0, rarity: 0, hovered: false });
+        ((p.x0 = px - hw), (p.x1 = px + hw), (p.y0 = top), (p.y1 = foot), (p.nx = sx), (p.ny = sy - s * 0.75), (p.rarity = rarity));
+        p.w = rarity >= 1 && l.entry?.kind === 'item' ? this.nameWidth(l.entry.item.name) : 0;
+        p.hovered = onName ? l === onName : l === this.hot;
+        if (p.w) this.dropsNamed++;
+        this.dropLoot[this.dropN++] = l;
       }
     }
 
@@ -2430,7 +2533,7 @@ export class Renderer implements Host3D {
       for (let cx = cx0; cx <= cx1; cx++) {
         const b = this.decorBins.get(cy * 1000 + cx);
         if (!b) continue;
-        for (const d of b) list.push({ y: d.y + 0.9, f: () => this.drawDecor(d.kind, d.x, d.y, d.v) });
+        for (const d of b) list.push((d.item ??= this.decorItem(d)));
       }
     if (KILN_OPEN && !g.delve) for (const n of g.world.nodes) if (n.def.skill === 'fishing' && inView(n.x, n.y)) this.clayClods(n, list);
     for (const n of g.world.nodes) {
@@ -2527,6 +2630,7 @@ export class Renderer implements Host3D {
     this.standing();
     this.townNames(cw, ch);
     this.stationNames(cw, ch);
+    this.layDropNames(cw, ch);
     this.flushLabels(dt);
     this.flushScrolls();
     // what a resident says aloud, over the plates already placed
@@ -2601,6 +2705,8 @@ export class Renderer implements Host3D {
     // the stations' names, laid out before the people's (townNames, stationNames)
     this.drawTownNames();
     if (gm && this.inTown) this.goalPointer(gm, cw, ch);
+    // the drops' names over all of these: what a click takes is what is seen on top
+    this.paintDropNames();
     ctx.restore();
 
     // hover badge for trapping warrens (the cursor is set by hoverPick, only when it changes)
@@ -3223,6 +3329,11 @@ export class Renderer implements Host3D {
   private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts, lift = 0, pose?: Pose) {
     if (pose) lift += pose.lift;
     if (this.three) {
+      if (this.lit > 1) {
+        const c = this.litCol.setScalar(this.lit);
+        if (tint) c.multiply(tint);
+        tint = c;
+      }
       if (this.hl > 0) {
         // brighten towards the kind's hue (reused colour: no allocation per frame)
         const k = HOVER_RGB[this.hlKind];
@@ -3239,6 +3350,13 @@ export class Renderer implements Host3D {
     const h = spr.height * z;
     if (alpha !== 1) ctx.globalAlpha = alpha;
     this.blit(spr, sx, sy, w, h, pose);
+    if (this.lit > 1) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = (this.lit - 1) * alpha;
+      this.blit(spr, sx, sy, w, h, pose);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = alpha;
+    }
     if (this.hl > 0) {
       // the sprite's silhouette in the kind's colour, added on top: a soft tinted brightening
       ctx.globalCompositeOperation = 'lighter';
@@ -3246,7 +3364,7 @@ export class Renderer implements Host3D {
       this.blit(this.silhouette(spr, this.hlKind), sx, sy, w, h, pose);
       ctx.globalCompositeOperation = 'source-over';
     }
-    if (alpha !== 1 || this.hl > 0) ctx.globalAlpha = 1;
+    if (alpha !== 1 || this.hl > 0 || this.lit > 1) ctx.globalAlpha = 1;
   }
 
   /** Classic 2D: a picture standing on (sx, sy), `w` by `h`, bent to its pose (the 3D view bends the model's matrix). */
@@ -3472,7 +3590,7 @@ export class Renderer implements Host3D {
    * of the player or their target (seeThrough), never just for standing in front of them.
    */
   private drawTall(spr: HTMLCanvasElement, x: number, y: number, cx: number, by: number, scale = 1, vox?: VoxelOpts) {
-    this.drawSprite(spr, cx, by, scale, this.seeThrough(y * 65536 + x, spr, cx, by, scale, by - 0.05), undefined, vox);
+    this.drawSprite(spr, cx, by, scale, this.seeThrough(y * 65536 + x, spr, cx, by, scale, by - 0.05, true), undefined, vox);
   }
 
   private plates = new Map<string, HTMLCanvasElement>();
@@ -3501,31 +3619,62 @@ export class Renderer implements Host3D {
     return false;
   }
 
+  /** The land of a tile by name, for what grows there (plants.ts). */
+  private landAt(x: number, y: number): LookName {
+    const w = this.g.world;
+    return w.lookAt ? LOOK_NAMES[w.lookAt(x, y)] : soloLook(w.zoneAt(x, y));
+  }
+
+  /** The shape, size and place of what grows on a tile, so that a wood has no rows. Null: `kind` does not grow. */
+  private grown(kind: string, x: number, y: number): Grown | null {
+    const cx = x + 0.5 + offTile(x, y, 0), by = y + 1 + offTile(x, y, 1), v = variantAt(x, y);
+    const tree = (of: string, leaf: string, bark: string, vox: VoxelOpts): Grown => {
+      const size = treeScaleAt(x, y);
+      return { spr: treeSprite(of, leaf, bark, v), cx, by, size, vox, shadow: 1.3 * size };
+    };
+    const small = (spr: HTMLCanvasElement, vox?: VoxelOpts, size = 1, dx = 0, dy = 0): Grown => ({ spr, cx: cx + dx, by: by + dy, size, vox, shadow: 0 });
+    switch (kind) {
+      case 'tree': {
+        const [of, leaf, bark] = woodAt(this.landAt(x, y), x, y);
+        return tree(of, leaf, bark, SWAY_TREE);
+      }
+      case 'pine':
+        return tree('pine', '#2a5e30', '#4a3020', SWAY_PINE);
+      case 'snowpine':
+        return tree('snowpine', '#3a6a5a', '#4a3020', SWAY_PINE);
+      case 'deadtree':
+        return tree('dead', '#5c4a3a', '#5c4a3a', DEAD_VOX);
+      case 'rock':
+        return small(rockSprite(stoneOf(this.landAt(x, y)), '', false, v), undefined, rockScaleAt(x, y));
+      case 'bush':
+        return small(smallSprite('bush', bushLeaf(this.landAt(x, y)), v), SWAY_BUSH);
+      case 'reed':
+        return small(smallSprite('reed', '#7a8a3a', v), SWAY_REED, rockScaleAt(x, y), offTile(x, y, 0) * 0.4, offTile(x, y, 1) * 0.6);
+      case 'flower':
+        return small(smallSprite('flower', '#3f7a35', v), SWAY_REED, 1, 0, -0.2);
+      case 'crystal':
+        return small(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff', v), undefined, rockScaleAt(x, y), 0, -0.1);
+    }
+    return null;
+  }
+
+  /** (hundreds in a far view, and nothing changes about what grows: worked out the first time it is drawn) */
+  private decorItem({ kind, x, y, v }: DecorThing) {
+    let w: Grown | null | undefined;
+    const f = () => {
+      if (w === undefined) w = this.grown(kind, x, y);
+      if (!w) return this.drawDecor(kind, x, y, v);
+      if (!w.shadow) return this.drawSprite(w.spr, w.cx, w.by, w.size, 1, undefined, w.vox);
+      this.shadow(w.cx, w.by - 0.1, w.shadow);
+      this.drawTall(w.spr, x, y, w.cx, w.by, w.size, w.vox);
+    };
+    return { y: y + 0.9, f };
+  }
+
   private drawDecor(kind: string, x: number, y: number, v = 0) {
     const cx = x + 0.5;
     const by = y + 1;
     switch (kind) {
-      case 'tree':
-        this.shadow(cx, by - 0.1, 1.4);
-        return this.drawTall(treeSprite('oak', '#3a7a2e', '#5a3a22'), x, y, cx, by, 1, SWAY_TREE);
-      case 'pine':
-        this.shadow(cx, by - 0.1, 1.2);
-        return this.drawTall(treeSprite('pine', '#2a5e30', '#4a3020'), x, y, cx, by, 1, SWAY_PINE);
-      case 'snowpine':
-        this.shadow(cx, by - 0.1, 1.2);
-        return this.drawTall(treeSprite('snowpine', '#3a6a5a', '#4a3020'), x, y, cx, by, 1, SWAY_PINE);
-      case 'deadtree':
-        return this.drawTall(treeSprite('dead', '#000', '#4a3a2a'), x, y, cx, by);
-      case 'rock':
-        return this.drawSprite(rockSprite('#6a625c', '#6a625c', false), cx, by);
-      case 'bush':
-        return this.drawSprite(smallSprite('bush', '#3f7a35'), cx, by, 1, 1, undefined, SWAY_BUSH);
-      case 'reed':
-        return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by, 1, 1, undefined, SWAY_REED);
-      case 'flower':
-        return this.drawSprite(smallSprite('flower', '#3f7a35'), cx, by - 0.2, 1, 1, undefined, SWAY_REED);
-      case 'crystal':
-        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff'), cx, by - 0.1);
       case 'lamp': {
         const biome = this.g.delve?.floor.biome;
         const flame = biome?.def.torch ?? '255,150,60';
@@ -3924,13 +4073,32 @@ export class Renderer implements Host3D {
     }
   }
 
-  private drawNode(n: { def: { id: string; skill: string }; x: number; y: number; charges: number }) {
+  private drawNode(n: GatherNode) {
     this.hl = n.charges > 0 ? this.hlFor(n) : 0;
+    // (after dark, what can be gathered now near the player is found: nightglint.ts)
+    const found = this.night > 0 && n.charges > 0 && this.g.level(n.def.skill) >= n.def.level;
+    this.lit = found ? foundLight(this.night, Math.hypot(n.x + 0.5 - this.g.p.x, n.y + 0.5 - this.g.p.y)) : 1;
     try {
       this.drawNodeModel(n);
+      if (this.lit > 1 && !this.calm) this.foundGlint(n);
     } finally {
       this.hl = 0;
+      this.lit = 1;
     }
+  }
+
+  /** A small glint now and then on what was found in the dark. */
+  private foundGlint(n: GatherNode) {
+    const k = this.night * foundSpark(this.t, n.x, n.y);
+    if (k < 0.05) return;
+    const [sx, sy] = this.worldToScreen(n.x + 0.62, n.y + 1, n.def.skill === 'logging' ? 0.9 : n.def.skill === 'fishing' ? 0.4 : 0.45);
+    const px = Math.max(1, Math.round(this.zoom));
+    const { ctx } = this;
+    ctx.fillStyle = '#fff3c4';
+    ctx.globalAlpha = k;
+    ctx.fillRect(sx - px, sy, 3 * px, px);
+    ctx.fillRect(sx, sy - px, px, 3 * px);
+    ctx.globalAlpha = 1;
   }
 
   private drawNodeModel(n: { def: { id: string; skill: string }; x: number; y: number; charges: number }) {
@@ -3940,11 +4108,11 @@ export class Renderer implements Host3D {
     if (n.def.skill === 'logging') {
       const [kind, leaf, trunk] = TREE_LOOK[n.def.id];
       this.shadow(cx, by - 0.1, 1.3);
-      if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
+      if (dep) this.drawSprite(treeSprite('stump', leaf, trunk, variantAt(n.x, n.y)), cx, by);
       else {
         // 3D: the crown keeps the sky off the ground around the trunk (felled trees take their shade with them)
         this.groundShade(cx, by - 0.05, TREE_SHADE);
-        this.drawTall(treeSprite(kind, leaf, trunk), n.x, n.y, cx, by, 1.15, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
+        this.drawTall(treeSprite(kind, leaf, trunk, variantAt(n.x, n.y)), n.x, n.y, cx, by, treeScaleAt(n.x, n.y), kind === 'oak' ? SWAY_TREE : SWAY_PINE);
       }
     } else if (n.def.skill === 'herbalism') {
       const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
@@ -3959,10 +4127,10 @@ export class Renderer implements Host3D {
     } else if (n.def.skill === 'stonewright') {
       const [rock, moss] = CRAG_LOOK[n.def.id] ?? CRAG_LOOK.crag_field;
       this.shadow(cx, by - 0.1, 1.1);
-      this.drawSprite(cragSprite(rock, moss, dep), cx, by);
+      this.drawSprite(cragSprite(rock, moss, dep, variantAt(n.x, n.y)), cx, by);
     } else if (n.def.skill === 'mining') {
       const [rock, ore] = ROCK_LOOK[n.def.id];
-      this.drawSprite(rockSprite(rock, ore, dep), cx, by);
+      this.drawSprite(rockSprite(rock, ore, dep, variantAt(n.x, n.y)), cx, by);
       if (!dep && Math.sin(this.t * 2 + n.x) > 0.95) {
         const [sx, sy] = this.worldToScreen(cx + 0.15, by - 0.5);
         this.ctx.fillStyle = '#fff';
@@ -4224,6 +4392,15 @@ export class Renderer implements Host3D {
       f[3] = a.monster.y + 0.05;
       this.feetN = 2;
     }
+    // what a tall tree must not swallow near the player either: a beast on its feet, a thing to pick up
+    let k = 0;
+    const s = this.shy;
+    const near = (x: number, y: number, d: number) => {
+      if (k < SHY_MAX && Math.abs(x - g.p.x) < d && Math.abs(y - g.p.y) < d) (s[k * 2] = x), (s[k * 2 + 1] = y), k++;
+    };
+    for (const l of g.loot) near(l.x, l.y + 0.3, 8);
+    for (const m of g.monsters) if (!m.dead && !m.lurk) near(m.x, m.y + 0.05, 6);
+    this.shyN = k;
     if (this.seeA.size > 64) this.seeA.clear();
     // (3D) houses turn see-through over the target's feet too, not only the player's
     this.three?.alsoSee(this.feetN > 1, f[2], f[3]);
@@ -4234,13 +4411,19 @@ export class Renderer implements Host3D {
    * depth `back`; `key` its tile) this frame: see-through only while it hides the feet of the player or their target,
    * eased in and out. Cheap when nothing is near: a box test per foot, the pixels only over the feet.
    */
-  private seeThrough(key: number, spr: HTMLCanvasElement, cx: number, by: number, scale: number, back: number): number {
+  private seeThrough(key: number, spr: HTMLCanvasElement, cx: number, by: number, scale: number, back: number, tall = false): number {
     let hid = false;
     const f = this.feet;
     const k = TS / scale;
     for (let i = 0; i < this.feetN && !hid; i++) {
       const fx = f[i * 2];
       const fy = f[i * 2 + 1];
+      if (fy >= back || fy <= by - spr.height / k || Math.abs(fx - cx) > spr.width / (2 * k) + 0.15) continue;
+      const px = spritePixels(spr)?.data;
+      hid = !!px && hidesFeet(px, spr.width, spr.height, cx, by, scale, back, fx, fy);
+    }
+    if (tall) for (let i = 0; i < this.shyN && !hid; i++) {
+      const fx = this.shy[i * 2], fy = this.shy[i * 2 + 1];
       if (fy >= back || fy <= by - spr.height / k || Math.abs(fx - cx) > spr.width / (2 * k) + 0.15) continue;
       const px = spritePixels(spr)?.data;
       hid = !!px && hidesFeet(px, spr.width, spr.height, cx, by, scale, back, fx, fy);
@@ -4791,7 +4974,8 @@ export class Renderer implements Host3D {
     const ang = heldAngle(held, face, swing) + (face < 0 ? -hold : hold);
     // the hand goes where the body bends
     const up = HELD_H + (pose ? pose.lift : 0);
-    const hx = x + face * HELD_X + (pose ? pose.lean * HELD_H : 0);
+    // (a bow is held out ahead: nearer, its stave lay across the face)
+    const hx = x + face * (kind === 'bow' ? HELD_X + 3 * PX : HELD_X) + (pose ? pose.lean * HELD_H : 0);
     const gy = y + 0.05;
     const three = this.three;
     if (kind === 'rod') {
@@ -5376,7 +5560,7 @@ export class Renderer implements Host3D {
     const sky = m.skyAt !== undefined ? skyLift(now, m) : 0;
     const diving = m.swoopOff !== undefined && now >= m.swoopOff;
     // hit-stop: a monster reeling from a crit holds its pose for a beat
-    const look = lookOfMonster(m.def.id, m.def.shape);
+    const look = lookOfMonster(m.def.id, m.def.shape, m.color);
     const move = moveOf(look);
     const walk = this.gait(m, m.x, m.y, move.stride * m.size);
     const step = stepOf(walk);
@@ -5443,7 +5627,12 @@ export class Renderer implements Host3D {
     // a sleeping snagroot is just a stump (frame 2): no tag, no bar, full colour; a careful eye may spot it
     // (Realm 2.0: a ram pawing over its line and running it, head down; a captain with the horn at his lips)
     const pose = posed(m, now, this.t, frozen);
-    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : frame, m.face < 0);
+    // it gathers itself for a blow, throws itself into it, and one of the great ones shows a hard one taken (strides.ts;
+    // what flies has its own pictures)
+    const kick = this.kicks.get(m);
+    const blow = this.calm || sky > 0 ? 0 : blowShown(Math.min(sinceBlow(walk, m.atkTimer, !!m.target, this.t), m.worldBoss ? this.sinceSlam() : Infinity), kick ? this.t - kick.t : -1, kick?.k ?? 0, !!m.boss);
+    const act = blow === 1 ? STRIKE : blow ? HURT : !this.calm && sky <= 0 && walk.back > 0.25 ? GATHER : 0;
+    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : act && hasPicture(look, act) ? act : frame, m.face < 0, m.elite?.mods[0]);
     // hidden or not, what it is after is followed: it starts as it bursts out, not as it comes into view
     if (m.lurk || burrowed(m)) watch(walk, this.t, !m.lurk && !!m.target && !m.boss);
     if (m.lurk && m.def.behavior === 'root') {
@@ -5456,16 +5645,18 @@ export class Renderer implements Host3D {
       this.drawSprite(monsterSprite('slime', '#6b5536', '#4a3a26', tick % 2, m.face < 0), m.x, m.y + 0.05, m.size * 0.45, this.three ? 1 : 0.7, this.three ? LURK : undefined);
       return;
     }
-    if (m.lurk) {
-      // a hidden ambusher: half sunk, dim and still, no name or bar
+    if (m.lurk && !m.boss) {
+      // a hidden ambusher: half sunk, dim and still, no name or bar (a boss never hides, whatever kind it was made from)
       this.drawSprite(monsterSprite(look, m.color, m.accent, 0, m.face < 0), m.x, m.y + 0.05, m.size * 0.7, this.three ? 1 : 0.5, this.three ? LURK : undefined);
       return;
     }
-    if (m.boss) {
+    // a boss's own light: in 3D a pool under its feet (painted over the view it lay on the model like a fog)
+    if (m.boss && this.three) this.three.lightPool(m.x, m.y + 0.1, m.size * 2.8, m.size * 2.3, 0.4 + 0.5 * this.night, this.tintDisc(WHITE), m.accent);
+    else if (m.boss) {
       const [sx, sy] = this.worldToScreen(m.x, m.y - 0.8);
       const gl = this.ctx.createRadialGradient(sx, sy, 0, sx, sy, this.scale * 2);
-      gl.addColorStop(0, m.worldBoss ? hexA(m.accent, 0.3) : 'rgba(255,79,216,0.35)');
-      gl.addColorStop(1, m.worldBoss ? hexA(m.accent, 0) : 'rgba(255,79,216,0)');
+      gl.addColorStop(0, hexA(m.accent, m.worldBoss ? 0.3 : 0.35));
+      gl.addColorStop(1, hexA(m.accent, 0));
       this.ctx.fillStyle = gl;
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
@@ -5502,7 +5693,10 @@ export class Renderer implements Host3D {
     lx += crouchShiver(this.t, crouch);
     this.hl = this.hlFor(m);
     if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, size, this.shadeTmp));
+    // (the Ember Skulk is all but lost on its own dark ground at night)
+    if (m.def.id === 'ember_skulk') this.lit = foundLight(this.night, Math.hypot(m.x - this.g.p.x, m.y - this.g.p.y));
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift, bent);
+    this.lit = 1;
     if (this.night > 0.35 && !m.boss && form >= 1) this.nightGlint(m, spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, lift, bent);
     this.seen(m, spr, kx);
     if (m.def.shape === 'moth' || m.def.shape === 'salamander') this.ownLight(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
@@ -5532,8 +5726,8 @@ export class Renderer implements Host3D {
     }
     if (m.worldBoss) {
       const wtop = m.y - (spr.height * m.size) / TS - 0.05;
-      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent, true);
-      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950);
+      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent, true, m.y - wtop);
+      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950, undefined, m.y - wtop + 0.15);
       return;
     }
     // a boulder held overhead: the name and the bar ride above it
@@ -5818,6 +6012,13 @@ export class Renderer implements Host3D {
   private reaches(m: Monster): boolean {
     const t = m.target === 'player' ? this.g.p : this.g.sim.byId(m.target!);
     return !t || Math.hypot(t.x - m.x, t.y - m.y) <= blowReach(m) + 0.3;
+  }
+
+  /** Seconds since a world boss's last slam or ring came down. */
+  private sinceSlam(): number {
+    let s = Infinity;
+    for (const t of telegraphs(this.g)) if (t.hit) s = Math.min(s, this.g.now - t.at);
+    return s;
   }
 
   /** A melee monster's hop toward its target right after it strikes. */

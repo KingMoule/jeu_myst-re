@@ -1,7 +1,7 @@
 {
   "name": "mystery-game",
   "private": true,
-  "version": "0.248.0",
+  "version": "0.249.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "test": "vitest run",
     "shot": "node scripts/shot.mjs",
     "prof": "node scripts/prof.mjs",
+    "look": "node scripts/lookbench.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
     "server:build": "tsc -p tsconfig.server.json && vite build --config vite.server.config.ts && node scripts/serverlayout.mjs",
     "server:start": "node --max-old-space-size=512 dist-server/main.js",

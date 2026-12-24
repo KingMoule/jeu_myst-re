@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import '../scripts/lib/nocanvas';
 import { MONSTERS } from '../src/data/monsters';
 import { RNG } from '../src/core/rng';
 import { makeItem } from '../src/game/loot';
 import { TUNICS } from '../src/game/realm/folkwire';
 import { PERSON, aloft, follow, footfall, idleFace, moveOf, newGait } from '../src/render/bodylang';
 import * as foes from '../src/render/foes';
-import { CLOAK_FROM, CREST_FROM, figureOf, figureRows, figureTold, HAIR_ROWS, HELM_ROWS, HOOD_ROWS, LEATHER, NONE, PLAYER_CLOTH, TIER_TUNICS } from '../src/render/figures';
-import { lookOfMonster, STRIDES } from '../src/render/sprites';
+import { BACK_CHEERING, CLOAK_FROM, coatFor, CREST_FROM, figureOf, figurePalette, figurePic, figureRows, figureTold, HAIR_ROWS, HELM_ROWS, HOOD_ROWS, LEATHER, NONE, PLAYER_CLOTH, SITTING, TIER_TUNICS } from '../src/render/figures';
+import { lookOfMonster, paintMatrix, spritePixels, STRIDES } from '../src/render/sprites';
+import { voxelFromPixels } from '../src/render/three/voxel';
 
 const look = { tunic: '#8b2e2e', hair: '#2b1d0e', skin: '#f1c6a5' };
 const it0 = (b: string, t: number, r: 0 | 1 | 2 | 3 | 4 | 5 = 0) => makeItem(new RNG(1), b, t, 1, r);
@@ -45,6 +47,29 @@ describe('people as they are dressed', () => {
         expect(pic({ chest: it0('cuirass', t, CLOAK_FROM as 3) }, 0, frame)).toContain('zz');
         expect(pic({ chest: it0('cuirass', t, 2) }, 0, frame)).not.toContain('z');
       }
+  });
+  it('gives each piece its stuff, metal or leather, and leaves skin and face flat', () => {
+    const f = (p: number) => ({ ...look, style: 0, head: p, chest: p, legs: p, hands: p, feet: p, crest: NONE, cloak: NONE });
+    const plate = coatFor(f(2)).mats;
+    const hide = coatFor(f(LEATHER + 2)).mats;
+    for (const l of 'MWmRG') expect([plate[l], hide[l]], l).toEqual(['iron', 'leather']);
+    // a metal chest piece is told by its colour: its bright paints stay as they are
+    for (const l of 'PQ') expect([plate[l], hide[l]], l).toEqual([undefined, 'leather']);
+    // one in a helm and a jerkin: each piece as it was made
+    expect([coatFor({ ...f(NONE), head: 1, chest: LEATHER }).mats.M, coatFor({ ...f(NONE), head: 1, chest: LEATHER }).mats.P]).toEqual(['iron', 'leather']);
+    expect(coatFor({ ...f(NONE), chest: 1 }).mats.R).toBe('iron');
+    for (const l of 'sevpKBx') expect(plate[l], l).toBeUndefined();
+    expect(coatFor(f(2)).accents).toBeUndefined();
+  });
+  it('costs a dressed figure at most 35% more corners in its coat', () => {
+    const corners = (spr: HTMLCanvasElement) => voxelFromPixels(spritePixels(spr)!.data, spr.width, spr.height, { maxHalf: 2 }).getAttribute('position').count;
+    for (const p of [0, 1, 2, 3, 4, LEATHER, LEATHER + 2, LEATHER + 4])
+      for (const frame of [0, 1, SITTING, BACK_CHEERING])
+        for (const cloak of [NONE, CLOAK_FROM]) {
+          const f = { ...look, style: p, head: p, chest: p, legs: p, hands: p, feet: p, crest: cloak, cloak };
+          const flat = paintMatrix(figureRows(f, frame), figurePalette(f), 'rgba(20,14,10,0.9)', false);
+          expect(corners(figurePic(f, frame, false, true)!.spr!), `${p} ${frame} ${cloak}`).toBeLessThanOrEqual(corners(flat) * 1.35);
+        }
   });
   it('gives adventurers heads of their own', () => {
     expect(new Set(HAIR_ROWS.map((_, i) => pic({}, i))).size).toBe(HAIR_ROWS.length);

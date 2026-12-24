@@ -23,6 +23,7 @@ import { fieldHtml } from '../src/ui/field';
 import { guildsTabHtml } from '../src/ui/guildui';
 import { bookHtml, questbookModel } from '../src/ui/questbook';
 import { chronicleHtml, econHtml } from '../src/ui/realmEcon';
+import { emptyHtml } from '../src/ui/kit/kit';
 import { RealmMap } from '../src/ui/realmmap';
 import { hubCard } from '../src/ui/realmmapdata';
 import { seasonRealmHtml, updateSeasonHud } from '../src/ui/seasons';
@@ -245,7 +246,7 @@ describe('R2-live: the page and its adventurers', () => {
     expect(econHtml(page(), '<table></table>')).toBe(`<p class="dim">${CLOSED_ECON}</p>`);
     expect(realmHtml(page(), 'economy')).toContain(CLOSED_ECON);
     const html = econHtml(solo().g, '<table></table>');
-    expect(html).toContain('Coin in circulation:');
+    expect(html).toContain('Coin in circulation');
     expect(html).toContain('Material prices');
     expect(html).not.toContain(CLOSED_ECON);
   });
@@ -349,7 +350,7 @@ describe('R2-live: the page and its adventurers', () => {
   it('the Chronicle promises no issue and prints nothing closed; the rest stays', () => {
     const g = page();
     const s = solo();
-    expect(chronicleHtml(g)).toBe('<p class="dim">The scribes of the Realm Chronicle are still gathering news.</p>');
+    expect(chronicleHtml(g)).toBe(emptyHtml('📰', 'The scribes of the Realm Chronicle are still gathering news.'));
     expect(chronicleHtml(s.g)).toContain('The first issue goes to press');
     const issue = { no: 1, t: 0, from: 0, headline: 'The Earth Stills: World Boss Slain', stories: ['Colossi — a colossus fell.', 'Slayers — Walker felled 9 foes.'] };
     for (const game of [g, s.g]) game.s.chronicle = { issues: [issue], nextAt: 0, no: 1 };

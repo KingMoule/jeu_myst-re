@@ -107,6 +107,16 @@ const MOVES: Record<string, Move> = {
   brute: HEAVY,
   bear: HEAVY,
   colossus: HEAVY,
+  // the great ones (bossrows.ts): slow, long steps that bring the whole weight down (strides are for size 1)
+  mossback: { stride: 1.3, rise: 0.045, lean: 0.015, rock: 0.05, breath: 0.018, shift: 0.012 },
+  murkmother: { stride: 1.6, rise: 0, lean: 0.09, rock: 0.07, breath: 0.03, shift: 0.05 },
+  kilnheart: { stride: 1.1, rise: 0.04, lean: 0.01, rock: 0.07, breath: 0.03 },
+  shepherd: { stride: 1.7, rise: 0.02, lean: 0.07, rock: 0.02, breath: 0.014, shift: 0.03 },
+  maw: { stride: 0.9, rise: 0.05, lean: 0.03, rock: 0.05, breath: 0.05 },
+  veyr: { stride: 1.7, rise: 0.03, lean: 0.07, rock: 0.02, breath: 0.018, shift: 0.03 },
+  gorrath: { stride: 1.6, rise: 0.06, lean: 0.03, rock: 0.06, breath: 0.035, shift: 0.025 },
+  hollowbone: { stride: 1.8, rise: 0, lean: 0.1, rock: 0.02, breath: 0.02, shift: 0.035 },
+  bell: { stride: 1.2, rise: 0.04, lean: 0.02, rock: 0.11, breath: 0.01, shift: 0.05 },
   boss: HEAVY,
   treeling: HEAVY,
   serpent: { stride: 1.2, rise: 0, lean: 0.03, rock: 0.05, breath: 0.03 },
@@ -276,6 +286,18 @@ export function windUp(out: Pose, b: Gait, left: number, face: number, dt: numbe
   if (b.back <= 0) return out;
   out.lean -= Math.sign(face) * 0.15 * b.back;
   return grow(out, -0.07 * b.back);
+}
+
+/** Seconds the picture of a blow landing is held, and that of one taken (a boss's blow, twice as long). */
+export const BLOW_SHOWN = 0.16;
+export const HURT_SHOWN = 0.12;
+/**
+ * Which of the two to show, if any: 1 its own blow (`since` seconds old), 2 one it took (`stung` seconds ago, of strength
+ * `k` as `squeeze`). A boss, struck by a crowd all the time, only shows a crit.
+ */
+export function blowShown(since: number, stung: number, k: number, boss: boolean): 0 | 1 | 2 {
+  if (since >= 0 && since < BLOW_SHOWN * (boss ? 2 : 1)) return 1;
+  return stung >= 0 && stung < HURT_SHOWN * (boss ? 1.5 : 1) && k >= (boss ? 1 : 0.5) ? 2 : 0;
 }
 
 /** Taller by `k` of its height, and narrower for it (squatter and wider below 0). */
