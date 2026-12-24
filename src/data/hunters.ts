@@ -24,17 +24,17 @@ export const TASK_WHAT: Record<string, string> = {
 /** Lines for adventurers helping each other out in the wilds (game/allies.ts). {w} the one helped, {h} the helper. */
 export const ALLY_LINES = {
   /** Running to a fellow adventurer in trouble. {mob} the attacker. */
-  aid: ['{w}, hold on, I am coming!', 'Hang in there {w}, I have that {mob}!', 'Back off from {w}, {mob}!', 'Two blades are better than one, {w}. Incoming!'],
+  aid: ['I see you, {w}! Keep it busy!', '{w}! Get behind me!', 'That {mob} has made two enemies now. Coming, {w}!', 'Do not run, {w}, I am nearly there!', '{w}, hold on, I am coming!', 'Hang in there {w}, I have that {mob}!', 'Back off from {w}, {mob}!', 'Two blades are better than one, {w}. Incoming!'],
   /** The one helped, once the fight is won. */
-  thanks: ['Thanks {h}, that {mob} nearly had me.', 'I owe you one, {h}.', '{h}, you showed up right on time.', 'Saved my hide, {h}. Drinks on me in Brindlehollow.'],
+  thanks: ['{h}, I was about to win. But thank you.', 'You heard me yell, {h}? Everybody heard me yell. Thanks.', 'That {mob} was all over me. Thank you, {h}.', 'I will not forget that, {h}. I will not mention it either.', 'Thanks {h}, that {mob} nearly had me.', 'I owe you one, {h}.', '{h}, you showed up right on time.', 'Saved my hide, {h}. Drinks on me in Brindlehollow.'],
   /** The helper, once the fight is won. */
-  clear: ['All clear, {w}. Patch yourself up.', 'Easy now, {w}. Bring more food next time.', 'Anytime, {w}.'],
+  clear: ['Done. Sit down before you fall down, {w}.', 'It is dead, {w}. You are not. Good day so far.', 'There, {w}. Next time shout sooner.', 'All clear, {w}. Patch yourself up.', 'Easy now, {w}. Bring more food next time.', 'Anytime, {w}.'],
   /** The one in trouble fell anyway. */
-  late: ['Ah, {w}... I was nearly there.', 'Sorry {w}, too slow. I will see this {mob} off.'],
+  late: ['Ah, {w}... I was nearly there.', '{w}... I ran. I did run.', 'Rest a while, {w}. I have this {mob} now.', 'Sorry {w}, too slow. I will see this {mob} off.'],
   /** A seasoned hand offering to walk a newcomer out. {zone} where they are headed. */
-  escort: ['{w}, heading into {zone} at your level? I will walk with you a while.', 'Hey {w}, mind some company out to {zone}?', '{w}, stick close. {zone} bites back.', 'Going your way, {w}. Let us keep each other alive.'],
+  escort: ['{w}! {zone} is no place to go alone. I have an hour.', 'Slow down, {w}. {zone} will still be there. Walk with me.', 'I was new in {zone} once, {w}. Come on, I will show you where not to step.', '{w}, heading into {zone} at your level? I will walk with you a while.', 'Hey {w}, mind some company out to {zone}?', '{w}, stick close. {zone} bites back.', 'Going your way, {w}. Let us keep each other alive.'],
   /** The newcomer answering. */
-  escortReply: ['Thanks {h}, much appreciated!', 'Oh, gladly. Lead on, {h}.', 'Yes please, {h}. Last time I got eaten.'],
+  escortReply: ['Really? Thank you, {h}. I will stay out of the way.', 'I was hoping somebody would say that, {h}.', 'Yes. Yes please, {h}. You first.', 'Thanks {h}, much appreciated!', 'Oh, gladly. Lead on, {h}.', 'Yes please, {h}. Last time I got eaten.'],
   /** The escort parting ways. */
-  escortDone: ['You will be fine from here, {w}. Good hunting!', 'This is where I leave you, {w}. Stay sharp.', 'Off you go, {w}. Do not pull more than you can handle.'],
+  escortDone: ['That will do, {w}. You have the feel of it now.', 'I turn back here, {w}. Eat something.', 'You did well, {w}. Mostly. Go on.', 'You will be fine from here, {w}. Good hunting!', 'This is where I leave you, {w}. Stay sharp.', 'Off you go, {w}. Do not pull more than you can handle.'],
 };

@@ -59,7 +59,7 @@ export const CAMP_LINES = {
     "{p}, eat. This {food} won't keep till morning anyway.",
   ],
   /** A monster goes for the camp at night ({mob}). */
-  raid: ['Up! {amob} at the fire!', 'On your feet, {amob} out of the dark!', "Something's at the camp. {mob}! Up, up!"],
+  raid: ['Leave the soup! {mob}!', '{amob}! In the light! Up, all of you!', 'That was not the wind. {mob}! Up!', 'Up! {amob} at the fire!', 'On your feet, {amob} out of the dark!', "Something's at the camp. {mob}! Up, up!"],
   /** The camp saw it off ({mob}, {road}). */
   held: ["That's seen off. Back to the fire.", 'One less {mob} on {road}. Who has the watch?', "The fire drew it in. Sleep, I'll watch."],
   /** The player fought beside them ({p}, {mob}). */

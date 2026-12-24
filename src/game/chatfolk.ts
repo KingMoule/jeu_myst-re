@@ -5,14 +5,16 @@
  * never loads it.
  */
 import { TOWN_TALK } from '../data/chattown';
-import { MAT } from '../data/items';
+import { MAT, NODE_DEFS } from '../data/items';
 import { MONSTER } from '../data/monsters';
 import { CLOSED_TALK } from '../data/realmclosed';
+import type { SkillId } from '../data/skills';
 import { MARK_IDS, TOWN_BODIES, type MarkId } from '../data/townsfolk';
 import { agentGood } from './aims';
 import type { ChatRng } from './chatdirector';
-import { gatherTalk, goodsName, partOfDay, wildName, type Fact, type TalkSource } from './chatter';
+import { goodsName, partOfDay, type Fact, type TalkSource } from './chatter';
 import type { Game } from './game';
+import { HOME_NAMES, homeRank } from './homes';
 import type { Folk } from './realm/folk';
 import type { RealmGameWorld } from './realm/harness';
 import { insideTown, townOf, type Town } from './realm/town';
@@ -41,6 +43,15 @@ const SEEN = 0.75;
 const TELLINGS = 2;
 /** What a mark is called in a sentence. */
 const MARK_SAID: Readonly<Record<MarkId, string>> = { gate: 'the Bridge Gate', awnings: 'the awnings', lamps: 'the street lamps' };
+
+const NODE_SKILL: Readonly<Record<string, SkillId>> = Object.fromEntries(NODE_DEFS.map((n) => [n.yields, n.skill]));
+/** What is learnt at a counter. */
+const COUNTER_SKILL: Readonly<Record<string, SkillId>> = { forge: 'smithing', workbench: 'woodcraft', hearth: 'cooking', alembic: 'alchemy', tannery: 'leatherwork' };
+/** What they call their home: "a cottage"; the first of them "a room"; '' while there is nothing to speak of. */
+export function homeSaid(a: AgentState): string {
+  const rank = homeRank(a.home?.v ?? 0);
+  return rank < 0 ? '' : HOME_NAMES[rank][1].replace(' of their own', '');
+}
 
 const both = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
@@ -106,9 +117,11 @@ export class FolkTalk implements TalkSource {
     if (b?.phase === 'work' && !inTown && here) {
       // (what they really take there: aims.ts; `b.yields` is the ground's plain good)
       const good = b.act === 'gather' && b.yields ? agentGood(a, b.yields, !!this.g.sim.rt.get(a.id)?.gatherFor) : '';
-      if (gatherTalk(good)) add(gatherTalk(good), 4, { mat: wildName(good), place: here });
+      out.push(...this.g.sim.chatter.gatherFacts(good, here, 4));
       if (b.act === 'fight') add('doing.fight', 3, { place: here });
     }
+    if (b?.phase === 'work') out.push(...this.g.sim.chatter.learnFact(a, b.act === 'fight' ? 'combat' : b.act === 'gather' && b.yields ? NODE_SKILL[b.yields] : b.act === 'craft' && b.at ? COUNTER_SKILL[b.at] : undefined));
+    this.houses(a, add);
     if (b?.live) this.beasts(a, add);
     if (inTown) this.streets(a, add);
     else this.lands(a, add);
@@ -116,6 +129,15 @@ export class FolkTalk implements TalkSource {
     if (this.plan) this.common(inTown ? 1 : 0.5, add);
     this.news(a, add);
     return out;
+  }
+
+  /** The house they keep, and a neighbour's a few steps away (homes.ts). */
+  private houses(a: AgentState, add: (id: string, w: number, slots?: Fact['slots'], more?: Partial<Fact>) => void) {
+    const home = homeSaid(a);
+    if (home) add('house.mine', 0.9, { home });
+    let best: AgentState | undefined;
+    for (const o of this.g.sim.online()) if (o !== a && o.home && Math.abs(o.x - a.x) <= NEAR_R * 2 && Math.abs(o.y - a.y) <= NEAR_R * 2 && homeRank(o.home.v) > homeRank(best?.home?.v ?? 0)) best = o;
+    if (best) add('house.tease', 2.2, { home: homeSaid(best), who: best.name }, { with: best });
   }
 
   /** The beast in hand, else one of the land's own kinds near by. */

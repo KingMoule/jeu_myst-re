@@ -24,7 +24,7 @@ export const BOND_LINES = {
     'figured you could use {q} {mat}. pay it forward',
   ],
   /** Announcing a reached goal. {goal} */
-  goalDone: ['FINALLY. {goal}, done!', 'saved up for weeks... {goal} acquired', 'goal reached: {goal} :)', 'it\'s mine at last, {goal}', '{goal}. done. what do I do with my hands now', 'I said I would, and I did: {goal}', '{goal}! all those cold suppers were worth it', 'cross it off the list: {goal}', '{goal}. mine. now I need a new dream', 'took me long enough: {goal}', '{goal}, at last. somebody hug me. not you, you are muddy'],
+  goalDone: ['{goal}! I did the sum three times and the third time it was enough', 'it is done. {goal}. I may cry, look at a tree', 'no more soup for supper. {goal} is done', 'if you hear singing, that is me, about {goal}', '{goal}. I thought I would feel taller', 'they said it would take me a year. {goal}. it took me most of one', 'so that is what all those coppers were for: {goal}', '{goal}! right. what does a person want next', 'slept, ate, saved, {goal}. in that order, for ever', 'I have {goal}. ask me about it. please ask me', 'one thing off the list: {goal}. the list noticed and grew', 'FINALLY. {goal}, done!', 'saved up for weeks... {goal} acquired', 'goal reached: {goal} :)', 'it\'s mine at last, {goal}', '{goal}. done. what do I do with my hands now', 'I said I would, and I did: {goal}', '{goal}! all those cold suppers were worth it', 'cross it off the list: {goal}', '{goal}. mine. now I need a new dream', 'took me long enough: {goal}', '{goal}, at last. somebody hug me. not you, you are muddy'],
 };
 
 /** A friend who lent the player gold has left the realm (S3.5a: told at the first upkeep after a join too). */

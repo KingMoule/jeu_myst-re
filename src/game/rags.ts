@@ -12,6 +12,8 @@ interface Rag {
   y: number;
   title: string;
   line: string;
+  /** The nearest kind of beast past it, in the plural; '' when it warns of a camp alone. */
+  what: string;
 }
 const RAGS = new WeakMap<GameWorld, { rev: number | undefined; list: Rag[] }>();
 
@@ -24,18 +26,19 @@ function read(w: GameWorld, x: number, y: number): Rag {
   const names = [...new Set(past.map((p) => p.name))].slice(0, 2);
   const told = past.filter((p) => names.includes(p.name));
   const line = told.length ? ragLine(names.join(', '), Math.min(...told.map((p) => p.lo)), Math.max(...told.map((p) => p.hi))) : 'Somebody else read this one too late';
-  return { x, y, title: RAG_TITLE, line };
+  return { x, y, title: RAG_TITLE, line, what: names.find((n) => !n.startsWith('the ')) ?? '' };
 }
 
 /** The rag within RAG_NEAR tiles of the player, and what it says; null when none is. */
-export function ragNear(g: Game): Rag | null {
-  const w = g.world;
+export const ragNear = (g: Game): Rag | null => ragBy(g.world, g.p.x, g.p.y, RAG_NEAR);
+/** The nearest rag within `r` tiles of (x, y). */
+export function ragBy(w: GameWorld, x: number, y: number, within: number): Rag | null {
   let all = RAGS.get(w);
   if (!all || all.rev !== w.layoutRev) RAGS.set(w, (all = { rev: w.layoutRev, list: w.decor.filter((d) => d.kind === 'rag').map((d) => read(w, d.x, d.y)) }));
   let best: Rag | null = null;
-  let bd: number = RAG_NEAR;
+  let bd = within;
   for (const r of all.list) {
-    const d = Math.hypot(r.x + 0.5 - g.p.x, r.y + 0.5 - g.p.y);
+    const d = Math.hypot(r.x + 0.5 - x, r.y + 0.5 - y);
     if (d < bd) (bd = d), (best = r);
   }
   return best;

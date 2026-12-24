@@ -7,6 +7,7 @@ import { BANK_LOG, BANK_SECS, bankSlots, CLAYS, CUT_HOLDS, CUT_REFILL, FUELS, KI
 import { KILN_OPEN } from '../data/kilnopen';
 import { mine } from './actor';
 import { blueWater } from './aims';
+import { wareSaid } from './chatter';
 import type { Game } from './game';
 import type { GoalTargetSpec, MarkerSpot } from './goalmarker';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
@@ -293,6 +294,9 @@ export function kilnDraw(g: Game): string {
   g.toast(`${trueFired ? 'True-fired. ' : ''}${pieces === KILN_TRUE ? 'Ten' : 'Eight'} ${MAT[ware.id].name}s.`);
   g.addXp('kilncraft', ware.xp * (rung ? pieces : KILN_BATCH));
   g.act('craft', ware.id, pieces, pieces === KILN_TRUE ? 'true' : undefined);
+  // (who stands by may have a word on it, a moment later: chatter.ts; nothing of the sim moves)
+  const near = g.remoteOp ? undefined : g.sim.chatter.onlooker(g.p.x, g.p.y);
+  if (near) g.sim.chatter.saw(trueFired ? 'kiln.true' : 'kiln.batch', near, undefined, { p: g.p.name, n: pieces === KILN_TRUE ? 'ten' : 'eight', ...wareSaid(ware.id) }, 4, 120);
   g.emit('sfx', 'kilnring');
   g.emit('inv');
   g.checkGoals();

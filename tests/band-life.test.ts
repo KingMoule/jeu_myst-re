@@ -23,7 +23,7 @@ import { peopled, plain } from './r2live-kit';
 const LV = 20;
 const STEP = 0.25;
 /** What a company holds, for the tests of what it lets go. */
-type Own = { outs: Map<string, { trail: Trail }>; mates: Map<string, unknown>; guests: Map<string, unknown>; ends: Map<string, unknown>; named: Map<string, unknown> };
+type Own = { outs: Map<string, { trail: Trail; kills: number }>; mates: Map<string, unknown>; guests: Map<string, unknown>; ends: Map<string, unknown>; named: Map<string, unknown> };
 const own = (b: Band) => b as unknown as Own;
 
 beforeEach(() => {
@@ -254,6 +254,24 @@ describe('company: how an outing ends', () => {
     s.out('tally', s.all[3]);
     s.band.part();
     expect(s.band.view('player').end).toBeNull();
+  });
+
+  it('seen off by whoever stands by; back from it, the mate has something to tell: only when beasts fell (chatter.ts)', () => {
+    const s = stage();
+    const saw = vi.spyOn(s.g.sim.chatter, 'saw').mockImplementation(() => {});
+    const ids = () => saw.mock.calls.map(([id]) => id);
+    const [a, b] = s.all;
+    s.out('tally', a);
+    expect(saw.mock.calls.at(-1)!.slice(0, 4)).toMatchObject(['company.gone', expect.anything(), undefined, { who: a.name, p: s.g.p.name }]);
+    expect(saw.mock.calls.at(-1)![1]).not.toBe(a);
+    s.run(20, pace(s));
+    s.band.part();
+    expect(ids()).toEqual(['company.gone']);
+    s.out('tally', b);
+    s.run(20, pace(s));
+    own(s.band).outs.get('player')!.kills = 3;
+    s.band.part();
+    expect(saw.mock.calls.at(-1)!.slice(0, 4)).toMatchObject(['company.back', b, undefined, { p: s.g.p.name }]);
   });
 
   it('twelve: said once, two minutes more, then they part and remember; the next day it is told, once a visit', () => {

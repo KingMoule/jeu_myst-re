@@ -420,6 +420,9 @@ export class Band implements BandLink {
     const more = this.room(o);
     this.drop(v, now, (x) => more && x.a !== a && x.offer.key === key);
     this.tell(v, now);
+    // (who sees them go may say so: chatter.ts)
+    const near = g.sim.chatter?.onlooker(a.x, a.y, a);
+    if (near) g.sim.chatter.saw('company.gone', near, undefined, { who: a.name, p: ch.name }, 6, 90);
     // (gone out with somebody: what a quest calls joining a party)
     g.act('party', 'join');
     return 'ok';
@@ -600,6 +603,9 @@ export class Band implements BandLink {
       safe(() => this.bodies.free(m.a));
     });
     if (!p) return;
+    const back = o.kills > 0 ? left.find((m) => m.with > 0 && !m.fell) : undefined;
+    const beast = MONSTER[o.mob];
+    if (back && beast) safe(() => this.g.sim.chatter?.saw(beast.regional ? 'company.beast' : 'company.back', back.a, undefined, { p: charOf(this.g, p).name, mobs: beast.regional?.title ?? plural(beast.name) }, 40, 600));
     // (nobody ever got there and nothing fell: no outing to speak of)
     if (o.kills || o.past.some((m) => m.with > 0))
       safe(() => {

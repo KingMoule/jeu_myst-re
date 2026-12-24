@@ -331,12 +331,18 @@ export const PLACE_LINES: Record<string, string[]> = {
     'Stopped by the frozen trapper. The wind is always quieter there.',
   ],
   gw_cairn: [
+    'One more stone on the cairn. It was the flattest one I had.',
+    'I do not know who started that cairn. I know who balanced the last stone.',
+    'A stone for the road out. I owe it one for the road back.',
+    'The cairn is {n} stones now, and not one has fallen on me.',
     "Laid a stone on the Wayfarer's Cairn. Safe roads, all.",
     '{n} stones on the cairn now. I counted. Twice.',
     'Stopped at the cairn on my way out. Old habit.',
     'Added my stone. The carved ones at the bottom still make no sense to me.',
   ],
   gw_lookout: [
+    'Up the old lookout and down again. The down is the hard part.',
+    'You can see how small the town is from the old lookout. Nice, all the same.',
     'Climbed the old lookout. You can see the Mirefen haze from up there.',
     'That lookout ladder creaks worse every week.',
     'Nice view from the old lookout. Quiet out there today.',

@@ -18,7 +18,8 @@
  *    listing); one per area per `BUY_GAP` s, each buyer at most once per `BUY_AGENT_GAP` s. These draw from the host's
  *    `side` rng and only READ the shared budgets, so they never move the sim's rng or what adventurers do.
  *    A bargain that was really said is sometimes answered by the seller of that fill, if near (Chat 8): same rng, shared
- *    budgets only READ, each seller at most once per `ANSWER_GAP` s.
+ *    budgets only READ, each seller at most once per `ANSWER_GAP` s. Where the seller does not, an onlooker may (`follow`:
+ *    chatter.ts), as after any other purchase, a need-gather line and a find on a beast.
  *  - the player's quests (Q11): one line when a quest is taken or claimed, per area per `QUEST_GAP` s; like the purchases,
  *    they draw from `side` and only READ the shared budgets.
  * Dropped lines are counted (`dropped`). Runtime only: nothing here is saved. DOM-free.
@@ -181,6 +182,8 @@ export interface ChatHost {
   words?(pool: readonly string[], other?: readonly string[]): string | null;
   /** chatter.ts: what `a` and `b` say in a thread, turn by turn (`a` first); null: they leave it unsaid. */
   talk?(cause: ThreadCause, a: AgentState, b: AgentState, vars: Record<string, string | number>): string[] | null;
+  /** chatter.ts: `a` says a line of this kind in `after` s, as the first of `turn`: somebody near may answer it. */
+  follow?(kind: 'bargain' | 'gear' | 'good' | 'find' | 'need', a: AgentState, after: number, turn: Exchange, vars: Record<string, string | number>): void;
 }
 
 const areaKey = (x: number, y: number) => Math.floor(x / AREA) * 4096 + Math.floor(y / AREA);
@@ -451,11 +454,14 @@ export class ChatDirector {
     let text = this.h.words?.(pool, bank.any) ?? r.pick(pool);
     text = text.split('{item}').join(item).split('{gold}').join(String(gold)).split('{each}').join(String(each)).split('{worth}').join(String(worth));
     const at = r.range(1, 3);
-    this.h.queue(a.name, text, at);
+    const turn: Exchange = {};
+    this.h.queue(a.name, text, at, undefined, turn);
     this.said++;
     this.buyLines++;
     // (a line the realm will not say leaves nothing to answer)
-    if (cause === 'bargain' && seller && !this.h.closed?.(text)) this.sellerAnswer(seller, a, each, at, r);
+    if (this.h.closed?.(text)) return true;
+    if (cause === 'bargain' && seller && this.sellerAnswer(seller, a, each, at, r, turn)) return true;
+    this.h.follow?.(cause, a, at, turn, cause === 'bargain' ? { item, each, worth } : { item, gold });
     return true;
   }
 
@@ -463,7 +469,7 @@ export class ChatDirector {
    * Chat 8: `s` really sold what `b` just called a bargain (their line is said in `after` s); if near and free, `s` may
    * answer it once, a turn later. Only READS the shared budgets and draws from `r` (the side rng), like the line itself.
    */
-  sellerAnswer(s: AgentState, b: AgentState, each: number, after: number, r: ChatRng): boolean {
+  sellerAnswer(s: AgentState, b: AgentState, each: number, after: number, r: ChatRng, turn?: Exchange): boolean {
     const now = this.h.now;
     if (s === b || !s.online || Math.hypot(s.x - b.x, s.y - b.y) > ANSWER_NEAR) return false;
     if (now - (this.answerAt.get(s.id) ?? -1e9) < ANSWER_GAP || now - s.lastChat < PLAYER_QUIET) return false;
@@ -471,7 +477,7 @@ export class ChatDirector {
     this.answerAt.set(s.id, now);
     const pers = SELLER_ANSWER.byPers[s.personality];
     const text = r.pick(pers && r.chance(0.4) ? pers : SELLER_ANSWER.any).split('{b}').join(b.name).split('{each}').join(String(each));
-    this.h.queue(s.name, text, after + r.range(TURN_DELAY[0], TURN_DELAY[1]));
+    this.h.queue(s.name, text, after + r.range(TURN_DELAY[0], TURN_DELAY[1]), undefined, turn);
     this.said++;
     this.sellerLines++;
     return true;
@@ -494,9 +500,12 @@ export class ChatDirector {
     const own = NEED_GATHER_TALK.bySkill[skill];
     const from = own && r.chance(0.4) ? own : NEED_GATHER_TALK.any;
     const text = (this.h.words?.(from, NEED_GATHER_TALK.any) ?? r.pick(from)).split('{mat}').join(mat);
-    this.h.queue(a.name, text, r.range(1, 3));
+    const turn: Exchange = {};
+    const at = r.range(1, 3);
+    this.h.queue(a.name, text, at, undefined, turn);
     this.said++;
     this.gatherLines++;
+    if (!this.h.closed?.(text)) this.h.follow?.('need', a, at, turn, { mat });
     return true;
   }
 
@@ -511,12 +520,15 @@ export class ChatDirector {
     if (now - (this.areaFind.get(k) ?? -1e9) < BEAST_FIND_GAP || now - (this.areaLast.get(k) ?? -1e9) < AREA_GAP[Prio.Need]) return this.drop();
     const r: ChatRng = this.h.side ?? this.h;
     this.areaFind.set(k, now);
-    let text = r.pick(BEAST_LINES);
+    let text = this.h.words?.(BEAST_LINES) ?? r.pick(BEAST_LINES);
     // ("off an Ashen Raider")
     if (/^[AEIOU]/.test(mob)) text = text.replace(/\b([Aa]) \{mob\}/g, '$1n {mob}');
-    this.h.queue(a.name, text.split('{item}').join(item).split('{mob}').join(mob), r.range(1, 3));
+    const turn: Exchange = {};
+    const at = r.range(1, 3);
+    this.h.queue(a.name, text.split('{item}').join(item).split('{mob}').join(mob), at, undefined, turn);
     this.said++;
     this.beastLines++;
+    if (!this.h.closed?.(text)) this.h.follow?.('find', a, at, turn, { item, mob });
     return true;
   }
 

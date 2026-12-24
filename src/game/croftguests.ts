@@ -303,7 +303,7 @@ export function sowSaved(g: Game, a: AgentState, level: number, live: boolean): 
   rt.sown++;
   if (live && !g.sim.isQuiet && rt.seedR.chance(0.15)) {
     a.lastChat = g.now;
-    g.sim.queueLine(a.name, fill(rt.seedR.pick(SEED_SOW_LINES), { crop: pick.name, seed: MAT[pick.seed].name }), rt.seedR.range(0.6, 1.6));
+    g.sim.queueLine(a.name, fill((rt.seedR.pick(SEED_SOW_LINES), g.sim.chatter.own(SEED_SOW_LINES)), { crop: pick.name, seed: MAT[pick.seed].name }), rt.seedR.range(0.6, 1.6));
   }
   return pick;
 }

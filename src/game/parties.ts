@@ -256,7 +256,7 @@ const NO_LINES: Record<string, string[]> = {
 };
 
 const LINES = {
-  formed: ['Group up, heading to {goal}.', 'Party formed. {goal}, let\'s go.', 'Welcome aboard! Target: {goal}.', 'Full squad-ish. Off to {goal}.', '{goal} it is. Stay where I can see you.', 'All here? {goal}, then. Mind each other.', 'Right, {goal}. Nobody runs ahead. You know who you are.', '{goal}, and home in one piece. That is the whole plan.', 'Boots, food, blades. {goal}, everyone.', 'Off we go: {goal}. If we get lost, we meant to.', 'Good crew, this. {goal}!', '{goal}. I will go first. Someone go second.'],
+  formed: ['{goal}. Anybody who needs a bush, go now.', 'So. {goal}. Any questions? No? Good.', '{goal}, and nobody dies. I will keep saying it.', 'We are off: {goal}. Keep the talk down, keep the shields up.', 'Names later. {goal} first.', '{goal}. If I shout, it means run. Which way will be clear.', 'Look at us. Like a real plan. {goal}!', 'Ready as we will ever be. {goal}.', 'Group up, heading to {goal}.', 'Party formed. {goal}, let\'s go.', 'Welcome aboard! Target: {goal}.', 'Full squad-ish. Off to {goal}.', '{goal} it is. Stay where I can see you.', 'All here? {goal}, then. Mind each other.', 'Right, {goal}. Nobody runs ahead. You know who you are.', '{goal}, and home in one piece. That is the whole plan.', 'Boots, food, blades. {goal}, everyone.', 'Off we go: {goal}. If we get lost, we meant to.', 'Good crew, this. {goal}!', '{goal}. I will go first. Someone go second.'],
   elite: ['Pulling {mob}! Focus it!', 'Engaging {mob}, stay close.', '{mob} spotted. Everyone on it!', 'On {mob} now, heals ready.'],
   down: ['{name} is down! ({mob})', 'Lost {name} to {mob}...', 'Rip {name}. {mob} hits hard.'],
   split: ['{mob} down! Splitting {gold}g, {each}g each.', 'Gold from {mob} split {n} ways: {each}g each.', 'GG on {mob}. {each}g each, sent.'],
@@ -269,9 +269,9 @@ const LINES = {
   rollGrumble: ['{n}... again. Of course.', 'Rigged. I needed that one.', 'Sure, {w}. Take it. Again.', 'Three runs and not a single win. Ugh.'],
   welcome: ['welcome {p}!', 'o/ {p}, stick close', 'nice, {p} joined'],
   matWin: ['Rolled {n} for {q}[{item}]. Into my bag it goes.', '{n} on {q}[{item}]! Mine.', '{q}[{item}] with a {n}. I\'ll put it to use.'],
-  roles: ['{w} holds them, {m} keeps us standing, the rest of us hit hard.', 'Roles: {w} up front, {m} on mending. Let\'s go.', '{w}, you tank. {m}, keep us alive. Everyone else, swing.'],
-  rolesNoMend: ['{w} holds them, everyone else hits hard.', '{w} up front, rest of us on damage.', '{w}, you take the hits. We\'ll do the rest.'],
-  lfm: ['LFM: a {role} for the {target} hunt. Anyone?', 'Looking for a {role} for {target}, we have a spot.', 'Need a {role}! Heading for {target}, /w {name}.', '{role} wanted for {target}. Friendly group, fair rolls.', 'We are one {role} short for {target}. Any takers?', 'Going to {target} without a {role} was my idea. Fix it, somebody?', 'A {role} for {target}? We share fair and we share food.', 'Is there a {role} with a free hour? {target}, good company.', '{target} needs a {role}. So do we.', 'Plenty of opinions, no {role}. {target}. /w {name}.', 'Open spot: {role}, {target}. Bring your own boots.', 'Calling any {role}: {target}. Ask for {name}.'],
+  roles: ['{w} stands in front, {m} stands behind {w}, everybody else stands somewhere useful.', 'If {w} goes down, look to {m}. If {m} goes down, look for the door.', '{w} takes the hits, {m} takes the blame. The rest of you, blades.', 'Listen to {w}. Thank {m}. Hit things. That is all of it.', '{m}, watch {w}. {w}, watch the teeth. Go.', '{w} holds them, {m} keeps us standing, the rest of us hit hard.', 'Roles: {w} up front, {m} on mending. Let\'s go.', '{w}, you tank. {m}, keep us alive. Everyone else, swing.'],
+  rolesNoMend: ['{w} in front. Nobody here can mend you, so do not need mending.', 'No mender. {w} first, food in every pocket, and be quick.', '{w} goes first. The rest of us go carefully.', '{w} holds them, everyone else hits hard.', '{w} up front, rest of us on damage.', '{w}, you take the hits. We\'ll do the rest.'],
+  lfm: ['Has anybody seen a {role}? Any {role}? {target}, /w {name}.', '{target}, and not a {role} among us. We noticed late.', 'Wanted: one {role}, own teeth, for {target}. /w {name}.', 'Three brave people and no {role}. {target}. Help.', 'If you are a {role} and you are bored: {target}.', 'We tried {target} without a {role}. We will not be doing that again.', '{name} here. {target}. A {role} would make us all feel better.', 'A {role} eats free tonight. {target} first.', 'Room for a {role}. We leave for {target} as soon as somebody says yes.', 'Is it too much to ask? One {role}. {target}. /w {name}.', 'LFM: a {role} for the {target} hunt. Anyone?', 'Looking for a {role} for {target}, we have a spot.', 'Need a {role}! Heading for {target}, /w {name}.', '{role} wanted for {target}. Friendly group, fair rolls.', 'We are one {role} short for {target}. Any takers?', 'Going to {target} without a {role} was my idea. Fix it, somebody?', 'A {role} for {target}? We share fair and we share food.', 'Is there a {role} with a free hour? {target}, good company.', '{target} needs a {role}. So do we.', 'Plenty of opinions, no {role}. {target}. /w {name}.', 'Open spot: {role}, {target}. Bring your own boots.', 'Calling any {role}: {target}. Ask for {name}.'],
   filled: ['Found our {role}: {name}. Welcome!', 'Finally, a {role}! Glad to have you, {name}.', '{name} is our {role} now. We\'re complete.'],
   inviteRole: ['{p}, we need a {role} and you look the part. Join us?', 'hey {p}, short a {role}. want in?', '{p}! You\'d make a fine {role}. We have a spot.'],
   balancedKill: ['Textbook. That\'s how a full group takes {mob}.', '{mob} down. Wall, mender, blades: it works.', 'Clean kill on {mob}. Good roles, everyone.'],
@@ -491,13 +491,14 @@ export class Parties {
     const m = this.memberWith(p, 'mender');
     if (!w) return;
     const vars = { w: isMe(this.g, w) ? this.g.p.name : this.nameOf(w), m: m ? this.nameOf(m) : '' };
-    this.partyChat(p, this.leaderAgent(p), this.pick(m ? LINES.roles : LINES.rolesNoMend, vars));
+    this.partyChat(p, this.leaderAgent(p), this.pick(m ? LINES.roles : LINES.rolesNoMend, vars, true));
   }
 
-  private pick(lines: string[], vars: Record<string, string | number>) {
-    const drawn = this.r.pick(lines);
+  /** `spare`: said every few minutes by one company or another, so in words that have rested or not at all (''). */
+  private pick(lines: string[], vars: Record<string, string | number>, spare = false) {
+    this.r.pick(lines);
     // ("The Greenwood" inside a line; the words are the chat's, the sim's own draw stays: chatter.ts)
-    let t = this.sim.chatter.words.pick(lines) ?? drawn;
+    let t = this.sim.chatter.own(lines, spare);
     for (const [k, v] of Object.entries(vars)) t = t.split(`{${k}}`).join(k === 'target' || k === 'goal' ? saidPlace(String(v)) : String(v));
     return t;
   }
@@ -510,7 +511,7 @@ export class Parties {
     const mine = p.members.includes(refOf(this.g));
     if (!mine && dist(from.x, from.y, this.g.p.x, this.g.p.y) > HEAR_RANGE) return;
     from.lastChat = this.g.now;
-    this.g.say(from.name, text, 'party', p.color);
+    if (text) this.g.say(from.name, text, 'party', p.color);
   }
 
   // ------------------------------------------------------------ combat judgement
@@ -875,7 +876,8 @@ export class Parties {
     this.g.emit('partyLfm', p.id, need);
     if (this.sim.isQuiet) return;
     l.lastChat = now;
-    this.g.say(l.name, this.pick(LINES.lfm, { role: ROLE_INFO[need].name, target: this.targetLabel(p, l), name: l.name }), 'world');
+    const ask = this.pick(LINES.lfm, { role: ROLE_INFO[need].name, target: this.targetLabel(p, l), name: l.name }, true);
+    if (ask) this.g.say(l.name, ask, 'world');
   }
 
   /** Parties look for a known elite they can take. */
@@ -939,7 +941,7 @@ export class Parties {
     }
     this.seekElite(p);
     const label = p.goal === 'rift' ? 'the Rift' : p.focus ? p.focus.name : 'tougher grounds';
-    this.partyChat(p, leader, this.pick(LINES.formed, { goal: label }));
+    this.partyChat(p, leader, this.pick(LINES.formed, { goal: label }, true));
     this.assignRoles(p);
     // groups of three or more call out who does what
     if (p.members.length >= 3) this.announceRoles(p);

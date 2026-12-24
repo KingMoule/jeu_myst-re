@@ -561,7 +561,7 @@ function buyCargo(g: Game, cv: Caravan, want?: string, n?: number) {
 
 function agentSay(g: Game, a: AgentState, lines: string[], vars: Record<string, string>, delay = 0) {
   if (g.sim.isQuiet || !a.online) return;
-  let t = g.sim.r.pick(lines);
+  let t = (g.sim.r.pick(lines), g.sim.chatter.own(lines));
   for (const k in vars) t = t.split(`{${k}}`).join(vars[k]);
   a.lastChat = g.now;
   if (delay > 0) g.sim.queueLine(a.name, t, delay);

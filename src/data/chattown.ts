@@ -4,6 +4,7 @@
  * shapes and rules are chattalk.ts's. The residents' own words are townlines.ts, never repeated here; what the town keeps
  * to itself (docs/design/town/voice.md §1, the mysteries) is nobody's to tell: no line hints at one.
  */
+import { REALM_TALK } from './chatrealm';
 import type { Talk, TalkBank } from './chattalk';
 
 const under = (p: string, b: Record<string, Talk>): TalkBank => Object.fromEntries(Object.entries(b).map(([k, v]) => [`${p}.${k}`, v]));
@@ -436,4 +437,5 @@ const ROAD: Record<string, Talk> = {
 export const TOWN_TALK: TalkBank = {
   ...under('at', AT), ...under('full', FULL), ...under('street', STREET), ...under('near', NEAR), ...under('gate', GATE), ...under('mark', MARK),
   ...under('pot', POT), ...under('news', NEWS), ...under('heard', HEARD), ...under('kind', KIND), ...under('land', LAND), ...under('road', ROAD),
+  ...REALM_TALK,
 };

@@ -144,7 +144,7 @@ function say(g: Game, rt: TravelRuntime, a: AgentState, lines: string[], vars: R
   if (!force && g.now < rt.nextChatAt) return false;
   rt.nextChatAt = g.now + CHAT_GAP;
   a.lastChat = g.now;
-  g.sim.queueLine(a.name, fill(rt.r.pick(lines), vars), delay);
+  g.sim.queueLine(a.name, fill((rt.r.pick(lines), g.sim.chatter.own(lines, true)), vars), delay);
   return true;
 }
 

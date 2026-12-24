@@ -8,23 +8,30 @@
  *   what adventurers do is the same with it and without it. Where the sim itself draws a line (Sim.chatLine, the
  *   director's threads), that draw is still made, and only its words are replaced.
  * - It fills silences: it opens only while the feed is under `RATE` lines a minute, never twice at once.
+ * - What has just happened to somebody (`saw`: a deal with a maker, a fight side by side, work on a house) is told first, once,
+ *   by them or by who stood near; and a line just said may be answered on the spot (`follow`). Lines: data/chatlately.ts, and
+ *   the realm's own data/chatrealm.ts.
  * Runtime only: nothing is saved. DOM-free.
  */
 import { BANK_BY_PERSONALITY, chatPool, type ChatKind, type ThreadCause } from '../data/chatbank';
+import { FOLLOW } from '../data/chatlately';
 import { BOND_WORDS, BYE_HOUR, CAST, GREET_HOUR, NEWCOMER, REPLY_HI, REPLY_Q, REQUEST_WORDS, TALK, TRADE_WORDS, type Talk } from '../data/chattalk';
-import { NODE_AIMS } from '../data/aims';
+import { AIM_IDS, NODE_AIMS } from '../data/aims';
 import { MAT, MATERIALS, NODE_DEF, NODE_DEFS } from '../data/items';
+import { WARES } from '../data/kiln';
+import { KILN_OPEN } from '../data/kilnopen';
 import { ZONES } from '../data/monsters';
 import type { Personality } from '../data/names';
 import { CLOSED_TALK } from '../data/realmclosed';
-import { SKILLS, levelForXp } from '../data/skills';
+import { SKILLS, SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { dayPhase } from '../render/daylight';
 import { agentGood } from './aims';
 import { FRIEND, RIVAL, affinity, goalProgress } from './bonds';
 import type { ChatRng, Exchange } from './chatdirector';
-import type { Game } from './game';
+import type { Game, Monster } from './game';
 import { avgPrice, bestAsk, bestBid } from './market';
 import { ensureNeeds, needPay } from './needs';
+import { ragBy } from './rags';
 import { lowestDurFrac } from './repair';
 import { seasonAt } from './seasons';
 import type { AgentState } from './state';
@@ -32,7 +39,7 @@ import type { AgentState } from './state';
 /** Seconds before the same template may be said again, realm-wide. */
 export const FRESH = 3600;
 /** The lines a minute the feed is filled up to: the solo game, a realm. */
-export const RATE = { solo: 14, realm: 12 } as const;
+export const RATE = { solo: 16, realm: 12 } as const;
 /** Seconds from the end of one exchange to the next (range); between turns. */
 const REST: [number, number] = [2.5, 8];
 const TURN: [number, number] = [2.5, 6];
@@ -48,6 +55,25 @@ const MANY = 0.62;
 const OWN_VOICE = 0.45;
 /** The share of the director's trade talks that are said (they were half of all lines). */
 const TRADE_SAID = 0.55;
+/** What just happened: the share of openings that tell it when there is some; seconds it stays worth telling; as much as is remembered; between two of a kind. */
+const TOLD_FIRST = 0.75;
+const NEWS_FOR = 300;
+const NEWS_MOST = 24;
+const NEWS_GAP = 100;
+/** Seconds since they last spoke, for one who has something to tell. */
+const NEWS_REST = 60;
+/** How often a line just said is answered by somebody near, by its kind; seconds between two answers of a kind. */
+const FOLLOWED: Readonly<Record<keyof typeof FOLLOW, number>> = { bargain: 0.6, gear: 0.4, good: 0.25, find: 0.5, need: 0.35 };
+const FOLLOW_GAP = 60;
+/** Two at the same beasts side by side: struck down within so many seconds of one another. */
+const SIDE_BY_SIDE = 45;
+/** Who is a beginner at something, and by how many levels an old hand is ahead of them. */
+const GREEN = 15;
+const AHEAD = 15;
+/** Told wherever and however it was done. */
+const ANYWHERE = /^(house|deal)\./;
+/** A red rag is spoken of within this many tiles of it. */
+const RAG_R = 9;
 /** The longest line, its slots filled. */
 const LONGEST = 130;
 
@@ -63,6 +89,18 @@ export interface Fact {
   not?: readonly string[];
   /** Called once it is said. */
   told?: () => void;
+  /** Only the lines of one alone will do: whoever shares it is not about. */
+  alone?: boolean;
+}
+/** Something that has just happened: told by `a` (nobody in particular: by anyone), `b` the first to answer. */
+interface Lately {
+  id: string;
+  a?: AgentState;
+  b?: AgentState;
+  slots: Slots;
+  not?: readonly string[];
+  from: number;
+  until: number;
 }
 /** Where facts come from beside the shared ones (chatfolk.ts on a realm). */
 export interface TalkSource {
@@ -109,12 +147,32 @@ export function fillLine(t: string, slots: Slots): string {
   return t.replace(/\b1 motes\b/g, '1 mote');
 }
 
+/** What somebody or other does every few minutes: said in words that have rested, or not at all. */
+const ROUTINE: ReadonlySet<ChatKind> = new Set(['harvest', 'trapline', 'granary', 'household']);
+
 /** An hour named in a line of chatbank.ts: said by the hour's own (GREET_HOUR, BYE_HOUR) alone. */
 const HOURLY = /\b(morning|evening|night|late|gn|bed|sleep)\b/;
 
-/** What was said and when: a pool gives one that has rested an hour, else (not `strict`) the one that rested longest. */
+/** Of these, the ones said the fewest times so far. */
+function leastSaid<T>(pool: readonly T[], times: (t: T) => number): T[] {
+  let least = Infinity;
+  let out: T[] = [];
+  for (const t of pool) {
+    const n = times(t);
+    if (n > least) continue;
+    if (n < least) (least = n), (out = []);
+    out.push(t);
+  }
+  return out;
+}
+
+/**
+ * What was said, when and how often: a pool gives one that has rested an hour, of those one said the fewest times (so an
+ * evening goes through a whole bank before it says a thing again); else (not `strict`) the one that rested longest.
+ */
 export class Words {
   private at = new Map<string, number>();
+  private n = new Map<string, number>();
   constructor(
     private now: () => number,
     private r: ChatRng,
@@ -124,9 +182,12 @@ export class Words {
   }
   said(t: string) {
     this.at.set(t, this.now());
+    this.n.set(t, this.times(t) + 1);
   }
+  /** How often it was said since the realm began to talk. */
+  times = (t: string): number => this.n.get(t) ?? 0;
   pick(pool: readonly string[], strict = false): string | null {
-    let from = pool.filter((t) => this.rested(t));
+    let from = leastSaid(pool.filter((t) => this.rested(t)), this.times);
     if (!from.length) {
       if (strict || !pool.length) return null;
       let old = pool[0];
@@ -163,6 +224,9 @@ export const gatherTalk = (mat: string): string => (SKILL_OF[mat] ? `doing.${SKI
 /** A good's name as what is after it is called: "Minnow", for what bites. */
 export const wildName = (mat: string): string => MAT[mat].name.replace(/^Raw /, '');
 
+/** A ware as people call it: "clay flask", "clay flasks". */
+export const wareSaid = (id: string): { ware: string; wares: string } => ({ ware: MAT[id].name.toLowerCase(), wares: `${MAT[id].name.toLowerCase()}s` });
+
 export class Chatter {
   readonly words: Words;
   /** The realm's own talk (chatfolk.ts); null in the solo game. */
@@ -175,6 +239,14 @@ export class Chatter {
   private spoke = new Map<string, number>();
   private causeAt = new Map<string, number>();
   private asked: (typeof NEWCOMER)[number] | null = null;
+  /** What has just happened (`saw`), and when each kind last did; the last beast each put down; the last answer of each kind. */
+  private lately: Lately[] = [];
+  private sawAt = new Map<string, number>();
+  private felled = new Map<string, { mob: string; at: number }>();
+  private followedAt = new Map<string, number>();
+  /** Told and answered (diag). */
+  toldLately = 0;
+  followed = 0;
   constructor(
     private g: Game,
     private r: ChatRng,
@@ -186,6 +258,102 @@ export class Chatter {
     g.on('chat', (m: { from: string; kind: string; out?: boolean }) => {
       if (m.from && !m.out && (m.kind === 'world' || m.kind === 'trade')) this.heard.push(g.now);
     });
+    // (a quest of the web done: talked of later, by somebody else, and never what it was; `remoteOp`: the client's copy)
+    g.on('quest', (kind: string, id: string) => {
+      if (kind === 'claim' && !g.remoteOp) this.saw(`quest.${id}`, undefined, undefined, { p: g.p.name }, 90, 900);
+    });
+  }
+
+  // ------------------------------------------------------------------ what has just happened
+  /**
+   * `id` (a talk's) has really just happened to `a`, with `b`: worth a word for a while (`keep` s, from `after` s on), told once.
+   * At most one of a kind in `NEWS_GAP` s, and nothing while the realm catches up. A step the sim takes in silence is
+   * no news either, but for what they would tell wherever it was done (`house.*`, `deal.*`: the realm's people see to their
+   * house and their gear between two errands). Reads the sim, writes nothing of it.
+   */
+  saw(id: string, a: AgentState | undefined, b: AgentState | undefined, slots: Slots, after = 3, keep = NEWS_FOR) {
+    const now = this.g.now;
+    const { sim } = this.g;
+    if (sim.isAway || (sim.isQuiet && !ANYWHERE.test(id)) || !this.talkOf(id) || now - (this.sawAt.get(id) ?? -Infinity) < NEWS_GAP) return;
+    this.sawAt.set(id, now);
+    const names = [slots.p, slots.who].filter((n) => n !== undefined && n !== b?.name).map(String);
+    this.lately.push({ id, a, b, slots: b ? { ...slots, who: b.name } : slots, not: names, from: now + after, until: now + after + keep });
+    if (this.lately.length > NEWS_MOST) this.lately.shift();
+  }
+
+  /** `a` struck `m` down: a word with whoever struck it too, or put down one of its kind beside them just now. */
+  fought(a: AgentState, m: Monster) {
+    const now = this.g.now;
+    if (this.g.sim.isQuiet || !a.online) return;
+    const by = (o: AgentState | undefined): o is AgentState => !!o && o !== a && o.online && o.hp > 0 && Math.abs(o.x - a.x) <= HEARING && Math.abs(o.y - a.y) <= HEARING;
+    // (`contrib`: a test's own beast may have none)
+    let b = [...(m.contrib?.keys() ?? [])].map((ref) => this.byId(ref)).find(by);
+    if (m.elite) {
+      if (b) this.saw('fight.elite', a, b, { mob: m.name, kind: m.def.name.toLowerCase() });
+      return;
+    }
+    if (!b)
+      for (const [id, f] of this.felled) {
+        if (now - f.at > SIDE_BY_SIDE) this.felled.delete(id);
+        else if (!b && f.mob === m.def.id) b = [this.byId(id)].find(by);
+      }
+    this.felled.set(a.id, { mob: m.def.id, at: now });
+    if (b && !m.def.regional) this.saw('fight.both', a, b, { mob: m.def.name });
+  }
+
+  /** An adventurer a player at (x, y) can be seen by, if any stands there. */
+  onlooker(x: number, y: number, not?: AgentState): AgentState | undefined {
+    const near = this.online().filter((o) => o !== not && o.hp > 0 && Math.abs(o.x - x) <= HEARING && Math.abs(o.y - y) <= HEARING);
+    return near.length ? this.r.pick(near) : undefined;
+  }
+
+  /**
+   * `a` says a line of this kind in `after` s (its `turn` queued): now and then somebody near answers it, and `a` them. The
+   * budgets are only read, every draw is the chat's.
+   */
+  follow(kind: keyof typeof FOLLOW, a: AgentState, after: number, turn: Exchange, slots: Slots): boolean {
+    const now = this.g.now;
+    if (now - (this.followedAt.get(kind) ?? -Infinity) < FOLLOW_GAP || this.g.sim.pace.hushed(now) || !this.r.chance(FOLLOWED[kind])) return false;
+    const near = this.company(a, { id: '', w: 0 }, true);
+    if (!near.length) return false;
+    const pool = this.byRest(FOLLOW[kind].many.filter((t) => this.words.rested(t)));
+    for (const t of pool.slice(0, 8)) {
+      const turns = turnsOf(t);
+      // (`A`, who has spoken, is no part to fill: the turns are `B`'s first)
+      const b = near.find((o) => turns.every((q) => !q.want || q.want.includes((q.who ? o : a).personality)));
+      const texts = b && turns.map((q) => fillLine(q.text, { ...slots, A: a.name, B: b.name }));
+      if (!b || !texts || texts.some((x) => x.length > LONGEST || !this.open(x))) continue;
+      this.words.said(t);
+      this.followedAt.set(kind, now);
+      this.followed++;
+      turn.at = { x: a.x, y: a.y };
+      let at = after;
+      turns.forEach((q, i) => this.say(q.who ? b : a, texts[i], (at += this.r.range(TURN[0], TURN[1])), turn));
+      return true;
+    }
+    return false;
+  }
+
+  /** These templates in a drawn order, the ones said least first. */
+  private byRest(pool: readonly string[]): string[] {
+    return pool.map((t) => [this.words.times(t) + this.r.range(0, 0.9), t] as const).sort((a, b) => a[0] - b[0]).map(([, t]) => t);
+  }
+
+  /** The next thing to tell and who tells it, when they can. */
+  private tellLately(): number | null {
+    const now = this.g.now;
+    this.lately = this.lately.filter((x) => now < x.until && (!x.a || x.a.online));
+    const due = this.lately.filter((x) => now >= x.from && (!x.a || this.rested(x.a, NEWS_REST)));
+    if (!due.length || !this.r.chance(TOLD_FIRST)) return null;
+    const x = this.r.pick(due);
+    const a = x.a ?? (this.source ? this.source.speaker(this.r) : this.anyone());
+    if (!a || !this.rested(a, NEWS_REST)) return null;
+    const near = !!x.b && this.rested(x.b, 12) && Math.abs(x.b.x - a.x) <= HEARING && Math.abs(x.b.y - a.y) <= HEARING;
+    const last = this.speak(a, [{ id: x.id, w: 1, slots: x.slots, with: near ? x.b : undefined, alone: !!x.b && !near, not: x.not }]);
+    if (last === null) return null;
+    this.lately.splice(this.lately.indexOf(x), 1);
+    this.toldLately++;
+    return last;
   }
 
   private open(text: string): boolean {
@@ -199,6 +367,8 @@ export class Chatter {
     while (this.heard.length && now - this.heard[0] > 60) this.heard.shift();
     this.nextAt = now + 1;
     if (this.heard.length >= (this.source ? RATE.realm : RATE.solo)) return;
+    const told = this.tellLately();
+    if (told !== null) return void (this.nextAt = now + told + this.r.range(REST[0], REST[1]));
     const a = this.source ? this.source.speaker(this.r) : this.anyone();
     if (!a || !this.rested(a, OPEN_REST)) return;
     const last = this.speak(a, this.facts(a));
@@ -225,7 +395,7 @@ export class Chatter {
       if (!talk) continue;
       const slots = f.slots ?? {};
       // (hushed after a player's words, turns would be refused: nothing is begun that could not be answered)
-      const many = !this.g.sim.pace.hushed(this.g.now);
+      const many = !f.alone && !this.g.sim.pace.hushed(this.g.now);
       const at = (many && this.r.chance(MANY) ? this.exchange(a, f, talk, slots) : null) ?? this.alone(a, talk, slots) ?? (many ? this.exchange(a, f, talk, slots) : null);
       if (at === null) continue;
       this.causeAt.set(f.id, this.g.now);
@@ -240,10 +410,20 @@ export class Chatter {
     return this.source?.talk[id] ?? TALK[id];
   }
 
-  /** By weight, a cause just heard far less readily. */
+  /** The share of a talk's words nobody has used yet. */
+  private unsaid(id: string): number {
+    const t = this.talkOf(id);
+    if (!t) return 0;
+    let n = 0;
+    let left = 0;
+    for (const pool of [t.one, t.many ?? [], ...Object.values(t.by ?? {})]) for (const l of pool) n++, (left += this.words.times(l) ? 0 : 1);
+    return left / n;
+  }
+
+  /** By weight, a cause just heard far less readily, and one with little new to say less too. */
   private choose(facts: Fact[]): Fact {
     const now = this.g.now;
-    const w = facts.map((f) => f.w * (0.03 + Math.min(1, (now - (this.causeAt.get(f.id) ?? -Infinity)) / 1500)));
+    const w = facts.map((f) => f.w * (0.03 + Math.min(1, (now - (this.causeAt.get(f.id) ?? -Infinity)) / 1500)) * (0.05 + 0.95 * this.unsaid(f.id) ** 2));
     let r = this.r.range(0, w.reduce((x, y) => x + y, 0));
     for (let i = 0; i < facts.length; i++) if ((r -= w[i]) <= 0) return facts[i];
     return facts[facts.length - 1];
@@ -276,12 +456,10 @@ export class Chatter {
 
   /** An exchange that has rested, and people for its parts. */
   private exchange(a: AgentState, f: Fact, talk: Talk, slots: Slots): number | null {
-    const pool = (talk.many ?? []).filter((t) => this.words.rested(t));
+    const pool = this.byRest((talk.many ?? []).filter((t) => this.words.rested(t)));
     if (!pool.length) return null;
     const near = this.company(a, f, !!talk.here);
-    for (let tries = 0; tries < 5 && pool.length; tries++) {
-      const t = this.r.pick(pool);
-      pool.splice(pool.indexOf(t), 1);
+    for (const t of pool.slice(0, 8)) {
       const turns = turnsOf(t);
       if (!this.g.sim.pace.room(this.g.now, turns.length)) continue;
       const cast = this.cast(a, f, turns, near);
@@ -388,9 +566,43 @@ export class Chatter {
     }
     if (friend) add('self.friend', 1.6, { who: friend.name }, friend);
     if (rival) add('self.rival', 1.6, { who: rival.name }, rival);
+    // what they fight, and what they stand by
+    const m = rt?.target;
+    if (m && !m.dead && !m.def.regional && m.def.behavior) add(`lore.${m.def.behavior}`, 3, { mob: m.def.name });
+    const rag = ragBy(g.world, a.x, a.y, RAG_R);
+    if (rag?.what) add('rag.near', 5, { what: rag.what });
     this.bookFacts(add);
+    this.wareFacts(add);
     this.boardFacts(a, add);
     return out;
+  }
+
+  /** A beginner at what they are doing (`skill`), an old hand at it a few steps away: `learn.*`. */
+  learnFact(a: AgentState, skill: SkillId | undefined): Fact[] {
+    if (!skill) return [];
+    const id = `learn.${SKILL_BY_ID[skill].kind === 'crafting' ? 'craft' : skill}`;
+    const lvl = levelForXp(a.xp[skill]);
+    if (!TALK[id] || lvl > GREEN) return [];
+    const b = this.online().find((o) => o !== a && Math.abs(o.x - a.x) <= HEARING && Math.abs(o.y - a.y) <= HEARING && levelForXp(o.xp[skill]) >= lvl + AHEAD && this.rested(o, JOIN_REST));
+    return b ? [{ id, w: 5, slots: { who: b.name }, with: b }] : [];
+  }
+
+  /** What they take at a node (`good`), by the talk of the thing itself when it is an aim (data/aims.ts), and of the skill. */
+  gatherFacts(good: string, place: string, w: number): Fact[] {
+    if (!gatherTalk(good)) return [];
+    const slots = { mat: wildName(good), place };
+    const aim = AIM_IDS.includes(good) && !!TALK[`aim.${good}`];
+    return [...(aim ? [{ id: `aim.${good}`, w: w * 1.5, slots }] : []), { id: gatherTalk(good), w: aim ? w / 2 : w, slots }];
+  }
+
+  /** A ware of the kiln: for sale, or asked for in vain. */
+  private wareFacts(add: (id: string, w: number, slots: Slots) => void) {
+    if (!KILN_OPEN) return;
+    const { id } = this.r.pick(WARES as (typeof WARES)[number][]);
+    const m = this.g.s.market;
+    const ask = bestAsk(m, id);
+    if (ask) add('ware.shelf', 1.6, { ...wareSaid(id), price: Math.max(1, Math.round(ask.price)) });
+    else if (bestBid(m, id)) add('ware.none', 1.2, wareSaid(id));
   }
 
   /** Prices that really moved, and goods asked for that nobody sells: a few goods looked at, the first of each kind. */
@@ -424,19 +636,23 @@ export class Chatter {
     const rt = g.sim.rt.get(a.id);
     const w = 4;
     const kind = a.task.kind;
-    if (kind === 'fight' && rt?.target && !rt.target.dead && !rt.target.elite) return [{ id: 'doing.fightMob', w, slots: { mob: rt.target.def.name } }, { id: 'doing.fight', w: z ? w : 0, slots: { place } }];
+    // (out in one company: parties.ts, which the shared realm has none of)
+    const mate = z && g.sim.parties.partyOf(a.id)?.members.map((id) => this.byId(id)).find((o) => o && o !== a && this.rested(o, JOIN_REST) && Math.abs(o.x - a.x) <= HEARING && Math.abs(o.y - a.y) <= HEARING);
+    const own: Fact[] = mate ? [{ id: 'out.mates', w: 4, slots: { who: mate.name }, with: mate }] : [];
+    if (kind === 'fight' || kind === 'gather' || kind === 'craft') own.push(...this.learnFact(a, kind === 'fight' ? 'combat' : kind === 'gather' ? rt?.node?.def.skill : rt?.crafting?.skill));
+    if (kind === 'fight' && rt?.target && !rt.target.dead && !rt.target.elite) return [...own, { id: 'doing.fightMob', w, slots: { mob: rt.target.def.name } }, { id: 'doing.fight', w: z ? w : 0, slots: { place } }];
     // (what they really take there: aims.ts)
     const good = kind === 'gather' && rt?.node ? agentGood(a, rt.node.def.yields, !!rt.gatherFor) : '';
-    if (gatherTalk(good)) return [{ id: gatherTalk(good), w, slots: { mat: wildName(good), place } }];
-    if (kind === 'fight' && z) return [{ id: 'doing.fight', w, slots: { place } }];
-    if (z === 0 && (kind === 'craft' || kind === 'trade')) return [{ id: `doing.${kind}`, w: 2 }];
+    if (gatherTalk(good)) return [...own, ...this.gatherFacts(good, place, w)];
+    if (kind === 'fight' && z) return [...own, { id: 'doing.fight', w, slots: { place } }];
+    if (z === 0 && (kind === 'craft' || kind === 'trade')) return [...own, { id: `doing.${kind}`, w: 2 }];
     if (kind === 'farm' || kind === 'trap') return [{ id: `doing.${kind}`, w: 2 }];
     if (z === 0 && kind === 'idle') return [{ id: 'doing.rest', w: 2 }];
-    return [];
+    return own;
   }
 
   // ------------------------------------------------------------------ words for the sim's own lines
-  /** The template for a line of `kind` by `a`, in place of the one the sim drew; null: keep that one. */
+  /** The template for a line of `kind` by `a`, in place of the one the sim drew; null: keep that one; '': not worth saying again. */
   template(kind: ChatKind, a: AgentState): string | null {
     if (kind === 'idle') return this.musing(a);
     if (kind === 'newPlayer') {
@@ -447,6 +663,7 @@ export class Chatter {
     }
     const hour = kind === 'greet' ? GREET_HOUR : kind === 'bye' ? BYE_HOUR : null;
     const good = (t: string) => this.open(t) && !HOURLY.test(t);
+    if (ROUTINE.has(kind) && !chatPool(kind, a.personality).some((t) => good(t) && this.words.rested(t))) return '';
     const own = BANK_BY_PERSONALITY[kind]?.[a.personality]?.filter((t) => good(t) && this.words.rested(t));
     if (own?.length && this.r.chance(OWN_VOICE)) return this.words.pick(own);
     const pool = chatPool(kind).filter(good);
@@ -468,6 +685,20 @@ export class Chatter {
       return text;
     }
     return null;
+  }
+
+  /**
+   * Words of `pool` for a line another system says of something that happens every few minutes: one that rested an hour, those
+   * said least first; none left: '' when the line may as well stay unsaid (`spare`), else the one that rested longest. Whoever
+   * asks has made its own draw first and does nothing else with the answer: the sim's dice never hang on it.
+   */
+  own(pool: readonly string[], spare = false): string {
+    return this.words.pick(pool, spare) ?? '';
+  }
+
+  /** One of these, on the chat's own dice. */
+  draw<T>(of: readonly T[]): T {
+    return this.r.pick(of as T[]);
   }
 
   /** An old hand's word to a newcomer: the answer to what they just asked. */

@@ -138,9 +138,9 @@ function rng(g: Game): RNG {
 const GOOD = Object.fromEntries(CONTRACT_GOODS.map((x) => [x.mat, x]));
 
 const LINES = {
-  bought: ['Picked up {qty} {mat} at the post on the way to the {event}. Can\'t come empty-handed.', 'Bought {qty} {mat} as a gift for the {event}. Never greet a host empty-handed.'],
-  bag: ['Brought {qty} {mat} for the {event}. Our hosts looked pleased!', '{qty} {mat} for the {event}. Good to see so many faces.', 'Left {qty} {mat} with {patron}. A fine {event}.'],
-  none: ['Came to the {event} with empty hands but a full heart.', 'Just here for the {event}. Who brought the good stuff?'],
+  bought: ['Two arms, {qty} {mat}, one {event} to get to. Bought and paid for.', 'I nearly forgot the gift. {qty} {mat} off the post, and nobody at the {event} need know.', '{qty} {mat} from the post, for the {event}. It is the thought. The thought cost me.', 'Picked up {qty} {mat} at the post on the way to the {event}. Can\'t come empty-handed.', 'Bought {qty} {mat} as a gift for the {event}. Never greet a host empty-handed.'],
+  bag: ['{qty} {mat} out of my own bag and onto the table. That is the {event} for you.', 'Gave {patron} {qty} {mat}. They counted. Politely.', 'Came to the {event} with {qty} {mat}, leaving with a full belly.', 'My {qty} {mat} went to {patron}. I got a nod. A good nod.', '{qty} {mat} is what I had, so {qty} {mat} is what the {event} got.', 'Brought {qty} {mat} for the {event}. Our hosts looked pleased!', '{qty} {mat} for the {event}. Good to see so many faces.', 'Left {qty} {mat} with {patron}. A fine {event}.'],
+  none: ['Nothing in my bag for the {event} but crumbs. I brought the crumbs.', 'At the {event}, clapping loudly, so nobody asks what I brought.', 'Came to the {event} with empty hands but a full heart.', 'Just here for the {event}. Who brought the good stuff?'],
 };
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -423,7 +423,8 @@ export function agentArrives(g: Game, a: AgentState, G: Gathering, live: boolean
   g.sim.recordDeed(a, `Attended ${P.name}'s ${k.name}${mat && q > 0 ? `, bringing ${qtyName(mat, q)}` : ''}.`);
   if (!live || g.sim.isQuiet || !a.online || g.now - (a.lastChat ?? 0) < 40 || !r.chance(0.55)) return;
   a.lastChat = g.now;
-  const tpl = r.pick(mat && q > 0 ? (bought ? LINES.bought : LINES.bag) : LINES.none);
+  const pool = mat && q > 0 ? (bought ? LINES.bought : LINES.bag) : LINES.none;
+  const tpl = (r.pick(pool), g.sim.chatter.own(pool)); // (its own draw stays)
   const text = tpl
     .split('{qty}').join(String(q))
     .split('{mat}').join(mat ? MAT[mat].name : '')
