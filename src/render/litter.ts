@@ -18,7 +18,7 @@ export const STAMPS = stamps({
   twig: { pal: { t: '#6b4a30', T: '#8a6442' }, rows: ['........T', '.T....Tt.', '..tT.t...', '...ttt...', '.tt......', 't........'] },
   twigDry: { pal: { t: '#645637', T: '#7a6a44' }, rows: ['........T', '.T....Tt.', '..tT.t...', '...ttt...', '.tt......', 't........'] },
   pebbles: { pal: { r: '#8a857c', d: '#625d58', R: '#a8a297' }, rows: ['.Rr....', 'rrrd...', '.dd..Rr', '.....dd', '..R....', '..d....'] },
-  daisies: { pal: { w: '#e6e2cf', y: '#d9b04a', g: '#4d7f38' }, rows: ['.w......', 'wyw..g..', '.w....w.', '.g...wyw', '......w.', '..g.....'] },
+  daisies: { pal: { w: '#b5c49b', y: '#c0a856', g: '#4d7f38' }, rows: ['.w......', 'wyw..g..', '.w....w.', '.g...wyw', '......w.', '..g.....'] },
   bluebells: { pal: { b: '#6f7fc0', B: '#93a2d8', g: '#477a38' }, rows: ['.B....', '.b.B..', 'g..b.B', 'g.g..b', '..g.g.'] },
   straw: { pal: { a: '#91904f', b: '#807f45' }, rows: ['......aa..', '....aa....', '..aa...bb.', 'aa...bb...', '...bb...aa', '.bb...aa..'] },
   fern: { pal: { g: '#507c3d', G: '#30552a' }, rows: ['......g.g', '....g.gG.', '....ggG..', '..g.gGggg', '..ggG....', '.ggGgg...', '.G.......'] },
@@ -38,11 +38,14 @@ export const STAMPS = stamps({
   pebblesSand: { pal: { r: '#ab9d78', d: '#948764', R: '#c0b28c' }, rows: ['.Rr....', 'rrrd...', '.dd..Rr', '.....dd', '..R....', '..d....'] },
   ripple: { pal: { r: '#c1a76b' }, rows: ['..rrr.......', '.r...rr.rrr.', '............', '............', '.....rrr....', 'rr.rr...rrr.'] },
   cracks: { pal: { k: '#00000034', K: '#00000020' }, rows: ['K.........', '.kk.......', '...k....K.', '....kk.k..', '......k...', '......k...', '.......kK.'] },
+  cracksDeep: { pal: { k: '#0000004e', K: '#00000032' }, rows: ['K.........', '.kk.......', '...k....K.', '....kk.k..', '......k...', '......k...', '.......kK.'] },
   cracksSalt: { pal: { k: '#bfbbac', K: '#cac7b9' }, rows: ['K.........', '.kk.......', '...k....K.', '....kk.k..', '......k...', '......k...', '.......kK.'] },
   cracksIce: { pal: { k: '#a9c1d3', K: '#bacedd' }, rows: ['K.........', '.kk.......', '...k....K.', '....kk.k..', '......k...', '......k...', '.......kK.'] },
   cinders: { pal: { k: '#00000048', K: '#00000028', r: '#84483a' }, rows: ['k.......K.', '...K......', '........k.', '.kk.......', '.....r....', '..........', 'K....k....'] },
-  tracks: { pal: { d: '#c1ced9' }, rows: ['.......d..', '.........d', '....d.....', '......d...', '.d........', '...d......'] },
+  cindersDeep: { pal: { k: '#00000066', K: '#00000040', r: '#9a503a' }, rows: ['k.......K.', '...K......', '........k.', '.kk.......', '.....r....', '..........', 'K....k....'] },
+  tracks: { pal: { d: '#aebdcc' }, rows: ['.......d..', '.........d', '....d.....', '......d...', '.d........', '...d......'] },
   drift: { pal: { s: '#8ca8c25c', S: '#8ca8c230' }, rows: ['..SSSSS..', '.SsssssS.', 'Ss.....sS'] },
+  driftSnow: { pal: { s: '#86a2bc84', S: '#86a2bc4c' }, rows: ['..SSSSS..', '.SsssssS.', 'Ss.....sS'] },
   lichen: { pal: { g: '#7e8a7290', G: '#8c977e90' }, rows: ['..g.g...', '.ggG.g..', 'g.G.....', '....gg.g', '.g.gGg..', '...g....'] },
 });
 export type StampName = keyof typeof STAMPS;
@@ -50,7 +53,7 @@ export type StampName = keyof typeof STAMPS;
 /** What a land leaves lying: the share of its tiles that have something, then each stamp and its weight. */
 export interface Land { share: number; lies: readonly (readonly [StampName, number])[] }
 export const LANDS: Partial<Record<LookName, Land>> = {
-  meadow: { share: 0.2, lies: [['clover', 4], ['daisies', 3], ['pebbles', 1]] },
+  meadow: { share: 0.18, lies: [['clover', 4], ['daisies', 2], ['pebbles', 1]] },
   woods: { share: 0.24, lies: [['leaves', 4], ['twig', 2], ['clover', 2], ['bluebells', 1], ['pebbles', 1]] },
   steppe: { share: 0.16, lies: [['pebbles', 2], ['straw', 4], ['twigDry', 1]] },
   scrub: { share: 0.18, lies: [['pebbles', 3], ['twigDry', 3], ['straw', 2]] },
@@ -66,9 +69,9 @@ export const LANDS: Partial<Record<LookName, Land>> = {
   dunes: { share: 0.12, lies: [['ripple', 5], ['bonesSand', 1]] },
   saltflat: { share: 0.16, lies: [['cracksSalt', 5]] },
   ash: { share: 0.18, lies: [['cinders', 4], ['cracks', 3], ['bones', 1]] },
-  cinder: { share: 0.2, lies: [['cinders', 4], ['cracks', 3]] },
-  slag: { share: 0.2, lies: [['cracks', 3], ['cinders', 3]] },
-  snow: { share: 0.1, lies: [['tracks', 2], ['drift', 4]] },
+  cinder: { share: 0.2, lies: [['cindersDeep', 4], ['cracksDeep', 3]] },
+  slag: { share: 0.2, lies: [['cracksDeep', 3], ['cindersDeep', 3]] },
+  snow: { share: 0.1, lies: [['tracks', 2], ['driftSnow', 4]] },
   frost: { share: 0.12, lies: [['cracksIce', 3], ['drift', 2]] },
   tundra: { share: 0.18, lies: [['pebblesCold', 3], ['lichen', 3], ['drift', 1]] },
   rock: { share: 0.18, lies: [['pebbles', 4], ['cracks', 2], ['lichen', 2]] },
