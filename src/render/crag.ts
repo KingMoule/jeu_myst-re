@@ -17,9 +17,16 @@ export function depthOf(rock: Rock, x: number, y: number): number {
     for (let d = -r; d <= r; d++) if (!rock(x + d, y - r) || !rock(x + d, y + r) || !rock(x - r, y + d) || !rock(x + r, y + d)) return r;
   return DEEP;
 }
-/** A tile's top (tiles as seen), by its depth: never steeper than the view looks down, so that it hides no more than the slab did. */
-const RISE = [0, 0.7, 1.2, 1.75], RUGGED = 0.22, SEED = 7207;
-export const cragTop = (depth: number, x: number, y: number): number => (depth ? RISE[depth] + (hash2(x >> (depth > 2 ? 1 : 0), y, SEED) - 0.5) * RUGGED : 0);
+/**
+ * A tile's top (tiles as seen), by its depth: never steeper than the view looks down, so that it hides no more than the slab
+ * did. Tiles side by side mostly share a height (a slow noise in steps): ledges and blocks several tiles wide, not a grid.
+ */
+const RISE = [0, 0.6, 1.12, 1.65], SEED = 7207;
+export function cragTop(depth: number, x: number, y: number): number {
+  if (!depth) return 0;
+  const n = valueNoise(x / 2.7, y / 2.3, SEED);
+  return RISE[depth] + (depth < DEEP ? (n > 0.5 ? 0.2 : 0) : n > 0.68 ? 0.7 : n > 0.45 ? 0.35 : 0);
+}
 
 /** The four corners in the order the sides are walked: north-west, south-west, south-east, north-east. */
 const CORNERS: readonly (readonly [number, number])[] = [[0, 0], [0, 1], [1, 1], [1, 0]];
