@@ -13,6 +13,14 @@ export const VARIANTS = 3;
 /** Which of its variants stands on a tile. */
 export const variantAt = (x: number, y: number) => Math.floor(roll(x, y, 77) * VARIANTS);
 
+/** How tall a tree stands beside the others of its kind (its sprite's scale): a wood has old trees and young ones. The mean is TREE_SCALE. */
+export const TREE_SCALE = 1.45;
+export const treeScaleAt = (x: number, y: number) => TREE_SCALE * (0.8 + 0.4 * roll(x, y, 78));
+/** The same for a boulder. */
+export const rockScaleAt = (x: number, y: number) => 0.8 + 0.45 * roll(x, y, 79);
+/** How far off the middle of its tile a thing of the wild stands, in tiles (so that no wood or field of stones runs in rows): `axis` 0 across, 1 along (less: it must stay before what is behind it). */
+export const offTile = (x: number, y: number, axis: 0 | 1) => (roll(x, y, 80 + axis) - 0.5) * (axis ? 0.3 : 0.5);
+
 type Ball = readonly [x: number, y: number, rx: number, ry: number];
 interface Grid { w: number; h: number; at: string[] }
 const blank = (w: number, h: number): Grid => ({ w, h, at: new Array<string>(w * h).fill('.') });

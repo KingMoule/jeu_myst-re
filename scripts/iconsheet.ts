@@ -8,6 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BASES, MATERIALS } from '../src/data/items';
+import { GEAR_TINT } from '../src/render/icons/gearshapes';
 import { IC, paintIcon, readLook } from '../src/render/icons/kit';
 import { lookOf } from '../src/render/icons/looks';
 import { SHAPES } from '../src/render/icons/shapes';
@@ -17,7 +18,7 @@ const args = process.argv.slice(2), out = args.find((a) => a.endsWith('.png')) ?
 const HUES = ['#c98a5a', '#8d8d95', '#6fae5a', '#4d82ec', '#d8643a', '#d8d2ff', '#e8cf8a', '#a6e4ff'];
 const cells: [name: string, look: string, color: string][] = [];
 if (asks.length) for (const a of asks) { const i = a.lastIndexOf('#') > a.lastIndexOf('~') + 1 ? a.lastIndexOf('#') : a.length; cells.push([a, a.slice(0, i), a.slice(i) || HUES[0]]); }
-else if (args.includes('items')) for (const d of [...MATERIALS, ...BASES]) { const l = lookOf(d); if (l) cells.push([d.id, l, 'color' in d ? d.color : '#a4a4ad']); else console.log('no picture yet:', d.id, d.icon); }
+else if (args.includes('items')) for (const d of [...MATERIALS, ...BASES]) { const l = lookOf(d); if (l) cells.push([d.id, l, 'color' in d ? d.color : GEAR_TINT[d.leather ? 'leather' : d.wood ? 'wood' : 'metal'][2]]); else console.log('no picture yet:', d.id, d.icon); }
 else Object.keys(SHAPES).forEach((n, i) => cells.push([n, n, HUES[i % HUES.length]], [`${n} 2`, n, HUES[(i + 3) % HUES.length]]));
 
 const up = !asks.length ? 3 : asks.length > 16 ? 4 : 10, box = IC + 3, cols = Math.min(asks.length || 16, 16), W = cols * box, H = Math.ceil(cells.length / cols) * box;
