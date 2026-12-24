@@ -8,11 +8,14 @@ import { BASE, MAT, type InvEntry } from '../data/items';
 import { GEAR_TINT } from './icons/gearshapes';
 import { IC, paintIcon, readLook } from './icons/kit';
 import { lookOf, type Drawable } from './icons/looks';
+import { luma, mix } from './icons/materials';
 import { SHAPES } from './icons/shapes';
 import { fromMatrix } from './sprites';
 
 /** On the ground, a drop's pixel is this much of a world sprite's. */
 export const DROP_SCALE = 0.62;
+/** A thing darker than this is lost on dark ground: its upper edge and its sides are lit (in 3D too, which drops the line round it). */
+const DIM = 0.42, LIT = 0xe8dcc0;
 
 /**
  * The icon as a sprite's rows, cut to what is painted. Outside the thing's own shape only the line round it is kept, at
@@ -24,14 +27,19 @@ export function dropMatrix(d: Drawable, color: string): { rows: string[]; pal: R
   const px = paintIcon(look, color, d.id), shape = SHAPES[look.shape].rows;
   const ox = (IC - shape[0].length) >> 1, oy = (IC - shape.length) >> 1;
   const body = (x: number, y: number) => (shape[y - oy]?.[x - ox] ?? '.') !== '.';
+  let light = 0, size = 0;
+  for (let i = 0; i < px.length; i++) if (px[i] >= 0 && body(i % IC, (i / IC) | 0)) ((light += luma(px[i])), size++);
+  const dim = light < DIM * size;
   const kept: [x: number, y: number, css: string][] = [];
   let x0 = IC, y0 = IC, x1 = 0, y1 = 0;
   for (let y = 0; y < IC; y++)
     for (let x = 0; x < IC; x++) {
-      const c = px[y * IC + x];
+      let c = px[y * IC + x];
       if (c < 0) continue;
       const own = body(x, y);
       if (!own && !(body(x - 1, y) || body(x + 1, y) || body(x, y - 1) || body(x, y + 1))) continue;
+      const rim = own && dim ? (!body(x, y - 1) ? 0.55 : !body(x - 1, y) || !body(x + 1, y) ? 0.35 : 0) : 0;
+      if (rim) c = mix(c, LIT, rim);
       kept.push([x, y, `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${own ? 1 : 0.9})`]);
       ((x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y)));
     }

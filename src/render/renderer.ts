@@ -7,7 +7,7 @@ import type { BurstOpts } from './three/debris';
 import { isPlayerRef, mine, refOf } from '../game/actor';
 import { bandOf } from '../game/realm/bandkit';
 import { othersOf, wornGuessed } from '../net/folkview';
-import type { Fx, Game, Monster } from '../game/game';
+import type { Fx, Game, GroundLoot, Monster } from '../game/game';
 import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
@@ -74,6 +74,7 @@ import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
 import { BASE } from '../data/items';
 import { DROP_SCALE, dropSprite } from './dropsprite';
+import { BASELINE, layoutNames, nameAt, ROW_H, type DropSpot, type NameRow } from './lootnames';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
 /** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
@@ -810,6 +811,17 @@ export class Renderer implements Host3D {
   labelStats = { queued: 0, tests: 0, drawn: 0, plain: 0 };
   /** Screen boxes (x0, y0, x1, y1) of badges drawn this frame before the names: names keep clear of them. */
   private badgeRoom: number[] = [];
+  /** The drops on screen this frame and the names laid over them (lootnames.ts); `namedUnder`: whose name the pointer is on. */
+  private dropSpots: DropSpot[] = [];
+  private dropLoot: GroundLoot[] = [];
+  private dropN = 0;
+  private dropsNamed = 0;
+  private nameRows: NameRow[] = [];
+  private nameN = 0;
+  private namedUnder: GroundLoot | null = null;
+  private nameWide = new Map<string, number>();
+  private namePx = 0;
+  private nameFont = '';
   /** Scratch for flushLabels: the boxes placed so far, and the keys seen this frame. */
   private placed = new LabelSpace();
   private seenKeys = new Set<string>();
@@ -1165,7 +1177,53 @@ export class Renderer implements Host3D {
     }
   };
 
+  private nameWidth(text: string): number {
+    let w = this.nameWide.get(text);
+    if (w === undefined) {
+      if (this.nameWide.size > 300) this.nameWide.clear();
+      this.ctx.font = this.nameFont;
+      this.nameWide.set(text, (w = this.ctx.measureText(text).width));
+    }
+    return w;
+  }
+  private moreWidth = (k: number) => this.nameWidth(`+${k} more`);
+  /** The drops' names find their room, and the names of the living step aside of them. */
+  private layDropNames(cw: number, ch: number) {
+    if (!this.dropsNamed) return;
+    this.nameN = layoutNames(this.dropSpots, this.dropN, this.nameRows, this.moreWidth, this.scale * 1.5, cw, ch);
+    for (let i = 0; i < this.nameN; i++) {
+      const r = this.nameRows[i];
+      this.badgeRoom.push(r.x, r.y, r.x + r.w, r.y + ROW_H);
+    }
+  }
+  private paintDropNames() {
+    if (!this.nameN) return;
+    const ctx = this.ctx;
+    ctx.font = this.nameFont;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    for (let i = 0; i < this.nameN; i++) {
+      const r = this.nameRows[i], e = r.spot < 0 ? null : this.dropLoot[r.spot].entry;
+      const color = e?.kind === 'item' ? itemColor(e.item) : '#c8c8c8';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(r.x, r.y, r.w, ROW_H);
+      if (r.spot >= 0 && this.dropSpots[r.spot].hovered) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, ROW_H - 1);
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(e?.kind === 'item' ? e.item.name : `+${r.more} more`, r.x + r.w / 2, r.y + BASELINE);
+    }
+  }
+
+  /** The world point under a screen point; on a drop's name, that drop's (the click and the hover both come this way). */
   screenToWorld(sx: number, sy: number): [number, number] {
+    const i = this.nameN ? nameAt(this.nameRows, this.nameN, sx, sy) : -1;
+    const l = (this.namedUnder = i >= 0 ? this.dropLoot[i] : null);
+    return l ? [l.x, l.y] : this.groundPoint(sx, sy);
+  }
+  private groundPoint(sx: number, sy: number): [number, number] {
     if (this.three) return this.three.unproject(sx, sy);
     const s = this.scale;
     return [(sx - this.canvas.width / 2) / s + this.camX, (sy - this.canvas.height / 2) / s + this.camY];
@@ -2292,7 +2350,7 @@ export class Renderer implements Host3D {
     }
     ctx.save();
     ctx.translate(shx, shy);
-    const [wx0, wy0, wx1, wy1] = three ? three.viewBounds() : [...this.screenToWorld(0, 0), ...this.screenToWorld(cw, ch)];
+    const [wx0, wy0, wx1, wy1] = three ? three.viewBounds() : [...this.groundPoint(0, 0), ...this.groundPoint(cw, ch)];
     const cx0 = Math.max(0, Math.floor(wx0 / CHUNK));
     const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
     const cx1 = Math.min(Math.ceil(g.world.mapW / CHUNK) - 1, Math.floor(wx1 / CHUNK));
@@ -2399,7 +2457,10 @@ export class Renderer implements Host3D {
     // a station under the cursor: a soft ring traced on the ground around its house (the click walks there and opens it)
     const hs = !g.delve && this.pick.kind === 'friend' && this.hot && 'bx' in this.hot ? (this.hot as Station) : null;
     if (hs) this.onGround((ctx, s) => this.stationRing(ctx, s, hs));
-    // ground loot
+    // ground loot (its names are laid out and painted after everything that stands: layDropNames, paintDropNames)
+    this.dropN = this.dropsNamed = this.nameN = 0;
+    const naming = this.zoom > 1.5, onName = this.hover ? this.namedUnder : null, namePx = Math.round(9 + this.zoom * 1.5);
+    if (namePx !== this.namePx) (this.nameWide.clear(), (this.namePx = namePx), (this.nameFont = `${namePx}px sans-serif`));
     for (const l of g.loot) {
       if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
       const [sx, sy] = this.worldToScreen(l.x, l.y);
@@ -2428,6 +2489,8 @@ export class Renderer implements Host3D {
         if (three) three.lightPool(l.x, l.y + 0.3, 0.9, 0.75, 0.85, this.tintDisc(WHITE), color);
         else ctx.drawImage(this.tintDisc(color), sx - s * 0.45, sy - s * 0.2, s * 0.9, s * 0.6);
       }
+      // the room its picture takes on screen: the names keep off it
+      let px = sx, hw = s * 0.22, top = sy - s * 0.15, foot = sy + s * 0.15;
       if (!l.entry && l.gold) {
         ctx.fillStyle = '#ffd700';
         ctx.beginPath();
@@ -2438,23 +2501,27 @@ export class Renderer implements Host3D {
         // the thing itself (dropsprite.ts); the bag only for what has no picture
         const drop = dropSprite(l.entry), spr = drop ?? lootSprite(color), k = drop ? DROP_SCALE : 1;
         if (three) {
-          this.hl = this.hlFor(l);
+          // (on a name, the drop named lights up, whichever of the heap the ground there would pick)
+          this.hl = !onName ? this.hlFor(l) : l === onName && this.hot ? this.hlFor(this.hot) : 0;
           this.drawSprite(spr, l.x, l.y + 0.3, k);
           this.hl = 0;
+          if (naming) {
+            const [bx, by] = this.worldToScreen(l.x, l.y + 0.3);
+            ((px = bx), (hw = (spr.width * k * s) / (2 * TS)), (foot = by), (top = this.worldToScreen(l.x, l.y + 0.3, (spr.height * k) / TS)[1]));
+          }
         } else {
           const bw = spr.width * this.zoom * k, bh = spr.height * this.zoom * k;
           ctx.drawImage(spr, sx - bw / 2, sy - bh / 2, bw, bh);
+          ((hw = bw / 2), (top = sy - bh / 2), (foot = sy + bh / 2));
         }
       }
-      if (rarity >= 1 && this.zoom > 1.5) {
-        ctx.font = `${Math.round(9 + this.zoom * 1.5)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        const name = (l.entry as any).item.name;
-        const tw = ctx.measureText(name).width;
-        ctx.fillRect(sx - tw / 2 - 3, sy - s * 0.75 - 10, tw + 6, 14);
-        ctx.fillStyle = color;
-        ctx.fillText(name, sx, sy - s * 0.75);
+      if (naming) {
+        const p = (this.dropSpots[this.dropN] ??= { x0: 0, y0: 0, x1: 0, y1: 0, nx: 0, ny: 0, w: 0, rarity: 0, hovered: false });
+        ((p.x0 = px - hw), (p.x1 = px + hw), (p.y0 = top), (p.y1 = foot), (p.nx = sx), (p.ny = sy - s * 0.75), (p.rarity = rarity));
+        p.w = rarity >= 1 && l.entry?.kind === 'item' ? this.nameWidth(l.entry.item.name) : 0;
+        p.hovered = onName ? l === onName : l === this.hot;
+        if (p.w) this.dropsNamed++;
+        this.dropLoot[this.dropN++] = l;
       }
     }
 
@@ -2563,7 +2630,9 @@ export class Renderer implements Host3D {
     this.standing();
     this.townNames(cw, ch);
     this.stationNames(cw, ch);
+    this.layDropNames(cw, ch);
     this.flushLabels(dt);
+    this.paintDropNames();
     this.flushScrolls();
     // what a resident says aloud, over the plates already placed
     this.speech.draw(ctx, g, this.residents, this.placed, this, !!this.reducedMotion && this.reducedMotion.matches);
