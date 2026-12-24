@@ -281,6 +281,7 @@ export function bindGuilds(el: HTMLElement, g: Game, rerender: () => void, setFo
   };
   input.onfocus = () => setFocus(true);
   input.onblur = () => setFocus(false);
+  if (document.activeElement === input) setFocus(true); // (a redraw gave it the focus back before this)
   input.onkeydown = (e) => {
     e.stopPropagation();
     if (e.key === 'Enter') go();

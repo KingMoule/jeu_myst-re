@@ -156,14 +156,20 @@ export function focusKey(el: { tagName: string; id?: string; attributes: ArrayLi
 /**
  * Writes a panel anew (`draw`) and gives the focus back to the control that had it (a search box: its caret too). Only to
  * one reached with the keyboard: a button that was clicked must not press itself again when Enter is meant for the chat.
+ * What was typed in a plain text field and not used yet (a guild's name) is written back, focus or not.
  */
 export function keepFocus(root: HTMLElement, draw: () => void): void {
   const had = document.activeElement as HTMLInputElement | null;
   const key = had && root.contains(had) && had.matches(':focus-visible') ? focusKey(had) : '';
-  const caret = key && had!.type === 'search' ? had!.selectionStart : null;
+  const caret = key && (had!.type === 'search' || had!.type === 'text') ? had!.selectionStart : null;
   const like = () => (key ? [...root.querySelectorAll<HTMLInputElement>(key)] : []);
   const at = like().indexOf(had!);
+  const typed = [...root.querySelectorAll<HTMLInputElement>('input')].filter((i) => i.type === 'text' && i.value !== i.defaultValue).map((i) => [focusKey(i), i.value]);
   draw();
+  for (const [field, value] of typed) {
+    const now = field && root.querySelector<HTMLInputElement>(field);
+    if (now && now.value === now.defaultValue) now.value = value;
+  }
   const after = like();
   const now = after[at] ?? after.at(-1);
   if (!now || now === document.activeElement) return;

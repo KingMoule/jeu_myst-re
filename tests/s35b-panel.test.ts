@@ -94,8 +94,9 @@ const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 
 describe('the croft window, solo', () => {
   it("solo: the window's HTML is unchanged", () => {
-    // (re-pinned for the kit's dress; the second again for the curio shelf, which lists what has been found and nothing else)
-    const pinned = ['8aed965820dc3d55a20f70ad53d56d9d9c377117', 'ee6577b14983830bbd3243bdffdd1533e9e7c809'];
+    // (re-pinned for the kit's dress; the second again for the curio shelf, which lists what has been found and nothing else, and once more when a curio's
+    // emoji there became its drawn picture: the one line that changed)
+    const pinned = ['8aed965820dc3d55a20f70ad53d56d9d9c377117', '57e877cdae3a1d4a8eac967eb572d708714bea7e'];
     const both = () => [sha1(wholeWindow(solo(false))), sha1(wholeWindow(solo()))];
     expect(both()).toEqual(pinned);
     // the realm has the plot but nobody else is there
