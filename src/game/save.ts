@@ -9,6 +9,7 @@ import { clayMend, kilnMend } from './kiln';
 import { BAIT, SNARE_KIT } from '../data/trapping';
 import { sanitizeAttuneSave } from './attune';
 import { itemPower, makeItem } from './loot';
+import { ITEM } from '../data/itembook';
 import { BASE, MAT, MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { bindIds } from '../core/util';
@@ -273,6 +274,8 @@ let matKeys: string[] | undefined;
 let matAt: Map<string, number> | undefined;
 const sig4 = (v: number) => (v === 0 ? 0 : Number(v.toPrecision(4)));
 
+/** A belief in a good of the item book that is still its worth is not written: migrate() gives back that very number. */
+const untouched = (id: string, v: number): boolean => ITEM[id] !== undefined && sig4(v) === MAT[id].baseValue;
 function toRow(o: Record<string, number> | undefined, round: boolean): unknown {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return o;
   matKeys ??= MATERIALS.map((m) => m.id);
@@ -282,10 +285,10 @@ function toRow(o: Record<string, number> | undefined, round: boolean): unknown {
     const i = matAt.get(k);
     const v = o[k];
     if (i === undefined || typeof v !== 'number' || !Number.isFinite(v)) return o;
-    if (i >= n) n = i + 1;
+    if (i >= n && !(round && untouched(k, v))) n = i + 1;
   }
   const row: (number | null)[] = new Array(n).fill(null);
-  for (const k in o) row[matAt.get(k)!] = round ? sig4(o[k]) : o[k];
+  for (const k in o) if (!(round && untouched(k, o[k]))) row[matAt.get(k)!] = round ? sig4(o[k]) : o[k];
   return row;
 }
 

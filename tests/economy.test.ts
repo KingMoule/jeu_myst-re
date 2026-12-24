@@ -25,17 +25,17 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 // (and Kilncraft's clay and ware: only players dig and fire yet, adventurers buy what they list; tests/kilnmarket.test.ts.
 // So too what only a sinker or a crock brings about, but the bream dish, which some realms bake without one.)
 const WARE_BORN = [...KILN_IDS, ...MORE_IDS.filter((id) => id !== 'food_breamcrock')];
-// (the item book's goods of the open realm do not exist here, and its ware is the player's to fire)
+// (the item book's goods of the open realm do not exist here, and its ware is the player's to fire, with the lamp that takes a fired flask)
 const NOT_HERE = shutHere(false);
-const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => NOT_HERE.has(m.id) || !!ITEM[m.id]?.fired || m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight'].includes(m.id) || KILN_IDS.includes(m.id) || MORE_IDS.includes(m.id)).map((m) => m.id));
+const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => NOT_HERE.has(m.id) || !!ITEM[m.id]?.fired || m.id === 'charm_motelamp' || m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight'].includes(m.id) || KILN_IDS.includes(m.id) || MORE_IDS.includes(m.id)).map((m) => m.id));
 // (and the slate block: a Stonewright 15+ mason dresses it, and the one binding hones from it is often the same hand)
-const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate']);
+// (and the iron rose: some sixty a day in a young realm, but after a month those who still dig iron are few and use their own)
+const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate', 'fd_ironrose']);
 // Miretan is mostly used by the hand that cures it: 3 to 48 trades in 30 days over seven of eight realms (v0.223.0 and
 // v0.224.0, four seeds each), none in the eighth
 // the rift ember: 1 to 141 on the books of fourteen realms before Kilncraft, 0 to 67 since (none in one): luck.
 // the stitcher's roll: NOT luck, it trades a third as much since the gathering aims (mean 38 -> 14, none in two of fourteen)
-// the iron rose: sixty a day are found in a young realm, but those who dig iron are few in an old one, and one good smith uses their own
-const THIN = new Set(['leather_miretan', 'kit_mend_2', 'rift_ember', 'fd_ironrose']);
+const THIN = new Set(['leather_miretan', 'kit_mend_2', 'rift_ember']);
 
 describe('economy balance', () => {
   it('stays bounded and consistent over ~30 simulated days', async () => {

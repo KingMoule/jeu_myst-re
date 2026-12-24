@@ -230,12 +230,13 @@ describe('the save diet: saves', () => {
     for (const h of Object.values(g.s.market.history)) expect(h.length).toBeLessThanOrEqual(HISTORY_MIN);
     expect(g.s.history!.snaps.length).toBeLessThanOrEqual(SNAP_CAP);
     // a budget in all and per adventurer (packed units; gear is now the biggest part, beliefs ~0.4 k)
-    expect(day16).toBeLessThan(750_000);
-    expect(day16 / g.s.agents.length).toBeLessThan(4700);
+    // (750 k and 4.7 k until the item book: its first wave's 45 goods, each with its prices, its orders and what 160 people think of it, weigh 50 to 100 k)
+    expect(day16).toBeLessThan(850_000);
+    expect(day16 / g.s.agents.length).toBeLessThan(5300);
     // more days add next to nothing. One day against another swings by 4 % with the order book, both ways (measured to day
     // 36: 668-700 k, no trend), so days 20 and 24 are held against days 12 and 16: eight days of growth in under 3 %
     const early = (day12 + day16) / 2;
     expect(Math.abs((later[0] + later[1]) / 2 - early)).toBeLessThan(early * 0.03);
-    for (const x of later) expect(x).toBeLessThan(750_000);
+    for (const x of later) expect(x).toBeLessThan(850_000);
   }, 90_000);
 });
