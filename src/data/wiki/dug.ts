@@ -1,6 +1,6 @@
 import type { Words } from '../wikidefs';
 
-/** What is felled, mined, cut and dug (docs/design/wiki.md): pines to blue clay. */
+/** What is felled, mined, cut and dug, pines to blue clay (docs/design/wiki.md). */
 export const WORDS: Words = {
   'res.tree_pine': {
     look: 'A dark, straight tree with its needles held close and its lowest branches already dead. The first thing most people here ever take an axe to, and it seems to have been told so.',
@@ -20,7 +20,7 @@ export const WORDS: Words = {
     look: 'Pale leaves, grey trunk, grey branches: a tree that seems to have been drawn and never coloured in. Then the wind moves it, and a good deal of somebody else\'s hillside falls on your hat.',
     signs: 'Grey on grey is hard to see, so look for whatever does not smoke. Ashwoods keep to slopes in [[land.3|the Ashen Reach]] where the crust bears a man\'s weight, and some have gone over into the first of the snow. Under a stand of them the ground is cool.',
     life: 'Nothing else of any height grows in the Reach, and the ashwood manages it by being slow to catch. A spark lands on a leaf, considers, and goes out. The timber is light for its strength and very straight in the grain, and [[skill.woodcraft|joiners]] who have worked it are tiresome about all others. It takes a patient stroke. Swing in a temper and the axe comes back to discuss it.',
-    tale: 'Families who lost someone in the Reach used to have a bowl turned from ashwood and set at supper, empty, for a year, so that the place should not close up. Joan Harbottle kept hers out for the rest of her life. Strangers took it for a spare, and she let them use it.',
+    tale: 'Families who lost someone in the Reach used to have a bowl turned from ashwood and set at supper, empty, for a year, so that the place should not close up. Edith Harbottle kept hers out for the rest of her life. Strangers took it for a spare, and she let them use it.',
     truth: 'For years I kept a saucer of ashwood seed on my sill, and watered it, and nothing came. Then I set a candle down in the wrong place. Within the week the saucer was green. We say that the tree survives the fires. It has been waiting for them.',
   },
   'res.tree_iron': {
