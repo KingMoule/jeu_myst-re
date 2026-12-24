@@ -69,13 +69,21 @@ export function affixPool(slot: string): AffixDef[] {
   return p;
 }
 
-export function makeItem(r: RNG, baseId: string, tier: number, ilvl: number, rarity: Rarity, crafter?: string): Item {
+/** A piece's own damage, armour and health, before its affixes: by its base, item level and rarity alone. */
+export function baseNumbers(baseId: string, ilvl: number, rarity: Rarity): { dmg: number; armor: number; hp: number } {
   const base = BASE[baseId];
   const mul = 1 + ilvl * 0.18 + Math.pow(ilvl, 1.35) * 0.02;
   const rarityMul = 1 + rarity * 0.06;
-  const dmg = base.dmg ? Math.round(base.dmg * 4 * mul * rarityMul * (base.slot === 'weapon' ? 1 : 0.6)) : 0;
-  const armor = base.armor ? Math.round(base.armor * 3 * mul * rarityMul) : 0;
-  const hp = base.hp ? Math.round(base.hp * 10 * mul * rarityMul) : 0;
+  return {
+    dmg: base.dmg ? Math.round(base.dmg * 4 * mul * rarityMul * (base.slot === 'weapon' ? 1 : 0.6)) : 0,
+    armor: base.armor ? Math.round(base.armor * 3 * mul * rarityMul) : 0,
+    hp: base.hp ? Math.round(base.hp * 10 * mul * rarityMul) : 0,
+  };
+}
+
+export function makeItem(r: RNG, baseId: string, tier: number, ilvl: number, rarity: Rarity, crafter?: string): Item {
+  const base = BASE[baseId];
+  const { dmg, armor, hp } = baseNumbers(baseId, ilvl, rarity);
   const [mn, mx] = RARITY_AFFIXES[rarity];
   const count = r.int(mn, mx);
   const pool = affixPool(base.slot);

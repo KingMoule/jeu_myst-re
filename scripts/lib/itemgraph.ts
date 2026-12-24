@@ -121,6 +121,13 @@ const WALKED: Record<string, string> = {
   'game/factor FACTOR_GOODS': '-', 'game/homestead STALL_GOODS': '-', 'game/kilnfolk OUTING_DISHES': '-', 'game/kilnfolk AIM_ROWS': '-', 'game/goalmarker GOAL_TARGETS': '-', 'game/goalmarker GOAL_FEEDS': '-',
   'game/cuttings UNDERCROFT_IDS': '-', 'game/cuttings STAIR_TONIC': '-', 'game/cuttings STAIR_STEW': '-', 'game/repair KIT_IDS': '-', 'game/roundseen SIGIL_ROAD': '-', 'game/townkit WEIGH_MAT': 'u:quest:Pell\'s scales',
   'game/realm/chunk LOOKS': '-', 'game/realm/lands LAND_BIOMES_EXTRA': '-',
+  // (the Marchbook's: indexes over tables read here)
+  'game/recipebook MADE': '-', 'game/recipebook USED': '-', // (PLAYER_RECIPES, by what they make and what they take)
+  'game/wikiknown RESOURCES': '-', 'game/wikiknown RESOURCE': '-', // (nodes, crops, warrens and clays, with what each yields)
+  'game/wikiknown WARE_ROWS': '-', 'game/wikiknown AIM_ROWS': '-', // (WARES and NODE_AIMS, while the Kiln is open)
+  'game/wikiknown GROUP_OF': '-', // (MARKET_GROUPS, by good)
+  'game/wikiknown CROFT_GOODS': '-', // (the hive's and the coop's: their sources are written in `build`)
+  'data/wiki/site SITE': '-', // (words of the page's frame: its "hide" is a button)
 };
 /** Tables read by name in `build` below. */
 const READ = new Set([

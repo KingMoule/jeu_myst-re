@@ -27,7 +27,6 @@ describe('the fixture pages', () => {
 });
 
 describe('page(g, id)', () => {
-  it.todo('the page of a good');
   it.todo('the page of a beast');
   it.todo('the page of a great one');
   it.todo('the page of a resource');

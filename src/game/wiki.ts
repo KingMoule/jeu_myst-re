@@ -222,7 +222,7 @@ const FIRST_ZONE = 1;
  * its table, and a camp's leader follows its camp. The shared realm spawns the same kinds from its own lands' floors (realm/content.ts,
  * steps 11 to 15), so a siltcoil of 15 on the solo map is met there from 1.
  */
-function levelFloor(def: MonsterDef, realm: boolean): number {
+export function levelFloor(def: MonsterDef, realm: boolean): number {
   const lo = landFloor(def, realm);
   if (!realm || def.band || ZONES[def.zone].id !== FIRST_ZONE) return lo;
   // (the first town's hunting grounds and the Stair's pocket set their own levels: realm/firsthaunts.ts)
@@ -245,7 +245,7 @@ function landFloor(def: MonsterDef, realm: boolean): number {
   return leads(def) ? Math.min(wild, lo + 4) : inCamp(def) ? Math.min(wild, lo + 2) : wild;
 }
 
-function levelsOf(def: MonsterDef, realm: boolean): string {
+export function levelsOf(def: MonsterDef, realm: boolean): string {
   if (def.band) return def.band[0] === def.band[1] ? `Level ${def.band[0]}` : `Level ${def.band[0]}-${def.band[1]}`;
   const nest = def.nests && !realm ? NESTS.find((n) => n.id === def.id) : undefined;
   return nest ? `Level ${nest.lo}-${nest.hi}` : `Level ${levelFloor(def, realm)} and up`;
