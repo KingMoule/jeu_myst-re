@@ -18,7 +18,7 @@ import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { paintLitter, soloLook } from './litter';
 import { offTile, rockScaleAt, TREE_SCALE, treeScaleAt, variantAt } from './plants';
-import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { HURT, STRIDES, STRIKE, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
@@ -273,7 +273,7 @@ import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
 import { MeetingFires, Pastimes, bear, findSprite, handsFree, restFrame, seated, type Rest } from './pastimes';
-import { PERSON, aloft, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
+import { PERSON, aloft, blowShown, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles, LOOK_NAMES } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
@@ -5384,7 +5384,7 @@ export class Renderer implements Host3D {
     const sky = m.skyAt !== undefined ? skyLift(now, m) : 0;
     const diving = m.swoopOff !== undefined && now >= m.swoopOff;
     // hit-stop: a monster reeling from a crit holds its pose for a beat
-    const look = lookOfMonster(m.def.id, m.def.shape);
+    const look = lookOfMonster(m.def.id, m.def.shape, m.color);
     const move = moveOf(look);
     const walk = this.gait(m, m.x, m.y, move.stride * m.size);
     const step = stepOf(walk);
@@ -5451,7 +5451,11 @@ export class Renderer implements Host3D {
     // a sleeping snagroot is just a stump (frame 2): no tag, no bar, full colour; a careful eye may spot it
     // (Realm 2.0: a ram pawing over its line and running it, head down; a captain with the horn at his lips)
     const pose = posed(m, now, this.t, frozen);
-    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : frame, m.face < 0);
+    // (a blow it lands, a blow that shakes it: pictures 8 and 9 of the looks that have them)
+    const kick = this.kicks.get(m);
+    const blow = this.calm ? 0 : blowShown(Math.min(sinceBlow(walk, m.atkTimer, !!m.target, this.t), m.worldBoss ? this.sinceSlam() : Infinity), kick ? this.t - kick.t : -1, kick?.k ?? 0, !!m.boss);
+    const act = blow === 1 ? STRIKE : HURT;
+    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : blow && hasPicture(look, act) ? act : frame, m.face < 0);
     // hidden or not, what it is after is followed: it starts as it bursts out, not as it comes into view
     if (m.lurk || burrowed(m)) watch(walk, this.t, !m.lurk && !!m.target && !m.boss);
     if (m.lurk && m.def.behavior === 'root') {
@@ -5826,6 +5830,13 @@ export class Renderer implements Host3D {
   private reaches(m: Monster): boolean {
     const t = m.target === 'player' ? this.g.p : this.g.sim.byId(m.target!);
     return !t || Math.hypot(t.x - m.x, t.y - m.y) <= blowReach(m) + 0.3;
+  }
+
+  /** Seconds since a world boss's last slam or ring came down. */
+  private sinceSlam(): number {
+    let s = Infinity;
+    for (const t of telegraphs(this.g)) if (t.hit) s = Math.min(s, this.g.now - t.at);
+    return s;
   }
 
   /** A melee monster's hop toward its target right after it strikes. */

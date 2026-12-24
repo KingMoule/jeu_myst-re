@@ -5,6 +5,7 @@
 
 import { BANDIT_ROWS, BOG_ROWS, BULWARK_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS, HEAVER_ROWS, HOUND_ROWS, SKULK_ROWS, STALKER_ROWS } from './foes';
 import { type Coat, putOn } from './coat';
+import { BOSS_LOOKS, GUARDIANS } from './bossrows';
 import { coatOf } from './coats';
 import { grow, plantPalette, type PlantKind } from './plants';
 
@@ -318,12 +319,17 @@ export const WHELP_ROWS: string[][] = [
 const LOOKS: Record<string, string> = {
   boar: 'boar', wolf: 'wolf', stalker: 'stalker', kindlehound: 'hound', ember_skulk: 'skulk', snowheaver: 'heaver', thicket_whelp: 'whelp', cinder_mole: 'mole', drift_lurker: 'drift',
   bandit: 'bandit', husk: 'husk', raider: 'raider', troll: 'troll', rime_bulwark: 'bulwark', lurker: 'bog', fen_tender: 'tender', mud_gulper: 'gulper', fen_leaper: 'leaper',
+  wb_mossback: 'mossback', wb_murkmother: 'murkmother', wb_kilnheart: 'kilnheart', wb_shepherd: 'shepherd',
 };
-export const lookOfMonster = (id: string, shape: string): string => LOOKS[id] ?? shape;
+/** `color` tells the rift's guardians apart, who share an id. */
+export const lookOfMonster = (id: string, shape: string, color = ''): string => LOOKS[id] ?? ((id === 'rift_boss' && GUARDIANS[color]) || shape);
 /** How much higher than most a look stands (tiles, at size 1): horns and hoods its name and health bar make way for. */
 export const headroom = (look: string): number => Math.max(0, (FOES[look]?.[0].length ?? 0) - 14) / 16;
 /** The pictures of those in foes.ts, by look (as many as its walk has). */
-const FOES: Record<string, string[][]> = { skulk: SKULK_ROWS, hound: HOUND_ROWS, stalker: STALKER_ROWS, heaver: HEAVER_ROWS, mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS };
+const FOES: Record<string, string[][]> = { skulk: SKULK_ROWS, hound: HOUND_ROWS, stalker: STALKER_ROWS, heaver: HEAVER_ROWS, mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS, ...Object.fromEntries(Object.entries(BOSS_LOOKS).map(([k, b]) => [k, b.frames])) };
+/** The picture of a blow landing and of one taken, for the looks that have them (as many pictures as that, or more). */
+export const STRIKE = 8, HURT = 9;
+export const hasPicture = (look: string, frame: number): boolean => (FOES[look]?.length ?? 0) > frame;
 /** Kinds with a picture for each step of the walk (0 standing, 1, 2); the others have two in all. */
 export const STRIDES = new Set(['beast', 'boar', 'wolf', 'whelp', 'humanoid', 'mole', 'drift', 'bandit', 'husk', 'raider', 'skulk', 'hound', 'stalker']);
 const SLIME = [
@@ -1566,6 +1572,8 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     default: {
       const own = FOES[shape];
+      const great = BOSS_LOOKS[shape];
+      if (great) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => great.paints(color, accent), 'rgba(10,5,5,0.95)', flip, great.coat);
       if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip, coatOf(shape));
       // humanoid monsters reuse the human body
       const p = (): Palette => ({ h: accent, s: shade(color, 0.2), e: '#ff3030', t: color, T: shade(color, -0.3), c: accent, b: '#222', p: shade(color, -0.4), B: '#111' });
