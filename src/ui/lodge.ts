@@ -30,7 +30,7 @@ export function talismanTipHtml(t: TalismanDef, lvl: number): string {
   const trophies = t.inputs.filter((i) => !i.id.startsWith('ore_')).map((i) => MAT[i.id].name).join(' and ');
   const ore = t.inputs.find((i) => i.id.startsWith('ore_'));
   return tipHtml({
-    cell: plainCell(gearIcon(t.base), t.name, { lvl: t.tier }),
+    cell: plainCell(gearIcon(t.base, undefined, t.name), t.name, { lvl: t.tier }),
     name: t.name,
     color: 'var(--brass-hi)',
     sub: `${BASE[t.base].name} · item level ${craftedIlvl(t.tier, at)} at ${lvl >= t.level ? 'your' : 'its'} skill`,

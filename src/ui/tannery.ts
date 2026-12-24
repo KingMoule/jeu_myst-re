@@ -20,7 +20,7 @@ export function leatherTipHtml(p: LeatherPatternDef, lvl: number): string {
   const [lo, hi] = grainRange(p, at);
   const pct = Math.round(virtueStrength(at, p.level) * 100);
   return tipHtml({
-    cell: plainCell(gearIcon(p.base), p.name, { lvl: p.tier }),
+    cell: plainCell(gearIcon(p.base, undefined, p.name), p.name, { lvl: p.tier }),
     name: p.name,
     color: 'var(--brass-hi)',
     sub: `${BASE[p.base].name} · light armour · item level ${craftedIlvl(p.tier, at)} at ${lvl >= p.level ? 'your' : 'its'} skill`,

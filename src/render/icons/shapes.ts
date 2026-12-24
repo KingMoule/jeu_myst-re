@@ -10,12 +10,15 @@
  */
 import { GEAR_SHAPES } from './gearshapes';
 import type { MatName } from './materials';
+import { NAMED_SHAPES } from './namedshapes';
 import { ODD_SHAPES } from './oddshapes';
 
 export interface IconShape {
   mat: MatName;
   with?: Partial<Record<'b' | 'c' | 'd' | 'e' | 'f', MatName>>;
   mark?: readonly [number, number];
+  /** The part that a look's second colour paints (`~#hex`). */
+  trim?: 'b' | 'c' | 'd' | 'e' | 'f';
   rows: readonly string[];
 }
 const s = <T extends Record<string, IconShape>>(all: T) => all;
@@ -23,6 +26,7 @@ const s = <T extends Record<string, IconShape>>(all: T) => all;
 export const SHAPES = s({
   ...GEAR_SHAPES,
   ...ODD_SHAPES,
+  ...NAMED_SHAPES,
   // ---- raw stuff
   log: { mat: 'bark', with: { b: 'heartwood' }, mark: [4, 5], rows: [
     '.........aa...',

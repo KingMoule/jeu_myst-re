@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BASES, MATERIALS } from '../src/data/items';
+import { PATTERNS } from '../src/data/itembook';
+import { BASE, BASES, MATERIALS } from '../src/data/items';
+import { TALISMANS } from '../src/data/talismans';
+import { SETS, UNIQUES } from '../src/data/uniques';
+import { GEAR_TINT } from '../src/render/icons/gearshapes';
 import { IC, paintIcon, readLook } from '../src/render/icons/kit';
 import { lookOf } from '../src/render/icons/looks';
 import { MARKS } from '../src/render/icons/marks';
+import { LOOKS, NAMED, namedPiece } from '../src/render/icons/namedlooks';
 import { pngUrl } from '../src/render/icons/png';
 import { SHAPES, type ShapeName } from '../src/render/icons/shapes';
 
@@ -23,6 +28,8 @@ describe('the icon kit', () => {
   });
   it('reads a look, and nothing that is not one', () => {
     expect(readLook('hide:scale/eye+frost+glow~#ffd76e')).toEqual({ shape: 'hide', mat: 'scale', mark: 'eye', accents: ['frost', 'glow'], second: '#ffd76e' });
+    expect(readLook('fang~#ffd76e#102030')).toMatchObject({ second: '#ffd76e', body: '#102030' });
+    expect(readLook('fang#102030')).toMatchObject({ second: undefined, body: '#102030' });
     expect(readLook('fang')).toEqual({ shape: 'fang', mat: undefined, mark: undefined, accents: [], second: undefined });
     for (const bad of ['fnag', 'fang:plutonium', 'fang/teapot', 'fang+sparkles', 'fang ', '']) expect([bad, readLook(bad)]).toEqual([bad, undefined]);
   });
@@ -60,6 +67,31 @@ describe('the icon kit', () => {
       does.set(shape, stat);
     }
     expect([...does.keys()].sort()).toEqual(expect.arrayContaining(['eared', 'globe', 'phial', 'spire', 'squat']));
+  });
+  it('gives every named piece of gear a picture that nobody takes for another of its base', () => {
+    const rows = [...PATTERNS, ...TALISMANS, ...UNIQUES, ...SETS.flatMap((s) => s.pieces.map((p) => ({ ...p, id: `${s.id}-${p.base}` })))];
+    // (a row that fails here wants one word: `look`, docs/design/look2.md "A picture for named gear")
+    expect(rows.filter((r) => !NAMED.some((n) => n.id === r.id)).map((r) => r.id)).toEqual([]);
+    expect(new Set(NAMED.map((n) => `${n.base} ${n.name}`)).size).toBe(NAMED.length);
+    const paint = (look: string, base: string) => paintIcon(readLook(look)!, GEAR_TINT[BASE[base].leather ? 'leather' : BASE[base].wood ? 'wood' : 'metal'][2], 'x');
+    const form = (px: Int32Array) => px.map((c) => (c >= 0 ? 1 : 0));
+    for (const b of BASES) {
+      const all = [{ id: b.id, look: lookOf(b)! }, ...NAMED.filter((n) => n.base === b.id)].map((n) => ({ id: n.id, px: paint(n.look, b.id) }));
+      all.forEach((a, i) => {
+        for (const o of all.slice(i + 1)) {
+          const fa = form(a.px), fo = form(o.px);
+          // an outline that differs, or paint that does all over
+          const apart = a.px.reduce((n, c, k) => n + (fa[k] !== fo[k] ? 2 : c !== o.px[k] ? 1 : 0), 0);
+          expect([a.id, o.id, apart >= 60]).toEqual([a.id, o.id, true]);
+        }
+      });
+    }
+  });
+  it('leaves other gear alone, and a picture kept for a row that is not there', () => {
+    for (const [id, look] of Object.entries(LOOKS)) expect([id, !!readLook(look)]).toEqual([id, true]);
+    const n = NAMED[0];
+    expect(namedPiece(n.base, n.name)).toBe(n);
+    for (const [base, name] of [[n.base, undefined], [n.base, 'Plain Thing'], ['no_such_base', n.name], [n.base, 'constructor']] as const) expect(namedPiece(base, name)).toBeUndefined();
   });
   it('writes a sound png', () => {
     const url = pngUrl(paintIcon(readLook('bottle/drop')!, '#e04848'), IC), b = Buffer.from(url.split(',')[1], 'base64');

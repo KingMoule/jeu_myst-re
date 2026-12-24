@@ -9,6 +9,7 @@ import { BASE, MAT } from '../data/items';
 import { GEAR_TINT } from '../render/icons/gearshapes';
 import { paintIcon, readLook } from '../render/icons/kit';
 import { lookOf, type Drawable } from '../render/icons/looks';
+import { namedPiece } from '../render/icons/namedlooks';
 import { pngUrl } from '../render/icons/png';
 
 /** o edge, h lit, b clay, l and r shade, d a dent of the spade or a thumb, s its lit edge. */
@@ -169,10 +170,10 @@ function kitIcon(d: Drawable, color: string): string | null {
   return html;
 }
 export const matIcon = (id: string): string => DRAWN.get(id) ?? kitIcon(MAT[id], MAT[id].color) ?? MAT[id].icon;
-/** The same for a piece of gear, by its base and its tier (whose metal, hide or wood it shows). */
-export const gearIcon = (base: string, tier = 2): string => {
-  const b = BASE[base], n = Math.max(0, Math.min(4, tier));
-  return kitIcon({ id: `${base}-${n}`, icon: b.icon, look: lookOf(b) }, GEAR_TINT[b.leather ? 'leather' : b.wood ? 'wood' : 'metal'][n]) ?? b.icon;
+/** The same for a piece of gear, by its base, its tier (whose metal, hide or wood it shows) and, when it may be a named one, its name. */
+export const gearIcon = (base: string, tier = 2, name?: string): string => {
+  const b = BASE[base], n = Math.max(0, Math.min(4, tier)), own = namedPiece(base, name);
+  return kitIcon({ id: `${own?.id ?? base}-${n}`, icon: b.icon, look: own?.look ?? lookOf(b) }, GEAR_TINT[b.leather ? 'leather' : b.wood ? 'wood' : 'metal'][n]) ?? b.icon;
 };
 
 /** The same for a card's row, which names its icon only (townanswers/): the clays' own squares stand for the drawing. */
