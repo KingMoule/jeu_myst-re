@@ -6,7 +6,7 @@ import { articleOf } from '../../game/wiki';
 import { LORE_BY_CURIO, LORE_COLOR } from '../../data/lore';
 import { collectorPrice, curioSkill } from '../../game/lore';
 import { gearTipHead, goodCell, tipHtml } from '../kit/kit';
-import { linksHtml, linksOf } from '../kit/links';
+import { askedLine, linksHtml, linksOf } from '../kit/links';
 import { compareGear, deltaParts, pickCompareTarget } from '../tooltipcompare';
 import { isTouchDevice } from '../touch';
 import { itemPower, itemValue } from '../../game/loot';
@@ -98,7 +98,7 @@ export function matTip(ui: UI, id: string, extra = ''): string {
     name: m.name,
     color: m.color,
     sub: lore ? `Curio · ${SKILL_BY_ID[curioSkill(id) ?? 'logging'].name}` : `Tier ${m.tier} material`,
-    parts: [`<div>${m.desc}</div>${heal}${curio}`, sourcesLine(links.beasts) + linksHtml(links), `<div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, ui.g.now) * 10) / 10)} · Vendor: ${ui.g.matVendorPrice(id)}g</div>`],
+    parts: [`<div>${m.desc}</div>${heal}${curio}`, sourcesLine(links.beasts) + linksHtml(links) + askedLine(id), `<div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, ui.g.now) * 10) / 10)} · Vendor: ${ui.g.matVendorPrice(id)}g</div>`],
     keys: (extra && keyHints(extra)) + read,
   });
 }

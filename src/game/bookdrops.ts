@@ -132,7 +132,9 @@ export function crewParts(g: Game, felled: readonly Monster[], credit: ReadonlyM
 export function tiePouch(g: Game, id: string): void {
   if (g.p.stats.pouch || !pouched(id)) return;
   g.p.stats.pouch = 1;
-  g.system('You tie a pouch to your belt. Parts and finds go in it, and take no room in your bags.', '#e0c890');
+  const line = 'You tie a pouch to your belt. Parts and finds go in it, and take no room in your bags.';
+  g.system(line, '#e0c890');
+  g.toast(line, '#e0c890');
 }
 
 /** Is their skill enough for a find that asks a level? */

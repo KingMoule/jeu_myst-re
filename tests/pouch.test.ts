@@ -53,9 +53,12 @@ describe('the pouch', () => {
   });
   it('is spoken of once', () => {
     const said: string[] = [];
+    const toasts: string[] = [];
     g.on('chat', (m: { text: string }) => said.push(m.text));
+    g.on('toast', (t: string) => toasts.push(t));
     for (const id of ['hide', 'zz_tuft', 'zz_bud']) tiePouch(g, id);
     expect(said.filter((t) => t.includes('tie a pouch'))).toHaveLength(1);
+    expect(toasts.filter((t) => t.includes('tie a pouch'))).toHaveLength(1);
   });
   it('gives to a row, an odd ask and a sale, and the last of a stack leaves no hole', () => {
     addMat(inv(), 'zz_tuft', 4);

@@ -6,7 +6,7 @@ import { Game } from '../src/game/game';
 import { GOALS, goalText } from '../src/game/goals';
 import { CARD_GAP, CARD_SECS, GOAL_CALM, IntroQueue, introSeen, loadIntros, keepIntros, markIntro, unmarkCard } from '../src/game/intros';
 import { addMat } from '../src/game/inventory';
-import { FIGHT_CALM, HINTS_END, KEY_HINT, KEY_HINTS, STAND_SECS, hintNow, hintWords, settleHints, type HintView } from '../src/game/keyhints';
+import { bookKnown, FIGHT_CALM, HINTS_END, KEY_HINT, KEY_HINTS, STAND_SECS, hintNow, hintWords, knowBook, settleHints, type HintView } from '../src/game/keyhints';
 import { OPS, act, opArgs, opAt } from '../src/game/ops';
 import { marketBuy, marketSell } from '../src/game/playerops';
 import { migrate, newGame } from '../src/game/save';
@@ -14,12 +14,42 @@ import { touchWords } from '../src/ui/touch';
 
 const SEED = 4242;
 const fresh = () => new Game(newGame('Orla', SEED), SEED);
-const CALM: HintView = { open: 60, sinceHurt: Infinity, marked: false };
+const CALM: HintView = { open: 60, sinceHurt: Infinity, marked: false, page: false };
 const now = (g: Game, v: Partial<HintView> = {}) => hintNow(g, { ...CALM, ...v })?.id.slice(4) ?? null;
 /** Everything taught but `ids`. */
 const only = (g: Game, ...ids: string[]) => {
   for (const h of KEY_HINTS) if (!ids.includes(h.id.slice(4))) markIntro(g.s, 'card', h.id);
 };
+
+describe('key hints: the Marchbook', () => {
+  it('is told of once, when its first page is open', () => {
+    const g = fresh();
+    only(g, 'book');
+    expect(now(g)).toBeNull();
+    expect(now(g, { page: true })).toBe('book');
+    expect(now(g, { page: true, sinceHurt: 0 })).toBeNull();
+    markIntro(g.s, 'card', 'key:book'); // (as the page does when the card goes up)
+    expect(now(g, { page: true })).toBeNull();
+    expect(bookKnown(g.s)).toBe(false); // the card is not the book: the Menu's dot stays
+    knowBook(g.s);
+    expect(bookKnown(g.s)).toBe(true);
+  });
+
+  it('is never told of to who has opened it, also after a reload', () => {
+    const g = fresh();
+    only(g, 'book');
+    knowBook(g.s);
+    const again = new Game(migrate(JSON.parse(JSON.stringify(g.s))), SEED);
+    expect([now(again, { page: true }), bookKnown(again.s)]).toEqual([null, true]);
+  });
+
+  it('names the key, or the way there on a phone', () => {
+    const h = KEY_HINT['key:book'];
+    expect(hintWords(h, false, false)).toContain('Press L');
+    expect(hintWords(h, true, true)).toContain('Tap Menu, then Marchbook');
+    expect(hintWords(h, true, false)).toContain('Tap Marchbook');
+  });
+});
 
 describe('key hints: words', () => {
   it('are short, and a phone is never told of a key', () => {

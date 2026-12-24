@@ -79,6 +79,8 @@ export class BookNews {
   private looked = -Infinity;
   private said = -Infinity;
   private any = false;
+  /** A page open at the start had been read before: this reader has had the book open (or came with their pages, long past being told of it). */
+  readonly known: boolean;
 
   /** Made when the player's record is in: what is open now is no news, and with nothing remembered it has all been read. */
   constructor(
@@ -91,6 +93,7 @@ export class BookNews {
     const heads = source.heads();
     if (!remembered) for (const a of heads) this.marks.set(a.id, this.markOf(a));
     this.take(heads);
+    this.known = heads.some((a) => this.marks.has(a.id));
     if (!remembered) this.save();
     this.any = this.anyFresh();
   }
@@ -118,6 +121,11 @@ export class BookNews {
   /** Is anything unread? (the side menu's dot: kept from the last look, so it may be asked every frame) */
   unread(): boolean {
     return this.any;
+  }
+
+  /** Has any article opened yet? (as of the last look) */
+  begun(): boolean {
+    return this.heads.size > 0;
   }
 
   // (the three below are a BookSource's, and may be handed over as they are)

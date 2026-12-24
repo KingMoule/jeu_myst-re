@@ -5,6 +5,7 @@
  */
 import { escapeHtml, fmtNum } from '../core/util';
 import { hash2 } from '../core/rng';
+import { ELITE_MARKS } from '../data/beastlore';
 import { CROP } from '../data/crops';
 import { MAT, NODE_DEFS } from '../data/items';
 import { LORE_RANK_NAMES } from '../data/lore';
@@ -107,11 +108,30 @@ export function openSections(a: Pick<ArticleHead, 'id' | 'have' | 'steps'> & { o
 export function nextStep(a: Pick<ArticleHead, 'id' | 'have' | 'steps'>, words: Words): Step | null {
   return a.steps.find((s) => s.at > a.have && (!isSection(s.what) || !!textOf(a, s.what, words))) ?? null;
 }
+/** What an article counts, in the word that fits `n`. A beast's marks are its kills, but for an elite's (ELITE_MARKS): see `leftLine`. */
+export function unitWord(a: Pick<ArticleHead, 'kind' | 'key'>, n: number): string {
+  const [one, many] =
+    a.kind === 'beast' ? ['mark', 'marks']
+    : a.kind === 'boss' ? ['kill', 'kills']
+    : a.kind === 'res' ? (a.key.startsWith('warren_') ? ['catch', 'catches'] : ['harvest', 'harvests'])
+    : a.kind === 'skill' ? ['level', 'levels']
+    : a.kind === 'item' ? ['piece', 'pieces']
+    : ['page', 'pages'];
+  return n === 1 ? one : many;
+}
+/** Has the kind elites, whose kills count for more? (a named beast has none) */
+const hasElites = (a: Pick<ArticleHead, 'kind' | 'key'>): boolean => a.kind === 'beast' && !MONSTER[a.key]?.regional;
+/** How far the next section is: "4 more harvests". A beast's in kills, which everybody knows: no more than so many, for an elite is worth several. */
+export function leftLine(a: Pick<ArticleHead, 'kind' | 'key'>, left: number): string {
+  if (a.kind !== 'beast') return `${fmtNum(left)} more ${unitWord(a, left)}`;
+  return `${left > 1 && hasElites(a) ? 'up to ' : ''}${fmtNum(left)} more ${left === 1 ? 'kill' : 'kills'}`;
+}
 /** Under the title: what opens next, and where the reader stands. It promises prose or a rank, never a thing. */
-export function nextLine(a: Pick<ArticleHead, 'have' | 'kind'>, next: Step): string {
-  const at = `${a.kind === 'skill' ? 'level ' : ''}${fmtNum(next.at)}`;
+export function nextLine(a: Pick<ArticleHead, 'have' | 'kind' | 'key'>, next: Step): string {
+  const at = a.kind === 'skill' ? `level ${fmtNum(next.at)}` : `${fmtNum(next.at)} ${unitWord(a, next.at)}${a.kind === 'land' ? ' on this land' : ''}`;
   const what = isSection(next.what) ? `The next section opens at ${at}.` : next.what === 'ground' ? `Its ground is yours at ${at}.` : `The next rank comes at ${at}.`;
-  return `${what} You are at ${fmtNum(a.have)}.`;
+  const marks = a.kind === 'beast' ? ` A kill is one mark${hasElites(a) ? `, an elite is ${ELITE_MARKS}` : ''}.` : '';
+  return `${what} You are at ${fmtNum(a.have)}.${marks}`;
 }
 
 /** The heading of a section, '' for the first (it opens the article and needs none). Stone does not grow. */
@@ -372,7 +392,7 @@ export function homeHtml(o: { reader: string; heads: readonly ArticleHead[]; wor
     `<li><button type="button" class="mb-row" data-go="${escapeHtml(h.id)}"><span class="mb-rn">${escapeHtml(h.name)}</span><span class="mb-rr">${right}</span>${bar}</button></li>`;
   const news = newly.size ? `<section><h4>Newly opened</h4><ul class="mb-list">${[...newly].slice(0, 8).map(([id, what]) => row(by.get(id)!, opened(by.get(id)!, what))).join('')}</ul></section>` : '';
   const close = near.length
-    ? `<section><h4>Close to opening</h4><ul class="mb-list">${near.map((c) => row(c.head, `${fmtNum(c.left)} to go`, `<span class="mb-ink" aria-hidden="true"><i style="width:${Math.round(c.done * 1000) / 10}%"></i></span>`)).join('')}</ul></section>`
+    ? `<section><h4>Close to opening</h4><ul class="mb-list">${near.map((c) => row(c.head, leftLine(c.head, c.left), `<span class="mb-ink" aria-hidden="true"><i style="width:${Math.round(c.done * 1000) / 10}%"></i></span>`)).join('')}</ul></section>`
     : '';
   const blank = o.heads.length ? '' : '<p class="mb-blank">Its pages are empty. Cut a tree, pick a flower, put an end to something that means you harm: whatever you meet with your own hands gets a page here, and the page grows as you come to know it.</p>';
   const ferry = o.ferry ? '<button type="button" class="mb-ferry" data-ferry><span>The ferryman’s box</span><span class="mb-rr">Three airs on a comb of brass</span></button>' : '';
