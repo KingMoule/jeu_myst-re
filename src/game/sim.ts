@@ -1,8 +1,9 @@
 import { plural } from '../data/caravans';
-import { LATE_IDS } from '../data/aims';
-import { KILN_OPEN } from '../data/kilnopen';
-import { agentAim, aimsAt, type Catch as Haul } from './aims';
-import { AIM_ROWS, aimBids, aimRow, aimWants, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
+import { AIM_WEAR, LATE_IDS } from '../data/aims';
+import { SEEDPOT_CROPS } from '../data/kiln';
+import { KILN_MORE, KILN_OPEN } from '../data/kilnopen';
+import { agentAim, aimsAt, gearAim, type Catch as Haul } from './aims';
+import { AIM_ROWS, aimBids, aimRow, aimWants, moreWants, OUTING_DISHES, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
 import { agentFit, agentLay, benefactorTick, benefactorWork, catchMul, regrowMul, roadMul, tierCatchMul } from './works';
 import { BENEFACTOR_BANK, BENEFACTOR_CHANCE, BENEFACTOR_GOLD, WORKS } from '../data/works';
@@ -11,7 +12,7 @@ import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gath
 import { RNG, hash2 } from '../core/rng';
 import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../data/elites';
 import { bindIds, dist } from '../core/util';
-import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type GatherNodeDef, type Item, type Slot } from '../data/items';
+import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEF, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type GatherNodeDef, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, WAREUSED, makeName, type Personality } from '../data/names';
 import { FAR_DROP, FAR_LEVEL } from '../data/chattalk';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
@@ -70,7 +71,7 @@ import { WB_TROPHY } from '../data/worldbosses';
 import { COLLECTOR_SHARE, CURIO_IDS, isCurio } from '../data/lore';
 import { agentFieldFind, agentHarvest, cropLore, curioWants, warrenLore } from './lore';
 import { STAIR_STEW, STAIR_TONIC, UNDERCROFT_IDS, cuttingWants, raiseCutting, savesForStair, tonicGlut } from './cuttings';
-import { agentPickCrop, agentTendYield } from './farming';
+import { agentPickCrop, agentTendYield, bestCropFor } from './farming';
 import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
@@ -165,7 +166,7 @@ export interface Runtime {
   /** The Need that gather task is for (its id: one chat line per Need). */
   gatherNeed?: number;
   /** What they take at the node in hand (`Sim.haul`). */
-  haul?: { def: GatherNodeDef; xp: number; errand: boolean; what: Haul };
+  haul?: { def: GatherNodeDef; xp: number; errand: boolean; geared: boolean; what: Haul };
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
@@ -253,6 +254,8 @@ function driftBeliefs(b: Record<string, number>, target: Float64Array) {
     if (nv !== old) b[id] = nv;
   }
 }
+/** Seconds in the commons rows for each seedpot an adventurer sets there. */
+const POT_SECS = 300;
 /** The skills recipes use, and the patron-taught recipes (perf 3c: see knownRecipes). */
 const RECIPE_SKILLS = [...new Set(RECIPES.map((r) => r.skill))];
 const PATRON_RECIPES = RECIPES.filter((r) => r.patron);
@@ -2733,6 +2736,11 @@ export class Sim {
       if (a.bag.bait_rootmash <= 0) delete a.bag.bait_rootmash;
       y.qty++;
     }
+    // a seedpot set in the row: what grows in it is ahead of the rest
+    if (a.bag.ware_seedpot > 0 && this.r.chance(20 / POT_SECS)) {
+      this.spendWare(a, 'ware_seedpot', 1);
+      y.qty += SEEDPOT_CROPS;
+    }
     a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
     // Adventurers × map 8: seasoned growers save a seed now and then, to swap at the croft's stall (croftguests.ts)
     if (lv(a, 'cultivation') >= ROUND.level) saveSeed(this.g, a, y.crop);
@@ -2842,7 +2850,11 @@ export class Sim {
       const s = this.r.weighted(isMason(a) ? MASON_SKILLS : GATHER_SKILLS, (k) => (k === 'stonewright' ? MASON_PULL + lv(a, k) : 1 + lv(a, k)) * seasonSkillWeight(g, k) * (k === qs ? 4 : 1));
       const lvl = lv(a, s);
       const bestTier = Math.max(...NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl).map((n) => n.tier));
-      const cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
+      let cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
+      // (a sinker in the pack: to the water where it pays, when some stands charged)
+      const ga = gearAim(a, bestNodeFor(s, lvl), true);
+      const at = ga ? g.world.nodes.filter((n) => n.def.id === ga.node && n.charges > 0) : [];
+      if (at.length) cands = at;
       if (!cands.length) {
         a.task.until = 0;
         return;
@@ -2881,6 +2893,7 @@ export class Sim {
       seasonalGather(g, a, n.def.skill, what.yields);
       agentHarvest(g, a, n.def, 1, true);
       this.addXp(a, n.def.skill, Math.round(what.xp * gt.xpMul));
+      if (what.gear && this.r.chance(AIM_WEAR)) this.spendWare(a, what.gear, 1);
       if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
       if (n.charges <= 0) {
         n.respawnAt = g.now + n.def.respawn * this.r.range(0.8, 1.3) * regrowMul(g, n.def.skill, n.x, n.y);
@@ -2899,8 +2912,9 @@ export class Sim {
     const errand = !!rt.gatherFor;
     const xp = a.xp[def.skill];
     const c = rt.haul;
-    if (c && c.def === def && c.xp === xp && c.errand === errand) return c.what;
-    return (rt.haul = { def, xp, errand, what: agentAim(a, def, errand) }).what;
+    const geared = a.bag.ware_sinker > 0;
+    if (c && c.def === def && c.xp === xp && c.errand === errand && c.geared === geared) return c.what;
+    return (rt.haul = { def, xp, errand, geared, what: agentAim(a, def, errand) }).what;
   }
 
   private doFight(a: AgentState, rt: Runtime, dt: number) {
@@ -3033,13 +3047,21 @@ export class Sim {
     }
   }
 
-  /** Kilncraft: the ware they keep for their rows (kilnfolk.ts). */
-  private wantWares(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>) {
+  /** Kilncraft: the ware they keep for their rows (`rows`), and the sinkers, seedpots and dishes anybody may want (kilnfolk.ts). */
+  private wantWares(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>, rows: boolean, cl: number) {
     const m = this.g.s.market;
     const now = this.g.now;
     const own = ordersBy(m, a.id);
     const ownQty = (mat: string) => own.reduce((s, o) => (o.side === 'buy' && o.mat === mat ? s + o.qty : s), 0);
-    wareWants(a, needs, priceCap, (mat) => avgPrice(m, mat, now, 7200), (mat) => bookDepth(m, mat, 'buy') - ownQty(mat), ownQty);
+    const price = (mat: string) => avgPrice(m, mat, now, 7200);
+    const bidQty = (mat: string) => bookDepth(m, mat, 'buy') - ownQty(mat);
+    if (rows) {
+      aimBids(a, needs, priceCap, isMason(a), price, bidQty);
+      wareWants(a, needs, priceCap, price, bidQty, ownQty);
+    }
+    if (!KILN_MORE) return;
+    const cult = a.personality === 'gatherer' || a.personality === 'casual' ? lv(a, 'cultivation') : 0;
+    moreWants(a, cl, bestNodeFor('fishing', lv(a, 'fishing')), cult >= 5 ? bestCropFor(cult).id : undefined, needs, priceCap, price, bidQty, ownQty);
   }
 
   /** All market decisions an agent makes when standing at the post. Also used off-screen. */
@@ -3179,11 +3201,8 @@ export class Sim {
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
       craftInputWants(a, m, now, seasonBrew(g), needs, maxPay, priceCap, absent);
-      if (KILN_OPEN) {
-        aimBids(a, needs, priceCap, isMason(a), (mat) => avgPrice(m, mat, now, 7200));
-        this.wantWares(a, needs, priceCap);
-      }
     }
+    if (KILN_OPEN) this.wantWares(a, needs, priceCap, a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter', fighter ? cl : 0);
     if ((a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && a.gold > 120) {
       // enchanters keep motes on hand for their own gear; they stock up more when motes are cheap
       const el = lv(a, 'enchanting');
@@ -3405,6 +3424,11 @@ export class Sim {
     for (const d of drops) if (!d.own) (v += d.chance * this.pull(a, d.id)), (n += d.chance);
     return n > 0 ? v / n : 0.2;
   }
+  /** `x` in whole ones, the odd part by a roll (none when it is whole already). */
+  private whole(x: number): number {
+    const n = Math.floor(x + 1e-9);
+    return x - n > 1e-9 && this.r.chance(x - n) ? n + 1 : n;
+  }
   /** What they go out to gather: any skill of theirs, the season's first; on the realm, sooner what sells. */
   gatherSkill(a: AgentState, r: RNG): SkillId {
     const mine = isMason(a) ? MASON_SKILLS : GATHER_SKILLS;
@@ -3414,7 +3438,8 @@ export class Sim {
   }
   /** What their best node of a skill would give them: the aim they take there, if they take one. */
   private wildGood(a: AgentState, s: SkillId): string {
-    return agentAim(a, bestNodeFor(s, lv(a, s))).yields;
+    const def = bestNodeFor(s, lv(a, s));
+    return gearAim(a, def, true)?.id ?? agentAim(a, def).yields;
   }
   /** The dearest and cheapest thing they could bring home from the wilds, evened out: what the rows and the trap lines are weighed against. */
   private wildPull(a: AgentState): number {
@@ -3585,7 +3610,17 @@ export class Sim {
 
   /** Kilncraft: now and then, one who just used a ware up says so (`wareused`). */
   private wareUsed(a: AgentState, rcp: Recipe) {
-    const ware = wareOf(rcp);
+    this.wareSaid(a, wareOf(rcp));
+  }
+
+  /** Kilncraft: `n` of a ware used up at the water or in the rows. */
+  private spendWare(a: AgentState, ware: string, n: number) {
+    a.bag[ware] -= n;
+    if (!(a.bag[ware] > 0)) delete a.bag[ware];
+    if (n > 0) this.wareSaid(a, ware);
+  }
+
+  private wareSaid(a: AgentState, ware: string | undefined) {
     if (!ware || this.quiet || !a.online || !this.r.chance(0.15) || !this.director.allow(a, Prio.Ambient)) return;
     const pool = ware === 'ware_flask' ? [...WAREUSED.flask, ...WAREUSED.any] : WAREUSED.any;
     const fresh = pool.filter((t) => !this.recentChat.includes(t));
@@ -3879,6 +3914,7 @@ export class Sim {
       if (kills > 2 && (a.bag.food_rootstew ?? 0) > 0) use('food_rootstew', 1);
       if (kills > 2 && (a.bag.food_perch ?? 0) > 0) use('food_perch', 1);
       if (kills > 2 && (a.bag.food_bream ?? 0) > 0) use('food_bream', 1);
+      if (kills > 2) for (const d of OUTING_DISHES) if (a.bag[d] > 0) use(d, 1);
       if (kills > 3 && (a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.6)) use('food_harvestpie', 1);
       // a roast before the cold fights (the frostgourd growers' best buyer, through the Hearth)
       if (kills > 5 && (a.bag.food_gourdfeast ?? 0) > 0 && this.r.chance(0.25)) use('food_gourdfeast', 1);
@@ -3932,6 +3968,11 @@ export class Sim {
         if (a.bag.bait_rootmash <= 0) delete a.bag.bait_rootmash;
         y.qty += mash;
       }
+      const pots = a.bag.ware_seedpot > 0 ? Math.min(a.bag.ware_seedpot, this.whole(dt / POT_SECS)) : 0;
+      if (pots > 0) {
+        this.spendWare(a, 'ware_seedpot', pots);
+        y.qty += pots * SEEDPOT_CROPS;
+      }
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
       if (seasoned && y.qty > 0) saveSeed(this.g, a, y.crop);
       this.addXp(a, 'cultivation', y.xp);
@@ -3949,10 +3990,15 @@ export class Sim {
     } else {
       const s = this.gatherSkill(a, this.r);
       const lvl = lv(a, s);
-      const def = bestNodeFor(s, lvl);
+      const ga = gearAim(a, bestNodeFor(s, lvl), true);
+      const def = ga ? NODE_DEF[ga.node] : bestNodeFor(s, lvl);
       const what = agentAim(a, def);
       const actions = Math.floor((dt / (what.time + 1.2)) * this.r.range(0.5, 0.9));
-      a.bag[what.yields] = (a.bag[what.yields] ?? 0) + actions;
+      // (gear is used up one catch in ten: once the last is gone the rest of the step is the plain catch)
+      const n = what.gear ? Math.min(actions, Math.round(a.bag[what.gear] / AIM_WEAR)) : actions;
+      if (what.gear) this.spendWare(a, what.gear, Math.min(a.bag[what.gear], this.whole(n * AIM_WEAR)));
+      a.bag[what.yields] = (a.bag[what.yields] ?? 0) + n;
+      if (n < actions) a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions - n;
       // a long gathering session uses up a gathering tonic, like a live one does (they used to pile up unused)
       if (actions > 6 && this.r.chance(0.35)) {
         const tonic = firstHeld(a.bag, GATHER_TONICS);
@@ -3960,7 +4006,7 @@ export class Sim {
       }
       seasonalGather(this.g, a, s, what.yields, actions);
       agentHarvest(this.g, a, def, actions, false);
-      this.addXp(a, s, what.xp * actions);
+      this.addXp(a, s, what.xp * n + def.xp * (actions - n));
     }
   }
 }

@@ -1,4 +1,4 @@
-import { whenKiln } from './kilnopen';
+import { whenKiln, whenMore } from './kilnopen';
 import type { SkillId } from './skills';
 
 export type Slot = 'weapon' | 'offhand' | 'head' | 'chest' | 'legs' | 'hands' | 'feet' | 'ring' | 'amulet';
@@ -269,7 +269,18 @@ export const AIM_MATS: MaterialDef[] = [
   { id: 'kit_mend_0', name: 'Pitch-and-Cord Wrap', icon: '🧰', tier: 1, baseValue: 38, mend: { pct: 15, bestPct: 25, best: 'arms' }, color: '#a87a40', desc: 'Cord, hide and warm resin, wound tight. Mends a seventh of every worn piece, a quarter of weapons and shields.' },
   { id: 'hone_burl', name: 'Burl-Set Hone', icon: '🔪', tier: 3, baseValue: 52, edge: { value: 8, dur: 480 }, color: '#8a6a4a', desc: 'Slate bedded in a burl that fits the palm. It draws an edge that sings: +8% damage for 8 minutes, twice that against elites and bosses.' },
 ];
-MATERIALS.push(...whenKiln([...KILN_MATS, ...AIM_MATS]));
+/** Kilncraft's second helping (§6), after the first's: the ware, the two fish that want a sinker, the dishes. */
+export const MORE_MATS: readonly MaterialDef[] = whenMore([
+  { id: 'ware_sinker', name: 'Clay Sinker', icon: '🔴', tier: 1, baseValue: 6, color: '#b8694a', desc: 'A fat red bead with a hole through the middle. It takes a line down to where the slow fish lie, and one catch in ten it stays there.' },
+  { id: 'ware_seedpot', name: 'Seedpot', icon: '🌱', tier: 1, baseValue: 10, color: '#b9623c', desc: 'A thimble of a pot, fired thin so that roots can break it. What is sown in one on the Tilled Field comes up as if it had been planted days ago.' },
+  { id: 'ware_crock_stone', name: 'Stone Crock', icon: '🏺', tier: 2, baseValue: 24, color: '#7c8c9c', desc: 'Blue clay fired until it forgets it was ever mud. It will sit in the coals from one bell to the next and never sweat a drop.' },
+  { id: 'fish_eel', name: 'Raw Bank Eel', icon: '🐍', tier: 1, baseValue: 10, color: '#5a6048', desc: 'It lives under the bank and leaves only for a bait that comes right down to its door.' },
+  { id: 'fish_barbel', name: 'Raw Whiskered Barbel', icon: '🐡', tier: 2, baseValue: 20, color: '#a88a58', desc: 'Four whiskers and a bad temper, nosing along the blue clay at the bottom of everything.' },
+  { id: 'food_barbel', name: 'Barbel on the Coals', icon: '🍖', tier: 2, baseValue: 32, heal: 140, color: '#c8904a', desc: 'Split, salted, and laid straight on the embers. Mind the bones: it did not go quietly. Restores health.' },
+  { id: 'food_eelcrock', name: 'Slow Eel and Hearthroot', icon: '🥘', tier: 1, baseValue: 22, heal: 110, color: '#8a5a34', desc: 'Left so long by the fire that neither remembers which was the fish. Restores health.' },
+  { id: 'food_breamcrock', name: 'Bream under Barley', icon: '🍛', tier: 2, baseValue: 60, heal: 190, color: '#d0b070', desc: 'Whole bream buried in moonbarley and baked until the grain has drunk the river. Restores a lot of health.' },
+]);
+MATERIALS.push(...whenKiln([...KILN_MATS, ...AIM_MATS]), ...MORE_MATS);
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
 

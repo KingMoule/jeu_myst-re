@@ -1,4 +1,4 @@
-import { KILN_OPEN, whenKiln } from './kilnopen';
+import { KILN_OPEN, whenKiln, whenMore } from './kilnopen';
 import type { SkillId } from './skills';
 import { TALISMANS } from './talismans';
 import { STONE_TIERS } from './stonewright';
@@ -202,6 +202,10 @@ export const KILN_RECIPES: Recipe[] = [
   { id: 'smelt_cru_1', station: 'forge', skill: 'smithing', level: 7, xp: 84, time: 6.4, inputs: [{ id: 'ore_copper', qty: 8 }, { id: 'ware_crucible', qty: 1 }], outMat: { id: 'bar_copper', qty: 6 }, name: 'Smelt copper in a crucible' },
   { id: 'brew_flask_2', station: 'alembic', skill: 'alchemy', level: 17, xp: 208, time: 5.6, inputs: [{ id: 'herb_mirewort', qty: 8 }, { id: 'ware_flask_glazed', qty: 1 }], outMat: { id: 'pot_heal_2', qty: 6 }, name: 'Brew six draughts in a glazed flask' },
   { id: 'smelt_cru_2', station: 'forge', skill: 'smithing', level: 22, xp: 216, time: 6.4, inputs: [{ id: 'ore_iron', qty: 8 }, { id: 'ware_crucible_blue', qty: 1 }], outMat: { id: 'bar_iron', qty: 6 }, name: 'Smelt iron in a blue crucible' },
+  ...whenMore<Recipe>([
+    { id: 'cook_eelcrock', station: 'hearth', skill: 'cooking', level: 12, xp: 110, time: 4.0, inputs: [{ id: 'fish_eel', qty: 4 }, { id: 'crop_hearthroot', qty: 1 }, { id: 'ware_crock', qty: 1 }], outMat: { id: 'food_eelcrock', qty: 5 }, name: 'Seal eels in a hearth crock' },
+    { id: 'cook_breamcrock', station: 'hearth', skill: 'cooking', level: 23, xp: 240, time: 5.0, inputs: [{ id: 'fish_bream', qty: 5 }, { id: 'crop_moonbarley', qty: 2 }, { id: 'ware_crock_stone', qty: 1 }], outMat: { id: 'food_breamcrock', qty: 4 }, name: 'Bury bream in a stone crock' },
+  ]),
 ];
 /** The rows that use the gathering aims' goods up (§4); once open they are in RECIPES, and adventurers make them too. */
 export const AIM_RECIPES: Recipe[] = [
@@ -211,6 +215,11 @@ export const AIM_RECIPES: Recipe[] = [
   { id: 'wood_gift_pitchtaper', station: 'workbench', skill: 'woodcraft', level: 12, xp: 60, time: 2.0, inputs: [{ id: 'log_pitch', qty: 2 }, { id: 'hide', qty: 1 }], outMat: { id: 'gift_taper', qty: 2 }, name: 'Dip pitch tapers' },
   { id: 'tan_cure_bark', station: 'tannery', skill: 'leatherwork', level: 19, xp: 52, time: 2.2, inputs: [{ id: 'hide', qty: 3 }, { id: 'bark_oak', qty: 1 }], outMat: { id: 'leather_miretan', qty: 2 }, name: 'Cure leather in oak bark' },
   { id: 'mason_hone_burl', station: 'yard', skill: 'stonewright', level: 25, xp: 96, time: 2.6, inputs: [{ id: 'blk_slate', qty: 1 }, { id: 'burl_oak', qty: 1 }], outMat: { id: 'hone_burl', qty: 1 }, name: 'Set a hone in burl' },
+  ...whenMore<Recipe>([
+    { id: 'cook_eel', station: 'hearth', skill: 'cooking', level: 11, xp: 64, time: 3.4, inputs: [{ id: 'fish_eel', qty: 4 }, { id: 'crop_hearthroot', qty: 1 }], outMat: { id: 'food_eelcrock', qty: 3 }, name: 'Stew eels in an open pot' },
+    { id: 'cook_barbel', station: 'hearth', skill: 'cooking', level: 25, xp: 44, time: 1.8, inputs: [{ id: 'fish_barbel', qty: 1 }], outMat: { id: 'food_barbel', qty: 1 }, name: 'Lay a barbel on the coals' },
+    { id: 'cook_breambarley', station: 'hearth', skill: 'cooking', level: 22, xp: 140, time: 4.2, inputs: [{ id: 'fish_bream', qty: 5 }, { id: 'crop_moonbarley', qty: 2 }], outMat: { id: 'food_breamcrock', qty: 2 }, name: 'Bake bream and barley in a dish' },
+  ]),
 ];
 RECIPES.push(...whenKiln(AIM_RECIPES));
 /** What the player's station lists show: every recipe. */

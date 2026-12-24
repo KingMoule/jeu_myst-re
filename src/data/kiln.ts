@@ -4,6 +4,7 @@
  * that take a ware: recipes.ts KILN_RECIPES.
  */
 import { KILN_MATS } from './items';
+import { whenMore } from './kilnopen';
 
 /** The colours a ware can want, and the two that none does. */
 export type ColourId = 'dull' | 'cherry' | 'orange' | 'straw' | 'white';
@@ -30,13 +31,20 @@ export interface Ware {
   bank: number;
 }
 
-export const WARES: readonly Ware[] = [
+const ALL_WARES: Ware[] = [
   { id: 'ware_flask', level: 1, clay: [{ id: 'clay_red', qty: 8 }], colour: 'cherry', hold: 40, xp: 20, bank: 4 },
   { id: 'ware_crock', level: 4, clay: [{ id: 'clay_red', qty: 16 }], colour: 'cherry', hold: 40, xp: 30, bank: 4 },
   { id: 'ware_crucible', level: 7, clay: [{ id: 'clay_red', qty: 12 }], colour: 'orange', hold: 50, xp: 38, bank: 6 },
   { id: 'ware_flask_glazed', level: 16, clay: [{ id: 'clay_blue', qty: 8 }, { id: 'resin_pine', qty: 4 }], colour: 'orange', hold: 50, xp: 76, bank: 6 },
   { id: 'ware_crucible_blue', level: 22, clay: [{ id: 'clay_blue', qty: 16 }], colour: 'straw', hold: 60, xp: 88, bank: 8 },
+  ...whenMore<Ware>([
+    { id: 'ware_sinker', level: 5, clay: [{ id: 'clay_red', qty: 8 }], colour: 'cherry', hold: 40, xp: 25, bank: 4 },
+    { id: 'ware_seedpot', level: 10, clay: [{ id: 'clay_red', qty: 16 }], colour: 'orange', hold: 50, xp: 44, bank: 6 },
+    { id: 'ware_crock_stone', level: 19, clay: [{ id: 'clay_blue', qty: 16 }], colour: 'orange', hold: 50, xp: 82, bank: 6 },
+  ]),
 ];
+/** By level: the order of the Kiln's shelf. */
+export const WARES: readonly Ware[] = ALL_WARES.sort((a, b) => a.level - b.level);
 export const WARE: Readonly<Record<string, Ware>> = Object.fromEntries(WARES.map((w) => [w.id, w]));
 
 export interface Fuel {
@@ -102,6 +110,16 @@ export const WARE_ROWS: readonly { ware: string; plain: string; row: string }[] 
   { ware: 'ware_crucible', plain: 'smelt_1', row: 'smelt_cru_1' },
   { ware: 'ware_flask_glazed', plain: 'brew_heal_2', row: 'brew_flask_2' },
   { ware: 'ware_crucible_blue', plain: 'smelt_2', row: 'smelt_cru_2' },
+  ...whenMore([
+    { ware: 'ware_crock', plain: 'cook_eel', row: 'cook_eelcrock' },
+    { ware: 'ware_crock_stone', plain: 'cook_breambarley', row: 'cook_breamcrock' },
+  ]),
 ];
+
+/** A seedpot: the share of the growing time a seed sown in one has behind it, and the most any head start comes to. */
+export const SEEDPOT_HEAD = 0.25;
+export const HEAD_START_MOST = 0.75;
+/** What one is worth to an adventurer on the commons rows: this many more of the crop (a quarter of a good row's). */
+export const SEEDPOT_CROPS = 3;
 
 export const KILN_IDS: readonly string[] = KILN_MATS.map((m) => m.id);

@@ -1,5 +1,6 @@
 import { CROP, CROPS, CROP_BY_SEED, PLOT_COUNT, PLOT_UNLOCKS, type CropDef } from '../data/crops';
 import { MAT } from '../data/items';
+import { HEAD_START_MOST, SEEDPOT_HEAD } from '../data/kiln';
 import { levelForXp } from '../data/skills';
 import { mine } from './actor';
 import type { Game } from './game';
@@ -34,6 +35,15 @@ export function growth(p: PlotState, nowMs: number): number {
 export function sownAt(g: Game, c: CropDef, nowMs: number): number {
   const hs = cropTuning(g.s, c.id, mine(g)).headStart;
   return hs > 0 ? nowMs - Math.round(c.grow * 1000 * Math.min(0.5, hs)) : nowMs;
+}
+
+/**
+ * A seed sown in a seedpot (data/kiln.ts): what the pot adds to a head start that began at `at`, in ms: SEEDPOT_HEAD of
+ * the growing time, all head starts together never over HEAD_START_MOST. 0: a pot would gain nothing here.
+ */
+export function potHead(c: CropDef, at: number, nowMs: number): number {
+  const had = (nowMs - at) / (c.grow * 1000);
+  return Math.round(Math.max(0, Math.min(SEEDPOT_HEAD, HEAD_START_MOST - had)) * c.grow * 1000);
 }
 
 /**
@@ -77,7 +87,8 @@ function nearField(g: Game) {
   return g.nearStation('field', 4.5);
 }
 
-export function plant(g: Game, i: number, seedId: string, nowMs = Date.now()): boolean {
+/** `pot`: in a seedpot, while the bags hold one. */
+export function plant(g: Game, i: number, seedId: string, nowMs = Date.now(), pot = false): boolean {
   const c = CROP_BY_SEED[seedId];
   if (!c) return false;
   if (!nearField(g)) return (g.toast('Stand at the Tilled Field.', '#ff8080'), false);
@@ -88,18 +99,22 @@ export function plant(g: Game, i: number, seedId: string, nowMs = Date.now()): b
   if (g.level('cultivation') < c.level) return (g.toast(`Requires Cultivation level ${c.level}`, '#ff8080'), false);
   if (!removeMat(g.p.inv, seedId, 1)) return (g.toast(`You have no ${MAT[seedId].name}.`, '#ff8080'), false);
   while (plots.length <= i) plots.push(null);
-  plots[i] = { crop: c.id, at: sownAt(g, c, nowMs) };
+  let at = sownAt(g, c, nowMs);
+  const head = pot ? potHead(c, at, nowMs) : 0;
+  const potted = head > 0 && removeMat(g.p.inv, 'ware_seedpot', 1);
+  if (potted) at -= head;
+  plots[i] = { crop: c.id, at };
   g.addXp('cultivation', Math.round(c.xp * 0.1));
   g.emit('inv');
   g.emit('field');
-  g.act('plant', seedId);
+  g.act('plant', seedId, 1, potted ? 'pot' : undefined);
   return true;
 }
 
 /** Plant the same seed in every empty unlocked plot. Returns how many were planted. */
-export function plantAll(g: Game, seedId: string, nowMs = Date.now()): number {
+export function plantAll(g: Game, seedId: string, nowMs = Date.now(), pot = false): number {
   let n = 0;
-  for (const v of plotViews(g, nowMs)) if (v.unlocked && !v.plot && countMat(g.p.inv, seedId) > 0 && plant(g, v.i, seedId, nowMs)) n++;
+  for (const v of plotViews(g, nowMs)) if (v.unlocked && !v.plot && countMat(g.p.inv, seedId) > 0 && plant(g, v.i, seedId, nowMs, pot)) n++;
   return n;
 }
 

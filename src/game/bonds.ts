@@ -1,3 +1,4 @@
+import { GEARED } from '../data/aims';
 import { RNG } from '../core/rng';
 import { BASE, MAT, NODE_DEFS, TIER_NAMES, WOOD_TIER_NAMES } from '../data/items';
 import { BOND_LINES } from '../data/bonds';
@@ -417,7 +418,7 @@ export class Bonds {
     }
     let mat: string | undefined;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
-      const r = RECIPES.filter((x) => levelForXp(a.xp[x.skill]) >= x.level).sort((x, y) => y.level - x.level)[0];
+      const r = RECIPES.filter((x) => levelForXp(a.xp[x.skill]) >= x.level && !x.inputs.some((i) => GEARED.has(i.id))).sort((x, y) => y.level - x.level)[0];
       if (r) mat = this.r.pick(r.inputs).id;
     }
     if (!mat) {

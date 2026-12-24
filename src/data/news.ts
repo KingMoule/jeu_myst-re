@@ -23,6 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
+  { v: '0.242.0', lines: ['There is more in the water than you thought, and more ways to cook it.', 'Dorcas has a longer favour to ask of anyone with clay under their nails.'] },
   { v: '0.241.0', lines: ['The road can be heard coming.'] },
   { v: '0.240.0', lines: ['Someone has marked where the woods stop being kind.'] },
   { v: '0.238.0', lines: ['Two long stories in the Questbook can be brought to their end.'] },

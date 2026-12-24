@@ -1,4 +1,5 @@
 import { act } from '../game/ops';
+import { matIcon } from './maticon';
 import { fmtDuration } from '../core/util';
 import { CROPS } from '../data/crops';
 import { MAT } from '../data/items';
@@ -12,6 +13,8 @@ import { seasonAt } from '../game/seasons';
 
 /** Seed the player last chose for planting (UI only). */
 let chosen: string | null = null;
+/** Do seeds go in seedpots, while there are any (UI only)? */
+let potted = false;
 
 const STAGE_NAMES = ['Sprouting', 'Growing', 'Flowering', 'Ripe'];
 
@@ -46,10 +49,12 @@ export function fieldHtml(g: Game): string {
     const lore = kindLoreBadge(g, cropLore(c.id));
     return `<button data-seed="${c.seed}" ${locked || n < 1 ? 'disabled' : ''} class="${chosen === c.seed ? 'on' : ''}" title="Ripens in ${fmtDuration(Math.round(c.grow * (1 - hs)))}${lore ? ` · ${lore}` : ''}">${MAT[c.id].icon} ${c.name} (${n})${locked ? ` · Lv ${c.level}` : ''}</button>`;
   }).join(' ');
+  const pots = countMat(g.p.inv, 'ware_seedpot');
+  const potRow = pots ? `<div class="row" style="margin-bottom:6px"><button id="seedpots"${potted ? ' class="on"' : ''} aria-pressed="${potted}" title="One seedpot for each seed sown">${matIcon('ware_seedpot')} Sow in seedpots (${pots})</button><span class="dim fs-xs">a seed sown in one is already a quarter grown</span></div>` : '';
   const ripe = views.filter((v) => v.ripe).length;
   const empty = views.filter((v) => v.unlocked && !v.plot).length;
   return `<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:6px">${seeds}</div>
-    <div class="row" style="margin-bottom:6px"><button id="harvestall" ${ripe ? '' : 'disabled'}>Harvest all (${ripe})</button><button id="plantall" ${chosen && empty ? '' : 'disabled'}>Plant all empty (${empty})</button></div>
+    ${potRow}    <div class="row" style="margin-bottom:6px"><button id="harvestall" ${ripe ? '' : 'disabled'}>Harvest all (${ripe})</button><button id="plantall" ${chosen && empty ? '' : 'disabled'}>Plant all empty (${empty})</button></div>
     ${plots}
     ${g.sim.mirrored ? '' : ordersHtml(g)}
     <p class="dim fs-xs">Crops keep growing while you are away, and ripe crops wait for you. Seeds are sold at General Goods; harvests sometimes return a seed. The rows on the right belong to the realm's other growers.</p>`;
@@ -88,10 +93,12 @@ function ordersHtml(g: Game): string {
 export function bindField(el: HTMLElement, g: Game, refresh: () => void) {
   el.querySelectorAll<HTMLElement>('[data-order]').forEach((b) => (b.onclick = () => (act(g, 'fillOrder', +b.dataset.order!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-seed]').forEach((b) => (b.onclick = () => ((chosen = b.dataset.seed!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-plant]').forEach((b) => (b.onclick = () => (chosen && act(g, 'plant', +b.dataset.plant!, chosen), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-plant]').forEach((b) => (b.onclick = () => (chosen && act(g, 'plant', +b.dataset.plant!, chosen, potted), refresh())));
   el.querySelectorAll<HTMLElement>('[data-harvest]').forEach((b) => (b.onclick = () => (act(g, 'harvest', +b.dataset.harvest!), refresh())));
   const ha = el.querySelector<HTMLElement>('#harvestall');
   if (ha) ha.onclick = () => (act(g, 'harvestAll'), refresh());
   const pa = el.querySelector<HTMLElement>('#plantall');
-  if (pa) pa.onclick = () => (chosen && act(g, 'plantAll', chosen), refresh());
+  if (pa) pa.onclick = () => (chosen && act(g, 'plantAll', chosen, potted), refresh());
+  const sp = el.querySelector<HTMLElement>('#seedpots');
+  if (sp) sp.onclick = () => ((potted = !potted), refresh());
 }

@@ -163,6 +163,8 @@ export const LINES = {
     q_not_even_the_smell_ask: r(1, '', "I need one breath fetched, {player}. One. Don't laugh. I've thought about the dose.", true),
     q_not_even_the_smell_end: r(1, '', 'One breath, well stoppered. At bedtime, twice a week. Never before a watch.'),
     q_shell_side_out_ask: r(1, '', "My sleeve? A lesson, {player}. It walks through its own smoke. I'd like to know how.", true),
+    q_holds_water_ask: r(1, '', "Carters leak, {player}. I've tried telling them. Now I'm trying pottery. Yours.", true),
+    q_holds_water_end: r(1, '', 'Dishes back clean, and not one cough on that road. I wrote it down. Twice.'),
     q_shell_side_out_end: r(1, '', "Three for the gate, one for you. Did it itch? Good. It ought to itch once, and only once."),
     /** Quests2: on offer. */
     q_old_patient_ask: r(1, '', "One of my patients never visits, {player}. Not once. I've stopped taking it badly.", true),
@@ -186,6 +188,7 @@ export const LINES = {
     mirewort: r(2, '', "Is that Mirewort, {player}? If ever it's spare, I burn a little. Don't ask."),
     /** The three threads (data/questweb.ts): done. */
     q_not_even_the_smell_done: r(2, '', "It still hums, {player}. I hold it to my ear once a day. No more than that. / One hum, then the stopper back. I tell them that twice. It isn't soup.*"),
+    q_holds_water_done: r(2, '', "A carter paid me in eels, {player}. Eels. I know whose doing that is. / Water, supper, sleep. It's the middle one that holds. They never believe me.*"),
     q_shell_side_out_done: r(2, '', "Tib asks for more. What for? In case, he says. That is not a dose, {player}. / Shell side out, on every jar. I say it aloud as I write it. It isn't soup either.*"),
     /** Quests2: done. */
     q_old_patient_done: r(2, '', 'Your patient is humming. Lower. That is good. / No change in your patient, {player}. At that age, I call that a cure.'),

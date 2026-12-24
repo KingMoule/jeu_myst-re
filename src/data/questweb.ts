@@ -3,6 +3,7 @@
 // data/questtown.ts; the rows stand at the end of QUESTS (data/quests.ts) and tests/questtext.test.ts reads them.
 // A giver here has a `station` too: where nobody lives in the town (the solo game), the quest is offered there and the
 // goods are handed over there, so each card says in one line who the giver is.
+import { whenMore } from './kilnopen';
 import type { QuestDef } from './quests';
 
 const ELITE_LINE = 'Elite: a named monster with a special trait, tougher than its kin.';
@@ -322,6 +323,57 @@ export const WEB_QUESTS: QuestDef[] = [
     reward: { gold: 1500, xp: [{ skill: 'alchemy', n: 1800 }, { skill: 'smithing', n: 1200 }], chest: { owed: true }, title: 'Lamp Past the Wall', keepsake: 'ks_far_lamp' },
     journal: 'Four panes, one hook, a wick as thick as a thumb. You lit it on the Old Lookout and nobody said anything. You had turned to go when, far north, past the edge of the map, somebody lit one too.',
   },
+  // §6 of skills-next.md: beside the threads, opened by Ressa's pots. Its goods are Kilncraft's second helping
+  ...whenMore<QuestDef>([
+    {
+      id: 'q_holds_water',
+      kind: 'chain',
+      title: 'Something That Holds',
+      giver: { person: 'apothecary', station: 'alembic' },
+      found: 'Found at the Alembic, with Dorcas Venn',
+      zones: [0, 1],
+      band: [8, 16],
+      offerAt: 1,
+      needs: { quests: ['q_pot_with_a_lid'], skill: ['kilncraft', 10], skills: [['fishing', 11], ['cooking', 12]] },
+      sites: ['field', 'gw_cairn'],
+      gloss: ["Dorcas Venn: the town's apothecary.", CHEST_LINE],
+      clue: 'Dorcas watches a flask drip. "Carters. Nothing holds in them. Skins leak, soup slops, and they won\'t stop to be ill. So: flasks that hold water. Eel, cooked slow, that holds a man till morning. Roots begun in pots, so the wind can\'t have them. Ressa says yours don\'t leak."',
+      nudges: [
+        'Flasks, sinkers and seedpots are all fired from Red Clay, at the Kiln. A slow fish never meets a line without weight. With pots in your bags, the Tilled Field offers to sow in them. Carters lay their stones on the Greenwood road.',
+        "At a Shallows choose the eel, a Clay Sinker in your bags. 4 Raw Bank Eels, 1 Hearthroot and 1 Hearth Crock make 5 dishes; an open pot makes 3. Leave 3 at the Wayfarer's Cairn in the Greenwood, at Dusk or at Night.",
+      ],
+      steps: [
+        { text: 'Fire 4 more Clay Flasks at the Kiln. One batch is plenty.', sys: 'kiln', goal: { act: 'craft', id: 'ware_flask', n: 4 }, mark: { station: 'kiln' } },
+        { text: 'Hand Dorcas 4 Clay Flasks, to see whether they hold water.', sys: 'adventurers', goal: { act: 'give', id: 'ware_flask', n: 4, extra: 'apothecary' }, mark: { station: 'alembic' } },
+        {
+          text: 'Sow 2 Hearthroot Seeds in Seedpots, on the Tilled Field.',
+          sys: 'field',
+          goal: { act: 'plant', id: 'seed_hearthroot', n: 2, extra: 'pot' },
+          miss: { some: 'Bare seed, and the wind can have it. Dorcas wants these begun in Seedpots, fired at the Kiln.' },
+          mark: { station: 'field' },
+        },
+        { text: 'Hold 4 Raw Bank Eels, from a Shallows. The line wants a Clay Sinker.', sys: 'fishing', goal: { have: 'fish_eel', n: 4 }, mark: { node: 'fish_minnow' } },
+        { text: 'Cook 5 Slow Eel and Hearthroot at the Hearth. Keep 3.', sys: 'hearth', goal: { act: 'cook', id: 'food_eelcrock', n: 5 }, mark: { station: 'hearth' } },
+        {
+          text: "Leave 3 Slow Eel and Hearthroot where carters lay their stones, once the day's carts have stopped.",
+          sys: 'place',
+          goal: { act: 'use', id: 'gw_cairn', n: 1 },
+          when: { part: ['Dusk', 'Night'] },
+          where: { site: 'gw_cairn', r: 4 },
+          holding: [{ id: 'food_eelcrock', qty: 3 }],
+          take: true,
+          miss: {
+            time: 'The road is still busy, and a dish left now is a dish under a wheel. Wait until the carts have stopped.',
+            items: 'The right stones, and no supper to leave by them. Dorcas said 3 of the slow eel.',
+          },
+          said: 'Four flasks hang here already, full to the neck and not a drip. Kit was quicker. You set the dishes down out of the wind.',
+          mark: 'zone',
+        },
+      ],
+      reward: { gold: 170, xp: [{ skill: 'kilncraft', n: 700 }, { skill: 'cooking', n: 350 }, { skill: 'fishing', n: 300 }], chest: { small: true } },
+      journal: 'By morning the dishes were stacked and wiped, the flasks were gone, and three new stones sat on the cairn, the smallest with a thumbprint in wet clay. Dorcas has gone two days without a carter, and suspects a trick.',
+    },
+  ]),
 ];
 
 /** The threads, first quest to last: the Questbook tells the next locked quest of each one begun (game/quests.ts `gates`). */
@@ -329,5 +381,7 @@ export const WEB_THREADS: readonly (readonly string[])[] = [
   ['q_feathers_opinion', 'q_cold_note'],
   // (the last one waits for the last of the other two threads as well)
   ['q_pot_with_a_lid', 'q_held_to_straw', 'q_star_under_hammer', 'q_light_past_the_wall'],
+  // (on its own: it waits for Ressa's pots too, and is told of once they are done)
+  ['q_holds_water'],
   ['q_not_even_the_smell', 'q_shell_side_out'],
 ];

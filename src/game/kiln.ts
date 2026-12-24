@@ -3,9 +3,10 @@
  * five ops at the Kiln (ops.ts `kiln*`). Numbers: data/kiln.ts. The fire: kilnfire.ts. Adventurers: kilnfolk.ts.
  */
 import { MAT } from '../data/items';
-import { BANK_LOG, BANK_SECS, bankSlots, BLUE_BANK, CLAYS, CUT_HOLDS, CUT_REFILL, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARES, type ClayId, type Ware } from '../data/kiln';
+import { BANK_LOG, BANK_SECS, bankSlots, CLAYS, CUT_HOLDS, CUT_REFILL, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARES, type ClayId, type Ware } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
 import { mine } from './actor';
+import { blueWater } from './aims';
 import type { Game } from './game';
 import type { GoalTargetSpec, MarkerSpot } from './goalmarker';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
@@ -30,14 +31,14 @@ const SIDES = [[0, 1], [1, 0], [-1, 0], [0, -1]] as const;
 
 /**
  * The cut of a fishing node of tier 1 or 2: the first walkable tile of S, E, W, N beside it; null for other nodes, where
- * no side is walkable, and while Kilncraft is closed. Blue at tier 2, on fen ground (family 2) and at BLUE_BANK, else red. Pure.
+ * no side is walkable, and while Kilncraft is closed. Blue where the water is (aims.ts `blueWater`), else red. Pure.
  */
 export function clayCut(world: Pick<GameWorld, 'walkable' | 'zoneAt'>, node: GatherNode): ClayCut | null {
   if (!KILN_OPEN || node.def.skill !== 'fishing' || node.def.tier > 2) return null;
   for (const [dx, dy] of SIDES) {
     const x = node.x + dx;
     const y = node.y + dy;
-    if (world.walkable(x, y)) return { x, y, clay: node.def.tier === 2 || world.zoneAt(node.x, node.y) === 2 || (node.x === BLUE_BANK[0] && node.y === BLUE_BANK[1]) ? 'clay_blue' : 'clay_red', node };
+    if (world.walkable(x, y)) return { x, y, clay: blueWater(world, node) ? 'clay_blue' : 'clay_red', node };
   }
   return null;
 }

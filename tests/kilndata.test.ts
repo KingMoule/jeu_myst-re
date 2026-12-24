@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LATE_IDS, NODE_AIMS, AIM_IDS } from '../src/data/aims';
-import { CLAYS, WARES, WARE, WARE_ROWS } from '../src/data/kiln';
+import { AIM_WEAR, LATE_IDS, MORE_IDS, NODE_AIMS, AIM_IDS } from '../src/data/aims';
+import { CLAYS, SEEDPOT_CROPS, WARES, WARE, WARE_ROWS } from '../src/data/kiln';
 import { MAT, MATERIALS, NODE_DEFS, type MaterialDef } from '../src/data/items';
 import { AIM_RECIPES, KILN_RECIPES, RECIPES } from '../src/data/recipes';
 import { POT_TAKES } from '../src/data/townsfolk';
@@ -21,6 +21,9 @@ const COSTS: Record<string, readonly [number, number, number]> = {
   ware_crucible: [5.2, 6.5, 6.0],
   ware_flask_glazed: [12.0, 15.0, 14.5],
   ware_crucible_blue: [16.4, 20.5, 20.0],
+  ware_sinker: [3.6, 4.5, 4.0],
+  ware_seedpot: [6.0, 7.5, 7.0],
+  ware_crock_stone: [15.6, 19.5, 19.0],
 };
 
 describe('kilndata', () => {
@@ -40,6 +43,8 @@ describe('kilndata', () => {
       ...POT_TAKES,
       ...KIT_IDS,
       ...WARE_ROWS.map((w) => w.ware),
+      ...NODE_AIMS.flatMap((a) => a.gear ?? []),
+      'ware_seedpot', // farming.ts plant, sim.ts doFarm
     ]);
     for (const m of MATERIALS.filter((x) => LATE_IDS.includes(x.id)) as MaterialDef[]) {
       const usable = used.has(m.id) || !!m.edge || !!m.mend || !!m.heal || !!m.buff;
@@ -86,7 +91,8 @@ describe('kilndata', () => {
       expect(node, a.id).toBeDefined();
       expect(a.level, a.id).toBeGreaterThanOrEqual(node!.level);
       expect(MAT[a.id], a.id).toBeDefined();
-      expect(AIM_IDS.includes(a.id), a.id).toBe(true);
+      expect([...AIM_IDS, ...MORE_IDS].includes(a.id), a.id).toBe(true);
+      if (a.gear) expect(WARE[a.gear], a.gear).toBeDefined();
     }
   });
 
@@ -105,7 +111,27 @@ describe('kilndata', () => {
     for (const l of lines) for (const n of names) expect(l.split('{ware}').join(n).length, l).toBeLessThanOrEqual(90);
   });
 
-  it('the pot takes the two fish and the two dishes', () => {
-    expect(POT_TAKES.slice(-4)).toEqual(['fish_perch', 'fish_bream', 'food_perch', 'food_bream']);
+  it('the pot takes the aims\' fish and their dishes', () => {
+    expect(POT_TAKES.slice(-9)).toEqual(['fish_perch', 'fish_bream', 'food_perch', 'food_bream', 'fish_eel', 'fish_barbel', 'food_eelcrock', 'food_barbel', 'food_breamcrock']);
+  });
+
+  it('a sinker and a seedpot are worth no more than what they win at the vendor\'s prices', () => {
+    for (const a of NODE_AIMS.filter((x) => x.gear)) {
+      const node = NODE_DEFS.find((n) => n.id === a.node)!;
+      const more = vendorFloor(a.id) - (vendorFloor(node.yields) * a.time) / node.time;
+      expect(MAT[a.gear!].baseValue, a.id).toBeLessThanOrEqual((0.9 * more) / AIM_WEAR);
+    }
+    // (moonbarley's growers; hearthroot's buy one when their root is dear)
+    expect(MAT.ware_seedpot.baseValue).toBeLessThanOrEqual(0.9 * SEEDPOT_CROPS * vendorFloor('crop_moonbarley'));
+  });
+
+  it('an aim that wants gear is a reason to change, never a must: xp and worth a second within a third of the best without', () => {
+    const at = (x: { xp: number; time: number }) => x.xp / x.time;
+    const worthAt = (x: { id: string; time: number }) => MAT[x.id].baseValue / x.time;
+    for (const a of NODE_AIMS.filter((x) => x.gear)) {
+      const others = NODE_AIMS.filter((x) => !x.gear && x.level <= a.level + 1);
+      expect(at(a), a.id).toBeLessThanOrEqual(1.34 * Math.max(...others.map(at)));
+      expect(worthAt(a) - (AIM_WEAR * MAT[a.gear!].baseValue) / a.time, a.id).toBeLessThanOrEqual(1.34 * Math.max(...others.map(worthAt)));
+    }
   });
 });

@@ -36,6 +36,11 @@ vi.mock('../src/game/kilnfolk', async (original) => {
       const [a, , priceCap] = args;
       for (const id in priceCap) if (id.startsWith('ware_')) seen.caps.set(`${a.id} ${id}`, priceCap[id]);
     },
+    moreWants: (...args: Parameters<typeof real.moreWants>) => {
+      real.moreWants(...args);
+      const [a, , , , , priceCap] = args;
+      for (const id in priceCap) if (id.startsWith('ware_')) seen.caps.set(`${a.id} ${id}`, priceCap[id]);
+    },
   };
 });
 vi.mock('../src/game/market', async (original) => {
@@ -67,7 +72,7 @@ vi.mock('../src/game/vendorglut', async (original) => {
   };
 });
 
-const WARE_IDS = WARE_ROWS.map((w) => w.ware);
+const WARE_IDS = [...new Set(WARE_ROWS.map((w) => w.ware))];
 const LISTED = 20;
 const HOUR = 3600;
 
@@ -121,7 +126,7 @@ function market(seed: number, hours: number) {
   /** Every piece listed, wherever it is now. */
   const count = (id: string) => ({
     bags: g.s.agents.reduce((s, a) => s + (a.bag[id] ?? 0), 0),
-    used: rows[WARE_ROWS.find((w) => w.ware === id)!.row] ?? 0,
+    used: WARE_ROWS.filter((w) => w.ware === id).reduce((n, w) => n + (rows[w.row] ?? 0), 0),
     book: onBook(id, true) + onBook(id, false),
     vendor: seen.vendored[id] ?? 0,
     gone: gone[id] ?? 0,
@@ -158,7 +163,8 @@ describe('kilnsim', () => {
 
   it('keep 4 or 2, with something to put in it; nine tenths of what a ware wins today, 1.15 of its worth at most; no bid once 24 stand, own bids counted', () => {
     const g = new Game(newGame('Wants'));
-    const goods = Object.fromEntries(WARE_ROWS.map((w) => [RECIPE[w.row].inputs[0].id, RECIPE[w.row].inputs[0].qty]));
+    const goods: Record<string, number> = {};
+    for (const w of WARE_ROWS) for (const i of RECIPE[w.row].inputs) if (i.id !== w.ware) goods[i.id] = Math.max(goods[i.id] ?? 0, i.qty);
     const want = (a: AgentState, bids = 0, own = 0, share = 1) => {
       const needs: Record<string, number> = {};
       const cap: Record<string, number> = {};
@@ -167,7 +173,7 @@ describe('kilnsim', () => {
       return { needs, cap };
     };
     const c = want(someone(g, 'crafter'));
-    expect(c.needs).toEqual({ ware_flask: 4, ware_crock: 4, ware_crucible: 4, ware_flask_glazed: 4, ware_crucible_blue: 4, ...goods });
+    expect(c.needs).toEqual({ ware_flask: 4, ware_crock: 4, ware_crucible: 4, ware_flask_glazed: 4, ware_crucible_blue: 4, ware_crock_stone: 4, ...goods });
     for (const id of WARE_IDS) expect(c.cap[id], id).toBeCloseTo(1.15 * MAT[id].baseValue, 9);
     // what it makes sells for a fifth of its worth: they pay nine tenths of the two more it wins
     expect(want(someone(g, 'crafter'), 0, 0, 0.2).cap.ware_flask).toBeCloseTo(0.9 * 2 * 0.2 * MAT.pot_heal_1.baseValue, 9);

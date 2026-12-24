@@ -2,6 +2,7 @@
 // Ticket 2.3: what the page shows of Kilncraft and the aims (ui/ui.ts) and what the residents know of the ware's rows.
 import { describe, expect, it } from 'vitest';
 import { xpForLevel } from '../src/data/skills';
+import { blueWater } from '../src/game/aims';
 import { Game } from '../src/game/game';
 import { addMat } from '../src/game/inventory';
 import { placeOrder } from '../src/game/market';
@@ -72,7 +73,7 @@ describe('kiln screens', () => {
   it('chips while gathering: the plain catch and the aims, a locked one with its level', () => {
     const g = game();
     expect(aimChipsHtml(g)).toBe('');
-    const work = (id: string) => (g.action = { type: 'gather', node: g.world.nodes.find((n) => n.def.id === id)!, timer: 0 });
+    const work = (id: string) => (g.action = { type: 'gather', node: g.world.nodes.find((n) => n.def.id === id && !blueWater(g.world, n))!, timer: 0 });
     work('fish_minnow');
     expect(aimChipsHtml(g)).toContain('<span class="aim-for">Fishing for:</span>');
     expect(aimChipsHtml(g)).toContain('data-aim="fish_minnow" class="on" aria-pressed="true">Raw Minnow<');
@@ -80,7 +81,8 @@ describe('kiln screens', () => {
     g.p.xp.fishing = xpForLevel(6);
     g.p.aims = { fish_minnow: 'fish_perch' };
     expect(aimChipsHtml(g)).toContain('data-aim="fish_perch" class="on" aria-pressed="true">Raw Silt Perch<');
-    expect(aimChipsHtml(g)).not.toContain('disabled');
+    expect(aimChipsHtml(g)).toContain('data-aim="fish_eel" disabled>Raw Bank Eel <span class="fs-xs">Lv 11</span>');
+    expect(aimChipsHtml(g).match(/disabled/g)).toHaveLength(1);
     // nothing to choose: no chips
     work('rock_copper');
     expect(aimChipsHtml(g)).toBe('');
