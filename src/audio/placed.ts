@@ -6,7 +6,10 @@
  * (Math.random), never the game's.
  */
 import { IDLE_STOP } from './scene';
-import { VoiceCap, aim, filter, type Aim, type Out } from './synth';
+import { VoiceCap, aim, filter, slow, throng, type Aim, type Out, type Rank } from './synth';
+
+/** Seconds a channel is turned to its next sound before it begins. */
+const EARLY = 0.006;
 
 /** A thing as it is heard from here: loudness 0..1, how bright what arrives still is (low-pass, Hz), left or right. */
 export interface Spot {
@@ -87,6 +90,8 @@ export abstract class PlacedSound<L extends string, P extends string> {
   constructor(
     private readonly keys: readonly L[],
     private readonly room: Readonly<Record<P, number>>,
+    /** What each pool is worth on a phone (synth.ts `Throng`): `small` when not said. */
+    private readonly worth: Partial<Record<P, Rank>> = {},
   ) {
     this.pools = Object.keys(room) as P[];
     this.free();
@@ -166,7 +171,7 @@ export abstract class PlacedSound<L extends string, P extends string> {
     }
     const p = ctx.createStereoPanner();
     from.connect(p).connect(to);
-    return { end: p, pan: p.pan };
+    return { end: p, pan: slow(p.pan) };
   }
 
   /** Each frame: a layer's loudness and place (built when first heard). */
@@ -178,7 +183,7 @@ export abstract class PlacedSound<L extends string, P extends string> {
     if (!l) {
       if (!v) return;
       const g = gr.ctx.createGain();
-      g.gain.value = 0;
+      slow(g.gain).value = 0;
       const lp = filter(gr.ctx, 'lowpass', s.hz, 0.5);
       this.make(k, gr.ctx).connect(lp).connect(g);
       const { end, pan } = this.panned(gr.ctx, g, gr.out);
@@ -233,9 +238,11 @@ export abstract class PlacedSound<L extends string, P extends string> {
     const t = gr.ctx.currentTime + 0.01 + after;
     const i = this.caps[pool].take(t, dur + 0.05);
     if (i < 0) return null;
+    if (!throng.take(gr.ctx, this.worth[pool] ?? 'small', t, dur)) return this.caps[pool].free(i), null;
     const c = gr.chans[pool][i];
-    c.lp.frequency.setValueAtTime(s.hz, t);
-    c.pan?.setValueAtTime(s.pan, t);
+    // (a block of samples early: both are in place when the sound begins)
+    c.lp.frequency.setValueAtTime(s.hz, Math.max(0, t - EARLY));
+    c.pan?.setValueAtTime(s.pan, Math.max(0, t - EARLY));
     this.played[kind] = (this.played[kind] ?? 0) + 1;
     return { to: c.lp, t, i };
   }

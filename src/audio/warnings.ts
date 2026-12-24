@@ -110,7 +110,7 @@ export class Warnings extends PlacedSound<never, keyof typeof WARN_CAPS> {
   private voiced: AudioScheduledSourceNode[] = [];
 
   constructor() {
-    super([], WARN_CAPS);
+    super([], WARN_CAPS, { mine: 'first', others: 'first' });
   }
   protected make(): AudioNode {
     throw new Error('no layers');

@@ -5,6 +5,7 @@
  * second while it is open, in place (ui/patch.ts): a button stays the same element from one second to the next. Loaded by
  * the page only.
  */
+import { KilnCues, burnOf } from '../audio/kilncues';
 import { sfx } from '../audio/sfx';
 import { BANK_LOG, BANK_PLACES, BANK_SECS, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARE, WARES, WARE_ROWS, bankSlots, type ColourId, type Ware } from '../data/kiln';
 import { MAT } from '../data/items';
@@ -141,9 +142,12 @@ export function kilnHtml(g: Game): string {
   return `<div class="kiln ${state}" tabindex="-1">${top}${shelf}${howHtml(lvl)}<h3>Wares</h3>${wares}</div>`;
 }
 
+const cues = new KilnCues();
+
 /**
  * Its buttons: each sends its op (ops.ts) and asks for a redraw. Called after each redraw, so once a second too: that is
- * when `sfx.kilnFire(heat)` is asked for, while the player's fire burns.
+ * when `sfx.kilnFire(heat, burn)` is asked for, while the player's fire burns, and what has just happened to it is told
+ * (audio/kilncues.ts).
  */
 export function bindKiln(el: HTMLElement, g: Game, redraw: () => void): void {
   const press = (sel: string, op: 'kilnSet' | 'kilnBank' | 'kilnFeed' | 'kilnDraw' | 'kilnClear', key?: string) =>
@@ -161,5 +165,6 @@ export function bindKiln(el: HTMLElement, g: Game, redraw: () => void): void {
   press('[data-kdraw]', 'kilnDraw');
   press('[data-kclear]', 'kilnClear');
   const on = tended(g);
-  if (on && on.fire.heat > 0) sfx.kilnFire(on.fire.heat);
+  cues.hear(on?.ware.id ?? '', on?.fire ?? null, performance.now() / 1000, (kind, arg) => sfx.play(kind, arg));
+  if (on && on.fire.heat > 0) sfx.kilnFire(on.fire.heat, burnOf(on.fire));
 }

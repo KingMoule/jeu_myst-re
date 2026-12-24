@@ -3,6 +3,8 @@
  * Every call is a safe no-op when there is no AudioContext (tests / node) or before the first user gesture.
  */
 
+import type { Burn } from './kilncues';
+
 export type SfxKind =
   | 'hit'
   | 'crit'
@@ -20,6 +22,12 @@ export type SfxKind =
   // Kilncraft (game/kiln.ts): a log thrown on the fire, the ware ringing as it is drawn (ticket 1.6)
   | 'kilnlog'
   | 'kilnring'
+  // its other acts and moments: a batch set on the fire or banked (arg 'bank'), cleared; the log burnt down, another may
+  // be thrown; the ware rings, waiting to be drawn (arg: true-fired) (the last two: audio/kilncues.ts)
+  | 'kilnset'
+  | 'kilnclear'
+  | 'kilnfall'
+  | 'kilndone'
   // the Questbook (audio/questcues.ts): a quest taken, a step done, every step done, a reward claimed, a new hint,
   // a bounty the player claimed, and one an adventurer claimed elsewhere (quieter, arg = level 0..1)
   | 'questFind'
@@ -60,6 +68,10 @@ const GAP: Record<SfxKind, number> = {
   death: 1,
   kilnlog: 0.2,
   kilnring: 0.5,
+  kilnset: 0.4,
+  kilnclear: 0.4,
+  kilnfall: 0.5,
+  kilndone: 1,
   questFind: 0.4,
   questStep: 0.4,
   questReady: 1,
@@ -80,6 +92,7 @@ const GAP: Record<SfxKind, number> = {
 
 /** Is `k` a sound of the engine's (the game asks for them by name: `Game.emit('sfx', kind)`)? */
 export const isSfxKind = (k: string): k is SfxKind => Object.hasOwn(GAP, k);
+export const SFX_KINDS = Object.keys(GAP) as SfxKind[];
 
 /** Pure throttle: remembers the last time each key fired. */
 export class Throttle {
@@ -95,6 +108,9 @@ export class Throttle {
 }
 
 type Ctx = AudioContext;
+
+/** Loudness of the note in the Kiln's fire while it is in the colour. */
+const KILN_NOTE = 0.035;
 
 /** What tells the player of their own fight: others' blows wait a moment for it (`Sfx.own`, fieldsound.ts). */
 const OWN: ReadonlySet<SfxKind> = new Set(['hit', 'crit', 'hurt', 'kill', 'death']);
@@ -196,6 +212,8 @@ export class Sfx {
   /** Play a sound. `arg` = rarity for loot, gathering skill for gather. Returns true if it was scheduled. */
   play(kind: SfxKind, arg?: string | number | boolean): boolean {
     if (!this.enabled || this.volume <= 0 || !this.ctx || !this.master || this.ctx.state !== 'running') return false;
+    // (a server of a later version may ask for a sound this page does not have yet)
+    if (!isSfxKind(kind)) return false;
     const t = this.ctx.currentTime;
     if (!this.throttle.allow(kind, t)) return false;
     if (OWN.has(kind)) this.own = t;
@@ -210,11 +228,17 @@ export class Sfx {
   /**
    * Ticket 1.6. One soft breath of the player's fire, by its heat in thirds of a degree (kilnfire.ts), asked for once a
    * second by the open Kiln window (ui/kiln.ts). True if it was scheduled; silent under the same conditions as `play`.
+   * `burn`: what the ware makes of it (kilncues.ts): a low note in the breath while the fire is in the colour, level,
+   * falling a fourth or rising a fourth; dry spits when it is too hot; the breath alone when too cold, or not told.
    */
-  kilnFire(heat: number): boolean {
+  kilnFire(heat: number, burn?: Burn): boolean {
     if (!this.enabled || this.volume <= 0 || !this.ctx || !this.master || this.ctx.state !== 'running') return false;
     try {
-      this.noise(this.ctx.currentTime, 0.9, 0.05, 'lowpass', 200 + 3 * heat);
+      const t = this.ctx.currentTime;
+      this.noise(t, 0.9, 0.05, 'lowpass', 200 + 3 * heat);
+      if (burn === 'steady' || burn === 'sinking' || burn === 'climbing')
+        this.tone('triangle', 220, burn === 'sinking' ? 165 : burn === 'climbing' ? 294 : 220, t, 0.95, KILN_NOTE, 0.3);
+      else if (burn === 'high') for (const at of [0.08, 0.31, 0.42]) this.noise(t + at + 0.06 * Math.random(), 0.03, 0.05, 'highpass', 2600);
       return true;
     } catch {
       return false;
@@ -350,6 +374,33 @@ export class Sfx {
         // the ware rings
         this.tone('sine', 880, 880, t, 1.1, 0.16);
         this.tone('sine', 1318, 1318, t, 1.1, 0.16);
+        break;
+      case 'kilnset':
+        // the raw ware set down on its boards, three soft clacks of clay; then the fire takes, or (banked) ash is drawn over it
+        [0, 0.14, 0.26].forEach((at, i) => {
+          const f = (430 + 45 * i) * jit;
+          this.tone('triangle', f, f * 0.93, t + at, 0.07, 0.09, 0.003);
+          this.noise(t + at, 0.04, 0.05, 'bandpass', 1150 * jit, 1.4);
+        });
+        if (arg === 'bank') for (const at of [0.44, 0.74]) this.noise(t + at, 0.24, 0.09, 'bandpass', 780 * jit, 0.8);
+        else this.tone('sine', 90, 150, t + 0.4, 0.5, 0.08, 0.2), this.noise(t + 0.42, 0.6, 0.09, 'lowpass', 620);
+        break;
+      case 'kilnclear':
+        // the fire raked out, the clay lifted off: a scrape, two clacks that step down
+        this.noise(t, 0.32, 0.09, 'bandpass', 1050 * jit, 0.9);
+        this.tone('triangle', 500 * jit, 470 * jit, t + 0.28, 0.07, 0.08, 0.003);
+        this.tone('triangle', 400 * jit, 372 * jit, t + 0.41, 0.08, 0.08, 0.003);
+        break;
+      case 'kilnfall':
+        // the log has burnt through and drops into the embers: a small soft fall, two ticks of ash
+        this.tone('sine', 165 * jit, 88, t, 0.15, 0.11, 0.004);
+        this.noise(t + 0.02, 0.22, 0.07, 'bandpass', 1250 * jit, 0.8);
+        for (const at of [0.17, 0.27]) this.noise(t + at, 0.025, 0.035, 'highpass', 2600);
+        break;
+      case 'kilndone':
+        // the ware rings by itself in the fire, half as loud as when it is drawn: one note, and its fifth above when true-fired
+        this.tone('sine', 880, 880, t, 0.9, 0.06, 0.008);
+        if (arg) this.tone('sine', 1318, 1318, t + 0.16, 1.0, 0.055, 0.008);
         break;
       // ---- the Questbook: soft, short, below the combat and levelup cues (peaks 0.03-0.09)
       case 'questFind':

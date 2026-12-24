@@ -193,7 +193,8 @@ function giveClay(g: Game, ware: Ware): boolean {
 /**
  * Sets a batch and lights the fire, for nothing. 'bad' (no such ware), 'locked' (level), 'lit' (a ware is on the fire,
  * rung or not, or a banked batch is still firing: the kiln does one or the other), 'missing' (clay or resin; from the
- * bags only). Then: the inputs are taken; w, at = floor(now), h = startHeat * 3; q, o and f gone.
+ * bags only). Then: the inputs are taken; w, at = floor(now), h = startHeat * 3; q, o and f gone. `g.emit('sfx', 'kilnset')`
+ * (banked: 'kilnset', 'bank'; cleared: 'kilnclear').
  */
 export function kilnSet(g: Game, ware: string): string {
   const w = wareOf(ware);
@@ -209,6 +210,7 @@ export function kilnSet(g: Game, ware: string): string {
   k.w = w.id;
   k.at = now;
   k.h = heat * 3;
+  g.emit('sfx', 'kilnset');
   g.emit('inv');
   return 'ok';
 }
@@ -231,6 +233,7 @@ export function kilnBank(g: Game, ware: string): string {
   removeMat(g.p.inv, BANK_LOG, w.bank);
   const before = shelf.length ? shelf[shelf.length - 1][1] : 0;
   (kilnOf(g).b ??= []).push([w.id, Math.max(Math.floor(g.now), before) + BANK_SECS]);
+  g.emit('sfx', 'kilnset', 'bank');
   g.emit('inv');
   return 'ok';
 }
@@ -316,6 +319,7 @@ export function kilnClear(g: Game): string {
     if (!giveClay(g, ware)) return 'bags';
     shelf.splice(i, 1);
   }
+  g.emit('sfx', 'kilnclear');
   g.emit('inv');
   return 'ok';
 }

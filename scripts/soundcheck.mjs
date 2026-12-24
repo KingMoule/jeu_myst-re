@@ -1,7 +1,7 @@
 // The game's sound measured without a speaker: each scene below is rendered by the game's own audio code in a headless,
 // muted browser (an OfflineAudioContext: nothing is played), then its levels, spectrum, voices and jumps are printed.
 //   node scripts/soundcheck.mjs [--only pattern] [--wav shots/sound]     (--only 'woods|wild:|warn:': scenes and sounds alone
-//   by name; --wav: also writes each scene, to be listened to)
+//   by name; --without 'town,field+cues': again without those parts, to see what each costs; --times n: the costs are the least of n runs; --fine: as before `slow`; --times n: the costs are the least of n runs; --wav: also writes each scene, to be listened to)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -66,8 +66,19 @@ const SCENES = [
   { name: 'weir', at: [-35, 55], to: [-35, 55], phase: NOON, hub: true },
   { name: 'home-at-night', at: [33, 0], phase: 0.698, secs: 90 },
   { name: 'out-at-dawn', at: [33, 0], phase: 0.928, secs: 60 },
+  // ---- the busiest minutes there are: what they cost
+  { name: 'busiest-field', lands: true, at: [628, 1000], phase: DUSK, wind: 1, season: 2, melee: 20, gang: 8, herd: ['boar', 'wolf', 'moss_slime'], danger: 'mine', secs: 60 },
+  { name: 'busiest-town', at: [-13, 6], phase: 0.5455, folk: [{ n: 20, at: [-16, 0], walk: true }, guests, { n: 2, at: [12, 12], craft: true }], melee: 4, secs: 60 },
+  { name: 'busiest-field-phone', lite: true, lands: true, at: [628, 1000], phase: DUSK, wind: 1, season: 2, melee: 20, gang: 8, herd: ['boar', 'wolf', 'moss_slime'], danger: 'mine', secs: 60, wagon: { from: [-12, -8], to: [24, -8] }, fire: [5, 4], mask: true },
+  { name: 'busiest-field-road', lands: true, at: [628, 1000], phase: DUSK, wind: 1, season: 2, melee: 20, gang: 8, herd: ['boar', 'wolf', 'moss_slime'], danger: 'mine', secs: 60, wagon: { from: [-12, -8], to: [24, -8] }, fire: [5, 4], mask: true },
+  { name: 'busiest-town-phone', lite: true, at: [-13, 6], phase: 0.5455, folk: [{ n: 20, at: [-16, 0], walk: true }, guests, { n: 2, at: [12, 12], craft: true }], melee: 4, secs: 60 },
+  // ---- the roads
+  { name: 'wagon-goes-by', lands: true, at: [628, 1000], phase: NOON, wind: 0.55, secs: 90, wagon: { from: [-58, -2], to: [58, -2] } },
+  { name: 'wagon-beside', lands: true, at: [628, 1000], to: [686, 1000], phase: NOON, wind: 0.55, secs: 60, wagon: { from: [2, 1], to: [60, 1] } },
+  { name: 'wagon-stands', lands: true, at: [628, 1000], phase: NOON, wind: 0.55, secs: 60, wagon: { from: [4, 1], to: [4, 1] } },
+  { name: 'roadfire-night', lands: true, at: [628, 1000], phase: NIGHT, wind: 0.55, secs: 60, fire: [2, 0] },
   { name: 'woods-cut-and-back', lands: true, at: [528, 1105], phase: NOON, cut: [8, 14], secs: 22 },
-].map((s) => (s.hub ? { ...s, lands: true, at: [528 + s.at[0], 1000 + s.at[1]], to: [528 + s.to[0], 1000 + s.to[1]] } : s)).filter((s) => wanted(s.name));
+].flatMap((s) => (opt('without') ? ['', ...opt('without').split(',')].map((k) => ({ ...s, name: `${s.name}-${k}`, without: k.split('+') })) : [s])).map((s) => (args.includes('--fine') ? { ...s, fine: true } : s)).map((s) => (s.hub ? { ...s, lands: true, at: [528 + s.at[0], 1000 + s.at[1]], to: [528 + s.to[0], 1000 + s.to[1]] } : s)).filter((s) => wanted(s.name));
 
 const { outputFiles } = await build({ entryPoints: [resolve('scripts/lib/soundscenes.ts')], bundle: true, write: false, format: 'iife', target: 'es2022', define: { __APP_VERSION__: '"check"' }, logLevel: 'error' });
 const browser = await launch(['--mute-audio']);
@@ -86,9 +97,14 @@ try {
   console.log('scene                 peak   rms   dBA  most  R-L  bands% <200 <800 <3k <6k >6k  strokes sources  scan ms frame ms  x-real  jump@s  played');
   for (const s of SCENES) {
     const r = await page.evaluate(([s, w]) => window.soundcheck(s, w), [s, !!dir]);
+    // (the least of a few runs: what it costs, not what else the machine was at)
+    for (let i = 1; i < (+opt('times') || 1); i++) {
+      const q = await page.evaluate((s) => window.soundcheck(s, false), s);
+      r.pageMs = Math.min(r.pageMs, q.pageMs), (r.drawMs = Math.min(r.drawMs, q.drawMs));
+    }
     if (r.wav) writeFileSync(resolve(dir, `${s.name}.wav`), Buffer.from(r.wav, 'base64'));
-    console.log([s.name.padEnd(20), ...[r.peak, r.rms, r.dBA, r.most, r.side].map((x) => String(x).padStart(5)), '  ', r.bands.map((x) => String(x).padStart(3)).join(' '), '  ', r.voices, String(r.sources).padStart(3), '  ',
-      r.scanMs.toFixed(3), r.frameMs.toFixed(4), ' ', Math.round(((s.secs ?? 30) * 1000) / r.took), ' ', `${r.jump}@${r.jumpAt}`, `top@${r.peakAt}`, r.bad ? 'NOT A NUMBER' : '', JSON.stringify(r.played).replace(/["{}]/g, '')].join(' '));
+    console.log([s.name.padEnd(20), ...[r.peak, r.rms, r.dBA, r.most, r.side].map((x) => String(x).padStart(5)), '  ', r.bands.map((x) => String(x).padStart(3)).join(' '), '  ', `${r.voices}/${r.held}`, String(r.sources).padStart(3), '  ',
+      r.scanMs.toFixed(3), r.frameMs.toFixed(4), ' ', Math.round(((s.secs ?? 30) * 1000) / r.took), ' ', `made ${r.made} page ${r.pageMs.toFixed(2)} draw ${r.drawMs.toFixed(2)} ms/s`, `${r.jump}@${r.jumpAt}`, `top@${r.peakAt}`, r.bad ? 'NOT A NUMBER' : '', JSON.stringify(r.played).replace(/["{}]/g, '')].join(' '));
     if (s.mask) for (const c of await page.evaluate((s) => window.soundmask(s), s)) console.log(`   the player's ${c.kind.padEnd(5)} x${String(c.n).padEnd(3)} over all the rest: ${c.over.half} dBA (least ${c.over.least}); in its own band ${c.band.half} (least ${c.band.least})`);
   }
 } finally {

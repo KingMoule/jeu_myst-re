@@ -12,7 +12,7 @@
 import { footstep, type StepKind } from './calls';
 import type { LookName } from '../render/realmlooks';
 import { IDLE_STOP } from './scene';
-import { burst, tone } from './synth';
+import { burst, slow, throng, tone } from './synth';
 
 export type AmbientEvent = 'bird' | 'cricket' | 'owl' | 'frog' | 'crackle' | 'drip' | 'clank' | 'patter';
 
@@ -239,8 +239,9 @@ export class Ambience {
     src.loopStart = fade / ctx.sampleRate;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
+    slow(filter.frequency);
     const gain = ctx.createGain();
-    gain.gain.value = 0;
+    slow(gain.gain).value = 0;
     const out = ctx.createGain();
     out.gain.value = 0;
     src.connect(filter).connect(gain).connect(out).connect(master);
@@ -265,6 +266,7 @@ export class Ambience {
   // ------------------------------------------------------------ small sounds
   private event(k: AmbientEvent, ctx: AudioContext, dest: AudioNode) {
     const t = ctx.currentTime + 0.01;
+    if (!throng.take(ctx, 'small', t, 0.4)) return;
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     if (pan) pan.pan.value = Math.random() * 1.6 - 0.8;
     const to = pan ? (pan.connect(dest), pan) : dest;

@@ -44,7 +44,7 @@ export class TownSound extends PlacedSound<LayerKey, keyof typeof TOWN_CAPS> {
   private spare: Spot = { v: 0, hz: 300, pan: 0 };
 
   constructor() {
-    super(LAYERS, TOWN_CAPS);
+    super(LAYERS, TOWN_CAPS, { bell: 'near' });
   }
   protected make(k: LayerKey, ctx: AudioContext): AudioNode {
     return this[k](ctx);

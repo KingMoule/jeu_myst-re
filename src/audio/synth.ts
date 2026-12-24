@@ -19,12 +19,22 @@ export function aim(a: Aim, v: number, t: number, tau: number, least = 1e-4) {
   a.p.setTargetAtTime(v, t, tau);
 }
 
+/**
+ * A param that only ever moves slowly: worked out once a block of samples (3 ms) and not at each of them. Never one that an
+ * envelope moves: that would click. (A browser without the setting works as before.)
+ */
+export function slow(p: AudioParam): AudioParam {
+  if ('automationRate' in p) p.automationRate = 'k-rate';
+  return p;
+}
+
 export function filter(ctx: AudioContext, type: BiquadFilterType, hz: number, q: number, gainDb = 0): BiquadFilterNode {
   const f = ctx.createBiquadFilter();
   f.type = type;
   f.frequency.value = hz;
   f.Q.value = q;
   if (gainDb) f.gain.value = gainDb;
+  slow(f.frequency);
   return f;
 }
 
@@ -88,3 +98,35 @@ export class VoiceCap {
     return n;
   }
 }
+
+/**
+ * What a sound is worth when a phone can only bear so many: `first` tells of the player's own danger and is never held back;
+ * `near`, what is done close by; `small`, all the rest of the land's and the town's voices.
+ */
+export type Rank = 'first' | 'near' | 'small';
+/** On a phone, no stroke of that worth begins while so many (of any worth) sound. */
+export const LITE_ROOM = { near: 6, small: 4 };
+/** The first finger or pen: a phone or a tablet, not a small window. */
+export const LITE_QUERY = '(pointer: coarse)';
+
+/** All the strokes of the placed sounds, the realm's and the ambience's together. The player's own cues do not ask. */
+export class Throng {
+  /** The lighter set. Off: no more is held back than each sound's own caps do. */
+  lite = false;
+  /** Strokes held back so far (tests, debugging). */
+  held = 0;
+  private of = new WeakMap<BaseAudioContext, VoiceCap>();
+  /** May a stroke worth `rank` begin at `at` and last `dur` seconds? It is counted when it may. */
+  take(ctx: BaseAudioContext, rank: Rank, at: number, dur: number): boolean {
+    if (!this.lite) return true;
+    let cap = this.of.get(ctx);
+    if (!cap) this.of.set(ctx, (cap = new VoiceCap(16)));
+    if (rank !== 'first' && cap.busy(ctx.currentTime) >= LITE_ROOM[rank]) {
+      this.held++;
+      return false;
+    }
+    cap.take(at, dur);
+    return true;
+  }
+}
+export const throng = new Throng();
