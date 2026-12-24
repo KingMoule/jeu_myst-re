@@ -82,9 +82,9 @@ describe('land colours (R1.6, R1.7)', () => {
     for (let k = 3; k < a.length; k += 4) expect(a[k]).toBe(255);
     const c = coarseTile(hub.x >> 6, hub.y >> 6, (x, y) => plan.biomeAt(x, y));
     expect(c.length).toBe(COARSE_PX * COARSE_PX * 4);
-    // the sea's deep blue off the map's edge
+    // the sea's deep blue off the map's edge, the colour the 3D water has there (look2.md, L16)
     const sea = coarseTile(0, 0, () => 'sea');
-    expect([sea[0], sea[1], sea[2]]).toEqual([0x20, 0x43, 0x6e]);
+    expect([sea[0], sea[1], sea[2]]).toEqual([0x24, 0x56, 0x6f]);
   });
 
   it('tints the danger of a band against the player\'s level (map2 §7)', () => {

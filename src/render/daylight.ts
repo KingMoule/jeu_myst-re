@@ -33,11 +33,11 @@ const DAY: Omit<Daylight, 'sunX' | 'sunY' | 'sun' | 'sunColor'> = { hemi: 1.15, 
 const NIGHT: Omit<Daylight, 'sunX' | 'sunY'> = { sun: 0.85, sunColor: '#a8bcff', hemi: 0.88, sky: '#8ea2e2', ground: '#3a3a52', fog: '#3e4c6e', night: 1 };
 
 export const DAY_KEYS: Key[] = [
-  [0, { sun: 1.1, sunColor: '#ffb47a', sunX: 18, sunY: 14, hemi: 0.78, sky: '#cdb9dc', ground: '#4a3d3a', fog: '#c4a89c', night: 0.35 }],
+  [0, { sun: 1.4, sunColor: '#ffb47a', sunX: 18, sunY: 14, hemi: 1.05, sky: '#cdb9dc', ground: '#4a3d3a', fog: '#c4a89c', night: 0.35 }],
   [0.06, { ...DAY, sun: 2.2, sunColor: '#ffe9cc', sunX: 15, sunY: 22 }],
   [0.3, { ...DAY, sun: 2.35, sunColor: '#fff4e4', sunX: 0, sunY: 32 }],
   [0.55, { ...DAY, sun: 2.2, sunColor: '#ffe6c4', sunX: -15, sunY: 22 }],
-  [0.62, { sun: 1.2, sunColor: '#ff9a5c', sunX: -18, sunY: 14, hemi: 0.78, sky: '#d8aa94', ground: '#4a3632', fog: '#cf9c84', night: 0.3 }],
+  [0.62, { sun: 1.7, sunColor: '#ffa468', sunX: -18, sunY: 14, hemi: 1.2, sky: '#d8aa94', ground: '#4a3632', fog: '#cf9c84', night: 0.3 }],
   [0.7, { ...NIGHT, sunX: -10, sunY: 30 }],
   [0.93, { ...NIGHT, sunX: 8, sunY: 30 }],
 ];

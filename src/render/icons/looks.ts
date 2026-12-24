@@ -3,6 +3,9 @@
  * else it is found here, by its id, then by the emoji it already carries, so that a row with no `look` still gets a
  * picture. An item none of the three knows keeps its emoji.
  */
+import { GEAR_LOOKS } from './gearshapes';
+import { ODD_LOOKS } from './oddshapes';
+
 export interface Drawable {
   id: string;
   icon: string;
@@ -39,10 +42,10 @@ const BY_ID: Readonly<Record<string, string>> = {
   snare_emberwire: 'snare:metal+ember', bait_pepperlure: 'bowl+ember', sn_sapgold: 'orb:wax', sn_kilnglass: 'shard', sn_mistpearl: 'orb:wax+spark',
   gift_toastcup: 'cup', leather_smoke: 'roll+soot', leather_rime: 'roll+frost', beeswax: 'block:wax', hide: 'hide', soot_scute: 'shell+soot',
   kit_mend_1: 'pouch:cloth/ring', kit_mend_2: 'roll/cross', kit_mend_3: 'kit', kit_mend_0: 'pouch/cross',
-  seed_undercap: 'pouch/moon', seed_gloomroot: 'seeds', crop_frostgourd: 'mushroom+frost', food_gourdfeast: 'bowl+frost', food_lanternstew: 'bowl+glow', food_glow: 'plate+glow', food_fenjerky: 'meat+soot',
+  seed_undercap: 'pouch/moon', seed_gloomroot: 'seeds', food_gourdfeast: 'bowl+frost', food_lanternstew: 'bowl+glow', food_glow: 'plate+glow', food_fenjerky: 'meat+soot',
   cur_glowring: 'coin:wood/ring+glow', cur_coin: 'coin/eye+moss', cur_lodestone: 'stone:metal', cur_geode: 'stone/star~#6fb4ff', cur_skyglass: 'orb/star+spark', cur_holestone: 'stone/ring',
   cur_signet: 'ring/crown', cur_lanternscale: 'shell+glow', cur_twinbloom: 'flower+spark', cur_smoulderdown: 'flower+ember', cur_glassbell: 'bell:glass+spark',
   cur_silverear: 'grain:metal+spark', cur_warmpod: 'root+glow', cur_iceheart: 'heart:gem+frost', cur_volehoard: 'pouch+moss', cur_cinderwhisker: 'ember+spark', cur_rimeegg: 'egg+frost', cur_gall: 'egg:wood',
 };
 
-export const lookOf = (d: Drawable): string | undefined => d.look ?? BY_ID[d.id] ?? BY_ICON[d.icon];
+export const lookOf = (d: Drawable): string | undefined => d.look ?? ODD_LOOKS[d.id] ?? GEAR_LOOKS[d.id] ?? BY_ID[d.id] ?? BY_ICON[d.icon];

@@ -4,9 +4,10 @@ import { delveEntrance } from '../src/game/dungeon';
 import { WORLD_SEED } from '../src/game/save';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, World } from '../src/game/world';
 import {
-  GrassTufts, groundOn, TUFT_ART, TUFT_CELL, TUFT_DRY, TUFT_TIPS, tuftCount, tuftDensity, tuftGeometry, tuftZoomK, tuftKind, tuftMask,
-  tuftPlace, type TuftPlace,
+  GrassTufts, groundOn, TUFT_ART, TUFT_BOG, TUFT_CELL, TUFT_COLD, TUFT_DARK, TUFT_DRY, TUFT_GRASS, TUFT_HEATH, TUFT_MARSH, TUFT_STRAW, TUFT_TALL, TUFT_TIPS,
+  tuftClump, tuftCount, tuftDensity, tuftGeometry, tuftZoomK, tuftKind, tuftMask, tuftPlace, type TuftPlace,
 } from '../src/render/three/grass';
+import { LOOK_NAMES, type LookName } from '../src/render/realmlooks';
 import { PX } from '../src/render/three/voxel';
 import { withSway, withTintGlow } from '../src/render/three/world3d';
 
@@ -125,6 +126,38 @@ describe('grass tufts: where they grow', () => {
   });
 });
 
+describe('grass of each land', () => {
+  const own: Partial<Record<LookName, number>> = {
+    heath: TUFT_HEATH, moor: TUFT_HEATH, marsh: TUFT_BOG, bog: TUFT_BOG, reeds: TUFT_BOG,
+    tundra: TUFT_COLD, snow: TUFT_COLD, frost: TUFT_COLD, steppe: TUFT_STRAW, dunes: TUFT_STRAW, saltflat: TUFT_STRAW,
+  };
+
+  it('gives each look its kind, on grass and dark grass only', () => {
+    for (const look of LOOK_NAMES) {
+      expect(tuftKind(T.GRASS, look), look).toBe(own[look] ?? TUFT_GRASS);
+      expect(tuftKind(T.DARKGRASS, look), look).toBe(own[look] ?? TUFT_DARK);
+      expect(tuftKind(T.SWAMP, look), look).toBe(TUFT_MARSH);
+      expect(tuftKind(T.ROAD, look), look).toBe(0);
+    }
+  });
+
+  it('gathers them in clumps and clearings, about as many in all', () => {
+    for (const q of [1, 2, 3]) {
+      let before = 0, after = 0, clear = 0;
+      for (let y = 0; y < 80; y++)
+        for (let x = 0; x < 80; x++) {
+          const n = tuftClump(x, y, tuftDensity(q));
+          expect(tuftClump(x, y, tuftDensity(q))).toBe(n);
+          before += tuftCount(x, y, tuftDensity(q));
+          after += n;
+          if (!n) clear++;
+        }
+      expect(Math.abs(after / before - 1), `quality ${q}`).toBeLessThan(0.08);
+      expect(clear).toBeGreaterThan(80 * 80 * 0.3);
+    }
+  });
+});
+
 describe('grass tufts: the model and the draw', () => {
   it('a low model of a few thin blades, cheap enough to draw by the hundred', () => {
     const g = tuftGeometry();
@@ -164,7 +197,8 @@ describe('grass tufts: the model and the draw', () => {
       expect(Math.max(c.r, c.g, c.b)).toBeLessThanOrEqual(1);
       expect(c.g).toBeGreaterThan(c.b); // green or straw, never grey
     }
-    expect(TUFT_TIPS.length).toBe(5);
+    expect(TUFT_TIPS.length).toBe(9);
+    expect(TUFT_TALL.length).toBe(TUFT_TIPS.length);
   });
 
   it('placed again only when the view leaves its window; the same tufts either way (no swimming)', () => {

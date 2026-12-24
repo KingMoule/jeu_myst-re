@@ -8,7 +8,9 @@
  * Light, volume and grain are the kit's work: draw flat, and lift or cut only what tells the form.
  * `mark`: the middle of the room for a mark, in the drawing's own columns and rows.
  */
+import { GEAR_SHAPES } from './gearshapes';
 import type { MatName } from './materials';
+import { ODD_SHAPES } from './oddshapes';
 
 export interface IconShape {
   mat: MatName;
@@ -19,6 +21,8 @@ export interface IconShape {
 const s = <T extends Record<string, IconShape>>(all: T) => all;
 
 export const SHAPES = s({
+  ...GEAR_SHAPES,
+  ...ODD_SHAPES,
   // ---- raw stuff
   log: { mat: 'bark', with: { b: 'heartwood' }, mark: [4, 5], rows: [
     '.........aa...',

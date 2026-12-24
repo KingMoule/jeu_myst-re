@@ -3,7 +3,28 @@
  * crisp sprites in classic 2D. One sprite pixel is 1/16 tile; the anchor is the bottom centre of the canvas, so every
  * prop is drawn symmetric around its post.
  */
+import type { Coat } from './coat';
+import type { MatName } from './icons/materials';
 import { fromMatrix, shade } from './sprites';
+
+/** The kit's stuffs without grain for each of a prop's: grain on so few pixels costs a model up to twice the faces. */
+const PLAIN = { wood: 'heartwood', stone: 'strap', metal: 'iron', cloth: 'linen' } as const satisfies Record<string, MatName>;
+/**
+ * A prop's coat (coat.ts): the letters of its palette by the stuff they are. A letter left out stays flat: flame, lit
+ * glass, water, snow, leaves, carved letters. No moss is grown on any: on so small a stone it was lime specks.
+ */
+export function coatBy(stuffs: Partial<Record<keyof typeof PLAIN, string>>): Coat {
+  const mats: Record<string, MatName> = {};
+  for (const [stuff, letters] of Object.entries(stuffs)) for (const l of letters) mats[l] = PLAIN[stuff as keyof typeof PLAIN];
+  return { mats };
+}
+
+// (the street lamps and braziers wear none: shaded, their iron went violet and a lamp's cap as bright as its glass)
+const BANNER_COAT = coatBy({ wood: 'q', cloth: 'rRhyt' });
+const SIGNPOST_COAT = coatBy({ wood: 'pbB' });
+const RAG_COAT = coatBy({ wood: 'p', cloth: 'rR' });
+const MENHIR_COAT = coatBy({ stone: 'sSd' });
+const PILLAR_COAT = coatBy({ stone: 'SsdDc' });
 
 /** Height of the light above the ground, in tiles (for glows and 3D lights). */
 export const LAMP_LIGHT_H = 1.0;
@@ -78,7 +99,7 @@ export function bannerSprite(frame: number, flip = false, cloth = '#8b1e2e', tri
     r: cloth,
     R: shade(cloth, -0.3),
     h: shade(cloth, 0.18),
-  }), 'rgba(20,14,10,0.9)', flip);
+  }), 'rgba(20,14,10,0.9)', flip, BANNER_COAT);
 }
 
 const BANNER_ROWS: string[][] = [];
@@ -138,7 +159,7 @@ const SIGNPOST = [
   '....ppp....',
 ];
 export function signpostSprite(flip = false): HTMLCanvasElement {
-  return fromMatrix('prop:signpost', SIGNPOST, { p: '#4a3422', b: '#7a5634', B: '#a8835a' }, 'rgba(20,14,10,0.9)', flip);
+  return fromMatrix('prop:signpost', SIGNPOST, { p: '#4a3422', b: '#7a5634', B: '#a8835a' }, 'rgba(20,14,10,0.9)', flip, SIGNPOST_COAT);
 }
 
 /** A red rag on a crooked stake (data/firstwalks.ts): somebody's word that what lives past here bites. */
@@ -158,7 +179,7 @@ const RAG = [
   '...ppp...',
 ];
 export function ragSprite(): HTMLCanvasElement {
-  return fromMatrix('prop:rag', RAG, { p: '#5a4230', r: '#b3322c', R: '#d9584a' }, 'rgba(20,14,10,0.9)');
+  return fromMatrix('prop:rag', RAG, { p: '#5a4230', r: '#b3322c', R: '#d9584a' }, undefined, false, RAG_COAT);
 }
 
 /** Standing stones (three shapes), weathered grey with moss low down; `v` picks the shape. */
@@ -169,7 +190,7 @@ const MENHIRS = [
 ];
 export function menhirSprite(v = 0): HTMLCanvasElement {
   const k = ((v % 3) + 3) % 3;
-  return fromMatrix(`prop:menhir:${k}`, MENHIRS[k], { s: '#7d7a74', S: '#a29e96', d: '#5a5752', m: '#4f6a3a' });
+  return fromMatrix(`prop:menhir:${k}`, MENHIRS[k], { s: '#7d7a74', S: '#a29e96', d: '#5a5752', m: '#4f6a3a' }, undefined, false, MENHIR_COAT);
 }
 
 /** A broken pillar of an older realm (three heights), pale stone with a capital or a jagged break. */
@@ -180,5 +201,5 @@ const PILLARS = [
 ];
 export function pillarSprite(v = 0): HTMLCanvasElement {
   const k = ((v % 3) + 3) % 3;
-  return fromMatrix(`prop:pillar:${k}`, PILLARS[k], { S: '#d6cdb8', s: '#bdb29a', d: '#948a74', D: '#7a7060', c: '#a89c84', v: '#4f6a3a' });
+  return fromMatrix(`prop:pillar:${k}`, PILLARS[k], { S: '#d6cdb8', s: '#bdb29a', d: '#948a74', D: '#7a7060', c: '#a89c84', v: '#4f6a3a' }, undefined, false, PILLAR_COAT);
 }
