@@ -915,6 +915,12 @@ small changes of rates). Realm: 1000 adventurers, three seeds, eight hours after
 | Patterns' pieces unsold for two days | none (a run too short to tell) | none |
 | The save | x1.06 | x1.07 |
 
+**The processor.** Against the old code without the book, both run at the same moment (24 h of catch-up, or 3 h of the realm with 1000): the realm x1.02 and
+x0.99 (two seeds, before the last small cuts); **solo catch-up x1.07**, the average of four seeds (x1.11, x1.09, x1.04, x1.04). That is over the 1.05 line and was accepted by the lead
+for this wave only: it is paid once, at a return, not each frame, and much of it is trade that was not there before. **Waves 2 to 4 together must not pass
+x1.10 against the old code.** (The order book finds an order by its id, averages read plain columns, the makers' sums and the pieces on the board are
+worked out once: none of it moves a roll.)
+
 **A new character**, three hours by a script (half at beasts, a kill a minute; half at trees, copper, minnows and petals): a first part at 23 minutes in the
 median run (83 in the unluckiest tenth), a first find at 8, some 290 g of worth, seven kinds, no bag slot taken.
 

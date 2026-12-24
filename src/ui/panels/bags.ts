@@ -13,7 +13,7 @@ import { LISTING_TAX } from '../../game/market';
 import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
 import { holdChoices, holdOff } from '../kit/holdings';
-import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, type Choice } from '../kit/kit';
+import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, sectHtml, type Choice } from '../kit/kit';
 import { phoneLayout } from '../menusheet';
 import { $ } from './shared';
 import type { UI } from '../ui';
@@ -74,7 +74,7 @@ export function renderInv(ui: UI) {
     });
   // (the pouch's goods stand behind the last bag slot)
   const size = bagSize(g.p.inv);
-  const pouch = cells.length > size ? `<div class="dim fs-xs bg-pouch">Pouch</div>${cells.slice(size).join('')}` : '';
+  const pouch = cells.length > size ? `<div class="bg-pouch">${sectHtml('Pouch', cells.length - size)}</div>${cells.slice(size).join('')}` : '';
   const find = f.find ? { attr: 'bfind', value: view.find, label: 'Find…' } : undefined;
   keepFocus(el, () => {
     el.innerHTML = `<h2 class="title">${headHtml({ crest: '🎒', title: 'Bags', sub: `${g.freeSlots()} free` })}<button class="x" data-close>✕</button></h2>
