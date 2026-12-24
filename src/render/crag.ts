@@ -4,6 +4,7 @@
  * own colour. Pure: the 3D ground's mesh (world3d.ts `buildChunk`) and the painters of both views (renderer.ts) read it.
  */
 import { hash2, valueNoise } from '../core/rng';
+import { slowNoise } from './groundblend';
 import { VS } from './three/consts';
 
 /** Depths told apart: 0 not rock, 1 its rim, 2, 3 (three tiles in, or more). */
@@ -42,30 +43,69 @@ export function cuts(rock: Rock, x: number, y: number, out: number[]): number[] 
   return out;
 }
 
-/** What a mesh is made of: a triangle's corner at (u, v) of the tile (0..1 each way), `h` high in world units, `foot` where it meets the ground. */
-export type Corner = readonly [u: number, v: number, h: number, foot: boolean];
+/** A chunk's rock, read once: where it is, how deep, and which corners go. */
+export interface CragPlan {
+  /** Is there any rock in the chunk or right beside it? (Without, nothing below need be asked.) */
+  any: boolean;
+  /** True rock, within 3 tiles of the chunk. */
+  rock: Rock;
+  /** `depthOf`, within a tile of the chunk. */
+  depth: Rock2;
+  /** `cuts`, none where no soft ground lies beside the tile to be laid bare. Within the chunk; `out` is filled and given back. */
+  cut(x: number, y: number, out: number[]): number[];
+}
+type Rock2 = (x: number, y: number) => number;
+/** The plan of the `n` x `n` tiles from (x0, y0). `soft`: may this tile's ground run on under a cut corner? */
+export function cragPlan(rock: Rock, soft: Rock, x0: number, y0: number, n: number): CragPlan {
+  const R = 3, w = n + R * 2, is = new Uint8Array(w * w), deep = new Uint8Array((n + 2) ** 2);
+  let any = false;
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) if (rock(x0 + i - R, y0 + j - R)) (is[j * w + i] = 1), (any ||= i >= R - 1 && j >= R - 1 && i <= n + R && j <= n + R);
+  const at: Rock = (x, y) => is[(y - y0 + R) * w + x - x0 + R] === 1;
+  if (any) for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) deep[j * (n + 2) + i] = depthOf(at, x0 + i - 1, y0 + j - 1);
+  return {
+    any, rock: at,
+    depth: (x, y) => deep[(y - y0 + 1) * (n + 2) + x - x0 + 1],
+    cut(x, y, out) {
+      cuts(at, x, y, out);
+      if (out[0] + out[1] + out[2] + out[3] > 0) {
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && soft(x + dx, y + dy)) return out;
+        out.fill(0);
+      }
+      return out;
+    },
+  };
+}
+
+/**
+ * What a mesh is made of: a triangle's corner at (u, v) of the tile (0..1 each way), `h` high in world units, `foot` where it
+ * meets the ground, (tu, tv) where in the tile's picture it takes its paint.
+ */
+export type Corner = readonly [u: number, v: number, h: number, foot: boolean, tu: number, tv: number];
 /**
  * A rock tile's own triangles (counter-clockwise seen from outside): its top, its sides down to lower neighbours, and the
- * ground laid bare by a cut corner (`bare`). `topOf`: a tile's top in world units, 0 for open ground.
+ * ground laid bare by a cut corner (`bare`). `cut`: what `cuts` says of it; `topOf`: a tile's top in world units, 0 for open ground.
  */
-export function cragMesh(rock: Rock, topOf: (x: number, y: number) => number, x: number, y: number, tri: (a: Corner, b: Corner, c: Corner, side: boolean, bare: boolean) => void): void {
-  const h = topOf(x, y), cut = cuts(rock, x, y, []), ring: { u: number; v: number; side: number }[] = [];
+export function cragMesh(cut: ArrayLike<number>, topOf: (x: number, y: number) => number, x: number, y: number, tri: (a: Corner, b: Corner, c: Corner, side: boolean, bare: boolean) => void): void {
+  const h = topOf(x, y), ring: { u: number; v: number; side: number }[] = [];
   // (side: which neighbour the edge that starts here looks at: 0 west, 1 south, 2 east, 3 north, -1 the cut)
   for (let i = 0; i < 4; i++) {
     const [cu, cv] = CORNERS[i], [pu, pv] = CORNERS[(i + 3) % 4], [nu, nv] = CORNERS[(i + 1) % 4], k = cut[i];
     if (!k) { ring.push({ u: cu, v: cv, side: i }); continue; }
     ring.push({ u: cu + (pu - cu) * k, v: cv + (pv - cv) * k, side: -1 }, { u: cu + (nu - cu) * k, v: cv + (nv - cv) * k, side: i });
-    const g = (u: number, v: number): Corner => [u, v, 0, true];
+    const g = (u: number, v: number): Corner => [u, v, 0, true, u, v];
     tri(g(cu + (pu - cu) * k, cv + (pv - cv) * k), g(cu, cv), g(cu + (nu - cu) * k, cv + (nv - cv) * k), false, true);
   }
-  const top = (p: { u: number; v: number }): Corner => [p.u, p.v, h, false];
+  const top = (p: { u: number; v: number }): Corner => [p.u, p.v, h, false, p.u, p.v];
   for (let i = 1; i + 1 < ring.length; i++) tri(top(ring[0]), top(ring[i]), top(ring[i + 1]), false, false);
   ring.forEach((p, i) => {
     const q = ring[(i + 1) % ring.length];
     if (p.u === q.u && p.v === q.v) return;
     const lo = p.side < 0 ? 0 : topOf(x + [-1, 0, 1, 0][p.side], y + [0, 1, 0, -1][p.side]);
     if (lo >= h) return;
-    const a: Corner = [p.u, p.v, lo, lo === 0], b: Corner = [q.u, q.v, lo, lo === 0];
+    // (a side wears the paint of its own top, folded down over the edge: stone on it too, where one row pulled down would be bars)
+    const du = q.u - p.u, dv = q.v - p.v, k = Math.min(0.9, h - lo) / Math.hypot(du, dv), in01 = (n: number) => Math.min(1, Math.max(0, n));
+    const down = (e: { u: number; v: number }): Corner => [e.u, e.v, lo, lo === 0, in01(e.u + dv * k), in01(e.v - du * k)];
+    const a = down(p), b = down(q);
     tri(a, b, top(q), true, false);
     tri(a, top(q), top(p), true, false);
   });
@@ -83,6 +123,7 @@ export function bareAt(cut: ArrayLike<number>, px: number, py: number): boolean 
 export const rimAt = (cut: ArrayLike<number>, px: number, py: number): boolean =>
   !bareAt(cut, px, py) && (bareAt(cut, px - 2, py) || bareAt(cut, px + 2, py) || bareAt(cut, px, py - 2) || bareAt(cut, px, py + 2));
 
+const faces = slowNoise(SEED + 2), blocks = slowNoise(SEED + 3);
 /** Snow lies on the high ground of the cold lands (`cold`) where this says so. */
 export const SNOWY = '#dfe7ee';
 /**
@@ -98,8 +139,10 @@ export function cragAmt(depth: number, drop: number, cold: boolean, flat: boolea
   if ((drop & 8 && py < 2) || (drop & 1 && px < 2)) return 0.2;
   if ((drop & 2 && py > 13) || (drop & 4 && px > 13)) return -0.18;
   // (two slow noises laid across each other: the ground between their lines is a face, the lines are cracks)
-  const a = valueNoise(gx / 7 + gy / 19, gy / 5, SEED + 2), b = valueNoise(gx / 5, gy / 6 - gx / 17, SEED + 3);
+  const a = faces(gx / 7 + gy / 19, gy / 5), b = blocks(gx / 5, gy / 6 - gx / 17);
   if (cold && depth > 1 && a + (depth > 2 ? 0.22 : 0) > 0.58) return 9;
-  if (Math.abs(a - 0.5) < 0.03 || Math.abs(b - 0.46) < 0.022) return -0.34;
-  return (a > 0.5 ? 0.13 : -0.05) + (b > 0.46 ? 0.05 : -0.08) + (depth - 1) * 0.05 + (n - 0.5) * 0.07;
+  // (the broad tops deep inside: one family of cracks, thin and faint, or they read as a spotted cloth)
+  if (depth > 2) { if (Math.abs(a - 0.5) < 0.016) return -0.14; }
+  else if (Math.abs(a - 0.5) < 0.022 || Math.abs(b - 0.46) < 0.016) return -0.24;
+  return (a > 0.5 ? 0.05 : -0.03) + (b > 0.46 ? 0.02 : -0.04) + (depth - 1) * 0.05 + (n - 0.5) * 0.09;
 }

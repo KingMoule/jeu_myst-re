@@ -147,6 +147,8 @@ steppe and meadow) meet on the bare tile line, and a mountain is one brick patte
 **Must show:** `lands-3d-day` B, C, D and `lands-2d-day`: no border along the tile grid for more than a tile; roads as wide and as
 whole as before. H and L: no bricks, faces and cracks of the land's own stone, white high ground in L. No seam on a chunk's edge.
 (Pale square patches on a mountain are `hazeTile`'s, the lands not yet woven in: not yours.)
+Since then: `hazeTile` leaves its grain off a mountain in 3D (flat veil only), and in 3D veils the bank inside a water
+tile down to the waterline (`overWater`), as the land beside it.
 **Tests:** `crag groundedge groundlayer townground litter`-named files, and one new case in `groundedge.test.ts`: two neighbouring
 chunks painted apart agree on their shared border. **Time:** a chunk's paint (`chunkSteps` run to its end, 40 chunks of land D,
 the middle one; 3.2 ms here with all of this in, not measured without) at most 25% over before; over that, skip `blendAt` for tiles whose nine ids are the same first (`mixedTile` does).

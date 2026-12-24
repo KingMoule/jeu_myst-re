@@ -3,7 +3,7 @@ import { AFFIXES, BASE, MAT, type Item, type StatId } from '../data/items';
 import { craftedIlvl } from '../data/recipes';
 import { TALISMANS, type TalismanDef } from '../data/talismans';
 import { RECARVE_MAX, RECARVE_TROPHIES, patternOf, recarveBlock, recarveCost, virtueCeiling, virtueRange, virtueStrength } from '../game/talismanry';
-import { gearCell, gearIcon, plainCell, rowHtml, sectHtml, tagHtml, tipHtml } from './kit/kit';
+import { gearCell, gearIcon, goodIcon, plainCell, rowHtml, sectHtml, tagHtml, tipHtml } from './kit/kit';
 
 /** The Trophy Lodge window's extra lines (Talismanry): virtues, mastery and a word on where trophies come from. */
 
@@ -30,7 +30,7 @@ export function talismanTipHtml(t: TalismanDef, lvl: number): string {
   const trophies = t.inputs.filter((i) => !i.id.startsWith('ore_')).map((i) => MAT[i.id].name).join(' and ');
   const ore = t.inputs.find((i) => i.id.startsWith('ore_'));
   return tipHtml({
-    cell: plainCell(gearIcon(t.base), t.name, { lvl: t.tier }),
+    cell: plainCell(gearIcon(t.base, undefined, t.name), t.name, { lvl: t.tier }),
     name: t.name,
     color: 'var(--brass-hi)',
     sub: `${BASE[t.base].name} · item level ${craftedIlvl(t.tier, at)} at ${lvl >= t.level ? 'your' : 'its'} skill`,
@@ -83,7 +83,7 @@ export function recarveHtml(held: HeldTalisman[], lvl: number, gold: number, hav
       const locked = lvl < t.level;
       const whys = Object.keys(RECARVE_TROPHIES).map((id) => recarveBlock(item, lvl, gold, have(id)));
       const btns = Object.keys(RECARVE_TROPHIES)
-        .map((id, i) => `<button data-rc="${where}" data-rt="${id}"${whys[i] ? ` disabled title="${escapeHtml(whys[i]!)}"` : ''}>${MAT[id].icon} ${MAT[id].name}</button>`)
+        .map((id, i) => `<button data-rc="${where}" data-rt="${id}"${whys[i] ? ` disabled title="${escapeHtml(whys[i]!)}"` : ''}>${goodIcon(id)} ${MAT[id].name}</button>`)
         .join('');
       // (no button that cannot be pressed: with no trophy that will do, the row says why instead)
       const usable = whys.some((w) => !w);

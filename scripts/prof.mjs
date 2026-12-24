@@ -1,5 +1,5 @@
 // Profile the running game's frame (local sessions with a GPU): headless Chrome, a staged scene, the CDP CPU profiler.
-// Usage: npm run prof -- [--cpu 4] [--zoom 1.25] [--secs 6] [--warm 2.5] [--scene town|wild|night|busy|crowd] [--top 30] [--2d] [--who fnName]
+// Usage: npm run prof -- [--cpu 4] [--zoom 1.25] [--secs 6] [--warm 2.5] [--scene town|wild|wood|night|fight|busy|crowd] [--top 30] [--2d] [--who fnName]
 // --who: also print who calls fnName (callers' chains, weighted by fnName's samples). An anonymous function: --who "(anon):file.ts:line"
 // with the line the table shows.
 // Prints the smoothed frame stats (window.__perf) and the functions with the most self time while it ran.
@@ -61,7 +61,28 @@ try {
       (g.p.x = 100.5), (g.p.y = 100.5);
       for (const a of g.s.agents) (a.online = true), (a.x = 80 + Math.random() * 40), (a.y = 80 + Math.random() * 40);
     }
-    if (scene === 'night') R.dayOverride = 0.8;
+    if (scene === 'night' || scene === 'fight') R.dayOverride = 0.8;
+    if (scene === 'fight') {
+      // the player at blows in the dark with ten beasts that neither fall nor hurt
+      (g.p.x = 100.5), (g.p.y = 128.5);
+      const defs = [...new Map(g.monsters.filter((m) => !m.boss).map((m) => [m.def.name, m.def])).values()].slice(0, 5);
+      g.monsters.length = 0;
+      for (let i = 0; i < 10; i++) {
+        const m = g.spawnLoose(defs[i % defs.length], 1, 100.5 + Math.cos(i * 0.63) * 2, 128.5 + Math.sin(i * 0.63) * 2);
+        (m.hp = m.maxHp = 1e12), (m.dmg = 0), (m.target = 'player');
+      }
+      window.__fight = setInterval(() => {
+        const m = g.monsters[0];
+        if (m && g.action?.type !== 'attack') g.clickWorld(m.x, m.y);
+        for (const x of g.monsters) if (!x.target) x.target = 'player';
+      }, 200);
+    }
+    if (scene === 'wood') {
+      // the thickest wood of the map near the town, the whole of it on screen
+      const W = g.world, near = (x, y) => W.nodes.reduce((n, o) => n + (Math.abs(o.x - x) < 16 && Math.abs(o.y - y) < 10 ? 1 : 0), 0);
+      const best = W.nodes.map((o) => [near(o.x, o.y), o.x, o.y]).sort((a, b) => b[0] - a[0])[0];
+      (g.p.x = best[1] + 0.5), (g.p.y = best[2] + 1.5);
+    }
     if (zoomTo) R.zoom = +zoomTo;
     g.path = [];
   }, [scene, zoom]);

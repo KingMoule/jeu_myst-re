@@ -3,12 +3,11 @@
  * solo map, `paintChunked` for a chunked realm; the 2D view's terrain and the 3D view's ground texture both come from
  * them) do where a tile meets a different one. Pure maths on the art's 2-pixel blocks (8 x 8 per 16-pixel tile), no
  * DOM: deterministic per world position, so chunk edges meet and both views agree.
- *  - Ragged borders: soft natural grounds (grass, marsh, sand, dirt road, ash, snow, ice) interleave over the two
- *    block rows nearest a border instead of meeting on a straight tile line.
  *  - Damp sand (3D ground only): the sand darkens in a ragged band where the shore's slope nears the waterline.
  *  - Lava crust: a dark cooled rim inside a lava pool's edge (the 3D lava glow follows the art, so it glows less).
  *  - Kerbstones: paving (FLOOR) along soft ground gets a row of light kerbstones with dark joints.
  *  - Snow drifts and glints, ice cracks: the grain of SNOW and ICE tiles (renderer.ts `tileAmt` calls these).
+ * How two soft grounds share their border is groundblend.ts's, through groundpaint.ts.
  * Everything here runs only while a chunk's art is painted (cached canvases): no per-frame cost.
  */
 import { hash2, valueNoise } from '../core/rng';
@@ -20,13 +19,9 @@ export interface TileSource {
   tile(x: number, y: number): number;
 }
 
-/** The soft natural grounds: their borders with each other interleave. Never water, paving, walls, bridges, lava. */
+/** The soft natural grounds: their borders with each other run in curves (groundblend.ts). Never water, paving, walls, bridges, lava. */
 export const SOFT: ReadonlySet<number> = new Set<number>([T.GRASS, T.DARKGRASS, T.SAND, T.ROAD, T.SWAMP, T.ASH, T.SNOW, T.ICE]);
-/** Chance that a block takes its neighbour's kind, by its depth from the border in blocks (index 0 touches it). */
-export const RAGGED = [0.5, 0.2] as const;
-/** hash2 seeds: the ragged pick, the corner tie-break, the crust pick, snow drifts, ice cracks. */
-export const SEED_RAGGED = 13;
-export const SEED_TIE = 14;
+/** hash2 seeds: the crust pick, snow drifts, ice cracks, damp sand. */
 export const SEED_CRUST = 17;
 export const SEED_DRIFT = 31;
 export const SEED_CRACK = 23;
@@ -57,42 +52,9 @@ export function fillAround(w: TileSource, x: number, y: number, out: Int16Array)
   return out;
 }
 
-/** Does this tile have a ragged border at all (it is soft, and a neighbour is a different soft kind)? Once per tile. */
-export function raggedTile(t: number, around: ArrayLike<number>): boolean {
-  if (!SOFT.has(t)) return false;
-  for (let i = 0; i < 4; i++) if (around[i] !== t && SOFT.has(around[i])) return true;
-  return false;
-}
-
 /** Block distance from the tile's side `i` (the `around` order: 0 north, 1 east, 2 south, 3 west). */
 function sideDist(i: number, bx: number, by: number): number {
   return i === 0 ? by : i === 1 ? 7 - bx : i === 2 ? 7 - by : bx;
-}
-
-/**
- * The kind a tile's block paints: its own, or near a ragged border its neighbour's. `px`, `py`: the block's top-left
- * pixel in the tile (even, 0..14). See the plan §1 for the exact rule.
- */
-export function blockKind(t: number, around: ArrayLike<number>, x: number, y: number, px: number, py: number): number {
-  if (!SOFT.has(t)) return t;
-  const bx = px >> 1;
-  const by = py >> 1;
-  let best = -1;
-  let bd: number = RAGGED.length;
-  for (let i = 0; i < 4; i++) {
-    const a = around[i];
-    if (a === t || !SOFT.has(a)) continue;
-    const d = sideDist(i, bx, by);
-    if (d >= RAGGED.length) continue;
-    if (d < bd) {
-      best = i;
-      bd = d;
-    } else if (d === bd && hash2(x * 16 + px, y * 16 + py, SEED_TIE) < 0.5) {
-      best = i;
-    }
-  }
-  if (best < 0) return t;
-  return hash2(x * 16 + px, y * 16 + py, SEED_RAGGED) < RAGGED[bd] ? around[best] : t;
 }
 
 /**
@@ -143,12 +105,6 @@ export function iceAmt(x: number, y: number, px: number, py: number, n: number):
   return (n - 0.5) * ICE.grain;
 }
 
-/** In `around`, water reads as the sand of its lakebed (the 3D ground, where the water is a sheet over it). */
-export function bedAround(around: Int16Array): Int16Array {
-  for (let i = 0; i < 4; i++) if (around[i] === T.WATER || around[i] === T.DEEP) around[i] = T.SAND;
-  return around;
-}
-
 /** Fill `out` with a tile's corner heights in the 3D terrain: [north-west, north-east, south-east, south-west]. */
 export function fillCorners(tile: (x: number, y: number) => number, x: number, y: number, out: Float32Array): Float32Array {
   out[0] = cornerHeight(tile, x, y);
@@ -158,6 +114,15 @@ export function fillCorners(tile: (x: number, y: number) => number, x: number, y
   return out;
 }
 
+/** The height of a block's middle on the shore's slope (`c`: `fillCorners`), by the terrain mesh's split of the tile into two triangles (water.ts `groundOn`). */
+export function blockTop(c: ArrayLike<number>, px: number, py: number): number {
+  const u = (px + 1) / 16;
+  const v = (py + 1) / 16;
+  return v >= u ? c[0] + u * (c[2] - c[3]) + v * (c[3] - c[0]) : c[0] + u * (c[1] - c[0]) + v * (c[2] - c[1]);
+}
+/** Does a block stand out of the water sheet, or so little under it that its colour shows? */
+export const overWater = (c: ArrayLike<number>, px: number, py: number): boolean => blockTop(c, px, py) > WATER_Y - 0.015;
+
 /**
  * Is a tile's block damp? By its height on the shore's slope (`c`: `fillCorners`), ragged between `DAMP.from` and
  * `DAMP.full`, so the dark sand hugs the waterline instead of filling whole tiles. `bed`: a water tile; one too small
@@ -166,8 +131,7 @@ export function fillCorners(tile: (x: number, y: number) => number, x: number, y
 export function dampBlock(c: ArrayLike<number>, bed: boolean, x: number, y: number, px: number, py: number): boolean {
   const u = (px + 1) / 16;
   const v = (py + 1) / 16;
-  // the terrain mesh's split of the tile into two triangles (water.ts `groundOn`)
-  const h = v >= u ? c[0] + u * (c[2] - c[3]) + v * (c[3] - c[0]) : c[0] + u * (c[1] - c[0]) + v * (c[2] - c[1]);
+  const h = blockTop(c, px, py);
   let k = (DAMP.from - h) / (DAMP.from - DAMP.full);
   if (bed && k < 1 && Math.min(c[0], c[1], c[2], c[3]) > WATER_Y) k = Math.max(k, (0.5 - Math.hypot(u - 0.5, v - 0.5)) / 0.16);
   return k >= 1 || (k > 0 && hash2(x * 16 + px, y * 16 + py, SEED_DAMP) < k);

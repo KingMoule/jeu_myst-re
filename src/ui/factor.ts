@@ -4,6 +4,7 @@ import { MAT } from '../data/items';
 import { FACTOR_SAYS } from '../data/outpost';
 import { factorPurse, factorQuotes, PURSE_CAP, type Quote } from '../game/factor';
 import type { Game } from '../game/game';
+import { goodIcon } from './kit/kit';
 
 /**
  * Scorchwell's Factor's Counter (game/factor.ts): the board of its own prices, each beside the town's going price,
@@ -22,7 +23,7 @@ function arrow(q: Quote): string {
 function row(q: Quote): string {
   const d = MAT[q.good];
   const pct = Math.round((q.buy / q.town - 1) * 100);
-  return `<div class="recipe"><span class="ic" style="color:${d.color}">${d.icon}</span><div style="flex:1;min-width:0"><div>${escapeHtml(d.name)}${q.have ? ` <span class="dim fs-xs">× ${q.have}</span>` : ''}</div>
+  return `<div class="recipe"><span class="ic" style="color:${d.color}">${goodIcon(q.good)}</span><div style="flex:1;min-width:0"><div>${escapeHtml(d.name)}${q.have ? ` <span class="dim fs-xs">× ${q.have}</span>` : ''}</div>
     <div class="dim fs-xs">Town ${fmtGold(q.town)} · here ${pct >= 0 ? '+' : ''}${pct}%${arrow(q)}</div></div>
     <span class="gold nw" title="The factor sells one at">${fmtGold(q.buy)}</span><button data-fb="${q.good}" data-n="1">Buy 1</button><button data-fb="${q.good}" data-n="10">Buy 10</button>
     <span class="gold nw" title="The factor pays for one">${fmtGold(q.sell)}</span><button data-fs="${q.good}" data-n="1" ${q.have ? '' : 'disabled'}>Sell 1</button><button data-fs="${q.good}" data-n="${Math.max(1, q.have)}" ${q.have ? '' : 'disabled'}>Sell all</button></div>`;

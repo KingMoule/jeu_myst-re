@@ -93,7 +93,7 @@ function craftRowHtml(ui: UI, x: CraftRow): string {
   const btn = (n: number, words: string) => `<button data-c="${r.id}" data-n="${n}"${max < n ? ' disabled' : ''}>${words}</button>`;
   const acts = max < 1 ? '' : pack ? btn(1, 'Sew') : `${btn(1, '1')}${btn(5, '5')}${btn(max, `All (${max})`)}`;
   return rowHtml({
-    pic: out ? goodCell(out.id) : plainCell(pack ? '🎒' : gearIcon(r.outGear!.base, r.outGear!.tier), name, { lvl: r.outGear?.tier }),
+    pic: out ? goodCell(out.id) : plainCell(pack ? '🎒' : gearIcon(r.outGear!.base, r.outGear!.tier, r.name), name, { lvl: r.outGear?.tier }),
     name: `${r.patron && out ? `${r.name} → ` : ''}${name}${out && r.outMat!.qty > 1 ? ` <span class="k-n">×${r.outMat!.qty}</span>` : ''}${secret}`,
     small: needs + extra,
     right: x.state === 'open' ? `<span class="rc-req dim fs-xs">${r.xp} xp</span>` : x.state === 'locked' ? tagHtml(`Lv ${r.level}`, 'lock') : '',
@@ -126,7 +126,7 @@ function busyHtml(g: Game): string {
   const { recipe: r } = a;
   // (the seconds one takes, as game.ts counts them)
   const need = r.time * Math.max(0.5, 1 - (g.level(r.skill) - r.level) * 0.01);
-  const pic = r.outMat ? goodIcon(r.outMat.id) : r.outGear ? gearIcon(r.outGear.base, r.outGear.tier) : '🎒';
+  const pic = r.outMat ? goodIcon(r.outMat.id) : r.outGear ? gearIcon(r.outGear.base, r.outGear.tier, r.name) : '🎒';
   return `<div class="cr-busy card"><span class="cr-pic">${pic}</span><div class="k-main"><div><span class="gold">Crafting ${escapeHtml(recipeMakes(r))}</span> <span class="k-n">${a.left} left</span></div>${runBar(a.timer, need)}</div><button id="stopc">Stop</button></div>`;
 }
 

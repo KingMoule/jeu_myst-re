@@ -19,6 +19,7 @@ import { stairwellSprite } from '../../render/delveprops';
 import { clodSprite } from '../../render/kiln';
 import { cragSprite, cropSprite, herbSprite, lookOfMonster, monsterSprite, rockSprite, snareSprite, treeSprite, warrenSprite } from '../../render/sprites';
 import { gearIcon, goodIcon } from '../kit/kit';
+import { skillIcon } from '../kit/signs';
 
 /** A place as it stands in this world: only the game knows (render/places.ts `placeSprite`). */
 export type PlacePainter = (key: string) => HTMLCanvasElement | null;
@@ -108,10 +109,10 @@ function sceneOf(p: Picture, place?: PlacePainter): Scene | null {
 }
 
 /** Html of what the game shows as an icon: goods, gear, trades, stations. '' for anything else. */
-function signOf(kind: Picture['kind'], key: string, tier?: number): string {
+function signOf(kind: Picture['kind'], key: string, tier?: number, name?: string): string {
   if (kind === 'item') return MAT[key] ? goodIcon(key) : '';
-  if (kind === 'gear') return BASE[key] ? gearIcon(key, tier) : '';
-  if (kind === 'skill') return SKILL_BY_ID[key as keyof typeof SKILL_BY_ID]?.icon ?? '';
+  if (kind === 'gear') return BASE[key] ? gearIcon(key, tier, name) : '';
+  if (kind === 'skill') return SKILL_BY_ID[key as keyof typeof SKILL_BY_ID] ? skillIcon(key) : '';
   if (kind === 'station') return SIGNS[key] ?? '';
   if (kind === 'list') return key.startsWith('making.') ? (SIGNS[key.slice(7)] ?? '') : '';
   return '';
@@ -237,9 +238,9 @@ function signFor(id: string, row: string, text: string): string {
   if (dot > 0) return signOf(id.slice(0, dot) as Picture['kind'], id.slice(dot + 1));
   // what the player's record names and has no page: its name says what it is
   const u = Object.values(UNIQUE).find((x) => x.name === text);
-  if (u) return signOf('gear', u.base, u.tier);
+  if (u) return signOf('gear', u.base, u.tier, u.name);
   const piece = SETS.flatMap((s) => s.pieces).find((p) => p.name === text);
-  if (piece) return signOf('gear', piece.base);
+  if (piece) return signOf('gear', piece.base, undefined, piece.name);
   if (row === 'post' || row === 'counter') return SIGNS[row];
   return signOf('item', row);
 }

@@ -110,12 +110,14 @@ export interface ActorRuntime {
   /** XP gained since the last XP drop, per skill, and the seconds until the next drop may show. */
   xpDrops: Partial<Record<SkillId, number>>;
   xpDropIn: number;
+  /** World time the player was last told that the bags are full (Game.tellFull: what lies there is tried every tick). */
+  fullSaid: number;
 }
 
 /** Every field of `ActorRuntime`, in declaration order (Game's accessors and the forwarding test walk it). */
 export const RUNTIME_KEYS = [
   'path', 'action', 'cooldowns', 'buffs', 'potionCdUntil', 'stats', 'atkTimer', 'eatTimer', 'lastHurt', 'invuln',
-  'moving', 'face', 'speed', 'openStation', 'keys', 'delve', 'teleSrc', 'xpDrops', 'xpDropIn',
+  'moving', 'face', 'speed', 'openStation', 'keys', 'delve', 'teleSrc', 'xpDrops', 'xpDropIn', 'fullSaid',
 ] as const satisfies readonly (keyof ActorRuntime)[];
 
 /** The values a player starts with: exactly the old `Game` field initialisers (`stats` is filled by `recalc`). */
@@ -140,6 +142,7 @@ export function newRuntime(): ActorRuntime {
     teleSrc: 'basic',
     xpDrops: {},
     xpDropIn: 0,
+    fullSaid: -99,
   };
 }
 

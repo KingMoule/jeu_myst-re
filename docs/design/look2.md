@@ -46,6 +46,21 @@ npx vite-node scripts/iconsheet.ts items reports/all.png     # every item, and t
 `tests/icons.test.ts` fails on a look that is not in the kit and on two items with the same picture. A shape you miss:
 name it in your report, LOOK draws it (one matrix).
 
+### A picture for named gear
+
+A pattern, a talisman, a unique or a set's piece has a picture of its own, in bags, tips, the market, recipes and on the
+ground. It costs one word in its row (`data/book/w*gear.ts`, `data/talismans.ts`, `data/uniques.ts`):
+
+    look: 'rosesword~#b8424e'      shape, then the trim's colour (~#hex), then the body's (#hex; else its tier's own metal)
+
+- The outline must tell it from the others of its base; colour alone does not do at 16 pixels. Shapes for it are in
+  `render/icons/namedshapes.ts`: whole drawings (`ARMS`), and talismans as `ring` or `cord` + a small head from `CHARMS`
+  (`ringfang`, `cordmoth`): a new head is 5 to 7 short lines and gives both.
+- `glow`, `frost` and `ember` cover a thin thing: keep them for broad ones. `spark` is safe anywhere.
+- A row in a file that you may not touch gets its line in `LOOKS` (`namedlooks.ts`), by id. An id that no row has does nothing.
+- See it: `npx vite-node scripts/iconsheet.ts named` (base by base, the plain one first). `tests/icons.test.ts` names a row
+  that has no picture and two that are too alike.
+
 ### How it works
 
 `src/render/icons/`: `shapes.ts` (which pixel is of which part), `materials.ts` (one colour into six paints, and grain),

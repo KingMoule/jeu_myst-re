@@ -117,7 +117,7 @@ export interface AgentProfile {
   opinion: { label: string; value: number };
   goal: { text: string; pct: number } | null;
   /** Attunements they follow (combat for their weapon, then gathering). */
-  attune: { icon: string; name: string; desc: string }[];
+  attune: { id: string; icon: string; name: string; desc: string }[];
   /** "Once a miner, now a trader" if they changed calling. */
   calling: string | null;
   /** Best standings with the town patrons ("Trusted with Cooper Haldric"), from contracts they filled. */
@@ -164,7 +164,7 @@ export function agentProfile(g: Game, a: AgentState): AgentProfile {
     attune: [...agentAttunePicks(a, BASE[a.gear.weapon?.base ?? 'sword']?.weapon ?? 'sword'), ...agentGatherPicks(a, 'hew'), ...agentGatherPicks(a, 'wild')]
       .map((id) => attuneNode(id))
       .filter((n): n is NonNullable<typeof n> => !!n)
-      .map((n) => ({ icon: n.icon, name: n.name, desc: n.desc })),
+      .map((n) => ({ id: n.id, icon: n.icon, name: n.name, desc: n.desc })),
     goal: a.goal ? { text: `Saving for ${a.goal.label}`, pct: Math.round(goalProgress(a) * 100) } : null,
   };
 }

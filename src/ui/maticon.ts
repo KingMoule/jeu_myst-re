@@ -7,8 +7,9 @@
 import { escapeHtml } from '../core/util';
 import { BASE, MAT } from '../data/items';
 import { GEAR_TINT } from '../render/icons/gearshapes';
-import { paintIcon, readLook } from '../render/icons/kit';
+import { paintIcon, readLook, type Look } from '../render/icons/kit';
 import { lookOf, type Drawable } from '../render/icons/looks';
+import { namedPiece } from '../render/icons/namedlooks';
 import { pngUrl } from '../render/icons/png';
 
 /** o edge, h lit, b clay, l and r shade, d a dent of the spade or a thumb, s its lit edge. */
@@ -152,27 +153,32 @@ const DRAWN: ReadonlyMap<string, string> = new Map(Object.keys(DRAWINGS).map((id
 
 /** The page's own sheet of pictures: one rule an item, added the first time it is shown, so that a full bag stays a few short words of html. */
 let sheet: HTMLStyleElement | undefined;
+function pictureHtml(cls: string, look: Look, color: string, seed: string): string {
+  if (typeof document !== 'undefined') {
+    if (!sheet) {
+      sheet = document.createElement('style');
+      document.head?.appendChild(sheet);
+    }
+    sheet.sheet?.insertRule(`.${cls}{background-image:url(${pngUrl(paintIcon(look, color, seed), 16)})}`);
+  }
+  return `<i class="mat-ic ${cls}" aria-hidden="true"></i>`;
+}
+/** One of the interface's own signs (ui/kit/signs.ts), which keeps the html. */
+export const signPicture = (id: string, look: string): string => pictureHtml(`is-${id}`, readLook(look)!, '#c8c0b0', id);
 const kitHtml = new Map<string, string | null>();
 function kitIcon(d: Drawable, color: string): string | null {
   let html = kitHtml.get(d.id);
   if (html !== undefined) return html;
   const text = lookOf(d), look = text ? readLook(text) : undefined;
-  html = look ? `<i class="mat-ic ii-${d.id}" aria-hidden="true"></i>` : null;
-  if (look && typeof document !== 'undefined') {
-    if (!sheet) {
-      sheet = document.createElement('style');
-      document.head?.appendChild(sheet);
-    }
-    sheet.sheet?.insertRule(`.ii-${d.id}{background-image:url(${pngUrl(paintIcon(look, color, d.id), 16)})}`);
-  }
+  html = look ? pictureHtml(`ii-${d.id}`, look, color, d.id) : null;
   kitHtml.set(d.id, html);
   return html;
 }
 export const matIcon = (id: string): string => DRAWN.get(id) ?? kitIcon(MAT[id], MAT[id].color) ?? MAT[id].icon;
-/** The same for a piece of gear, by its base and its tier (whose metal, hide or wood it shows). */
-export const gearIcon = (base: string, tier = 2): string => {
-  const b = BASE[base], n = Math.max(0, Math.min(4, tier));
-  return kitIcon({ id: `${base}-${n}`, icon: b.icon, look: lookOf(b) }, GEAR_TINT[b.leather ? 'leather' : b.wood ? 'wood' : 'metal'][n]) ?? b.icon;
+/** The same for a piece of gear, by its base, its tier (whose metal, hide or wood it shows) and, when it may be a named one, its name. */
+export const gearIcon = (base: string, tier = 2, name?: string): string => {
+  const b = BASE[base], n = Math.max(0, Math.min(4, tier)), own = namedPiece(base, name);
+  return kitIcon({ id: `${own?.id ?? base}-${n}`, icon: b.icon, look: own?.look ?? lookOf(b) }, GEAR_TINT[b.leather ? 'leather' : b.wood ? 'wood' : 'metal'][n]) ?? b.icon;
 };
 
 /** The same for a card's row, which names its icon only (townanswers/): the clays' own squares stand for the drawing. */

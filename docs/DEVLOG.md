@@ -3892,3 +3892,29 @@
 - Cloud guard: a session lists the unfinished branches it leaves, so that the next hour is not skipped for them.
 - Checked by one reviewer (old rules against new) and three rehearsals (a role, an executor, a lead); `tests/instructions.test.js` holds paths,
   commands, shared blocks and size.
+
+## v0.253.0 — Polish: a face for every named thing
+- Every named pattern, talisman, unique and set piece has a picture of its own in bags, tips, the market and on the ground; worn models
+  unchanged. A new one costs one line: `look: 'shape/mark+accent#colour'` on its row, or its id in `src/render/icons/namedlooks.ts`; a test refuses
+  a named piece without a distinct look. Sheet: `npx --no-install vite-node scripts/iconsheet.ts named out.png` (or `signs`).
+- Drawn signs instead of system emoji in the side menu, attunements, skills, toasts and the busiest panels (`src/ui/kit/signs.ts`, one line a sign).
+- A unique's affix no longer prints its whole fraction ("+13.200000000000001%").
+
+## v0.253.1 — Polish: a small fix lot
+- Full bags are said once in 8 s per player (2 s for the drop one went for), not 75-95 times a second.
+- Goods and gear a build does not know are kept aside on load (`src/game/aside.ts`, optional `PlayerState.aside`) and come back with the build that
+  knows them; nothing throws on them. QA: 2000 rounds of load/save between builds, no good lost or doubled.
+- A click takes the drop whose picture is under the pointer, front one first (`src/render/dropaim.ts`): wrong picks 33 % -> 2 % in 3D, 0 in 2D.
+- Far views share more draw calls (`FEW` 16 -> 64, `mixed.ts`): a wood at zoom 1 24.7 -> 23.0 ms (processor slowed 4x). The night fight's "10 %"
+  measured as 2 %, within noise; `scripts/prof.mjs` has the scenes `wood` and `fight`.
+
+## v0.254.0 — Polish: ground that bends and mountains that stand
+- Look 3 G1: borders between grounds are painted by blend, in curves, both views and both worlds (`src/render/groundpaint.ts`); the ragged-border
+  code is gone. The season's frost follows a border through its tiles.
+- Look 3 G2: a land's rock is painted from its own plan and rises in terraces in 3D; one rule, `mountainAt` (`crag.ts`), says what is a mountain
+  and what is a town wall. The solo map has no mountain.
+- Judged by the editor on 18 before/after sheets (16 better, 2 same), then three touches: quieter tops, no grain of the veil on 3D rock, the
+  dark line of the shore gone (banks above the water take the veil, `overWater`).
+- Frame times level with main in both views; a realm chunk of mountain costs about 0.3 ms more to paint, in steps.
+- Left: the veil's own edge is still square on a mountain; a few sand-coloured blocks where sand meets a bank; boulders are the next most
+  repeated thing on screen.

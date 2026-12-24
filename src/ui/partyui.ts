@@ -4,6 +4,7 @@ import type { UI } from './ui';
 import { COMP_TUNE, PARTY_CHAT_COLOR, ROLE_INFO } from '../game/parties';
 import { tagHtml } from './kit/kit';
 import { PARTY_EVENTS, PartyApi, PendingConfirm, ToastDedupe, countdown, type PartyResult, type PartyView, type PendingKind } from './partyapi';
+import { signIcon } from './kit/signs';
 
 /** Same breakpoint as the phone HUD in style.css: the frame folds into one chip there. */
 const PHONE_Q = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
@@ -60,7 +61,7 @@ function kit(g: Game) {
 const hpColor = (f: number) => (f > 0.5 ? '#4fc45a' : f > 0.25 ? '#e0b43c' : '#e04848');
 const roleBadge = (role: keyof typeof ROLE_INFO | null) => {
   const ri = role ? ROLE_INFO[role] : null;
-  return ri ? `<span class="pty-role" style="color:${ri.color}" title="${ri.name}: ${escapeHtml(ri.desc)}">${ri.icon}</span>` : '<span class="pty-role"></span>';
+  return ri ? `<span class="pty-role" style="color:${ri.color}" title="${ri.name}: ${escapeHtml(ri.desc)}">${signIcon(ri.icon)}</span>` : '<span class="pty-role"></span>';
 };
 
 /** The party frame (one row per member), the incoming invite card and the refusal toasts. */
@@ -165,7 +166,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
       const ask = v.size > 1 ? `invites you to their party <span class="dim">(${v.size}/${v.cap})</span>` : 'asks you to team up';
       inv.innerHTML = `<div class="pty-inv-h">${dia(PARTY_CHAT_COLOR)} <b>${escapeHtml(v.from)}</b> ${ask}</div>
         <div class="pty-goal"><span class="dim">Goal:</span> <b>${escapeHtml(v.goal)}</b></div>
-        ${ri ? `<div class="fs-xs pty-note">They need a <b style="color:${ri.color}">${ri.icon} ${ri.name}</b>, and you fit.</div>` : ''}
+        ${ri ? `<div class="fs-xs pty-note">They need a <b style="color:${ri.color}">${signIcon(ri.icon)} ${ri.name}</b>, and you fit.</div>` : ''}
         <div class="dim fs-xs pty-note">Partymates share kill XP nearby and fight at your side.</div>
         <div class="row pty-btns"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>
         <div class="pty-cd" aria-hidden="true"><span class="pty-cdbar"><i></i></span><span data-s></span></div>`;
@@ -222,6 +223,10 @@ export function mountPartyUI(g: Game, ui?: UI) {
   chip.onclick = () => {
     folded = !folded;
     refresh();
+  };
+  const written = new Map<HTMLElement, string>();
+  const put = (el: HTMLElement, html: string) => {
+    if (written.get(el) !== html) (written.set(el, html), (el.innerHTML = html));
   };
   let menuFor: string | null = null;
   let sig = '';
@@ -318,7 +323,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
       bar.parentElement!.title = `${Math.ceil(m.hp)} / ${Math.round(m.maxHp)} health`;
     }
     const chipHtml = `${dia(v.color)} Party <b>${v.size}/${v.max}</b><span class="low${low ? ' on' : ''}" title="A partymate is low on health"></span><span class="caret">${folded ? '▸' : '▾'}</span>`;
-    if (chip.innerHTML !== chipHtml) chip.innerHTML = chipHtml;
+    put(chip, chipHtml);
     // today's group make-up (Parties 4.0): balanced bonus or the role it seeks
     const p = api.comp();
     const nr = p.need ? ROLE_INFO[p.need] : null;
@@ -328,11 +333,11 @@ export function mountPartyUI(g: Game, ui?: UI) {
         ? ` · <span title="The group is looking for one.">seeking a <span style="color:${nr.color}">${nr.name}</span></span>`
         : '';
     const goalHtml = `<span class="dim">Goal:</span> ${escapeHtml(v.goal)}${comp}`;
-    if (goalEl.innerHTML !== goalHtml) goalEl.innerHTML = goalHtml;
+    put(goalEl, goalHtml);
     const mine = v.members.find((m) => m.you)?.role;
     const mi = mine ? ROLE_INFO[mine] : null;
     const meHtml = mi ? `You are the <b style="color:${mi.color}">${mi.name}</b>: ${escapeHtml(mi.desc)}${g.delve ? ' (not below ground)' : ''}` : '';
-    if (meEl.innerHTML !== meHtml) meEl.innerHTML = meHtml;
+    put(meEl, meHtml);
     meEl.style.display = meHtml ? '' : 'none';
   };
 

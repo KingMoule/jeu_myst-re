@@ -30,6 +30,7 @@ import type { Station } from '../game/world';
 import type { Band } from '../game/worldlike';
 import type { UI } from './ui';
 import './townsfolk.css';
+import { signs } from './kit/signs';
 
 /** How long a row says what was done, and how long an answer is waited for (ms of the page). */
 export const DONE_MS = 4000;
@@ -727,7 +728,7 @@ export function answerHtml(model: CardModel, state: AnswerState = {}, pre = 'tf'
 /** A name was chosen: the riddle's button and its reason say what is true now, the lists untouched. */
 function reweigh(el: HTMLElement, row: CardRow, desk: Desk, rid: string) {
   const fresh = document.createElement('div');
-  fresh.innerHTML = rowHtml(row, desk, rid, false);
+  fresh.innerHTML = signs(rowHtml(row, desk, rid, false));
   for (const part of ['.tf-main', '.tf-picks button']) {
     const [was, now] = [el.querySelector(`[data-row="${row.id}"] ${part}`), fresh.querySelector(part)];
     if (was && now) was.outerHTML = now.outerHTML;
@@ -904,7 +905,7 @@ export class ResidentCard {
     delete this.past.sawSea;
     delete this.past.parcelBack;
     this.board.clear();
-    this.el.innerHTML = cardHtml(model);
+    this.el.innerHTML = signs(cardHtml(model));
     this.el.setAttribute('aria-label', model.name);
     this.el.classList.add('open');
     this.html = { line: '', answer: '', foot: '' };
@@ -1060,7 +1061,7 @@ export class ResidentCard {
     if (!shut && inside && had.tagName === 'SELECT') return null;
     this.html[key] = html;
     const row = inside ? had.closest<HTMLElement>('[data-row]')?.dataset.row : undefined;
-    el.innerHTML = html;
+    el.innerHTML = signs(html);
     if (row === undefined) return null;
     const pick = had!.dataset?.pick;
     if (pick !== undefined) return { row, sel: `[data-row="${row}"] select[data-pick="${pick}"]` };

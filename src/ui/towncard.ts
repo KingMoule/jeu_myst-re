@@ -14,6 +14,7 @@ import type { PlannedTown } from '../game/worldlike';
 import { townAt } from './fingerpost';
 import type { UI } from './ui';
 import './towncard.css';
+import { signs } from './kit/signs';
 
 /** Standing still this long (seconds) this near a thing (tiles, from its box), its word shows. */
 export const NEAR_STILL = 0.6;
@@ -314,7 +315,7 @@ export class TownCard implements TownReads {
     const pages = cardPages(card, liveOf(this.g));
     this.page = pages[0].key;
     this.html = { page: pageHtml(pages[0], this.g.p.name), foot: footHtml(card, pages, this.page, this.home) };
-    this.el.innerHTML = townCardHtml(card, pages, this.page, this.g.p.name, this.home);
+    this.el.innerHTML = signs(townCardHtml(card, pages, this.page, this.g.p.name, this.home));
     this.el.setAttribute('aria-label', TOWN_CARDS[card].title);
     this.el.classList.add('open');
     this.timer = 1;
@@ -378,7 +379,7 @@ export class TownCard implements TownReads {
     const el = this.el.querySelector<HTMLElement>(`.tc-${key}`)!;
     const had = document.activeElement as HTMLElement | null;
     const inside = !!had && el.contains(had);
-    el.innerHTML = html;
+    el.innerHTML = signs(html);
     if (inside) (el.querySelector<HTMLElement>(`button[data-page="${had.dataset.page}"]`) ?? el.querySelector<HTMLElement>('button') ?? this.el).focus({ preventScroll: true });
   }
 

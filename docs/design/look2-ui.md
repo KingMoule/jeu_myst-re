@@ -69,8 +69,20 @@ Sizes: `--fs-*`, `--sp-*` as before. Titles are Georgia (`.title`), everything e
 nodes, asks), it is read in `links.ts` and every tooltip follows. Nothing is told before the player may know it.
 
 ### 2.4 Pictures
-`goodIcon(id)` and `gearIcon(base)` in kit.ts are the only door to an item's picture (`MAT[id].icon` is for plain text).
+`goodIcon(id)` and `gearIcon(base, tier, name)` in kit.ts are the only door to an item's picture (`MAT[id].icon` is for plain text).
 A drawn icon is shown at 16 px (chips, text) or 32 (cells, plates), never between.
+
+### 2.5 Signs (`src/ui/kit/signs.ts`)
+The game's data and its lines keep their emoji, which chat, saves and plain text need. Where they become html, a drawing
+takes their place, so that a panel shows one hand and not the system's font.
+- `signs(html)` at the one place that writes the html (a toast, the chat, a station's shell, a card): every known emoji
+  that shows becomes its drawing. Attributes, options and text fields stay as they are; an unknown emoji stays too.
+- `signIcon('🎒')` for a single one; `attuneIcon(node)` and `skillIcon(id)` by id. An item is never a sign: `goodIcon`, `gearIcon`.
+- A new sign is one line of `SIGNS`: a look of the icon kit with its colour at the end (`'🔒': 'padlock#d8a848'`; look at it on the sheet: the kit's `lock` is a tuft of fur). A new
+  attunement is one line of `ATTUNE`. A shape that does not exist yet goes to `render/icons/signshapes.ts`.
+- Look at them all: `npx --no-install vite-node scripts/iconsheet.ts signs`. `tests/icons.test.ts` refuses two that look the same and an
+  attunement without one. 16 pixels in a line, 32 on a menu button, a crest or a plate.
+- Typographic marks (✕ ✓ ★ ▲ → ✦) stay letters: they take the colour of their text.
 
 ## 3. How a panel is written
 1. **One file** `src/ui/panels/<name>.ts`, one css beside it (imported by it). `ui.ts` keeps the shell, the tooltips'

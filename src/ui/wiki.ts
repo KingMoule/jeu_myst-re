@@ -17,6 +17,7 @@ import { page } from '../game/wikipages';
 import type { Act, Entry, ListPage, Page, Table } from '../game/wikitypes';
 import { placeSprite } from '../render/places';
 import { gearIcon, goodIcon, focusKey } from './kit/kit';
+import { signs } from './kit/signs';
 import { homeHtml as mainHtml, type Near, type Trade } from './wiki/home';
 import { beforeHtml, find, indexOf, plain, resultsHtml, suggestHtml, type Hit as Found, type Index, type Said } from './wiki/search';
 import { pageHtml as leafHtml } from './wiki/page';
@@ -206,7 +207,7 @@ export class Marchbook {
     el.className = 'panel frame';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'The Marchbook');
-    el.innerHTML = `${frameHtml()}<div class="wk-card" role="tooltip" hidden></div>`;
+    el.innerHTML = `${signs(frameHtml())}<div class="wk-card" role="tooltip" hidden></div>`;
     host.appendChild(el);
     el.addEventListener('click', (e) => this.click(e));
     el.addEventListener('keydown', (e) => this.key(e));
@@ -392,7 +393,7 @@ export class Marchbook {
     const key = had && el !== had && el.contains(had) ? focusKey(had) || had.tagName.toLowerCase() : '';
     const nth = key ? [...el.querySelectorAll(key)].indexOf(had!) : -1;
     const top = el.scrollTop;
-    el.innerHTML = html;
+    el.innerHTML = signs(html);
     el.scrollTop = top;
     if (!key) return;
     const like = el.querySelectorAll<HTMLElement>(key);
@@ -595,7 +596,7 @@ export class Marchbook {
     const leaf = this.known.entries.has(id) ? this.leafOf(id) : null;
     const html = (id.startsWith('item.') && this.src.tip?.(id.slice(5))) || (leaf && previewHtml(leaf, this.src.place));
     if (!html) return;
-    card.innerHTML = html;
+    card.innerHTML = signs(html);
     card.hidden = false;
     // under the link, or over it where there is no room; never past the window's edge (in the interface's own pixels)
     const all = this.el.getBoundingClientRect(), at = over.getBoundingClientRect(), k = all.width / this.el.offsetWidth || 1;

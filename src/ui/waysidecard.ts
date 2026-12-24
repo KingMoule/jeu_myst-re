@@ -17,6 +17,7 @@ import type { Memory } from '../game/townvoice';
 import { DOUBLE_MS, SHOW_MS, WAIT_MS, answerHtml, cardHtml, lineHtml, type AnswerState } from './townsfolk';
 import type { UI } from './ui';
 import './waysidecard.css';
+import { signs } from './kit/signs';
 
 /** The op of Marten's swap; until ops.ts has it, the row stands without its button. */
 export const SWAP_OP = 'waysideSwap';
@@ -184,7 +185,7 @@ export class WaysideCard {
     this.ui.hideTip();
     this.at = at;
     this.line = 'facts' in model ? this.speak(model) : [];
-    this.el.innerHTML = waysideCardHtml(model);
+    this.el.innerHTML = signs(waysideCardHtml(model));
     this.el.setAttribute('aria-label', model.name);
     this.el.classList.add('open');
     this.html = { line: '', answer: '' };
@@ -222,7 +223,7 @@ export class WaysideCard {
     const el = this.el.querySelector<HTMLElement>(`.tf-${key}`)!;
     const had = document.activeElement as HTMLElement | null;
     const row = had && el.contains(had) ? had.closest<HTMLElement>('[data-row]')?.dataset.row : undefined;
-    el.innerHTML = html;
+    el.innerHTML = signs(html);
     if (row !== undefined) (el.querySelector<HTMLElement>(`[data-row="${row}"] button:not([disabled])`) ?? this.el).focus({ preventScroll: true });
   }
 

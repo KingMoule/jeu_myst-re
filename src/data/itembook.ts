@@ -66,6 +66,8 @@ export interface PatternEntry {
   stat: StatId;
   xp: number;
   time: number;
+  /** A picture of its own, in the icon kit's words (docs/design/look2.md). */
+  look?: string;
 }
 
 /** Who buys an item to use it, and when. */

@@ -16,10 +16,11 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
+import { bareAt } from './crag';
 import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
 import { bushLeaf, offTile, rockScaleAt, stoneOf, treeScaleAt, variantAt, woodAt } from './plants';
-import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
@@ -73,10 +74,16 @@ import { townGroundSteps } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
-import { DROP_SCALE, dropSprite } from './dropsprite';
+import { DROP_FORE, dropPicture, dropUnder } from './dropaim';
 import { BASELINE, layoutNames, nameAt, ROW_H, type DropSpot, type NameRow } from './lootnames';
 import { ARMS, bodyBlow, mixOf, newStage, stage, type Bent, type Blow } from './blows';
-import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
+import { DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, overWater, snowAmt, SOFT } from './groundedge';
+import { groundId, GroundPaint, mountainAt, RIMES, stoneId } from './groundpaint';
+
+/** `lookTileColor` as numbers, by look (-1 first) and tile kind, filled as asked for. */
+const LOOK_COLOURS: number[] = [];
+/** The stone of each look's mountains (`stoneId`), likewise. */
+const LOOK_STONES: number[] = [];
 
 /** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
 const LANTERN_ROWS = ['.k.', 'kyk', 'yYy', 'kyk', 'kkk'];
@@ -731,14 +738,17 @@ function drawTanneryDetails(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
 /**
  * Realm 2.0 R1.7: the threshold haze over a land not yet woven in, painted on its ground (2D and the 3D ground): a pale
  * veil with slow drifts of thicker mist (pure per tile, so chunk edges meet). TODO(R1.7+): a moving haze in 3D.
+ * `on`: the blocks of the tile that lie under it, all of them if left out. `whole`: the veil covers the tile all the same,
+ * and only the grain keeps to those blocks.
  */
-function hazeTile(ctx: CanvasRenderingContext2D, x: number, y: number, ox: number, oy: number) {
+function hazeTile(ctx: CanvasRenderingContext2D, x: number, y: number, ox: number, oy: number, on?: (px: number, py: number) => boolean, whole = !on) {
   ctx.fillStyle = 'rgba(218,224,234,0.42)';
-  ctx.fillRect(ox, oy, TS, TS);
+  if (whole) ctx.fillRect(ox, oy, TS, TS);
+  else for (let py = 0; py < TS; py += 2) for (let px = 0; px < TS; px += 2) if (on!(px, py)) ctx.fillRect(ox + px, oy + py, 2, 2);
   // a grain of brighter mist, thicker where a slow noise gathers it (pure per tile, so chunk edges meet)
   const thick = 0.62 - 0.3 * valueNoise(x / 7, y / 7, 31);
   ctx.fillStyle = 'rgba(244,247,252,0.4)';
-  for (let py = 0; py < TS; py += 2) for (let px = 0; px < TS; px += 2) if (hash2(x * 8 + (px >> 1), y * 8 + (py >> 1), 29) > thick) ctx.fillRect(ox + px, oy + py, 2, 2);
+  for (let py = 0; py < TS; py += 2) for (let px = 0; px < TS; px += 2) if ((!on || on(px, py)) && hash2(x * 8 + (px >> 1), y * 8 + (py >> 1), 29) > thick) ctx.fillRect(ox + px, oy + py, 2, 2);
 }
 
 /** A pattern tile of diagonal lines `n` pixels apart (the minimap's danger hatching), made once per kind. */
@@ -1238,8 +1248,9 @@ export class Renderer implements Host3D {
   /**
    * The world point the pointer means: the ground under it, the boss whose drawn body it is on (bossaim.ts), or the tree
    * whose crown it is on. Whatever else a click would act on there (a monster, a person, a house) keeps it from the tree;
-   * what stands or lies before a boss keeps it from the boss. A drop's painted name (`namedUnder`) lies over them all. For
-   * the click and the hover alike.
+   * what stands or lies before a boss keeps it from the boss. A drop's painted name (`namedUnder`) lies over them all; where
+   * the ground would mean a drop, a node or nothing, the drop whose picture is there is meant as if by its name (dropaim.ts).
+   * For the click and the hover alike.
    */
   aim(sx: number, sy: number): [number, number] {
     const at = this.screenToWorld(sx, sy);
@@ -1251,6 +1262,10 @@ export class Renderer implements Host3D {
     // (a tree standing before it hides it)
     const before = on && !g.delve ? treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize) : null;
     if (on && !(before && before.y + 0.95 > on.y)) return middleOf(on);
+    // (a house before a drop hides it, and so does a tree, unless the ground there is the drop's own)
+    const pick = (!hit.kind && !hit.label) || hit.kind === 'loot' || hit.kind === 'gather' ? dropUnder(g.loot, at[0], at[1], sx, sy, onScreen, !!this.three) : null;
+    const hides = pick && hit.kind !== 'loot' && !g.delve ? treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize) : null;
+    if (pick && !(hides && hides.y + 0.95 > pick.y + DROP_FORE)) return (this.namedUnder = pick), [pick.x, pick.y];
     if (g.delve) return at;
     if (hit.kind && !(hit.kind === 'gather' && hit.obj === g.world.nodeOn(Math.floor(at[0]), Math.floor(at[1])))) return at;
     const n = treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize);
@@ -1298,7 +1313,8 @@ export class Renderer implements Host3D {
     } else if (t === T.LAVA) {
       amt = (n - 0.5) * 0.4;
     } else if (t === T.SWAMP) {
-      if (hash2(x, y, 3) > 0.7 && n > 0.6) amt = -0.25;
+      // (peat, in patches of its own shape)
+      if (n > 0.6 && valueNoise((x * 16 + px) / 23, (y * 16 + py) / 17, 3) > 0.6) amt = -0.25;
     } else if (t === T.SNOW) amt = snowAmt(x, y, px, py, n);
     else if (t === T.ICE) amt = iceAmt(x, y, px, py, n);
     return amt;
@@ -1309,11 +1325,13 @@ export class Renderer implements Host3D {
    * land in its own shade of the ground (realmlooks.ts), the lands not yet woven in under their haze, and the tiles'
    * pixels written straight into an image (a few hundred microseconds instead of 16,000 rectangles a chunk).
    */
-  private *paintChunked(ctx: CanvasRenderingContext2D, cx: number, cy: number, ground3d: boolean): Generator<void> {
+  private *paintChunked(ctx: CanvasRenderingContext2D, cx: number, cy: number, ground3d: boolean): Generator<void, GroundPaint> {
     const w = this.g.world;
     const W = CHUNK * TS;
     const img = ctx.createImageData(W, W);
     const d = img.data;
+    // (a pixel a number: red in the low byte)
+    const quad = new Uint32Array(d.buffer);
     // what a town's plan lays beyond its gates: the road's own earth goes on under its paving and shows where it ends,
     // grass under a track that is lost in it
     const towns = (w.towns ?? []).filter(({ plan: { origin: [ox, oy], rows }, x, y }) => cx * CHUNK + CHUNK >= x + ox && cy * CHUNK + CHUNK >= y + oy && cx * CHUNK <= x + ox + rows[0].length && cy * CHUNK <= y + oy + rows.length);
@@ -1321,39 +1339,59 @@ export class Renderer implements Host3D {
     const tileAt = (x: number, y: number) => { const t = w.tile(x, y); return t === T.FLOOR && paved(x, y) ? T.ROAD : t === T.ROAD && paved(x, y) && towns.every((p) => !townGround(p.plan, [p.x, p.y]).tile(x, y)) ? T.GRASS : t; };
     const land = towns.length ? { tile: tileAt } : w;
     const wet = 1 - DAMP_TINT.a;
+    const colour = (x: number, y: number, k: number) => { const l = w.lookAt!(x, y); return (LOOK_COLOURS[(l + 1) * 16 + k] ??= parseInt(lookTileColor(l, k).slice(1), 16)); };
+    // the chunk's tiles and one round them, read once: the kind, and the colour it is painted in (under the 3D water: the bed's)
+    const N = CHUNK + 2, x0 = cx * CHUNK - 1, y0 = cy * CHUNK - 1;
+    const kinds = new Uint8Array(N * N), hues = new Int32Array(N * N);
+    for (let j = 0, i = 0; j < N; j++)
+      for (let u = 0; u < N; u++, i++) {
+        const t = (kinds[i] = land.tile(x0 + u, y0 + j));
+        hues[i] = colour(x0 + u, y0 + j, ground3d && (t === T.WATER || t === T.DEEP) ? T.SAND : t);
+      }
+    // borders between grounds, and the mountains' stone (groundpaint.ts)
+    const paint = new GroundPaint({
+      ground: (x, y) => {
+        const i = (y - y0) * N + x - x0, t = kinds[i], k = ground3d && (t === T.WATER || t === T.DEEP) ? T.SAND : t;
+        return SOFT.has(k) ? groundId(k, hues[i]) : -1;
+      },
+      rock: (x, y) => (x >= x0 && y >= y0 && x < x0 + N && y < y0 + N && kinds[(y - y0) * N + x - x0] !== T.WALL ? false : mountainAt(w, x, y)),
+      stone: (x, y) => { const l = w.lookAt!(x, y); return (LOOK_STONES[l + 1] ??= stoneId(parseInt(stoneOf(LOOK_NAMES[l]).slice(1), 16), LOOK_NAMES[l])); },
+    }, cx * CHUNK, cy * CHUNK, CHUNK, !ground3d);
     for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         if (!tx && ty % 4 === 0) yield;
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
-        const t = land.tile(x, y);
+        const at = (ty + 1) * N + tx + 1;
+        const t = kinds[at];
         // under the 3D water sheet: the lakebed, sand that darkens toward the waterline (as the shore's own sand does)
         const bed = ground3d && (t === T.WATER || t === T.DEEP);
         const k = bed ? T.SAND : t;
-        const n = parseInt(lookTileColor(w.lookAt!(x, y), k).slice(1), 16);
+        const n = hues[at];
         const r0 = (n >> 16) & 255;
         const g0 = (n >> 8) & 255;
         const b0 = n & 255;
-        const around = fillAround(land, x, y, this.around);
-        if (ground3d && SOFT.has(k)) bedAround(around);
-        const rag = raggedTile(k, around);
+        const mix = paint.tile(x, y);
         const edged = !bed && (t === T.LAVA || t === T.FLOOR);
+        const around = edged ? fillAround(land, x, y, this.around) : this.around;
         const shore = ground3d && k === T.SAND ? fillCorners(tileAt, x, y, this.corners) : null;
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
-            // near a ragged border a block may take the neighbouring ground's kind (and so its colour)
-            const kk = rag ? blockKind(k, around, x, y, px, py) : k;
+            // near a border a block may be the neighbouring ground's; on a mountain it is stone
+            let kk = k;
             let rb = r0;
             let gb = g0;
             let bb = b0;
-            if (kk !== k) {
-              const nb = parseInt(lookTileColor(w.lookAt!(x, y), kk).slice(1), 16);
-              rb = (nb >> 16) & 255;
-              gb = (nb >> 8) & 255;
-              bb = nb & 255;
+            let over = 0;
+            if (mix) {
+              over = paint.block(px, py);
+              kk = paint.kind;
+              rb = (paint.rgb >> 16) & 255;
+              gb = (paint.rgb >> 8) & 255;
+              bb = paint.rgb & 255;
             }
             // (sprites.ts shade's sums, so the pixels are the ones a fillRect of tileColor paints)
-            const amt = (edged ? edgeAmt(t, around, x, y, px, py) : 0) || this.tileAmt(kk, x, y, px, py);
+            const amt = over || (edged ? edgeAmt(t, around, x, y, px, py) : 0) || this.tileAmt(kk, x, y, px, py);
             const lo = amt < 0;
             let r = amt === 0 ? rb : Math.max(0, Math.min(255, Math.round(lo ? rb * (1 + amt) : rb + (255 - rb) * amt)));
             let g = amt === 0 ? gb : Math.max(0, Math.min(255, Math.round(lo ? gb * (1 + amt) : gb + (255 - gb) * amt)));
@@ -1363,14 +1401,8 @@ export class Renderer implements Host3D {
               g = Math.round(g * wet + DAMP_TINT.g * DAMP_TINT.a);
               b = Math.round(b * wet + DAMP_TINT.b * DAMP_TINT.a);
             }
-            for (let j = 0; j < 2; j++)
-              for (let i = 0; i < 2; i++) {
-                const o = ((ty * TS + py + j) * W + tx * TS + px + i) * 4;
-                d[o] = r;
-                d[o + 1] = g;
-                d[o + 2] = b;
-                d[o + 3] = 255;
-              }
+            const o = (ty * TS + py) * W + tx * TS + px;
+            quad[o] = quad[o + 1] = quad[o + W] = quad[o + W + 1] = -0x1000000 | (b << 16) | (g << 8) | r;
           }
       }
     // a planned town's streets, squares and yards over the land's own ground
@@ -1378,24 +1410,48 @@ export class Renderer implements Host3D {
     yield;
     ctx.putImageData(img, 0, 0);
     // what lies over a tile (each within its own tile, so after all the pixels is the same as tile by tile)
+    const bare = (px: number, py: number) => bareAt(this.cutAt, px, py);
+    const dry = (px: number, py: number) => overWater(this.corners, px, py);
+    const veiledBank = (tx: number, ty: number) => {
+      for (let j = 0; j < 3; j++)
+        for (let i = 0; i < 3; i++) {
+          const k = kinds[(ty + j) * N + tx + i];
+          if (k !== T.WATER && k !== T.DEEP && w.hazeAt?.(x0 + tx + i, y0 + ty + j)) return true;
+        }
+      return false;
+    };
     for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
         const t = w.tile(x, y);
-        if (ground3d && (t === T.WATER || t === T.DEEP)) continue;
-        if (w.hazeAt?.(x, y)) hazeTile(ctx, x, y, tx * TS, ty * TS);
+        if (ground3d && (t === T.WATER || t === T.DEEP)) {
+          // the strip of bank in a water tile is veiled as the land beside it (open water is no land's), down to the waterline
+          if (veiledBank(tx, ty)) {
+            fillCorners(tileAt, x, y, this.corners);
+            hazeTile(ctx, x, y, tx * TS, ty * TS, dry);
+          }
+          continue;
+        }
+        if (w.hazeAt?.(x, y)) {
+          // a mountain stands clear of the mist: in the classic view of all of it (its outline is all the shape it has
+          // there), in 3D of its grain, which hid the stone; the ground its cut corners lay bare is veiled as any other
+          const rock = paint.crags.any && paint.crags.rock(x, y);
+          if (rock) paint.crags.cut(x, y, this.cutAt);
+          hazeTile(ctx, x, y, tx * TS, ty * TS, rock ? bare : undefined, !rock || ground3d);
+        }
         if (t === T.WATER || t === T.DEEP) {
           ctx.fillStyle = 'rgba(220,235,255,0.25)';
           if (w.walkable(x, y - 1) || w.tile(x, y - 1) === T.SAND) ctx.fillRect(tx * TS, ty * TS, TS, 2);
           ctx.fillStyle = 'rgba(0,0,0,0.18)';
           if (w.tile(x, y - 1) !== T.WATER && w.tile(x, y - 1) !== T.DEEP) ctx.fillRect(tx * TS, ty * TS + 2, TS, 3);
         }
-        if (t === T.WALL) {
+        if (t === T.WALL && !paint.crags.rock(x, y)) {
           ctx.fillStyle = 'rgba(0,0,0,0.35)';
           ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
         }
       }
+    return paint;
   }
 
   /** `ground3d`: the 3D view's ground texture (buildings are modelled in 3D, only what lies flat is painted). */
@@ -1410,8 +1466,16 @@ export class Renderer implements Host3D {
     const ctx = c.getContext('2d', ground3d ? { willReadFrequently: true } : undefined)!;
     const w = this.g.world;
     const tileAt = (x: number, y: number) => w.tile(x, y);
-    if (w.lookAt) yield* this.paintChunked(ctx, cx, cy, ground3d);
-    else for (let ty = 0; ty < CHUNK; ty++)
+    const paint = w.lookAt ? null : new GroundPaint({
+      ground: (x, y) => {
+        const t = w.tile(x, y), k = ground3d && (t === T.WATER || t === T.DEEP) ? T.SAND : t;
+        return SOFT.has(k) ? groundId(k, 0) : -1;
+      },
+      rock: (x, y) => !this.g.delve && mountainAt(w, x, y),
+      stone: (x, y) => { const look = soloLook(w.zoneAt(x, y)); return stoneId(parseInt(stoneOf(look).slice(1), 16), look); },
+    }, cx * CHUNK, cy * CHUNK, CHUNK, !ground3d);
+    const painted = paint ?? (yield* this.paintChunked(ctx, cx, cy, ground3d));
+    if (paint) for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
@@ -1420,16 +1484,15 @@ export class Renderer implements Host3D {
         // It and the shore's own sand darken toward the waterline
         const bed = ground3d && (t === T.WATER || t === T.DEEP);
         const own = bed ? T.SAND : t;
-        const around = fillAround(w, x, y, this.around);
-        if (ground3d && SOFT.has(own)) bedAround(around);
-        const rag = raggedTile(own, around);
+        const mix = paint.tile(x, y);
         const shore = ground3d && own === T.SAND ? fillCorners(tileAt, x, y, this.corners) : null;
         const edged = t === T.LAVA || t === T.FLOOR;
+        const around = edged ? fillAround(w, x, y, this.around) : this.around;
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
-            const k = rag ? blockKind(own, around, x, y, px, py) : own;
+            const stone = mix ? paint.block(px, py) : 0;
             const over = edged ? edgeAmt(t, around, x, y, px, py) : 0;
-            ctx.fillStyle = this.tileColor(k, x, y, px, py, over);
+            ctx.fillStyle = stone ? shade('#' + (0x1000000 + paint.rgb).toString(16).slice(1), stone) : this.tileColor(mix ? paint.kind : own, x, y, px, py, over);
             ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
           }
         if (shore && (bed || Math.min(shore[0], shore[1], shore[2], shore[3]) < DAMP.from)) {
@@ -1452,7 +1515,7 @@ export class Renderer implements Host3D {
           ctx.fillStyle = 'rgba(0,0,0,0.18)';
           if (w.tile(x, y - 1) !== T.WATER && w.tile(x, y - 1) !== T.DEEP) ctx.fillRect(tx * TS, ty * TS + 2, TS, 3);
         }
-        if (t === T.WALL) {
+        if (t === T.WALL && (this.g.delve || !mountainAt(w, x, y))) {
           ctx.fillStyle = 'rgba(0,0,0,0.35)';
           ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
         }
@@ -1460,7 +1523,7 @@ export class Renderer implements Host3D {
     // what lies about on the open ground (litter.ts)
     if (!this.g.delve) paintLitter(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, w.lookAt ? (x, y) => LOOK_NAMES[w.lookAt!(x, y)] : (x, y) => soloLook(w.zoneAt(x, y)));
     // and the rubble at the foot of a cliff (debris2d.ts)
-    if (!this.g.delve) paintDebris(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, (x, y) => w.safeAt(x, y));
+    if (!this.g.delve) paintDebris(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, (x, y) => (w.tile(x, y) === T.WALL ? !painted.crags.rock(x, y) : w.safeAt(x, y)));
     // Kilncraft: the clay cuts are the ground's own (those of the next chunks reach over the edge)
     if (KILN_OPEN && !this.g.delve)
       for (const n of w.nodesIn(cx * CHUNK - CUT_REACH - 1, cy * CHUNK - CUT_REACH - 1, (cx + 1) * CHUNK + CUT_REACH + 1, (cy + 1) * CHUNK + CUT_REACH + 1)) {
@@ -1480,6 +1543,7 @@ export class Renderer implements Host3D {
       if (ground3d && groundUnder(ctx, st, ox, oy)) continue;
       this.drawBuilding(ctx, st, ox, oy);
     }
+    RIMES.set(c, painted.rimes);
     return c;
   }
 
@@ -1763,6 +1827,8 @@ export class Renderer implements Host3D {
   private around = new Int16Array(4);
   /** The 3D ground's corner heights of the tile being painted (groundedge.ts `fillCorners`), reused. */
   private corners = new Float32Array(4);
+  /** A mountain tile's cut corners, reused by its haze. */
+  private readonly cutAt = [0, 0, 0, 0];
 
   /** A chunked realm: is the tile's generation chunk in memory (one lookup per chunk crossed, reset each frame)? */
   private tileReady(x: number, y: number): boolean {
@@ -1773,15 +1839,15 @@ export class Renderer implements Host3D {
     return this.readyMemo.ok;
   }
 
-  /** Is everything a terrain chunk's art reads (its tiles and a tile round them) in memory? Always, but on a chunked realm. */
+  /** Is everything a terrain chunk's art reads (its tiles and 3 round them: how deep a mountain is) in memory? Always, but on a chunked realm. */
   chunkReady(cx: number, cy: number): boolean {
     const w = this.g.world;
     // (no chunk stream: the chunk is made on the spot, as before R1.6)
     if (!w.ready || !this.realmTiles) return true;
-    const x0 = cx * CHUNK - 1;
-    const y0 = cy * CHUNK - 1;
-    const x1 = (cx + 1) * CHUNK;
-    const y1 = (cy + 1) * CHUNK;
+    const x0 = cx * CHUNK - 3;
+    const y0 = cy * CHUNK - 3;
+    const x1 = (cx + 1) * CHUNK + 2;
+    const y1 = (cy + 1) * CHUNK + 2;
     return w.ready(x0, y0) && w.ready(x1, y0) && w.ready(x0, y1) && w.ready(x1, y1);
   }
 
@@ -2502,15 +2568,15 @@ export class Renderer implements Host3D {
         ctx.fill();
       } else {
         // the thing itself (dropsprite.ts); the bag only for what has no picture
-        const drop = dropSprite(l.entry), spr = drop ?? lootSprite(color), k = drop ? DROP_SCALE : 1;
+        const { spr, k } = dropPicture(l)!;
         if (three) {
           // (on a name, the drop named lights up, whichever of the heap the ground there would pick)
           this.hl = !onName ? this.hlFor(l) : l === onName && this.hot ? this.hlFor(this.hot) : 0;
-          this.drawSprite(spr, l.x, l.y + 0.3, k);
+          this.drawSprite(spr, l.x, l.y + DROP_FORE, k);
           this.hl = 0;
           if (naming) {
-            const [bx, by] = this.worldToScreen(l.x, l.y + 0.3);
-            ((px = bx), (hw = (spr.width * k * s) / (2 * TS)), (foot = by), (top = this.worldToScreen(l.x, l.y + 0.3, (spr.height * k) / TS)[1]));
+            const [bx, by] = this.worldToScreen(l.x, l.y + DROP_FORE);
+            ((px = bx), (hw = (spr.width * k * s) / (2 * TS)), (foot = by), (top = this.worldToScreen(l.x, l.y + DROP_FORE, (spr.height * k) / TS)[1]));
           }
         } else {
           const bw = spr.width * this.zoom * k, bh = spr.height * this.zoom * k;

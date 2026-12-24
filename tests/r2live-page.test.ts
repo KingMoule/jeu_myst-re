@@ -320,15 +320,17 @@ describe('R2-live: the page and its adventurers', () => {
     g.s.time = t;
     g.s.season = s.g.s.season;
     const def = currentSeason(g).def;
-    expect(seasonLine(g).textContent).toBe(`${def.icon} ${def.name}`);
+    // (what the line says; its html shows the season's sign drawn)
+    expect(seasonLine(g).innerHTML).toContain(def.name);
+    expect(seasonLine(g).dataset.says).toBe(`${def.icon} ${def.name}`);
     expect(seasonLine(g).title).not.toContain('Festival');
     const card = seasonRealmHtml(g);
     expect(card).toContain(def.name);
     expect(card).not.toMatch(/ left|then |Festival|data-fest|data-weave|flourish/i);
     expect(seasonRealmHtml(s.g)).toMatch(/ left · then [\s\S]*Festival: /);
-    expect(seasonLine(s.g).textContent).toContain(def.fest.name);
+    expect(seasonLine(s.g).dataset.says).toContain(def.fest.name);
     s.g.s.time = t + 20 * 3600;
-    expect(seasonLine(s.g).textContent).toContain('left');
+    expect(seasonLine(s.g).dataset.says).toContain('left');
   });
 
   it('no Granary at the field, no crowns column, no party line in the help; the solo game keeps them', () => {

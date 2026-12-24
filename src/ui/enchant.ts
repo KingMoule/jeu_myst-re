@@ -10,7 +10,7 @@ import { countMat } from '../game/inventory';
 import { affixValue } from '../game/loot';
 import { ENCHANT_OPS, MOTES, affixPool, ascendChance, canAfford, disenchantYield, opBlocked, opCost, opXp, type EnchantOp, type EnchantOpDef } from '../game/enchanting';
 import { RNG } from '../core/rng';
-import { bindCells, emptyHtml, gearCell, gearTipHead, goodCell, headHtml, needsHtml, rowHtml, sectHtml, tagHtml, tipHtml } from './kit/kit';
+import { bindCells, emptyHtml, gearCell, gearTipHead, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tagHtml, tipHtml } from './kit/kit';
 import type { UI } from './ui';
 
 const fmtV = (v: number) => String(Math.round(v * 10) / 10);
@@ -98,7 +98,7 @@ export class EnchantPanel {
   private disenchantHtml(it: Item): string {
     // expected disenchant outcome (deterministic preview from a throwaway RNG; real rolls vary)
     const dy = disenchantYield(new RNG(1), it);
-    const dyText = Object.keys(dy.mats).map((id) => `${MAT[id].icon} ${MAT[id].name}`).join(', ');
+    const dyText = Object.keys(dy.mats).map((id) => `${goodIcon(id)} ${MAT[id].name}`).join(', ');
     return rowHtml({
       pic: '💥',
       name: 'Disenchant <span class="dim fs-xs">Destroy the item for motes.</span>',
