@@ -29,7 +29,7 @@ const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const opt = (n, d) => (args.includes(n) ? Number(args[args.indexOf(n) + 1]) : d);
 const DRY = flag('--dry-run');
-const LOCAL_TESTS = 120;
+const LOCAL_TESTS = Number(process.env.HM_LOCAL_TESTS ?? 120); // (0 on a busy PC: the pull request runs them all)
 
 function die(code, msg) { console.error(msg); process.exit(code); }
 function git(...a) { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
