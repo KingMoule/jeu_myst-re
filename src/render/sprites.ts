@@ -1590,26 +1590,8 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
 }
 
 // ------------------------------------------------------------------ world objects
-const STUMP = ['................', '.....tttttt.....', '....tTTTTTTt....', '....tttttttt....', '.....tttttt.....'];
-/** A Stonewright crag: a stepped outcrop of bedded stone, tall and squared (r body, R light ledge, d seam, m moss). */
-const CRAG = [
-  '................',
-  '......RRRR......',
-  '.....RrrrrR.....',
-  '.....rrrrrrd....',
-  '...RRrddddrrR...',
-  '..Rrrrrrrrrrrd..',
-  '..rrrrrrrrrrrd..',
-  '..dddrrddddrrd..',
-  '.Rrrrrrrrrrrrrd.',
-  '.mrrrrrrrrrrrrd.',
-  '.mmdddddddddddd.',
-];
+/** A Stonewright crag that has been cut down (r body, R light ledge, d seam, m moss). */
 const CRAG_CUT = ['................', '................', '...RRRRR..RRR...', '..Rrrrrrd.rrrd..', '.mrrrrrrddrrrrd.', '.mmddddddddddd..'];
-const RUBBLE = ['................', '................', '....rr....r.....', '...rRrr..rrr....', '..rrrr..rrRr....'];
-const REED = ['.g..g...', '.g.gg..g', '.gg.g.g.', '..g.gg..', '..gggg..'];
-const FLOWER = ['.r..y.', '.g.rg.', '..gg..'];
-const CRYSTAL = ['...c...', '..cCc..', '..cCc.c', '.ccCccC', '.cCcccc'];
 
 /** A tree's colours: leaves, their light, trunk and its light (a snow pine's light needles are snow). */
 export function treePalette(kind: string, leaf: string, trunk: string): Palette {
@@ -1618,26 +1600,27 @@ export function treePalette(kind: string, leaf: string, trunk: string): Palette 
 
 /** A tree, grown (plants.ts): `v` is which of its kind's variants. */
 function treeSpriteRaw(kind: string, leaf: string, trunk: string, v = 0): HTMLCanvasElement {
-  if (kind === 'stump') return fromMatrix(`tree:stump:${leaf}:${trunk}`, STUMP, () => treePalette(kind, leaf, trunk));
   return fromMatrix(`tree:${kind}:${leaf}:${trunk}:${v}`, () => grow(kind as PlantKind, v), () => plantPalette(leaf, trunk));
 }
 
 /** A boulder, grown (plants.ts); `ore` '' for plain stone. */
 function rockSpriteRaw(rock: string, ore: string, depleted: boolean, v = 0): HTMLCanvasElement {
-  if (depleted) return fromMatrix(`rock:${rock}:out`, RUBBLE, () => ({ r: rock, R: shade(rock, 0.25) }));
+  if (depleted) return fromMatrix(`rock:${rock}:out:${v}`, () => grow('rubble', v), () => plantPalette(rock, rock));
   return fromMatrix(`rock:${rock}:${ore}:${v}`, () => grow('rock', v, !!ore), () => plantPalette(rock, ore || rock));
 }
 
-function cragSpriteRaw(rock: string, moss: string, cut: boolean): HTMLCanvasElement {
-  const pal = (): Palette => ({ r: rock, R: shade(rock, 0.25), d: shade(rock, -0.3), m: moss });
-  return fromMatrix(`crag:${rock}:${moss}:${cut}`, cut ? CRAG_CUT : CRAG, pal);
+function cragSpriteRaw(rock: string, moss: string, cut: boolean, v = 0): HTMLCanvasElement {
+  if (cut) return fromMatrix(`crag:${rock}:${moss}:cut`, CRAG_CUT, () => ({ r: rock, R: shade(rock, 0.25), d: shade(rock, -0.3), m: moss }));
+  // (a grown crag's moss is its `g`, which is stone in a plant's own paints)
+  return fromMatrix(`crag:${rock}:${moss}:${v}`, () => grow('crag', v), () => ({ ...plantPalette(rock, rock), g: moss }));
 }
 
+/** The blooms of the three flower tufts. */
+const BLOOM = ['#e0607a', '#e8c046', '#d8584c'];
+/** A bush, reed, flower tuft or crystal, grown: `color` is its leaf (or its stone); a reed's heads are brown. */
 function smallSpriteRaw(kind: string, color: string, v = 0): HTMLCanvasElement {
-  if (kind === 'bush') return fromMatrix(`small:bush:${color}:${v}`, () => grow('bush', v), () => plantPalette(color, color), 'rgba(20,14,10,0.7)');
-  const pal = (): Palette => ({ g: color, G: shade(color, 0.3), r: '#e05050', y: '#f0d040', c: color, C: shade(color, 0.5) });
-  const rows = kind === 'reed' ? REED : kind === 'flower' ? FLOWER : CRYSTAL;
-  return fromMatrix(`small:${kind}:${color}`, rows, pal, kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
+  const second = kind === 'reed' ? '#7a4a28' : kind === 'flower' ? BLOOM[v] : color;
+  return fromMatrix(`small:${kind}:${color}:${v}`, () => grow(kind as PlantKind, v), () => plantPalette(color, second), kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
 }
 
 /**

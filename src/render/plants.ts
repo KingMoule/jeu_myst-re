@@ -8,6 +8,7 @@
  */
 import { roll } from './icons/accents';
 import { ramp, rgb, type Rgb } from './icons/materials';
+import type { LookName } from './realmlooks';
 
 export type PlantKind = 'oak' | 'pine' | 'snowpine' | 'dead' | 'bush' | 'rock' | 'birch' | 'willow' | 'stump' | 'rubble' | 'reed' | 'fern' | 'flower' | 'crystal' | 'crag';
 export const VARIANTS = 3;
@@ -21,6 +22,33 @@ export const treeScaleAt = (x: number, y: number) => TREE_SCALE * (0.8 + 0.4 * r
 export const rockScaleAt = (x: number, y: number) => 0.8 + 0.45 * roll(x, y, 79);
 /** How far off the middle of its tile a thing of the wild stands, in tiles (so that no wood or field of stones runs in rows): `axis` 0 across, 1 along (less: it must stay before what is behind it). */
 export const offTile = (x: number, y: number, axis: 0 | 1) => (roll(x, y, 80 + axis) - 0.5) * (axis ? 0.3 : 0.5);
+
+/** A wood's tree: its kind, leaf and bark, and how often it stands there beside the others. */
+export type Wood = readonly [kind: PlantKind, leaf: string, bark: string, weight: number];
+const OAKS: readonly Wood[] = [['oak', '#3a7a2e', '#5a3a22', 1]];
+const DEEP: readonly Wood[] = [['oak', '#3a7a2e', '#5a3a22', 7], ['birch', '#6f9440', '#cfc8b8', 1]];
+const WET: readonly Wood[] = [['willow', '#66803f', '#5a4630', 1]];
+const HIGH: readonly Wood[] = [['birch', '#8a8f4a', '#c4bdb0', 2], ['oak', '#5f6f3a', '#54402e', 1]];
+/** What grows where a land's broadleaved tree stands (a land not listed: oaks). */
+export const WOODS: Partial<Record<LookName, readonly Wood[]>> = {
+  meadow: [['oak', '#4d8a34', '#5a3a22', 5], ['birch', '#7f9f42', '#cfc8b8', 3]],
+  woods: DEEP, forest: DEEP, marsh: WET, bog: WET, reeds: WET, heath: HIGH, moor: HIGH,
+};
+/** The tree of a tile in a land: the same for everyone, for ever. */
+export function woodAt(look: LookName, x: number, y: number): Wood {
+  const trees = WOODS[look] ?? OAKS;
+  let all = 0;
+  for (const t of trees) all += t[3];
+  let left = roll(x, y, 82) * all;
+  for (const t of trees) if ((left -= t[3]) < 0) return t;
+  return trees[0];
+}
+/** A bush takes its land's leaf: green, heather, fen olive, or dry. */
+const BUSH_LEAF: Partial<Record<LookName, string>> = {
+  woods: '#3f7a35', meadow: '#4f8a3a', heath: '#75596a', marsh: '#5b6b3a', bog: '#5b6b3a', saltflat: '#8f9470', dunes: '#8a8a4a',
+  ash: '#6a5a48', cinder: '#6a5a48', tundra: '#6b7a5c',
+};
+export const bushLeaf = (look: LookName) => BUSH_LEAF[look] ?? '#3f7a35';
 
 type Ball = readonly [x: number, y: number, rx: number, ry: number];
 interface Grid { w: number; h: number; at: string[] }

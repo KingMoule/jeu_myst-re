@@ -18,7 +18,7 @@ import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
-import { offTile, rockScaleAt, TREE_SCALE, treeScaleAt, variantAt } from './plants';
+import { bushLeaf, offTile, rockScaleAt, TREE_SCALE, treeScaleAt, variantAt, woodAt } from './plants';
 import { HURT, STRIDES, STRIKE, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
@@ -277,7 +277,7 @@ import { labelSpot } from './labelspot';
 import { MeetingFires, Pastimes, bear, findSprite, handsFree, restFrame, seated, type Rest } from './pastimes';
 import { PERSON, aloft, blowShown, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
-import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles, LOOK_NAMES } from './realmlooks';
+import { BASE_TILE_COLORS, dangerOf, lookTileColor, type LookName, type RealmTiles, LOOK_NAMES } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
 import { drawPoolGround, poolRope } from './keepingpool';
 import { nightInk } from './nightink';
@@ -487,7 +487,7 @@ const TILE_COLORS: Record<number, string> = {
 const TREE_LOOK: Record<string, [string, string, string]> = {
   tree_pine: ['pine', '#2f6b35', '#5a3a22'],
   tree_oak: ['oak', '#3f7f2f', '#6b4423'],
-  tree_ash: ['oak', '#a9a99a', '#6f6f66'],
+  tree_ash: ['oak', '#c9c3a4', '#4f463e'],
   tree_iron: ['pine', '#3e4a52', '#2a2a30'],
 };
 /** Stonewright crags: stone, and the moss at its foot. */
@@ -3522,12 +3522,20 @@ export class Renderer implements Host3D {
     this.drawTall(treeSprite(kind, leaf, bark, variantAt(x, y)), x, y, cx, by, size, vox);
   }
 
+  /** The land of a tile by name, for what grows there (plants.ts). */
+  private landAt(x: number, y: number): LookName {
+    const w = this.g.world;
+    return w.lookAt ? LOOK_NAMES[w.lookAt(x, y)] : soloLook(w.zoneAt(x, y));
+  }
+
   private drawDecor(kind: string, x: number, y: number, v = 0) {
     const cx = x + 0.5;
     const by = y + 1;
     switch (kind) {
-      case 'tree':
-        return this.drawTree('oak', '#3a7a2e', '#5a3a22', x, y, SWAY_TREE);
+      case 'tree': {
+        const [tree, leaf, bark] = woodAt(this.landAt(x, y), x, y);
+        return this.drawTree(tree, leaf, bark, x, y, SWAY_TREE);
+      }
       case 'pine':
         return this.drawTree('pine', '#2a5e30', '#4a3020', x, y, SWAY_PINE);
       case 'snowpine':
@@ -3537,13 +3545,13 @@ export class Renderer implements Host3D {
       case 'rock':
         return this.drawSprite(rockSprite('#6a625c', '', false, variantAt(x, y)), cx + offTile(x, y, 0), by + offTile(x, y, 1), rockScaleAt(x, y));
       case 'bush':
-        return this.drawSprite(smallSprite('bush', '#3f7a35', variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_BUSH);
+        return this.drawSprite(smallSprite('bush', bushLeaf(this.landAt(x, y)), variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_BUSH);
       case 'reed':
-        return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by, 1, 1, undefined, SWAY_REED);
+        return this.drawSprite(smallSprite('reed', '#7a8a3a', variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_REED);
       case 'flower':
-        return this.drawSprite(smallSprite('flower', '#3f7a35'), cx, by - 0.2, 1, 1, undefined, SWAY_REED);
+        return this.drawSprite(smallSprite('flower', '#3f7a35', variantAt(x, y)), cx, by - 0.2, 1, 1, undefined, SWAY_REED);
       case 'crystal':
-        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff'), cx, by - 0.1);
+        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff', variantAt(x, y)), cx, by - 0.1);
       case 'lamp': {
         const biome = this.g.delve?.floor.biome;
         const flame = biome?.def.torch ?? '255,150,60';
@@ -3958,7 +3966,7 @@ export class Renderer implements Host3D {
     if (n.def.skill === 'logging') {
       const [kind, leaf, trunk] = TREE_LOOK[n.def.id];
       this.shadow(cx, by - 0.1, 1.3);
-      if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
+      if (dep) this.drawSprite(treeSprite('stump', leaf, trunk, variantAt(n.x, n.y)), cx, by);
       else {
         // 3D: the crown keeps the sky off the ground around the trunk (felled trees take their shade with them)
         this.groundShade(cx, by - 0.05, TREE_SHADE);
@@ -3977,7 +3985,7 @@ export class Renderer implements Host3D {
     } else if (n.def.skill === 'stonewright') {
       const [rock, moss] = CRAG_LOOK[n.def.id] ?? CRAG_LOOK.crag_field;
       this.shadow(cx, by - 0.1, 1.1);
-      this.drawSprite(cragSprite(rock, moss, dep), cx, by);
+      this.drawSprite(cragSprite(rock, moss, dep, variantAt(n.x, n.y)), cx, by);
     } else if (n.def.skill === 'mining') {
       const [rock, ore] = ROCK_LOOK[n.def.id];
       this.drawSprite(rockSprite(rock, ore, dep, variantAt(n.x, n.y)), cx, by);
