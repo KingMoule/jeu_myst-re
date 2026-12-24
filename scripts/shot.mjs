@@ -1,16 +1,20 @@
 // Screenshots of the running game, for visual QA (a cloud session has no screen: take shots, then Read the PNGs).
-// Usage: npm run shot -- [--views town,night,wild,panels,mobile,classic,ui] [--eval "<js run in the page>"] [--out shots]
+// Usage: npm run shot -- [--views town,night,wild,panels,mobile,classic,ui,kit] [--eval "<js run in the page>"] [--out shots]
 //   [--query "?realm=big"] (a query every page opens with; the classic view adds `2d` to it: the R1.5 dev realm)
 //   [--phone 360] (phone viewport width for the mobile / ui-m views; default 390, 360 = the narrowest common phone)
 //   ui (not in the default set): every panel, station window and modal, on desktop (`ui-*.png`) and phone
 //   (`ui-m-*.png`), with a few items in the bags. Use it for UI/UX polish (compare before/after).
-//   --eval: set up any state through window.__game / window.__renderer, then a `custom.png` is taken (and
+//   kit (not in the default set): every piece of the interface kit in every state, on one sheet, desktop and phone
+//     (`kit.png`, `kit-m.png`; src/ui/kit/sheet.ts, docs/design/look2-ui.md)
+//   --rich: the ui view with a veteran's character (full bags, skills in the forties): long lists, every rarity
+//   --only bags,station-forge: the ui view with those scenes alone
+//   --eval: (js, or @file for a longer one) set up any state through window.__game / window.__renderer, then a `custom.png` is taken (and
 //     `custom-mobile.png` / `custom-2d.png` with the mobile / classic views)
 //   (and `custom-mobile.png` too when the mobile view is in the set). What it returns (or resolves to) is printed
 //   as JSON: handy for measurements (e.g. draw calls: window.__renderer.three.stats()).
 // Needs a Chromium: an installed Chrome/Edge works, else `npx playwright-core install --with-deps chromium`.
 // Each run starts a fresh character in a fresh browser profile (nothing touches anyone's save).
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createServer } from 'vite';
 import { launch } from './browser.mjs';
@@ -22,7 +26,10 @@ const opt = (k, d) => {
 };
 const views = opt('views', 'town,night,wild,panels,mobile,classic').split(',');
 const out = resolve(opt('out', 'shots'));
-const evalJs = opt('eval', '');
+const evalArg = opt('eval', '');
+const evalJs = evalArg.startsWith('@') ? readFileSync(evalArg.slice(1), 'utf8') : evalArg;
+const rich = args.includes('--rich');
+const only = opt('only', '').split(',').filter(Boolean);
 const phoneW = +opt('phone', '390') || 390;
 const baseQuery = opt('query', '').replace(/^\?/, '');
 /** The page's query: the run's own (`--query`) and the view's (`?2d`). */
@@ -86,13 +93,18 @@ const UI_SCENES = [
   ['destroy', `__ui.confirmDestroy(__stage.item())`],
   ['delve', `__ui.delveChoice([1, 5])`],
   ...['market', 'vendor', 'vault', 'contracts', 'forge', 'runestone', 'field'].map((id) => [`station-${id}`, `__stage.station('${id}')`]),
+  // (these with --only)
+  ...['hearth', 'workbench', 'alembic', 'lodge', 'tannery', 'yard'].map((id) => [`station-${id}`, `__stage.station('${id}')`, true]),
+  ['station-craft', `__stage.station('forge'); __game.giveMat('player', 'ore_copper', 20); document.querySelector('[data-c][data-n="5"]').click()`, true],
   ['station-market-gear', `__stage.station('market'); document.querySelector('[data-mt="gear"]').click()`],
   ['station-market-mine', `__stage.station('market'); document.querySelector('[data-mt="mine"]').click()`],
+  ['tip-gear', `__ui.toggle('inv', true); __stage.tip('.cell.r3')`],
+  ['tip-good', `__ui.toggle('inv', true); __stage.tip('.cell[aria-label^="Copper Ore"]')`],
   ['list', `__stage.station('market'); __ui.listDialog(__stage.item())`],
 ];
 
 async function stageUi(page) {
-  await page.evaluate(async () => {
+  await page.evaluate(async (rich) => {
     const g = window.__game;
     const { makeItem } = await import('/src/game/loot.ts');
     const { RNG } = await import('/src/core/rng.ts');
@@ -100,8 +112,27 @@ async function stageUi(page) {
     [['sword', 1, 8, 2], ['cuirass', 1, 10, 3], ['helm', 1, 6, 1], ['ring', 0, 12, 4], ['boots', 1, 5, 0], ['bow', 1, 9, 1]].forEach(([b, t, l, q]) => g.giveItem('player', makeItem(r, b, t, l, q)));
     for (const [m, q] of [['log_pine', 24], ['ore_copper', 12], ['food_trout', 6], ['hide', 4]]) g.giveMat('player', m, q);
     g.p.gold += 1234;
+    if (rich) {
+      const { MAT, BASE } = await import('/src/data/items.ts');
+      const { SKILLS, xpForLevel } = await import('/src/data/skills.ts');
+      const xp = xpForLevel(48);
+      for (const s of SKILLS) g.p.xp[s.id] = xp;
+      const mats = Object.keys(MAT);
+      for (let i = 0; i < mats.length && g.freeSlots() > 8; i += 7) g.giveMat('player', mats[i], 3 + ((i * 13) % 90));
+      const bases = Object.keys(BASE);
+      for (let i = 0; g.freeSlots() > 1; i++) g.giveItem('player', makeItem(r, bases[(i * 5) % bases.length], 1 + (i % 4), 12 + i * 4, (i * 3) % 6));
+      for (const m of ['ore_copper', 'ore_iron', 'bar_copper', 'bar_iron', 'plank_oak', 'hide', 'essence']) g.p.stash[g.p.stash.indexOf(null)] = { kind: 'mat', id: m, qty: 40 };
+      g.recalc?.();
+      g.emit('inv');
+    }
     const home = { x: g.p.x, y: g.p.y };
     window.__stage = {
+      // a tooltip, where the pointer would bring it up
+      tip(sel) {
+        window.__ui.renderInv();
+        const c = document.querySelector('#inv ' + sel), b = c.getBoundingClientRect();
+        window.__ui.showTip(c.dataset.tip, b.left, b.top);
+      },
       item: () => g.p.inv.findIndex((e) => e && e.kind === 'item'),
       // stand next to a station (nearest walkable tile) and open its window
       station(id) {
@@ -116,24 +147,26 @@ async function stageUi(page) {
         g.emit('station', st);
       },
       reset() {
+        g.stopAction?.();
         window.__ui.closeAll();
         document.querySelectorAll('.modal-back').forEach((m) => m.remove());
         ((g.p.x = home.x), (g.p.y = home.y), (g.path = []));
       },
     };
-  });
+  }, rich);
 }
 
 async function shootUi(page, prefix) {
   await stageUi(page);
-  for (const [name, js] of UI_SCENES) {
+  for (const [name, js, asked] of UI_SCENES) {
+    if (only.length ? !only.includes(name) : asked) continue;
     try {
       await page.evaluate(js);
     } catch (e) {
       errors.push(`[ui ${name}] ${e.message || e}`);
     }
     await page.waitForTimeout(700);
-    await page.mouse.move(2, 2);
+    if (!name.startsWith('tip-')) await page.mouse.move(2, 2);
     await shot(page, `${prefix}-${name}`);
     await page.evaluate(() => window.__stage.reset());
     await page.waitForTimeout(150);
@@ -189,10 +222,23 @@ try {
     await shot(m.page, 'mobile');
     if (evalJs) {
       // the same staged scene on a phone
-      await m.page.evaluate(evalJs);
+      const r = await m.page.evaluate(evalJs);
+      if (r !== undefined) console.log('eval-mobile: ' + JSON.stringify(r));
       await m.page.waitForTimeout(2500);
       await shot(m.page, 'custom-mobile');
     }
+  }
+  if (views.includes('kit')) {
+    const sheet = async (p, name) => {
+      await p.evaluate(async () => (await import('/src/ui/kit/sheet.ts')).showSheet());
+      await p.waitForTimeout(300);
+      await p.screenshot({ path: resolve(out, `${name}.png`) });
+      shots.push(resolve(out, `${name}.png`));
+      await p.evaluate(() => document.getElementById('kitsheet').remove());
+    };
+    await sheet(page, 'kit');
+    const m = await openGame({ width: phoneW, height: 1400, mobile: true });
+    await sheet(m.page, 'kit-m');
   }
   if (views.includes('ui')) {
     await shootUi(page, 'ui');

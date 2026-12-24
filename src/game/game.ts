@@ -1151,7 +1151,8 @@ export class Game {
     const st = monsterStats(level, { hpMul: 16, dmgMul: 1.5 });
     const m: Monster = {
       id: this.nextMonsterId++,
-      def: { ...MONSTER['golem'], id: 'rift_boss', name, shape: 'boss', aggro: 7, speed: 2.2, ranged: false, drops: [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }, HORN_DROP] },
+      // (a great one never lies hidden: the ambusher's ways of the golem it is made from stay behind)
+      def: { ...MONSTER['golem'], behavior: undefined, id: 'rift_boss', name, shape: 'boss', aggro: 7, speed: 2.2, ranged: false, drops: [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }, HORN_DROP] },
       name,
       level,
       x,
@@ -1281,7 +1282,9 @@ export class Game {
       return;
     }
     // a companion's blow below counts for the party (the player; the Stair is one run at a time until S3.12)
-    const allyKill = !!this.delve && allyKilled(this, killer, m);
+    // (a wagon's drover strikes up on the road, in a realm phase: nobody's run is asked for)
+    const below = killer !== CARAVAN_REF && !!this.delve;
+    const allyKill = below && allyKilled(this, killer, m);
     // S3.2: who is paid and how much (shares.ts; solo: the old rule, weight 1); each paid player as the acting one
     // (a company on the realm: its player and its adventurers by its own weights, whoever struck last)
     const company = this.sim.band?.pay(m, killer) ?? null;
@@ -1298,7 +1301,7 @@ export class Game {
     const kind = m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined;
     for (const { a, w, got } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), got ? rewardCounted(this, m, w, got) : this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
     const credited = pay.length > 0;
-    if (this.delve) onDelveKill(this, m, credited);
+    if (below && this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, pay);
     if (m.def.regional) onRegionalDeath(this, m, killer, pay);
     if (m.bounty) onBountyDeath(this, m, killer, pay);

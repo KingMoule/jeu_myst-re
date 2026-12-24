@@ -19,6 +19,17 @@ ACK P8-ee55dc6 | reviewed by local orchestrator | on main at 5bcb8b7 (#393); doc
 - ACK P5-e01077f | reviewed by the local lead (Opus 5.6) | accepted: town art v1 kept whole, FPS round two rebased on it | open: visual QA of the combined build (running), save stalls and the DIFFERENT restart at high --folk (server QA), 1440p
 - ACK P5-e01077f | reviewed by the cloud lead (night of Dec 22) | read again, nothing new asked of cloud sessions; rendering work tonight keeps town art v1 and the v0.214.2-3 frame work | open: unchanged
 
+## Sprint 2026-12-24 (night of Dec 23 -> 24, America/Toronto)
+No open player report at planning time. Main at v0.244.0. Owner's order for the night: two teams, both run by the
+**local session**, which owns `src/data`, `src/game`, `src/render`, the CSS and the server until 07:30. A cloud session
+that starts meanwhile stands aside (guard, section 0 of docs/SESSION_PROTOCOL.md).
+1. ITEMS: loot tables, crafted, gathered and random finds at every level, tied to monsters, bosses, skills and quests; one place to
+   describe an item with all its links, an audit of dead ends -> gameplay-programmer, game-designer (`docs/design/items2.md`).
+2. LOOK: a bench that judges graphics work, engines that make later work quicker, more detail everywhere ->
+   technical-artist (two), ui-ux-designer (`docs/design/look2.md`, `look2-ui.md`, `docs/LOOKBENCH.md`).
+3. The potters lane of Dec 23, settled and tested -> gameplay-programmer, qa-tester.
+Other towns stay on hold until the owner has tried the starting town.
+
 ## Sprint 2026-12-23 (night of Dec 22 -> 23, America/Toronto)
 No open player report at planning time. Main at v0.217.0. The local session owns the realm's towns and the server: no
 `src/game/realm/town*`, `src/data/towns/` or `server/` work from the cloud. Older boards: git history.

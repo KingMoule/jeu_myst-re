@@ -18,6 +18,7 @@ import { tallyRow } from '../src/game/townanswers/tasks';
 import { RUIN_DAY, realmDay } from '../src/game/ruins';
 import { setTownWire, type BeastState, type GroundRow, type HuntRow, type TallySave, type TownWire } from '../src/game/townkit';
 import type { Station } from '../src/game/world';
+import { matIcon } from '../src/ui/maticon';
 import { Slates, beastsHtml, whereHtml } from '../src/ui/slates';
 import { DONE_MS, ResidentCard, WAIT_MS, answerHtml, deskOf } from '../src/ui/townsfolk';
 import { UI } from '../src/ui/ui';
@@ -314,7 +315,7 @@ describe('Where to find it', () => {
     expect(chips.indexOf(asked)).toBeLessThan(chips.indexOf('ore_iron'));
     // (the recipes' own: nobody else asks for pine)
     expect(chips.indexOf('ore_iron')).toBeLessThan(chips.indexOf('log_pine'));
-    expect(html).toContain(`data-good="${chips[0]}" class="on" aria-pressed="true">${MAT[chips[0]].icon} ${MAT[chips[0]].name}<`);
+    expect(html).toContain(`data-good="${chips[0]}" class="on" aria-pressed="true">${matIcon(chips[0])} ${MAT[chips[0]].name}<`);
     k.g.p.quests = newQuestSave();
     expect(slates.html('where')).not.toContain(`data-good="${chips[0]}"`);
     expect(slates.html('where')).toContain(`<option value="${chips[0]}" selected>`);

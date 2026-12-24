@@ -1,0 +1,169 @@
+// The window of a crafting station: Forge, Hearth, Workbench, Alembic, Trophy Lodge, Tannery, Mason's Yard. It is the
+// interface kit's worked example (docs/design/look2-ui.md): first what is shown (`craftRows`, `craftChoices`: plain data,
+// tested), then its html from the kit's pieces, then what its buttons do. Its css (crafting.css) is layout only.
+import './crafting.css';
+import { act } from '../../game/ops';
+import { escapeHtml } from '../../core/util';
+import { BASE, MAT, type Slot } from '../../data/items';
+import { PLAYER_RECIPES, STATION_NAMES, craftedIlvl, type Recipe, type StationId } from '../../data/recipes';
+import { SKILL_BY_ID, levelProgress } from '../../data/skills';
+import { recipeMakes } from '../text';
+import { noteCraft } from '../deeds';
+import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from '../lodge';
+import { bindWorks, worksHtml } from '../works';
+import { KILN_OPEN } from '../../data/kilnopen';
+import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from '../tannery';
+import { leatherOf, packOf } from '../../game/leatherwork';
+import { talismanOf } from '../../game/talismanry';
+import { countMat } from '../../game/inventory';
+import { PATRON_BY_ID, REP_TIERS, SECRET_TIER } from '../../game/contracts';
+import type { Game } from '../../game/game';
+import { MARKET_GROUPS } from '../marketgroups';
+import { emptyHtml, filterHtml, found, gearIcon, goodCell, goodIcon, headHtml, needsHtml, plainCell, rowHtml, runBar, sectHtml, tagHtml, type Choice } from '../kit/kit';
+import { recipeState } from '../kit/links';
+import { $ } from './shared';
+import type { UI } from '../ui';
+
+// ---- what is shown
+export interface CraftRow {
+  r: Recipe;
+  /** What it makes, in words. */
+  name: string;
+  /** The group it stands under. */
+  kind: string;
+  state: 'open' | 'locked' | 'secret';
+  /** How many can be made now. */
+  max: number;
+}
+const WORN: Partial<Record<Slot, string>> = { weapon: 'Arms', offhand: 'Arms', ring: 'Talismans', amulet: 'Talismans' };
+/** A recipe's group: gear by where it goes, goods as on the Trading Post's list. */
+export const craftKind = (r: Recipe): string =>
+  r.outBags ? 'Packs' : r.outGear ? WORN[BASE[r.outGear.base].slot] ?? 'Armour' : MARKET_GROUPS.find(([, ids]) => ids.includes(r.outMat!.id))?.[0] ?? 'Other goods';
+
+/** The station's rows for this player, group by group, each from its lowest level up. */
+export function craftRows(g: Game, st: StationId): CraftRow[] {
+  const rows: CraftRow[] = [];
+  for (const r of PLAYER_RECIPES) {
+    if (r.station !== st) continue;
+    const state = recipeState(g, r);
+    const pack = packOf(r.id);
+    // a pack you already wear, or one too big for now, is not worth a row
+    if (state === 'hidden' || (pack && g.p.inv.length >= pack.bags)) continue;
+    rows.push({ r, name: talismanOf(r.id)?.name ?? recipeMakes(r), kind: craftKind(r), state, max: state === 'open' ? g.maxCraftable(r) : 0 });
+  }
+  const order = [...new Set(rows.slice().sort((a, b) => a.r.level - b.r.level).map((x) => x.kind))];
+  return rows.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.r.level - b.r.level);
+}
+/** The choices over the list: everything, what can be made now, then each group (when there are two or more). */
+export function craftChoices(rows: readonly CraftRow[]): Choice[] {
+  const kinds = [...new Set(rows.map((x) => x.kind))];
+  return [{ id: '', name: 'All', n: rows.length }, { id: 'ready', name: 'Ready', n: rows.filter((x) => x.max > 0).length }, ...(kinds.length > 1 ? kinds.map((k) => ({ id: k, name: k })) : [])];
+}
+export const craftShown = (rows: readonly CraftRow[], pick: string, typed: string): CraftRow[] =>
+  rows.filter((x) => (!pick || (pick === 'ready' ? x.max > 0 : x.kind === pick)) && found(`${x.name} ${x.r.inputs.map((i) => MAT[i.id].name).join(' ')}`, typed));
+
+/** The choices show from this many rows, the search box from that many. */
+const CHOICES_AT = 8;
+const FIND_AT = 24;
+export const CREST: Partial<Record<StationId, string>> = { forge: '🔨', hearth: '🍳', workbench: '🏹', alembic: '⚗', lodge: '🧿', tannery: '🧵', yard: '🧱' };
+
+/** What the list shows now, for the station it was chosen at. */
+let view: { st?: StationId; pick: string; find: string } = { pick: '', find: '' };
+
+// ---- its html
+function craftRowHtml(ui: UI, x: CraftRow): string {
+  const g = ui.g;
+  const { r, name, max } = x;
+  const lvl = g.level(r.skill);
+  const out = r.outMat ? MAT[r.outMat.id] : null;
+  const [pack, lea, tal] = [packOf(r.id), leatherOf(r.id), talismanOf(r.id)];
+  const patron = r.patron ? PATRON_BY_ID[r.patron]?.name ?? '' : '';
+  const secret = r.patron ? ` ${tagHtml(x.state === 'secret' ? `✦ needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(patron)}` : '✦ patron secret', 'gold', `A trade secret of ${patron}`)}` : '';
+  const tip = ui.regTip(() =>
+    tal ? talismanTipHtml(tal, lvl)
+    : lea ? leatherTipHtml(lea, lvl)
+    : pack ? packTipHtml(pack, g.p.inv.length)
+    : out ? ui.matTip(out.id)
+    : `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`,
+  );
+  const needs = needsHtml(r.inputs.map((i) => ({ id: i.id, need: i.qty, have: g.craftHave(i.id), vault: g.craftHave(i.id) - countMat(g.p.inv, i.id), tip: ui.regTip(() => ui.matTip(i.id)) })));
+  const extra = tal ? talismanRowHtml(tal, lvl) : lea ? leatherRowHtml(lea, lvl) : pack ? packRowHtml(pack, g.p.inv.length) : '';
+  // (what cannot be made says why, once, in its level or its red chip: no buttons that cannot be pressed)
+  const btn = (n: number, words: string) => `<button data-c="${r.id}" data-n="${n}"${max < n ? ' disabled' : ''}>${words}</button>`;
+  const acts = max < 1 ? '' : pack ? btn(1, 'Sew') : `${btn(1, '1')}${btn(5, '5')}${btn(max, `All (${max})`)}`;
+  return rowHtml({
+    pic: out ? goodCell(out.id) : plainCell(pack ? '🎒' : gearIcon(r.outGear!.base), name, { lvl: r.outGear?.tier }),
+    name: `${r.patron && out ? `${r.name} → ` : ''}${name}${out && r.outMat!.qty > 1 ? ` <span class="k-n">×${r.outMat!.qty}</span>` : ''}${secret}`,
+    small: needs + extra,
+    right: x.state === 'open' ? `<span class="rc-req dim fs-xs">${r.xp} xp</span>` : x.state === 'locked' ? tagHtml(`Lv ${r.level}`, 'lock') : '',
+    acts,
+    tip,
+    data: { recipe: r.id },
+    state: `${x.state === 'open' ? '' : 'locked'}${g.action?.type === 'craft' && g.action.recipe === r ? ' cr-now' : ''}`.trim(),
+  });
+}
+
+function busyHtml(g: Game): string {
+  const a = g.action?.type === 'craft' ? g.action : null;
+  if (!a) return '';
+  const { recipe: r } = a;
+  // (the seconds one takes, as game.ts counts them)
+  const need = r.time * Math.max(0.5, 1 - (g.level(r.skill) - r.level) * 0.01);
+  const pic = r.outMat ? goodIcon(r.outMat.id) : r.outGear ? gearIcon(r.outGear.base) : '🎒';
+  return `<div class="cr-busy card"><span class="cr-pic">${pic}</span><div class="k-main"><div><span class="gold">Crafting ${escapeHtml(recipeMakes(r))}</span> <span class="k-n">${a.left} left</span></div>${runBar(a.timer, need)}</div><button id="stopc">Stop</button></div>`;
+}
+
+/** Talismans the player wears or carries (the Lodge's re-carving bench). */
+function heldTalismans(ui: UI): HeldTalisman[] {
+  const p = ui.g.p;
+  const out: HeldTalisman[] = [];
+  for (const slot of ['ring', 'amulet'] as const) if (p.equip[slot]?.virtue) out.push({ where: slot, item: p.equip[slot]! });
+  p.inv.forEach((e, i) => {
+    if (e?.kind === 'item' && e.item.virtue) out.push({ where: i, item: e.item });
+  });
+  return out;
+}
+
+export function renderCrafting(ui: UI, st: StationId) {
+  const g = ui.g;
+  const skill = PLAYER_RECIPES.find((r) => r.station === st)!.skill;
+  const lvl = g.level(skill);
+  const rows = craftRows(g, st);
+  const choices = craftChoices(rows);
+  // (the choice is this station's; one that no longer stands, or that hides the row a card asked to see, falls back to all)
+  if (view.st !== st) view = { st, pick: '', find: '' };
+  if (ui.asked?.kind === st && !ui.asked.seen) (view.pick = ''), (view.find = '');
+  if (!choices.some((c) => c.id === view.pick)) view.pick = '';
+  const shown = craftShown(rows, view.pick, view.find);
+  const groups = [...new Set(shown.map((x) => x.kind))]
+    .map((k) => shown.filter((x) => x.kind === k))
+    .map((list) => (choices.length > 2 ? sectHtml(list[0].kind, list.length) : '') + list.map((x) => craftRowHtml(ui, x)).join(''));
+  const find = rows.length >= FIND_AT ? { attr: 'cfind', value: view.find, label: 'Find…' } : undefined;
+  const lp = levelProgress(g.p.xp[skill]);
+  const el = ui.stationShell(
+    headHtml({ crest: CREST[st], title: ui.outpostStation()?.name ?? STATION_NAMES[st], sub: `${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%`, pct: lp.pct }),
+    `${KILN_OPEN ? ui.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busyHtml(g)}
+    ${rows.length >= CHOICES_AT ? filterHtml('ck', choices, view.pick, find) : ''}
+    <div class="cr-list">${groups.join('') || emptyHtml(CREST[st] ?? '🔍', view.find ? 'Nothing by that name.' : 'Nothing can be made from what you carry.', '<button data-ck="">Show all</button>')}</div>
+    ${st === 'lodge' ? recarveHtml(heldTalismans(ui), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
+    <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
+  );
+
+  // ---- what its buttons do
+  const again = () => (ui.dirty.station = true);
+  el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (noteCraft(g, b.dataset.c!), g.craftStart(b.dataset.c!, +b.dataset.n!), again())));
+  el.querySelectorAll<HTMLElement>('[data-ck]').forEach((b) => (b.onclick = () => ((view.pick = b.dataset.ck!), (view.find = ''), ui.hideTip(), ui.renderStation())));
+  el.querySelectorAll<HTMLInputElement>('[data-cfind]').forEach((box) => {
+    box.oninput = () => ((view.find = box.value), ui.renderStation());
+    // (the page's own keys walk and open the chat; Escape still closes)
+    box.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
+  });
+  if (st === 'yard') bindWorks(el, (id, n, fit) => (act(g, fit ? 'deliverFittings' : 'deliverBlocks', id, n), again()));
+  if (KILN_OPEN) ui.bindYardTabs(el);
+  el.querySelectorAll<HTMLElement>('[data-rc]').forEach((b) => {
+    const w = b.dataset.rc!;
+    b.onclick = () => (g.recarveTalisman(w === 'ring' || w === 'amulet' ? w : +w, b.dataset.rt!), again());
+  });
+  const stop = $('#stopc', el);
+  if (stop) stop.onclick = () => (g.stopAction(), again());
+}
