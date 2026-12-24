@@ -98,9 +98,14 @@ function bare(v: number): string[] {
   return rowsOf(g);
 }
 
+const BUSHES: readonly (readonly Ball[])[] = [
+  [[7, 6, 6, 2.8], [4.4, 4.8, 3.6, 3.2], [9.4, 5, 3.8, 3.4]],
+  [[7, 6.2, 6.2, 2.6], [8.4, 4.2, 4, 3.6], [3.6, 6, 3, 2.6]],
+  [[7, 5.8, 5.2, 3], [6, 4, 3.8, 3.4], [10.4, 6.2, 3, 2.4]],
+];
 function bush(v: number): string[] {
   const g = blank(14, 9);
-  crown(g, [[[7, 6, 6, 2.8], [4.4, 4.8, 3.6, 3.2], [9.4, 5, 3.8, 3.4]], [[7, 6.2, 6.2, 2.6], [8.4, 4.2, 4, 3.6], [3.6, 6, 3, 2.6]], [[7, 5.8, 5.2, 3], [6, 4, 3.8, 3.4], [10.4, 6.2, 3, 2.4]]][v] as readonly number[][] as readonly Ball[], 20 + v);
+  crown(g, BUSHES[v], 20 + v);
   return rowsOf(g);
 }
 
@@ -135,6 +140,6 @@ export function grow(kind: PlantKind, v: number, vein = false): string[] {
 const css = (c: Rgb) => `#${c.toString(16).padStart(6, '0')}`;
 /** Its paints: `leaf` for the crown (or the stone), `bark` for the wood (or the vein). */
 export function plantPalette(leaf: string, bark: string): Record<string, string> {
-  const l = ramp(rgb(leaf), 1), b = ramp(rgb(bark), 0.9);
-  return { k: css(l[1]), d: css(l[2]), g: css(l[3]), G: css(l[4]), L: css(l[5]), r: css(l[3]), R: css(l[4]), H: css(l[5]), W: '#f0f6ff', s: css(b[1]), t: css(b[3]), T: css(b[4]), q: css(b[2]), o: css(b[3]), O: css(b[5]) };
+  const l = ramp(rgb(leaf), 1), lit = ramp(rgb(leaf), 0.5), b = ramp(rgb(bark), 0.9); // (little light of their own: the 3D sun is on their tops)
+  return { k: css(l[1]), d: css(l[2]), g: css(l[3]), G: css(lit[4]), L: css(lit[5]), r: css(l[3]), R: css(lit[4]), H: css(lit[5]), W: '#f0f6ff', s: css(b[1]), t: css(b[3]), T: css(b[4]), q: css(b[2]), o: css(b[3]), O: css(b[5]) };
 }
