@@ -725,6 +725,9 @@ async function boot() {
     ui.hideCtx();
     const [wx, wy] = renderer.aim(x, y);
     goingTo = null;
+    // (a drop's painted name lies over whatever stands there: the click is the drop's)
+    const named = renderer.namedUnder;
+    if (named && g.loot.includes(named)) return g.clickWorld(wx, wy, named), false;
     // (a door, then a person, then a place)
     const who = renderer.waysiderAt(wx, wy);
     if (who) {
@@ -778,7 +781,7 @@ async function boot() {
   });
   canvas.addEventListener('mousemove', (e) => {
     const [wx, wy] = renderer.aim(e.clientX, e.clientY);
-    renderer.hover = { wx, wy };
+    renderer.hover = { wx, wy, named: renderer.namedUnder };
   });
   canvas.addEventListener('mouseleave', () => (renderer.hover = null));
   canvas.addEventListener('contextmenu', (e) => (e.preventDefault(), menuWorld(e.clientX, e.clientY)));

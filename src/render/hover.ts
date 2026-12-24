@@ -1,11 +1,11 @@
-import type { Game } from '../game/game';
+import type { Game, GroundLoot } from '../game/game';
 import { delveInteractAt } from '../game/dungeon';
 import { pickAgent } from '../game/profile';
 import { ruinAt } from '../game/ruins';
 import { hiddenAt, placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { skyLift } from '../game/behaviors';
-import { lootAt } from '../game/shares';
+import { lootAt, namedLoot } from '../game/shares';
 import { pickTown, readLabel, residentName, townUnder, type TownHit, type TownPickOpts } from '../game/townpick';
 import type { Station } from '../game/world';
 import type { TownPlan } from '../data/towns/types';
@@ -189,10 +189,13 @@ export function treeOver(world: Game['world'], wx: number, wy: number, sx: numbe
  * What a click at (wx, wy) would act on, in the order of townpick.ts' clickAt then Game.clickWorld: in a drawn town what
  * pickTown puts first; else an adventurer (its profile; not over a monster), a delve door, a monster, ground loot, a
  * gathering node, a trapping warren, an old-realm ruin, a hidden thing a quest looks for, a Greenwood place, a lit road
- * camp's fire, then a station. Keep them in step. `three`: the 3D view (a mouse's pick: no finger's reach).
+ * camp's fire, then a station. Keep them in step. `three`: the 3D view (a mouse's pick: no finger's reach). `named`: the
+ * drop whose painted name the pointer is on, before all of them.
  */
-export function pickHover(g: Game, wx: number, wy: number, out: HoverHit, three = false): HoverHit {
+export function pickHover(g: Game, wx: number, wy: number, out: HoverHit, three = false, named?: GroundLoot | null): HoverHit {
   out.label = null;
+  const byName = namedLoot(g.loot, named);
+  if (byName) return set(out, 'loot', byName);
   if (g.world.towns) {
     const h = pickTown(g, wx, wy, townOpts(g, three))[0];
     if (h) return townHover(g, h, out);

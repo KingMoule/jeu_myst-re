@@ -465,8 +465,9 @@ export function lerpAt(m: ViewMonster, t: number): [number, number] {
   return [m.ax + (m.bx - m.ax) * k, m.ay + (m.by - m.ay) * k];
 }
 
-/** The intent a click at (wx, wy) means, as the solo game would read it (no local state changes). */
-export function clickIntent(g: Game, view: RealmView, wx: number, wy: number): Intent {
+/** The intent a click at (wx, wy) means, as the solo game would read it (no local state changes). `named`: the drop whose painted name was clicked. */
+export function clickIntent(g: Game, view: RealmView, wx: number, wy: number, named?: GroundLoot | null): Intent {
+  if (named && view.loot.has(named.id)) return { t: 'loot', id: named.id };
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
   let best: Monster | null = null;
@@ -760,11 +761,11 @@ export function bindGame(
   // intents instead of the local game's own actions; a click's walk starts here at once (predicted)
   let predictUntil = 0;
   let lastSp = 4.4;
-  g.clickWorld = (wx: number, wy: number) => {
+  g.clickWorld = (wx: number, wy: number, named?: GroundLoot | null) => {
     if (down()) return; // (L2: nothing starts that the server will not hear of; the page's notice says why)
     g.openStation = null;
     g.emit('station', null);
-    const it = clickIntent(g, view, wx, wy);
+    const it = clickIntent(g, view, wx, wy, named);
     sink.send(it);
     if (it.t === 'walk' && Math.abs(it.x - px) <= PREDICT_TILES && Math.abs(it.y - py) <= PREDICT_TILES && g.world.walkable(it.x, it.y)) {
       const path = g.world.findPath(px, py, it.x, it.y, 6000);

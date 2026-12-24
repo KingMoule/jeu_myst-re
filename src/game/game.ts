@@ -22,7 +22,7 @@ import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
 import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, mine, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
-import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, lootAt, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
+import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, lootAt, namedLoot, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
@@ -1526,11 +1526,12 @@ export class Game {
     return true;
   }
 
-  /** Click on the world: decide what the player meant. */
-  clickWorld(wx: number, wy: number) {
+  /** Click on the world: decide what the player meant. `named`: the drop whose painted name was clicked, which is meant before all else. */
+  clickWorld(wx: number, wy: number, named?: GroundLoot | null) {
     this.openStation = null;
     this.emit('station', null);
-    if (delveClick(this, wx, wy)) return;
+    const byName = namedLoot(this.loot, named, this.actor.ref);
+    if (delveClick(this, wx, wy, !!byName)) return;
     const tx = Math.floor(wx);
     const ty = Math.floor(wy);
     // monster?
@@ -1550,13 +1551,13 @@ export class Game {
       const f = this.world.stations.find((s) => s.id === 'field');
       if (f && tx >= f.bx && tx < f.bx + f.w && ty >= f.by && ty <= f.by + f.h) best = null;
     }
-    if (best) {
+    if (best && !byName) {
       this.action = { type: 'attack', monster: best };
       this.path = [];
       return;
     }
     // loot?
-    const l = lootAt(this.loot, wx, wy, this.actor.ref);
+    const l = byName ?? lootAt(this.loot, wx, wy, this.actor.ref);
     if (l) {
       this.action = { type: 'loot', loot: l };
       this.walkTo(Math.floor(l.x), Math.floor(l.y));

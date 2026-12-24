@@ -798,7 +798,7 @@ export class Renderer implements Host3D {
     return !!this.mapPing;
   }
   private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
-  hover: { wx: number; wy: number } | null = null;
+  hover: { wx: number; wy: number; named?: GroundLoot | null } | null = null;
   /** What can be read beside the player (ui/towncard.ts): said on the hover's plate while the mouse is on nothing. */
   word: { text: string; x: number; y: number } | null = null;
   /** This frame's queued name labels (objects reused from `labelPool`: no allocation per label per frame). */
@@ -811,14 +811,14 @@ export class Renderer implements Host3D {
   labelStats = { queued: 0, tests: 0, drawn: 0, plain: 0 };
   /** Screen boxes (x0, y0, x1, y1) of badges drawn this frame before the names: names keep clear of them. */
   private badgeRoom: number[] = [];
-  /** The drops on screen this frame and the names laid over them (lootnames.ts); `namedUnder`: whose name the pointer is on. */
+  /** The drops on screen this frame and the names laid over them (lootnames.ts); `namedUnder`: whose name the last point asked for was on. */
   private dropSpots: DropSpot[] = [];
   private dropLoot: GroundLoot[] = [];
   private dropN = 0;
   private dropsNamed = 0;
   private nameRows: NameRow[] = [];
   private nameN = 0;
-  private namedUnder: GroundLoot | null = null;
+  namedUnder: GroundLoot | null = null;
   private nameWide = new Map<string, number>();
   private namePx = 0;
   private nameFont = '';
@@ -1237,10 +1237,12 @@ export class Renderer implements Host3D {
   /**
    * The world point the pointer means: the ground under it, the boss whose drawn body it is on (bossaim.ts), or the tree
    * whose crown it is on. Whatever else a click would act on there (a monster, a person, a house) keeps it from the tree;
-   * what stands or lies before a boss keeps it from the boss. For the click and the hover alike.
+   * what stands or lies before a boss keeps it from the boss. A drop's painted name (`namedUnder`) lies over them all. For
+   * the click and the hover alike.
    */
   aim(sx: number, sy: number): [number, number] {
     const at = this.screenToWorld(sx, sy);
+    if (this.namedUnder) return at;
     const g = this.g;
     if (this.waysiderAt(at[0], at[1])) return at;
     const hit = pickHover(g, at[0], at[1], this.aimed, !!this.three), onScreen = (x: number, y: number, h?: number) => this.worldToScreen(x, y, h);
@@ -2459,7 +2461,7 @@ export class Renderer implements Host3D {
     if (hs) this.onGround((ctx, s) => this.stationRing(ctx, s, hs));
     // ground loot (its names are laid out and painted after everything that stands: layDropNames, paintDropNames)
     this.dropN = this.dropsNamed = this.nameN = 0;
-    const naming = this.zoom > 1.5, onName = this.hover ? this.namedUnder : null, namePx = Math.round(9 + this.zoom * 1.5);
+    const naming = this.zoom > 1.5, onName = this.hover?.named ?? null, namePx = Math.round(9 + this.zoom * 1.5);
     if (namePx !== this.namePx) (this.nameWide.clear(), (this.namePx = namePx), (this.nameFont = `${namePx}px sans-serif`));
     for (const l of g.loot) {
       if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
@@ -3443,8 +3445,8 @@ export class Renderer implements Host3D {
   /** What a click would hit right now (mirrors Game.clickWorld via pickHover); also sets the canvas cursor. */
   private hoverPick() {
     const h = this.hover;
-    const p = h ? pickHover(this.g, h.wx, h.wy, this.pick, !!this.three) : ((this.pick.kind = null), (this.pick.obj = null), this.pick);
-    const who = h ? this.waysiderAt(h.wx, h.wy) : null;
+    const p = h ? pickHover(this.g, h.wx, h.wy, this.pick, !!this.three, h.named) : ((this.pick.kind = null), (this.pick.obj = null), this.pick);
+    const who = h && !(h.named && p.obj === h.named) ? this.waysiderAt(h.wx, h.wy) : null;
     const at = who && this.g.residentAt(who);
     if (who && at) {
       p.kind = 'friend';

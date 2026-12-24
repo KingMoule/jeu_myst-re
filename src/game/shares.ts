@@ -144,6 +144,10 @@ export function lootAt(all: Iterable<GroundLoot>, x: number, y: number, ref?: Re
   }
   return best;
 }
+/** The drop whose painted name was clicked or is under the pointer (`named`), if it still lies there for `ref`: a name wins over whatever stands there. */
+export function namedLoot(all: readonly GroundLoot[], named: GroundLoot | null | undefined, ref?: Ref): GroundLoot | undefined {
+  return named && all.includes(named) && (ref === undefined || canTake(named, ref)) ? named : undefined;
+}
 /** May the player `ref` see and take this loot? Free loot (no owner: always solo) or their own. */
 export function canTake(l: GroundLoot, ref: Ref): boolean {
   return l.owner === undefined || l.owner === ref;

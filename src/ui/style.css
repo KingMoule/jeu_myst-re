@@ -106,7 +106,9 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 
 /* the interface drawn large on a small screen (uiscale.ts `tightDesktop`): the side menu lies along the top, between the player's frame and
    the map, and what opens or is announced stands under it */
-#ui[data-tight] #menubar { left: 270px; right: 214px; flex-direction: row; flex-wrap: wrap; }
+/* (one row whatever it holds, the buttons a little narrower with the Questbook's: a second row would lie under an open station) */
+#ui[data-tight] #menubar { left: 270px; right: 214px; flex-direction: row; }
+#ui[data-tight] #menubar button { min-width: 0; }
 #ui[data-tight] :is(#rift, #wboss, #cvhud) { margin-top: 44px; }
 /* (the chat ends where the hotbar begins, 163px left of the middle) */
 #ui[data-tight] #chat { width: min(430px, calc(50 * var(--vw) - 179px)); }

@@ -704,9 +704,10 @@ export function delveInteractAt(g: Game, wx: number, wy: number): boolean {
 /** Whether world point (wx, wy) is close enough to a stair/chest tile `t` for a click there to act on it. */
 export const nearAt = (wx: number, wy: number, t: readonly [number, number] | number[]) => Math.abs(wx - (t[0] + 0.5)) < 1 && wy > t[1] - 1.2 && wy < t[1] + 1.2;
 
-/** Hook from Game.clickWorld. Returns true when the click was consumed. */
-export function delveClick(g: Game, wx: number, wy: number): boolean {
+/** Hook from Game.clickWorld. Returns true when the click was consumed. `named`: it was on a drop's name, no stair or chest. */
+export function delveClick(g: Game, wx: number, wy: number, named = false): boolean {
   pending.delete(g.actor);
+  if (named) return false;
   const hit = interactAt(g, wx, wy);
   if (!hit) return false;
   if (hit.kind === 'down' && !g.delve!.stairsOpen) {
