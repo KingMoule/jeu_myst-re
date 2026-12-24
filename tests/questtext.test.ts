@@ -129,6 +129,8 @@ describe('quest text: every card', () => {
       'q_shell_side_out', 'q_cold_note', 'q_star_under_hammer', 'q_light_past_the_wall',
       // (skills-next.md §6)
       'q_holds_water',
+      // (items2.md §2.6, the two item quests: data/questitems.ts)
+      'q_hook_by_the_door', 'q_names_in_tin',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
