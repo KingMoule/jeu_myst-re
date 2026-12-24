@@ -20,7 +20,7 @@ if (asks.length) for (const a of asks) { const i = a.lastIndexOf('#') > a.lastIn
 else if (args.includes('items')) for (const d of [...MATERIALS, ...BASES]) { const l = lookOf(d); if (l) cells.push([d.id, l, 'color' in d ? d.color : '#a4a4ad']); else console.log('no picture yet:', d.id, d.icon); }
 else Object.keys(SHAPES).forEach((n, i) => cells.push([n, n, HUES[i % HUES.length]], [`${n} 2`, n, HUES[(i + 3) % HUES.length]]));
 
-const up = asks.length ? 10 : 3, box = IC + 3, cols = Math.min(asks.length || 16, 16), W = cols * box, H = Math.ceil(cells.length / cols) * box;
+const up = !asks.length ? 3 : asks.length > 16 ? 4 : 10, box = IC + 3, cols = Math.min(asks.length || 16, 16), W = cols * box, H = Math.ceil(cells.length / cols) * box;
 const data = new Uint8ClampedArray(W * H * 4);
 for (let i = 0; i < W * H; i++) { const x = i % W % box, y = ((i / W) | 0) % box, rim = !x || !y ? 0 : 1; data.set(rim ? [0x15, 0x10, 0x0b, 255] : [0x3a, 0x2c, 0x1c, 255], i * 4); }
 cells.forEach(([name, text, color], k) => {
