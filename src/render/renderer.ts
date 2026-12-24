@@ -4818,7 +4818,8 @@ export class Renderer implements Host3D {
     const ang = heldAngle(held, face, swing) + (face < 0 ? -hold : hold);
     // the hand goes where the body bends
     const up = HELD_H + (pose ? pose.lift : 0);
-    const hx = x + face * HELD_X + (pose ? pose.lean * HELD_H : 0);
+    // (a bow is held out ahead: nearer, its stave lay across the face)
+    const hx = x + face * (kind === 'bow' ? HELD_X + 3 * PX : HELD_X) + (pose ? pose.lean * HELD_H : 0);
     const gy = y + 0.05;
     const three = this.three;
     if (kind === 'rod') {
