@@ -20,7 +20,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Willows and heath birches never grow on the realm (`src/game/realm/chunk.ts`, `decorOf`).
 - [ ] Nobody has listened to the sounds of v0.231, v0.241 and v0.244 (local session, or the owner's word).
 - [ ] `feat/e-restart` (local, eef6db98): the restart bench compares by the stop's own state; test-only, never released.
-- [ ] Look 3 (docs/design/look3.md): S1, N1, S2, P1 shipped with their judgement. Left: G1+G2, ground borders and crags (crag.ts, groundblend.ts wired to nothing yet); dusk in the wild is brown on brown.
+- [ ] Look 3 (docs/design/look3.md): S1, N1, S2, P1, G1, G2 shipped with their judgement. Left: dusk in the wild is brown on brown (in progress, feat/n-dusk); the veil's edge is square on a mountain; boulders in three shapes, larger near a mountain's foot (docs/look/weakest.md 6), drawing only.
 - [ ] The last emoji a player sees: gathering ring (`src/render/gathering.ts:29`), festival flourish (`renderer.ts`), floaters and chat/toast lines of `bookdrops.ts`, `lore.ts`, `seasons.ts`; a sign is one line in `src/ui/kit/signs.ts`.
 - [ ] Eight realm rows of the item book's wave 1 are never made.
 - [ ] (critics 2026-12-24; ui-ux-designer) A tip hides the goal card for up to 9 s: keep the goal's title line above it. Add the Marchbook and a filled pouch to the standard shots.
@@ -222,7 +222,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Sound 6: a listen (add the quest cues: taken, step, done, claimed, hint, bounty bells) in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
   the drizzle heard; a guest's song could pick up the town's favourite phrase; footfall echo under the Hollow Stair.
-- [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square). (Look 3: low value)
 - [ ] Big realm: ragged seams between land shades (straight seams between grass shades today).
 - [ ] Big realm: shore foam is missing for about 5 s after arriving (also on main before Look 3).
 - [ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).

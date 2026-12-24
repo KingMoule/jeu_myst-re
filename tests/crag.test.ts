@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bareAt, cragAmt, cragMesh, cragTop, cuts, DEEP, depthOf } from '../src/render/crag';
+import { T } from '../src/game/world';
 import { blendAt, mixedTile } from '../src/render/groundblend';
+import { mountainAt } from '../src/render/groundpaint';
 
 const grid = (rows: string[]) => (x: number, y: number) => rows[y]?.[x] === '#';
 
@@ -19,7 +21,7 @@ describe('mountains', () => {
     expect(cuts(grid(['...', '.#.', '...']), 1, 1, [])).toEqual([0.5, 0.5, 0.5, 0.5]);
     for (const [r, x, y] of [[rock, 1, 1], [rock, 1, 3], [rock, 3, 3], [grid(['...', '.#.', '...']), 1, 1], [grid(['...', '.##', '...']), 1, 1]] as const) {
       let top = 0, bare = 0;
-      cragMesh(r, (a, b) => (r(a, b) ? cragTop(depthOf(r, a, b), a, b) : 0), x, y, (a, b, c, side, isBare) => {
+      cragMesh(cuts(r, x, y, []), (a, b) => (r(a, b) ? cragTop(depthOf(r, a, b), a, b) : 0), x, y, (a, b, c, side, isBare) => {
         const area = ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
         // (seen from above, the top and the bare ground all turn the same way)
         if (!side) (expect(area).toBeLessThanOrEqual(0), isBare ? (bare -= area) : (top -= area));
@@ -27,11 +29,39 @@ describe('mountains', () => {
       expect(top + bare).toBeCloseTo(1);
     }
   });
+  it('wear their own stone down their sides, not one row of it pulled down', () => {
+    for (const [x, y] of [[1, 1], [1, 3], [3, 5], [5, 5]] as const) {
+      let faces = 0;
+      cragMesh(cuts(rock, x, y, []), (a, b) => (rock(a, b) ? cragTop(depthOf(rock, a, b), a, b) : 0), x, y, (a, b, c, side) => {
+        for (const p of [a, b, c]) (expect(Math.min(p[4], p[5])).toBeGreaterThanOrEqual(0), expect(Math.max(p[4], p[5])).toBeLessThanOrEqual(1));
+        if (!side) return;
+        faces++;
+        // the triangle has a room of its own in the tile's picture
+        expect(Math.abs((b[4] - a[4]) * (c[5] - a[5]) - (c[4] - a[4]) * (b[5] - a[5]))).toBeGreaterThan(0.1);
+      });
+      expect(faces).toBeGreaterThan(0);
+    }
+  });
+  it('are not the walls of a town, its land woven in or not', () => {
+    const world = { tile: (x: number) => (x < 40 ? T.WALL : T.GRASS), safeAt: (x: number) => x < 5, plan: { hubs: () => [{ x: 20, y: 0, safe: 6 }] } };
+    expect([2, 10, 14, 15, 20, 25, 26, 45].map((x) => mountainAt(world, x, 0))).toEqual([false, true, true, false, false, false, true, false]);
+    expect(mountainAt({ ...world, plan: undefined }, 20, 0)).toBe(true);
+  });
   it('bare as much ground in the paint as in the mesh', () => {
     const cut = [1, 0, 0, 0];
     let n = 0;
     for (let py = 0; py < 16; py += 2) for (let px = 0; px < 16; px += 2) n += +bareAt(cut, px, py);
     expect(Math.abs(n / 64 - 0.5)).toBeLessThan(0.08);
+  });
+  it('crack plainly on their slopes and faintly on their broad tops', () => {
+    const darkest = (depth: number) => {
+      let least = 1;
+      for (let x = 0; x < 40; x++) for (let py = 0; py < 16; py += 2) for (let px = 0; px < 16; px += 2) least = Math.min(least, cragAmt(depth, 0, false, false, x, 5, px, py));
+      return least;
+    };
+    expect(darkest(1)).toBeLessThan(-0.2);
+    expect(darkest(2)).toBeLessThan(-0.2);
+    expect(darkest(3)).toBeGreaterThan(-0.16);
   });
   it('wear stone, and snow only where it is cold and high', () => {
     let snow = 0;

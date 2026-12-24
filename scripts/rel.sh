@@ -13,7 +13,7 @@ step() { # 5 = pending: again; a network error: again, 8 times at most
     node scripts/release.mjs "$1" --wait 1 > "$log" 2>&1; e=$?
     [ $e -eq 0 ] && { tail -2 "$log"; return 0; }
     [ $e -eq 5 ] && { bad=0; continue; }
-    if grep -qE "HTTP 50[0-9]|timeout|ECONN|error connecting" "$log" && [ $bad -lt 8 ]; then bad=$((bad+1)); sleep 45; continue; fi
+    if grep -qE "HTTP 50[0-9]|timeout|ECONN|error connecting|dial tcp|connectex|no such host|TLS handshake|Could not resolve host|unexpected EOF" "$log" && [ $bad -lt 8 ]; then bad=$((bad+1)); sleep 45; continue; fi
     return $e
   done
 }
