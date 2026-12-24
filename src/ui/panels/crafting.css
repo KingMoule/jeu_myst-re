@@ -1,0 +1,21 @@
+/* The crafting stations' window (crafting.ts): layout only, the look is kit/kit.css. */
+#station .cr-list > .sect { position: sticky; top: 0; z-index: 2; margin: 0 0 var(--sp-1); padding: var(--sp-3) 0 var(--sp-2); background: var(--ground); }
+.cr-busy { display: flex; align-items: center; gap: var(--sp-4); }
+.cr-busy .bar { margin-top: var(--sp-2); }
+.cr-pic { flex: none; font-size: var(--fs-xl); line-height: 1; }
+.cr-pic > .mat-ic { width: 32px; height: 32px; image-rendering: pixelated; }
+.recipe.cr-now { background: var(--lit); box-shadow: inset 3px 0 0 var(--gold); padding-left: var(--sp-4); }
+/* (the open ones without buttons keep their xp in line with the rest) */
+#station .recipe[data-recipe] > .rc-req:last-child { margin-right: 158px; }
+/* the three buttons stand in columns, so they line up from row to row */
+.recipe[data-recipe] > .k-acts { display: grid; grid-template-columns: 34px 34px 74px; gap: var(--sp-2); flex: none; }
+.recipe[data-recipe] > .k-acts button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
+.recipe[data-recipe] > .k-tag { margin-right: var(--sp-2); }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* a finger's width for each, under the name and what it takes */
+  .recipe[data-recipe] { flex-wrap: wrap; }
+  .recipe[data-recipe] > .k-main { flex-basis: calc(100% - 130px); }
+  #station .recipe[data-recipe] > .rc-req:last-child { margin-right: 0; }
+  .recipe[data-recipe] > .rc-req { align-self: flex-start; }
+  .recipe[data-recipe] > .k-acts { flex: 1 0 100%; grid-template-columns: 1fr 1fr 2fr; }
+}

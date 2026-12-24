@@ -71,12 +71,13 @@ import { renderInv, confirmDestroy, listDialog } from './panels/bags';
 import { renderChar } from './panels/character';
 import { markBeast, renderSkills } from './panels/skills';
 import { renderRealm } from './panels/realm';
-import { renderCrafting } from './panels/crafting';
+import { CREST, renderCrafting } from './panels/crafting';
 import { renderVendor } from './panels/vendor';
 import { renderVault } from './panels/vault';
 import { renderContracts } from './panels/contracts';
 import { renderMarket, pickGood } from './panels/market';
 import { keyHints } from './panels/shared';
+import { keepFocus } from './kit/kit';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 // Keep the old button out of renderSkills' closure scope. Otherwise each
 // replacement's handlers can retain the previous generation of controls.
@@ -369,6 +370,15 @@ export class UI {
       this.showTip(el.dataset.tip!, e.clientX, e.clientY);
     });
     this.root.addEventListener('mouseleave', () => !this.tipShift && this.hideTip());
+    // the keyboard's way to the same tooltips: what has the focus in a window shows its own
+    this.root.addEventListener('focusin', (e) => {
+      const at = e.target as HTMLElement;
+      const el = at.matches(':focus-visible') ? at.closest<HTMLElement>('.panel:not(#skills) [data-tip]') : null;
+      if (!el) return;
+      const r = at.getBoundingClientRect();
+      this.showTip(el.dataset.tip!, r.right, r.bottom);
+    });
+    this.root.addEventListener('focusout', () => !this.tipShift && this.hideTip());
     wireBeastKeys($('#skills'), (id, x, y) => this.showTip(id, x, y), () => this.hideTip());
     // a scrolled panel keeps its header on top, with a backdrop once the content slides under it
     this.root.addEventListener(
@@ -465,7 +475,7 @@ export class UI {
     } else {
       const r = RECIPE[String(id)];
       if (!r) return;
-      [kind, sel] = [r.station, `[data-c="${r.id}"]`];
+      [kind, sel] = [r.station, `[data-recipe="${r.id}"]`];
     }
     // (the town's own, not an outpost's: the nearest of its kind to the player, who stands in town)
     const far = (st: Station) => Math.hypot(st.x - this.g.p.x, st.y - this.g.p.y);
@@ -1050,7 +1060,9 @@ export class UI {
     if (this.introShown === st.id) (this.introQ.dismiss(), this.introTick(0));
     el.classList.add('open');
     const came = this.bagsCame || !$('#inv').classList.contains('open');
-    this.toggle('inv', true);
+    // (a crafting station's rows say what is carried of each good: on a phone the list takes the room the bags would)
+    if (came && phoneLayout() && st.id in CREST) this.toggle('inv', false);
+    else this.toggle('inv', true);
     this.bagsCame = came;
     this.dirty.station = true;
     this.renderStation();
@@ -1166,7 +1178,7 @@ export class UI {
     const areas = ['.body', '.mk .list'];
     const prev = key === this.scrollKey ? areas.map((s) => el.querySelector(s)?.scrollTop ?? 0) : [];
     this.scrollKey = key;
-    render();
+    keepFocus(el, render);
     prev.forEach((top, i) => {
       const area = top > 0 ? el.querySelector(areas[i]) : null;
       if (area) area.scrollTop = top;

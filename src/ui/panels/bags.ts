@@ -1,15 +1,15 @@
 import { act } from '../../game/ops';
-import { escapeHtml, fmtGold, fmtNum } from '../../core/util';
-import { BASE, MAT } from '../../data/items';
+import { escapeHtml, fmtGold } from '../../core/util';
+import { MAT } from '../../data/items';
 import { noteStore } from '../deeds';
 import { isCurio } from '../../data/lore';
 import { collectorPrice, nearCollector, shelfBlock } from '../../game/lore';
-import { matIcon } from '../maticon';
 import { itemValue, vendorPrice } from '../../game/loot';
 import { LISTING_TAX } from '../../game/market';
 import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
-import { $, cellX } from './shared';
+import { bindCells, emptyCell, gearCell, goodCell, headHtml, keepFocus } from '../kit/kit';
+import { $ } from './shared';
 import type { UI } from '../ui';
 
 export function renderInv(ui: UI) {
@@ -18,18 +18,21 @@ export function renderInv(ui: UI) {
   const el = $('#inv');
   const cells = g.p.inv
     .map((e, i) => {
-      if (!e) return `<div class="cell" data-i="${i}"></div>`;
+      if (!e) return emptyCell({ i });
       if (e.kind === 'mat') {
         const tip = ui.regTip(() => ui.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].edge ? 'Click: hone your weapon · ' : MAT[e.id].mend ? 'Click: mend your worn gear · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
-        return `<div class="cell" draggable="true" data-i="${i}" data-tip="${tip}">${matIcon(e.id)}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
+        return goodCell(e.id, e.qty, { tip, data: { i }, press: true, drag: true });
       }
       const tip = ui.regTip(() => ui.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
-      return `<div class="cell r${e.item.rarity}${cellX(e.item)}" draggable="true" data-i="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
+      return gearCell(e.item, { tip, data: { i }, press: true, drag: true });
     })
     .join('');
-  el.innerHTML = `<h2 class="title">Bags <span class="sub">${g.freeSlots()} free</span><button class="x" data-close>✕</button></h2>
+  keepFocus(el, () => {
+    el.innerHTML = `<h2 class="title">${headHtml({ crest: '🎒', title: 'Bags', sub: `${g.freeSlots()} free` })}<button class="x" data-close>✕</button></h2>
     <div class="grid" id="bgrid">${cells}</div>
     <div class="row" style="margin-top:8px"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
+    bindCells($('#bgrid', el));
+  });
   ($('[data-close]', el) as HTMLElement).onclick = () => ui.toggle('inv', false);
   ($('#sortinv', el) as HTMLElement).onclick = () => {
     act(g, 'sortBags');

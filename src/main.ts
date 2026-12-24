@@ -1,3 +1,4 @@
+import './ui/kit/kit.css';
 import './ui/style.css';
 import { Game } from './game/game';
 import { exportSave, importSave, loadGame, newGame, saveGame, wipeSave } from './game/save';
