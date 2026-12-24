@@ -1123,7 +1123,7 @@ const REALM_WORDS: Record<string, RealmWords> = {
   // (no Whitewold there yet: its goods lie in the Kilnback Ridges; and the Ashen Reach is mildest by its own hub)
   q_shell_side_out: {
     nudges: [
-      'Something in the Ashen Reach carries its own chimney on its back: the youngest keep near Scorchwell Redoubt. Your notes have a page for each beast, under Skills, Lore, Beasts. The card of its plates says what they brew.',
+      'Something in the Ashen Reach carries its own chimney on its back: the youngest keep near Scorchwell Redoubt. Your Marchbook has a page for each beast you have felled. The card of its plates says what they brew.',
       'Practised is 15 marks in Sootshell lore. 2 Sootshell Scutes and 1 Emberthistle make 1 Emberhide Salve: brew 4, keep 3. Hand the wardens 3, with 2 Glazed Flasks in your bags, at Dusk: they are at the Levels Gate by then.',
     ],
   },

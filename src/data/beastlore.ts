@@ -1,4 +1,3 @@
-import type { Slot } from './items';
 import type { MonsterDef } from './monsters';
 
 /**
@@ -40,18 +39,13 @@ export const QUICK_STUDY: ReadonlySet<string> = new Set([
 export const beastAt = (def: MonsterDef): readonly number[] =>
   def.regional ? BEAST_AT.named : def.campOnly ? BEAST_AT.camp : QUICK_STUDY.has(def.id) ? BEAST_AT.quick : BEAST_AT.common;
 
-/** A row under this chance stays dark at Seasoned, with a hint. */
+/** A row under this chance is a rare one: a kind with none, and nothing carried, is a quick study. */
 export const RARE_ROW = 0.05;
-/** A first drop is news (toast, sound) when it is worth this many of the kind's mean kill, coin and goods. */
-export const FANFARE = 2;
 /** `carry`: the chance on each paid elite able to hold it, and what each such elite since the last one adds
  *  (`realmElite`: a chunked realm, where one beast in 80 is an elite, not one in 25 or so). */
 export const CARRY_ODDS = { elite: [0.01, 0.001], realmElite: [0.01, 0.01], named: [0.03, 0.01] } as const;
 
-/** Practised: how often, in words. */
-export const howOften = (chance: number): string => (chance >= 0.4 ? 'often' : chance >= 0.15 ? 'now and then' : chance >= RARE_ROW ? 'seldom' : 'rarely');
-
-/** Seasoned: the odds, in words ("about 1 in 3"); never a percentage. */
+/** A rate in words ("about 1 in 3"); never a percentage. For what the player has seen (wikidefs.ts `rateLine`), never for a coded chance. */
 export function oddsWords(chance: number): string {
   if (!(chance > 0)) return 'never';
   if (chance >= 0.85) return 'nearly every time';
@@ -62,24 +56,7 @@ export function oddsWords(chance: number): string {
   return `about 1 in ${n < 15 ? Math.round(n) : Math.round(n / 5) * 5}`;
 }
 
-/** The dark gear boxes: what a slot looks like before its piece is known. */
-export const SLOT_SHAPE: Record<Slot, string> = { weapon: '⚔', offhand: '🛡', head: '⛑', chest: '🦺', legs: '👖', hands: '🧤', feet: '👢', ring: '💍', amulet: '📿' };
-
 // ------------------------------------------------------------------ words (ticket A5)
-
-/** The Beasts half of the Lore tab: its buttons, the intro (All), what an empty view says and a Seasoned page's last line. */
-export const BEAST_TAB = {
-  all: 'All',
-  started: 'In progress',
-  missing: 'Unfound',
-  intro: 'Every beast you fell teaches you its kind. What it leaves is written down as you see it fall; the rest stays dark until you know it better. An elite teaches as much as five.',
-  emptyStarted: 'No page under way. Fell something you have not met.',
-  emptyMissing: 'Nothing dark on the pages you have opened.',
-  /** No page at all. */
-  emptyNotes: 'Your notes are empty. The first beast you fell opens a page.',
-  seasonedAll: 'Nothing on this page is kept from you.',
-  seasonedDark: 'What is still dark here, you have not seen fall.',
-} as const;
 
 /**
  * How a kind lives, in a line: something the player can go and see, true to game/behaviors.ts (a changed behaviour changes
@@ -131,7 +108,7 @@ export const HABITS: Record<string, string> = {
   gristlejaw: 'Under the water nothing can touch him. Every third time he goes down, the ripples run wider.',
 };
 
-/** What a dark box says at Seasoned, by good or unique: never a word of its name. True on every beast that may leave it. */
+/** A remark on a good or a unique, by id: the motto of its article once the player has had it. Never a word of its name. */
 export const DROP_HINTS: Record<string, string> = {
   // hides, feathers, what it was made of
   hide: 'Take it off with care, and a tanner will thank you.',
@@ -211,21 +188,3 @@ export const BEAST_LINES: string[] = [
   'If anyone asks where I got {item}, it was the {mob}. Honest.',
   'Look what the {mob} left me: {item}.',
 ];
-
-/**
- * What each kind shed before v0.229.0 gave it goods of its own (kind:goods): an older save's kills say nothing of the newer rows, so
- * `adoptBeasts` credits these alone. Frozen; a kind that is not here has the rows it always had.
- */
-export const SHED_BEFORE: ReadonlyMap<string, readonly string[]> = new Map(
-  `
-  moss_slime:essence boar:hide wolf:hide bandit:hide thicket_whelp:hide bramblekite:kite_pinion mossweaver:weaver_silk
-  snagroot:log_pine,log_oak toad:hide lurker:essence husk:essence mud_gulper:hide,essence fen_leaper:essence siltcoil:coil_skin,essence
-  fen_tender:essence imp:cinder golem:cinder raider:cinder ember_skulk:cinder kindlehound:cinder slagheaver:cinder sootshell:soot_scute,cinder
-  cinder_mole:cinder,hide wraith:frost_shard troll:frost_shard stalker:frost_shard,hide drift_lurker:frost_shard,hide
-  snowheaver:frost_shard,hide hoarwisp:frost_shard rime_bulwark:frost_shard stonebrow_ram:hide shingle_urchin:fish_minnow,essence
-  hollin_stag:hide,essence reedback_snapper:fish_minnow,hide lampmoth:essence,weaver_silk ashrunner:cinder,hide`
-    .trim()
-    .split(/\s+/)
-    .map((x) => x.split(':'))
-    .map(([kind, goods]) => [kind, goods.split(',')]),
-);

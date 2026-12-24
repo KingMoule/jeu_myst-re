@@ -8,7 +8,7 @@ import { MONSTER } from '../src/data/monsters';
 import { OUTPOST_ID } from '../src/data/outpost';
 import { ROOTGRUBBER_GOLD } from '../src/data/places';
 import { WORK, fitTotal, workTotal } from '../src/data/works';
-import { beastPage } from '../src/game/beastlore';
+import { article } from '../src/game/wiki';
 import { applyElite } from '../src/game/elites';
 import { Game, type Monster } from '../src/game/game';
 import { lookPrice } from '../src/game/playerops';
@@ -148,7 +148,7 @@ describe('the hunter\'s notes', () => {
       fell(h, KIND);
       const at = beastAt(MONSTER[KIND]);
       expect(h.p.beasts![KIND], JSON.stringify(bad)).toBe(Math.min(at[at.length - 1], had + 1));
-      expect(beastPage(h, KIND)).toBeTruthy();
+      expect(article(h, `beast.${KIND}`)).toBeTruthy();
       expect(() => migrate(JSON.parse(storedJson(h.s)))).not.toThrow();
     }
   });

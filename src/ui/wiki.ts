@@ -254,7 +254,9 @@ export function haulHtml(h: Haul, kind: ArticleKind, title: string, open: (id: s
   const gilt = own.length ? `<ul class="mb-finds">${own.map(row).join('')}</ul>` : '';
   const arms = gear.length ? `<p class="mb-arms"><b>Arms and armour</b> ${h.gear === 1 ? 'One piece' : `${fmtNum(h.gear)} pieces`}: ${gear.map((f) => `${escapeHtml(f.name.toLowerCase())} ${fmtNum(f.qty)}`).join(', ')}.</p>` : '';
   const before = h.before.length ? `<p class="mb-before">Had before you began to count: ${h.before.map((t) => (t.what === 'good' && open(`item.${t.id}`) ? linkHtml(`item.${t.id}`, t.name) : escapeHtml(t.name))).join(', ')}.</p>` : '';
-  const none = h.kills && !h.finds.length ? `<p class="mb-before">${kind === 'res' ? 'Nothing yet but the plain yield.' : h.coin ? 'Nothing yet but the coin.' : 'Nothing yet.'}</p>` : '';
+  // (the old boar always leaves a first taker something: kills of him with nothing are the credit of an older character, spoils.ts `adoptGoods`)
+  const bare = h.key === 'gw_den' ? 'What he left you before you began to count was not written down.' : kind === 'res' ? 'Nothing yet but the plain yield.' : h.coin ? 'Nothing yet but the coin.' : 'Nothing yet.';
+  const none = h.kills && !h.finds.length ? `<p class="mb-before">${bare}</p>` : '';
   const count = h.kills ? `<p class="mb-count">${h.key.endsWith('*') ? `From its elites, ${doneWord(kind, h.kills)}.` : `<b>${doneWord(kind, h.kills)}.</b>`}${coin}</p>` : '';
   return `${title ? `<h4>${title}</h4>` : ''}${count}${list}${rest}${gilt}${arms}${none}${before}`;
 }

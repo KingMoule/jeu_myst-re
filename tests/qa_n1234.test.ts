@@ -9,7 +9,8 @@ import { MAT } from '../src/data/items';
 import { MONSTER } from '../src/data/monsters';
 import { RECIPE } from '../src/data/recipes';
 import { UNIQUE } from '../src/data/uniques';
-import { beastPage, beastRank } from '../src/game/beastlore';
+import { beastRank } from '../src/game/beastlore';
+import { article } from '../src/game/wiki';
 import { applyElite } from '../src/game/elites';
 import { Game, type Monster } from '../src/game/game';
 import { addMat, countMat } from '../src/game/inventory';
@@ -67,7 +68,7 @@ const stand = (g: Game, station: string) => {
 };
 
 describe('QA after v0.229.1', () => {
-  it('notes kept before the new goods: rank, marks and what was seen stay; a new good is dark, then falls and is written down', () => {
+  it('notes kept before the new goods: rank, marks and what was seen stay; a new good is not told of until it falls', () => {
     const g = fresh();
     // a page of v0.228: every kind at its last rank, the goods of then known
     const before = { moss_slime: 'essence', bandit: 'hide', troll: 'frost_shard', golem: 'cinder', toad: 'hide' };
@@ -83,20 +84,22 @@ describe('QA after v0.229.1', () => {
     const { bandit: _, ...stays } = g.p.beastSeen!;
     expect(MONSTER.bandit.drops.some((d) => d.id === 'hide')).toBe(false);
     expect(h.p.beastSeen).toEqual(stays);
-    for (const k of [...Object.keys(before), 'husk']) expect(beastPage(h, k), k).toBeTruthy();
+    for (const k of [...Object.keys(before), 'husk']) expect(article(h, `beast.${k}`), k).toBeTruthy();
     for (const k of Object.keys(before)) expect(beastRank(h.p, k), k).toBe(4);
     const news = MONSTER.moss_slime.drops.filter((d) => d.id !== 'essence').map((d) => d.id);
     expect(news.length).toBeGreaterThan(0);
+    const names = () => article(h, 'beast.moss_slime')!.spoils!.flatMap((t) => [...t.finds, ...t.before]).map((x) => x.id);
+    expect(names()).toEqual(['essence']);
     h.invuln = 1e9;
-    for (let i = 0; i < 1500 && !news.every((id) => h.p.beastSeen!.moss_slime[id]); i++) {
+    for (let i = 0; i < 1500 && !news.every((id) => h.p.spoils?.moss_slime?.[id]); i++) {
       fell(h, 'moss_slime');
       h.monsters.length = h.loot.length = h.floaters.length = 0;
     }
-    for (const id of news) expect(h.p.beastSeen!.moss_slime[id], id).toBeGreaterThanOrEqual(1);
-    expect(h.p.beastSeen!.moss_slime.essence).toBe(7);
+    for (const id of news) expect(names(), id).toContain(id);
+    expect(h.p.beastSeen!.moss_slime).toEqual({ essence: 7 });
     const back = reload(h);
     expect(back.p.beastSeen).toEqual(h.p.beastSeen);
-    expect(beastPage(back, 'moss_slime')).toEqual(beastPage(h, 'moss_slime'));
+    expect(article(back, 'beast.moss_slime')).toEqual(article(h, 'beast.moss_slime'));
   });
 
   it('Old Rootgrubber with full bags: the find waits in the mail, once, through a save, a backup code and a claim without room', () => {

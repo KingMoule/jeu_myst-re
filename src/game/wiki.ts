@@ -6,6 +6,7 @@ import { PEATMAW } from '../data/keepingpool';
 import { CLAYS, WARES } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
 import { ALL_LORES, LORE_BY_KIND, LORE_RANK_NAMES, SET_NAMES, type FieldLoreDef } from '../data/lore';
+import { MARKET_GROUPS } from '../data/marketgroups';
 import { BEHAVIOR_HINTS, CAMP_KINDS, MONSTER, NESTS, RIFT_BOSSES, ZONES, type MonsterDef } from '../data/monsters';
 import { PLACE, PLACE_LORE, PLACES, placeZone, ROOTGRUBBER } from '../data/places';
 import { REALM2_REGIONS } from '../data/realm2';
@@ -14,7 +15,6 @@ import { levelForXp, levelProgress, SKILL_BY_ID, type SkillId } from '../data/sk
 import { TRAP_TIER, TRAP_TIERS } from '../data/trapping';
 import { WORLD_BOSS } from '../data/worldbosses';
 import { BOSSES, isRare, STEPS, type ArticleKind, type Step } from '../data/wikidefs';
-import { MARKET_GROUPS } from '../ui/marketgroups';
 import { mine } from './actor';
 import { playerKnowsRecipe } from './contracts';
 import { DELVE_NAME } from './dungeon';
@@ -22,6 +22,7 @@ import type { Game } from './game';
 import { loreAt, loreCount, loreProgress, loreSkill, loreUnit, perkLine, setCurios, shelfOf } from './lore';
 import { STAIR_FALL, STAIR_TOP } from './realm/firsthaunts';
 import { fellFrom, gotCount, haulOf, STAIR_WARDEN, type Haul } from './spoils';
+import type { PlayerState } from './state';
 import { townWire } from './townkit';
 
 /**
@@ -382,7 +383,19 @@ function skillPage(b: Book, h: ArticleHead): Page {
   };
 }
 
-/** "Where you had it": the resources whose plain good it is, and every record that holds it (a camp's cache is nobody's table). */
+/** The article a record belongs to, and its name; null for a camp's cache, which is nobody's table. */
+function sourceOf(record: string): [kind: ArticleKind, key: string, name: string] | null {
+  const key = record.endsWith('*') ? record.slice(0, -1) : record;
+  if (Object.hasOwn(MONSTER, key)) return ['beast', key, beastName(MONSTER[key])];
+  const boss = BOSSES.find((x) => x.record === key);
+  if (boss) return ['boss', boss.key, boss.name];
+  return RES_KEYS.includes(key) ? ['res', key, resName(key)] : null;
+}
+
+/** The names of what has left (or given) this player `id`, a good, a gear base or a unique: "From: ..." on its tip. From their own record alone. */
+export const sourcesOf = (p: PlayerState, id: string): string[] => [...new Set(fellFrom(p, id).flatMap((record) => sourceOf(record)?.[2] ?? []))];
+
+/** "Where you had it": the resources whose plain good it is, and every record that holds it. */
 function whereHad(b: Book, id: string): Note[] {
   const seen = new Set<string>();
   const lines: Line[] = [];
@@ -392,11 +405,8 @@ function whereHad(b: Book, id: string): Note[] {
   };
   for (const key of RES_KEYS) if (resYield(key) === id && b.open.has(`res.${key}`)) add('res', key, resName(key));
   for (const record of fellFrom(b.g.p, id)) {
-    const key = record.endsWith('*') ? record.slice(0, -1) : record;
-    const boss = BOSSES.find((x) => x.record === key);
-    if (Object.hasOwn(MONSTER, key)) add('beast', key, beastName(MONSTER[key]));
-    else if (boss) add('boss', boss.key, boss.name);
-    else if (RES_KEYS.includes(key)) add('res', key, resName(key));
+    const from = sourceOf(record);
+    if (from) add(...from);
   }
   return note('look', 'Where you had it', lines);
 }

@@ -8,9 +8,11 @@ import { BASE, MAT } from '../src/data/items';
 import { MONSTER, type MonsterDef } from '../src/data/monsters';
 import { UNIQUE } from '../src/data/uniques';
 import { WORDS } from '../src/data/wiki';
-import { SOLO_REF } from '../src/game/actor';
+import { SOLO_REF, mine } from '../src/game/actor';
 import { Game } from '../src/game/game';
+import { ensurePlaces } from '../src/game/places';
 import { newGame } from '../src/game/save';
+import { adoptGoods } from '../src/game/spoils';
 import { article, openArticles } from '../src/game/wiki';
 import { contentsHtml, homeHtml, pageHtml, search, sourcesLine } from '../src/ui/wiki';
 
@@ -124,6 +126,19 @@ describe('the Marchbook: what a page may say', () => {
       expect(html).toContain('Test Thing');
       expect(html).not.toMatch(/<h4>\s*<\/h4>|<\/h4>\s*(<\/section>|<\/aside>)|undefined|NaN|null/);
     }
+  });
+
+  it('an older character\'s credited kill with no record says so, not that it left nothing but coin', () => {
+    const g = new Game(newGame('Wick', 3), 3);
+    g.p.stats.kills = 40;
+    ensurePlaces(mine(g)).found.push('gw_den');
+    delete g.p.got;
+    delete g.p.felled;
+    adoptGoods(g);
+    const page = text(pageOf(g, 'boss.gw_den'));
+    expect(page).toContain('1 felled');
+    expect(page).toContain('was not written down');
+    expect(page).not.toContain('Nothing yet');
   });
 
   it('a good\'s tip names who it has been had from, escaped, and nothing for nobody', () => {

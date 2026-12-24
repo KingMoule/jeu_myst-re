@@ -2,6 +2,7 @@
 // "Read about it", the toast that opens a page, "Mark on map" as the wardens' tally pins. No DOM: the UI's methods on stand-ins.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAT } from '../src/data/items';
+import { LORE_BY_CURIO } from '../src/data/lore';
 import { MONSTER } from '../src/data/monsters';
 import { RECIPE } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
@@ -59,21 +60,25 @@ describe('the Marchbook: the ways in', () => {
     expect(readAbout.mock.calls.map((c) => c[0]).sort()).toEqual(['', ...used]);
   });
 
-  it('a good\'s tip says which beasts it has been had from, and that L reads it once it has an article', () => {
+  it('a good\'s tip says what it is from once it has fallen from it, whatever the rank, and that L reads it; a curio says where from once found', () => {
     const g = fresh();
     const id = MONSTER.wolf.drops[0].id;
     touchless();
     const tip = () => proto.matTip.call({ g }, id) as string;
     expect(tip()).not.toContain('From:');
     expect(tip()).not.toContain('read about it');
-    // (one has fallen: the record, and what the notes kept of it)
-    g.p.beasts = { wolf: 1 };
-    g.p.beastSeen = { wolf: { [id]: 1 } };
-    g.p.felled = { wolf: [1, 0] };
-    g.p.spoils = { wolf: { [id]: [1, 1, 1] } };
-    g.p.got = { [id]: 1 };
-    expect(tip()).toContain('From: Grey Wolf');
+    g.p.beasts = { wolf: 100 };
+    g.p.felled = { wolf: [80, 0], 'wolf*': [1, 0], camp1: [1, 0] };
+    expect(tip()).not.toContain('From:');
+    g.p.spoils = { wolf: { [id]: [1, 1, 80] }, 'wolf*': { [id]: [1, 2, 1] }, camp1: { [id]: [1, 1, 1] } };
+    g.p.got = { [id]: 4 };
+    expect(tip()).toContain('From: Grey Wolf<');
     expect(tip()).toContain('L: read about it');
+    const curio = 'cur_sapbeetle';
+    const about = () => proto.matTip.call({ g }, curio) as string;
+    expect(about()).not.toContain(LORE_BY_CURIO[curio].from);
+    g.p.lore = { n: { tree_pine: 3 }, dry: {}, found: [curio] };
+    expect(about()).toContain(LORE_BY_CURIO[curio].from);
     // no L on a touch screen: its long press has the line in its menu
     vi.stubGlobal('window', { ontouchstart: null });
     expect(tip()).not.toContain('read about it');

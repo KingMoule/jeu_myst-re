@@ -2,9 +2,8 @@ import { fmtNum } from '../../core/util';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../../data/skills';
 import { skillPctLabel, skillXpLine, togglePin, xpRateLine } from '../skillrow';
 import { snareTipHtml } from '../trapping';
-import { MONSTER } from '../../data/monsters';
+import { pinHunt } from '../../game/beastlore';
 import { articleOf } from '../../game/wiki';
-import { townWire } from '../../game/townkit';
 import { totalLevel } from '../../game/state';
 import { $, keyHints } from './shared';
 import type { UI } from '../ui';
@@ -28,17 +27,9 @@ function skillFocusSelector(panel: HTMLElement): string | undefined {
   }
 }
 
-/** "Mark on map" (the Marchbook's): the nearest ground of a kind, pinned as the wardens' tally pins its own. */
+/** "Mark on map" (the Marchbook's). */
 export function markBeast(ui: UI, kind: string) {
-  const g = ui.g;
-  const hunt = townWire(g).hunts?.[kind]?.[0];
-  const def = MONSTER[kind];
-  const { guide } = g.world;
-  if (!hunt || !def || !guide?.setGround) return;
-  const [, x, y, lo, hi] = hunt;
-  guide.setGround({ x, y, name: def.regional?.title ?? def.name, band: [lo, hi] });
-  guide.update(g.p.x, g.p.y, g.now);
-  ui.toast('Pinned. Follow the gold arrow.');
+  if (pinHunt(ui.g, kind)) ui.toast('Pinned. Follow the gold arrow.');
 }
 
 export function renderSkills(ui: UI) {

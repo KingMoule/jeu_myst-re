@@ -338,7 +338,7 @@ describe('the record of what fell', () => {
     const [first, other] = MONSTER.bandit.drops.map((d) => d.id);
     const lean = MONSTER.bandit.lean![0];
     old.p.beasts = { bandit: 40 };
-    old.p.beastSeen = { bandit: { [first]: 3, [lean]: 'Wren Tallow', [other]: 0 } };
+    old.p.beastSeen = { bandit: { [first]: 3, [lean]: 'Wren Tallow', [other]: 0 } } as never;
     old.p.lore = { n: { tree_pine: 300 }, dry: {}, found: ['cur_sapbeetle'] };
     const p = migrate(JSON.parse(saveJson(old.s))).player;
     for (const k of ['felled', 'spoils', 'got']) expect(k in p, k).toBe(false);
