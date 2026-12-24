@@ -156,7 +156,7 @@ export function renderCrafting(ui: UI, st: StationId) {
   el.querySelectorAll<HTMLInputElement>('[data-cfind]').forEach((box) => {
     box.oninput = () => ((view.find = box.value), ui.renderStation());
     // (the page's own keys walk and open the chat; Escape still closes)
-    box.onkeydown = (e) => e.key !== 'Escape' && e.stopPropagation();
+    box.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
   });
   if (st === 'yard') bindWorks(el, (id, n, fit) => (act(g, fit ? 'deliverFittings' : 'deliverBlocks', id, n), again()));
   if (KILN_OPEN) ui.bindYardTabs(el);
