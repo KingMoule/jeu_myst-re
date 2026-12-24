@@ -7,6 +7,7 @@
  */
 import { BASE } from '../data/items';
 import type { TradeTool } from '../data/townsfolk';
+import type { Coat } from './coat';
 import { fromMatrix, memoArgs, shade } from './sprites';
 import { PX } from './three/voxel';
 
@@ -25,20 +26,26 @@ interface HeldDef {
   carry?: number;
   /** A big swing: a strike leaves a motion trail behind the tip. */
   trail?: boolean;
+  /** What its paints are made of (coat.ts); a paint left out keeps its flat colour (a lit edge, a bowstring). */
+  coat?: Coat;
 }
 
 export const HELD_DEFS: Record<HeldKind, HeldDef> = {
+  // the edge is lit, the fuller dark; the guard's ends turn up toward the point
   sword: {
-    rows: ['..l..', '.lbd.', '.lbd.', '.lbd.', '.lbd.', '.lbd.', '.lbd.', 'ggGgg', '..h..', '..h..', '..h..', '..p..'],
-    grip: [2, 9],
-    tip: [2, 0],
+    rows: ['...l...', '..llb..', '..ldb..', '..ldb..', '..ldb..', '..ldb..', '..ldb..', 'g.ldb.g', 'gGGGGGg', '...h...', '...h...', '..ppp..'],
+    grip: [3, 9],
+    tip: [3, 0],
     rest: 0.02,
     arc: 1.35,
     carry: -0.6,
     trail: true,
+    coat: { mats: { b: 'metal', d: 'metal', g: 'metal', G: 'metal', h: 'cord', p: 'metal' } },
   },
+  // a bearded head: a pale edge from horn to horn, a dark poll behind the haft
   axe: {
-    rows: ['..p....', '..hAA..', '..hAAA.', '..hAAAe', '..hAAAe', '..hAAA.', '..hAA..', '..h....', '..h....', '..h....', '..h....', '..h....', '..p....'],
+    rows: ['..p....', '..h..ee', '..hAAAe', 'kkhAAAe', 'kkhAAAe', '..hAAAe', '..h..ee', '..h....', '..h....', '..h....', '..h....', '..h....', '..p....'],
+    coat: { mats: { A: 'metal', k: 'metal', h: 'wood', p: 'wood' } },
     grip: [2, 10],
     tip: [6, 3],
     rest: 0.15,
@@ -63,12 +70,14 @@ export const HELD_DEFS: Record<HeldKind, HeldDef> = {
     rest: 0.1,
     arc: 1.15,
   },
+  // a stave two pixels thick, its tips curled forward, the string well clear of the wrapped grip
   bow: {
-    rows: ['w....', 'sw...', 's.w..', 's.w..', 's..w.', 's..w.', 's..g.', 's..g.', 's..g.', 's..w.', 's..w.', 's.w..', 's.w..', 'sw...', 'w....'],
+    rows: ['..ww..', 'sw....', 's.ww..', 's.ww..', 's..ww.', 's..ww.', 's..gg.', 's..gg.', 's..gg.', 's..ww.', 's..ww.', 's.ww..', 's.ww..', 'sw....', '..ww..'],
     grip: [3, 7],
-    tip: [0, 0],
+    tip: [3, 0],
     rest: 0.1,
     arc: 0.25,
+    coat: { mats: { w: 'wood', g: 'cord' } },
   },
   staff: {
     rows: ['.o.', 'oOo', '.o.', '.c.', '.p.', '.p.', '.p.', '.p.', '.p.', '.p.', '.p.', '.p.', '.p.', '.e.'],
@@ -191,14 +200,14 @@ function palette(kind: HeldKind, tint: string): Record<string, string> {
     }
     case 'axe': {
       const head = mix(steel, tint, 0.45);
-      return { A: head, e: '#f4f7fb', h: wood, p: '#4a3020' };
+      return { A: head, k: shade(head, -0.45), e: '#f4f7fb', h: wood, p: '#4a3020' };
     }
     case 'pick':
       return { A: '#9aa3ad', h: wood, p: '#4a3020' };
     case 'sickle':
       return { S: steel, h: wood, p: '#4a3020' };
     case 'bow':
-      return { w: mix(wood, tint, 0.45), g: '#3a2a1a', s: '#e8e4d8' };
+      return { w: mix('#c08a48', tint, 0.25), g: '#86482e', s: '#e8e4d8' };
     case 'staff':
       return { o: tint, O: mix(tint, '#ffffff', 0.6), c: '#c8a050', p: wood, e: '#4a3020' };
     case 'rod':
@@ -261,7 +270,7 @@ export function heldSprite(kind: HeldKind, tint: string, flip = false): Held {
 }
 const heldMemo = memoArgs((kind: HeldKind, tint: string, flip: boolean): Held => {
   const d = HELD_DEFS[kind];
-  const spr = fromMatrix(`held:${kind}:${tint}`, d.rows, () => palette(kind, tint), 'rgba(20,14,10,0.9)', flip);
+  const spr = fromMatrix(`held:${kind}:${tint}`, d.rows, () => palette(kind, tint), 'rgba(20,14,10,0.9)', flip, d.coat);
   return { spr, ...heldPivot(kind, flip), rest: d.rest, arc: d.arc };
 });
 
