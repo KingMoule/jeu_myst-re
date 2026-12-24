@@ -16,6 +16,7 @@ import { CHAT_PLACES } from '../src/ui/chatplaces';
 import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
 import { PERSON, type PersonId } from '../src/data/townsfolk';
 import { TOWN_QUESTS } from '../src/data/questtown';
+import { VALE2_QUESTS } from '../src/data/questvale2';
 import { FIRST_LAND } from '../src/data/firstlands';
 import { WAYSIDERS } from '../src/data/waysiders';
 import { QUESTS, ROLE_LINES, STAND_INS, type ActKind, type Cond, type Fact, type QuestDef, type StepDef } from '../src/data/quests';
@@ -62,7 +63,8 @@ const JARGON: [string, RegExp][] = [
   ['Need', /\bNeed\b/],
 ];
 /** Every quest there is text for: the town's too, before they are offered (data/questtown.ts). */
-const ALL = [...QUESTS, ...TOWN_QUESTS.filter((d) => !QUESTS.includes(d))];
+// (and the rows written ahead of their release: data/questvale2.ts)
+const ALL = [...QUESTS, ...[...TOWN_QUESTS, ...VALE2_QUESTS].filter((d) => !QUESTS.includes(d))];
 const MAX = { title: 32, step: 100, miss: 130, clue: 280, nudge: 230, journal: 220, gloss: 100, found: 60, title2: 24 };
 
 const g0 = new Game(newGame('T', 4242), 4242);
@@ -131,6 +133,8 @@ describe('quest text: every card', () => {
       'q_holds_water',
       // (items2.md §2.6, the two item quests: data/questitems.ts)
       'q_hook_by_the_door', 'q_names_in_tin',
+      // (quests5.md, round the walls: data/questvale.ts)
+      'q_clean_enough', 'q_listen_first', 'q_priced_to_go', 'q_nobodys_supper', 'q_shoulder_high', 'q_one_too_many',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);

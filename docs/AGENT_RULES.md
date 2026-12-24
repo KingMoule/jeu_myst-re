@@ -35,6 +35,7 @@ The owner plays on it, sometimes a heavy game.
   lead reads its `/status`). A trial host gets
   its own `HM_CONFIG`, `HM_PORT` and `HM_DATA_DIR`; without `HM_CONFIG` it reads the owner's file.
 - **Always:** stop only processes you started, by their id, and leave none behind when you finish.
+- The scratchpad is shared by every agent of a session: work in your own folder there, named after your worktree and role.
 - `npx --no-install <tool>`: without it npx may download something, and a download needs the owner's yes.
 
 In the cloud the machine is yours: `scripts/slot.sh` simply runs the command, `HM_TEST_WORKERS=4`.

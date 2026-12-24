@@ -29,7 +29,7 @@ function stepRow(g: Game, d: QuestDef, run: QuestRun, who: PersonId): { row: Car
   if (bar === 'none') return null;
   // (away from them the runner says "far" first: the goods are counted here)
   const now = gifts.some((c) => countMat(g.p.inv, c.id!) >= Math.max(1, c.n - run.c));
-  return { row: { ...row, acts: [{ label: 'Hand over', op: 'questHandOver', args: [d.id], ...(bar === 'short' && { why: 'You do not carry them all.' }) }] }, now };
+  return { row: { ...row, acts: [{ label: (gifts.length > 1 && questView(g, d.id)?.handOver) || 'Hand over', op: 'questHandOver', args: [d.id], ...(bar === 'short' && { why: 'You do not carry them all.' }) }] }, now };
 }
 
 /** The first matter `who` has a scroll for: what can be done now (a reward, a step), a step that cannot yet, a quest they offer. */

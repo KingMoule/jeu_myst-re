@@ -16,13 +16,13 @@ import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
 import { HORN_DROP } from '../data/talismans';
 import { RECARVE_TROPHIES, makeTalisman, recarve, recarveBlock, recarveCost, talismanOf } from './talismanry';
 import { leatherOf, makeLeather, packBlock, packOf, sewPack } from './leatherwork';
-import { playerKnowsRecipe, tickContracts } from './contracts';
+import { knowsRecipe, tickContracts } from './contracts';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, bagSize, canAddMat, clearSlot, countMat, freeSlots, isPouched, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
-import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, mine, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
+import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
 import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, lootAt, namedLoot, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
@@ -37,7 +37,7 @@ import { onAct, tickQuests } from './quests';
 import { tallyKill } from './tally';
 import { hookQuestTalk } from './questtalk';
 import { noticesTick } from './notices';
-import type { ActKind } from '../data/quests';
+import { taughtLine, type ActKind } from '../data/quests';
 import { allyGoldCut, allyKilled, allyPos, hurtAlly } from './delveallies';
 import { mateOwnRolls, partyGoldCut } from './partyshare';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
@@ -2156,7 +2156,7 @@ export class Game {
     const rcp = RECIPE[recipeId];
     if (!rcp || rcp.station === 'kiln') return; // (ware is fired by the ops of kiln.ts, never made in a queue)
     if (this.level(rcp.skill) < rcp.level) return this.toast(`Requires ${SKILL_BY_ID[rcp.skill].name} ${rcp.level}`, '#ff8080');
-    if (!playerKnowsRecipe(mine(this), rcp)) return this.toast('A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
+    if (!knowsRecipe(this, rcp)) return this.toast(rcp.quest ? taughtLine(rcp.quest) : 'A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
     if (!this.nearStation(rcp.station)) return this.toast('You must stand at the station.', '#ff8080');
     if (!this.hasInputs(rcp)) return this.toast('Missing materials.', '#ff8080');
     // a pack is sewn on once, each onto the one before it (leatherwork.ts)

@@ -108,6 +108,8 @@ describe('the banks', () => {
       ['q_feathers_opinion', 'courier'], ['q_pot_with_a_lid', 'innkeeper'], ['q_not_even_the_smell', 'apothecary'], ['q_held_to_straw', 'smith'],
       ['q_shell_side_out', 'apothecary'], ['q_cold_note', 'courier'], ['q_star_under_hammer', 'smith'], ['q_light_past_the_wall', 'gate_wardens'],
       ['q_holds_water', 'apothecary'],
+      // (data/questvale.ts)
+      ['q_clean_enough', 'apothecary'], ['q_listen_first', 'smith'], ['q_priced_to_go', 'trader'], ['q_nobodys_supper', 'innkeeper'], ['q_one_too_many', 'vault_clerk'],
     ];
     const extra: Record<string, string[]> = { q_twenty_three: ['yes'], q_tibs_list: ['1', '2', '3', '4', '5', '6', '7'] };
     const named: string[] = [];

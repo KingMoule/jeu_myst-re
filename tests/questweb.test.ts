@@ -74,9 +74,13 @@ const row = (id: string): QuestDef => QUEST[id];
 
 describe('the rows', () => {
   it('one thread each at most, in an order their needs agree with', () => {
-    const all = WEB_THREADS.flat();
-    expect([...all].sort()).toEqual(WEB_QUESTS.map((d) => d.id).sort());
-    for (const ids of WEB_THREADS) ids.forEach((id, i) => expect(row(id).needs?.quests ?? [], id).toEqual(id === LIGHT ? [SHELL, COLD, STAR] : id === HOLDS ? [POT] : i ? [ids[i - 1]] : []));
+    const web = new Set(WEB_QUESTS.map((d) => d.id));
+    // (quests5.md: a thread is of the web or round the walls, never of both)
+    const [own, walls] = [WEB_THREADS.filter((ids) => web.has(ids[0])), WEB_THREADS.filter((ids) => !web.has(ids[0]))];
+    expect(own.flat().sort()).toEqual([...web].sort());
+    expect(new Set(WEB_THREADS.flat()).size).toBe(WEB_THREADS.flat().length);
+    for (const ids of walls) ids.forEach((id, i) => i && expect(row(id).needs?.quests, id).toContain(ids[i - 1]));
+    for (const ids of own) ids.forEach((id, i) => expect(row(id).needs?.quests ?? [], id).toEqual(id === LIGHT ? [SHELL, COLD, STAR] : id === HOLDS ? [POT] : i ? [ids[i - 1]] : []));
   });
   it('each says who the giver is, at a station the giver has in both worlds', () => {
     const g = solo(1);

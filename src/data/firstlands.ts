@@ -48,6 +48,8 @@ export interface FirstLand {
   /** The plate's second line, and what it says once there is nothing more to do today. */
   hint: string;
   spent?: string;
+  /** Once this quest is done (docs/design/quests5.md §5): the plate's second line in place of `hint`, and at a sign (the Rub) what it says when read. */
+  after?: { quest: string; line: string; read?: string };
   /**
    * `card`: it takes goods or has two acts, so a click opens its small card, a button an act, cost and gain said; the
    * click itself takes nothing. `act`: one act, free: the click does it.
@@ -59,10 +61,10 @@ export const FIRST_LANDS: readonly FirstLand[] = [
   { id: 'fl_gauge', kind: 'gauge', name: 'The Back-Load Gauge', gate: 'Kindling Gate', at: [-54, -32], by: 'road', clear: 2, opens: 'card', hint: 'Two posts and a notch. Click to leave a load', spent: 'Your back is light already' },
   { id: 'fl_weir', kind: 'weir', name: 'The Withy Weir', gate: 'Levels Gate', at: [-36, 58], by: 'water', clear: 1, opens: 'card', hint: 'A gap, and the fish know it. Click to close it', spent: 'Shut. Something is already bumping about in there' },
   { id: 'fl_sack', kind: 'sack', name: 'The Swinging Sack', gate: 'Bridge Gate', at: [63, -19], clear: 2, opens: 'act', hint: 'Flour, rope, bad intentions. Click to step up' },
-  { id: 'fl_bowl', kind: 'bowl', name: 'The Button Bowl', gate: 'Fell Gate', at: [4, -60], clear: 2, opens: 'act', hint: 'Slime-smooth, and full of silt. Click to wash it', spent: 'Clean, for now' },
+  { id: 'fl_bowl', kind: 'bowl', name: 'The Button Bowl', gate: 'Fell Gate', at: [4, -60], clear: 2, opens: 'act', hint: 'Slime-smooth, and full of silt. Click to wash it', spent: 'Clean, for now', after: { quest: 'q_clean_enough', line: 'A chipped cup hangs on it now. Click to wash it' } },
   { id: 'fl_knock', kind: 'knock', name: 'The Knocking Stone', gate: 'Bridge Gate', at: [56, -45], clear: 2, opens: 'act', hint: 'Rap it, and listen' },
-  { id: 'fl_rub', kind: 'rub', name: 'The Boar Rub', gate: 'Kindling Gate', at: [-74, -6], clear: 2, opens: 'act', hint: 'Rubbed smooth to the height of a boar. Click to read it' },
-  { id: 'fl_rows', kind: 'rows', name: 'The Runaway Rows', gate: 'Croft Gate', at: [6, 60], clear: 2, opens: 'card', hint: "Hearthroot, and nobody's field. Click to pull some", spent: 'Leave it to grow' },
+  { id: 'fl_rub', kind: 'rub', name: 'The Boar Rub', gate: 'Kindling Gate', at: [-74, -6], clear: 2, opens: 'act', hint: 'Rubbed smooth to the height of a boar. Click to read it', after: { quest: 'q_shoulder_high', line: 'Somebody has been leaning here. Click to read it', read: 'Smooth to the height of a boar, then bark, then one more bare patch. Nothing in the wallow stands that tall.' } },
+  { id: 'fl_rows', kind: 'rows', name: 'The Runaway Rows', gate: 'Croft Gate', at: [6, 60], clear: 2, opens: 'card', hint: "Hearthroot, and nobody's field. Click to pull some", spent: 'Leave it to grow', after: { quest: 'q_nobodys_supper', line: 'Somebody has left a spoon here. Click to pull some' } },
 ];
 // (no prototype: ids come from players and saves, and 'constructor' is no land)
 export const FIRST_LAND: Readonly<Record<string, FirstLand>> = Object.assign(Object.create(null), Object.fromEntries(FIRST_LANDS.map((l) => [l.id, l])));

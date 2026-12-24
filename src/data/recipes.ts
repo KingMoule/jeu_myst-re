@@ -1,5 +1,5 @@
 import { KILN_OPEN, whenKiln, whenMore } from './kilnopen';
-import type { SkillId } from './skills';
+import { SKILL_BY_ID, type SkillId } from './skills';
 import { TALISMANS } from './talismans';
 import { BOOK_RECIPES, BOOK_TALISMANS } from './itembook';
 import { STONE_TIERS } from './stonewright';
@@ -23,6 +23,8 @@ export interface Recipe {
   name: string;
   /** A patron's trade secret (contracts.ts): only those Trusted by this patron (patron id) may use it. */
   patron?: string;
+  /** Taught by finishing this quest (quest id): the player's alone, in QUEST_RECIPES, never an adventurer's. */
+  quest?: string;
 }
 
 export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge', tannery: 'Tannery', yard: "Mason's Yard", kiln: 'Kiln' };
@@ -224,8 +226,19 @@ export const AIM_RECIPES: Recipe[] = [
 ];
 // the item book's rows, patterns and talismans, last
 RECIPES.push(...whenKiln(AIM_RECIPES), ...BOOK_RECIPES);
+/**
+ * What a finished quest teaches (docs/design/quests5.md §5): a better yield of a good that has a plain row in RECIPES.
+ * Never in RECIPES, as KILN_RECIPES: adventurers do not learn them. `Reward.teaches` of the quest names the row.
+ */
+export const QUEST_RECIPES: Recipe[] = [
+  { id: 'quest_long_pour', station: 'alembic', skill: 'alchemy', level: 2, xp: 34, time: 3.0, inputs: [{ id: 'herb_dawnpetal', qty: 3 }], outMat: { id: 'pot_heal_1', qty: 2 }, name: 'Long-Poured Tonic', quest: 'q_clean_enough' },
+  { id: 'quest_two_heat', station: 'forge', skill: 'smithing', level: 2, xp: 30, time: 3.0, inputs: [{ id: 'ore_copper', qty: 3 }], outMat: { id: 'bar_copper', qty: 2 }, name: 'Two-Heat Copper', quest: 'q_listen_first' },
+  { id: 'quest_stretched_pot', station: 'hearth', skill: 'cooking', level: 6, xp: 46, time: 2.7, inputs: [{ id: 'crop_hearthroot', qty: 4 }, { id: 'fish_minnow', qty: 1 }], outMat: { id: 'food_rootstew', qty: 3 }, name: 'Stretched Pot', quest: 'q_nobodys_supper' },
+];
 /** What the player's station lists show: every recipe. */
-export const PLAYER_RECIPES: Recipe[] = KILN_OPEN ? [...RECIPES, ...KILN_RECIPES] : RECIPES;
+export const PLAYER_RECIPES: Recipe[] = [...RECIPES, ...(KILN_OPEN ? KILN_RECIPES : []), ...QUEST_RECIPES];
 
 /** Every recipe by id. Built last, so the recipes pushed after the gear tables (Homestead 3-5) are found too. */
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(PLAYER_RECIPES.map((r) => [r.id, r]));
+/** A quest's reward in words: "Long-Poured Tonic (Alchemy 2)". */
+export const taughtName = (id: string): string => (RECIPE[id] ? `${RECIPE[id].name} (${SKILL_BY_ID[RECIPE[id].skill].name} ${RECIPE[id].level})` : id);

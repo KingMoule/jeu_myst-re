@@ -602,10 +602,14 @@ export function patronSecret(patronId: string): Recipe | undefined {
   return RECIPES.find((r) => r.patron === patronId);
 }
 
-/** May the player use this recipe? (Patron secrets need the patron's trust.) */
-export function playerKnowsRecipe(s: PlayerWorld, r: Recipe): boolean {
+/** May the player use this recipe? Patron secrets need the patron's trust, a quest's its end (`done`: the finished quests' ids). */
+export function playerKnowsRecipe(s: PlayerWorld, r: Recipe, done?: readonly string[]): boolean {
+  if (r.quest && !done?.includes(r.quest)) return false;
   return !r.patron || repTier(repOf(s, r.patron)) >= SECRET_TIER;
 }
+
+/** The same of this game's own player: what the UI and the townsfolk's answers ask. */
+export const knowsRecipe = (g: Game, r: Recipe): boolean => playerKnowsRecipe(mine(g), r, g.p.quests?.d);
 
 export function agentRepOf(a: AgentState, patronId: string): number {
   const v = a.patronRep?.[patronId];
@@ -624,7 +628,7 @@ const SECRET_AT = Math.min(...REP_TIERS.slice(SECRET_TIER).map((t) => t.at));
  * player's bags (Tannery) is never theirs to sew: they keep their goods by the sack.
  */
 export function agentKnowsRecipe(a: AgentState, r: Recipe): boolean {
-  if (r.outBags) return false;
+  if (r.outBags || r.quest) return false;
   return !r.patron || agentRepOf(a, r.patron) >= SECRET_AT;
 }
 

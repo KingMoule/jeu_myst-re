@@ -9,7 +9,8 @@ export type CardId =
   | 'lamp_slate' | 'green_lamp' | 'pot_slate'
   | 'bridge_sign' | 'kindling_sign' | 'fell_sign' | 'forge_sign' | 'records_sign' | 'tannery_fence' | 'quiet_sign' | 'runestone_chalk'
   | 'garden_gatepost' | 'long_wait_bench' | 'osgood_shutter'
-  | 'market_sign' | 'alembic_jar' | 'vault_step' | 'bell_frame';
+  | 'market_sign' | 'alembic_jar' | 'vault_step' | 'bell_frame'
+  | 'anvil_blocks' | 'stall_snare' | 'oddment_shelf';
 
 /**
  * Where it stands in the plan (src/data/towns/brindlehollow.ts). Offsets are the plan's.
@@ -183,5 +184,9 @@ export const TOWN_CARDS: Readonly<Record<CardId, TownCardDef>> = {
   alembic_jar: { title: 'A jar in the window', place: 'The Alembic', act: 'Read the label on the jar', at: { door: 'alembic', plot: 'alembic' }, sides: [], thanks: { quest: 'q_old_patient', head: 'THREE DRESSINGS, APPLIED BY' } },
   vault_step: { title: "The Vault's step", place: 'Nosebag Lane', act: 'Read the names on the step', at: { door: 'vault', plot: 'vault' }, sides: [], thanks: { quest: 'q_left_over', head: 'NOTHING LEFT OVER. CHECKED TWICE.' } },
   bell_frame: { title: "The bell's frame", place: 'Bell Yard', act: "Read the bell's frame", at: { prop: 'bell', up: 1 }, sides: [], thanks: { quest: 'q_truer_note', head: 'LENT AN EAR' } },
+  // (quests5.md §5: a door's second card)
+  anvil_blocks: { title: 'The blocks under the anvil', place: 'Bell Yard', act: 'Read the names on the blocks', at: { door: 'forge', plot: 'forge' }, sides: [], thanks: { quest: 'q_listen_first', head: 'IT STANDS LEVEL, THANKS TO' } },
+  stall_snare: { title: 'A snare on a nail', place: 'Cartmarket', act: 'Read the tag on the snare', at: { door: 'market', plot: 'trading_post' }, sides: [], thanks: { quest: 'q_priced_to_go', head: 'NOT FOR SALE. MADE BY' } },
+  oddment_shelf: { title: 'The odd shelf', place: 'Nosebag Lane', act: 'Read the label on the odd shelf', at: { door: 'vault', plot: 'vault' }, sides: [], thanks: { quest: 'q_one_too_many', head: 'THE TWELFTH, BROUGHT BY' } },
 };
 export const CARD_IDS = Object.keys(TOWN_CARDS) as CardId[];

@@ -6,6 +6,7 @@ import { act } from '../../game/ops';
 import { escapeHtml } from '../../core/util';
 import { BASE, MAT, type Slot } from '../../data/items';
 import { PLAYER_RECIPES, STATION_NAMES, craftedIlvl, type Recipe, type StationId } from '../../data/recipes';
+import { QUEST, taughtLine } from '../../data/quests';
 import { SKILL_BY_ID, levelProgress } from '../../data/skills';
 import { recipeMakes } from '../text';
 import { noteCraft } from '../deeds';
@@ -79,7 +80,7 @@ function craftRowHtml(ui: UI, x: CraftRow): string {
   const out = r.outMat ? MAT[r.outMat.id] : null;
   const [pack, lea, tal, pat] = [packOf(r.id), leatherOf(r.id), talismanOf(r.id), patternPiece(r.id)];
   const patron = r.patron ? PATRON_BY_ID[r.patron]?.name ?? '' : '';
-  const secret = r.patron ? ` ${tagHtml(x.state === 'secret' ? `✦ needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(patron)}` : '✦ patron secret', 'gold', `A trade secret of ${patron}`)}` : '';
+  const secret = r.quest ? ` ${tagHtml(x.state === 'secret' ? `✦ ${escapeHtml(QUEST[r.quest].title)}` : '✦ taught', 'gold', taughtLine(r.quest))}` : r.patron ? ` ${tagHtml(x.state === 'secret' ? `✦ needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(patron)}` : '✦ patron secret', 'gold', `A trade secret of ${patron}`)}` : '';
   const tip = ui.regTip(() =>
     tal ? talismanTipHtml(tal, lvl)
     : lea ? leatherTipHtml(lea, lvl)
@@ -94,7 +95,7 @@ function craftRowHtml(ui: UI, x: CraftRow): string {
   const acts = max < 1 ? '' : pack ? btn(1, 'Sew') : `${btn(1, '1')}${btn(5, '5')}${btn(max, `All (${max})`)}`;
   return rowHtml({
     pic: out ? goodCell(out.id) : plainCell(pack ? '🎒' : gearIcon(r.outGear!.base, r.outGear!.tier, r.name), name, { lvl: r.outGear?.tier }),
-    name: `${r.patron && out ? `${r.name} → ` : ''}${name}${out && r.outMat!.qty > 1 ? ` <span class="k-n">×${r.outMat!.qty}</span>` : ''}${secret}`,
+    name: `${(r.patron || r.quest) && out ? `${r.name} → ` : ''}${name}${out && r.outMat!.qty > 1 ? ` <span class="k-n">×${r.outMat!.qty}</span>` : ''}${secret}`,
     small: needs + extra,
     right: x.state === 'open' ? `<span class="rc-req dim fs-xs">${r.xp} xp</span>` : x.state === 'locked' ? tagHtml(`Lv ${r.level}`, 'lock') : '',
     acts,

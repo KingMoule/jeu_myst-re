@@ -15,8 +15,8 @@
 #towncard .tc-foot { flex-wrap: wrap; justify-content: center; }
 #towncard .tc-foot:empty { display: none; }
 #towncard .tc-home { flex-basis: 100%; margin-top: var(--sp-3); text-align: center; font-size: var(--fs-xs); color: var(--dim); }
-/* the line in a service's window */
-#station .tc-door { margin-bottom: var(--sp-3); }
+/* the line in a service's window: a button for each card of the door */
+#station .tc-door { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-3); }
 
 @media (pointer: coarse) {
   #towncard .tc-foot button, #station .tc-door button { min-height: 44px; }

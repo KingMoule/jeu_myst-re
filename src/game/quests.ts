@@ -36,6 +36,7 @@ import { MAT } from '../data/items';
 import { PLACE } from '../data/places';
 import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID, type SkillId } from '../data/skills';
+import { taughtName } from '../data/recipes';
 import { PERSON, type PersonId } from '../data/townsfolk';
 import { residentsTown } from './townkit';
 import { giveToTown } from './townnews';
@@ -1139,6 +1140,7 @@ export function claim(g: Game, id: string): boolean {
     ...(r.xp ?? []).map((x) => `${x.n} ${SKILL_BY_ID[x.skill].name} xp`),
     item ? item.name : '',
     ks ? `the keepsake ${ks.name}` : '',
+    r.teaches ? `the recipe ${taughtName(r.teaches)}` : '',
     r.title ? `the title ${r.title}` : '',
   ].filter(Boolean);
   g.system(`Quest reward: ${def.title}${bits.length ? ` (${bits.join(', ')})` : ''}.`, QUEST_COLOR);

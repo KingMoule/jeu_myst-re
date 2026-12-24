@@ -49,6 +49,9 @@ const b = (rung: Bank['rung'], slots: string, says: string): Bank => ({ kind: 'b
 export const LINES = {
   // Sabeth
   trader: {
+    /** Round the walls (data/questvale.ts): on offer, just claimed. */
+    q_priced_to_go_ask: r(1, '', "One ball of twine every night, {player}. No coin, no note. I'd have named a price.", true),
+    q_priced_to_go_end: r(1, '', "Sprung, and paid for. A fair price, too. Don't ask me whose head is on the coins."),
     /** Row 2, r1 1: just sold here. */
     sold: r(1, 'gold', "{gold} gold, and nobody cried.* / Fair weight, fair coin. That's {gold}."),
     /** Row 4, r1 4: you just gave hides. */
@@ -77,6 +80,7 @@ export const LINES = {
     clothMine: r(1, '', 'Some of that cloth is yours, {player}. I look up more than I admit.', true),
     /** Quests2: done. */
     q_fair_day_done: r(2, '', 'Six hides, start to end, {player}. When the offers get silly, I think of those.* / I kept your page. Paid on the left, got on the right, and nothing in the margin.'),
+    q_priced_to_go_done: r(2, '', "I leave a ball of twine out now, with a price on it. Some mornings it's paid.* / Your snare hangs on a nail now, {player}. People ask. No, it isn't for sale."),
     /** Row 7, r2 1: you wear a bow. */
     bow: r(2, '', "That bow is strung too tight. Don't ask me how I know, {player}."),
     /** Row 5, b2 1: the awnings turn whole. */
@@ -106,6 +110,9 @@ export const LINES = {
   },
   // Linus
   vault_clerk: {
+    /** Round the walls (data/questvale.ts): on offer, just claimed. */
+    q_one_too_many_ask: r(1, '', "Would you count that shelf for me, {player}? Don't tell me what you get. No, do.", true),
+    q_one_too_many_end: r(1, '', "There. Twelve and twelve. I've ruled a line under it, and I only measured it once."),
     /** Row 2, r1 1: just fetched. */
     fetched: r(1, 'qty mat', "{qty} {mat}, out. {qty}. The shelf will cope. I'll be fine.* / There. {mat}, out of the dark. Mind it on the way."),
     /** Row 2, r1 2: just now: the notice you fetched for is filled by another. */
@@ -136,6 +143,7 @@ export const LINES = {
     season: r(2, '', 'New season, every box dusted. One of them was done before I got there.'),
     /** Quests2: done. */
     q_left_over_done: r(2, '', 'I look in the old ledger now and then, to see your seven lines closed. They are. They are.* / That old ledger sits flat on the shelf now, {player}. It never used to.'),
+    q_one_too_many_done: r(2, '', "Twelve on the shelf, {player}. I only look twice a day now. Three times.* / The one with no label? It's happier. I didn't write that down anywhere."),
     /** Row 3, r3 1: your guild has a chest. */
     guild: r(3, 'guild gold', "{guild}: {gold} in the chest. {gold} exactly. I do love an exactly.* / {gold} in your guild's chest. It's a pleasure to dust."),
     /** Row 3, b4 2: Dusk, at each lock. */
@@ -151,6 +159,9 @@ export const LINES = {
   },
   // Dorcas
   apothecary: {
+    /** Round the walls (data/questvale.ts): on offer, just claimed. */
+    q_clean_enough_ask: r(1, '', "Hold this cup to the light, {player}. Look, don't drink. That was my breakfast.", true),
+    q_clean_enough_end: r(1, '', "It tasted of nothing. Nothing at all. You've no idea how long I've waited for that."),
     /** Row 1, r1 3: the card: the op said the total rose. */
     rose: r(1, '', 'The price has moved. Look again, then decide once.'),
     /** Row 1, r1 2: the card: first press, the total is shown. */
@@ -192,6 +203,7 @@ export const LINES = {
     q_shell_side_out_done: r(2, '', "Tib asks for more. What for? In case, he says. That is not a dose, {player}. / Shell side out, on every jar. I say it aloud as I write it. It isn't soup either.*"),
     /** Quests2: done. */
     q_old_patient_done: r(2, '', 'Your patient is humming. Lower. That is good. / No change in your patient, {player}. At that age, I call that a cure.'),
+    q_clean_enough_done: r(2, '', "I drink from the bowl now, {player}. One cup, mornings. I'm still counting.* / Three petals, two bottles. That's how I learned it, {player}. I was poor at the time."),
     /** Row 3, b2 2: a strong draught brewed at the Alembic. */
     strong: b(2, 'who item', "{who} brewed the {item} here. Rest, water, praise. In that order.* / That's a proper {item}, {who}. I'd drink it. I don't say that."),
     /** Row 3, b2 1: a herb is dear. */
@@ -207,6 +219,9 @@ export const LINES = {
   },
   // Hilde
   smith: {
+    /** Round the walls (data/questvale.ts): on offer, just claimed. */
+    q_listen_first_ask: r(1, '', "Put your hand on this anvil, {player}. Wait for the hammer. Did you feel it give?", true),
+    q_listen_first_end: r(1, '', "Shh. Let it finish. Now, where did my stool use to stand?"),
     /** Row 2, r1 3: just repaired. */
     repaired: r(1, '', "There. Knock on it. Go on, everyone wants to.* / That's the wear out of it. Go and put some back in."),
     /** Row 4, r1 3: you just gave bars. */
@@ -251,6 +266,7 @@ export const LINES = {
     q_star_under_hammer_done: r(2, '', "That hook wants somewhere to hang. It told me so. I don't argue with iron.* / Forty years on that shelf. You can hear the gap where it was."),
     /** Quests2: done. */
     q_truer_note_done: r(2, '', "I tap the small one on my way past. Still true, {player}. That's your cobalt talking.* / I used to hold my breath at dusk. Now I only put the hammer down."),
+    q_listen_first_done: r(2, '', "Four stones of yours under there, {player}. I hear them every time I'm right.* / That floor can sink all it likes. The anvil is standing on you now."),
     /** Row 4, b2 5: the gate turns whole. */
     gateTurns: b(2, 'who', "The gate's whole. {who} gave the most iron. Shake that hand, if you meet it."),
     /** Row 3, b2 1: a rare piece made at the Forge. */
@@ -413,6 +429,9 @@ export const LINES = {
   },
   // Ressa
   innkeeper: {
+    /** Round the walls (data/questvale.ts): on offer, just claimed. */
+    q_nobodys_supper_ask: r(1, '', "How are your manners, {player}? I've a place to send you where nobody's looking.", true),
+    q_nobodys_supper_end: r(1, '', "Sit, love. I'm not cross. I only want to get this down before I lose it."),
     /** B2, the supper, r1: you gave, and came to eat it. */
     came: r(1, '', 'You put in, and you came to eat it. That bowl will last you longer.*'),
     /** Row 2, r1 1: you just put something in. */
@@ -460,6 +479,7 @@ export const LINES = {
     q_pot_with_a_lid_done: r(2, '', "Your lids hold, {player}. I lift one and the steam says thank you.* / That cracked pot has a flower in it now. It suits it. Sit, sit."),
     /** Quests2: done. */
     q_twenty_three_done: r(2, '', "I lay that place last thing every night, love. It's no trouble. A cup's a cup. / You came in at dead of night with a pie, {player}. Are you sleeping at all?*"),
+    q_nobodys_supper_done: r(2, '', "I make it your way on cold days, {player}. I've told them it's my way. / A seed back for every pull, love. That's all the rent those rows ever asked."),
     /** Row 2, b2 5: somebody gave. */
     gift: b(2, 'who mat', "That's {who}'s {mat} in the pot. Say thank you when you see them.* / {who} put in {mat}. Good manners make good soup. / {mat}, from {who}. That's on the slate, so nobody argue."),
     /** Row 3, b2 4: an adventurer fell to a real blow. */
