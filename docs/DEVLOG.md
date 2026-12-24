@@ -3849,7 +3849,7 @@
 - Known, small: with one free bag place a click on a name can take its neighbour; a drop's name over a living boss strikes the boss;
   1280x720 at 150%: an open station covers the menu's second row.
 
-## vNEXT — Blows and moonlight
+## v0.250.0 — Blows and moonlight
 - Look 3, first half (docs/design/look3.md): bodies lean, step and recoil in a fight (src/render/blows.ts, bodylang.ts; a step stops
   at half the room between the two), moonlight on the edge of what walks and stands at night. Judge: motion 2 to 3, light 3;
   creatures lost at night in 3D 33.8% to 26.4%, adventurers 26.9% to 18.1%. Same draw calls. The look bench has a motion run.
