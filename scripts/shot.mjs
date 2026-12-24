@@ -1,7 +1,8 @@
 // Screenshots of the running game, for visual QA (a cloud session has no screen: take shots, then Read the PNGs).
 // Usage: npm run shot -- [--views town,night,wild,panels,mobile,classic,ui,kit] [--eval "<js run in the page>"] [--out shots]
 //   [--query "?realm=big"] (a query every page opens with; the classic view adds `2d` to it: the R1.5 dev realm)
-//   [--phone 360] (phone viewport width for the mobile / ui-m views; default 390, 360 = the narrowest common phone)
+//   [--size 1366x640] (the desktop's window; that one is a short laptop)
+//   [--phone 360] or 844x390, on its side (phone viewport width for the mobile / ui-m views; default 390, 360 = the narrowest common phone)
 //   ui (not in the default set): every panel, station window and modal, on desktop (`ui-*.png`) and phone
 //   (`ui-m-*.png`), with a few items in the bags. Use it for UI/UX polish (compare before/after).
 //   kit (not in the default set): every piece of the interface kit in every state, on one sheet, desktop and phone
@@ -31,7 +32,9 @@ const evalArg = opt('eval', '');
 const evalJs = evalArg.startsWith('@') ? readFileSync(evalArg.slice(1), 'utf8') : evalArg;
 const rich = args.includes('--rich');
 const only = opt('only', '').split(',').filter(Boolean);
-const phoneW = +opt('phone', '390') || 390;
+const [phoneW, phoneH] = opt('phone', '390x844').split('x').map(Number).map((n, i) => n || [390, 844][i]);
+// (a short laptop: --size 1366x640)
+const [deskW, deskH] = opt('size', '1280x720').split('x').map(Number);
 const baseQuery = opt('query', '').replace(/^\?/, '');
 /** The page's query: the run's own (`--query`) and the view's (`?2d`). */
 const withBase = (q) => {
@@ -48,7 +51,7 @@ const browser = await launch();
 const errors = [];
 const shots = [];
 
-async function openGame({ width = 1280, height = 720, query = '', mobile = false } = {}) {
+async function openGame({ width = deskW, height = deskH, query = '', mobile = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`[${query || 'page'}] ${e.stack || e}`));
@@ -142,7 +145,7 @@ try {
     await shot(page, 'custom');
   }
   if (views.includes('mobile')) {
-    const m = await openGame({ width: phoneW, height: 844, mobile: true });
+    const m = await openGame({ width: phoneW, height: phoneH ?? 844, mobile: true });
     await shot(m.page, 'mobile');
     if (evalJs) {
       // the same staged scene on a phone
@@ -166,7 +169,7 @@ try {
   }
   if (views.includes('ui')) {
     await shootUi(page, 'ui');
-    const m = await openGame({ width: phoneW, height: 844, mobile: true });
+    const m = await openGame({ width: phoneW, height: phoneH ?? 844, mobile: true });
     await shootUi(m.page, 'ui-m');
   }
   if (views.includes('classic')) {

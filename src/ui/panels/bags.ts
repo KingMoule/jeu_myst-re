@@ -1,6 +1,9 @@
+// The bags: what is shown (`bagsFilter`, `thingRow`: plain data and html, tested), the window, then its two dialogs.
+// Its css (bags.css) is layout only; the look is the kit's (docs/design/look2-ui.md).
+import './bags.css';
 import { act } from '../../game/ops';
 import { escapeHtml, fmtGold } from '../../core/util';
-import { MAT } from '../../data/items';
+import { MAT, type InvEntry } from '../../data/items';
 import { noteStore } from '../deeds';
 import { isCurio } from '../../data/lore';
 import { collectorPrice, nearCollector, shelfBlock } from '../../game/lore';
@@ -8,32 +11,84 @@ import { itemValue, vendorPrice } from '../../game/loot';
 import { LISTING_TAX } from '../../game/market';
 import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
-import { bindCells, emptyCell, gearCell, goodCell, headHtml, keepFocus } from '../kit/kit';
+import { holdChoices, holdOff } from '../kit/holdings';
+import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, type Choice } from '../kit/kit';
+import { phoneLayout } from '../menusheet';
 import { $ } from './shared';
 import type { UI } from '../ui';
 
+// ---- what is shown
+/** The choices show from this many full slots, the search box from that many. */
+const CHOICES_AT = 16;
+const FIND_AT = 24;
+
+export interface BagsFilter {
+  /** Empty: no line of choices. */
+  choices: Choice[];
+  find: boolean;
+  /** The choice and the words that stand: what has gone from the window is forgotten. */
+  pick: string;
+  typed: string;
+  /** Slot by slot: is it dimmed? (the cells never move) */
+  off: boolean[];
+}
+/** `box`: the search box is up whatever the count (the Vault's, while it holds a word). */
+export function bagsFilter(inv: readonly (InvEntry | null)[], pick: string, typed: string, box = false): BagsFilter {
+  const full = inv.filter(Boolean).length;
+  const choices = full >= CHOICES_AT ? holdChoices(inv) : [];
+  const find = box || full >= FIND_AT;
+  const on = choices.some((c) => c.id === pick) ? pick : '';
+  const words = find ? typed : '';
+  return { choices, find, pick: on, typed: words, off: inv.map((e) => !!e && holdOff(e, on, words)) };
+}
+/** The thing a dialog is about, as a row: its cell (with its count) and its name in its rarity's colour. */
+export function thingRow(e: InvEntry): string {
+  const pic = e.kind === 'item' ? gearCell(e.item) : goodCell(e.id, e.qty);
+  const name = e.kind === 'item' ? `<span style="color:${itemColor(e.item)}">${escapeHtml(e.item.name)}</span>` : escapeHtml(MAT[e.id].name);
+  return rowHtml({ pic, name, state: 'bg-thing' });
+}
+
+/** What the grid is narrowed to. */
+const view = { pick: '', find: '' };
+
+// ---- the window
 export function renderInv(ui: UI) {
   ui.dirty.inv = false;
   const g = ui.g;
   const el = $('#inv');
+  // (on a phone a station takes the upper half: the bags keep their room for the cells)
+  const f = bagsFilter(ui.stationKind && phoneLayout() ? [] : g.p.inv, view.pick, view.find);
+  view.pick = f.pick;
+  view.find = f.typed;
   const cells = g.p.inv
     .map((e, i) => {
       if (!e) return emptyCell({ i });
+      const state = f.off[i] ? 'off' : '';
       if (e.kind === 'mat') {
-        const tip = ui.regTip(() => ui.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].edge ? 'Click: hone your weapon · ' : MAT[e.id].mend ? 'Click: mend your worn gear · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
-        return goodCell(e.id, e.qty, { tip, data: { i }, press: true, drag: true });
+        const tip = ui.regTip(() => ui.matTip(e.id, `<div class="dim">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].edge ? 'Click: hone your weapon · ' : MAT[e.id].mend ? 'Click: mend your worn gear · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
+        return goodCell(e.id, e.qty, { tip, data: { i }, press: true, drag: true, state });
       }
-      const tip = ui.regTip(() => ui.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
-      return gearCell(e.item, { tip, data: { i }, press: true, drag: true });
+      const tip = ui.regTip(() => ui.itemTip(e.item, `<div class="dim">Click: equip · Right-click: options</div>`));
+      return gearCell(e.item, { tip, data: { i }, press: true, drag: true, state });
     })
     .join('');
+  const find = f.find ? { attr: 'bfind', value: view.find, label: 'Find…' } : undefined;
   keepFocus(el, () => {
     el.innerHTML = `<h2 class="title">${headHtml({ crest: '🎒', title: 'Bags', sub: `${g.freeSlots()} free` })}<button class="x" data-close>✕</button></h2>
+    ${f.choices.length ? filterHtml('bk', f.choices, view.pick, find) : ''}
     <div class="grid" id="bgrid">${cells}</div>
-    <div class="row" style="margin-top:8px"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
+    <div class="row bg-foot"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
     bindCells($('#bgrid', el));
   });
+
+  // ---- what its buttons do
   ($('[data-close]', el) as HTMLElement).onclick = () => ui.toggle('inv', false);
+  el.querySelectorAll<HTMLElement>('[data-bk]').forEach((b) => (b.onclick = () => ((view.pick = b.dataset.bk!), (view.find = ''), ui.hideTip(), ui.renderInv())));
+  el.querySelectorAll<HTMLInputElement>('[data-bfind]').forEach((box) => {
+    box.oninput = () => ((view.find = box.value), ui.renderInv());
+    // (the page's own keys walk and open the chat; Escape still closes)
+    box.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
+  });
   ($('#sortinv', el) as HTMLElement).onclick = () => {
     act(g, 'sortBags');
     ui.dirty.inv = true;
@@ -114,7 +169,7 @@ export function confirmDestroy(ui: UI, i: number) {
   const e = ui.g.p.inv[i];
   if (!e) return;
   const name = e.kind === 'item' ? e.item.name : `${e.qty}x ${MAT[e.id].name}`;
-  ui.modal(`<h2 class="title">Destroy?</h2><p>Permanently destroy <b>${escapeHtml(name)}</b>?</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-yes>Destroy</button></div>`, (m, close) => {
+  ui.modal(`<h2 class="title">Destroy?</h2>${thingRow(e)}<p>Permanently destroy <b>${escapeHtml(name)}</b>?</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-yes>Destroy</button></div>`, (m, close) => {
     ($('[data-no]', m) as HTMLElement).onclick = close;
     ($('[data-yes]', m) as HTMLElement).onclick = () => {
       act(ui.g, 'destroySlot', i);
@@ -130,9 +185,9 @@ export function listDialog(ui: UI, i: number) {
   const similar = ui.g.s.market.listings.filter((l) => l.item.base === it.base && l.item.rarity === it.rarity && Math.abs(l.item.ilvl - it.ilvl) <= 5).map((l) => l.price);
   const sug = similar.length ? Math.round(similar.sort((a, b) => a - b)[Math.floor(similar.length / 2)]) : itemValue(it);
   ui.modal(
-    `<h2 class="title">List on the Trading Post</h2><p style="color:${itemColor(it)}">${escapeHtml(it.name)}</p>
+    `<h2 class="title">List on the Trading Post</h2>${thingRow(e)}
     <p class="dim">Similar listings: ${similar.length ? `${similar.length}, median ${fmtGold(sug)}` : 'none'} · Estimated value ${fmtGold(itemValue(it))}<br>A ${Math.round(LISTING_TAX * 100)}% fee is taken when it sells.</p>
-    <div class="row">Price <input type="number" id="lp" value="${sug}" min="1" style="width:120px"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-yes>List</button></div>`,
+    <div class="row">Price <input type="number" id="lp" value="${sug}" min="1"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-yes>List</button></div>`,
     (m, close) => {
       ($('[data-no]', m) as HTMLElement).onclick = close;
       ($('[data-yes]', m) as HTMLElement).onclick = () => {

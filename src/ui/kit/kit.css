@@ -73,6 +73,7 @@
   background: radial-gradient(120% 90% at 50% 0, #241a11 0, var(--ground) 62%);
   border: var(--frame-w) solid transparent; border-image: var(--rail) 9 / 9px / 2px stretch;
   border-radius: 4px; box-shadow: 0 8px 28px rgba(0,0,0,0.6);
+  isolation: isolate; /* (what sticks in one window never shows over another) */
 }
 .title { font-family: Georgia, 'Times New Roman', serif; color: var(--gold); letter-spacing: 0.5px; }
 
@@ -89,6 +90,7 @@
 .panel.scrolled h2 { box-shadow: 0 1px 0 #000, 0 5px 10px rgba(0,0,0,0.55), inset 0 1px 0 #ffe3a71f; }
 .panel h2 .sub, .modal h2 .sub { font-family: 'Segoe UI', Tahoma, sans-serif; font-weight: normal; letter-spacing: 0; font-size: var(--fs-sm); color: var(--soft); white-space: normal; flex: 0 1 auto; min-width: 0; }
 .panel h2 .x { margin-left: auto; flex: none; }
+.panel h2 > span:not([class]) { min-width: 0; white-space: normal; overflow-wrap: anywhere; } /* (a long title takes two lines, the close button keeps its place) */
 /* the plate a window's own sign hangs on */
 .k-crest { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: -2px 0; font-size: 17px; line-height: 1; letter-spacing: 0; border: 1px solid #8a6a3c; border-radius: 4px; background: radial-gradient(circle at 50% 30%, #4d3a24, #1b130c 78%); box-shadow: inset 0 1px 0 #ffda9044, 0 1px 2px #000a; }
 /* the skill a window trains: its way to the next level, along the header's lower edge */
@@ -177,6 +179,7 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .grid { display: grid; grid-template-columns: repeat(8, var(--cell)); gap: 3px; }
 .cell { --rc: var(--well-edge); width: var(--cell); height: var(--cell); background: var(--well); border: 1px solid var(--rc); border-radius: 3px; box-shadow: inset 0 1px 4px #000c; position: relative; display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; cursor: pointer; }
 @media (hover: hover) { .cell:hover { border-color: var(--brass-hi); } }
+.recipe:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .cell:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; z-index: 1; }
 .cell[data-tip] { background: radial-gradient(circle at 50% 35%, #30251a, var(--well) 82%); }
 .cell .q { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); line-height: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff3d8; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 1px #000; }
@@ -241,7 +244,7 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 
 @media (pointer: coarse) {
   :root { --hit: 44px; }
-  .k-filter button { padding: 0 var(--sp-5); }
+  .k-filter button { min-width: var(--hit); padding: 0 var(--sp-5); }
   .k-filter input { order: -1; margin: 0; } /* (at the far end of a line that slides, nobody would find it) */
 }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {

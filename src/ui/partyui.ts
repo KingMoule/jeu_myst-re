@@ -2,6 +2,7 @@ import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
 import type { UI } from './ui';
 import { COMP_TUNE, PARTY_CHAT_COLOR, ROLE_INFO } from '../game/parties';
+import { tagHtml } from './kit/kit';
 import { PARTY_EVENTS, PartyApi, PendingConfirm, ToastDedupe, countdown, type PartyResult, type PartyView, type PendingKind } from './partyapi';
 
 /** Same breakpoint as the phone HUD in style.css: the frame folds into one chip there. */
@@ -106,9 +107,6 @@ export function mountPartyUI(g: Game, ui?: UI) {
 #partyframe .pty-menu { display: flex; gap: var(--sp-2); margin: var(--sp-1) 0 var(--sp-2) 22px; }
 #partyframe .pty-me { margin: var(--sp-2) var(--sp-1) 0; font-size: var(--fs-xs); line-height: 1.25; }
 #partyframe .pty-leave { margin-top: var(--sp-3); width: 100%; }
-#profile .pty-card { margin: var(--sp-2) 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: rgba(0,0,0,0.18); gap: var(--sp-4); font-size: var(--fs-sm); }
-#profile .pty-card .gl { min-width: 0; }
-#profile .pty-card button { flex: none; }
 #chat .log .party .n { color: inherit; font-weight: bold; }
 @media ${PHONE_Q} {
   #partyinv { left: 8px; right: 8px; width: auto; max-width: none; transform: none; bottom: 152px; }
@@ -375,7 +373,7 @@ export function renderProfileParty(g: Game, el: HTMLElement, agentId: string) {
   if (!a) html = '';
   else if (grp?.yours) html = `${dia(grp.color)} <span>In your party${grp.leader === a.name ? ', and leads it' : ''}.</span>`;
   else if (grp)
-    html = `${dia(grp.color)} <span class="gl">Group ${grp.size}/${grp.cap} led by <b>${escapeHtml(grp.leader)}</b><br><span class="dim">${escapeHtml(grp.goal)}</span></span><span class="spacer"></span>${inviting ? '<button class="primary" data-pacc>Accept</button><button data-pdec>Decline</button>' : ''}<button data-pask ${inviting ? 'hidden' : ''} ${grp.full ? 'disabled title="This group is full."' : ''}>${grp.full ? 'Full' : 'Ask to join'}</button>`;
+    html = `${dia(grp.color)} <span class="gl">Group ${grp.size}/${grp.cap} led by <b>${escapeHtml(grp.leader)}</b><br><span class="dim">${escapeHtml(grp.goal)}</span></span><span class="spacer"></span>${inviting ? '<button class="primary" data-pacc>Accept</button><button data-pdec>Decline</button>' : ''}${inviting ? '' : grp.full ? tagHtml('Full', 'lock', 'This group is full.') : '<button data-pask>Ask to join</button>'}`;
   // only a leader (or someone alone) can invite: no dead button for a member
   else if (inviting) html = `${dia(PARTY_CHAT_COLOR)} <span class="gl">Asks you to team up.</span><span class="spacer"></span><button class="primary" data-pacc>Accept</button><button data-pdec>Decline</button>`;
   else if (!mine || mine.youLead) html = `<span class="dim">Not in a group.</span><span class="spacer"></span><button class="primary" data-pinv>Invite to party</button>`;
