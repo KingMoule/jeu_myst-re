@@ -28,7 +28,7 @@ export const hall: KitDef = {
     for (const from of [x0, cx + pw]) {
       if (S > 1 && !logs && !dressed) k.frame(from, z0, from + span, front, floor, eave, L.beam, ['S']);
       if (S > 1 && dressed) k.solid([k.p(from, floor - 0.06, front + 0.02), k.p(from + span, floor - 0.06, front + 0.02), k.p(from + span, floor + 0.08, front + 0.02), k.p(from, floor + 0.08, front + 0.02)], L.stone);
-      for (let i = 0; i < n; i++) for (const y of tall) k.open('winArch', 'S', x0, z0, x1, front, from - x0 + ((i + 0.5) * span) / n, y, false, y > 1 ? 0.85 : 1);
+      for (let i = 0; i < n; i++) for (const y of tall) k.open('winArch', 'S', x0, z0, x1, front, from - x0 + ((i + 0.5) * span) / n, y, (i + (y > 1 ? 1 : 0)) % 3 === 0, y > 1 ? 0.85 : 1);
       for (let i = 1; i < n; i++) {
         const x = from + (i * span) / n;
         if (dressed) pilaster(x);
@@ -58,10 +58,10 @@ export const hall: KitDef = {
     }
     k.open('door2', 'S', cx - pw, 0, cx + pw, porch, pw, 0.02);
     k.step(cx, porch, 0.75);
-    if (S > 1) k.open('winArch', 'S', cx - pw, 0, cx + pw, porch, pw, floor + 0.14, false, 0.85);
+    if (S > 1) k.open('winArch', 'S', cx - pw, 0, cx + pw, porch, pw, floor + 0.14, true, 0.85);
     k.open(rnd(2) ? 'vent' : 'win', 'S', cx - pw, 0, cx + pw, porch, pw, pe + 0.16, false, 0.8);
 
-    // one lamp at the door (a hall's windows stay dark), the service's sign on the other side
+    // one lamp at the door (a hall burns fewer windows than an inn, and none at its sides), the service's sign on the other side
     const aside = (0.63 + pw) / 2;
     const G = (dx: number, y: number, o: number) => k.p(cx - aside + dx, y, porch + o);
     k.solid([G(-0.1, 1.02, 0.03), G(0.1, 1.02, 0.03), G(0.1, 1.28, 0.03), G(-0.1, 1.28, 0.03)], '#e8b45a');
