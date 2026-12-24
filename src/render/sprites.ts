@@ -6,7 +6,7 @@
 import { BANDIT_ROWS, BOG_ROWS, BULWARK_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS, HEAVER_ROWS, HOUND_ROWS, SKULK_ROWS, STALKER_ROWS } from './foes';
 import { type Coat, putOn } from './coat';
 import { BOSS_LOOKS, GUARDIANS } from './bossrows';
-import { coatOf } from './coats';
+import { MARK, coatOf } from './coats';
 import { grow, plantPalette, type PlantKind } from './plants';
 
 export type Palette = Record<string, string>;
@@ -1465,7 +1465,9 @@ const HORROR = [
 ];
 const HORROR_B = [...HORROR.slice(0, 14), 'c....cc...c..c...cc....c', 'a.....c...a..a...c.....a'];
 
-function monsterSpriteRaw(shape: string, color: string, accent: string, frame: number, flip: boolean): HTMLCanvasElement {
+function monsterSpriteRaw(shape: string, color: string, accent: string, frame: number, flip: boolean, mark = ''): HTMLCanvasElement {
+  // a champion whose nature shows on its body (coats.ts MARK) has pictures of its own
+  const tag = MARK[mark] ? `:${mark}` : '';
   const pal = (): Palette => ({ c: color, C: shade(color, -0.3), a: accent, e: '#111', n: '#222', l: shade(color, -0.4), H: shade(color, 0.45), w: shade(accent, -0.2), s: '#d9a37a' });
   let rows: string[];
   switch (shape) {
@@ -1573,14 +1575,18 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
     default: {
       const own = FOES[shape];
       const great = BOSS_LOOKS[shape];
-      if (great) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => great.paints(color, accent), 'rgba(10,5,5,0.95)', flip, great.coat);
-      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip, coatOf(shape));
+      if (great) {
+        const c = fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => great.paints(color, accent), 'rgba(10,5,5,0.95)', flip, great.coat);
+        depthOf.set(c, great.half);
+        return c;
+      }
+      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}${tag}`, own[frame % own.length], () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip, coatOf(shape, mark));
       // humanoid monsters reuse the human body
       const p = (): Palette => ({ h: accent, s: shade(color, 0.2), e: '#ff3030', t: color, T: shade(color, -0.3), c: accent, b: '#222', p: shade(color, -0.4), B: '#111' });
       return fromMatrix(`mh:${color}:${accent}:${frame}`, HUMAN_ROWS[frame] ?? HUMAN_ROWS[0], p, 'rgba(10,5,5,0.95)', flip);
     }
   }
-  return fromMatrix(`m:${shape}:${color}:${accent}:${frame}`, rows, pal, 'rgba(10,5,5,0.95)', flip, coatOf(shape));
+  return fromMatrix(`m:${shape}:${color}:${accent}:${frame}${tag}`, rows, pal, 'rgba(10,5,5,0.95)', flip, coatOf(shape, mark));
 }
 
 // ------------------------------------------------------------------ world objects

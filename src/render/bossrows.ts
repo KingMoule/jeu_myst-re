@@ -267,51 +267,62 @@ export interface BossLook {
   frames: string[][];
   paints: (color: string, accent: string) => Record<string, string>;
   coat: Coat;
+  /** Half its 3D model's depth, in pixels: less than its size asks for, or a crown and thin arms come out as beams. */
+  half: number;
 }
 export const BOSS_LOOKS: Readonly<Record<string, BossLook>> = {
   mossback: {
     frames: frames(MOSS, MOSS_STEP, MOSS_HIT, over(lean(MOSS, -1, 6), [15, 21, 'hhnnhhh'], [18, 21, 'hhmmmm.'])),
     paints: (c, a) => ({ t: mix(c, a, 0.22), T: mix(c, '#20301a', 0.35), s: '#8b877f', S: '#5d5a5c', g: mix(c, '#2f6a24', 0.5), G: mix(c, a, 0.5), F: mix(c, '#14240f', 0.55), w: '#4e3826', y: '#ffd27a', h: mix(c, '#6b5a40', 0.55), H: mix(c, '#2a2018', 0.65), e: a, m: '#1c1410', n: '#1c1410', k: '#d8cfb4' }),
+    half: 3,
     coat: { mats: { t: 'leaf', T: 'leaf', s: 'stone', S: 'stone', g: 'leaf', G: 'leaf', F: 'leaf', w: 'bark', h: 'bark', H: 'bark', k: 'bone' } },
   },
   murkmother: {
     frames: frames(VESSA, VESSA_STEP, VESSA_HIT, lean(VESSA, -2, 9)),
     paints: (c, a) => ({ c: mix(c, '#7a8a5c', 0.3), C: mix(c, '#161a14', 0.45), H: mix(c, a, 0.4), v: mix(c, '#14120e', 0.6), q: '#8a7a3e', R: '#6b3f24', e: a, y: a, o: '#2a241a', m: '#4a1420', k: '#e4dcbc' }),
+    half: 2,
     coat: { mats: { c: 'liquid', C: 'liquid', H: 'liquid', v: 'liquid', q: 'leaf', R: 'fur', k: 'bone' } },
   },
   kilnheart: {
     frames: frames(KILN, KILN_STEP, KILN_HIT, over(lean(KILN, -1, 5), [11, 15, 'offfffo'], [12, 14, 'offffffo'], [14, 14, 'offffffo'], [15, 14, 'offffffo'])),
     paints: (c, a) => ({ b: mix(c, '#a5563a', 0.55), B: mix(c, '#6a3527', 0.5), i: '#3b3a42', o: '#2a1a18', j: '#5d5a5c', f: a, F: '#ffd873', n: '#2a0f08', e: '#2a0f08' }),
+    half: 3,
     coat: { mats: { b: 'clay', B: 'clay', i: 'metal', o: 'clay', j: 'stone' } },
   },
   shepherd: {
     frames: frames(SHEEP, SHEEP_STEP, SHEEP_HIT, lean(SHEEP, -2, 8)),
     paints: (c, a) => ({ w: c, W: mix(c, '#3a4f78', 0.5), D: '#2f3b5c', n: '#0d101c', k: '#4a3a34', a, d: '#1f2740' }),
+    half: 2,
     coat: { mats: { w: 'cloth', W: 'cloth', D: 'cloth', k: 'wood', d: 'leather' } },
   },
   maw: {
     frames: frames(MAW, MAW_STEP, MAW_HIT, MAW_HURT),
     paints: (c, a) => ({ c, C: mix(c, '#12040e', 0.5), H: mix(c, '#ffffff', 0.3), m: '#1a0414', k: '#efe2c8', y: '#ffe27a', a, G: '#ffd9f6' }),
+    half: 3,
     coat: { mats: { c: 'flesh', C: 'flesh', H: 'flesh', k: 'bone' } },
   },
   veyr: {
     frames: frames(VEYR, VEYR_STEP, VEYR_HIT, lean(VEYR, -2, 8)),
     paints: (c, a) => ({ c: mix(c, a, 0.18), C: mix(c, '#08061a', 0.45), H: mix(c, a, 0.5), a, q: mix(c, a, 0.72), Q: mix(c, a, 0.5), e: '#0c0820', k: '#e8e2ff' }),
+    half: 2,
     coat: { mats: { c: 'cloth', C: 'cloth', H: 'cloth', q: 'glow', Q: 'glow', k: 'bone' } },
   },
   gorrath: {
     frames: frames(GORR, GORR_STEP, GORR_HIT, GORR_HURT),
     paints: (c, a) => ({ c: mix(c, '#a08468', 0.4), C: mix(c, '#120a08', 0.3), H: mix(c, '#e8cfa8', 0.55), a, F: '#ffe9a0', k: '#1c0d06' }),
+    half: 3,
     coat: { mats: { c: 'stone', C: 'stone', H: 'stone' } },
   },
   hollowbone: {
     frames: frames(SISTER, SISTER_STEP, SISTER_HIT, lean(SISTER, -2, 7)),
     paints: (c, a) => ({ v: '#3d3147', V: '#241b2d', w: '#b9b0b4', k: c, n: '#160d18', a }),
+    half: 2,
     coat: { mats: { v: 'cloth', V: 'cloth', w: 'cloth', k: 'bone' } },
   },
   bell: {
     frames: frames(BELL, BELL_STEP, BELL_HIT, lean(BELL, -2, 3)),
     paints: (c, a) => ({ c: mix(c, '#7d9a9a', 0.35), C: mix(c, '#10161f', 0.4), H: mix(c, a, 0.55), i: '#a8823f', j: '#6a4a30', x: '#8b8d99', l: '#4b4f5c', n: '#0b1018', a, G: a }),
+    half: 3,
     coat: { mats: { c: 'metal', C: 'metal', H: 'metal', i: 'metal', j: 'wood', x: 'metal', l: 'metal' } },
   },
 };
