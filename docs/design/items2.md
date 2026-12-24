@@ -38,7 +38,7 @@ wants it round the neck. You split a pine and there is a limb in it that has bee
 | **Own dice** | every new roll draws from a stream of its own (realm seed, who, good, running count), never `g.r` or `sim.r`: the next wave moves no old die |
 | Pattern | the base and tier of its row, item level as any crafted piece (`craftedIlvl`), Uncommon at least; its first affix is the row's stat, at a talisman's strength (`virtueStrength`: 30% at the row's level, whole 20 levels above). Kept by Reforge, like a leather's `grain`. It is **not** a talisman (`virtue`): the stone rings do not open to it. Named as the row says |
 | Lists | new goods stay out of the sim's random picks (`NO_ROLL`, `NO_START_ROLL`), new recipes out of the makers' four-row shortlist (`stockPlan`): §1.2 |
-| `realm` rows | goods of the shared realm's own kinds, and rows that need them, are not listed in the solo game |
+| `realm` rows | goods of the shared realm's own kinds, and rows that need them, are not listed in the solo game. The other way round, a new good whose every source is closed on the realm joins `absentGoods`, read off the tables, and so do rows, asks and quests that need it |
 
 ### 1.2 What the adventurers do
 - **Hunters** sell parts, unless a maker's bid or their own craft wants one. They carry the tool of the country they hunt (§ wants of each wave).
@@ -53,9 +53,9 @@ A part never replaces a kind's trade good: hides, essence, cinders and shards ke
 | Wave | Levels | Goods | Rows | What the player notices |
 |---|---|---|---|---|
 | **1 A Use for the Whole Beast** | 1-29 | 45 | 49 + 2 wares | a wolf leaves a ruff, the pine leaves a bow, a hook doubles it all |
-| **2 Ash and Snow** | 30-60 | 48 | 48 + 2 wares | the same up north, and a real hunger for cinders and shards |
-| **3 Names Worth Saying** | all | 24 | 29 | every boss leaves its own thing; a lure calls an elite when *you* choose |
-| **4 Long Afternoons** | 6-59 | 23 | 41 + 2 wares | new steady work at every node, a use for the second curio, motes that add up |
+| **2 Ash and Snow** | 30-60 | 46 | 56 + 2 wares | the same up north, and a real hunger for cinders and shards |
+| **3 Names Worth Saying** | all | 24 | 31 | every boss leaves its own thing; a lure calls an elite when *you* choose |
+| **4 Long Afternoons** | 6-59 | 23 | 40 + 2 wares, 13 aims | new steady work at every node, a use for the second curio, motes that add up |
 
 **Each skill, each band** (W = the wave that brings something new)
 | Skill | 1-14 | 15-29 | 30-44 | 45+ |
@@ -63,7 +63,7 @@ A part never replaces a kind's trade good: hides, essence, cinders and shards ke
 | Combat | W1 parts, hook | W1 parts, gaff | W2, W3 | W2, W3 |
 | Logging, Mining, Fishing, Herbalism | W1 (W4 mining, herbs) | W1 (W4) | W2, W4 | W2, W4 |
 | Cultivation, Trapping | W1 | W1 | W2 | W2 |
-| Smithing, Woodcraft, Leatherwork, Talismanry | W1 | W1, W3 | W2, W3, W4 | W2, W3, W4 |
+| Smithing, Woodcraft, Leatherwork, Talismanry | W1 | W1, W3, W4 | W2, W3, W4 | W2, W3, W4 |
 | Cooking, Alchemy | W1 | W1 | W2, W4 | W2, W4 |
 | Stonewright | W1 | W1 | W2 | W2, W4 |
 | Kilncraft | W1 (13) | W1 (26) | W2 (31), W4 (38) | W2 (46), W4 (54) |
@@ -269,7 +269,7 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 | 1a | gameplay-programmer | the format, `src/game/*` hooks | §1.1, §1.2: parts and Dry, finds, tools, patterns, odd asks, wants, own dice |
 | 1b | data-clerk | the goods and rows, in the programmer's format | §2.1 to §2.5 as they stand |
 | 1c | data-clerk | `questitems.ts`, the chat bank | §2.6, §2.7, word for word |
-| 1d | technical-artist | `src/render/icons/shapes.ts` | the shapes the kit lacks (last section); until then the emoji stands in |
+| 1d | technical-artist | `src/render/icons/shapes.ts` | the shapes the kit lacks (last section). `hook` is needed for the four tools: leave their `look` out until it is drawn (tests/icons.test.ts refuses an unknown shape), the emoji stands in |
 | 1e | qa-tester | tests | below |
 
 **Tests**: every id in a row exists; every good has a source and two uses (a row, an ask, a quest or its own effect); no row makes less than it takes, none over 1.9 times; nothing gains over the counter; a part is sure at its Dry number, and the count survives a save; a tool doubles and wears out; an old save loads with none of the new fields; a pattern always has its stat and keeps it through Reforge; an adventurer finds, sells, buys and makes one of each family within two simulated days; the dice of the old rows do not move when a row is added; no `realm` row shows in solo; questtext.test.ts passes.
@@ -277,7 +277,7 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 ---
 
 ## 3. Wave 2: Ash and Snow (levels 30 to 60)
-Same machine, rows only. Cinders and rime shards lie on the shop's floor today (16 and 32 for a worth of 45 and 90): nine rows here burn them, and two of those (`smelt_flux_3`, `smelt_flux_4`) beat plain smelting **only while the shard costs less than one ore**, so the floor lifts by itself and stops by itself.
+Same machine, rows only. Cinders and rime shards lie on the shop's floor today (16 and 32 for a worth of 45 and 90): ten rows here burn them, and two of those (`smelt_flux_3`, `smelt_flux_4`) beat plain smelting **only while the shard costs less than one ore**, so the floor lifts by itself and stops by itself.
 ### 3.1 Parts
 | Id | Name | T | Worth | Beast, odds, Dry | Icon | Text | Hint |
 |---|---|---|---|---|---|---|---|
@@ -585,6 +585,189 @@ A lure is used outdoors: the nearest ordinary beast of its family within 8 tiles
 3a gameplay-programmer: trophies by share (world boss, rift, camp, Stair, named beast), re-carve rows, lures, Sabeth's collectors, `act kill lured`. 3b data-clerk: §4.1 to §4.4. 3c data-clerk: words, quests. 3d technical-artist: a two-second flare on a lured beast (`Renderer.onGround` ring, the elite's colour). 3e qa-tester: every named thing leaves its own; two players at one boss each roll; a lure never takes a leader, a named beast or somebody else's fight; ten-minute wait survives a reload; an adventurer uses each lure in ten simulated days.
 
 ---
+
+## 5. Wave 4: Long Afternoons and Odd Drawers (levels 6 to 59)
+Two halves. **Long afternoons**: new steady work at the nodes that had none for fourteen levels. **Odd drawers**: the things nobody knew what to do with (the second Sapbound Beetle, the Lanternvole Musk, a sack of Faint Motes) get somewhere to go.
+### 5.1 Steady goods (aims at nodes that stand already, `AIMS`)
+| Id | Name | T | Worth | Node, skill level, XP, s | Icon | Text |
+|---|---|---|---|---|---|---|
+| `ore_ochre` | Vale Ochre | 1 | 8 | rock_copper, mining 8, 20, 4 | 🟧 `ore:clay` #d08a3a | Yellow earth from between the copper. It gets on your hands, your bread and your friends. |
+| `ore_lead` | Soft Lead | 2 | 18 | rock_iron, mining 21, 45, 4 | ⬜ `ore:metal` #8a90a0 | Heavy, dull and obliging. You can sign it with a thumbnail. |
+| `ore_vitriol` | Blue Vitriol | 3 | 36 | rock_cobalt, mining 37, 88, 4 | 🔷 `crystal` #3a9ad8 | Pretty as a jewel, and it will take the skin off your tongue. Somebody found that out for you. |
+| `ore_skyslag` | Sky Slag | 4 | 76 | rock_star, mining 52, 165, 4.2 | 🌑 `ore:glass+spark` #6a5a8a | The crust off a fallen star, all bubbles. It is lighter than it looks, and it looks surprised. |
+| `root_dawnpetal` | Dawnpetal Root | 1 | 8 | herb_dawnpetal, herbalism 8, 18, 3.6 | 🥕 `root:petal` #e0b878 | The part that stays in bed. Milder than the flower, and there is more of it. |
+| `stalk_mirewort` | Mirewort Stalk | 2 | 17 | herb_mirewort, herbalism 21, 42, 3.6 | 🎋 `skein:leaf` #7a9a58 | Strip the leaves and there is cord inside, bitter and tough. |
+| `sap_ember` | Emberthistle Sap | 3 | 36 | herb_emberthistle, herbalism 37, 86, 3.8 | 🫙 `jar:liquid+ember` #e87a3a | It runs orange and sets like glue, and it will not hold still while it is warm. |
+| `dew_rimebell` | Rimebell Dew | 4 | 74 | herb_rimebell, herbalism 52, 163, 4 | 💧 `bottle:liquid+frost` #a8c8f8 | One drop from each bell, before the wind gets up. It rings very faintly in the bottle. |
+| `bark_char` | Ashwood Char | 3 | 32 | tree_ash, logging 37, 80, 3.9 | ⬛ `log:crust+soot` #6a6460 | Black, crisp and squeaky. It writes, it filters, and it will not come out of a shirt. |
+| `gum_ironbark` | Ironbark Gum | 4 | 68 | tree_iron, logging 52, 152, 4.1 | 🟫 `stone:wax+gilt` #9a4a3a | It oozes one tear a week and sets like a grudge. |
+| `fish_char` | Raw Gravel Char | 2 | 24 | fish_trout, fishing 27, 51, 5 | 🐟 `fish+moss` #d87a4a | Orange below, olive above, and never once in a hurry until you hook it. |
+| `fish_tench` | Raw Doctor Tench | 3 | 28 | fish_pike, fishing 37, 74, 3.8 | 🐟 `fish+soot` #7a8a3a | Other fish are said to rub against it when they are poorly. Nobody has asked the tench. |
+| `fish_glasseel` | Raw Glass Eel | 4 | 60 | fish_glow, fishing 52, 142, 4 | 🐍 `tail:glass` #c8e8f0 | You can read a page through it, if it will keep still, and if you have something to read. |
+
+Each is worth 5 to 12% more a minute than the node's first good (the char sits between trout and barbel) (longer swing, better thing), and the same XP an hour within 5%. No gear or water of its own. Adventurers take them up as they do today's aims, from two levels above.
+
+### 5.2 Made goods and tools
+| Id | Name | T | Worth | What it does | Icon | Text |
+|---|---|---|---|---|---|---|
+| `food_char` | Char on a Plank | 2 | 42 | heal 160 | 🍽️ `plate:flesh` #e08a50 | Laid on a wet plank by a slow fire. Turn it when the plank complains. Restores health. |
+| `food_tench` | Tench in Pepper | 3 | 66 | heal 250 | 🍽️ `plate:leaf+ember` #8a9a4a | Mild fish, rude sauce. They get on better than you would think. Restores health. |
+| `food_glasseel` | Salted Glass Eel | 4 | 130 | heal 440 | 🍽️ `plate:glass+frost` #c8e8f0 | It turns white in the pan, as if it had only now noticed you. Restores health. |
+| `tool_dressedfly` | Dressed Fly | 2 | 110 | tool: doubles **finds** at every water | 🪰 `feather:cloth+gilt` #a86a9a | Feather, quill and a caddis jewel. Carry it, and the odd things of the water come up twice as often. It wears out in the end. |
+| `tool_loupe` | Bluedrop Loupe | 3 | 230 | tool: doubles **finds** at every vein and crag | 🔍 `eye:metal+gilt` #4a8ad8 | Hold a stone up to it, and the stone stops pretending. Carry it, and the odd things in rock turn up twice as often. It wears out in the end. |
+| `charm_motelamp` | Mote Lamp | 2 | 72 | buff ward 9, 900 s; button "Light" | 🏮 `candle:glass+glow` #c8b8f0 | A pinch of motes in a glazed flask, bumping gently. Nothing quite likes to hit you while they are watching. |
+| `charm_bluelamp` | Blue Mote Lamp | 3 | 145 | buff ward 12, 1200 s; button "Light" | 🏮 `candle:glass+glow+spark` #5aa8f0 | The vitriol turns them blue and makes them stern. |
+| `charm_longlamp` | Dew-Fed Lamp | 4 | 310 | buff ward 15, 2400 s; button "Light" | 🏮 `candle:glass+glow+gilt` #f0e0ff | One Radiant Mote, and a drop of dew for it to drink. It will last the evening. |
+| `ware_crucible_vitriol` | Vitriol Crucible | 3 | 48 | 1 for a big smelt | 🏺 `cup:clay+frost` #3a8ab8 | Blue clay with blue vitriol fired into it. Cobalt lets go of the walls, and thanks you by weighing more. |
+| `ware_flask_sky` | Sky-Glazed Flask | 4 | 64 | 1 for a big brew | 🏺 `bottle:clay+spark` #7a6ab0 | Glazed with the crust of a star. What is brewed in it settles, and stays settled. |
+
+The two finding tools use the tools' rule on finds: 1 chance in 6 to wear out at each find made. They do nothing to parts.
+
+### 5.3 The Runestone Circle learns five things (Enchanting)
+**Unpicking a curio.** A curio whose like is already on the player's shelf may be unpicked at the Circle. The game never offers the last one, nor one the shelf wants. An operation, not a recipe; 2 s each.
+| Enchanting | Curio | Gives | XP |
+|---|---|---|---|
+| 8 | tier 1 | 3 Faint Motes | 40 |
+| 18 | tier 2 | 2 Bright Motes | 90 |
+| 28 | tier 3 | 4 Bright Motes | 180 |
+| 45 | tier 4 | 1 Radiant Mote, 2 Bright Motes | 380 |
+
+Adventurers of Enchanting 8 and more buy any curio that is on sale under 80% of what it gives, one a visit, and unpick it: "unpicked a {curio} at the Circle. sorry, small wonder".
+
+**Condensing and lamps** (recipes; station: the Circle's id; skill enchanting).
+| Id | Bench, skill, level | In | Out | XP, s | Label |
+|---|---|---|---|---|---|
+| `ench_condense_bright` | circle, enchanting 14 | 3 mote_faint | 1 mote_bright | 30, 1.8 | Press faint motes together |
+| `ench_motelamp` | circle, enchanting 18 | 3 mote_faint + 1 ware_flask_glazed | 1 charm_motelamp | 95, 2.6 | Bottle a pinch of motes |
+| `ench_condense_radiant` | circle, enchanting 33 | 4 mote_bright | 1 mote_radiant | 130, 2.4 | Press bright motes together |
+| `ench_bluelamp` | circle, enchanting 35 | 2 mote_bright + 1 ore_vitriol | 1 charm_bluelamp | 230, 2.8 | Feed motes on vitriol |
+| `ench_longlamp` | circle, enchanting 50 | 1 mote_radiant + 1 dew_rimebell | 1 charm_longlamp | 480, 3.2 | Give a mote a drink |
+
+### 5.4 Patterns, for four rare things with one use today
+| Id | Bench, skill, level | In | Makes | Sure stat | XP, s |
+|---|---|---|---|---|---|
+| `pat_muskhood` | tannery, leatherwork 29 | 2 leather_miretan + 1 trap_lanternmusk | lth_hood 2, "Lanternvole Hood" | magicFind | 260, 3.6 |
+
+| Id | Name | Base, tier, level | In | Virtue | XP | Trophy line |
+|---|---|---|---|---|---|---|
+| `tal_glowring` | Glowring Band | ring 3, 36 | 2 crop_undercap + 1 ore_cobalt | regen | 410 | Undercap thread wound on cobalt: it goes on growing, and takes you with it. |
+| `tal_ashtail` | Ashveil Band | ring 4, 49 | 1 trap_ashtail + 1 ore_star | lifeOnHit | 800 | A tail that was never where you struck: now you are not either, quite. |
+| `tal_hushwing` | Hushwing Pendant | amulet 4, 58 | 1 trap_hushfeather + 1 ore_star | moveSpeed | 1000 | The feather makes no sound, and by and by neither do you. |
+
+### 5.5 Other rows
+| Id | Bench, skill, level | In | Out | XP, s | Label |
+|---|---|---|---|---|---|
+| `brew_dawnroot` | alembic, alchemy 9 | 2 root_dawnpetal + 1 herb_dawnpetal | 2 pot_heal_1 | 34, 2.2 | Simmer dawnpetal root |
+| `cook_dawnroot` | hearth, cooking 10 | 1 root_dawnpetal + 2 fish_perch | 2 food_rootstew | 40, 2 | Stew perch with dawnpetal root |
+| `tan_cure_ochre` | tannery, leatherwork 10 | 2 hide + 1 ore_ochre | 2 leather_barktan | 30, 2.2 | Rub hides with ochre |
+| `smelt_ochre` | forge, smithing 10 | 3 ore_copper + 1 ore_ochre | 2 bar_copper | 27, 2.8 | Flux copper with ochre |
+| `brew_stalk` | alembic, alchemy 22 | 2 stalk_mirewort + 1 hide | 1 pot_bark | 75, 2.6 | Boil mirewort stalks |
+| `mason_hone_lead` | yard, stonewright 23 | 1 blk_slate + 1 ore_lead | 1 hone_burl | 88, 2.6 | Bed a hone in lead |
+| `smelt_lead` | forge, smithing 23 | 3 ore_iron + 1 ore_lead | 2 bar_iron | 70, 2.8 | Flux iron with lead |
+| `forge_leadcup` | forge, smithing 24 | 1 ore_lead + 1 bar_copper | 1 gift_toastcup | 80, 2.4 | Line a toast-cup with lead |
+| `wood_snare_stalk` | workbench, woodcraft 25 | 2 stalk_mirewort + 1 plank_oak | 1 snare_sinew | 115, 2.6 | Cord a snare with mirewort |
+| `cook_char` | hearth, cooking 27 | 2 fish_char + 1 herb_mirewort | 2 food_char | 100, 2.4 | Plank a char |
+| `wood_dressedfly` | workbench, woodcraft 28 | 2 kite_pinion + 1 trap_silverquill + 1 fd_caddis | 1 tool_dressedfly | 180, 2.8 | Dress a fly |
+| `cook_charcrock` | hearth, cooking 29 | 3 fish_char + 2 crop_moonbarley | 2 food_breamcrock | 150, 3 | Bake char under barley |
+| `cook_eggbarbel` | hearth, cooking 29 | 2 fish_barbel + 1 croft_egg | 2 food_barbel | 80, 2.2 | Coat a barbel in egg |
+| `tan_kit_wax` | tannery, leatherwork 31 | 1 beeswax + 1 leather_miretan | 1 kit_mend_2 | 84, 2.4 | Wax a stitcher's roll |
+| `cook_undercap` | hearth, cooking 36 | 1 crop_undercap + 2 fish_pike + 1 herb_mirewort | 2 food_larderstew | 180, 2.6 | Stew undercaps with pike |
+| `cook_tenchpepper` | hearth, cooking 39 | 2 fish_tench + 1 crop_cinderpepper | 2 food_tench | 190, 2.6 | Pepper a tench |
+| `brew_sapward` | alembic, alchemy 39 | 2 sap_ember + 1 trap_quill | 1 pot_ward | 185, 2.8 | Set quills in ember sap |
+| `brew_charheal` | alembic, alchemy 39 | 1 bark_char + 1 herb_emberthistle | 1 pot_heal_3 | 120, 2.4 | Strain an elixir through char |
+| `smelt_cru_3` | forge, smithing 39 | 8 ore_cobalt + 1 ware_crucible_vitriol | 6 bar_cobalt | 470, 6.4 | Smelt cobalt in a vitriol crucible |
+| `tan_cure_vitriol` | tannery, leatherwork 41 | 3 hide + 1 ore_vitriol + 1 bark_char | 2 leather_smoke | 135, 2.4 | Cure hides blue |
+| `cook_tenchsap` | hearth, cooking 42 | 2 fish_tench + 1 sap_ember | 2 food_tench | 195, 2.6 | Glaze a tench |
+| `forge_loupe` | forge, smithing 42 | 1 bar_cobalt + 1 fd_bluedrip + 1 mote_bright | 1 tool_loupe | 330, 3 | Set a blue drip in cobalt |
+| `brew_gloomheal` | alembic, alchemy 46 | 1 crop_gloomroot + 2 herb_emberthistle | 1 pot_heal_4 | 230, 2.8 | Press a gloomroot |
+| `wood_snare_gum` | workbench, woodcraft 49 | 1 gum_ironbark + 1 plank_ash + 1 trap_emberpelt | 1 snare_emberwire | 320, 3 | Bind a snare with ironbark gum |
+| `mason_hone_sky` | yard, stonewright 52 | 1 ore_skyslag + 1 blk_slate | 1 hone_star | 250, 2.8 | Cut a hone of sky slag |
+| `tan_cure_gum` | tannery, leatherwork 52 | 3 hide + 1 gum_ironbark + 1 frost_shard | 2 leather_rime | 250, 2.6 | Cure hides in ironbark gum |
+| `brew_dewheal` | alembic, alchemy 53 | 1 dew_rimebell + 1 herb_rimebell | 1 pot_heal_4 | 260, 2.8 | Fill a philter with dew |
+| `cook_glasseel` | hearth, cooking 53 | 2 fish_glasseel + 1 salt_rime | 2 food_glasseel | 330, 2.8 | Salt a glass eel |
+| `forge_kit_sky` | forge, smithing 54 | 1 ore_skyslag + 1 plank_ash | 3 kit_mend_3 | 300, 2.8 | Pack a kit with sky slag |
+| `cook_eelgourd` | hearth, cooking 55 | 2 fish_glasseel + 1 crop_frostgourd | 1 food_gourdfeast | 400, 3 | Roast eel in a frostgourd |
+| `brew_flask_4` | alembic, alchemy 55 | 8 herb_rimebell + 1 ware_flask_sky | 5 pot_heal_4 | 1250, 6 | Brew a sky-glazed flask full |
+
+**Kiln**: `ware_crucible_vitriol`, level 38, 16 clay_blue + 4 ore_vitriol, straw, 60 s, xp 170, bank 8. `ware_flask_sky`, level 54, 8 clay_blue + 4 ore_skyslag, straw, 70 s, xp 260, bank 10.
+**Changed**: `forge_relic_gloam` gives **2** Gloam Sigils (it lost value: 186 in, 165 out) and takes 2 iron bars.
+
+### 5.6 Odd asks, wants, quests
+| Good | Who, skill | The notice's reason |
+|---|---|---|
+| ore_ochre | pell, mining | the red line in the ledger has run out |
+| ore_lead | haldric, mining | for a roof that a jackdaw has been at |
+| bark_char | wynna, logging | to clear a well |
+| fish_tench | wynna, fishing | for company, she says, and not for supper |
+| stalk_mirewort | quartermaster, herbalism | for rope that rats will not eat |
+
+(These five are plain goods: ask 6 to 12 of them.)
+**Wants**: `food_char` 2, fighters 18-32, purse 280, one visit in three. `food_tench` 2, fighters 32-46, purse 600, one in three. `food_glasseel` 2, fighters from 48, purse 1,200, one in two. `tool_dressedfly` Fishing from 20, purse 700. `tool_loupe` Mining or Stonewright from 30, purse 1,400. `charm_motelamp` fighters 18-34, purse 700. `charm_bluelamp` fighters 34-48, purse 1,400. `charm_longlamp` fighters from 50, purse 3,000. `ware_crucible_vitriol` and `ware_flask_sky` as today's crucibles and flasks (`wantWares`).
+
+`q_roof_and_ledger`, chain. Title "Lead for the Roof". Giver `{ person: 'registrar', station: 'guildhall' }`, found "Found at Highside, with Archivist Pell". Zones 0, 2. Band 21-32, offerAt 21. Gloss: "Archivist Pell: keeper of the town's records.", C.
+- Clue: `"A jackdaw has been at the roof," says Pell, "and it has begun to rain on the year of the two floods. I find that much." There is a bucket on the desk. "Lead, please, for the hole. Ochre, for the lines that ran. I would like those people to stay where they were written."`
+- Nudge 1: `Both come out of rock you may know already. Look at what a vein can be worked for: copper has the yellow earth in it, and iron has the soft grey metal.`
+- Nudge 2: `Work a Copper Vein for 4 Vale Ochre (Mining 8) and an Iron Vein for 6 Soft Lead (Mining 21), or buy them at the Trading Post. Hand Archivist Pell the lead, then the ochre.`
+
+| Step | sys | Goal | Mark |
+|---|---|---|---|
+| Bring home 6 Soft Lead. | mining | have ore_lead 6 | zone |
+| Bring home 4 Vale Ochre. | mining | have ore_ochre 4 | zone |
+| Hand Pell the 6 Soft Lead. | adventurers | act give ore_lead 6, extra registrar | station guildhall |
+| Hand Pell the 4 Vale Ochre. | adventurers | act give ore_ochre 4, extra registrar | station guildhall |
+
+- Reward: 340 gold, mining 1,100, chest. Journal: `The roof is sound. Pell wrote the two floods again in ochre, every name, and read them to the bucket to be sure. The jackdaw has a nest in the bucket now. It has been entered in the ledger, under tenants.`
+
+`q_second_drawer`, chain. Title "The Second Drawer". Giver `{ person: 'vault_clerk', station: 'vault' }`, found "Found at the Vault, with Linus Thrupp". Zones 0. Band 16-60, offerAt 16. Needs skill enchanting 14. Gloss: "Linus Thrupp: clerk of the Vault.", C.
+- Clue: `Linus Thrupp slides out a drawer full of grey dust that hums. "Faint motes. People leave them. They are too small to spend and too pretty to throw away. I am told that three will make one, if somebody presses hard. I should so like to close this drawer."`
+- Nudge 1: `Break old gear at the Runestone Circle for motes, or buy them. The Circle can press faint ones together, and bottle a few besides, in the right flask.`
+- Nudge 2: `At the Runestone Circle, press 3 Faint Motes into a Bright Mote, twice. Then bottle a Mote Lamp: 3 Faint Motes and 1 Glazed Flask. Hand Linus the lamp at the Vault.`
+
+| Step | sys | Goal | Mark |
+|---|---|---|---|
+| Press faint motes into 2 Bright Motes. | enchanting | act craft mote_bright 2 | station of the Circle |
+| Bottle a Mote Lamp. | enchanting | act craft charm_motelamp 1 | station of the Circle |
+| Hand Linus the Mote Lamp. | adventurers | act give charm_motelamp 1, extra vault_clerk | station vault |
+
+- `charm_motelamp` needs Enchanting 18: the quest's own need is 14, so the card says "Enchanting 18" by the second step until then.
+- Reward: 300 gold, enchanting 900, small chest. Journal: `The drawer is shut. The lamp stands on the counter, and Linus has taken to counting by it after hours. He says the motes hum when a sum is wrong. He has started leaving some wrong, for the company.`
+
+### 5.7 Economy
+- **In**: steady goods bring no coin, only other goods; a gatherer with two choices at a node sells the scarcer. **Out**: motes gain two sinks and one source (curios), so radiant motes must hold 85% of today's price; if not, condensing takes 5 bright, not 4.
+- **Prices that should move**: base ores -5% at most (fewer miners at the first good, three ores for two bars). Lanternvole Musk, Ashveil Tail, Hushwing Feather +10 to 25%.
+- Curios find a floor near 80% of their motes; today's collector stays the better buyer for the first of a kind.
+
+### 5.8 Tickets
+4a data-clerk: §5.1, §5.2, §5.4, §5.5, kiln, asks, wants. 4b gameplay-programmer: unpicking, `circle` as a recipe station, finding tools. 4c ui-ux-designer: the Circle's two new lists; the player's last curio is never in the first. 4d data-clerk: quests. 4e qa-tester: a curio not on the shelf can't be unpicked; the aims' XP and gold an hour against §5.1; `scripts/balance.ts` for motes.
+
+---
+
+## 6. How we would know a wave failed
+Measured after each wave with `scripts/dropbench.ts`, `DIAG=1` and `scripts/items.ts`, 24 seeds, means, against the commit before it. **Bold: do not release.** The rest: tune within a day, at most 25% a number.
+| Measure | Failed when | First thing to turn |
+|---|---|---|
+| **Old staples**: essence 14 to 45 g; copper, iron, cobalt ore, rimebell, hide | under 70% of before | the row that replaced them |
+| **Coin in**: gold off beasts and over the counter | more than 5% above before | what is sold over the counter, then its worth |
+| **An hour in any land** at market prices | more than 15% above before without a tool, 25% with | part odds |
+| **Smelting**: bars made by adventurers a day | under 90% of before (patterns crowded it out once) | the one-piece-in-mind rule |
+| **Old dice**: solo and core hashes with the new tables emptied | any move at all | the new rolls' own stream |
+| **Dry**: longest wait for any part or find, in kills or harvests | above its Dry number, ever | a bug |
+| **Pace**: sim tick and catch-up | over 5% slower | wants checked on a turn, not each tick |
+| Parts and finds sold over the counter by adventurers | over 40% of a good after two days | an ask or a want more |
+| A new good's price | under 50% or over 250% of its worth for two days | its use, then its odds |
+| Patterns | one makes over a third of a skill's pieces in its band, or fewer than 1 in 30 | the parts it takes |
+| Tools | fewer than one hunter in ten carries one, or more than eight in ten | its price, then its wear |
+| Buffs | a new tonic pushes an old one of its tier under half its sales | its length, never its strength |
+| Lures | an hour of calling beats an hour of hunting by over 25% | the lure's parts |
+| Odd asks | under half filled in their time | the number asked |
+| Cinder, frost shard | still under 22 and 42 g after wave 2 | `brick_slow` 3 cinders, `brew_rimesalt` 3 shards |
+| Bags | a player's bag fills with new things in under 40 minutes of play | parts and finds in a pouch of their own (UI) |
+| The player | nobody makes a pattern in their first five hours; quests taken and dropped over 30% | odds for the first of each kind: Dry halved |
+
+**What the lead should watch by eye**: does one evening at level 10 give a moment when the player looks up? One part by 20 minutes, one find by 30, the first hook by the hour.
+
+## 7. Out of scope
+New stations or skills; new beasts; anything in a town but its people's words; the sealed lands; set pieces; fuel for the hearths; selling parts by contract to other players. A pouch for parts and finds (UI) if bags fill. Tier 3 and 4 stone (the Stonewright's next chapter: skills-next.md).
 
 ## Shapes the icon kit lacks
 - `hook`: a curved blade or barb on a straight grip, point up right (default material `metal`; a tool's grip takes the row's colour). For the tools of the hunt.
