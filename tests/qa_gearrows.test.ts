@@ -128,17 +128,23 @@ describe('QA: gear rows', () => {
     }
   });
 
-  it('the player, the bags, the stash and the Trading Post are written as before', () => {
+  it('the player, the stash and the Trading Post are written as before', () => {
     const g = realm(6 * 3600);
     const r = new RNG(8);
     g.s.player.equip.chest = { ...makeItem(r, BASES[1].id, 2, 9, 3), dur: 3.3 };
     g.s.player.stash![0] = makeItem(r, BASES[0].id, 2, 9, 4) as never;
     const [a, b] = [JSON.parse(saveJson(g.s)), JSON.parse(storedJson(g.s))];
     const b0 = structuredClone(b);
-    // (what they remember, the price series and their orders have rows of their own: tests/memrows, histrows and orderrows)
+    // (what they remember, their bags, the price series, their orders and the snapshots' prices have rows of their own: tests/memrows, bagrows, histrows and orderrows)
     for (const x of [a, b]) for (const ag of x.agents) for (const k of ['gear', 'gearRows', 'beliefs', 'vend', 'spec', 'memRows']) delete ag[k];
     expect(migrate(structuredClone(b0)).market.history).toEqual(a.market.history);
     delete b.memKeys;
+    const back = migrate(structuredClone(b0));
+    expect(back.agents.map((x) => x.bag)).toEqual(a.agents.map((x: { bag: object }) => x.bag));
+    expect(back.history).toEqual(migrate(JSON.parse(saveJson(g.s))).history);
+    for (const x of [a, b]) for (const ag of x.agents) for (const k of ['bag', 'bagRow']) delete ag[k];
+    delete b.rowKeys;
+    b.history = a.history;
     expect(migrate(structuredClone(b0)).market.orders).toEqual(a.market.orders);
     delete b.market.histRows;
     delete b.market.orderRows;
