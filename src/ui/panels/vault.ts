@@ -82,7 +82,7 @@ export function renderVault(ui: UI) {
   el.querySelectorAll<HTMLInputElement>('[data-vfind]').forEach((box) => {
     box.oninput = () => ((view.find = box.value), (view.held = true), ui.renderVault());
     // (the page's own keys walk and open the chat; Escape still closes)
-    box.onkeydown = (e) => e.key !== 'Escape' && e.stopPropagation();
+    box.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
   });
   ($('#vren', el) as HTMLElement).onclick = () => rename(ui.vaultTab);
   el.querySelectorAll<HTMLElement>('.cell[data-s]').forEach((c) => {

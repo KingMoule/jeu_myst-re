@@ -105,7 +105,7 @@ export function renderSkills(ui: UI) {
     // (a click comes before the fold moves: what it will be is the other of what it is)
     fold.onclick = () => (view.howto = !(fold.parentElement as HTMLDetailsElement).open);
     // (Enter opens the chat and Space strikes unless the fold keeps them; Escape still closes)
-    fold.onkeydown = (e) => e.key !== 'Escape' && e.stopPropagation();
+    fold.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
   }
   const box = el.querySelector<HTMLButtonElement>('[data-ferry]');
   if (box) box.onclick = () => { ui.hideTip(); ui.ferry.open(ui, g); };

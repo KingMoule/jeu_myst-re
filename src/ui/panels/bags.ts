@@ -87,7 +87,7 @@ export function renderInv(ui: UI) {
   el.querySelectorAll<HTMLInputElement>('[data-bfind]').forEach((box) => {
     box.oninput = () => ((view.find = box.value), ui.renderInv());
     // (the page's own keys walk and open the chat; Escape still closes)
-    box.onkeydown = (e) => e.key !== 'Escape' && e.stopPropagation();
+    box.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
   });
   ($('#sortinv', el) as HTMLElement).onclick = () => {
     act(g, 'sortBags');
