@@ -10,21 +10,20 @@ import { fromMatrix, shade } from './sprites';
 /** The kit's stuffs without grain for each of a prop's: grain on so few pixels costs a model up to twice the faces. */
 const PLAIN = { wood: 'heartwood', stone: 'strap', metal: 'iron', cloth: 'linen' } as const satisfies Record<string, MatName>;
 /**
- * A prop's coat (coat.ts): the letters of its palette by the stuff they are, and what has grown on it. A letter left out
- * stays flat: flame, lit glass, water, snow, leaves, carved letters.
+ * A prop's coat (coat.ts): the letters of its palette by the stuff they are. A letter left out stays flat: flame, lit
+ * glass, water, snow, leaves, carved letters. No moss is grown on any: on so small a stone it was lime specks.
  */
-export function coatBy(stuffs: Partial<Record<keyof typeof PLAIN, string>>, accents?: Coat['accents'], seed?: number): Coat {
+export function coatBy(stuffs: Partial<Record<keyof typeof PLAIN, string>>): Coat {
   const mats: Record<string, MatName> = {};
   for (const [stuff, letters] of Object.entries(stuffs)) for (const l of letters) mats[l] = PLAIN[stuff as keyof typeof PLAIN];
-  return { mats, accents, seed };
+  return { mats };
 }
 
 // (the street lamps and braziers wear none: shaded, their iron went violet and a lamp's cap as bright as its glass)
 const BANNER_COAT = coatBy({ wood: 'q', cloth: 'rRhyt' });
 const SIGNPOST_COAT = coatBy({ wood: 'pbB' });
 const RAG_COAT = coatBy({ wood: 'p', cloth: 'rR' });
-// (the seed: where the moss falls, so that each stone stays within 40% more corners)
-const MENHIR_COAT = coatBy({ stone: 'sSd' }, ['moss'], 3);
+const MENHIR_COAT = coatBy({ stone: 'sSd' });
 const PILLAR_COAT = coatBy({ stone: 'SsdDc' });
 
 /** Height of the light above the ground, in tiles (for glows and 3D lights). */

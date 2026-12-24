@@ -306,7 +306,7 @@ export function coatFor(f: Figure): Coat {
   const mats: Record<string, MatName> = {};
   const give = (letters: string, m: MatName) => [...letters].forEach((l) => (mats[l] = m));
   give('hHj', 'petal');
-  give('tTcuUzZx', 'linen');
+  give('tTcuUzZ', 'linen'); // (not the crest, `x`: a rarity is told by its colour, which the light washed out)
   give('MWm', stuff(f.head));
   give(stuff(f.chest) === 'iron' && f.chest >= 0 ? 'R' : 'PQR', stuff(f.chest));
   give('G', stuff(f.hands));

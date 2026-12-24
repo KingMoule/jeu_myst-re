@@ -58,7 +58,7 @@ describe('people as they are dressed', () => {
     // one in a helm and a jerkin: each piece as it was made
     expect([coatFor({ ...f(NONE), head: 1, chest: LEATHER }).mats.M, coatFor({ ...f(NONE), head: 1, chest: LEATHER }).mats.P]).toEqual(['iron', 'leather']);
     expect(coatFor({ ...f(NONE), chest: 1 }).mats.R).toBe('iron');
-    for (const l of 'sevpKB') expect(plate[l], l).toBeUndefined();
+    for (const l of 'sevpKBx') expect(plate[l], l).toBeUndefined();
     expect(coatFor(f(2)).accents).toBeUndefined();
   });
   it('costs a dressed figure at most 35% more corners in its coat', () => {
