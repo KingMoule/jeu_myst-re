@@ -30,6 +30,7 @@ const FILL: Record<string, string> = {
   item: '[Unbreakable Ironbound Oakheart Staff of the Lynx]', mob: longest(MONSTERS.map((m) => m.name)), mobs: 'Ashrunners', mat: longest(MATERIALS.map((m) => m.name)),
   what: 'Ashrunners', kind: 'ashrunner', p: 'Aldermarch', who: 'Emberwick_moth', home: 'a house with a garden', gold: '12000', each: '120', worth: '240', price: '24', n: 'eight',
   ware: 'red crucible', wares: 'red crucibles', place: 'the Greenwood', A: 'Emberwick_moth', B: 'Oddfellow99', C: 'Una', D: 'Ivo',
+  part: longest(MATERIALS.map((m) => m.name)), beast: longest(MONSTERS.map((m) => m.name)), find: longest(MATERIALS.map((m) => m.name)), gear: 'Hundred-Name Cuirass', tool: longest(MATERIALS.map((m) => m.name)),
 };
 
 describe('chat banks 4 and 5: the lines', () => {

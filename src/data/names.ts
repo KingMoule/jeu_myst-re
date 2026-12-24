@@ -20,6 +20,29 @@ export const WAREUSED: { any: string[]; flask: string[] } = {
   flask: ['six tonics out of eight petals. whoever fired this flask, thanks', 'eight petals, one flask, six tonics. I was used to four'],
 };
 
+/**
+ * The item book (docs/design/items2.md §2.7): an adventurer's word on a part just got, a find, a named piece off their
+ * bench, a tool worn out. Apart from `CHAT`, as `WAREUSED`: told as news (the talks `book.*`, chatter.ts `saw`), so on
+ * the chat's own dice. `slots`: what the event fills.
+ */
+export const BOOKSAID: Record<'part' | 'find' | 'gear' | 'tool', { slots: string; one: string[] }> = {
+  part: {
+    slots: 'part beast',
+    one: [
+      'a {part}, off a {beast}. somebody will want that',
+      'finally got a {part}. {beast} number I stopped counting',
+      '{part}! straight to the Trading Post before I grow fond of it',
+      'do smiths still ask for a {part}? asking for a friend. the friend is me',
+    ],
+  },
+  find: {
+    slots: 'find',
+    one: ['split one open and there was a {find} in it', '{find}, just lying there. well, not lying. I had to work for it', 'my gran had a {find} on the shelf. now I have two'],
+  },
+  gear: { slots: 'gear', one: ['made a {gear} today. it has a look about it', '{gear}, done. do not ask what is in the grip'] },
+  tool: { slots: 'tool', one: ['there goes my {tool}. it had a good run', '{tool} finally gave up. so did my thumb, nearly'] },
+};
+
 export function makeName(r: () => number): string {
   const p = (a: string[]) => a[Math.floor(r() * a.length)];
   const roll = r();

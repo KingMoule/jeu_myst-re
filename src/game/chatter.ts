@@ -62,6 +62,8 @@ const NEWS_MOST = 24;
 const NEWS_GAP = 100;
 /** Seconds since they last spoke, for one who has something to tell. */
 const NEWS_REST = 60;
+/** Seconds between two words on the item book's goods (`book.*`, items2.md §1.2). */
+const BOOK_GAP = 150;
 /** How often a line just said is answered by somebody near, by its kind; seconds between two answers of a kind. */
 const FOLLOWED: Readonly<Record<keyof typeof FOLLOW, number>> = { bargain: 0.6, gear: 0.4, good: 0.25, find: 0.5, need: 0.35 };
 const FOLLOW_GAP = 60;
@@ -244,6 +246,7 @@ export class Chatter {
   private sawAt = new Map<string, number>();
   private felled = new Map<string, { mob: string; at: number }>();
   private followedAt = new Map<string, number>();
+  private bookAt = -Infinity;
   /** Told and answered (diag). */
   toldLately = 0;
   followed = 0;
@@ -343,7 +346,8 @@ export class Chatter {
   private tellLately(): number | null {
     const now = this.g.now;
     this.lately = this.lately.filter((x) => now < x.until && (!x.a || x.a.online));
-    const due = this.lately.filter((x) => now >= x.from && (!x.a || this.rested(x.a, NEWS_REST)));
+    const book = now - this.bookAt >= BOOK_GAP;
+    const due = this.lately.filter((x) => now >= x.from && (!x.a || this.rested(x.a, NEWS_REST)) && (book || !x.id.startsWith('book.')));
     if (!due.length || !this.r.chance(TOLD_FIRST)) return null;
     const x = this.r.pick(due);
     const a = x.a ?? (this.source ? this.source.speaker(this.r) : this.anyone());
@@ -352,6 +356,7 @@ export class Chatter {
     const last = this.speak(a, [{ id: x.id, w: 1, slots: x.slots, with: near ? x.b : undefined, alone: !!x.b && !near, not: x.not }]);
     if (last === null) return null;
     this.lately.splice(this.lately.indexOf(x), 1);
+    if (x.id.startsWith('book.')) this.bookAt = now;
     this.toldLately++;
     return last;
   }
