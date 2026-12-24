@@ -17,7 +17,7 @@ import type { Glint, Ink } from '../nightglint';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { bend, type Down, type Pose } from '../bodylang';
-import { PX, forgetVoxels, voxelGeometry, type VoxelOpts } from './voxel';
+import { PX, ROLL, TURN, UP, castModel, forgetVoxels, voxelModel, type Stand, type VoxelModel, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
@@ -242,6 +242,8 @@ export function withSway<M extends THREE.Material>(
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;\nuniform float uLean;\nuniform vec4 uPush[' + FEET + '];\nuniform float uFrost;')
       .replace('#include <color_vertex>', '#include <color_vertex>\n' + FROST_VERTEX)
+      // of the many models of a shared batch each brings its own sway, in its matrix (mixed.ts)
+      .replace('#include <batching_vertex>', '#include <batching_vertex>\n#ifdef USE_BATCHING\n  float ownSway = batchingMatrix[0][3];\n  batchingMatrix[0][3] = 0.0;\n#endif')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -249,7 +251,10 @@ export function withSway<M extends THREE.Material>(
           vec2 ip = vec2(0.0);
           // the world's +x in the model's own frame (the first row of its turn): (1, 0) for an unturned model
           vec2 wd = vec2(1.0, 0.0);
-          #ifdef USE_INSTANCING
+          #ifdef USE_BATCHING
+            ip = batchingMatrix[3].xz;
+            wd = normalize(vec2(batchingMatrix[0][0], batchingMatrix[2][0]) + vec2(1e-6, 0.0));
+          #elif defined( USE_INSTANCING )
             ip = instanceMatrix[3].xz;
             wd = normalize(vec2(instanceMatrix[0][0], instanceMatrix[2][0]) + vec2(1e-6, 0.0));
           #else
@@ -260,6 +265,9 @@ export function withSway<M extends THREE.Material>(
           #endif
           float hy = max(position.y, 0.0);
           float bend = uSway * hy * hy * uWind.y;
+          #ifdef USE_BATCHING
+            bend = ownSway * hy * hy * uWind.y;
+          #endif
           float ph = uWind.x * 1.7 + ip.x * 0.71 + ip.y * 0.43;
           float along = bend * (uLean + sin(ph) * 0.75 + sin(ph * 2.31 + 0.6) * 0.25);
           float across = bend * 0.35 * sin(ph * 0.83 + 1.1);
@@ -784,7 +792,7 @@ export class World3D {
   /** The stations the houses were built for (a chunked realm finds more as its awake ring moves). */
   private stationsSeen = 0;
   /** Sprite instances by voxel model, gathered through the frame; drawn instanced, or in `mixed` when few. */
-  private batches = new Map<THREE.BufferGeometry, Batch>();
+  private batches = new Map<VoxelModel, Batch>();
   private ghosts: Ghost[] = [];
   private ghostN = 0;
   // loot beams: pooled additive light shafts, one material each (for its colour)
@@ -835,6 +843,8 @@ export class World3D {
   /** The few-of-a-kind models of the frame, in one draw call (and one for their shadows). Its own copy of the sprite
    * material: a material shared by instanced and batched meshes would switch shader programs back and forth. */
   private mixed = new MixedBatch(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU));
+  /** The same of the foliage that sways: trees and bushes of many sorts, each with its own hold of the wind. */
+  private mixedSway = this.swayBatch();
   /**
    * Models drawn at most this many times in a frame go in the mixed batch. Without WEBGL_multi_draw three.js draws a
    * batch one call per instance (a light call: no state changes between them), so there only models drawn once do:
@@ -1000,7 +1010,7 @@ export class World3D {
     this.ripMesh.renderOrder = 1.5; // over the water, under the ground marks
     this.scene.add(still(this.ripMesh));
     this.scene.add(still(this.poolSheet.mesh), still(this.ground.mesh));
-    this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.trails.mesh), this.grass.mesh);
+    this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.mixedSway.mesh), still(this.trails.mesh), this.grass.mesh);
     this.scene.add(this.rainSheet.mesh, this.snowSheet.mesh, this.clouds.mesh);
     // asking the driver for a shader's messages waits for it: only while developing
     this.gl.debug.checkShaderErrors = import.meta.env.DEV;
@@ -1008,7 +1018,7 @@ export class World3D {
     white.colorSpace = THREE.SRGBColorSpace;
     this.warm = new ShaderWarm(
       lookStandIns({
-        sprite: this.spriteMat, sway: this.swayMat(0.1), ghost: ghostMaterial(), beam: beamMaterial(white),
+        sprite: this.spriteMat, sway: this.swayMat(0.1), mixed: this.mixed.mesh, mixedSway: this.mixedSway.mesh, ghost: ghostMaterial(), beam: beamMaterial(white),
         ghostSway: withSway(ghostMaterial(), { uSway: { value: 0 }, uWind: this.windU.uWind }),
         ground: [this.groundMaterial(white, false), this.groundMaterial(white, true)],
       }),
@@ -1395,10 +1405,10 @@ export class World3D {
     this.drawRipples();
     this.drawPools();
     for (const [geo, b] of this.batches) {
-      // a model drawn only a few times goes in the shared batch: one draw call for all of them, not one each
-      // (swaying foliage keeps its own instanced call: the shared batch has no wind)
-      const few = b.n > 0 && b.n <= this.fewMax && !geo.userData.sway;
-      if (few) for (let i = 0; i < b.n; i++) this.mixed.add(geo, b.mesh.instanceMatrix.array, b.mesh.instanceColor!.array, i);
+      // a model drawn only a few times goes in a shared batch: one draw call for all of them, not one each
+      const few = b.n > 0 && b.n <= this.fewMax;
+      const mixed = geo.userData.sway ? this.mixedSway : this.mixed;
+      if (few) for (let i = 0; i < b.n; i++) mixed.add(geo, b.mesh.instanceMatrix.array, b.mesh.instanceColor!.array, i);
       b.mesh.count = few ? 0 : b.n;
       // an empty batch stays out of both passes (no draw call either way, but no per-object work)
       b.mesh.visible = b.mesh.count > 0;
@@ -1415,6 +1425,7 @@ export class World3D {
       }
     }
     this.mixed.end();
+    this.mixedSway.end();
     this.trails.end();
     for (let i = this.ghostN; i < this.ghosts.length; i++) this.ghosts[i].visible = false;
     for (let i = this.beamN; i < this.beams.length; i++) this.beams[i].visible = false;
@@ -2070,7 +2081,7 @@ export class World3D {
    */
   sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color, opts?: VoxelOpts, h = 0, pose?: Pose) {
     if (!spr.width || !spr.height) return;
-    const geo = voxelGeometry(spr, opts);
+    const geo = this.model(spr, opts, UP);
     this.v.set(x, this.groundAt(x, y) + h * VS, y);
     this.sc.set(scale, scale * VS, scale);
     this.m4.compose(this.v, this.q, this.sc);
@@ -2107,7 +2118,7 @@ export class World3D {
   /** A body going down (bodylang.ts `falling`): turned about its middle, sunk `sink` tiles into the ground and faded to `alpha`. */
   topple(spr: HTMLCanvasElement, x: number, y: number, scale: number, d: Down, sink: number, alpha: number, tint?: THREE.Color) {
     if (!spr.width || !spr.height || alpha <= 0.01) return;
-    const geo = voxelGeometry(spr);
+    const geo = this.model(spr, undefined, ROLL);
     this.m4.makeTranslation(0, -(spr.height * PX) / 2, 0);
     this.m4.premultiply(this.m4b.makeScale(d.sx, d.sy, 1));
     this.m4.premultiply(this.m4b.makeRotationZ(-d.roll));
@@ -2126,7 +2137,7 @@ export class World3D {
    */
   turned(spr: HTMLCanvasElement, x: number, y: number, h: number, yaw: number, scale = 1, thin = 1, tint?: THREE.Color, opts?: VoxelOpts) {
     if (!spr.width || !spr.height) return;
-    const geo = voxelGeometry(spr, opts);
+    const geo = this.model(spr, opts, yaw ? TURN : UP);
     turnMatrix(this.m4, this.m4b, x, this.groundAt(x, y) + h * VS, y, yaw, scale, thin);
     this.instance(geo, tint);
   }
@@ -2148,12 +2159,13 @@ export class World3D {
    * A see-through model at this.m4 this frame (pooled meshes: transparency cannot share an instanced batch). `shadow`:
    * it still casts its shadow (a model fading away, like a fallen foe sinking, does not).
    */
-  private ghost(geo: THREE.BufferGeometry, alpha: number, tint?: THREE.Color, shadow = false) {
+  private ghost(geo: VoxelModel, alpha: number, tint?: THREE.Color, shadow = false) {
     let g = this.ghosts[this.ghostN];
     if (!g) {
       const plain = ghostMaterial();
       g = Object.assign(new THREE.Mesh(geo, plain), { plain, sway: null, swayU: { value: 0 } }) as Ghost;
       g.receiveShadow = true;
+      castModel(g);
       this.ghosts.push(g);
       this.scene.add(g);
     }
@@ -2161,7 +2173,7 @@ export class World3D {
     g.geometry = geo;
     // swaying foliage (a tree over the player's feet) keeps swaying in step with the instanced trees it left: the
     // same bend and gusts (its own sway strength, the shared wind), and a swaying shadow
-    const k: number = geo.userData.sway ?? 0;
+    const k = geo.userData.sway;
     if (k && !g.sway) g.sway = withSway(ghostMaterial(), { uSway: g.swayU, uWind: this.windU.uWind });
     g.swayU.value = k;
     const mat = k ? g.sway! : g.plain;
@@ -2651,7 +2663,7 @@ export class World3D {
    */
   held(spr: HTMLCanvasElement, x: number, y: number, h: number, angle: number, pivX: number, pivY: number, dz: number, tint?: THREE.Color) {
     if (!spr.width || !spr.height) return;
-    const geo = voxelGeometry(spr, HELD);
+    const geo = this.model(spr, HELD, ROLL);
     // rotate around the grip in sprite space, then stretch like every standing model, then place
     this.m4.makeTranslation(-pivX, -pivY, 0);
     this.m4.premultiply(this.m4b.makeRotationZ(angle));
@@ -2677,28 +2689,37 @@ export class World3D {
   /** The swaying sprite material (and its shadow pass) for a sway strength, made once. */
   private swayMat(k: number) {
     let m = this.swayMats.get(k);
-    if (!m) {
-      const u = { uSway: { value: k }, uWind: this.windU.uWind };
-      m = {
-        mat: withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), u),
-        depth: withSway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), u),
-      };
-      this.swayMats.set(k, m);
-    }
+    if (!m) this.swayMats.set(k, (m = this.swaying(k)));
     return m;
+  }
+  private swaying(k: number) {
+    const u = { uSway: { value: k }, uWind: this.windU.uWind };
+    return {
+      mat: withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), u),
+      depth: withSway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), u),
+    };
+  }
+  private swayBatch() {
+    const { mat, depth } = this.swaying(0); // (each model brings its own: mixed.ts)
+    return new MixedBatch(mat, depth, 1 << 14);
   }
 
   /** After a frame: a picture that is let go of (figures.ts). Its models leave the batches and the graphics card. */
   forget(spr: HTMLCanvasElement) {
     for (const geo of forgetVoxels(spr)) {
-      this.mixed.forget(geo);
+      (geo.userData.sway ? this.mixedSway : this.mixed).forget(geo);
       const b = this.batches.get(geo);
       if (b) (this.scene.remove(b.mesh), b.mesh.dispose(), this.batches.delete(geo));
       geo.dispose();
     }
   }
 
-  private instance(geo: THREE.BufferGeometry, tint?: THREE.Color) {
+  /** The model of a sprite that stands so. Below ground the torch among them casts the shadows, not the sun. */
+  private model(spr: HTMLCanvasElement, opts: VoxelOpts | undefined, stand: Stand): VoxelModel {
+    return voxelModel(spr, opts, stand, this.delve);
+  }
+
+  private instance(geo: VoxelModel, tint?: THREE.Color) {
     let b = this.batches.get(geo);
     if (!b || b.n >= b.mesh.instanceMatrix.count) b = this.grow(geo, b);
     b.mesh.setMatrixAt(b.n, this.m4);
@@ -2706,13 +2727,13 @@ export class World3D {
     b.n++;
   }
 
-  private grow(geo: THREE.BufferGeometry, old?: Batch): Batch {
+  private grow(geo: VoxelModel, old?: Batch): Batch {
     const cap = old ? old.mesh.instanceMatrix.count * 2 : 4;
-    const sway: number = geo.userData.sway ?? 0;
+    const { sway } = geo.userData;
     const sm = sway ? this.swayMat(sway) : null;
     const mesh = new THREE.InstancedMesh(geo, sm ? sm.mat : this.spriteMat, cap);
     if (sm) mesh.customDepthMaterial = sm.depth;
-    mesh.castShadow = true;
+    castModel(mesh);
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     mesh.setColorAt(0, this.col.setRGB(1, 1, 1));
