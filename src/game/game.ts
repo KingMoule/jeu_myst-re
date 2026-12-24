@@ -70,7 +70,7 @@ import { adoptBeasts, noteBeast } from './beastlore';
 import { adoptGoods, fallOf, noteFell, noteFelled, noteGot, noteHarvest, noteHaul, type Fall } from './spoils';
 import { playerFinds, playerPart, playerSpoils, tellReach, tiePouch } from './bookdrops';
 import { makePattern, patternPiece } from './bookgear';
-import { BOOK_SHOP, type BookRow } from '../data/itembook';
+import { BOOK_SHOP, pouched, type BookRow } from '../data/itembook';
 import { campRestMul } from './roadcamps';
 import { awayFill, awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
@@ -2498,7 +2498,9 @@ export class Game {
     const meant = this.action?.type === 'loot' && this.loot.includes(this.action.loot) ? this.action.loot : undefined;
     if (meant && near(meant)) this.pickUp(meant);
     const kept = !!meant?.entry && freeSlots(this.p.inv) <= 1;
-    for (const l of this.loot) if (l !== meant && !(kept && l.entry) && near(l)) this.pickUp(l);
+    // (a part or a find goes in the pouch: it takes nobody's place)
+    const waits = (l: GroundLoot) => kept && !!l.entry && !(l.entry.kind === 'mat' && pouched(l.entry.id));
+    for (const l of this.loot) if (l !== meant && !waits(l) && near(l)) this.pickUp(l);
 
     const a = this.action;
     if (!a) return;
