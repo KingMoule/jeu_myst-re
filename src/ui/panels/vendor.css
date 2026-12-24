@@ -1,0 +1,14 @@
+/* The General Goods window (vendor.ts): layout only, the look is kit/kit.css. */
+/* prices in one column, and the two buttons in theirs (a lone "Sell 1" leaves its neighbour's place) */
+.vd-price { flex: none; width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+#station .vd-goods .k-acts { display: grid; grid-template-columns: 72px 72px; gap: var(--sp-2); flex: none; }
+#station .vd-goods .k-acts button { padding-left: 0; padding-right: 0; }
+#station .vd-gear .k-acts { display: grid; flex: none; width: 176px; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* one line still, so that the list shows more than two goods over the bags */
+  #station .vd-goods .recipe { gap: var(--sp-3); }
+  .vd-price { width: 38px; }
+  #station .vd-goods .k-acts { grid-template-columns: 54px 54px; }
+  #station .vd-gear .k-acts { width: 128px; }
+  #station .vd-gear .k-acts button { white-space: normal; }
+}

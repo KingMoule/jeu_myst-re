@@ -1,0 +1,11 @@
+/* The Vault's window (vault.ts): layout only, the look is kit/kit.css. */
+#station #vgrid { justify-content: center; }
+/* a chamber to open stands alone, at the far end of the tabs */
+#station .tabs2 > #vbuy { margin-left: auto; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* the shelves get the room: the chambers and the one to open share a line, and the three buttons theirs */
+  #station .tabs2 > [data-vt] { flex: none; min-width: 60px; }
+  #station .tabs2 > #vbuy { flex: none; }
+  #station .vault-acts { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+  #station .vault-acts button { flex: 1 1 auto; padding: 0 var(--sp-2); }
+}

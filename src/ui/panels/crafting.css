@@ -1,0 +1,42 @@
+/* The crafting stations' window (crafting.ts): layout only, the look is kit/kit.css. */
+#station .cr-list > .sect { position: sticky; top: 0; z-index: 2; margin: 0 0 var(--sp-1); padding: var(--sp-3) 0 var(--sp-2); background: var(--ground); }
+.cr-busy { display: flex; align-items: center; gap: var(--sp-4); }
+.cr-busy .bar { margin-top: var(--sp-2); }
+.cr-pic { flex: none; font-size: var(--fs-xl); line-height: 1; }
+.cr-pic > .mat-ic { width: 32px; height: 32px; image-rendering: pixelated; }
+.recipe.cr-now { background: var(--lit); box-shadow: inset 3px 0 0 var(--gold); padding-left: var(--sp-4); }
+/* (the open ones without buttons keep their xp in line with the rest) */
+#station .recipe[data-recipe] > .rc-req:last-child { margin-right: 158px; }
+/* the three buttons stand in columns, so they line up from row to row */
+.recipe[data-recipe] > .k-acts { display: grid; grid-template-columns: 34px 34px 74px; gap: var(--sp-2); flex: none; }
+.recipe[data-recipe] > .k-acts button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
+.recipe[data-recipe] > .k-tag { margin-right: var(--sp-2); }
+/* the Lodge's and the Tannery's opening speech, folded to its first sentence */
+.cr-speech { margin: 0 0 var(--sp-2); }
+.cr-speech + p { margin-top: 0; }
+.cr-speech > summary { cursor: pointer; min-height: var(--hit); display: flex; align-items: center; gap: var(--sp-3); }
+.cr-speech > summary::after { content: '\25be'; }
+.cr-speech[open] > summary::after { content: '\25b4'; }
+/* the yard's works: a course's bar, and the same three columns for what is laid */
+.cr-works { margin: var(--sp-3) 0 var(--sp-2); }
+.recipe[data-work] .bar { --fill: linear-gradient(var(--brass-hi), var(--brass)); margin: var(--sp-2) 0; }
+.recipe[data-work] > .k-acts { display: grid; grid-template-columns: 34px 34px 74px; gap: var(--sp-2); flex: none; }
+.recipe[data-work] > .k-acts button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
+.wk-fit { display: inline-flex; gap: var(--sp-2); }
+/* re-carving: a button to each trophy */
+.recipe[data-talisman] > .k-acts { display: flex; gap: var(--sp-2); flex: none; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  .recipe[data-work], .recipe[data-talisman] { flex-wrap: wrap; }
+  .recipe[data-work] > .k-main, .recipe[data-talisman] > .k-main { flex-basis: calc(100% - 60px); }
+  .recipe[data-work] > .k-acts { flex: 1 0 100%; grid-template-columns: 1fr 1fr 2fr; }
+  .recipe[data-talisman] > .k-acts { flex: 1 0 100%; }
+  .recipe[data-talisman] > .k-acts button { flex: 1; }
+  .wk-fit { display: flex; margin-top: var(--sp-2); }
+  .wk-fit > button { flex: 1; }
+  /* a finger's width for each, under the name and what it takes */
+  .recipe[data-recipe] { flex-wrap: wrap; }
+  .recipe[data-recipe] > .k-main { flex-basis: calc(100% - 130px); }
+  #station .recipe[data-recipe] > .rc-req:last-child { margin-right: 0; }
+  .recipe[data-recipe] > .rc-req { align-self: flex-start; }
+  .recipe[data-recipe] > .k-acts { flex: 1 0 100%; grid-template-columns: 1fr 1fr 2fr; }
+}

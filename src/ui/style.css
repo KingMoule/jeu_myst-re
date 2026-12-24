@@ -1,69 +1,10 @@
-:root {
-  --bg: rgba(18, 14, 11, 0.92);
-  --bg2: rgba(32, 25, 19, 0.95);
-  --bg2-solid: rgb(32, 25, 19); /* under what sticks while the rest scrolls: nothing may read through it */
-  --border: #6b5332;
-  --border-hi: #b8925a;
-  --text: #e8dcc4;
-  --dim: #9a8c74;
-  --gold: #ffd75a;
-  --red: #e04848;
-  --green: #5dd36a;
-  --blue: #5aa8ff;
-  --amber: #e8a86a; /* time pressure: urgent notices, a timer running out (between dim and red) */
-  /* type scale: every UI text size comes from here (classes .fs-xs ... .fs-lg for markup built in TS) */
-  --fs-2xs: 10px; /* badges drawn over icons only: stack counts, item levels, key hints */
-  --fs-xs: 11px; /* fine print: hints, captions, timestamps */
-  --fs-sm: 12px; /* secondary text: tables, tooltips, chat */
-  --fs-md: 13px; /* body text of the HUD and panels */
-  --fs-lg: 15px; /* section titles, names, dialog text */
-  --fs-xl: 18px; /* panel and dialog titles */
-  --fs-2xl: 28px; /* hero titles (welcome, how to play) */
-  /* spacing scale */
-  --sp-1: 2px;
-  --sp-2: 4px;
-  --sp-3: 6px;
-  --sp-4: 8px;
-  --sp-5: 12px;
-  --sp-6: 16px;
-  --panel-pad: 10px;
-  --radius: 4px;
-  --radius-lg: 6px;
-  --hit: 28px; /* smallest click target (the touch layout raises it) */
-  /* interface size (ui/uiscale.ts): #ui is zoomed by --uiz; viewport units inside it go through --vh / --vw, which
-     undo the zoom so a panel capped at 80% of the window stays at 80% */
-  --uiz: 1;
-  --vh: calc(1vh / var(--uiz));
-  --vw: calc(1vw / var(--uiz));
-  --bags-w: calc(8 * 38px + 7 * 3px + 2 * var(--panel-pad) + 2px); /* the bag panel fits its 8 columns of cells */
-  font-family: 'Segoe UI', Tahoma, sans-serif;
-}
+/* The HUD and the panels' own layout. The shared look (tokens, frames, buttons, rows, cells) is kit/kit.css, loaded first. */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f16; color: var(--text); user-select: none; }
 canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; font-size: var(--fs-md); }
 #ui > * { pointer-events: auto; }
-.frame { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px #000, inset 0 0 12px rgba(0,0,0,0.6), 0 4px 18px rgba(0,0,0,0.5); }
-.title { font-family: Georgia, 'Times New Roman', serif; color: var(--gold); letter-spacing: 0.5px; }
-/* a window lies over names and the chat: they must not read through its rows */
-.panel.frame { background: rgba(18, 14, 11, 0.97); }
-/* buttons: one family. Plain = secondary; .primary = the main action; .danger = destroys something;
-   .small = denser text for buttons inside lists; .on = the selected toggle or tab. */
-button { font: inherit; line-height: 1.2; color: var(--text); background: linear-gradient(#4a3a26, #2e2418); border: 1px solid var(--border-hi); border-radius: var(--radius); padding: var(--sp-2) 10px; min-height: var(--hit); cursor: pointer; }
-button:hover:not(:disabled) { background: linear-gradient(#5e4a30, #3a2e1e); color: #fff; }
-button:focus-visible { outline: 1px solid var(--gold); outline-offset: 1px; }
-button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: linear-gradient(#7a5a1e, #4e3810); border-color: var(--gold); }
-button.primary:hover:not(:disabled) { background: linear-gradient(#8e6a24, #5c4214); }
-button.danger { background: linear-gradient(#5a2a1e, #36160f); border-color: #c0503a; }
-button.danger:hover:not(:disabled) { background: linear-gradient(#70341f, #451c12); }
-button.small { font-size: var(--fs-xs); padding: var(--sp-1) var(--sp-3); }
-button.on, button.on:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
-input, select, textarea { font: inherit; color: var(--text); background: #120e0a; border: 1px solid var(--border); border-radius: 3px; padding: 3px var(--sp-3); }
-input:not([type='checkbox']):not([type='radio']):not([type='range']), select { min-height: var(--hit); }
-textarea { width: 100%; resize: vertical; user-select: text; }
-input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 .fs-xs { font-size: var(--fs-xs); }
 .fs-sm { font-size: var(--fs-sm); }
 .fs-md { font-size: var(--fs-md); }
@@ -75,9 +16,6 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 .warn { color: var(--amber); }
 .row { display: flex; gap: var(--sp-3); align-items: center; }
 .spacer { flex: 1; }
-.bar { position: relative; height: 14px; background: #1a0e0e; border: 1px solid #000; border-radius: 3px; overflow: hidden; }
-.bar > i { position: absolute; inset: 0 auto 0 0; display: block; }
-.bar > span { position: absolute; inset: 0; text-align: center; font-size: var(--fs-xs); line-height: 13px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 
 /* player frame */
 #pframe { position: absolute; left: 10px; top: 10px; width: 250px; padding: 8px 10px; }
@@ -96,8 +34,6 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
   box-shadow: 0 0 0 1px #100c08, inset 0 0 0 2px #110d0977, 0 3px 10px #0008;
 }
 #pframe .dim, #hudright .dim { color: #c6b798; }
-#pframe .bar { box-shadow: inset 0 1px 3px #000c, 0 1px 0 #ffe3a721; }
-#pframe .hp > i:not(.chip), #pframe .xp > i { box-shadow: inset 0 1px 0 #fff4, inset 0 -1px 0 #0004; }
 #pframe .hp > i { background: linear-gradient(#e04848, #8a1e1e); transition: width 0.18s ease-out; }
 #pframe .hp > i.chip { background: linear-gradient(#ffe2b0, #c98a4a); opacity: 0.85; transition: width 0.45s ease-in 0.35s; }
 #pframe .hp > i.chip.snap, #pframe .xp > i.snap { transition: none; }
@@ -226,63 +162,11 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #chat input { margin-top: var(--sp-2); width: 100%; }
 
 /* panels */
-.panel { position: absolute; padding: var(--panel-pad); display: none; }
-.panel.open { display: block; }
-/* one header for every panel and station window: title, optional .sub line, close button on the right.
-   It sticks to the top while the panel scrolls (with a backdrop once scrolled: .scrolled is set by the UI). */
-.panel h2 { position: sticky; top: calc(-1 * var(--panel-pad)); z-index: 2; margin: calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)) var(--sp-1); padding: var(--panel-pad) var(--panel-pad) var(--sp-3); font-size: var(--fs-xl); line-height: 1.25; display: flex; align-items: center; gap: var(--sp-4); white-space: nowrap; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-.panel.scrolled h2 { background: var(--bg2-solid); box-shadow: 0 1px 0 var(--border), 0 4px 10px rgba(0,0,0,0.45); }
-.panel h2 .sub, .modal h2 .sub { font-size: var(--fs-sm); color: var(--dim); white-space: normal; flex: 0 1 auto; min-width: 0; }
-.panel h2 .x { margin-left: auto; flex: none; }
-/* close buttons: one square style */
-button.x { width: var(--hit); height: var(--hit); min-height: 0; padding: 0; font-size: var(--fs-md); line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
-.sect { font-size: var(--fs-lg); margin: var(--sp-5) 0 var(--sp-2); }
-.sect:first-child { margin-top: 0; }
-.panel hr, .modal hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-4) 0; }
-/* a boxed group inside a panel (guild hall, contests, the grand contract, chronicle issues) */
-.card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: rgba(0,0,0,0.18); box-shadow: inset 0 0 10px rgba(0,0,0,0.35); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
 #inv { right: 10px; bottom: 10px; width: var(--bags-w); max-height: calc(calc(100 * var(--vh)) - 20px); overflow-y: auto; }
-.grid { display: grid; grid-template-columns: repeat(8, 38px); gap: 3px; }
-.cell { width: 38px; height: 38px; background: #15100b; border: 1px solid #3a2c1c; border-radius: 3px; position: relative; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; }
-.cell:hover { border-color: var(--border-hi); }
-.cell .q { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 0 0 3px #000; }
-.cell .tier { position: absolute; left: 2px; top: 0; font-size: var(--fs-2xs); color: var(--dim); }
-.cell.r1 { border-color: #3d8a3d; box-shadow: inset 0 0 6px rgba(95,211,95,0.4); }
-.cell.r2 { border-color: #2d6ab8; box-shadow: inset 0 0 8px rgba(77,163,255,0.5); }
-.cell.r3 { border-color: #7a3ab8; box-shadow: inset 0 0 10px rgba(181,96,255,0.6); }
-.cell.r4 { border-color: #c27a10; box-shadow: inset 0 0 12px rgba(255,159,26,0.7); }
-.cell.r5 { border-color: #c21e4a; box-shadow: inset 0 0 14px rgba(255,61,110,0.8); }
-/* rarity without colour: one pip per step above Common in the top-right corner (the tooltip names it too) */
-.cell[class*=' r']::after { position: absolute; right: 2px; top: -2px; font-size: var(--fs-sm); line-height: 1; letter-spacing: -1px; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
-.cell.r1::after { content: '\2022'; color: #5fd35f; }
-.cell.r2::after { content: '\2022\2022'; color: #4da3ff; }
-.cell.r3::after { content: '\2022\2022\2022'; color: #b560ff; }
-.cell.r4::after { content: '\2022\2022\2022\2022'; color: #ff9f1a; }
-.cell.r5::after { content: '\2022\2022\2022\2022\2022'; color: #ff3d6e; }
 #char, #skills { right: calc(20px + var(--bags-w)); bottom: 10px; width: 330px; max-height: calc(calc(100 * var(--vh)) - 20px); overflow-y: auto; }
-.equip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-4); }
-.equip .cell { width: 100%; height: 56px; flex-direction: column; font-size: 18px; }
-.equip .cell .lbl { font-size: var(--fs-2xs); color: var(--dim); }
-.equip .cell.empty { background: #110c08; border-style: dashed; border-color: #2e2316; }
-.equip .cell.empty .lbl { opacity: 0.7; }
-.equip .cell:not(.empty) { padding-top: 3px; justify-content: flex-start; }
-.equip .cell .ic { line-height: 1; font-size: 20px; }
-.equip .cell .nm { font-size: var(--fs-2xs); line-height: 1.15; max-width: calc(100% - 8px); margin-top: 3px; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; text-shadow: 0 0 2px #000; }
 .statlist { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; font-size: var(--fs-sm); }
 .skill { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-3); }
 .skill .ic { font-size: 20px; width: 26px; text-align: center; }
-.skill .bar > i { background: linear-gradient(#5dd36a, #2a7a32); }
-/* the % toward the next level sits beside the level (no hover needed); the skill the health frame follows is marked */
-.skill .sk-pct { color: #9a8f7a; font-size: var(--fs-xs); margin-right: var(--sp-3); font-variant-numeric: tabular-nums; }
-.skill.on { box-shadow: inset 2px 0 0 #e8c26a; border-radius: 2px; padding-left: 6px; margin-left: -6px; }
-.skill.on .row > span:first-child { color: #f0d890; }
-/* a tap on a row pins that skill to the health frame (ui.ts renderSkills) */
-button.skill[data-pin] { width: 100%; background: none; color: inherit; padding: 0; border: 0; text-align: left; line-height: inherit; }
-button.skill[data-pin].on { width: calc(100% + 6px); padding-left: 6px; }
-button.skill[data-pin]:hover { background: #e8c26a12; }
-.skill[data-pin] .bar { display: block; }
-.skill .sk-pin { font-size: var(--fs-xs); margin-right: var(--sp-2); }
-.skill.pin { box-shadow: inset 2px 0 0 var(--gold); }
 /* Gathering 2: the Lore tab (ui/lore.ts): a gold bar, and an unfound curio as a dark silhouette of its icon */
 .skill.lore { margin-bottom: var(--sp-2); }
 .skill.lore .bar > i { background: linear-gradient(#e8d898, #8a7a3a); }
@@ -300,10 +184,7 @@ td { padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid rgba(107,83,50,0
 tr.me td { color: var(--gold); }
 #realm th { top: calc(var(--hit) + var(--sp-3)); } /* below the sticky panel header */
 tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
-.tabs2 { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-4); }
 .vault-acts { margin-top: var(--sp-4); flex-wrap: wrap; row-gap: var(--sp-2); }
-/* leaderboards: equal columns that wrap */
-.boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--sp-4) var(--sp-5); align-items: start; }
 
 /* station windows */
 #station { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 760px; max-height: calc(84 * var(--vh)); overflow: hidden; display: none; flex-direction: column; }
@@ -311,23 +192,14 @@ tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
 #station[data-kind="vault"] { width: 470px; } /* the 8-wide shelf grid left half of the wide window empty */
 /* with the bags open beside it, the station window centres in the space left of them */
 #inv.open ~ #station.open { left: max(390px, calc((100% - 10px - var(--bags-w)) / 2)); }
+#station > h2 { flex: none; }
 #station .body { overflow-y: auto; flex: 1; }
-.recipe { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid rgba(107,83,50,0.3); }
-.recipe .ic { font-size: 22px; width: 30px; text-align: center; }
-.recipe .rc-req { width: 70px; text-align: right; flex: none; }
-.recipe.locked { opacity: 0.55; }
-.recipe.nd-reserved { background: rgba(232,200,122,0.08); border-left: 3px solid var(--gold); padding-left: var(--sp-3); }
-.recipe .nd-quest { font-size: var(--fs-xs); color: var(--gold); font-weight: 600; margin-bottom: 1px; }
 .mk { display: grid; grid-template-columns: 300px 1fr; gap: 10px; min-height: 420px; }
 .mk .list { overflow-y: auto; max-height: calc(60 * var(--vh)); }
 .mk .detail { padding: var(--sp-2); }
-.book { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); font-size: var(--fs-sm); }
-.book td { padding: 1px var(--sp-2); }
 canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px solid var(--border); border-radius: 3px; display: block; margin: var(--sp-3) 0; }
 
 /* tooltip */
-#tip { position: fixed; z-index: 50; pointer-events: none; padding: var(--sp-4) 10px; min-width: 190px; max-width: 300px; display: none; font-size: var(--fs-sm); line-height: 1.4; }
-#tip .nm { font-size: var(--fs-lg); font-weight: bold; }
 #tip .aff { color: #8fb8ff; }
 /* a talisman's trophy virtue (Trophy Lodge) */
 .virtue { color: #e8c87a; }
@@ -338,12 +210,7 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #tip .tip-sub { color: var(--dim, #9a9a9a); }
 #tip .tip-rar { display: inline-block; font-size: var(--fs-2xs); font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding: 0 4px; border: 1px solid; border-radius: 3px; line-height: 14px; margin-right: 2px; }
 #tip .tip-cmp { margin-top: var(--sp-2); padding: 3px var(--sp-3); border-left: 2px solid var(--border); background: rgba(255, 255, 255, 0.04); }
-#tip .tip-keys { margin-top: var(--sp-2); padding-top: 3px; border-top: 1px dashed var(--border); }
 #tip .tip-keys > div { margin-top: 0 !important; }
-#tip hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-2) 0; }
-#ctx { position: fixed; z-index: 60; padding: 3px; display: none; min-width: 140px; }
-#ctx div { padding: var(--sp-2) 10px; min-height: var(--hit); display: flex; align-items: center; cursor: pointer; border-radius: 3px; }
-#ctx div:hover { background: rgba(255,215,90,0.15); }
 
 /* toasts */
 #toasts { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); pointer-events: none; }
@@ -355,9 +222,7 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #linknotice.on { opacity: 1; visibility: visible; }
 
 /* modal */
-.modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 40; }
 /* dialogs: same title style as the panels, a little larger body text */
-.modal { padding: 22px 26px; width: 520px; max-width: calc(92 * var(--vw)); max-height: calc(88 * var(--vh)); overflow-y: auto; font-size: var(--fs-lg); }
 .modal h1 { margin: 0 0 var(--sp-3); font-size: var(--fs-2xl); text-align: center; }
 .modal h2 { margin: 0 0 var(--sp-5); font-size: var(--fs-xl); line-height: 1.25; }
 .modal p { line-height: 1.5; }
@@ -367,9 +232,6 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #bigmap .bm-close { display: none; color: var(--dim); font-size: var(--fs-sm); }
 #bigmap canvas { width: min(calc(80 * var(--vh)), calc(80 * var(--vw))); height: min(calc(80 * var(--vh)), calc(80 * var(--vw))); image-rendering: pixelated; border: 2px solid var(--border-hi); }
 .kbd { display: inline-block; border: 1px solid var(--border-hi); border-radius: 3px; padding: 0 5px; font-size: var(--fs-xs); background: #1a140e; }
-::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-thumb { background: #4a3a26; border-radius: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
 
 /* "While you were away": teaser notes after an update (src/ui/news.ts) */
 .modal.news { width: 440px; }
@@ -410,21 +272,14 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #profile { right: 12px; top: 70px; width: 360px; max-height: calc(80 * var(--vh)); overflow-y: auto; }
 #profile .pf-head { gap: var(--sp-4); font-size: var(--fs-md); margin-bottom: var(--sp-2); }
 #profile .pf-skills { display: flex; flex-wrap: wrap; gap: var(--sp-2) 10px; font-size: var(--fs-sm); }
-#profile .pf-gear { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: var(--sp-2); }
-#profile .pf-slot { border: 1px solid #3a3226; border-radius: 3px; padding: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#profile .pf-slot.empty { color: #6f6450; }
 #profile .pf-deeds { margin: 0; padding-left: var(--sp-6); font-size: var(--fs-sm); line-height: 1.4; }
 #profile .pf-link { color: #cfe3ff; cursor: pointer; text-decoration: underline dotted; }
-#profile .pf-goalbar { height: 4px; background: #2a2418; border-radius: 2px; margin: var(--sp-1) 0 var(--sp-2); overflow: hidden; }
-#profile .pf-goalbar > div { height: 100%; background: #d8b35a; }
 #profile .pf-deeds .t { color: #8a7c60; font-size: var(--fs-xs); margin-right: 3px; }
 #profile .pf-whisper { margin-top: var(--sp-4); gap: var(--sp-2); }
 #profile .pf-whisper input { flex: 1; }
 .alink { cursor: pointer; text-decoration: underline dotted; }
 .alink:hover { color: var(--gold); }
 #chat .log .wh, #chat .log .wh .n { color: #e59cff; }
-.cell.uq { border-color: #c9a640; box-shadow: inset 0 0 14px rgba(245,215,110,0.8); }
-.cell.st { border-color: #6fae2a; box-shadow: inset 0 0 12px rgba(166,240,74,0.7); }
 
 /* ---------------------------------------------------------------- touch & small screens */
 canvas#game { touch-action: none; -webkit-touch-callout: none; }
@@ -457,10 +312,9 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #menubar button .lb { display: block; position: absolute; left: 0; right: 0; bottom: 3px; font-size: 9px; line-height: 1; letter-spacing: 0.01em; color: #cdbb98; white-space: nowrap; overflow: hidden; }
   #bigmap .bm-close { display: block; }
   .slot-ab .key { display: none; }
-  :root { --hit: 40px; }
   #skills button[data-pin], .lore-views button { min-height: 44px; }
   button.x { font-size: 16px; }
-  #chat .tabs button { min-height: 40px; padding: 0 var(--sp-5); font-size: var(--fs-md); }
+  #chat .tabs button { min-height: 44px; padding: 0 var(--sp-5); font-size: var(--fs-md); }
   #ctx div { padding: 11px 14px; font-size: 14px; }
   input, select, textarea { font-size: 16px; }
   input[type=checkbox], input[type=radio] { width: 20px; height: 20px; vertical-align: -4px; margin-right: var(--sp-2); }
@@ -470,7 +324,6 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .modal .fs-xs { font-size: var(--fs-sm); line-height: 1.4; }
   input[type=range] { height: 28px; }
   .modal label { display: inline-block; padding: var(--sp-2) 0; }
-  .cell:hover { border-color: #3a2c1c; }
   /* rows you tap to pick (market materials, realm lists) get a finger-sized height */
   tr.click td { padding-top: 6px; padding-bottom: 6px; }
   /* names you tap in the realm tables (Online, Leaderboards, Guilds): a finger-high row */
@@ -534,8 +387,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .panel, #profile, #realm, #station, #inv, #char, #skills {
     position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none;
     max-height: calc(86 * var(--vh)); overflow-y: auto; transform: none; z-index: 20;
-    border-radius: 10px 10px 0 0; padding: 10px 12px max(12px, env(safe-area-inset-bottom));
-    background: rgba(18, 14, 11, 0.97); /* sheets cover the HUD: keep its text from showing through */
+    padding: var(--panel-pad) var(--panel-pad) max(12px, env(safe-area-inset-bottom));
   }
   /* the profile sheet ends with the whisper box: keep it clear of the phone's home bar */
   #profile { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
@@ -543,20 +395,14 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   /* a station next to the bags: station on top, bags below */
   /* Reserve a continuous lane above two stacked sheets. Opening a toast must never move the tap targets. */
   #ui { --notice-space: max(calc(12 * var(--vh)), calc(58px + env(safe-area-inset-top))); }
-  #inv.open ~ #station.open { left: 0; top: var(--notice-space); bottom: auto; max-height: calc(54 * var(--vh) - var(--notice-space) / 2); border-radius: 10px; z-index: 21; }
+  #inv.open ~ #station.open { left: 0; top: var(--notice-space); bottom: auto; max-height: calc(54 * var(--vh) - var(--notice-space) / 2); z-index: 21; }
   #ui:has(#station.open) #inv.open { max-height: calc(46 * var(--vh) - var(--notice-space) / 2); }
-  .panel h2 { position: sticky; top: -10px; z-index: 2; background: var(--bg2-solid); margin: -10px -12px var(--sp-4); padding: var(--sp-4) 12px; border-radius: 10px 10px 0 0; }
-  .grid { grid-template-columns: repeat(8, minmax(0, 52px)); justify-content: center; }
-  .grid .cell { width: auto; height: auto; aspect-ratio: 1; }
   .mk { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .mk .detail .row { flex-wrap: wrap; row-gap: var(--sp-2); }
-  .tabs2 { flex-wrap: wrap; }
   /* the vault's actions stay in reach under a grid taller than the half-height sheet */
-  .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) -12px 0; padding: var(--sp-3) 12px var(--sp-1); background: var(--bg2-solid); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
+  .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) calc(-1 * var(--panel-pad)) 0; padding: var(--sp-3) var(--panel-pad) var(--sp-1); background: var(--bg2-solid); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
   .mk .list { max-height: calc(34 * var(--vh)); }
   /* (a good picked in the list brings its book up: clear of the title that sticks at the top) */
   .mk .detail { scroll-margin-top: 88px; }
-  .book { grid-template-columns: 1fr; }
   .modal { padding: var(--sp-6); }
   #bigmap canvas { width: calc(96 * var(--vw)); height: calc(96 * var(--vw)); }
   /* tables fit 390px: tighter cells, secondary columns dropped (still in tooltips/profiles), wide ones scroll sideways */
@@ -566,7 +412,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .tscroll th { position: static; white-space: nowrap; }
   /* Phone layout 2 (360px): a header's sub line drops under the title instead of squeezing into two tiny lines */
   .panel h2:has(.sub) { flex-wrap: wrap; row-gap: 0; }
-  .panel h2 .sub { order: 2; flex: 1 0 100%; font-family: 'Segoe UI', Tahoma, sans-serif; font-size: var(--fs-xs); line-height: 1.3; }
+  .panel h2 .sub { order: 2; flex: 1 0 100%; font-size: var(--fs-xs); line-height: 1.3; }
   .panel h2 .x { order: 1; }
   /* crafting rows: the level / xp note shrinks to its text, so the name keeps its width */
   .recipe { gap: var(--sp-3); }
@@ -703,6 +549,14 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   /* the event banners keep to the toasts' lane too: across the whole screen their right end ran under the goal card */
   #rift, #wboss, #cvhud { left: 8px; width: calc(100 * var(--vw) - 24px - var(--gw)); box-sizing: border-box; transform: none; }
   #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { width: calc(100 * var(--vw) - 24px - var(--gw)); }
+}
+
+/* a phone on its side: a counter and the bags stand side by side (one over the other, neither had room for a row) */
+@media (min-width: 540px) and (pointer: coarse) and (max-height: 500px) {
+  #inv.open ~ #station.open:not(:has(.kiln.lit)) { right: 42%; bottom: 0; max-height: none; }
+  #ui:has(#station.open) #inv.open { left: 58%; top: var(--notice-space); max-height: none; border-left: 1px solid var(--border); }
+  .panel h2:has(.sub) { flex-wrap: nowrap; }
+  .panel h2 .sub { order: 0; flex: 0 1 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -6,7 +6,7 @@ import { MAT } from '../src/data/items';
 import { OUTPOST_SHORT } from '../src/data/outpost';
 import { KEEPER_REF, charOf } from '../src/game/actor';
 import {
-  PAY_ROUND, SPONSOR_SHARE, activeCaravan, caravanRuntime, guardGoods, guardPay, playerShare, sharePay, sponsorOwner, type Caravan,
+  PAY_ROUND, SPONSOR_SHARE, activeCaravan, caravanRuntime, caravanTick, guardGoods, guardPay, playerShare, sharePay, sponsorOwner, type Caravan,
 } from '../src/game/caravans';
 import type { Game } from '../src/game/game';
 import { countMat } from '../src/game/inventory';
@@ -133,6 +133,32 @@ function payLines(said: { ref: string; text: string }[], cv: Caravan, share: num
 }
 
 describe('S3.4c with a keeper', () => {
+  it("a drover's cudgel fells a raider with nobody near: no player's run is asked for", () => {
+    const { g, a, b, cv } = stage();
+    calm(cv).sprung = 0; // (the wagon holds, its ambushes left on)
+    let up: Caravan['raiders'][number] | undefined;
+    for (let i = 0; i < 6000 && !up; i++) {
+      beside(g, a, cv);
+      beside(g, b, cv, 1);
+      g.update(0.1);
+      up = cv.raiders.find((m) => !m.dead);
+    }
+    expect(up).toBeDefined();
+    const bad = watch(g, () => {
+      for (let i = 0; i < 40 && !up!.dead; i++) {
+        up!.hp = 0.01;
+        up!.target = 'caravan';
+        up!.x = cv.x + 0.6;
+        up!.y = cv.y;
+        cv.droverAt = 0;
+        caravanRuntime(g).tick = 0;
+        inRealm(g, () => caravanTick(g, 0.1));
+      }
+    });
+    expect(up!.dead).toBe(true);
+    expect(bad).toEqual([]);
+  }, 120000);
+
   it("1,200 g.update(0.1) with a keeper, a walking beside b's sponsored wagon (its ambushes left on: cv.sprung = 0) and b until tick 300, b away from tick 300 to 900: it unloads or falls on the way, then a wagon of the realm (wagon(g, 1)) is called at tick 700 (if the first is over; else cv.hp = 0 first) and brought home by nearHome at tick 800: zero strays whose stack has game/caravans.ts or game/mail.ts; g.strayP > 0", () => {
     const { g, said, first, second, fell, held, bad } = theRun();
     // the staging held: an ambush rose on b's wagon, it unloaded or fell, the realm's own came and went

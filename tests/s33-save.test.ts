@@ -6,6 +6,7 @@ import './before-ml3'; // the pins are older than ML3 slice 2
 import './before-t4'; // and older than Bounties 4 and Chat 8
 import './before-beasts'; // and older than the beasts' revised tables
 import './before-walks'; // the pins are older than the first walks (haunts that changed places, a goal)
+import './before-bossfix'; // the pins are older than the bosses that no longer hide
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';

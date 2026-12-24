@@ -27,6 +27,7 @@ import { RealmMap } from '../src/ui/realmmap';
 import { hubCard } from '../src/ui/realmmapdata';
 import { seasonRealmHtml, updateSeasonHud } from '../src/ui/seasons';
 import { worldBossRealmHtml } from '../src/ui/worldboss';
+import * as board from '../src/ui/panels/contracts';
 import { UI } from '../src/ui/ui';
 
 /** An element as far as these windows use one: its HTML, and a child for each `[data-…]` the HTML holds. */
@@ -98,7 +99,7 @@ function riftBanner(g: Game): El {
 
 /** A private piece of the UI's HTML (the station windows' cards). */
 const piece = (g: Game, name: 'gatheringHtml' | 'grandHtml' | 'patronsHtml'): string =>
-  (UI.prototype as unknown as Record<string, () => string>)[name].call({ g, regTip: () => 't0', sponsorHtml: (UI.prototype as unknown as Record<string, () => string>).sponsorHtml, patronsOpen: false });
+  board[name]({ g, regTip: () => 't0', patronsOpen: false } as unknown as UI);
 
 function helpHtml(g: Game): string {
   let html = '';

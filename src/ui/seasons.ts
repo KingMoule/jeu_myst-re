@@ -6,6 +6,7 @@ import { mine } from '../game/actor';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, festivalAt, festivalGoods, festivalTop, offerValue, ownSeason, seasonDef, seasonMods } from '../game/seasons';
+import { goodIcon, rowHtml } from './kit/kit';
 import { keepTogether } from './text';
 
 /** One-line HUD label under the minimap (tooltip lists the modifiers). */
@@ -34,29 +35,34 @@ function festivalHtml(g: Game): string {
   const held = goods.filter((m) => countMat(g.p.inv, m) > 0);
   const top = festivalTop(g, f, 3);
   const inTown = g.vaultInReach();
-  return `<div class="festival" style="margin-top:6px;padding:4px 6px;border:1px dashed ${def.color};border-radius:4px">
-    <b style="color:${def.color}">${def.icon} Festival: ${escapeHtml(def.fest.name)}</b> <span class="dim">— ${fmtDuration(fest.end - g.now)} left</span>
+  return `<div class="festival k-part">
+    <div><b style="color:${def.color}">${def.icon} Festival: ${escapeHtml(def.fest.name)}</b> <span class="k-n">— ${fmtDuration(fest.end - g.now)} left</span></div>
     <div class="fs-xs">${escapeHtml(def.fest.purpose)}</div>
-    <div style="height:8px;background:#0006;border-radius:3px;margin:3px 0"><div style="height:8px;width:${pct.toFixed(1)}%;background:${def.color};border-radius:3px"></div></div>
+    <div class="bar thin rl-goal" style="--fill:${def.color}"><i style="width:${pct.toFixed(1)}%"></i></div>
     <div class="fs-xs">${Math.round(f.pts)} / ${FEST_GOAL} offered${f.pts >= FEST_GOAL ? ' — <span class="good">goal met!</span>' : ''} · yours: ${mine}${mine < FEST_MIN ? ` <span class="dim">(give ${FEST_MIN}+ to share the thanks)</span>` : ''}</div>
     ${top.length ? `<div class="dim fs-xs">Most generous: ${top.map((t) => `${escapeHtml(t.name)} (${Math.round(t.pts)})`).join(', ')}</div>` : ''}
     <div class="dim fs-xs">Accepted: ${goods.map((m) => `${MAT[m].icon} ${escapeHtml(MAT[m].name)} (${offerValue(m)})`).join(', ')}</div>
-    <div class="fs-xs" style="margin-top:3px">${held.length ? `${held.map((m) => `<button data-fest-offer="${m}" title="Offer all ${escapeHtml(MAT[m].name)} you carry">${MAT[m].icon} ${countMat(g.p.inv, m)}</button>`).join(' ')} <button data-fest-offer="">Offer all</button>${inTown ? '' : ' <span class="dim">(in town only)</span>'}` : '<span class="dim">You carry nothing the festival accepts.</span>'}</div>
+    <div class="rl-acts fs-xs">${held.length ? `${held.map((m) => `<button class="small" data-fest-offer="${m}" title="Offer all ${escapeHtml(MAT[m].name)} you carry">${goodIcon(m)} ${countMat(g.p.inv, m)}</button>`).join(' ')} <button class="small primary" data-fest-offer="">Offer all</button>${inTown ? '' : ' <span class="dim">(in town only)</span>'}` : '<span class="dim">You carry nothing the festival accepts.</span>'}</div>
     <div class="dim fs-xs">If the goal is met, generous givers are thanked with ${escapeHtml(MAT[def.tonic].name)}s and a ${escapeHtml(def.fest.keepsake)}.</div>
   </div>`;
 }
 
-/** Realm panel block: the current season, its modifiers and what comes next. */
+/** Realm panel card: the current season, its modifiers and what comes next. */
 export function seasonRealmHtml(g: Game): string {
   const { def, idx, end } = currentSeason(g);
   const next = seasonDef(idx + 1);
   const ks = ownSeason(g).keepsakes ?? 0;
   // R2-live: a realm's page names the season, and says nothing of its turn or its feast
   const sighted = g.sim.mirrored;
-  return `<div class="season-realm" style="margin:4px 0 8px;border-left:3px solid ${def.color};padding-left:8px">
-    <b style="color:${def.color}">${def.icon} ${escapeHtml(def.name)}</b>${sighted ? '' : ` <span class="dim">— ${fmtDuration(end - g.now)} left · then ${next.icon} ${escapeHtml(next.name)}</span>`}
-    <div class="dim fs-xs" style="font-style:italic">${escapeHtml(def.flavor)}</div>
-    <div class="fs-xs">${seasonMods(def).map((m) => `• ${escapeHtml(m)}`).join('<br>')}</div>
+  const head = rowHtml({
+    pic: def.icon,
+    name: `<b style="color:${def.color}">${escapeHtml(def.name)}</b>`,
+    small: `<div class="dim fs-xs rl-flavor">${escapeHtml(def.flavor)}</div>`,
+    right: sighted ? '' : `<span class="k-n rl-when">${fmtDuration(end - g.now)} left · then ${next.icon} ${escapeHtml(next.name)}</span>`,
+  });
+  return `<div class="season-realm card rl-card" style="--tc:${def.color}">
+    ${head}
+    <div class="k-chips">${seasonMods(def).map((m) => `<span class="k-chip">${escapeHtml(m)}</span>`).join('')}</div>
     <div class="dim fs-xs">Seasonal find: <span style="color:${MAT[def.mat].color}">${MAT[def.mat].icon} ${escapeHtml(MAT[def.mat].name)}</span> (brewed at the Alembic into ${escapeHtml(MAT[def.tonic].name)})${ks && !sighted ? ` · Festival keepsakes: ${ks}` : ''}</div>
     ${sighted ? '' : festivalHtml(g)}
     ${sighted ? '' : flourishHtml(g)}
@@ -73,12 +79,12 @@ function flourishHtml(g: Game): string {
   const worn = sv.flair?.worn;
   const canWeave = free > 0 && !owned.includes(def.id);
   const chips = SEASONS.filter((d) => owned.includes(d.id))
-    .map((d) => `<button data-flourish="${d.id}" title="${escapeHtml(d.fest.flourish.desc)}" style="${worn === d.id ? `border-color:${d.color};color:${d.color}` : ''}">${d.icon} ${escapeHtml(d.fest.flourish.name)}${worn === d.id ? ' ✓' : ''}</button>`)
+    .map((d) => `<button data-flourish="${d.id}" title="${escapeHtml(d.fest.flourish.desc)}" class="${worn === d.id ? 'small on' : 'small'}">${d.icon} ${escapeHtml(d.fest.flourish.name)}${worn === d.id ? ' ✓' : ''}</button>`)
     .join(' ');
-  return `<div class="flourishes fs-xs" style="margin-top:6px">
+  return `<div class="flourishes k-part fs-xs">
     <b>Flourishes</b> <span class="dim">— keepsakes woven into something to wear${free ? ` · ${free} keepsake${free > 1 ? 's' : ''} to weave` : ''}</span>
-    <div style="margin-top:2px">${chips}${worn ? ' <button data-flourish="">Wear none</button>' : ''}</div>
-    ${canWeave ? `<div style="margin-top:3px"><button data-weave title="${escapeHtml(def.fest.flourish.desc)}">${def.icon} Weave the ${escapeHtml(def.fest.flourish.name)}</button> <span class="dim">(only while ${escapeHtml(def.name)} lasts)</span></div>` : free > 0 ? `<div class="dim">Keep your keepsake for another season's flourish.</div>` : ''}
+    <div class="rl-acts">${chips}${worn ? ' <button class="small" data-flourish="">Wear none</button>' : ''}</div>
+    ${canWeave ? `<div class="rl-acts"><button class="small" data-weave title="${escapeHtml(def.fest.flourish.desc)}">${def.icon} Weave the ${escapeHtml(def.fest.flourish.name)}</button> <span class="dim">(only while ${escapeHtml(def.name)} lasts)</span></div>` : free > 0 ? `<div class="dim">Keep your keepsake for another season's flourish.</div>` : ''}
   </div>`;
 }
 
