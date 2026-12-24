@@ -18,6 +18,12 @@ wants it round the neck. You split a pine and there is a limb in it that has bee
 | 43 recipes take nothing from another skill | no row here takes from fewer than two; most take from three |
 | 99 goods no quest names; 24 curios only for a shelf; cinder and rime shards at the shop's floor | odd asks on the board, eight quests, old goods first in line for new rows |
 
+**After the critics** (two readers, trial realms solo and shared). What pulled apart, and what was chosen:
+- *Camp parts at 0.25* against *a part is worth 2 gold a tier a kill at most*: the odds win. Camp kinds are met a dozen times an hour, so the cap for them is 9 gold a tier, and it is the hour that is measured (§6).
+- *Patterns valued at 1.8 times their goods* against *makers must not bleed gold*: the value stands, with one unsold piece of a pattern at a time a maker.
+- *Crews roll camp parts* against *adventurers have a quarter of the odds*: whole odds, but one roll a beast for the whole crew, not one each.
+- *Every row must pay a maker* against *the two flux rows*: those stay thin on purpose. They are worth making only while cinders or shards are cheap.
+
 **Five ideas, no more.** They are the whole machine; each wave after the first is rows.
 1. **Parts.** Every kind leaves something of its own: rare, named, never needed to play, always wanted by two others.
 2. **Finds.** Any harvest may turn up the odd one: about one in fifty, sure in the end.
@@ -28,13 +34,16 @@ wants it round the neck. You split a pine and there is a limb in it that has bee
 ### 1.1 The rules (wave 1 builds them; the format is the programmer's section)
 | Rule | Value |
 |---|---|
-| Part, odds a paid kill | tier 1-2 0.06, tier 3 0.05, tier 4 0.045 unless the row says otherwise; quantity 1 |
+| Part, odds a paid kill | tier 1-2 0.06, tier 3 0.05, tier 4 0.045 unless the row says otherwise; quantity 1. **Kinds met only in camps: 0.25, Dry 10** (a dozen such kills an hour, not hundreds), so the rule of 2 gold a tier a kill becomes 9 for them |
 | Bad luck | a count a good, kept with the player (`dry`, optional, mended on load): at the row's **Dry** number the next one is sure, then back to 0. A quest that waits on a good halves its Dry |
 | Elites, camp leaders | three times the odds (today's rule for later rows), and count 5 for Dry |
 | A share of a kill | odds and count by weight, as today's rows |
 | Tool in the bags | doubles the odds of parts from beasts of its family (`zone` 1 to 4). Each part taken has 1 chance in 20 to use the tool up (some 20 parts, 10 of them extra: worth two and a half times its price): "Your Paring Hook has done its work." |
 | Find | rolled after a harvest, a catch or a reaped row, beside the curio, whatever the aim. Tier 1-2: 1 in 45, Dry 110. Rows 1 in 8, Dry 20. Warrens 1 in 12 a catch, Dry 30 |
-| Adventurers | parts at a **quarter** of the odds, finds at the row's own rate. No Dry count. Tools double theirs too |
+| Adventurers | parts at a **quarter** of the odds, finds at the row's own rate, unless the row says otherwise (`agents`). No Dry count. Tools double theirs too |
+| **Crews and camps** | nobody hunts a camp's own kinds while the player is away, so their parts would never reach the market. When a camp is cleared by adventurers, now or in the coarse catch-up, **each of its beasts rolls its part once, at the player's odds, for one of the crew** picked by share. A camp a player shared in: the player rolls their kills as always, the crew's roll covers only the beasts they felled |
+| Gated finds | a find may ask a skill level (`level` on its source): below it no roll and no count. Trapping: Hog Truffle 8, Peat Nut 22, Fox's Larder 37, Rimeowl Pellet 52. Cultivation: Gourd Snow 52. Nothing is named beforehand; on reaching the level, one line: "Your snares reach a little deeper than they did." (rows: "You see more in a row than you did.") |
+| Rows worth making | what comes out is worth at least 1.3 times what goes in. Makers stop at 80% of the sale, so a row under 1.25 is never made |
 | **Own dice** | every new roll draws from a stream of its own (realm seed, who, good, running count), never `g.r` or `sim.r`: the next wave moves no old die |
 | Pattern | the base and tier of its row, item level as any crafted piece (`craftedIlvl`), Uncommon at least; its first affix is the row's stat, at a talisman's strength (`virtueStrength`: 30% at the row's level, whole 20 levels above). Kept by Reforge, like a leather's `grain`. It is **not** a talisman (`virtue`): the stone rings do not open to it. Named as the row says |
 | Lists | new goods stay out of the sim's random picks (`NO_ROLL`, `NO_START_ROLL`), new recipes out of the makers' four-row shortlist (`stockPlan`): §1.2 |
@@ -42,7 +51,7 @@ wants it round the neck. You split a pine and there is a limb in it that has bee
 
 ### 1.2 What the adventurers do
 - **Hunters** sell parts, unless a maker's bid or their own craft wants one. They carry the tool of the country they hunt (§ wants of each wave).
-- **Makers** do not stock for patterns by the shortlist (it crowded out smelting once, monster-lore.md §4.5). Instead each crafter keeps **one piece in mind**: the pattern of their best craft skill they can make whose parts are cheapest against what such a piece sells for; they bid for its parts and finds, at most 80% of that price shared by worth, one set at a time. Made, they wear it if it is better, else list it. The same slot serves the consumable rows, one in three visits.
+- **Makers** do not stock for patterns by the shortlist (it crowded out smelting once, monster-lore.md §4.5). Instead each crafter keeps **one piece in mind**: the pattern they can make whose goods are cheapest today against its value. **A pattern's value is 1.8 times the worth of what goes in** (new goods and old alike at their table worth), not the sale price of a plain piece. They bid for the parts and finds at up to 80% of that value, shared by worth, one set at a time; older goods they buy as they always do, at about their worth. Made, they wear it if it is better, else list it at its value, and the price comes down as any listing's. **No second piece of a pattern while one of theirs is unsold**: a pattern nobody buys costs its maker once. The same slot serves the consumable rows, one time in three. (Wave 4's steady goods do not use this slot: §5.1.)
 - **Everybody** buys what §"wants" lists, only when one is on sale or their purse is five times its price, never above 1.5 times its worth, and uses it up as they do today's (tonics at a hunt's start, food in it, bait on the line).
 - **They say so**, on the real thing only (bank in §2.7), at most one such line in 150 s.
 
@@ -52,7 +61,7 @@ A part never replaces a kind's trade good: hides, essence, cinders and shards ke
 ### 1.4 The four waves
 | Wave | Levels | Goods | Rows | What the player notices |
 |---|---|---|---|---|
-| **1 A Use for the Whole Beast** | 1-29 | 45 | 49 + 2 wares | a wolf leaves a ruff, the pine leaves a bow, a hook doubles it all |
+| **1 A Use for the Whole Beast** | 1-29 | 45 | 46 + 2 wares | a wolf leaves a ruff, the pine leaves a bow, a hook doubles it all |
 | **2 Ash and Snow** | 30-60 | 46 | 56 + 2 wares | the same up north, and a real hunger for cinders and shards |
 | **3 Names Worth Saying** | all | 24 | 31 | every boss leaves its own thing; a lure calls an elite when *you* choose |
 | **4 Long Afternoons** | 6-59 | 23 | 40 + 2 wares, 13 aims | new steady work at every node, a use for the second curio, motes that add up |
@@ -69,7 +78,7 @@ A part never replaces a kind's trade good: hides, essence, cinders and shards ke
 | Kilncraft | W1 (13) | W1 (26) | W2 (31), W4 (38) | W2 (46), W4 (54) |
 | Enchanting | W4 (8) | W4 (18, 28) | W4 (35) | W4 (50) |
 
-**How to read the tables.** Icon: the emoji (`icon`), the icon kit's word (`look`, look2.md §1), the colour (`color`). Text: the good's `desc`, word for word. Hint: its `DROP_HINTS` line, shown in the notes before the good is seen. In a row, `2 a + 1 b` is what goes in. All rows make one unless said. "Realm" marks a `realm` row.
+**How to read the tables.** Icon: the emoji (`icon`), the icon kit's word (`look`, look2.md §1), the colour (`color`). Text: the good's `desc`, word for word. Hint: the motto of the good's article **once it has been found**, and shown nowhere before (wiki.md §2.3: nothing not yet found is named, drawn or hinted at). In a row, `2 a + 1 b` is what goes in. All rows make one unless said. "Realm" marks a `realm` row.
 
 ---
 
@@ -79,8 +88,8 @@ A part never replaces a kind's trade good: hides, essence, cinders and shards ke
 |---|---|---|---|---|---|---|---|
 | `pt_slimepip` | Slime Pip | 1 | 8 | moss_slime 0.05, 50 | 🟢 `orb:flesh+moss` #7fcf5a | The seed at the middle of a Moss Slime. Everything else was only the wet around it. It stays warm for days. | The one hard thing in a soft beast. |
 | `pt_boartusk` | Thornback Tusk | 1 | 12 | boar 0.06, 42 | 🦷 `horn:bone` #e6dcc0 | Worn to a chisel on one side. A boar sharpens it on the same root all its life. | It sharpens this on the same root all its life. |
-| `pt_wolfruff` | Wolf's Ruff | 1 | 14 | wolf 0.06, 42 | 🧣 `hide:fur` #a8a8b0 | The thick of the neck, where the wind goes to give up. | The warmest part of it, and the last the wind gets to. |
-| `pt_milktooth` | Whelp's Milk-Tooth | 1 | 10 | thicket_whelp 0.06, 42 | 🦷 `fang` #f4efdf | It would have lost it by spring. Small, and sharper than it has any right to be. | Small, white, and due to fall out by spring. |
+| `pt_wolfruff` | Wolf's Ruff | 1 | 14 | wolf 0.06, 42 | 🧣 `lock` #a8a8b0 | The thick of the neck, where the wind goes to give up. | The warmest part of it, and the last the wind gets to. |
+| `pt_milktooth` | Whelp's Milk-Tooth | 1 | 10 | thicket_whelp (camps) 0.12, 20 | 🦷 `fang` #f4efdf | It would have lost it by spring. Small, and sharper than it has any right to be. | Small, white, and due to fall out by spring. |
 | `pt_hedgetoken` | Hedge Token | 1 | 12 | bandit 0.07, 36 | 🪙 `coin/leaf` #c98a52 | Copper, stamped with a leaf. Hedge bandits pay each other in these, and cheat at that too. | What bandits pay other bandits with. |
 | `pt_walkingknot` | Walking Knot | 1 | 16 | snagroot 0.06, 42 | 🪵 `root:wood+moss` #8a6a42 | A knot of root still trying to go somewhere. Leave it on a table and it is nearer the door by morning. | Put it down and it is not where you put it. |
 | `pt_browplate` | Stonebrow Plate | 1 | 14 | Realm: stonebrow_ram 0.06, 42 | 🪨 `block:bone+crack` #b8b0a0 | A slab off a ram's forehead, dented by everything it ever disagreed with. | It keeps its arguments on the front of its head. |
@@ -89,16 +98,16 @@ A part never replaces a kind's trade good: hides, essence, cinders and shards ke
 | `pt_toadstone` | Toadstone | 2 | 24 | toad 0.06, 42 | 🟤 `stone/ring` #a89a5a | A pebble it kept under its tongue, for company. Worn smooth by years of not saying anything. | It holds this in its mouth and will not discuss it. |
 | `pt_unblinking` | Unblinking Eye | 2 | 30 | lurker 0.06, 42 | 👁️ `eye:glass` #9fe0a0 | Not an eye, quite: a bead of bog-glass that does an eye's work. It has never missed anything. | It watched you the whole way in with this. |
 | `pt_nametin` | Husk's Name-Tin | 2 | 26 | husk 0.07, 36 | 🏷️ `sigil:metal/cross` #b0a88a | A tin tag, a name scratched on it, a hole for string. Somebody wore it so they could be sent home. | Somebody wanted to be sent home. |
-| `pt_gulletstone` | Gullet Stone | 2 | 26 | mud_gulper 0.06, 42 | 🪨 `egg:stone` #6f6a55 | It swallows stones to grind its supper. After a few years the supper has ground the stone. | It chews with this, lower down than you would think. |
-| `pt_springsinew` | Spring Sinew | 2 | 28 | fen_leaper 0.06, 42 | 🧵 `skein` #d8c8a0 | The long cord out of a Leaper's thigh. Tie it down before you turn your back on it. | What throws it at you. |
-| `pt_tendingmoss` | Tending Moss | 2 | 26 | fen_tender 0.06, 42 | 🌿 `sprig+moss` #8fc878 | It creeps toward warmth and closes over whatever is torn. It does not mind whose. | It uses this on its friends. You could too. |
+| `pt_gulletstone` | Gullet Stone | 2 | 26 | mud_gulper (camps) 0.25, 10 | 🪨 `egg:stone` #6f6a55 | It swallows stones to grind its supper. After a few years the supper has ground the stone. | It chews with this, lower down than you would think. |
+| `pt_springsinew` | Spring Sinew | 2 | 28 | fen_leaper (camps) 0.25, 10 | 🧵 `skein` #d8c8a0 | The long cord out of a Leaper's thigh. Tie it down before you turn your back on it. | What throws it at you. |
+| `pt_tendingmoss` | Tending Moss | 2 | 26 | fen_tender (camps) 0.25, 10 | 🌿 `sprig+moss` #8fc878 | It creeps toward warmth and closes over whatever is torn. It does not mind whose. | It uses this on its friends. You could too. |
 | `pt_hollintine` | Hollin Tine | 2 | 30 | Realm: hollin_stag 0.06, 42 | 🦌 `horn:bone+moss` #cdb48a | One point off a great rack, hard as horn and light as a promise. Holly grows on it, rootless. | It has more of these than it needs, and would argue. |
 | `pt_lampdust` | Lampmoth Dust | 2 | 28 | Realm: lampmoth 0.06, 42 | ✨ `pouch:cloth/star` #ffe08a | Off the wing, where the light comes from. It shines brightest when it is lost. | It leaves this on your fingers, and your fingers glow. |
 
 Old Rootgrubber, the one time he is woken, also leaves 2 `pt_boartusk`; Peatmaw 1 `pt_gulletstone`. (Bramblekite, Mossweaver and Siltcoil have goods of their own already.)
 
 ### 2.2 Finds
-Adventurers: 1 in 160 a harvest (nodes), 1 in 40 a row reaped, 1 in 45 a catch.
+Adventurers: 1 in 160 a harvest (nodes), 1 in 40 a row reaped, 1 in 45 a catch; Windbent Limb, Verdigris Bloom and Storm-Killed Oak **1 in 400** (they fell pines and dig copper all day), Heart Flint **1 in 80** (few of them quarry).
 | Id | Name | T | Worth | Where | Icon | Text | Hint |
 |---|---|---|---|---|---|---|---|
 | `fd_windbent` | Windbent Limb | 1 | 12 | tree_pine | 🪃 `horn:wood` #c09a62 | A limb the wind has been bending for thirty years. It is a bow already. It only wants telling. | Some pine boughs grow up stubborn. |
@@ -106,33 +115,33 @@ Adventurers: 1 in 160 a harvest (nodes), 1 in 40 a row reaped, 1 in 45 a catch.
 | `fd_shoalroe` | Shoal Roe | 1 | 9 | fish_minnow | 🟠 `seeds:flesh` #f0a050 | A spoonful of tomorrow's minnows. They pop, if you are not careful, and if you are. | The shallows keep their savings somewhere. |
 | `fd_latebud` | Late Bud | 1 | 11 | herb_dawnpetal | 🌷 `bell:petal` #f0c8a0 | A dawnpetal that never opened. All of its morning is still inside. | Not every dawnpetal gets up. |
 | `fd_heartflint` | Heart Flint | 1 | 12 | crag_field | 🔺 `shard:stone+crack` #4a4a52 | A black heart in a plain grey stone. Knock it once and it has an edge; knock it twice and so has your thumb. | Plain stones hide a sharp thought, now and then. |
-| `fd_rootrunner` | Hearthroot Runner | 1 | 10 | crop_hearthroot, reaped | 🧶 `skein:bark` #b06a4a | A runner as long as a room and as thin as string. It is string. Field hands have never bought any. | What the crop does when it wants to be elsewhere. |
-| `fd_hogtruffle` | Hog Truffle | 1 | 14 | warren_thistlehog | 🍄 `mushroom:bark` #5a4032 | Dug up by a thistlehog and hardly chewed. It smells like the whole wood in one breath. | A thistlehog digs for more than safety. |
+| `fd_rootrunner` | Hearthroot Runner | 1 | 10 | crop_hearthroot, reaped: 1 in 4, Dry 10 | 🧶 `skein:bark` #b06a4a | A runner as long as a room and as thin as string. It is string. Field hands have never bought any. | What the crop does when it wants to be elsewhere. |
+| `fd_hogtruffle` | Hog Truffle | 1 | 14 | warren_thistlehog, Trapping 8 | 🍄 `mushroom:bark` #5a4032 | Dug up by a thistlehog and hardly chewed. It smells like the whole wood in one breath. | A thistlehog digs for more than safety. |
 | `fd_stormoak` | Storm-Killed Oak | 2 | 26 | tree_oak | ⚡ `log/bolt` #6a4a34 | The lightning went down it and never came out. Hold it on a damp evening and your hair lifts. | Something once struck a tree and stayed. |
 | `fd_ironrose` | Iron Rose | 2 | 28 | rock_iron | 🌹 `flower:metal` #7c5a5a | Thin dark blades of ore, grown into a flower with nobody there to see. It cuts like one, too. | Ore has one tender habit. |
 | `fd_caddis` | Caddis Jewel | 2 | 26 | fish_trout | 💎 `gem+gilt` #c8b45a | A river grub's house: gold flecks and garnets, glued up by something the size of a fingernail. | Under the stones of the run, someone small is building. |
 | `fd_sundew` | Mire Sundew | 2 | 24 | herb_mirewort | 🌺 `sprig:petal/drop` #d85a6a | A red leaf that closes on your thumb and thinks about it. | Mirewort has a neighbour that bites. |
 | `fd_fernslate` | Fern Slate | 2 | 26 | crag_slate | 🌿 `block:stone/leaf` #5a6a72 | Split the slate and there is a fern in it, every leaf. Nothing like it grows in the fen now. | Some stone is an old book. Open the right page. |
-| `fd_peatnut` | Peat Nut | 2 | 24 | warren_mirevole | 🌰 `seeds:wood` #6a4a2a | Buried by a mirevole and forgotten for a hundred years. Sweet as smoke. | Voles hide more than they remember. |
+| `fd_peatnut` | Peat Nut | 2 | 24 | warren_mirevole, Trapping 22 | 🌰 `seeds:wood` #6a4a2a | Buried by a mirevole and forgotten for a hundred years. Sweet as smoke. | Voles hide more than they remember. |
 | `fd_moonmalt` | Moon-Sprouted Barley | 2 | 22 | crop_moonbarley, reaped | 🌾 `grain/moon` #e8e0b8 | It sprouted in the ear on a bright night, all by itself. A brewer would call it halfway done. | On a bright enough night, the crop cannot wait. |
 
 ### 2.3 Tools and made goods
 | Id | Name | T | Worth | What it does | Icon | Text |
 |---|---|---|---|---|---|---|
-| `tool_paringhook` | Paring Hook | 1 | 48 | tool, family 1 | 🪝 `hook:metal` #c98a52 | Tusk for a grip, flint for a bite. Carry it, and the beasts of woods and shore leave twice as many parts worth having. It wears out in the end. |
-| `tool_reedgaff` | Reed Gaff | 2 | 100 | tool, family 2 | 🪝 `hook:wood` #8a9a62 | Long enough that you need not get in after it. Carry it, and the beasts of the fen leave twice as many parts worth having. It wears out in the end. |
+| `tool_paringhook` | Paring Hook | 1 | 60 | tool, family 1 | 🪝 `hook:metal` #c98a52 | Tusk for a grip, flint for a bite. Carry it, and the beasts of woods and shore leave twice as many parts worth having. It wears out in the end. |
+| `tool_reedgaff` | Reed Gaff | 2 | 120 | tool, family 2 | 🪝 `hook:wood` #8a9a62 | Long enough that you need not get in after it. Carry it, and the beasts of the fen leave twice as many parts worth having. It wears out in the end. |
 | `pot_restless` | Restless Draught | 1 | 44 | buff moveSpeed 8, 600 s | 🧪 `flask/wave` #b8c87a | Shavings of a knot that would rather be elsewhere. For ten minutes, so would you. |
-| `pot_sundew` | Sundew Philter | 2 | 76 | buff evasion 6, 600 s | 🧪 `flask/eye` #e06a7a | You flinch before you know why, and you are right to. |
+| `pot_sundew` | Sundew Philter | 2 | 84 | buff evasion 6, 600 s | 🧪 `flask/eye` #e06a7a | You flinch before you know why, and you are right to. |
 | `pot_smallale` | Vale Small Ale | 2 | 40 | buff regen 8, 600 s | 🍺 `cup:wood/drop` #d8a850 | Too weak to sing on, strong enough to stand up again. |
 | `food_truffleroot` | Truffled Hearthroot | 1 | 19 | heal 75 | 🍠 `bowl/leaf` #b0603a | One truffle, shaved thin, and the whole pot thinks it is a feast. Restores health. |
 | `food_roecake` | Roe Cakes | 1 | 17 | heal 80 | 🍘 `cake` #f0b060 | Perch and roe, patted flat and fried until they pop. Restores health. |
 | `food_voleparcel` | Peat-Nut Parcel | 2 | 37 | heal 150 | 🥟 `pie:leaf` #7a6a3a | Haunch and nut, wrapped in a leaf and forgotten in the ashes on purpose. Restores health. |
 | `hone_flint` | Flint Hone | 1 | 30 | edge 6, 480 s | 🪨 `hone/bolt` #5a5a64 | A flint set in fieldstone. It draws a thin, spiteful edge: +6% damage for 8 minutes, twice that against elites and bosses. |
-| `cup_ferntile` | Fern Tile | 2 | 130 | buff xpGain 5, 1200 s; its button says "Study" | 🔲 `sigil:stone/leaf+gilt` #6a7a82 | A leaf older than the fen, framed in slate. Look at it a while, and small things begin to seem worth learning. |
-| `snare_rootcord` | Rootcord Snare | 1 | 54 | snare kit: speed 1.3, cap 13, uses 45, rare 1.1 | 🪤 `snare:bark` #a87a52 | A limb that wants to be straight and a cord that will not let it. Set it at a warren: fills 30% faster and holds 13 catches. Wears out after 45. |
+| `cup_ferntile` | Fern Tile | 2 | 130 | buff xpGain 5, 1200 s; its button says "Study" | 🔲 `tile/leaf+gilt` #6a7a82 | A leaf older than the fen, framed in slate. Look at it a while, and small things begin to seem worth learning. |
+| `snare_rootcord` | Rootcord Snare | 1 | 60 | snare kit: speed 1.3, cap 13, uses 45, rare 1.1 | 🪤 `snare:bark` #a87a52 | A limb that wants to be straight and a cord that will not let it. Set it at a warren: fills 30% faster and holds 13 catches. Wears out after 45. |
 | `bait_peatmash` | Peat-Nut Mash | 2 | 22 | bait: catches 5, extra 0.42, rare 3.5 | 🥣 `bowl:crust` #6a4a32 | It smells of last autumn. Baits a snare for 5 catches: often an extra good, and rare critters come far more often. |
 | `ware_pocketstove` | Pocket Stove | 1 | 13 | buff gatherSpeed 8, 600 s; button "Light" | 🏺 `jar:clay/flame` #c4683f | A clay box the size of a fist, with a slime's warm pip shut up inside. Hands that are warm work faster. |
-| `ware_fenlamp` | Fen Lamp | 2 | 32 | buff evasion 4, 900 s; button "Light" | 🏮 `candle:clay/drop` #a8d0b0 | Blue clay, and a smear of musk that glows when it is frightened. If it flares, move. |
+| `ware_fenlamp` | Fen Lamp | 2 | 32 | buff evasion 4, 900 s; button "Light" | 🏮 `lamp:clay` #a8d0b0 | Blue clay, and a smear of musk that glows when it is frightened. If it flares, move. |
 
 New `SNARE_KITS` and `BAITS` entries go at the **end** of their lists (they are read by place).
 
@@ -175,30 +184,28 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 | `cook_roemash` | hearth, cooking 9 | 1 fd_shoalroe + 1 crop_hearthroot | 3 bait_rootmash | 30, 1.8 | Stretch a mash with roe |
 | `cook_truffleroot` | hearth, cooking 9 | 2 crop_hearthroot + 1 fd_hogtruffle | 2 food_truffleroot | 48, 2 | Shave a truffle over hearthroot |
 | `mason_hone_flint` | yard, stonewright 9 | 1 blk_field + 1 fd_heartflint | 1 hone_flint | 46, 2.4 | Set a flint hone |
-| `tan_wrap_ruff` | tannery, leatherwork 10 | 1 pt_wolfruff + 1 resin_pine + 1 fd_rootrunner | 1 kit_mend_0 | 44, 2.2 | Wind a ruff wrap |
+| `tan_wrap_ruff` | tannery, leatherwork 10 | 1 pt_wolfruff + 2 resin_pine | 1 kit_mend_0 | 44, 2.2 | Wind a ruff wrap |
 | `brew_rimguard` | Realm: alembic, alchemy 11 | 1 pt_shellrim + 2 herb_dawnpetal | 1 pot_quillguard | 60, 2.4 | Simmer a shell-rim tonic |
 | `brew_latehand` | alembic, alchemy 11 | 1 fd_latebud + 1 herb_dawnpetal | 1 pot_swift | 40, 2.4 | Steep a late bud |
-| `wood_snare_spine` | Realm: workbench, woodcraft 7 | 1 plank_pine + 1 pt_shinglespine + 1 fd_rootrunner | 1 snare_braided | 42, 2.2 | Barb a snare with a spine |
-| `mason_hone_brow` | Realm: yard, stonewright 12 | 1 blk_field + 1 pt_browplate | 1 hone_flint | 54, 2.4 | Split a brow-plate hone |
-| `cook_roecake` | hearth, cooking 13 | 1 fd_shoalroe + 2 fish_perch + 1 pt_slimepip | 2 food_roecake | 60, 2 | Fry roe cakes |
+| `wood_snare_spine` | Realm: workbench, woodcraft 7 | 1 plank_pine + 1 pt_shinglespine | 1 snare_braided | 42, 2.2 | Barb a snare with a spine |
+| `mason_hone_brow` | Realm: yard, stonewright 12 | 1 blk_field + 2 pt_browplate | 2 hone_flint | 54, 2.4 | Split a brow-plate hone |
+| `cook_roecake` | hearth, cooking 13 | 1 fd_shoalroe + 2 fish_perch | 2 food_roecake | 60, 2 | Fry roe cakes |
 | `cook_roecake_egg` | hearth, cooking 13 | 1 fd_shoalroe + 1 croft_egg + 1 fish_perch | 2 food_roecake | 60, 2 | Bind roe cakes with an egg |
 | `brew_restless` | alembic, alchemy 13 | 1 pt_walkingknot + 1 fd_latebud + 1 herb_dawnpetal | 1 pot_restless | 74, 2.6 | Brew a restless draught |
 | `wood_snare_rootcord` | workbench, woodcraft 14 | 1 fd_windbent + 2 fd_rootrunner + 1 pt_milktooth | 1 snare_rootcord | 76, 2.4 | Bend a rootcord snare |
-| `wood_taper_wax` | workbench, woodcraft 14 | 2 beeswax + 1 log_pine | 2 gift_taper | 50, 1.8 | Roll wax tapers |
-| `mason_hone_glass` | yard, stonewright 13 | 1 sn_kilnglass + 1 blk_field | 2 hone_flint | 70, 2.4 | Bed kilnglass in fieldstone |
-| `cook_peatmash` | hearth, cooking 18 | 1 fd_peatnut + 2 crop_hearthroot | 2 bait_peatmash | 60, 2 | Pound a peat-nut mash |
+| `mason_hone_glass` | yard, stonewright 13 | 1 sn_kilnglass + 2 blk_field | 3 hone_flint | 70, 2.4 | Bed kilnglass in fieldstone |
+| `cook_peatmash` | hearth, cooking 18 | 1 fd_peatnut + 3 crop_hearthroot | 3 bait_peatmash | 60, 2 | Pound a peat-nut mash |
 | `mason_hone_gullet` | yard, stonewright 21 | 1 blk_slate + 1 pt_gulletstone + 1 hide | 2 hone_slate | 120, 2.6 | Cut hones on a gullet stone |
-| `cook_maltpie` | hearth, cooking 21 | 1 fd_moonmalt + 1 crop_moonbarley | 1 food_harvestpie | 100, 2.2 | Bake a malt-crust pie |
 | `brew_tendingmoss` | alembic, alchemy 21 | 1 pt_tendingmoss + 2 herb_mirewort | 2 pot_heal_2 | 90, 2.4 | Steep tending moss |
 | `cook_voleparcel` | hearth, cooking 24 | 1 trap_mirevole + 1 fd_peatnut + 1 herb_mirewort | 2 food_voleparcel | 120, 2.4 | Fold peat-nut parcels |
 | `brew_sundew` | alembic, alchemy 24 | 1 fd_sundew + 1 pt_toadstone + 1 herb_mirewort | 1 pot_sundew | 125, 2.8 | Press a sundew philter |
 | `forge_kit_rose` | forge, smithing 24 | 1 fd_ironrose + 1 bar_iron + 2 hide | 2 kit_mend_1 | 150, 2.6 | Break an iron rose for rivets |
-| `tan_kit_moss` | tannery, leatherwork 24 | 1 leather_miretan + 1 pt_tendingmoss + 1 hide | 2 kit_mend_2 | 140, 2.6 | Line a roll with tending moss |
 | `cook_smallale` | hearth, cooking 26 | 1 fd_moonmalt + 2 crop_moonbarley | 2 pot_smallale | 130, 3 | Draw off a small ale |
-| `mason_ferntile` | yard, stonewright 26 | 3 fd_fernslate + 1 blk_slate | 1 cup_ferntile | 170, 3 | Frame a fern |
+| `mason_ferntile` | yard, stonewright 26 | 2 fd_fernslate + 1 blk_slate | 1 cup_ferntile | 170, 3 | Frame a fern |
 
+**Why nobody made the hook** in the trials: it took 38 g of goods for a tool worth 48, a hair under the 80% a maker stops at, so any day copper stood above its worth no smith had it in mind; and the few Heart Flints went to the quarrymen's own hones, whose row paid better. Now it is worth 60 (its 10 extra tusks and ruffs are worth 120), a smith can bid 15 for the flint against the mason's 13, and flints come twice as often.
 **Changed**: `brew_rootmend` makes **2** `pot_heal_1` (it lost value: 23 in, 16 out).
-**Kiln** (`WARES`): `ware_pocketstove`, level 13, 12 clay_red + 6 pt_slimepip, orange, 50 s, xp 56, bank 6. `ware_fenlamp`, level 26, 8 clay_blue + 1 trap_lanternmusk + 4 resin_pine, straw, 60 s, xp 100, bank 8. (The musk has one use today.)
+**Kiln** (`WARES`): `ware_pocketstove`, level 13, 16 clay_red + 3 pt_slimepip, orange, 50 s, xp 56, bank 6. `ware_fenlamp`, level 26, 8 clay_blue + 1 trap_lanternmusk + 4 resin_pine, straw, 60 s, xp 100, bank 8. (The musk has one use today.)
 
 ### 2.6 Odd asks, wants, quests
 **Odd asks** (`ODD_ASKS`): when the board pins a notice, one in six (own dice) is one of these, for the Combat band of its players: 2 or 3 of the good (3 to 6 when worth under 12), at today's pay (1.2 to 1.45 times), today's xp (half the good's worth each, in the skill named), standing as today. One open at a time. Adventurers fill them too.
@@ -225,7 +232,7 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 
 `q_hook_by_the_door`, chain. Title "The Hook by the Door". Giver `{ person: 'smith', station: 'forge' }`, found "Found at the Forge, with Hilde Toll". Zones 0, 1. Band 6-14, offerAt 6. Needs skill smithing 9. Gloss: "Hilde Toll: the town's smith.", "Kit Arley: the town's courier.", C.
 - Clue: `Hilde nods at a bare nail by the door. "There was a hook on that. It takes a tusk or a ruff off a beast and leaves it fit to use. You swing, I skin, that was the arrangement, and then my knees went. Make your own. Then find Kit something warm for the neck."`
-- Nudge 1: `A tusk comes off a Thornback Boar, and your notes on boars say so once you have seen one. The flint hides in a Fieldstone Crag. Keep at it: neither can hide for ever.`
+- Nudge 1: `The tusk comes off a Thornback Boar, once in a while, and tougher boars part with one more often. The flint hides in a Fieldstone Crag. Keep at it: neither can hide for ever.`
 - Nudge 2: `1 Copper Bar, 1 Thornback Tusk and 1 Heart Flint make a Paring Hook at the Forge. Carry it while you hunt Grey Wolves for a Wolf's Ruff, then stand by the Contract Board and hand it to Kit from this book.`
 
 | Step | sys | Goal | Mark |
@@ -263,13 +270,32 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 - **Out**: parts, bars, planks, leathers and herbs into gear worn and mended; the odd ask's pay stands in the place of a plain ask, not on top. Two quests: 470 gold once a player, for about 230 of goods.
 - **Prices that should move**: hides, copper and iron bars, slate blocks up a little (new buyers); essence and herbs not at all. Musk and silver quills off the floor.
 
-### 2.9 Tickets
+### 2.9 The pouch (ships with wave 1)
+Wave 1 brings some 25 new stacks to bags of 40 to 48. So parts and finds take no room.
+- **What goes in**: every good whose entry has a `beast`, `find` or `boss` source: parts, finds, later trophies. Worked out from the book (`pouched(id)` in `itembook.ts`), never listed. Not tools, not made goods, not a trade good. Curios join in wave 4, when they get a use. A stack holds 1,000 and kinds are not counted.
+- **How it is got**: free, with the first part or find: "You tie a pouch to your belt. Parts and finds go in it, and take no room in your bags." (Once: `p.stats.pouch`.) Nothing to buy, sew or learn. Adventurers need none.
+- **How it is built**: it is **the tail of the same list**. A pouched stack is an entry of `p.inv` behind the last bag slot, marked `pouch: 1`. So `countMat` and `removeMat`, and with them crafting, quests, odd asks, the Trading Post, barter and the shop, read it without a line changed; the shared realm runs the same functions, and its wire already sends the whole list when its length changes.
+
+| File | Change |
+|---|---|
+| `data/items.ts` | `InvEntry`: `pouch?: 1` on a material |
+| `game/inventory.ts` | `bagSize(inv)`: entries that are not pouched. `addMat(inv, id, qty, bag = true)`: a pouched good joins its stack or is pushed at the end, never into a slot; `canAddMat` the same. `clearSlot(inv, i)`: a pouched entry is spliced out, any other set to null; `removeMat` uses it |
+| the Vault's three `addMat(p.stash, ...)` (`game.ts` two, `kiln.ts` one) | pass `false`: the Vault has no pouch, a stack there takes a slot as ever |
+| `game.ts` `stashDeposit`, `stashDepositQuiet`, `playerops.ts` `destroySlot` | `clearSlot`. "Deposit materials" leaves the pouch alone; a click on one stack still stores it |
+| `playerops.ts` `sortBags` | sorts the bags as today, then the pouch by land and name, behind them |
+| `leatherwork.ts`, the two tannery lines of `ui.ts`, the message in `game.ts` | `bagSize(inv)` for `inv.length`; new slots go in before the pouch |
+| `ui.ts`, Bags | under the grid, when there is anything in it, a line "Pouch" and its stacks in the same cells (`data-i` is the place in the list, so every click, menu and drag works). No empty cells, no count of kinds |
+
+- **Tests** (`tests/pouch.test.ts`): full bags still take a ruff; a row, a quest hand-over, an odd ask, a sale and a barter take from it; the last of a stack leaves no hole; a satchel sewn with a full pouch gives eight slots; sort keeps it behind; store and take back; save and load; the same on the realm, seen by the page. No old save holds a part, so nothing is migrated.
+
+### 2.10 Tickets
 | Ticket | Who | Files | What |
 |---|---|---|---|
+| 1f | gameplay-programmer | §2.9's files | the pouch, before 1b goes live |
 | 1a | gameplay-programmer | the format, `src/game/*` hooks | §1.1, §1.2: parts and Dry, finds, tools, patterns, odd asks, wants, own dice |
 | 1b | data-clerk | the goods and rows, in the programmer's format | §2.1 to §2.5 as they stand |
 | 1c | data-clerk | `questitems.ts`, the chat bank | §2.6, §2.7, word for word |
-| 1d | technical-artist | `src/render/icons/shapes.ts` | the shapes the kit lacks (last section). `hook` is needed for the four tools: leave their `look` out until it is drawn (tests/icons.test.ts refuses an unknown shape), the emoji stands in |
+| 1d | technical-artist | `src/render/icons/shapes.ts` | nothing left to draw: the kit has `hook`, `lock`, `lamp`, `tile`, `key` and `crown` now |
 | 1e | qa-tester | tests | below |
 
 **Tests**: every id in a row exists; every good has a source and two uses (a row, an ask, a quest or its own effect); no row makes less than it takes, none over 1.9 times; nothing gains over the counter; a part is sure at its Dry number, and the count survives a save; a tool doubles and wears out; an old save loads with none of the new fields; a pattern always has its stat and keeps it through Reforge; an adventurer finds, sells, buys and makes one of each family within two simulated days; the dice of the old rows do not move when a row is added; no `realm` row shows in solo; questtext.test.ts passes.
@@ -282,19 +308,19 @@ Same machine, rows only. Cinders and rime shards lie on the shop's floor today (
 | Id | Name | T | Worth | Beast, odds, Dry | Icon | Text | Hint |
 |---|---|---|---|---|---|---|---|
 | `pt_impwick` | Imp's Wick | 3 | 55 | imp 0.05, 50 | 🕯️ `tail:cloth+ember` #e8a050 | The bit in the middle that stays lit. Pinch it and it goes out. Look away and it does not. | Every flame is standing on something. |
-| `pt_houndcoal` | Hound-Coal | 3 | 60 | kindlehound 0.05, 50 | 🔥 `stone+ember` #5a4640 | A coal it carried under its tongue all its life. It was fond of it. Do not sniff. | It carries this in its mouth and will not fetch it. |
-| `pt_skulkpouch` | Skulk's Cheek-Pouch | 3 | 55 | ember_skulk 0.05, 50 | 👝 `pouch:leather+ember` #8a4438 | Stretched, scorched, and full of somebody else's pepper. | Where the peppers go. |
-| `pt_keptstone` | Heaver's Favourite | 3 | 62 | slagheaver 0.05, 50 | 🪨 `orb:stone+crack` #8a7466 | It throws every stone it owns but this one. It fits the hand as if somebody had asked it to. | The one it never throws. |
-| `pt_moleclaw` | Digging Claw | 3 | 64 | cinder_mole 0.05, 50 | 🐾 `claw+ember` #6a564c | Broad as a trowel, and it has been through worse than you have. | Broad as a trowel, and never clean. |
+| `pt_houndcoal` | Hound-Coal | 3 | 60 | kindlehound (camps) 0.25, 10 | 🔥 `stone+ember` #5a4640 | A coal it carried under its tongue all its life. It was fond of it. Do not sniff. | It carries this in its mouth and will not fetch it. |
+| `pt_skulkpouch` | Skulk's Cheek-Pouch | 3 | 55 | ember_skulk (camps) 0.25, 10 | 👝 `pouch:leather+ember` #8a4438 | Stretched, scorched, and full of somebody else's pepper. | Where the peppers go. |
+| `pt_keptstone` | Heaver's Favourite | 3 | 62 | slagheaver (camps) 0.25, 10 | 🪨 `orb:stone+crack` #8a7466 | It throws every stone it owns but this one. It fits the hand as if somebody had asked it to. | The one it never throws. |
+| `pt_moleclaw` | Digging Claw | 3 | 64 | cinder_mole (camps) 0.25, 10 | 🐾 `claw+ember` #6a564c | Broad as a trowel, and it has been through worse than you have. | Broad as a trowel, and never clean. |
 | `pt_clinkerheart` | Clinker Heart | 3 | 75 | golem 0.05, 50 | 🫀 `heart:stone+ember` #6e6862 | Grey, glassy, and warm in the middle. It ticks as it cools, and it never quite cools. | Something in there is ticking. |
 | `pt_knottedbraid` | Knotted Braid | 3 | 62 | raider 0.05, 50 | 🪢 `skein:cloth+soot` #a0522d | One knot for each place they burned. This one had begun to run out of braid. | They keep count, and not on paper. |
 | `pt_shedtail` | Shed Tail | 3 | 60 | Realm: ashrunner 0.05, 50 | 🦎 `tail:scale+ember` #57484c | It left this so that you would look at it. You did. It is still trying to run. | Let go of by its owner, on purpose. |
 | `pt_heldbreath` | Held Breath | 4 | 125 | wraith 0.045, 56 | 💨 `orb:glass+frost` #cfeaff | A breath somebody took and never let out, frozen round as a marble. Do not open it indoors. | Somebody drew this in and never gave it back. |
 | `pt_twinspark` | Twin Spark | 4 | 120 | hoarwisp 0.045, 56 | ✨ `mote+frost+spark` #7fb4e6 | Two lights that were one light. Part them and each leans toward the other, sulking. | It is of two minds, and here they both are. |
 | `pt_rimeknuckle` | Frozen Knuckle | 4 | 140 | troll 0.045, 56 | 👊 `bone+frost` #8fb6c9 | The size of a loaf. It still wants to be part of a fist. | One of eight, and all of them have met somebody. |
-| `pt_whitemask` | White Mask | 4 | 130 | drift_lurker 0.045, 56 | 🎭 `hide:fur+frost` #eef4f8 | The fur of its face, flat and blank as a field of snow. That was the last thing a good many hares saw. | You looked straight at this and saw a snowfield. |
-| `pt_oldsnowball` | Old Snowball | 4 | 125 | snowheaver 0.045, 56 | ⚪ `stone+frost` #dfe8ee | Packed so hard, for so many winters, that it has forgotten how to melt. | It was saving this one. |
-| `pt_bulwarkplate` | Bulwark Plate | 4 | 140 | rime_bulwark 0.045, 56 | 🛡️ `block:stone+frost` #7d97a8 | Ice over stone over ice. The dents are all on the outside. | Knock on it. Nobody comes. |
+| `pt_whitemask` | White Mask | 4 | 130 | drift_lurker (camps) 0.25, 10 | 🎭 `hide:fur+frost` #eef4f8 | The fur of its face, flat and blank as a field of snow. That was the last thing a good many hares saw. | You looked straight at this and saw a snowfield. |
+| `pt_oldsnowball` | Old Snowball | 4 | 125 | snowheaver (camps) 0.25, 10 | ⚪ `stone+frost` #dfe8ee | Packed so hard, for so many winters, that it has forgotten how to melt. | It was saving this one. |
+| `pt_bulwarkplate` | Bulwark Plate | 4 | 140 | rime_bulwark (camps) 0.25, 10 | 🛡️ `block:stone+frost` #7d97a8 | Ice over stone over ice. The dents are all on the outside. | Knock on it. Nobody comes. |
 | `pt_quietpaw` | Quiet Paw | 4 | 140 | stalker 0.045, 56 | 🐾 `claw:fur+frost` #dbe2e6 | Drop it on a stone floor. Listen. Drop it again, if you like. | It weighs as much as a boot and makes no sound at all. |
 
 Sootshell keeps its scute as its own thing: a second use once lifted that good to five times its worth (monster-lore.md §4.5), so none is added.
@@ -768,6 +794,3 @@ Measured after each wave with `scripts/dropbench.ts`, `DIAG=1` and `scripts/item
 
 ## 7. Out of scope
 New stations or skills; new beasts; anything in a town but its people's words; the sealed lands; set pieces; fuel for the hearths; selling parts by contract to other players. A pouch for parts and finds (UI) if bags fill. Tier 3 and 4 stone (the Stonewright's next chapter: skills-next.md).
-
-## Shapes the icon kit lacks
-- `hook`: a curved blade or barb on a straight grip, point up right (default material `metal`; a tool's grip takes the row's colour). For the tools of the hunt.
