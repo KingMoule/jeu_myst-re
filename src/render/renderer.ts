@@ -5465,7 +5465,7 @@ export class Renderer implements Host3D {
     const kick = this.kicks.get(m);
     const blow = this.calm ? 0 : blowShown(Math.min(sinceBlow(walk, m.atkTimer, !!m.target, this.t), m.worldBoss ? this.sinceSlam() : Infinity), kick ? this.t - kick.t : -1, kick?.k ?? 0, !!m.boss);
     const act = blow === 1 ? STRIKE : HURT;
-    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : blow && hasPicture(look, act) ? act : frame, m.face < 0);
+    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : blow && hasPicture(look, act) ? act : frame, m.face < 0, m.elite?.mods[0]);
     // hidden or not, what it is after is followed: it starts as it bursts out, not as it comes into view
     if (m.lurk || burrowed(m)) watch(walk, this.t, !m.lurk && !!m.target && !m.boss);
     if (m.lurk && m.def.behavior === 'root') {
@@ -5483,11 +5483,13 @@ export class Renderer implements Host3D {
       this.drawSprite(monsterSprite(look, m.color, m.accent, 0, m.face < 0), m.x, m.y + 0.05, m.size * 0.7, this.three ? 1 : 0.5, this.three ? LURK : undefined);
       return;
     }
-    if (m.boss) {
+    // a boss's own light: in 3D a pool under its feet (painted over the view it lay on the model like a fog)
+    if (m.boss && this.three) this.three.lightPool(m.x, m.y + 0.1, m.size * 2.2, m.size * 1.75, 0.4 + 0.35 * this.night, this.tintDisc(WHITE), m.accent);
+    else if (m.boss) {
       const [sx, sy] = this.worldToScreen(m.x, m.y - 0.8);
       const gl = this.ctx.createRadialGradient(sx, sy, 0, sx, sy, this.scale * 2);
-      gl.addColorStop(0, m.worldBoss ? hexA(m.accent, 0.3) : 'rgba(255,79,216,0.35)');
-      gl.addColorStop(1, m.worldBoss ? hexA(m.accent, 0) : 'rgba(255,79,216,0)');
+      gl.addColorStop(0, hexA(m.accent, m.worldBoss ? 0.3 : 0.35));
+      gl.addColorStop(1, hexA(m.accent, 0));
       this.ctx.fillStyle = gl;
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
