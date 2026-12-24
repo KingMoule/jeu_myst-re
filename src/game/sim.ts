@@ -5,7 +5,7 @@ import { SEEDPOT_CROPS } from '../data/kiln';
 import { KILN_MORE, KILN_OPEN } from '../data/kilnopen';
 import { agentAim, aimsAt, gearAim, gearHeld, GEAR_SKILLS, type Catch as Haul } from './aims';
 import { agentFinds, agentPart, agentSpoils, bookSaid, farParts, ofCrew } from './bookdrops';
-import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, shutHere } from './bookfolk';
+import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, forget, rowMemo, shutHere } from './bookfolk';
 import { makePattern, patternPiece, patternValue } from './bookgear';
 import { AIM_ROWS, aimBids, aimRow, aimWants, moreWants, OUTING_DISHES, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
@@ -131,6 +131,7 @@ const FITTING_MATS = new Set<string>(WORKS.flatMap((w) => (w.fitting ? [w.fittin
 const MASON_PULL = 6;
 /** Patterns' pieces the board holds beside the rest. */
 const PATTERN_ROOM = 60;
+const PATTERN_NAMES: ReadonlySet<string> = new Set(PATTERNS.map((p) => p.name));
 const BOOK_KITS = KIT_IDS.filter((id) => ITEM[id]);
 /** Everything that heals when consumed, weakest first (food and draughts). */
 const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
@@ -1490,18 +1491,41 @@ export class Sim {
     return this.folk ? Math.max(160, Math.round(this.agents.length / 4)) : 160;
   }
 
+  /**
+   * The board as it was last looked over (`seen`), and what each piece is (`is`: 1 a pattern's, 2 of a pattern's name): only what is
+   * new on it is looked at again.
+   */
+  private readonly patterned: { at: number; n: number; seen: Listing[]; is: number[] } = { at: -1, n: 0, seen: [], is: [] };
+  private lookOver() {
+    const ls = this.g.s.market.listings;
+    const { seen, is } = this.patterned;
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i];
+      if (seen[i] === l) continue;
+      // (some before it left the board, or it is new)
+      let k = 1;
+      while (k <= 8 && seen[i + k] !== l) k++;
+      if (k <= 8) seen.splice(i, k), is.splice(i, k);
+      else (seen[i] = l), (is[i] = (patternValue(l.item) !== undefined ? 1 : 0) | (PATTERN_NAMES.has(l.item.name) ? 2 : 0));
+    }
+    seen.length = is.length = ls.length;
+    return this.patterned;
+  }
   /** Is a pattern's piece of theirs, of this name, still on the board? */
-  private readonly unsold = (a: AgentState, name: string): boolean => this.g.s.market.listings.some((l) => l.seller === a.id && l.item.name === name);
+  private readonly unsold = (a: AgentState, name: string): boolean => {
+    const { seen, is } = this.lookOver();
+    for (let i = 0; i < is.length; i++) if (is[i] & 2 && seen[i].seller === a.id && seen[i].item.name === name) return true;
+    return false;
+  };
   /** Patterns' pieces on the board: they stand beside the pieces it has room for, and push no old one to the store. Counted once a step, those listed since added. */
   private patternsListed(): number {
     const c = this.patterned;
     if (c.at !== this.g.now) {
       (c.at = this.g.now), (c.n = 0);
-      if (PATTERNS.length) for (const l of this.g.s.market.listings) if (patternValue(l.item) !== undefined) c.n++;
+      if (PATTERNS.length) for (const x of this.lookOver().is) c.n += x & 1;
     }
     return c.n;
   }
-  private readonly patterned = { at: -1, n: 0 };
 
   private disposeItem(a: AgentState, it: Item) {
     const m = this.g.s.market;
@@ -3099,7 +3123,7 @@ export class Sim {
   }
 
   /** What the item book's makers go by: each good's price, and the best bid for it, looked up once a step for all of them. */
-  private readonly bookAt = { now: -1, price: new Map<string, number>(), offer: new Map<string, number>() };
+  private readonly bookAt = { now: -1, price: new Map<string, number>(), offer: new Map<string, number>(), rows: rowMemo() };
   /** Kilncraft: the ware they keep for their rows (`rows`), and the sinkers, seedpots and dishes anybody may want (kilnfolk.ts). */
   private wantWares(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>, rows: boolean, cl: number) {
     const m = this.g.s.market;
@@ -3116,7 +3140,7 @@ export class Sim {
     const realm = this.g.chunked;
     if (rows) {
       const at = this.bookAt;
-      if (at.now !== now) (at.now = now), at.price.clear(), at.offer.clear();
+      if (at.now !== now) (at.now = now), at.price.clear(), at.offer.clear(), forget(at.rows);
       const known = (mat: string) => {
         let p = at.price.get(mat);
         if (p === undefined) at.price.set(mat, (p = price(mat)));
@@ -3127,7 +3151,7 @@ export class Sim {
         if (p === undefined) at.offer.set(mat, (p = Math.max(known(mat), bestBid(m, mat)?.price ?? 0)));
         return p;
       };
-      bookBids(a, bookMind(a, now, realm, isMason(a), known, offer, bidQty, (name) => this.unsold(a, name), absentGoods(this.g)), needs, priceCap, offer, bidQty);
+      bookBids(a, bookMind(a, now, realm, isMason(a), known, offer, bidQty, (name) => this.unsold(a, name), absentGoods(this.g), at.rows), needs, priceCap, offer, bidQty);
     }
     bookWants(a, now, realm, needs, priceCap, (mat) => !!bestAsk(m, mat), bidQty);
     if (!KILN_MORE) return;

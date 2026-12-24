@@ -9,7 +9,7 @@ import { MAT } from '../data/items';
 import { MONSTER, REALM2_MONSTERS } from '../data/monsters';
 import { REALM2_REGIONS } from '../data/realm2';
 import { RECIPES, type Recipe } from '../data/recipes';
-import { levelForXp } from '../data/skills';
+import { MAX_LEVEL, levelForXp, xpForLevel } from '../data/skills';
 import { PATTERN_VALUE, pieceWorth } from './bookgear';
 import { totalLevel, type AgentState } from './state';
 
@@ -63,9 +63,13 @@ const MIND = 7200;
 /** So many sets of what a row takes are bought at once, where it makes goods and its key is to be had under its worth: a glut gets worked up. */
 const SETS = 4;
 
-const hash = (text: string): number => {
-  let h = 2166136261;
+const fold = (h: number, text: string): number => {
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h;
+};
+/** The hash of the texts one after the other, as if they were one. */
+const hash = (text: string, more = '', last = ''): number => {
+  let h = fold(fold(fold(2166136261, text), more), last);
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
   return (h ^ (h >>> 13)) >>> 0;
 };
@@ -84,9 +88,23 @@ interface Row {
   name?: string;
   /** Its number in a maker's draw. */
   salt: number;
+  /** What a maker must have learned for it. */
+  xp: number;
+  /** Its place in RowMemo. */
+  at: number;
+  /** Its skill's place in ROW_SKILLS. */
+  sk: number;
+  /** A carving's worth by its maker's level (pieceWorth), as asked. */
+  worthAt: number[];
 }
-const rowOf = (r: Recipe): Row => ({ r, salt: hash(r.id), key: r.inputs.find((i) => BOOK.has(i.id)) ?? r.inputs[0], worth: r.inputs.reduce((s, i) => s + (MAT[i.id]?.baseValue ?? 0) * i.qty, 0), name: PATTERN[r.id]?.name });
-const ALL: readonly Row[] = BOOK_RECIPES.map(rowOf);
+const ROW_SKILLS: Recipe['skill'][] = [...new Set(BOOK_RECIPES.map((r) => r.skill))];
+/** What the one asked about has learned of each of ROW_SKILLS (filled anew at each asking). */
+const learned = new Float64Array(ROW_SKILLS.length);
+const learn = (a: AgentState): void => {
+  for (let i = 0; i < ROW_SKILLS.length; i++) learned[i] = a.xp[ROW_SKILLS[i]];
+};
+const rowOf = (r: Recipe, at = -1): Row => ({ r, at, sk: ROW_SKILLS.indexOf(r.skill), worthAt: [], xp: xpForLevel(r.level), salt: hash(r.id), key: r.inputs.find((i) => BOOK.has(i.id)) ?? r.inputs[0], worth: r.inputs.reduce((s, i) => s + (MAT[i.id]?.baseValue ?? 0) * i.qty, 0), name: PATTERN[r.id]?.name });
+const ALL: readonly Row[] = BOOK_RECIPES.map((r, i) => rowOf(r, i));
 const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
 /** The rows a steady good of the book goes in with nothing rare beside it: bid for by today's rule (kilnfolk.ts aimBids), not kept in mind. */
 export const AIM_FED: readonly Recipe[] = BOOK_RECIPES.filter((r) => r.outMat && r.inputs.some((i) => STEADY.has(i.id)) && r.inputs.every((i) => STEADY.has(i.id) || !BOOK.has(i.id)));
@@ -96,7 +114,7 @@ const MADE: readonly Row[] = ALL.filter((x) => x.r.outMat && !AIM_FED.includes(x
 /** What a row's work is worth to who makes it: a pattern's by its goods (bookgear.ts), a carving's by what it sells for, a good's by its price. */
 function valueOf(x: Row, lvl: number, price: (mat: string) => number): number {
   if (x.r.outMat) return price(x.r.outMat.id) * x.r.outMat.qty;
-  return x.name ? PATTERN_VALUE * x.worth : pieceWorth(x.r, lvl);
+  return x.name ? PATTERN_VALUE * x.worth : (x.worthAt[lvl] ??= pieceWorth(x.r, lvl));
 }
 /**
  * What it costs them: the book's goods at their price, older ones too, but at no more than half over their worth (they mostly
@@ -109,6 +127,25 @@ function costOf(x: Row, price: (mat: string) => number): number {
     cost += (BOOK.has(i.id) ? price(i.id) : x.name ? worth : Math.min(price(i.id), OVER_WORTH * worth)) * i.qty;
   }
   return cost;
+}
+
+/** What each row costs and brings, worked out once for all who ask while the prices given stay the same (sim.ts bookAt); NaN: not yet. */
+export interface RowMemo {
+  cost: Float64Array;
+  value: Float64Array;
+  /** How far under its worth the row's key lies (0 to 2). */
+  plenty: Float64Array;
+  /** The rows that take something not to be had here, by `shut` and `absent`. */
+  closed: Uint8Array;
+  shut?: ReadonlySet<string>;
+  absent?: ReadonlySet<string>;
+}
+const unknown = () => new Float64Array(ALL.length).fill(NaN);
+export const rowMemo = (): RowMemo => ({ cost: unknown(), value: unknown(), plenty: unknown(), closed: new Uint8Array(ALL.length) });
+export function forget(m: RowMemo): void {
+  m.cost.fill(NaN);
+  m.value.fill(NaN);
+  m.plenty.fill(NaN);
 }
 
 /**
@@ -127,6 +164,7 @@ export function bookMind(
   bidQty: (mat: string) => number = () => 0,
   unsold: (name: string) => boolean = () => false,
   absent?: ReadonlySet<string>,
+  memo: RowMemo = rowMemo(),
 ): Recipe | undefined {
   if (!ALL.length) return undefined;
   const me = hash(a.id);
@@ -134,19 +172,34 @@ export function bookMind(
   const mine = Math.imul(me ^ turn, 0x9e3779b1);
   const rows = turn % 3 === 0 || !PIECES.length ? MADE : PIECES;
   const shut = shutHere(realm);
+  if (memo.shut !== shut || memo.absent !== absent) {
+    (memo.shut = shut), (memo.absent = absent);
+    for (const x of ALL) memo.closed[x.at] = x.r.inputs.some((i) => shut.has(i.id) || absent?.has(i.id)) ? 1 : 0;
+  }
+  learn(a);
   let best: Row | undefined;
   let most = 0;
   for (const x of rows) {
     const { r } = x;
-    const lvl = levelForXp(a.xp[r.skill]);
-    if (lvl < r.level || (r.skill === 'stonewright' && !mason) || r.inputs.some((i) => shut.has(i.id) || absent?.has(i.id))) continue;
-    const share = costOf(x, price) / Math.max(1, valueOf(x, lvl, offer));
-    if (share > PAYS || (x.name && unsold(x.name))) continue;
+    const xp = learned[x.sk];
+    if (!(xp >= x.xp) || (r.skill === 'stonewright' && !mason) || memo.closed[x.at]) continue;
+    let cost = memo.cost[x.at];
+    if (cost !== cost) memo.cost[x.at] = cost = costOf(x, price);
+    // (a carving's worth goes by its maker's level)
+    let value = memo.value[x.at];
+    if (value !== value) {
+      value = valueOf(x, r.outMat || x.name ? 0 : levelForXp(xp), offer);
+      if (r.outMat || x.name) memo.value[x.at] = value;
+    }
+    const share = cost / Math.max(1, value);
+    if (share > PAYS) continue;
     const asked = r.outMat ? Math.min(3, bidQty(r.outMat.id) / r.outMat.qty) : 0;
     const held = a.bag[x.key.id] >= x.key.qty ? 4 : 0;
-    const plenty = BOOK.has(x.key.id) ? 2 * Math.max(0, 1 - price(x.key.id) / MAT[x.key.id].baseValue) : 0;
+    let plenty = memo.plenty[x.at];
+    if (plenty !== plenty) memo.plenty[x.at] = plenty = BOOK.has(x.key.id) ? 2 * Math.max(0, 1 - price(x.key.id) / MAT[x.key.id].baseValue) : 0;
     const v = (1 + PAYS - share + asked + held + plenty) * (1 + (mix(mine ^ x.salt) % 1000));
-    if (v > most) (best = x), (most = v);
+    // (the board is looked over last, and only for a row that would be the one)
+    if (v > most && !(x.name && unsold(x.name))) (best = x), (most = v);
   }
   return best?.r;
 }
@@ -181,13 +234,15 @@ const believed = (a: AgentState, mat: string): number => a.beliefs[mat] ?? MAT[m
  * most, when it leaves anything. Asked at every pick of a recipe: one look in the bag a row, and more only where the key is held.
  */
 export function bookReady(a: AgentState, unsold?: (a: AgentState, name: string) => boolean): Recipe | undefined {
+  learn(a);
   let best: Row | undefined;
   let most = 0;
   for (const x of ALL) {
+    if (!(learned[x.sk] >= x.xp)) continue;
     const { r, key } = x;
     if (!(a.bag[key.id] >= key.qty) || (best?.r.outGear && !r.outGear)) continue;
-    const lvl = levelForXp(a.xp[r.skill]);
-    if (lvl < r.level || !r.inputs.every((i) => a.bag[i.id] >= i.qty)) continue;
+    if (!r.inputs.every((i) => a.bag[i.id] >= i.qty)) continue;
+    const lvl = levelForXp(learned[x.sk]);
     const price = (mat: string) => believed(a, mat);
     const left = valueOf(x, lvl, price) - costOf(x, price);
     if (!(left > 0) || !(left > most || (r.outGear && !best?.r.outGear)) || (x.name && unsold?.(a, x.name))) continue;
@@ -205,6 +260,20 @@ const WHO: Record<NonNullable<NonNullable<ItemEntry['wanted']>['who']>[number], 
   makers: ['crafter', 'merchant'],
 };
 const WANTED = ITEMS.flatMap((e) => (e.wanted ? [{ id: e.id, w: e.wanted, who: e.wanted.who && new Set(e.wanted.who.flatMap((k) => WHO[k])) }] : []));
+interface Want {
+  id: string;
+  w: NonNullable<ItemEntry['wanted']>;
+  /** A skill's levels as what must be learned: from `lo`, under `hi`. */
+  lo: number;
+  hi: number;
+}
+/** The same by who asks. */
+const WANTED_BY = new Map<AgentState['personality'], readonly Want[]>();
+function wantedBy(p: AgentState['personality']): readonly Want[] {
+  let l = WANTED_BY.get(p);
+  if (!l) WANTED_BY.set(p, (l = WANTED.filter((e) => !e.who || e.who.has(p)).map(({ id, w }) => ({ id, w, lo: xpForLevel(w.from), hi: (w.to ?? MAX_LEVEL) < MAX_LEVEL ? xpForLevel(w.to! + 1) : Infinity }))));
+  return l;
+}
 
 /** What an adventurer buys of the book to use, onto the same maps: when one is on sale, or their purse is five times its price. */
 export function bookWants(
@@ -218,12 +287,17 @@ export function bookWants(
 ): void {
   const shut = shutHere(realm);
   let total = -1;
-  for (const e of WANTED) {
+  for (const e of wantedBy(a.personality)) {
     const { w } = e;
-    if (a.gold < w.purse || (e.who && !e.who.has(a.personality)) || shut.has(e.id)) continue;
-    const lvl = w.skill === 'total' ? (total < 0 ? (total = totalLevel(a.xp)) : total) : levelForXp(a.xp[w.skill]);
-    if (lvl < w.from || lvl > (w.to ?? Infinity)) continue;
-    if (w.oneIn && hash(`${a.id}${e.id}${Math.floor(now / 600)}`) % w.oneIn) continue;
+    if (a.gold < w.purse || shut.has(e.id)) continue;
+    if (w.skill === 'total') {
+      if (total < 0) total = totalLevel(a.xp);
+      if (total < w.from || total > (w.to ?? Infinity)) continue;
+    } else {
+      const xp = a.xp[w.skill];
+      if (!(xp >= e.lo && xp < e.hi)) continue;
+    }
+    if (w.oneIn && hash(a.id, e.id, String(Math.floor(now / 600))) % w.oneIn) continue;
     const held = Math.min(w.keep ?? 1, a.bag[e.id] ?? 0);
     const buys = held === (w.keep ?? 1) || onSale(e.id) || (a.gold >= 5 * believed(a, e.id) && bidQty(e.id) < BID_CAP);
     const want = buys ? w.keep ?? 1 : held;
