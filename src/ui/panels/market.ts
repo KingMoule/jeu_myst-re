@@ -1,18 +1,39 @@
+// The Trading Post's window, dressed with the interface kit (docs/design/look2-ui.md): first what is shown (`marketShown`,
+// `gearShown`: plain data, tested), then its html from the kit's pieces, then what its buttons do. Its css (market.css) is
+// layout only.
+import './market.css';
 import { act } from '../../game/ops';
 import { bindCaravanBoard, caravanBoardHtml, caravanBoardOpen } from '../caravan';
 import { escapeHtml, fmtDuration, fmtGold } from '../../core/util';
-import { BASE, MAT, SLOTS, SLOT_NAMES } from '../../data/items';
-import { matIcon } from '../maticon';
+import { BASE, MAT, SLOTS, SLOT_NAMES, type Item, type Slot } from '../../data/items';
 import { countMat } from '../../game/inventory';
 import { itemPower } from '../../game/loot';
 import { isBroken } from '../../game/repair';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, lastPrice } from '../../game/market';
 import { itemColor } from '../../game/sets';
+import type { Listing } from '../../game/state';
 import { MARKET_GROUPS } from '../marketgroups';
 import { phoneLayout } from '../menusheet';
+import { emptyHtml, filterHtml, found, gearCell, goodCell, goodIcon, headHtml, rowHtml, sectHtml, tagHtml } from '../kit/kit';
 import { $, keyHints } from './shared';
 import type { UI } from '../ui';
 
+// ---- what is shown
+export type GoodGroups = readonly (readonly [title: string, ids: readonly string[]])[];
+/** The goods of the list that pass the choice (`carried`: only what is in the bags) and the search; no empty group. */
+export function marketShown(groups: GoodGroups, carried: ReadonlySet<string>, pick: string, typed: string): GoodGroups {
+  return groups
+    .map(([title, ids]) => [title, ids.filter((id) => (pick !== 'carried' || carried.has(id)) && found(MAT[id].name, typed))] as const)
+    .filter(([, ids]) => ids.length);
+}
+/** The gear for sale in one slot (or all) that passes the search, from the lowest item level up, the cheaper first. */
+export const gearShown = (list: readonly Listing[], slot: Slot | 'all', typed: string): Listing[] =>
+  list.filter((l) => (slot === 'all' || BASE[l.item.base].slot === slot) && found(l.item.name, typed)).sort((a, b) => a.item.ilvl - b.item.ilvl || a.price - b.price);
+
+/** What the lists show now: the goods' choice and search, and the search over the gear (its slot is `ui.mk.slot`). */
+const view = { pick: '', find: '', gear: '' };
+
+// ---- its html
 export function renderMarket(ui: UI) {
   const g = ui.g;
   const m = g.s.market;
@@ -21,20 +42,21 @@ export function renderMarket(ui: UI) {
   const mailCount = mb.items.length + Object.keys(mb.mats).length + (mb.gold > 0 ? 1 : 0);
   const myOrders = m.orders.filter((o) => o.owner === 'player');
   const myListings = m.listings.filter((l) => l.seller === 'player');
+  // (a listing a card asked to see must not be hidden by what was typed before)
+  if (ui.asked?.kind === 'market' && !ui.asked.seen) view.gear = '';
   const tabs = `<div class="tabs2"><button data-mt="commodities" class="${mk.tab === 'commodities' ? 'on' : ''}">Materials</button><button data-mt="gear" class="${mk.tab === 'gear' ? 'on' : ''}">Equipment (${m.listings.length})</button><button data-mt="mine" class="${mk.tab === 'mine' ? 'on' : ''}">My orders (${myOrders.length + myListings.length})</button>${caravanBoardOpen(g) ? `<button data-mt="caravan" class="${mk.tab === 'caravan' ? 'on' : ''}">Caravan</button>` : ''}${mailCount ? `<span class="spacer"></span><button class="primary" id="claim">📬 Collect mailbox (${mailCount})</button>` : ''}</div>`;
   let body = '';
   if (mk.tab === 'commodities') body = marketCommodities(ui);
   else if (mk.tab === 'gear') body = marketGear(ui);
   else if (mk.tab === 'caravan') body = caravanBoardHtml(g);
-  else {
-    body = `<div class="title sect">Buy & sell orders</div><table><tr><th>Side</th><th>Material</th><th>Qty left</th><th>Price</th><th></th></tr>${
-      myOrders.map((o) => `<tr><td class="${o.side === 'buy' ? 'good' : 'bad'}">${o.side.toUpperCase()}</td><td>${matIcon(o.mat)} ${MAT[o.mat].name}</td><td>${o.qty}</td><td>${o.price}g</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">No open orders.</td></tr>'
-    }</table><div class="title sect">Equipment listings</div><table><tr><th>Item</th><th>Price</th><th>Listed</th><th></th></tr>${
-      myListings.map((l) => `<tr><td style="color:${itemColor(l.item)}" data-tip="${ui.regTip(() => ui.itemTip(l.item))}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td>${fmtGold(l.price)}</td><td class="dim">${fmtDuration(g.now - l.created)} ago</td><td><button data-delist="${l.id}">Remove</button></td></tr>`).join('') || `<tr><td colspan="4" class="dim">${keyHints('Nothing listed. Right-click gear in your bags to list it.')}</td></tr>`
-    }</table>`;
-  }
+  else body = marketMine(ui);
   const factor = ui.outpostStation();
-  const el = ui.stationShell(`${factor ? escapeHtml(factor.name) : 'Trading Post'} <span class="sub">${factor ? "the town's order book, by cart · " : ''}${Math.round(MARKET_TAX * 100)}% fee on material sales · ${Math.round(LISTING_TAX * 100)}% on gear</span>`, tabs + body);
+  const el = ui.stationShell(
+    headHtml({ crest: '⚖', title: factor ? escapeHtml(factor.name) : 'Trading Post', sub: `${factor ? "the town's order book, by cart · " : ''}${Math.round(MARKET_TAX * 100)}% fee on material sales · ${Math.round(LISTING_TAX * 100)}% on gear` }),
+    tabs + body,
+  );
+
+  // ---- what its buttons do
   el.querySelectorAll<HTMLElement>('[data-mt]').forEach((b) => (b.onclick = () => ((mk.tab = b.dataset.mt as any), ui.renderMarket())));
   const claim = $('#claim', el);
   if (claim) claim.onclick = () => claimMailbox(ui);
@@ -46,7 +68,16 @@ export function renderMarket(ui: UI) {
     // (a phone has the good's book under the list, out of sight: it comes up)
     if (phoneLayout()) $('.mk .detail', el)?.scrollIntoView({ block: 'start' });
   }));
-  el.querySelectorAll<HTMLElement>('[data-slot]').forEach((b) => (b.onclick = () => ((mk.slot = b.dataset.slot as any), ui.renderMarket())));
+  el.querySelectorAll<HTMLElement>('[data-mpick]').forEach((b) => (b.onclick = () => ((view.pick = b.dataset.mpick!), (view.find = ''), ui.renderMarket())));
+  el.querySelectorAll<HTMLElement>('[data-slot]').forEach((b) => (b.onclick = () => ((mk.slot = b.dataset.slot as any), (view.gear = ''), ui.hideTip(), ui.renderMarket())));
+  const search = (attr: string, set: (typed: string) => void) =>
+    el.querySelectorAll<HTMLInputElement>(`[data-${attr}]`).forEach((box) => {
+      box.oninput = () => (set(box.value), ui.hideTip(), ui.renderMarket());
+      // (the page's own keys walk and open the chat; Escape still closes)
+      box.onkeydown = (e) => e.key !== 'Escape' && e.stopPropagation();
+    });
+  search('mfind', (typed) => (view.find = typed));
+  search('gfind', (typed) => (view.gear = typed));
   el.querySelectorAll<HTMLElement>('[data-buyl]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -80,25 +111,35 @@ export function sparkData(ui: UI, mat: string): number[] {
   return h.slice(-80).map((t) => t.p);
 }
 
+/** A good's line in the list: picture, name, how many are carried, its last price and the hour's change. */
+function goodRowHtml(ui: UI, id: string): string {
+  const g = ui.g;
+  const m = g.s.market;
+  const now = avgPrice(m, id, g.now, 1800);
+  const old = avgPrice(m, id, g.now - 3600, 3600);
+  const ch = old ? ((now - old) / old) * 100 : 0;
+  const have = countMat(g.p.inv, id);
+  const change = ch > 1 ? `▲ ${ch.toFixed(0)}%` : ch < -1 ? `▼ ${(-ch).toFixed(0)}%` : `${ch > 0 ? '+' : ''}${ch.toFixed(0)}%`;
+  return rowHtml({
+    pic: goodIcon(id),
+    name: `${MAT[id].name}${have ? ` <span class="k-n">${have}</span>` : ''}`,
+    right: `<span class="mk-price">${lastPrice(m, id).toFixed(1)}g</span><span class="mk-ch ${ch > 1 ? 'good' : ch < -1 ? 'bad' : 'dim'}">${change}</span>`,
+    data: { mat: id },
+    state: ui.mk.mat === id ? 'mk-on' : '',
+  });
+}
+
 export function marketCommodities(ui: UI): string {
   const g = ui.g;
   const m = g.s.market;
   const mk = ui.mk;
-  const list = MARKET_GROUPS
-    .map(
-      ([title, ids]) =>
-        `<tr><th colspan="4">${title}</th></tr>` +
-        ids
-          .map((id) => {
-            const now = avgPrice(m, id, g.now, 1800);
-            const old = avgPrice(m, id, g.now - 3600, 3600);
-            const ch = old ? ((now - old) / old) * 100 : 0;
-            const have = countMat(g.p.inv, id);
-            return `<tr class="click ${mk.mat === id ? 'me' : ''}" data-mat="${id}"><td>${matIcon(id)} ${MAT[id].name}${have ? ` <span class="dim">(${have})</span>` : ''}</td><td style="text-align:right">${lastPrice(m, id).toFixed(1)}g</td><td style="text-align:right" class="${ch > 1 ? 'good' : ch < -1 ? 'bad' : 'dim'}">${ch > 0 ? '+' : ''}${ch.toFixed(0)}%</td></tr>`;
-          })
-          .join(''),
-    )
+  const all = MARKET_GROUPS.flatMap(([, ids]) => ids);
+  const carried = new Set(all.filter((id) => countMat(g.p.inv, id) > 0));
+  const filters = filterHtml('mpick', [{ id: '', name: 'All', n: all.length }, { id: 'carried', name: 'Carried', n: carried.size }], view.pick, { attr: 'mfind', value: view.find, label: 'Find…' });
+  const list = marketShown(MARKET_GROUPS, carried, view.pick, view.find)
+    .map(([title, ids]) => sectHtml(title, ids.length) + ids.map((id) => goodRowHtml(ui, id)).join(''))
     .join('');
+  const none = emptyHtml('🔍', view.find ? 'Nothing by that name.' : 'You carry none of these.', '<button data-mpick="">Show all</button>');
   const id = mk.mat;
   const asks = m.orders.filter((o) => o.mat === id && o.side === 'sell').sort((a, b) => a.price - b.price);
   const bids = m.orders.filter((o) => o.mat === id && o.side === 'buy').sort((a, b) => b.price - a.price);
@@ -107,20 +148,31 @@ export function marketCommodities(ui: UI): string {
     for (const o of os) map.set(o.price, (map.get(o.price) ?? 0) + o.qty);
     return [...map.entries()].slice(0, 7);
   };
+  const [askLines, bidLines] = [agg(asks), agg(bids)];
+  // (both sides to one scale: the longest line of either is the whole width)
+  const deep = Math.max(1, ...askLines.map(([, q]) => q), ...bidLines.map(([, q]) => q));
+  const lines = (side: [number, number][]) =>
+    side.map(([p, q]) => `<div class="mk-line" style="--w:${Math.round((q / deep) * 100)}%"><span>${p}g</span><span>${q}</span></div>`).join('') || '<div class="dim">none</div>';
   const ba = bestAsk(m, id);
   const bb = bestBid(m, id);
   if (!mk.buyP) mk.buyP = ba ? ba.price : Math.round(avgPrice(m, id, g.now) * 10) / 10;
   if (!mk.sellP) mk.sellP = bb ? bb.price : Math.round(avgPrice(m, id, g.now) * 10) / 10;
   const have = countMat(g.p.inv, id);
   const vol = (m.history[id] ?? []).filter((t) => t.t > g.now - 3600).reduce((s, t) => s + t.q, 0);
-  const detail = `<div class="row"><span style="font-size:22px">${matIcon(id)}</span><div><div class="title fs-lg" data-tip="${ui.regTip(() => ui.matTip(id))}">${MAT[id].name}</div><div class="dim fs-xs">Avg (1h) ${avgPrice(m, id, g.now).toFixed(1)}g · traded last hour: ${vol} · you have ${have}</div></div></div>
+  const good = rowHtml({
+    pic: goodCell(id),
+    name: `<span class="title fs-lg">${MAT[id].name}</span>`,
+    small: `<div class="dim fs-xs">Avg (1h) ${avgPrice(m, id, g.now).toFixed(1)}g · traded last hour: ${vol} · you have ${have}</div>`,
+    tip: ui.regTip(() => ui.matTip(id)),
+  });
+  const detail = `${good}
     <canvas class="chart" id="chart" width="420" height="120"></canvas>
-    <div class="book"><div><div class="bad">Sellers (asks)</div><table>${agg(asks).map(([p, q]) => `<tr><td>${p}g</td><td style="text-align:right">${q}</td></tr>`).join('') || '<tr><td class="dim">none</td></tr>'}</table></div>
-    <div><div class="good">Buyers (bids)</div><table>${agg(bids).map(([p, q]) => `<tr><td>${p}g</td><td style="text-align:right">${q}</td></tr>`).join('') || '<tr><td class="dim">none</td></tr>'}</table></div></div>
-    <div style="margin-top:10px" class="row"><b class="good" style="width:40px">Buy</b> qty <input id="bq" type="number" min="1" value="${mk.buyQ}" style="width:70px"> at <input id="bp" type="number" min="0.1" step="0.1" value="${mk.buyP}" style="width:80px">g <span class="dim" id="bcost"></span><span class="spacer"></span><button class="primary" id="dobuy">Place buy</button></div>
-    <div style="margin-top:6px" class="row"><b class="bad" style="width:40px">Sell</b> qty <input id="sq" type="number" min="1" value="${Math.min(mk.sellQ, Math.max(1, have))}" style="width:70px"> at <input id="sp" type="number" min="0.1" step="0.1" value="${mk.sellP}" style="width:80px">g <button id="sall" ${have ? '' : 'disabled'}>max</button><span class="spacer"></span><button class="primary" id="dosell" ${have ? '' : 'disabled'}>Place sell</button></div>
+    <div class="mk-book"><div class="mk-asks"><div class="bad">Sellers (asks)</div>${lines(askLines)}</div>
+    <div class="mk-bids"><div class="good">Buyers (bids)</div>${lines(bidLines)}</div></div>
+    <div class="card mk-trade"><b class="good">Buy</b><label>qty <input id="bq" type="number" min="1" value="${mk.buyQ}"></label><label>at <input id="bp" type="number" min="0.1" step="0.1" value="${mk.buyP}">g</label><span class="dim" id="bcost"></span><button class="primary" id="dobuy">Place buy</button></div>
+    <div class="card mk-trade"><b class="bad">Sell</b><label>qty <input id="sq" type="number" min="1" value="${Math.min(mk.sellQ, Math.max(1, have))}"></label><label>at <input id="sp" type="number" min="0.1" step="0.1" value="${mk.sellP}">g</label><button id="sall" ${have ? '' : 'disabled'}>max</button><button class="primary" id="dosell" ${have ? '' : 'disabled'}>Place sell</button></div>
     <p class="dim fs-xs">Orders that match fill instantly at the best available price. The rest waits on the book until another adventurer accepts it. Unfilled buy orders keep your gold reserved.</p>`;
-  return `<div class="mk"><div class="list"><table>${list}</table></div><div class="detail">${detail}</div></div>`;
+  return `<div class="mk"><div class="mk-side">${filters}<div class="list">${list || none}</div></div><div class="detail">${detail}</div></div>`;
 }
 
 export function bindTrade(ui: UI, el: HTMLElement) {
@@ -213,20 +265,63 @@ export function drawChart(ui: UI, c: HTMLCanvasElement, data: number[]) {
   ctx.fillText(mn.toFixed(1), W - 36, H - 4);
 }
 
+/** A piece's name in its rarity's colour (the classes of its cell). */
+const gearName = (it: Item): string => `<span class="mk-nm r${it.rarity}${it.uniqueId ? ' uq' : it.setId ? ' st' : ''}">${escapeHtml(it.name)}</span>`;
+
 export function marketGear(ui: UI): string {
   const g = ui.g;
-  const m = g.s.market;
   const mk = ui.mk;
   const cl = g.level('combat');
-  const filters = `<div class="row" style="flex-wrap:wrap;margin-bottom:6px"><button data-slot="all" class="${mk.slot === 'all' ? 'on' : ''}">All</button>${SLOTS.map((s) => `<button data-slot="${s}" class="${mk.slot === s ? 'on' : ''}">${SLOT_NAMES[s]}</button>`).join('')}</div>`;
-  const list = m.listings.filter((l) => mk.slot === 'all' || BASE[l.item.base].slot === mk.slot).sort((a, b) => a.item.ilvl - b.item.ilvl || a.price - b.price);
-  const rows = list
+  const filters = filterHtml('slot', [{ id: 'all', name: 'All' }, ...SLOTS.map((s) => ({ id: s, name: SLOT_NAMES[s] }))], mk.slot, { attr: 'gfind', value: view.gear, label: 'Find…' });
+  const rows = gearShown(g.s.market.listings, mk.slot, view.gear)
     .slice(0, 150)
     .map((l) => {
       const req = g.equipReq(l.item);
       const tip = ui.regTip(() => ui.itemTip(l.item, `<div class="dim">Seller: ${escapeHtml(l.sellerName)}</div>${l.seller === 'player' ? '' : '<div class="dim">Buy: purchase to your bags</div>'}`));
-      return `<tr data-tip="${tip}"><td style="color:${itemColor(l.item)}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}${isBroken(l.item) ? ' <span class="bad">(broken)</span>' : ''}</td><td class="${req > cl ? 'bad' : 'dim'}">${req}</td><td>${itemPower(l.item)}</td><td class="dim nx">${escapeHtml(l.sellerName)}</td><td class="gold" style="text-align:right">${fmtGold(l.price)}</td><td>${l.seller === 'player' ? '<span class="dim">yours</span>' : `<button data-buyl="${l.id}" ${g.p.gold < l.price ? 'disabled' : ''}>Buy</button>`}</td></tr>`;
+      return rowHtml({
+        pic: gearCell(l.item),
+        name: `${gearName(l.item)}${isBroken(l.item) ? ' <span class="bad">(broken)</span>' : ''}`,
+        small: `<div class="dim fs-xs">Power ${itemPower(l.item)} · ${escapeHtml(l.sellerName)}</div>`,
+        right: `${tagHtml(`Lv ${req}`, req > cl ? 'lock' : '')}<span class="mk-price ${g.p.gold < l.price && l.seller !== 'player' ? 'bad' : 'gold'}">${fmtGold(l.price)}</span>`,
+        acts: l.seller === 'player' ? '<span class="dim">yours</span>' : `<button data-buyl="${l.id}"${g.p.gold < l.price ? ' disabled' : ''}>Buy</button>`,
+        tip,
+      });
     })
     .join('');
-  return `${filters}<table><tr><th>Item</th><th>Req</th><th>Power</th><th class="nx">Seller</th><th style="text-align:right">Price</th><th></th></tr>${rows || '<tr><td colspan="6" class="dim">Nothing for sale.</td></tr>'}</table>`;
+  const none = emptyHtml('⚖', 'Nothing for sale.', mk.slot !== 'all' || view.gear ? '<button data-slot="all">Show all</button>' : '');
+  return `${filters}<div class="mk-gear">${rows || none}</div>`;
+}
+
+/** The player's own orders and listings. */
+function marketMine(ui: UI): string {
+  const g = ui.g;
+  const m = g.s.market;
+  const orders = m.orders.filter((o) => o.owner === 'player');
+  const listings = m.listings.filter((l) => l.seller === 'player');
+  const orderRows = orders
+    .map((o) =>
+      rowHtml({
+        pic: goodCell(o.mat),
+        name: MAT[o.mat].name,
+        small: `<div class="fs-xs"><span class="${o.side === 'buy' ? 'good' : 'bad'}">${o.side.toUpperCase()}</span> <span class="k-n">${o.qty} left</span></div>`,
+        right: `<span class="mk-price">${o.price}g</span>`,
+        acts: `<button data-cancel="${o.id}">Cancel</button>`,
+        tip: ui.regTip(() => ui.matTip(o.mat)),
+      }),
+    )
+    .join('');
+  const listingRows = listings
+    .map((l) =>
+      rowHtml({
+        pic: gearCell(l.item),
+        name: gearName(l.item),
+        small: `<div class="dim fs-xs">Listed ${fmtDuration(g.now - l.created)} ago</div>`,
+        right: `<span class="mk-price">${fmtGold(l.price)}</span>`,
+        acts: `<button data-delist="${l.id}">Remove</button>`,
+        tip: ui.regTip(() => ui.itemTip(l.item)),
+      }),
+    )
+    .join('');
+  return `${sectHtml('Buy & sell orders', orders.length)}<div class="mk-mine">${orderRows || emptyHtml('📜', 'No open orders.')}</div>
+    ${sectHtml('Equipment listings', listings.length)}<div class="mk-mine">${listingRows || emptyHtml('🏷', keyHints('Nothing listed. Right-click gear in your bags to list it.'))}</div>`;
 }
