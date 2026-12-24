@@ -5,7 +5,7 @@ export const W4_RAW: Shelf = {
   goods: [
     {
       id: 'ore_ochre', name: 'Vale Ochre', tier: 1, worth: 8, icon: '🟧', look: 'ore:clay', color: '#d08a3a', group: 'Ore',
-      desc: 'Yellow earth from between the copper. It gets on your hands, your bread and your friends.',
+      desc: 'Yellow earth, soft as flour. It gets on your hands, your bread and your friends.',
       from: [{ node: 'rock_copper', level: 8, xp: 20, time: 4 }],
       ask: { patron: 'pell', skill: 'mining', why: 'the red line in the ledger has run out' },
     },
@@ -22,7 +22,7 @@ export const W4_RAW: Shelf = {
     },
     {
       id: 'ore_skyslag', name: 'Sky Slag', tier: 4, worth: 76, icon: '🌑', look: 'ore:glass+spark', color: '#6a5a8a', group: 'Ore',
-      desc: 'The crust off a fallen star, all bubbles. It is lighter than it looks, and it looks surprised.',
+      desc: 'A black crust, all bubbles. It is lighter than it looks, and it looks surprised.',
       from: [{ node: 'rock_star', level: 48, xp: 165, time: 4.2 }],
     },
     {
