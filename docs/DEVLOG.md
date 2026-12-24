@@ -3855,3 +3855,19 @@
   creatures lost at night in 3D 33.8% to 26.4%, adventurers 26.9% to 18.1%. Same draw calls. The look bench has a motion run.
 - crag.ts and groundblend.ts are in the tree but wired to nothing: paint and mesh must ship together (G1, G2).
 - A click in a heap of drops takes the one that is meant, first, before the bags fill (shares.ts lootAt).
+
+## v0.251.0 — Polish: the first hour explained, clicks that mean it, a lighter save
+- Priorities served: UI/UX (first hour), performance (saves), QA. From the critics' playtest of v0.245-v0.250 (editor 4, newcomer 3.5).
+- The Marchbook is introduced: one key hint after the first page, a gilt dot on the phone's Menu until it is first opened (`keyhints.ts`
+  `bookKnown`, kept in the intros list); progress says its unit ("4 more harvests"). A good's tooltip names the station and level of what it
+  goes into, and says when the board may ask for it. The pouch's one line is a toast too.
+- A drop's painted name takes the hover and the click over whatever stands there, bosses included, in 3D, 2D and on the realm view
+  (`shares.ts namedLoot`, `Renderer.namedUnder`). At 1280x720 and 150% the side menu keeps to one row.
+- Fixed: with one free bag place, parts and finds passed on the way to another drop stayed on the ground (`game.ts`, `tests/qa_1224.test.ts`).
+- Save diet, slices six and seven, stored form only: adventurers' bags as pairs (`bagRow`), snapshot prices as text (`snapRows`), by a key
+  list of their own (`rowKeys`). Packed units: day 16 495k to 427k, day 24 484k to 421k. The exported form is unchanged; the stored form has a gate of its
+  own (600k, `tests/savediet.test.ts`). Tests: `bagrows`.
+- `npm run shot` waits for the first 3D frame: a busy machine gave a blank phone picture that looked like a defect.
+- An attunement was renamed (`edge_thirst`, same id): the old name belongs to another game.
+- Left: `migrate` keeps a bag entry of an unknown good, and selling it throws (never seen in play); touch screens 850-912 px wide at 150% have
+  menu buttons under 44 px; who opened the book before this version and read no page may be told of it once.

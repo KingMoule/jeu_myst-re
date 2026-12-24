@@ -22,7 +22,7 @@ import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
 import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, mine, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
-import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, lootAt, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
+import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, lootAt, namedLoot, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
@@ -70,7 +70,7 @@ import { adoptBeasts, noteBeast } from './beastlore';
 import { adoptGoods, fallOf, noteFell, noteFelled, noteGot, noteHarvest, noteHaul, type Fall } from './spoils';
 import { playerFinds, playerPart, playerSpoils, tellReach, tiePouch } from './bookdrops';
 import { makePattern, patternPiece } from './bookgear';
-import { BOOK_SHOP, type BookRow } from '../data/itembook';
+import { BOOK_SHOP, pouched, type BookRow } from '../data/itembook';
 import { campRestMul } from './roadcamps';
 import { awayFill, awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
@@ -1526,11 +1526,12 @@ export class Game {
     return true;
   }
 
-  /** Click on the world: decide what the player meant. */
-  clickWorld(wx: number, wy: number) {
+  /** Click on the world: decide what the player meant. `named`: the drop whose painted name was clicked, which is meant before all else. */
+  clickWorld(wx: number, wy: number, named?: GroundLoot | null) {
     this.openStation = null;
     this.emit('station', null);
-    if (delveClick(this, wx, wy)) return;
+    const byName = namedLoot(this.loot, named, this.actor.ref);
+    if (delveClick(this, wx, wy, !!byName)) return;
     const tx = Math.floor(wx);
     const ty = Math.floor(wy);
     // monster?
@@ -1550,13 +1551,13 @@ export class Game {
       const f = this.world.stations.find((s) => s.id === 'field');
       if (f && tx >= f.bx && tx < f.bx + f.w && ty >= f.by && ty <= f.by + f.h) best = null;
     }
-    if (best) {
+    if (best && !byName) {
       this.action = { type: 'attack', monster: best };
       this.path = [];
       return;
     }
     // loot?
-    const l = lootAt(this.loot, wx, wy, this.actor.ref);
+    const l = byName ?? lootAt(this.loot, wx, wy, this.actor.ref);
     if (l) {
       this.action = { type: 'loot', loot: l };
       this.walkTo(Math.floor(l.x), Math.floor(l.y));
@@ -2498,7 +2499,9 @@ export class Game {
     const meant = this.action?.type === 'loot' && this.loot.includes(this.action.loot) ? this.action.loot : undefined;
     if (meant && near(meant)) this.pickUp(meant);
     const kept = !!meant?.entry && freeSlots(this.p.inv) <= 1;
-    for (const l of this.loot) if (l !== meant && !(kept && l.entry) && near(l)) this.pickUp(l);
+    // (a part or a find goes in the pouch: it takes nobody's place)
+    const waits = (l: GroundLoot) => kept && !!l.entry && !(l.entry.kind === 'mat' && pouched(l.entry.id));
+    for (const l of this.loot) if (l !== meant && !waits(l) && near(l)) this.pickUp(l);
 
     const a = this.action;
     if (!a) return;

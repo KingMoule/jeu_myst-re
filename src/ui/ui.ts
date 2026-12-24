@@ -40,7 +40,7 @@ import { isTouchDevice } from './touch';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
 import { FOLK_INTRO, INTRO, IntroQueue, introNear, introSeen, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro, unmarkCard } from '../game/intros';
-import { KEY_HINT, hintNow, hintWords, settleHints } from '../game/keyhints';
+import { bookKnown, KEY_HINT, hintNow, hintWords, knowBook, settleHints } from '../game/keyhints';
 import { windingUp } from '../game/behaviors';
 import { telegraphs } from '../game/worldboss';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
@@ -264,6 +264,7 @@ export class UI {
     if (g.remoteOp) loadIntros(g.s, newsStore());
     settleKnownIntros(g);
     settleHints(g);
+    if (this.bookNews.known) knowBook(g.s);
     this.introQ.hold(0, 5);
   }
 
@@ -733,6 +734,8 @@ export class UI {
     this.hideTip();
     this.hideCtx();
     this.marchbook.open(id, missing);
+    this.learnt('book');
+    knowBook(this.g.s);
   }
 
   /**
@@ -937,6 +940,10 @@ export class UI {
     if (this.bookNews) {
       const book = $('#menubar [data-open="marchbook"]');
       if (book.hasAttribute('data-gilt') !== this.bookNews.unread()) book.toggleAttribute('data-gilt');
+      // (on a phone the book is out of sight: the Menu button points to it until it has been opened once)
+      const menu = $('#btn-menu');
+      const point = this.bookNews.begun() && !bookKnown(g.s);
+      if (menu.hasAttribute('data-page') !== point) menu.toggleAttribute('data-page');
     }
     this.menu.sync();
     this.mapTimer -= 0.1;
@@ -1043,7 +1050,7 @@ export class UI {
     if (this.chatFocused || document.querySelector('.modal-back, #ui .panel.open, #bigmap.open, #realmmap.open, #menubar.open')) return null;
     const near = (x: number, y: number) => Math.hypot(x - g.p.x, y - g.p.y) < 14;
     const marked = telegraphs(g).length > 0 || g.monsters.some((m) => !m.dead && near(m.x, m.y) && windingUp(g.now, m));
-    return hintNow(g, { open: this.introClock, sinceHurt: this.introClock - this.hurtAt, marked });
+    return hintNow(g, { open: this.introClock, sinceHurt: this.introClock - this.hurtAt, marked, page: this.bookNews.begun() });
   }
 
   /** The player just did what the key hint `id` teaches: it is not told any more, and leaves at once if it is up. */

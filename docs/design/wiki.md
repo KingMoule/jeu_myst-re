@@ -62,7 +62,7 @@ Ranks (Acquainted, Practised, Seasoned, Steeped) keep their thresholds, perks an
 - **Rare** items: curios, critters, and every good of the item book whose sources are only `beast`, `find` or `boss`.
 - **The pace.** A newcomer's first half hour: about 12 articles and 20 sections. An evening at one thing: a section every ten minutes or so. The last word on a common beast is an evening's hunt, on a node a week's trade, on a skill level 60, on a colossus a dozen of its wakings.
 - **What a last word is worth**: Pell's one secret about the thing (never a number, never a drop), a gilt edge round the picture and a gilt mark in the contents. No power: nobody should have to read, or grind a wolf to 200, to be strong.
-- **The next one is shown**, as a bar under the title: "The next section opens at 35. You are at 22." It promises prose, never a thing.
+- **The next one is shown**, as a bar under the title: "The next section opens at 35 marks. You are at 22. A kill is one mark, an elite is 5." It promises prose, never a thing.
 
 ## 2. What it has left you
 ### 2.1 The record
@@ -97,7 +97,7 @@ Instead a rank gives **words and use**: 1 its trick, 2 its ground, its usual lev
 ## 3. The reading
 ### 3.1 The page: two hands
 Not a form, not a card in a tooltip: **a window of its own**, and two hands on every page. **Pell's column** is the prose on the game's warm ground, some 60 letters a line, 15 px on 1.6, headings in small capitals. **Your margin** runs beside it in the notes' colour (`LORE_COLOR`), a little slanted: the table, the counts, the ground, the rank. He writes, you annotate. No boxed fact sheet at the top right, no rows of blue links.
-- Top: the picture (the thing as it stands in the world, as if pasted in), the name, a line under it ("A beast of the Greenwood. Level 7 and up."), the rank's pips, and a bar: "The next section opens at 35. You are at 22."
+- Top: the picture (the thing as it stands in the world, as if pasted in), the name, a line under it ("A beast of the Greenwood. Level 7 and up."), the rank's pips, and a bar: "The next section opens at 35 marks. You are at 22. A kill is one mark, an elite is 5."
 - Then the order of §1.2. A section opened since the last reading has a gilt initial and "new" by its heading until the page is left.
 - Foot: "See also", up to six open articles, worked out, never written; under it the pages before and after this one on its shelf (the reader's own, so no gap shows). A leaf comes in from the side it is turned from.
 - A list of names over 14 is folded at 12 ("Read on down the list").
@@ -106,7 +106,7 @@ Not a form, not a card in a tooltip: **a window of its own**, and two hands on e
 beast and boss to land and to each good in the table · good to every record it stands in, to the resource it comes from, to the skill and goods of each row shown · resource to skill, land, goods · skill to resources met and goods made · land to all of its own · and `[[...]]` in the words. Back and forward, 30 pages deep.
 ### 3.3 The contents
 Left on desktop, 220 px: **Creatures** (by land), **The great ones**, **What is dug and grown** (by trade), **Trades**, **Goods** (by the Trading Post's groups), **Lands and places**. Open articles only, folded by group, a gilt dot on what has something new. An empty group is not listed. No totals but "Your copy holds 41 articles."
-**The first page**, when nothing was asked for: *Newly opened*, the last eight, one row an article; *Close to opening*, the three articles nearest their next section ("Grey Wolf: 4 to go"), so there is always a small next goal; the ferryman's box (today's button in the Lore tab).
+**The first page**, when nothing was asked for: *Newly opened*, the last eight, one row an article; *Close to opening*, the three articles nearest their next section ("Grey Wolf: up to 4 more kills", "Pine Tree: 4 more harvests"), so there is always a small next goal; the ferryman's box (today's button in the Lore tab).
 **Search**, on top: names of open articles, then the words of open sections. Nothing found, whatever was typed: "Your copy has nothing under that name."
 ### 3.4 The ways in
 | From | How |

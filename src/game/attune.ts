@@ -39,7 +39,7 @@ export const ATTUNE_TREES: Record<WeaponFamily, AttuneTree> = {
       ],
       [
         { id: 'edge_wide', name: 'Wide Arc', icon: '🌀', desc: 'Arc Sweep reaches 50% farther and hits for 170% damage.' },
-        { id: 'edge_thirst', name: 'Red Thirst', icon: '❤', desc: 'Each kill restores 5% of your maximum health.' },
+        { id: 'edge_thirst', name: 'Fresh Heart', icon: '❤', desc: 'Each kill restores 5% of your maximum health.' },
       ],
       [
         { id: 'edge_tally', name: "Reaper's Tally", icon: '💀', desc: 'Each kill takes 2s off every technique cooldown.' },

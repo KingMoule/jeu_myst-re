@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { STEPS, type Words } from '../src/data/wikidefs';
+import { MONSTER } from '../src/data/monsters';
 import type { Haul } from '../src/game/spoils';
 import type { ArticleHead, ArticleView } from '../src/game/wiki';
-import { closest, contents, contentsHtml, haulHtml, headingOf, homeHtml, neighbours, nextLine, nextStep, openSections, pageHtml, plainWords, search, Trail, wordsHtml } from '../src/ui/wiki';
+import { closest, contents, contentsHtml, haulHtml, headingOf, homeHtml, leftLine, neighbours, nextLine, nextStep, openSections, pageHtml, plainWords, search, Trail, wordsHtml } from '../src/ui/wiki';
 
 const words: Words = {
   'beast.wolf': {
@@ -51,12 +52,35 @@ describe('the words', () => {
   });
 
   it('promises the next step, never one whose words do not exist', () => {
-    expect(nextLine(wolf(22), nextStep(wolf(22), words)!)).toBe('The next section opens at 35. You are at 22.');
-    expect(nextLine(wolf(8), nextStep(wolf(8), words)!)).toBe('Its ground is yours at 15. You are at 8.');
-    expect(nextLine(wolf(40), nextStep(wolf(40), words)!)).toBe('The next rank comes at 60. You are at 40.');
+    expect(nextLine(wolf(22), nextStep(wolf(22), words)!)).toBe('The next section opens at 35 marks. You are at 22. A kill is one mark, an elite is 5.');
+    expect(nextLine(wolf(8), nextStep(wolf(8), words)!)).toBe('Its ground is yours at 15 marks. You are at 8. A kill is one mark, an elite is 5.');
+    expect(nextLine(wolf(40), nextStep(wolf(40), words)!)).toBe('The next rank comes at 60 marks. You are at 40. A kill is one mark, an elite is 5.');
     expect(nextLine(smith, nextStep(smith, words)!)).toBe('The next section opens at level 15. You are at 12.');
     expect(nextStep({ ...smith, have: 15 }, words)).toBeNull();
     expect(nextStep(good, words)).toBeNull();
+  });
+
+  it('says what it counts, in the word that fits', () => {
+    const at = (kind: ArticleHead['kind'], key: string, have: number, row: string): ArticleHead => ({ id: `${kind}.${key}`, kind, key, name: key, group: '', have, steps: STEPS[row] });
+    const line = (a: ArticleHead) => nextLine(a, a.steps.find((s) => s.at > a.have)!);
+    expect(line(at('res', 'tree_pine', 6, 'node'))).toBe('The next section opens at 10 harvests. You are at 6.');
+    expect(line(at('res', 'warren_quill', 6, 'warren'))).toBe('The next section opens at 10 catches. You are at 6.');
+    expect(line(at('boss', 'wb_mossback', 1, 'boss'))).toBe('The next section opens at 2 kills. You are at 1.');
+    expect(line(at('land', '1', 4, 'land'))).toBe('The next section opens at 6 pages on this land. You are at 4.');
+    const left = (kind: ArticleHead['kind'], key: string, n: number) => leftLine({ kind, key }, n);
+    expect([left('res', 'tree_pine', 4), left('res', 'tree_pine', 1), left('res', 'warren_quill', 3), left('skill', 'mining', 3), left('skill', 'mining', 1), left('land', '1', 2), left('boss', 'x', 1)])
+      .toEqual(['4 more harvests', '1 more harvest', '3 more catches', '3 more levels', '1 more level', '2 more pages', '1 more kill']);
+  });
+
+  it('a beast is told in kills: no more than so many, for an elite is worth several; a named one, who has none, exactly', () => {
+    const named = Object.values(MONSTER).find((d) => d.regional)!;
+    expect(leftLine({ kind: 'beast', key: 'wolf' }, 4)).toBe('up to 4 more kills');
+    expect(leftLine({ kind: 'beast', key: 'wolf' }, 1)).toBe('1 more kill');
+    expect(leftLine({ kind: 'beast', key: named.id }, 3)).toBe('3 more kills');
+    expect(nextLine({ kind: 'beast', key: named.id, have: 1 }, { at: 2, what: 'signs' })).toBe('The next section opens at 2 marks. You are at 1. A kill is one mark.');
+    const html = homeHtml({ reader: 'Tam', heads: [wolf(31)], words, newly: [], ferry: false });
+    expect(html).toContain('>up to 4 more kills<');
+    expect(html).not.toContain('to go<');
   });
 
   it('stone lies, a tree grows', () => {

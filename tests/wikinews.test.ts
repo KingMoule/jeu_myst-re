@@ -54,6 +54,32 @@ describe('what has newly opened', () => {
   });
 });
 
+describe('has the reader had the book open before', () => {
+  it('no, for a newcomer, their first page, and a reload before it is read', () => {
+    const w = world();
+    const news = w.make();
+    expect([news.known, news.begun()]).toEqual([false, false]);
+    w.state.heads = [wolf(1)];
+    news.tick(100);
+    expect(news.begun()).toBe(true);
+    expect(w.make().known).toBe(false);
+  });
+  it('yes, once a page was read, and for who comes with their pages', () => {
+    const w = world();
+    const news = w.make();
+    w.state.heads = [wolf(1)];
+    news.tick(100);
+    news.read('beast.wolf');
+    expect(w.make().known).toBe(true);
+    expect(world(memory(), wolf(4)).make().known).toBe(true);
+  });
+  it('no, for a new character with the name of one who read', () => {
+    const store = memory();
+    world(store, wolf(4)).make();
+    expect(world(store).make().known).toBe(false);
+  });
+});
+
 describe('the news', () => {
   it('toasts a new section once, and what was open already not at all', () => {
     const w = world(memory(), wolf(4));

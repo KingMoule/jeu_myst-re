@@ -1,14 +1,16 @@
 // The interface kit (docs/design/look2-ui.md): its html, the keyboard in a grid, what a tooltip may tell, and its worked
 // example, the crafting stations' list. The look is checked by eye: npm run shot -- --views kit
 import { describe, expect, it } from 'vitest';
+import { ITEMS } from '../src/data/itembook';
 import { MAT } from '../src/data/items';
 import { PLAYER_RECIPES, type StationId } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { filterHtml, focusKey, found, gearCell, goodCell, gridStep, headHtml, needsHtml, rowHtml, tipHtml } from '../src/ui/kit/kit';
-import { linksHtml, linksOf, recipeState, someOf } from '../src/ui/kit/links';
+import { askedLine, linksHtml, linksOf, madeAt, recipeState } from '../src/ui/kit/links';
 import { sheetHtml } from '../src/ui/kit/sheet';
+import { recipeMakes } from '../src/ui/text';
 import { ensureNeeds, type Need } from '../src/game/needs';
 import { needsBoardHtml, readyNeeds } from '../src/ui/needsboard';
 import { craftChoices, craftKind, craftRows, craftShown } from '../src/ui/panels/crafting';
@@ -90,9 +92,28 @@ describe('where a good comes from and what it is for', () => {
     expect(linksHtml(bar)).toContain('Used for:');
     expect(linksOf(g, 'bar_star')).toEqual({ beasts: [], made: [], uses: [] });
   });
-  it('a long list is cut, never for one name', () => {
-    expect(someOf(['a', 'b', 'c', 'd', 'e'])).toBe('a, b, c, d, e');
-    expect(someOf(['a', 'b', 'b', 'c', 'd', 'e', 'f'])).toBe('a, b, c, d and 2 more');
+  const text = (html: string) => html.replace(/<\/div>/g, '\n').replace(/<[^>]+>/g, '').split('\n').filter(Boolean);
+  const locket = PLAYER_RECIPES.find((r) => recipeMakes(r) === 'Green Eye Locket')!;
+  it('a product stands with its station and level', () => {
+    expect(madeAt(locket)).toBe('Green Eye Locket (Trophy Lodge, Talismanry 13)');
+    expect(text(linksHtml({ made: [], uses: [locket] }))).toEqual(['Used for:Green Eye Locket (Trophy Lodge, Talismanry 13)']);
+    for (const r of PLAYER_RECIPES) expect(madeAt(r), r.id).toMatch(/^[^_]+ \([A-Z][^()]+, [A-Z][a-z]+ \d+\)$/);
+  });
+  it('a long list is cut, never for one product; a thing made in two ways has one line, the nearest', () => {
+    const uses = [...new Map(PLAYER_RECIPES.map((r) => [recipeMakes(r), r])).values()];
+    expect(text(linksHtml({ made: [], uses: uses.slice(0, 4) }))).toHaveLength(4);
+    const cut = text(linksHtml({ made: [], uses: uses.slice(0, 6) }));
+    expect(cut).toHaveLength(4);
+    expect(cut[3]).toBe('and 3 more');
+    const again = { ...locket, level: 40 };
+    expect(text(linksHtml({ made: [], uses: [locket, uses[0], again] }))).toEqual([`Used for:${madeAt(locket)}`, madeAt(uses[0])]);
+  });
+  it('a good the board may ask for says so, and neither who asks nor where it comes from', () => {
+    const asked = ITEMS.filter((e) => e.ask);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const e of asked) expect(text(askedLine(e.id))).toEqual(['Sometimes asked for on the Contract Board']);
+    expect(askedLine('bar_copper')).toBe('');
+    expect(askedLine('no_such_good')).toBe('');
   });
 });
 
