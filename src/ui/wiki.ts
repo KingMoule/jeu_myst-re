@@ -7,26 +7,39 @@ import { escapeHtml, fmtNum } from '../core/util';
 import { hash2 } from '../core/rng';
 import { ELITE_MARKS } from '../data/beastlore';
 import { CROP } from '../data/crops';
-import { MAT, NODE_DEFS } from '../data/items';
+import { BASE, MAT, NODE_DEFS } from '../data/items';
 import { LORE_RANK_NAMES } from '../data/lore';
 import { MONSTER, RIFT_BOSSES } from '../data/monsters';
 import { PEATMAW } from '../data/keepingpool';
 import { PLAYER_RECIPES } from '../data/recipes';
 import { ROOTGRUBBER } from '../data/places';
-import { SKILL_BY_ID } from '../data/skills';
+import { levelForXp, SKILL_BY_ID, SKILLS } from '../data/skills';
 import { TRAP_TIERS } from '../data/trapping';
 import { WORLD_BOSS } from '../data/worldbosses';
+import { HOME, NAV_GROUPS } from '../data/wiki/site';
 import { HEADINGS, rateLine, type ArticleKind, type SectionId, type Step, type Words } from '../data/wikidefs';
 import type { Game } from '../game/game';
 import { placeSite } from '../game/places';
 import type { Find, Haul } from '../game/spoils';
-import { article, openArticles, type ArticleHead, type ArticleView, type Line, type Note } from '../game/wiki';
+import { openArticles, type ArticleHead, type ArticleView, type Line, type Note } from '../game/wiki';
+import { known, type Known } from '../game/wikiknown';
+import { listPage } from '../game/wikilists';
+import { page } from '../game/wikipages';
+import type { Act, Entry, ListPage, Page, Table } from '../game/wikitypes';
 import { stairwellSprite } from '../render/delveprops';
 import { clodSprite } from '../render/kiln';
 import { placeSprite } from '../render/places';
 import { cragSprite, cropSprite, herbSprite, lookOfMonster, monsterSprite, rockSprite, snareSprite, treeSprite, warrenSprite } from '../render/sprites';
+import { gearIcon, goodIcon, focusKey } from './kit/kit';
 import { matIcon } from './maticon';
 import { recipeMakes } from './text';
+import { homeHtml as mainHtml, type Near, type Trade } from './wiki/home';
+import { beforeHtml, find, indexOf, plain, resultsHtml, suggestHtml, type Hit as Found, type Index, type Said } from './wiki/search';
+import { pageHtml as leafHtml } from './wiki/page';
+import { iconHtml } from './wiki/pictures';
+import { previewHtml } from './wiki/preview';
+import { nextSort, type TableState } from './wiki/table';
+import { frameHtml, listPic, navGroups, navHtml, readNow, stopKey, Track, waysHtml, type Stop } from './wiki/shell';
 import './wiki.css';
 
 // ------------------------------------------------------------------ what the window is given
@@ -38,19 +51,33 @@ export interface Opened {
 }
 /** Everything the window reads and does. `bookOf(g)` makes one for a game; what news and reading add (ui/wikinews.ts) is passed in by its owner. */
 export interface BookSource {
-  /** The player's name, on the first page. */
+  /** The player's name, on the main page. */
   reader(): string;
-  heads(): readonly ArticleHead[];
-  view(id: string): ArticleView | null;
+  /** The pages there are (game/wikiknown.ts): the window learns of nothing else. */
+  known(): Known;
+  page(id: string, k: Known): Page | null;
+  list(id: string, k: Known): ListPage | null;
   words(): Promise<Words>;
+  /** Every trade with the reader's level. */
+  trades(): readonly Trade[];
+  /** What is near to opening, for the main page. */
+  closest?(words: Words): readonly Near[];
+  /** Pages whose open text has what was typed. */
+  said?(typed: string, words: Words): readonly Said[];
   /** What of an article is new since it was last read: section ids, and ids of things in its table. */
   fresh?(id: string): ReadonlySet<string>;
   /** The page of an article was left (or the book closed over it). */
   read?(id: string): void;
   /** The last sections opened, newest first. */
   newly?(): readonly Opened[];
+  /** Levels that brought pages, newest first: one line each on the main page. */
+  brought?(): readonly { skill: string; level: number; n: number }[];
   /** "Mark on map" for a kind. */
   mark?(kind: string): void;
+  /** A button of a page: a recipe at its bench, the way to a thing. `mark` comes here when there is no `mark` above. */
+  act?(a: Pick<Act, 'act' | 'arg'>): void;
+  /** The card of a good, as the bags show it (html); null: the page's own card. */
+  tip?(id: string): string | null;
   /** A place as it stands in the world. */
   place?(key: string): HTMLCanvasElement | null;
   /** The ferryman's box. */
@@ -60,9 +87,13 @@ export interface BookSource {
 export function bookOf(g: Game, more: Partial<BookSource> = {}): BookSource {
   return {
     reader: () => g.p.name,
-    heads: () => openArticles(g),
-    view: (id) => article(g, id),
+    known: () => known(g),
+    page: (id, k) => page(g, id, k),
+    list: (id, k) => listPage(g, id, k),
     words: () => import('../data/wiki').then((m) => m.WORDS),
+    trades: () => SKILLS.map((s) => ({ id: s.id, name: s.name, icon: s.icon, level: levelForXp(g.p.xp[s.id]) })),
+    closest: (words) => closest(openArticles(g), words).map((c) => ({ id: c.head.id, title: c.head.name, what: headingOf(c.head, c.what), left: leftLine(c.head, c.left), done: c.done })),
+    said: (typed, words) => search(openArticles(g), words, typed, 400).flatMap((h) => (h.said ? [{ id: h.head.id, line: h.said }] : [])),
     place: (key) => {
       const site = placeSite(g, key);
       return site ? placeSprite(g, site) : null;
@@ -581,28 +612,58 @@ export function pictureHtml(a: Pick<ArticleHead, 'id' | 'kind' | 'key'>, place?:
   return `<img src="${src}" alt="" draggable="false">${s.icon ? `<span class="mb-thing" aria-hidden="true">${s.icon}</span>` : ''}`;
 }
 
+/** A page's picture small enough for a row (wiki/pictures.ts); a list has a sign of its own. */
+export function thumbHtml(e: Pick<Entry, 'kind' | 'key'>, place?: (key: string) => HTMLCanvasElement | null): string {
+  const p = e.kind === 'list' ? listPic(e.key) : e.kind === 'guide' ? { sign: '📖' } : null;
+  const inner = !p ? iconHtml(`${e.kind}.${e.key}`, '', '', place) : p.good && MAT[p.good] ? goodIcon(p.good) : p.gear && BASE[p.gear] ? gearIcon(p.gear) : (p.sign ?? '📖');
+  return `<span class="wk-pic" aria-hidden="true">${inner}</span>`;
+}
+
 // ------------------------------------------------------------------ the window
 
-const NONE: ReadonlySet<string> = new Set();
-/** Is the first page one long sheet with the contents under it? (wiki.css; a phone on its side has them side by side) */
-const SHEET = '(max-width: 700px)';
+/** The full sheet of a phone (wiki.css has the same line). */
+const PHONE = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
+/** Rows under the search box. */
+const HITS = 8;
+const HITS_PHONE = 6;
+/** What is known is asked for again at most this often while the window stands open, in ms. */
+const AGAIN = 1000;
+/** The pointer rests on a link this long before its card shows. */
+const REST = 250;
+
+const tablesOf = (p: Page | ListPage): Table[] => ('table' in p ? [p.table] : p.sections.flatMap((s) => s.table ?? []));
 
 export class Marchbook {
   readonly el: HTMLElement;
-  private trail = new Trail();
+  private track = new Track();
   private words: Words = {};
   private state: 'none' | 'loading' | 'here' | 'failed' = 'none';
-  private typed = '';
-  private folds = new Map<string, boolean>();
-  private whole = false;
-  /** Asked for the page of a thing that has none yet: the first page says so. */
+  private known: Known = { entries: new Map(), listed: [], lists: [] };
+  private index: Index = { items: [], by: new Map() };
+  /** The page or list open now, as the core gave it. */
+  private leaf: Page | ListPage | null = null;
+  private asked = 0;
+  private later = 0;
+  /** The search: what it found, the row the arrows are on, and whether the rows show. */
+  private hits: Found[] = [];
+  private on = 0;
+  private seeking = false;
+  private drawer = false;
+  /** What the reader folded, sorted and unrolled: for the session. */
+  private folds: Record<string, boolean> = {};
+  private tables = new Map<string, Record<string, TableState>>();
+  private recent: string[] = [];
+  /** Asked for the page of a thing that has none yet: the main page says so. */
   private missing = false;
   /** What was new on this page when it was opened, and since: it stays lit until the page is left. */
   private lit = new Set<string>();
   /** How far down each page was left. */
   private down = new Map<string, number>();
-  private drawn = { nav: '', page: '', bar: '' };
+  private drawn: { ways?: string; nav?: string; page?: string; hits?: string } = {};
   private opener: Element | null = null;
+  private resting = 0;
+  /** A phone's own back button leads here while the window has an entry in the browser's history. */
+  private pushed = false;
 
   /** `host`: where windows live (`#ui`). The window is hidden until `open`. */
   constructor(private src: BookSource, host: HTMLElement = document.getElementById('ui')!) {
@@ -611,93 +672,169 @@ export class Marchbook {
     el.className = 'panel frame';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'The Marchbook');
-    el.innerHTML = `<h2 class="title"></h2><div class="mb-body"><nav class="mb-nav" aria-label="Contents"><input type="search" class="mb-find-in" placeholder="Find in your copy" aria-label="Find in your copy" autocomplete="off" spellcheck="false"><div class="mb-contents"></div></nav><article class="mb-page"></article></div>`;
+    el.innerHTML = `${frameHtml()}<div class="wk-card" role="tooltip" hidden></div>`;
     host.appendChild(el);
     el.addEventListener('click', (e) => this.click(e));
     el.addEventListener('keydown', (e) => this.key(e));
-    this.find.addEventListener('input', () => {
-      this.typed = this.find.value;
-      this.render();
+    this.box.addEventListener('input', () => this.type());
+    this.box.addEventListener('focus', () => this.seek(true));
+    // (a press on a row must not take the caret first: the rows would be gone before the click)
+    this.part('.wk-hits').addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && e.preventDefault());
+    el.addEventListener('pointerdown', (e) => {
+      if (this.seeking && !this.phone && !(e.target as HTMLElement).closest('.wk-find,[data-find]')) this.seek(false);
     });
+    el.addEventListener('pointerover', (e) => this.hover(e));
+    this.part('.mb-page').addEventListener('scroll', () => this.card(null), { passive: true });
+    window.addEventListener('keydown', (e) => this.slash(e), true);
+    window.addEventListener('popstate', () => this.wayBack());
   }
 
   get isOpen(): boolean {
     return this.el.classList.contains('open');
   }
-  /** The article being read, '' on the first page. */
+  /** The page being read, '' on the main page and on the results of a search. */
   get at(): string {
-    return this.trail.at;
+    return this.track.at.id;
   }
 
-  /** At an article; at the first page when none is given or it is not open for this reader. `missing`: say there that it has no page yet. */
+  /** At a page; at the main page when none is given or it is not known to this reader. `missing`: say there that it has no page yet. */
   open(id = '', missing = false): void {
+    this.go({ id }, missing);
+  }
+  /** The same, at a chip of a list or a line of a table. */
+  go(to: Stop & { text?: string }, missing = false): void {
     if (!this.isOpen) {
       this.opener = document.activeElement;
       this.el.classList.add('open');
       if (this.state !== 'here') void this.load();
+      if (this.phone) window.setTimeout(() => this.push(), 150); // (the menu's own entry in the history is on its way out)
     }
-    this.turn(() => this.trail.go(id && this.src.view(id) ? id : ''), missing);
+    this.look();
+    const id = this.known.entries.has(to.id) ? to.id : '';
+    this.turn(() => this.track.go(id ? { id, chip: to.chip, row: to.row } : { id: '' }), missing);
   }
   /** To the page before, where it was left, with the link that was followed under the hand. */
   back(): void {
-    const from = this.trail.at;
-    this.turn(() => void this.trail.back());
-    this.again();
-    this.way('before');
-    if (!from || from === this.trail.at) return;
-    const row = `[data-go="${CSS.escape(from)}"]`;
-    (this.el.querySelector<HTMLElement>(`.mb-page ${row}`) ?? this.el.querySelector<HTMLElement>(`.mb-contents ${row}`))?.focus({ preventScroll: true });
+    const from = this.track.at.id;
+    if (!this.track.canBack) return;
+    this.turn(() => void this.track.back(), false, true);
+    if (from) this.el.querySelector<HTMLElement>(`.mb-page [data-go="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
   }
   forward(): void {
-    this.turn(() => void this.trail.forward());
-    this.again();
-  }
-  private again(): void {
-    this.scroller.scrollTop = this.down.get(this.trail.at) ?? 0;
+    if (this.track.canForward) this.turn(() => void this.track.forward(), false, true);
   }
   close(): void {
     if (!this.isOpen) return;
     this.leave();
-    this.find.value = this.typed = '';
+    this.box.value = '';
+    this.seek(false);
+    this.drawer = false;
+    clearTimeout(this.later);
+    this.later = 0;
     const back = this.el.contains(document.activeElement);
     this.el.classList.remove('open');
+    if (this.pushed) {
+      this.pushed = false;
+      if (history.state?.hmBook) history.back();
+    }
     if (back) {
       (document.activeElement as HTMLElement).blur();
       if (this.opener instanceof HTMLElement && this.opener.isConnected && this.opener !== document.body) this.opener.focus({ preventScroll: true });
     }
   }
 
-  /** Writes again what has changed (on `spoils`, `got`, `lore`, `beasts`, `xp`); nothing when it is closed. The place on the page is kept. */
+  /** The game has moved on: what is known is asked for again, at most once a second, and what changed is written. Nothing when it is closed. */
   render(): void {
     if (!this.isOpen) return;
-    const heads = this.src.heads();
-    const at = this.trail.at;
-    const view = at ? this.src.view(at) : null;
-    const names = new Map(heads.map((h) => [h.id, h.name]));
-    const open = (id: string) => names.has(id);
-    this.el.classList.toggle('home', !view);
-    this.el.classList.toggle('blank', !heads.length);
-    this.el.classList.toggle('typing', !!this.typed.trim());
-
-    const n = heads.length;
-    this.put('bar', 'h2', `<button type="button" class="mb-nb" data-back aria-label="Back" title="Back"${this.trail.canBack ? '' : ' disabled'}>‹</button><button type="button" class="mb-nb mb-fwd" data-fwd aria-label="Forward" title="Forward"${this.trail.canForward ? '' : ' disabled'}>›</button><button type="button" class="mb-home" data-home title="The first page"><span class="mb-ttl">The Marchbook</span><span class="mb-toc">Contents</span></button><span class="sub">${n ? `Your copy holds ${n === 1 ? 'one article' : `${fmtNum(n)} articles`}.` : ''}</span><button type="button" class="x" data-close aria-label="Close">✕</button>`);
-    this.put('nav', '.mb-contents', contentsHtml(heads, { at, words: this.words, typed: this.typed, lit: (id) => !!this.src.fresh?.(id).size, folds: this.folds }));
-    if (view) for (const f of this.src.fresh?.(at) ?? NONE) this.lit.add(f);
-    this.put(
-      'page',
-      '.mb-page',
-      view
-        ? pageHtml(view, this.words, { open, name: (id) => names.get(id) ?? '', loading: this.state === 'loading', failed: this.state === 'failed', fresh: this.lit, picture: pictureHtml(view, this.src.place), whole: this.whole, between: neighbours(heads, at) })
-        : homeHtml({ reader: this.src.reader(), heads, words: this.words, newly: this.src.newly?.() ?? [], ferry: !!this.src.ferry, missing: this.missing }),
-    );
+    const wait = this.asked + AGAIN - performance.now();
+    if (wait <= 0) this.look();
+    else this.later ||= window.setTimeout(() => ((this.later = 0), this.render()), wait);
+    this.draw();
   }
 
-  private get find(): HTMLInputElement {
-    return this.el.querySelector('.mb-find-in')!;
+  // ---- what stands in it
+
+  private get phone(): boolean {
+    return matchMedia(PHONE).matches;
   }
-  /** What scrolls: the page, or on a phone's first page the whole sheet. */
-  private get scroller(): HTMLElement {
-    return this.el.querySelector(!this.trail.at && matchMedia(SHEET).matches ? '.mb-body' : '.mb-page')!;
+  private get box(): HTMLInputElement {
+    return this.part<HTMLInputElement>('.wk-in');
+  }
+  private part<T extends HTMLElement = HTMLElement>(sel: string): T {
+    return this.el.querySelector<T>(sel)!;
+  }
+  private pic = (e: Pick<Entry, 'kind' | 'key'>): string => thumbHtml(e, this.src.place);
+
+  /** Asks the core for what is known, and for the page open now. */
+  private look(): void {
+    this.asked = performance.now();
+    const now = this.src.known();
+    if (now !== this.known) ((this.known = now), (this.index = indexOf(now)));
+    this.take();
+  }
+  private take(): void {
+    this.leaf = this.leafOf(this.track.at.id);
+  }
+
+  private leafOf(id: string): Page | ListPage | null {
+    return !id ? null : id.startsWith('list.') ? this.src.list(id, this.known) : this.src.page(id, this.known);
+  }
+
+  /** Writes what has changed. Asks the core for nothing: a letter typed or a fold never waits for it. */
+  private draw(): void {
+    const { at } = this.track;
+    const { leaf } = this;
+    const home = !leaf && at.find === undefined;
+    this.el.classList.toggle('home', home);
+    this.el.classList.toggle('finding', this.seeking);
+    this.el.classList.toggle('drawer', this.drawer);
+    this.put('ways', '.wk-ways', waysHtml(this.track.canBack, this.track.canForward, this.drawer));
+    this.put('nav', '.mb-nav', navHtml(navGroups(this.known, this.recent.filter((id) => id !== at.id)), at.find === undefined ? at.id : null, this.known.entries.get(at.id)));
+    this.put('page', '.mb-page', leaf ? this.leafHtml(leaf) : home ? this.homeHtml() : this.resultsHtml(at.find!));
+    if (leaf && 'sections' in leaf) {
+      for (const f of this.src.fresh?.(at.id) ?? []) this.lit.add(f);
+      for (const s of leaf.sections) if (s.words && this.lit.has(s.words)) this.el.querySelector(`.mb-page [data-sec="${CSS.escape(s.id)}"]`)?.toggleAttribute('data-new', true);
+    }
+    this.drawHits();
+  }
+  private drawHits(): void {
+    const typed = this.box.value;
+    const max = this.phone ? HITS_PHONE : HITS;
+    const html = !this.seeking ? '' : plain(typed) ? suggestHtml(this.hits, typed, { at: this.on, max, pic: this.pic }) : this.phone ? this.beforeHtml() : '';
+    this.put('hits', '.wk-hits', html);
+    this.part('.wk-hits').hidden = !html;
+    this.box.setAttribute('aria-expanded', String(!!html));
+    if (html && this.hits.length) this.box.setAttribute('aria-activedescendant', `wk-hit-${this.on}`);
+    else this.box.removeAttribute('aria-activedescendant');
+  }
+
+  /** What stands on a phone's search sheet before a letter: what was read last, or the lists. */
+  private beforeHtml(): string {
+    const read = this.recent.flatMap((id) => (id === this.track.at.id ? [] : (this.known.entries.get(id) ?? [])));
+    return read.length ? beforeHtml(NAV_GROUPS.recent, read, this.pic) : beforeHtml(HOME.portals, this.known.lists, this.pic);
+  }
+
+  private homeHtml(): string {
+    const newly = (this.src.newly?.() ?? []).flatMap((n) => {
+      const e = this.known.entries.get(n.id);
+      return e ? [{ id: n.id, say: n.what === 'look' ? '' : headingOf({ kind: e.kind as ArticleKind, key: e.key }, n.what) }] : [];
+    });
+    return mainHtml({
+      reader: this.src.reader(), known: this.known, trades: this.src.trades(), newly, brought: this.src.brought?.() ?? [], near: this.src.closest?.(this.words) ?? [],
+      pic: this.pic, missing: this.missing, ferry: !!this.src.ferry,
+    });
+  }
+  private resultsHtml(typed: string): string {
+    const hits = find(this.index, typed);
+    const had = new Set(hits.map((h) => h.entry.id));
+    const said = plain(typed).length < 3 ? [] : (this.src.said?.(typed, this.words) ?? []).flatMap((s) => (this.known.entries.has(s.id) && !had.has(s.id) ? [{ ...s, entry: this.known.entries.get(s.id)! }] : []));
+    return resultsHtml(hits, said, typed, this.pic);
+  }
+  private leafHtml(leaf: Page | ListPage): string {
+    const { at } = this.track, phone = this.phone;
+    const had = this.tables.get(at.id);
+    const tables = Object.fromEntries(tablesOf(leaf).map((t) => [t.id, { ...had?.[t.id], at: at.row }]));
+    return leafHtml(leaf, { words: this.words[at.id], failed: this.state === 'failed', tables, folds: this.folds, low: innerHeight < 800, phone, chip: at.chip, place: this.src.place });
   }
 
   private async load(): Promise<void> {
@@ -709,142 +846,191 @@ export class Marchbook {
     } catch {
       this.state = 'failed';
     }
-    this.render();
+    if (this.isOpen) this.draw();
   }
 
   /** Html into its part, only when it is not what stands there: a redraw must not take the focus or the place. */
   private put(part: keyof Marchbook['drawn'], sel: string, html: string): void {
     if (this.drawn[part] === html) return;
     this.drawn[part] = html;
-    const el = this.el.querySelector<HTMLElement>(sel)!;
+    const el = this.part(sel);
     const had = document.activeElement as HTMLElement | null;
-    const inside = !!had && el.contains(had);
-    const same = inside ? [...el.querySelectorAll<HTMLElement>('button,[tabindex]')].indexOf(had) : -1;
-    const key = inside ? ['data-go', 'data-fold', 'data-back', 'data-fwd', 'data-home', 'data-more'].find((k) => had.hasAttribute(k)) : undefined;
-    const want = key ? `[${key}="${CSS.escape(had!.getAttribute(key)!)}"]` : '';
+    const key = had && el !== had && el.contains(had) ? focusKey(had) || had.tagName.toLowerCase() : '';
+    const nth = key ? [...el.querySelectorAll(key)].indexOf(had!) : -1;
     const top = el.scrollTop;
     el.innerHTML = html;
     el.scrollTop = top;
-    if (!inside) return;
-    const now = (want && el.querySelector<HTMLElement>(want)) || el.querySelectorAll<HTMLElement>('button,[tabindex]')[same];
-    now?.focus({ preventScroll: true });
+    if (!key) return;
+    const like = el.querySelectorAll<HTMLElement>(key);
+    (like[nth] ?? like[like.length - 1])?.focus({ preventScroll: true });
   }
+
+  // ---- from page to page
 
   private leave(): void {
-    this.down.set(this.trail.at, this.scroller.scrollTop);
-    if (this.trail.at) this.src.read?.(this.trail.at);
+    const { at } = this.track;
+    this.down.set(stopKey(at), this.part('.mb-page').scrollTop);
+    if (this.leaf && 'sections' in this.leaf) this.src.read?.(at.id);
     this.lit.clear();
+    this.card(null);
   }
-
-  /** To another page: `go` moves the trail. The top of a page not read before, or where it was left when going back. */
-  private turn(go: () => void, missing = false): void {
-    const from = this.trail.at;
+  /** To another page: `move` moves the track. Its top, the line that was asked for, or (`again`) where it was left. */
+  private turn(move: () => void, missing = false, again = false): void {
+    const from = stopKey(this.track.at);
     this.leave();
     this.missing = missing;
-    go();
-    const to = this.trail.at;
-    const again = from === to;
-    if (!again) {
-      this.whole = false;
-      this.drawn.page = '';
-    }
-    this.render();
-    const page = this.el.querySelector<HTMLElement>('.mb-page')!;
-    if (!again) {
-      page.classList.remove('turned');
-      void page.offsetWidth; // (so that the page comes in anew each time)
-      page.classList.add('turned');
-    }
-    page.scrollTop = 0;
-    this.scroller.scrollTop = 0;
-    this.way('after');
-    // (its row well inside the contents, with what lies about it)
-    const nav = this.el.querySelector<HTMLElement>('.mb-contents')!;
-    const on = nav.querySelector<HTMLElement>('.on');
-    if (on) {
-      // (the interface's size scales what is measured on the screen, not what is scrolled)
-      const box = nav.getBoundingClientRect();
-      const up = ((on.getBoundingClientRect().top - box.top) * nav.offsetHeight) / (box.height || 1);
-      if (up < 40 || up > nav.clientHeight - 70) nav.scrollTop += up - nav.clientHeight * 0.4;
-    }
-    page.querySelector<HTMLElement>('.mb-name')?.focus({ preventScroll: true });
+    this.drawer = false;
+    this.box.value = '';
+    this.seek(false);
+    move();
+    const { at } = this.track;
+    this.take();
+    if (from !== stopKey(at)) this.drawn.page = undefined;
+    if (this.leaf) this.recent = readNow(this.recent, at.id);
+    this.draw();
+    const sheet = this.part('.mb-page');
+    sheet.scrollTop = again ? (this.down.get(stopKey(at)) ?? 0) : 0;
+    sheet.querySelector<HTMLElement>('h1, .wp-h')?.focus({ preventScroll: true });
+    if (at.row && !again) sheet.querySelector(`tr[data-id="${CSS.escape(at.row)}"]`)?.scrollIntoView({ block: 'center' });
+    this.part('.mb-nav .on, .mb-nav .in, .mb-nav li').scrollIntoView({ block: 'nearest' });
   }
 
-  /** Which way the leaf turns (wiki.css). */
-  private way(to: 'before' | 'after'): void {
-    this.el.dataset.leaf = to;
+  // ---- the search
+
+  private type(): void {
+    this.hits = find(this.index, this.box.value);
+    this.on = 0;
+    this.seeking = true;
+    this.drawHits();
   }
+  /** Into the search, or out of it. On a phone it is a sheet of its own. */
+  private seek(on: boolean): void {
+    if (on === this.seeking) return;
+    this.seeking = on;
+    if (on) ((this.drawer = false), (this.hits = find(this.index, this.box.value)), (this.on = 0));
+    else if (document.activeElement === this.box) this.box.blur();
+    if (this.isOpen) this.draw();
+  }
+  private take1(i: number): void {
+    const n = Math.min(this.hits.length, this.phone ? HITS_PHONE : HITS);
+    const h = this.hits[i];
+    if (i < n && h) this.go({ id: h.entry.id, row: h.row });
+    else if (plain(this.box.value)) this.results(this.box.value.trim());
+  }
+  private results(find: string): void {
+    this.turn(() => this.track.go({ id: '', find }));
+  }
+
+  // ---- hands
 
   private click(e: Event): void {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-go],[data-back],[data-fwd],[data-home],[data-close],[data-fold],[data-more],[data-mark],[data-ferry],[data-again]');
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-go],[data-all],[data-back],[data-fwd],[data-close],[data-menu],[data-shade],[data-find],[data-ferry],[data-act],[data-to],[data-fold],[data-sort],[data-whole],[data-pick]');
     if (!t || !this.el.contains(t)) return;
     const d = t.dataset;
-    if (d.go !== undefined) {
-      this.open(d.go);
-      if (d.way === 'before') this.way('before');
-    }
+    if (d.go !== undefined) this.go({ id: d.go, chip: d.chip, row: d.row });
+    else if (d.all !== undefined) this.results(this.box.value.trim());
     else if (d.back !== undefined) this.back();
     else if (d.fwd !== undefined) this.forward();
-    else if (d.home !== undefined) {
-      this.find.value = this.typed = '';
-      this.open('');
-    } else if (d.close !== undefined) this.close();
-    else if (d.fold !== undefined) {
-      this.folds.set(d.fold, t.getAttribute('aria-expanded') !== 'true');
-      this.render();
-    } else if (d.more !== undefined) {
-      this.whole = true;
-      this.render();
-    } else if (d.mark !== undefined) {
-      this.src.mark?.(d.mark);
-      t.textContent = 'Marked';
+    else if (d.close !== undefined) this.seeking && this.phone ? this.seek(false) : this.close();
+    else if (d.menu !== undefined || d.shade !== undefined) {
+      this.drawer = d.menu !== undefined && !this.drawer;
+      this.draw();
+      if (this.drawer) this.part('.mb-nav button').focus({ preventScroll: true });
+    } else if (d.find !== undefined) {
+      this.seek(true);
+      this.box.focus();
     } else if (d.ferry !== undefined) this.src.ferry?.();
-    else if (d.again !== undefined) void (this.load(), this.render());
+    else if (d.act) this.act(d.act as Act['act'], d.arg ?? '');
+    else if (d.to) {
+      const to = this.el.querySelector<HTMLElement>(`.mb-page [data-sec="${CSS.escape(d.to)}"]`);
+      to?.scrollIntoView({ block: 'start' });
+      to?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true });
+    } else if (d.fold) {
+      this.folds[d.fold] = t.getAttribute('aria-expanded') !== 'true';
+      this.draw();
+    } else if (d.sort) {
+      const table = this.leaf && tablesOf(this.leaf).find((x) => x.id === d.sort);
+      if (table) this.table(d.sort, (now) => ({ sort: nextSort(table, now.sort, d.key!) }));
+    } else if (d.whole) this.table(d.whole, (now) => ({ whole: !now.whole }));
+    else if (d.pick !== undefined) {
+      this.track.at = { ...this.track.at, chip: d.pick || undefined, row: undefined };
+      this.draw();
+    }
+  }
+
+  private table(id: string, change: (now: TableState) => TableState): void {
+    const page = this.track.at.id, all = this.tables.get(page) ?? {};
+    this.tables.set(page, { ...all, [id]: { ...all[id], ...change(all[id] ?? {}) } });
+    this.draw();
+  }
+  private act(act: Act['act'], arg: string): void {
+    if (act === 'mark' && this.src.mark) this.src.mark(arg);
+    else this.src.act?.({ act, arg });
+  }
+
+  /** "/" and Ctrl+F from anywhere, while the window is open: the caret goes to the search. */
+  private slash(e: KeyboardEvent): void {
+    if (!this.isOpen || e.isComposing || e.altKey) return;
+    const f = (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'f';
+    if (!f && (e.key !== '/' || e.ctrlKey || e.metaKey)) return;
+    const t = e.target as HTMLElement;
+    if (t.closest?.('.modal, .modal-back') || (!f && t.matches?.('input, textarea, select, [contenteditable]')) || document.querySelector('.modal-back')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.seek(true);
+    this.box.focus();
+    this.box.select();
   }
 
   /** The book's own keys. The rest go on to the game: one may walk with it open. */
   private key(e: KeyboardEvent): void {
     if (e.isComposing) return;
     const t = e.target as HTMLElement;
-    const typing = t === this.find;
+    const typing = t === this.box;
     const done = () => (e.preventDefault(), e.stopPropagation());
     if (e.key === 'Escape') {
       done();
-      if (typing && this.typed) {
-        this.find.value = this.typed = '';
-        this.render();
-      } else if (!e.repeat) this.close();
+      if (this.box.value) {
+        this.box.value = '';
+        this.type();
+        this.seeking = typing;
+        this.draw();
+      } else if (this.drawer) ((this.drawer = false), this.draw());
+      else if (this.phone && this.seeking) this.seek(false);
+      else if (!e.repeat) this.close();
       return;
     }
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       done();
-      this.el.querySelector<HTMLElement>(e.key === 'ArrowLeft' ? '[data-back]' : '[data-fwd]')?.click();
-      return;
-    }
-    const nav = this.el.querySelector<HTMLElement>('.mb-contents')!;
-    if ((typing || nav.contains(t)) && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-      done();
-      const all = [...nav.querySelectorAll<HTMLElement>('button')];
-      const to = all.indexOf(t) + (e.key === 'ArrowDown' ? 1 : -1);
-      if (to < 0) this.find.focus();
-      else all[Math.min(to, all.length - 1)]?.focus();
+      if (e.key === 'ArrowLeft') this.back();
+      else this.forward();
       return;
     }
     if (typing) {
       e.stopPropagation(); // (letters are not the game's while they are typed here)
-      if (e.key === 'Enter') nav.querySelector<HTMLElement>('[data-go]')?.click();
+      const n = this.hits.length ? Math.min(this.hits.length, this.phone ? HITS_PHONE : HITS) + 1 : 0;
+      if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault();
+        this.seeking = true;
+        this.on = (this.on + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+        this.drawHits();
+        this.part('.wk-hit.on').scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') (e.preventDefault(), this.take1(this.on));
+      else if (e.key === 'Tab') this.seek(false);
       return;
     }
-    if (t.dataset.fold !== undefined && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    const nav = this.part('.mb-nav');
+    if (nav.contains(t) && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       done();
-      if ((t.getAttribute('aria-expanded') === 'true') === (e.key === 'ArrowLeft')) t.click();
+      const all = [...nav.querySelectorAll<HTMLElement>('button')];
+      all[Math.max(0, Math.min(all.length - 1, all.indexOf(t) + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
       return;
     }
     if (e.key === 'Enter' || e.key === ' ') {
       // (a button presses itself; a link in the words is a span)
       e.stopPropagation();
       if (t.getAttribute('role') === 'link') (e.preventDefault(), t.click());
-      else if (t.tagName !== 'BUTTON' && e.key === ' ') (e.preventDefault(), this.scroll(e.shiftKey ? -0.85 : 0.85));
+      else if (!t.matches('button, summary, a, input, select') && e.key === ' ') (e.preventDefault(), this.scroll(e.shiftKey ? -0.85 : 0.85));
       return;
     }
     const step = { ArrowDown: 0.12, ArrowUp: -0.12, PageDown: 0.85, PageUp: -0.85, Home: -1e6, End: 1e6 }[e.key];
@@ -853,7 +1039,53 @@ export class Marchbook {
     this.scroll(step);
   }
   private scroll(screens: number): void {
-    const s = this.scroller;
+    const s = this.part('.mb-page');
     s.scrollTop += screens * s.clientHeight;
+  }
+
+  // ---- a card over a link that is pointed at
+
+  private hover(e: PointerEvent): void {
+    if (e.pointerType !== 'mouse') return;
+    const t = (e.target as HTMLElement).closest<HTMLElement>('.mb-page [data-go]');
+    clearTimeout(this.resting);
+    if (!t?.dataset.go || t.closest('.wk-tile, .wk-trade') || t.dataset.go === this.track.at.id) return this.card(null);
+    this.resting = window.setTimeout(() => this.card(t), REST);
+  }
+  private card(over: HTMLElement | null): void {
+    clearTimeout(this.resting);
+    const card = this.part('.wk-card');
+    card.hidden = true;
+    if (!over?.isConnected || !this.isOpen) return;
+    const id = over.dataset.go!;
+    const leaf = this.known.entries.has(id) ? this.leafOf(id) : null;
+    const html = (id.startsWith('item.') && this.src.tip?.(id.slice(5))) || (leaf && previewHtml(leaf, this.src.place));
+    if (!html) return;
+    card.innerHTML = html;
+    card.hidden = false;
+    // under the link, or over it where there is no room; never past the window's edge (in the interface's own pixels)
+    const all = this.el.getBoundingClientRect(), at = over.getBoundingClientRect(), k = all.width / this.el.offsetWidth || 1;
+    const x = (at.left - all.left) / k, under = (at.bottom - all.top) / k + 6, above = (at.top - all.top) / k - card.offsetHeight - 6;
+    card.style.left = `${Math.max(8, Math.min(x, this.el.clientWidth - card.offsetWidth - 8))}px`;
+    card.style.top = `${under + card.offsetHeight > this.el.clientHeight - 8 && above > 0 ? above : under}px`;
+  }
+
+  // ---- a phone's own back button
+
+  private push(): void {
+    if (!this.isOpen || this.pushed) return;
+    this.pushed = true;
+    if (!history.state?.hmBook) history.pushState({ ...(history.state ?? {}), hmBook: 1 }, '');
+  }
+  private wayBack(): void {
+    // (another sheet above this one was closed: its entry is gone, ours still stands)
+    if (!this.pushed || history.state?.hmBook) return;
+    this.pushed = false;
+    if (!this.isOpen) return;
+    if (this.seeking) this.seek(false);
+    else if (this.drawer) ((this.drawer = false), this.draw());
+    else if (this.track.canBack) this.back();
+    else return this.close();
+    this.push();
   }
 }

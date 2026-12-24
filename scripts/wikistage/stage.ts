@@ -5,6 +5,7 @@
  *   /scripts/wikistage/?at=list.food&chip=can
  *   /scripts/wikistage/?type=bar             with something typed in the search
  *   /scripts/wikistage/?new                  a newcomer's copy;  ?none  an empty one;  ?missing  L on what has no page
+ *   /scripts/wikistage/?full                 every list, every trade and 900 more names
  *   /scripts/wikistage/?bare=beast.wolf&w=700   the renderer alone (src/ui/wiki/page.ts), in a column so wide; `uiz=1.2` the interface's size
  * Pictures of all of it: `node scripts/wikistage/shot.mjs`.
  */
