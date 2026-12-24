@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { Game } from '../src/game/game';
+import { known } from '../src/game/wikiknown';
+import { listPage } from '../src/game/wikilists';
+import { page } from '../src/game/wikipages';
 import type { Cell, Ref } from '../src/game/wikitypes';
+import { field, inRealm, levels, veteran } from './fixtures/wikifield';
 import { FIXTURE_KNOWN, FIXTURE_LISTS, FIXTURES } from './fixtures/wikipages';
 
 /** The pages of the Marchbook, second edition (docs/design/wiki2.md §4). */
@@ -26,20 +31,29 @@ describe('the fixture pages', () => {
   });
 });
 
-describe('page(g, id)', () => {
-  it.todo('the page of a beast');
-  it.todo('the page of a great one');
-  it.todo('the page of a resource');
-  it.todo('the page of a gear base');
-  it.todo('the page of a trade');
-  it.todo('the page of a land and of a place');
-});
-
-describe('listPage(g, id)', () => {
-  it.todo('beasts and great ones');
-  it.todo('goods, food and draughts');
-  it.todo('gear by slot');
-  it.todo('resources of a trade');
-  it.todo('what a station makes');
-  it.todo('trades, lands and places');
+describe('every page and every list', () => {
+  const cases: [string, () => Game][] = [
+    ['a new character', () => field()],
+    ['a new character in the realm', () => inRealm(field())],
+    ['one of level 45 with no record', () => levels(field(), 45)],
+    ['one of level 45 with 30 kills a kind', () => veteran()],
+    ['the same in the realm', () => inRealm(veteran())],
+  ];
+  for (const [who, make] of cases) {
+    it(`is built for what is known (${who})`, () => {
+      const g = make();
+      const k = known(g);
+      expect(k.lists.length).toBeGreaterThan(3);
+      const lists = new Set(k.lists.map((e) => e.id));
+      for (const e of k.entries.values()) {
+        if (lists.has(e.id)) continue;
+        expect(page(g, e.id, k)?.entry.id, e.id).toBe(e.id);
+      }
+      for (const e of k.lists) {
+        const l = listPage(g, e.id, k);
+        expect(l?.entry.id, e.id).toBe(e.id);
+        for (const r of l!.table.rows) expect(r.cells.length, `${e.id}: ${r.id}`).toBe(l!.table.cols.length);
+      }
+    });
+  }
 });
