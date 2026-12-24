@@ -3856,7 +3856,7 @@
 - crag.ts and groundblend.ts are in the tree but wired to nothing: paint and mesh must ship together (G1, G2).
 - A click in a heap of drops takes the one that is meant, first, before the bags fill (shares.ts lootAt).
 
-## vNEXT — Polish: the first hour explained, clicks that mean it, a lighter save
+## v0.251.0 — Polish: the first hour explained, clicks that mean it, a lighter save
 - Priorities served: UI/UX (first hour), performance (saves), QA. From the critics' playtest of v0.245-v0.250 (editor 4, newcomer 3.5).
 - The Marchbook is introduced: one key hint after the first page, a gilt dot on the phone's Menu until it is first opened (`keyhints.ts`
   `bookKnown`, kept in the intros list); progress says its unit ("4 more harvests"). A good's tooltip names the station and level of what it

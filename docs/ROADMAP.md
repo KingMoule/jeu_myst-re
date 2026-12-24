@@ -7,8 +7,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Items 2, waves 3-4 (feat/j-items3, with feat/j-itemquests and feat/j-itemdesc3 in): after wave 2, same gate.
 - [ ] Look 3 (docs/design/look3.md): S1, N1, S2, P1 shipped with their judgement. Left: G1+G2, ground borders and crags (crag.ts, groundblend.ts wired to nothing yet); dusk in the wild is brown on brown.
 - [ ] No Trout Run node in the two solo worlds: its finds can only be bought there. Eight realm rows of wave 1 are never made.
-- [x] (vNEXT) A drop's name over a living boss: the click strikes the boss.
-- [ ] Items 2, wave 2 (#452): the stored save's diet it waited for has shipped (vNEXT). The exported form is still over its 850k line with the wave in: decide that line (items2.md "The save's diet") before merging. Hold waves 3-4 until a panel has seen wave 2 played.
+- [x] (v0.251.0) A drop's name over a living boss: the click strikes the boss.
+- [ ] Items 2, wave 2 (#452): the stored save's diet it waited for has shipped (v0.251.0). The exported form is still over its 850k line with the wave in: decide that line (items2.md "The save's diet") before merging. Hold waves 3-4 until a panel has seen wave 2 played.
 - [ ] (critics 2026-12-24; technical-artist) Named gear needs a picture of its own: an optional `look` per pattern (`src/data/book/w1gear.ts`), with the icon kit's marks and accents; worn models stay.
 - [ ] (critics 2026-12-24; ui-ux-designer) Drawn icons for the side menu and the attunements: the last system emoji always on screen (`ui.ts`, `panels/character.ts`).
 - [ ] (critics 2026-12-24; ui-ux-designer) A tip hides the goal card for up to 9 s: keep the goal's title line above it. Add the Marchbook and a filled pouch to the standard shots.
