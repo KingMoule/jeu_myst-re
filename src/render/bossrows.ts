@@ -279,9 +279,9 @@ export const BOSS_LOOKS: Readonly<Record<string, BossLook>> = {
   },
   murkmother: {
     frames: frames(VESSA, VESSA_STEP, VESSA_HIT, lean(VESSA, -2, 9)),
-    paints: (c, a) => ({ c: mix(c, '#7fa096', 0.55), C: mix(c, '#16201e', 0.45), H: mix(c, '#c3d8c4', 0.6), v: mix(c, '#3a3020', 0.6), q: '#8a7a3e', R: '#6b3f24', e: a, y: a, o: '#2a241a', m: '#4a1420', k: '#e4dcbc' }),
+    paints: (c, a) => ({ c: mix(c, '#7fa096', 0.55), C: mix(c, '#16201e', 0.45), H: mix(c, '#a9c2ae', 0.6), v: mix(c, '#3a3020', 0.6), q: '#8a7a3e', R: '#6b3f24', e: a, y: a, o: '#2a241a', m: '#4a1420', k: '#e4dcbc' }),
     half: 2,
-    coat: { mats: { c: 'liquid', C: 'liquid', H: 'liquid', v: 'liquid', q: 'leaf', R: 'fur', k: 'bone' }, rim: 1.2 },
+    coat: { mats: { c: 'liquid', C: 'liquid', H: 'liquid', v: 'liquid', q: 'leaf', R: 'fur', k: 'bone' }, rim: 0.6 },
   },
   kilnheart: {
     frames: frames(KILN, KILN_STEP, KILN_HIT, over(lean(KILN, -1, 5), [11, 15, 'offfffo'], [12, 14, 'offffffo'], [14, 14, 'offffffo'], [15, 14, 'offffffo'])),
