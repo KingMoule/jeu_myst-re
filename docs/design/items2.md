@@ -203,7 +203,7 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 | `cook_smallale` | hearth, cooking 26 | 1 fd_moonmalt + 2 crop_moonbarley | 2 pot_smallale | 130, 3 | Draw off a small ale |
 | `mason_ferntile` | yard, stonewright 26 | 2 fd_fernslate + 1 blk_slate | 1 cup_ferntile | 170, 3 | Frame a fern |
 
-**Why nobody made the hook** in the trials: it took 38 g of goods for a tool worth 48, a hair under the 80% a maker stops at, so any day copper stood above its worth no smith had it in mind; and the few Heart Flints went to the quarrymen's own hones, whose row paid better. Now it is worth 60 (its 10 extra tusks and ruffs are worth 120), a smith can bid 15 for the flint against the mason's 13, and flints come twice as often.
+**Why nobody made the hook** in the trials (worked out on paper, not yet tried again): it took 38 g of goods for a tool worth 48, a hair under the 80% a maker stops at, so any day copper stood above its worth no smith had it in mind; and the few Heart Flints went to the quarrymen's own hones, whose row paid better. Now it is worth 60 (its 10 extra tusks and ruffs are worth 120), a smith can bid 15 for the flint against the mason's 13, and flints come twice as often.
 **Changed**: `brew_rootmend` makes **2** `pot_heal_1` (it lost value: 23 in, 16 out).
 **Kiln** (`WARES`): `ware_pocketstove`, level 13, 16 clay_red + 3 pt_slimepip, orange, 50 s, xp 56, bank 6. `ware_fenlamp`, level 26, 8 clay_blue + 1 trap_lanternmusk + 4 resin_pine, straw, 60 s, xp 100, bank 8. (The musk has one use today.)
 
@@ -482,7 +482,7 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 ### 3.7 Economy
 - **In**: an hour's hunt gains 7% at tier 3 and 6% at tier 4 bare-handed, twice that with the tool.
 - **Out**: a slow brick burns two thirds of a cinder; with the flux, the wick and the hones the tier should eat a third of the cinders now sold to the counter. Rime shards go the same way by salt and flux, but far fewer of them.
-- **Prices that should move**: cinder 16 to 24-34. **Rime shards: no promise.** They fall faster than salt, flux and three patterns can burn them, and the trials left them near the shop's floor (32 g). The rows make them useful, not dear; what would lift them is fewer of them, and that is a balance pass of its own. Cobalt ore must stay above 70% of today: the flux saves one ore in four. If it falls, raise `smelt_flux_3` to 2 cinders before anything else. Bars -8% at most.
+- **Prices that should move**: cinder 16 to 24-34. **Rime shards: no promise.** The trials did not bear out a rise, and they may well stay near the shop's floor (32 g). The rows make them useful, not dear; what would lift them is fewer of them, and that is a balance pass of its own. Cobalt ore must stay above 70% of today: the flux saves one ore in four. If it falls, raise `smelt_flux_3` to 2 cinders before anything else. Bars -8% at most.
 
 ### 3.8 Tickets
 2a data-clerk: §3.1, §3.2, §3.3. 2b data-clerk: §3.4, §3.5, kiln, asks, wants. 2c data-clerk: the two quests. 2d qa-tester: wave 1's tests run over the new rows (they read the tables), plus the gate of §6. No new code. Files as wave 1.
