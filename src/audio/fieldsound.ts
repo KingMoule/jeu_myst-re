@@ -22,7 +22,7 @@ export const FIELD_CAPS = { blow: 3, work: 2, beast: 2, thing: 1 };
 /** Seconds after a cue of the player's own in which no blow of another's begins. */
 export const HOLD = 0.12;
 /** The player's own tool: its first strokes at a place, what they settle to over `settle` strokes, and the share of a rod's sways heard. */
-export const OWN_WORK = { first: 1, later: 0.7, settle: 12, rod: 0.45 };
+export const OWN_WORK = { first: 1, later: 0.5, settle: 40, rod: 0.45 };
 /** Against others' work at arm's length: what is soft by nature is lifted over the land's own bed (-54 dBA by day). */
 export const OWN_LIFT: Record<Work, number> = { logging: 1.4, mining: 1, stonewright: 1, herbalism: 1.5, fishing: 1.2 };
 /** Seconds kept free round the cue of a harvest: after it, and before the next one is due. */

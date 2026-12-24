@@ -168,7 +168,7 @@ sounded. And `craft` was the same to the sample each time, 11 to 25 times a minu
   `fieldsound.ts`), never on the way there. Digging sounds as mining. The rod: a ripple in 45% of its sways, in half of
   them the float dips (a falling note, where the catch cue rises).
 - **Under the harvest, which stays the news.** Nothing for 0.2 s after its cue, nor in the 0.15 s before it is due
-  (`CLEAR`). Strokes settle to 0.7 over the first 12 (`OWN_WORK`); soft trades are lifted over the land's bed (`OWN_LIFT`).
+  (`CLEAR`). Strokes settle to half over the first 40 (`OWN_WORK`): a long dig must not tire; soft trades are lifted over the land's bed (`OWN_LIFT`).
 - **No channel more.** They use the two of `work`; while the player works, others' strokes keep to one of them.
 - **Harvested wood** is now a crack (noise, bandpass 1300 Hz, 0.05 s) and the trunk's answer (bandpass 600 Hz, 0.1 s;
   triangle 230 to 120 Hz, 0.12 s). It was 11 dB under the other harvests.
