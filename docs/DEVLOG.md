@@ -3790,6 +3790,6 @@
 ## vNEXT — Talk: what has just happened, and who answers (narrative, QA)
 - Two line banks, `chatlately` and `chatrealm`, fed by real events through `Chatter.saw` and `Chatter.follow`: the kiln and its wares, gathering aims, homes, outings in company, the red rags, beasts' tricks, the quests of phase 4 once somebody has claimed them (never an answer).
 - Exchanges of two to four turns between people who are really there: an onlooker on a bargain, a maker and their buyer, two after the same fight, a beginner and an old hand, a rich one teased about their house.
-- The line said least comes first; a routine line with nothing fresh stays unsaid. Heard twice or more in two hours (one seed): solo 50 to 30%, realm 31 to 26%, at the same pace. `scripts/chatsample.ts` prints the share.
+- The line said least comes first; a routine line with nothing fresh stays unsaid. Heard twice or more in two hours (three seeds): solo 32 to 20%, realm 27 to 24%, at the same pace (within 4%). `scripts/chatsample.ts` prints the share.
 - On the realm, redraws use the chat's own dice. Solo hashes unchanged. Tests: `chatlately`.
-- Left: buying and selling lines are now the ones most repeated; the realm's gain is modest.
+- Left: buying and selling lines are now the ones most repeated; the realm's gain is modest; different words can still shift the realm's dice (`chat()` in `game/sim.ts`); no danger warning came up in the realm samples.
