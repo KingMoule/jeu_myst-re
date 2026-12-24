@@ -7,6 +7,7 @@ import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, festivalAt, festivalGoods, festivalTop, offerValue, ownSeason, seasonDef, seasonMods } from '../game/seasons';
 import { goodIcon, rowHtml } from './kit/kit';
+import { signs } from './kit/signs';
 import { keepTogether } from './text';
 
 /** One-line HUD label under the minimap (tooltip lists the modifiers). */
@@ -17,8 +18,9 @@ export function updateSeasonHud(g: Game, el: HTMLElement) {
   const fest = sighted ? null : festivalAt(g.now);
   const f = fest && activeFestival(g);
   const text = f ? `${def.icon} ${def.fest.name} · ${Math.min(100, Math.floor((f.pts / FEST_GOAL) * 100))}% · ${keepTogether(fmtDuration(fest.end - g.now))}` : sighted ? `${def.icon} ${def.name}` : `${def.icon} ${def.name} · ${keepTogether(`${fmtDuration(end - g.now)} left`)}`;
-  if (el.textContent !== text) {
-    el.textContent = text;
+  if (el.dataset.says !== text) {
+    el.dataset.says = text;
+    el.innerHTML = signs(escapeHtml(text));
     el.style.color = def.color;
     el.title = `${def.flavor}\n• ${seasonMods(def).join('\n• ')}${f ? `\n\nFestival: ${def.fest.name}. ${def.fest.purpose}` : ''}`;
   }
@@ -41,7 +43,7 @@ function festivalHtml(g: Game): string {
     <div class="bar thin rl-goal" style="--fill:${def.color}"><i style="width:${pct.toFixed(1)}%"></i></div>
     <div class="fs-xs">${Math.round(f.pts)} / ${FEST_GOAL} offered${f.pts >= FEST_GOAL ? ' — <span class="good">goal met!</span>' : ''} · yours: ${mine}${mine < FEST_MIN ? ` <span class="dim">(give ${FEST_MIN}+ to share the thanks)</span>` : ''}</div>
     ${top.length ? `<div class="dim fs-xs">Most generous: ${top.map((t) => `${escapeHtml(t.name)} (${Math.round(t.pts)})`).join(', ')}</div>` : ''}
-    <div class="dim fs-xs">Accepted: ${goods.map((m) => `${MAT[m].icon} ${escapeHtml(MAT[m].name)} (${offerValue(m)})`).join(', ')}</div>
+    <div class="dim fs-xs">Accepted: ${goods.map((m) => `${goodIcon(m)} ${escapeHtml(MAT[m].name)} (${offerValue(m)})`).join(', ')}</div>
     <div class="rl-acts fs-xs">${held.length ? `${held.map((m) => `<button class="small" data-fest-offer="${m}" title="Offer all ${escapeHtml(MAT[m].name)} you carry">${goodIcon(m)} ${countMat(g.p.inv, m)}</button>`).join(' ')} <button class="small primary" data-fest-offer="">Offer all</button>${inTown ? '' : ' <span class="dim">(in town only)</span>'}` : '<span class="dim">You carry nothing the festival accepts.</span>'}</div>
     <div class="dim fs-xs">If the goal is met, generous givers are thanked with ${escapeHtml(MAT[def.tonic].name)}s and a ${escapeHtml(def.fest.keepsake)}.</div>
   </div>`;
@@ -63,7 +65,7 @@ export function seasonRealmHtml(g: Game): string {
   return `<div class="season-realm card rl-card" style="--tc:${def.color}">
     ${head}
     <div class="k-chips">${seasonMods(def).map((m) => `<span class="k-chip">${escapeHtml(m)}</span>`).join('')}</div>
-    <div class="dim fs-xs">Seasonal find: <span style="color:${MAT[def.mat].color}">${MAT[def.mat].icon} ${escapeHtml(MAT[def.mat].name)}</span> (brewed at the Alembic into ${escapeHtml(MAT[def.tonic].name)})${ks && !sighted ? ` · Festival keepsakes: ${ks}` : ''}</div>
+    <div class="dim fs-xs">Seasonal find: <span style="color:${MAT[def.mat].color}">${goodIcon(def.mat)} ${escapeHtml(MAT[def.mat].name)}</span> (brewed at the Alembic into ${escapeHtml(MAT[def.tonic].name)})${ks && !sighted ? ` · Festival keepsakes: ${ks}` : ''}</div>
     ${sighted ? '' : festivalHtml(g)}
     ${sighted ? '' : flourishHtml(g)}
   </div>`;

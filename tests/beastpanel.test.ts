@@ -49,7 +49,7 @@ describe('the Marchbook: the ways in', () => {
       },
     };
     touchless();
-    vi.stubGlobal('document', { querySelector: () => panel, activeElement: null });
+    vi.stubGlobal('document', { querySelector: () => panel, activeElement: null, createElement: () => ({}) });
     const readAbout = vi.fn();
     proto.renderSkills.call({ g, dirty: {}, hudSkillId: 'logging', pinnedSkill: null, regTip: () => 't0', xpRate: {}, readAbout });
     expect(html).toContain('Open the Marchbook');

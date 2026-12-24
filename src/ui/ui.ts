@@ -80,7 +80,8 @@ import { renderVault } from './panels/vault';
 import { renderContracts } from './panels/contracts';
 import { renderMarket, pickGood } from './panels/market';
 import { keyHints } from './panels/shared';
-import { keepFocus } from './kit/kit';
+import { goodIcon, keepFocus } from './kit/kit';
+import { signIcon, signs, skillIcon } from './kit/signs';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 // Keep the old button out of renderSkills' closure scope. Otherwise each
 // replacement's handlers can retain the previous generation of controls.
@@ -274,23 +275,23 @@ export class UI {
       <div class="row"><span class="name title" id="pf-name"></span><span class="spacer"></span><span id="pf-lvl" class="dim"></span></div>
       <div class="bar hp" style="margin-top:5px"><i id="pf-hpc" class="chip"></i><i id="pf-hp"></i><span id="pf-hpt"></span></div>
       <div class="bar xp" data-tip="hud:xp"><i id="pf-xp"></i></div>
-      <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim fs-xs" id="pf-xpt" data-tip="hud:xp"></span></div>
+      <div class="row" style="margin-top:5px"><span class="gold pf-purse">${signIcon('💰')} <span id="pf-gold"></span></span><span class="spacer"></span><span class="dim fs-xs pf-skill" data-tip="hud:xp"><span id="pf-xpi"></span> <span id="pf-xpt"></span></span></div>
     </div>
     <div id="rift" class="frame" ${bannerAttrs('rift')} style="display:none"></div>
     <div id="wboss" class="frame" ${bannerAttrs('wboss')} style="display:none"></div>
     <div id="cvhud" class="frame" ${bannerAttrs('cvhud')} style="display:none"></div>
     <div id="menubar">
-      <button id="btn-menu" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="menusheet">☰<span class="lb">Menu</span></button>
+      <button id="btn-menu" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="menusheet">${signIcon('☰')}<span class="lb">Menu</span></button>
       <div id="menusheet" role="group" aria-label="Menu">
-      <button data-open="inv" title="Bags (B)" aria-label="Bags">🎒<span class="k">B</span><span class="lb">Bags</span></button>
-      <button data-open="char" title="Character (C)" aria-label="Character">🛡<span class="k">C</span><span class="lb">Hero</span></button>
-      <button data-open="skills" title="Skills (K)" aria-label="Skills">📜<span class="k">K</span><span class="lb">Skills</span></button>
-      <button data-open="realm" title="Realm (R)" aria-label="Realm">🌍<span class="k">R</span><span class="lb">Realm</span></button>
-      <button data-open="marchbook" title="Marchbook (L)" aria-label="Marchbook">📔<span class="k">L</span><span class="lb">Marchbook</span></button>
-      <button data-open="quests" title="Questbook (J)" aria-label="Questbook" style="display:none">📖<span class="k">J</span><span class="lb">Quests</span></button>
-      <button id="btn-settings" title="Settings" aria-label="Settings">⚙<span class="lb">Settings</span></button>
-      <button id="btn-help" title="Help (H)" aria-label="Help">❔<span class="k">H</span><span class="lb">Help</span></button>
-      <button id="btn-report" title="Report a bug or give feedback" aria-label="Report a bug or give feedback">🐞<span class="lb">Report</span></button>
+      <button data-open="inv" title="Bags (B)" aria-label="Bags">${signIcon('🎒')}<span class="k">B</span><span class="lb">Bags</span></button>
+      <button data-open="char" title="Character (C)" aria-label="Character">${signIcon('🛡')}<span class="k">C</span><span class="lb">Hero</span></button>
+      <button data-open="skills" title="Skills (K)" aria-label="Skills">${signIcon('📜')}<span class="k">K</span><span class="lb">Skills</span></button>
+      <button data-open="realm" title="Realm (R)" aria-label="Realm">${signIcon('🌍')}<span class="k">R</span><span class="lb">Realm</span></button>
+      <button data-open="marchbook" title="Marchbook (L)" aria-label="Marchbook">${signIcon('📔')}<span class="k">L</span><span class="lb">Marchbook</span></button>
+      <button data-open="quests" title="Questbook (J)" aria-label="Questbook" style="display:none">${signIcon('📖')}<span class="k">J</span><span class="lb">Quests</span></button>
+      <button id="btn-settings" title="Settings" aria-label="Settings">${signIcon('⚙')}<span class="lb">Settings</span></button>
+      <button id="btn-help" title="Help (H)" aria-label="Help">${signIcon('❔')}<span class="k">H</span><span class="lb">Help</span></button>
+      <button id="btn-report" title="Report a bug or give feedback" aria-label="Report a bug or give feedback">${signIcon('🐞')}<span class="lb">Report</span></button>
       </div>
     </div>
     <div id="hudright">
@@ -587,7 +588,7 @@ export class UI {
     d.className = 'toast';
     d.style.color = color;
     d.style.animationDuration = ms + 'ms';
-    d.textContent = text;
+    d.innerHTML = signs(escapeHtml(text));
     // (the toasts let the pointer through to the world; one that leads somewhere takes it)
     if (press) {
       d.style.pointerEvents = 'auto';
@@ -622,7 +623,7 @@ export class UI {
     if ($('#ctx').style.display === 'block') return this.hideTip();
     const tip = $('#tip');
     this.tipShown = { id, x, y };
-    tip.innerHTML = fn();
+    tip.innerHTML = signs(fn());
     tip.style.display = 'block';
     // (positions inside #ui are in its own, zoomed units: window pixels divided by the interface size)
     const z = uiScale();
@@ -697,7 +698,7 @@ export class UI {
     el.innerHTML = '';
     for (const [label, fn] of items) {
       const d = document.createElement('div');
-      d.textContent = label;
+      d.innerHTML = signs(escapeHtml(label));
       d.onclick = (e) => {
         e.stopPropagation();
         if (performance.now() - since < MENU_CALM) return; // (the second of a double-click, never meant for a line of it)
@@ -795,7 +796,7 @@ export class UI {
     if (!this.passes(m)) return;
     const log = $('#chatlog');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
-    log.insertAdjacentHTML('beforeend', this.chatLine(m));
+    log.insertAdjacentHTML('beforeend', signs(this.chatLine(m)));
     while (log.children.length > 150) log.firstChild!.remove();
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
@@ -812,7 +813,7 @@ export class UI {
   }
   rebuildChat() {
     const log = $('#chatlog');
-    log.innerHTML = this.g.chat.filter((m) => this.passes(m)).map((m) => this.chatLine(m)).join('');
+    log.innerHTML = signs(this.g.chat.filter((m) => this.passes(m)).map((m) => this.chatLine(m)).join(''));
     log.scrollTop = log.scrollHeight;
   }
 
@@ -869,6 +870,7 @@ export class UI {
   zoneHtml = '';
   hudXp = 0;
   hudXpKey = '';
+  hudXpIcon = '';
   /** Set by an XP gain: the HUD's XP bar glints once on its next refresh. */
   xpGain = false;
   fieldTimer = 0;
@@ -881,7 +883,7 @@ export class UI {
     const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
     const next = `<div>${skillXpLine(lp, fmt)}</div>`;
     const rate = xpRateLine(this.xpRate.perHour(id, this.g.now), lp.need - lp.cur, fmt);
-    return `<div class="nm gold">${sk.icon} ${sk.name} ${lp.level}</div>${next}${rate ? `<div class="dim">${rate}</div>` : ''}<div class="dim">${this.pinnedSkill ? 'Pinned from the skills panel (tap its row again to unpin).' : 'Shows the last skill you trained.'} Total level ${totalLevel(this.g.p.xp)}.</div>`;
+    return `<div class="nm gold">${skillIcon(sk.id)} ${sk.name} ${lp.level}</div>${next}${rate ? `<div class="dim">${rate}</div>` : ''}<div class="dim">${this.pinnedSkill ? 'Pinned from the skills panel (tap its row again to unpin).' : 'Shows the last skill you trained.'} Total level ${totalLevel(this.g.p.xp)}.</div>`;
   }
 
   updateHud() {
@@ -916,8 +918,9 @@ export class UI {
       bar.classList.add('gain');
     }
     const sk = SKILL_BY_ID[hs as keyof typeof SKILL_BY_ID];
-    hudText('#pf-xpt', `${sk.icon} ${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`);
-    hudText('#pf-gold', '💰 ' + fmtGold(Math.floor(p.gold)));
+    if (hs !== this.hudXpIcon) $('#pf-xpi').innerHTML = skillIcon((this.hudXpIcon = hs));
+    hudText('#pf-xpt', `${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`);
+    hudText('#pf-gold', fmtGold(Math.floor(p.gold)));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
     // (a chunked realm, R1.5: the hub or land and its district's band)
     const band = g.world.placeName ? g.world.bandAt(p.x, p.y) : null;
@@ -1074,7 +1077,7 @@ export class UI {
     if (intro) {
       el.style.display = 'block';
       this.goalsHtml = '';
-      el.innerHTML = `<div class="g-title">${intro.icon} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${key ? escapeHtml(hintWords(key, matchMedia('(pointer: coarse)').matches, phoneLayout())) : keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
+      el.innerHTML = `<div class="g-title">${signIcon(intro.icon)} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${key ? escapeHtml(hintWords(key, matchMedia('(pointer: coarse)').matches, phoneLayout())) : keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
       el.onclick = () => (this.introQ.dismiss(), this.introTick(0));
       return;
     }
@@ -1096,7 +1099,7 @@ export class UI {
       ? `<div class="g-title">🎯 ${next.title}${tally ? ` <span class="g-n">${tally}</span>` : ''}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${count.done}/${count.of} done</div>${quest}`
       : quest);
     if (html !== this.goalsHtml) {
-      el.innerHTML = html;
+      el.innerHTML = signs(html);
       this.goalsHtml = html;
     }
     if (this.book.flash) {
@@ -1222,7 +1225,7 @@ export class UI {
       el = $('#station');
       const focus = document.activeElement as HTMLButtonElement | null;
       const held = !!focus && el.contains(focus);
-      patchHtml(el, this.shellHtml(title, body));
+      patchHtml(el, signs(this.shellHtml(title, body)));
       // the button in hand is gone or resting (the fire was lit, it rang, it was drawn): on to the next thing to press
       if (held && (!focus.isConnected || focus.disabled)) (el.querySelector<HTMLElement>('.kiln button:not(:disabled):not([data-kclear])') ?? el.querySelector<HTMLElement>('.kiln'))?.focus({ preventScroll: true });
     } else el = this.stationShell(title, body);
@@ -1254,7 +1257,7 @@ export class UI {
     el.dataset.kind = this.stationKind ?? '';
     this.slateDrawn = '';
     this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : this.stationKind === 'contracts' ? this.boardTab : this.stationKind === 'yard' && KILN_OPEN ? this.yardTab : ''}`, () => {
-      el.innerHTML = this.shellHtml(title, body);
+      el.innerHTML = signs(this.shellHtml(title, body));
     });
     ($('[data-close]', el) as HTMLElement).onclick = () => this.openStation(null);
     return el;
@@ -1297,7 +1300,7 @@ export class UI {
     const opener = document.activeElement;
     const back = document.createElement('div') as HTMLDivElement & { onClose?: () => void };
     back.className = 'modal-back';
-    back.innerHTML = `<div class="modal frame">${html}</div>`;
+    back.innerHTML = `<div class="modal frame">${signs(html)}</div>`;
     document.body.appendChild(back);
     const panel = back.querySelector<HTMLElement>('.modal')!;
     panel.tabIndex = -1;
@@ -1350,7 +1353,7 @@ export class UI {
     const sigilHtml = sigils.length
       ? `<p class="dim" style="margin-bottom:4px">Break a sigil at the threshold? It is spent, and the whole descent bends into its biome.</p>
         ${sig('', 'No sigil — the Stair as it is', '#cccccc', '')}
-        ${sigils.map((x) => sig(x.id, `${MAT[x.id].icon} ${escapeHtml(MAT[x.id].name)} ×${x.qty} — ${escapeHtml(SIGIL[x.id].biome.name)} · ${escapeHtml(DELVE_MODS[SIGIL[x.id].mod].name)}`, MAT[x.id].color, MAT[x.id].desc)).join('')}`
+        ${sigils.map((x) => sig(x.id, `${goodIcon(x.id)} ${escapeHtml(MAT[x.id].name)} ×${x.qty} — ${escapeHtml(SIGIL[x.id].biome.name)} · ${escapeHtml(DELVE_MODS[SIGIL[x.id].mod].name)}`, MAT[x.id].color, MAT[x.id].desc)).join('')}`
       : '';
     // Dungeon 5.0: ask adventurers along (friends and guildmates from anywhere, others nearby)
     const going = invitedAllies(g);

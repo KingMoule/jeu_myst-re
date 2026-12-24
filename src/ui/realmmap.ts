@@ -43,6 +43,7 @@ import {
   type MapField,
   type UnwovenLand,
 } from './realmmapdata';
+import { signs } from './kit/signs';
 
 const SIZE = EXPLORE_CN * EXPLORE_CHUNK;
 /** Atlas pixels a tile's side (the explored colours: 4 tiles a pixel, 16 px a chunk). */
@@ -741,7 +742,7 @@ export class RealmMap {
     // (refreshed four times a second: the DOM is touched only when the words change, so a hover or focus survives)
     if (!fresh && html === this.cardHtml) return;
     this.cardHtml = html;
-    this.card.innerHTML = html;
+    this.card.innerHTML = signs(html);
     this.card.hidden = false;
     this.el.classList.add('rm-carded');
     this.card.querySelector<HTMLButtonElement>('.rm-card-x')!.onclick = () => this.select(null);

@@ -8,6 +8,7 @@ import type { Game } from '../game/game';
 import { act } from '../game/ops';
 import { bandOf, type BandMirror, type EndCard, type EndMate, type MateRow } from '../game/realm/bandkit';
 import type { UI } from './ui';
+import { signs } from './kit/signs';
 
 /** Same breakpoint as the phone HUD in style.css: the frame is one chip there until it is opened. */
 const PHONE_Q = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
@@ -140,14 +141,14 @@ export function mountBandUI(g: Game, ui: UI): void {
     el.className = 'frame';
     el.setAttribute('role', role);
     el.setAttribute('aria-label', label);
-    el.innerHTML = html;
+    el.innerHTML = signs(html);
     root.insertBefore(el, before);
     return el;
   };
   const shown = new Map<HTMLElement, string>();
   /** Only what changed is written: a button keeps its focus, and a press is not lost to a redraw. */
   const put = (el: HTMLElement, html: string) => {
-    if (shown.get(el) !== html) (shown.set(el, html), (el.innerHTML = html));
+    if (shown.get(el) !== html) (shown.set(el, html), (el.innerHTML = signs(html)));
   };
 
   // ---------------------------------------------------------------- who is with you

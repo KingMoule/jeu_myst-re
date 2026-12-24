@@ -2,7 +2,7 @@
 // (docs/design/look2-ui.md B2). panels/croft.css is layout only.
 import './panels/croft.css';
 import { act } from '../game/ops';
-import { emptyHtml, goodCell, headHtml, needsHtml, rowHtml, sectHtml, tagHtml } from './kit/kit';
+import { emptyHtml, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tagHtml } from './kit/kit';
 import { matIcon } from './maticon';
 import { fmtDuration } from '../core/util';
 import { CROPS } from '../data/crops';
@@ -63,7 +63,7 @@ export function fieldHtml(g: Game): string {
     const hs = Math.min(0.5, cropTuning(g.s, c.id).headStart);
     const lore = kindLoreBadge(g, cropLore(c.id));
     const hint = `Ripens in ${fmtDuration(Math.round(c.grow * (1 - hs)))}${lore ? ` · ${lore}` : ''}`;
-    const words = `${MAT[c.id].icon} ${c.name} (${n})${locked ? ` · Lv ${c.level}` : ''}`;
+    const words = `${goodIcon(c.id)} ${c.name} (${n})${locked ? ` · Lv ${c.level}` : ''}`;
     // (no seed to sow: a tag, not a button that cannot be pressed)
     if (locked || n < 1) return tagHtml(words, 'lock', hint);
     return `<button data-seed="${c.seed}" class="${chosen === c.seed ? 'on' : ''}" title="${hint}">${words}</button>`;

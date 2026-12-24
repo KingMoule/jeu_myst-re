@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { BASES, MATERIALS } from '../src/data/items';
+import { PATTERNS } from '../src/data/itembook';
+import { BASE, BASES, MATERIALS } from '../src/data/items';
+import { SKILLS } from '../src/data/skills';
+import { TALISMANS } from '../src/data/talismans';
+import { SETS, UNIQUES } from '../src/data/uniques';
+import { ATTUNE_TREES, GATHER_TREES } from '../src/game/attune';
+import { GEAR_TINT } from '../src/render/icons/gearshapes';
 import { IC, paintIcon, readLook } from '../src/render/icons/kit';
 import { lookOf } from '../src/render/icons/looks';
 import { MARKS } from '../src/render/icons/marks';
+import { LOOKS, NAMED, namedPiece } from '../src/render/icons/namedlooks';
 import { pngUrl } from '../src/render/icons/png';
 import { SHAPES, type ShapeName } from '../src/render/icons/shapes';
+import { ATTUNE, SIGNS, attuneIcon, signIcon, signs, skillIcon } from '../src/ui/kit/signs';
 
 const goods = [...MATERIALS, ...BASES];
 const color = (d: (typeof goods)[number]) => ('color' in d ? d.color : '#a4a8b4');
@@ -23,6 +31,8 @@ describe('the icon kit', () => {
   });
   it('reads a look, and nothing that is not one', () => {
     expect(readLook('hide:scale/eye+frost+glow~#ffd76e')).toEqual({ shape: 'hide', mat: 'scale', mark: 'eye', accents: ['frost', 'glow'], second: '#ffd76e' });
+    expect(readLook('fang~#ffd76e#102030')).toMatchObject({ second: '#ffd76e', body: '#102030' });
+    expect(readLook('fang#102030')).toMatchObject({ second: undefined, body: '#102030' });
     expect(readLook('fang')).toEqual({ shape: 'fang', mat: undefined, mark: undefined, accents: [], second: undefined });
     for (const bad of ['fnag', 'fang:plutonium', 'fang/teapot', 'fang+sparkles', 'fang ', '']) expect([bad, readLook(bad)]).toEqual([bad, undefined]);
   });
@@ -61,10 +71,62 @@ describe('the icon kit', () => {
     }
     expect([...does.keys()].sort()).toEqual(expect.arrayContaining(['eared', 'globe', 'phial', 'spire', 'squat']));
   });
+  it('gives every named piece of gear a picture that nobody takes for another of its base', () => {
+    const rows = [...PATTERNS, ...TALISMANS, ...UNIQUES, ...SETS.flatMap((s) => s.pieces.map((p) => ({ ...p, id: `${s.id}-${p.base}` })))];
+    // (a row that fails here wants one word: `look`, docs/design/look2.md "A picture for named gear")
+    expect(rows.filter((r) => !NAMED.some((n) => n.id === r.id)).map((r) => r.id)).toEqual([]);
+    expect(new Set(NAMED.map((n) => `${n.base} ${n.name}`)).size).toBe(NAMED.length);
+    const paint = (look: string, base: string) => paintIcon(readLook(look)!, GEAR_TINT[BASE[base].leather ? 'leather' : BASE[base].wood ? 'wood' : 'metal'][2], 'x');
+    const form = (px: Int32Array) => px.map((c) => (c >= 0 ? 1 : 0));
+    for (const b of BASES) {
+      const all = [{ id: b.id, look: lookOf(b)! }, ...NAMED.filter((n) => n.base === b.id)].map((n) => ({ id: n.id, px: paint(n.look, b.id) }));
+      all.forEach((a, i) => {
+        for (const o of all.slice(i + 1)) {
+          const fa = form(a.px), fo = form(o.px);
+          // an outline that differs, or paint that does all over
+          const apart = a.px.reduce((n, c, k) => n + (fa[k] !== fo[k] ? 2 : c !== o.px[k] ? 1 : 0), 0);
+          expect([a.id, o.id, apart >= 60]).toEqual([a.id, o.id, true]);
+        }
+      });
+    }
+  });
+  it('leaves other gear alone, and a picture kept for a row that is not there', () => {
+    for (const [id, look] of Object.entries(LOOKS)) expect([id, !!readLook(look)]).toEqual([id, true]);
+    const n = NAMED[0];
+    expect(namedPiece(n.base, n.name)).toBe(n);
+    for (const [base, name] of [[n.base, undefined], [n.base, 'Plain Thing'], ['no_such_base', n.name], [n.base, 'constructor']] as const) expect(namedPiece(base, name)).toBeUndefined();
+  });
   it('writes a sound png', () => {
     const url = pngUrl(paintIcon(readLook('bottle/drop')!, '#e04848'), IC), b = Buffer.from(url.split(',')[1], 'base64');
     expect([...b.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
     expect([b.readUInt32BE(16), b.readUInt32BE(20)]).toEqual([IC, IC]);
     expect(url.length).toBeLessThan(1100);
+  });
+});
+
+describe('the signs of the interface', () => {
+  // (a sign's look has its own colour at the end: `shape[:material][/mark][+accent][~#second]#body`)
+  const drawing = (look: string) => paintIcon(readLook(look)!, '#c8c0b0', 'x').join();
+  it('are looks the kit can draw, no two alike but for the pairs that mean the same', () => {
+    for (const [what, look] of [...Object.entries(SIGNS), ...Object.entries(ATTUNE)]) expect([what, readLook(look) !== undefined, /#[0-9a-f]{6}$/.test(look)]).toEqual([what, true, true]);
+    const looks = [...new Set(Object.values(SIGNS))];
+    expect(new Set(looks.map(drawing)).size).toBe(looks.length);
+  });
+  it('give each attunement a drawing of its own within its tree, and each skill one', () => {
+    for (const tree of [...Object.values(ATTUNE_TREES), ...Object.values(GATHER_TREES)]) {
+      const nodes = tree.tiers.flat();
+      for (const n of nodes) expect([n.id, ATTUNE[n.id] !== undefined, attuneIcon(n).includes('mat-ic')]).toEqual([n.id, true, true]);
+      expect(new Set(nodes.map((n) => drawing(ATTUNE[n.id]))).size).toBe(nodes.length);
+    }
+    for (const s of SKILLS) expect([s.id, skillIcon(s.id).includes('mat-ic')]).toEqual([s.id, true]);
+    expect(new Set(SKILLS.map((s) => skillIcon(s.id))).size).toBe(SKILLS.length);
+  });
+  it('take the place of an emoji that shows, and of nothing else', () => {
+    const cog = signIcon('⚙️');
+    expect(cog).toContain('mat-ic');
+    expect(signIcon('⚙')).toBe(cog); // (with or without the "in colour" mark)
+    expect(signs('<b>⚙️ Set</b> ⚙')).toBe(`<b>${cog} Set</b> ${cog}`);
+    for (const html of ['<i title="⚙ a > b" data-x=\'⚙\'>x</i>', '<select><option value="1">⚙ One</option></select>', '<textarea>⚙</textarea>', '✕ ★ → 3 < 4', '🧸 plain']) expect(signs(html)).toBe(html);
+    expect(signs(signs('⚙ and 🎒'))).toBe(signs('⚙ and 🎒'));
   });
 });

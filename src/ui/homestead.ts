@@ -2,7 +2,7 @@
 // do. A button stands only where it can be pressed: a red chip or a tag says why not. panels/croft.css is layout only.
 import './panels/croft.css';
 import { act } from '../game/ops';
-import { emptyHtml, goodCell, headHtml, needsHtml, rowHtml, sectHtml, tagHtml } from './kit/kit';
+import { emptyHtml, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tagHtml } from './kit/kit';
 import { barterBook } from '../game/campbarter';
 import { STALL_SITE } from '../game/croftguests';
 import { escapeHtml, fmtDuration } from '../core/util';
@@ -293,7 +293,7 @@ function gardenHtml(g: Game): string {
   const rows = beds
     .map((b) => {
       if (!b.plot || !b.crop) {
-        const sow = seeds.map((c) => `<button data-sow="${b.i}" data-seed="${c.seed}" title="Sow ${MAT[c.seed].name} (you have ${haveForBuild(g, c.seed)})">${MAT[c.id].icon}</button>`).join('');
+        const sow = seeds.map((c) => `<button data-sow="${b.i}" data-seed="${c.seed}" title="Sow ${MAT[c.seed].name} (you have ${haveForBuild(g, c.seed)})" aria-label="Sow ${MAT[c.seed].name}">${goodIcon(c.id)}</button>`).join('');
         return rowHtml({ pic: '🟫', name: `Bed ${b.i + 1}`, small: aside('tilled and empty'), acts: sow });
       }
       const state = b.ripe ? '<span class="good">ripe</span>' : `<span class="dim">${Math.floor(b.pct * 100)}% · ripe in ${fmtDuration(Math.ceil(b.left))}</span>`;
@@ -305,7 +305,7 @@ function gardenHtml(g: Game): string {
       });
     })
     .join('');
-  const sowAllBtns = empty && seeds.length ? seeds.map((c) => `<button data-sowall="${c.seed}">Sow ${MAT[c.id].icon} in every empty bed</button>`).join('') : '';
+  const sowAllBtns = empty && seeds.length ? seeds.map((c) => `<button data-sowall="${c.seed}">Sow ${goodIcon(c.id)} in every empty bed</button>`).join('') : '';
   return `<p class="dim fs-xs">${GARDEN_BEDS.length} beds in the yard. What you sow grows while you are away too, and waits ripe in the ground. Seeds come from your bags, then the storehouse.</p>
     ${rows}
     <div class="cr-acts"><button id="hs-harvest" ${ripe ? 'class="primary"' : 'disabled'}>Harvest all (${ripe})</button>${sowAllBtns}</div>

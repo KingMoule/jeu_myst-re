@@ -13,6 +13,7 @@ import { folkWhere } from '../../net/folkview';
 import { headHtml, keepFocus, sectHtml } from '../kit/kit';
 import { $ } from './shared';
 import type { UI } from '../ui';
+import { signs } from '../kit/signs';
 
 /** The tab last drawn: a redraw of the same one leaves the line of tabs where the player slid it. */
 let drawn = '';
@@ -54,8 +55,8 @@ export function renderRealm(ui: UI) {
   }
   const slid = el.querySelector<HTMLElement>('.tabs2')?.scrollLeft ?? 0;
   keepFocus(el, () => {
-    el.innerHTML = `<h2 class="title">${headHtml({ crest: '🌍', title: 'The Realm of Hollowmarch' })}<button class="x" data-close>✕</button></h2>
-    <div class="tabs2"><button data-rt="online" class="${ui.realmTab === 'online' ? 'on' : ''}">Online (${g.sim.onlineCount() + 1})</button><button data-rt="top" class="${ui.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="guilds" class="${ui.realmTab === 'guilds' ? 'on' : ''}">Guilds</button><button data-rt="economy" class="${ui.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${ui.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`;
+    el.innerHTML = signs(`<h2 class="title">${headHtml({ crest: '🌍', title: 'The Realm of Hollowmarch' })}<button class="x" data-close>✕</button></h2>
+    <div class="tabs2"><button data-rt="online" class="${ui.realmTab === 'online' ? 'on' : ''}">Online (${g.sim.onlineCount() + 1})</button><button data-rt="top" class="${ui.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="guilds" class="${ui.realmTab === 'guilds' ? 'on' : ''}">Guilds</button><button data-rt="economy" class="${ui.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${ui.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`);
   });
   // (on a phone the tabs are one line that slides: the open one is brought into view)
   const line = el.querySelector<HTMLElement>('.tabs2');

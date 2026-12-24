@@ -1,14 +1,15 @@
 /**
  * A drop's own picture (docs/design/look2.md, L5): the icon kit's drawing of the thing that lies there, as a sprite, so
  * that a log, an ore, a fang and a sword are told apart from the ground. One picture (and so one 3D model) for each
- * material and each base in each tier, painted the first time such a thing drops: never more than
- * MATERIALS.length + BASES.length * 5, however many lie about.
+ * material, each base in each tier and each named piece, painted the first time such a thing drops: never more than
+ * MATERIALS.length + (BASES.length + NAMED.length) * 5, however many lie about.
  */
 import { BASE, MAT, type InvEntry } from '../data/items';
 import { GEAR_TINT } from './icons/gearshapes';
 import { IC, paintIcon, readLook } from './icons/kit';
 import { lookOf, type Drawable } from './icons/looks';
 import { luma, mix } from './icons/materials';
+import { namedPiece, type Named } from './icons/namedlooks';
 import { SHAPES } from './icons/shapes';
 import { fromMatrix } from './sprites';
 
@@ -61,7 +62,7 @@ const paint = (key: string, d: Drawable, color: string): HTMLCanvasElement | nul
 
 // asked for every frame: kept here so that a lookup builds no key
 const mats = new Map<string, HTMLCanvasElement | null>();
-const gear = new Map<string, (HTMLCanvasElement | null)[]>();
+const gear = new Map<string | Named, (HTMLCanvasElement | null)[]>();
 
 /** The picture of what lies there; null when it has no look (the caller's bag stands in). */
 export function dropSprite(entry: InvEntry | null): HTMLCanvasElement | null {
@@ -71,14 +72,14 @@ export function dropSprite(entry: InvEntry | null): HTMLCanvasElement | null {
     if (c === undefined) mats.set(entry.id, (c = paint(`drop:${entry.id}`, MAT[entry.id], MAT[entry.id].color)));
     return c;
   }
-  const { base, tier } = entry.item, n = Math.max(0, Math.min(4, tier));
-  let per = gear.get(base);
-  if (!per) gear.set(base, (per = []));
+  const { base, tier, name } = entry.item, n = Math.max(0, Math.min(4, tier)), own = namedPiece(base, name);
+  let per = gear.get(own ?? base);
+  if (!per) gear.set(own ?? base, (per = []));
   let c = per[n];
   if (c === undefined) {
     // the same colour and grain as the piece's icon in the bag (ui/maticon.ts gearIcon)
-    const b = BASE[base];
-    c = per[n] = paint(`drop:${base}-${n}`, { id: `${base}-${n}`, icon: b.icon, look: lookOf(b) }, GEAR_TINT[b.leather ? 'leather' : b.wood ? 'wood' : 'metal'][n]);
+    const b = BASE[base], id = `${own?.id ?? base}-${n}`;
+    c = per[n] = paint(`drop:${id}`, { id, icon: b.icon, look: own?.look ?? lookOf(b) }, GEAR_TINT[b.leather ? 'leather' : b.wood ? 'wood' : 'metal'][n]);
   }
   return c;
 }

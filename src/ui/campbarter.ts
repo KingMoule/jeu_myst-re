@@ -6,6 +6,8 @@ import { STALL_SITE } from '../game/croftguests';
 import { BARTER_RANGE, barterBook, type BarterOffer } from '../game/campbarter';
 import { countMat } from '../game/inventory';
 import type { Game } from '../game/game';
+import { signs } from './kit/signs';
+import { goodIcon } from './kit/kit';
 
 /**
  * Adventurers × map 5: the Campfire barter dialog. Two short lists, what the campers carry and what they would take
@@ -29,7 +31,7 @@ export function campBarterHtml(g: Game, site: number): string {
     const d = MAT[o.mat];
     const cap = side === 'buy' ? Math.floor(g.p.gold / o.unit) : o.max;
     const note = side === 'sell' ? ` · you have ${countMat(g.p.inv, o.mat)}` : '';
-    return `<div class="recipe cb-row" data-${side}="${o.mat}" data-ag="${o.agent.id}"><span class="ic" style="color:${d.color}">${d.icon}</span><div style="flex:1;min-width:0"><div>${escapeHtml(d.name)} <span class="nw"><span class="gold">${fmtGold(o.unit)}</span><span class="dim fs-xs"> each</span></span></div>
+    return `<div class="recipe cb-row" data-${side}="${o.mat}" data-ag="${o.agent.id}"><span class="ic" style="color:${d.color}">${goodIcon(o.mat)}</span><div style="flex:1;min-width:0"><div>${escapeHtml(d.name)} <span class="nw"><span class="gold">${fmtGold(o.unit)}</span><span class="dim fs-xs"> each</span></span></div>
       <div class="dim fs-xs">${escapeHtml(o.agent.name)} · up to ${o.max}${note}</div></div><div class="cb-q">${qtys(o, cap, side)}</div></div>`;
   };
   const sells = book.sells.length ? book.sells.map((o) => row(o, 'buy')).join('') : '<p class="dim fs-xs">Their packs hold nothing they will part with.</p>';
@@ -61,7 +63,7 @@ export function bindCampBarter(el: HTMLElement, g: Game, site: number, close: ()
   let shown = g.p.gold;
   const draw = () => {
     shown = g.p.gold;
-    el.innerHTML = campBarterHtml(g, site);
+    el.innerHTML = signs(campBarterHtml(g, site));
     el.querySelectorAll<HTMLElement>('[data-no]').forEach((b) => (b.onclick = close));
     el.querySelectorAll<HTMLElement>('[data-ag]').forEach((r) =>
       r.querySelectorAll<HTMLButtonElement>('[data-q]').forEach(

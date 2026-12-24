@@ -18,6 +18,7 @@ import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFoc
 import { phoneLayout } from '../menusheet';
 import { $ } from './shared';
 import type { UI } from '../ui';
+import { signs } from '../kit/signs';
 
 // ---- what is shown
 /** The choices show from this many full slots, the search box from that many. */
@@ -78,10 +79,10 @@ export function renderInv(ui: UI) {
   const pouch = cells.length > size ? `<div class="bg-pouch">${sectHtml('Pouch', cells.length - size)}</div>${cells.slice(size).join('')}` : '';
   const find = f.find ? { attr: 'bfind', value: view.find, label: 'Find…' } : undefined;
   keepFocus(el, () => {
-    el.innerHTML = `<h2 class="title">${headHtml({ crest: '🎒', title: 'Bags', sub: `${g.freeSlots()} free` })}<button class="x" data-close>✕</button></h2>
+    el.innerHTML = signs(`<h2 class="title">${headHtml({ crest: '🎒', title: 'Bags', sub: `${g.freeSlots()} free` })}<button class="x" data-close>✕</button></h2>
     ${f.choices.length ? filterHtml('bk', f.choices, view.pick, find) : ''}
     <div class="grid" id="bgrid">${cells.slice(0, size).join('')}${pouch}</div>
-    <div class="row bg-foot"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
+    <div class="row bg-foot"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`);
     bindCells($('#bgrid', el));
   });
 

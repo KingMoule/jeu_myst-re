@@ -128,7 +128,7 @@ export function kilnHtml(g: Game): string {
     // (they rest while a log burns, but are never `disabled`: that would drop the keyboard's focus at every throw. The last
     // log of a kind keeps its place until it has burnt, or Clear would slide under the finger that threw it)
     const logs = FUELS.filter((f, i) => have(f.id) > 0 || (on.fire.burning && k!.f === i + 1))
-      .map((f) => `<button data-kfeed="${f.id}"${on.fire.burning ? ' aria-disabled="true"' : ''}>${MAT[f.id].icon} ${MAT[f.id].name} <span class="dim">×${have(f.id)}</span></button>`)
+      .map((f) => `<button data-kfeed="${f.id}"${on.fire.burning ? ' aria-disabled="true"' : ''}>${matIcon(f.id)} ${MAT[f.id].name} <span class="dim">×${have(f.id)}</span></button>`)
       .join('');
     top += logs ? `<div class="kiln-logs kiln-acts">${logs}</div>` : '<p class="kiln-nologs dim">No logs in your bags. Pine, oak or pitchwood will feed it.</p>';
   }

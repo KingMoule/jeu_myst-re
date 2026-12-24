@@ -3,6 +3,7 @@ import { BUFF_LABELS, MAT, tonicDef } from '../data/items';
 import { ABILITIES, POTION_CD, type Game } from '../game/game';
 import { abilityLockHint, draughtHint } from './hotbarhints';
 import { actionIcon } from './actionicons';
+import { goodIcon } from './kit/kit';
 
 function text(el: HTMLElement, value: string) {
   if (el.textContent !== value) el.textContent = value;
@@ -113,7 +114,7 @@ export function mountHotbar(g: Game, root: HTMLElement, tips: Map<string, () => 
         el.className = 'slot-ab buff';
         el.style.borderColor = m.color;
         el.dataset.tip = key;
-        el.textContent = m.icon;
+        el.innerHTML = goodIcon(t.id);
         count = document.createElement('span');
         count.className = 'q';
         el.appendChild(count);

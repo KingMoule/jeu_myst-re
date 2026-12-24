@@ -12,6 +12,7 @@ import { guildTagHtml } from './guildui';
 import { renderProfileParty } from './partyui';
 import { plural } from './text';
 import { gearCell, plainCell, sectHtml } from './kit/kit';
+import { attuneIcon, skillIcon } from './kit/signs';
 
 /** What an adventurer is at, in a word (the Realm list's "Doing", and a sighted adventurer's card). */
 export const TASK_LABEL: Record<string, string> = { idle: 'In town', gather: 'Gathering', fight: 'Hunting', craft: 'Crafting', trade: 'Trading', rift: 'At the Rift', return: 'Travelling' };
@@ -154,7 +155,7 @@ export class ProfilePanel {
         return gearCell(it, { tip: this.ui.regTip(() => this.ui.itemTip(it)) });
       })
       .join('');
-    const skills = p.skills.map((s) => `<span class="k-chip" title="${s.name}">${s.icon} <b>${s.lvl}</b></span>`).join('');
+    const skills = p.skills.map((s) => `<span class="k-chip" title="${s.name}">${skillIcon(s.id)} <b>${s.lvl}</b></span>`).join('');
     const deeds = p.deeds.length
       ? p.deeds.map((d) => `<li><span class="t">${d.ago}</span><span>${escapeHtml(d.text).replace(/\[([^\]]+)\]/g, '<b>[$1]</b>')}</span></li>`).join('')
       : `<li class="dim">Nothing worth telling yet.</li>`;
@@ -171,7 +172,7 @@ ${p.calling ? `<div class="row pf-head dim"><i>${escapeHtml(p.calling)}</i></div
 ${p.standing ? `<div class="row pf-head"><span class="dim">Patrons:</span> <span>${escapeHtml(p.standing)}</span>${p.title ? `<span class="spacer"></span><span class="gold">✦ ${escapeHtml(p.title)}</span>` : ''}</div>` : ''}
       <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${p.wealth}</span></div>
       <div class="k-chips pf-skills">${skills}</div>
-      ${p.attune.length ? `<div class="row pf-head pf-attune"><span class="dim">Attuned:</span> ${p.attune.map((n) => `<span data-tip="${this.ui.regTip(() => `<div class="nm">${n.icon} ${escapeHtml(n.name)}</div><div>${escapeHtml(n.desc)}</div>`)}">${n.icon} ${escapeHtml(n.name)}</span>`).join(' · ')}</div>` : ''}
+      ${p.attune.length ? `<div class="row pf-head pf-attune"><span class="dim">Attuned:</span> ${p.attune.map((n) => `<span data-tip="${this.ui.regTip(() => `<div class="nm">${attuneIcon(n)} ${escapeHtml(n.name)}</div><div>${escapeHtml(n.desc)}</div>`)}">${attuneIcon(n)} ${escapeHtml(n.name)}</span>`).join(' · ')}</div>` : ''}
       ${sectHtml('Equipped')}<div class="pf-gear">${gear}</div>
       <div class="dim fs-xs">${plural(p.kills, 'kill')} · ${plural(p.deaths, 'death')}</div>
       ${bonds}

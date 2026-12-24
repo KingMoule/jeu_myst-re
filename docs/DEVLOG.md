@@ -3892,3 +3892,10 @@
 - Cloud guard: a session lists the unfinished branches it leaves, so that the next hour is not skipped for them.
 - Checked by one reviewer (old rules against new) and three rehearsals (a role, an executor, a lead); `tests/instructions.test.js` holds paths,
   commands, shared blocks and size.
+
+## v0.253.0 — Polish: a face for every named thing
+- Every named pattern, talisman, unique and set piece has a picture of its own in bags, tips, the market and on the ground; worn models
+  unchanged. A new one costs one line: `look: 'shape/mark+accent#colour'` on its row, or its id in `src/render/icons/namedlooks.ts`; a test refuses
+  a named piece without a distinct look. Sheet: `npx --no-install vite-node scripts/iconsheet.ts named out.png` (or `signs`).
+- Drawn signs instead of system emoji in the side menu, attunements, skills, toasts and the busiest panels (`src/ui/kit/signs.ts`, one line a sign).
+- A unique's affix no longer prints its whole fraction ("+13.200000000000001%").
