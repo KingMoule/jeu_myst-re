@@ -1158,6 +1158,7 @@ export class UI {
     $('#station').classList.remove('open');
     this.stationKind = null;
     if (this.bagsCame) this.toggle('inv', false);
+    this.dirty.inv = true; // (a phone's bags get their choices back)
   }
 
   renderStation() {

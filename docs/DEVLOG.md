@@ -3813,3 +3813,10 @@
   and each rift guardian apart. A drop table is what the player has had; a rate shows from 25 kills and 3 finds.
 - Nothing else names an unfound drop or a coded odd any more (tips, the foe's line, curios, quest rewards); the dark
   boxes of the old Lore tab are gone. Old characters keep their lore; their rates start from nothing.
+
+## v0.246.0 — 2026-12-24 - Polish: the panels dressed
+- Bags, vault, General Goods, Trading Post, character, skills, realm, contracts, Runestone, Lodge, Tannery, the yard's
+  works and the profile card are drawn with the interface kit (docs/design/look2-ui.md, wave A): drawn icons in cells,
+  one card, one row, one tab, a search and a choice over long lists, worn slots as silhouettes.
+- A phone on its side: the counter and the bags stand side by side, with whole rows of each.
+- The keyboard walks lists (arrows, Enter) and keeps its place when a list changes.

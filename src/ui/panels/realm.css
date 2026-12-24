@@ -1,0 +1,38 @@
+/* The Realm's window (realm.ts, seasons.ts, worldboss.ts): layout only, the look is kit/kit.css. */
+/* the season and the next world boss side by side; one alone takes the line */
+#realm .rl-now { display: flex; gap: var(--sp-4); align-items: stretch; }
+#realm .rl-now > * { flex: 1 1 0; min-width: 0; }
+#realm .rl-now > .season-realm { margin: var(--sp-2) 0 var(--sp-4); }
+#realm .wb-realm { display: flex; }
+#realm .wb-realm > .card { flex: 1; min-width: 0; margin: 0; }
+#realm .rl-card { border-top: 2px solid var(--tc); }
+/* a card's head is a row that nobody presses */
+#realm .rl-card > .recipe { align-items: flex-start; padding: 0; border: 0; background: none; }
+#realm .rl-when { flex: 0 1 auto; max-width: 40%; text-align: right; }
+#realm .rl-goal { margin: var(--sp-2) 0; }
+#realm .rl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+#realm .rl-acts .mat-ic { width: 16px; height: 16px; vertical-align: -3px; image-rendering: pixelated; }
+/* who is about: the column names and the player's own line stay under the window's title while the rest scrolls */
+#realm .rl-online { border-collapse: separate; border-spacing: 0; }
+#realm .rl-online thead { position: sticky; top: calc(var(--hit) + var(--sp-2) - 1px); z-index: 2; }
+#realm .rl-online th { position: static; }
+#realm .rl-online tr.me td { background: var(--ground); }
+#realm .rl-online td.dim { color: var(--soft); }
+#realm .rl-num { text-align: right; white-space: nowrap; }
+/* leaderboards: a card each */
+#realm .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-4) var(--sp-5); align-items: start; }
+#realm .boards > .card { min-width: 0; margin: 0; }
+#realm .boards td:nth-child(2) { overflow-wrap: anywhere; }
+#realm .boards tr.top td { color: var(--gold); }
+#realm .tabs2 { position: relative; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #realm .rl-now { flex-direction: column; gap: 0; }
+  #realm .rl-now > * { flex: none; }
+  #realm .boards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+  #realm .boards > .card { padding: var(--sp-2) var(--sp-2) var(--sp-3); }
+  /* the five tabs in one line that slides */
+  #realm .tabs2 { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #realm .tabs2::-webkit-scrollbar { display: none; }
+  #realm .tabs2 button { flex: 1 0 auto; }
+  #realm .tabs2 button:focus-visible { outline-offset: -2px; }
+}

@@ -1,0 +1,33 @@
+/* The Runestone Circle's window (enchant.ts): layout only, the look is kit/kit.css. */
+.en-motes { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.en-motes > .cell { cursor: inherit; }
+.en { display: flex; align-items: flex-start; gap: var(--sp-5); }
+/* (the padding keeps the chosen one's ring and the focus ring from being cut where the line slides) */
+.en-pieces { flex: none; display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 3px; padding: 3px; }
+.en-side { flex: 1; min-width: 0; }
+.en-last { margin-bottom: var(--sp-3); }
+
+/* the chosen piece, as its tooltip would show it (the head reaches to the card's edges, as in the tooltip) */
+.en-piece { padding: var(--sp-4) 10px; overflow: hidden; }
+.en-piece .nm { font-size: var(--fs-lg); font-weight: bold; line-height: 1.25; }
+.en-piece .tip-rar { display: inline-block; font-size: var(--fs-2xs); font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding: 0 4px; border: 1px solid; border-radius: 3px; line-height: 14px; margin-right: 2px; }
+.en-aff { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--hit); cursor: pointer; }
+.en-aff > input { flex: none; }
+
+/* one column for the buttons, so the xp beside them stands in line with or without one */
+.en-works .recipe > .k-acts { width: 96px; flex: none; }
+.en-works .recipe > .k-acts > button { width: 100%; }
+.en-works .recipe > :last-child:not(.k-acts) { margin-right: calc(96px + var(--sp-4)); }
+
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* the pieces in one sliding line on top, the chosen one under it */
+  .en { flex-direction: column; align-items: stretch; gap: var(--sp-4); }
+  .en-pieces { display: flex; overflow-x: auto; }
+  .en-pieces > .cell { flex: none; width: 44px; height: 44px; }
+  /* a finger's width for each work's button, under its name and what it takes */
+  .en-works .recipe { flex-wrap: wrap; }
+  .en-works .recipe > .k-main { flex-basis: calc(100% - 130px); }
+  .en-works .recipe > .rc-req, .en-works .recipe > .k-tag { align-self: flex-start; }
+  .en-works .recipe > :last-child:not(.k-acts) { margin-right: 0; }
+  .en-works .recipe > .k-acts { width: auto; flex: 1 0 100%; }
+}

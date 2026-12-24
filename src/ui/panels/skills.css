@@ -1,0 +1,28 @@
+/* The Skills panel (skills.ts): layout only, the look is kit/kit.css. */
+
+/* a section's bars in its own colour */
+#skills .sk-combat { --fill: var(--red); }
+#skills .sk-gathering { --fill: var(--green); }
+#skills .sk-crafting { --fill: var(--amber); }
+
+/* a row is one button: an icon's plate, then name, percent and level over a thin bar */
+#skills .sk-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: 32px; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; color: inherit; text-align: left; line-height: 1.25; }
+#skills .sk-row:hover:not(:disabled) { background: var(--lit); color: inherit; }
+#skills .sk-row:focus-visible { outline-offset: -2px; }
+#skills .sk-row.sk-on { background: var(--lit); }
+#skills .sk-row.sk-on .sk-name { color: var(--gold); }
+#skills .sk-row.pin { box-shadow: inset 3px 0 0 var(--gold); }
+.sk-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; font-size: var(--fs-xl); line-height: 1; border: 1px solid var(--well-edge); border-radius: 3px; background: var(--well); }
+.sk-row .row { display: flex; }
+.sk-row .bar { display: block; margin-top: var(--sp-1); }
+.sk-lvl { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* the how-to, folded away once the player knows the way */
+.sk-fold { margin-top: var(--sp-5); border-top: 1px solid var(--line); }
+.sk-fold > summary { min-height: var(--hit); line-height: var(--hit); cursor: pointer; }
+.sk-fold > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+#skills .sk-fold > .sk-how { margin-top: 0; padding-top: 0; border-top: 0; }
+
+@media (pointer: coarse) {
+  #skills .sk-row { min-height: 44px; }
+}

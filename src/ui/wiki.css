@@ -275,8 +275,8 @@
 /* ---- the ways in: the side menu's gilt dot while something is unread, and the skills panel's buttons */
 #menubar button[data-gilt]::after { content: ''; position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; border: 1px solid #1a0f08; background: radial-gradient(circle at 35% 30%, #fff3c0, #f0c866 45%, #a8781e); pointer-events: none; }
 .sk-march { width: 100%; min-height: 34px; margin-bottom: var(--sp-4); }
-.sk-row { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
-.sk-row > .skill { flex: 1; min-width: 0; margin-bottom: 0; }
+.sk-line { display: flex; align-items: center; gap: var(--sp-2); }
+.sk-line > .sk-row { flex: 1; min-width: 0; }
 .sk-book { flex: none; width: 28px; }
 #skills button.sk-book { height: 28px; padding: 0; }
 @media (pointer: coarse) {
