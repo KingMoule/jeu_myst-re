@@ -361,26 +361,47 @@ is not what makes it (about 0.2 ms each).
 
 A colour atlas was weighed and left out: at the edge of a face, smoothed edges would not give the same pixels.
 
-"live" is v0.214.1 without tonight's art, "art" feat/j-gfx, "now" the same art with the above. RTX 5070, 1280 x 720; times are
-the middle of 5 rounds taken in turn on a shared PC, so differences of 10% mean nothing.
+Draw calls and triangles are exact. "live" is what was live before tonight's art, "art" the art alone, "now" with the above
+(measured before the last art came in; the far zooms again after it, in the second table). RTX 5070, 1280 x 720.
 
-| Scene | Draw calls: live, art, now | Triangles (thousands) | Card, ms | Frame, processor slowed 4 times, ms |
+| Scene | Draw calls: live, art, now | Triangles (thousands) | Card, ms, middle of 5 rounds on a shared PC |
+| --- | --- | --- | --- |
+| busy square | 72, 94, **38** | 301, 428, **232** | 1.9, 2.6, 2.0 |
+| busy square, far zoom | 121, 159, **81** | 698, 1141, **574** | 3.3, 4.2, 3.1 |
+| a wood | 59, 89, **43** | 310, 479, **280** | 1.5, 2.4, 1.7 |
+| a wood, far zoom | 99, 151, **91** | 611, 1076, **543** | 2.7, 3.5, 2.6 |
+| town | 60, 82, **38** | 209, 326, **188** | 2.0, 2.1, 1.7 |
+| town, far zoom | 111, 149, **79** | 609, 1041, **531** | 3.0, 4.0, 2.9 |
+
+The branch as it ships against v0.245.0, far zoom, **the whole frame with the processor slowed 4 times**, no other browser running:
+
+| Scene | Draw calls | Triangles (thousands) | Run 1, in turn, ms | Run 3, shuffled, ms |
 | --- | --- | --- | --- | --- |
-| busy square | 72, 94, **38** | 301, 428, **232** | 1.9, 2.6, 2.0 | 23, 31, 30 |
-| busy square, far zoom | 121, 159, **81** | 698, 1141, **574** | 3.3, 4.2, 3.1 | 34, 39, 42 |
-| a wood | 59, 89, **43** | 310, 479, **280** | 1.5, 2.4, 1.7 | 16, 23, 20 |
-| a wood, far zoom | 99, 151, **91** | 611, 1076, **543** | 2.7, 3.5, 2.6 | 33, 39, 34 |
-| town | 60, 82, **38** | 209, 326, **188** | 2.0, 2.1, 1.7 | 20, 22, 20 |
-| town, far zoom | 111, 149, **79** | 609, 1041, **531** | 3.0, 4.0, 2.9 | 31, 30, 32 |
+| busy square | 124 > 81 | 698 > 571 | 36.7, 40.4 > 37.4, 37.2 | 26.7, 28.9 > 28.8, 26.3 |
+| a wood | 101 > 95 | 612 > 529 | 28.1, 25.6 > 29.9, 30.0 | 23.6, 23.7 > 24.8, 24.3 |
+| town | 113 > 81 | 609 > 528 | 21.5, 21.6 > 21.1, 22.8 | not run |
 
-With the picture drawn by the processor (SwiftShader, a stand-in for a very weak card): busy square 345, 354, 334 ms; a wood
+Two pages of each build; each number is the middle of 15 rounds (run 1) or 24 (run 3). A second run of the wood, 9 rounds in a fixed
+order, gave 27.3 > 25.4. So the wood came out 11% over, 7% under and 4% over: level with live as far as this PC can tell, for
+in run 3 one live page differed from the other by up to 11%. In the wood the card took 6 to 10% longer (slowed run: 7.8 > 8.7 ms).
+
+**Two traps in the frame's bookkeeping**, found on the way: what a thing of the land looks like is worked out once and kept
+(`Renderer.decorItem`), never each frame; and hundreds of instances go straight into the buffers (`MixedBatch.add`,
+`World3D.instance`), not through three.js's checked setters. Compare times only in shuffled order, with live against itself as a
+control (`x4` rounds of one build differ by 10 to 20%).
+
+Thinning tried in the wood, far zoom, for a day it is needed (10 pairs each, the control itself read 5% under, so only the first three
+say anything): no flowers, reeds and bushes, 17% less frame time; no wind on what grows, 14%; no grass tufts, 11%; one shape a
+kind, nothing on the processor.
+
+With the picture drawn by the processor (SwiftShader, a stand-in for a very weak card; live, art, now, before the last art): busy square 345, 354, 334 ms; a wood
 from afar 408, 481, 428 ms. That last one is still 5% over live. Triangles are no longer why: leaving out every model saves
 125 ms of it, and halving their triangles saved 53. It is probably the pixels that the fuller crowns cover.
 
 **What to watch from here is pixels covered, not triangles**: large models that overlap each other, see-through sheets, and
 things that receive shadows.
 
-**Same pixels, nearly.** Between "art" and "now" 14 to 350 of 921,600 pixels differ, up to about 60 steps of 255, mostly under 30, in specks of 20 pixels at most.
+**Same pixels, nearly.** Between "art" and "now" 16 to 550 of 921,600 pixels differ, up to about 60 steps of 255, mostly under 30, in specks of 20 pixels at most.
 Three causes were found: a longer face bends in the wind as one straight piece (in still
 air the count falls by a third to a half in woods and wilds); where two models lie at exactly the same depth, rounding decides which shows; and the edge of a shadow moves by a texel.
 
