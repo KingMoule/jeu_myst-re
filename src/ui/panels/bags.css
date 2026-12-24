@@ -1,0 +1,13 @@
+/* The bags' window and its two dialogs (bags.ts): layout only, the look is kit/kit.css. */
+#inv > .bg-foot { margin-top: var(--sp-4); background: var(--ground); }
+.modal > .bg-thing { margin-bottom: var(--sp-4); }
+.modal #lp { width: 120px; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* coin and Sort stay in reach at the bottom of the sheet, over the sheet's own padding */
+  #inv > .bg-foot {
+    position: sticky; z-index: 2; bottom: calc(-1 * max(12px, env(safe-area-inset-bottom)));
+    margin: var(--sp-4) calc(-1 * var(--panel-pad)) calc(-1 * max(12px, env(safe-area-inset-bottom)));
+    padding: var(--sp-3) var(--panel-pad) max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+}

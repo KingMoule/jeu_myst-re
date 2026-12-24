@@ -1,0 +1,54 @@
+/* The Trading Post's window (market.ts): layout only, the look is kit/kit.css. */
+#station .mk-side, #station .mk .detail { min-width: 0; }
+
+/* the list of goods: a line each, the groups' titles staying at the top while their goods pass under */
+#station .mk .list > .sect { position: sticky; top: 0; z-index: 2; margin: 0; padding: var(--sp-3) 0 var(--sp-2); background: var(--ground); }
+#station .mk .list > .recipe { box-sizing: border-box; height: 32px; gap: var(--sp-3); padding: 0 var(--sp-2); cursor: pointer; scroll-margin-top: 34px; }
+#station .mk .list > .recipe > .ic { width: 22px; height: 22px; font-size: var(--fs-md); }
+#station .mk .list > .recipe > .ic > .mat-ic { width: 16px; height: 16px; }
+#station .mk .list .k-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#station .mk .list > .recipe.mk-on { background: var(--lit); box-shadow: inset 3px 0 0 var(--gold); }
+.mk-price { flex: none; min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.mk-ch { flex: none; width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* a good's book: sellers and buyers side by side, how much stands at each price drawn behind its line (--w) */
+.mk-book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); margin-bottom: var(--sp-4); font-size: var(--fs-sm); }
+.mk-line { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-1) var(--sp-2); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); }
+.mk-asks .mk-line { background: linear-gradient(90deg, color-mix(in srgb, var(--red) 22%, transparent) var(--w), transparent var(--w)); }
+.mk-bids .mk-line { background: linear-gradient(90deg, color-mix(in srgb, var(--green) 20%, transparent) var(--w), transparent var(--w)); }
+
+/* placing an order */
+.mk-trade { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
+.mk-trade > b { width: 34px; }
+.mk-trade input { width: 72px; margin-right: var(--sp-1); }
+.mk-trade > .primary { margin-left: auto; }
+
+/* gear for sale, and one's own orders: price and button in their columns */
+#station .mk-gear .mk-price { width: 72px; }
+#station .mk-gear .k-acts, #station .mk-mine .k-acts { display: grid; flex: none; width: 72px; text-align: center; }
+.mk-nm.r1 { color: var(--r1); }
+.mk-nm.r2 { color: var(--r2); }
+.mk-nm.r3 { color: var(--r3); }
+.mk-nm.r4 { color: var(--r4); }
+.mk-nm.r5 { color: var(--r5); }
+.mk-nm.uq { color: var(--r-uq); }
+.mk-nm.st { color: var(--r-st); }
+
+@media (pointer: coarse) {
+  #station .mk .list > .recipe { height: 44px; }
+}
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #station .mk .list > .recipe { height: 44px; }
+  .mk-trade > b { width: 100%; }
+  /* gear and one's own orders: one line still, the name on two if it must */
+  #station .mk-gear > .recipe, #station .mk-mine > .recipe { gap: var(--sp-3); }
+  #station .mk-gear .mk-price, #station .mk-mine .mk-price { width: auto; min-width: 44px; }
+  #station .mk-gear .k-acts { width: 52px; }
+}
+@media (min-width: 701px) and (max-height: 760px) {
+  /* a short window: both orders stay in view under the book */
+  #station .mk canvas.chart { height: 76px; }
+  .mk-line { padding-top: 0; padding-bottom: 0; }
+  .mk-book { margin-bottom: var(--sp-2); }
+  #station .mk-trade { margin: var(--sp-2) 0; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+}
