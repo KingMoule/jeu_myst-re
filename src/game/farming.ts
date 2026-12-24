@@ -6,6 +6,7 @@ import { mine } from './actor';
 import type { Game } from './game';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { cropLore, cropTuning, playerFieldLore } from './lore';
+import { noteGot, noteHarvest, noteHaul } from './spoils';
 import type { PlotState } from './state';
 
 /**
@@ -136,9 +137,14 @@ export function harvest(g: Game, i: number, nowMs = Date.now()): number {
   addMat(g.p.inv, c.id, q);
   plots[i] = null;
   let seed = 0;
-  if (g.r.chance(h.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
-    addMat(g.p.inv, c.seed, 1);
-    seed = 1;
+  noteHarvest(g, c.id);
+  if (g.r.chance(h.seedBack)) {
+    noteHaul(g, c.id, c.seed, 1);
+    noteGot(g, c.seed, 1);
+    if (canAddMat(g.p.inv, c.seed, 1)) {
+      addMat(g.p.inv, c.seed, 1);
+      seed = 1;
+    }
   }
   g.p.stats.gathered += q;
   const t = g.world.plotTile(i);

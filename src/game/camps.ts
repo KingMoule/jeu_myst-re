@@ -8,6 +8,7 @@ import { campActId } from '../data/quests';
 import { ELITE_FANG, FANG_CHANCE } from '../data/talismans';
 import { burrowed, guarding } from './behaviors';
 import { actorOf, charOf } from './actor';
+import { campFall, noteFell, noteFelled, type Fall } from './spoils';
 import { fillLine, saidPlace } from './chatter';
 import { applyElite, rollEliteMods } from './elites';
 import { randomDrop } from './loot';
@@ -325,7 +326,8 @@ function clearCamp(g: Game, i: number, l: CampLive) {
   const lead = l.members.find((m) => m.leader) ?? l.members[0];
   const fallen = lead?.elite ? `${lead.name}, the elite ${k.leaderName},` : k.leaderName;
   if (!g.sim.isQuiet) g.say('', `The ${k.name} in ${zn} has been cleared${winners.length ? ` by ${winners.slice(0, 3).map(([id]) => nameOf(id)).join(', ')}` : ''}. ${fallen} has fallen.`, 'event', CAMP_COLOR);
-  if (lead?.elite && winners.length) dropTrophy(g, c, k, lead, winners[0][0]);
+  const fall = campFall(k.zone);
+  if (lead?.elite && winners.length) dropTrophy(g, c, k, lead, winners[0][0], fall);
   postAftermath(g, 'camp', c.zone, k.name);
   const talkers: AgentState[] = [];
   for (const [id] of winners) {
@@ -337,9 +339,12 @@ function clearCamp(g: Game, i: number, l: CampLive) {
       g.withActor(pa, () => {
         const bx = c.x + 0.5;
         const by = c.y + 1.2;
+        noteFelled(g, fall, gold);
+        g.fallen = fall;
         g.dropLoot(bx, by, null, gold);
         g.dropLoot(bx + g.r.range(-0.4, 0.4), by + 0.2, { kind: 'mat', id: k.cache.mat, qty }, 0);
         if (g.r.chance(0.6)) g.dropLoot(bx + g.r.range(-0.5, 0.5), by + 0.3, { kind: 'item', item: randomDrop(g.r, c.level + 2, g.stats.magicFind, 0.6) }, 0);
+        g.fallen = null;
         g.p.stats.camps = (g.p.stats.camps ?? 0) + 1;
         g.act('camp', campActId(k.zone));
         g.toast(`Camp cleared: ${k.name}! ${k.leaderName}'s cache lies by the banner.`, CAMP_COLOR);
@@ -360,7 +365,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
 }
 
 /** An elite leader may leave its camp's trophy to the crew's top fighter (one roll per clear). */
-function dropTrophy(g: Game, c: Camp, k: CampKind, lead: Monster, top: Ref): Item | null {
+function dropTrophy(g: Game, c: Camp, k: CampKind, lead: Monster, top: Ref, fall: Fall): Item | null {
   const def = campTrophy(c.zone);
   const r = campRng(g, c.i, 1);
   if (!def || !r.chance(CAMP_TROPHY_CHANCE)) return null;
@@ -368,6 +373,8 @@ function dropTrophy(g: Game, c: Camp, k: CampKind, lead: Monster, top: Ref): Ite
   const pa = actorOf(g, top);
   if (pa) {
     g.withActor(pa, () => {
+      noteFelled(g, fall, 0);
+      noteFell(g, fall, { kind: 'item', item: it });
       g.dropLoot(c.x + 0.5, c.y + 1.6, { kind: 'item', item: it }, 0);
       g.toast(`${k.leaderName}'s trophy: ${it.name}!`, itemColor(it));
       g.say('', `${lead.name} dropped its camp's trophy: [${it.name}].`, 'loot', itemColor(it));

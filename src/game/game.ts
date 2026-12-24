@@ -49,7 +49,7 @@ import { bountyHit, bountyTick, onBountyDeath, type BountyMark } from './questbo
 import { factorProceeds, factorReturn } from './factor';
 import { CARAVAN_REF, SCORCH_CV_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorOf, sponsorSale, sponsorUnsold } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
-import { seasonAt, seasonTick, seasonalGather, seasonalMonster } from './seasons';
+import { currentSeason, seasonAt, seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { PERSON, TOWNSFOLK, type PersonId, type SeatId } from '../data/townsfolk';
 import { WAYSIDE_IDS, isWayside, type WaysideId } from '../data/waysiders';
 import { waysideAt, type WaysideAt } from './realm/waysiders';
@@ -67,6 +67,7 @@ import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { adoptBeasts, noteBeast, noteDrop } from './beastlore';
+import { fallOf, noteFell, noteFelled, noteGot, noteHarvest, noteHaul, type Fall } from './spoils';
 import { campRestMul } from './roadcamps';
 import { awayFill, awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
@@ -567,6 +568,8 @@ export class Game {
   readonly chunked: boolean;
   monsters: Monster[] = [];
   loot: GroundLoot[] = [];
+  /** The end whose own spoils are being given out this moment: what `dropLoot` drops goes into the payee's record (spoils.ts). */
+  fallen: Fall | null = null;
   floaters: Floater[] = [];
   projectiles: Projectile[] = [];
   fx: Fx[] = [];
@@ -707,6 +710,7 @@ export class Game {
    * emits 'act' for anyone else who wants it. `quest`: the one quest it was done for (its own button); no other counts it.
    */
   act(kind: ActKind, id?: string, n = 1, extra?: string, quest?: string) {
+    if (id && (kind === 'gather' || kind === 'harvest' || kind === 'craft')) noteGot(this, id, n);
     if (this.p.quests) onAct(this, kind, id, n, extra, quest);
     if (this.listeners.act?.length) this.emit('act', kind, id, n, extra);
   }
@@ -1275,9 +1279,16 @@ export class Game {
       sp.nextAt = Math.max(sp.nextAt, this.now + (sp.respawn ?? 20) + this.r.range(0, 25));
       if (!sp.respawn) sooner = (n) => void (sp.nextAt = this.now + (sp.nextAt - this.now) / n);
     }
-    if (m.worldBoss) return onWorldBossDeath(this, m, killer);
-    if (m.boss) {
-      this.sim.onRiftBossKilled(m);
+    // (what falls until `fallen` is cleared is the beast's own: its elite, named and warden spoils too, but no bounty's pay)
+    const outer = this.fallen; // (a kill within a kill's pay: a burst, a thorn)
+    if (m.boss || m.worldBoss) {
+      this.fallen = fallOf(this, m);
+      try {
+        if (m.worldBoss) onWorldBossDeath(this, m, killer);
+        else this.sim.onRiftBossKilled(m);
+      } finally {
+        this.fallen = outer;
+      }
       return;
     }
     // a companion's blow below counts for the party (the player; the Stair is one run at a time until S3.12)
@@ -1296,11 +1307,16 @@ export class Game {
       if (n > 1) sooner?.(n);
     }
     const kind = m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined;
-    for (const { a, w, got } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), got ? rewardCounted(this, m, w, got) : this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
     const credited = pay.length > 0;
-    if (this.delve) onDelveKill(this, m, credited);
-    if (m.elite) onEliteDeath(this, m, killer, pay);
-    if (m.def.regional) onRegionalDeath(this, m, killer, pay);
+    this.fallen = credited ? fallOf(this, m) : null;
+    try {
+      for (const { a, w, got } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), got ? rewardCounted(this, m, w, got) : this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
+      if (this.delve) onDelveKill(this, m, credited);
+      if (m.elite) onEliteDeath(this, m, killer, pay);
+      if (m.def.regional) onRegionalDeath(this, m, killer, pay);
+    } finally {
+      this.fallen = null;
+    }
     if (m.bounty) onBountyDeath(this, m, killer, pay);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);
@@ -1309,6 +1325,7 @@ export class Game {
     if (company) for (const { a, got } of pay) if (got) this.sim.band?.earned(a.ref, got.xp, got.gold, got.gear);
     this.sim.parties.onKill(killer, m);
     this.sim.band?.killed(m);
+    this.fallen = outer;
   }
 
   /**
@@ -1320,6 +1337,7 @@ export class Game {
     this.p.stats.kills++;
     this.addXp('combat', w === 1 ? m.xp : m.xp * w);
     const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus) * this.sim.guilds.goldMult(refOf(this)) * w);
+    if (this.fallen) noteFelled(this, this.fallen, gold);
     this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
     for (const d of m.def.drops)
       if (this.r.chance(scaleChance(d.chance, w))) {
@@ -1354,6 +1372,7 @@ export class Game {
 
   dropLoot(x: number, y: number, entry: InvEntry | null, gold: number) {
     if (!entry && gold <= 0) return;
+    if (entry && this.fallen) noteFell(this, this.fallen, entry);
     if (!this.world.walkable(Math.floor(x), Math.floor(y))) {
       x = this.p.x;
       y = this.p.y;
@@ -2576,12 +2595,22 @@ export class Game {
           let dbl = (this.r.chance((this.stats.gatherYield + gt.yieldPct + lt.yieldPct) / 100) ? 2 : 1) + powerHarvestBonus(this);
           if (gt.heart && this.r.chance(gt.heart)) dbl += 3;
           addMat(p.inv, c.yields, dbl);
-          seasonalGather(this, 'player', n.def.skill, c.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
+          noteHarvest(this, n.def.id);
+          if (c.yields !== n.def.yields) noteHaul(this, n.def.id, c.yields, dbl);
+          const season = seasonalGather(this, 'player', n.def.skill, c.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
+          if (season.extra) noteGot(this, c.yields, season.extra);
+          if (season.finds) {
+            const { mat } = currentSeason(this).def;
+            noteHaul(this, n.def.id, mat, season.finds);
+            noteGot(this, mat, season.finds);
+          }
           this.p.stats.gathered += dbl;
           teleGather(this, n.def.id, dbl);
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[c.yields].name}`, MAT[c.yields].color);
           if (gt.find && this.r.chance(gt.find)) {
             const f = nextTierFind(n);
+            if (f !== n.def.yields) noteHaul(this, n.def.id, f, 1);
+            noteGot(this, f, 1);
             if (canAddMat(p.inv, f, 1)) {
               addMat(p.inv, f, 1);
               this.p.stats.gathered++;

@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import { STEPS, type Words } from '../src/data/wikidefs';
+import type { Haul } from '../src/game/spoils';
+import type { ArticleHead, ArticleView } from '../src/game/wiki';
+import { closest, contents, contentsHtml, haulHtml, headingOf, homeHtml, nextLine, nextStep, openSections, pageHtml, plainWords, search, Trail, wordsHtml } from '../src/ui/wiki';
+
+const words: Words = {
+  'beast.wolf': {
+    look: 'Grey, lean and never quite alone.',
+    signs: 'A track like a dog’s, but in a straight line. It follows [[beast.boar|boars]] and [[boss.wb_mossback|something older]].',
+    life: 'They keep to the wood in fives.',
+    tale: 'A wolf will not cross red wool.',
+    truth: 'I measured how far the call carries.',
+  },
+  'skill.smithing': { look: 'Heat and patience.', signs: 'It is begun with copper.', life: 'Ore is argued with.' },
+};
+const wolf = (have: number, more: Partial<ArticleView> = {}): ArticleView => ({
+  id: 'beast.wolf', kind: 'beast', key: 'wolf', name: 'Grey Wolf', group: 'The Greenwood', have, steps: STEPS.common, under: 'A beast of the Greenwood.', unit: 'marks', rank: 2, notes: [], see: [], ...more,
+});
+const good: ArticleView = { id: 'item.hide', kind: 'item', key: 'hide', name: 'Hide', group: 'Hides', have: 21, steps: STEPS.item, under: 'A material.', unit: 'got', motto: 'The boar was using it.', opening: 'Rough hide.', notes: [], see: [] };
+const smith: ArticleHead = { id: 'skill.smithing', kind: 'skill', key: 'smithing', name: 'Smithing', group: 'Crafts', have: 12, steps: STEPS.skill };
+const all = (): boolean => true;
+const none = (): boolean => false;
+const only = (...ids: string[]) => (id: string) => ids.includes(id);
+const name = (id: string): string => id;
+
+const hide = { what: 'good' as const, id: 'hide', name: 'Hide', icon: 'h' };
+const haul = (kills: number, more: Partial<Haul> = {}): Haul => ({ key: 'wolf', kills, coin: kills * 7, coinEach: 7, sinceNew: 0, finds: [], gear: 0, before: [], ...more });
+const fell = (times: number, kills: number, qty = times) => ({ ...hide, times, qty, rate: times / kills, first: 1 });
+
+describe('the words', () => {
+  it('a link that is not open is plain text, with no trace that it is one', () => {
+    const html = wordsHtml(words['beast.wolf'].signs!, only('beast.boar'));
+    expect(html).toContain('data-go="beast.boar">boars<');
+    expect(html).toContain('and something older.');
+    expect(html).not.toContain('mossback');
+    expect(plainWords(words['beast.wolf'].signs!)).toContain('It follows boars and something older.');
+  });
+
+  it('escapes what is written', () => {
+    expect(wordsHtml('a <b> & [[x.y|<i>]]', all)).toBe('a &lt;b&gt; &amp; <span class="mb-link" role="link" tabindex="0" data-go="x.y">&lt;i&gt;</span>');
+  });
+
+  it('opens each section at its step, and leaves out what is not written', () => {
+    const at = (n: number) => openSections(wolf(n), words).map((s) => s.what);
+    expect(at(1)).toEqual(['look']);
+    expect(at(22)).toEqual(['look', 'signs']);
+    expect(at(200)).toEqual(['look', 'signs', 'life', 'tale', 'truth']);
+    expect(openSections({ ...smith, have: 99 }, words).map((s) => s.what)).toEqual(['look', 'signs', 'life']);
+    expect(openSections(good, {})).toEqual([{ what: 'look', text: 'Rough hide.' }]);
+  });
+
+  it('promises the next step, never one whose words do not exist', () => {
+    expect(nextLine(wolf(22), nextStep(wolf(22), words)!)).toBe('The next section opens at 35. You are at 22.');
+    expect(nextLine(wolf(8), nextStep(wolf(8), words)!)).toBe('Its ground is yours at 15. You are at 8.');
+    expect(nextLine(wolf(40), nextStep(wolf(40), words)!)).toBe('The next rank comes at 60. You are at 40.');
+    expect(nextLine(smith, nextStep(smith, words)!)).toBe('The next section opens at level 15. You are at 12.');
+    expect(nextStep({ ...smith, have: 15 }, words)).toBeNull();
+    expect(nextStep(good, words)).toBeNull();
+  });
+
+  it('stone lies, a tree grows', () => {
+    expect(headingOf({ kind: 'res', key: 'rock_iron' }, 'life')).toBe('How it lies');
+    expect(headingOf({ kind: 'res', key: 'tree_oak' }, 'life')).toBe('How it grows');
+    expect(headingOf({ kind: 'beast', key: 'wolf' }, 'look')).toBe('');
+  });
+});
+
+describe('the table in the margin', () => {
+  it('counts under 25 kills, and says the rate with the count from there on', () => {
+    expect(haulHtml(haul(24, { finds: [fell(12, 24)] }), 'beast', 'T', all)).toContain('>12 times<');
+    const html = haulHtml(haul(97, { finds: [fell(41, 97, 58)] }), 'beast', 'T', all);
+    expect(html).toContain('41 of 97, about 2 in 5');
+    expect(html).toContain('58 in all');
+    expect(html).toContain('97 felled.</b> About 7 g each.');
+    expect(html).not.toMatch(/%|still|more to/);
+  });
+
+  it('says so when there is nothing but the coin, and counts one piece as one', () => {
+    expect(haulHtml(haul(3), 'beast', 'T', all)).toContain('Nothing yet but the coin.');
+    const boots = { ...fell(1, 9), what: 'gear' as const, id: 'boots', name: 'Boots' };
+    expect(haulHtml(haul(9, { finds: [boots], gear: 1 }), 'beast', 'T', all)).toContain('One piece: boots 1.');
+  });
+
+  it('names what was had before the count, without a rate', () => {
+    const html = haulHtml(haul(0, { coin: 0, before: [hide] }), 'beast', 'T', none);
+    expect(html).toContain('Had before you began to count: Hide.');
+    expect(html).not.toContain('felled');
+  });
+
+  it('folds a long table, and never says how long it is', () => {
+    const finds = Array.from({ length: 20 }, (_, i) => ({ ...fell(20 - i, 40), id: `x${i}`, name: `Thing ${i}` }));
+    const short = haulHtml(haul(40, { finds }), 'beast', 'T', all);
+    expect(short.match(/<li/g)).toHaveLength(9);
+    expect(short).toContain('data-more');
+    expect(short).not.toContain('11');
+    const whole = haulHtml(haul(40, { finds }), 'beast', 'T', all, new Set(), true);
+    expect(whole.match(/<li/g)).toHaveLength(20);
+    expect(whole).not.toContain('data-more');
+  });
+});
+
+describe('a page', () => {
+  it('has no heading over nothing, and tells nothing of what is closed', () => {
+    const html = pageHtml(wolf(1), words, { open: none, name });
+    expect(html).toContain('never quite alone');
+    for (const s of ['Signs of it', 'How it lives', 'What is said', 'last word', 'red wool', 'See also', '<aside']) expect(html).not.toContain(s);
+  });
+
+  it('puts the elites’ table under the kind’s, and lights what is new', () => {
+    const html = pageHtml(wolf(40, { spoils: [haul(30, { finds: [fell(9, 30)] }), haul(6, { key: 'wolf*', finds: [fell(4, 6)] })] }), words, { open: all, name, fresh: new Set(['life', 'hide']) });
+    expect(html).toMatch(/What it has left you.*30 felled.*From its elites, 6 felled/s);
+    expect(html).toContain('How it lives <span class="mb-new">new</span>');
+    expect(html).toContain('mb-find new');
+  });
+
+  it('is gilt once the last word is earned', () => {
+    const html = pageHtml(wolf(200), words, { open: all, name, picture: 'P' });
+    expect(html).toContain('mb-pic gilt');
+    expect(html).toContain('The last word on it is yours.');
+  });
+
+  it('a good opens with its hint and its own text, before any words have come', () => {
+    const html = pageHtml(good, {}, { open: none, name, loading: true });
+    expect(html).toContain('The boar was using it.');
+    expect(html).toContain('Rough hide.');
+  });
+
+  it('sees also only what is open', () => {
+    const html = pageHtml(wolf(1, { see: ['beast.boar', 'beast.troll'] }), words, { open: only('beast.boar'), name });
+    expect(html).toContain('beast.boar');
+    expect(html).not.toContain('troll');
+  });
+});
+
+describe('the contents and the first page', () => {
+  const heads: ArticleHead[] = [wolf(22), { ...wolf(33), id: 'beast.boar', key: 'boar', name: 'Thornback Boar' }, { ...wolf(1), id: 'beast.toad', key: 'toad', name: 'Mire Toad', group: 'Mirefen' }, smith, good];
+
+  it('shelves what is open and lists no empty shelf', () => {
+    expect(contents(heads).map((s) => [s.title, s.groups.map((g) => g.list.length)])).toEqual([['Creatures', [2, 1]], ['Trades', [1]], ['Goods', [1]]]);
+    expect(contents([])).toEqual([]);
+  });
+
+  it('opens the shelf of the page that is read, and lights a folded one that holds something new', () => {
+    const html = contentsHtml(heads, { at: 'beast.wolf', words, typed: '', lit: (id) => id === 'item.hide', folds: new Map() });
+    expect(html).toContain('aria-current="page"');
+    expect(html).not.toContain('data-go="item.hide"');
+    expect(html).toMatch(/Goods<\/span><span class="mb-dot"/);
+  });
+
+  it('finds names, then the words of open sections, and nothing that is closed', () => {
+    expect(search(heads, words, 'WOLF').map((h) => h.head.id)).toEqual(['beast.wolf']);
+    expect(search(heads, words, 'dog')[0].said).toContain('dog');
+    expect(search(heads, words, 'red wool')).toEqual([]);
+    expect(search(heads, words, 'troll')).toEqual([]);
+    const html = contentsHtml(heads, { at: '', words, typed: 'red wool', lit: none, folds: new Map() });
+    expect(html).toContain('Your copy has nothing under that name.');
+  });
+
+  it('shows the three nearest their next section', () => {
+    expect(closest(heads, words).map((c) => [c.head.id, c.what, c.left])).toEqual([['skill.smithing', 'life', 3], ['beast.wolf', 'life', 13]]);
+    // (a rank on the way there is not a section)
+    expect(closest([wolf(8)], words).map((c) => c.left)).toEqual([27]);
+  });
+
+  it('a new copy says how it is filled; a kept one says what is new', () => {
+    expect(homeHtml({ reader: 'A <b>', heads: [], words, newly: [], ferry: false })).toMatch(/Its pages are empty/);
+    expect(homeHtml({ reader: 'A <b>', heads: [], words, newly: [], ferry: false })).toContain('A &lt;b&gt;');
+    const html = homeHtml({ reader: 'A', heads, words, newly: [{ id: 'beast.wolf', what: 'signs' }, { id: 'beast.gone', what: 'look' }], ferry: true });
+    expect(html).toContain('Signs of it');
+    expect(html).not.toContain('beast.gone');
+    expect(html).toContain('data-ferry');
+  });
+});
+
+describe('back and forward', () => {
+  it('goes back the way it came, and forgets what was ahead at a new turn', () => {
+    const t = new Trail();
+    t.go('a');
+    t.go('b');
+    t.go('b');
+    expect([t.back(), t.at, t.back(), t.at, t.back()]).toEqual([true, 'a', true, '', false]);
+    expect([t.forward(), t.at]).toEqual([true, 'a']);
+    t.go('c');
+    expect(t.canForward).toBe(false);
+  });
+
+  it('is 30 pages deep', () => {
+    const t = new Trail();
+    for (let i = 0; i < 50; i++) t.go(`p${i}`);
+    let n = 0;
+    while (t.back()) n++;
+    expect(n).toBe(30);
+  });
+});
