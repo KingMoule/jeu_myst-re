@@ -60,7 +60,7 @@ describe('the quests of a chunked realm', () => {
   it('what is on offer: every quest not held closed whose places stand in open lands', () => {
     // (B2-14: q_gate_sticks and q_light_owed, the residents' quests, are offered too: the capital's town is in the realm)
     // (quests2.md: and the residents' eight; first-lands.md: and the three first of the people outside the walls)
-    expect(book(atHub('scorchwell'))).toEqual(['q_cold_morning', 'q_drowned_asks', 'q_fair_day', 'q_feathers_opinion', 'q_fire_that_keeps', 'q_gate_sticks', 'q_hook_by_the_door', 'q_laid_table', 'q_left_over', 'q_light_owed', 'q_looping_hand', 'q_masons_debt', 'q_names_in_tin', 'q_no_name', 'q_not_even_the_smell', 'q_old_patient', 'q_pot_with_a_lid', 'q_red_hour', 'q_ring_company', 'q_three_answers', 'q_three_clean', 'q_threefold', 'q_tibs_list', 'q_truer_note', 'q_twenty_three', 'q_twice_lost', 'q_what_weir_keeps']);
+    expect(book(atHub('scorchwell'))).toEqual(['q_captains_plume', 'q_cold_morning', 'q_drowned_asks', 'q_fair_day', 'q_feathers_opinion', 'q_fire_that_keeps', 'q_gate_sticks', 'q_hook_by_the_door', 'q_laid_table', 'q_left_over', 'q_light_owed', 'q_looping_hand', 'q_masons_debt', 'q_names_in_tin', 'q_no_name', 'q_not_even_the_smell', 'q_old_patient', 'q_pot_with_a_lid', 'q_red_hour', 'q_ring_company', 'q_second_drawer', 'q_three_answers', 'q_three_clean', 'q_threefold', 'q_tibs_list', 'q_truer_note', 'q_twenty_three', 'q_twice_lost', 'q_what_weir_keeps']);
     const g = atHub('brindlehollow');
     for (const id of REALM_CLOSED_QUESTS) expect(questStatus(g, id), id).toBe('locked');
   }, 20_000);

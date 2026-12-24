@@ -133,6 +133,8 @@ describe('quest text: every card', () => {
       'q_holds_water',
       // (items2.md §2.6, the two item quests: data/questitems.ts)
       'q_hook_by_the_door', 'q_names_in_tin',
+      // (items2.md §4.5 and §5.6, its third and fourth waves: data/questitems3.ts, questitems4.ts)
+      'q_captains_plume', 'q_three_for_the_rail', 'q_roof_and_ledger', 'q_second_drawer',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);

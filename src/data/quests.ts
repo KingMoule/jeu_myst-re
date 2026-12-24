@@ -12,6 +12,8 @@ import { QUEST_ITEMS } from './questitems';
 import { whenKiln } from './kilnopen';
 import { REALM_OPEN } from './realmclosed';
 import { QUEST_ITEMS_2 } from './questitems2';
+import { QUEST_ITEMS_3 } from './questitems3';
+import { QUEST_ITEMS_4 } from './questitems4';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
@@ -1079,6 +1081,8 @@ export const QUESTS: QuestDef[] = [
   ...whenKiln(WEB_QUESTS),
   // the two quests of the item book (data/questitems.ts, items2.md §2.6): they need the Kiln too
   ...whenKiln(QUEST_ITEMS),
+  // the quests of the item book's third and fourth waves (data/questitems3.ts, questitems4.ts, items2.md §4.5, §5.6)
+  ...whenKiln([...QUEST_ITEMS_3, ...QUEST_ITEMS_4]),
 ];
 
 /**
