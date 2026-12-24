@@ -1,5 +1,7 @@
 /* The Skills panel (skills.ts): layout only, the look is kit/kit.css. The Lore tab's rows (.skill) are not touched. */
 
+/* (each title is the first in its own part, so the part keeps its distance) */
+#skills :is(.sk-combat, .sk-gathering, .sk-crafting) { margin-top: var(--sp-4); }
 /* a section's bars in its own colour */
 #skills .sk-combat { --fill: var(--red); }
 #skills .sk-gathering { --fill: var(--green); }
