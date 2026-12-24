@@ -62,7 +62,7 @@ const VESSA = [
   '.........Cccc..ckckcc.....',
   '..........Cccc............',
   '..cccc....Cccc....cccc....',
-  '.ccHccc..yCcccy..ccHccc...',
+  '.ccHccc...Ccccc..ccHccc...',
   'ccc..cccccccccccccc..ccc..',
   'cc....ccccccccccccc...cc..',
   'cc.....cCcyoyoycCc....ccc.',
@@ -70,8 +70,8 @@ const VESSA = [
   '.cc....cccccccccc......cc.',
   '.cc....cCccCccCccc.....cc.',
   '.cc...ccCcccCcccCcc....cc.',
-  'ccc..cccCccccCcccCccc..ccc',
-  'k.k.vvvvvvvvvvvvvvvvvv.k.k',
+  'ccc...ccCccccCcccCcc...ccc',
+  'k.k...vccvccccvcccvc...k.k',
 ];
 const VESSA_STEP = over(VESSA, [14, 0, '.cc'], [15, 0, '.cc'], [16, 0, '..cc'], [17, 0, '..cc'], [18, 0, '..cc'], [19, 0, '..cc'], [20, 0, '..ccc'], [21, 0, '..k'], [16, 21, '.cc..'], [17, 21, '.cc..'], [18, 21, 'cc..'], [19, 21, 'cc..'], [20, 21, 'ccc..'], [21, 21, 'k.k..']);
 const VESSA_HIT = over(lean(VESSA, 2, 9), [8, 18, 'mmmmmmm'], [9, 18, 'mmmmm..'], [10, 18, 'ckckcc'], [11, 20, 'cccccc....'], [12, 19, 'ccHccccccc'], [13, 23, '..ccccc'], [14, 24, '..kccck'], [15, 24, '...k.k'], [16, 24, '....'], [17, 24, '....'], [18, 24, '....'], [19, 24, '....'], [20, 25, '...'], [21, 25, '...']);
@@ -273,15 +273,15 @@ export interface BossLook {
 export const BOSS_LOOKS: Readonly<Record<string, BossLook>> = {
   mossback: {
     frames: frames(MOSS, MOSS_STEP, MOSS_HIT, over(lean(MOSS, -1, 6), [15, 21, 'hhnnhhh'], [18, 21, 'hhmmmm.'])),
-    paints: (c, a) => ({ t: mix(c, a, 0.22), T: mix(c, '#20301a', 0.35), s: '#8b877f', S: '#5d5a5c', g: mix(c, '#2f6a24', 0.5), G: mix(c, a, 0.5), F: mix(c, '#14240f', 0.55), w: '#4e3826', y: '#ffd27a', h: mix(c, '#6b5a40', 0.55), H: mix(c, '#2a2018', 0.65), e: a, m: '#1c1410', n: '#1c1410', k: '#d8cfb4' }),
+    paints: (c, a) => ({ t: mix(c, a, 0.08), T: mix(c, '#20301a', 0.35), s: '#8b877f', S: '#5d5a5c', g: mix(c, '#2f6a24', 0.5), G: mix(c, '#5c9a3c', 0.7), F: mix(c, '#14240f', 0.55), w: '#4e3826', y: '#ffd27a', h: mix(c, '#6b5a40', 0.55), H: mix(c, '#2a2018', 0.65), e: a, m: '#1c1410', n: '#1c1410', k: '#d8cfb4' }),
     half: 3,
-    coat: { mats: { t: 'leaf', T: 'leaf', s: 'stone', S: 'stone', g: 'leaf', G: 'leaf', F: 'leaf', w: 'bark', h: 'bark', H: 'bark', k: 'bone' } },
+    coat: { mats: { t: 'leaf', T: 'leaf', s: 'stone', S: 'stone', g: 'leaf', G: 'leaf', F: 'leaf', w: 'bark', h: 'bark', H: 'bark', k: 'bone' }, rim: 0.8 },
   },
   murkmother: {
     frames: frames(VESSA, VESSA_STEP, VESSA_HIT, lean(VESSA, -2, 9)),
-    paints: (c, a) => ({ c: mix(c, '#7a8a5c', 0.3), C: mix(c, '#161a14', 0.45), H: mix(c, a, 0.4), v: mix(c, '#14120e', 0.6), q: '#8a7a3e', R: '#6b3f24', e: a, y: a, o: '#2a241a', m: '#4a1420', k: '#e4dcbc' }),
+    paints: (c, a) => ({ c: mix(c, '#7fa096', 0.55), C: mix(c, '#16201e', 0.45), H: mix(c, '#c3d8c4', 0.6), v: mix(c, '#3a3020', 0.6), q: '#8a7a3e', R: '#6b3f24', e: a, y: a, o: '#2a241a', m: '#4a1420', k: '#e4dcbc' }),
     half: 2,
-    coat: { mats: { c: 'liquid', C: 'liquid', H: 'liquid', v: 'liquid', q: 'leaf', R: 'fur', k: 'bone' } },
+    coat: { mats: { c: 'liquid', C: 'liquid', H: 'liquid', v: 'liquid', q: 'leaf', R: 'fur', k: 'bone' }, rim: 1.2 },
   },
   kilnheart: {
     frames: frames(KILN, KILN_STEP, KILN_HIT, over(lean(KILN, -1, 5), [11, 15, 'offfffo'], [12, 14, 'offffffo'], [14, 14, 'offffffo'], [15, 14, 'offffffo'])),

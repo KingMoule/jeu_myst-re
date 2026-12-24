@@ -5492,7 +5492,7 @@ export class Renderer implements Host3D {
       return;
     }
     // a boss's own light: in 3D a pool under its feet (painted over the view it lay on the model like a fog)
-    if (m.boss && this.three) this.three.lightPool(m.x, m.y + 0.1, m.size * 2.2, m.size * 1.75, 0.4 + 0.35 * this.night, this.tintDisc(WHITE), m.accent);
+    if (m.boss && this.three) this.three.lightPool(m.x, m.y + 0.1, m.size * 2.8, m.size * 2.3, 0.4 + 0.5 * this.night, this.tintDisc(WHITE), m.accent);
     else if (m.boss) {
       const [sx, sy] = this.worldToScreen(m.x, m.y - 0.8);
       const gl = this.ctx.createRadialGradient(sx, sy, 0, sx, sy, this.scale * 2);
@@ -5564,8 +5564,8 @@ export class Renderer implements Host3D {
     }
     if (m.worldBoss) {
       const wtop = m.y - (spr.height * m.size) / TS - 0.05;
-      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent, true);
-      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950);
+      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent, true, m.y - wtop);
+      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950, undefined, m.y - wtop + 0.15);
       return;
     }
     // a boulder held overhead: the name and the bar ride above it
