@@ -3130,7 +3130,8 @@ export class Sim {
       if (at.now !== now) (at.now = now), at.price.clear(), at.offer.clear();
       const known = (mat: string) => {
         let p = at.price.get(mat);
-        if (p === undefined) at.price.set(mat, (p = price(mat)));
+        // (one of the book's that nobody has bought of late costs what it is offered at, not its worth)
+        if (p === undefined) at.price.set(mat, (p = ITEM[mat] ? Math.min(price(mat), bestAsk(m, mat)?.price ?? Infinity) : price(mat)));
         return p;
       };
       const offer = (mat: string) => {

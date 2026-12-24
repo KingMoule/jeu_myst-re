@@ -1,4 +1,7 @@
-import type { Shelf } from '../itembook';
+import type { Shelf, Want } from '../itembook';
+
+/** Those who were not there: a maker of means hangs one over the workbench, and asks no questions about who fought for it. */
+const WALL: Want = { who: ['makers'], skill: 'total', from: 110, purse: 6000, oneIn: 3 };
 
 /** Items 2, wave 3 (docs/design/items2.md), §4.1: what is found, fought for or gathered, with its odd ask. `goods` only. */
 export const W3_RAW: Shelf = {
@@ -80,48 +83,56 @@ export const W3_RAW: Shelf = {
       desc: "Two winters' worth, in one piece. There is a spoon in it.",
       hint: 'He never cut it, and you did, rather.',
       from: [{ boss: 'camp:4', odds: 0.2, dry: 9 }],
+      wanted: WALL,
     },
     {
       id: 'tr_bankedcoal', name: 'Banked Coal', tier: 4, worth: 270, icon: '🌋', look: 'ember+gilt+spark', color: '#ff8a3d', group: 'Trophies', recarve: 0.3,
       desc: 'It has been burning since before there was anybody to be warm. It is in no hurry about you.',
       hint: 'The last thing in there still lit.',
       from: [{ boss: 'wb_kilnheart', odds: 0.5, dry: 3, agents: 0.05 }],
+      wanted: WALL,
     },
     {
       id: 'tr_lostlamb', name: 'Uncounted Lamb', tier: 4, worth: 300, icon: '🐑', look: 'orb:fur+frost+gilt', color: '#f0f6fa', group: 'Trophies', recarve: 0.3,
       desc: 'A lamb of snow, as long as your thumb. It was one of hers. It would like to be counted.',
       hint: 'There was always one more than she thought.',
       from: [{ boss: 'wb_shepherd', odds: 0.5, dry: 3, agents: 0.05 }],
+      wanted: WALL,
     },
     {
       id: 'tr_mawtooth', name: 'Hungering Tooth', tier: 4, worth: 280, icon: '🦷', look: 'fang:bone+blood+glow', color: '#ff7fd8', group: 'Trophies', recarve: 0.3,
       desc: 'Leave it by a loaf and see.',
       hint: 'It is not finished.',
       from: [{ boss: 'rift:The Hungering Maw', odds: 0.4, dry: 4, agents: 0.04 }],
+      wanted: WALL,
     },
     {
       id: 'tr_secondstep', name: 'Second Footprint', tier: 4, worth: 280, icon: '👣', look: 'shard:glass/moon+glow', color: '#8a7dff', group: 'Trophies', recarve: 0.3,
       desc: 'A footprint, whole, and thin as a pane. It fits your boot. It fitted your boot before you tried.',
       hint: 'There were two of these for every one it made.',
       from: [{ boss: 'rift:Veyr, Who Walks Twice', odds: 0.4, dry: 4, agents: 0.04 }],
+      wanted: WALL,
     },
     {
       id: 'tr_unmadehand', name: 'Unfinished Hand', tier: 4, worth: 280, icon: '✋', look: 'stone/hand+ember+glow', color: '#a87448', group: 'Trophies', recarve: 0.3,
       desc: 'Three fingers and the idea of a fourth.',
       hint: 'Somebody stopped halfway through him.',
       from: [{ boss: 'rift:Gorrath the Unmade', odds: 0.4, dry: 4, agents: 0.04 }],
+      wanted: WALL,
     },
     {
       id: 'tr_reedbone', name: 'Reed of Bone', tier: 4, worth: 280, icon: '🦴', look: 'bone+blood+glow', color: '#efe8d8', group: 'Trophies', recarve: 0.3,
       desc: 'A finger bone with five neat holes. The tune is in there already. You only add the breath.',
       hint: 'She hummed through this.',
       from: [{ boss: 'rift:Sister Hollowbone', odds: 0.4, dry: 4, agents: 0.04 }],
+      wanted: WALL,
     },
     {
       id: 'tr_clapper', name: 'Cracked Clapper', tier: 4, worth: 280, icon: '🔔', look: 'bell:metal+crack+glow', color: '#7aa0c0', group: 'Trophies', recarve: 0.3,
       desc: 'There were eight before it. Nobody will say what happens at ten.',
       hint: 'It rang, and you are still here, so keep this.',
       from: [{ boss: 'rift:The Ninth Bell', odds: 0.4, dry: 4, agents: 0.04 }],
+      wanted: WALL,
     },
   ],
 };

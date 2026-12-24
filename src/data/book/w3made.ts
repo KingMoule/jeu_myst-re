@@ -29,6 +29,7 @@ export const W3_MADE: Shelf = {
       lure: 3,
       made: [
         { id: 'cook_cindercake', skill: 'cooking', level: 36, in: { crop_cinderpepper: 2, cinder: 2, pt_houndcoal: 1 }, n: 2, xp: 240, time: 2.8, name: 'Bake cinder cakes' },
+        { id: 'cook_cindercake_fox', skill: 'cooking', level: 36, in: { fd_foxlarder: 1, crop_cinderpepper: 2, cinder: 2 }, n: 2, xp: 240, time: 2.8, name: "Bake a fox's larder black" },
       ],
       wanted: { who: ['hunters'], skill: 'combat', from: 32, to: 46, purse: 1100 },
     },

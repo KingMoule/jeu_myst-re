@@ -16,6 +16,7 @@ export const W1_GEAR: Shelf = {
     { id: 'pat_toadtreads', name: "Fenwalker's Treads", skill: 'leatherwork', level: 26, in: { leather_miretan: 3, pt_toadstone: 1, fd_sundew: 1 }, base: 'lth_boots', tier: 2, stat: 'gatherSpeed', xp: 310, time: 3.4 },
     { id: 'pat_rosesword', name: 'Iron Rose', skill: 'smithing', level: 27, in: { bar_iron: 2, fd_ironrose: 1, fd_caddis: 1 }, base: 'sword', tier: 2, stat: 'crit', xp: 250, time: 3.4 },
     { id: 'pat_stormstaff', name: 'Storm-Killed Staff', skill: 'woodcraft', level: 28, in: { plank_oak: 1, fd_stormoak: 2, pt_unblinking: 1 }, base: 'staff', tier: 2, stat: 'dmgPct', xp: 250, time: 3.4 },
+    { id: 'pat_tendergloves', name: "Tender's Gloves", skill: 'leatherwork', level: 23, in: { leather_miretan: 2, pt_tendingmoss: 2 }, base: 'lth_gloves', tier: 2, stat: 'regen', xp: 215, time: 3.4 },
   ],
   talismans: [
     { id: 'tal_shingle', name: 'Shingle Band', base: 'ring', level: 10, tier: 1, xp: 85, inputs: [{ id: 'pt_shinglespine', qty: 2 }, { id: 'ore_copper', qty: 1 }], virtue: 'lifeOnHit', trophy: 'Two spines bent round raw copper: it takes a little back each time.' },
@@ -36,6 +37,7 @@ export const W1_GEAR: Shelf = {
     { id: 'wood_snare_spine', skill: 'woodcraft', level: 7, in: { plank_pine: 1, pt_shinglespine: 1 }, out: 'snare_braided', xp: 42, time: 2.2, name: 'Barb a snare with a spine' },
     { id: 'mason_hone_gullet', skill: 'stonewright', level: 21, in: { blk_slate: 1, pt_gulletstone: 1, hide: 1 }, out: 'hone_slate', n: 2, xp: 120, time: 2.6, name: 'Cut hones on a gullet stone' },
     { id: 'brew_tendingmoss', skill: 'alchemy', level: 21, in: { pt_tendingmoss: 1, herb_mirewort: 2 }, out: 'pot_heal_2', n: 2, xp: 90, time: 2.4, name: 'Steep tending moss' },
+    { id: 'smelt_rose', skill: 'smithing', level: 22, in: { fd_ironrose: 1, ore_iron: 2 }, out: 'bar_iron', n: 2, xp: 60, time: 2.6, name: 'Melt an iron rose down' },
     { id: 'forge_kit_rose', skill: 'smithing', level: 24, in: { fd_ironrose: 1, bar_iron: 1, hide: 2 }, out: 'kit_mend_1', n: 2, xp: 150, time: 2.6, name: 'Break an iron rose for rivets' },
   ],
 };

@@ -8,7 +8,8 @@ export const W4_MADE: Shelf = {
       desc: 'It turns white in the pan, as if it had only now noticed you. Restores health.',
       heal: 440,
       made: [
-        { id: 'cook_glasseel', skill: 'cooking', level: 53, in: { fish_glasseel: 2, salt_rime: 1 }, n: 2, xp: 330, time: 2.8, name: 'Salt a glass eel' },
+        { id: 'cook_glasseel', skill: 'cooking', level: 49, in: { fish_glasseel: 2, salt_rime: 1 }, n: 2, xp: 330, time: 2.8, name: 'Salt a glass eel' },
+        { id: 'cook_glasseel_bell', skill: 'cooking', level: 48, in: { fish_glasseel: 2, herb_rimebell: 1 }, n: 2, xp: 320, time: 2.8, name: 'Steam a glass eel over rimebell' },
       ],
       wanted: { who: ['fighters'], skill: 'combat', from: 48, purse: 1200, keep: 2, oneIn: 2 },
     },
@@ -18,6 +19,7 @@ export const W4_MADE: Shelf = {
       tool: { finds: 'water' },
       made: [
         { id: 'wood_dressedfly', skill: 'woodcraft', level: 28, in: { kite_pinion: 2, trap_silverquill: 1, fd_caddis: 1 }, xp: 180, time: 2.8, name: 'Dress a fly' },
+        { id: 'wood_dressedfly_ruff', skill: 'woodcraft', level: 24, in: { fd_caddis: 3, pt_wolfruff: 1 }, xp: 150, time: 2.8, name: "Dress a fly in wolf's ruff" },
       ],
       wanted: { skill: 'fishing', from: 20, purse: 700 },
     },
@@ -32,10 +34,11 @@ export const W4_MADE: Shelf = {
     },
     {
       id: 'charm_motelamp', name: 'Mote Lamp', tier: 2, worth: 72, icon: '🏮', look: 'lamp+glow', color: '#c8b8f0', group: 'Motes',
-      desc: 'A pinch of motes in a glazed flask, bumping gently. Nothing quite likes to hit you while they are watching.',
+      desc: 'A pinch of motes under glass, or stuck to a sundew, bumping gently. Nothing quite likes to hit you while they are watching.',
       buff: { stat: 'ward', value: 9, dur: 900 }, verb: 'Light',
       made: [
         { id: 'ench_motelamp', skill: 'enchanting', level: 18, in: { mote_faint: 3, ware_flask_glazed: 1 }, xp: 95, time: 2.6, name: 'Bottle a pinch of motes' },
+        { id: 'ench_motelamp_sundew', skill: 'enchanting', level: 18, in: { mote_faint: 3, fd_sundew: 1 }, xp: 85, time: 2.6, name: 'Stick motes to a sundew' },
       ],
       wanted: { who: ['fighters'], skill: 'combat', from: 18, to: 34, purse: 700 },
     },
@@ -49,11 +52,12 @@ export const W4_MADE: Shelf = {
       wanted: { who: ['fighters'], skill: 'combat', from: 34, to: 48, purse: 1400 },
     },
     {
-      id: 'charm_longlamp', name: 'Dew-Fed Lamp', tier: 4, worth: 310, icon: '🏮', look: 'lamp+glow+gilt', color: '#f0e0ff', group: 'Motes',
-      desc: 'One Radiant Mote, and a drop of dew for it to drink. It will last the evening.',
+      id: 'charm_longlamp', name: 'Evening Lamp', tier: 4, worth: 310, icon: '🏮', look: 'lamp+glow+gilt', color: '#f0e0ff', group: 'Motes',
+      desc: 'Something bright, with a drop of dew to drink or a pearl for company. It will last the evening.',
       buff: { stat: 'ward', value: 15, dur: 2400 }, verb: 'Light',
       made: [
-        { id: 'ench_longlamp', skill: 'enchanting', level: 50, in: { mote_radiant: 1, dew_rimebell: 1 }, xp: 480, time: 3.2, name: 'Give a mote a drink' },
+        { id: 'ench_longlamp', skill: 'enchanting', level: 48, in: { mote_radiant: 1, dew_rimebell: 1 }, xp: 480, time: 3.2, name: 'Give a mote a drink' },
+        { id: 'ench_longlamp_pearl', skill: 'enchanting', level: 44, in: { fd_nightpearl: 1, mote_bright: 3 }, xp: 400, time: 3.2, name: 'Wake a night pearl' },
       ],
       wanted: { who: ['fighters'], skill: 'combat', from: 50, purse: 3000 },
     },

@@ -161,6 +161,7 @@ New `SNARE_KITS` and `BAITS` entries go at the **end** of their lists (they are 
 | `pat_toadtreads` | tannery, leatherwork 26 | 3 leather_miretan + 1 pt_toadstone + 1 fd_sundew | lth_boots 2, "Fenwalker's Treads" | gatherSpeed | 310, 3.4 |
 | `pat_rosesword` | forge, smithing 27 | 2 bar_iron + 1 fd_ironrose + 1 fd_caddis | sword 2, "Iron Rose" | crit | 250, 3.4 |
 | `pat_stormstaff` | workbench, woodcraft 28 | 1 plank_oak + 2 fd_stormoak + 1 pt_unblinking | staff 2, "Storm-Killed Staff" | dmgPct | 250, 3.4 |
+| `pat_tendergloves` | tannery, leatherwork 23 | 2 leather_miretan + 2 pt_tendingmoss | lth_gloves 2, "Tender's Gloves" | regen | 215, 3.4 |
 
 Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue**.
 | Id | Name | Base, tier, level | In | Virtue | XP | Trophy line |
@@ -192,6 +193,7 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 | `cook_roecake` | hearth, cooking 13 | 1 fd_shoalroe + 2 fish_perch | 2 food_roecake | 60, 2 | Fry roe cakes |
 | `cook_roecake_egg` | hearth, cooking 13 | 1 fd_shoalroe + 1 croft_egg + 1 fish_perch | 2 food_roecake | 60, 2 | Bind roe cakes with an egg |
 | `brew_restless` | alembic, alchemy 13 | 1 pt_walkingknot + 1 fd_latebud + 1 herb_dawnpetal | 1 pot_restless | 74, 2.6 | Brew a restless draught |
+| `brew_restless_bud` | alembic, alchemy 11 | 2 fd_latebud + 2 herb_dawnpetal | 1 pot_restless | 58, 2.6 | Steep late buds twice |
 | `wood_snare_rootcord` | workbench, woodcraft 14 | 1 fd_windbent + 2 fd_rootrunner + 1 pt_milktooth | 1 snare_rootcord | 76, 2.4 | Bend a rootcord snare |
 | `mason_hone_glass` | yard, stonewright 13 | 1 sn_kilnglass + 2 blk_field | 3 hone_flint | 70, 2.4 | Bed kilnglass in fieldstone |
 | `cook_peatmash` | hearth, cooking 18 | 1 fd_peatnut + 3 crop_hearthroot | 3 bait_peatmash | 60, 2 | Pound a peat-nut mash |
@@ -200,6 +202,7 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 | `cook_voleparcel` | hearth, cooking 24 | 1 trap_mirevole + 1 fd_peatnut + 1 herb_mirewort | 2 food_voleparcel | 120, 2.4 | Fold peat-nut parcels |
 | `brew_sundew` | alembic, alchemy 24 | 1 fd_sundew + 1 pt_toadstone + 1 herb_mirewort | 1 pot_sundew | 125, 2.8 | Press a sundew philter |
 | `forge_kit_rose` | forge, smithing 24 | 1 fd_ironrose + 1 bar_iron + 2 hide | 2 kit_mend_1 | 150, 2.6 | Break an iron rose for rivets |
+| `smelt_rose` | forge, smithing 22 | 1 fd_ironrose + 2 ore_iron | 2 bar_iron | 60, 2.6 | Melt an iron rose down |
 | `cook_smallale` | hearth, cooking 26 | 1 fd_moonmalt + 2 crop_moonbarley | 2 pot_smallale | 130, 3 | Draw off a small ale |
 | `mason_ferntile` | yard, stonewright 26 | 2 fd_fernslate + 1 blk_slate | 1 cup_ferntile | 170, 3 | Frame a fern |
 
@@ -359,7 +362,7 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 | `brick_slow` | Slow Brick | 3 | 52 | buff regen 14, 900 s; button "Warm" | 🧱 `block:clay+ember` #7a5248 | Cinders pressed between slates. Put it in your coat. Take it out again before you sit down. |
 | `hone_drip` | Blue-Drip Hone | 3 | 62 | edge 8, 900 s | 🪨 `hone/drop` #4a7ad0 | It weeps a little as it works. +8% damage for 15 minutes, twice that against elites and bosses. |
 | `hone_star` | Star-Seed Hone | 4 | 130 | edge 10, 600 s | 🪨 `hone/star` #b0a0e8 | The edge leans toward whatever it is pointed at. +10% damage for 10 minutes, twice that against elites and bosses. |
-| `cup_snowtile` | Winter Tile | 4 | 250 | buff xpGain 7, 2400 s; button "Study" | 🔲 `tile/flake+gilt` #a8bcc8 | A slate with a slice of old snowball let into it. You can count the winters, like rings. |
+| `cup_snowtile` | Winter Tile | 4 | 170 | buff xpGain 7, 2400 s; button "Study" | 🔲 `tile/flake+gilt` #a8bcc8 | A slate with a slice of old snowball let into it. You can count the winters, like rings. |
 | `snare_owlwire` | Owlwire Snare | 4 | 490 | snare kit: speed 1.7, cap 18, uses 70, rare 1.7 | 🪤 `snare:metal+frost` #a8c8e0 | Down, ironbark and one half of a quarrel between two sparks. Set it at a warren: fills 70% faster and holds 18 catches. Wears out after 70. |
 | `bait_pelletmash` | Pellet Mash | 4 | 70 | bait: catches 7, extra 0.55, rare 6 | 🥣 `bowl:crust+frost` #9aa89a | It smells like the end of somebody's supper. Baits a snare for 7 catches: usually an extra good, and rare critters come far more often. |
 | `ware_coalpot` | Coal Pot | 3 | 44 | buff gatherSpeed 14, 900 s; button "Light" | 🏺 `jar:clay/flame+ember` #6a84a0 | A hound's own coal in a blue clay pot. It warms your hands and growls at strangers. |
@@ -386,6 +389,8 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 | `pat_quietboots` | tannery, leatherwork 56 | 3 leather_rime + 2 pt_quietpaw | lth_boots 4, "Quiet Treads" | gatherSpeed | 1080, 3.8 |
 | `pat_knucklegreaves` | forge, smithing 58 | 3 bar_star + 2 pt_rimeknuckle | greaves 4, "Knuckle Greaves" | armor | 1080, 3.8 |
 | `pat_bulwarkshield` | workbench, woodcraft 58 | 3 plank_iron + 2 pt_bulwarkplate + 1 frost_shard | shield 4, "Bulwark Shield" | armor | 1010, 3.8 |
+| `pat_snowcuirass` | forge, smithing 49 | 4 bar_star + 1 pt_oldsnowball | cuirass 4, "Many-Winters Cuirass" | hp | 1280, 3.8 |
+| `pat_pearljerkin` | tannery, leatherwork 50 | 4 leather_rime + 1 fd_nightpearl | lth_jerkin 4, "Nightwater Jerkin" | gatherYield | 1270, 3.8 |
 
 | Id | Name | Base, tier, level | In | Virtue | XP | Trophy line |
 |---|---|---|---|---|---|---|
@@ -394,7 +399,7 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 | `tal_shedtail` | Shed-Tail Pendant | Realm: amulet 3, 41 | 2 pt_shedtail + 1 ore_cobalt | moveSpeed | 460 | Two tails, both still running. You only have to keep up. |
 | `tal_twinspark` | Twin-Spark Band | ring 4, 50 | 2 pt_twinspark + 1 ore_star | crit | 800 | Two sparks that will not be parted: they meet where you strike. |
 | `tal_pellet` | Pellet Locket | amulet 4, 53 | 2 fd_owlpellet + 1 frost_shard + 1 ore_star | xpGain | 840 | What the owl could not use, you can. |
-| `tal_nightpearl` | Night-Pearl Band | ring 4, 56 | 2 fd_nightpearl + 1 ore_star | regen | 870 | Two pearls that shine for nobody: they keep the light for you. |
+| `tal_nightpearl` | Night-Pearl Band | ring 4, 50 | 2 fd_nightpearl + 1 ore_star | regen | 800 | Two pearls that shine for nobody: they keep the light for you. |
 | `tal_knuckle` | Knuckle Pendant | amulet 4, 59 | 2 pt_rimeknuckle + 1 ore_star | dmgPct | 920 | Two knuckles on a chain: it is as if somebody large agreed with you. |
 
 ### 3.5 Other rows
@@ -416,21 +421,24 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 | `mason_hone_clinker` | yard, stonewright 42 | 1 pt_clinkerheart + 1 blk_slate + 1 cinder | 3 hone_drip | 230, 2.8 | Cut hones from a clinker heart |
 | `brew_rimesalt` | alembic, alchemy 45 | 2 frost_shard + 1 blk_field | 5 salt_rime | 260, 3 | Boil down rime salt |
 | `cook_saltglow` | hearth, cooking 46 | 3 fish_glow + 1 salt_rime | 4 food_glow | 290, 3 | Salt a catch of glowfin |
-| `mason_snowtile` | yard, stonewright 47 | 1 pt_oldsnowball + 2 blk_slate | 1 cup_snowtile | 330, 3 | Let a snowball into slate |
-| `cook_longbroth` | hearth, cooking 48 | 2 fish_glow + 1 crop_frostgourd + 1 salt_rime | 2 food_longbroth | 330, 3.2 | Keep a long broth |
+| `mason_snowtile` | yard, stonewright 47 | 1 pt_oldsnowball + 3 blk_slate | 2 cup_snowtile | 330, 3 | Let a snowball into slate |
+| `ench_snowtile` | circle, enchanting 34 | 1 pt_oldsnowball + 2 blk_slate + 1 mote_bright | 2 cup_snowtile | 260, 3 | Talk a snowball flat |
+| `cook_longbroth` | hearth, cooking 45 | 2 fish_glow + 1 crop_frostgourd + 1 salt_rime | 2 food_longbroth | 330, 3.2 | Keep a long broth |
+| `cook_longbroth_knuckle` | hearth, cooking 45 | 1 pt_rimeknuckle + 1 fish_glow + 1 salt_rime | 2 food_longbroth | 310, 3.2 | Boil a frozen knuckle |
 | `brew_breathheal` | alembic, alchemy 48 | 1 pt_heldbreath + 2 herb_rimebell | 2 pot_heal_4 | 340, 3 | Let out a held breath |
 | `forge_rimesaw` | forge, smithing 49 | 1 bar_star + 1 pt_rimeknuckle + 1 fd_ringingwood | 1 tool_rimesaw | 520, 3.2 | Forge a rime saw |
 | `tan_cure_salt` | tannery, leatherwork 49 | 4 hide + 2 salt_rime + 1 log_ash | 2 leather_rime | 240, 2.6 | Salt-cure hides |
 | `cook_pelletmash` | hearth, cooking 50 | 1 fd_owlpellet + 1 crop_frostgourd | 4 bait_pelletmash | 300, 2.6 | Pound a pellet mash |
 | `wood_ringplank` | workbench, woodcraft 51 | 1 fd_ringingwood + 1 log_iron | 2 plank_iron | 270, 2.6 | Saw ringing wood |
 | `brew_whitemask` | alembic, alchemy 51 | 1 pt_whitemask + 1 herb_rimebell | 1 pot_whitemask | 340, 3 | Render a white mask |
-| `brew_mutesage` | alembic, alchemy 52 | 1 fd_mutebell + 2 herb_rimebell + 2 essence | 2 pot_sage | 330, 2.8 | Steep a mute bell |
+| `brew_mutesage` | alembic, alchemy 48 | 1 fd_mutebell + 2 herb_rimebell + 2 essence | 2 pot_sage | 300, 2.8 | Steep a mute bell |
 | `cook_gourdice` | hearth, cooking 52 | 1 fd_gourdsnow + 1 honeycomb + 1 salt_rime | 2 food_gourdice | 350, 2.6 | Churn gourd ice |
 | `cook_gourdice_plain` | hearth, cooking 54 | 1 fd_gourdsnow + 1 crop_moonbarley + 1 salt_rime | 2 food_gourdice | 350, 2.6 | Churn gourd ice on barley sugar |
 | `smelt_flux_4` | forge, smithing 52 | 3 ore_star + 1 frost_shard | 2 bar_star | 300, 3 | Quench starmetal in rime |
 | `mason_hone_star` | yard, stonewright 54 | 1 fd_starseed + 2 blk_slate | 2 hone_star | 360, 2.8 | Set star-seed hones |
-| `brew_quietstep` | alembic, alchemy 54 | 1 pt_quietpaw + 1 herb_rimebell | 1 pot_quietstep | 370, 3 | Simmer a quiet paw |
-| `wood_snare_owlwire` | workbench, woodcraft 54 | 1 plank_iron + 1 pt_twinspark + 1 trap_rimedown | 1 snare_owlwire | 560, 3.2 | String an owlwire snare |
+| `forge_hone_star` | forge, smithing 50 | 1 fd_starseed + 1 ore_star | 2 hone_star | 330, 2.8 | Set a star seed in starmetal |
+| `brew_quietstep` | alembic, alchemy 50 | 1 pt_quietpaw + 1 herb_rimebell | 1 pot_quietstep | 370, 3 | Simmer a quiet paw |
+| `wood_snare_owlwire` | workbench, woodcraft 51 | 1 plank_iron + 1 pt_twinspark + 1 trap_rimedown | 1 snare_owlwire | 560, 3.2 | String an owlwire snare |
 
 **Kiln**: `ware_coalpot`, level 31, 16 clay_blue + 2 pt_houndcoal, straw, 60 s, xp 130, bank 8. `ware_snowlamp`, level 46, 16 clay_blue + 2 pt_twinspark, straw, 70 s, xp 210, bank 10.
 
@@ -536,12 +544,12 @@ A lure is used outdoors: the nearest ordinary beast of its family within 8 tiles
 | `pat_siltcrown` | forge, smithing 40 | 2 bar_cobalt + 1 tr_siltcrown | helm 3, "Crown of Silt" | magicFind | 460, 3.8 |
 | `pat_sealshield` | workbench, woodcraft 40 | 3 plank_ash + 1 tr_stairseal + 1 warden_shard | shield 3, "Stairward Shield" | hp | 560, 3.8 |
 | `pat_bannerstaff` | Realm: workbench, woodcraft 44 | 2 plank_ash + 1 tr_bannerscrap | staff 3, "Ashbanner Staff" | critDmg | 460, 3.8 |
-| `pat_mawaxe` | forge, smithing 51 | 3 bar_star + 1 tr_mawtooth | axe 4, "The Hungering Axe" | lifeOnHit | 1150, 4 |
-| `pat_stepboots` | tannery, leatherwork 51 | 3 leather_rime + 1 tr_secondstep | lth_boots 4, "Twice-Walked Treads" | magicFind | 1150, 4 |
-| `pat_beardhood` | tannery, leatherwork 54 | 2 leather_rime + 1 tr_frozenbeard | lth_hood 4, "Rimeback Hood" | regen | 820, 4 |
-| `pat_coalstaff` | workbench, woodcraft 52 | 2 plank_iron + 1 tr_bankedcoal | staff 4, "Banked Staff" | dmgPct | 800, 4 |
-| `pat_handgauntlets` | forge, smithing 54 | 2 bar_star + 1 tr_unmadehand | gauntlets 4, "Unmade Gauntlets" | dmgPct | 860, 4 |
-| `pat_reedbow` | workbench, woodcraft 55 | 2 plank_iron + 1 tr_reedbone | bow 4, "Hollowbone Bow" | critDmg | 820, 4 |
+| `pat_mawaxe` | forge, smithing 48 | 3 bar_star + 1 tr_mawtooth | axe 4, "The Hungering Axe" | lifeOnHit | 1060, 4 |
+| `pat_stepboots` | tannery, leatherwork 48 | 3 leather_rime + 1 tr_secondstep | lth_boots 4, "Twice-Walked Treads" | magicFind | 1060, 4 |
+| `pat_beardhood` | tannery, leatherwork 50 | 2 leather_rime + 1 tr_frozenbeard | lth_hood 4, "Rimeback Hood" | regen | 750, 4 |
+| `pat_coalstaff` | workbench, woodcraft 49 | 2 plank_iron + 1 tr_bankedcoal | staff 4, "Banked Staff" | dmgPct | 740, 4 |
+| `pat_handgauntlets` | forge, smithing 49 | 2 bar_star + 1 tr_unmadehand | gauntlets 4, "Unmade Gauntlets" | dmgPct | 770, 4 |
+| `pat_reedbow` | workbench, woodcraft 50 | 2 plank_iron + 1 tr_reedbone | bow 4, "Hollowbone Bow" | critDmg | 740, 4 |
 
 | Id | Name | Base, tier, level | In | Virtue | XP | Trophy line |
 |---|---|---|---|---|---|---|
@@ -549,8 +557,8 @@ A lure is used outdoors: the nearest ordinary beast of its family within 8 tiles
 | `tal_plume` | Captain's Pendant | amulet 1, 14 | 1 tr_captainplume + 1 ore_copper | critDmg | 140 | A plume brushed daily by somebody who hated him: it knows where to hurt. |
 | `tal_drumskin` | Drumskin Pendant | Realm: amulet 2, 29 | 1 tr_drumskin + 2 essence + 1 ore_iron | dmgPct | 380 | A scrap of the old beat: your arm keeps time with it. |
 | `tal_thumbring` | Warlord's Band | ring 3, 42 | 1 tr_thumbring + 1 ore_cobalt | dmgPct | 520 | Cut down to fit a finger. It still points. |
-| `tal_clapper` | Ninth-Bell Band | ring 4, 52 | 1 tr_clapper + 2 ore_star | atkSpeed | 980 | Bell-metal hung between two falls of starmetal: each blow comes in just ahead of its own echo. |
-| `tal_lostlamb` | Lamb Locket | amulet 4, 57 | 1 tr_lostlamb + 2 frost_shard + 1 ore_star | hp | 1040 | Something small to look after: you find you are harder to put down. |
+| `tal_clapper` | Ninth-Bell Band | ring 4, 48 | 1 tr_clapper + 2 ore_star | atkSpeed | 900 | Bell-metal hung between two falls of starmetal: each blow comes in just ahead of its own echo. |
+| `tal_lostlamb` | Lamb Locket | amulet 4, 51 | 1 tr_lostlamb + 2 frost_shard + 1 ore_star | hp | 930 | Something small to look after: you find you are harder to put down. |
 
 ### 4.4 Other rows
 | Id | Bench, skill, level | In | Out | XP, s | Label |
@@ -562,13 +570,14 @@ A lure is used outdoors: the nearest ordinary beast of its family within 8 tiles
 | `forge_kit_fang` | forge, smithing 29 | 1 champion_fang + 1 bar_iron | 4 kit_mend_1 | 210, 2.8 | Rivet with a champion's fang |
 | `mason_hone_fang` | yard, stonewright 29 | 1 champion_fang + 1 blk_slate | 4 hone_burl | 170, 2.6 | Set a champion's fang in slate |
 | `cook_cindercake` | hearth, cooking 36 | 2 crop_cinderpepper + 2 cinder + 1 pt_houndcoal | 2 lure_cindercake | 240, 2.8 | Bake cinder cakes |
+| `cook_cindercake_fox` | hearth, cooking 36 | 1 fd_foxlarder + 2 crop_cinderpepper + 2 cinder | 2 lure_cindercake | 240, 2.8 | Bake a fox's larder black |
 | `brew_hornwrath` | alembic, alchemy 44 | 1 tyrant_horn + 2 herb_emberthistle | 5 pot_wrath | 420, 3.2 | Shave a tyrant's horn |
 | `wood_whitehorn` | workbench, woodcraft 50 | 2 frost_shard + 1 pt_quietpaw + 1 log_iron | 2 lure_whitehorn | 520, 3.2 | Bore white horns |
 | `forge_sigil_ember` | forge, smithing 54 | 1 rift_ember + 3 warden_shard | 2 sigil_gilt | 700, 3.6 | Strike sigils over a rift's ember |
 
 ### 4.5 Asks, wants, quests
 **Odd asks**: none for trophies: a named thing is sold, worn or carved. **Collectors instead**: once a real day the Trading Post's Sabeth has a line for one trophy the player has held before (`dry` shows it): "Two would-be captains are bidding for a plume." She pays 1.3 times its worth, once.
-**Wants**: any adventurer who wears a talisman of the trophy's tier bids up to its worth to re-carve it, purse six times that. `lure_scentrag` fighters 10-22, purse 300; `lure_bogbell` 20-34, purse 800; `lure_cindercake` 32-46, purse 1,100; `lure_whitehorn` from 47, purse 2,000: hunters and the bold only, one an outing, and only at more than 70% health.
+**Wants**: a maker of means (crafters and merchants, total level from 110, purse 6,000, one visit in three) keeps one of each tier 4 trophy over the workbench. Any adventurer who wears a talisman of the trophy's tier bids up to its worth to re-carve it, purse six times that. `lure_scentrag` fighters 10-22, purse 300; `lure_bogbell` 20-34, purse 800; `lure_cindercake` 32-46, purse 1,100; `lure_whitehorn` from 47, purse 2,000: hunters and the bold only, one an outing, and only at more than 70% health.
 **Words**: a trophy: `{boss} is down, and I have the {trophy}. I am going to be unbearable about this` / `they let me carry the {trophy} home. it is looking at me`. A lure: `rang the {lure}. something answered. it has a NAME` / `who uses a {lure} at dusk. me, apparently`.
 
 `q_captains_plume`, chain. Title "The Captain's Plume". Giver `{ person: 'gate_wardens', station: 'contracts' }`, found "Found at the Contract Board, with Wilf and Tib". Zones 0, 1. Band 12-24, offerAt 12. Gloss: "Camp leader: the strongest one in a monster camp, by the banner.", "Kit Arley: the town's courier.", C.
@@ -619,15 +628,15 @@ Two halves. **Long afternoons**: new steady work at the nodes that had none for 
 | `ore_ochre` | Vale Ochre | 1 | 8 | rock_copper, mining 8, 20, 4 | 🟧 `ore:clay` #d08a3a | Yellow earth from between the copper. It gets on your hands, your bread and your friends. |
 | `ore_lead` | Soft Lead | 2 | 18 | rock_iron, mining 21, 45, 4 | ⬜ `ore:metal` #8a90a0 | Heavy, dull and obliging. You can sign it with a thumbnail. |
 | `ore_vitriol` | Blue Vitriol | 3 | 36 | rock_cobalt, mining 37, 88, 4 | 🔷 `crystal` #3a9ad8 | Pretty as a jewel, and it will take the skin off your tongue. Somebody found that out for you. |
-| `ore_skyslag` | Sky Slag | 4 | 76 | rock_star, mining 52, 165, 4.2 | 🌑 `ore:glass+spark` #6a5a8a | The crust off a fallen star, all bubbles. It is lighter than it looks, and it looks surprised. |
+| `ore_skyslag` | Sky Slag | 4 | 76 | rock_star, mining 48, 165, 4.2 | 🌑 `ore:glass+spark` #6a5a8a | The crust off a fallen star, all bubbles. It is lighter than it looks, and it looks surprised. |
 | `root_dawnpetal` | Dawnpetal Root | 1 | 8 | herb_dawnpetal, herbalism 8, 18, 3.6 | 🥕 `root:petal` #e0b878 | The part that stays in bed. Milder than the flower, and there is more of it. |
 | `stalk_mirewort` | Mirewort Stalk | 2 | 17 | herb_mirewort, herbalism 21, 42, 3.6 | 🎋 `skein:leaf` #7a9a58 | Strip the leaves and there is cord inside, bitter and tough. |
 | `sap_ember` | Emberthistle Sap | 3 | 36 | herb_emberthistle, herbalism 37, 86, 3.8 | 🫙 `jar:liquid+ember` #e87a3a | It runs orange and sets like glue, and it will not hold still while it is warm. |
-| `dew_rimebell` | Rimebell Dew | 4 | 74 | herb_rimebell, herbalism 52, 163, 4 | 💧 `bottle:liquid+frost` #a8c8f8 | One drop from each bell, before the wind gets up. It rings very faintly in the bottle. |
+| `dew_rimebell` | Rimebell Dew | 4 | 74 | herb_rimebell, herbalism 48, 163, 4 | 💧 `bottle:liquid+frost` #a8c8f8 | One drop from each bell, before the wind gets up. It rings very faintly in the bottle. |
 | `bark_char` | Ashwood Char | 3 | 32 | tree_ash, logging 37, 80, 3.9 | ⬛ `log:crust+soot` #6a6460 | Black, crisp and squeaky. It writes, it filters, and it will not come out of a shirt. |
-| `gum_ironbark` | Ironbark Gum | 4 | 68 | tree_iron, logging 52, 152, 4.1 | 🟫 `stone:wax+gilt` #9a4a3a | It oozes one tear a week and sets like a grudge. |
+| `gum_ironbark` | Ironbark Gum | 4 | 68 | tree_iron, logging 48, 152, 4.1 | 🟫 `stone:wax+gilt` #9a4a3a | It oozes one tear a week and sets like a grudge. |
 | `fish_tench` | Raw Doctor Tench | 3 | 28 | fish_pike, fishing 37, 74, 3.8 | 🐟 `fish+soot` #7a8a3a | Other fish are said to rub against it when they are poorly. Nobody has asked the tench. |
-| `fish_glasseel` | Raw Glass Eel | 4 | 60 | fish_glow, fishing 52, 142, 4 | 🐍 `tail:glass` #c8e8f0 | You can read a page through it, if it will keep still, and if you have something to read. |
+| `fish_glasseel` | Raw Glass Eel | 4 | 60 | fish_glow, fishing 48, 142, 4 | 🐍 `tail:glass` #c8e8f0 | You can read a page through it, if it will keep still, and if you have something to read. |
 
 Each is worth 5 to 12% more a minute than the node's first good (longer swing, better thing), and the same XP an hour within 5%. No gear or water of its own. Adventurers go after them as they do today's aims, from two levels above, and **bid for them by today's rule** (`aimBids`, kilnfolk.ts: each row at a maker's level asks for a few batches at up to what the good leaves them), not by the one piece in mind. That is the difference between 68 and 4,684 lying unsold in the trial.
 
@@ -637,16 +646,16 @@ Each is worth 5 to 12% more a minute than the node's first good (longer swing, b
 | `food_glasseel` | Salted Glass Eel | 4 | 130 | heal 440 | 🍽️ `plate:glass+frost` #c8e8f0 | It turns white in the pan, as if it had only now noticed you. Restores health. |
 | `tool_dressedfly` | Dressed Fly | 2 | 120 | tool: doubles **finds** at every water | 🪰 `feather:cloth+gilt` #a86a9a | Feather, quill and a caddis jewel. Carry it, and the odd things of the water come up twice as often. It wears out in the end. |
 | `tool_loupe` | Bluedrop Loupe | 3 | 250 | tool: doubles **finds** at every vein and crag | 🔍 `eye:metal+gilt` #4a8ad8 | Hold a stone up to it, and the stone stops pretending. Carry it, and the odd things in rock turn up twice as often. It wears out in the end. |
-| `charm_motelamp` | Mote Lamp | 2 | 72 | buff ward 9, 900 s; button "Light" | 🏮 `lamp+glow` #c8b8f0 | A pinch of motes in a glazed flask, bumping gently. Nothing quite likes to hit you while they are watching. |
+| `charm_motelamp` | Mote Lamp | 2 | 72 | buff ward 9, 900 s; button "Light" | 🏮 `lamp+glow` #c8b8f0 | A pinch of motes under glass, or stuck to a sundew, bumping gently. Nothing quite likes to hit you while they are watching. |
 | `charm_bluelamp` | Blue Mote Lamp | 3 | 145 | buff ward 12, 1200 s; button "Light" | 🏮 `lamp+glow+spark` #5aa8f0 | The vitriol turns them blue and makes them stern. |
-| `charm_longlamp` | Dew-Fed Lamp | 4 | 310 | buff ward 15, 2400 s; button "Light" | 🏮 `lamp+glow+gilt` #f0e0ff | One Radiant Mote, and a drop of dew for it to drink. It will last the evening. |
+| `charm_longlamp` | Evening Lamp | 4 | 310 | buff ward 15, 2400 s; button "Light" | 🏮 `lamp+glow+gilt` #f0e0ff | Something bright, with a drop of dew to drink or a pearl for company. It will last the evening. |
 | `ware_crucible_vitriol` | Vitriol Crucible | 3 | 48 | 1 for a big smelt | 🏺 `cup:clay+frost` #3a8ab8 | Blue clay with blue vitriol fired into it. Cobalt lets go of the walls, and thanks you by weighing more. |
 | `ware_flask_sky` | Sky-Glazed Flask | 4 | 64 | 1 for a big brew | 🏺 `bottle:clay+spark` #7a6ab0 | Glazed with the crust of a star. What is brewed in it settles, and stays settled. |
 
 The two finding tools use the tools' rule on finds: 1 chance in 20 to wear out at each find made. They do nothing to parts.
 
 ### 5.3 The Runestone Circle learns five things (Enchanting)
-**Unpicking a curio.** A curio whose like is already on the player's shelf may be unpicked at the Circle. The game never offers the last one, nor one the shelf wants. An operation, not a recipe; 2 s each.
+**Unpicking a curio.** A curio whose like is already on the player's shelf may be unpicked at the Circle. The game never offers the last one, nor one the shelf wants. An operation, not a recipe, and done at once, as breaking gear down is: it is a clearing-out, one press a curio, and a wait would only add clicks.
 | Enchanting | Curio | Gives | XP |
 |---|---|---|---|
 | 8 | tier 1 | 3 Faint Motes | 40 |
@@ -661,9 +670,11 @@ Adventurers of Enchanting 8 and more buy any curio that is on sale under 80% of 
 |---|---|---|---|---|---|
 | `ench_condense_bright` | circle, enchanting 14 | 3 mote_faint | 1 mote_bright | 30, 1.8 | Press faint motes together |
 | `ench_motelamp` | circle, enchanting 18 | 3 mote_faint + 1 ware_flask_glazed | 1 charm_motelamp | 95, 2.6 | Bottle a pinch of motes |
+| `ench_motelamp_sundew` | circle, enchanting 18 | 3 mote_faint + 1 fd_sundew | 1 charm_motelamp | 85, 2.6 | Stick motes to a sundew |
 | `ench_condense_radiant` | circle, enchanting 33 | 4 mote_bright | 1 mote_radiant | 130, 2.4 | Press bright motes together |
 | `ench_bluelamp` | circle, enchanting 35 | 2 mote_bright + 1 ore_vitriol | 1 charm_bluelamp | 230, 2.8 | Feed motes on vitriol |
-| `ench_longlamp` | circle, enchanting 50 | 1 mote_radiant + 1 dew_rimebell | 1 charm_longlamp | 480, 3.2 | Give a mote a drink |
+| `ench_longlamp` | circle, enchanting 48 | 1 mote_radiant + 1 dew_rimebell | 1 charm_longlamp | 480, 3.2 | Give a mote a drink |
+| `ench_longlamp_pearl` | circle, enchanting 44 | 1 fd_nightpearl + 3 mote_bright | 1 charm_longlamp | 400, 3.2 | Wake a night pearl |
 
 ### 5.4 Patterns, for four rare things with one use today
 | Id | Bench, skill, level | In | Makes | Sure stat | XP, s |
@@ -687,6 +698,7 @@ Adventurers of Enchanting 8 and more buy any curio that is on sale under 80% of 
 | `mason_hone_lead` | yard, stonewright 23 | 2 blk_slate + 1 ore_lead | 2 hone_burl | 88, 2.6 | Bed a hone in lead |
 | `smelt_lead` | forge, smithing 23 | 4 ore_iron + 1 ore_lead | 3 bar_iron | 70, 2.8 | Flux iron with lead |
 | `wood_dressedfly` | workbench, woodcraft 28 | 2 kite_pinion + 1 trap_silverquill + 1 fd_caddis | 1 tool_dressedfly | 180, 2.8 | Dress a fly |
+| `wood_dressedfly_ruff` | workbench, woodcraft 24 | 3 fd_caddis + 1 pt_wolfruff | 1 tool_dressedfly | 150, 2.8 | Dress a fly in wolf's ruff |
 | `cook_eggbarbel` | hearth, cooking 29 | 2 fish_barbel + 1 croft_egg | 2 food_barbel | 80, 2.2 | Coat a barbel in egg |
 | `cook_undercap` | hearth, cooking 36 | 1 crop_undercap + 2 fish_pike + 1 herb_mirewort | 2 food_larderstew | 180, 2.6 | Stew undercaps with pike |
 | `cook_tenchpepper` | hearth, cooking 39 | 2 fish_tench + 1 crop_cinderpepper | 2 food_pepperpike | 190, 2.6 | Pepper a tench |
@@ -699,10 +711,12 @@ Adventurers of Enchanting 8 and more buy any curio that is on sale under 80% of 
 | `brew_gloomheal` | alembic, alchemy 46 | 1 crop_gloomroot + 2 herb_rimebell | 2 pot_heal_4 | 230, 2.8 | Press a gloomroot |
 | `wood_snare_gum` | workbench, woodcraft 49 | 1 gum_ironbark + 1 plank_ash + 1 trap_emberpelt | 1 snare_emberwire | 320, 3 | Bind a snare with ironbark gum |
 | `mason_hone_sky` | yard, stonewright 52 | 2 ore_skyslag + 1 blk_slate | 2 hone_star | 250, 2.8 | Cut a hone of sky slag |
-| `tan_cure_gum` | tannery, leatherwork 52 | 3 hide + 1 gum_ironbark + 1 frost_shard | 2 leather_rime | 250, 2.6 | Cure hides in ironbark gum |
-| `brew_dewheal` | alembic, alchemy 53 | 2 dew_rimebell + 1 herb_rimebell | 2 pot_heal_4 | 260, 2.8 | Fill a philter with dew |
-| `cook_glasseel` | hearth, cooking 53 | 2 fish_glasseel + 1 salt_rime | 2 food_glasseel | 330, 2.8 | Salt a glass eel |
-| `forge_kit_sky` | forge, smithing 54 | 1 ore_skyslag + 1 plank_ash | 4 kit_mend_3 | 300, 2.8 | Pack a kit with sky slag |
+| `tan_cure_gum` | tannery, leatherwork 49 | 3 hide + 1 gum_ironbark + 1 frost_shard | 2 leather_rime | 235, 2.6 | Cure hides in ironbark gum |
+| `brew_dewheal` | alembic, alchemy 49 | 2 dew_rimebell + 1 herb_rimebell | 2 pot_heal_4 | 240, 2.8 | Fill a philter with dew |
+| `cook_glasseel` | hearth, cooking 49 | 2 fish_glasseel + 1 salt_rime | 2 food_glasseel | 330, 2.8 | Salt a glass eel |
+| `cook_glasseel_bell` | hearth, cooking 48 | 2 fish_glasseel + 1 herb_rimebell | 2 food_glasseel | 320, 2.8 | Steam a glass eel over rimebell |
+| `forge_kit_sky` | forge, smithing 49 | 1 ore_skyslag + 1 plank_ash | 4 kit_mend_3 | 270, 2.8 | Pack a kit with sky slag |
+| `smelt_sky` | forge, smithing 48 | 4 ore_star + 1 ore_skyslag | 3 bar_star | 330, 3 | Flux starmetal with sky slag |
 | `cook_eelgourd` | hearth, cooking 55 | 2 fish_glasseel + 1 crop_frostgourd | 1 food_gourdfeast | 400, 3 | Roast eel in a frostgourd |
 | `brew_flask_4` | alembic, alchemy 55 | 8 herb_rimebell + 1 ware_flask_sky | 5 pot_heal_4 | 1250, 6 | Brew a sky-glazed flask full |
 

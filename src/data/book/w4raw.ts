@@ -23,7 +23,7 @@ export const W4_RAW: Shelf = {
     {
       id: 'ore_skyslag', name: 'Sky Slag', tier: 4, worth: 76, icon: '🌑', look: 'ore:glass+spark', color: '#6a5a8a', group: 'Ore',
       desc: 'The crust off a fallen star, all bubbles. It is lighter than it looks, and it looks surprised.',
-      from: [{ node: 'rock_star', level: 52, xp: 165, time: 4.2 }],
+      from: [{ node: 'rock_star', level: 48, xp: 165, time: 4.2 }],
     },
     {
       id: 'root_dawnpetal', name: 'Dawnpetal Root', tier: 1, worth: 8, icon: '🥕', look: 'root:petal', color: '#e0b878', group: 'Herbs',
@@ -44,7 +44,7 @@ export const W4_RAW: Shelf = {
     {
       id: 'dew_rimebell', name: 'Rimebell Dew', tier: 4, worth: 74, icon: '💧', look: 'bottle:liquid+frost', color: '#a8c8f8', group: 'Herbs',
       desc: 'One drop from each bell, before the wind gets up. It rings very faintly in the bottle.',
-      from: [{ node: 'herb_rimebell', level: 52, xp: 163, time: 4 }],
+      from: [{ node: 'herb_rimebell', level: 48, xp: 163, time: 4 }],
     },
     {
       id: 'bark_char', name: 'Ashwood Char', tier: 3, worth: 32, icon: '⬛', look: 'log:crust+soot', color: '#6a6460', group: 'Logs',
@@ -55,7 +55,7 @@ export const W4_RAW: Shelf = {
     {
       id: 'gum_ironbark', name: 'Ironbark Gum', tier: 4, worth: 68, icon: '🟫', look: 'stone:wax+gilt', color: '#9a4a3a', group: 'Logs',
       desc: 'It oozes one tear a week and sets like a grudge.',
-      from: [{ node: 'tree_iron', level: 52, xp: 152, time: 4.1 }],
+      from: [{ node: 'tree_iron', level: 48, xp: 152, time: 4.1 }],
     },
     {
       id: 'fish_tench', name: 'Raw Doctor Tench', tier: 3, worth: 28, icon: '🐟', look: 'fish+soot', color: '#7a8a3a', group: 'Fish',
@@ -66,7 +66,7 @@ export const W4_RAW: Shelf = {
     {
       id: 'fish_glasseel', name: 'Raw Glass Eel', tier: 4, worth: 60, icon: '🐍', look: 'tail:glass', color: '#c8e8f0', group: 'Fish',
       desc: 'You can read a page through it, if it will keep still, and if you have something to read.',
-      from: [{ node: 'fish_glow', level: 52, xp: 142, time: 4 }],
+      from: [{ node: 'fish_glow', level: 48, xp: 142, time: 4 }],
     },
   ],
 };

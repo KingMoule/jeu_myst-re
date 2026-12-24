@@ -46,7 +46,7 @@ export const W2_MADE: Shelf = {
       id: 'pot_quietstep', name: 'Quietfoot Philter', tier: 4, worth: 285, icon: '🧪', look: 'flask/hand+frost', color: '#b8c4d0', group: 'Tonics',
       desc: 'The snow does not creak. It would like to, and it cannot find you.',
       buff: { stat: 'moveSpeed', value: 12, dur: 900 },
-      made: [{ id: 'brew_quietstep', skill: 'alchemy', level: 54, in: { pt_quietpaw: 1, herb_rimebell: 1 }, xp: 370, time: 3, name: 'Simmer a quiet paw' }],
+      made: [{ id: 'brew_quietstep', skill: 'alchemy', level: 50, in: { pt_quietpaw: 1, herb_rimebell: 1 }, xp: 370, time: 3, name: 'Simmer a quiet paw' }],
       wanted: { who: ['hunters'], skill: 'combat', from: 47, purse: 2400 },
     },
     // Food
@@ -68,7 +68,10 @@ export const W2_MADE: Shelf = {
       id: 'food_longbroth', name: 'Long Broth', tier: 4, worth: 160, icon: '🍲', look: 'bowl+frost', color: '#d8c070', group: 'Food',
       desc: 'Two days on the coals, and nobody was allowed to stir it but the one who started it. Restores health.',
       heal: 460,
-      made: [{ id: 'cook_longbroth', skill: 'cooking', level: 48, in: { fish_glow: 2, crop_frostgourd: 1, salt_rime: 1 }, n: 2, xp: 330, time: 3.2, name: 'Keep a long broth' }],
+      made: [
+        { id: 'cook_longbroth', skill: 'cooking', level: 45, in: { fish_glow: 2, crop_frostgourd: 1, salt_rime: 1 }, n: 2, xp: 330, time: 3.2, name: 'Keep a long broth' },
+        { id: 'cook_longbroth_knuckle', skill: 'cooking', level: 45, in: { pt_rimeknuckle: 1, fish_glow: 1, salt_rime: 1 }, n: 2, xp: 310, time: 3.2, name: 'Boil a frozen knuckle' },
+      ],
       wanted: { who: ['fighters'], skill: 'combat', from: 46, purse: 1300, keep: 2 },
     },
     {
@@ -109,10 +112,13 @@ export const W2_MADE: Shelf = {
       wanted: { who: ['fighters'], skill: 'combat', from: 46, purse: 700 },
     },
     {
-      id: 'cup_snowtile', name: 'Winter Tile', tier: 4, worth: 250, icon: '🔲', look: 'tile/flake', color: '#a8bcc8', group: 'Clay and ware',
+      id: 'cup_snowtile', name: 'Winter Tile', tier: 4, worth: 170, icon: '🔲', look: 'tile/flake', color: '#a8bcc8', group: 'Clay and ware',
       desc: 'A slate with a slice of old snowball let into it. You can count the winters, like rings.',
       buff: { stat: 'xpGain', value: 7, dur: 2400 }, verb: 'Study',
-      made: [{ id: 'mason_snowtile', skill: 'stonewright', level: 47, in: { pt_oldsnowball: 1, blk_slate: 2 }, xp: 330, time: 3, name: 'Let a snowball into slate' }],
+      made: [
+        { id: 'mason_snowtile', skill: 'stonewright', level: 47, in: { pt_oldsnowball: 1, blk_slate: 3 }, n: 2, xp: 330, time: 3, name: 'Let a snowball into slate' },
+        { id: 'ench_snowtile', skill: 'enchanting', level: 34, in: { pt_oldsnowball: 1, blk_slate: 2, mote_bright: 1 }, n: 2, xp: 260, time: 3, name: 'Talk a snowball flat' },
+      ],
       wanted: { skill: 'total', from: 140, purse: 3000 },
     },
     // Hones and mending
@@ -130,7 +136,10 @@ export const W2_MADE: Shelf = {
       id: 'hone_star', name: 'Star-Seed Hone', tier: 4, worth: 130, icon: '🌑', look: 'hone/star', color: '#b0a0e8', group: 'Hones and mending',
       desc: 'The edge leans toward whatever it is pointed at. +10% damage for 10 minutes, twice that against elites and bosses.',
       edge: { value: 10, dur: 600 },
-      made: [{ id: 'mason_hone_star', skill: 'stonewright', level: 54, in: { fd_starseed: 1, blk_slate: 2 }, n: 2, xp: 360, time: 2.8, name: 'Set star-seed hones' }],
+      made: [
+        { id: 'mason_hone_star', skill: 'stonewright', level: 54, in: { fd_starseed: 1, blk_slate: 2 }, n: 2, xp: 360, time: 2.8, name: 'Set star-seed hones' },
+        { id: 'forge_hone_star', skill: 'smithing', level: 50, in: { fd_starseed: 1, ore_star: 1 }, n: 2, xp: 330, time: 2.8, name: 'Set a star seed in starmetal' },
+      ],
       wanted: { who: ['hunters'], skill: 'combat', from: 47, purse: 1500 },
     },
     // Snares and bait
@@ -138,7 +147,7 @@ export const W2_MADE: Shelf = {
       id: 'snare_owlwire', name: 'Owlwire Snare', tier: 4, worth: 490, icon: '➰', look: 'snare:metal+frost', color: '#a8c8e0', group: 'Snares and bait',
       desc: 'Down, ironbark and one half of a quarrel between two sparks. Set it at a warren: fills 70% faster and holds 18 catches. Wears out after 70.',
       snare: { speed: 1.7, cap: 18, uses: 70, rare: 1.7 },
-      made: [{ id: 'wood_snare_owlwire', skill: 'woodcraft', level: 54, in: { plank_iron: 1, pt_twinspark: 1, trap_rimedown: 1 }, xp: 560, time: 3.2, name: 'String an owlwire snare' }],
+      made: [{ id: 'wood_snare_owlwire', skill: 'woodcraft', level: 51, in: { plank_iron: 1, pt_twinspark: 1, trap_rimedown: 1 }, xp: 560, time: 3.2, name: 'String an owlwire snare' }],
       wanted: { skill: 'trapping', from: 48, purse: 1500 },
     },
     {

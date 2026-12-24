@@ -1,14 +1,14 @@
 // Items 2, wave 4 (docs/design/items2.md §5): the Circle's rows, unpicking, the finding tools, aims at standing nodes.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NODE_AIMS } from '../src/data/aims';
-import { BOOK_AIMS, FIND_TOOLS, findRows } from '../src/data/itembook';
+import { BOOK_AIMS, BOOK_RECIPES, FIND_TOOLS, findRows } from '../src/data/itembook';
 import { MAT, NODE_DEF } from '../src/data/items';
 import { ALL_LORES } from '../src/data/lore';
 import { RECIPE } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
 import { agentAim, isChooser } from '../src/game/aims';
 import { agentFinds, playerFinds } from '../src/game/bookdrops';
-import { AIM_FED, bookReady } from '../src/game/bookfolk';
+import { AIM_FED, bookMind, bookReady, shutHere } from '../src/game/bookfolk';
 import { oddAsk } from '../src/game/contracts';
 import { Game } from '../src/game/game';
 import { STACK_MAX, addMat, bagSize, countMat, isPouched } from '../src/game/inventory';
@@ -149,6 +149,26 @@ describe('the Circle as a bench', () => {
     a.beliefs.mote_radiant = 3 * MAT.mote_radiant.baseValue;
     expect(bookReady(a)).toBeUndefined();
     expect(g.world.station(RECIPE.ench_condense_bright.station)).toBeTruthy();
+  });
+});
+
+describe('the makers\' choice', () => {
+  // (the choice was once the greatest of weight times a die: whatever took a light one of thirty rows never sold)
+  it('comes round to every row that pays, and most to those near their skill', () => {
+    const a = maker(52);
+    for (const k in a.xp) a.xp[k as keyof typeof a.xp] = xpForLevel(52);
+    const worth = (id: string) => MAT[id].baseValue;
+    const n: Record<string, number> = {};
+    for (let t = 0; t < 6000; t++) {
+      const r = bookMind(a, t * 7200, false, true, worth);
+      if (r) n[r.id] = (n[r.id] ?? 0) + 1;
+    }
+    const shut = shutHere(false);
+    const pays = BOOK_RECIPES.filter((r) => r.level >= 40 && r.level <= 52 && !AIM_FED.includes(r) && !r.inputs.some((i) => shut.has(i.id)))
+      .filter((r) => r.outGear || r.inputs.reduce((s, i) => s + worth(i.id) * i.qty, 0) <= 0.8 * worth(r.outMat!.id) * r.outMat!.qty);
+    expect(pays.length).toBeGreaterThan(20);
+    expect(pays.filter((r) => !(n[r.id] > 10)).map((r) => r.id)).toEqual([]);
+    expect(n.pat_windbow ?? 0).toBeLessThan(n.pat_mawaxe / 5);
   });
 });
 

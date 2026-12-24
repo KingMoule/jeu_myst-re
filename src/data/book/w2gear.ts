@@ -19,6 +19,8 @@ export const W2_GEAR: Shelf = {
     { id: 'pat_quietboots', name: 'Quiet Treads', skill: 'leatherwork', level: 56, in: { leather_rime: 3, pt_quietpaw: 2 }, base: 'lth_boots', tier: 4, stat: 'gatherSpeed', xp: 1080, time: 3.8 },
     { id: 'pat_knucklegreaves', name: 'Knuckle Greaves', skill: 'smithing', level: 58, in: { bar_star: 3, pt_rimeknuckle: 2 }, base: 'greaves', tier: 4, stat: 'armor', xp: 1080, time: 3.8 },
     { id: 'pat_bulwarkshield', name: 'Bulwark Shield', skill: 'woodcraft', level: 58, in: { plank_iron: 3, pt_bulwarkplate: 2, frost_shard: 1 }, base: 'shield', tier: 4, stat: 'armor', xp: 1010, time: 3.8 },
+    { id: 'pat_snowcuirass', name: 'Many-Winters Cuirass', skill: 'smithing', level: 49, in: { bar_star: 4, pt_oldsnowball: 1 }, base: 'cuirass', tier: 4, stat: 'hp', xp: 1280, time: 3.8 },
+    { id: 'pat_pearljerkin', name: 'Nightwater Jerkin', skill: 'leatherwork', level: 50, in: { leather_rime: 4, fd_nightpearl: 1 }, base: 'lth_jerkin', tier: 4, stat: 'gatherYield', xp: 1270, time: 3.8 },
   ],
   talismans: [
     { id: 'tal_wick', name: 'Wick Locket', base: 'amulet', level: 33, tier: 3, xp: 380, inputs: [{ id: 'pt_impwick', qty: 2 }, { id: 'ore_cobalt', qty: 1 }], virtue: 'goldFind', trophy: 'Two wicks in one locket: by that light, coins have nowhere to hide.' },
@@ -26,7 +28,7 @@ export const W2_GEAR: Shelf = {
     { id: 'tal_shedtail', name: 'Shed-Tail Pendant', base: 'amulet', level: 41, tier: 3, xp: 460, inputs: [{ id: 'pt_shedtail', qty: 2 }, { id: 'ore_cobalt', qty: 1 }], virtue: 'moveSpeed', trophy: 'Two tails, both still running. You only have to keep up.' },
     { id: 'tal_twinspark',name: 'Twin-Spark Band', base: 'ring', level: 50, tier: 4, xp: 800, inputs: [{ id: 'pt_twinspark', qty: 2 }, { id: 'ore_star', qty: 1 }], virtue: 'crit', trophy: 'Two sparks that will not be parted: they meet where you strike.' },
     { id: 'tal_pellet', name: 'Pellet Locket', base: 'amulet', level: 53, tier: 4, xp: 840, inputs: [{ id: 'fd_owlpellet', qty: 2 }, { id: 'frost_shard', qty: 1 }, { id: 'ore_star', qty: 1 }], virtue: 'xpGain', trophy: 'What the owl could not use, you can.' },
-    { id: 'tal_nightpearl', name: 'Night-Pearl Band', base: 'ring', level: 56, tier: 4, xp: 870, inputs: [{ id: 'fd_nightpearl', qty: 2 }, { id: 'ore_star', qty: 1 }], virtue: 'regen', trophy: 'Two pearls that shine for nobody: they keep the light for you.' },
+    { id: 'tal_nightpearl', name: 'Night-Pearl Band', base: 'ring', level: 50, tier: 4, xp: 800, inputs: [{ id: 'fd_nightpearl', qty: 2 }, { id: 'ore_star', qty: 1 }], virtue: 'regen', trophy: 'Two pearls that shine for nobody: they keep the light for you.' },
     { id: 'tal_knuckle', name: 'Knuckle Pendant', base: 'amulet', level: 59, tier: 4, xp: 920, inputs: [{ id: 'pt_rimeknuckle', qty: 2 }, { id: 'ore_star', qty: 1 }], virtue: 'dmgPct', trophy: 'Two knuckles on a chain: it is as if somebody large agreed with you.' },
   ],
   rows: [
@@ -39,7 +41,7 @@ export const W2_GEAR: Shelf = {
     { id: 'brew_breathheal', skill: 'alchemy', level: 48, in: { pt_heldbreath: 1, herb_rimebell: 2 }, out: 'pot_heal_4', n: 2, xp: 340, time: 3, name: 'Let out a held breath' },
     { id: 'tan_cure_salt', skill: 'leatherwork', level: 49, in: { hide: 4, salt_rime: 2, log_ash: 1 }, out: 'leather_rime', n: 2, xp: 240, time: 2.6, name: 'Salt-cure hides' },
     { id: 'wood_ringplank', skill: 'woodcraft', level: 51, in: { fd_ringingwood: 1, log_iron: 1 }, out: 'plank_iron', n: 2, xp: 270, time: 2.6, name: 'Saw ringing wood' },
-    { id: 'brew_mutesage', skill: 'alchemy', level: 52, in: { fd_mutebell: 1, herb_rimebell: 2, essence: 2 }, out: 'pot_sage', n: 2, xp: 330, time: 2.8, name: 'Steep a mute bell' },
+    { id: 'brew_mutesage', skill: 'alchemy', level: 48, in: { fd_mutebell: 1, herb_rimebell: 2, essence: 2 }, out: 'pot_sage', n: 2, xp: 300, time: 2.8, name: 'Steep a mute bell' },
     { id: 'smelt_flux_4', skill: 'smithing', level: 52, in: { ore_star: 3, frost_shard: 1 }, out: 'bar_star', n: 2, xp: 300, time: 3, name: 'Quench starmetal in rime' },
   ],
 };

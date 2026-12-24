@@ -4,13 +4,13 @@
  * an entry's `wanted` names buys the thing and uses it up as they do the older ones. No dice, nothing saved: everything is
  * worked out from who they are, the hour and the prices.
  */
-import { BOOK_AIMS, BOOK_IDS, BOOK_RECIPES, ITEM, ITEMS, PATTERN, type From, type ItemEntry } from '../data/itembook';
+import { BOOK_AIMS, BOOK_IDS, BOOK_RECIPES, BOOK_TALISMANS, ITEM, ITEMS, PATTERN, type From, type ItemEntry } from '../data/itembook';
 import { MAT } from '../data/items';
 import { MONSTER, REALM2_MONSTERS } from '../data/monsters';
 import { REALM2_REGIONS } from '../data/realm2';
 import { RECIPES, type Recipe } from '../data/recipes';
 import { levelForXp } from '../data/skills';
-import { PATTERN_VALUE, pieceWorth } from './bookgear';
+import { PATTERN_VALUE } from './bookgear';
 import { totalLevel, type AgentState } from './state';
 
 const BOOK: ReadonlySet<string> = new Set(BOOK_IDS);
@@ -60,6 +60,8 @@ const BID_CAP = 24;
 /** A maker thinks of something else after so long (seconds): long enough for a rare part to be bid for and come. */
 const MIND = 7200;
 
+/** What others bid for draws makers to it: a batch asked for counts as much as all it leaves them, up to so many. */
+const ASKED = 6;
 /** So many sets of what a row takes are bought at once, where it makes goods and its key is to be had under its worth: a glut gets worked up. */
 const SETS = 4;
 
@@ -80,12 +82,13 @@ interface Row {
   key: Recipe['inputs'][number];
   /** The worth of all it takes. */
   worth: number;
-  /** A pattern's name: no second one while the first is unsold. */
+  /** A pattern's name, or a carving's: no second one while the first is unsold. */
   name?: string;
   /** Its number in a maker's draw. */
   salt: number;
 }
-const rowOf = (r: Recipe): Row => ({ r, salt: hash(r.id), key: r.inputs.find((i) => BOOK.has(i.id)) ?? r.inputs[0], worth: r.inputs.reduce((s, i) => s + (MAT[i.id]?.baseValue ?? 0) * i.qty, 0), name: PATTERN[r.id]?.name });
+const CARVED: ReadonlyMap<string, string> = new Map(BOOK_TALISMANS.map((t) => [t.id, t.name]));
+const rowOf = (r: Recipe): Row => ({ r, salt: hash(r.id), key: r.inputs.find((i) => BOOK.has(i.id)) ?? r.inputs[0], worth: r.inputs.reduce((s, i) => s + (MAT[i.id]?.baseValue ?? 0) * i.qty, 0), name: PATTERN[r.id]?.name ?? CARVED.get(r.id) });
 const ALL: readonly Row[] = BOOK_RECIPES.map(rowOf);
 const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
 /** The rows a steady good of the book goes in with nothing rare beside it: bid for by today's rule (kilnfolk.ts aimBids), not kept in mind. */
@@ -100,11 +103,8 @@ const idlePress = ({ r }: Row, price: (mat: string) => number): boolean => r.sta
 const PIECES: readonly Row[] = ALL.filter((x) => x.r.outGear);
 const MADE: readonly Row[] = ALL.filter((x) => x.r.outMat && !AIM_FED.includes(x.r));
 
-/** What a row's work is worth to who makes it: a pattern's by its goods (bookgear.ts), a carving's by what it sells for, a good's by its price. */
-function valueOf(x: Row, lvl: number, price: (mat: string) => number): number {
-  if (x.r.outMat) return price(x.r.outMat.id) * x.r.outMat.qty;
-  return x.name ? PATTERN_VALUE * x.worth : pieceWorth(x.r, lvl);
-}
+/** What a row's work is worth to who makes it: a pattern's or a carving's by its goods (bookgear.ts), a good's by its price. */
+const valueOf = (x: Row, price: (mat: string) => number): number => (x.r.outMat ? price(x.r.outMat.id) * x.r.outMat.qty : PATTERN_VALUE * x.worth);
 /**
  * What it costs them: the book's goods at their price, older ones too, but at no more than half over their worth (they mostly
  * make those, and one dear day of bars must not stop a row for good), and at their worth where the piece is a pattern.
@@ -120,8 +120,9 @@ function costOf(x: Row, price: (mat: string) => number): number {
 
 /**
  * The row a maker has in mind for two hours: gear two times in three. Of what they can make and what leaves them a fifth,
- * one drawn by their own hash, more often the more it leaves, the more others bid for it, the more its key lies about unsold, and most of all what they hold
- * the key of: so makers spread over the rows, and what is asked for is made. `absent`: the older goods not to be had here
+ * one drawn by their own hash, each with a chance as great as its weight: more the more it leaves, the more others bid for
+ * it, the more its key lies about unsold, most of all what they hold the key of, and less the further it is under their
+ * skill (a master does not cut whistles). So makers spread over the rows, and what is asked for is made. `absent`: the older goods not to be had here
  * (sim.ts absentGoods); `offer`: what a good sells for now, the best bid for it if that is more; `bidQty`: the bids standing; `unsold`: is a piece of theirs of that name still on the board?
  */
 export function bookMind(
@@ -142,18 +143,21 @@ export function bookMind(
   const rows = turn % 3 === 0 || !PIECES.length ? MADE : PIECES;
   const shut = shutHere(realm);
   let best: Row | undefined;
-  let most = 0;
+  let least = Infinity;
   for (const x of rows) {
     const { r } = x;
     const lvl = levelForXp(a.xp[r.skill]);
     if (lvl < r.level || (r.skill === 'stonewright' && !mason) || r.inputs.some((i) => shut.has(i.id) || absent?.has(i.id))) continue;
-    const share = costOf(x, price) / Math.max(1, valueOf(x, lvl, offer));
+    const share = costOf(x, price) / Math.max(1, valueOf(x, offer));
     if (share > PAYS || (x.name && unsold(x.name)) || idlePress(x, price)) continue;
-    const asked = r.outMat ? Math.min(3, bidQty(r.outMat.id) / r.outMat.qty) : 0;
+    const asked = r.outMat ? Math.min(ASKED, bidQty(r.outMat.id) / r.outMat.qty) : 0;
     const held = a.bag[x.key.id] >= x.key.qty ? 4 : 0;
     const plenty = BOOK.has(x.key.id) ? 2 * Math.max(0, 1 - price(x.key.id) / MAT[x.key.id].baseValue) : 0;
-    const v = (1 + PAYS - share + asked + held + plenty) * (1 + (mix(mine ^ x.salt) % 1000));
-    if (v > most) (best = x), (most = v);
+    const near = r.level / lvl;
+    // (the first to come of so many clocks, each as quick as its weight: a true draw. The greatest of weight times a die is
+    // none: among thirty rows the light ones never won, and what they take never sold)
+    const v = -Math.log((mix(mine ^ x.salt) + 1) / 4294967297) / ((1 + PAYS - share + asked + held + plenty) * near * near);
+    if (v < least) (best = x), (least = v);
   }
   return best?.r;
 }
@@ -169,7 +173,7 @@ export function bookBids(
 ): void {
   if (!mind) return;
   const x = rowOf(mind);
-  const pay = PAYS * valueOf(x, levelForXp(a.xp[mind.skill]), offer);
+  const pay = PAYS * valueOf(x, offer);
   const sets = mind.outMat && BOOK.has(x.key.id) && offer(x.key.id) < 0.9 * MAT[x.key.id].baseValue ? SETS : 1;
   for (const i of mind.inputs) {
     const all = i.qty * sets;
@@ -196,7 +200,7 @@ export function bookReady(a: AgentState, unsold?: (a: AgentState, name: string) 
     const lvl = levelForXp(a.xp[r.skill]);
     if (lvl < r.level || !r.inputs.every((i) => a.bag[i.id] >= i.qty)) continue;
     const price = (mat: string) => believed(a, mat);
-    const left = valueOf(x, lvl, price) - costOf(x, price);
+    const left = valueOf(x, price) - costOf(x, price);
     if (!(left > 0) || !(left > most || (r.outGear && !best?.r.outGear)) || (x.name && unsold?.(a, x.name)) || idlePress(x, price)) continue;
     (best = x), (most = left);
   }

@@ -118,8 +118,8 @@ const worthOf = (a: AgentState, c: Catch): number => ((a.beliefs[c.yields] ?? MA
 /** The item book's steady goods (docs/design/items2.md §5.1): they go after one from so many levels above it. */
 const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
 const STEADY_OVER = 2;
-/** ...and not while they still carry so many of it unsold: a good nobody buys keeps the price they believe in. */
-const STEADY_HELD = 600;
+/** ...and not while they still carry so many of it unsold, a stint's worth: a good nobody buys keeps the price they believe in, so the pile is the only sign that there is enough. */
+const STEADY_HELD = 150;
 
 /**
  * What an adventurer takes there. Whoever holds the gear of an aim (they bought it for that: `gearAim`) goes after it
