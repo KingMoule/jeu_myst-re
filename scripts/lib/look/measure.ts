@@ -212,3 +212,19 @@ export function changed(a: Pic, b: Pic): number {
   for (let i = 0; i < a.data.length; i += 4) if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 24) n++;
   return n / (a.w * a.h);
 }
+
+/** 1 less the share two outlines have in common: 0 the same, 1 nowhere together. */
+export function apart(a: Mask, b: Mask): number {
+  let both = 0, either = 0;
+  for (let i = 0; i < a.length; i++) (both += a[i] & b[i]), (either += a[i] | b[i]);
+  return either ? 1 - both / either : 0;
+}
+
+/**
+ * A blow's clock at frame `i` of `frames` thirtieths of a second, for a picture taken at the last one, `at` seconds from
+ * the landing: the seconds left before it, then, once it has landed, counted down from `every` again.
+ */
+export function clockAt(at: number, i: number, frames: number, every: number): number {
+  const t = at - (frames - 1 - i) / 30;
+  return t < 0 ? -t : every - t;
+}

@@ -5,7 +5,7 @@ where a machine can tell; a judge's marks for the rest. Dev only, never in the p
 
 ## Use
 1. Before you touch anything: `npm run look -- --out before` (everything, about a minute and a half) or one family,
-   `--only creatures` (under a minute). Families: creatures, characters, nature, buildings, lands, scenes, icons, panels, map.
+   `--only creatures` (under a minute). Families: creatures, characters, nature, buildings, lands, scenes, motion, icons, panels, map.
 2. Make the change.
 3. `npm run look -- --out after --against before` (the same `--only`). **Read `shots/look/after/changed-*.png` first**: only
    what changed, before on the left, after on the right, with the measures that moved. Then the whole sheets around it.
@@ -34,6 +34,7 @@ On the sheets: `e` and `l` under each figure. All of it, by cell, in `look.json`
 | picture hardly changes as it walks | the walk's frames against each other | true of the drawing; the kind may still hop or float |
 | bigger pixels | a creature drawn larger than the ground's pixels | plain to the eye from 1.5 times up |
 | colours of its own | share of a figure in colours no other of its family wears | a hint only: a thing may be meant to stand out |
+| `wound`, `thrown` (motion) | share of the outline that moved from rest to drawn back, and from there to the blow landed | under 20% the strike looks like standing. each moment is staged on the same spot, so a body that does not move reads 0 (checked in both views) |
 | `bright` (light) | a scene's mean lightness, and hours darker than the night | agrees with the eye |
 | ms, calls, triangles | the middle of 20 frames, the card waited for, alone on the PC | calls and triangles exact; compare ms only between runs on one PC |
 
@@ -53,4 +54,5 @@ broken, 1 is worse than 2, 3 is decent and forgettable, 5 is something one would
 | Motion | slides, or swaps two frames; a strike looks like standing | weight and a wind-up, a blow that lands, cloth, leaves and water that follow |
 | Coherence | pixel sizes, palettes or outlines mixed; letters of the system font beside drawn art; 3D and 2D tell two stories | everything could stand in one picture; both views and the phone show the same world |
 
-Motion is only hinted at by the stills: watch the thing in the game (`npm run dev`) or stage it with `npm run shot -- --eval`.
+Blows are on the `motion` sheets, moment by moment (rows: what a person holds, then creatures). For every other
+movement watch the thing in the game (`npm run dev`) or stage it with `npm run shot -- --eval`.
