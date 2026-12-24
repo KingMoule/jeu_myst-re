@@ -20,8 +20,8 @@ A look is `shape[:material][/mark][+accent][+accent][~#hex]`, in that order; onl
 
 | Word | One of |
 | --- | --- |
-| shape, raw | `log` `plank` `ore` `stone` `gem` `crystal` `shard` `hide` `roll` `fang` `horn` `bone` `claw` `feather` `tail` `shell` `heart` `eye` `skein` |
-| shape, made | `bar` `block` `sigil` `ring` `coin` `cup` `candle` `snare` `hone` `kit` `pouch` `scroll` |
+| shape, raw | `log` `plank` `ore` `stone` `gem` `crystal` `shard` `hide` `roll` `fang` `horn` `bone` `claw` `feather` `tail` `lock` (hair, wool, a beard) `shell` `heart` `eye` `skein` |
+| shape, made | `bar` `block` `sigil` `ring` `coin` `cup` `candle` `snare` `hone` `hook` `kit` `pouch` `scroll` `lamp` `tile` `key` `crown` |
 | shape, grown and caught | `fish` `flower` `sprig` `bell` `seeds` `root` `grain` `mushroom` `egg` `comb` |
 | shape, brewed and cooked | `bottle` (heals) `flask` (tonics) `jar` `bowl` `plate` `meat` `pie` `cake` |
 | shape, uncanny | `mote` `orb` `ember` |
