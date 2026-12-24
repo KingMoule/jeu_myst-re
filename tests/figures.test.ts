@@ -52,9 +52,12 @@ describe('people as they are dressed', () => {
     const f = (p: number) => ({ ...look, style: 0, head: p, chest: p, legs: p, hands: p, feet: p, crest: NONE, cloak: NONE });
     const plate = coatFor(f(2)).mats;
     const hide = coatFor(f(LEATHER + 2)).mats;
-    for (const l of 'MWmPQRG') expect([plate[l], hide[l]], l).toEqual(['iron', 'leather']);
+    for (const l of 'MWmRG') expect([plate[l], hide[l]], l).toEqual(['iron', 'leather']);
+    // a metal chest piece is told by its colour: its bright paints stay as they are
+    for (const l of 'PQ') expect([plate[l], hide[l]], l).toEqual([undefined, 'leather']);
     // one in a helm and a jerkin: each piece as it was made
     expect([coatFor({ ...f(NONE), head: 1, chest: LEATHER }).mats.M, coatFor({ ...f(NONE), head: 1, chest: LEATHER }).mats.P]).toEqual(['iron', 'leather']);
+    expect(coatFor({ ...f(NONE), chest: 1 }).mats.R).toBe('iron');
     for (const l of 'sevpKB') expect(plate[l], l).toBeUndefined();
     expect(coatFor(f(2)).accents).toBeUndefined();
   });

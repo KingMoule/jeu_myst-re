@@ -298,7 +298,8 @@ export function figurePalette(f: Figure): Palette {
  * What a figure's paints are made of (coat.ts): hair, their own clothes and the cloak, and each piece worn, metal or
  * leather as it was made. Stuffs without grain (but for leather's rare fleck): grain on so few pixels cost half as many
  * faces again. Skin, face and bare hands stay flat; so do knees and boots, which the fall of the light sank into the
- * outline (the 3D view darkens feet already).
+ * outline (the 3D view darkens feet already). A metal chest piece keeps its two bright paints flat, for tiers are told
+ * apart by that colour: only its shaded side takes the coat.
  */
 export function coatFor(f: Figure): Coat {
   const stuff = (p: number): MatName => (p >= 0 && p < LEATHER ? 'iron' : 'leather');
@@ -307,7 +308,7 @@ export function coatFor(f: Figure): Coat {
   give('hHj', 'petal');
   give('tTcuUzZx', 'linen');
   give('MWm', stuff(f.head));
-  give('PQR', stuff(f.chest));
+  give(stuff(f.chest) === 'iron' && f.chest >= 0 ? 'R' : 'PQR', stuff(f.chest));
   give('G', stuff(f.hands));
   return { mats };
 }
