@@ -897,7 +897,7 @@ coin alone sells for more over the counter, and no ring of rows breeds goods. Ol
   they hold the key of; bids up to 80% of its value (a pattern's: 1.8 times its goods, `PATTERN_VALUE`), makes it as soon as all is in the
   bag, wears it or lists it; whoever `wanted` names buys and uses. A row fed by a steady good and nothing rare goes through `aimBids`.
   A crew that clears a camp rolls each beast's part once, at the player's odds (`crewParts`). On the shared realm a hunter far from
-  every player meets the realm's own kinds and the camps' among a land's kills (`farParts`: a tenth and a twenty-fifth of them each), and everywhere the first beast of all, which they outgrow.
+  every player meets the realm's own kinds and the camps' among a land's kills (`farParts`: a tenth and a fiftieth of them each), and everywhere the first beast of all, which they outgrow.
   Where a row makes goods and its key lies about under its worth, a maker buys four sets at once (`SETS`): a glut gets worked up.
 - **The pouch** (`src/game/inventory.ts`): what has a `beast`, `find` or `boss` source goes behind the last bag slot by itself (§2.9).
 - **Tests of the format** use a made-up shelf with one of everything, `tests/fixtures/bookshelf.ts`: a new field gets an entry there.

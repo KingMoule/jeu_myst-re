@@ -710,9 +710,9 @@ export function expireOrders(m: MarketState, s: Settlement, now: number): Order[
   let any = false;
   let oldest = Infinity;
   for (const o of m.orders) {
-    if (isPlayerRef(o.owner)) continue;
-    if (now - o.created > AGENT_ORDER_TTL) any = true;
-    else if (o.created < oldest) oldest = o.created;
+    // (whose it is comes last: a look at the owner's name costs more than the clock)
+    if (now - o.created > AGENT_ORDER_TTL) any ||= !isPlayerRef(o.owner);
+    else if (o.created < oldest && !isPlayerRef(o.owner)) oldest = o.created;
   }
   if (!any) {
     if (keep) keep.oldest = oldest;
@@ -722,7 +722,7 @@ export function expireOrders(m: MarketState, s: Settlement, now: number): Order[
   const n0 = old.length;
   const edits = bookEdits;
   m.orders = m.orders.filter((o) => {
-    if (!isPlayerRef(o.owner) && now - o.created > AGENT_ORDER_TTL) {
+    if (now - o.created > AGENT_ORDER_TTL && !isPlayerRef(o.owner)) {
       expired.push(o);
       refund(s, o.owner, o.side, o.mat, o.price, o.qty);
       return false;

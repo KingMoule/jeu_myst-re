@@ -1492,29 +1492,23 @@ export class Sim {
 
   /** Is a pattern's piece of theirs, of this name, still on the board? */
   private readonly unsold = (a: AgentState, name: string): boolean => this.g.s.market.listings.some((l) => l.seller === a.id && l.item.name === name);
-  /** Patterns' pieces on the board: they stand beside the pieces it has room for, and push no old one to the store. */
-  /** (listings go in at the end and their ids only rise: the same length and last id are the same listings) */
+  /** Patterns' pieces on the board: they stand beside the pieces it has room for, and push no old one to the store. Counted once a step, those listed since added. */
   private patternsListed(): number {
-    if (!PATTERNS.length) return 0;
-    const l = this.g.s.market.listings;
     const c = this.patterned;
-    const last = l.length ? l[l.length - 1].id : -1;
-    if (c.of !== l.length || c.last !== last) {
-      // (one more at the end, as nearly always, or all of them anew)
-      const more = l.length === c.of + 1 && (l.length === 1 ? -1 : l[l.length - 2].id) === c.last;
-      if (!more) c.n = 0;
-      for (let i = more ? l.length - 1 : 0; i < l.length; i++) if (patternValue(l[i].item) !== undefined) c.n++;
-      (c.of = l.length), (c.last = last);
+    if (c.at !== this.g.now) {
+      (c.at = this.g.now), (c.n = 0);
+      if (PATTERNS.length) for (const l of this.g.s.market.listings) if (patternValue(l.item) !== undefined) c.n++;
     }
     return c.n;
   }
-  private readonly patterned = { of: 0, last: -1, n: 0 };
+  private readonly patterned = { at: -1, n: 0 };
 
   private disposeItem(a: AgentState, it: Item) {
     const m = this.g.s.market;
     // a pattern's piece goes on the board at its value to who made it, or at a plain piece's price if that is more
     const value = patternValue(it);
     if (value !== undefined && it.crafter === a.name && !isBroken(it) && this.patternsListed() < PATTERN_ROOM) {
+      this.patterned.n++;
       listItem(m, this.g.now, a.id, a.name, it, Math.max(value, itemValue(it)) * (0.5 + 0.5 * (durability(it) / maxDurability(it))));
       return;
     }
