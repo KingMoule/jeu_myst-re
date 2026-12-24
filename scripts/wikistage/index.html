@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>The Marchbook on its fixtures</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { background: #46603a radial-gradient(#53703f 20%, transparent 21%) 0 0 / 34px 34px; }
+      /* where the game's own things stand (style.css): the window keeps clear of the three on top */
+      .hud { position: absolute; display: grid; place-items: center; font: 12px sans-serif; color: #fff9; background: #0009; border: 1px solid #000; }
+      @media (max-width: 700px) { .hud { display: none; } }
+      .bare { position: absolute; inset: 20px auto auto 20px; width: var(--bare, 924px); max-height: calc(100vh - 40px); overflow: auto; background: var(--ground); }
+    </style>
+  </head>
+  <body>
+    <div id="ui"></div>
+    <script type="module" src="./stage.ts"></script>
+  </body>
+</html>
