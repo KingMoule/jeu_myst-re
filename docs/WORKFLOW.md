@@ -12,13 +12,20 @@ Roles and critics: `docs/TEAM.md`. What to build: `docs/OWNER.md`, then `docs/RO
    the next sprint update; it replaces the previous ID's lines. Internal: never mention it to the owner.
 4. Player reports: `report-digester` (`npx --no-install vite-node scripts/report.ts`). Fix bugs before anything new. Close a
    fixed issue with "Fixed in vX.Y.Z" and nothing else: the reporter is the owner.
-5. `docs/SPRINT.md`, open pull requests, `node scripts/wt.mjs list`. Never double work in progress; age alone is not
-   evidence that something is abandoned. For the open roadmap items: `grep -n "\[ \]" docs/ROADMAP.md | cut -c1-200`.
+5. `docs/SPRINT.md`, open pull requests, and the first 40 lines of `docs/ROADMAP.md` (what comes next, with its blockers); search
+   the rest by subject; the last three entries of `docs/DEVLOG.md` (what was served last, so that you rotate);
+   `node scripts/studio.mjs` for open follow-ups. Never double work in progress; age alone is not evidence that something is abandoned.
+6. Local only: is a cloud session at work (a `feat/*` branch pushed within the hour, 23:30 to 8:30)? Then stay off its
+   files. The other way round, each push of yours at night makes the next cloud session skip its hour: right when you
+   work the night yourself, otherwise push before 22:30.
+7. Local only: the folder the session was opened in may be behind origin/main, and with it `CLAUDE.md`, the skills and the
+   agent definitions. `git diff --stat HEAD origin/main -- .claude CLAUDE.md` in that folder: not empty means you call the
+   agents by file ("Three tiers", last line) until someone updates the folder; it is not yours to update.
 
 **Then pick.** `docs/OWNER.md` sets the priorities; the roadmap has the items. A session ships at least one content item
 (rotate the stage of the game it serves) and one polish item (rotate graphics, UI, sound, FPS: refine the game's own look,
-one thing done well, pictures before and after; its DEVLOG title starts with `Polish:`). Prefer additions that make the
-game deeper over tiny tweaks. Mark what you take `(claimed: local|cloud <date>)` on the roadmap and remove the mark when
+one thing done well, pictures before and after; its DEVLOG title starts with `Polish:`). An owner's hint decides what
+comes first. Prefer additions that make the game deeper over tiny tweaks. Mark what you take `(claimed: local|cloud <date>)` on the roadmap and remove the mark when
 it ships; a claim under 24 hours old belongs to someone else.
 
 Local sessions work in worktrees. The main checkout belongs to another tool (Codex, which the owner calls Astra; its
@@ -56,7 +63,7 @@ generation is the owner's decision. The versions are pinned in `.claude/agents/<
 | Shots and what they show | `shot-checker`; the look judged on the bench: `technical-artist` (`docs/LOOKBENCH.md`) |
 | DEVLOG / ROADMAP / SPRINT / CRITICS / news entry | `scribe` (you dictate or approve every news line) |
 | Version, PR, CI, merge, deploy check | `release-clerk` (`scripts/release.mjs`) |
-| Worktrees, finished branches | `janitor` (`scripts/wt.mjs`) |
+| Worktrees, finished branches | `janitor` (`scripts/wt.mjs`): what this session made; older ones only by name |
 | Open player reports | `report-digester`, then `live-ops` only if something needs analysis |
 | "Where is X in the code?" | `Explore` with `model: haiku` |
 
@@ -100,26 +107,32 @@ rules file per session: a rule that is missing there is added there.
 ## Verify (a report is not proof)
 - `git diff --stat origin/main...HEAD` against the tickets' files; the test digest (passed only on a retry = a defect); the
   reviewer's verdict quotes real lines; for anything visible, look at one or two pictures yourself.
-- Restore, storage, presentation, or a removed control: `node scripts/qa.mjs --quick` after a build (`docs/QUALITY.md`).
+- Restore, storage or presentation: `node scripts/qa.mjs` after a build (`docs/QUALITY.md`); a removed control: `--quick` is
+  enough.
 - Economy or sim touched: the diag and the hashes (`.claude/rules/simulation.md`).
 - Every news line: 0-2 per version, at most 90 characters, no name, mechanic or number.
 
 ## Release
 One release at a time, each from its own worktree. Never push to main by hand, never bypass a check, never leave main red.
+Never break the live game: if you are unsure of a change, put it behind a switch or leave it for the next session.
 1. Notes last, right before the release (`scribe`, `vNEXT` as the version): DEVLOG entry, ROADMAP, news lines.
-2. `node scripts/release.mjs all <minor|patch|none> <word>` (minor for features, patch for fixes): rebase, affected tests
-   (over 120 files it leaves them to GitHub), build, version, PR with a generic title, CI, squash-merge. Then
+2. `node scripts/release.mjs all <minor|patch|none> <word>` (minor when the player gets something new, patch otherwise): rebase, affected tests
+   (over 120 files it leaves them to GitHub), build, version (never set by hand), PR with a generic title, CI, squash-merge. Then
    `node scripts/release.mjs deploy`. Exit codes are at the top of the script; 5 means still pending: run it again.
-   `bash scripts/rel.sh <worktree> <kind> <word>` does both and rides out network errors.
+   On the owner's PC use `bash scripts/rel.sh <worktree> <kind> <word>`: the same, riding out
+   network errors; run it in the background.
 3. Several branches ready: `prepare` then `land --wait 0` on each, then `land` again in order. A **draft** pull request runs the
-   full suite on GitHub early: use it instead of the owner's PC.
+   full suite on GitHub early: use it instead of the owner's PC, with the generic title from the start. Not in the cloud,
+   where a draft cannot be opened again.
 4. The home server installs a new main by itself within minutes of a green deploy and restarts (about 15 s). Check it only
    from outside: `curl -s http://127.0.0.1:8787/status` (version, `errors.count`).
 
 What has gone wrong before:
-- `prepare` needs a linear branch. After merges: keep a backup branch, `git reset --soft origin/main`, commit once.
-- A fix on a branch already prepared is **amended into the release commit**, then `git push --force-with-lease`, then `land`:
-  when main moves, `land` undoes the last commit, and a fix on top of it is lost.
+- `prepare` needs a linear branch. After merges: keep a backup branch, `git fetch`, `git merge origin/main`, and only then
+  `git reset --soft origin/main` and one commit. Without that last merge the commit undoes what is newer on main; check
+  `git diff --stat origin/main` against your own files.
+- A fix on a branch already prepared never goes into the release commit, which the script undoes when main moves (it refuses if
+  you try). Undo it (`git reset --keep HEAD~1`), commit the fix, `prepare` again, `git push --force-with-lease`, `land`.
 - Main can fail where the pull request passed (timing on a loaded runner): Pages and the home server then stay on the old
   version without a word. That is why the deploy is checked every time.
 - Never remove a worktree while a release runs from it.
@@ -140,6 +153,7 @@ Measure again with `python -I scripts/usage.py <session folder> [since]` and cor
 - Owner's PC: as many agents as there is independent work. The limit is the machine, and `scripts/slot.sh` holds it.
 - Cloud: 2 features at once, up to 8 swarm agents and 3 of tier 1; about 6 agents on its four cores already slow each other.
 - One PLAN and one REVIEW per feature is the norm. Batch small polish items into one PLAN.
-- Branches are cut from origin/main. Stacking on unreleased work is for releases that follow each other the same day.
+- Branches are cut from origin/main. Stacking on unreleased work is your decision, for releases that follow each other the
+  same day; the ticket then names the base.
 - Before you end or a limit nears: everything committed, what is unfinished on the roadmap with its branch, commit and what
   is left, so that any session, not only this one, can take it up.

@@ -21,7 +21,7 @@ call): the UI/UX designer and the technical artist polish those.
 - `.claude/rules/simulation.md` before you change anything: saves, dice streams, reference hashes, what breaks from afar.
 - Solo and the home server's realm run the same core: say which of the two you checked, and check both when both are touched.
 - Tests: vitest scenarios that drive `Game`/`Sim` headlessly; a save round-trip when the state changed.
-- Look at it: `npm run shot -- --eval "<js>"` (stage the scene through `window.__game`), Read the PNGs; no page errors.
+- Something visible changed: `npm run shot -- --eval "<js>"` (stage the scene through `window.__game`), Read the PNGs; no page errors.
 
 ## Before you start
 Read `docs/AGENT_RULES.md` in the worktree of your ticket: scope, git, the owner's PC, tests, what PLAN, REVIEW and BUILD

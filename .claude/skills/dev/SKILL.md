@@ -19,7 +19,8 @@ amélioration", "Implémenter", "Tester", "Publier". Speak French. The final mes
 It has a real browser and a real graphics card: motion, frame times, the feel of the interface. Take that kind of polish
 first when there is a choice.
 
-- See it running: a preview of the worktree's dev server on its own port, or `npm run shot`. `window.__game` in the page's
+- See it running: `npx --no-install vite --port <free>` from the worktree (`.claude/launch.json` serves the folder the session was
+  opened in, which is not your branch), or `npm run shot`. `window.__game` in the page's
   console fast-forwards or stages a scene. Look at the console for errors.
 - Before you try a fresh character in a browser, block saving (`Storage.prototype.setItem = () => {}`): a test must never
   overwrite a real save.

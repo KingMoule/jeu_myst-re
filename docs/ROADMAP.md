@@ -9,10 +9,11 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   (`game.ts`; the limit must draw nothing from the rng). A night fight costs ~10 % more render time than v0.249.0 (15.9 against
   14.5 ms, processor slowed 4x) and a far wood ~1 ms: find it and take it back. In 3D a click on a picture in a tight heap means
   its neighbour one time in five.
-- [ ] Items 2, wave 2, besides the exported save line below: nobody trades Winter Tile or Gourd Ice; processor cost to measure again
+- [ ] Items 2, wave 2 (#452; plan in `items2.md` on that branch): the stored save's diet it waited for shipped in v0.251.0; the exported
+  form is still over its 850k line with the wave in: the lead decides that line before merging. Also: nobody trades Winter Tile or Gourd Ice; processor cost to measure again
   (limit x1.10); camp-only elites leave parts worth up to 140 g (decide). Its commit fdac9282 also mends a small live defect:
   adventurers bid again for goods they already bid for (`bookWants` lacks `ownQty`).
-- [ ] Items 2, waves 3-4 (`feat/j-items3`), still open there: realm coin x1.042 on one seed (limit 1.05: run more), processor not
+- [ ] Items 2, waves 3-4 (`feat/j-items3`, quests and texts joined), after a panel has seen wave 2 played. Still open there: realm coin x1.042 on one seed (limit 1.05: run more), processor not
   measured side by side, 53 of 169 realm rows never made; the tests named in `.claude/rules/simulation.md` "What breaks from afar" not run.
 - [ ] Potters (`feat/i-potters`, local, C:/dev/wt-i-potters, b5f52242): built, seed 7 fails a normal test, no QA. To settle: eel falls to a
   third of its worth, potters out-earn other crafts, the audit relaxed in `tests/band-kit.ts` may hide a fault, a player
@@ -20,10 +21,8 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Willows and heath birches never grow on the realm (`src/game/realm/chunk.ts`, `decorOf`).
 - [ ] Nobody has listened to the sounds of v0.231, v0.241 and v0.244 (local session, or the owner's word).
 - [ ] `feat/e-restart` (local, eef6db98): the restart bench compares by the stop's own state; test-only, never released.
-- [ ] Items 2, waves 3-4 (feat/j-items3, with feat/j-itemquests and feat/j-itemdesc3 in): after wave 2, same gate.
 - [ ] Look 3 (docs/design/look3.md): S1, N1, S2, P1 shipped with their judgement. Left: G1+G2, ground borders and crags (crag.ts, groundblend.ts wired to nothing yet); dusk in the wild is brown on brown.
 - [ ] Eight realm rows of the item book's wave 1 are never made.
-- [ ] Items 2, wave 2 (#452): the stored save's diet it waited for has shipped (v0.251.0). The exported form is still over its 850k line with the wave in: decide that line (items2.md "The save's diet") before merging. Hold waves 3-4 until a panel has seen wave 2 played.
 - [ ] (critics 2026-12-24; technical-artist) Named gear needs a picture of its own: an optional `look` per pattern (`src/data/book/w1gear.ts`), with the icon kit's marks and accents; worn models stay.
 - [ ] (critics 2026-12-24; ui-ux-designer) Drawn icons for the side menu and the attunements: the last system emoji always on screen (`ui.ts`, `panels/character.ts`).
 - [ ] (critics 2026-12-24; ui-ux-designer) A tip hides the goal card for up to 9 s: keep the goal's title line above it. Add the Marchbook and a filled pouch to the standard shots.
@@ -38,7 +37,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   chapter 1 (C4, R1, R2, C1); phase 2 after it ships and a critics playtest.
   - [ ] Q7 follow-up: vendor gold leaned 3-9% lower on three seeds with bounties (within the drift of a control run); watch it in the next balance pass.
   - [ ] Q7 follow-up: the catch-up skips a held slot even after the hold expired, so a second absence ending in the same slot never claims it offline; fixing it moves the simhash.
-  - [ ] The reference simhash pins are now full 561797cbb7b5af0e8b9f7d631e33394bb04bf466 and `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b (the Q7 hold moved them on purpose; v0.199.0 main printed c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b / 06770a2e22d093051b9fa6d1e389ca756e89f31f, not the older pins); the needs-gather hook (v0.204.0) keeps both: rechecked, no adventurer holds a gatherable inputs Need in its 2 live minutes).
   - [ ] Quest chat, second step: `QUEST_CLAIM_EXTRA` (a title, keepsake or unique just paid) in place of some claim lines; a small guard against repeats; the `step` and `ready` lines if the channel has room.
   - [ ] Quests: let `q_drowned_asks` and `q_threefold` answer a wrong place too (`guess`), once their `miss.place` lines are rewritten to be read anywhere.
   - [ ] Server S3: when a raid pays each defender through `withActor`, check that the `raid` act goes with it.

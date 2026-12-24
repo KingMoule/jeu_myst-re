@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # One release from start to deploy, riding out network errors (docs/WORKFLOW.md "Release").
 #   bash scripts/rel.sh <worktree> <minor|patch|none> <word> [full|landonly] [nodeploy]
+# It waits for GitHub twice (often 30 minutes in all): run it in the background.
 # Prints the last line of each step; the full output is in reports/rel.log of the worktree. Read what it prints: do not
 # remove the worktree while it runs.
 cd "$1" || exit 9; mkdir -p reports; log="reports/rel.log"
 git fetch -q origin
 fail() { tail -15 "$log" | cut -c1-250; echo "$1 FAILED, exit $2"; exit "$2"; }
-if [ "$4" != landonly ]; then bash scripts/slot.sh node scripts/release.mjs prepare "$2" "$3" > "$log" 2>&1 || fail PREPARE $?; tail -2 "$log"; fi
+if [ "$4" != landonly ]; then node scripts/release.mjs prepare "$2" "$3" > "$log" 2>&1 || fail PREPARE $?; tail -2 "$log"; fi
 step() { # 5 = pending: again; a network error: again, 8 times at most
   local bad=0 e; while true; do
     node scripts/release.mjs "$1" --wait 1 > "$log" 2>&1; e=$?
@@ -16,7 +17,6 @@ step() { # 5 = pending: again; a network error: again, 8 times at most
     return $e
   done
 }
-gh pr ready > /dev/null 2>&1 || true # a draft that ran the suite early
 step land || fail LAND $?; echo "MERGED $(date +%H:%M)"
 [ "$5" = nodeploy ] && exit 0
 step deploy || fail DEPLOY $?; echo "DEPLOYED $(date +%H:%M)"

@@ -2,8 +2,10 @@
 
 What a cloud session does differently from a local one. Everything else (planning, building, releasing) is in
 `docs/WORKFLOW.md`. The prompt names the mode:
-- **SINGLE**: one meaningful improvement, one pull request.
-- **NIGHT**: about 50 minutes, as many good pull requests as fit, agents in parallel. Be ambitious.
+- **SINGLE**: one meaningful improvement, one pull request (a polish item if the last DEVLOG entry is not `Polish:`).
+- **NIGHT**: about 50 minutes, as many good pull requests as fit, agents in parallel. Be ambitious in what you build, and count
+  the checks: a pull request takes 10 to 20 minutes on GitHub, the deploy as much again. Two releases an hour is a lot;
+  put several finished items in one.
 
 Nobody answers questions during the run: decide, and write the reason down.
 
@@ -12,8 +14,9 @@ Nobody answers questions during the run: decide, and write the reason down.
 2. `git fetch origin --prune`, then
    `git for-each-ref refs/remotes/origin/feat --format='%(committerdate:unix) %(refname:short)'`.
 3. A `feat/*` branch with a commit less than 60 minutes old means another session is at work: stop at once and end with
-   the single line `Another session is active - skipped.` Two branches do not count: one whose last commit is
-   `chore: session end`, and one whose **current commit** is the head of a closed pull request
+   the single line `Another session is active - skipped.` Three kinds do not count: a branch whose last commit is
+   `chore: session end`; a branch that the body of such a commit lists as `left: <branch> <sha>`, still at that commit; and
+   one whose **current commit** is the head of a closed pull request
    (`gh api "repos/kingmoule/jeu_myst-re/pulls?state=closed&head=KingMoule:<branch>" --jq '.[].head.sha'` contains
    `git rev-parse origin/<branch>`; the name alone may have been reused).
 4. Claim the slot: create your first branch, `git commit --allow-empty -m "chore: session start"`, push it now.
@@ -41,7 +44,8 @@ pull requests are squash-merged). That is what other sessions' guards look at.
   reports and the specced backlog, each with its role. Replace the old board; what it taught goes where it belongs
   (`docs/README.md`), not into a longer board.
 - **Every session**: read the board, take this hour's work, update it when you ship. NIGHT takes one or two features
-  through the loop, plus one QA item and one polish item.
+  through the loop (performance or adventurers at least every other session), plus one QA item and one polish item.
+- **From the 6:30 session on**: only what can be released by 7:30; nothing new is started.
 - **Last session (7:30)**: the critics play the night's releases (`docs/TEAM.md`). On the board: what shipped, what slipped and
   why, the main findings.
 
@@ -53,5 +57,6 @@ runs), and fix what you find.
 - No new item after about 40 minutes. A smaller finished feature beats a big half-done one.
 - At about 55 minutes: what is still pending goes on the board, with its pull request, commit and next check. Unfinished
   work stays on its branch, pushed.
-- Last git action: an empty `chore: session end` commit on your claim branch, so that the next session does not wait.
+- Last git action: an empty `chore: session end` commit on your claim branch, its body with one line `left: <branch> <sha>` for
+  each unfinished branch you pushed. Without it the next session takes them for live work and skips its hour.
 - Final message: the versions shipped, nothing about their content.

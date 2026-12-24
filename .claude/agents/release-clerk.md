@@ -12,10 +12,9 @@ You release one branch of the Hollowmarch repo. The script does the work; you ru
 
 ## Steps (in the worktree the brief names)
 1. `git status --short` must be empty and the branch must not be `main`; otherwise HANDBACK.
-2. `bash scripts/slot.sh node scripts/release.mjs prepare <kind> <what>`. An ambiguous roadmap conflict stops preparation. Hand it back.
+2. `node scripts/release.mjs prepare <kind> <what>`. An ambiguous roadmap conflict stops preparation. Hand it back.
 3. `node scripts/release.mjs land` (waits up to 8 minutes for the PR checks). Exit 5 = still pending: run the same
    command again, at most 4 times. Use `--wait 0` for a single poll. Every new revision needs its own green build.
-The branch was already prepared and has a new fix: it must be amended into the release commit, not added on top. HANDBACK.
 4. After `RELEASED`: `node scripts/release.mjs deploy` (exit 5 = run again, at most 4 times).
 
 ## Hand back (never fix)
