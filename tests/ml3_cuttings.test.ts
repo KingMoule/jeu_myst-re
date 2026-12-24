@@ -1,3 +1,4 @@
+import { BOOK_RECIPES } from '../src/data/itembook';
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { WORLD_SEED, exportSave, importSave, migrate, newGame } from '../src/game/save';
@@ -156,7 +157,7 @@ describe('ML3 Undercroft cuttings: the recipes', () => {
 
   it('sit at the end of the lists the simulated realm ranges over (slice 2); the shade crops stay off the Tilled Field', () => {
     expect(MATERIALS.filter((m) => !LATE_IDS.includes(m.id)).slice(-UNDERCROFT_MATS.length)).toEqual(UNDERCROFT_MATS);
-    expect(RECIPES.filter((r) => !AIM_RECIPES.includes(r)).slice(-UNDERCROFT_RECIPES.length)).toEqual(UNDERCROFT_RECIPES);
+    expect(RECIPES.filter((r) => !AIM_RECIPES.includes(r) && !BOOK_RECIPES.includes(r)).slice(-UNDERCROFT_RECIPES.length)).toEqual(UNDERCROFT_RECIPES);
     for (const r of UNDERCROFT_RECIPES) {
       expect(RECIPE[r.id]).toBe(r);
       for (const i of [...r.inputs, r.outMat!]) expect(MAT[i.id]).toBeTruthy();

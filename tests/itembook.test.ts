@@ -220,7 +220,7 @@ describe('adventurers', () => {
       kills += 40;
       farParts(g, a, 1, 12, 40, true);
     }
-    const want = kills * 0.1 * 0.06 * 0.25;
+    const want = kills * 0.15 * 0.06 * 0.25;
     expect(a.bag.zz_deep).toBeGreaterThan(want * 0.8);
     expect(a.bag.zz_deep).toBeLessThan(want * 1.2);
     a.bag = {};

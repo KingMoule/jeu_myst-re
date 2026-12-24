@@ -107,7 +107,7 @@ A part never replaces a kind's trade good: hides, essence, cinders and shards ke
 Old Rootgrubber, the one time he is woken, also leaves 2 `pt_boartusk`; Peatmaw 1 `pt_gulletstone`. (Bramblekite, Mossweaver and Siltcoil have goods of their own already.)
 
 ### 2.2 Finds
-Adventurers: 1 in 160 a harvest (nodes), 1 in 40 a row reaped, 1 in 45 a catch; Windbent Limb, Verdigris Bloom and Storm-Killed Oak **1 in 400** (they fell pines and dig copper all day), Heart Flint **1 in 80** (few of them quarry). *(24 Dec, after the gate, a quarter less each: Windbent Limb, Verdigris Bloom and Storm-Killed Oak 1 in 530; Late Bud and Iron Rose 1 in 210; Shoal Roe and Caddis 1 in 60; Toadstone 0.0113 a kill: most of them went to the shop.)*
+Adventurers: 1 in 160 a harvest (nodes), 1 in 40 a row reaped, 1 in 45 a catch; Windbent Limb, Verdigris Bloom and Storm-Killed Oak **1 in 400** (they fell pines and dig copper all day), Heart Flint **1 in 80** (few of them quarry). *(24 Dec: moved by a quarter after the gate, see "Wave 1 through the gate".)*
 | Id | Name | T | Worth | Where | Icon | Text | Hint |
 |---|---|---|---|---|---|---|---|
 | `fd_windbent` | Windbent Limb | 1 | 12 | tree_pine | 🪃 `horn:wood` #c09a62 | A limb the wind has been bending for thirty years. It is a bow already. It only wants telling. | Some pine boughs grow up stubborn. |
@@ -897,7 +897,7 @@ coin alone sells for more over the counter, and no ring of rows breeds goods. Ol
   they hold the key of; bids up to 80% of its value (a pattern's: 1.8 times its goods, `PATTERN_VALUE`), makes it as soon as all is in the
   bag, wears it or lists it; whoever `wanted` names buys and uses. A row fed by a steady good and nothing rare goes through `aimBids`.
   A crew that clears a camp rolls each beast's part once, at the player's odds (`crewParts`). On the shared realm a hunter far from
-  every player meets the realm's own kinds and the camps' among a land's kills (`farParts`: a tenth and a fiftieth of them each), and everywhere the first beast of all, which they outgrow.
+  every player meets the realm's own kinds and the camps' among a land's kills (`farParts`: one in seven and one in fifty of them each), and everywhere the first beast of all, which they outgrow.
   Where a row makes goods and its key lies about under its worth, a maker buys four sets at once (`SETS`): a glut gets worked up.
 - **The pouch** (`src/game/inventory.ts`): what has a `beast`, `find` or `boss` source goes behind the last bag slot by itself (§2.9).
 - **Tests of the format** use a made-up shelf with one of everything, `tests/fixtures/bookshelf.ts`: a new field gets an entry there.

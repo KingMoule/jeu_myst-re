@@ -136,7 +136,7 @@ export function tiePouch(g: Game, id: string): void {
 const reaches = (xp: Readonly<Record<SkillId, number>>, at: string, row: BookRow): boolean => !row.level || levelForXp(xp[skillAt(at)]) >= row.level;
 
 /** Of a far hunter's kills in a land, how many are of each kind that is met on the realm alone, of each that keeps to camps, and of the first beast of all, which hunters outgrow in an hour. */
-const FAR = { wild: 0.1, camp: 0.02, first: 0.05 };
+const FAR = { wild: 0.15, camp: 0.02, first: 0.05 };
 const FAR_ROWS: ReadonlyMap<number, { row: BookRow; level: number; share: number; solo: boolean }[]> = (() => {
   const by = new Map<number, { row: BookRow; level: number; share: number; solo: boolean }[]>();
   for (const d of Object.values(MONSTER)) {
