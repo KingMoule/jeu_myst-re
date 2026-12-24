@@ -3872,7 +3872,7 @@
 - Left: `migrate` keeps a bag entry of an unknown good, and selling it throws (never seen in play); touch screens 850-912 px wide at 150% have
   menu buttons under 44 px; who opened the book before this version and read no page may be told of it once.
 
-## vNEXT — A quiet water for the middle levels
+## v0.252.0 — A quiet water for the middle levels
 - Priority served: content (middle levels). The live solo map (seed 1337) had no Trout Run: the dice of world gen step 6 left it without one, so
   its finds could only be bought. Step 32 puts one by the road over the Mirefen's lake, on dice of its own, as the last node (`world.ts placeQuietRun`).
   Maps that have a run keep theirs and gain none.

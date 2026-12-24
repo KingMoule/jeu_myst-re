@@ -31,9 +31,9 @@ that starts meanwhile stands aside (guard, section 0 of docs/SESSION_PROTOCOL.md
 Other towns stay on hold until the owner has tried the starting town.
 
 - 07:30 cloud session (12:34 UTC), after the local session's window: guard clear (last push 116 minutes old), #452 and the j-* branches left as they were.
-  ACK P5-e01077f read again, nothing new for the cloud. No open player report. One combined release (vNEXT): the stored save's diet, the book
+  ACK P5-e01077f read again, nothing new for the cloud. No open player report. One combined release (v0.251.0): the stored save's diet, the book
   introduced, clicks on names, a QA hunt.
-- Same session, second release (vNEXT): a quiet water for the middle levels, in the solo world only.
+- Same session, second release (v0.252.0): a quiet water for the middle levels, in the solo world only.
 - Critics' playtest of v0.245-v0.250: editor 4, newcomer 3.5. Both: good work, its last tenth missing. Must-haves: the book introduced (done), named gear's
   own pictures, the last emoji of the menu, wave 2 unblocked (its stored save is; the exported line is still to decide).
 
