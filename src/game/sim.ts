@@ -4105,7 +4105,7 @@ export class Sim {
       // (gear is used up one catch in ten: once the last is gone the rest of the step is the plain catch)
       const n = what.gear ? Math.min(actions, Math.round(a.bag[what.gear] / AIM_WEAR)) : actions;
       if (what.gear) this.spendWare(a, what.gear, Math.min(a.bag[what.gear], this.whole(n * AIM_WEAR)));
-      a.bag[what.yields] = (a.bag[what.yields] ?? 0) + n;
+      if (n > 0) a.bag[what.yields] = (a.bag[what.yields] ?? 0) + n; // (a step may be too short for one)
       if (n < actions) a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions - n;
       // a long gathering session uses up a gathering tonic, like a live one does (they used to pile up unused)
       if (actions > 6 && this.r.chance(0.35)) {
