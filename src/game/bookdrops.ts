@@ -7,6 +7,7 @@
  */
 import { bossRows, findRows, toolsOf, type BookRow } from '../data/itembook';
 import { MAT, NODE_DEF } from '../data/items';
+import type { BOOKSAID } from '../data/names';
 import type { QuestDef } from '../data/quests';
 import { levelForXp, type SkillId } from '../data/skills';
 import { refOf } from './actor';
@@ -69,12 +70,20 @@ export function playerPart(g: Game, m: Monster, row: BookRow, w: number): number
   return n;
 }
 
+/** An adventurer's word on what has just happened to them (items2.md §2.7): news, on the chat's own dice (chatter.ts `saw`). */
+export function bookSaid(g: Game, a: AgentState | undefined, kind: keyof typeof BOOKSAID, slots: Record<string, string>): void {
+  if (a?.online) g.sim.chatter.saw(`book.${kind}`, a, undefined, slots);
+}
+
 /** The part a kill leaves an adventurer (Sim.rewardAgentKill). `zone`: the beast's land, for the tool in their bag. */
 export function agentPart(g: Game, a: AgentState, row: BookRow, zone: number | undefined, w: number): number {
   let tool: string | undefined;
   if (zone !== undefined) for (const id of toolsOf(zone)) if (a.bag[id] > 0) tool = id;
   if (ownRoll(g.s.seed, a.id, a.kills, row.late) >= row.agents * (tool ? TOOL.odds : 1) * w) return 0;
-  if (tool && ownRoll(g.s.seed, a.id, a.kills, row.late + 4) < TOOL.wear && --a.bag[tool] <= 0) delete a.bag[tool];
+  if (tool && ownRoll(g.s.seed, a.id, a.kills, row.late + 4) < TOOL.wear) {
+    if (--a.bag[tool] <= 0) delete a.bag[tool];
+    bookSaid(g, a, 'tool', { tool: MAT[tool].name });
+  }
   return between(row, ownRoll(g.s.seed, a.id, a.kills, row.late + 2));
 }
 
@@ -110,6 +119,7 @@ export function crewParts(g: Game, felled: readonly Monster[], credit: ReadonlyM
       let at = ownRoll(g.s.seed, 'crew', n, row.late + 4) * all;
       const [a] = crew.find(([, v]) => (at -= v) < 0) ?? crew[0];
       a.bag[row.id] = (a.bag[row.id] ?? 0) + between(row, ownRoll(g.s.seed, 'crew', n, row.late + 2));
+      bookSaid(g, a, 'part', { part: MAT[row.id].name, beast: m.def.name });
     }
   });
 }
@@ -140,7 +150,9 @@ export function agentFinds(g: Game, a: AgentState, at: string, count: number, mo
   for (const row of findRows(at)) {
     if (!reaches(a.xp, at, row)) continue;
     const n = Math.floor(count * row.agents + ownRoll(g.s.seed, a.id, moved, row.late));
-    if (n > 0) a.bag[row.id] = (a.bag[row.id] ?? 0) + n;
+    if (n <= 0) continue;
+    a.bag[row.id] = (a.bag[row.id] ?? 0) + n;
+    bookSaid(g, a, 'find', { find: MAT[row.id].name });
   }
 }
 
