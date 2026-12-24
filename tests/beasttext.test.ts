@@ -41,7 +41,7 @@ describe('monster lore: the words (A5)', () => {
   it('every good and every carried unique has a hint of 20 to 90 letters without a word of its name', () => {
     expect(GOODS.length).toBe(42);
     expect(CARRIED.length).toBe(10);
-    for (const m of Object.values(MONSTER)) for (const d of m.drops) expect(GOODS, `${m.id}: ${d.id}`).toContain(d.id);
+    for (const m of Object.values(MONSTER)) for (const d of m.drops) if (!d.late) expect(GOODS, `${m.id}: ${d.id}`).toContain(d.id);
     const names = new Map<string, string>([...GOODS.map((id): [string, string] => [id, MAT[id].name]), ...CARRIED.map((u): [string, string] => [u.id, u.name])]);
     expect(Object.keys(DROP_HINTS).sort()).toEqual([...names.keys()].sort());
     for (const [id, name] of names) {

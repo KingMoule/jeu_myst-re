@@ -3104,7 +3104,10 @@ export class Sim {
     }
     // the item book: what a maker has in mind, and what anybody buys to use (bookfolk.ts)
     const realm = this.g.chunked;
-    if (rows) bookBids(a, bookMind(a, now, realm, isMason(a), price, bidQty, (name) => this.unsold(a, name), absentGoods(this.g)), needs, priceCap, price, bidQty);
+    if (rows) {
+      const offer = (mat: string) => Math.max(price(mat), bestBid(m, mat)?.price ?? 0);
+      bookBids(a, bookMind(a, now, realm, isMason(a), price, offer, bidQty, (name) => this.unsold(a, name), absentGoods(this.g)), needs, priceCap, offer, bidQty);
+    }
     bookWants(a, now, realm, needs, priceCap, (mat) => !!bestAsk(m, mat), bidQty);
     if (!KILN_MORE) return;
     const cult = a.personality === 'gatherer' || a.personality === 'casual' ? lv(a, 'cultivation') : 0;

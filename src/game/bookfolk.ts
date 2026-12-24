@@ -88,10 +88,16 @@ function valueOf(x: Row, lvl: number, price: (mat: string) => number): number {
   if (x.r.outMat) return price(x.r.outMat.id) * x.r.outMat.qty;
   return x.name ? PATTERN_VALUE * x.worth : pieceWorth(x.r, lvl);
 }
-/** What it costs them: the book's goods at their price, older ones at their worth (bought as they always are) where the piece is a pattern. */
+/**
+ * What it costs them: the book's goods at their price, older ones too, but at no more than half over their worth (they mostly
+ * make those, and one dear day of bars must not stop a row for good), and at their worth where the piece is a pattern.
+ */
 function costOf(x: Row, price: (mat: string) => number): number {
   let cost = 0;
-  for (const i of x.r.inputs) cost += (x.name && !BOOK.has(i.id) ? MAT[i.id].baseValue : price(i.id)) * i.qty;
+  for (const i of x.r.inputs) {
+    const worth = MAT[i.id].baseValue;
+    cost += (BOOK.has(i.id) ? price(i.id) : x.name ? worth : Math.min(price(i.id), OVER_WORTH * worth)) * i.qty;
+  }
   return cost;
 }
 
@@ -99,7 +105,7 @@ function costOf(x: Row, price: (mat: string) => number): number {
  * The row a maker has in mind for two hours: gear two times in three. Of what they can make and what leaves them a fifth,
  * one drawn by their own hash, more often the more it leaves, the more others bid for it, and most of all what they hold
  * the key of: so makers spread over the rows, and what is asked for is made. `absent`: the older goods not to be had here
- * (sim.ts absentGoods); `bidQty`: the bids standing; `unsold`: is a piece of theirs of that name still on the board?
+ * (sim.ts absentGoods); `offer`: what a good sells for now, the best bid for it if that is more; `bidQty`: the bids standing; `unsold`: is a piece of theirs of that name still on the board?
  */
 export function bookMind(
   a: AgentState,
@@ -107,6 +113,7 @@ export function bookMind(
   realm: boolean,
   mason: boolean,
   price: (mat: string) => number,
+  offer: (mat: string) => number = price,
   bidQty: (mat: string) => number = () => 0,
   unsold: (name: string) => boolean = () => false,
   absent?: ReadonlySet<string>,
@@ -121,7 +128,7 @@ export function bookMind(
     const { r } = x;
     const lvl = levelForXp(a.xp[r.skill]);
     if (lvl < r.level || (r.skill === 'stonewright' && !mason) || r.inputs.some((i) => shut.has(i.id) || absent?.has(i.id))) continue;
-    const share = costOf(x, price) / Math.max(1, valueOf(x, lvl, price));
+    const share = costOf(x, price) / Math.max(1, valueOf(x, lvl, offer));
     if (share > PAYS || (x.name && unsold(x.name))) continue;
     const asked = r.outMat ? Math.min(3, bidQty(r.outMat.id) / r.outMat.qty) : 0;
     const held = a.bag[x.key.id] >= x.key.qty ? 4 : 0;
@@ -137,12 +144,12 @@ export function bookBids(
   mind: Recipe | undefined,
   needs: Record<string, number>,
   priceCap: Record<string, number>,
-  price: (mat: string) => number,
+  offer: (mat: string) => number,
   bidQty: (mat: string) => number,
 ): void {
   if (!mind) return;
   const x = rowOf(mind);
-  const pay = PAYS * valueOf(x, levelForXp(a.xp[mind.skill]), price);
+  const pay = PAYS * valueOf(x, levelForXp(a.xp[mind.skill]), offer);
   for (const i of mind.inputs) {
     const held = Math.min(i.qty, a.bag[i.id] ?? 0);
     const want = BOOK.has(i.id) && held < i.qty && bidQty(i.id) >= BID_CAP ? held : i.qty;
