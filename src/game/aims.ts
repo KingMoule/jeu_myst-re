@@ -118,6 +118,8 @@ const worthOf = (a: AgentState, c: Catch): number => ((a.beliefs[c.yields] ?? MA
 /** The item book's steady goods (docs/design/items2.md §5.1): they go after one from so many levels above it. */
 const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
 const STEADY_OVER = 2;
+/** ...and not while they still carry so many of it unsold: a good nobody buys keeps the price they believe in. */
+const STEADY_HELD = 600;
 
 /**
  * What an adventurer takes there. Whoever holds the gear of an aim (they bought it for that: `gearAim`) goes after it
@@ -141,7 +143,8 @@ export function agentAim(a: AgentState, def: GatherNodeDef, errand = false): Cat
   let best: NodeAim | undefined;
   let most = own * AIM_LEAD;
   for (const aim of aims) {
-    if (aim.level + (STEADY.has(aim.id) ? STEADY_OVER : 0) > level || aim.gear) continue;
+    const steady = STEADY.has(aim.id);
+    if (aim.level + (steady ? STEADY_OVER : 0) > level || aim.gear || (steady && a.bag[aim.id] > STEADY_HELD)) continue;
     const n = dearness(a, aim.id);
     if (n > most) (best = aim), (most = n);
   }

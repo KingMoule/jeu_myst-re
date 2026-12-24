@@ -224,6 +224,9 @@ describe('steady goods at the nodes that stand', () => {
       expect([x.id, agentAim(a, def).yields === x.id]).toEqual([x.id, false]);
       a.xp[def.skill] = xpForLevel(x.level + 2);
       expect([x.id, agentAim(a, def).yields]).toEqual([x.id, x.id]);
+      // (not with a load of it nobody bought)
+      a.bag = { [x.id]: 700 };
+      expect([x.id, agentAim(a, def).yields === x.id]).toEqual([x.id, false]);
     }
   });
   it('are bid for by who can work them', () => {
