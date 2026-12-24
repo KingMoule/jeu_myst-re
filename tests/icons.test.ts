@@ -47,6 +47,20 @@ describe('the icon kit', () => {
       expect(a.length).toBe(IC * IC);
     }
   });
+  it('gives a potion the shape of what it does', () => {
+    const does = new Map<string, string>();
+    for (const d of MATERIALS) {
+      if (!d.buff) continue;
+      const { shape } = readLook(lookOf(d)!)!;
+      // (a salve is told by how it is used, and the plain flask is for what fits no other shape)
+      if (shape === 'salve' || shape === 'flask') continue;
+      // (armour and ward are one to the eye: both are a guard)
+      const stat = d.buff.stat === 'armorPct' ? 'ward' : d.buff.stat;
+      expect([d.id, shape, does.get(shape) ?? stat]).toEqual([d.id, shape, stat]);
+      does.set(shape, stat);
+    }
+    expect([...does.keys()].sort()).toEqual(expect.arrayContaining(['eared', 'globe', 'phial', 'spire', 'squat']));
+  });
   it('writes a sound png', () => {
     const url = pngUrl(paintIcon(readLook('bottle/drop')!, '#e04848'), IC), b = Buffer.from(url.split(',')[1], 'base64');
     expect([...b.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);

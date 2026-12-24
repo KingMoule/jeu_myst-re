@@ -15,6 +15,7 @@ import { newWork } from '../../../src/render/trades';
 import { matIcon } from '../../../src/ui/maticon';
 import spots from './spots.json';
 import { coloursOf, flatShare, likeness, maskOf, readability, signOf, strayShare, toLab, type Mask, type Pic, type Sign } from './measure';
+import { motion } from './motion';
 import { bare, cut, G, grab, is3d, light, lookAt, people, pic, plates, put, putDecor, R, rewind, run, sheet, stageOff, stageOn, thrown, weatherIn, type Cell, type Light, type SheetOut } from './stage';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -39,7 +40,7 @@ const town = () => G().world.towns[0];
 // ------------------------------------------------------------- figures on a ground
 
 /** One thing to be looked at: `w`, `h` its room in tiles; `put` stands it at (x, y) and gives back what moves it. */
-interface Subject {
+export interface Subject {
   id: string;
   label: string;
   w: number;
@@ -56,11 +57,13 @@ interface Shown {
   sign: Sign | null;
 }
 
-const ZOOM = 4, FRAMES = 14;
+const ZOOM = 4;
+/** The frames a figure lives through before its picture is taken. */
+export const FRAMES = 14;
 /** How far under a figure's feet its picture goes on, in tiles. */
 const FOOT = 0.35;
 /** Stands the subjects in rows on a land's clear ground and reads each, by day and by night, against that ground. */
-async function figures(region: string, subjects: readonly Subject[], zoom = ZOOM): Promise<Shown[]> {
+export async function figures(region: string, subjects: readonly Subject[], zoom = ZOOM): Promise<Shown[]> {
   const r = R(), px = 16 * zoom, out: Shown[] = [];
   const [cx, cy] = clearing(region);
   const W = r.canvas.width, H = r.canvas.height, wide = W / px - 0.4, high = H / px - 0.3;
@@ -444,7 +447,7 @@ function cost(): Record<string, number> {
   return s ? { ms: ms[10], calls: s.calls, triangles: s.triangles } : { ms: ms[10] };
 }
 
-export const FAMILIES: Record<string, () => Promise<FamilyOut>> = { creatures, characters, nature, buildings, lands, scenes };
+export const FAMILIES: Record<string, () => Promise<FamilyOut>> = { creatures, characters, nature, buildings, lands, scenes, motion };
 
 /** Every icon a bag can hold, as the page writes it. */
 export const icons = () => [...BASES.map((b) => ({ id: b.id, html: b.icon })), ...MATERIALS.map((m) => ({ id: m.id, html: matIcon(m.id) }))];
