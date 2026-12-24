@@ -1,0 +1,15 @@
+/* The adventurer's profile card (profile.ts) and the party line on it (partyui.ts): layout only, the look is kit/kit.css. */
+#profile .pty-card { margin: var(--sp-2) 0 var(--sp-4); gap: var(--sp-4); font-size: var(--fs-sm); }
+#profile .pty-card .gl { min-width: 0; }
+#profile .pty-card button, #profile .pty-card .k-tag { flex: none; }
+#profile .pf-skills { gap: var(--sp-2) var(--sp-3); margin: var(--sp-3) 0; }
+#profile .pf-attune { flex-wrap: wrap; gap: var(--sp-2); }
+/* the nine slots in one line, each as wide as its share */
+#profile .pf-gear { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; margin-bottom: var(--sp-3); }
+#profile .pf-gear > .cell { width: auto; height: auto; aspect-ratio: 1; cursor: default; }
+#profile .pf-goalbar { height: 7px; margin: var(--sp-1) 0 var(--sp-2); --fill: linear-gradient(var(--brass-hi), var(--brass)); }
+#profile .pf-goalbar > i { height: auto; }
+/* deeds: when in one column, what in the other */
+#profile .pf-deeds { list-style: none; padding: 0; }
+#profile .pf-deeds li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; }
+#profile .pf-deeds li.dim { display: block; }
