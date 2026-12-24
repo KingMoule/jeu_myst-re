@@ -76,6 +76,42 @@ describe('sfx', () => {
     }
   });
 
+  it('what is made by the dozen never sounds twice alike, and a harvest says when it was told', () => {
+    const pitches: number[] = [];
+    const param = (note?: number[]) => ({ value: 0, setValueAtTime: (v: number) => void note?.push(v), exponentialRampToValueAtTime() {} });
+    const node = (f?: number[]) => ({ connect: (to: unknown) => to, start() {}, stop() {}, gain: param(), frequency: param(f), Q: param() });
+    let now = 1;
+    class FakeContext {
+      state = 'running';
+      sampleRate = 8000;
+      destination = {};
+      get currentTime() {
+        return now;
+      }
+      createGain = () => node();
+      createBiquadFilter = () => node();
+      createOscillator = () => node(pitches);
+      createBufferSource = () => node();
+      createBuffer = (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
+    }
+    vi.stubGlobal('window', { AudioContext: FakeContext });
+    try {
+      const s = new Sfx();
+      s.unlock();
+      for (let i = 0; i < 40; i++, now++) expect(s.play('craft')).toBe(true);
+      const first = pitches.filter((_, i) => i % 3 === 0);
+      expect(first).toHaveLength(40);
+      for (let i = 1; i < 40; i++) expect(Math.abs(first[i] - first[i - 1]) / 880).toBeGreaterThanOrEqual(0.0299);
+      // (its three notes keep their steps)
+      for (let i = 0; i < 120; i += 3) expect(pitches[i + 2] / pitches[i + 1]).toBeCloseTo(1.5, 6);
+      expect(s.reaped).toBe(-9);
+      s.play('gather', 'mining');
+      expect(s.reaped).toBe(now);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('throttles repeated sounds per key', () => {
     const th = new Throttle({ hit: 0.1 });
     expect(th.allow('hit', 0)).toBe(true);

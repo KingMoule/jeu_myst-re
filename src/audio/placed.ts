@@ -247,6 +247,11 @@ export abstract class PlacedSound<L extends string, P extends string> {
     return { to: c.lp, t, i };
   }
 
+  /** Does anything of that pool sound now? */
+  protected sounding(pool: P): boolean {
+    return this.caps[pool].busy(this.gr!.ctx.currentTime) > 0;
+  }
+
   /** Channel `i` is free again before its sound is over: what dies away on it keeps its place, the next one gets a new one. */
   protected release(pool: P, i: number) {
     const gr = this.gr!;

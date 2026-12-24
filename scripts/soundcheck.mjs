@@ -60,6 +60,11 @@ const SCENES = [
   { name: 'melee-of-20', lands: true, at: [628, 1000], phase: NOON, melee: 20, mask: true },
   { name: 'melee-of-6', lands: true, at: [628, 1000], phase: NOON, melee: 6, mask: true },
   { name: 'gang-of-8', lands: true, at: [628, 1000], phase: NOON, gang: 8 },
+  // ---- the player's own work: one's strokes and harvests, by day, by night, in company, on a phone
+  ...['logging', 'mining', 'herbalism', 'fishing'].map((toil) => ({ name: `toil-${toil}`, lands: true, at: [628, 1000], phase: NOON, toil, secs: 60, mask: true })),
+  { name: 'toil-night', lands: true, at: [528, 900], phase: NIGHT, toil: 'mining', secs: 60, mask: true },
+  { name: 'toil-in-gang', lands: true, at: [628, 1000], phase: NOON, toil: 'mining', gang: 8, secs: 60, mask: true },
+  { name: 'toil-in-gang-phone', lite: true, lands: true, at: [628, 1000], phase: NOON, toil: 'mining', gang: 8, secs: 60, mask: true },
   { name: 'herd-noon', lands: true, at: [628, 1000], phase: NOON, herd: ['boar', 'boar', 'bramblekite', 'stonebrow_ram', 'wolf', 'moss_slime', 'mossweaver'] },
   { name: 'woodcutter', at: [-2, 43], to: [-2, 43], phase: NOON, hub: true, secs: 60 },
   { name: 'sack', at: [63, -16], to: [63, -16], phase: NOON, hub: true },
