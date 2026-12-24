@@ -464,5 +464,127 @@ Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 
 
 ---
 
+## 4. Wave 3: Names Worth Saying (every level)
+Whoever has a name should leave something with it. **Trophies** (`tr_`) are rolled **for each player with a fair share of the kill**, own dice, own Dry count, beside today's loot, which does not change. Adventurers in the crew have a quarter of the odds.
+**Two uses each, always**: a row of its own below, and **the re-carve**: any trophy may be carved into a talisman at the Trophy Lodge as a fang or a horn is today (`RECARVE_TROPHIES`): tier 1 0.10, tier 2 0.15, tier 3 0.22, tier 4 0.30. The horn (0.40) stays the best.
+### 4.1 Trophies
+| Id | Name | T | Worth | Who, odds, Dry | Icon | Text | Hint |
+|---|---|---|---|---|---|---|---|
+| `tr_captainplume` | Captain's Plume | 1 | 55 | Briar Captain (camp, zone 1) 0.20, 9 | 🪶 `feather+gilt` #6a9a3a | Green, and far too good for the hat it came off. He had it brushed every morning by somebody who hated him. | It was on the hat. The hat is gone. |
+| `tr_coppertooth` | Copper Tooth | 1 | 60 | Realm: wat_coppersmile 0.35, 5 | 🦷 `fang:metal+gilt` #d98a4a | One of eleven. He paid for each with somebody else's kettle. | He smiled, and you saw how he spent it. |
+| `tr_clatterclaw` | Clatter Claw | 1 | 60 | Realm: old_clatterjack 0.35, 5 | 🦀 `claw:scale+gilt` #c8583a | It opens and shuts by itself for a day or so. After that it only does it when you are not looking. | You heard this before you saw him. |
+| `tr_hookedlip` | Hook-Scarred Lip | 1 | 60 | Realm: gristlejaw 0.35, 5 | 🪝 `hide:scale+gilt` #6a8478 | Nineteen hooks have been through it. The twentieth was a sword. | Every angler on the Levels has left something here. |
+| `tr_bogkey` | Bog Warden's Key | 2 | 95 | Bog Warden (camp, zone 2) 0.20, 9 | 🗝️ `sigil:metal+moss+gilt` #7f8f5a | It opens a door that sank before your grandmother was born. He was still guarding it. | He was guarding something. He had forgotten what. |
+| `tr_mantlesod` | Mantle Sod | 2 | 130 | wb_mossback 0.35, 5 | 🌱 `block:leaf+moss+gilt` #6f9a4a | A square of turf off his shoulder. It has its own daisies, and one very confused beetle. | A piece of the hill that got up. |
+| `tr_briarpelt` | Briar Pelt | 2 | 125 | Realm: hackthorn 0.35, 5 | 🐻 `hide+moss+gilt` #6a4a34 | More thorn than bear by now. Fold it carefully. Then find something for your hands. | He grew into the hedge, or it grew into him. |
+| `tr_drumskin` | Drum Skin | 2 | 120 | Realm: thrumgill 0.35, 5 | 🥁 `roll:leather+gilt` #4f8f7e | From his throat. Tap it and frogs stop, for miles, to hear what he wants. | When this stops, so does the whole fen. |
+| `tr_thumbring` | Warlord's Thumb-Ring | 3 | 160 | Ash Warlord (camp, zone 3) 0.20, 9 | 💍 `ring:metal+ember` #c86a3a | Big enough for a wrist. It is still too hot to put down and too heavy to keep holding. | He pointed with it. People went. |
+| `tr_siltcrown` | Silt Crown | 3 | 190 | wb_murkmother 0.35, 5 | 👑 `sigil:bone/crown+gilt` #b8a860 | Eel bone, reed and river gold, all grown together. It drips. It has been out of the water for a week. | She was a queen of something, and wore it. |
+| `tr_stairseal` | Stair Seal | 3 | 150 | a Stair warden, any depth from 5, 0.20, 9 | 🔘 `sigil:stone/rune+gilt` #8a8aa0 | Round, flat, stamped with a stair that goes down on both sides. | It let some people pass, once. |
+| `tr_bannerscrap` | Banner Scrap | 3 | 200 | Realm: ashbanner_vell 0.35, 5 | 🚩 `roll:cloth/flame+gilt` #d8482e | A yard of red cloth. Hang it up and somebody down the street stands a little straighter. | They followed this, and she only carried it. |
+| `tr_frozenbeard` | Frozen Beard | 4 | 260 | Old Rimeback (camp, zone 4) 0.20, 9 | 🧔 `skein:fur+frost+gilt` #d8e8f4 | Two winters' worth, in one piece. There is a spoon in it. | He never cut it, and you did, rather. |
+| `tr_bankedcoal` | Banked Coal | 4 | 270 | wb_kilnheart 0.35, 5 | 🌋 `ember+gilt+spark` #ff8a3d | It has been burning since before there was anybody to be warm. It is in no hurry about you. | The last thing in there still lit. |
+| `tr_lostlamb` | Uncounted Lamb | 4 | 300 | wb_shepherd 0.35, 5 | 🐑 `orb:fur+frost+gilt` #f0f6fa | A lamb of snow, as long as your thumb. It was one of hers. It would like to be counted. | There was always one more than she thought. |
+| `tr_mawtooth` | Hungering Tooth | 4 | 280 | The Hungering Maw 0.40, 4 | 🦷 `fang:bone+blood+glow` #ff7fd8 | Leave it by a loaf and see. | It is not finished. |
+| `tr_secondstep` | Second Footprint | 4 | 280 | Veyr, Who Walks Twice 0.40, 4 | 👣 `shard:glass/moon+glow` #8a7dff | A footprint, whole, and thin as a pane. It fits your boot. It fitted your boot before you tried. | There were two of these for every one it made. |
+| `tr_unmadehand` | Unfinished Hand | 4 | 280 | Gorrath the Unmade 0.40, 4 | ✋ `stone/hand+ember+glow` #a87448 | Three fingers and the idea of a fourth. | Somebody stopped halfway through him. |
+| `tr_reedbone` | Reed of Bone | 4 | 280 | Sister Hollowbone 0.40, 4 | 🦴 `bone+blood+glow` #efe8d8 | A finger bone with five neat holes. The tune is in there already. You only add the breath. | She hummed through this. |
+| `tr_clapper` | Cracked Clapper | 4 | 280 | The Ninth Bell 0.40, 4 | 🔔 `bell:metal+crack+glow` #7aa0c0 | There were eight before it. Nobody will say what happens at ten. | It rang, and you are still here, so keep this. |
+
+### 4.2 Lures
+A lure is used outdoors: the nearest ordinary beast of its family within 8 tiles, that nobody else is fighting, turns into an **elite** on the spot (`applyElite`), with a name, a glow and a grudge against you. All an elite gives, it gives. None near: nothing is used, and the game says so. One lure in ten minutes a player; never a camp leader, a named beast, or a beast of the Stair or a rift. An elite so called counts as any other for quests and notes.
+| Id | Name | T | Worth | What it does | Icon | Text |
+|---|---|---|---|---|---|---|
+| `lure_scentrag` | Scent Rag | 1 | 48 | lure, family 1 | 🧣 `roll:cloth+blood` #b0a08a | Smells of a wolf that has been insulted. Wave it in the woods, and the proudest thing that hears of it will come and see. |
+| `lure_bogbell` | Bog Bell | 2 | 130 | lure, family 2 | 🔔 `bell:metal+moss` #8a9a6a | It makes no sound above the water. Ring it at the fen's edge, and the proudest thing below will come and see. |
+| `lure_cindercake` | Cinder Cake | 3 | 155 | lure, family 3 | 🍥 `cake:crust+ember` #a04a2a | Nobody should eat this. Set it down in the ash, and the proudest thing about will take it as an invitation. |
+| `lure_whitehorn` | White Horn | 4 | 260 | lure, family 4 | 📯 `horn:bone+frost` #e4ecf2 | One low note. Everything in the snow knows it, and the proudest of them will answer. |
+
+### 4.3 Patterns
+| Id | Bench, skill, level | In | Makes | Sure stat | XP, s |
+|---|---|---|---|---|---|
+| `pat_clattershield` | Realm: workbench, woodcraft 12 | 3 plank_pine + 1 tr_clatterclaw | shield 1, "Clatterjack Shield" | armor | 120, 3.4 |
+| `pat_lipgloves` | Realm: tannery, leatherwork 13 | 2 leather_barktan + 1 tr_hookedlip | lth_gloves 1, "Gristlejaw Gloves" | critDmg | 120, 3.4 |
+| `pat_bogkeygreaves` | forge, smithing 26 | 3 bar_iron + 1 tr_bogkey | greaves 2, "Bog Warden's Greaves" | gatherYield | 360, 3.6 |
+| `pat_mantlejerkin` | tannery, leatherwork 28 | 4 leather_miretan + 1 tr_mantlesod | lth_jerkin 2, "Mantle of Sod" | regen | 430, 3.6 |
+| `pat_briarjerkin` | Realm: tannery, leatherwork 28 | 4 leather_miretan + 1 tr_briarpelt | lth_jerkin 2, "Hackthorn Jerkin" | armor | 430, 3.6 |
+| `pat_siltcrown` | forge, smithing 40 | 2 bar_cobalt + 1 tr_siltcrown | helm 3, "Crown of Silt" | magicFind | 460, 3.8 |
+| `pat_sealshield` | workbench, woodcraft 40 | 3 plank_ash + 1 tr_stairseal + 1 warden_shard | shield 3, "Stairward Shield" | hp | 560, 3.8 |
+| `pat_bannerstaff` | Realm: workbench, woodcraft 44 | 2 plank_ash + 1 tr_bannerscrap | staff 3, "Ashbanner Staff" | critDmg | 460, 3.8 |
+| `pat_mawaxe` | forge, smithing 51 | 3 bar_star + 1 tr_mawtooth | axe 4, "The Hungering Axe" | lifeOnHit | 1150, 4 |
+| `pat_stepboots` | tannery, leatherwork 51 | 3 leather_rime + 1 tr_secondstep | lth_boots 4, "Twice-Walked Treads" | moveSpeed | 1150, 4 |
+| `pat_beardhood` | tannery, leatherwork 54 | 2 leather_rime + 1 tr_frozenbeard | lth_hood 4, "Rimeback Hood" | regen | 820, 4 |
+| `pat_coalstaff` | workbench, woodcraft 52 | 2 plank_iron + 1 tr_bankedcoal | staff 4, "Banked Staff" | dmgPct | 800, 4 |
+| `pat_handgauntlets` | forge, smithing 54 | 2 bar_star + 1 tr_unmadehand + 1 champion_fang | gauntlets 4, "Unmade Gauntlets" | dmgPct | 860, 4 |
+| `pat_reedbow` | workbench, woodcraft 55 | 2 plank_iron + 1 tr_reedbone | bow 4, "Hollowbone Bow" | critDmg | 820, 4 |
+
+| Id | Name | Base, tier, level | In | Virtue | XP | Trophy line |
+|---|---|---|---|---|---|---|
+| `tal_coppersmile` | Coppersmile Band | Realm: ring 1, 12 | 1 tr_coppertooth + 1 ore_copper | goldFind | 130 | One tooth of eleven, set in copper: it still grins at a purse. |
+| `tal_plume` | Captain's Pendant | amulet 1, 14 | 1 tr_captainplume + 1 ore_copper | critDmg | 140 | A plume brushed daily by somebody who hated him: it knows where to hurt. |
+| `tal_drumskin` | Drumskin Pendant | Realm: amulet 2, 29 | 1 tr_drumskin + 2 essence + 1 ore_iron | dmgPct | 380 | A scrap of the old beat: your arm keeps time with it. |
+| `tal_thumbring` | Warlord's Band | ring 3, 42 | 1 tr_thumbring + 1 ore_cobalt | dmgPct | 520 | Cut down to fit a finger. It still points. |
+| `tal_clapper` | Ninth-Bell Band | ring 4, 52 | 1 tr_clapper + 1 rift_ember + 1 ore_star | atkSpeed | 980 | Bell-metal lit with a rift's ember: each blow comes in just ahead of its own echo. |
+| `tal_lostlamb` | Lamb Locket | amulet 4, 57 | 1 tr_lostlamb + 1 wb_heartstone + 1 ore_star | hp | 1040 | Something small to look after: you find you are harder to put down. |
+
+### 4.4 Other rows
+| Id | Bench, skill, level | In | Out | XP, s | Label |
+|---|---|---|---|---|---|
+| `tan_scentrag` | tannery, leatherwork 13 | 1 pt_wolfruff + 1 pt_boartusk + 1 herb_dawnpetal | 1 lure_scentrag | 70, 2.4 | Rub up a scent rag |
+| `tan_scentrag_brow` | Realm: tannery, leatherwork 13 | 1 pt_browplate + 1 pt_milktooth + 1 hide | 1 lure_scentrag | 70, 2.4 | Rub up a rag with ram and whelp |
+| `forge_bogbell` | forge, smithing 26 | 1 bar_iron + 1 pt_gulletstone + 1 essence | 1 lure_bogbell | 190, 2.8 | Cast a bog bell |
+| `forge_bogbell_tin` | forge, smithing 28 | 1 bar_iron + 1 pt_unblinking + 1 essence | 1 lure_bogbell | 200, 2.8 | Cast a bog bell round an eye |
+| `forge_kit_fang` | forge, smithing 29 | 1 champion_fang + 1 bar_iron | 3 kit_mend_1 | 210, 2.8 | Rivet with a champion's fang |
+| `mason_hone_fang` | yard, stonewright 29 | 1 champion_fang + 1 blk_slate | 3 hone_burl | 170, 2.6 | Set a champion's fang in slate |
+| `cook_cindercake` | hearth, cooking 36 | 2 crop_cinderpepper + 2 cinder + 1 pt_houndcoal | 2 lure_cindercake | 240, 2.8 | Bake cinder cakes |
+| `brew_hornwrath` | alembic, alchemy 44 | 1 tyrant_horn + 2 herb_emberthistle | 4 pot_wrath | 420, 3.2 | Shave a tyrant's horn |
+| `wood_whitehorn` | workbench, woodcraft 50 | 2 frost_shard + 1 pt_quietpaw + 1 log_iron | 2 lure_whitehorn | 520, 3.2 | Bore white horns |
+| `brew_heartsage` | alembic, alchemy 52 | 1 wb_heartstone + 1 herb_rimebell | 1 pot_sage | 340, 3 | Sweat a heartstone |
+| `forge_sigil_ember` | forge, smithing 54 | 1 rift_ember + 1 bar_star + 2 warden_shard | 2 sigil_gilt | 700, 3.6 | Strike sigils over a rift's ember |
+
+### 4.5 Asks, wants, quests
+**Odd asks**: none for trophies: a named thing is sold, worn or carved. **Collectors instead**: once a real day the Trading Post's Sabeth has a line for one trophy the player has held before (`dry` shows it): "Two would-be captains are bidding for a plume." She pays 1.3 times its worth, once.
+**Wants**: any adventurer who wears a talisman of the trophy's tier bids up to its worth to re-carve it, purse six times that. `lure_scentrag` fighters 10-22, purse 300; `lure_bogbell` 20-34, purse 800; `lure_cindercake` 32-46, purse 1,100; `lure_whitehorn` from 47, purse 2,000: hunters and the bold only, one an outing, and only at more than 70% health.
+**Words**: a trophy: `{boss} is down, and I have the {trophy}. I am going to be unbearable about this` / `they let me carry the {trophy} home. it is looking at me`. A lure: `rang the {lure}. something answered. it has a NAME` / `who uses a {lure} at dusk. me, apparently`.
+
+`q_captains_plume`, chain. Title "The Captain's Plume". Giver `{ person: 'gate_wardens', station: 'contracts' }`, found "Found at the Contract Board, with Wilf and Tib". Zones 0, 1. Band 12-24, offerAt 12. Gloss: "Camp leader: the strongest one in a monster camp, by the banner.", "Kit Arley: the town's courier.", C.
+- Clue: `"He writes to us," says Wilf. "The Briar Captain. Rude letters, lovely hand." Tib shows one. "And he signs with a feather. We would like the feather. Not to keep. We would like to write back."`
+- Nudge 1: `Briar Hideouts lie in the Greenwood, under a green banner. Take company if you have any. The plume does not always survive the hat, but it will not hide for ever.`
+- Nudge 2: `Clear Briar Hideouts until the Captain leaves a Captain's Plume. Rub up a Scent Rag at the Tannery for practice. Then hand the plume to Kit at the Contract Board: the answer is written.`
+
+| Step | sys | Goal | Mark |
+|---|---|---|---|
+| Rub up a Scent Rag at the Tannery. | tannery | act craft lure_scentrag 1 | station tannery |
+| Clear a Briar Hideout. | combat | act camp camp_1 1 | zone |
+| Take the Captain's Plume. | combat | have tr_captainplume 1 | zone |
+| Hand Kit the Captain's Plume. | adventurers | act give tr_captainplume 1, extra courier | station contracts |
+
+- Reward: 260 gold, combat 700, leatherwork 420, small chest. Journal: `The answer was two words long, and it took Wilf and Tib all evening. Kit left it on a stump. In the morning the stump was gone. There has been no letter since, and Tib admits that he misses them.`
+
+`q_three_for_the_rail`, chain. Title "Three for the Rail". Giver `{ person: 'smith', station: 'forge' }`, found "Found at the Forge, with Hilde Toll". Zones 0, 2. Band 22-34, offerAt 22. Gloss: "Elite: a stronger beast with a name and a glow.", "Hilde Toll: the town's smith.", C.
+- Clue: `"Anybody can wait for a proud beast to come by," says Hilde. "My mother called hers. She had a bell with no tongue in it, and three fangs on that rail to show for it. The rail is still up." It is. It is quite bare. "The bell went in with her."`
+- Nudge 1: `The bell is cast at the Forge. Something in the Mirefen swallows the stone that goes in it. Use the bell near an ordinary beast of the fen, and be ready.`
+- Nudge 2: `Cast a Bog Bell: 1 Iron Bar, 1 Gullet Stone, 1 Dim Essence. Use it in the Mirefen to call an elite, and beat it. Elites leave Champion Fangs about one time in three. Bring Hilde one.`
+
+| Step | sys | Goal | Mark |
+|---|---|---|---|
+| Cast a Bog Bell at the Forge. | forge | act craft lure_bogbell 1 | station forge |
+| Ring it in the Mirefen, and beat what comes. | combat | act kill lured 1 | zone |
+| Bring home a Champion Fang. | combat | have champion_fang 1 | zone |
+| Hand Hilde the Champion Fang. | adventurers | act give champion_fang 1, extra smith | station forge |
+
+- `act kill` gets one new id, `lured`: an elite the player called. (Add it to the text lint's known ids.)
+- Reward: 520 gold, smithing 1,300, combat 900, chest. Journal: `The fang is on the rail. Hilde hung it herself, a little to the left, so there is room. "Two more and it is a set," she said, and went back to hitting something.`
+
+### 4.6 Economy
+- **In**: a lure costs 40 to 60% of what its elite is worth, so an hour of calling (six) beats an hour of hunting by about 15% and burns three parts of others' work. World bosses and rifts pay out some 45 to 110 g more a head by the tooth and the crown.
+- **Out**: trophies end in one talisman or one piece; heartstones, horns, fangs and embers each get a second and third mouth, so nobody keeps thirty in the Vault.
+- **Prices that should move**: champion fang +15%, tyrant horn and heartstone +20 to 40%, rift ember none.
+
+### 4.7 Tickets
+3a gameplay-programmer: trophies by share (world boss, rift, camp, Stair, named beast), re-carve rows, lures, Sabeth's collectors, `act kill lured`. 3b data-clerk: §4.1 to §4.4. 3c data-clerk: words, quests. 3d technical-artist: a two-second flare on a lured beast (`Renderer.onGround` ring, the elite's colour). 3e qa-tester: every named thing leaves its own; two players at one boss each roll; a lure never takes a leader, a named beast or somebody else's fight; ten-minute wait survives a reload; an adventurer uses each lure in ten simulated days.
+
+---
+
 ## Shapes the icon kit lacks
 - `hook`: a curved blade or barb on a straight grip, point up right (default material `metal`; a tool's grip takes the row's colour). For the tools of the hunt.
