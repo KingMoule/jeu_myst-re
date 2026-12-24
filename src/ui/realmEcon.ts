@@ -33,7 +33,7 @@ export function econHtml(g: Game, ledgerTable: string): string {
       return rowHtml({
         pic: matIcon(m.id),
         name: escapeHtml(m.name),
-        right: `<canvas class="ec-spark" data-spark="${m.id}"></canvas><span class="ec-price gold">${now}g</span><span class="ec-ch ${cls}">${ch >= 0 ? '+' : '−'}${Math.round(Math.abs(ch) * 100)}%</span><span class="ec-base dim fs-xs">base ${m.baseValue}g</span>`,
+        right: `<canvas class="ec-spark" data-spark="${m.id}"></canvas><span class="ec-nums"><span class="gold">${now}g</span><span class="${cls}">${ch >= 0 ? '+' : '−'}${Math.round(Math.abs(ch) * 100)}%</span><span class="ec-base dim fs-xs">base ${m.baseValue}g</span></span>`,
         press: true,
         data: { emat: m.id },
         state: m.id === selMat ? 'ec-on' : '',
