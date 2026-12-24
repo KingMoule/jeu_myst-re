@@ -97,11 +97,14 @@ describe('body language', () => {
     expect([out[0], out[1]]).toEqual([expect.closeTo(0.12), expect.closeTo(0.16)]);
     // back is away from them
     expect(stepTo(out, -0.1, 1, 1, { x: 2, y: 1 }, 1)[0]).toBeCloseTo(-0.1);
-    // a great step at someone near stops at 0.8 of the way
-    expect(stepTo(out, 0.9, 0, 0, { x: 0.5, y: 0 }, 1)[0]).toBeCloseTo(0.4);
+    // a great step stops at half the room between the two, the less the bigger the creature; at someone close it still shows
+    expect(stepTo(out, 0.9, 0, 0, { x: 1.2, y: 0 }, 1)[0]).toBeCloseTo(0.2);
+    expect(stepTo(out, 0.9, 0, 0, { x: 1.6, y: 0 }, 1, 2)[0]).toBeCloseTo(0.2);
+    expect(stepTo(out, 0.9, 0, 0, { x: 0.5, y: 0 }, 1)[0]).toBeCloseTo(0.05);
     expect(stepTo(out, 0.3, 2, 2, { x: 2, y: 2 }, 1)).toEqual([0, 0]);
-    // nobody there: the way it faces
+    // nobody known there: the way it faces, and not far (they may be right before it)
     expect(stepTo(out, 0.2, 0, 0, null, -1)).toEqual([-0.2, 0]);
+    expect(stepTo(out, 1, 0, 0, null, 1)).toEqual([0.22, 0]);
     expect(stepTo(out, 0, 0, 0, { x: 1, y: 1 }, 1)).toEqual([0, 0]);
   });
   it('bends a model from its feet up', () => {

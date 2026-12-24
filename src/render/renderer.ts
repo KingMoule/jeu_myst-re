@@ -194,7 +194,7 @@ const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale:
 const SWAY_TREE: VoxelOpts = { sway: 0.03 };
 const SWAY_PINE: VoxelOpts = { sway: 0.015 };
 /** A dead tree's boughs are thin: as deep as wide they were a clump. */
-const DEAD_VOX: VoxelOpts = { maxHalf: 2 };
+const DEAD_VOX: VoxelOpts = { maxHalf: 2, sway: 0.005 };
 const SWAY_BUSH: VoxelOpts = { sway: 0.1 };
 const SWAY_REED: VoxelOpts = { sway: 0.2 };
 /** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
@@ -5125,7 +5125,7 @@ export class Renderer implements Host3D {
     const inReach = fights && Math.hypot(act.monster.x - p.x, act.monster.y - p.y) <= g.stats.range + 0.6 + act.monster.size * 0.3;
     // (with reduced motion there is only the stroke of the weapon, as the blow lands)
     const blowing = this.personBlow(walk, wk, inReach && !this.calm ? g.atkTimer : Infinity, this.calm ? -1 : since, interval);
-    const into = stepTo(this.stepXY, this.blowOf('step'), p.x, p.y, fights ? act.monster : null, g.face);
+    const into = stepTo(this.stepXY, this.blowOf('step'), p.x, p.y, fights ? act.monster : null, g.face, fights ? act.monster.size : 1);
     const [hoff] = knockCurve(this.t - this.hurtAt, PLAYER_REEL);
     const lx = into[0] + this.hurtDx * hoff;
     const ly = into[1] + this.hurtDy * hoff;
@@ -5332,7 +5332,7 @@ export class Renderer implements Host3D {
     const working = !!rt?.node && !!busy && !rt.target;
     const pose = this.personPose(walk, seed, face, !blows && (rt?.target || struck > 0) ? struck : !blowing && working && aHeld !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
     if (!this.calm) this.blowBend(pose, face);
-    const into = stepTo(this.stepXY, this.blowOf('step'), a.x, a.y, rt?.target, face);
+    const into = stepTo(this.stepXY, this.blowOf('step'), a.x, a.y, rt?.target, face, rt?.target?.size ?? 1);
     px += into[0];
     py += into[1];
     if (rest) bear(rest, this.t, pose, this.calm);
@@ -5730,7 +5730,7 @@ export class Renderer implements Host3D {
     // back as it draws, then at its quarry (the realm's page is not told whom it is after, if not the player: the way it faces);
     // held by a hit-stop it does not lunge
     const quarry = !lunge || !m.target ? null : m.target === 'player' ? this.g.p : this.g.sim.byId(m.target);
-    const into = stepTo(this.stepXY, frozen ? Math.min(0, lunge) : lunge, m.x, m.y, quarry, m.face);
+    const into = stepTo(this.stepXY, frozen ? Math.min(0, lunge) : lunge, m.x, m.y, quarry, m.face, m.size);
     const lx = into[0] + crouchShiver(this.t, crouch);
     const ly = into[1];
     // the weight of a smash raises dust, once, as it comes down

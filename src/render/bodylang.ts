@@ -276,18 +276,19 @@ export function sinceBlow(b: Gait, timer: number, fights: boolean, t: number): n
 }
 
 /**
- * A blow's step of `step` tiles (back below 0) for a body at (x, y), into `out`: towards `to`, never past 0.8 of the way
- * to its middle; with nobody there, the way `face` looks.
+ * A blow's step of `step` tiles (back below 0) for a body at (x, y), into `out`: towards `to`, never past half
+ * the room between two bodies (`size`: the creature's of the two), so that both may strike at once and neither is lost in the
+ * other; with nobody known there, a short one the way `face` looks.
  */
-export function stepTo(out: [number, number], step: number, x: number, y: number, to: { x: number; y: number } | null | undefined, face: number): [number, number] {
+export function stepTo(out: [number, number], step: number, x: number, y: number, to: { x: number; y: number } | null | undefined, face: number, size = 1): [number, number] {
   out[0] = out[1] = 0;
   if (!step) return out;
-  if (!to) return ((out[0] = Math.sign(face) * step), out);
+  if (!to) return ((out[0] = Math.sign(face) * Math.min(step, 0.22)), out);
   const dx = to.x - x;
   const dy = to.y - y;
   const d = Math.sqrt(dx * dx + dy * dy);
   if (d < 0.05) return out;
-  const k = Math.min(step, d * 0.8) / d;
+  const k = Math.min(step, Math.max(0.05, (d - 0.4 - 0.4 * size) / 2)) / d;
   out[0] = dx * k;
   out[1] = dy * k;
   return out;
