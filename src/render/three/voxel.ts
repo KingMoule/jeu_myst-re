@@ -74,7 +74,7 @@ export const SHADES: readonly Cut[] = [{ back: true, bottom: true, bare: true },
  * shadow. `castModel` has a mesh draw the second in the shadow passes.
  */
 export interface VoxelModel extends THREE.BufferGeometry {
-  userData: { shade: { start: number; count: number }; /** VoxelOpts.sway (0: rigid). */ sway: number };
+  userData: { shade: { start: number; count: number }; /** VoxelOpts.sway (0: rigid). */ sway: number; /** The batch it is gathered in (world3d.ts): found without a lookup. */ batch?: unknown };
 }
 
 const toShade: THREE.Object3D['onBeforeShadow'] = (_r, _o, _c, _s, geo) => {
@@ -146,7 +146,9 @@ const cache = new WeakMap<HTMLCanvasElement, Map<string, Kept>>();
 const byOpts = new WeakMap<HTMLCanvasElement, WeakMap<object, Kept>>();
 /** The models of a picture by the very options they were asked for with. */
 interface Asked { opts: VoxelOpts; at: number; model: VoxelModel; next?: Asked }
-const asked = new WeakMap<HTMLCanvasElement, Asked>();
+/** (on the picture itself: a map of all pictures is slow to look in by the thousand) */
+const ASKED = Symbol('models');
+type Pic = { [ASKED]?: Asked };
 const NO_OPTS: VoxelOpts = {};
 
 function kept(spr: HTMLCanvasElement, opts: VoxelOpts): Kept {
@@ -176,14 +178,14 @@ export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS)
 export function voxelModel(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS, stand: Stand = UP, lamplit = false): VoxelModel {
   const at = lamplit ? 3 + stand : stand;
   // asked for every thing of every frame: one lookup, then the few ways this picture was ever asked for
-  const first = asked.get(spr);
+  const first = (spr as Pic)[ASKED];
   for (let a = first; a; a = a.next) if (a.opts === opts && a.at === at) return a.model;
   const { models } = kept(spr, opts);
   const model = (models[at] ??= mesh(shapeOf(spr, opts), SEEN[stand], SHADES[lamplit ? TURN : stand], opts.sway));
   let n = 0;
   for (let a = first; a; a = a.next) n++;
   // (options made anew at each call would never be found again: they are not let pile up)
-  asked.set(spr, { opts, at, model, next: n < 8 ? first : undefined });
+  (spr as Pic)[ASKED] = { opts, at, model, next: n < 8 ? first : undefined };
   return model;
 }
 
@@ -192,7 +194,7 @@ export function forgetVoxels(spr: HTMLCanvasElement): VoxelModel[] {
   const per = cache.get(spr);
   cache.delete(spr);
   byOpts.delete(spr);
-  asked.delete(spr);
+  (spr as Pic)[ASKED] = undefined;
   return per ? [...per.values()].flatMap((k) => k.models.filter((m) => m !== undefined)) : [];
 }
 

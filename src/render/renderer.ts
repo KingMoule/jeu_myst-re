@@ -638,7 +638,9 @@ function drawLodgeDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number,
 }
 
 /** Something that grows wild: its picture, foot, scale and model, and how wide a shadow it has under it (0: none, and no tall crown). */
-interface Grown { kind: string; spr: HTMLCanvasElement; cx: number; by: number; size: number; vox?: VoxelOpts; shadow: number }
+interface Grown { spr: HTMLCanvasElement; cx: number; by: number; size: number; vox?: VoxelOpts; shadow: number }
+/** A thing of the land in its chunk's list; `item`: how it goes in the frame's list of what stands (made once, by `decorItem`). */
+interface DecorThing { x: number; y: number; draw: () => void; kind: string; v?: number; item?: { y: number; f: () => void } }
 /** How many beasts and things on the ground a frame keeps clear of tree crowns, at most. */
 const SHY_MAX = 24;
 /** Tiles from the player within which a plain monster wears its name tag (any distance once zoomed in past 2.8). */
@@ -771,7 +773,7 @@ export class Renderer implements Host3D {
   camX = TOWN_X;
   camY = TOWN_Y;
   private chunks = new Map<number, HTMLCanvasElement>();
-  private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>();
+  private decorBins = new Map<number, DecorThing[]>();
   /** The furniture revision the decor was binned for (a chunked realm's changes as its awake ring moves). */
   private decorRev = 0;
   /** A chunked realm's minimap: a window of the awake ground round the player, and its origin in tiles. */
@@ -986,7 +988,7 @@ export class Renderer implements Host3D {
   private propHost!: PropHost;
   /** How Thistledown Croft's pieces draw (render/homestead.ts). */
   private croftHost!: CroftHost;
-  private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>; minimapBase: HTMLCanvasElement }>();
+  private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, DecorThing[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
     public canvas: HTMLCanvasElement,
@@ -2457,7 +2459,7 @@ export class Renderer implements Host3D {
       for (let cx = cx0; cx <= cx1; cx++) {
         const b = this.decorBins.get(cy * 1000 + cx);
         if (!b) continue;
-        for (const d of b) list.push({ y: d.y + 0.9, f: () => this.drawDecor(d.kind, d.x, d.y, d.v) });
+        for (const d of b) list.push((d.item ??= this.decorItem(d)));
       }
     if (KILN_OPEN && !g.delve) for (const n of g.world.nodes) if (n.def.skill === 'fishing' && inView(n.x, n.y)) this.clayClods(n, list);
     for (const n of g.world.nodes) {
@@ -3546,17 +3548,14 @@ export class Renderer implements Host3D {
     return w.lookAt ? LOOK_NAMES[w.lookAt(x, y)] : soloLook(w.zoneAt(x, y));
   }
 
-  /** What grows wild on each tile, as `grown` found it (by tile, of one world). */
-  private wild = new Map<number, Grown>();
-  private wildOf: unknown = null;
   /** The shape, size and place of what grows on a tile, so that a wood has no rows. Null: `kind` does not grow. */
   private grown(kind: string, x: number, y: number): Grown | null {
     const cx = x + 0.5 + offTile(x, y, 0), by = y + 1 + offTile(x, y, 1), v = variantAt(x, y);
     const tree = (of: string, leaf: string, bark: string, vox: VoxelOpts): Grown => {
       const size = treeScaleAt(x, y);
-      return { kind, spr: treeSprite(of, leaf, bark, v), cx, by, size, vox, shadow: 1.3 * size };
+      return { spr: treeSprite(of, leaf, bark, v), cx, by, size, vox, shadow: 1.3 * size };
     };
-    const small = (spr: HTMLCanvasElement, vox?: VoxelOpts, size = 1, dx = 0, dy = 0): Grown => ({ kind, spr, cx: cx + dx, by: by + dy, size, vox, shadow: 0 });
+    const small = (spr: HTMLCanvasElement, vox?: VoxelOpts, size = 1, dx = 0, dy = 0): Grown => ({ spr, cx: cx + dx, by: by + dy, size, vox, shadow: 0 });
     switch (kind) {
       case 'tree': {
         const [of, leaf, bark] = woodAt(this.landAt(x, y), x, y);
@@ -3582,21 +3581,20 @@ export class Renderer implements Host3D {
     return null;
   }
 
-  private drawDecor(kind: string, x: number, y: number, v = 0) {
-    // (hundreds in a far view, and nothing about them changes: worked out once)
-    if (this.wildOf !== this.g.world || this.wild.size > 20000) (this.wild.clear(), (this.wildOf = this.g.world));
-    const key = y * 65536 + x;
-    let w = this.wild.get(key);
-    if (w?.kind !== kind) {
-      const n = this.grown(kind, x, y);
-      if (n) this.wild.set(key, n);
-      w = n ?? undefined;
-    }
-    if (w) {
+  /** (hundreds in a far view, and nothing changes about what grows: worked out the first time it is drawn) */
+  private decorItem({ kind, x, y, v }: DecorThing) {
+    let w: Grown | null | undefined;
+    const f = () => {
+      if (w === undefined) w = this.grown(kind, x, y);
+      if (!w) return this.drawDecor(kind, x, y, v);
       if (!w.shadow) return this.drawSprite(w.spr, w.cx, w.by, w.size, 1, undefined, w.vox);
       this.shadow(w.cx, w.by - 0.1, w.shadow);
-      return this.drawTall(w.spr, x, y, w.cx, w.by, w.size, w.vox);
-    }
+      this.drawTall(w.spr, x, y, w.cx, w.by, w.size, w.vox);
+    };
+    return { y: y + 0.9, f };
+  }
+
+  private drawDecor(kind: string, x: number, y: number, v = 0) {
     const cx = x + 0.5;
     const by = y + 1;
     switch (kind) {

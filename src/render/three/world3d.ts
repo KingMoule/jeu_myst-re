@@ -411,6 +411,10 @@ function beamFadeTexture(): THREE.Texture {
 
 interface Batch {
   mesh: THREE.InstancedMesh;
+  /** Its mesh's matrices and colours, and whose it is. */
+  mats: Float32Array;
+  cols: Float32Array;
+  of: World3D;
   n: number;
   idle: number;
 }
@@ -1436,7 +1440,7 @@ export class World3D {
       // a model drawn only a few times goes in a shared batch: one draw call for all of them, not one each
       const few = b.n > 0 && b.n <= this.fewMax;
       const mixed = geo.userData.sway ? this.mixedSway : this.mixed;
-      if (few) for (let i = 0; i < b.n; i++) mixed.add(geo, b.mesh.instanceMatrix.array, b.mesh.instanceColor!.array, i);
+      if (few) mixed.add(geo, b.mats, b.cols, 0, b.n);
       b.mesh.count = few ? 0 : b.n;
       // an empty batch stays out of both passes (no draw call either way, but no per-object work)
       b.mesh.visible = b.mesh.count > 0;
@@ -1450,6 +1454,7 @@ export class World3D {
         b.mesh.dispose();
         geo.dispose();
         this.batches.delete(geo);
+        geo.userData.batch = undefined;
       }
     }
     this.mixed.end();
@@ -2778,7 +2783,7 @@ export class World3D {
     for (const geo of forgetVoxels(spr)) {
       (geo.userData.sway ? this.mixedSway : this.mixed).forget(geo);
       const b = this.batches.get(geo);
-      if (b) (this.scene.remove(b.mesh), b.mesh.dispose(), this.batches.delete(geo));
+      if (b) (this.scene.remove(b.mesh), b.mesh.dispose(), this.batches.delete(geo), (geo.userData.batch = undefined));
       geo.dispose();
     }
   }
@@ -2789,10 +2794,17 @@ export class World3D {
   }
 
   private instance(geo: VoxelModel, tint?: THREE.Color) {
-    let b = this.batches.get(geo);
-    if (!b || b.n >= b.mesh.instanceMatrix.count) b = this.grow(geo, b);
-    b.mesh.setMatrixAt(b.n, this.m4);
-    b.mesh.setColorAt(b.n, tint ?? this.col.setRGB(1, 1, 1));
+    // (a thousand times a frame: written straight into the arrays)
+    let b = geo.userData.batch as Batch | undefined;
+    if (b?.of !== this) b = this.batches.get(geo);
+    if (!b || (b.n + 1) * 16 > b.mats.length) b = this.grow(geo, b);
+    const { mats, cols } = b;
+    const e = this.m4.elements;
+    for (let i = 0, o = b.n * 16; i < 16; i++) mats[o + i] = e[i];
+    const o = b.n * 3;
+    cols[o] = tint ? tint.r : 1;
+    cols[o + 1] = tint ? tint.g : 1;
+    cols[o + 2] = tint ? tint.b : 1;
     b.n++;
   }
 
@@ -2813,8 +2825,9 @@ export class World3D {
       old.mesh.dispose();
     }
     this.scene.add(still(mesh));
-    const b: Batch = { mesh, n: old?.n ?? 0, idle: 0 };
+    const b: Batch = { mesh, mats: mesh.instanceMatrix.array as Float32Array, cols: mesh.instanceColor!.array as Float32Array, of: this, n: old?.n ?? 0, idle: 0 };
     this.batches.set(geo, b);
+    geo.userData.batch = b;
     return b;
   }
 }
