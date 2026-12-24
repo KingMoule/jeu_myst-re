@@ -22,9 +22,8 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Nobody has listened to the sounds of v0.231, v0.241 and v0.244 (local session, or the owner's word).
 - [ ] `feat/e-restart` (local, eef6db98): the restart bench compares by the stop's own state; test-only, never released.
 - [ ] Look 3 (docs/design/look3.md): S1, N1, S2, P1 shipped with their judgement. Left: G1+G2, ground borders and crags (crag.ts, groundblend.ts wired to nothing yet); dusk in the wild is brown on brown.
+- [ ] The last emoji a player sees: gathering ring (`src/render/gathering.ts:29`), festival flourish (`renderer.ts`), floaters and chat/toast lines of `bookdrops.ts`, `lore.ts`, `seasons.ts`; a sign is one line in `src/ui/kit/signs.ts`.
 - [ ] Eight realm rows of the item book's wave 1 are never made.
-- [ ] (critics 2026-12-24; technical-artist) Named gear needs a picture of its own: an optional `look` per pattern (`src/data/book/w1gear.ts`), with the icon kit's marks and accents; worn models stay.
-- [ ] (critics 2026-12-24; ui-ux-designer) Drawn icons for the side menu and the attunements: the last system emoji always on screen (`ui.ts`, `panels/character.ts`).
 - [ ] (critics 2026-12-24; ui-ux-designer) A tip hides the goal card for up to 9 s: keep the goal's title line above it. Add the Marchbook and a filled pouch to the standard shots.
 - [ ] (QA 2026-12-24; engine-programmer) `save.ts` never checks `inv` entries: an unknown good loads, then selling it throws. Mend without losing goods a newer build knows.
 - [ ] (spec: docs/design/hands2.md, measured, not greenlit: read its Producer's note first; it covers the next two lines too) (critics 2026-12-23, must-have; game-designer then gameplay-programmer) Scarcity draws hands in solo too: 39-49 of 152 goods sit above 2.7x base and as many under 0.45x after 3 days; the big realm's rule (work goes where goods are dear, `sim.ts` `gatherSkill` and the hunt's pick) only runs with `folk`. Several seeds, economy gate; moves the simhash.

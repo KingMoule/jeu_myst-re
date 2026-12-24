@@ -106,7 +106,8 @@ rules file per session: a rule that is missing there is added there.
 
 ## Verify (a report is not proof)
 - `git diff --stat origin/main...HEAD` against the tickets' files; the test digest (passed only on a retry = a defect); the
-  reviewer's verdict quotes real lines; for anything visible, look at one or two pictures yourself.
+  reviewer's verdict quotes real lines. Anything visible: another agent than its maker looks at the pictures and describes them. In a
+  local session you never open one yourself: the owner sees it in the conversation.
 - Restore, storage or presentation: `node scripts/qa.mjs` after a build (`docs/QUALITY.md`); a removed control: `--quick` is
   enough.
 - Economy or sim touched: the diag and the hashes (`.claude/rules/simulation.md`).
