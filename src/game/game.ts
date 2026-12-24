@@ -1282,7 +1282,8 @@ export class Game {
       return;
     }
     // a companion's blow below counts for the party (the player; the Stair is one run at a time until S3.12)
-    const allyKill = !!this.delve && allyKilled(this, killer, m);
+    // (a wagon's drover is nobody's companion: the acting player's run is not asked for)
+    const allyKill = killer !== CARAVAN_REF && !!this.delve && allyKilled(this, killer, m);
     // S3.2: who is paid and how much (shares.ts; solo: the old rule, weight 1); each paid player as the acting one
     // (a company on the realm: its player and its adventurers by its own weights, whoever struck last)
     const company = this.sim.band?.pay(m, killer) ?? null;
