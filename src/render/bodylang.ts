@@ -276,8 +276,28 @@ export function sinceBlow(b: Gait, timer: number, fights: boolean, t: number): n
 }
 
 /**
+ * A blow's step of `step` tiles (back below 0) for a body at (x, y), into `out`: towards `to`, never past half
+ * the room between two bodies (`size`: the creature's of the two), so that both may strike at once and neither is lost in the
+ * other; with nobody known there, a short one the way `face` looks.
+ */
+export function stepTo(out: [number, number], step: number, x: number, y: number, to: { x: number; y: number } | null | undefined, face: number, size = 1): [number, number] {
+  out[0] = out[1] = 0;
+  if (!step) return out;
+  if (!to) return ((out[0] = Math.sign(face) * Math.min(step, 0.22)), out);
+  const dx = to.x - x;
+  const dy = to.y - y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 0.05) return out;
+  const k = Math.min(step, Math.max(0.05, (d - 0.4 - 0.4 * size) / 2)) / d;
+  out[0] = dx * k;
+  out[1] = dy * k;
+  return out;
+}
+
+/**
  * Drawing back over the last moments before a blow (`left` seconds to it, `Infinity`: none to come), away from the side it
- * faces. It lets go in a moment, as the blow falls or as its quarry gets away.
+ * faces. It lets go in a moment, as the blow falls or as its quarry gets away. The blows drawn are blows.ts's; this is
+ * what the realm's wire is held to (how early a page knows of a blow).
  */
 export const WIND_UP = 0.24;
 export function windUp(out: Pose, b: Gait, left: number, face: number, dt: number): Pose {

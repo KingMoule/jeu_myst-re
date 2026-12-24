@@ -1,7 +1,7 @@
 // The look bench: contact sheets of everything the game draws, the same on every run, and what a machine can measure
 // on them (docs/LOOKBENCH.md says how to read and judge them).
 //   npm run look                                    everything, into shots/look/now
-//   npm run look -- --only creatures,icons          some families: creatures characters nature buildings lands scenes icons panels map
+//   npm run look -- --only creatures,icons          some families: creatures characters nature buildings lands scenes motion icons panels map
 //   npm run look -- --out before                    another name for the run
 //   npm run look -- --out after --against before    and sheets of what changed since that run (a name, or a folder)
 //   npm run look -- --view 3d                       one view only (3d or 2d)
@@ -19,7 +19,7 @@ const opt = (k, d) => {
   const i = args.indexOf('--' + k);
   return i >= 0 ? args[i + 1] : d;
 };
-const DRAWN = ['creatures', 'characters', 'nature', 'buildings', 'lands', 'scenes'];
+const DRAWN = ['creatures', 'characters', 'nature', 'buildings', 'lands', 'scenes', 'motion'];
 const SCENES = ['scenes'];
 const ALL = [...DRAWN, 'icons', 'panels', 'map'];
 const only = opt('only', ALL.join(',')).split(',');

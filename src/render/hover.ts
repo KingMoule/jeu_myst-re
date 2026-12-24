@@ -5,6 +5,7 @@ import { ruinAt } from '../game/ruins';
 import { hiddenAt, placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { skyLift } from '../game/behaviors';
+import { lootAt } from '../game/shares';
 import { pickTown, readLabel, residentName, townUnder, type TownHit, type TownPickOpts } from '../game/townpick';
 import type { Station } from '../game/world';
 import type { TownPlan } from '../data/towns/types';
@@ -215,7 +216,8 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit, three 
       if (s.id === 'field' && tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h) best = null;
   }
   if (best) return set(out, 'foe', best);
-  for (const l of g.loot) if (Math.hypot(l.x - wx, l.y - wy) < 0.7) return set(out, 'loot', l);
+  const l = lootAt(g.loot, wx, wy);
+  if (l) return set(out, 'loot', l);
   if (g.delve) {
     // Quests Q9: a hidden thing of this floor a quest looks for (the loose flagstone), as clickWorld's useSite
     const hd = hiddenAt(g, tx, ty);

@@ -28,6 +28,7 @@ import { F_BOSS, F_DUE_S, F_DUE_SHIFT, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAV
 import { bandOf, setBand, type BandMirror } from '../game/realm/bandkit';
 import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
+import { lootAt } from '../game/shares';
 import { cutUnder } from '../game/kiln';
 import { CUT_HOLDS, CUT_REFILL } from '../data/kiln';
 import { placeAt } from '../game/places';
@@ -478,7 +479,8 @@ export function clickIntent(g: Game, view: RealmView, wx: number, wy: number): I
     }
   }
   if (best) return { t: 'atk', id: best.id };
-  for (const l of view.loot.values()) if (Math.hypot(l.x - wx, l.y - wy) < 0.7) return { t: 'loot', id: l.id };
+  const l = lootAt(view.loot.values(), wx, wy);
+  if (l) return { t: 'loot', id: l.id };
   if (g.world.nodeOn(tx, ty)) return { t: 'gather', x: tx, y: ty };
   const w = g.world;
   const site =
