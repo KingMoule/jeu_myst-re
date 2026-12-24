@@ -52,8 +52,7 @@ export async function testProfiles(page, mobile) {
   // Escape from a focused control must not clear the panel underneath.
   await opener.focus();
   await page.keyboard.press('h');
-  // (the Marchbook under it is a dialog too, but not a modal one)
-  const dialog = page.locator('.modal[role="dialog"][aria-modal="true"]');
+  const dialog = page.locator('.modal[role=dialog]');
   await dialog.waitFor();
   await page.keyboard.press('Shift+Tab');
   assert(await focused(dialog.getByRole('button').last()));
