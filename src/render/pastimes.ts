@@ -192,8 +192,8 @@ export class Pastimes {
 
   /** The one resting at (x, y) this frame, at something of their own. `seed` (0..1) is theirs, `dt` the frame's seconds. */
   at(o: object, seed: number, x: number, y: number, spot: Spot, t: number, dt: number): Rest {
-    let r = this.rests.get(o);
-    if (!r) this.rests.set(o, (r = { n: Math.floor(seed * 1e6), x, y, kind: 'stand', from: -9, until: -9, face: 1, mate: null, turns: 0, find: 0, ox: 0, oy: 0, tx: 0, ty: 0, wall: 0, seat: null, seen: -9, listed: false }));
+    const r = this.rests.get(o) ?? this.meet(o);
+    if (r.n < 0) r.n = Math.floor(seed * 1e6);
     const back = !(t - r.seen < AWAY && t >= r.seen);
     r.x = x;
     r.y = y;
@@ -219,10 +219,18 @@ export class Pastimes {
   /** How far from their tile this one is drawn; null: never seen at rest. */
   readonly aside = (o: object): Rest | null => this.rests.get(o) ?? null;
 
-  /** They are not at rest (they walk, fight, work): what is left of a lean against a wall is let go of. Null: nothing. */
+  private meet(o: object): Rest {
+    const r: Rest = { n: -1, x: 0, y: 0, kind: 'stand', from: -9, until: -9, face: 1, mate: null, turns: 0, find: 0, ox: 0, oy: 0, tx: 0, ty: 0, wall: 0, seat: null, seen: -9, listed: false };
+    this.rests.set(o, r);
+    return r;
+  }
+
+  /**
+   * They are not at rest (they walk, fight, work): what is left of a lean against a wall is let go of. Null: nothing. Who is
+   * first seen so is known from then on, or they would be on their seat at one bound as they arrive.
+   */
   walked(o: object, dt: number): Rest | null {
-    const r = this.rests.get(o);
-    if (!r) return null;
+    const r = this.rests.get(o) ?? this.meet(o);
     r.until = 0;
     r.seen = -9;
     r.kind = 'stand';

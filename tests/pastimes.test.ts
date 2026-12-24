@@ -334,6 +334,21 @@ describe('the seats that stand there already', () => {
       g.s.agents = real;
     }
   });
+  it('first seen on their way, they stand a moment and then go over to the seat; never at one bound', () => {
+    const g = peopled(0), t = g.world.towns![0], p = new Pastimes(), o = {}, spot = spotOn(g, t.x + 9, t.y + 14, false, false)!;
+    expect(p.walked(o, DT)).toBeNull();
+    let was = 0, most = 0, sat = 0;
+    for (let k = 5; k < 15; k += DT) {
+      p.frame(k, false, false, false);
+      const r = p.at(o, 0.4, t.x + 9.5, t.y + 14.5, spot, k, DT);
+      most = Math.max(most, Math.abs(r.oy - was));
+      was = r.oy;
+      if (r.seat && !sat) sat = k;
+    }
+    expect(sat).toBeGreaterThan(6);
+    expect(was).toBeCloseTo(-0.72, 5);
+    expect(most).toBeLessThan(0.2);
+  });
   it('before the notice board they read it, turned to it, and now and then point', () => {
     const g = peopled(0), t = g.world.towns![0];
     const l = spotOn(g, t.x + 4, t.y - 5, false, false)!, r = spotOn(g, t.x + 7, t.y - 5, false, false)!;
