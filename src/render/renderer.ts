@@ -40,6 +40,7 @@ import { WORK_LOOKS, workSites, workStage } from './workstages';
 import { catchMul, coursesDone } from '../game/works';
 import { WORK } from '../data/works';
 import { warrenDrawables } from './trapping';
+import { bodyUnder, middleOf } from './bossaim';
 import { drawnAside, HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, treeOver, type HoverHit, type HoverKind } from './hover';
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
@@ -1176,16 +1177,22 @@ export class Renderer implements Host3D {
     return { w: spr.width * k, h: spr.height * k };
   };
   /**
-   * The world point the pointer means: the ground under it, or the tree whose crown it is on. Whatever else a click would
-   * act on there (a monster, a person, a house) keeps it. For the click and the hover alike.
+   * The world point the pointer means: the ground under it, the boss whose drawn body it is on (bossaim.ts), or the tree
+   * whose crown it is on. Whatever else a click would act on there (a monster, a person, a house) keeps it from the tree;
+   * what stands or lies before a boss keeps it from the boss. For the click and the hover alike.
    */
   aim(sx: number, sy: number): [number, number] {
     const at = this.screenToWorld(sx, sy);
     const g = this.g;
-    if (g.delve || this.waysiderAt(at[0], at[1])) return at;
-    const hit = pickHover(g, at[0], at[1], this.aimed, !!this.three);
+    if (this.waysiderAt(at[0], at[1])) return at;
+    const hit = pickHover(g, at[0], at[1], this.aimed, !!this.three), onScreen = (x: number, y: number, h?: number) => this.worldToScreen(x, y, h);
+    const on = bodyUnder(this.drawnMons, hit, sx, sy, onScreen, !!this.three);
+    // (a tree standing before it hides it)
+    const before = on && !g.delve ? treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize) : null;
+    if (on && !(before && before.y + 0.95 > on.y)) return middleOf(on);
+    if (g.delve) return at;
     if (hit.kind && !(hit.kind === 'gather' && hit.obj === g.world.nodeOn(Math.floor(at[0]), Math.floor(at[1])))) return at;
-    const n = treeOver(g.world, at[0], at[1], sx, sy, (x, y, h) => this.worldToScreen(x, y, h), this.treeSize);
+    const n = treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize);
     return n ? [n.x + 0.5, n.y + 0.5] : at;
   }
   /** `h`: height above the ground, in tiles as seen on screen (the 2D view just shifts it up). */
