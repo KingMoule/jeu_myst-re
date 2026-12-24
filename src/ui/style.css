@@ -85,6 +85,8 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #hudright > .frame { min-width: 0; width: 100%; overflow-wrap: anywhere; }
 #goals { padding: var(--sp-4); font-size: var(--fs-sm); line-height: 1.35; }
 #goals .q-line:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* (the card in one line, on a phone in a fight: fighthud.ts) */
+#goals > .g-fold { display: none; }
 #goals .g-title { color: var(--gold); font-weight: bold; margin-bottom: 3px; }
 /* a first-visit intro (game/intros.ts) takes the goal card's slot for a few seconds: warmer rim, a soft arrival */
 #goals.intro { border-color: #e8c27a; box-shadow: 0 0 0 1px #e8c27a40, 0 0 14px #e8c27a30; cursor: pointer; animation: intro-in 0.35s ease-out; }
@@ -101,6 +103,13 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #wboss .bar > i { background: linear-gradient(#ffb347, #8a4a12); }
 #cvhud { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #e8b86a; min-width: 300px; }
 #cvhud .bar > i { background: linear-gradient(#e8b86a, #7a5226); }
+
+/* the interface drawn large on a small screen (uiscale.ts `tightDesktop`): the side menu lies along the top, between the player's frame and
+   the map, and what opens or is announced stands under it */
+#ui[data-tight] #menubar { left: 270px; right: 214px; flex-direction: row; flex-wrap: wrap; }
+#ui[data-tight] :is(#rift, #wboss, #cvhud) { margin-top: 44px; }
+#ui[data-tight] #station { top: calc(50% + 23px); max-height: min(calc(84 * var(--vh)), calc(100 * var(--vh) - 70px)); }
+#ui[data-tight] :is(#inv, #char, #skills) { max-height: calc(100 * var(--vh) - 66px); }
 
 /* hotbar */
 #hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px; display: flex; gap: 5px; align-items: flex-end; }
@@ -551,6 +560,23 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { width: calc(100 * var(--vw) - 24px - var(--gw)); }
 }
 
+/* a phone in a fight (fighthud.ts): the goal is one line, and with a great foe about the map is a small one, so that what comes down the screen
+   is seen. A card with something new to say, or one that was asked for, is whole. */
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #ui[data-fight]:not([data-peek]) #goals:not(.intro) { padding: 0; overflow: visible; flex: none; background: #1a130ddd; animation: fold-in 0.18s ease-out; }
+  #ui[data-fight]:not([data-peek]) #goals:not(.intro) > :not(.g-fold) { display: none; }
+  #ui[data-fight]:not([data-peek]) #goals:not(.intro) > .g-fold { position: relative; display: flex; align-items: center; gap: 4px; width: 100%; height: 30px; padding: 0 6px; border: 0; background: none; box-shadow: none; font-size: var(--fs-xs); text-align: left; }
+  /* (thirty high to the eye, forty-four to the finger) */
+  #goals > .g-fold::after { content: ''; position: absolute; inset: -4px 0 -10px; }
+  .g-fold-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--gold); }
+  .g-fold b { flex: none; font-variant-numeric: tabular-nums; }
+  #ui[data-fight='2'] #hudright { align-items: flex-end; }
+  #ui[data-fight='2'] #hudright > #mapbox { box-sizing: border-box; width: 60px; padding: 3px; animation: fold-in 0.18s ease-out; }
+  #ui[data-fight='2'] #mapbox canvas#minimap { width: 100%; }
+  #ui[data-fight='2'] #mapbox > :not(#minimap) { display: none; }
+}
+@keyframes fold-in { from { opacity: 0.35; } }
+
 /* a phone on its side: a counter and the bags stand side by side (one over the other, neither had room for a row) */
 @media (min-width: 540px) and (pointer: coarse) and (max-height: 500px) {
   #inv.open ~ #station.open:not(:has(.kiln.lit)) { right: 42%; bottom: 0; max-height: none; }
@@ -561,5 +587,6 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 
 @media (prefers-reduced-motion: reduce) {
   #pframe .bar > i { transition: none; }
+  #ui[data-fight] #goals, #ui[data-fight] #hudright > #mapbox { animation: none !important; }
   #pframe .xp.gain, #goals.intro, .toast, #ui:has(.panel.open) .toast { animation: none; }
 }

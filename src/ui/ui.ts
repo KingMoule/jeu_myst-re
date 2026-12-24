@@ -45,6 +45,7 @@ import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { playerLineHtml } from './playerline';
 import { currentGoal, goalCount } from '../game/goalmarker';
 import { goalTally } from '../game/goals';
+import { FightHud, goalLine } from './fighthud';
 import { countMat, freeSlots } from '../game/inventory';
 import { totalLevel } from '../game/state';
 import { affinity, opinionLabel } from '../game/bonds';
@@ -751,6 +752,7 @@ export class UI {
     if (this.hudTimer <= 0) {
       this.hudTimer = 0.1;
       this.xpRate.sample(this.g.p.xp, this.g.now);
+      (this.fight ??= new FightHud(this.root, $('#hudright'))).update(this.g, 0.1);
       this.updateHud();
       this.syncChatIdle();
     }
@@ -779,6 +781,8 @@ export class UI {
     }
   }
 
+  /** The phone's corner in a fight (fighthud.ts). */
+  private fight?: FightHud;
   realmTimer = 0;
   hudHp = 1;
   zoneHtml = '';
@@ -997,9 +1001,10 @@ export class UI {
     el.style.display = 'block';
     const count = goalCount(g.p.goalsDone);
     const tally = next && goalTally(g, next);
-    const html = next
+    const line = next ? goalLine('🎯', next.title, tally || undefined) : goalLine(hq.icon, hq.title, hq.count);
+    const html = line + (next
       ? `<div class="g-title">🎯 ${next.title}${tally ? ` <span class="g-n">${tally}</span>` : ''}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${count.done}/${count.of} done</div>${quest}`
-      : quest;
+      : quest);
     if (html !== this.goalsHtml) {
       el.innerHTML = html;
       this.goalsHtml = html;
