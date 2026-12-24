@@ -121,7 +121,7 @@ describe('The Door Below the Door', () => {
 describe('the words around it', () => {
   it('the Journal\'s two texts (quests3c-text.md §3): some owed, none owed, and no section before a quest with a unique is claimed', () => {
     const journal = (g: Game) => bookHtml(questbookModel(g), 'journal', desk);
-    const title = '<div class="sect title">Owed to you</div>';
+    const title = '<div class="title sect">Owed to you';
     const owing = journal(reader('q_palisade'));
     expect(owing).toContain(title);
     expect(owing).toContain('Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.');
