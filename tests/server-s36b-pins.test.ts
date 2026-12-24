@@ -21,7 +21,7 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 // (the first page of the beast notes says where they are since: told in the old words, the camp's pin holds)
-const hash = (v: unknown) => createHash('sha1').update(coarse(v).replaceAll(' Read them under Skills, Lore, Beasts.', '')).digest('hex').slice(0, 16);
+const hash = (v: unknown) => createHash('sha1').update(coarse(v).replaceAll(' Read it in the Marchbook.', '')).digest('hex').slice(0, 16);
 
 /** S36_PRINT=1 prints the table. (near, far, walk re-pinned for the drawn capital, docs/design/town, end of wave 4: they set out from other ground;
  * the paths are as long as on v0.214.4, 6 and 347 tiles, in as many pieces. far, walk again for Bridge Gate's two

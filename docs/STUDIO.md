@@ -23,7 +23,7 @@ the integration owner. Include the documentation ticket before review.
 [
   {
     "id": "reading", "owner": "ui-ux-designer",
-    "files": ["src/ui/lore.ts", "tests/gathering2.test.ts"],
+    "files": ["src/ui/wiki.ts", "tests/gathering2.test.ts"],
     "decides": ["collection-progress"],
     "outcome": "Resume an interrupted collection check without losing the next goal.",
     "verify": "Repeat both views and check progress is unchanged.",
@@ -53,7 +53,7 @@ using observed facts only. For the example, after independently checking the cor
 
 ```json
 {
-  "ack": ["discovery-v1"],
+  "ack": ["discovery-v2"],
   "verdict": "pass",
   "observed": "tests/gathering2.test.ts passed with the state unchanged after ten pairs of views."
 }

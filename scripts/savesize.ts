@@ -1,6 +1,6 @@
 // Save size by age of the realm: a fresh realm (fixed clock and Math.random, as scripts/simhash.ts) caught up one day at
 // a time, with the size of its save (the JSON saveGame writes, raw and packed as stored) and where the characters go.
-// Run: npx vite-node scripts/savesize.ts [days=6] [--every 2] [--step 600] [--seed 1216] [--parts]
+// Run: npx vite-node scripts/savesize.ts [days=6] [--every 2] [--step 600] [--seed 1216] [--parts] | --spoils
 // (--step: the catch-up's coarse step, default 120 s for a day; --seed: a seeded realm, as the tests make them)
 import { Game } from '../src/game/game';
 import * as save from '../src/game/save';
@@ -27,6 +27,49 @@ const step = arg('--step');
 const seedArg = arg('--seed');
 const k = (n: number) => (n / 1e6).toFixed(2) + ' M';
 const len = (v: unknown) => (v === undefined ? 0 : JSON.stringify(v).length);
+if (process.argv.includes('--spoils')) {
+  // what the record of what fell (src/game/spoils.ts) weighs for a player who has met everything: a long life of kills (300 of a kind, 40 of
+  // its elites) and harvests, then the ceiling, every thing at every key
+  const { MONSTER, RIFT_BOSSES } = await import('../src/data/monsters');
+  const { MAT, BASE, NODE_DEFS } = await import('../src/data/items');
+  const { UNIQUE, SET } = await import('../src/data/uniques');
+  const { WORLD_BOSS } = await import('../src/data/worldbosses');
+  const { ALL_LORES } = await import('../src/data/lore');
+  const { applyElite } = await import('../src/game/elites');
+  const { noteGot, noteHarvest, noteHaul } = await import('../src/game/spoils');
+  const g = new Game(newGame('Size', 1), 1);
+  g.checkGoals = () => {};
+  const base = packSave(saveJson(g.s)).length;
+  const fell = (kind: string, n: number, elite: boolean) => {
+    for (let i = 0; i < n; i++) {
+      const m = g.spawnLoose(MONSTER[kind], 40, g.p.x, g.p.y);
+      if (elite) applyElite(m, ['hardened'], 'X the Stubborn');
+      m.contrib.set('player', m.maxHp);
+      g.killMonster(m, 'player');
+      g.loot = [];
+      g.monsters = [];
+      g.floaters = [];
+    }
+  };
+  for (const kind of Object.keys(MONSTER)) (fell(kind, 300, !!MONSTER[kind].regional), MONSTER[kind].regional || fell(kind, 40, true));
+  for (const b of RIFT_BOSSES)
+    for (let i = 0; i < 20; i++) {
+      const m = g.spawnBoss(g.p.x, g.p.y, 40, b.name, b.color, b.accent);
+      g.s.rift.contrib = { player: 1 };
+      g.killMonster(m, 'player');
+      g.loot = [];
+    }
+  const nodes = [...new Set([...NODE_DEFS.map((d) => d.id), ...ALL_LORES.map((l) => l.node)])];
+  for (const id of nodes) (noteHarvest(g, id, 1500), ALL_LORES.filter((l) => l.node === id).forEach((l) => noteHaul(g, id, l.curio, 4)), noteHaul(g, id, 'hide', 60));
+  for (const id of Object.keys(MAT)) noteGot(g, id, 1234);
+  const p = g.p;
+  const all = () => `felled ${len(p.felled)} spoils ${len(p.spoils)} got ${len(p.got)}`;
+  console.log(`a long life, everything met: ${all()} | packed with the save ${packSave(saveJson(g.s)).length} (a new game ${base})`);
+  const full = () => Object.fromEntries([...Object.keys(MAT), ...Object.keys(BASE), ...Object.keys(UNIQUE), ...Object.keys(SET)].map((id) => [id, [1234, 1234, 1234]]));
+  const keys = [...new Set([...Object.keys(p.felled!), ...Object.keys(WORLD_BOSS), 'camp1', 'camp2', 'camp3', 'camp4', 'gw_den', 'mf_pool', 'stair_warden', 'clay_red', 'clay_blue'])];
+  console.log(`the ceiling (${keys.length} keys, every id at each): ${len(Object.fromEntries(keys.map((x) => [x, full()])))}`);
+  process.exit(0);
+}
 
 const g = seedArg ? new Game(newGame('Size', seedArg), seedArg) : new Game(newGame('Size'));
 for (let d = 1; d <= days; d++) {

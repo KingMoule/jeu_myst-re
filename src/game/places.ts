@@ -125,6 +125,7 @@ import { charOf, everyBelow, mine, refOf, someMine, type Actor, type PlayerWorld
 import { actCounts } from './quests';
 import { foeTile, poolState, poolTick, usePool } from './keepingpool';
 import type { Payee } from './shares';
+import { fallOf, noteFell, noteFelled } from './spoils';
 
 /**
  * Places (World.places, data/places.ts). First hours 2: small places near Brindlehollow, in the Greenwood.
@@ -1404,12 +1405,15 @@ export function onPlaceFoeDeath(g: Game, m: Monster, pay: readonly Payee[]) {
 function firstBoar(g: Game, m: Monster) {
   const save = ensurePlaces(mine(g));
   if (!mark(save, 'gw_den', true)) return;
+  const fall = fallOf(g, m);
+  if (fall) noteFelled(g, fall, ROOTGRUBBER_GOLD);
   g.dropLoot(m.x, m.y, null, ROOTGRUBBER_GOLD);
   // a sure weapon of the kind they fight with (a sword's, bare-handed): never less than rare
   const kind = BASE[g.p.equip.weapon?.base ?? '']?.weapon ?? 'sword';
   const base = g.r.pick(DROP_BASES.filter((b) => b.slot === 'weapon' && b.weapon === kind));
   const it = makeItem(g.r, base.id, tierForIlvl(ROOTGRUBBER_ILVL), ROOTGRUBBER_ILVL, Math.max(ROOTGRUBBER_RARITY, rollRarity(g.r, g.stats.magicFind, 1)) as Rarity);
   // (into the bags, or the mail when they are full: it comes once, and what lies on the ground is not saved)
+  if (fall) noteFell(g, fall, { kind: 'item', item: it });
   g.giveItem(refOf(g), it);
   g.system(PLACE_LORE.gw_den, '#e8d8a8');
   g.toast(`Old Rootgrubber is down! It had ${RARITY_NAMES[it.rarity]} gear under it: yours now.`, '#ffcf6a');

@@ -3804,6 +3804,16 @@
 - **Fix**: world bosses and rift guardians were made from an ambusher and hid like one (small, dark, no name) until somebody came close. They stand in the open now, and notice people at 7 tiles as they were meant to.
 - The night's board (docs/SPRINT.md): items, look and the Marchbook.
 
+## v0.247.0 — 2026-12-24 - The Marchbook
+- The Marchbook (L, the side menu, a click on a first kill's toast, right-click on a good): an in-game encyclopedia
+  whose articles (beasts, bosses, trees and ores and waters, trades, goods, lands and places) open section by section
+  as the player kills, gathers, crafts and walks. Spec: docs/design/wiki.md; core src/game/wiki.ts, words src/data/wiki/,
+  window src/ui/wiki.ts.
+- What falls is written down per player (src/game/spoils.ts): paid kills, finds and coin per kind, elites, camps, bosses
+  and each rift guardian apart. A drop table is what the player has had; a rate shows from 25 kills and 3 finds.
+- Nothing else names an unfound drop or a coded odd any more (tips, the foe's line, curios, quest rewards); the dark
+  boxes of the old Lore tab are gone. Old characters keep their lore; their rates start from nothing.
+
 ## v0.246.0 — 2026-12-24 - Polish: the panels dressed
 - Bags, vault, General Goods, Trading Post, character, skills, realm, contracts, Runestone, Lodge, Tannery, the yard's
   works and the profile card are drawn with the interface kit (docs/design/look2-ui.md, wave A): drawn icons in cells,
