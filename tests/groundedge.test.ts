@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hash2 } from '../src/core/rng';
 import { T } from '../src/game/world';
-import { bedAround, blockKind, CRUST, DAMP, dampBlock, edgeAmt, fillAround, fillCorners, ICE, iceAmt, KERB, raggedTile, RAGGED, SNOW, snowAmt, SOFT } from '../src/render/groundedge';
+import { groundId, GroundPaint, stoneId } from '../src/render/groundpaint';
+import { CRUST, DAMP, dampBlock, edgeAmt, fillAround, fillCorners, ICE, iceAmt, KERB, overWater, SNOW, snowAmt, SOFT } from '../src/render/groundedge';
 
 /** A small map from rows of characters: '.' grass, ',' dark grass, 's' sand, 'r' road, 'm' marsh, 'a' ash, '*' snow,
  * '~' water, 'f' paving (FLOOR), '#' wall, 'l' lava, 'i' ice. Outside the rows: the nearest row/column (clamped). */
@@ -19,14 +20,6 @@ describe('ground edges: neighbours (worked example)', () => {
   it('fillAround reads north, east, south, west', () => {
     const g = grid(['.s.', 'rm~', '.a.']);
     expect([...fillAround(g, 1, 1, new Int16Array(4))]).toEqual([T.SAND, T.WATER, T.ASH, T.ROAD]);
-  });
-  it('raggedTile: only a soft tile with a different soft neighbour', () => {
-    const a = new Int16Array(4);
-    expect(raggedTile(T.GRASS, fillAround(grid(['...', '...', '...']), 1, 1, a))).toBe(false);
-    expect(raggedTile(T.GRASS, fillAround(grid(['...', '..s', '...']), 1, 1, a))).toBe(true);
-    expect(raggedTile(T.GRASS, fillAround(grid(['...', '..~', '...']), 1, 1, a))).toBe(false); // water is not soft
-    expect(raggedTile(T.FLOOR, fillAround(grid(['...', '.fr', '...']), 1, 1, a))).toBe(false); // paving is not soft
-    expect(raggedTile(T.ICE, fillAround(grid(['***', '*i*', '***']), 1, 1, a))).toBe(true); // snow drifts over ice
     expect(SOFT.has(T.LAVA) || SOFT.has(T.WATER) || SOFT.has(T.FLOOR)).toBe(false);
   });
 });
@@ -35,95 +28,6 @@ describe('ground edges: neighbours (worked example)', () => {
 function eachBlock(size: number, f: (x: number, y: number, px: number, py: number, bx: number, by: number) => void): void {
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) for (let by = 0; by < 8; by++) for (let bx = 0; bx < 8; bx++) f(x, y, bx * 2, by * 2, bx, by);
 }
-
-/** Over 20 x 20 tiles: the share of the blocks at block column `col` (or row `row`) of a tile whose kind is `t`. */
-function share(t: number, rows: string[], cx: number, cy: number, pick: (bx: number, by: number) => boolean, kind: number): number {
-  const around = fillAround(grid(rows), cx, cy, new Int16Array(4));
-  let hit = 0;
-  let total = 0;
-  eachBlock(20, (x, y, px, py, bx, by) => {
-    if (!pick(bx, by)) return;
-    total++;
-    if (blockKind(t, around, x, y, px, py) === kind) hit++;
-  });
-  return hit / total;
-}
-
-describe('ground edges: ragged borders (plan §1)', () => {
-  it('a non-soft tile and a soft tile without soft neighbours of another kind always paint their own kind', () => {
-    const cases: [number, string[], number, number][] = [
-      [T.GRASS, ['...', '...', '...'], 1, 1],
-      [T.GRASS, ['~~~', '~.~', '~~~'], 1, 1],
-      [T.WATER, ['...', '.~.', '...'], 1, 1],
-      [T.FLOOR, ['sss', 'sfs', 'rrr'], 1, 1],
-      [T.LAVA, ['...', '.l.', '...'], 1, 1],
-      [T.ICE, ['iii', 'iii', 'iii'], 1, 1],
-    ];
-    for (const [t, rows, cx, cy] of cases) {
-      const around = fillAround(grid(rows), cx, cy, new Int16Array(4));
-      eachBlock(6, (x, y, px, py) => {
-        expect(blockKind(t, around, x, y, px, py)).toBe(t);
-      });
-    }
-  });
-
-  it('grass with sand to the east: blocks 0-5 stay grass; block column 7 turns sand ~RAGGED[0], column 6 ~RAGGED[1]', () => {
-    const rows = ['...s'];
-    expect(share(T.GRASS, rows, 2, 0, (bx) => bx <= 5, T.GRASS)).toBe(1);
-    const c7 = share(T.GRASS, rows, 2, 0, (bx) => bx === 7, T.SAND);
-    const c6 = share(T.GRASS, rows, 2, 0, (bx) => bx === 6, T.SAND);
-    expect(c7).toBeGreaterThan(RAGGED[0] - 0.1);
-    expect(c7).toBeLessThan(RAGGED[0] + 0.1);
-    expect(c6).toBeGreaterThan(RAGGED[1] - 0.08);
-    expect(c6).toBeLessThan(RAGGED[1] + 0.08);
-    // the west side (no different neighbour there) is untouched, and so is a block row far from the east border
-    expect(share(T.GRASS, rows, 2, 0, (bx) => bx === 0, T.GRASS)).toBe(1);
-  });
-
-  it('never takes a non-soft neighbour (water, paving, wall, lava)', () => {
-    for (const c of ['~', 'f', '#', 'l']) {
-      const around = fillAround(grid(['..' + c + '.']), 1, 0, new Int16Array(4));
-      eachBlock(10, (x, y, px, py) => {
-        expect(blockKind(T.GRASS, around, x, y, px, py)).toBe(T.GRASS);
-      });
-    }
-  });
-
-  it('a corner block between two different soft neighbours takes one of them, both sides about equally often', () => {
-    const around = fillAround(grid(['.s.', 'r..', '...']), 1, 1, new Int16Array(4)); // sand north, road west
-    expect([around[0], around[3]]).toEqual([T.SAND, T.ROAD]);
-    let sand = 0;
-    let road = 0;
-    let own = 0;
-    for (let y = 0; y < 30; y++) {
-      for (let x = 0; x < 30; x++) {
-        const k = blockKind(T.GRASS, around, x, y, 0, 0);
-        if (k === T.SAND) sand++;
-        else if (k === T.ROAD) road++;
-        else if (k === T.GRASS) own++;
-        else throw new Error('unexpected kind ' + k);
-      }
-    }
-    const swaps = sand + road;
-    expect(own).toBeGreaterThan(0);
-    expect(swaps).toBeGreaterThan(300);
-    expect(sand / swaps).toBeGreaterThan(0.3);
-    expect(sand / swaps).toBeLessThan(0.7);
-  });
-
-  it('is deterministic and depends on the world position (two tiles differ, the same tile repeats)', () => {
-    const around = fillAround(grid(['...s']), 2, 0, new Int16Array(4));
-    const pattern = (x: number, y: number): string => {
-      let s = '';
-      for (let by = 0; by < 8; by++) for (let bx = 0; bx < 8; bx++) s += blockKind(T.GRASS, around, x, y, bx * 2, by * 2) === T.SAND ? 's' : 'g';
-      return s;
-    };
-    expect(pattern(3, 4)).toBe(pattern(3, 4));
-    const seen = new Set<string>();
-    for (let x = 0; x < 10; x++) seen.add(pattern(x, 4));
-    expect(seen.size).toBeGreaterThan(5);
-  });
-});
 
 /** Every block of 20 x 20 tiles of kind `t` with `rows` around the tile (cx, cy): the edge amounts by [bx, by]. */
 function edgeStats(t: number, rows: string[], cx: number, cy: number) {
@@ -264,10 +168,6 @@ describe('ground edges: damp sand along the shore (3D ground)', () => {
     return hit.map((n) => n / (400 * 8));
   };
 
-  it('water reads as its sandy bed, other kinds as they are', () => {
-    expect([...bedAround(fillAround(grid(['.~.', 'r.l', '.~.']), 1, 1, new Int16Array(4)))]).toEqual([T.SAND, T.LAVA, T.SAND, T.ROAD]);
-  });
-
   it('sand away from the water stays dry; open water is damp all over', () => {
     expect(rows(['sss', 'sss', 'sss'], 1, 1, false)).toEqual(new Array(8).fill(0));
     expect(rows(['~~~', '~~~', '~~~'], 1, 1, true)).toEqual(new Array(8).fill(1));
@@ -284,6 +184,18 @@ describe('ground edges: damp sand along the shore (3D ground)', () => {
     expect(DAMP.full).toBeLessThan(DAMP.from);
   });
 
+  it('the bank in a water tile stands out of the water down to the waterline, damp or not', () => {
+    const over = (map: string[]) => {
+      const c = fillCorners(grid(map).tile, 1, 1, new Float32Array(4));
+      return Array.from({ length: 8 }, (_, by) => Array.from({ length: 8 }, (_, bx) => overWater(c, bx * 2, by * 2)).filter(Boolean).length);
+    };
+    const bank = over(['sss', '~~~', '~~~']);
+    expect(bank[0]).toBe(8);
+    expect(bank[7]).toBe(0);
+    for (let i = 1; i < 8; i++) expect(bank[i]).toBeLessThanOrEqual(bank[i - 1]);
+    expect(over(['~~~', '~~~', '~~~'])).toEqual(new Array(8).fill(0));
+  });
+
   it('a lone water tile (never under the sheet) keeps a damp hollow in its middle and dry corners', () => {
     const c = fillCorners(grid(['sss', 's~s', 'sss']).tile, 1, 1, new Float32Array(4));
     eachBlock(6, (x, y, px, py, bx, by) => {
@@ -291,5 +203,78 @@ describe('ground edges: damp sand along the shore (3D ground)', () => {
       if ((bx === 3 || bx === 4) && (by === 3 || by === 4)) expect(damp).toBe(true);
       if ((bx === 0 || bx === 7) && (by === 0 || by === 7)) expect(damp).toBe(false);
     });
+  });
+});
+
+describe('ground paint: borders and mountains, chunk by chunk (docs/design/look3.md)', () => {
+  // a made-up land: patches of three grounds, a road, a lake and a mountain across the chunk edges at x = 16 and y = 16
+  const kindAt = (x: number, y: number): number => {
+    if (x >= 11 && x <= 20 && y >= 12 && y <= 21 && !(x > 18 && y < 14)) return T.WALL;
+    if (y === 6) return T.ROAD;
+    if (x > 24 && y > 24) return T.WATER;
+    const n = hash2(x >> 2, y >> 2, 5);
+    return n < 0.4 ? T.GRASS : n < 0.7 ? T.SAND : T.SWAMP;
+  };
+  const source = {
+    ground: (x: number, y: number) => (SOFT.has(kindAt(x, y)) ? groundId(kindAt(x, y), 0x102030 + kindAt(x, y)) : -1),
+    rock: (x: number, y: number) => kindAt(x, y) === T.WALL,
+    stone: (x: number, y: number) => stoneId(0x6a625c, x < 16 ? 'snow' : 'woods'),
+  };
+  /** Every block of a tile as `p` paints it. */
+  const tileOf = (p: GroundPaint, x: number, y: number): string => {
+    if (!p.tile(x, y)) return 'plain';
+    const out: string[] = [];
+    for (let py = 0; py < 16; py += 2) for (let px = 0; px < 16; px += 2) { const a = p.block(px, py); out.push(`${p.kind}:${p.rgb}:${a}`); }
+    return out.join();
+  };
+
+  it('two chunks painted apart agree with one painted whole, in both views', () => {
+    for (const flat of [false, true]) {
+      const whole = new GroundPaint(source, 0, 0, 32, flat);
+      for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const part = new GroundPaint(source, cx * 16, cy * 16, 16, flat);
+        for (let y = cy * 16; y < cy * 16 + 16; y++) for (let x = cx * 16; x < cx * 16 + 16; x++) expect(tileOf(part, x, y), `${x},${y}`).toBe(tileOf(whole, x, y));
+      }
+    }
+  });
+
+  it('water, walls and paving never spread, and keep their own ground', () => {
+    const p = new GroundPaint(source, 16, 16, 16, true);
+    expect(p.tile(28, 28)).toBe(false);
+    for (let y = 16; y < 32; y++) for (let x = 16; x < 32; x++) {
+      if (!p.tile(x, y)) continue;
+      for (let py = 0; py < 16; py += 2) for (let px = 0; px < 16; px += 2) {
+        p.block(px, py);
+        expect(SOFT.has(p.kind) || (kindAt(x, y) === T.WALL && p.kind === T.WALL)).toBe(true);
+      }
+    }
+  });
+
+  it('where a border runs through a tile, the frost lies on its grass blocks and no others', () => {
+    // a road between two meadows, and a tile of plain grass at the side
+    const kind = (x: number) => (x > 3 && x < 6 ? T.ROAD : T.GRASS);
+    const p = new GroundPaint({ ground: (x) => groundId(kind(x), 1), rock: () => false, stone: () => 0 }, 0, 0, 16, false);
+    let grass = 0, road = 0;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const mix = p.tile(x, y), blocks: boolean[] = [];
+      if (mix) for (let py = 0; py < 16; py += 2) for (let px = 0; px < 16; px += 2) (p.block(px, py), blocks.push(p.kind === T.GRASS));
+      const r = p.rimes.get(y * 16 + x);
+      expect(!!r, `${x},${y}`).toBe(mix);
+      // read as the ground's shader reads it
+      blocks.forEach((on, i) => { const cy = i >> 3; expect(((r![1 + (cy >> 1)] >> ((cy & 1) * 8 + (i & 7))) & 1) === 1).toBe(on); on ? grass++ : road++; });
+    }
+    expect(Math.min(grass, road)).toBeGreaterThan(200);
+  });
+
+  it('a cut corner of the mountain wears the ground beside it; without soft ground there, no corner goes', () => {
+    const p = new GroundPaint(source, 0, 0, 16, false);
+    expect(p.crags.cut(11, 12, [0, 0, 0, 0])).toEqual([1, 0, 0, 0]);
+    p.tile(11, 12);
+    p.block(0, 0);
+    expect(SOFT.has(p.kind)).toBe(true);
+    p.block(14, 14);
+    expect(p.kind).toBe(T.WALL);
+    const bare = new GroundPaint({ ...source, ground: () => -1 }, 0, 0, 16, false);
+    expect(bare.crags.cut(11, 12, [0, 0, 0, 0])).toEqual([0, 0, 0, 0]);
   });
 });

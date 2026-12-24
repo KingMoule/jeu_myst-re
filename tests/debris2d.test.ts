@@ -28,4 +28,13 @@ describe('the foot of a cliff', () => {
     for (const t of [T.ROAD, T.FLOOR, T.WATER, T.LAVA, T.BRIDGE, T.WALL]) expect(paint(t)).toEqual([]);
     expect(paint(T.GRASS, true)).toEqual([]);
   });
+
+  it('keeps off the corners the mountain has cut away', () => {
+    // one block of rock, 4 wide: its south-west and south-east corner tiles are cut whole, the two between are not
+    const dots: [number, number][] = [];
+    const ctx = { fillStyle: '' as CanvasRenderingContext2D['fillStyle'], fillRect(x: number, _y: number, w: number) { dots.push([x, x + w]); } };
+    paintDebris(ctx, 0, 0, 8, (x, y) => (x >= 2 && x < 6 && y < 3 ? T.WALL : T.GRASS), () => false);
+    expect(dots.length).toBeGreaterThan(8);
+    for (const [from, to] of dots) expect(from >= 48 && to <= 80, `${from}-${to}`).toBe(true);
+  });
 });

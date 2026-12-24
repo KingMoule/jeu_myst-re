@@ -36,6 +36,9 @@ import { windowGlow, type Daylight } from '../daylight';
 import { shopLight } from '../towncraft';
 import { PoolSheet } from './poolsheet';
 import { LOOK_NAMES } from '../realmlooks';
+import { cragMesh, cragPlan, cragTop, cragUnits, type Corner as CragCorner } from '../crag';
+import { SOFT } from '../groundedge';
+import { mountainAt, RIMES } from '../groundpaint';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, windowSteps, type LavaPool, type WindowField } from './water';
 import {
   CLOUD, cloudShade, cloudStep, cloudWrap, fadeStep, frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_AIR, rainFalls, rainLean, RAIN_LIFE, rainShare, SNOW_AIR, snowFalls, snowShare, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn,
@@ -565,7 +568,7 @@ function addFoam(mat: THREE.MeshStandardMaterial, u: Record<string, THREE.IUnifo
  * The ground's shader (every terrain chunk): the Stillwhite's frost on the grass, and in a chunk with lava (`lava`) its
  * glow. `frost` (vertex attribute) is how much frost a tile takes (weather.ts frostOn), `uFrost` the season's (0..1):
  * a pale, cool film over the grass on the art's pixel grid (its 2-texel blocks, 8 per tile), thicker on some pixels
- * like rime. Lava adds its own light (unlit-looking at night), with a slow pulse and hot veins drifting across it on the
+ * like rime; `rime` has which blocks of the tile take it, for a border runs through tiles (groundpaint.ts). Lava adds its own light (unlit-looking at night), with a slow pulse and hot veins drifting across it on the
  * ground art's pixel grid; `lava` (vertex attribute) is 1 on lava tiles.
  */
 export function groundShader(u: Record<string, THREE.IUniform>, lava: boolean) {
@@ -574,13 +577,13 @@ export function groundShader(u: Record<string, THREE.IUniform>, lava: boolean) {
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float frost;\nvarying float vFrost;\nvarying vec2 vGroundP;' + (lava ? '\nattribute float lava;\nvarying float vLava;' : ''),
+        '#include <common>\nattribute float frost;\nattribute vec4 rime;\nvarying float vFrost;\nflat varying vec4 vRime;\nvarying vec2 vGroundP;' + (lava ? '\nattribute float lava;\nvarying float vLava;' : ''),
       )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFrost = frost;\nvGroundP = position.xz;' + (lava ? '\nvLava = lava;' : ''));
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFrost = frost;\nvRime = rime;\nvGroundP = position.xz;' + (lava ? '\nvLava = lava;' : ''));
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uFrost;\nvarying float vFrost;\nvarying vec2 vGroundP;' + (lava ? '\nuniform vec2 uLava; // time, glow\nvarying float vLava;' : ''),
+        '#include <common>\nuniform float uFrost;\nvarying float vFrost;\nflat varying vec4 vRime;\nvarying vec2 vGroundP;' + (lava ? '\nuniform vec2 uLava; // time, glow\nvarying float vLava;' : ''),
       )
       .replace(
         '#include <map_fragment>',
@@ -589,6 +592,8 @@ export function groundShader(u: Record<string, THREE.IUniform>, lava: boolean) {
   float frostK = uFrost * vFrost;
   if (frostK > 0.0) {
     vec2 fp = floor(vGroundP * 8.0);
+    ivec2 fb = ivec2(mod(fp, 8.0));
+    frostK *= float((int(vRime[fb.y >> 1] + 0.5) >> ((fb.y & 1) * 8 + fb.x)) & 1);
     vec3 p3 = fract(vec3(fp.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
     float speck = step(0.72, fract((p3.x + p3.y) * p3.z));
@@ -2060,6 +2065,9 @@ export class World3D {
     return mat;
   }
 
+  /** The heights of a chunk's tiles and of those round it, and a rock's cut corners: reused by `buildChunk`. */
+  private readonly tops = new Float64Array((CHUNK + 2) ** 2);
+  private readonly cut = [0, 0, 0, 0];
   /** A terrain chunk's mesh, and its blocks' triangles (positions) for the shadow casters, if it has any. */
   private buildChunk(cx: number, cy: number, painted: HTMLCanvasElement): { mesh: THREE.Mesh; caster: Float32Array | null } {
     const w = this.host.world;
@@ -2085,9 +2093,12 @@ export class World3D {
     // how much of the Stillwhite's frost a tile takes (the grass), for every chunk's shader
     const frost: number[] = [];
     let rimeK = 0;
+    // which blocks of a tile take it: all of them, but where a border runs through it
+    const rimes = RIMES.get(painted), rime: number[] = [], every = [0, 0xffff, 0xffff, 0xffff, 0xffff];
+    let film = every;
     const U = (x: number) => (x - cx * CHUNK) / CHUNK;
     const V = (y: number) => 1 - (y - cy * CHUNK) / CHUNK;
-    const P = (x: number, h: number, y: number, u: number, v: number, k: number) => (pos.push(x, h, y), uv.push(u, v), col.push(k, k, k), lava.push(hot), frost.push(rimeK));
+    const P = (x: number, h: number, y: number, u: number, v: number, k: number) => (pos.push(x, h, y), uv.push(u, v), col.push(k, k, k), lava.push(hot), frost.push(rimeK), rime.push(film[1], film[2], film[3], film[4]));
     // the blocks' sides again, as the chunk's shadow casters: the ground and the block tops face the sun, and the shadow
     // pass draws back faces only (three.js shadowSide), so they never reach the shadow map anyway
     const cast: number[] = [];
@@ -2097,14 +2108,26 @@ export class World3D {
         if (caster) cast.push(p[0], p[1], p[2]);
       }
     };
+    // mountains rise in terraces, their corners cut where the painter lays the ground bare (crag.ts, groundpaint.ts)
+    const x0 = cx * CHUNK, y0 = cy * CHUNK, tops = this.tops;
+    const bedded = (t: number) => SOFT.has(t) || t === T.WATER || t === T.DEEP;
+    const crags = cragPlan((x, y) => !this.delve && mountainAt(w, x, y), (x, y) => bedded(w.tile(x, y)), x0, y0, CHUNK);
+    for (let j = 0, i = 0; j < CHUNK + 2; j++)
+      for (let k = 0; k < CHUNK + 2; k++, i++) {
+        const x = x0 + k - 1, y = y0 + j - 1;
+        tops[i] = crags.rock(x, y) ? cragUnits(cragTop(crags.depth(x, y), x, y)) : blockHeight(w.tile(x, y));
+      }
+    const topOf = (x: number, y: number) => tops[(y - y0 + 1) * (CHUNK + 2) + x - x0 + 1];
     for (let y = cy * CHUNK; y < (cy + 1) * CHUNK; y++)
       for (let x = cx * CHUNK; x < (cx + 1) * CHUNK; x++) {
         const t = w.tile(x, y);
-        const bh = blockHeight(t);
+        const bh = topOf(x, y);
         const [u0, u1, v0, v1] = [U(x), U(x + 1), V(y), V(y + 1)];
         hot = t === T.LAVA ? 1 : 0;
         if (hot) anyLava = true;
-        rimeK = bh ? 0 : frostOn(t);
+        film = rimes?.get((y - y0) * CHUNK + x - x0) ?? every;
+        const rimed = film === every ? frostOn(t) : film[0];
+        rimeK = bh ? 0 : rimed;
         if (!bh) {
           const a = [x, corner(x, y), y, u0, v0, cao(x, y)];
           const b = [x + 1, corner(x + 1, y), y, u1, v0, cao(x + 1, y)];
@@ -2112,6 +2135,13 @@ export class World3D {
           const d = [x, corner(x, y + 1), y + 1, u0, v1, cao(x, y + 1)];
           tri(a, d, c);
           tri(a, c, b);
+          continue;
+        }
+        if (crags.rock(x, y)) {
+          // (a point of its outline is a corner of the tile or the middle of a side: its foot stands on the ground there, a shore's slope too)
+          const mid = (f: (x: number, y: number) => number, [u, v]: CragCorner) => (f(x + Math.floor(u), y + Math.floor(v)) + f(x + Math.ceil(u), y + Math.ceil(v))) / 2;
+          const at = (p: CragCorner, bare: boolean) => [x + p[0], p[3] ? mid(corner, p) : p[2], y + p[1], u0 + (u1 - u0) * p[4], v0 + (v1 - v0) * p[5], bare ? mid(cao, p) : p[3] ? WALL_FOOT_AO : 1];
+          cragMesh(crags.cut(x, y, this.cut), topOf, x, y, (a, b, c, side, bare) => ((rimeK = bare ? rimed : 0), tri(at(a, bare), at(b, bare), at(c, bare), side)));
           continue;
         }
         const a = [x, bh, y, u0, v0];
@@ -2131,7 +2161,7 @@ export class World3D {
           tri(p, q, r, true);
           tri(p, r, s, true);
         };
-        const nb = (nx: number, ny: number) => blockHeight(w.tile(nx, ny));
+        const nb = topOf;
         if (nb(x, y + 1) < bh) side(x, y + 1, x + 1, y + 1, Math.max(BOTTOM, nb(x, y + 1)));
         if (nb(x + 1, y) < bh) side(x + 1, y + 1, x + 1, y, Math.max(BOTTOM, nb(x + 1, y)));
         if (nb(x - 1, y) < bh) side(x, y, x, y + 1, Math.max(BOTTOM, nb(x - 1, y)));
@@ -2144,6 +2174,7 @@ export class World3D {
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
     geo.setAttribute('frost', new THREE.Float32BufferAttribute(frost, 1));
+    geo.setAttribute('rime', new THREE.Uint16BufferAttribute(rime, 4));
     if (anyLava) geo.setAttribute('lava', new THREE.Float32BufferAttribute(lava, 1));
     const mesh = new THREE.Mesh(geo, this.groundMaterial(map, anyLava));
     mesh.receiveShadow = true;
