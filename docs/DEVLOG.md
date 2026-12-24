@@ -3834,3 +3834,17 @@
 - Finds and parts enter the Marchbook. The Post's list of goods moved to src/data/marketgroups.ts.
 - New references with the book: full bf38086a, core 049dd47c. Solo catch-up x1.07; a 24-day save 776k of 850k.
 - Fixed: a coarse step too short for one gathering left a line of 0 herbs in an adventurer's bag.
+
+## v0.249.0 — The look, second wave, and the last panels
+- A way to judge the art: docs/LOOKBENCH.md and scripts/lookbench.mjs (fixed scenes, measures, six marks by a judge; docs/look/history.md
+  and weakest.md say what to do next). Marks went from 2,2,3,2,2,2 to 3,3,3,3,2,3; motion and the wild at night are the weakest left.
+- Engines for later art (docs/design/look2.md): coats of beasts, plants of many shapes, litter of each land, drawn icons for every good
+  (a good asks for its picture in its own row), weapons and gear by tier, water by climate, four world bosses drawn, things on the ground.
+- Voxel models draw only what the camera sees, shadows are merged by shape, models drawn up to 16 times share one call: the far
+  zoom costs what it did on v0.245.0 with fewer calls and triangles (figures: look2.md 5.1).
+- A boss is clicked where it is drawn; a heap's names stand in one column and take the click.
+- Croft, field, guilds, economy and the questbook wear the interface kit. On a phone the goal card folds and the map shrinks in a
+  fight (src/ui/fighthud.ts), tips wait for its end. At 150% the windows keep clear of the side menu.
+- Fixed: text typed in a window that redraws itself (a guild's name) was wiped every 2 s (kit.ts keepFocus).
+- Known, small: with one free bag place a click on a name can take its neighbour; a drop's name over a living boss strikes the boss;
+  1280x720 at 150%: an open station covers the menu's second row.

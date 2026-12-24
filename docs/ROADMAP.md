@@ -3,6 +3,11 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
+- [x] Items 2, wave 1 (v0.248.0). - [ ] Wave 2 (feat/j-items2, #452): built; the save must first lose weight (862k of 850k): the diet's plan is in items2.md.
+- [ ] Items 2, waves 3-4 (feat/j-items3, with feat/j-itemquests and feat/j-itemdesc3 in): after wave 2, same gate.
+- [ ] Look 3 (docs/design/look3.md on feat/j-look3): S1 blows (feat/j-look3-s1), N1 moonlight (feat/j-look3-n1) built, unjudged; S2+P1 half built (feat/j-look3-s2); G1+G2 not begun.
+- [ ] No Trout Run node in the two solo worlds: its finds can only be bought there. Eight realm rows of wave 1 are never made.
+- [ ] One free bag place: a click on a drop's name takes the first within 0.7 tiles (game.ts, `pickup`), not the one named. A drop's name over a living boss strikes the boss.
 - [ ] (spec: docs/design/hands2.md, measured, not greenlit: read its Producer's note first; it covers the next two lines too) (critics 2026-12-23, must-have; game-designer then gameplay-programmer) Scarcity draws hands in solo too: 39-49 of 152 goods sit above 2.7x base and as many under 0.45x after 3 days; the big realm's rule (work goes where goods are dear, `sim.ts` `gatherSkill` and the hunt's pick) only runs with `folk`. Several seeds, economy gate; moves the simhash.
 - [ ] (critics 2026-12-23; game-designer) Purses inflate: 13.7M gold in against 6.5M out over 72 h (seed 7), the median purse 1.1k at 6 h, 18.4k at 72 h. Try a steeper upkeep above about 10k.
 - [ ] (critics 2026-12-23; game-designer) The works run out: all four stood finished after 3 days on two seeds. A small seasonal repair that keeps their effect, so there is always something to build.
