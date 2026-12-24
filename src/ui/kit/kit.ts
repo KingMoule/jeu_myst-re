@@ -5,9 +5,9 @@
  * goes through `escapeHtml` before it comes here: `name`, `small` and the like are html.
  */
 import { escapeHtml, fmtNum } from '../../core/util';
-import { BASE, MAT, type Item } from '../../data/items';
+import { MAT, type Item } from '../../data/items';
 import { itemColor, itemRarityName } from '../../game/sets';
-import { matIcon } from '../maticon';
+import { gearIcon as gearPicture, matIcon } from '../maticon';
 
 type Data = Readonly<Record<string, string | number>>;
 const cls = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ');
@@ -18,7 +18,7 @@ const tipAttr = (tip?: string) => (tip ? ` data-tip="${tip}"` : '');
 /** The picture of a good (a material's id). */
 export const goodIcon = (id: string): string => matIcon(id);
 /** The picture of a piece of gear (its base's id). */
-export const gearIcon = (base: string): string => BASE[base].icon;
+export const gearIcon = (base: string): string => gearPicture(base);
 
 // ---- cells
 export interface CellOpts {

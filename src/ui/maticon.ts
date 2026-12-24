@@ -1,9 +1,14 @@
 /**
- * A material's icon in the page's html: its emoji (items.ts), or a drawing for the goods no emoji shows (the two clays of
- * Kilncraft: two wet lumps, dented by hand; the sinker on its line, the seedpot, the stone crock, the eel and the barbel). For html only; plain text keeps `MAT[id].icon`.
+ * An item's icon in the page's html: a picture from the icon kit (render/icons, docs/design/look2.md), or one of the
+ * drawings below for the goods that have their own (the two clays of Kilncraft: two wet lumps, dented by hand; the sinker
+ * on its line, the seedpot, the stone crock, the eel and the barbel), else its emoji. For html only; plain text keeps
+ * `MAT[id].icon`.
  */
 import { escapeHtml } from '../core/util';
-import { MAT } from '../data/items';
+import { BASE, MAT } from '../data/items';
+import { paintIcon, readLook } from '../render/icons/kit';
+import { lookOf, type Drawable } from '../render/icons/looks';
+import { pngUrl } from '../render/icons/png';
 
 /** o edge, h lit, b clay, l and r shade, d a dent of the spade or a thumb, s its lit edge. */
 const LUMP = [
@@ -144,7 +149,33 @@ function draw(picture: readonly string[], paint: Readonly<Record<string, string>
 }
 const DRAWN: ReadonlyMap<string, string> = new Map(Object.keys(DRAWINGS).map((id) => [id, draw(...DRAWINGS[id])]));
 
-export const matIcon = (id: string): string => DRAWN.get(id) ?? MAT[id].icon;
+/** The page's own sheet of pictures: one rule an item, added the first time it is shown, so that a full bag stays a few short words of html. */
+let sheet: HTMLStyleElement | undefined;
+const kitHtml = new Map<string, string | null>();
+function kitIcon(d: Drawable, color: string): string | null {
+  let html = kitHtml.get(d.id);
+  if (html !== undefined) return html;
+  const text = lookOf(d), look = text ? readLook(text) : undefined;
+  html = look ? `<i class="mat-ic ii-${d.id}" aria-hidden="true"></i>` : null;
+  if (look && typeof document !== 'undefined') {
+    if (!sheet) {
+      sheet = document.createElement('style');
+      document.head?.appendChild(sheet);
+    }
+    sheet.sheet?.insertRule(`.ii-${d.id}{background-image:url(${pngUrl(paintIcon(look, color, d.id), 16)})}`);
+  }
+  kitHtml.set(d.id, html);
+  return html;
+}
+/** What gear is made of when nothing says better: plain steel, or bare wood. */
+const GEAR = { steel: '#a4a8b4', wood: '#9d7044', leather: '#8a5c3c' };
+
+export const matIcon = (id: string): string => DRAWN.get(id) ?? kitIcon(MAT[id], MAT[id].color) ?? MAT[id].icon;
+/** The same for a piece of gear, by its base. */
+export const gearIcon = (base: string): string => {
+  const b = BASE[base];
+  return kitIcon(b, b.leather ? GEAR.leather : b.wood ? GEAR.wood : GEAR.steel) ?? b.icon;
+};
 
 /** The same for a card's row, which names its icon only (townanswers/): the clays' own squares stand for the drawing. */
 export const cardIcon = (icon: string): string => {

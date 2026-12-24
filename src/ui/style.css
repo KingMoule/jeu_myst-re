@@ -130,7 +130,9 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 .slot-ab.locked { filter: grayscale(1); opacity: 0.4; }
 .slot-ab .q { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); }
 /* a material drawn, not an emoji (ui/maticon.ts): as big as the text it stands in */
-.mat-ic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* item pictures (render/icons): 16 pixels square, shown at whole multiples so that every pixel keeps its shape */
+.mat-ic { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; background: center / 100% 100% no-repeat; image-rendering: pixelated; }
+.cell .mat-ic, .recipe .ic .mat-ic, .kiln-ware .ic .mat-ic { width: 32px; height: 32px; vertical-align: middle; }
 #actionbar { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); font-size: var(--fs-sm); text-shadow: 0 0 3px #000; color: #ffe6a8; }
 /* what a gatherer is after (skills-next §4): chips over the action bar */
 /* centred, and never as wide as the chat box beside it (448px a side) */
