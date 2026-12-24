@@ -23,7 +23,7 @@ A look is `shape[:material][/mark][+accent][+accent][~#hex]`, in that order; onl
 | shape, raw | `log` `plank` `ore` `stone` `gem` `crystal` `shard` `hide` `roll` `fang` `horn` `bone` `claw` `feather` `tail` `lock` (hair, wool, a beard) `shell` `heart` `eye` `skein` |
 | shape, made | `bar` `block` `sigil` `ring` `coin` `cup` `candle` `snare` `hone` `hook` `kit` `pouch` `scroll` `lamp` `tile` `key` `crown` |
 | shape, grown and caught | `fish` `flower` `sprig` `bell` `seeds` `root` `grain` `mushroom` `egg` `comb` |
-| shape, brewed and cooked | `bottle` (heals) `flask` (tonics) `jar` `bowl` `plate` `meat` `pie` `cake` |
+| shape, brewed and cooked | `bottle` (heals) `phial` (gathers faster) `squat` (armour, ward) `spire` (damage) `globe` (experience) `eared` (mends over time) `salve` (rubbed in) `flask` (a tonic that fits none of these) `jar` `bowl` `plate` `meat` `pie` `cake` |
 | shape, uncanny | `mote` `orb` `ember` |
 | `:material` | `metal` `wood` `bark` `stone` `gem` `glass` `liquid` `leather` `fur` `cloth` `bone` `leaf` `petal` `flesh` `scale` `crust` `clay` `wax` `paper` `glow` (a shape has its own; say it only to change it: `hide:scale` is a snake's, `heart:gem` a golem's) |
 | `/mark` | `drop` `flame` `leaf` `star` `eye` `skull` `sun` `moon` `cross` `bolt` `rune` `ring` `fang` `wave` `flake` `shield` `hand` `crown` (best on `flask` `bottle` `sigil` `coin` `block` `pouch` `jar` `shard` `fang` `roll`) |
