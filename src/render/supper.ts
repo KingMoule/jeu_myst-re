@@ -159,6 +159,10 @@ export class Supper {
   /** Testing: an evening set by hand; null: as the wire tells it. */
   look: Look | null = null;
   private shown: Look | null = null;
+  /** Is anything of it standing in the yard? */
+  get out(): boolean {
+    return this.shown !== null;
+  }
   /** Seconds of the laying done: it runs on while the supper is on, and back once it is over. */
   private laid = 0;
   private was = NaN;

@@ -130,6 +130,37 @@ const CLOAK: string[][] = [
 /** Pictures after the three of the walk: sitting by a fire, and asleep under a blanket. Nobody keeps a helm on for either. */
 export const SITTING = 3;
 export const LYING = 4;
+/** ...and dressed as they stand, helm and all, at rest in town (pastimes.ts): hands out to a fire, a find held out, a notice in both hands, arms folded, a stretch, sitting on their own pack. */
+export const WARMING = 5;
+export const SHOWING = 6;
+export const READING = 7;
+export const LEANING = 8;
+export const STRETCHING = 9;
+export const PERCHED = 10;
+interface Stance {
+  /** From the shoulders down, facing right. */
+  body: string[];
+  /** Over what they wear: the row from the shoulders (above them below 0), the column, the pixels. */
+  front?: [row: number, x: number, px: string][];
+}
+/** `k`, `l`, `d`: the pack; `r`: the blanket rolled on it; `w`, `i`: paper and ink. */
+const STANCES: Record<number, Stance> = {
+  [WARMING]: { body: ['....tttttttt....', '...tTttccttTTss.', '...tTttttTttss..', '.....tttttt.....', '.....tTbbTt.....', '.....pp..pp.....', '.....pp..pp.....', '.....BB..BB.....'] },
+  [SHOWING]: { body: ['....tttttttt....', '...tTttccttTTts.', '...stTttttTt....', '...s.tttttt.....', '.....tTbbTt.....', '.....pp..pp.....', '.....pp..pp.....', '.....BB..BB.....'] },
+  [READING]: {
+    body: ['....tttttttt....', '...tTttccttTt...', '....tTttttTts...', '.....tttttt.....', '.....tTbbTt.....', '.....pp..pp.....', '.....pp..pp.....', '.....BB..BB.....'],
+    front: [[-1, 12, 'www'], [0, 12, 'wiw'], [1, 12, 'wiw'], [2, 11, 'ssww']],
+  },
+  [LEANING]: {
+    body: ['....tttttttt....', '...tTttccttTt...', '...tTttttttTt...', '.....tttttt.....', '.....tTbbTt.....', '.....ppppp......', '.....pp.pp......', '.....BB.BBB.....'],
+    front: [[2, 4, 'TTTTTTss'], [3, 4, 'ssTTTTT']],
+  },
+  [STRETCHING]: {
+    body: ['...tttttttttt...', '....TttccttT....', '....tTttttTt....', '.....tttttt.....', '.....tTbbTt.....', '.....pp..pp.....', '.....pp..pp.....', '.....BB..BB.....'],
+    front: [[-7, 2, 's..........s'], [-6, 2, 's..........s'], [-5, 2, 't..........t'], [-4, 2, 't..........t'], [-3, 2, 'T..........T'], [-2, 2, 't..........t'], [-1, 2, 'tt........tt']],
+  },
+  [PERCHED]: { body: ['....tttttttt....', '...tTttccttTt...', '.rrtTttttTtts...', '.rrltTbbTppppp..', '..lkkkkkkkd.pp..', '..kkdkkkkdd.BBB.'] },
+};
 
 /** How far over a bare head (tiles) their helm, hood or crest reaches: their name makes way for it. */
 export function crownOf(f: Figure): number {
@@ -158,16 +189,19 @@ function sitting(f: Figure): string[] {
   return g.map((r) => r.join(''));
 }
 
-/** The rows of a figure in picture `frame`: the walk's three, `SITTING`, `LYING` (exported for tests). */
+/** The rows of a figure in picture `frame`: the walk's three, `SITTING`, `LYING`, the stances (exported for tests). */
 export function figureRows(f: Figure, frame: number): string[] {
   if (frame === SITTING) return sitting(f);
   if (frame === LYING) return LIE_ROWS;
   const plated = f.head >= 0 && f.head < LEATHER;
   const head = f.head >= LEATHER ? HOOD_ROWS : plated ? HELM_ROWS[Math.min(4, f.head)] : HAIR_ROWS[f.style % HAIR_ROWS.length];
+  const stance = STANCES[frame];
   const step = HUMAN_ROWS[frame] ? frame : 0;
-  const body = HUMAN_ROWS[step];
-  const g = [...head, ...body.slice(SHOULDERS)].map((r) => [...r]);
-  const top = ABOVE + SHOULDERS;
+  const below = stance ? stance.body : HUMAN_ROWS[step].slice(SHOULDERS);
+  // (one who sits is lower: as many bare rows over their head)
+  const low = HUMAN_ROWS[0].length - SHOULDERS - below.length;
+  const g = [...Array<string>(low).fill('.'.repeat(16)), ...head, ...below].map((r) => [...r]);
+  const top = low + ABOVE + SHOULDERS;
   const put = (y: number, x: number, ch: string) => void (x >= 0 && x < 16 && (g[y][x] = ch));
   const first = (y: number) => g[y].findIndex((c) => c !== '.');
   const last = (y: number) => 15 - [...g[y]].reverse().findIndex((c) => c !== '.');
@@ -193,7 +227,8 @@ export function figureRows(f: Figure, frame: number): string[] {
     // the shoulders: wider with each metal
     const a = first(top + 1);
     const b = last(top + 1);
-    (put(top + 1, a, 'R'), put(top + 1, b, 'R'));
+    // (a hand held out is no shoulder)
+    if (!stance) (put(top + 1, a, 'R'), put(top + 1, b, 'R'));
     (put(top, 4, 'Q'), put(top, 5, 'P'), put(top, 10, 'P'), put(top, 11, 'P'));
     if (t >= 1) (put(top, 3, 'P'), put(top, 12, 'R'));
     if (t >= 3) (put(top - 1, 3, 'Q'), put(top - 1, 4, 'P'), put(top - 1, 12, 'P'), put(top - 1, 11, 'P'));
@@ -206,9 +241,11 @@ export function figureRows(f: Figure, frame: number): string[] {
       if (t >= 4) (put(top + 1, 7, 'g'), put(top + 1, 8, 'g'));
     }
   }
-  if (f.legs >= 0) for (let x = 0; x < 16; x++) if (g[top + 5][x] === 'p') g[top + 5][x] = 'K';
-  if (f.crest >= 0 && plated) for (const [y, x0, x1] of CREST[Math.min(4, f.head)]) for (let x = x0; x <= x1; x++) put(y, x, 'x');
-  if (f.cloak >= 0) CLOAK[step].forEach((r, i) => [...r].forEach((ch, x) => ch !== '.' && g[top + 1 + i][x] === '.' && (g[top + 1 + i][x] = ch)));
+  if (f.legs >= 0) for (let x = 0; x < 16; x++) if (g[top + (low ? 3 : 5)][x] === 'p') g[top + (low ? 3 : 5)][x] = 'K';
+  if (f.crest >= 0 && plated) for (const [y, x0, x1] of CREST[Math.min(4, f.head)]) for (let x = x0; x <= x1; x++) put(low + y, x, 'x');
+  if (f.cloak >= 0) CLOAK[step].forEach((r, i) => [...r].forEach((ch, x) => ch !== '.' && g[top + 1 + i]?.[x] === '.' && (g[top + 1 + i][x] = ch)));
+  // what their arms are at goes over what they wear (beside a wide helm, behind it)
+  for (const [y, x0, px] of stance?.front ?? []) for (let i = 0; i < px.length; i++) if (px[i] !== '.' && (y >= 0 || g[top + y][x0 + i] === '.')) put(top + y, x0 + i, px[i] === 's' && f.hands >= 0 ? 'G' : px[i]);
   return g.map((r) => r.join(''));
 }
 
@@ -227,7 +264,7 @@ function palette(f: Figure): Palette {
     G: f.hands >= 0 ? shade(material(f.hands), -0.1) : f.skin,
     M: hat, W: shade(hat, 0.4), m: shade(hat, -0.38), v: '#8ff2ff', g: '#f0c654',
     P: mail, Q: shade(mail, 0.4), R: shade(mail, -0.32),
-    u: shade(f.tunic, -0.15), U: shade(f.tunic, 0.2), w: '#d8cdb0',
+    u: shade(f.tunic, -0.15), U: shade(f.tunic, 0.2), w: '#d8cdb0', i: '#7d705a', k: '#80603c', l: '#a88656', d: '#523c26', r: '#8c5444',
     x: RARITY_COLORS[Math.max(0, f.crest)], z: shade(cloak, -0.25), Z: shade(cloak, -0.5),
   };
 }
@@ -267,7 +304,7 @@ export function figurePic(f: Figure, frame: number, flip: boolean, must = false)
     made++;
     const spr = paintMatrix(figureRows(f, frame), palette(f), 'rgba(20,14,10,0.9)', flip);
     // (as deep with a helm on as without: a taller picture would make a fatter body, and half again as many faces)
-    if (frame < SITTING) depthOf.set(spr, 2);
+    if (frame < SITTING || frame > LYING) depthOf.set(spr, 2);
     pics.set(key, (p = { spr, used: now }));
   }
   p.used = now;

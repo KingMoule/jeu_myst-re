@@ -118,8 +118,10 @@ interface Kick {
 /** Hit-stop on a crit (seconds) and the whole recoil's length. */
 /** A dying monster's fall: it tips over (TOPPLE_FALL s, accelerating), lies a beat, then sinks and fades. */
 export const TOPPLE_FALL = 0.28;
-export const TOPPLE_TIME = 1;
+export const TOPPLE_TIME = 1.3;
 const MAX_CORPSES = 24;
+/** A frame this long (seconds: the most main.ts tells of) is a gap: nothing was drawn for a while. */
+const GAP = 0.25;
 /** How far the player reels when hurt (a knockCurve strength). */
 const PLAYER_REEL = 0.45;
 interface Fallen {
@@ -139,6 +141,7 @@ interface Fallen {
   deaths: number;
   /** It has reached the ground. */
   down: boolean;
+  how: Fall;
 }
 /** Dust off the ground by zone (the town and below ground first). */
 const DUSTS = [['#a89a80', '#8d806a'], ['#8f8a5c', '#a59a70'], ['#5f6144', '#77775a'], ['#7d736c', '#5c534e'], ['#f2f7fc', '#d6e2ee']];
@@ -152,6 +155,9 @@ const SHIELD_H = 0.36;
 /** 3D: higher by this, as what stands in front of the body is seen lower. */
 const SHIELD_UP = 0.07;
 const SHIELD_DZ = 0.17;
+/** Where a find is held out: tiles ahead, and up (as on screen). */
+const FIND_X = 0.42;
+const FIND_H = 0.5;
 /** Zoomed out further than this, an ordinary adventurer's is left out: a few pixels, and a model each. */
 const SHIELD_ZOOM = 1.6;
 /** Somebody's figure and its pictures, for as long as what they wear is the same. */
@@ -174,7 +180,7 @@ interface Dressed {
   /** When to look again at what they wear. */
   next: number;
 }
-const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0, down: false });
+const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0, down: false, how: 'side' });
 /**
  * Foliage in the wind (3D): tiles of sideways bend per (tile of height)², so a tree's crown moves a few pixels at
  * most and its trunk stays planted; small plants are lighter and bend more for their size.
@@ -190,8 +196,9 @@ const GLOW_PEAK = 0.42;
 const BOSS_BURST = { n: 40, speed: 2.2, up: 3, life: 1.4, size: 0.08, grav: 1, glow: 1.8 };
 
 /** A fallen body's pose `since` seconds after death: how far it has tipped back (radians), sink (tiles), opacity. */
+/** How far a body is tipped once it is down (radians): 1 of `falling`'s way. */
+const FULL = 1.35;
 export function toppleAt(since: number): { angle: number; sink: number; alpha: number } {
-  const FULL = 1.35;
   if (since <= 0) return { angle: 0, sink: 0, alpha: 1 };
   if (since < TOPPLE_FALL) {
     const u = since / TOPPLE_FALL;
@@ -200,7 +207,7 @@ export function toppleAt(since: number): { angle: number; sink: number; alpha: n
   // a small bounce as it lands, then still
   const after = since - TOPPLE_FALL;
   const bounce = after < 0.12 ? Math.sin((after / 0.12) * Math.PI) * 0.08 : 0;
-  const fadeFrom = 0.3;
+  const fadeFrom = 0.55;
   const k = Math.max(0, Math.min(1, (after - fadeFrom) / (TOPPLE_TIME - TOPPLE_FALL - fadeFrom)));
   return { angle: FULL - bounce, sink: 0.25 * k, alpha: 1 - k };
 }
@@ -261,7 +268,8 @@ import { ragNear } from '../game/rags';
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
-import { PERSON, aloft, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
+import { MeetingFires, Pastimes, bear, findSprite, handsFree, restFrame, seated, type Rest } from './pastimes';
+import { PERSON, aloft, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
@@ -2474,6 +2482,12 @@ export class Renderer implements Host3D {
     }
     for (const d of delveProps(g, this.t, this.propHost, inView)) list.push(d);
     this.residents.supper.drawables(list, this.croftHost, this.propHost, inView);
+    if (!g.delve) {
+      // (dusk to dawn, and all day in winter)
+      const lit = this.night > 0.25 || seasonAt(g.now).def.id === 'winter';
+      this.pastimes.frame(this.t, lit, this.residents.supper.out, this.calm);
+      this.meetingFires.drawables(list, g, this.croftHost, lit, this.residents.supper.out, inView);
+    }
     for (const r of this.residents.list) if (r.out && inView(r.x, r.y)) list.push({ y: r.y, f: () => this.drawResident(r) });
     if (!g.delve) this.waysiders.drawables(list, this.croftHost, inView, this.drawWayside);
     if (!three) this.townDrawables(list, wx0, wy0, wx1, wy1);
@@ -4986,7 +5000,7 @@ export class Renderer implements Host3D {
       p = figurePic(e.f, frame, flip, key === this);
       if (p) e.c[i] = p;
       // (until the next frame: another picture of them, in the same clothes)
-      else p = frame < SITTING ? e.c.find((q, k) => q?.spr && k < SITTING * 2) : undefined;
+      else p = frame < SITTING || frame > LYING ? e.c.find((q, k) => q?.spr && k < SITTING * 2) : undefined;
       if (!p) return null;
     }
     p.used = this.t;
@@ -5027,6 +5041,26 @@ export class Renderer implements Host3D {
     three.burst(x, y, 0.03 * size, this.g.delve ? DUSTS[0] : (DUSTS[this.g.world.zoneAt(Math.floor(x), Math.floor(y))] ?? DUSTS[0]), o, false, false);
   }
 
+  /** What adventurers at rest in the starting town are at (pastimes.ts), and the fires they stand round. */
+  readonly pastimes = new Pastimes();
+  private readonly meetingFires = new MeetingFires();
+  /** What this one is at, if they are at rest: not in the player's company, nor at the Hearth's table. */
+  private restOf(ag: AgentState, rnd: number, busy: boolean): Rest | null {
+    const spot = busy || isPlayerRef(ag.id) || this.pals.has(ag.id) || this.g.sim.parties.colorOf(ag.id) || this.residents.supper.faceAt(ag.x, ag.y) ? null : this.pastimes.spotAt(this.g, ag);
+    return spot ? this.pastimes.at(ag, rnd, ag.x, ag.y, spot, this.t, this.frameDt) : this.pastimes.walked(ag, this.frameDt);
+  }
+
+  /** What they hold out for another to see. */
+  private showFind(x: number, y: number, face: number, find: number, pose: Pose) {
+    const spr = findSprite(find);
+    const h = FIND_H + pose.lift;
+    const hx = x + face * FIND_X + pose.lean * FIND_H;
+    if (this.three) return this.three.held(spr, hx, y + 0.05, h, 0, 0, 0, 0.06);
+    const z = this.zoom;
+    const [sx, sy] = this.worldToScreen(hx, y + 0.05 - h);
+    this.ctx.drawImage(spr, Math.round(sx - (spr.width * z) / 2), Math.round(sy - spr.height * z), spr.width * z, spr.height * z);
+  }
+
   private drawAgent(ag: AgentState, al?: DelveAlly) {
     const g = this.g;
     const rt = al ? undefined : g.sim.rt.get(ag.id);
@@ -5043,12 +5077,19 @@ export class Renderer implements Host3D {
     // (a guest at the Hearth's supper looks to their table)
     else if (!al) face = this.residents.supper.faceAt(a.x, a.y);
     const rnd = hash01(ag.id);
+    // at rest in town: something of their own to do, and drawn a little aside for it (against the wall they lean on)
+    const settled = al ? null : this.restOf(ag, rnd, moving || !!rt?.target || !!rt?.node);
+    const rest = settled?.until ? settled : null;
+    let px = a.x + (settled ? settled.ox : 0);
+    const py = a.y + (settled ? settled.oy : 0);
+    const free = !rest || handsFree(rest.kind);
+    if (rest) face = rest.face;
     // (with nothing to look at, they look about them)
     face = idleFace(walk, face, this.t, rnd * 6.3, this.calm);
-    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), stepOf(walk), face < 0, this.toldLevel(ag));
+    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), rest ? restFrame(rest) : stepOf(walk), face < 0, this.toldLevel(ag));
     if (!body) return;
-    const tagY = a.y - 1.25 - this.crown(ag);
-    this.shadow(a.x, a.y, 1);
+    const tagY = a.y - (rest && seated(rest.kind) ? 1.1 : 1.25) - this.crown(ag);
+    this.shadow(px, py, 1);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
@@ -5060,6 +5101,7 @@ export class Renderer implements Host3D {
     // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
     const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), near || this.hl > 0);
     if (plain) this.labelStats.plain++;
+    const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     const seed = rnd * 6.3;
     const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
@@ -5071,18 +5113,26 @@ export class Renderer implements Host3D {
     const swing = rt?.target || struck > 0 ? struck : busy ? workSwing(aHeld, ph) : 0;
     const working = !!rt?.node && !!busy && !rt.target;
     const pose = this.personPose(walk, seed, face, rt?.target || struck > 0 ? struck : working && aHeld !== 'rod' ? Math.max(0, swing) * 0.7 : 0);
-    this.drawSprite(body, a.x, a.y + 0.05, 1, 1, undefined, undefined, 0, pose);
+    if (rest) bear(rest, this.t, pose, this.calm);
+    // a blow taken shows on them as on the player: pressed down, and away from the one they face
+    const hurt = stung(walk, a.hp, maxHp, this.t);
+    if (!this.calm && hurt < 0.4) {
+      grow(pose, -squeeze(hurt, PLAYER_REEL));
+      px -= face * knockCurve(hurt, PLAYER_REEL)[0];
+    }
+    this.drawSprite(body, px, py + 0.05, 1, 1, undefined, undefined, 0, pose);
     this.hl = 0;
     if (!al) this.seenAgent(a, body, face);
     if (this.three && working && !plain) this.agentChips(ag, a.x, rt!.node!);
     // their blows leave a trail too, and an archer holds the next arrow (always ready on a delve)
     const trail = rt?.target || struck > 0 ? blowTrail(since, this.span) : working || al?.target ? rhythmTrail(ph, 8, this.span) : null;
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
-    if (!plain) this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0));
+    if (rest?.kind === 'show' && !plain) this.showFind(px, py, face, rest.find, pose);
+    if (!plain && free) this.weaponOverlay(px, py, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock, pose, this.hold(walk, aHeld, !!busy || struck > 0));
     if (aHeld === 'rod' && working && !plain) this.fishLine(rt!.node!, a.x * 3);
-    const shield = !plain && (this.zoom >= SHIELD_ZOOM || near) && this.shield(a.x, a.y, face, a.gear.offhand, aHeld, pose);
+    const shield = !plain && free && (this.zoom >= SHIELD_ZOOM || near) && this.shield(px, py, face, a.gear.offhand, aHeld, pose);
     const ah = al ? 0 : rnd;
-    if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, shield || twoHanded(aHeld));
+    if (!al && ah < 0.7) this.lantern(px, py, face, hash01(a.id + 'l') * 10, shield || !free || twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
     if (g.s.settings.showNames && this.advTagShows(a.x, tagY, near)) {
@@ -5096,7 +5146,6 @@ export class Renderer implements Host3D {
       const line = secondLine(this.nameTown, this.zoom, near || this.hoveredTag(a.x, tagY));
       this.nameTag(a.x, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pal ? PAL_PRIO : pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
     }
-    const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, tagY + 0.15, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, tagY)), a.y - tagY - 0.15);
   }
 
@@ -5620,6 +5669,7 @@ export class Renderer implements Host3D {
     c.x = m.x;
     c.y = m.y + 0.05;
     c.scale = m.size;
+    c.how = fallOf(m.def.shape);
     // a boss goes down slowly, in a burst of its own light
     c.slow = m.boss ? BOSS_FALL_SLOW : 1;
     c.light = m.boss ? m.accent : '';
@@ -5635,6 +5685,10 @@ export class Renderer implements Host3D {
       // a new map: nothing carries over
       this.corpseDelve = !!g.delve;
       this.corpses.length = 0;
+      this.drawnMons.clear();
+      this.drawnAgents.clear();
+    } else if (this.frameDt >= GAP) {
+      // back from a hidden tab: whoever fell meanwhile fell long ago
       this.drawnMons.clear();
       this.drawnAgents.clear();
     }
@@ -5681,24 +5735,30 @@ export class Renderer implements Host3D {
   private drawFallen(c: Fallen) {
     const since = (this.t - c.t0) * c.slow;
     const { angle, sink, alpha } = toppleAt(since);
-    const lean = -c.dir * angle * 0.25;
+    const d = falling(c.how, c.spr.width / TS, c.spr.height / TS, angle / FULL, c.dir, this.downPose);
+    // the last blow carries it along; for its first moment it still burns white
+    const x = c.x + c.dir * thrown(since / TOPPLE_FALL) * Math.min(1.4, c.scale) * (c.light ? 0.3 : 1);
+    const lit = since < 0.09;
     // the ground answers as it lands
-    if (!c.down && since >= TOPPLE_FALL) ((c.down = true), this.stepDust(c.x, c.y - 0.3 * c.scale, c.scale, FALL_DUST));
-    if (c.light && this.three && since < TOPPLE_TIME) this.three.beam(c.x, c.y, c.light, 0.9 * alpha, 3.2 * c.scale);
-    if (this.three) return this.three.topple(c.spr, c.x, c.y, c.scale, angle, lean, sink, alpha);
-    // classic 2D: the body folds down onto its foot (a vertical squash) with a little lean
+    if (!c.down && since >= TOPPLE_FALL) ((c.down = true), this.stepDust(x, c.y - 0.3 * c.scale, c.scale, FALL_DUST));
+    if (c.light && this.three && since < TOPPLE_TIME) this.three.beam(x, c.y, c.light, 0.9 * alpha, 3.2 * c.scale);
+    if (this.three) return this.three.topple(c.spr, x, c.y, c.scale, d, sink, alpha, lit ? FLASH : undefined);
+    // classic 2D: the picture turned about its middle, as the model is
     const ctx = this.ctx;
     const z = this.zoom * c.scale;
     const w = c.spr.width * z;
-    const h = c.spr.height * z * Math.max(0.2, Math.cos(angle));
-    const [sx, sy] = this.worldToScreen(c.x, c.y + sink * 0.5);
+    const h = c.spr.height * z;
+    const [sx, sy] = this.worldToScreen(x, c.y + sink * 0.5);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(Math.round(sx), Math.round(sy));
-    ctx.rotate(-lean);
-    ctx.drawImage(c.spr, -w / 2, -h, w, h);
+    ctx.translate(Math.round(sx), Math.round(sy - d.mid * TS * z));
+    ctx.rotate(d.roll);
+    ctx.scale(d.sx, d.sy);
+    ctx.drawImage(c.spr, -w / 2, -h / 2, w, h);
+    if (lit) ((ctx.globalCompositeOperation = 'lighter'), (ctx.globalAlpha = 0.6), ctx.drawImage(c.spr, -w / 2, -h / 2, w, h));
     ctx.restore();
   }
+  private readonly downPose: Down = { roll: 0, mid: 0, sx: 1, sy: 1 };
 
   private knock(m: Monster): [number, number, boolean] {
     let e = this.kicks.get(m);

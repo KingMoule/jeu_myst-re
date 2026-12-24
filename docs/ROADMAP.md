@@ -134,7 +134,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Town slice B2: supper at dusk, tally, parcels, Pell (people.md Part II) (v0.218.0). Left: the supper's drawing costs 0.1-0.3 ms (cache it), quests in 2D and by touch not played by hand.
   - [x] Town quests 2: eight quests given by the residents, four riddles and four chains (docs/design/town/quests2.md) (v0.219.0).
   - [ ] **ON HOLD (owner, 2026-12-22): do not start before the owner has tried the starting town.** Town slice D: the other towns, one at a time (towns.md, decisions.md D1-D7); the first ticket is a crowd per hub.
-  - [ ] Town: adventurers at the meeting spots only stand: give them something to do (P8).
+  - [x] Town: adventurers at the meeting spots have something to do (P8, `render/pastimes.ts`).
+  - [ ] Falls, follow-up: an adventurer struck down from above 45% health does not fall on the realm, other players never do (the page cannot tell a death from a leaving: the wire could say it). The ember skulk is dark on the ash at night, the stalker pale on snow by day: a lit edge.
   - [ ] Realm, low priority: on seed 2 the river covers the croft gate (13,42 from the hub), so no path home. Every realm runs on seed 1122, where it is fine; `tests/townwalk.test.ts` keeps it as `it.fails`.
   - [x] ML3 slice 2 (v0.214.0): adventurers find, raise, brew and trade the Undercroft goods (docs/design/ml3-cuttings2.md; what is not in it: its last section).
   - [ ] ML3 slice 2 follow-ups (QA): (v0.223.0: both kept for the Stair by those who go deep; every cutting raised; brewers wait out a glut); watch the rimebell price (3.4x worth on two seeds, 2.6x before); open the demand on the shared realm with its Stair.

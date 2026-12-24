@@ -16,7 +16,7 @@ import type { GameWorld } from '../../game/worldlike';
 import type { Glint, Ink } from '../nightglint';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
-import { bend, type Pose } from '../bodylang';
+import { bend, type Down, type Pose } from '../bodylang';
 import { PX, forgetVoxels, voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
@@ -2104,19 +2104,18 @@ export class World3D {
     return false;
   }
 
-  /**
-   * A model keeling over (a monster's death): tipped `back` radians backwards around its foot (it falls flat, away from
-   * the camera), leaning `side` radians in the sprite plane, sunk `sink` tiles into the ground and faded to `alpha`.
-   */
-  topple(spr: HTMLCanvasElement, x: number, y: number, scale: number, back: number, side: number, sink: number, alpha: number, opts?: VoxelOpts) {
+  /** A body going down (bodylang.ts `falling`): turned about its middle, sunk `sink` tiles into the ground and faded to `alpha`. */
+  topple(spr: HTMLCanvasElement, x: number, y: number, scale: number, d: Down, sink: number, alpha: number, tint?: THREE.Color) {
     if (!spr.width || !spr.height || alpha <= 0.01) return;
-    const geo = voxelGeometry(spr, opts);
-    this.m4.makeRotationZ(side);
-    this.m4.premultiply(this.m4b.makeRotationX(-back));
+    const geo = voxelGeometry(spr);
+    this.m4.makeTranslation(0, -(spr.height * PX) / 2, 0);
+    this.m4.premultiply(this.m4b.makeScale(d.sx, d.sy, 1));
+    this.m4.premultiply(this.m4b.makeRotationZ(-d.roll));
+    this.m4.premultiply(this.m4b.makeTranslation(0, d.mid, 0));
     this.m4.premultiply(this.m4b.makeScale(scale, scale * VS, scale));
     this.m4.premultiply(this.m4b.makeTranslation(x, this.groundAt(x, y) - sink, y));
-    if (alpha < 0.98) return this.ghost(geo, alpha);
-    this.instance(geo);
+    if (alpha < 0.98) return this.ghost(geo, alpha, tint);
+    this.instance(geo, tint);
   }
 
   /**

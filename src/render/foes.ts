@@ -194,3 +194,73 @@ export const LEAPER_ROWS: string[][] = [
     '..CCCCccc..cccc.',
   ],
 ];
+
+// a skulk of the ash: bent low on long shanks, all ears and grin, an ember in the hand it is about to throw
+const SKULK_TOP = [
+  '..a.............',
+  '.aa......cc...c.',
+  '..c.......cc.cc.',
+  '..cc......cHccc.',
+  '...c.....cHrccrc',
+  '...cc.HHHcccccc.',
+  '....cHccccCkkkk.',
+  '....ccccccCCCC..',
+  '....cCcccccc..a.',
+  '....cCCccC.ccaHa',
+];
+export const SKULK_ROWS: string[][] = [
+  [...SKULK_TOP, '...cc..cc.....a.', '....cc..cc......', '...nnn.nnn......'],
+  [...SKULK_TOP, '..cc....cc....a.', '.cc......cc.....', '.nnn.....nnn....'],
+  [...SKULK_TOP, '....cc.cc.....a.', '.....cccc.......', '....nnnnn.......'],
+];
+// a kindlehound: a mastiff with a mane of coals, its ribs cracked and glowing, fire behind the teeth
+const HOUND_TOP = [
+  '.a..........c.c.',
+  'aa.....a.a.accc.',
+  '.a...aaHaHaHccc.',
+  '.cc.aHccccccrcc.',
+  '..cccccccccccccn',
+  '..ccccccccccckak',
+  '..cccaccaccccakC',
+  '..cCcaccaccCCC..',
+  '...CCccCcccCC...',
+];
+export const HOUND_ROWS: string[][] = [
+  [...HOUND_TOP, '...cc.l...cc.l..', '...cc.l...cc.l..', '...nn.nn..nn.nn.'],
+  [...HOUND_TOP, '..cc..l...cc..l.', '.cc....l.cc....l', '.nn....n.nn....n'],
+  [...HOUND_TOP, '...ccl....ccl...', '....ccl..lcc....', '....nnn..nnn....'],
+];
+// a stalker of the snow: a long low cat, tufted ears, a barred back, paws like snowshoes
+const STALKER_TOP = [
+  '..........a..a..',
+  '.a........cHHc..',
+  'aa.......cHcccc.',
+  'cc...HHHHccecec.',
+  '.ccHHcaccccccnc.',
+  '..cccacaccackkc.',
+  '..ccccaccacCCC..',
+  '...CCcccccccC...',
+];
+export const STALKER_ROWS: string[][] = [
+  [...STALKER_TOP, '..cC..l...cC.l..', '..cc..l...cc.l..', '.aaa.aa..aaa.aa.'],
+  [...STALKER_TOP, '.cC...l..cC...l.', '.cc....l.cc....l', 'aaa...aa.aa...aa'],
+  [...STALKER_TOP, '...cCl....cCl...', '....cl.....lc...', '....aaa...aaa...'],
+];
+// a heaver of the snow: horns curled beside a dark face, a coat to its knees, arms to the ground (standing, a heavy step)
+const HEAVER_TOP = [
+  '......HHHH......',
+  '.kkk.HHccHH.kkk.',
+  '.k.kkcccccckk.k.',
+  '.k..caaaaaac..k.',
+  '..k.caeaaeac.k..',
+  '.HHHcaaaaaacHHH.',
+  'HcccccakkaccccCc',
+  'HccccccaacccccCc',
+  'ccc.cHccccHcC.cc',
+  'ccc.HccHHccHC.cc',
+  'CcccccHccccHcCcC',
+];
+export const HEAVER_ROWS: string[][] = [
+  [...HEAVER_TOP, 'aaacccHccHccCaaa', 'aaa.ccc..ccC.aaa', '...cccc..cccC...'],
+  [...HEAVER_TOP, 'aaacccHccHccCaaa', '.aaaccc...ccCaa.', '..cccc....cccC..'],
+];

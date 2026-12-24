@@ -13,7 +13,7 @@
  * land woven, a beacon lit) apply to the client's world as they come, and a click's walk starts at once along a path
  * planned here (predicted) until the server's own path arrives.
  */
-import { FolkView, othersOf } from './folkview';
+import { FALL_R, FolkView, othersOf } from './folkview';
 import { joinMarket } from './marketview';
 import { RealmTalk, pageStore } from './realmtalk';
 import type { ChatMsg, Floater, Fx, Game, GroundLoot, Monster, Projectile } from '../game/game';
@@ -95,6 +95,8 @@ export class RealmView {
   /** The character in full (from the snapshot, then patched). */
   player: PlayerState | null = null;
   me: MeHot = { x: 0, y: 0, hp: 0, f: 1, mv: 0, sp: 4.4, ac: 0, cd: {}, pc: 0, tr: 0, iv: 0 };
+  /** The creature the player was at before the message now read (0: none). */
+  private quarry = 0;
   /** The path the server confirmed (tiles ahead of its position). */
   path: [number, number][] = [];
   /** Bumped when a new path arrives (the binding restarts its walk on it). */
@@ -210,7 +212,7 @@ export class RealmView {
     for (const a of d.ents) this.add(a);
     for (const l of d.loot) this.putLoot(l);
     // (none told of: nobody is about, whoever was before)
-    this.folk.apply(d.fk ?? { all: 1 }, d.time);
+    this.folk.apply(d.fk ?? { all: 1 }, d.time, null);
     Object.assign(this.sites, d.w);
     this.putNodes(d.n);
     if (d.cl) this.putClay(d.cl);
@@ -226,6 +228,10 @@ export class RealmView {
 
   private delta(d: any) {
     this.stamp(d);
+    // (whom the player was striking, before the blow that ended it takes the action away; and where they stand now)
+    const ac = this.me.ac;
+    this.quarry = ac && ac[0] === 'attack' ? (ac[1] as number) : 0;
+    if (d.me) this.hot(d.me);
     if (d.key) {
       this.keys++;
       // a keyframe: every known monster's absolute position and health, and the whole loot set (the rest is gone)
@@ -238,15 +244,14 @@ export class RealmView {
         this.moveTo(m, kf[i + 1], kf[i + 2]);
         m.hp = kf[i + 3];
       }
-      for (const id of [...this.monsters.keys()]) if (!ents.has(id)) this.monsters.delete(id);
+      for (const id of [...this.monsters.keys()]) if (!ents.has(id)) this.gone(id);
       const loot = new Set<number>((d.la ?? []).map((a: unknown[]) => a[0] as number));
       for (const id of [...this.loot.keys()]) if (!loot.has(id)) this.loot.delete(id);
     }
-    if (d.me) this.hot(d.me);
     for (const a of d.add ?? []) this.add(a);
     if (d.u) this.upd(d.u);
-    for (const id of d.del ?? []) this.monsters.delete(id);
-    if (d.fk) this.folk.apply(d.fk, d.time);
+    for (const id of d.del ?? []) this.gone(id);
+    if (d.fk) this.folk.apply(d.fk, d.time, this.me);
     for (const l of d.la ?? []) this.putLoot(l);
     for (const l of d.lu ?? []) this.putLoot(l);
     for (const id of d.ld ?? []) this.loot.delete(id);
@@ -337,6 +342,18 @@ export class RealmView {
     this.setFlags(m, flags);
     if (extra) this.setExtra(m, extra);
     this.monsters.set(id, m);
+  }
+
+  /**
+   * The server names it no more. It does not say why: one that was hurt, had a quarry or was somebody's was killed, and
+   * the picture lets it fall instead of taking it away. Not at the view's edge or beyond it: there it was left behind
+   * (a walk, a recall).
+   */
+  private gone(id: number) {
+    const m = this.monsters.get(id);
+    if (!m) return;
+    this.monsters.delete(id);
+    if (!(Math.max(Math.abs(m.bx - this.me.x), Math.abs(m.by - this.me.y)) > FALL_R) && (m.hp < m.maxHp || m.target || id === this.quarry || this.folk.strikes(id))) m.dead = true;
   }
 
   private setFlags(m: ViewMonster, flags: number) {
