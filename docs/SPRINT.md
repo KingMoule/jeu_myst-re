@@ -30,6 +30,18 @@ that starts meanwhile stands aside (guard, section 0 of docs/SESSION_PROTOCOL.md
 3. The potters lane of Dec 23, settled and tested -> gameplay-programmer, qa-tester.
 Other towns stay on hold until the owner has tried the starting town.
 
+- 07:30 cloud session (12:34 UTC), after the local session's window: guard clear (last push 116 minutes old), #452 and the j-* branches left as they were.
+  ACK P5-e01077f read again, nothing new for the cloud. No open player report. One combined release (vNEXT): the stored save's diet, the book
+  introduced, clicks on names, a QA hunt.
+- Critics' playtest of v0.245-v0.250: editor 4, newcomer 3.5. Both: good work, its last tenth missing. Must-haves: the book introduced (done), named gear's
+  own pictures, the last emoji of the menu, wave 2 unblocked (its stored save is; the exported line is still to decide).
+
+## Retrospective (night of Dec 23 -> 24)
+- Shipped: the item book's first wave, the Marchbook, the interface kit on every panel, two waves of the look, all by the local session.
+- Slipped: items waves 2 to 4 (save size), ground borders and crags.
+- Lessons: a blank screenshot on a busy machine is not a broken view: the shot script now waits for the first frame. Six agents on four cores
+  took a load of 9; tickets of 25 minutes took their whole time, half of it waiting for tests.
+
 ## Sprint 2026-12-23 (night of Dec 22 -> 23, America/Toronto)
 No open player report at planning time. Main at v0.217.0. The local session owns the realm's towns and the server: no
 `src/game/realm/town*`, `src/data/towns/` or `server/` work from the cloud. Older boards: git history.
