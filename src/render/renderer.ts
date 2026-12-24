@@ -120,6 +120,8 @@ interface Kick {
 export const TOPPLE_FALL = 0.28;
 export const TOPPLE_TIME = 1.3;
 const MAX_CORPSES = 24;
+/** A frame this long (seconds: the most main.ts tells of) is a gap: nothing was drawn for a while. */
+const GAP = 0.25;
 /** How far the player reels when hurt (a knockCurve strength). */
 const PLAYER_REEL = 0.45;
 interface Fallen {
@@ -5683,6 +5685,10 @@ export class Renderer implements Host3D {
       // a new map: nothing carries over
       this.corpseDelve = !!g.delve;
       this.corpses.length = 0;
+      this.drawnMons.clear();
+      this.drawnAgents.clear();
+    } else if (this.frameDt >= GAP) {
+      // back from a hidden tab: whoever fell meanwhile fell long ago
       this.drawnMons.clear();
       this.drawnAgents.clear();
     }

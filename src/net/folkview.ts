@@ -11,7 +11,7 @@ import type { Game, Monster } from '../game/game';
 import { makeItem } from '../game/loot';
 import type { Runtime } from '../game/sim';
 import type { Act, Doing, FolkMsg, RosterRow } from '../game/realm/folkkit';
-import { Q } from '../game/realm/wire';
+import { Q, VIEW_LEAVE } from '../game/realm/wire';
 import { wear } from '../game/realm/worn';
 import { emptyXp, type AgentState } from '../game/state';
 
@@ -119,12 +119,15 @@ function tell(a: AgentState, [, name, personality, combat, total, gold, kills, d
   a.task.kind = act as Act;
 }
 
-/** Farther than this between two words of the server (tiles) is no walk; and the health (of 100) under which it was a fall. */
+/** Farther than this between two words of the server (tiles) is no walk; and the health (of 100) under which it was a fall (better hurt, they may as well have left the realm: on a host as many do as die). */
 const STRUCK_JUMP = 8;
 const STRUCK_HP = 45;
+/** Who is gone from farther off than this (tiles, either axis) was left behind at the view's edge, not struck down. */
+export const FALL_R = VIEW_LEAVE - 4;
 
 export class FolkView {
   private readonly seen = new Map<number, Seen>();
+  private me: { x: number; y: number } | null | undefined;
   /** Ids of those dropped since the last step: they go to OFF. */
   private readonly gone: string[] = [];
   /** The list last taken (the same object again says nothing new). */
@@ -132,8 +135,9 @@ export class FolkView {
   /** The creatures struck since the last step, each with whom the blow is given to (null: nobody who could have). */
   private readonly struck = new Map<Monster, Runtime | null>();
 
-  /** A message's `fk` (server time `t`, seconds). */
-  apply(m: FolkMsg, t: number): void {
+  /** A message's `fk` (server time `t`, seconds). `me`: where the player stands; null: a whole view anew, nobody falls (it may tell of what was minutes ago). */
+  apply(m: FolkMsg, t: number, me?: { x: number; y: number } | null): void {
+    this.me = me;
     if (m.all) {
       const named = new Set<number>();
       for (const r of m.a ?? []) named.add(r[0]);
@@ -177,8 +181,16 @@ export class FolkView {
     this.seen.delete(n);
   }
 
+  /** Is anybody in view at creature `id`? */
+  strikes(id: number): boolean {
+    for (const s of this.seen.values()) if (s.doing === 2 && s.to === id) return true;
+    return false;
+  }
+
   /** Out of a fight at one bound, and badly hurt in it: they were struck down (the page is not told), and the picture lets them fall. */
   private fell(s: Seen) {
+    const me = this.me;
+    if (me === null || (me && Math.max(Math.abs(s.bx - me.x), Math.abs(s.by - me.y)) > FALL_R)) return;
     if (s.ghost && s.doing === 2 && s.hp < STRUCK_HP) s.ghost.deaths++;
   }
 

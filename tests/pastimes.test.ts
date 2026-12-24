@@ -212,6 +212,39 @@ describe('blows and falls', () => {
     expect(v.monsters.size).toBe(0);
     expect(ms.map((m) => m.dead)).toEqual([true, false, true]);
   });
+  it('nothing falls for being left behind (a recall, the edge of the view); what the player fells at one blow does', () => {
+    const v = new RealmView();
+    const put = (id: number, x: number, hp: number, target: string | null) => {
+      const m = { id, bx: x, by: 100, hp, maxHp: 10, target, dead: false } as unknown as Monster;
+      v.monsters.set(id, m as never);
+      return m;
+    };
+    v.me.x = v.me.y = 100;
+    const edge = put(1, 155, 4, 'other'), close = put(2, 110, 4, 'other'), whole = put(3, 111, 10, null), mine = put(4, 102, 10, null);
+    v.me.ac = ['attack', 4];
+    v.apply({ t: 'd', d: { k: 1, time: 1, me: { ac: 0 }, del: [1, 2, 3, 4] } } as never);
+    expect([edge, close, whole, mine].map((m) => m.dead)).toEqual([false, true, false, true]);
+    // the same by a keyframe, the player gone to the other end of the realm in that very message
+    const chaser = put(5, 101, 3, 'player');
+    v.apply({ t: 'd', d: { k: 2, time: 2, key: 1, me: { x: 900, y: 900 }, kf: [] } } as never);
+    expect([v.monsters.size, chaser.dead]).toEqual([0, false]);
+  });
+  it('nobody falls by a whole view anew (a connection back after a while), nor left behind in a fight', () => {
+    const g = peopled(0);
+    const row = (n: number) => [n, `N${n}`, 100 * 16, 100 * 16, 20, 9, 2, 0, '#444444', '#222222', '#eeccaa', 'sword', 0, 0];
+    const falls = (me: { x: number; y: number } | null, m: object) => {
+      const v = new FolkView();
+      v.apply({ a: [row(911)] } as never, 1, { x: 100, y: 100 });
+      v.step(g, 1, DT);
+      const was = g.sim.byId('a911')!.deaths;
+      v.apply(m as never, 60, me);
+      return g.sim.byId('a911')!.deaths - was;
+    };
+    expect(falls(null, { all: 1 })).toBe(0);
+    expect(falls(null, { all: 1, u: [[911, 300 * 16, 100 * 16, 100, 0, 0]] })).toBe(0);
+    expect(falls({ x: 900, y: 900 }, { d: [911] })).toBe(0);
+    expect(falls({ x: 105, y: 100 }, { d: [911] })).toBe(1);
+  });
   it('an adventurer gone from a losing fight at one bound fell; one who walked away did not', () => {
     const g = peopled(0);
     const v = new FolkView();
