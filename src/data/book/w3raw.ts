@@ -26,7 +26,7 @@ export const W3_RAW: Shelf = {
     },
     {
       id: 'tr_hookedlip', name: 'Hook-Scarred Lip', tier: 1, worth: 60, icon: '📎', look: 'hide:scale+gilt', color: '#6a8478', group: 'Trophies', recarve: 0.1,
-      desc: 'Nineteen hooks have been through it. The twentieth was a sword.',
+      desc: 'Nineteen old scars, and one that is newer and a good deal wider. It makes a leather that has heard it all before.',
       hint: 'Every angler on the Levels has left something here.',
       from: [{ beast: 'gristlejaw', odds: 0.35, dry: 5 }],
     },
@@ -38,19 +38,19 @@ export const W3_RAW: Shelf = {
     },
     {
       id: 'tr_mantlesod', name: 'Mantle Sod', tier: 2, worth: 130, icon: '🌱', look: 'block:leaf+moss+gilt', color: '#6f9a4a', group: 'Trophies', recarve: 0.15,
-      desc: 'A square of turf off his shoulder. It has its own daisies, and one very confused beetle.',
+      desc: 'A square of turf that nobody cut. It has its own daisies, and one very confused beetle.',
       hint: 'A piece of the hill that got up.',
       from: [{ boss: 'wb_mossback', odds: 0.5, dry: 3, agents: 0.05 }],
     },
     {
       id: 'tr_briarpelt', name: 'Briar Pelt', tier: 2, worth: 125, icon: '🐻', look: 'hide+moss+gilt', color: '#6a4a34', group: 'Trophies', recarve: 0.15,
-      desc: 'More thorn than bear by now. Fold it carefully. Then find something for your hands.',
+      desc: 'More thorn than fur by now. Fold it carefully. Then find something for your hands.',
       hint: 'He grew into the hedge, or it grew into him.',
       from: [{ beast: 'hackthorn', odds: 0.35, dry: 5 }],
     },
     {
       id: 'tr_drumskin', name: 'Drum Skin', tier: 2, worth: 120, icon: '🥁', look: 'roll:leather+gilt', color: '#4f8f7e', group: 'Trophies', recarve: 0.15,
-      desc: 'From his throat. Tap it and frogs stop, for miles, to hear what he wants.',
+      desc: 'Tight, damp and never quite still. Tap it and the frogs stop, for miles, to hear what you want.',
       hint: 'When this stops, so does the whole fen.',
       from: [{ beast: 'thrumgill', odds: 0.35, dry: 5 }],
     },
@@ -94,7 +94,7 @@ export const W3_RAW: Shelf = {
     },
     {
       id: 'tr_lostlamb', name: 'Uncounted Lamb', tier: 4, worth: 300, icon: '🐑', look: 'orb:fur+frost+gilt', color: '#f0f6fa', group: 'Trophies', recarve: 0.3,
-      desc: 'A lamb of snow, as long as your thumb. It was one of hers. It would like to be counted.',
+      desc: 'A lamb of snow, as long as your thumb. It does not melt. It would like to be counted.',
       hint: 'There was always one more than she thought.',
       from: [{ boss: 'wb_shepherd', odds: 0.5, dry: 3, agents: 0.05 }],
       wanted: WALL,
