@@ -417,7 +417,8 @@ function itemPage(b: Book, h: ArticleHead): Page {
     under: h.group,
     color: m.color,
     unit: 'got',
-    motto: Object.hasOwn(DROP_HINTS, h.key) ? DROP_HINTS[h.key] : undefined,
+    // (a riddle of who carries it: told once somebody was found to, never to one who made or gathered it)
+    motto: Object.hasOwn(DROP_HINTS, h.key) && fellFrom(b.g.p, h.key).length ? DROP_HINTS[h.key] : undefined,
     opening: m.desc,
     notes: [...whereHad(b, h.key), ...goesInto(b, h.key, 'look')],
   };

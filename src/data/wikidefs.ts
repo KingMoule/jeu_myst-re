@@ -71,7 +71,7 @@ export const STEPS: Record<string, readonly Step[]> = {
   /** Crags and clays: no perks. */
   plain: written(1, 10, 40, 120, 400),
   skill: written(1, 5, 15, 30, 60),
-  land: written(1, 3, 6, 10, 15),
+  land: written(1, 3, 6, 9, 13),
   item: [step(1, 'look'), step(50, 'tale')],
   rare: [step(1, 'look'), step(5, 'tale')],
   place: [step(1, 'look')],

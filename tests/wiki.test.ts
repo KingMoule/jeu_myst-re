@@ -49,7 +49,8 @@ describe('the numbers', () => {
     expect(row('warren')).toEqual([1, 10, 25, 60, 100, 200, 300, 800, 800]);
     expect(row('plain')).toEqual([1, 10, 40, 120, 400]);
     expect(row('skill')).toEqual([1, 5, 15, 30, 60]);
-    expect(row('land')).toEqual([1, 3, 6, 10, 15]);
+    // (the Whitewold holds fifteen in solo play: the last word leaves two to spare)
+    expect(row('land')).toEqual([1, 3, 6, 9, 13]);
     expect([row('item'), row('rare'), row('place')]).toEqual([[1, 50], [1, 5], [1]]);
   });
   it('the ranks keep their thresholds', () => {
@@ -187,6 +188,10 @@ describe('the pages', () => {
     const v = view(g, 'item.hide');
     expect(v).toMatchObject({ opening: MAT.hide.desc, motto: DROP_HINTS.hide, under: 'Monster parts', group: 'Monster parts', unit: 'got' });
     expect(noteOf(v, 'Where you had it')!.lines).toEqual([{ text: MONSTER.wolf.name, link: 'beast.wolf' }]);
+    // a riddle of who carries it is not told to one who made or gathered it
+    const made = game();
+    made.p.got = { hide: 3, bar_iron: 2, log_ironbark: 1 };
+    for (const id of ['hide', 'bar_iron', 'log_ironbark']) expect(view(made, `item.${id}`).motto, id).toBeUndefined();
     g.p.lore = { n: { tree_pine: 1 }, dry: {}, found: [] };
     expect(noteOf(view(g, 'item.log_pine'), 'Where you had it')!.lines).toEqual([{ text: 'Pine Tree', link: 'res.tree_pine' }]);
   });
