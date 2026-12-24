@@ -40,6 +40,8 @@ function forge(g: Game) {
     profile: quiet,
     fingerpost: quiet,
     book: quiet,
+    bookNews: { tick: () => [] },
+    marchbook: { isOpen: false, update() {} },
     introTick() {},
     markAsked() {},
     hideTip() {},
