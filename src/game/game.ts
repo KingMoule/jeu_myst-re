@@ -903,6 +903,8 @@ export class Game {
   set xpDrops(v: Partial<Record<SkillId, number>>) { this.art().xpDrops = v; }
   private get xpDropIn() { return this.art().xpDropIn; }
   private set xpDropIn(v: number) { this.art().xpDropIn = v; }
+  private get fullSaid() { return this.art().fullSaid; }
+  private set fullSaid(v: number) { this.art().fullSaid = v; }
 
   get now() {
     return this.s.time;
@@ -1400,6 +1402,14 @@ export class Game {
     return this.actor.ref;
   }
 
+  /** That `l` does not fit, now and then: what lies in reach is tried every tick. The one the player went for is answered sooner. */
+  private tellFull(l: GroundLoot) {
+    const went = this.action?.type === 'loot' && this.action.loot === l;
+    if (this.now - this.fullSaid < (went ? 2 : 8)) return;
+    this.fullSaid = this.now;
+    this.toast('Your bags are full!', '#ff7070');
+  }
+
   pickUp(l: GroundLoot): boolean {
     // S3.2: another player's personal loot is not ours to take
     if (!canTake(l, this.actor.ref)) return false;
@@ -1415,7 +1425,7 @@ export class Game {
         const left = addMat(this.p.inv, l.entry.id, l.entry.qty);
         tiePouch(this, l.entry.id);
         if (left === l.entry.qty) {
-          this.toast('Your bags are full!', '#ff7070');
+          this.tellFull(l);
           return false;
         }
         this.float(this.p.x, this.p.y - 1.3, `+${l.entry.qty - left} ${MAT[l.entry.id].name}`, MAT[l.entry.id].color);
@@ -1425,7 +1435,7 @@ export class Game {
         }
       } else {
         if (!addItem(this.p.inv, l.entry.item)) {
-          if (this.r.chance(0.02)) this.toast('Your bags are full!', '#ff7070');
+          if (this.r.chance(0.02)) this.tellFull(l);
           return false;
         }
         const it = l.entry.item;
