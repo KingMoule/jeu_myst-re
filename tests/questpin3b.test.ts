@@ -4,6 +4,7 @@ import './before-kiln'; // the pins are older than Kilncraft
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { said } from './pinwords';
 import { pinSession3b } from './questpin3b';
 import { coarse, pinZone } from './tzpin';
 
@@ -23,5 +24,6 @@ it('a builder\'s role, the croft and its stall, the hint clock, the round\'s car
   const want = JSON.parse(readFileSync(file, 'utf8'));
   for (const shown of want.hints.shown.slice(0, 3)) shown[1] = shown[1].replace('<span class="qs-wait">Dusk in 9 min</span>', '');
   expect(got.croft.reloaded, 'saved and loaded, the same bytes').toBe(true);
-  for (const k of Object.keys(want)) expect(got[k], k).toEqual(want[k]);
+  // (the cards are dressed with the interface kit since: their words and buttons are held to the fixture, not their tags)
+  for (const k of Object.keys(want)) expect(said(got[k]), k).toEqual(said(want[k]));
 });

@@ -12,12 +12,17 @@
 //   the time it has left, taken or not. A notice also keeps its place in Available, Active and Done, like any quest.
 // - Phone: the book is a bottom sheet; cards are folded (title, current step, Pin or Claim) and unfold on a tap to show
 //   the clue and the rest. Buttons are 44 px there.
+// Dressed with the interface kit (docs/design/look2-ui.md); panels/quests.css is layout only.
+import './panels/quests.css';
+import { emptyHtml, headHtml, keepFocus, needsHtml, plainCell, rowHtml, sectHtml, tagHtml, type Need } from './kit/kit';
+import { countMat } from '../game/inventory';
+import { MAT } from '../data/items';
 import type { Game } from '../game/game';
 import { STAND_IN, activeRuns, bookOpen, defOf, gates, newOffers, offer, offerSeen, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
 import { roleNeed } from '../game/needs';
 import { zoneLabel } from '../game/goalmarker';
 import { act } from '../game/ops';
-import { BOOK_GOAL, NUDGE_AT, QUEST, QUEST_WELCOME, type QuestDef, type Reward, type SysIcon } from '../data/quests';
+import { BOOK_GOAL, NUDGE_AT, QUEST, QUEST_WELCOME, type QuestDef, type Reward, type StepDef, type SysIcon } from '../data/quests';
 import { PLACE } from '../data/places';
 import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
@@ -95,16 +100,21 @@ export const sysName = (s: SysIcon) => SYS_NAME[s] ?? s.charAt(0).toUpperCase() 
  * while any unique is (`owed`: how many).
  */
 export function rewardBits(r: Reward, pity = 0, owed = 0): string[] {
-  const out: string[] = [];
-  if (r.gold) out.push(`${r.gold}g`);
-  for (const x of r.xp ?? []) out.push(`${x.n} ${SKILL_BY_ID[x.skill]?.name ?? x.skill} xp`);
+  return rewardParts(r, pity, owed).map(([, words]) => words);
+}
+
+/** The same, each with the picture of its cell. */
+function rewardParts(r: Reward, pity: number, owed: number): [pic: string, words: string][] {
+  const out: [string, string][] = [];
+  if (r.gold) out.push(['💰', `${r.gold}g`]);
+  for (const x of r.xp ?? []) out.push([SKILL_BY_ID[x.skill]?.icon ?? '✦', `${x.n} ${SKILL_BY_ID[x.skill]?.name ?? x.skill} xp`]);
   const chest = chestSpec(r.chest);
   if (chest) {
     const odds = chaseOdds(chest, pity, owed);
-    out.push(chest.small ? 'a small reward chest' : odds ? `a reward chest (${Math.round(odds * 100)}% chance of ${chest.owed ? 'a unique owed to you' : chest.chaseBy ? 'a unique for your weapon' : UNIQUE[chest.chase!].name})` : 'a reward chest');
+    out.push(['🎁', chest.small ? 'a small reward chest' : odds ? `a reward chest (${Math.round(odds * 100)}% chance of ${chest.owed ? 'a unique owed to you' : chest.chaseBy ? 'a unique for your weapon' : UNIQUE[chest.chase!].name})` : 'a reward chest']);
   }
-  if (r.keepsake) out.push(`the keepsake ${KEEPSAKE[r.keepsake]?.name ?? r.keepsake}`);
-  if (r.title) out.push(`the title ${r.title}`);
+  if (r.keepsake) out.push([KEEPSAKE[r.keepsake]?.icon ?? '🎁', `the keepsake ${KEEPSAKE[r.keepsake]?.name ?? r.keepsake}`]);
+  if (r.title) out.push(['✦', `the title ${r.title}`]);
   return out;
 }
 
@@ -152,6 +162,10 @@ export interface QuestCard {
   fresh: boolean;
   resumes?: number;
   reward: string[];
+  /** The picture of each reward's cell, in the same order. */
+  pics: string[];
+  /** The goods the current step asks for and its words name, with what the bags hold. */
+  needs?: Need[];
   journal: string;
   /** The current step's goods can go to its stand-in here: the button's words (Quests Q1b). */
   handOver?: string;
@@ -178,6 +192,19 @@ function keepsakeList(g: Game): { name: string; icon: string; hung: boolean; wal
 /** A role step's `{key}`: the adventurer playing it, else a plain word. */
 const roleText = (text: string, who: string | undefined) => text.replace(/\{(\w+)\}/g, (_, k: string) => who ?? `a ${k}`);
 
+/**
+ * The current step's goods as chips: what it holds, gathers or gives. Only a good the step's own words name: what a
+ * step leaves to be found out (a riddle's, a shrine's request) is never told by a chip.
+ */
+function stepNeeds(g: Game, st: StepDef, words: string, given: number): Need[] {
+  const goods = [...(st.holding ?? [])];
+  const c = st.goal;
+  if ('have' in c) goods.push({ id: c.have, qty: c.n });
+  if ('act' in c && c.act === 'give' && c.id) goods.push({ id: c.id, qty: c.n - given });
+  const said = words.toLowerCase();
+  return goods.filter((x) => x.qty > 0 && MAT[x.id] && said.includes(MAT[x.id].name.toLowerCase())).map((x) => ({ id: x.id, need: x.qty, have: countMat(g.p.inv, x.id) }));
+}
+
 export function questCard(g: Game, v: QuestView): QuestCard {
   const def = defOf(g, v.id)!;
   const run = g.p.quests?.a[v.id];
@@ -202,8 +229,13 @@ export function questCard(g: Game, v: QuestView): QuestCard {
     fresh: v.fresh,
     resumes: v.resumes,
     reward: rewardBits(v.reward, g.p.quests?.pity ?? 0),
+    pics: rewardParts(v.reward, g.p.quests?.pity ?? 0, 0).map(([pic]) => pic),
     journal: def.journal,
   };
+  if (v.status === 'active' && run && cur >= 0) {
+    const needs = stepNeeds(g, def.steps[run.s], c.steps[cur].text, run.c);
+    if (needs.length) c.needs = needs;
+  }
   const w = waitLine(v);
   if (w && v.status === 'active') c.wait = w;
   if (v.handOver) c.handOver = v.handOver;
@@ -435,7 +467,7 @@ export function noticeHtml(n: NoticeCard): string {
   const status = n.claimedBy
     ? `<div class="q-step done">Claimed by ${esc(n.claimedBy)}${n.paid ? ` · you were paid ${n.paid}g` : ''}${n.shareLeft > 0 ? ` · share window ${hm(n.shareLeft)}` : ''}</div>${n.line ? `<div class="dim fs-xs">"${esc(n.line)}"</div>` : ''}`
     : `<div class="q-step">Open · leaves the board in ${hm(n.endsIn)}</div>`;
-  return `<div class="q-card notice${n.claimedBy ? ' claimed' : ''}"><div class="q-title">${esc(n.title)}</div><div class="q-clue">${esc(n.what)}</div><div class="dim fs-xs">${esc(n.pay)}</div>${status}</div>`;
+  return `<div class="card q-card notice${n.claimedBy ? ' claimed' : ''}"><div class="q-title">${esc(n.title)}</div><div class="q-clue">${esc(n.what)}</div><div class="dim fs-xs">${esc(n.pay)}</div>${status}</div>`;
 }
 export type QuestbookModel = ReturnType<typeof questbookModel>;
 
@@ -458,15 +490,18 @@ export function hudQuestHtml(h: HudQuest, keyHint: string): string {
   return `<div class="${cls} slot" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><div class="g-title"><span class="q-ic">${h.icon}</span> ${h.hint ? '' : '<span class="q-lbl">Quest:</span> '}${esc(h.title)}</div>${sub}<div class="dim fs-xs q-foot">${h.hint ? 'Questbook' : 'Pinned quest'}${keyHint ? ` · ${keyHint.replace(/^ \(|\)$/g, '')} to open` : ''}</div></div>`;
 }
 
+const needsLine = (c: QuestCard): string => (c.needs ? needsHtml(c.needs) : '');
+/** "1/2" of the current step, unless a chip already says it (a step that only asks for goods to be held). */
+const countHtml = (c: QuestCard): string => (c.need && c.need > 1 && !c.needs?.some((n) => n.need === c.need && Math.min(n.have, n.need) === c.have) ? `<span class="qs-n">${c.have}/${c.need}</span>` : '');
+
 function stepsHtml(c: QuestCard): string {
   const rows: string[] = [];
   const ahead: StepCard[] = [];
   c.steps.forEach((s) => {
     if (s.state === 'ahead') return void ahead.push(s);
     if (s.state === 'done') return void rows.push(`<li class="qs done"><span class="qs-ic">✓</span><span class="qs-t">${esc(s.text)}</span></li>`);
-    const count = c.need && c.need > 1 ? `<span class="qs-n">${c.have}/${c.need}</span>` : '';
     const wait = c.wait ? `<span class="qs-wait">${esc(c.wait)}</span>` : '';
-    rows.push(`<li class="qs cur"><span class="qs-ic" title="${esc(s.sys)}">${s.icon}</span><span class="qs-t">${esc(s.text)}</span>${count}${wait}</li>`);
+    rows.push(`<li class="qs cur"><span class="qs-ic" title="${esc(s.sys)}">${s.icon}</span><div class="qs-t">${esc(s.text)}${needsLine(c)}</div>${countHtml(c)}${wait}</li>`);
   });
   if (ahead.length)
     rows.push(
@@ -491,35 +526,27 @@ function headLines(c: QuestCard, phone: boolean): string {
 /** A quest card. `folded` (phone): only the title, the current step and the main buttons; null: not foldable (desktop). */
 export function cardHtml(c: QuestCard, folded: boolean | null): string {
   const tag =
-    c.status === 'ready'
-      ? '<span class="q-tag ready">Ready</span>'
-      : c.fresh
-        ? '<span class="q-tag new">New</span>'
-        : c.pinned
-          ? '<span class="q-tag pin">Pinned</span>'
-          : c.resumes !== undefined
-            ? `<span class="q-tag">Set aside</span>`
-            : '';
+    c.status === 'ready' ? tagHtml('Ready', 'gold') : c.fresh ? tagHtml('New', 'gold') : c.pinned ? tagHtml('Pinned', 'gold') : c.resumes !== undefined ? tagHtml('Set aside') : '';
   const kind = c.kind === 'riddle' ? 'Riddle' : c.kind === 'chain' ? 'Errand' : 'Rite';
   const where = [c.found, c.zones.length ? c.zones.join(', ') : ''].filter(Boolean).map(esc).join(' · ');
   const progress = c.status === 'active' ? ` · step ${c.stepNo + 1} of ${c.stepCount}` : c.status === 'available' ? ` · ${c.stepCount} step${c.stepCount > 1 ? 's' : ''}` : '';
-  const head = `<div class="q-head" data-qfold="${c.id}"><span class="q-name">${esc(c.title)}</span>${tag}<span class="spacer"></span><span class="q-lvl">${esc(c.level)}</span>${folded !== null ? `<span class="q-fold" aria-hidden="true">${folded ? '▸' : '▾'}</span>` : ''}</div>
+  const head = `<div class="q-head" data-qfold="${c.id}"><span class="q-name">${esc(c.title)}</span>${tag}<span class="spacer"></span>${tagHtml(esc(c.level))}${folded !== null ? `<span class="q-fold" aria-hidden="true">${folded ? '▸' : '▾'}</span>` : ''}</div>
     <div class="q-sub dim fs-xs">${kind}${progress}${where ? ` · ${where}` : ''}</div>${headLines(c, folded !== null)}`;
-  // the main buttons
+  // the buttons, the main one last
   const btns: string[] = [];
-  if (c.status === 'ready') btns.push(`<button class="primary q-claim" data-qa="claim" data-q="${c.id}">Claim reward</button>`);
-  if (c.handOver) btns.push(`<button class="primary" data-qa="handover" data-q="${c.id}">${esc(c.handOver)}</button>`);
-  if (c.status === 'available') btns.push(`<button class="primary" data-qa="accept" data-q="${c.id}">${c.resumes !== undefined && c.resumes > 0 ? `Resume (step ${c.resumes + 1})` : 'Take quest'}</button>`);
   if (c.status === 'active' || c.status === 'ready') btns.push(`<button data-qa="pin" data-q="${c.id}" class="${c.pinned ? 'on' : ''}" title="${c.pinned ? 'Stop following it on screen' : 'Follow it on screen, under your goal'}">${c.pinned ? 'Unpin' : 'Pin'}</button>`);
+  if (c.handOver) btns.push(`<button class="primary" data-qa="handover" data-q="${c.id}">${esc(c.handOver)}</button>`);
+  if (c.status === 'ready') btns.push(`<button class="primary q-claim" data-qa="claim" data-q="${c.id}">Claim reward</button>`);
+  if (c.status === 'available') btns.push(`<button class="primary" data-qa="accept" data-q="${c.id}">${c.resumes !== undefined && c.resumes > 0 ? `Resume (step ${c.resumes + 1})` : 'Take quest'}</button>`);
   const cur = c.steps[c.stepNo];
   if (folded) {
     const line =
       c.status === 'active' && cur
-        ? `<div class="q-cur"><span class="qs-ic">${cur.icon}</span> ${esc(cur.text)}${c.need && c.need > 1 ? ` <span class="qs-n">${c.have}/${c.need}</span>` : ''}${c.wait ? ` <span class="qs-wait">${esc(c.wait)}</span>` : ''}</div>`
+        ? `<div class="q-cur"><span class="qs-ic">${cur.icon}</span> ${esc(cur.text)} ${countHtml(c)}${c.wait ? ` <span class="qs-wait">${esc(c.wait)}</span>` : ''}${needsLine(c)}</div>`
         : c.status === 'ready'
           ? '<div class="q-cur good">Every step done.</div>'
           : '';
-    return `<div class="q-card folded${c.status === 'ready' ? ' ready' : ''}" data-qcard="${c.id}">${head}${line}<div class="q-acts">${btns.join('')}<span class="spacer"></span><button class="q-more" data-qfold="${c.id}">${c.clue ? 'Unfold to see clue' : 'Details'}</button></div></div>`;
+    return `<div class="card q-card folded${c.status === 'ready' ? ' ready' : ''}" data-qcard="${c.id}">${head}${line}<div class="q-acts"><button class="q-more" data-qfold="${c.id}">${c.clue ? 'Unfold to see clue' : 'Details'}</button><span class="spacer"></span>${btns.join('')}</div></div>`;
   }
   const clue = c.clue ? `<div class="q-clue">${esc(c.clue)}</div>` : '';
   const nudges = c.nudges.map((n, i) => `<div class="q-nudge"><b>Hint ${i + 1}:</b> ${esc(n)}</div>`).join('');
@@ -533,12 +560,13 @@ export function cardHtml(c: QuestCard, folded: boolean | null): string {
         .join('')}</div>`
     : '';
   const steps = c.status === 'available' ? aheadOnly(c) : c.status === 'done' ? '' : stepsHtml(c);
-  const reward = c.reward.length ? `<div class="q-reward"><span class="dim">Reward:</span> ${c.reward.map(esc).join(' · ')}</div>` : '';
+  const pays = c.reward.map((r, i) => `<span class="q-pay">${plainCell(c.pics[i], r)}<span>${esc(r)}</span></span>`).join('');
+  const reward = pays ? `<div class="q-reward"><span class="dim">Reward:</span>${pays}</div>` : '';
   const owed = !c.owed ? '' : c.owed.length ? `<div class="q-gloss">The chest may hold one of these:</div>${owedHtml(c.owed)}` : '<div class="q-gloss">Nothing is owed to you now, so the chest holds a piece of gear rolled for your level.</div>';
   const journal = c.status === 'done' ? `<div class="q-journal">${esc(c.journal)}</div>` : '';
   const set = c.status === 'active' ? `<button class="small q-aside" data-qa="abandon" data-q="${c.id}" title="Back to Available. Your progress is kept.">Set aside</button>` : '';
-  const acts = btns.length || set ? `<div class="q-acts">${btns.join('')}<span class="spacer"></span>${set}</div>` : '';
-  return `<div class="q-card${c.status === 'ready' ? ' ready' : ''}${c.pinned ? ' pinned' : ''}" data-qcard="${c.id}">${head}${clue}${nudges}${next}${steps}${gloss}${journal}${reward}${owed}${acts}</div>`;
+  const acts = btns.length || set ? `<div class="q-acts">${set}<span class="spacer"></span>${btns.join('')}</div>` : '';
+  return `<div class="card q-card${c.status === 'ready' ? ' ready' : ''}${c.pinned ? ' pinned' : ''}" data-qcard="${c.id}">${head}${clue}${nudges}${next}${steps}${gloss}${journal}${reward}${owed}${acts}</div>`;
 }
 
 /** An offer's road: the steps as icons only (what each touches, nothing more). */
@@ -573,15 +601,21 @@ function journalHtml(m: QuestbookModel): string {
   const parts: string[] = [];
   if (J.titles.length)
     parts.push(
-      `<div class="sect title">Titles</div><div class="q-titles">${J.titles
-        .map((t) => `<div class="row"><span>${esc(t)}</span><span class="spacer"></span>${J.worn === t ? `<button class="small on" data-qa="title" data-t="">Worn · take off</button>` : `<button class="small" data-qa="title" data-t="${esc(t)}">Wear</button>`}</div>`)
+      `${sectHtml('Titles', J.titles.length)}<div class="q-titles">${J.titles
+        .map((t) =>
+          rowHtml({
+            pic: '✦',
+            name: esc(t),
+            acts: J.worn === t ? `<button class="small on" data-qa="title" data-t="">Worn · take off</button>` : `<button class="small" data-qa="title" data-t="${esc(t)}">Wear</button>`,
+          }),
+        )
         .join('')}</div>`,
     );
   if (J.stirs)
     parts.push(`<div class="q-stirs">The realm stirs: your next reward chest that can hold a unique has +${J.stirs}% to hold it (${Math.round(PITY_CAP * 100)}% at most). It settles when one turns up.</div>`);
   if (J.owed)
     parts.push(
-      `<div class="sect title">Owed to you</div>${
+      `${sectHtml('Owed to you', J.owed.length || undefined)}${
         J.owed.length
           ? `<div class="q-sub dim fs-xs">Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so. Other quests' unique chests, and bounties, can turn one up too.</div>${owedHtml(J.owed)}`
           : '<div class="q-sub dim fs-xs">Nothing is owed to you: you have every unique your finished quests can pay. If one leaves your hands, it is owed again.</div>'
@@ -589,13 +623,13 @@ function journalHtml(m: QuestbookModel): string {
     );
   if (J.keepsakes.length)
     parts.push(
-      `<div class="sect title">Keepsakes</div>${J.keepsakes
-        .map((k) => `<div class="row"><span>${k.icon} ${esc(k.name)}</span><span class="spacer"></span><span class="dim fs-xs">${k.hung ? 'on your trophy wall' : k.wall ? 'not hung: swap it in at the trophy wall' : 'raise a trophy post at your croft to hang it'}</span></div>`)
+      `${sectHtml('Keepsakes', J.keepsakes.length)}${J.keepsakes
+        .map((k) => rowHtml({ pic: k.icon, name: esc(k.name), small: `<div class="dim fs-xs">${k.hung ? 'on your trophy wall' : k.wall ? 'not hung: swap it in at the trophy wall' : 'raise a trophy post at your croft to hang it'}</div>` }))
         .join('')}`,
     );
-  if (J.pages.length) parts.push(`<div class="sect title">Pages</div>${J.pages.map((p) => `<div class="q-page"><b>${esc(p.title)}</b><div class="q-journal">${esc(p.text)}</div></div>`).join('')}`);
-  if (J.places.length) parts.push(`<div class="sect title">Places you have read</div><div class="q-places">${J.places.map(esc).join(' · ')}</div>`);
-  return parts.length ? parts.join('') : `<div class="q-empty dim">${EMPTY.journal}</div>`;
+  if (J.pages.length) parts.push(`${sectHtml('Pages', J.pages.length)}${J.pages.map((p) => `<div class="q-page"><b>${esc(p.title)}</b><div class="q-journal">${esc(p.text)}</div></div>`).join('')}`);
+  if (J.places.length) parts.push(`${sectHtml('Places you have read', J.places.length)}<div class="q-places">${J.places.map(esc).join(' · ')}</div>`);
+  return parts.length ? parts.join('') : emptyHtml(BOOK_ICON, EMPTY.journal);
 }
 
 /** The Questbook header's count of what is taken: "2 running", "1 ready", "1 running · 1 ready"; '' with nothing. */
@@ -611,39 +645,37 @@ const BOUNTY_REACH = 15;
 
 function noticesHtml(m: QuestbookModel, isFolded: (id: string) => boolean | null): string {
   // (R2-live: a realm's page does not list what would be posted: bounties are not)
-  if (!m.notices.length && !m.board.length) return `<div class="q-empty dim">${m.sighted ? 'Nothing is pinned up right now.' : EMPTY.notices}</div>`;
+  if (!m.notices.length && !m.board.length) return emptyHtml(BOOK_ICON, m.sighted ? 'Nothing is pinned up right now.' : EMPTY.notices);
   const phone = isFolded('') !== null;
   const slot = (s: NoticeSlot) =>
     s.card
       ? cardHtml({ ...s.card, notice: s }, isFolded(s.id))
-      : `<div class="q-card"><div class="q-head"><span class="q-name">${esc(s.title)}</span></div><div class="q-next dim fs-xs">${esc(phone ? s.short : s.line)}</div></div>`;
+      : `<div class="card q-card"><div class="q-head"><span class="q-name">${esc(s.title)}</span></div><div class="q-next dim fs-xs">${esc(phone ? s.short : s.line)}</div></div>`;
   // far above the player: one line for all of them, so what they can take comes first
   const far = m.notices.filter((n) => n.level > m.combat + BOUNTY_REACH && n.claimedBy !== 'you' && !n.paid);
   const farLine = far.length
-    ? `<div class="q-card"><div class="q-next dim fs-xs">${far.length === 1 ? 'One more is' : `${far.length} more are`} for stronger hunters: level ${far.map((n) => n.level).sort((a, b) => a - b).join(', ')}.</div></div>`
+    ? `<div class="card q-card"><div class="q-next dim fs-xs">${far.length === 1 ? 'One more is' : `${far.length} more are`} for stronger hunters: level ${far.map((n) => n.level).sort((a, b) => a - b).join(', ')}.</div></div>`
     : '';
-  const part = (title: string, html: string) => (html ? `<div class="sect title">${title}</div>${html}` : '');
-  return `<div class="q-sub dim fs-xs">What the board posts for a while. When one goes, another takes its place.</div>${part('Bounties', m.notices.filter((n) => !far.includes(n)).map(noticeHtml).join('') + farLine)}${part(
-    'This week',
-    m.board.filter((s) => !s.rite).map(slot).join(''),
-  )}${part('This season', m.board.filter((s) => s.rite).map(slot).join(''))}`;
+  const part = (title: string, html: string, n: number) => (html ? sectHtml(title, n) + html : '');
+  const rites = m.board.filter((s) => s.rite);
+  const week = m.board.filter((s) => !s.rite);
+  return `<div class="q-sub dim fs-xs">What the board posts for a while. When one goes, another takes its place.</div>${part('Bounties', m.notices.filter((n) => !far.includes(n)).map(noticeHtml).join('') + farLine, m.notices.length)}${part('This week', week.map(slot).join(''), week.length)}${part('This season', rites.map(slot).join(''), rites.length)}`;
 }
 
 export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string) => boolean | null): string {
   const close = '<button class="x" data-close aria-label="Close">✕</button>';
-  if (m.welcome) return `<h2 class="title">${BOOK_ICON} Questbook${close}</h2>${welcomeHtml()}`;
+  const head = (sub: string) => `<h2 class="title">${headHtml({ crest: BOOK_ICON, title: 'Questbook', sub })}${close}</h2>`;
+  if (m.welcome) return `${head('')}${welcomeHtml()}`;
   const count = (t: BookTab) => (t === 'active' ? m.active.length : t === 'available' ? m.available.length : t === 'done' ? m.done.length : 0);
   const tabs = BOOK_TABS.map(([t, label]) => {
     const n = count(t);
     const dot = t === 'available' && m.available.some((c) => c.fresh) ? '<span class="q-dot" aria-label="new">!</span>' : t === 'active' && m.active.some((c) => c.status === 'ready') ? '<span class="q-dot ok" aria-label="reward waiting">✔</span>' : '';
-    return `<button role="tab" aria-selected="${tab === t}" data-qt="${t}" class="${tab === t ? 'on' : ''}">${label}${n ? ` <span class="q-cnt">${n}</span>` : ''}${dot}</button>`;
+    return `<button role="tab" aria-selected="${tab === t}" data-qt="${t}" class="${tab === t ? 'on' : ''}">${label}${n ? ` <span class="k-n">${n}</span>` : ''}${dot}</button>`;
   }).join('');
   const list = tab === 'journal' || tab === 'notices' ? null : m[tab];
-  const body = tab === 'notices' ? noticesHtml(m, isFolded) : list ? (list.length ? list.map((c) => cardHtml(c, isFolded(c.id))).join('') : `<div class="q-empty dim">${EMPTY[tab]}</div>`) : journalHtml(m);
-  const gated = tab === 'available' && m.gates.length ? `<div class="sect title">Not yet</div><div class="q-card">${m.gates.map((t) => `<div class="q-next dim fs-xs">${esc(t)}</div>`).join('')}</div>` : '';
-  const tally = bookTally(m.active);
-  const sub = tally ? `<span class="sub">${tally}</span>` : '';
-  return `<h2 class="title">${BOOK_ICON} Questbook${sub}${close}</h2><div class="q-tabs" role="tablist">${tabs}</div><div class="q-body">${body}${gated}</div>`;
+  const body = tab === 'notices' ? noticesHtml(m, isFolded) : list ? (list.length ? list.map((c) => cardHtml(c, isFolded(c.id))).join('') : emptyHtml(BOOK_ICON, EMPTY[tab])) : journalHtml(m);
+  const gated = tab === 'available' && m.gates.length ? `${sectHtml('Not yet', m.gates.length)}<div class="card q-card">${m.gates.map((t) => `<div class="q-next dim fs-xs">${esc(t)}</div>`).join('')}</div>` : '';
+  return `${head(bookTally(m.active))}<div class="tabs2" role="tablist">${tabs}</div><div class="q-body">${body}${gated}</div>`;
 }
 
 // ------------------------------------------------------------------ the riddle card
@@ -655,7 +687,7 @@ export function freshRiddle(g: Game): QuestDef | null {
 }
 
 export function riddleCardHtml(d: QuestDef): string {
-  return `<h2 class="title">${BOOK_ICON} A riddle: ${esc(d.title)}</h2>
+  return `<h2 class="title">${headHtml({ crest: BOOK_ICON, title: `A riddle: ${esc(d.title)}` })}</h2>
     <div class="dim fs-xs">${esc(d.found ?? '')}${d.found ? ' · ' : ''}Level ${d.band[0]}-${d.band[1]}</div>
     <div class="q-clue">${esc(d.clue ?? '')}</div>
     <p class="dim fs-xs">It waits in the Questbook under Available. Take it when you like.</p>
@@ -772,7 +804,10 @@ export class Questbook {
     const html = bookHtml(m, this.tab, (id) => (phone ? !this.unfolded.has(id) : null));
     if (html === this.lastHtml) return;
     const scroll = this.el.scrollTop;
-    this.el.innerHTML = html;
+    const draw = () => void (this.el.innerHTML = html);
+    // (the headless tests have a book and no page)
+    if (typeof document === 'undefined') draw();
+    else keepFocus(this.el, draw);
     this.lastHtml = html;
     this.el.scrollTop = scroll;
     if (this.tab === 'available') for (const c of m.available) if (c.fresh) this.shownFresh.add(c.id);

@@ -1,0 +1,13 @@
+/* The Questbook (questbook.ts): layout only, the look is kit/kit.css. */
+#quests .q-head .k-tag { flex: none; }
+/* a reward: its cell, then its words */
+#quests .q-reward { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5); }
+#quests .q-pay { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+#quests .q-pay > .cell { flex: none; cursor: default; }
+#quests .q-acts { flex-wrap: wrap; }
+.modal.q-riddle h2 { display: flex; align-items: center; gap: var(--sp-4); }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* five tabs on one line, and they stay under the header while the cards go by */
+  #quests .tabs2 { position: sticky; top: 48px; z-index: 2; flex-wrap: nowrap; background: var(--ground); }
+  #quests .tabs2 button { flex: 1 1 auto; min-width: 0; padding: 0 var(--sp-1); white-space: nowrap; }
+}
