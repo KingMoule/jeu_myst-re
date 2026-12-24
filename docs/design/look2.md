@@ -209,3 +209,125 @@ L9 Icons everywhere · files: the src/ui files that write `MAT[x].icon` or `BASE
 Replace by matIcon(x) or gearIcon(base, tier). Never in a title, an aria-label, a toast, a chat line or textContent (hotbar.ts:116).
 Accept: grep leaves only those; tests of each touched panel pass.
 ```
+
+## 4. The art waves
+
+Ranked by the look bench's first pass (its numbers in brackets; the list is `look-weakest.md` of 2026-12-23). What each
+family gains, best first:
+
+| Family | Gains | Ticket |
+| --- | --- | --- |
+| Icons (2) | every good and every piece of gear drawn, in the bags, the panels and on the ground | built; L1 L2 L5 L9 |
+| Nature (1, 3, 4, 14, 18, 19, 22, 25) | woods taller than people, three shapes, all sizes, no rows; stones likewise; then the small plants, the lands' own trees, places that stand out | built; L4 L10 L8 |
+| Ground (5, 20, 7, 15) | each land's litter; grass of each land; rounder borders; rubble at the foot of a cliff | L3 L11 L15 |
+| Creatures (8, 9, 10, 12, 13) | shaded stuffs (built); an edge that tells them from their ground; steps and strikes for every kind; four world bosses of their own | L7 L12 L13 L14 |
+| Water (6) | a colour for each climate, shallows that show the bed | L16 |
+| Buildings (16, 17; the starting town only) | dark roofs get a lit ridge and an edge; the Guild Hall and the Vault are lit at night | L17 |
+| Light (11) | what can be gathered is found at night | L18 |
+| Characters (21) | people in their stuffs; blades with an edge, bows with a string | L6 L19 |
+| Interface (23, 24) | `look2-ui.md`; the icon kit draws its slot shapes | with the interface plan |
+
+renderer.ts, sprites.ts and world3d.ts are named by several tickets: **one ticket at a time on each**, in this order.
+
+### Wave 3
+
+```
+L10 Each land's own trees · files: src/render/plants.ts, src/render/sprites.ts, src/render/renderer.ts (drawTree, drawDecor)
+1. Wire L4's kinds into treeSprite('stump'), rockSprite(depleted), cragSprite, smallSprite('reed' | 'flower' | 'crystal') with
+   a last argument v = 0, and pass variantAt(x, y) at their calls. Delete the matrices they replace.
+2. plants.ts `WOODS: Partial<Record<LookName, readonly [kind: PlantKind, leaf: string, bark: string, weight: number][]>>` and
+   `woodAt(look, x, y)`: used by drawDecor for 'tree' only ('pine' stays a pine). meadow: oak #4d8a34/#5a3a22 5, birch
+   #7f9f42/#cfc8b8 3. woods, forest: oak #3a7a2e/#5a3a22 7, birch #6f9440/#cfc8b8 1. marsh, bog, reeds: willow #66803f/#5a4630 1.
+   heath, moor: birch #8a8f4a/#c4bdb0 2, oak #5f6f3a/#54402e 1. A look not listed: oak as today. Solo: soloLook(zoneAt).
+3. The bush takes its land's leaf: woods #3f7a35, meadow #4f8a3a, heath #75596a, marsh and bog #5b6b3a, saltflat #8f9470,
+   dunes #8a8a4a, ash and cinder #6a5a48 (dry), tundra #6b7a5c. Table in plants.ts.
+4. Ashwood (TREE_LOOK.tree_ash): leaf #c9c3a4, bark #4f463e (it was lost on grey ground).
+Accept: bench nature and lands-3d: no two neighbours of a wood alike; no plant neon on a dull land; "lost" of tree_ash < 40%.
+```
+```
+L11 Grass of each land · files: src/render/three/grass.ts, src/render/three/world3d.ts (tuftGround only), tests/grass.test.ts
+Tufts are already keyed by a kind (TUFT_*, TUFT_TIPS). Add kinds, so that no colour is worked out while placing:
+  TUFT_HEATH 5 #8f7a92 (heath, moor)   TUFT_BOG 6 #7c8050 (marsh, bog, reeds)   TUFT_COLD 7 #9aa88c (tundra, snow, frost)
+  TUFT_STRAW 8 #c2b268 (steppe, dunes, saltflat)
+and `TUFT_TALL = [1, 1, 1, 1, 1, 0.7, 1.1, 0.7, 1.35]`, a height by kind. tuftKind(t, look?) : grass and dark grass take the kind of the
+look when it has one, else as today. World3d.tuftGround passes the look of the tile; tuftMask (solo) uses soloLook(zone).
+Tufts gather: at valueNoise(x / 5, y / 5, 641) < 0.42 a tile keeps none, elsewhere its density is x 1.6 (tuftCount's argument).
+Same mesh, same draw call, no allocation per tuft. Tests: each look's kind; over 80 x 80 tiles the total is within 8% of before.
+Accept: lands-3d-day: purple heath carries dull mauve tufts, mud olive ones; clearings show; no land has more tufts than before.
+```
+```
+L12 An edge against the ground · files: src/render/coat.ts, src/render/coats.ts
+Coat gains `rim?: number`: added to the light `v` of every pixel with an open side (before rounding), and the lowest paint
+is allowed there whatever the material. Set: wraith, wisp, ram on snow kinds -2.4 with mats `glow` for the body (dark blue edge
+on snow); toad, leaper, newt, bog, gulper, tender +1.6 (pale edge on mud) and their `a` accent 'glow'. Nothing else.
+Accept: bench creatures: lost by day under 35% for Frost Wraith, Hoarwisp, Mire Toad, Fen Leaper, Bog Lurker, Drumming Newt;
+each keeps its own hue.
+```
+```
+L13 Steps and strikes for every kind · files: src/render/strides.ts (new), src/render/sprites.ts, src/render/renderer.ts (drawMonster)
+Pure functions on rows (flip-free: every creature faces right):
+  step(rows, side)  the lowest 3 rows: on the half `side` (0 left, 1 right; the split is the middle of the solid columns) every
+                    solid run moves 1 pixel forward and its last row is removed (a raised foot); the other half moves 1 back
+  gather(rows)      the body (all but the lowest 2 rows) one pixel lower: the row above the legs is dropped
+  lunge(rows)       rows of the upper 60% move forward by 0, 1 or 2 pixels (2 at the top third), the lowest 3 stay; the frame
+                    is 2 wider so that nothing is cut
+sprites.ts: a look with one picture, or two that differ by under 6% of their pixels, gets frames 1 = step(0), 2 = gather, and
+frame 8 = lunge(frame 0) for every look without a strike of its own. Slime, wraith, wisp, moth: gather and lunge only.
+renderer.ts: draw frame 8 for 0.16 s after `walk.blow`, unless posed() says otherwise.
+Tests (tests/strides.test.ts): same number of legs' pixels within 4; widths equal; no row lost but those named.
+Accept: spritesheet with frames 0, 1, 2, 8 of every look: feet alternate, a strike leans in; nothing torn apart.
+```
+
+### Wave 4
+
+```
+L14 Four world bosses (technical artist, not a builder) · files: src/render/bossrows.ts (new), src/render/sprites.ts
+One 26 x 22 matrix each, two frames, own coats: Old Mossback, a walking hill: turf and three small trees on a shell of
+stone, a low blunt head. Murkmother Vessa, a tall eel-necked matron of silt: reed crown, two long arms trailing in the mud.
+Kilnheart, a brick kiln on four squat legs, its mouth the fire, cracks lit. The Pale Shepherd, a stooped cloak of snow with a
+crook taller than itself, no face. LOOKS maps the four ids; `shape` in the data stays.
+Accept: four silhouettes known as black shapes; lost under 35% on their own ground.
+```
+```
+L15 The foot of a cliff · files: src/render/debris2d.ts (new), src/render/renderer.ts (chunkSteps, one line after paintLitter)
+On open ground tiles whose north neighbour is a cliff or a rock wall: a band 5 pixels deep of rubble (blocks of 2 x 2 and 1 x 1 in
+three tones of that wall's colour, density 0.7 at the wall to 0.1 at its end, seeded by the tile), and a 2-pixel dark line where
+they meet. Never on a floor, a road or in the town. Accept: chunk time +3% at most; lands-3d H and L lose their ruled line.
+```
+```
+L16 Water of each climate · files: src/render/three/world3d.ts (the water uniforms and the waterField call), src/render/three/water.ts
+The shader already mixes shallow to deep and has a murky and a cold climate, in the field's G and B. Two steps:
+1. Colours: uShallow #4f9aa0, uDeep #24566f (was #1b4678, the saturated blue), uMurkShallow #6d7a48, uMurkDeep #34432f,
+   uColdShallow #9cc8d6, uColdDeep #3f6f8c.
+2. The field's unused A carries a third climate, `ashen` (ash, cinder, slag; solo zone 3), blurred like the others; new uniforms
+   uAshShallow #8a7a68, uAshDeep #3b3230, mixed after cold. In a chunked realm the climate comes from the tile's look:
+   murky = marsh, bog, reeds; cold = snow, frost, tundra; ashen as above.
+Not a new pass, not a new texture. Extend tests/water.test.ts (or the file that tests waterField): one case per climate and its fade.
+Accept: water-3d: four waters told apart, the bed seen at every shore; npm run prof, scene busy, unchanged within its own noise.
+```
+```
+L17 Roofs and great windows of the starting town · files: src/render/three/kit/looks.ts, src/render/three/kit/types/hall.ts
+Read docs/ART_DIRECTION.md and docs/design/town/decisions.md first: hues stay, only their lightness moves.
+1. looks.ts roofC: tannery #47392f -> #6a5140, lodge #4d3828 -> #73543a, barn #66503c -> #7d6248, downwind #655444 -> #786450.
+2. hall.ts: the two window rows and the porch window pass `lit` for one window in three (`(i + (y > 1 ? 1 : 0)) % 3 === 0`), the side
+   windows stay dark. A lit window adds 24 vertices of pane and 6 of halo: at most 6 lit a house.
+Accept: buildings-3d night: Guild Hall and Vault glow, less than an inn; day: every dark roof shows its courses at noon.
+kit.test.ts and kittown.test.ts pass (raise a vertex limit only by what the panes add).
+```
+```
+L18 Found in the dark · files: src/render/nightglint.ts, src/render/renderer.ts (drawNodeModel)
+The faint night glint creatures have, for nodes within 7 tiles of the player that can be gathered now: tint x (1 + 0.35 * night), and
+one small glint every 3 s, offset by the tile. Not for decor. Accept: plants-3d-night: nodes lost under 60%; no node glows by day.
+```
+```
+L19 Blades and bows · files: src/render/weapons.ts
+sword 5 -> 7 wide with a lit edge (l), a dark fuller (d) and a real guard; axe head with a pale edge (e) and a dark back; bow: the
+stave two pixels thick, tips curled, its string (s) drawn 2 pixels clear of the grip. grip, tip, rest and arc keep their meaning
+(tests/weapons.test.ts). Coats: metal, wood, cord. Accept: at zoom 2 a bow is a bow from the front and from behind.
+```
+
+After each wave: the lead reviews the diff against its Accept lines, then the look bench is run once (`npm run look -- --only
+<family> --out after --against before`) and its marks noted. A wave that costs more than 3% of frame time in the busy scene
+is cut back before it ships.
+
+## 5. Measured
