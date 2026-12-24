@@ -143,6 +143,11 @@ describe('the Circle as a bench', () => {
     // (only while the pressed one is dear)
     a.beliefs.mote_bright = 1.3 * MAT.mote_bright.baseValue;
     expect(bookReady(a)?.id).toBe('ench_condense_bright');
+    // (a radiant one never: the players' row)
+    a.xp.enchanting = xpForLevel(40);
+    a.bag = { mote_bright: 4 };
+    a.beliefs.mote_radiant = 3 * MAT.mote_radiant.baseValue;
+    expect(bookReady(a)).toBeUndefined();
     expect(g.world.station(RECIPE.ench_condense_bright.station)).toBeTruthy();
   });
 });

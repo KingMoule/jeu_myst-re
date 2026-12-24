@@ -90,9 +90,13 @@ const ALL: readonly Row[] = BOOK_RECIPES.map(rowOf);
 const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
 /** The rows a steady good of the book goes in with nothing rare beside it: bid for by today's rule (kilnfolk.ts aimBids), not kept in mind. */
 export const AIM_FED: readonly Recipe[] = BOOK_RECIPES.filter((r) => r.outMat && r.inputs.some((i) => STEADY.has(i.id)) && r.inputs.every((i) => STEADY.has(i.id) || !BOOK.has(i.id)));
-/** They press motes (docs/design/items2.md §5.3) only while the pressed one is this far over its worth, or the many small ones would drown it (§5.7: motes hold their price; scripts/motebench.ts). */
+/**
+ * They press motes (docs/design/items2.md §5.3) only while the pressed one is this far over its worth, or the many small
+ * ones would drown it, and the radiant one never: so few change hands that five a day took a third off its price (§5.7:
+ * motes hold theirs; scripts/motebench.ts). That row is the players'.
+ */
 const PRESS_OVER = 1.2;
-const idlePress = ({ r }: Row, price: (mat: string) => number): boolean => r.station === 'runestone' && !!r.outMat && !BOOK.has(r.outMat.id) && price(r.outMat.id) < PRESS_OVER * MAT[r.outMat.id].baseValue;
+const idlePress = ({ r }: Row, price: (mat: string) => number): boolean => r.station === 'runestone' && !!r.outMat && !BOOK.has(r.outMat.id) && (r.outMat.id === 'mote_radiant' || price(r.outMat.id) < PRESS_OVER * MAT[r.outMat.id].baseValue);
 const PIECES: readonly Row[] = ALL.filter((x) => x.r.outGear);
 const MADE: readonly Row[] = ALL.filter((x) => x.r.outMat && !AIM_FED.includes(x.r));
 

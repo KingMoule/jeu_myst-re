@@ -135,7 +135,7 @@ const READ = new Set([
   'data/lore LORES', 'data/lore LORE_BY_NODE', 'data/lore FIELD_LORES', 'data/lore CROP_LORE', 'data/lore WARREN_LORE', 'data/lore ALL_LORES', 'data/lore LORE_BY_KIND', 'data/lore LORE_BY_CURIO', 'data/lore LORE_INDEX', 'data/lore CURIO_IDS',
   'data/seasons SEASONS', 'data/seasons SEASON', 'data/talismans ELITE_FANG', 'data/talismans BOSS_HORN', 'data/talismans HORN_DROP', 'data/worldbosses WB_TROPHY',
   'game/contracts CONTRACT_GOODS', 'game/contracts PATRONS', 'game/contracts PATRON_BY_NAME', 'game/contracts PATRON_BY_ID', 'game/gatherings GATHER_KINDS', 'game/granary GRANARY_GOODS', 'game/granary SEASONAL_CALLS',
-  'data/itembook LURE_ZONE', 'data/itembook BOOK_RECARVE', 'data/itembook FIND_TOOLS', 'data/namesaid COLLECTOR_LINES',
+  'data/itembook GATED', 'data/itembook LURE_ZONE', 'data/itembook BOOK_RECARVE', 'data/itembook FIND_TOOLS', 'data/namesaid COLLECTOR_LINES',
   'game/talismanry RECARVE_TROPHIES', 'game/enchanting MOTES', 'game/dungeon SIGILS', 'game/dungeon SIGIL', 'game/ruins RUIN_GOODS',
 ]);
 
