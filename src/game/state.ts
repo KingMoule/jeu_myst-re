@@ -87,6 +87,12 @@ export interface PlayerState {
   beastSeen?: Record<string, Record<string, number | string>>;
   /** By kind, the paid elites able to hold its unique since the last one fell (beastlore.ts `rollCarried`). */
   beastDry?: Record<string, number>;
+  /** By record key (a kind of beast or node, a boss, a camp's land: spoils.ts), the kills or harvests since the record began and their coin. */
+  felled?: Record<string, Felled>;
+  /** By record key, each thing those left: times, how many in all, which of them gave the first (0: found before the record). */
+  spoils?: Record<string, Record<string, Spoil>>;
+  /** By material, how many came by their own hands since the record began: fallen, gathered, grown, made (spoils.ts). */
+  got?: Record<string, number>;
   /** The Questbook (quests.ts): made on the first write once goal `gear` is done (or by the v1 -> v2 migration). */
   quests?: QuestSave;
   /** Kilncraft: the fire, the banked batches, the hands' memory (game/kiln.ts). Optional; made at the first batch. */
@@ -468,6 +474,7 @@ export interface Stats {
 import { BASE } from '../data/items';
 import { applySetBonuses, computePowers, type Powers } from './sets';
 import type { TeleSave } from './telemetry';
+import type { Felled, Spoil } from './spoils';
 
 export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): Stats {
   const lvl = levelForXp(xp.combat);

@@ -262,13 +262,13 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 
-/** Rift bosses, scaled to the zone where the rift opens. */
+/** Rift bosses, scaled to the zone where the rift opens. Their ids key what they left a player (game/spoils.ts). */
 export const RIFT_BOSSES = [
-  { name: 'The Hungering Maw', color: '#7a1f5c', accent: '#ff4fd8' },
-  { name: 'Veyr, Who Walks Twice', color: '#2a1f5c', accent: '#8a7dff' },
-  { name: 'Gorrath the Unmade', color: '#4a2a1a', accent: '#ff9f1a' },
-  { name: 'Sister Hollowbone', color: '#d8d0c0', accent: '#ff3d6e' },
-  { name: 'The Ninth Bell', color: '#3a4a5a', accent: '#a6e4ff' },
+  { id: 'rb_maw', name: 'The Hungering Maw', color: '#7a1f5c', accent: '#ff4fd8' },
+  { id: 'rb_veyr', name: 'Veyr, Who Walks Twice', color: '#2a1f5c', accent: '#8a7dff' },
+  { id: 'rb_gorrath', name: 'Gorrath the Unmade', color: '#4a2a1a', accent: '#ff9f1a' },
+  { id: 'rb_hollowbone', name: 'Sister Hollowbone', color: '#d8d0c0', accent: '#ff3d6e' },
+  { id: 'rb_bell', name: 'The Ninth Bell', color: '#3a4a5a', accent: '#a6e4ff' },
 ];
 
 export function monsterStats(level: number, def: { hpMul: number; dmgMul: number }) {

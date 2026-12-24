@@ -286,6 +286,8 @@ export function actionWire(g: Game): unknown[] | 0 {
 
 /** Player fields sent hot (every send) rather than in the character's patch. */
 const HOT_PLAYER = new Set(['x', 'y', 'hp']);
+/** Player fields patched key by key (`pk`): long, and each kill or harvest changes one key of them (spoils.ts). Keys only ever come. */
+const KEYED_PLAYER = new Set(['felled', 'spoils', 'got']);
 
 // ---- R2-live: the lists of `gs` (docs/design/r2-live.md §6). Every row has a key: its first field, or its `id`.
 type Row = readonly unknown[] | { id: number };
@@ -397,6 +399,8 @@ export class ViewEncoder {
   private lootSent = new Map<number, string>();
   private hot = new Map<string, string>();
   private pkeys = new Map<string, string>();
+  /** The rows of KEYED_PLAYER as last sent, by `field key`. */
+  private spoilsSent = new Map<string, string>();
   private inv: string[] = [];
   private site = new Map<string, string>();
   private gsSent = new Map<string, string>();
@@ -450,7 +454,12 @@ export class ViewEncoder {
     this.markSeen();
     const g = this.g;
     const full = JSON.parse(JSON.stringify(g.p)) as Record<string, unknown>;
-    for (const [k, v] of Object.entries(full)) if (!HOT_PLAYER.has(k)) this.pkeys.set(k, JSON.stringify(v));
+    this.spoilsSent.clear();
+    for (const [k, v] of Object.entries(full)) {
+      if (HOT_PLAYER.has(k)) continue;
+      if (!KEYED_PLAYER.has(k)) this.pkeys.set(k, JSON.stringify(v));
+      else for (const [key, row] of Object.entries(v as object)) this.spoilsSent.set(`${k} ${key}`, JSON.stringify(row));
+    }
     this.inv = g.p.inv.map((e) => JSON.stringify(e));
     this.playerDirty = false;
     const me = this.meHot() ?? {};
@@ -590,7 +599,7 @@ export class ViewEncoder {
     return Object.keys(out).length ? out : null;
   }
 
-  /** The character's top-level fields that changed (the bags slot by slot). */
+  /** The character's top-level fields that changed (the bags slot by slot, `pi`; what things left them key by key, `pk`). */
   private playerPatch(): Record<string, unknown> | null {
     const p = this.g.p as unknown as Record<string, unknown>;
     let out: Record<string, unknown> | null = null;
@@ -607,6 +616,16 @@ export class ViewEncoder {
         });
         if (slots.length) (out ??= {}).pi = slots;
         this.pkeys.set('inv', JSON.stringify(p.inv));
+        continue;
+      }
+      if (KEYED_PLAYER.has(k)) {
+        for (const [key, row] of Object.entries((p[k] ?? {}) as Record<string, unknown>)) {
+          const j = JSON.stringify(row);
+          if (this.spoilsSent.get(`${k} ${key}`) === j) continue;
+          this.spoilsSent.set(`${k} ${key}`, j);
+          const pk = ((out ??= {}).pk ??= {}) as Record<string, Record<string, unknown>>;
+          (pk[k] ??= {})[key] = JSON.parse(j);
+        }
         continue;
       }
       const j = JSON.stringify(p[k]);
