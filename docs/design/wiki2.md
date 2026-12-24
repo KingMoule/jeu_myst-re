@@ -380,5 +380,5 @@ Ticket B, for `builder`s: eight tickets, no file in common, all in one wave. Tic
 - **Scenarios**: the rows of the forge are the crafting window's (`recipesAt`), no pack already worn; with the goods of one recipe in the bags exactly those ready are tagged; a locked recipe has a null rate, an open one the number of `r.xp * 60 / craftSecs`; the realm's `stands` differs from solo's where the constants do; trees of a new character: `can` for level 1 only.
 
 ### After the wave (the lead)
-Typecheck; all `tests/wiki*.test.ts`; `npm run build` (main chunk, see §6); `npm run simhash` full and `--core` unchanged. Replace the `it.todo` lines of `tests/wikipages.test.ts` by one test: every id of `known(g).entries` and every `known(g).lists` builds, on the five characters. Then F.
+Typecheck; all `tests/wiki*.test.ts`; `npm run build` (main chunk, see §6); the simulation hashes, full and `--core`, unchanged. Replace the `it.todo` lines of `tests/wikipages.test.ts` by one test: every id of `known(g).entries` and every `known(g).lists` builds, on the five characters. Then F.
 - For C: `leftLine` is in wikikit.ts, `src/ui/wiki.ts` still has its own copy. For E: move the words of `SAY` into site.ts and bring the older sentences there in line with §3.2 and §4.5 (rule 3 lists them).
