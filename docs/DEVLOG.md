@@ -3761,7 +3761,7 @@
 - Tests: `firstwalks`; `keepingpool` looks at nine rolls of the dice, not one.
 - Left: at 390 px the goal card hides the rag's levels; the Poacher's Sack in solo passes a level 13 camp by design; the rag is dim at night, its words carry the warning.
 
-## vNEXT — Sound 9: the road, the works and the kiln's fire (sound, QA)
+## v0.241.0 — Sound 9: the road, the works and the kiln's fire (sound, QA)
 - Caravans (wheels, harness, an ox bell as one draws near) and lit roadside fires are heard by distance and side; a building site answers each delivery with a few strokes. Caravans and camps are solo's; the shared realm has the weir-keeper's fire.
 - The kiln's fire says its state by its note, and every act and turn there sounds: it can be tended with the picture hidden.
 - Unknown sound kinds are ignored, and a test keeps the kinds the game sends and the kinds the page knows equal.
