@@ -110,7 +110,7 @@ describe('S3.6b: a cleared camp', () => {
     }
     const pin = `${hash(got)}`;
     if (process.env.S36_PRINT) console.log(pin, JSON.stringify(got.map((x) => (x as unknown[][])[1].length)));
-    expect(pin).toBe('02bfdcb5ccfc3dba');
+    expect(pin).toBe('3b9567a30fe89117');
   });
 
   it('two players and a keeper, 50/50, the last blow struck by either or by an adventurer: each has a whole cache of their own at the banner (coin, goods, perhaps gear) that only they can take, `stats.camps` one more, their own toast and "cache" line; the line of the clearing names both, once', () => {

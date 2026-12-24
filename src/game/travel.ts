@@ -139,13 +139,14 @@ function fill(t: string, vars: Record<string, string | number>): string {
   return t;
 }
 
-function say(g: Game, rt: TravelRuntime, a: AgentState, lines: string[], vars: Record<string, string | number>, delay: number, force = false) {
+function say(g: Game, rt: TravelRuntime, a: AgentState, lines: string[], vars: Record<string, string | number>, delay: number, force = false, unheard = false): false | 'said' | 'unsaid' {
   if (g.sim.isQuiet || !a.online) return false;
   if (!force && g.now < rt.nextChatAt) return false;
   rt.nextChatAt = g.now + CHAT_GAP;
   a.lastChat = g.now;
-  g.sim.queueLine(a.name, fill(rt.r.pick(lines), vars), delay);
-  return true;
+  const text = (rt.r.pick(lines), unheard ? '' : g.sim.chatter.own(lines, true));
+  g.sim.queueLine(a.name, fill(text, vars), delay);
+  return text ? 'said' : 'unsaid';
 }
 
 const names = (list: AgentState[]) => (list.length === 1 ? list[0].name : `${list[0].name} and ${list[1].name}`);
@@ -269,7 +270,9 @@ function formGroup(g: Game, rt: TravelRuntime, a: AgentState, trip: Trip): boole
   trip.text = `Heading to ${trip.zoneName} ${trip.what} with ${names(crew)}`;
   rt.nextGroupAt = g.now + GROUP_GAP;
   rt.groups++;
-  if (say(g, rt, a, TRAVEL_LINES.depart, { zone: trip.zoneName, what: trip.what, c: names(crew) }, rt.r.range(0.5, 1.5))) say(g, rt, crew[0], TRAVEL_LINES.join, { l: a.name }, rt.r.range(2.5, 4), true);
+  // (no answer to what was left unsaid; the draws are the same either way)
+  const led = say(g, rt, a, TRAVEL_LINES.depart, { zone: trip.zoneName, what: trip.what, c: names(crew) }, rt.r.range(0.5, 1.5));
+  if (led) say(g, rt, crew[0], TRAVEL_LINES.join, { l: a.name }, rt.r.range(2.5, 4), true, led === 'unsaid');
   return true;
 }
 

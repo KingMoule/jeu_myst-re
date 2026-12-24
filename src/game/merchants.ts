@@ -241,7 +241,7 @@ export class Merchants {
   private speak(a: AgentState | undefined, lines: string[], vars: Record<string, string | number>, channel: 'world' | 'trade' = 'trade') {
     if (!a || !a.online || this.sim.isQuiet || !lines.length) return;
     a.lastChat = this.g.now;
-    this.g.say(a.name, this.fill(this.r.pick(lines), vars), channel);
+    this.g.say(a.name, this.fill((this.r.pick(lines), this.sim.chatter.own(lines)), vars), channel);
   }
   private bystander(exclude: string): AgentState | undefined {
     const on = this.sim.online().filter((x) => x.id !== exclude);

@@ -17,7 +17,7 @@ import { CHAT, PERSONALITIES, WAREUSED, makeName, type Personality } from '../da
 import { FAR_DROP, FAR_LEVEL } from '../data/chattalk';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
 import { bountyCall, bountyCoarse, holdBounty } from './questboard';
-import { Chatter, HEARING, fillLine, goodsName } from './chatter';
+import { Chatter, HEARING, fillLine, goodsName, wareSaid } from './chatter';
 import { BUY_BARGAIN, ChatDirector, ChatPace, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE, type Exchange } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare, type DropRow, type MonsterDef } from '../data/monsters';
 import { BEAST_TUNING } from '../data/beastlore';
@@ -749,6 +749,10 @@ export class Sim {
   private quiet = false;
   /** The catch-up itself: nobody is there, whoever it is about. */
   private away = false;
+  /** The realm catches up (nobody is there to hear), not one person's step taken in silence. */
+  get isAway() {
+    return this.away;
+  }
   get isQuiet() {
     return this.quiet;
   }
@@ -786,6 +790,7 @@ export class Sim {
       closed: g.chunked ? (text) => this.closedLine(text) : undefined,
       words: (pool, other) => (other && this.chatter.words.pick(pool, true)) || this.chatter.words.pick(other ?? pool),
       talk: (cause, a, b, vars) => this.chatter.thread(cause, a, b, vars),
+      follow: (kind, a, after, turn, vars, not) => void this.chatter.follow(kind, a, after, turn, vars, not),
       queue: (from, text, delay, partyColor, turn) => {
         if (partyColor === undefined) this.queueLine(from, text, delay, 'world', undefined, turn);
         else if (!this.quiet && text) this.replyQueue.push({ at: g.now + delay, from, text, kind: 'party', color: partyColor, turn: this.counted(turn, delay) });
@@ -1181,9 +1186,10 @@ export class Sim {
   private chat(a: AgentState, kind: keyof typeof CHAT, vars: Record<string, string | number> = {}, force = false, channel: 'world' | 'trade' = 'world', prio = force ? Prio.Rare : channel === 'trade' ? Prio.Need : Prio.Ambient) {
     if (this.quiet || !this.director.allow(a, prio, force, channel)) return;
     let text = this.chatLine(kind, a, vars);
-    // R2-live: drawn again, at most 4 times, else not said
-    for (let i = 0; i < 4 && this.closedLine(text); i++) text = this.chatLine(kind, a, vars);
-    if (this.closedLine(text)) return;
+    // R2-live: drawn again, at most 4 times, else not said (on the chat's own dice: how many lines a bank has, and what
+    // they say, never moves the realm)
+    for (let i = 0; i < 4 && this.closedLine(text); i++) text = this.chatLine(kind, a, vars, (l) => this.chatter.draw(l));
+    if (!text || this.closedLine(text)) return;
     this.g.say(a.name, text, channel);
   }
 
@@ -1192,9 +1198,9 @@ export class Sim {
     return this.g.chunked && CLOSED_TALK.test(text);
   }
 
-  private chatLine(kind: keyof typeof CHAT, a: AgentState, vars: Record<string, string | number>): string {
+  private chatLine(kind: keyof typeof CHAT, a: AgentState, vars: Record<string, string | number>, pick = (l: string[]) => this.r.pick(l)): string {
     // (the sim's own draw stays; the words are the chat's: hour, place and what was said lately, on its own rng)
-    const drawn = pickChatLine(kind, a.personality, (l) => this.r.pick(l), this.recentChat);
+    const drawn = pickChatLine(kind, a.personality, pick, this.recentChat);
     return fillLine(this.chatter.template(kind, a) ?? drawn, vars);
   }
 
@@ -1430,13 +1436,14 @@ export class Sim {
     // chat9: the buyer may say what they just got (the director's side rng and own budgets: nothing else moves)
     if (b && b.online && !this.quiet && price * _q >= 1) {
       if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN && Math.round(worth) > Math.round(price)) this.director.bought('bargain', b, goodsName(mat, _q), Math.round(price * _q), Math.round(price), Math.round(worth), 0.6, s ?? undefined);
-      else this.director.bought('good', b, goodsName(mat, _q), Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12);
+      else this.director.bought('good', b, goodsName(mat, _q), Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12, s ?? undefined);
     }
   }
 
   /** Work on their house: a deed when it has become something more, and now and then a word about the bill. */
   private homeDone(a: AgentState, w: HomeWork | null) {
     if (!w) return;
+    if (w.name || w.paid >= 200) this.chatter.saw(w.name ? 'house.up' : 'house.work', a, undefined, w.name ? { home: w.name.replace(' of their own', '') } : { gold: w.paid }, 30, 900);
     if (w.name) {
       this.recordDeed(a, `Built up ${w.name}.`);
       this.homeNews(a, w.name.replace('their', 'my'));
@@ -1496,6 +1503,7 @@ export class Sim {
     // (a hoarwisp's half rolls for gear less often: the whole one already did)
     this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1, m.def);
     if (m.elite) this.onAgentEliteKill(a, m);
+    this.chatter.fought(a, m);
   }
 
   /**
@@ -1525,9 +1533,10 @@ export class Sim {
     // its fang, for the Trophy Lodge (Talismanry 2)
     if (this.r.chance(FANG_CHANCE * w)) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
     if (!last || !a.online || this.quiet) return;
-    const drawn = this.r.pick(ELITE_KILL_LINES);
+    this.r.pick(ELITE_KILL_LINES); // (the sim's own draw stays)
     // chat7: through the chat director's budgets (was said unconditionally)
-    if (this.director.allow(a, Prio.Rare)) this.g.say(a.name, fillLine(this.chatter.words.pick(ELITE_KILL_LINES) ?? drawn, { mob: m.name, kind: m.def.name.toLowerCase() }), 'world');
+    const words = this.director.allow(a, Prio.Rare) && this.chatter.own(ELITE_KILL_LINES, true);
+    if (words) this.g.say(a.name, fillLine(words, { mob: m.name, kind: m.def.name.toLowerCase() }), 'world');
   }
 
   rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: DropRow[], mobName: string, boss = false, gearMul = 1, def?: MonsterDef, w = 1, got?: Got) {
@@ -3371,7 +3380,10 @@ export class Sim {
         a.gold -= l.price;
         buyListing(m, S, l.id, a.id);
         // chat9: the buyer may show off the upgrade (side rng, own budgets)
-        if (!this.quiet) this.director.bought('gear', a, `[${l.item.name}]`, Math.round(l.price), 0, 0, 0.5);
+        if (!this.quiet) this.director.bought('gear', a, `[${l.item.name}]`, Math.round(l.price), 0, 0, 0.5, this.byId(l.seller), l.item.crafter);
+        // (of its maker's own hand: worn gear is sold on by others)
+        const maker = l.item.crafter && l.item.crafter !== a.name && !this.away ? this.byId(l.seller) : undefined;
+        if (maker?.online && maker.name === l.item.crafter) this.chatter.saw('deal.maker', a, maker, { item: `[${l.item.name}]`, gold: Math.round(l.price) }, 20);
         if (!tellSeller(g, l, a.name) && l.price >= BIG_SALE && !this.quiet) {
           // chat8: a big gear sale between adventurers; the seller (when online) or someone near them talks about it
           const sl = this.byId(l.seller);
@@ -3610,17 +3622,20 @@ export class Sim {
 
   /** Kilncraft: now and then, one who just used a ware up says so (`wareused`). */
   private wareUsed(a: AgentState, rcp: Recipe) {
-    this.wareSaid(a, wareOf(rcp));
+    const ware = wareOf(rcp);
+    // (chatlately.ts `ware.*` speaks of pots that stretch a batch: not of a sinker or a seedpot)
+    if (ware && !this.quiet && a.online) this.chatter.saw('ware.used', a, undefined, wareSaid(ware));
+    this.sayWare(a, ware);
   }
 
   /** Kilncraft: `n` of a ware used up at the water or in the rows. */
   private spendWare(a: AgentState, ware: string, n: number) {
     a.bag[ware] -= n;
     if (!(a.bag[ware] > 0)) delete a.bag[ware];
-    if (n > 0) this.wareSaid(a, ware);
+    if (n > 0) this.sayWare(a, ware);
   }
 
-  private wareSaid(a: AgentState, ware: string | undefined) {
+  private sayWare(a: AgentState, ware: string | undefined) {
     if (!ware || this.quiet || !a.online || !this.r.chance(0.15) || !this.director.allow(a, Prio.Ambient)) return;
     const pool = ware === 'ware_flask' ? [...WAREUSED.flask, ...WAREUSED.any] : WAREUSED.any;
     const fresh = pool.filter((t) => !this.recentChat.includes(t));

@@ -10,6 +10,7 @@
  * Rules (tests/chattalk.test.ts): a turn is 100 characters at most; no word of `CLOSED_TALK`; a line may add an opinion, a
  * joke or advice to its fact, never a second fact; an answer states nothing about its speaker the sim did not say.
  */
+import { LATELY } from './chatlately';
 import type { Personality } from './names';
 
 export interface Talk {
@@ -31,6 +32,26 @@ export const CAST: Readonly<Record<string, Personality>> = { g: 'grinder', h: 'h
  */
 export const TRADE_WORDS: Record<string, string[]> = {
   any: [
+    'A {B}, I looked all morning for {mat}|B I looked all week for you',
+    'A was this {mat} yours, {B}? it is a good one|B they are all good ones. I said so in the price',
+    'A {price}g to {B} and {mat} to me. what a day|B you should get out more|A I am out',
+    'A {B}, tell me the {mat} did not fall off a cart|B it fell off my shoulder. several times',
+    'A I have {mat}, {B} has {price}g, and the clerk has a headache|B and a cut',
+    'A {B}, do you ever miss it? the {mat}, I mean|B not once',
+    'A I would like to complain about the {mat}, {B}. it is too good|B I will do worse next time',
+    'A {B}! {mat}! thank you!|B you are very loud for {price}g',
+    'A quick, {B}, what do I do with {mat}?|B you bought it',
+    'A {mat}, {B}, and still warm from your bag|B please do not smell it',
+    'A:m I had you down for {price}g and not a copper less, {B}|B:m I had you down for more',
+    'A:c the last {mat} I bought split in half. yours, {B}?|B mine does not split. I shout at it first',
+    'A:w I bought {mat}, {B}! what is it for?|B being bought, so far',
+    'A:h {mat}, {B}. sharp price|B sharp seller',
+    'A:a you beat me to that {mat}, {B}, so I bought it off you|B:a that is the nicest way to lose',
+    'A:g {B}. {mat}. good|B:g good|A good',
+    'A {B}, there is a hair in my {mat}|B no charge for that',
+    'A {price}g is a lot of soup, {B}|B {mat} is a lot of work',
+    'A paid {B} for {mat}. my mother would be proud|B mine would ask for her share',
+    'A next time bring twice as much {mat}, {B}|B next time bring twice as much gold',
     "A {B}, that was your {mat} on the post? good stuff|B it was. {price}g, and I'd do it again",
     'A nice doing business, {B}|B likewise. mind how you carry that {mat}',
     "A {price}g for {mat}, {B}. you drive a soft bargain|B I drive a fast one. it's sold, isn't it",
@@ -107,8 +128,8 @@ export const TRADE_WORDS: Record<string, string[]> = {
     'A {mat}, {price}g. {B}, you brew a steady cup|B steady hands. shaky knees',
     'A:g {mat} on the belt. now I can be stupid|B please be stupid slowly',
   ],
-  hide: ['A {mat} from {B}. what was it?|B quick. then slower. then {mat}', 'A:c good {mat}, {B}, no holes|B:h one arrow, right where it should be|A show off'],
-  mote: ['A {mat} glows in my pocket, {B}|B keep it off the bedding', 'A bought {mat} of {B}. now I need the courage|B that they do not sell at the post'],
+  hide: ['A {B}, is the {mat} meant to be this stiff?|B so were you, before breakfast', 'A {mat}. I can still see the scratch on it, {B}|B you should see the one on me', 'A {mat} from {B}. what was it?|B quick. then slower. then {mat}', 'A:c good {mat}, {B}, no holes|B:h one arrow, right where it should be|A show off'],
+  mote: ['A {B}, the {mat} hums|B only at night. mostly', 'A is one {mat} enough, {B}?|B nobody has ever told me yes', 'A {mat} glows in my pocket, {B}|B keep it off the bedding', 'A bought {mat} of {B}. now I need the courage|B that they do not sell at the post'],
   st: ['A {qty} {mat}, {B}. did you carry all that?|B a cart did. I encouraged it', 'A:c {mat} from {B}. good square stuff|B:a it was round when I met it'],
 };
 TRADE_WORDS.blk = TRADE_WORDS.st;
@@ -118,6 +139,23 @@ TRADE_WORDS.crop = [
   'A mud and all, {B}|B mud is free. the {mat} is {price}g',
 ];
 TRADE_WORDS.essence = TRADE_WORDS.mote;
+// (what a tree gives beside its logs: data/aims.ts)
+TRADE_WORDS.resin = [
+  'A {B}, I have been stuck to your {mat} since noon|B then it is good {mat}',
+  'A {mat}! how do you get it off your hands, {B}?|B you do not. you get used to it',
+  'A:c {mat} for the pot, {B}. clean, too|B I picked the flies out. most of them',
+  'A one tree gave you all this {mat}, {B}?|B no tree gives. I asked, and I waited',
+];
+TRADE_WORDS.bark = [
+  'A {B}, you sold me the outside of a tree|B the inside costs more',
+  'A:c good broad {mat}, {B}. the vats will be happy|B the tree was less so',
+  'A {mat}, {price}g. it used to be what I threw away|B it used to be what I picked up behind you',
+];
+TRADE_WORDS.burl = [
+  'A {B}, this {mat} looks like my uncle|B then be kind to it',
+  'A how many oaks for one {mat}, {B}?|B I stopped counting when I started swearing',
+  'A:c look at the grain in this {mat}, {B}!|B I did. I nearly kept it',
+];
 
 /** A bid is open: A wants `{qty} {mat}` at `{price}`g each, and B really has some in their bag. */
 export const REQUEST_WORDS: string[] = [
@@ -593,6 +631,7 @@ export const TALK: TalkBank = {
   ...prefixed('market', MARKET),
   ...prefixed('board', BOARD),
   ...prefixed('doing', DOING),
+  ...LATELY,
 };
 
 // ---------------------------------------------------------------- hellos and goodbyes that keep the hour, and newcomers
@@ -605,9 +644,9 @@ export const GREET_HOUR: Record<string, string[]> = {
 };
 export const BYE_HOUR: Record<string, string[]> = {
   dawn: ['sun is up, I am down. night all', 'stayed up all night by accident. bye', 'that is dawn. that is bed'],
-  day: ['off for a bit, keep the sun warm', 'going to go and be useful somewhere else. bye'],
-  dusk: ['light is gone and so am I. bye', 'that is supper. bye all', 'home before dark, for once. bye'],
-  night: ['gotta go, gn', 'night all', 'ok bed time for real', 'eyes closing. bye', 'if I sleep now I still count as sensible. gn'],
+  day: ['off for a bit, keep the sun warm', 'off, in broad daylight, like a scoundrel', 'the day can manage the rest without me. bye', 'half a day is still a day. bye all', 'going to go and be useful somewhere else. bye'],
+  dusk: ['light is gone and so am I. bye', 'sun is going, I am going. bye', 'the lamps are coming on. that is my sign', 'that is supper. bye all', 'home before dark, for once. bye'],
+  night: ['gotta go, gn', 'I have started reading signs twice. gn', 'the owl has the watch. gn', 'goodnight, whoever is still counting ore', 'too dark to find my own feet. night', 'night all', 'ok bed time for real', 'eyes closing. bye', 'if I sleep now I still count as sensible. gn'],
 };
 
 /** A newcomer's first words and what an old hand answers (`{p}`: the newcomer). `town`: true of the drawn town alone. */
@@ -622,6 +661,11 @@ export const NEWCOMER: { ask: string; say: string[]; town?: true }[] = [
   { ask: 'new face here, say hi', say: ['hi {p}!', 'hi, new face {p}', 'hello {p}. nice boots. they will not last'] },
   { ask: 'my first sword! which end do I hold', say: ['the end that is not in you, {p}', 'the short end, {p}. welcome!', '{p}: handle, blade, trouble, in that order'] },
   { ask: 'hello, somebody told me there was work here?', say: ['more than you have arms for, {p}. read the board', 'the board has notices, {p}. start with a small one', 'work, mud, soup, {p}. welcome'] },
+  { ask: 'there is a red rag on a stake out there. do I take it?', say: ['leave it where it is, {p}. it is telling you something', 'no, {p}! somebody put that up so you would stop and think', 'read it, {p}. then decide how brave you are'] },
+  { ask: 'what is the round brick thing that smokes?', say: ['that is the kiln, {p}. clay goes in, pots come out, eyebrows are extra', 'the kiln, {p}. dig clay first, then come and be patient', 'a kiln, {p}. stand back from the door'] },
+  { ask: 'can you only get logs from a tree?', say: ['logs, resin, bark, {p}. a good axe asks the tree for more', 'no, {p}. get better at it and you can choose what you are after', 'at first, {p}. then you learn to look at the bark'] },
+  { ask: 'is there a trick to not dying?', say: ['watch what it does before it does it, {p}', 'eat early, {p}. leave earlier', 'several, {p}. walking away is the best one'] },
+  { ask: 'do people really live here all day?', say: ['some of us have a bed and everything, {p}', 'live, trade, complain, {p}. sit down, you will see'] },
   { ask: 'freshly off the road, where do I sell things?', town: true, say: ['the Cartmarket, {p}. big square, west of the well', 'trading post on the Cartmarket, {p}. follow the elbows', 'west from the well, {p}. if you see awnings, you are there'] },
   { ask: 'just arrived, where is the smith?', town: true, say: ['Bell Yard, {p}. east of the well, follow the ringing', 'east down Axle Street, {p}. Bell Yard. you will hear it', 'Bell Yard, {p}. bring what is broken'] },
   { ask: 'just got in. is there anything to eat in this town?', town: true, say: ['the Hearth, {p}, on Wagon Row. ask what is in the pot', 'Wagon Row, {p}. follow your nose to the Hearth', 'south of the well, turn right, {p}. Mother Ressa will find you'] },
@@ -638,8 +682,8 @@ export const FAR_LEVEL: string[] = ['gz on {lvl} {skill}!', 'gz', 'nice, {lvl}!'
 
 /** More for what adventurers do every hour (chatbank.ts `chatPool` adds them; the slots are CHAT_SLOTS'). */
 export const MORE: Record<string, string[]> = {
-  greet: ['hello, who left all this work lying about', 'hi hi. what is on fire', 'back. where were we', 'hello all, be gentle', 'here and mostly awake', 'good to be back in my own boots', 'did it get bigger while I was away', 'hi. nobody look at my hair', 'reporting for whatever this is', 'made it. hello', 'hello realm, I brought nothing', 'right. let us see what broke'],
-  bye: ['that is enough being brave for one day', 'bag down, boots off, bye', 'off. nobody touch my spot', 'bye all. if I dream of ore I am sending a bill', 'time to go be a person. bye', 'going before I say "one more" again', 'leaving on a good note, for once', 'bye! do not have fun without me', 'my bed called. it was firm about it', 'see you all next time, same mud'],
+  greet: ['hello, who left all this work lying about', 'hi. I am only here because I said I would be', 'hello. do I smell soup', 'well, I am up. somebody make it worth it', 'hi all, did anybody feed the fire', 'hello, hello. same boots, new me', 'whatever the hour, I am here for all of it', 'oh good, it is all still here', 'hi. I had a plan, it was a good plan, it is gone', 'hi hi. what is on fire', 'back. where were we', 'hello all, be gentle', 'here and mostly awake', 'good to be back in my own boots', 'did it get bigger while I was away', 'hi. nobody look at my hair', 'reporting for whatever this is', 'made it. hello', 'hello realm, I brought nothing', 'right. let us see what broke'],
+  bye: ['that is enough being brave for one day', 'right, that is me', 'I am off. if I left a boot somewhere, it is a gift', 'off home. do not solve anything without me', 'bye all. my knees voted', 'going. gone. nearly', 'enough. tomorrow the mud can have me again', 'my purse is empty and so am I. bye', 'off to lie down and think about sheep', 'I am leaving while I still like you all', 'that was a day. bye', 'if anybody asks, I left an hour ago', 'bye. keep a seat warm, not too warm', 'bag down, boots off, bye', 'off. nobody touch my spot', 'bye all. if I dream of ore I am sending a bill', 'time to go be a person. bye', 'going before I say "one more" again', 'leaving on a good note, for once', 'bye! do not have fun without me', 'my bed called. it was firm about it', 'see you all next time, same mud'],
   levelUp: ['{lvl} {skill}. somebody ring something', '{skill} {lvl}! I would like to thank my elbows', '{skill} {lvl}. it only took everything', 'and that makes {lvl} in {skill}. next', '{lvl}! {skill}! I am telling everyone I meet', 'my {skill} says {lvl} now. my back says stop', 'hey, {skill} {lvl}. felt that one', '{skill} went up to {lvl} while I was complaining about it', 'who has two thumbs and {lvl} {skill}', '{lvl} {skill}. the first cup is on me, the rest are on you'],
   rareDrop: ['{item}. from a {mob}. I am going to sit on the grass for a bit', 'I would like everyone to look at {item}. thank you', '{mob} down, {item} up. I love this job', 'is this real? {item}? it is real', 'a {mob} was carrying {item}. where was it even keeping it', '{item}! nobody breathe on it', 'today I was brave and got {item}. tomorrow I will be normal'],
   death: ['a {mob} and I disagreed. it was right', 'lost to a {mob}. do not ask for details', 'tell people it was something bigger than a {mob}', 'woke up at home. thanks, {mob}', 'the plan was good. the {mob} had not read it', 'I zigged. the {mob} also zigged', 'one {mob}, one mistake, one long walk back', 'I had food in my bag the whole time. the {mob} knew', 'I was winning. ask the {mob}. do not ask the {mob}'],

@@ -2,15 +2,15 @@
 export const TRAVEL_LINES = {
   /** A small group sets off together ({c}: the companions, {what}: "to hunt Grey Wolves"). */
   depart: [
-    'Off to {zone} {what}. {c}, keep up!',
+    '{c}, last chance to stay home. No? Then on to {zone}.', 'Off {what}, with {c} along. Watch out, {zone}.', 'Me, {c}, and all my good socks. To {zone}!', 'Off to {zone} {what}. {c}, keep up!',
     'Road to {zone} it is, with {c} along.',
     'Setting out for {zone} {what}. Good company today: {c}.',
     'Heading to {zone} with {c}. Wish us luck.',
   ],
   /** A companion answering the one who leads ({l}). */
-  join: ['Right behind you, {l}.', 'Coming! Save some for me, {l}.', 'Lead the way, {l}.', 'Wait up, {l}!'],
+  join: ['Coming, {l}. Not so fast, {l}.', 'You know the way, {l}? Good. One of us should.', 'After you, {l}. I insist.', 'Right behind you, {l}.', 'Coming! Save some for me, {l}.', 'Lead the way, {l}.', 'Wait up, {l}!'],
   /** A lone adventurer setting out. */
-  solo: ['Off to {zone} {what}. Back before dark, maybe.', 'Anyone else heading to {zone}? Going {what}.', 'Long walk to {zone} ahead. Going {what}.'],
+  solo: ['Me, my boots and {zone}. Going {what}.', 'Off to {zone} {what}. If I am not back, I found a good spot.', 'To {zone}, then. Going {what}, and not hurrying.', 'Nobody wants to come to {zone}? Fine. Going {what} alone.', 'Going to {zone} {what}. I have packed twice. I have forgotten something.', 'Somebody has to go to {zone} {what}. Today it is me.', 'Off to {zone} {what}. Back before dark, maybe.', 'Anyone else heading to {zone}? Going {what}.', 'Long walk to {zone} ahead. Going {what}.'],
   /** A group reaching the ground it set out for. */
   arrive: ['Made it to {zone}. Spread out, {c}.', 'Here we are, {c}. {zone}, as promised.', 'That was a walk. {zone} at last.'],
   /** Back in town from the wilds with full bags. */

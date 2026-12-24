@@ -83,7 +83,7 @@ function say(g: Game, rt: WalkRuntime, a: AgentState, lines: string[], vars: Rec
   if (!force && g.now < rt.nextChatAt) return;
   rt.nextChatAt = g.now + CHAT_GAP;
   a.lastChat = g.now;
-  g.sim.queueLine(a.name, fill(rt.r.pick(lines), vars), rt.r.range(0.5, 2.5));
+  g.sim.queueLine(a.name, fill((rt.r.pick(lines), g.sim.chatter.own(lines, true)), vars), rt.r.range(0.5, 2.5));
 }
 
 function spotNear(g: Game, r: RNG, x: number, y: number, rad: number): [number, number] {

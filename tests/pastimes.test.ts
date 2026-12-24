@@ -6,15 +6,20 @@ import type { AgentState } from '../src/game/state';
 import { FolkView } from '../src/net/folkview';
 import { RealmView } from '../src/net/realmview';
 import { falling, fallOf, newGait, newPose, stung, thrown } from '../src/render/bodylang';
-import { figureFrame, figurePic, figureRows, LEATHER, PICS_KEPT, picsKept, sweepFigures, LEANING, NONE, PERCHED, READING, SHOWING, STRETCHING, WARMING, type Figure } from '../src/render/figures';
-import { atMeeting, bear, FIRES, FIND_KINDS, handsFree, Pastimes, pick, restFrame, spotOn, type Pastime, type Rest, type Spot } from '../src/render/pastimes';
+import { figureFrame, figurePic, figureRows, LEATHER, PICS_KEPT, picsKept, sweepFigures, LEANING, NONE, PERCHED, READING, SHOWING, SEATED, STRETCHING, SUPPING, WARMING, BACKED, BACK_CHEERING, CHEERING, type Figure } from '../src/render/figures';
+import { atMeeting, bear, FIRES, FIND_KINDS, handsFree, Pastimes, pick, restFrame, seated, spotOn, supping, TOWN_SEATS, type Pastime, type Rest, type Spot } from '../src/render/pastimes';
+import { dressTown } from '../src/render/three/kit/dress';
+import { buildKit } from '../src/render/three/kit/kit';
+import { Supper } from '../src/render/supper';
+import { BENCHES, yardSeats } from '../src/game/supperyard';
+import { pickTown } from '../src/game/townpick';
 import { peopled } from './r2live-kit';
 
 const DT = 1 / 30;
 /** Somebody's own number, 0 to 1. */
 const hash01 = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7919) / 9973;
 const bare: Figure = { tunic: '#8b2e2e', hair: '#2b1d0e', skin: '#f1c6a5', style: 0, head: NONE, chest: NONE, legs: NONE, hands: NONE, feet: NONE, crest: NONE, cloak: NONE };
-const STANCES = [WARMING, SHOWING, READING, LEANING, STRETCHING, PERCHED];
+const STANCES = [WARMING, SHOWING, READING, LEANING, STRETCHING, PERCHED, SEATED, SUPPING, CHEERING, BACKED, BACK_CHEERING];
 const NOWHERE: Spot = { fire: NaN, wall: 0 };
 
 describe('the pictures', () => {
@@ -35,7 +40,8 @@ describe('the pictures', () => {
   it('keep the helm, its crest and the gloves on', () => {
     for (const s of STANCES) {
       const all = figureRows({ ...bare, head: 2, crest: 3, hands: 2, chest: 3, legs: 2 }, s).join('');
-      for (const ch of 'MxGPK') expect(all, `${s} ${ch}`).toContain(ch);
+      // (from behind, hands and knees are out of sight)
+      for (const ch of s === BACKED ? 'MxP' : s === BACK_CHEERING ? 'MxGP' : 'MxGPK') expect(all, `${s} ${ch}`).toContain(ch);
     }
   });
 });
@@ -46,13 +52,15 @@ describe('the pictures kept', () => {
     (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
     const p = new Pastimes();
     const who = Array.from({ length: 200 }, (_, i) => ({ o: {}, seed: hash01(`p${i}`), f: { ...bare, tunic: `#${(100000 + i * 977) % 1000000}`.padEnd(7, '0'), style: i % 32, head: i % 5, chest: (i * 3) % 5 } }));
+    // (some on a bench of the town's, some at the Hearth's table, on both its sides)
+    const spots = who.map((_, i): Spot => ({ fire: i % 3 ? NaN : 1, wall: 0, seat: i % 4 ? undefined : { id: i, dx: 0, dy: 0.2, back: i % 8 === 0, table: i % 12 ? 1 : undefined } }));
     let most = 0;
     for (let t = 5; t < 185; t += 0.1) {
       figureFrame(t);
       p.frame(t, true, false, false);
       who.forEach((w, i) => {
-        const r = p.at(w.o, w.seed, i % 20, Math.floor(i / 20), { fire: i % 3 ? NaN : 1, wall: 0 }, t, 0.1);
-        figurePic(w.f, restFrame(r), r.face < 0);
+        const r = p.at(w.o, w.seed, i % 20, Math.floor(i / 20), spots[i], t, 0.1);
+        figurePic(w.f, restFrame(r, t, false), r.face < 0);
       });
       sweepFigures();
       most = Math.max(most, picsKept());
@@ -163,7 +171,7 @@ describe('what they do', () => {
   });
   it('holds a weapon only with a hand free for it, and picks nothing twice', () => {
     for (let u = 0; u < 1; u += 0.01) expect(pick(u, 'sit', { fire: 1, wall: 1 }, true, false)).not.toBe('sit');
-    for (const kind of ['sit', 'warm', 'show', 'read', 'lean', 'stretch', 'ground'] as const) expect([handsFree(kind), restFrame({ kind } as Rest) > 2]).toEqual([false, true]);
+    for (const kind of ['sit', 'warm', 'show', 'read', 'lean', 'stretch', 'ground'] as const) expect([handsFree(kind), restFrame({ kind, seat: null } as unknown as Rest) > 2]).toEqual([false, true]);
     expect([handsFree('stand'), handsFree('look')]).toEqual([true, true]);
   });
   it('on the realm whoever rests at a spot, by tile; asks the map once', () => {
@@ -255,5 +263,170 @@ describe('blows and falls', () => {
     const was = [901, 902, 903, 904].map(of);
     v.apply({ u: [[901, 300 * 16, 100 * 16, 100, 0, 0], [902, 300 * 16, 100 * 16, 100, 0, 0], [904, 101 * 16, 100 * 16, 15, 2, 0]], d: [903] } as never, 2);
     expect(was.map((a) => a.deaths)).toEqual([1, 0, 0, 0]);
+  });
+});
+
+describe('the seats that stand there already', () => {
+  const { rows, origin, legend, plots, props } = BRINDLEHOLLOW;
+  /** The flat tops of a height to sit on that the kit builds, in tiles from the town's middle. */
+  const tops = () => dressTown(BRINDLEHOLLOW).bodies.flatMap((b) => {
+    if (b.rot) return [];
+    const { pos, nor } = buildKit(b.spec, b.w, b.h), out: { x0: number; x1: number; z0: number; z1: number }[] = [];
+    for (let i = 0; i < pos.length; i += 9) {
+      if (nor[i + 1] < 0.8 || pos[i + 1] < 0.25 || pos[i + 1] > 0.55) continue;
+      const xs = [pos[i], pos[i + 3], pos[i + 6]], zs = [pos[i + 2], pos[i + 5], pos[i + 8]];
+      out.push({ x0: b.x + Math.min(...xs), x1: b.x + Math.max(...xs), z0: b.y + Math.min(...zs), z1: b.y + Math.max(...zs) });
+    }
+    return out;
+  });
+  it('each has a bench, a wall or a step under it, a hand from the tile they stand on, and is nobody else\u2019s', () => {
+    const flat = tops();
+    expect(new Set([...TOWN_SEATS.values()].map((s) => s.id)).size).toBe(TOWN_SEATS.size);
+    for (const [at, s] of TOWN_SEATS) {
+      const [x, y] = at.split(',').map(Number);
+      const ground = legend[rows[y - origin[1]][x - origin[0]]];
+      expect(Math.hypot(s.dx, s.dy), at).toBeLessThan(0.8);
+      for (const p of [...plots, ...props]) expect(x >= p.rect[0] && x < p.rect[0] + p.rect[2] && y >= p.rect[1] && y < p.rect[1] + p.rect[3], `${at} ${p.id}`).toBe(false);
+      if (ground === 'steps') continue;
+      const X = x + 0.5 + s.dx, Z = y + 0.5 + s.dy;
+      expect(flat.some((f) => X > f.x0 - 0.05 && X < f.x1 + 0.05 && Z > f.z0 - 0.15 && Z < f.z1 + 0.2), `${at}: nothing to sit on at ${X}, ${Z}`).toBe(true);
+    }
+  });
+  it('whoever rests by one sits on it, never two; the second waits, and has it when it is free', () => {
+    const g = peopled(0), t = g.world.towns![0], p = new Pastimes();
+    const spot = spotOn(g, t.x - 1, t.y - 22, false, false)!;
+    expect(spot.seat).toBe(TOWN_SEATS.get('-1,-22'));
+    const who = [{}, {}, {}];
+    let both = 0, sat = 0, other = 0, all = 0;
+    for (let k = 5; k < 905; k += DT) {
+      p.frame(k, false, false, false);
+      const on = who.map((o, i) => p.at(o, hash01(`s${i}`), t.x - 0.5, t.y - 21.5, spot, k, DT)).filter((r) => r.seat);
+      for (const r of on) expect([r.kind, seated(r.kind), restFrame(r)]).toEqual(['bench', true, SEATED]);
+      all++;
+      if (on.length > 1) both++;
+      if (on.length) sat++;
+      if (on.length && on[0] !== undefined && p.at(who[0], 0, t.x - 0.5, t.y - 21.5, spot, k, 0) !== on[0]) other++;
+    }
+    expect(both).toBe(0);
+    expect(sat / all).toBeGreaterThan(0.8);
+    expect(other).toBeGreaterThan(0);
+  });
+  it('two on one tile: the one without the seat stands clear of who has it, and is clicked where they are drawn', () => {
+    const g = peopled(0), t = g.world.towns![0];
+    for (const [at, seat] of TOWN_SEATS) {
+      const p = new Pastimes(), [dx, dy] = at.split(',').map(Number), x = t.x + dx + 0.5, y = t.y + dy + 0.5;
+      const spot = spotOn(g, t.x + dx, t.y + dy, false, false)!, who = [{}, {}];
+      let near = 9;
+      for (let k = 5; k < 305; k += DT) {
+        p.frame(k, false, false, false);
+        const [a, b] = who.map((o, i) => p.at(o, hash01(`w${i}`), x, y, spot, k, DT));
+        // (one gets up as the other sits down: a moment's crossing)
+        if (k > 8 && (a.seat || b.seat) && a.kind !== 'lean' && b.kind !== 'lean' && Math.min(k - a.from, k - b.from) > 1) near = Math.min(near, Math.hypot(a.ox - b.ox, a.oy - b.oy));
+        expect(p.aside(who[0])).toBe(a);
+      }
+      expect(near, at).toBeGreaterThan(0.5);
+      expect(Math.hypot(seat.dx, seat.dy), at).toBeGreaterThan(0.2);
+      // a click on the body, half a tile over where they sit
+      const one = { online: true, x, y } as never, real = g.s.agents;
+      g.s.agents = [one];
+      const opts = { three: false, pad: 0, reach: 0, rows: () => 0, aside: () => ({ ox: seat.dx, oy: seat.dy }) };
+      expect(pickTown(g, x + seat.dx, y + seat.dy - 0.4, opts)[0]?.agent, at).toBe(one);
+      g.s.agents = real;
+    }
+  });
+  it('first seen on their way, they stand a moment and then go over to the seat; never at one bound', () => {
+    const g = peopled(0), t = g.world.towns![0], p = new Pastimes(), o = {}, spot = spotOn(g, t.x + 9, t.y + 14, false, false)!;
+    expect(p.walked(o, DT)).toBeNull();
+    let was = 0, most = 0, sat = 0;
+    for (let k = 5; k < 15; k += DT) {
+      p.frame(k, false, false, false);
+      const r = p.at(o, 0.4, t.x + 9.5, t.y + 14.5, spot, k, DT);
+      most = Math.max(most, Math.abs(r.oy - was));
+      was = r.oy;
+      if (r.seat && !sat) sat = k;
+    }
+    expect(sat).toBeGreaterThan(6);
+    expect(was).toBeCloseTo(-0.72, 5);
+    expect(most).toBeLessThan(0.2);
+  });
+  it('before the notice board they read it, turned to it, and now and then point', () => {
+    const g = peopled(0), t = g.world.towns![0];
+    const l = spotOn(g, t.x + 4, t.y - 5, false, false)!, r = spotOn(g, t.x + 7, t.y - 5, false, false)!;
+    expect([Math.sign(l.board!), Math.sign(r.board!), l.seat]).toEqual([1, -1, undefined]);
+    expect(spotOn(g, t.x + 6, t.y - 2, false, false)).toBeNull();
+    const { kinds } = crowd(600, l);
+    expect(kinds.get('board')!).toBeGreaterThan(3 * kinds.get('point')!);
+    expect(kinds.get('point')!).toBeGreaterThan(20);
+    expect(kinds.has('sit')).toBe(false);
+    // the solo town has its own
+    const solo = { world: { mapW: 100, inTown: () => true, tile: () => 0, walkable: () => true, stations: [{ id: 'contracts', bx: 10, by: 10, w: 2, h: 1 }] } } as unknown as Game;
+    expect([spotOn(solo, 10, 11, false, false)!.board, spotOn(solo, 11, 13, false, false)!.board]).toEqual([0.5, undefined]);
+  });
+});
+
+describe('the guests at supper', () => {
+  it('sit on the bench before them, eat, and raise a cup with whoever sits beside them; from behind on the near side', () => {
+    const plan = BRINDLEHOLLOW, town = { plan, x: 100, y: 100 }, [mx, my] = plan.meet.hearth_yard;
+    const X = 100 + mx, Y = 100 + my;
+    for (const look of [0, 1, 2] as const) {
+      const s = new Supper();
+      s.look = look;
+      s.update(town, undefined, 0, 1);
+      const seats = yardSeats(look), p = new Pastimes(), who = seats.map(() => ({}));
+      expect(s.seatAt(X + 0.5, Y - 5.5)).toBeNull();
+      const kinds = new Set<Pastime>();
+      let cheers = 0;
+      for (let k = 5; k < 125; k += DT) {
+        p.frame(k, true, true, false);
+        const rs = seats.map((q, i) => p.at(who[i], hash01(`g${i}`), X + q.x + 0.5, Y + q.y + 0.5, s.seatAt(X + q.x + 0.5, Y + q.y + 0.5)!, k, DT));
+        rs.forEach((r, i) => {
+          kinds.add(r.kind);
+          expect([r.face, !!r.seat!.back]).toEqual([seats[i].face, seats[i].y > 1]);
+          expect(Math.hypot(r.ox, r.oy)).toBeLessThan(0.6);
+        });
+        if (rs.filter((r) => r.kind === 'cup').length > 1) cheers++;
+      }
+      expect([...kinds].sort()).toEqual(['cup', 'sup', 'table']);
+      expect(cheers).toBeGreaterThan(10);
+      if (look) for (const q of seats) expect(Y + q.y + 0.5 + s.seatAt(X + q.x + 0.5, Y + q.y + 0.5)!.seat!.dy).toBeCloseTo(Y + 1.5 + BENCHES[q.y > 1 ? 1 : 0], 1);
+      // while the yard is laid or cleared they stand
+      s.look = null;
+      s.update(town, undefined, 0, 1);
+      s.update(town, undefined, 0, 1.4);
+      s.update(town, undefined, 0, 1.8);
+      expect(s.seatAt(X + seats[0].x + 0.5, Y + seats[0].y + 0.5)).toBeNull();
+    }
+    expect([supping(0.1, 'table'), supping(0.1, 'sup'), supping(0.9, 'sup')]).toEqual(['sup', 'cup', 'table']);
+  });
+  it('on a thin evening a guest draws up a stool: behind their knees in the 3D view, and it is gone from the table', () => {
+    const ctx = { createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }), putImageData: () => undefined };
+    (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+    for (const three of [true, false]) {
+      const s = new Supper(), town = { plan: BRINDLEHOLLOW, x: 100, y: 100 }, at: [number, number][] = [];
+      s.look = 0;
+      s.update(town, undefined, 0, 1);
+      const host = { three, t: 0, night: 1, draw: (c: HTMLCanvasElement, x: number, y: number) => void (c.width === 10 && c.height === 8 && at.push([x, y])), shadow: () => undefined, light: () => undefined };
+      const frame = (guests: number) => {
+        const list: { y: number; f: () => void }[] = [];
+        s.update(town, undefined, 0, 1);
+        s.drawables(list, host, { glow: () => undefined }, () => true);
+        at.length = 0;
+        for (let i = 0; i < guests; i++) s.sitDown(50 + i, 60);
+        list.forEach((d) => d.f());
+        return at.map(([x, y]) => [x, y]);
+      };
+      expect(frame(0).length).toBe(2);
+      for (const n of [1, 2, 3]) {
+        const drawn = frame(n);
+        expect(drawn.length).toBe(2);
+        expect(drawn[0]).toEqual([50, three ? 59.7 : 60]);
+        expect(drawn.filter(([x]) => x >= 50 && x < 53).length).toBe(Math.min(2, n));
+      }
+    }
+  });
+  it('with reduced motion the spoon stays where it is', () => {
+    const r = { kind: 'sup', n: 3, seat: null } as unknown as Rest;
+    const seen = (calm: boolean) => new Set(Array.from({ length: 60 }, (_, i) => restFrame(r, i / 10, calm))).size;
+    expect([seen(true), seen(false)]).toEqual([1, 2]);
   });
 });

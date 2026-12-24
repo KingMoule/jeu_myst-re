@@ -1,0 +1,455 @@
+/**
+ * Chat bank 4: what has just happened to somebody, told by them and by those near (game/chatter.ts `saw` and `follow`), and
+ * the things of the later releases: the kiln and its wares, what one is after at a node, the red rags, beasts' tricks, the
+ * quests of the web. Both games; the realm's own (homes, company with a player) are chatrealm.ts.
+ *
+ * Shapes and rules are chattalk.ts's (tests/chattalk.test.ts reads this too). Where a cause has two people (`deal.maker`,
+ * `fight.*`, `learn.*`, `out.mates`), `B` is the other one and `{who}` their name in a line said alone.
+ */
+import type { Talk, TalkBank } from './chattalk';
+
+const under = (p: string, b: Record<string, Talk>): TalkBank => Object.fromEntries(Object.entries(b).map(([k, v]) => [`${p}.${k}`, v]));
+
+// ---------------------------------------------------------------- an answer to a line just said
+/**
+ * Somebody a few steps away answers what `A` has just said aloud, and `A` may have the last word: so `B` begins. The slots are
+ * the line's own. `bargain`: a fill well under what A thought it worth; `good`, `gear`: what A bought; `find`: what A got off a
+ * beast; `need`: the good A goes to gather because nobody sells it.
+ */
+export const FOLLOW: Record<'bargain' | 'gear' | 'good' | 'find' | 'need', { slots: string; many: string[] }> = {
+  bargain: {
+    slots: 'item each worth',
+    many: [
+      'B {each}g each? and you tell us AFTER?|A before would have been foolish',
+      'B somebody was in a hurry to go home|A bless their supper',
+      'B:m {worth} it goes for. {each} you paid. I need to lie down|A lie down further off, I am counting',
+      'B:m at {each}g I would have taken the lot|A that is why I was quick',
+      'B is there a hole in it?|A there is a hole in the price. that is all',
+      'B I walked past that. I walked PAST that|A I saw you do it. I waited',
+      'B:c what will you make of it?|A a smug face, first',
+      'B:g good. now buy me a drink with the difference|A what difference?|B the one you keep shouting about',
+      'B:h quiet feet, quick hands. good hunting, {A}|A it never saw me coming',
+      'B:a somebody carried that home on their back, you know|A and I shall think of them. cheaply',
+      'B:w is {each}g good? everyone is making faces|A it goes for {worth}|B oh. OH',
+      'B you are going to tell this one all week, {A}|A all month',
+      'B the poor soul who sold it can hear you|A then thank you, poor soul',
+      "B next time you see a price like that, elbow me|A next time I'll elbow you out of the way",
+      'B {each}g. I have paid more for soup|A was it good soup?|B it was not',
+      'B:m keep your voice down, {A}. the sellers will wake up|A too late. I am happy',
+      'B:c {each}g apiece. there goes my excuse for not making anything|A come on then, race you to a bench',
+      'B:a if they knew what it costs in blisters|A shh. let me have my moment',
+      'B:g is this about buying things again?|A it is about WINNING|B ah. go on, then',
+      'B:w I love it when somebody has a good day|A have some of it, {B}. it is cheap',
+    ],
+  },
+  gear: {
+    slots: 'item gold',
+    many: [
+      'B turn round, {A}. no, slowly. good|A good for {gold}g?|B I said good. I did not say {gold}g',
+      'B {gold}g? for that? ...can I hold it|A no',
+      'B:c who made it? the work is clean|A I only know who paid for it',
+      'B:m {gold}g. they would have come down, you know|A NOW you say it',
+      'B:g nice. go and dent it|A give me a minute to love it first',
+      'B:w it suits you. what does it do?|A it makes people ask me questions',
+      'B and the old one?|A we do not talk about the old one',
+      'B:h will it keep you alive?|A for {gold}g it had better sing to me as well',
+      'B:a all that gold, and you will only get mud on it|A expensive mud',
+      'B stand back, all. there will be posing|A I am not posing. this is how I stand now',
+      'B:m when you tire of it, talk to me first|A I have had it one minute, {B}|B I am early. it is my trade',
+      'B one day I will have gear like that|A one day I will have gold again',
+      'B:c bring it by when it starts to rattle|A it will not rattle|B they all rattle, {A}',
+      'B:g so now you are out of excuses|A I have others',
+    ],
+  },
+  good: {
+    slots: 'item gold',
+    many: [
+      'B what is it for?|A if I say it out loud it sounds worse',
+      'B:m {gold}g is about right|A about?|B go home happy, {A}',
+      'B you could have gone and got that yourself|A and walk? no',
+      'B:a people pay for that? I step over it|A step over some in my direction',
+      'B:c good. somebody is going to do some work|A somebody is going to think about it',
+      'B there goes your soup money|A soup was last week',
+      'B:g does it hit things?|A no|B then {gold}g is a lot',
+      'B:w I bought something once|A and?|B still have it. no idea',
+      'B:h {gold}g. a beast gives you that for nothing|A a beast wants something for it too',
+      'B did you need it, {A}?|A need is a strong word',
+      'B:m I was about to buy that|A you were about to for an hour, {B}',
+    ],
+  },
+  find: {
+    slots: 'item mob',
+    many: [
+      'B:h off the first one, or did it make you work?|A do not ask how many. many',
+      'B it had that on it? where?|A do you want to know?|B ...no',
+      'B:m {item}? what do you want for it?|A let me wipe it first',
+      'B I have hit a great many of those. nothing|A hit them nicer',
+      'B:c get {item} to a bench before you lose it|A it has not left my hand',
+      'B:g so that one paid its way|A the others still owe me',
+      'B write that down somewhere, {A}|A I just told everyone. that is how I write things down',
+      'B:w does it smell?|A it came off a {mob}|B so yes',
+      'B lucky|A patient|B that is what lucky people say',
+      'B:h they carry that? I have been leaving them alone|A go on leaving them. more for me',
+      'B:a and I was picking flowers|A pick on, {B}. flowers do not bite back',
+    ],
+  },
+  need: {
+    slots: 'mat',
+    many: [
+      'B want company or want quiet?|A quiet. then company. then quiet',
+      'B:c if you find spare {mat}, remember who was nice to you|A who was?|B give me a minute',
+      'B:m bring back extra. trust me|A you always say that|B and I always mean it',
+      'B:g if something bites, shout|A I always shout',
+      'B you could wait for somebody to sell some|A I could also grow a beard',
+      'B:w can I carry something?|A you can carry the complaining',
+      'B:a start early, stop before your back does|A my back stopped yesterday',
+      'B:h mind what lives by it|A I was hoping it would mind me',
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- after a deal, after a fight
+const DEAL: Record<string, Talk> = {
+  /** A bought `{item}` of whoever made it: B. */
+  maker: {
+    slots: 'item gold who',
+    one: ['{item} is by {who}. you can tell. somebody cared', 'whoever taught {who} to make things: thank you. {item} sits right', '{gold}g to {who} for {item}. gold well walked off with', 'if anyone asks who made {item}: {who} did. go and ask {who}'],
+    by: { crafter: ['{who} made {item}. I turned it over twice, looking for a mistake. twice'], merchant: ['{item}, straight from {who}. no middleman. it hurt me, as a middleman'], grinder: ['{who} made {item}. I will go and test it on something'], casual: ['I have {item} and I know who made it! hello, {who}!'] },
+    many: [
+      'A {B}, did you make {item}?|B I did. what broke?|A nothing! I came to say thanks|B oh. nobody does that',
+      'A {item} is your work, {B}?|B mine. be rough with it, it can take it',
+      'A I have your {item} now, {B}|B I remember that one. it fought me',
+      'A {gold}g for {item}, {B}. you could ask more|B please say that louder',
+      'A how long did {item} take you, {B}?|B an afternoon and a lot of bad words|A I can see both',
+      'A:g {B}, will {item} hold?|B longer than you will|A good enough',
+      'A:m I may sell {item} on, {B}. dearer|B then I priced it wrong|A you priced it kindly',
+      'A:w I just liked the look of {item}|B you are my favourite kind of customer',
+      'A:h {item} sits quiet. good work, {B}|B a rattle is a mistake you can hear',
+      'A if {item} comes apart, {B}, I know your face|B I will be behind you, picking up the pieces. with a bill',
+      'A:c I looked for a fault in {item}, {B}|B and?|A I am annoyed|B thank you',
+      'A do you miss it, {B}? {item}?|B the way one misses a wet dog',
+      'A:a you made {item} and I only picked berries today|B somebody has to feed me, {A}',
+      'A {B}, does {item} have a name?|B it has several. I shouted them',
+    ],
+  },
+};
+
+const FIGHT: Record<string, Talk> = {
+  /** A and B, side by side, have each just put a {mob} down, or the same one. */
+  both: {
+    slots: 'mob who',
+    one: ['whoever was beside me just now: good arm, {who}', '{who} hits a {mob} like it owes rent', 'that went better with {who} there', 'note for later: stand where {who} stands. it is quieter'],
+    by: { grinder: ['{who} and me and a {mob}. two of us are still here'], hunter: ['{who} moves well. loud, but well'], gatherer: ['I only came for the walk. thank you, {who}'], merchant: ['if {who} charged by the {mob} I would still pay'] },
+    many: [
+      'A that {mob} looked at you first, {B}|B I have a kind face',
+      'A was that yours or mine, {B}?|B it was its own, until we came along',
+      'A:g I had it, {B}|B you had it by the wrong end',
+      'A you duck well, {B}|B I trip well. it looks the same from there',
+      'A {B}, was there a plan?|B there was shouting. is that not a plan?|A it is now',
+      'A you hit a {mob}, I hit a {mob}. so who won?|B not the {mob}',
+      'A:h next time go left, {B}|B I did go left|A MY left',
+      'A:c mind that edge, {B}, I heard it chip|B that was my tooth',
+      'A:m halves on whatever that {mob} had?|B there were halves?|A forget I spoke',
+      'A:a I was only passing, and then: {mob}|B you pass very hard, {A}',
+      'A:w did we win?|B we are the ones talking|A oh good',
+      'A good to have somebody there, {B}|B likewise. tell nobody, it is bad for my name',
+      'A another {mob}, {B}?|B let me find my breath. it went that way',
+      'A:g {B}, how many was that?|B one. with help|A I was the help',
+      'A are you bleeding, {B}?|B some of it is the {mob}|A SOME of it?',
+      'A {B}, you shouted something in there|B I shouted "{A}"|A it sounded worse than that|B it usually does',
+    ],
+  },
+  /** A and B both struck `{mob}`, an elite {kind}, and it fell. */
+  elite: {
+    slots: 'mob kind who',
+    one: ['we got {mob}. we, as in {who} and me. I insist', '{mob} is down and so is my good arm. {who} still has two', 'if {who} says it was all {who}: it was some {who}', '{mob}! {who}, tell them. they never believe me'],
+    many: [
+      'A we got {mob}, {B}. say it with me|B we got {mob}|A again, louder',
+      'A {B}, tell them how big {mob} was|B big|A bigger than that|B I was behind you. I mostly saw your back',
+      'A which of us finished {mob}, {B}?|B you|A really?|B no, but you look tired',
+      'A:g next time I take {mob} alone|B you say that now, with me standing here',
+      'A I would not do {mob} again without you, {B}|B I would not do {mob} again',
+      'A are your hands shaking, {B}?|B it is the cold|A it is not cold',
+      'A a {kind} with a name, {B}. they get proud|B not so proud now|A no. flat',
+      'A:h you saw it turn, {B}?|B I saw it turn towards ME',
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- a beginner asks an old hand at the same work
+const LEARN: Record<string, Talk> = {
+  mining: {
+    one: ['{who} makes the rock look soft. it is not soft. I checked', 'watching {who} swing. there is a trick and I do not have it'],
+    many: [
+      'A {B}, am I holding this pick right?|B does it hurt?|A yes|B then yes',
+      'A how do you get so much ore, {B}?|B I stay when you go home',
+      'A {B}, which rock is the good rock?|B one with colour in it. start with the easy ones',
+      'A it only sparks at me, {B}|B hit where it cracked last time. rock remembers',
+      'A:w do I keep the crumbs, {B}?|B keep everything. somebody melts it, somebody pays',
+      'A how long until I am as good as you, {B}?|B how many arms have you got left?',
+    ],
+  },
+  logging: {
+    one: ['{who} fells one while I am still choosing where to stand', '{who} says let the axe do the work. my axe has not heard'],
+    many: [
+      'A {B}, how do I know which way it falls?|B stand on the other side, and hope with confidence',
+      'A this tree is winning, {B}|B lower. and stop talking to it|A it started it',
+      'A is it always pine first, {B}?|B pine teaches you. oak corrects you',
+      'A {B}, how is your axe so quiet?|B swing slower. it is not a drum',
+      'A {B}, what do I do with all these logs?|B sell half, saw half, trip over one',
+    ],
+  },
+  fishing: {
+    one: ['{who} sits down and fish arrive. I sit down and it rains', 'doing what {who} does. exactly what {who} does. nothing bites'],
+    many: [
+      'A {B}, nothing bites|B you are frowning at the water. fish can tell',
+      'A how long do you wait, {B}?|B until it stops feeling like waiting',
+      'A I caught one! {B}, look!|B small. put it in the pan, not on the wall',
+      'A is there a trick to it, {B}?|B sit. breathe. eat before the bread gets wet|A that is the trick?|B that is the bread',
+      'A {B}, does the bait matter?|B it matters to me. gives me something to talk to',
+    ],
+  },
+  herbalism: {
+    one: ['{who} picks three in the time I find one. and mine was a leaf', '{who} walks bent over all the time. I begin to see why'],
+    many: [
+      'A {B}, is this a herb or a weed?|B what does anybody pay for it?|A nothing|B weed',
+      "A my knees, {B}|B everyone's knees. that is the trade",
+      'A how do you see them, {B}? I see grass|B look for the grass that looks back',
+      'A can I eat this one, {B}?|B once',
+      'A {B}, why do you smell them all?|B so that my nose knows before my stomach does',
+    ],
+  },
+  combat: {
+    one: ['{who} does not even look worried. I look worried for both of us', 'standing near {who}. it is not cowardice, it is study'],
+    many: [
+      'A {B}, how do you not get hit?|B I get hit. I brought food',
+      'A {B}, what do I do when two come at once?|B back up until it is one',
+      'A {B}, is running allowed?|B encouraged',
+      'A how do you know when to stop, {B}?|B when the food runs out. before that, if you are clever',
+      'A do I need better gear or better arms, {B}?|B mend what you have first. a broken blade is a stick',
+      'A it always hits me when I stand still, {B}|B ...say that again to yourself, slowly',
+      'A:g {B}, how did you get so strong?|B the same way as you, only longer ago',
+      'A:w {B}, does it ever stop being scary?|B no. you just get better at the face',
+    ],
+  },
+  craft: {
+    one: ['{who} did in one go what took me three. and hummed', 'I asked {who} for the secret. it was "again"'],
+    many: [
+      'A {B}, mine came out crooked|B sell it to somebody crooked. then make ten more',
+      'A how many until they are good, {B}?|B I will tell you when I get there',
+      'A {B}, what should I make first?|B what people use up. nobody buys the same chair twice',
+      'A I ruined it, {B}|B you learned on it. costs the same',
+      'A {B}, do you ever burn yourself?|B only on days with a name',
+    ],
+  },
+};
+for (const t of Object.values(LEARN)) t.slots = 'who';
+
+// ---------------------------------------------------------------- out together, and the rags
+const OUT: Record<string, Talk> = {
+  /** A and B are out in one company. */
+  mates: {
+    slots: 'who',
+    one: ['better out here with {who} along. even the mud is funnier', 'good company, {who}. bad jokes, good company', 'if we get lost it was {who} who had the map'],
+    many: [
+      'A still behind me, {B}?|B beside you. you walk slowly',
+      'A:g {B}, you take the big one|B which is the big one?|A you will know',
+      'A whose turn is it to carry the food?|B yours|A it was mine last time|B you are good at it',
+      'A going out alone was never any fun|B say that again when I start singing',
+      'A:h {B}, softer feet|B these are my soft feet',
+      'A we split it even, {B}?|B even. with me counting',
+      'A:c if you break that out here, {B}, I am not mending it on my knee|B you say that every time|A and every time I mend it',
+      'A:m who pays for the food today?|B you|A I pay every time|B we noticed. thank you',
+      'A:a can we stop? there is a good patch there|B we stopped at the last good patch|A this one is better',
+      'A:w this is nice|B we are being hunted, {A}|A nicely, though',
+    ],
+  },
+};
+
+/** A stands by a red rag on a stake (data/firstwalks.ts), and `{what}` hunt past it. */
+const RAG: Record<string, Talk> = {
+  near: {
+    slots: 'what',
+    here: true,
+    one: ['red rag on a stake. somebody was kind enough to warn us', 'I count the red rags on the way out, and again on the way back', 'past the red rag: {what}. I believe the rag', 'a red rag is somebody saying "I went first"', 'nobody wash the red rags. one of you will think of it. do not'],
+    by: {
+      grinder: ['red rag. good, this way then', '{what} past the rag? how many. be honest'],
+      gatherer: ['rag on that side, trees on this side. I know which side I am on'],
+      merchant: ['whoever plants those red rags does it for nothing. somebody buy them a drink'],
+      hunter: ['read the rag, then read the ground. the ground is fresher'],
+      casual: ["there is a red rag on a stick. I thought it was somebody's washing"],
+      crafter: ['that stake wants a better point. the rag is doing its job, though'],
+    },
+    many: [
+      'A what is past the red rag?|B {what}|A and past those?|B you tell us. you have the longer legs',
+      'A who puts these red rags up?|B somebody who ran out of there|A and stopped to hammer in a stake?|B somebody tidy',
+      'A:w is a red rag lucky?|B it is lucky if you turn round',
+      'A I could take what is past that rag|B {what}?|A I could take SOME of what is past that rag',
+      'A:g red rag|B:hac turn back?|A:g dinner bell',
+      'A do the beasts know what a red rag means?|B no|A unfair|B to whom?',
+      'A if I move the rag, do we get more forest?|B you get more {what}',
+      'A:a the nice trees are always past the red rag|B funny how nobody cuts them',
+      'A:h {what}, says the rag|B the rag talks?|A to those who can read a rag',
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- what they are after at a node (data/aims.ts)
+const AIM: Record<string, Talk> = {
+  fish_perch: {
+    one: ['after {mat} today. a slow hook and a slower hand', 'perch lie in the mud and look at you with one eye. rude fish', 'let the minnow go by. let the next one go by. there. perch'],
+    by: { gatherer: ['anyone can catch minnow. perch you have to deserve'], casual: ['I am fishing for the ugly one. it tastes better'] },
+    many: ['A not minnow today. perch|B what is wrong with minnow?|A nothing. that is what is wrong with it', 'A a perch wants a slow hook|B how slow?|A slower than that', 'A:a perch or minnow?|B whichever is awake|A then minnow. perch only look asleep'],
+  },
+  fish_bream: {
+    one: ['bream: broad as a plate, which saves on plates', 'leaving the trout be. bream are bigger and not as clever. we suit each other', '{mat}, one after another. the trout look relieved'],
+    many: ['A bream today|B not trout?|A trout are clever. I am tired', 'A:a how do you tell a bream from a trout on the line?|B a trout argues|A and a bream?|B sighs', 'A who eats bream?|B people with big pans'],
+  },
+  fish_eel: {
+    one: ['after {mat}. they live under everything, so that is where the line goes', 'an eel does not want to be held. I do not want to hold it. and yet', 'clay on the line, line on the bottom, me on the bank. eel'],
+    many: ['A eel today|B how do you hold one?|A briefly', 'A:a the minnow are up top and the eel are down below|B how far below?|A until it stops being nice', 'A who eats eel?|B anybody who did not see it first'],
+  },
+  fish_barbel: {
+    one: ['{mat}. all whiskers and opinions', 'a barbel pulls like it is late for something', 'the trout are up there having a laugh. the barbel are down on the stones, and so is my line'],
+    many: ['A a barbel has whiskers|B what for?|A feeling about in the dark|B so, like you and your boots', 'A it pulls and it pulls|B a trout?|A a barbel. a trout shows off', 'A:a barbel want the line right down on the stones|B and you?|A I want soup'],
+  },
+  resin_pine: {
+    one: ['bleeding pines for resin. I will be sticky until I am old', 'not one log in the bag, and everything in it stuck to everything else. resin', 'you cut a little, you wait a lot. that is resin', 'pine resin on both gloves. waved at somebody and lost a glove'],
+    by: { gatherer: ['a tree gives more when you do not ask for all of it. resin, for one'], crafter: ['getting my own {mat}. it glues, it glazes, it ruins shirts'] },
+    many: ['A do not shake my hand|B why?|A resin|B ...too late', 'A a small cut, and then you wait. that is resin|B and if you cut deep?|A then you have a log and an apology', 'A:a the kiln folk want resin|B what for?|A glaze. goes on like syrup, comes out like glass'],
+  },
+  log_pitch: {
+    one: ['after {mat}. you want the old pine, the heavy one, the one that grumbles', 'pitchwood burns low and long. I know people like that', 'the outside of a pine is a log. the middle is pitchwood. the middle takes longer'],
+    many: ['A pitchwood is only the heart of the pine|B and the rest?|A the rest is exercise', 'A:a who buys pitchwood?|B anybody with a kiln and sore legs|A why the legs?|B you get up less', 'A heavy, this pitchwood|B then carry less|A then sell less'],
+  },
+  bark_oak: {
+    one: ['taking the bark and leaving the oak. we are both happier', 'stripping bark. long curls. very satisfying. nobody judge me', 'oak bark by the armful. I smell like a tannery and I have not been near one'],
+    many: ['A oak bark, by the armful|B what for?|A tanners|B and what do THEY do with it?|A make the smell worse, and then better', 'A peel it like an apple|B I eat apples whole|A do not do that with an oak', 'A:a every curl off in one piece|B is that hard?|A it is when somebody talks'],
+  },
+  burl_oak: {
+    one: ['looking for burls. an oak keeps its grudges somewhere, and that is where', 'the grain in a burl goes every way at once. I respect that', 'a burl looks like a mistake until you see the price'],
+    many: ['A a burl is a knot the tree grew round an old hurt|B that is sad|A it also sells|B that is less sad', 'A:a a burl will not split|B what good is it, then?|A that is what good it is', 'A found a burl shaped like your head, {B}|B is it handsome?|A it is hard'],
+  },
+};
+for (const t of Object.values(AIM)) t.slots = 'mat place';
+
+// ---------------------------------------------------------------- the kiln and its wares (data/kiln.ts)
+const WARE_TALK: Record<string, Talk> = {
+  /** A has just used one up: more came of the same batch. */
+  used: {
+    slots: 'ware wares',
+    one: ['used my last {ware}? no. nearly. but no', 'you can tell a {ware} by how much you have left over afterwards', 'a {ware} goes in once and I am sorry every time'],
+    by: { crafter: ['before {wares} I threw a third of it on the floor. I never told anyone'], merchant: ['a {ware} is the only thing I know that pays you back the same day'] },
+    many: [
+      'A that {ware} went further than I thought|B what did you do, lick it?|A wasted nothing. that is all it is',
+      'A who fires these {wares}?|B somebody with no eyebrows|A bless them',
+      'A:c with a {ware}, more comes out of the batch|B then why does not everybody use one?|A there are never enough {wares}',
+      'A goodbye, {ware}. you were good|B it was a pot|A it was a GOOD pot',
+      'A a {ware} is only good for one batch|B and then?|A then you miss it',
+    ],
+  },
+  /** There are some for sale. */
+  shelf: {
+    slots: 'ware wares price',
+    one: ['{wares} on the post, {price}g. somebody knows their fire', 'somebody is firing {wares} again. {price}g. about time', 'flicked one of the {wares} on the post. it rang. {price}g, that ring'],
+    by: { merchant: ['{wares} at {price}g. a pot that earns. I like a pot that earns'], crafter: ['{wares} for sale, {price}g. out of my way, please. thank you. out of my way'] },
+    many: [
+      'A there are {wares} on the post, {price}g|B who makes them?|A somebody warm',
+      'A:c {wares}! {price}g!|B what does one want with {wares}?|A more out of the same batch',
+      'A:m {price}g for a {ware}. cheap or dear?|B:c it pays for itself|A:m then dear, shortly',
+      'A {price}g for a pot?|B for a {ware}|A which is a pot|B do not let a potter hear you',
+    ],
+  },
+  /** Asked for on the book, and none for sale. */
+  none: {
+    slots: 'ware wares',
+    one: ['people are bidding for {wares} and nobody is firing any. potters, wake up', 'not one {ware} on the post. is the kiln cold?', 'if you have clay on your boots and nothing to do: {wares}. please'],
+    by: { merchant: ['bids up for {wares}, shelf empty. that is a trade with nobody standing in it'], crafter: ['I would use a {ware} today, if somebody would only burn their fingers for me'] },
+    many: [
+      'A where do I get a {ware}?|B somebody has to fire one first|A who?|B that is the trouble',
+      'A:m bids for {wares}, and not one for sale|B so make some|A:m I buy pots. I do not get hot',
+      "A:c I'd use {wares} if somebody fired them|B the clay is free, they say|A the clay is. the back is not",
+      'A does nobody fire {wares}?|B you have to watch the fire|A and?|B people here cannot watch soup',
+    ],
+  },
+};
+const KILN_TALK: Record<string, Talk> = {
+  /** A player near them has just drawn `{n}` of a true fire. */
+  true: {
+    slots: 'p n ware wares',
+    one: ['{p} drew {n} {wares} and not a dull one. I heard the ring from here', 'that was a true fire, {p}. one could hear it', '{n} {wares}, {p}, and all of them singing. show-off'],
+    many: [
+      'A did you hear that? {p}, at the kiln|B {n} {wares}|A {n}! out of a fire that stood still',
+      'A {p} held that fire like a sleeping cat|B and?|A {n} {wares}|B I wake cats',
+      'A how does {p} do it?|B looks at the colour. not at us|A we should stop waving, then',
+    ],
+  },
+  /** ...of any other. */
+  batch: {
+    slots: 'p n ware wares',
+    one: ['{p} is at the kiln. {n} {wares}, still ticking', 'warm hands, {p}? {n} {wares}, and nobody burnt', '{n} {wares} out of the kiln, thanks to {p}. do not touch them yet'],
+    many: [
+      'A {p} has {wares}, fresh out|B for sale?|A still too hot to ask',
+      'A smell that? {p} is firing|B {wares}?|A {n}. I counted from upwind',
+      'A:c {n} {wares} off {p}|B you want one|A:c I want {n}',
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- beasts' tricks: said at the beast (BEHAVIOR_HINTS)
+const lore = (one: string[], many: string[]): Talk => ({ slots: 'mob', here: true, one, many });
+const LORE: Record<string, Talk> = {
+  pack: lore(['strike one {mob} and you have met the family', 'count them before you start, not after. every {mob} has kin'], ['A only one {mob}. easy|B look behind it|A oh. ohh', 'A do you fight a {mob} alone?|B nobody does. that is the point of them']),
+  skittish: lore(['a {mob} runs when it is losing. then it comes back rested. I wish I could', 'do not cheer when a {mob} runs. it has only gone for a breath'], ['A it ran off! I won|B it will be back, mended|A then I half won']),
+  ambush: lore(['if a place looks empty and quiet, that is a {mob}', 'poke first, walk second. a {mob} does not say hello'], ['A it came out of nowhere|B it was lying there the whole time|A it could have coughed', 'A how do you spot a {mob}?|B early, or once']),
+  shield: lore(['you do not go through a {mob}, you go round it', 'let the {mob} swing. THEN hit it. I learned that slowly'], ['A it blocks everything!|B wait for its swing|A and then?|B then it is busy, and you are not']),
+  mend: lore(['fell the {mob} first. or fell the others twice', 'the {mob} mends its friends. very sweet. stop it'], ['A why will this one not go down?|B the {mob} at the back|A the one that is waving?|B that is not waving, it is mending']),
+  burrow: lore(['if a {mob} goes under, do not stand there thinking about it', 'a {mob} is worst when you cannot see it. watch your own feet'], ['A where did it go?|B down|A and now?|B move your feet, {A}']),
+  leap: lore(['the ring on the ground is where the {mob} is going to be. so do not be', 'a {mob} in the air is a promise. step aside'], ['A how do you dodge a {mob}?|B look down, not up|A down?|B it tells you where it will land. very polite']),
+  scorch: lore(['the {mob} is not the worst of it. the grass behind it is', 'mind the embers a {mob} leaves. they wait a breath, and then they do not'], ['A I beat it and I am still on fire|B you stood where it stood|A it looked warm']),
+  hurl: lore(['when a {mob} lifts something, step to the side. not back. the SIDE', 'a {mob} throws in a straight line. be a crooked person'], ['A I ran from the boulder|B which way?|A away|B it rolls away too, {A}']),
+  swoop: lore(['a {mob} is only a bird until you see the ring on the ground', 'hit the {mob} when it has landed. it is embarrassed then'], ['A how do you hit a {mob}?|B let it miss first|A and if it does not miss?|B then it is easy to reach']),
+  web: lore(['a {mob} bites harder when you are stuck. so walk out first, be angry second', 'walk out of the silk. do not fight in the silk. I say it every time'], ['A I am stuck|B walk|A slowly?|B any way you like, but walk']),
+  root: lore(['the {mob} is slow about it. see the roots creep, take one step back', 'a {mob} holds on by the feet. so keep the feet somewhere else'], ['A it got my ankles|B you saw them coming?|A I thought they were roots|B they WERE roots']),
+  drag: lore(['when the silt starts to turn, leave. the {mob} is the middle of it', 'a {mob} does not come to you. you go to it. try not to'], ['A it pulled me in!|B walk against it|A I walked with it|B yes. we saw']),
+  smoke: lore(['back out of the smoke and let the {mob} come and find you', 'nobody wins inside the smoke. not even the {mob}, I think'], ['A I cannot see it!|B come out here, then|A what if it stays in?|B then it is coughing alone']),
+  split: lore(['keep a little strength for afterwards. a {mob} is two fights', 'one {mob}, two halves, and both of them cross'], ['A got it!|B now get the other one|A what other one|B turn round']),
+  charge: lore(['a {mob} paws the ground first. that is your invitation to leave', 'get a rock behind you and let the {mob} come. then do not be there'], ['A what stops a {mob}?|B a rock|A I hit it with a rock?|B you stand by one, and then you do not']),
+  rally: lore(['when a {mob} reaches for the horn, hit it. hard. manners later', 'stop the horn and you have one {mob}. do not, and you have a crowd'], ['A it blew something|B its horn|A nice sound|B you will not like the chorus']),
+  volley: lore(['when a {mob} curls up, find a gap between the lit lines and stay in it', 'spines go out like spokes. be where the wheel is empty'], ['A it curled up. is it shy?|B stand between the lines|A what lin-|B those']),
+  surge: lore(['get behind the wave, not in front of it. the dry side is the good side', 'a {mob} drums and then the water comes. count, then move'], ['A which way do I run?|B towards the dry|A it is all wet!|B not behind it, it is not']),
+  sweep: lore(['stand behind a {mob}. the front is all antlers', 'when a {mob} puts its head down it is not bowing'], ['A it lowered its head at me|B and you?|A bowed back|B {A}...']),
+  thorns: lore(['when the thorns are up, put your hands down. wait', 'hitting a bristling {mob} is hitting yourself with extra steps'], ['A it hurts when I hit it|B are the thorns up?|A yes|B then stop hitting it, {A}|A oh']),
+  lunge: lore(['ripples round your boots mean leave. now. not after this sentence', 'a {mob} comes up where you were. so be where you were not'], ['A pretty ripples|B MOVE|A they come with a {mob}?|B they are the front of one']),
+  shellup: lore(['once a {mob} shuts, you are only knocking. have a sip, wait', 'patience beats a shell. and stand clear when it snaps'], ['A it closed|B wait|A I am hitting it anyway|B is anybody home?']),
+  dust: lore(['stay close under the lamp of a {mob}, or get right out. halfway is the bad place', 'the dust of a {mob} sticks. to the boots, to the mood'], ['A why am I so slow?|B you have dust on you|A I washed!|B {mob} dust']),
+  thrum: lore(['when a {mob} fills its throat, put a tree between you. say thank you to the tree', 'a {mob} does not shout at you, it shouts THROUGH you. find a rock'], ['A what was that noise?|B a {mob}. get behind something|A behind you?|B behind a TREE']),
+  ringfire: lore(['a {mob} runs a ring round you. stand in its way or be out before it closes', 'if you see fire on three sides, use the fourth'], ['A it is running circles|B trip it|A trip it?|B stand where it is going. be brave about it']),
+  banner: lore(['fight a {mob} away from its banner, or at the foot of it. not in between', 'the pole is half of the fight. pull it down'], ['A I hardly scratch it|B it has a banner up|A I do not mind flags|B you should mind that one']),
+};
+
+// ---------------------------------------------------------------- after a player's quest is done: nobody gives one away
+const quest = (one: string[], many: string[]): Talk => ({ slots: 'p', one, many });
+const QUEST: Record<string, Talk> = {
+  q_feathers_opinion: quest(['I asked {p} how the tale of the feather ends. {p} smiled at me. smiled!', 'found a feather today. asked it something. nothing. how does {p} do it'], ['A {p} knows how the feather story ends|B did {p} tell you?|A no|B me neither. I bought {p} a drink for it', 'A do you believe that about the feather?|B I believe {p} came back|A from where?|B there you are']),
+  q_pot_with_a_lid: quest(['stew with a lid on it. we have {p} to thank, and so has my shirt', "that new pot at the Hearth is {p}'s work. it is the only thing here that shuts"], ['A the stew is hotter lately|B it has a lid|A since when?|B since {p}', 'A:c did you see the pots {p} fired?|B I saw what was in them|A:c the LIDS, {B}']),
+  q_not_even_the_smell: quest(['whatever {p} fetched for the apothecary, I would like some. I sleep like a gate', 'asked {p} what it was, for the apothecary. "nothing you can smell." well, good'], ['A {p} did an errand for the apothecary|B what was it?|A something quiet|B she could have sent anyone but you', 'A do you hear humming?|B ask {p}|A is it dangerous?|B only if you are rude to it, I am told']),
+  q_held_to_straw: quest(["the smith nodded at {p}'s work. NODDED. I have been trying for a year", '{p} can hold a fire still. I cannot hold a conversation'], ['A the smith likes what {p} fired|B did she say so?|A she did not say anything|B oh, she LOVES it', 'A:c every piece rang the same|B is that good?|A:c it is like everyone in a tavern singing the same song|B so it never happens']),
+  q_shell_side_out: quest(['{p} went and studied a beast before hitting it. we should all try that. not me, but all', "the brazier by the gate does not bother the wardens any more. {p}'s doing, they say"], ['A how did {p} come by that stuff at the gate?|B by looking at something for a very long time|A and not hitting it?|B now and then hitting it', 'A:h {p} knows how that beast lives|B you know how it dies|A:h that is the easy half']),
+  q_cold_note: quest(['since {p} told that story I listen north before bed. it is very quiet up there. mostly', "nobody has signed {p}'s letter yet. I find I care about that"], ['A who wrote to {p}?|B no name on it|A and {p} answered?|B would you not?|A ...no', 'A have you heard about the letter?|B from {p}|A from the courier|B then you have heard it longer']),
+  q_star_under_hammer: quest(['the smith let me look at it. LOOK at it. {p} got to hold it', 'star iron rings different. ask {p}. ask the smith. do not ask me, I cried a little'], ['A is it true about the star iron?|B {p} brought it in|A in what?|B both hands, I should think', 'A what was the smith making, with {p} standing there?|B she will not say|A and {p}?|B will not say either, but louder']),
+  q_light_past_the_wall: quest(['two lights up there now. one of them is {p}\'s. that is all I know, and I like it', "somebody asked the wardens about {p}'s lamp. they went quite soft. the WARDENS"], ['A somebody answered {p}\'s lamp|B who?|A somebody with a lamp|B that is the best kind', 'A do you think they are friendly? up there?|B they hung a light|A so do anglers|B go to bed, {A}']),
+};
+
+export const LATELY: TalkBank = {
+  ...under('deal', DEAL),
+  ...under('fight', FIGHT),
+  ...under('learn', LEARN),
+  ...under('out', OUT),
+  ...under('rag', RAG),
+  ...under('aim', AIM),
+  ...under('ware', WARE_TALK),
+  ...under('kiln', KILN_TALK),
+  ...under('lore', LORE),
+  ...under('quest', QUEST),
+};

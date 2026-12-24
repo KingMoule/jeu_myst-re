@@ -356,6 +356,8 @@ export const COOP_VISIT_LINES = ["One of {p}'s hens followed me round the whole 
  */
 /** A grower sowing seed they saved into the commons rows ({crop}, {seed}). Adventurers × map 9. */
 export const SEED_SOW_LINES = [
+  '{seed} from my own rows, back into the ground. Go on, {crop}, do your grandmother proud.',
+  'One row of {seed}, saved, dried and sown by me. If the {crop} fails I know who to shout at.',
   'Put a row of my own saved {seed} in the commons today. Better {crop} than the bought kind.',
   'Sowed the {seed} I kept back. Let us see what the {crop} makes of it.',
   'Saved seed in, a row of {crop} on the way. Kept one back for the croft stall.',

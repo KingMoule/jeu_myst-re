@@ -345,7 +345,7 @@ function say(g: Game, rt: OutpostRuntime, a: AgentState, kind: keyof typeof OUTP
   if (g.sim.isQuiet || !a.online || g.now < rt.nextChatAt) return;
   rt.nextChatAt = g.now + CHAT_GAP;
   a.lastChat = g.now;
-  g.sim.queueLine(a.name, fill(rt.r.pick(OUTPOST_LINES[kind]), { o: OUTPOST_SHORT, ...vars }), rt.r.range(0.5, 2));
+  g.sim.queueLine(a.name, fill((rt.r.pick(OUTPOST_LINES[kind]), g.sim.chatter.own(OUTPOST_LINES[kind], true)), { o: OUTPOST_SHORT, ...vars }), rt.r.range(0.5, 2));
 }
 
 function visit(g: Game, rt: OutpostRuntime) {

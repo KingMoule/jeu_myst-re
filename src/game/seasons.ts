@@ -612,8 +612,8 @@ export function agentOffer(g: Game, a: AgentState) {
   agentGenerous(g, f, def, a, pts);
   if (!g.sim.isQuiet && a.online && pts >= 20 && g.now - (a.lastChat ?? 0) > 120 && r.chance(0.35)) {
     a.lastChat = g.now;
-    const drawn = r.pick(def.fest.offerLines);
-    const text = fillChat(g.sim.chatter.words.pick(def.fest.offerLines) ?? drawn, { qty: best.q, mat: MAT[best.mat].name, goods: goodsName(best.mat, best.q), fest: def.fest.name });
+    r.pick(def.fest.offerLines); // (its own draw stays)
+    const text = fillChat(g.sim.chatter.own(def.fest.offerLines, true), { qty: best.q, mat: MAT[best.mat].name, goods: goodsName(best.mat, best.q), fest: def.fest.name });
     g.sim.queueLine(a.name, text.replace('the The ', 'the '), r.range(1, 4));
   }
   if (wasShort && f.pts >= FEST_GOAL) goalMet(g, def);

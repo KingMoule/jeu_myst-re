@@ -869,17 +869,24 @@ export function pickDelveCompanions(g: Game, lead: AgentState, r: RNG): AgentSta
 }
 
 const DELVE_LINES_OK = [
+  'depth {d} and back up on my own feet. ask me anything, but sit me down first',
+  'came up from depth {d}. was the sky always that big',
+  'depth {d}. I counted the steps down. I ran the steps up',
   'back up from the Hollow Stair. depth {d}, legs are jelly',
   'made it to depth {d} below the east gate and walked out again',
   'depth {d} on the Stair. the warden there hits like a cart',
   'cleared to depth {d}. chest had nothing worth mentioning',
 ];
 const DELVE_LINES_DIED = [
+  'depth {d}. there was a warden. there was a plan. there is no plan any more',
+  'the Stair keeps what it catches. it caught me at depth {d}',
+  'got as far as depth {d}. so did my lunch',
+  'depth {d}, and a very long dark moment to think about it',
   'died on depth {d} of the Stair. again.',
   'warden on depth {d} flattened me. anyone want to go down together?',
   'depth {d} ate me alive. the torches lie, it is darker than it looks',
 ];
-const DELVE_LINES_RECORD = ['new personal best on the Hollow Stair: depth {d}!', 'depth {d}! deepest I have ever been'];
+const DELVE_LINES_RECORD = ['depth {d}. further down than I have ever been, and I did not like it, and I am going back', 'never been to depth {d} before. have now', 'new personal best on the Hollow Stair: depth {d}!', 'depth {d}! deepest I have ever been'];
 /** Sigil runs: {s} = sigil, {b} = its biome, {d} = depth, {r} = what they brought back. */
 const SIGIL_LINES_OK = [
   'broke a {s} at the Stair. {b}, down to depth {d}. came back with {r}',
@@ -1056,7 +1063,10 @@ export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentStat
     } else if (sd) {
       line = r.pick(res.died ? SIGIL_LINES_DIED : SIGIL_LINES_OK).replace('{s}', MAT[sd.id].name).replace('{b}', sd.biome.name).replace('{r}', reward(true));
     } else if (cuttings.length && !res.died) line = r.pick(CUTTING_LINES).replace('{c}', MAT[cuttings[0]].name);
-    else line = r.pick(record && !res.died && prevs[0] > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK);
+    else {
+      const pool = record && !res.died && prevs[0] > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK;
+      line = (r.pick(pool), g.sim.chatter.own(pool)); // (its own draw stays)
+    }
     if (start > 1) line += r.pick(CHECKPOINT_TAILS).replace('{c}', String(start));
     g.say(a.name, line.replace('{d}', String(res.depth)), 'world');
   }

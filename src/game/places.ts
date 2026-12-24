@@ -1497,7 +1497,7 @@ export function placeVisitAct(g: Game, a: AgentState) {
   if (site.id === 'gw_cairn') {
     const stones = layStones(g);
     g.emit('places');
-    if (rt.r.chance(0.5)) say(g, rt, a, fill(rt.r.pick(PLACE_LINES.gw_cairn), { n: stones }));
+    if (rt.r.chance(0.5)) say(g, rt, a, fill((rt.r.pick(PLACE_LINES.gw_cairn), g.sim.chatter.own(PLACE_LINES.gw_cairn, true)), { n: stones }));
   } else if (site.id === 'gw_lookout' && rt.r.chance(0.5)) {
     // something real to tell, if there is: a rift, a held camp's smoke; else a plain line
     const R = g.s.rift;
@@ -1507,7 +1507,7 @@ export function placeVisitAct(g: Game, a: AgentState) {
     else if (held.length && rt.r.chance(0.5)) {
       const c = held[Math.floor(rt.r.next() * held.length)];
       say(g, rt, a, fill(rt.r.pick(LOOKOUT_LINES.camp), { camp: campKind(c).name }));
-    } else say(g, rt, a, rt.r.pick(PLACE_LINES.gw_lookout));
+    } else say(g, rt, a, (rt.r.pick(PLACE_LINES.gw_lookout), g.sim.chatter.own(PLACE_LINES.gw_lookout, true)));
   } else if (site.id === 'ar_forge' && rt.r.chance(0.6)) {
     // the embers show them something real (a rift, a held camp's banners), else a plain line
     const R = g.s.rift;
@@ -1517,15 +1517,15 @@ export function placeVisitAct(g: Game, a: AgentState) {
     else if (held.length && rt.r.chance(0.6)) {
       const c = held[Math.floor(rt.r.next() * held.length)];
       say(g, rt, a, fill(rt.r.pick(EMBER_LINES.camp), { camp: campKind(c).name, dir: dir(c.x + 0.5, c.y + 0.5) }));
-    } else say(g, rt, a, rt.r.pick(PLACE_LINES.ar_forge));
-  } else if ((site.id === 'mf_shrine' || site.id === 'ww_sleeper') && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
+    } else say(g, rt, a, (rt.r.pick(PLACE_LINES.ar_forge), g.sim.chatter.own(PLACE_LINES.ar_forge, true)));
+  } else if ((site.id === 'mf_shrine' || site.id === 'ww_sleeper') && rt.r.chance(0.5)) say(g, rt, a, (rt.r.pick(PLACE_LINES[site.id]), g.sim.chatter.own(PLACE_LINES[site.id], true)));
   else if (site.id === 'ar_beacon' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'ar_beacon', BEACON_LIT) ? BEACON_LINES.lit : BEACON_LINES.cold));
   else if (site.id === 'ww_harp' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'ww_harp', HARP_STAGES) ? HARP_LINES.whole : HARP_LINES.broken));
   else if (PLACE[site.id]?.kind === 'hive') {
     // the comb goes to the adventurer's bags (sold or baked later, like the croft's); a line half the time
     g.giveMat(a.id, 'honeycomb', 1);
     rt.combs++;
-    if (rt.r.chance(0.5) && PLACE_LINES[site.id]) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
+    if (rt.r.chance(0.5) && PLACE_LINES[site.id]) say(g, rt, a, (rt.r.pick(PLACE_LINES[site.id]), g.sim.chatter.own(PLACE_LINES[site.id], true)));
   } else if (site.id === 'mf_lantern' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'mf_lantern', LANTERN_STAGES) ? LANTERN_LINES.lit : LANTERN_LINES.dark));
   // the far places stay in their memory (the profile; the Chronicle counts them)
   if (PLACE_DEEDS[site.id]) g.sim.recordDeed(a, PLACE_DEEDS[site.id]);

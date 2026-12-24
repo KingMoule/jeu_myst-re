@@ -411,7 +411,7 @@ function say(g: Game, rt: CampRuntime, a: AgentState, lines: string[], vars: Rec
   if (!force && g.now < rt.nextChatAt) return false;
   rt.nextChatAt = g.now + CHAT_GAP;
   a.lastChat = g.now;
-  g.sim.queueLine(a.name, fill(rt.r.pick(lines), vars), rt.r.range(0.5, 2));
+  g.sim.queueLine(a.name, fill((rt.r.pick(lines), g.sim.chatter.own(lines)), vars), rt.r.range(0.5, 2));
   return true;
 }
 

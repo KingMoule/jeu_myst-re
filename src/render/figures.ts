@@ -137,14 +137,31 @@ export const READING = 7;
 export const LEANING = 8;
 export const STRETCHING = 9;
 export const PERCHED = 10;
+/** On a bench, a step or a wall, facing us: hands on their knees; a spoon to their mouth and the bowl under it; a cup held high. Then from behind: sat, and the cup held high. */
+export const SEATED = 11;
+export const SUPPING = 12;
+export const CHEERING = 13;
+export const BACKED = 14;
+export const BACK_CHEERING = 15;
 interface Stance {
+  /** Seen from behind: no face, and what they wear over the shoulders falls down their back. */
+  back?: boolean;
   /** From the shoulders down, facing right. */
   body: string[];
   /** Over what they wear: the row from the shoulders (above them below 0), the column, the pixels. */
   front?: [row: number, x: number, px: string][];
 }
 /** `k`, `l`, `d`: the pack; `r`: the blanket rolled on it; `w`, `i`: paper and ink. */
+const SAT = ['....tttttttt....', '...tTttccttTt...', '...sTttttttTs...', '..ppppTbbTpppp..', '..ppp......ppp..', '..BBB......BBB..'];
+const SAT_BACK = ['....tttttttt....', '...tTttttttTt...', '...tTttttttTt...', '...tttbbbbttt...', '.....pp..pp.....', '.....BB..BB.....'];
+/** An arm straight up, a cup with foam on it in the hand. */
+const CUP: Stance['front'] = [[-7, 11, 'www'], [-6, 11, 'lll'], [-5, 11, 'ldl'], [-4, 12, 's'], [-3, 12, 's'], [-2, 12, 't'], [-1, 11, 'tT'], [0, 11, 'tT']];
 const STANCES: Record<number, Stance> = {
+  [SEATED]: { body: SAT },
+  [SUPPING]: { body: SAT, front: [[-2, 10, 'w'], [-1, 10, 'wss'], [0, 11, 'tt'], [1, 11, 'tT'], [1, 5, 'www'], [2, 4, 'sllls'], [3, 5, 'ddd']] },
+  [CHEERING]: { body: SAT, front: CUP },
+  [BACKED]: { body: SAT_BACK, back: true },
+  [BACK_CHEERING]: { body: SAT_BACK, back: true, front: CUP },
   [WARMING]: { body: ['....tttttttt....', '...tTttccttTTss.', '...tTttttTttss..', '.....tttttt.....', '.....tTbbTt.....', '.....pp..pp.....', '.....pp..pp.....', '.....BB..BB.....'] },
   [SHOWING]: { body: ['....tttttttt....', '...tTttccttTTts.', '...stTttttTt....', '...s.tttttt.....', '.....tTbbTt.....', '.....pp..pp.....', '.....pp..pp.....', '.....BB..BB.....'] },
   [READING]: {
@@ -203,6 +220,11 @@ export function figureRows(f: Figure, frame: number): string[] {
   const g = [...Array<string>(low).fill('.'.repeat(16)), ...head, ...below].map((r) => [...r]);
   const top = low + ABOVE + SHOULDERS;
   const put = (y: number, x: number, ch: string) => void (x >= 0 && x < 16 && (g[y][x] = ch));
+  if (stance?.back) {
+    // the back of a head: hair or helm where the face is, but for a shaven one's
+    const shaven = f.head < 0 && f.style % HAIR_ROWS.length === 3;
+    for (let y = low; y < top - 1; y++) for (let x = 0; x < 16; x++) if (shaven ? 'ehH'.includes(g[y][x]) : 'esv'.includes(g[y][x])) g[y][x] = shaven ? 's' : f.head >= 0 ? 'm' : y > top - 3 ? 'j' : 'h';
+  }
   const first = (y: number) => g[y].findIndex((c) => c !== '.');
   const last = (y: number) => 15 - [...g[y]].reverse().findIndex((c) => c !== '.');
   // hands and shins: under the shoulders, all skin is a hand; the row over the soles is the shaft of a boot
@@ -243,7 +265,8 @@ export function figureRows(f: Figure, frame: number): string[] {
   }
   if (f.legs >= 0) for (let x = 0; x < 16; x++) if (g[top + (low ? 3 : 5)][x] === 'p') g[top + (low ? 3 : 5)][x] = 'K';
   if (f.crest >= 0 && plated) for (const [y, x0, x1] of CREST[Math.min(4, f.head)]) for (let x = x0; x <= x1; x++) put(low + y, x, 'x');
-  if (f.cloak >= 0) CLOAK[step].forEach((r, i) => [...r].forEach((ch, x) => ch !== '.' && g[top + 1 + i]?.[x] === '.' && (g[top + 1 + i][x] = ch)));
+  if (f.cloak >= 0 && stance?.back) for (let y = 0; y < 5; y++) for (let x = 4; x < 12; x++) put(top + y, x, y === 4 ? 'Z' : 'z');
+  else if (f.cloak >= 0) CLOAK[step].forEach((r, i) => [...r].forEach((ch, x) => ch !== '.' && g[top + 1 + i]?.[x] === '.' && (g[top + 1 + i][x] = ch)));
   // what their arms are at goes over what they wear (beside a wide helm, behind it)
   for (const [y, x0, px] of stance?.front ?? []) for (let i = 0; i < px.length; i++) if (px[i] !== '.' && (y >= 0 || g[top + y][x0 + i] === '.')) put(top + y, x0 + i, px[i] === 's' && f.hands >= 0 ? 'G' : px[i]);
   return g.map((r) => r.join(''));

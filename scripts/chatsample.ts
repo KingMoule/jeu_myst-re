@@ -1,6 +1,7 @@
 // What the adventurers say, as a player hears it: writes every line of some hours, and counts the repeats.
 //   npx vite-node scripts/chatsample.ts <realm|solo> [hours] [--at town|road|wild] [--out file]
-// A repeat: a line that was already said in the same hour, once names, goods and numbers are taken out of it.
+// A repeat: a line that was already said in the same hour, once names, goods and numbers are taken out of it. The last line
+// counts them over the whole run, as one who stays an evening hears them, and how many lines came of what had just happened.
 import { writeFileSync } from 'node:fs';
 import { MATERIALS } from '../src/data/items';
 import { Game } from '../src/game/game';
@@ -58,6 +59,7 @@ const step = () => {
 };
 for (let i = 0; i < 180 / DT; i++) step();
 const out: string[] = [];
+const evening = new Map<string, number>();
 let hour: { n: number; again: number; seen: Map<string, number>; top: Map<string, number> } = { n: 0, again: 0, seen: new Map(), top: new Map() };
 const start = ran;
 g.on('chat', (m: any) => {
@@ -65,6 +67,7 @@ g.on('chat', (m: any) => {
   const k = strip(m.text);
   const n = hour.seen.get(k) ?? 0;
   hour.seen.set(k, n + 1);
+  evening.set(k, (evening.get(k) ?? 0) + 1);
   hour.n++;
   if (n) hour.again++;
   const a = g.s.agents.find((q) => q.name === m.from);
@@ -79,5 +82,7 @@ for (let h = 0; h < hours; h++) {
   console.log(`hour ${h + 1}: ${hour.n} lines (${(hour.n / 60).toFixed(1)} a minute), said before in the hour ${((100 * hour.again) / Math.max(1, hour.n)).toFixed(1)} %; ${top.join('; ')}`);
 }
 console.log(`${mode} ${at}: ${g.sim.chatter?.opened} openings, ${g.sim.chatter?.lines} lines of theirs, ${g.sim.pace.dropped} refused by the pace; ${g.sim.online().length} online of ${g.s.agents.length}; ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+const all = [...evening.values()].reduce((a, b) => a + b, 0);
+console.log(`evening of ${hours} h: ${all} lines (${(all / hours / 60).toFixed(1)} a minute), heard before that evening ${((100 * (all - evening.size)) / Math.max(1, all)).toFixed(1)} %; news told ${g.sim.chatter.toldLately}, answered on the spot ${g.sim.chatter.followed}`);
 const file = arg('out', '');
 if (file) writeFileSync(file, out.join('\n'));

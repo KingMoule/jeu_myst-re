@@ -211,11 +211,11 @@ export class Bonds {
     private r: RNG,
   ) {}
 
-  private say(from: AgentState, lines: string[], vars: Record<string, string | number>, delay: [number, number] = [2, 7], kind: 'world' | 'whisper' = 'world') {
+  private say(from: AgentState, lines: string[], vars: Record<string, string | number>, delay: [number, number] = [2, 7], kind: 'world' | 'whisper' = 'world', spare = false) {
     if (this.sim.isQuiet || !from.online) return;
     // (the sim's own draw stays; the words are the chat's: chatter.ts)
-    const drawn = this.r.pick(lines);
-    this.sim.queueLine(from.name, fillLine(this.sim.chatter.words.pick(lines) ?? drawn, vars), this.r.range(delay[0], delay[1]), kind);
+    this.r.pick(lines);
+    this.sim.queueLine(from.name, fillLine(this.sim.chatter.own(lines, spare), vars), this.r.range(delay[0], delay[1]), kind);
   }
 
   private agent(ref: Ref): AgentState | undefined {
@@ -444,6 +444,6 @@ export class Bonds {
       this.sim.recordDeed(a, `Saved up and commissioned [${it.name}].`);
       this.sim.receiveItem(a, it);
     } else this.sim.recordDeed(a, `Built ${gl.label}.`);
-    if (a.online && !this.sim.isQuiet) this.say(a, BOND_LINES.goalDone, { goal: gl.label }, [0.5, 2]);
+    if (a.online && !this.sim.isQuiet) this.say(a, BOND_LINES.goalDone, { goal: gl.label }, [0.5, 2], 'world', true);
   }
 }

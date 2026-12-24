@@ -51,7 +51,7 @@ export function eliteFirstName(pick: <T>(a: readonly T[]) => T): string {
 
 /** Lines a simulated adventurer may say after really killing an elite. {mob} = elite title, {kind} = base monster. */
 export const ELITE_KILL_LINES = [
-  'finally dropped {mob}',
+  '{mob} was very sure of itself. so was I, luckily', '{mob}! down! did ANYBODY see that', 'I have a bruise shaped like {mob}', '{mob} is done. can somebody carry me, or at least my bag', 'the last thing {mob} saw was my worst side', "I went in with a plan and came out with {mob}'s", 'it takes a while, a {kind} like {mob}. but it takes', 'one {mob}, slightly used, no returns', 'finally dropped {mob}',
   '{mob} is down, that {kind} was no joke',
   'anyone else seen {mob}? not anymore lol',
   'gg {mob}. took three foods but whatever',

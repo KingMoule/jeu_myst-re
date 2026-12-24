@@ -18,12 +18,18 @@ export const OUTPOST_TIP = 'Rest by the watchfire to heal fast. Fall in the wild
 /** Adventurers' lines (only on real events: a departure down the road, an arrival, a trade at the factor, a walk home). */
 export const OUTPOST_LINES: Record<'depart' | 'arrive' | 'trade' | 'home', string[]> = {
   depart: [
+    '{o} again. My feet know the way. My feet do not like the way.',
+    'Down to {o}. If the fen keeps a boot, it can keep it.',
+    'Off to {o}. I am taking the good blanket this time.',
     'Off down the south road to {o}. Anyone want anything from the factor?',
     'Heading out to {o}. The fen road is quieter than it looks, right?',
     'Walking out to {o} for a few days of hunting.',
     'Packing for {o}. The sutler there still owes me a story.',
   ],
   arrive: [
+    '{o}, dry side of the stakes. That is the side I wanted.',
+    'I can see the fire at {o}. I can smell what is on it. I am running.',
+    'Here. {o}. Nobody talk to me until I am sitting down.',
     'Made it to {o}. That fire is a welcome sight.',
     'At {o}. The fen road was kind today.',
     'Inside the stakes at {o}. Boots off, kettle on.',
