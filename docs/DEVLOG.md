@@ -3793,3 +3793,8 @@
 - The line said least comes first; a routine line with nothing fresh stays unsaid. Heard twice or more in two hours (three seeds): solo 32 to 20%, realm 27 to 24%, at the same pace (within 4%). `scripts/chatsample.ts` prints the share.
 - On the realm, redraws use the chat's own dice. Solo hashes unchanged. Tests: `chatlately`.
 - Left: buying and selling lines are now the ones most repeated; the realm's gain is modest; different words can still shift the realm's dice (`chat()` in `game/sim.ts`); no danger warning came up in the realm samples.
+
+## vNEXT — Look: benches, the board, supper, residents at work (technical art, QA)
+- Who rests near a bench, a step or the yard wall sits on it; the notice board is read, now and then somebody points; supper guests sit, eat and raise a cup, in both views.
+- The nine residents of the starting town have two small gestures of their trade each (`render/trades.ts`); reduced motion keeps them still. Drawing only.
+- Left: two adventurers on one tile overlap at the wall.
