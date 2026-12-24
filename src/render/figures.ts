@@ -8,6 +8,8 @@
  * drawn for a while let go when there are many (`sweepFigures`).
  */
 import { BASE, RARITY_COLORS, type Item, type Slot } from '../data/items';
+import type { Coat } from './coat';
+import type { MatName } from './icons/materials';
 import { LIE_ROWS, SIT_ROWS } from './roadcamps';
 import { depthOf, HUMAN_ROWS, paintMatrix, shade, type Palette } from './sprites';
 
@@ -272,7 +274,7 @@ export function figureRows(f: Figure, frame: number): string[] {
   return g.map((r) => r.join(''));
 }
 
-function palette(f: Figure): Palette {
+export function figurePalette(f: Figure): Palette {
   const hat = material(Math.max(0, f.head));
   const mail = material(Math.max(0, f.chest));
   const legs = f.legs >= 0 ? shade(material(f.legs), -0.22) : TROUSERS[(f.style >> 3) % TROUSERS.length];
@@ -290,6 +292,24 @@ function palette(f: Figure): Palette {
     u: shade(f.tunic, -0.15), U: shade(f.tunic, 0.2), w: '#d8cdb0', i: '#7d705a', k: '#80603c', l: '#a88656', d: '#523c26', r: '#8c5444',
     x: RARITY_COLORS[Math.max(0, f.crest)], z: shade(cloak, -0.25), Z: shade(cloak, -0.5),
   };
+}
+
+/**
+ * What a figure's paints are made of (coat.ts): hair, their own clothes and the cloak, and each piece worn, metal or
+ * leather as it was made. Stuffs without grain (but for leather's rare fleck): grain on so few pixels cost half as many
+ * faces again. Skin, face and bare hands stay flat; so do knees and boots, which the fall of the light sank into the
+ * outline (the 3D view darkens feet already).
+ */
+export function coatFor(f: Figure): Coat {
+  const stuff = (p: number): MatName => (p >= 0 && p < LEATHER ? 'iron' : 'leather');
+  const mats: Record<string, MatName> = {};
+  const give = (letters: string, m: MatName) => [...letters].forEach((l) => (mats[l] = m));
+  give('hHj', 'petal');
+  give('tTcuUzZx', 'linen');
+  give('MWm', stuff(f.head));
+  give('PQR', stuff(f.chest));
+  give('G', stuff(f.hands));
+  return { mats };
 }
 
 /** A picture somebody wears, shared by all who are dressed alike. Let go of, `spr` is null: ask `figurePic` for another. */
@@ -325,7 +345,7 @@ export function figurePic(f: Figure, frame: number, flip: boolean, must = false)
   if (!p) {
     if (made >= PER_FRAME && !must) return null;
     made++;
-    const spr = paintMatrix(figureRows(f, frame), palette(f), 'rgba(20,14,10,0.9)', flip);
+    const spr = paintMatrix(figureRows(f, frame), figurePalette(f), 'rgba(20,14,10,0.9)', flip, coatFor(f));
     // (as deep with a helm on as without: a taller picture would make a fatter body, and half again as many faces)
     if (frame < SITTING || frame > LYING) depthOf.set(spr, 2);
     pics.set(key, (p = { spr, used: now }));
