@@ -64,6 +64,10 @@ describe('the kit', () => {
     const el = { tagName: 'BUTTON', id: '', attributes: [{ name: 'class', value: 'on' }, { name: 'data-c', value: 'a"b' }, { name: 'data-tip', value: 't9' }] };
     expect(focusKey(el)).toBe('button[data-c="a\\"b"]');
     expect(focusKey({ tagName: 'DIV', attributes: [] })).toBe('');
+    // ("All (36)" is "All (35)" by the next redraw)
+    const make = (n: string) => ({ tagName: 'BUTTON', attributes: [{ name: 'data-c', value: 'smelt' }, { name: 'data-n', value: n }] });
+    expect(focusKey(make('36'))).toBe(focusKey(make('35')));
+    expect(focusKey({ tagName: 'I', attributes: [{ name: 'data-n', value: '3' }] })).toBe('i[data-n="3"]');
   });
   it('the sheet draws', () => expect(sheetHtml().length).toBeGreaterThan(4000));
   it("a panel's css is layout: no colour, face or size of its own", () => {

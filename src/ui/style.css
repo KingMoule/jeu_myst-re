@@ -551,6 +551,14 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { width: calc(100 * var(--vw) - 24px - var(--gw)); }
 }
 
+/* a phone on its side: a counter and the bags stand side by side (one over the other, neither had room for a row) */
+@media (min-width: 540px) and (pointer: coarse) and (max-height: 500px) {
+  #inv.open ~ #station.open:not(:has(.kiln.lit)) { right: 42%; bottom: 0; max-height: none; }
+  #ui:has(#station.open) #inv.open { left: 58%; top: var(--notice-space); max-height: none; border-left: 1px solid var(--border); }
+  .panel h2:has(.sub) { flex-wrap: nowrap; }
+  .panel h2 .sub { order: 0; flex: 0 1 auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #pframe .bar > i { transition: none; }
   #pframe .xp.gain, #goals.intro, .toast, #ui:has(.panel.open) .toast { animation: none; }
