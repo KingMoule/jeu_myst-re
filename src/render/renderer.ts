@@ -23,7 +23,7 @@ import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, h
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
-import { glintInk, glintLevel, glintOf, type Ink } from './nightglint';
+import { foundLight, foundSpark, glintInk, glintLevel, glintOf, type Ink } from './nightglint';
 import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
@@ -956,6 +956,9 @@ export class Renderer implements Host3D {
   /** The kind of the thing being highlighted while drawSprite runs (its tint). */
   private hlKind: HoverKind = 'foe';
   private hlCol = new Color();
+  /** The light drawSprite gives what is found in the dark (1: none): a tint in 3D, the picture added to itself in 2D. */
+  private lit = 1;
+  private litCol = new Color();
   /** Classic 2D: each sprite's silhouette in a hover colour, built once. */
   private hlSil = new WeakMap<HTMLCanvasElement, Partial<Record<HoverKind, HTMLCanvasElement>>>();
   /** The CSS cursor last set on the canvas (changed only when it differs). */
@@ -3238,6 +3241,11 @@ export class Renderer implements Host3D {
   private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts, lift = 0, pose?: Pose) {
     if (pose) lift += pose.lift;
     if (this.three) {
+      if (this.lit > 1) {
+        const c = this.litCol.setScalar(this.lit);
+        if (tint) c.multiply(tint);
+        tint = c;
+      }
       if (this.hl > 0) {
         // brighten towards the kind's hue (reused colour: no allocation per frame)
         const k = HOVER_RGB[this.hlKind];
@@ -3254,6 +3262,13 @@ export class Renderer implements Host3D {
     const h = spr.height * z;
     if (alpha !== 1) ctx.globalAlpha = alpha;
     this.blit(spr, sx, sy, w, h, pose);
+    if (this.lit > 1) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = (this.lit - 1) * alpha;
+      this.blit(spr, sx, sy, w, h, pose);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = alpha;
+    }
     if (this.hl > 0) {
       // the sprite's silhouette in the kind's colour, added on top: a soft tinted brightening
       ctx.globalCompositeOperation = 'lighter';
@@ -3261,7 +3276,7 @@ export class Renderer implements Host3D {
       this.blit(this.silhouette(spr, this.hlKind), sx, sy, w, h, pose);
       ctx.globalCompositeOperation = 'source-over';
     }
-    if (alpha !== 1 || this.hl > 0) ctx.globalAlpha = 1;
+    if (alpha !== 1 || this.hl > 0 || this.lit > 1) ctx.globalAlpha = 1;
   }
 
   /** Classic 2D: a picture standing on (sx, sy), `w` by `h`, bent to its pose (the 3D view bends the model's matrix). */
@@ -3951,13 +3966,32 @@ export class Renderer implements Host3D {
     }
   }
 
-  private drawNode(n: { def: { id: string; skill: string }; x: number; y: number; charges: number }) {
+  private drawNode(n: GatherNode) {
     this.hl = n.charges > 0 ? this.hlFor(n) : 0;
+    // (after dark, what can be gathered now near the player is found: nightglint.ts)
+    const found = this.night > 0 && n.charges > 0 && this.g.level(n.def.skill) >= n.def.level;
+    this.lit = found ? foundLight(this.night, Math.hypot(n.x + 0.5 - this.g.p.x, n.y + 0.5 - this.g.p.y)) : 1;
     try {
       this.drawNodeModel(n);
+      if (this.lit > 1 && !this.calm) this.foundGlint(n);
     } finally {
       this.hl = 0;
+      this.lit = 1;
     }
+  }
+
+  /** A small glint now and then on what was found in the dark. */
+  private foundGlint(n: GatherNode) {
+    const k = this.night * foundSpark(this.t, n.x, n.y);
+    if (k < 0.05) return;
+    const [sx, sy] = this.worldToScreen(n.x + 0.62, n.y + 1, n.def.skill === 'logging' ? 0.9 : n.def.skill === 'fishing' ? 0.4 : 0.45);
+    const px = Math.max(1, Math.round(this.zoom));
+    const { ctx } = this;
+    ctx.fillStyle = '#fff3c4';
+    ctx.globalAlpha = k;
+    ctx.fillRect(sx - px, sy, 3 * px, px);
+    ctx.fillRect(sx, sy - px, px, 3 * px);
+    ctx.globalAlpha = 1;
   }
 
   private drawNodeModel(n: { def: { id: string; skill: string }; x: number; y: number; charges: number }) {
@@ -5537,7 +5571,10 @@ export class Renderer implements Host3D {
     lx += crouchShiver(this.t, crouch);
     this.hl = this.hlFor(m);
     if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, size, this.shadeTmp));
+    // (the Ember Skulk is all but lost on its own dark ground at night)
+    if (m.def.id === 'ember_skulk') this.lit = foundLight(this.night, Math.hypot(m.x - this.g.p.x, m.y - this.g.p.y));
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift, bent);
+    this.lit = 1;
     if (this.night > 0.35 && !m.boss && form >= 1) this.nightGlint(m, spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, lift, bent);
     this.seen(m, spr, kx);
     if (m.def.shape === 'moth' || m.def.shape === 'salamander') this.ownLight(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);

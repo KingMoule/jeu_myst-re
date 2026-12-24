@@ -1783,7 +1783,8 @@ export class World3D {
             g.holes = true;
             return 0;
           }
-          const k = tuftKind(w.tile(x, y));
+          const look = w.lookAt?.(x, y);
+          const k = tuftKind(w.tile(x, y), look === undefined ? undefined : LOOK_NAMES[look]);
           if (!k || !w.walkable(x, y) || decorAt(x, y)) return 0;
           // the clay cuts stay bare
           if (onCutGround(w, x, y, ready)) return 0;

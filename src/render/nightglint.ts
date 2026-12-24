@@ -70,6 +70,20 @@ export function glintLevel(night: number, d: number, marked: boolean): number {
   return n * (marked ? 1 : Math.max(0, Math.min(1, (GLINT_FAR - d) / (GLINT_FAR - GLINT_NEAR))));
 }
 
+/** What can be gathered this near the player (tiles) comes out of the dark. */
+export const FOUND_NEAR = 7;
+
+/** What a thing found in the dark is lit by, a tint over its picture: 1 by day and from FOUND_NEAR tiles, `night` 0..1. */
+export function foundLight(night: number, d: number): number {
+  return 1 + 0.35 * night * Math.max(0, Math.min(1, FOUND_NEAR - d));
+}
+
+/** The strength (0..1) at `t` seconds of the small glint on tile (x, y): a short one every 3 s, each tile in its own moment. */
+export function foundSpark(t: number, x: number, y: number): number {
+  const ph = (((t + x * 0.83 + y * 1.37) % 3) + 3) % 3;
+  return ph < 0.4 ? Math.sin((ph / 0.4) * Math.PI) : 0;
+}
+
 export type Ink = readonly [number, number, number];
 const inks = new Map<string, { eyes: Ink; rim: Ink }>();
 /** What a foe of this colour (#rrggbb) glints in, 0..1 sRGB: its own hue under a warm light, far paler in the eyes. */

@@ -6,9 +6,11 @@
  * the lowest quality. Classic 2D has none.
  */
 import * as THREE from 'three';
-import { hash2 } from '../../core/rng';
+import { hash2, valueNoise } from '../../core/rng';
 import { delveEntrance } from '../../game/dungeon';
 import { MAP_H, MAP_W, T, type World } from '../../game/world';
+import { soloLook } from '../litter';
+import type { LookName } from '../realmlooks';
 import { VS } from './consts';
 import { modelFromPixels } from './voxel';
 import { groundOn } from './water';
@@ -40,17 +42,33 @@ export function tuftDensity(quality: number): number {
   return quality <= 0 ? 0 : quality === 1 ? 0.25 : quality === 2 ? 0.45 : 0.55;
 }
 
-/** Kinds of tuft (tuftMask codes): 0 none, then fresh grass, dark grass, marsh, dry (by the sand). */
+/** Kinds of tuft (tuftMask codes): 0 none, then fresh grass, dark grass, marsh, dry (by the sand), and some lands' own. */
 export const TUFT_GRASS = 1;
 export const TUFT_DARK = 2;
 export const TUFT_MARSH = 3;
 export const TUFT_DRY = 4;
+export const TUFT_HEATH = 5;
+export const TUFT_BOG = 6;
+export const TUFT_COLD = 7;
+export const TUFT_STRAW = 8;
 /** The tip colour of each kind of tuft (index: its code); the blades darken toward the root. */
-export const TUFT_TIPS: readonly string[] = ['#000000', '#86b550', '#72a147', '#8c9a4f', '#ada360'];
+export const TUFT_TIPS: readonly string[] = ['#000000', '#86b550', '#72a147', '#8c9a4f', '#ada360', '#8f7a92', '#7c8050', '#9aa88c', '#c2b268'];
+/** A height by kind, on top of each tuft's own. */
+export const TUFT_TALL: readonly number[] = [1, 1, 1, 1, 1, 0.7, 1.1, 0.7, 1.35];
 
-/** The kind of tuft a tile grows by its ground (0: none). */
-export function tuftKind(t: number): number {
-  return t === T.GRASS ? TUFT_GRASS : t === T.DARKGRASS ? TUFT_DARK : t === T.SWAMP ? TUFT_MARSH : 0;
+/** The lands whose grass is their own (realmlooks.ts names). */
+const LAND_TUFTS: Partial<Record<LookName, number>> = {
+  heath: TUFT_HEATH, moor: TUFT_HEATH,
+  marsh: TUFT_BOG, bog: TUFT_BOG, reeds: TUFT_BOG,
+  tundra: TUFT_COLD, snow: TUFT_COLD, frost: TUFT_COLD,
+  steppe: TUFT_STRAW, dunes: TUFT_STRAW, saltflat: TUFT_STRAW,
+};
+
+/** The kind of tuft a tile grows by its ground (0: none); grass and dark grass take their land's, where `look` has one. */
+export function tuftKind(t: number, look?: LookName): number {
+  if (t === T.SWAMP) return TUFT_MARSH;
+  if (t !== T.GRASS && t !== T.DARKGRASS) return 0;
+  return (look && LAND_TUFTS[look]) || (t === T.GRASS ? TUFT_GRASS : TUFT_DARK);
 }
 
 const masks = new WeakMap<World, Uint8Array>();
@@ -68,7 +86,7 @@ export function tuftMask(w: World): Uint8Array {
   for (let y = 0; y < MAP_H; y++)
     for (let x = 0; x < MAP_W; x++) {
       const i = y * MAP_W + x;
-      const k = tuftKind(w.tiles[i]);
+      const k = tuftKind(w.tiles[i], soloLook(w.zoneAt(x, y)));
       if (!k || w.solid[i]) continue;
       let dry = false;
       for (let dy = -1; dy <= 1 && !dry; dy++) for (let dx = -1; dx <= 1 && !dry; dx++) dry = w.tile(x + dx, y + dy) === T.SAND;
@@ -108,6 +126,15 @@ export interface TuftGround {
 export function tuftCount(x: number, y: number, density: number): number {
   const whole = Math.floor(density);
   return whole + (hash2(x, y, 9157) < density - whole ? 1 : 0);
+}
+
+/** Tufts gather: the ground under this value of a slow noise stays clear, the rest grows this many times as many. */
+const CLEARING = 0.42;
+const GATHERED = 1.6;
+
+/** `tuftCount` gathered in clumps and clearings, about as many in all. */
+export function tuftClump(x: number, y: number, density: number): number {
+  return valueNoise(x / 5, y / 5, 641) < CLEARING ? 0 : tuftCount(x, y, density * GATHERED);
 }
 
 export interface TuftPlace {
@@ -275,7 +302,7 @@ export class GrassTufts {
       for (let x = tx0; x < tx1; x++) {
         const kind = mask ? mask[y * MAP_W + x] : ground!.kind(x, y);
         if (!kind) continue;
-        const count = tuftCount(x, y, density);
+        const count = tuftClump(x, y, density);
         for (let k = 0; k < count; k++) {
           if (n >= this.mesh.instanceMatrix.count) {
             if (n >= MAX_TUFTS) break;
@@ -292,7 +319,7 @@ export class GrassTufts {
           a[o + 2] = -sn;
           a[o + 3] = 0;
           a[o + 4] = 0;
-          a[o + 5] = p.scale * p.tall * VS;
+          a[o + 5] = p.scale * p.tall * TUFT_TALL[kind] * VS;
           a[o + 6] = 0;
           a[o + 7] = 0;
           a[o + 8] = sn;
