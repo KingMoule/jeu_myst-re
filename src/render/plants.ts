@@ -1,0 +1,140 @@
+/**
+ * Plants (docs/design/look2.md): trees, bushes and stones grown from a few numbers instead of drawn, so that a wood is
+ * not one tree a thousand times over. A crown is a handful of leafy balls, each lit from the top left and dark where it
+ * passes under the next; a conifer is a stack of skirts. `grow(kind, v)` gives the rows of a sprite (sprites.ts), its
+ * letters being shades of the plant's own paints (`plantPalette`). Pure and seeded: variant `v` is the same tree for
+ * everyone, for ever. Few variants (VARIANTS): each is one more instanced mesh of the 3D view.
+ */
+import { roll } from './icons/accents';
+import { ramp, rgb, type Rgb } from './icons/materials';
+
+export type PlantKind = 'oak' | 'pine' | 'snowpine' | 'dead' | 'bush' | 'rock' | 'birch' | 'willow';
+export const VARIANTS = 3;
+/** Which of its variants stands on a tile. */
+export const variantAt = (x: number, y: number) => Math.floor(roll(x, y, 77) * VARIANTS);
+
+type Ball = readonly [x: number, y: number, rx: number, ry: number];
+interface Grid { w: number; h: number; at: string[] }
+const blank = (w: number, h: number): Grid => ({ w, h, at: new Array<string>(w * h).fill('.') });
+const put = (g: Grid, x: number, y: number, c: string) => { if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.at[y * g.w + x] = c; };
+const rowsOf = (g: Grid) => Array.from({ length: g.h }, (_, y) => g.at.slice(y * g.w, (y + 1) * g.w).join(''));
+
+/** The shades of a leaf, from under the crown to where the sun lands. */
+const LEAF = 'kdgGL';
+/** Leafy balls, the first ones behind: each pixel takes the light of the ball in front, and a ragged edge. */
+function crown(g: Grid, balls: readonly Ball[], seed: number) {
+  for (const [cx, cy, rx, ry] of balls) for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d = Math.hypot(dx, dy), r = roll(x, y, seed);
+    if (d > 1 || (d > 0.86 && r < 0.3)) continue;
+    const light = 2.1 - dx * 1.1 - dy * 1.7 - (d > 0.8 && dx + dy > 0 ? 0.7 : 0) + (r > 0.93 ? 0.8 : 0);
+    put(g, x, y, LEAF[Math.max(0, Math.min(4, Math.round(light)))]);
+  }
+}
+/** A trunk `w` wide from `y0` down to the ground, lit on its left, its foot spread. */
+function trunk(g: Grid, cx: number, y0: number, w: number, foot = 1) {
+  for (let y = y0; y < g.h; y++) {
+    const more = y >= g.h - 1 ? foot : 0, x0 = Math.round(cx - w / 2) - more, n = w + 2 * more;
+    for (let k = 0; k < n; k++) put(g, x0 + k, y, k === 0 ? 'T' : k === n - 1 || y < y0 + 2 ? 's' : 't');
+  }
+}
+
+function conifer(v: number, snow: boolean): string[] {
+  const tall = [21, 19, 23][v], half = [7, 7.6, 6.6][v], g = blank(17, tall), tiers = [4, 4, 5][v], foot = tall - 3, sd = 40 + v;
+  trunk(g, 8.5, foot - 1, 3);
+  for (let t = tiers - 1; t >= 0; t--) {
+    // a skirt: from its peak, hidden under the one above, out to a ragged hem
+    const y0 = Math.round((t * foot) / (tiers + 0.6)), y1 = Math.round(((t + 1.75) * foot) / (tiers + 0.75)), wide = half * (0.42 + (0.58 * (t + 1)) / tiers);
+    for (let y = y0; y <= y1; y++) for (let x = 0; x < g.w; x++) {
+      const k = (y - y0 + 0.6) / (y1 - y0 + 0.6), dx = (x + 0.5 - 8.5) / Math.max(0.6, wide * k), r = roll(x, t * 9 + (y === y1 ? 1 : 0), sd);
+      if (Math.abs(dx) > 1 || (y === y1 && r < 0.42)) continue;
+      const hem = y >= y1 - 1, light = 2.2 - dx * 1.1 - (k - 0.5) * 1.6 + (roll(x, y, sd) > 0.86 ? 0.8 : 0);
+      put(g, x, y, snow && !hem && dx < 0.45 && roll(x, y, sd + 5) < 0.75 - k * 0.5 ? 'W' : LEAF[Math.max(0, Math.min(4, Math.round(light - (hem ? 0.6 : 0))))]);
+    }
+  }
+  return rowsOf(g);
+}
+
+const CROWNS: Readonly<Record<'oak' | 'birch' | 'willow', readonly (readonly Ball[])[]>> = {
+  oak: [
+    [[9.5, 10, 7, 4], [4.8, 8.5, 4.3, 3.8], [14.2, 8.8, 4.3, 3.8], [9.8, 5.2, 5.8, 4.6], [6.6, 9.6, 3.6, 3], [12.4, 10.2, 3.6, 2.8]],
+    [[9, 9.8, 6.6, 3.8], [13.8, 9.6, 4.6, 3.6], [6, 6.4, 5, 4.6], [12, 5.4, 4.8, 4.4], [8.6, 10.2, 3.8, 2.8]],
+    [[9.5, 9, 7, 5], [5, 10.4, 4.2, 3.2], [14.4, 7.4, 4, 4], [8.6, 4.8, 5.2, 4.6], [11.4, 9.8, 4, 3]],
+  ],
+  birch: [
+    [[8.5, 12, 5, 3.6], [8.6, 4.4, 3.6, 4.2], [6, 8.8, 3.6, 3.6], [11, 8.4, 3.6, 3.8]],
+    [[8, 11.6, 5, 3.6], [9.4, 4.6, 3.8, 4.4], [5.8, 8, 3.4, 3.8], [11, 9.8, 3.4, 3.2]],
+    [[9, 11.8, 5, 3.8], [7.6, 4.8, 3.8, 4.4], [11.2, 7.6, 3.4, 3.8], [6, 10, 3.4, 3.2]],
+  ],
+  willow: [
+    [[9.5, 6.2, 8, 5], [5, 9.6, 3.8, 5.4], [14, 9.8, 3.8, 5.6], [9.5, 8.6, 4.4, 5]],
+    [[9.5, 6, 7.8, 4.8], [4.6, 9, 3.6, 5.8], [14.4, 9, 3.6, 5], [8.2, 9, 4, 5.4]],
+    [[9.5, 6.4, 8.2, 5], [5.4, 10, 3.8, 5], [14, 9.4, 3.8, 6], [10.6, 8.4, 4, 5.2]],
+  ],
+};
+function leafy(kind: 'oak' | 'birch' | 'willow', v: number): string[] {
+  const g = blank(kind === 'birch' ? 17 : 19, [18, 20, 19][kind === 'birch' ? 1 : kind === 'oak' ? 0 : 2] + (v === 1 ? 1 : 0)), mid = g.w / 2;
+  trunk(g, mid, 9, kind === 'birch' ? 2 : 3);
+  crown(g, CROWNS[kind][v], 60 + v);
+  // a birch's bark is banded; a willow lets its hem hang in strands
+  if (kind === 'birch') for (let y = 13; y < g.h; y++) if (roll(1, y, v) < 0.4) put(g, Math.floor(mid - 1) + (y % 2), y, 'k');
+  if (kind === 'willow') for (let x = 1; x < g.w - 1; x++) for (let y = 13, n = Math.floor(roll(x, 2, v) * 4); n > 0; y++, n--) if (Math.abs(x - 9) > 2) put(g, x, y, n === 1 ? 'g' : 'd');
+  return rowsOf(g);
+}
+
+/** The boughs of a bare tree, thickest first: bent lines from the trunk to the tip, and how thick they start. */
+const BOUGHS: readonly (readonly (readonly [thick: number, ...at: number[]])[])[] = [
+  [[3, 8, 17, 7, 12, 8.4, 7], [2, 7.6, 11, 4, 7.6, 3, 3], [2, 8.4, 9, 12, 5.6, 13.4, 1], [1, 11, 6.6, 15, 5], [1, 4, 7, 1, 5.4], [1, 8.4, 7, 7.6, 2]],
+  [[3, 8, 15, 9, 10, 7.6, 6], [2, 8.6, 10, 12.4, 7, 15, 6.4], [2, 7.6, 7, 4.4, 3.4, 4, 0], [1, 12, 7, 12.8, 3.4], [1, 5, 4.4, 1.6, 3], [1, 8, 6.6, 9.4, 2]],
+  [[3, 7, 18, 8, 12, 7, 8], [2, 7.4, 10, 11, 6, 11.6, 1], [2, 7, 8.4, 3.6, 5, 1.4, 4.4], [1, 11, 6, 14.6, 4], [1, 4, 5.4, 4.6, 1], [1, 7.6, 13, 12.4, 10.4]],
+];
+function bare(v: number): string[] {
+  const g = blank(17, [18, 16, 19][v]);
+  for (const [thick, ...at] of [...BOUGHS[v]].reverse()) for (let k = 0; k + 3 < at.length; k += 2) {
+    const [x0, y0, x1, y1] = at.slice(k, k + 4), n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5);
+    const w = Math.max(1, thick - (k > 0 ? 1 : 0));
+    for (let i = 0; i <= n; i++) for (let q = 0; q < w; q++) put(g, Math.round(x0 + ((x1 - x0) * i) / n - w / 2) + q, Math.round(y0 + ((y1 - y0) * i) / n), q === 0 ? 'T' : q === w - 1 && w > 1 ? 's' : 't');
+  }
+  for (const [x, c] of [[5, 'T'], [6, 't'], [9, 't'], [10, 's']] as const) put(g, x, g.h - 1, c);
+  return rowsOf(g);
+}
+
+function bush(v: number): string[] {
+  const g = blank(14, 9);
+  crown(g, [[[7, 6, 6, 2.8], [4.4, 4.8, 3.6, 3.2], [9.4, 5, 3.8, 3.4]], [[7, 6.2, 6.2, 2.6], [8.4, 4.2, 4, 3.6], [3.6, 6, 3, 2.6]], [[7, 5.8, 5.2, 3], [6, 4, 3.8, 3.4], [10.4, 6.2, 3, 2.4]]][v] as readonly number[][] as readonly Ball[], 20 + v);
+  return rowsOf(g);
+}
+
+/** Where a vein shows on a boulder's face: nuggets of three or four pixels. */
+const VEINS: readonly (readonly [number, number])[][] = [[[4, 3], [9, 5], [5, 7], [12, 7]], [[6, 3], [11, 4], [3, 6], [8, 7]], [[4, 5], [9, 3], [12, 6], [7, 7]]];
+/** A boulder: faces of one stone, each flat and of one light, the seams between them dark. `vein`: ore shows in it. */
+function rock(v: number, vein: boolean): string[] {
+  const g = blank(16, 10), faces = [[[5, 3], [10, 3.4], [3, 7], [8.4, 7], [13, 7]], [[6, 2.6], [11, 4.4], [3.4, 6.6], [9, 8], [13.4, 8]], [[4, 4], [9, 2.8], [12.6, 6], [6.6, 7.6], [2.6, 8.4]]][v];
+  const top = [[2, 5.6], [1.4, 4.6], [2.4, 6.4]][v];
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+    const dx = (x + 0.5 - 8) / 7.6, dy = (y + 0.5 - g.h) / (g.h - (x < top[1] + 4 ? top[0] : 1));
+    if (Math.abs(dx) ** 2.6 + Math.abs(dy) ** 2.6 > 1) continue;
+    let a = 0, da = 99, db = 99;
+    faces.forEach(([fx, fy], i) => { const d = Math.hypot(x + 0.5 - fx, (y + 0.5 - fy) * 1.2); if (d < da) { db = da; da = d; a = i; } else if (d < db) db = d; });
+    const light = 2.4 - (faces[a][0] - 8) * 0.16 - (faces[a][1] - 5) * 0.4;
+    put(g, x, y, db - da < 0.55 ? 'k' : 'kdrRH'[Math.max(1, Math.min(4, Math.round(light + (roll(x, y, v) > 0.92 ? 0.7 : 0))))]);
+  }
+  if (vein) for (const [x, y] of VEINS[v]) for (const [dx, dy, c] of [[0, 0, 'O'], [1, 0, 'o'], [0, 1, 'o'], [1, 1, 'q'], [2, 1, 'q']] as const) if (g.at[(y + dy) * g.w + x + dx] !== '.') put(g, x + dx, y + dy, c);
+  return rowsOf(g);
+}
+
+/** The rows of a plant's variant. */
+export function grow(kind: PlantKind, v: number, vein = false): string[] {
+  switch (kind) {
+    case 'pine': case 'snowpine': return conifer(v, kind === 'snowpine');
+    case 'dead': return bare(v);
+    case 'bush': return bush(v);
+    case 'rock': return rock(v, vein);
+    default: return leafy(kind, v);
+  }
+}
+const css = (c: Rgb) => `#${c.toString(16).padStart(6, '0')}`;
+/** Its paints: `leaf` for the crown (or the stone), `bark` for the wood (or the vein). */
+export function plantPalette(leaf: string, bark: string): Record<string, string> {
+  const l = ramp(rgb(leaf), 1), b = ramp(rgb(bark), 0.9);
+  return { k: css(l[1]), d: css(l[2]), g: css(l[3]), G: css(l[4]), L: css(l[5]), r: css(l[3]), R: css(l[4]), H: css(l[5]), W: '#f0f6ff', s: css(b[1]), t: css(b[3]), T: css(b[4]), q: css(b[2]), o: css(b[3]), O: css(b[5]) };
+}

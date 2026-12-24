@@ -4,6 +4,9 @@
  */
 
 import { BANDIT_ROWS, BOG_ROWS, BULWARK_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS, HEAVER_ROWS, HOUND_ROWS, SKULK_ROWS, STALKER_ROWS } from './foes';
+import { type Coat, putOn } from './coat';
+import { coatOf } from './coats';
+import { grow, plantPalette, type PlantKind } from './plants';
 
 export type Palette = Record<string, string>;
 
@@ -84,21 +87,32 @@ export function parseRgba(css: string): number[] | null {
   return v;
 }
 
-/** Render a string matrix with a palette (or a function giving it), adding a 1px outline. Cached by key. */
-export function fromMatrix(key: string, matrix: string[] | (() => string[]), palette: Palette | (() => Palette), outline = 'rgba(20,14,10,0.9)', flip = false): HTMLCanvasElement {
+/** Render a string matrix with a palette (or a function giving it), adding a 1px outline; `coat`: what its paints are made of (coat.ts). Cached by key. */
+export function fromMatrix(key: string, matrix: string[] | (() => string[]), palette: Palette | (() => Palette), outline = 'rgba(20,14,10,0.9)', flip = false, coat?: Coat): HTMLCanvasElement {
   const k = flip ? key + ':f' : key;
   const hit = cache.get(k);
   if (hit) return hit;
   // a palette may come as a function: its shades are only worked out on a miss (sprites are asked for every frame)
   const pal = typeof palette === 'function' ? palette() : palette;
   // so may the rows: a builder that works them out is only run on a miss too
-  const c = paintMatrix(typeof matrix === 'function' ? matrix() : matrix, pal, outline, flip);
+  const c = paintMatrix(typeof matrix === 'function' ? matrix() : matrix, pal, outline, flip, coat);
   cache.set(k, c);
   return c;
 }
 
+/** A painted sprite's pixels in its coat: all but its outline. */
+function dress(coat: Coat, d: Uint8ClampedArray, w: number, h: number, at: (x: number, y: number) => string) {
+  const letters: string[] = [], rgb = new Int32Array(w * h).fill(-1);
+  for (let i = 0; i < rgb.length; i++) {
+    letters.push(at(i % w, (i / w) | 0));
+    if (letters[i] !== '.' && d[i * 4 + 3] === 255) rgb[i] = (d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2];
+  }
+  putOn(coat, rgb, letters, w, h);
+  rgb.forEach((c, i) => c >= 0 && ((d[i * 4] = c >> 16), (d[i * 4 + 1] = (c >> 8) & 255), (d[i * 4 + 2] = c & 255)));
+}
+
 /** The picture `fromMatrix` keeps, painted anew and kept by nobody (for those with a cache of their own: figures.ts). */
-export function paintMatrix(rows: string[], pal: Palette, outline: string, flip: boolean): HTMLCanvasElement {
+export function paintMatrix(rows: string[], pal: Palette, outline: string, flip: boolean, coat?: Coat): HTMLCanvasElement {
   const h = rows.length;
   let w = 0;
   for (const r of rows) if (r.length > w) w = r.length;
@@ -136,6 +150,7 @@ export function paintMatrix(rows: string[], pal: Palette, outline: string, flip:
       if (!col) continue;
       put(x, y, col);
     }
+  if (ok && coat) dress(coat, d, W, h + 2, (x, y) => at(x - 1, y - 1) ?? '.');
   if (ok) {
     ctx.putImageData(img, 0, 0);
     pixelsOf.set(c, img);
@@ -1551,74 +1566,17 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     default: {
       const own = FOES[shape];
-      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip);
+      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip, coatOf(shape));
       // humanoid monsters reuse the human body
       const p = (): Palette => ({ h: accent, s: shade(color, 0.2), e: '#ff3030', t: color, T: shade(color, -0.3), c: accent, b: '#222', p: shade(color, -0.4), B: '#111' });
       return fromMatrix(`mh:${color}:${accent}:${frame}`, HUMAN_ROWS[frame] ?? HUMAN_ROWS[0], p, 'rgba(10,5,5,0.95)', flip);
     }
   }
-  return fromMatrix(`m:${shape}:${color}:${accent}:${frame}`, rows, pal, 'rgba(10,5,5,0.95)', flip);
+  return fromMatrix(`m:${shape}:${color}:${accent}:${frame}`, rows, pal, 'rgba(10,5,5,0.95)', flip, coatOf(shape));
 }
 
 // ------------------------------------------------------------------ world objects
-const PINE = [
-  '.......g........',
-  '......ggg.......',
-  '.....gGggg......',
-  '......ggg.......',
-  '....gGgggg......',
-  '...ggggGggg.....',
-  '.....gggg.......',
-  '...gGgggggg.....',
-  '..gggggGgggg....',
-  '.gggGggggggggg..',
-  '....gggggggg....',
-  '..gggGgggggggg..',
-  '.gggggggGgggggg.',
-  '.......tt.......',
-  '.......tt.......',
-  '......tttt......',
-];
-const OAK = [
-  '.....gggggg.....',
-  '...gggGggggggg..',
-  '..ggggggggGgggg.',
-  '.gGgggggggggggg.',
-  '.ggggggGgggggggg',
-  'gggggggggggGgggg',
-  'ggGgggggggggggg.',
-  '.gggggggGgggggg.',
-  '..ggggggggggggg.',
-  '....gggtggggg...',
-  '.......tt.......',
-  '.......tt.......',
-  '.......tt.......',
-  '......tttt......',
-];
-const DEAD = [
-  '..t.......t.....',
-  '...t.....t......',
-  '...tt...tt..t...',
-  '....tt.tt..t....',
-  '.....tttt.t.....',
-  '......ttt.......',
-  '......tt........',
-  '......tt........',
-  '.....ttt........',
-  '.....tttt.......',
-];
 const STUMP = ['................', '.....tttttt.....', '....tTTTTTTt....', '....tttttttt....', '.....tttttt.....'];
-const ROCK = [
-  '................',
-  '.....rrrrr......',
-  '...rrRrrrrrr....',
-  '..rrrroorrRrr...',
-  '..rRrrrrrrorr...',
-  '.rrrrorrrrrrrr..',
-  '.rrrrrrRrrorrr..',
-  '.rRrrrrrrrrrrr..',
-  '..rrrrrrrrrrr...',
-];
 /** A Stonewright crag: a stepped outcrop of bedded stone, tall and squared (r body, R light ledge, d seam, m moss). */
 const CRAG = [
   '................',
@@ -1635,7 +1593,6 @@ const CRAG = [
 ];
 const CRAG_CUT = ['................', '................', '...RRRRR..RRR...', '..Rrrrrrd.rrrd..', '.mrrrrrrddrrrrd.', '.mmddddddddddd..'];
 const RUBBLE = ['................', '................', '....rr....r.....', '...rRrr..rrr....', '..rrrr..rrRr....'];
-const BUSH = ['....gggg....', '..ggGggggg..', '.gggggGgggg.', '.gGggggggGg.', '..gggggggg..'];
 const REED = ['.g..g...', '.g.gg..g', '.gg.g.g.', '..g.gg..', '..gggg..'];
 const FLOWER = ['.r..y.', '.g.rg.', '..gg..'];
 const CRYSTAL = ['...c...', '..cCc..', '..cCc.c', '.ccCccC', '.cCcccc'];
@@ -1645,15 +1602,16 @@ export function treePalette(kind: string, leaf: string, trunk: string): Palette 
   return { g: leaf, G: kind === 'snowpine' ? '#f4f8ff' : shade(leaf, 0.25), t: trunk, T: shade(trunk, 0.2) };
 }
 
-function treeSpriteRaw(kind: string, leaf: string, trunk: string): HTMLCanvasElement {
-  const pal = () => treePalette(kind, leaf, trunk);
-  const rows = kind === 'pine' || kind === 'snowpine' ? PINE : kind === 'dead' ? DEAD : kind === 'stump' ? STUMP : OAK;
-  return fromMatrix(`tree:${kind}:${leaf}:${trunk}`, rows, pal);
+/** A tree, grown (plants.ts): `v` is which of its kind's variants. */
+function treeSpriteRaw(kind: string, leaf: string, trunk: string, v = 0): HTMLCanvasElement {
+  if (kind === 'stump') return fromMatrix(`tree:stump:${leaf}:${trunk}`, STUMP, () => treePalette(kind, leaf, trunk));
+  return fromMatrix(`tree:${kind}:${leaf}:${trunk}:${v}`, () => grow(kind as PlantKind, v), () => plantPalette(leaf, trunk));
 }
 
-function rockSpriteRaw(rock: string, ore: string, depleted: boolean): HTMLCanvasElement {
-  const pal = (): Palette => ({ r: rock, R: shade(rock, 0.25), o: ore });
-  return fromMatrix(`rock:${rock}:${ore}:${depleted}`, depleted ? RUBBLE : ROCK, pal);
+/** A boulder, grown (plants.ts); `ore` '' for plain stone. */
+function rockSpriteRaw(rock: string, ore: string, depleted: boolean, v = 0): HTMLCanvasElement {
+  if (depleted) return fromMatrix(`rock:${rock}:out`, RUBBLE, () => ({ r: rock, R: shade(rock, 0.25) }));
+  return fromMatrix(`rock:${rock}:${ore}:${v}`, () => grow('rock', v, !!ore), () => plantPalette(rock, ore || rock));
 }
 
 function cragSpriteRaw(rock: string, moss: string, cut: boolean): HTMLCanvasElement {
@@ -1661,9 +1619,10 @@ function cragSpriteRaw(rock: string, moss: string, cut: boolean): HTMLCanvasElem
   return fromMatrix(`crag:${rock}:${moss}:${cut}`, cut ? CRAG_CUT : CRAG, pal);
 }
 
-function smallSpriteRaw(kind: string, color: string): HTMLCanvasElement {
+function smallSpriteRaw(kind: string, color: string, v = 0): HTMLCanvasElement {
+  if (kind === 'bush') return fromMatrix(`small:bush:${color}:${v}`, () => grow('bush', v), () => plantPalette(color, color), 'rgba(20,14,10,0.7)');
   const pal = (): Palette => ({ g: color, G: shade(color, 0.3), r: '#e05050', y: '#f0d040', c: color, C: shade(color, 0.5) });
-  const rows = kind === 'bush' ? BUSH : kind === 'reed' ? REED : kind === 'flower' ? FLOWER : CRYSTAL;
+  const rows = kind === 'reed' ? REED : kind === 'flower' ? FLOWER : CRYSTAL;
   return fromMatrix(`small:${kind}:${color}`, rows, pal, kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
 }
 

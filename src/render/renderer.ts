@@ -16,6 +16,7 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
+import { variantAt } from './plants';
 import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
@@ -3507,19 +3508,19 @@ export class Renderer implements Host3D {
     switch (kind) {
       case 'tree':
         this.shadow(cx, by - 0.1, 1.4);
-        return this.drawTall(treeSprite('oak', '#3a7a2e', '#5a3a22'), x, y, cx, by, 1, SWAY_TREE);
+        return this.drawTall(treeSprite('oak', '#3a7a2e', '#5a3a22', variantAt(x, y)), x, y, cx, by, 1, SWAY_TREE);
       case 'pine':
         this.shadow(cx, by - 0.1, 1.2);
-        return this.drawTall(treeSprite('pine', '#2a5e30', '#4a3020'), x, y, cx, by, 1, SWAY_PINE);
+        return this.drawTall(treeSprite('pine', '#2a5e30', '#4a3020', variantAt(x, y)), x, y, cx, by, 1, SWAY_PINE);
       case 'snowpine':
         this.shadow(cx, by - 0.1, 1.2);
-        return this.drawTall(treeSprite('snowpine', '#3a6a5a', '#4a3020'), x, y, cx, by, 1, SWAY_PINE);
+        return this.drawTall(treeSprite('snowpine', '#3a6a5a', '#4a3020', variantAt(x, y)), x, y, cx, by, 1, SWAY_PINE);
       case 'deadtree':
-        return this.drawTall(treeSprite('dead', '#000', '#4a3a2a'), x, y, cx, by);
+        return this.drawTall(treeSprite('dead', '#4a3a2a', '#4a3a2a', variantAt(x, y)), x, y, cx, by);
       case 'rock':
-        return this.drawSprite(rockSprite('#6a625c', '#6a625c', false), cx, by);
+        return this.drawSprite(rockSprite('#6a625c', '', false, variantAt(x, y)), cx, by);
       case 'bush':
-        return this.drawSprite(smallSprite('bush', '#3f7a35'), cx, by, 1, 1, undefined, SWAY_BUSH);
+        return this.drawSprite(smallSprite('bush', '#3f7a35', variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_BUSH);
       case 'reed':
         return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by, 1, 1, undefined, SWAY_REED);
       case 'flower':
@@ -3944,7 +3945,7 @@ export class Renderer implements Host3D {
       else {
         // 3D: the crown keeps the sky off the ground around the trunk (felled trees take their shade with them)
         this.groundShade(cx, by - 0.05, TREE_SHADE);
-        this.drawTall(treeSprite(kind, leaf, trunk), n.x, n.y, cx, by, 1.15, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
+        this.drawTall(treeSprite(kind, leaf, trunk, variantAt(n.x, n.y)), n.x, n.y, cx, by, 1.15, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
       }
     } else if (n.def.skill === 'herbalism') {
       const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
@@ -3962,7 +3963,7 @@ export class Renderer implements Host3D {
       this.drawSprite(cragSprite(rock, moss, dep), cx, by);
     } else if (n.def.skill === 'mining') {
       const [rock, ore] = ROCK_LOOK[n.def.id];
-      this.drawSprite(rockSprite(rock, ore, dep), cx, by);
+      this.drawSprite(rockSprite(rock, ore, dep, variantAt(n.x, n.y)), cx, by);
       if (!dep && Math.sin(this.t * 2 + n.x) > 0.95) {
         const [sx, sy] = this.worldToScreen(cx + 0.15, by - 0.5);
         this.ctx.fillStyle = '#fff';
