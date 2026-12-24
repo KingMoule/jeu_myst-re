@@ -273,6 +273,19 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
       '{p} has held something to one ear all evening. it must be good',
     ],
   },
+  q_holds_water: {
+    accept: [
+      '{p} is making supper for carters. somebody warn the carters',
+      'a flask that does not leak, {p}? I will believe it when my boots are dry',
+      'the apothecary has {p} running between the Kiln and the water. that is a lot of mud',
+    ],
+    claim: [
+      'the carters are asking who cooked. it was {p}, and I am asking too',
+      'gz {p}. first time I have heard a carter say please',
+      'no drips, no crumbs, and nobody coughing on the road. well done, {p}',
+      '{p} got a whole road fed and never had to stop a cart',
+    ],
+  },
   q_held_to_straw: {
     accept: [
       '{p} wants a fire that does not wander. good luck, mine all do',

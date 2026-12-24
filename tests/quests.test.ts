@@ -411,7 +411,7 @@ describe('quests: saves', () => {
     g.p.xp.combat = xpForLevel(60); // chapter 1 reaches into the Mirefen (offered from Combat 13), chapter 2 up to Combat 43
     // (B2-14: the residents' quests are offered in their town alone, so no solo book can take them: their own bound is below)
     const solo = QUESTS.filter((d) => !('person' in d.giver) || d.giver.station);
-    for (const [skill, n] of [['kilncraft', 22], ['alchemy', 34], ['smithing', 45]] as const) g.p.xp[skill] = xpForLevel(n);
+    for (const [skill, n] of [['kilncraft', 22], ['alchemy', 34], ['smithing', 45], ['fishing', 11], ['cooking', 12]] as const) g.p.xp[skill] = xpForLevel(n);
     for (const d of solo) {
       accept(g, d.id);
       g.p.quests!.a[d.id].s = d.steps.length;

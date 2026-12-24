@@ -101,12 +101,13 @@ export function plant(g: Game, i: number, seedId: string, nowMs = Date.now(), po
   while (plots.length <= i) plots.push(null);
   let at = sownAt(g, c, nowMs);
   const head = pot ? potHead(c, at, nowMs) : 0;
-  if (head > 0 && removeMat(g.p.inv, 'ware_seedpot', 1)) at -= head;
+  const potted = head > 0 && removeMat(g.p.inv, 'ware_seedpot', 1);
+  if (potted) at -= head;
   plots[i] = { crop: c.id, at };
   g.addXp('cultivation', Math.round(c.xp * 0.1));
   g.emit('inv');
   g.emit('field');
-  g.act('plant', seedId);
+  g.act('plant', seedId, 1, potted ? 'pot' : undefined);
   return true;
 }
 

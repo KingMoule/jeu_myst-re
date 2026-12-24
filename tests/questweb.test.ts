@@ -1,4 +1,4 @@
-// The three threads (docs/design/quests4.md, quests4-build.md): the eight quests, each played whole
+// The three threads (docs/design/quests4.md, quests4-build.md): the eight quests of the threads, each played whole
 // with the player's own clicks and buttons, in the solo game and in the realm's town; each riddle from what its card says
 // alone, with every wrong guess answered; the kiln's ten pieces; and the levels the Questbook tells.
 import { describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ import { GOAL_ORDER } from '../src/game/goals';
 import { clickPlace, hear, hero, reload, SEED, setPart, standAt } from './questkit';
 import { peopled } from './r2live-kit';
 
-const [FEATHER, POT, SMELL, STRAW, SHELL, COLD, STAR, LIGHT] = WEB_QUESTS.map((d) => d.id);
+const [FEATHER, POT, SMELL, STRAW, SHELL, COLD, STAR, LIGHT, HOLDS] = WEB_QUESTS.map((d) => d.id);
 const PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
 const level = (g: Game, s: SkillId, n: number) => void (g.p.xp[s] = xpForLevel(n));
 
@@ -76,7 +76,7 @@ describe('the rows', () => {
   it('one thread each at most, in an order their needs agree with', () => {
     const all = WEB_THREADS.flat();
     expect([...all].sort()).toEqual(WEB_QUESTS.map((d) => d.id).sort());
-    for (const ids of WEB_THREADS) ids.forEach((id, i) => expect(row(id).needs?.quests ?? [], id).toEqual(id === LIGHT ? [SHELL, COLD, STAR] : i ? [ids[i - 1]] : []));
+    for (const ids of WEB_THREADS) ids.forEach((id, i) => expect(row(id).needs?.quests ?? [], id).toEqual(id === LIGHT ? [SHELL, COLD, STAR] : id === HOLDS ? [POT] : i ? [ids[i - 1]] : []));
   });
   it('each says who the giver is, at a station the giver has in both worlds', () => {
     const g = solo(1);
@@ -119,7 +119,7 @@ describe('who is offered them', () => {
   for (const [name, make] of WORLDS)
     it(`${name}: the level, the skill and the quest before, each alone enough to refuse`, () => {
       const g = make(60, 60);
-      expect(WEB_QUESTS.map((d) => questStatus(g, d.id))).toEqual(['available', 'available', 'available', 'locked', 'locked', 'locked', 'locked', 'locked']);
+      expect(WEB_QUESTS.map((d) => questStatus(g, d.id))).toEqual(['available', 'available', 'available', 'locked', 'locked', 'locked', 'locked', 'locked', 'locked']);
       accept(g, POT);
       g.p.quests!.a[POT].s = row(POT).steps.length;
       expect(claim(g, POT)).toBe(true);
@@ -465,7 +465,7 @@ describe('the chains, step by step', () => {
   }
   it('the wardens wait only on the level once the other three are done', () => {
     const g = solo(50, 24);
-    g.p.quests = { ...newQuestSave(), w: 1, d: [FEATHER, POT, SMELL, STRAW, SHELL, STAR] };
+    g.p.quests = { ...newQuestSave(), w: 1, d: [FEATHER, POT, SMELL, STRAW, SHELL, STAR, HOLDS] };
     expect(gates(g).map((x) => x.id)).toEqual([]);
     g.p.quests.d.push(COLD);
     expect(questbookModel(g).gates).toEqual(['The wardens: Combat 51']);
@@ -519,9 +519,12 @@ describe('the levels the Questbook tells', () => {
       expect(gates(g).map((x) => x.id)).toEqual([SMELL]);
       g.p.quests!.a[POT].s = row(POT).steps.length;
       claim(g, POT);
-      expect(lines(g)).toEqual(['Hilde: Kilncraft 22, Combat 18', 'Dorcas: Kilncraft 16']);
+      expect(lines(g)).toEqual(['Hilde: Kilncraft 22, Combat 18', 'Dorcas: Kilncraft 10, Fishing 11, Cooking 12', 'Dorcas: Kilncraft 16']);
       level(g, 'kilncraft', 22);
       level(g, 'combat', 18);
+      expect(lines(g)).toEqual(['Dorcas: Fishing 11, Cooking 12']);
+      level(g, 'fishing', 11);
+      level(g, 'cooking', 12);
       expect(lines(g)).toEqual([]);
     });
   it('stands under Available alone, an empty list or not; nothing before the book opens', () => {

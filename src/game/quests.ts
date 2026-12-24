@@ -228,6 +228,9 @@ function siteExists(g: Game, id: string): boolean {
   return w.stations.some((s) => s.id === id) || (w.places ?? []).some((p) => p.id === id);
 }
 
+/** The skill levels a quest waits for that the player has not reached. */
+const shortOf = (g: Game, { needs: n }: QuestDef): [SkillId, number][] => [...(n?.skill ? [n.skill] : []), ...(n?.skills ?? [])].filter(([s, l]) => g.level(s) < l);
+
 function needsMet(g: Game, def: QuestDef): boolean {
   const n = def.needs;
   const done = g.p.quests?.d ?? [];
@@ -237,7 +240,7 @@ function needsMet(g: Game, def: QuestDef): boolean {
   if (n?.choice && g.p.quests?.ch?.[n.choice[0]] !== n.choice[1]) return false;
   if (n?.goals && !n.goals.every((x) => g.p.goalsDone.includes(x))) return false;
   if (n?.quests && !n.quests.every((x) => done.includes(x) || shut(x))) return false;
-  if (n?.skill && g.level(n.skill[0]) < n.skill[1]) return false;
+  if (shortOf(g, def).length) return false;
   if (n?.croft && croftOwner(g) !== g.actor) return false;
   if (g.level('combat') < (def.offerAt ?? def.band[0] - 3)) return false;
   // (a notice's place counts from down the Hollow Stair too: realmPlace; a chunked realm's must be in an open land)
@@ -283,9 +286,9 @@ export function gates(g: Game): Gate[] {
     if (!def || !('person' in def.giver) || questStatus(g, def.id) !== 'locked') continue;
     const skill = def.needs?.skill;
     if (i === 0 && !(skill && (g.p.xp[skill[0]] ?? 0) > 0)) continue;
-    if (!needsMet(g, { ...def, offerAt: 0, needs: { ...def.needs, skill: undefined } })) continue;
+    if (!needsMet(g, { ...def, offerAt: 0, needs: { ...def.needs, skill: undefined, skills: undefined } })) continue;
     const at = def.offerAt ?? def.band[0] - 3;
-    const needs: Gate['needs'] = skill && g.level(skill[0]) < skill[1] ? [skill] : [];
+    const needs: Gate['needs'] = shortOf(g, def);
     if (g.level('combat') < at) needs.push(['combat', at]);
     const who = STAND_INS[def.giver.person].name;
     out.push({ id: def.id, who: who[0].toUpperCase() + who.slice(1), needs });
@@ -595,8 +598,8 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
     const st = def.steps[run.s];
     const b = actBranch(st.goal, kind, id, extra, run.who);
     if (!b) {
-      // (the right thing made, but not the way the step asks, as a kiln's batch of eight: told why, and its first hint opens now)
-      if (kind === 'craft' && st.miss?.some && leaves(st.goal).some((c) => 'act' in c && c.act === kind && c.id === id && c.extra !== undefined)) {
+      // (the right thing made or sown, but not the way the step asks, as a kiln's batch of eight or a seed with no pot: told why, and its first hint opens now)
+      if ((kind === 'craft' || kind === 'plant') && st.miss?.some && leaves(st.goal).some((c) => 'act' in c && c.act === kind && c.id === id && c.extra !== undefined)) {
         g.toast(st.miss.some, '#cfc0a0');
         if (def.nudges && (run.p ?? 0) < NUDGE_AT[0]) (run.p = NUDGE_AT[0]), (changed = true), g.emit('quest', 'nudge', qid);
       }

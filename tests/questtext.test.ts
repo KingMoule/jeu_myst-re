@@ -127,6 +127,8 @@ describe('quest text: every card', () => {
       // (quests4.md, the three threads: data/questweb.ts)
       'q_feathers_opinion', 'q_pot_with_a_lid', 'q_not_even_the_smell', 'q_held_to_straw',
       'q_shell_side_out', 'q_cold_note', 'q_star_under_hammer', 'q_light_past_the_wall',
+      // (skills-next.md §6)
+      'q_holds_water',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);

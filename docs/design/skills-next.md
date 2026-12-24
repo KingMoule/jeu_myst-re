@@ -304,7 +304,9 @@ The rules of 3.2 set the numbers: a ware is worth at most 90% of what it wins at
 | `cook_barbel` | 25 | 1 barbel | 1 `food_barbel` (worth 32, heals 140) | 44, 1.8 s |
 
 - **Adventurers** (`moreWants`, `gearAim`): a fisher who would earn more with a sinker keeps three, and fishes with what they hold; a grower keeps two seedpots, three more of the crop for each; fighters of 12-26, 22-36 and 24-46 keep two of a dish. Others' bids stop at 24 (40 for the two fish), at 1.15 times worth.
-- **Left for later**: seedpots in the croft's beds (another lane held the homes), the ash crucible, the urn, potters, the quest, clay of tiers 3 and 4.
+- **Left for later**: seedpots in the croft's beds (another lane held the homes), the ash crucible, the urn, potters, clay of tiers 3 and 4.
+- **The quest is built** (`q_holds_water`, data/questweb.ts; played whole in `tests/questholds.test.ts`): offered by Dorcas after `q_pot_with_a_lid`, at Kilncraft 10, Fishing 11 and Cooking 12, no Combat asked. Fire 4 more flasks; hand her 4; sow 2 hearthroot in seedpots; hold 4 eels; cook 5 slow eels (a crock makes five, an open pot three);
+  leave 3 at the Wayfarer's Cairn at Dusk or at Night. One cut of red clay (32) fires its three batches. 170g, Kilncraft 700, Cooking 350, Fishing 300, a small chest; it burns 110g of goods. New in the engine: `needs.skills` (levels beside `skill`, told by the gate line), and a `plant` act says `pot` when sown in one.
 
 ## 7. What the critics asked, and where it went
 One log at a time, words, exact lists, starts that differ: 3.1, 3.2. Banking that respects a trained hand: 3.1. Links that pay: 3.3 and its test. A clear beginning: 3.4. Clay in reach, counted: 3.5. Buyers before release: 3.7, Gate B. Goods' table and the three files without an owner: 3.3, tickets 1.1 and 1.5. One night: 5; the rest: 6.

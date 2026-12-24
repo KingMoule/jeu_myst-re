@@ -26,7 +26,7 @@ export type ActKind =
  * - camp: `camp_<zone>` (the camp kind, CAMP_KINDS). boss: the colossus (WORLD_BOSSES id); extra 'top' for a top-3 share.
  * - gather: the material got (a node's yield, a snare's catch). craft / cook / brew / carve: the material or gear base
  *   made (n = how many; a kiln's batch of ten: extra 'true'; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
- * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed; harvest: the crop's material (n = how many).
+ * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed (extra 'pot': sown in a seedpot); harvest: the crop's material (n = how many).
  * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it;
  *   'ring': standing within a ring of standing stones wearing a talisman, only while a step asks for it: ruins.ts).
  * - search: 'ruin' (old-realm ruins; extra the site's key) or a hidden thing's id (Q4: the Sunk Chest; Q9: the loose
@@ -124,7 +124,7 @@ export interface StepDef {
   /** Goods checked when the goal fires (and taken with `take`). */
   holding?: { id: string; qty: number }[];
   take?: true;
-  /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. On a `craft` step with an `extra`, `some` is for the thing made without it, which also opens the first hint. */
+  /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. On a `craft` or `plant` step with an `extra`, `some` is for the thing made or sown without it, which also opens the first hint. */
   miss?: { time?: string; place?: string; items?: string; some?: string; answer?: string };
   /** A `talk` step's answers. */
   choices?: Choice[];
@@ -296,8 +296,8 @@ export interface QuestDef {
   early?: true;
   /** The Combat level it is offered from (the book's first page is offered as soon as the book opens). */
   offerAt?: number;
-  /** `choice`: an answer kept from an earlier quest (Choice.keep). `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
-  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number]; croft?: true; choice?: [quest: string, choice: string] };
+  /** `skills`: levels asked for beside `skill`. `choice`: an answer kept from an earlier quest (Choice.keep). `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
+  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number]; skills?: [SkillId, number][]; croft?: true; choice?: [quest: string, choice: string] };
   /** Place or station ids it uses: not offered in a realm that lacks one of them. */
   sites?: string[];
   /** Where it starts, as the card says it ("Found at the Old Lookout"). Every quest in QUESTS has one. */
