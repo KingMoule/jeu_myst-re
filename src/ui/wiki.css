@@ -69,7 +69,7 @@
 .wk-shade { display: none; }
 
 /* ---- the page */
-.mb-page { position: relative; flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; box-sizing: border-box; padding: 18px 22px 30px; font-size: 14px; line-height: 1.55; color: var(--text); background: var(--ground); user-select: text; }
+.mb-page { position: relative; flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; box-sizing: border-box; --wp-top: -18px; padding: 18px 22px 30px; font-size: 14px; line-height: 1.55; color: var(--text); background: var(--ground); user-select: text; }
 #marchbook .wk-name { margin: 0; font: normal var(--fs-2xl)/1.2 Georgia, 'Times New Roman', serif; color: var(--gold); overflow-wrap: anywhere; }
 #marchbook .mb-page :is(.wk-tiles, .wk-trades, .wk-box, section:has(> .wk-ress)) > h3 { margin: 0 0 7px; padding-bottom: 3px; font: normal var(--fs-xl)/1.3 Georgia, 'Times New Roman', serif; color: var(--gold); border-bottom: 1px solid var(--line); }
 #marchbook .wk-a { display: inline; min-height: 0; padding: 0; font-size: 13px; line-height: 1.5; color: var(--brass-hi); }
@@ -125,7 +125,7 @@
 /* ---- a narrower window (a small screen, a big interface size) */
 @container marchbook (max-width: 860px) {
   .mb-nav { width: 164px; }
-  .mb-page { padding: 14px 16px 26px; }
+  .mb-page { --wp-top: -14px; padding: 14px 16px 26px; }
   #marchbook .wk-big { width: 250px; }
 }
 
@@ -158,7 +158,7 @@
   #marchbook.drawer .mb-nav { visibility: visible; transform: none; transition: transform 0.16s ease-out; } /* (seen at once: the focus goes into it) */
   #marchbook.drawer .wk-shade { display: block; position: absolute; inset: 0; z-index: 1; background: #000a; }
   #marchbook .mb-nav h3 { font-size: 14px; }
-  .mb-page { padding: 14px 14px 36px; font-size: 16px; scrollbar-gutter: auto; }
+  .mb-page { --wp-top: -14px; padding: 14px 14px 36px; font-size: 16px; scrollbar-gutter: auto; }
   .wk-band { display: block; padding: 12px 14px; }
   #marchbook .wk-band .wk-name { font-size: 23px; }
   #marchbook .wk-big { width: 100%; margin: 9px 0 7px; font-size: 16px; }

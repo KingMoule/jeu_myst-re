@@ -37,6 +37,9 @@ try {
     await page.click('.wp-sort >> nth=0');
     await page.click('.wp-sort >> nth=0');
     ok('a heading sorts', (await first()) !== was, was);
+    const gap = await page.evaluate(() => (document.querySelector('.mb-page').scrollTop = 320, document.querySelector('.wp-t thead th').getBoundingClientRect().top - document.querySelector('.mb-page').getBoundingClientRect().top));
+    ok('the headings of a table stay at the very top', Math.abs(gap) < 2, gap);
+    await page.screenshot({ path: 'shots/wiki/stuck-1280.png' });
     await page.evaluate(() => (document.querySelector('.mb-page').scrollTop = 200));
     await page.evaluate(() => window.book.go({ id: 'beast.wolf' }));
     ok('a page starts at its top', (await top()) === 0, await top());
@@ -55,6 +58,8 @@ try {
     ok('the card is inside the window', await page.evaluate(() => { const c = document.querySelector('.wk-card').getBoundingClientRect(), w = document.querySelector('#marchbook').getBoundingClientRect(); return c.left >= w.left && c.right <= w.right && c.bottom <= w.bottom; }));
     await page.screenshot({ path: 'shots/wiki/card-1280.png' });
     await page.mouse.move(5, 500);
+    ok('a place has its picture', await page.evaluate(() => { window.book.go({ id: 'land.1' }); const l = [...document.querySelectorAll('.wp-t [data-go="place.gw_lookout"]')][0]; return !!l?.closest('tr').querySelector('img,canvas'); }));
+    await page.screenshot({ path: 'shots/wiki/land-1280.png' });
     await page.click('.wk-in');
     await page.keyboard.type('copper sw');
     await page.click('.wk-hit');

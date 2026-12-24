@@ -2,6 +2,7 @@
 import { SKILLS } from '../../src/data/skills';
 import { LISTS } from '../../src/data/wiki/site';
 import type { Entry } from '../../src/game/wikitypes';
+import { cairnSprite, lookoutSprite } from '../../src/render/places';
 import { FIXTURE_KNOWN, FIXTURE_LISTS, FIXTURES } from '../../tests/fixtures/wikipages';
 
 const NOBODY = { entries: new Map<string, Entry>(), listed: [], lists: [] };
@@ -35,6 +36,7 @@ export function fixtureSource(q: URLSearchParams): any {
     ]),
     brought: () => (none || fresh ? [] : [{ skill: 'smithing', level: 24, n: 3 }]),
     closest: () => (none ? [] : [{ id: 'beast.boar', title: 'Thornback Boar', what: 'Signs of it', left: 'up to 4 more kills', done: 0.2 }, { id: 'skill.smithing', title: 'Smithing', what: 'Tricks of the trade', left: '1 more level', done: 0.8 }]),
+    place: (key: string) => (key.endsWith('cairn') ? cairnSprite(1) : lookoutSprite()),
     fresh: (id: string) => new Set(id === 'beast.wolf' ? ['truth'] : []),
     read: () => {},
     act: (a: unknown) => console.info('act', JSON.stringify(a)),
