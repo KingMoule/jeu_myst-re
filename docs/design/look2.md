@@ -65,7 +65,7 @@ bag and a hide on a beast are one stuff.
 | --- | --- | --- | --- | --- |
 | Icon kit | `src/render/icons/` | a line of words | a 16 x 16 drawing per item (190 items, 140 more tonight) | one 600-byte picture per item, once |
 | Plants | `src/render/plants.ts` | a few balls or lines per variant | three shaded trees per kind instead of one flat one | triangles: see "Measured" |
-| Coats | `src/render/coat.ts`, `coats.ts` | "c is fur, a is bone" | hand shading of each new creature, frame by frame; land and rank versions for a word | about a third more triangles on a creature |
+| Coats | `src/render/coat.ts`, `coats.ts` | "c is fur, a is bone" | hand shading of each new creature, frame by frame; land and rank versions for a word | about a third more triangles on a creature, once (its shadow costs its shape only) |
 | Litter | `src/render/litter.ts` | a stamp of 10 x 6 and a weight | drawing each land's ground by hand | chunk painting only (cached) |
 
 Left out on purpose. **Building trims**: the town kit (`three/kit`) is that engine already; it needs art, not a second
@@ -74,7 +74,7 @@ engine. **Motion**: `bodylang.ts` poses every body and `world3d.ts` has leaves, 
 
 **Tools, no browser needed** (each writes a PNG to Read, in a second or two):
 `scripts/iconsheet.ts` (icons), `scripts/spritesheet.ts beasts|nature` (creatures, trees, stones, with each model's cost
-in corners; 3 corners are a triangle), `scripts/kitpreview.ts` (town houses).
+in triangles, view and shadow together), `scripts/kitpreview.ts` (town houses).
 
 ### 2.1 Plants
 `grow(kind, v)` gives a sprite's rows; `plantPalette(leaf, bark)` its paints; `variantAt(x, y)` which of the 3 variants
@@ -170,7 +170,7 @@ Add kinds to `grow` (3 variants each), all with the shading letters already ther
   flower   8 x 8: 3 blooms (o, O) on thin stems (d) over a tuft of leaves (g, G)             crystal 11 x 12: 3 to 5 leaning prisms, left face G, right face d, edge L
   crag     16 x 13: bedded stone in 3 or 4 stepped layers, a dark seam (k) under each, ledges lit (H), moss (g) at the foot
 Export nothing else; the technical artist wires them into sprites.ts.
-Check: npx vite-node scripts/spritesheet.ts nature reports/nature.png. No model above 1500 corners. Test: tests/plants.test.ts
+Check: npx vite-node scripts/spritesheet.ts nature reports/nature.png. No model above 1500 corners (3 corners are a triangle; since 2026-12-24 the sheet counts triangles). Test: tests/plants.test.ts
 (new): rows of equal width, letters all in plantPalette, three variants all different, `grow` twice gives the same.
 ```
 
@@ -343,8 +343,47 @@ litter and icons together against the commit before them (b3635bee):
 | a wood (zone 1), draw calls and triangles | 55, 309,000 | 73, 458,000 |
 | painting one ground chunk, best of 12, with litter off and on | 13.5, 12.9 ms | 11.3, 12.4 ms (no cost seen) |
 
-**The open risk is the graphics card, not the processor.** The profile slows the processor only, so what half as many
-triangles again cost a weak card or a phone is not known. Try it on one before wave 3 adds more. If it is too much, the first
-thing to give back is the variants of one kind (`VARIANTS` 3 -> 2: fewer draw calls), then the coats' grain (DEPTH, coat.ts).
-Shading crowns in steps of two pixels was tried: 5% fewer triangles, not worth it. Budget for later waves: busy scene at
-most 100 calls and 600,000 triangles.
+That cost was given back on 2026-12-24 (below).
+
+### 5.1 The models after the art (2026-12-24), and the budget
+What a voxel model costs now (`three/voxel.ts`, `three/mixed.ts`):
+- **Only what the camera can see is drawn.** It looks down from the south and never turns, so an upright model has no back and
+  no underside. `World3D.turned` with a yaw keeps every face and costs about twice as much: for things that really turn.
+- **The shadow is a second part of the same mesh, merged by shape alone.** A change of colour cuts the seen faces, never the
+  shadow's, so shading a thing pixel by pixel is paid once.
+- **Contact shading near the ground no longer cuts a face per row.**
+- **A model drawn 16 times or fewer shares one draw call** (it was 4), foliage in a second one. Variants and coats of a
+  kind therefore cost hardly any calls.
+
+Walking into lands never seen, processor slowed 4 times, 700 frames, one run each (live, art, now): middle 23, 29, 24 ms; the
+dearest in a hundred 127, 141, 146; worst 214, 211, 237. A new land still costs a hitch, as it does live: building the models
+is not what makes it (about 0.2 ms each).
+
+A colour atlas was weighed and left out: at the edge of a face, smoothed edges would not give the same pixels.
+
+"live" is v0.214.1 without tonight's art, "art" feat/j-gfx, "now" the same art with the above. RTX 5070, 1280 x 720; times are
+the middle of 5 rounds taken in turn on a shared PC, so differences of 10% mean nothing.
+
+| Scene | Draw calls: live, art, now | Triangles (thousands) | Card, ms | Frame, processor slowed 4 times, ms |
+| --- | --- | --- | --- | --- |
+| busy square | 72, 94, **38** | 301, 428, **232** | 1.9, 2.6, 2.0 | 23, 31, 30 |
+| busy square, far zoom | 121, 159, **81** | 698, 1141, **574** | 3.3, 4.2, 3.1 | 34, 39, 42 |
+| a wood | 59, 89, **43** | 310, 479, **280** | 1.5, 2.4, 1.7 | 16, 23, 20 |
+| a wood, far zoom | 99, 151, **91** | 611, 1076, **543** | 2.7, 3.5, 2.6 | 33, 39, 34 |
+| town | 60, 82, **38** | 209, 326, **188** | 2.0, 2.1, 1.7 | 20, 22, 20 |
+| town, far zoom | 111, 149, **79** | 609, 1041, **531** | 3.0, 4.0, 2.9 | 31, 30, 32 |
+
+With the picture drawn by the processor (SwiftShader, a stand-in for a very weak card): busy square 345, 354, 334 ms; a wood
+from afar 408, 481, 428 ms. That last one is still 5% over live. Triangles are no longer why: leaving out every model saves
+125 ms of it, and halving their triangles saved 53. It is probably the pixels that the fuller crowns cover.
+
+**What to watch from here is pixels covered, not triangles**: large models that overlap each other, see-through sheets, and
+things that receive shadows.
+
+**Same pixels, nearly.** Between "art" and "now" 14 to 350 of 921,600 pixels differ, up to about 60 steps of 255, mostly under 30, in specks of 20 pixels at most.
+Three causes were found: a longer face bends in the wind as one straight piece (in still
+air the count falls by a third to a half in woods and wilds); where two models lie at exactly the same depth, rounding decides which shows; and the edge of a shadow moves by a texel.
+
+**Budget for later art**, at the far zoom (1.25) with the busy square: at most **100 draw calls and 700,000 triangles**; at
+the usual zoom 60 calls and 300,000. One model, by `spritesheet.ts`: creatures up to 750 triangles, trees up to 900 (the most there are
+today: a husk 742, a willow 858).

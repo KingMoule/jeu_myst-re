@@ -1,0 +1,13 @@
+/* The Contract Board's window (contracts.ts, needsboard.ts): layout only, the look is kit/kit.css. */
+#station .ct-pay { flex: none; max-width: 120px; text-align: right; }
+/* the Moot's card and the gathering's: their name and their clock on one line */
+#station .ct-moot, #station .ct-host { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-5); }
+#station .ct-moot { border-color: var(--brass); }
+#station .ct-host { border-top: 2px solid var(--tc); }
+#station .ct-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--sp-2) var(--sp-4); }
+#station .ct-gap { margin: var(--sp-2) 0 var(--sp-4); }
+#station .ct-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+#station .ct-standing { margin: var(--sp-2) 0; }
+#station .ct-perk { border-bottom: 1px dotted; }
+#station .ct-fold { margin-top: var(--sp-5); }
+#station .ct-fold > summary { cursor: pointer; line-height: var(--hit); }

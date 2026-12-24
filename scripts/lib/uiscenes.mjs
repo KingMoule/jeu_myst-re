@@ -12,13 +12,18 @@ export const UI_SCENES = [
   ['destroy', `__ui.confirmDestroy(__stage.item())`],
   ['delve', `__ui.delveChoice([1, 5])`],
   ...['market', 'vendor', 'vault', 'contracts', 'forge', 'runestone', 'field'].map((id) => [`station-${id}`, `__stage.station('${id}')`]),
+  // (a third word: only when asked for by name, `--only`)
+  ...['hearth', 'workbench', 'alembic', 'lodge', 'tannery', 'yard'].map((id) => [`station-${id}`, `__stage.station('${id}')`, true]),
+  ['station-craft', `__stage.station('forge'); __game.giveMat('player', 'ore_copper', 20); document.querySelector('[data-c][data-n="5"]').click()`, true],
   ['station-market-gear', `__stage.station('market'); document.querySelector('[data-mt="gear"]').click()`],
   ['station-market-mine', `__stage.station('market'); document.querySelector('[data-mt="mine"]').click()`],
+  ['tip-gear', `__ui.toggle('inv', true); __stage.tip('.cell.r3')`],
+  ['tip-good', `__ui.toggle('inv', true); __stage.tip('.cell[aria-label^="Copper Ore"]')`],
   ['list', `__stage.station('market'); __ui.listDialog(__stage.item())`],
 ];
 
-export async function stageUi(page) {
-  await page.evaluate(async () => {
+export async function stageUi(page, rich = false) {
+  await page.evaluate(async (rich) => {
     const g = window.__game;
     const { makeItem } = await import('/src/game/loot.ts');
     const { RNG } = await import('/src/core/rng.ts');
@@ -26,8 +31,27 @@ export async function stageUi(page) {
     [['sword', 1, 8, 2], ['cuirass', 1, 10, 3], ['helm', 1, 6, 1], ['ring', 0, 12, 4], ['boots', 1, 5, 0], ['bow', 1, 9, 1]].forEach(([b, t, l, q]) => g.giveItem('player', makeItem(r, b, t, l, q)));
     for (const [m, q] of [['log_pine', 24], ['ore_copper', 12], ['food_trout', 6], ['hide', 4]]) g.giveMat('player', m, q);
     g.p.gold += 1234;
+    if (rich) {
+      const { MAT, BASE } = await import('/src/data/items.ts');
+      const { SKILLS, xpForLevel } = await import('/src/data/skills.ts');
+      const xp = xpForLevel(48);
+      for (const s of SKILLS) g.p.xp[s.id] = xp;
+      const mats = Object.keys(MAT);
+      for (let i = 0; i < mats.length && g.freeSlots() > 8; i += 7) g.giveMat('player', mats[i], 3 + ((i * 13) % 90));
+      const bases = Object.keys(BASE);
+      for (let i = 0; g.freeSlots() > 1; i++) g.giveItem('player', makeItem(r, bases[(i * 5) % bases.length], 1 + (i % 4), 12 + i * 4, (i * 3) % 6));
+      for (const m of ['ore_copper', 'ore_iron', 'bar_copper', 'bar_iron', 'plank_oak', 'hide', 'essence']) g.p.stash[g.p.stash.indexOf(null)] = { kind: 'mat', id: m, qty: 40 };
+      g.recalc?.();
+      g.emit('inv');
+    }
     const home = { x: g.p.x, y: g.p.y };
     window.__stage = {
+      // a tooltip, where the pointer would bring it up
+      tip(sel) {
+        window.__ui.renderInv();
+        const c = document.querySelector('#inv ' + sel), b = c.getBoundingClientRect();
+        window.__ui.showTip(c.dataset.tip, b.left, b.top);
+      },
       item: () => g.p.inv.findIndex((e) => e && e.kind === 'item'),
       // stand next to a station (nearest walkable tile) and open its window
       station(id) {
@@ -42,10 +66,11 @@ export async function stageUi(page) {
         g.emit('station', st);
       },
       reset() {
+        g.stopAction?.();
         window.__ui.closeAll();
         document.querySelectorAll('.modal-back').forEach((m) => m.remove());
         ((g.p.x = home.x), (g.p.y = home.y), (g.path = []));
       },
     };
-  });
+  }, rich);
 }

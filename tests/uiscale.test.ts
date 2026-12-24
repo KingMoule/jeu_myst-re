@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { UI_SCALES, autoUiScale, uiScaleFor, uiScaleLabel } from '../src/ui/uiscale';
 
-const css = Object.values(import.meta.glob('../src/ui/style.css', { query: '?raw', import: 'default', eager: true }))[0] as string;
+// (the kit's sheet and the panels' own)
+const css = Object.values(import.meta.glob(['../src/ui/kit/kit.css', '../src/ui/style.css', '../src/ui/panels/*.css'], { query: '?raw', import: 'default', eager: true })).join('\n');
 
 describe('interface size', () => {
   it('stays at 100% on common windows and grows on big ones', () => {

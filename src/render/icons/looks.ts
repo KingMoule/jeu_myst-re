@@ -15,13 +15,13 @@ export interface Drawable {
 /** By emoji: what a row that says nothing more gets. */
 const BY_ICON: Readonly<Record<string, string>> = {
   '🌲': 'log', '⛰️': 'ore', '🐟': 'fish', '🐠': 'fish', '🐡': 'fish', '🧱': 'bar', '🟫': 'plank', '🟤': 'hide', '📜': 'roll', '🦴': 'bone', '🦷': 'fang',
-  '✨': 'orb+glow', '🔥': 'ember', '❄': 'crystal', '💎': 'gem', '🌑': 'stone', '🪨': 'stone', '🔷': 'gem', '💠': 'gem',
+  '✨': 'orb+glow', '🔥': 'ember', '❄': 'crystal', '💎': 'gem', '🌑': 'stone', '🔷': 'gem', '💠': 'gem',
   '🌼': 'flower', '🌻': 'flower', '🌸': 'flower', '❀': 'flower', '🌿': 'sprig', '🍃': 'sprig', '🍂': 'sprig', '🌱': 'sprig', '🥀': 'flower', '🌷': 'bell',
   '🌰': 'seeds', '🥕': 'root', '🥔': 'root', '🌶': 'root', '🌶️': 'root', '🌾': 'grain', '🍄': 'mushroom', '🥚': 'egg', '🍯': 'comb',
   '🧪': 'bottle', '⚗': 'flask', '🏺': 'jar', '⚱️': 'jar', '🍶': 'jar', '🥣': 'bowl', '🍲': 'bowl', '🍛': 'bowl', '🥘': 'bowl', '🍗': 'meat', '🍖': 'meat', '🍢': 'plate', '🍱': 'plate', '🍳': 'plate', '🥧': 'pie', '🥟': 'pie', '🍰': 'cake',
-  '🖋️': 'feather', '🕊️': 'feather', '🦅': 'feather', '🪶': 'feather', '🤍': 'skein', '🕸️': 'skein', '🧶': 'skein', '🦊': 'tail', '➰': 'snare', '🔪': 'hone', '🧰': 'kit', '👝': 'pouch',
-  '🐍': 'hide:scale', '🛡️': 'shell', '🐚': 'shell', '🕯️': 'candle', '🕯': 'candle', '✧': 'mote', '✦': 'mote', '❂': 'mote', '🌀': 'orb+glow', '👁': 'eye', '❤️': 'heart', '🫀': 'heart',
-  '🔹': 'sigil', '🔺': 'sigil', '🔶': 'sigil', '🪙': 'coin', '🟢': 'coin', '💍': 'ring', '🟡': 'orb', '⚪': 'orb', '🏆': 'cup', '📃': 'scroll',
+  '🖋️': 'feather', '🕊️': 'feather', '🦅': 'feather', '🤍': 'skein', '🕸️': 'skein', '🧶': 'skein', '🦊': 'tail', '➰': 'snare', '🔪': 'hone', '🧰': 'kit', '👝': 'pouch',
+  '🐍': 'hide:scale', '🛡️': 'shell', '🐚': 'shell', '🕯️': 'candle', '🕯': 'candle', '✧': 'mote', '✦': 'mote', '❂': 'mote', '🌀': 'orb+glow', '👁': 'eye', '❤️': 'heart',
+  '🔹': 'sigil', '🔺': 'sigil', '🔶': 'sigil', '🟢': 'coin', '💍': 'ring', '🟡': 'orb', '⚪': 'orb', '🏆': 'cup', '📃': 'scroll',
 };
 
 /** By id: where the emoji alone would say too little, or the same as another. */

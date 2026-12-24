@@ -19,6 +19,9 @@ export interface LookSource {
   sprite: THREE.Material;
   /** The swaying one and its shadow material (instanced). */
   sway: { mat: THREE.Material; depth: THREE.Material };
+  /** The batches of few-of-a-kind models (mixed.ts), rigid and swaying. */
+  mixed: THREE.BatchedMesh;
+  mixedSway: THREE.BatchedMesh;
   /** A see-through model's material, and the swaying one. */
   ghost: THREE.Material;
   ghostSway: THREE.Material;
@@ -63,8 +66,18 @@ export function lookStandIns(s: LookSource): THREE.Mesh[] {
     if (depth) m.customDepthMaterial = depth;
     add(m, true);
   };
+  const batched = (b: THREE.BatchedMesh) => {
+    const m = new THREE.BatchedMesh(1, 3, 0, b.material);
+    const id = m.addInstance(m.addGeometry(plain));
+    m.setMatrixAt(id, NOWHERE);
+    m.setColorAt(id, new THREE.Color(1, 1, 1));
+    if (b.customDepthMaterial) m.customDepthMaterial = b.customDepthMaterial;
+    add(m, true);
+  };
   instanced(s.sprite);
   instanced(s.sway.mat, s.sway.depth);
+  batched(s.mixed);
+  batched(s.mixedSway);
   add(new THREE.Mesh(plain, s.ghost), true);
   add(new THREE.Mesh(plain, s.ghostSway), true).customDepthMaterial = s.sway.depth;
   add(new THREE.Mesh(plain, s.beam), false);

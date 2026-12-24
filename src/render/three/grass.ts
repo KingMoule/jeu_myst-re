@@ -12,7 +12,7 @@ import { MAP_H, MAP_W, T, type World } from '../../game/world';
 import { soloLook } from '../litter';
 import type { LookName } from '../realmlooks';
 import { VS } from './consts';
-import { voxelFromPixels } from './voxel';
+import { modelFromPixels } from './voxel';
 import { groundOn } from './water';
 
 /** The tuft window snaps to cells of this many tiles (and keeps a cell of margin around the view). */
@@ -191,30 +191,7 @@ export function tuftGeometry(): THREE.BufferGeometry {
       const g = GREYS[TUFT_ART[y][x]];
       if (g !== undefined) d.set([g, g, g, 255], (y * w + x) * 4);
     }
-  const full = voxelFromPixels(d, w, h, { maxHalf: 1, ao: false, crease: false });
-  const p = full.getAttribute('position');
-  const n = full.getAttribute('normal');
-  const c = full.getAttribute('color');
-  const keep: number[] = [];
-  for (let i = 0; i < p.count; i += 3) if (n.getY(i) > -0.5) keep.push(i);
-  const pos = new Float32Array(keep.length * 9);
-  const nrm = new Float32Array(keep.length * 9);
-  const col = new Float32Array(keep.length * 9);
-  keep.forEach((i, k) => {
-    for (let j = 0; j < 3; j++) {
-      const o = k * 9 + j * 3;
-      pos.set([p.getX(i + j), p.getY(i + j), p.getZ(i + j)], o);
-      nrm.set([n.getX(i + j), n.getY(i + j), n.getZ(i + j)], o);
-      col.set([c.getX(i + j), c.getY(i + j), c.getZ(i + j)], o);
-    }
-  });
-  full.dispose();
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeBoundingSphere();
-  return g;
+  return modelFromPixels(d, w, h, { maxHalf: 1, ao: false, crease: false }, { front: true, back: true, top: true });
 }
 
 /** More tufts than this are never placed (a very wide, zoomed-out view keeps its frame rate). */

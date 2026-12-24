@@ -3796,3 +3796,17 @@
 - Who rests near a bench, a step or the yard wall sits on it; the notice board is read, now and then somebody points; supper guests sit, eat and raise a cup, in both views.
 - The nine residents of the starting town have two small gestures of their trade each (`render/trades.ts`); reduced motion keeps them still. Drawing only.
 - Left: two adventurers on one tile overlap at the wall.
+
+## v0.245.0 — The interface's own kit, and great ones in the open
+- **The interface kit** (src/ui/kit, docs/design/look2-ui.md): one set of parts for every panel (head with a picture and a bar, choices, search, rows, tags, foot), used first by the crafting stations. ui.ts split into one file per panel (src/ui/panels), so several hands can work side by side.
+- **The icon kit** (src/render/icons): an item's picture is composed of a shape, a stuff, a mark and an accent; goods and the first gear shapes are drawn, the rest falls back to its emoji.
+- A card's link to a recipe finds its row even when the station's window stands open on another choice.
+- **Fix**: world bosses and rift guardians were made from an ambusher and hid like one (small, dark, no name) until somebody came close. They stand in the open now, and notice people at 7 tiles as they were meant to.
+- The night's board (docs/SPRINT.md): items, look and the Marchbook.
+
+## v0.246.0 — 2026-12-24 - Polish: the panels dressed
+- Bags, vault, General Goods, Trading Post, character, skills, realm, contracts, Runestone, Lodge, Tannery, the yard's
+  works and the profile card are drawn with the interface kit (docs/design/look2-ui.md, wave A): drawn icons in cells,
+  one card, one row, one tab, a search and a choice over long lists, worn slots as silhouettes.
+- A phone on its side: the counter and the bags stand side by side, with whole rows of each.
+- The keyboard walks lists (arrows, Enter) and keeps its place when a list changes.

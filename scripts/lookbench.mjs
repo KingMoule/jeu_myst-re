@@ -158,7 +158,8 @@ async function panels(phone) {
       for (const c of [r.canvas, r.three?.canvas]) if (c) c.style.visibility = 'hidden';
       document.documentElement.style.background = document.body.style.background = '#4c5a48';
     });
-    for (const [name, js] of UI_SCENES) {
+    for (const [name, js, asked] of UI_SCENES) {
+      if (asked) continue;
       try {
         await page.evaluate(js);
         await page.evaluate(() => (window.__renderer.render(0), window.__ui.update(1)));
