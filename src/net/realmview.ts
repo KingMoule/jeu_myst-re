@@ -277,10 +277,13 @@ export class RealmView {
       this.pathRev++;
     }
     if (this.player && p) {
-      // the bags come slot by slot (`pi`), every other field whole
-      const { pi, ...fields } = p as { pi?: [number, InvEntry | null][] };
+      // the bags come slot by slot (`pi`), what things left them key by key (`pk`), every other field whole
+      const { pi, pk, ...fields } = p as { pi?: [number, InvEntry | null][]; pk?: Pick<PlayerState, 'felled' | 'spoils' | 'got'> };
       Object.assign(this.player, fields);
       for (const [i, e] of pi ?? []) this.player.inv[i] = e;
+      if (pk?.felled) this.player.felled = { ...this.player.felled, ...pk.felled };
+      if (pk?.got) this.player.got = { ...this.player.got, ...pk.got };
+      if (pk?.spoils) this.player.spoils = { ...this.player.spoils, ...pk.spoils };
       this.onChange?.('player');
     }
     if (this.player) {
@@ -667,8 +670,13 @@ export function bindGame(
   let chatDone = false;
   // monster lore: the server's `lore` event is not forwarded, so the notes are drawn again when a field of theirs comes anew
   let notes: unknown[] = [];
+  let fell: unknown[] = [];
   const notesChanged = () => {
     const p = view.player;
+    if (p && (p.felled !== fell[0] || p.got !== fell[1])) {
+      fell = [p.felled, p.got];
+      g.emit('spoils');
+    }
     if (!p || (p.beasts === notes[0] && p.beastSeen === notes[1] && p.beastDry === notes[2])) return;
     notes = [p.beasts, p.beastSeen, p.beastDry];
     g.emit('lore');

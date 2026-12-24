@@ -83,7 +83,7 @@ describe('the Timed tab (notices)', () => {
     const d = tab(g);
     expect(d).toContain(`This week: ${r.road.label}, then ${r.hand.label}`);
     expect(d).toContain('Last on this road: Bryn');
-    expect(d).toContain('a reward chest (5% chance of a unique owed to you)');
+    expect(d).toContain('a reward chest (it may hold a unique owed to you)');
     expect(d).toContain('<div class="q-page"><b>Bramblecoat</b><div class="q-journal">Grown, not stitched. It does not like being touched.</div></div>');
     const p = tab(g, phone);
     expect(p).toContain('Last seen: Bryn');

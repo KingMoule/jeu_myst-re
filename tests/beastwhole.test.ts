@@ -8,12 +8,14 @@ import { RNG } from '../src/core/rng';
 import { MONSTER } from '../src/data/monsters';
 import { UNIQUE } from '../src/data/uniques';
 import { SOLO_REF, charOf } from '../src/game/actor';
-import { beastPage, carryChance, sourcesOf } from '../src/game/beastlore';
+import { carryChance } from '../src/game/beastlore';
 import { applyElite } from '../src/game/elites';
 import { Game, type Monster } from '../src/game/game';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { migrate, newGame, saveJson } from '../src/game/save';
 import { makeUnique, rollSpecialDrop } from '../src/game/sets';
+import { haulOf } from '../src/game/spoils';
+import { article, sourcesOf } from '../src/game/wiki';
 import { RealmView, bindGame } from '../src/net/realmview';
 import { BRYN, WICK, as, layOut, open, v1, viewer } from './s36-kit';
 
@@ -60,7 +62,7 @@ const listen = (g: Game) => {
 };
 
 describe('monster lore, whole', () => {
-  it('solo: a kill opens the page, what falls is named with the kill that gave it, and two players have their own pages', () => {
+  it('solo: a kill opens the page, what falls stands on it, and two players have their own pages', () => {
     const g = new Game(newGame('Wick', 4102), 4102);
     const said = listen(g);
     for (const k of ['beasts', 'beastSeen', 'beastDry']) expect(k in g.p, k).toBe(false);
@@ -71,13 +73,12 @@ describe('monster lore, whole', () => {
     g.killMonster(slime(g), SOLO_REF);
     chance.mockRestore();
     expect(g.p.beasts).toEqual({ moss_slime: 1 });
-    expect(said).toContain('📜 A new page in your notes: Moss Slime. Read them under Skills, Lore, Beasts.');
-    const page = beastPage(g, 'moss_slime')!;
-    const goods = page.boxes.filter((b) => b.what === 'good');
-    expect(goods.length).toBe(MONSTER.moss_slime.drops.length);
-    for (const b of goods) expect(b.from).toBe('Your 1st moss slime');
+    expect(said).toContain('📜 A new page in your notes: Moss Slime. Read it in the Marchbook.');
+    const goods = article(g, 'beast.moss_slime')!.spoils![0].finds.filter((b) => b.what === 'good');
+    expect(goods.map((b) => b.id).sort()).toEqual(MONSTER.moss_slime.drops.map((d) => d.id).sort());
+    for (const b of goods) expect(b).toMatchObject({ times: 1, first: 1 });
+    expect(g.p.beastSeen).toBeUndefined();
     expect(sourcesOf(g.p, MONSTER.moss_slime.drops[0].id)).toEqual(['Moss Slime']);
-    expect(g.floaters.some((f) => f.text.startsWith('New in your notes: '))).toBe(true);
 
     // a second player and a shared kill: each a mark on a page of their own
     const ch = newGame('Bryn', 4102).player;
@@ -95,7 +96,6 @@ describe('monster lore, whole', () => {
   it('solo: the dry streak counts the elites able to hold the unique; it falls, by the carried roll or by today\'s, and the count starts over', () => {
     carrier('moss_slime');
     const g = new Game(newGame('Wick', 7), 7);
-    const said = listen(g);
     const real = g.r.chance.bind(g.r);
     // (the carried roll, at 1% and a little: a miss)
     vi.spyOn(g.r, 'chance').mockImplementation((p) => (p < 0.05 ? false : real(p)));
@@ -113,8 +113,7 @@ describe('monster lore, whole', () => {
     vi.mocked(rollSpecialDrop).mockReturnValueOnce(makeUnique(new RNG(1), UNIQUE[UQ], 13));
     g.killMonster(slime(g, true), SOLO_REF);
     expect(g.p.beastDry).toEqual({ moss_slime: 0 });
-    expect(g.p.beastSeen!.moss_slime[UQ]).toBe(4);
-    expect(said).toContain(`📜 Moss Slime: a first ${UNIQUE[UQ].name}.`);
+    expect(g.p.spoils!['moss_slime*'][UQ]).toEqual([1, 1, 4]);
 
     // the carried roll itself, the streak long enough to be sure
     g.p.beastDry!.moss_slime = 1000;
@@ -122,7 +121,7 @@ describe('monster lore, whole', () => {
     g.killMonster(slime(g, true), SOLO_REF);
     expect(g.loot.slice(from).some((l) => l.entry?.kind === 'item' && l.entry.item.uniqueId === UQ)).toBe(true);
     expect(g.p.beastDry).toEqual({ moss_slime: 0 });
-    expect(beastPage(g, 'moss_slime')!.boxes.find((x) => x.what === 'unique')).toMatchObject({ dark: false, id: UQ });
+    expect(article(g, 'beast.moss_slime')!.spoils![1].finds.find((x) => x.what === 'unique')).toMatchObject({ id: UQ, times: 2 });
   });
 
   it('an old save is credited once, and keeps its notes through a save', () => {
@@ -135,18 +134,17 @@ describe('monster lore, whole', () => {
     }
     const old = JSON.parse(saveJson(before.s));
     delete old.player.beasts;
-    delete old.player.beastSeen;
-    delete old.player.beastDry;
+    for (const k of ['beastSeen', 'beastDry', 'felled', 'spoils', 'got']) delete old.player[k];
 
     const lines = (g: Game) => g.chat.filter((c) => c.text.includes('keeping notes all along'));
     const g = new Game(migrate(old), 9);
-    // (essence, 4%: 80 kills should have shown three)
     expect(g.p.beasts!.moss_slime).toBe(80);
     expect(lines(g)).toHaveLength(1);
-    expect(beastPage(g, 'moss_slime')!.boxes[0].from).toBe('From before your notes');
+    // (nothing says what those kills left: no guess from the table)
+    expect(article(g, 'beast.moss_slime')).toMatchObject({ have: 80, spoils: undefined });
     const again = new Game(migrate(JSON.parse(saveJson(g.s))), 9);
     expect(again.p.beasts).toEqual(g.p.beasts);
-    expect(again.p.beastSeen).toEqual(g.p.beastSeen);
+    expect([again.p.beastSeen, again.p.felled, again.p.got]).toEqual([g.p.beastSeen, g.p.felled, g.p.got]);
     expect(lines(again)).toHaveLength(0);
   });
 
@@ -192,7 +190,8 @@ describe('monster lore, whole', () => {
     pages.forEach((p, i) => {
       p.next();
       expect(p.g.p.beasts).toEqual(kept);
-      expect(beastPage(p.g, kind)).toMatchObject({ kind, rank: 1, marks: 1 });
+      expect(article(p.g, `beast.${kind}`)).toMatchObject({ key: kind, rank: 1, have: 1 });
+      expect(haulOf(p.g.p, kind)).toMatchObject({ kills: 1 });
       expect(p.drawn()).toBeGreaterThan(at[i]);
       expect(p.said.join('\n')).not.toContain('keeping notes');
     });
@@ -226,13 +225,13 @@ describe('monster lore, whole', () => {
     expect(as(o.host, BRYN, (g) => g.p.beasts)).toEqual({ wolf: 5 });
     expect(p.g.p.beastDry).toEqual({ wolf: 1 });
     expect(as(o.host, BRYN, (g) => g.p.beastDry)).toEqual({ wolf: 1 });
-    expect(Object.keys(p.g.p.beastSeen!.wolf)).toContain('hide');
+    expect(haulOf(p.g.p, 'wolf*')!.finds.map((x) => x.id)).toContain('hide');
     as(o.host, WICK, (g) => (g.p.beastDry!.wolf = 1000));
     kill(1_000_002, false);
     p.next();
     expect(p.g.p.beastDry).toEqual({ wolf: 0 });
-    expect(p.g.p.beastSeen!.wolf[UQ]).toBeDefined();
-    expect(beastPage(p.g, 'wolf')!.boxes.find((b) => b.what === 'unique')).toMatchObject({ dark: false, id: UQ });
+    expect(article(p.g, 'beast.wolf')!.spoils![1].finds.find((b) => b.what === 'unique')).toMatchObject({ id: UQ, times: 1 });
+    expect(p.g.p.beastSeen).toBeUndefined();
     expect(o.errors).toEqual([]);
   }, 60_000);
 });

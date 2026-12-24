@@ -5,7 +5,7 @@
  */
 import { MAT } from '../../data/items';
 import { PLAYER_RECIPES, STATION_NAMES, type Recipe } from '../../data/recipes';
-import { sourcesOf } from '../../game/beastlore';
+import { sourcesOf } from '../../game/wiki';
 import { playerKnowsRecipe, repOf, repTier } from '../../game/contracts';
 import type { Game } from '../../game/game';
 import { recipeMakes } from '../text';

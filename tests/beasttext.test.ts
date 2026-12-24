@@ -1,6 +1,6 @@
 // Monster lore, the words (docs/design/monster-lore.md, ticket A5).
 import { describe, expect, it } from 'vitest';
-import { BEAST_LINES, BEAST_TAB, DROP_HINTS, HABITS } from '../src/data/beastlore';
+import { BEAST_LINES, DROP_HINTS, HABITS } from '../src/data/beastlore';
 import { MAT } from '../src/data/items';
 import { MONSTER, MONSTERS, REALM2_MONSTERS } from '../src/data/monsters';
 import { CLOSED_TALK } from '../src/data/realmclosed';
@@ -72,7 +72,7 @@ describe('monster lore: the words (A5)', () => {
       const seen = list.map((s) => opening(s, n));
       expect(seen.filter((s, i) => seen.indexOf(s) !== i)).toEqual([]);
     }
-    const all = [...habits, ...hints, ...BEAST_LINES, ...Object.values(BEAST_TAB)];
+    const all = [...habits, ...hints, ...BEAST_LINES];
     expect(new Set(all).size).toBe(all.length);
     for (const s of all) expect(s, s).not.toMatch(/!|—|\s{2}|^\s|\s$/);
   });

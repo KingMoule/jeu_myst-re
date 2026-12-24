@@ -21,7 +21,7 @@ import { buyListing, listItem } from '../src/game/market';
 import { ensureNeeds, roleNeed } from '../src/game/needs';
 import { OPS, act, opAt, type OpName } from '../src/game/ops';
 import { QUEST_COLOR, abandon, accept, actCounts, questStatus, tickQuests } from '../src/game/quests';
-import { owedUniques } from '../src/game/questrewards';
+import { chaseOdds, chestSpec, owedUniques } from '../src/game/questrewards';
 import { ensureRuins, realmDay, ruinKey, searchRuin } from '../src/game/ruins';
 import { makeUnique } from '../src/game/sets';
 import { bookHtml, questbookModel } from '../src/ui/questbook';
@@ -314,11 +314,13 @@ describe('small rules the review found untested', () => {
     expect(waits).toEqual([2, 7]);
     expect(a.lastChat).toBe(g.now);
   });
-  it('the odds on its card rise with every chest that came up without a unique owed', () => {
+  it('the odds rise with every chest that came up without a unique owed, and its card tells none of them', () => {
     const g = hero(45);
     const pct = (pity: number) => {
       g.p.quests = { v: 1, a: {}, d: ['q_palisade'], j: [], titles: [], seen: [], rc: {}, pity, w: 1 };
-      return Number(/a reward chest \((\d+)% chance/.exec(questbookModel(g).available.find((c) => c.id === DOOR)!.reward.join())![1]);
+      const card = questbookModel(g).available.find((c) => c.id === DOOR)!;
+      expect(card.reward.join()).not.toMatch(/\d%/);
+      return chaseOdds(chestSpec(QUEST[DOOR].reward.chest), pity, card.owed!.length);
     };
     expect(pct(3)).toBeGreaterThan(pct(0));
   });

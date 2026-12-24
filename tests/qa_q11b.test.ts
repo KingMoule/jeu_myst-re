@@ -31,7 +31,7 @@ import { WEEK_LEN, noticePosted, weekIndex } from '../src/game/notices';
 import { OPS, act, opArgs } from '../src/game/ops';
 import { markerSpots } from '../src/game/places';
 import { claimMailbox, marketBuy } from '../src/game/playerops';
-import { OWED_ODDS, PITY_CAP, claimedUniques, owedUniques } from '../src/game/questrewards';
+import { claimedUniques, owedUniques } from '../src/game/questrewards';
 import { abandon, accept, claim, defOf, markerSpec, offer, pinQuest, questHud, questStatus, questView, readWelcome, tickQuests } from '../src/game/quests';
 import { newGame, saveJson } from '../src/game/save';
 import { SAVE_VERSION } from '../src/game/state';
@@ -362,8 +362,7 @@ describe('what is owed', () => {
       toWeek(g, w);
       const named = card(g).owed!.map((o) => o.name);
       expect(named).toEqual(owedUniques(g).map((u) => u.name));
-      const pct = Math.round(Math.min(PITY_CAP, OWED_ODDS + 0.05 * g.p.quests!.pity) * 100);
-      expect(card(g).reward.join()).toContain(`a reward chest (${pct}% chance of a unique owed to you)`);
+      expect(card(g).reward.join()).toContain('a reward chest (it may hold a unique owed to you)');
       const it = week(g, w);
       dry = it.uniqueId ? 0 : dry + 1;
       longest = Math.max(longest, dry);

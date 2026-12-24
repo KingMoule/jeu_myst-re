@@ -17,8 +17,10 @@ import { RECIPE, STATION_NAMES, type StationId } from '../data/recipes';
 import { SKILL_BY_ID, levelProgress } from '../data/skills';
 import { XpRate, hudSkill, savedPin, skillXpLine, xpRateLine } from './skillrow';
 import { recipeMakes } from './text';
-import { type LoreHalf, type LoreView } from './lore';
-import { wireBeastKeys } from './beastlore';
+import { LORE_COLOR } from '../data/lore';
+import { bookOf, Marchbook } from './wiki';
+import { BookNews, newsSource } from './wikinews';
+import { articleAtElement, articleNamed } from './wikiways';
 import { FerryBox } from './ferrydialog';
 import { Fingerpost } from './fingerpost';
 import type { ResidentCard } from './townsfolk';
@@ -72,7 +74,7 @@ import { renderInv, confirmDestroy, listDialog } from './panels/bags';
 import { renderChar } from './panels/character';
 import { markBeast, renderSkills } from './panels/skills';
 import { renderRealm } from './panels/realm';
-import { CREST, renderCrafting } from './panels/crafting';
+import { CREST, craftMoved, renderCrafting } from './panels/crafting';
 import { renderVendor } from './panels/vendor';
 import { renderVault } from './panels/vault';
 import { renderContracts } from './panels/contracts';
@@ -145,10 +147,6 @@ export class UI {
   stationKind: Station['id'] | null = null;
   mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine' | 'caravan', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
   realmTab: 'online' | 'top' | 'guilds' | 'economy' | 'chronicle' = 'online';
-  /** The skills panel's tab: the skills, or the lore of the gathering nodes (Gathering 2). */
-  skillsTab: 'skills' | 'lore' = 'skills';
-  loreView: LoreView = 'all';
-  loreHalf: LoreHalf = 'harvests';
   ferry = new FerryBox();
   /** A drawn town's list of its services (fingerpost.ts). */
   fingerpost!: Fingerpost;
@@ -189,6 +187,13 @@ export class UI {
   menu!: ReturnType<typeof mountMenuSheet>;
   /** The Questbook (questbook.ts): its panel, the HUD quest line's flash, the riddle cards and quest toasts. */
   book!: Questbook;
+  /** The Marchbook (wiki.ts), the game's own encyclopedia, its news and what has been read (wikinews.ts). */
+  marchbook!: Marchbook;
+  bookNews!: BookNews;
+  /** Something the open book counts has changed: it is written again with the panels. */
+  bookDirty = false;
+  /** The good the last tooltip made was about (panels/tips.ts matTip). */
+  tipGood: string | undefined;
 
   constructor(
     public g: Game,
@@ -217,10 +222,15 @@ export class UI {
       $('#quests'),
       () => phoneLayout(),
     );
+    this.mountBook();
     g.on('chat', (m: ChatMsg) => this.appendChat(m));
     // (what a resident answers is said on their card while it is open, never over it)
     g.on('toast', (t: string, c: string, from?: string, of?: string) => {
-      if (!from || !(this.resident?.hears(t, from, of) || this.wayside?.hears(t, from, of))) this.toast(t, c);
+      if (from && (this.resident?.hears(t, from, of) || this.wayside?.hears(t, from, of))) return;
+      // (a beast's news opens its article when pressed)
+      const page = articleNamed(t);
+      if (page) this.toast(t, c, 6000, () => this.readAbout(page));
+      else this.toast(t, c);
     });
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
     g.on('equip', () => (this.dirty.char = true));
@@ -275,6 +285,7 @@ export class UI {
       <button data-open="char" title="Character (C)" aria-label="Character">🛡<span class="k">C</span><span class="lb">Hero</span></button>
       <button data-open="skills" title="Skills (K)" aria-label="Skills">📜<span class="k">K</span><span class="lb">Skills</span></button>
       <button data-open="realm" title="Realm (R)" aria-label="Realm">🌍<span class="k">R</span><span class="lb">Realm</span></button>
+      <button data-open="marchbook" title="Marchbook (L)" aria-label="Marchbook">📔<span class="k">L</span><span class="lb">Marchbook</span></button>
       <button data-open="quests" title="Questbook (J)" aria-label="Questbook" style="display:none">📖<span class="k">J</span><span class="lb">Quests</span></button>
       <button id="btn-settings" title="Settings" aria-label="Settings">⚙<span class="lb">Settings</span></button>
       <button id="btn-help" title="Help (H)" aria-label="Help">❔<span class="k">H</span><span class="lb">Help</span></button>
@@ -380,7 +391,8 @@ export class UI {
       this.showTip(el.dataset.tip!, r.right, r.bottom);
     });
     this.root.addEventListener('focusout', () => !this.tipShift && this.hideTip());
-    wireBeastKeys($('#skills'), (id, x, y) => this.showTip(id, x, y), () => this.hideTip());
+    // a good with no menu of its own (the vault, the market, a recipe): right-click or a long press offers its article
+    $('#station').oncontextmenu = (e) => this.readMenu(e);
     // a scrolled panel keeps its header on top, with a backdrop once the content slides under it
     this.root.addEventListener(
       'scroll',
@@ -408,6 +420,7 @@ export class UI {
     if (force === undefined && (id === 'inv' || id === 'skills')) this.learnt(id === 'inv' ? 'bags' : 'skills'); // (by their own hand)
     if (id === 'inv') this.bagsCame = false;
     if (id === 'quests') return void (this.book.toggle(force), this.hideTip());
+    if (id === 'marchbook') return (force ?? !this.marchbook.isOpen) ? this.readAbout() : this.marchbook.close();
     const el = $('#' + id);
     if (id === 'realm' && (force ?? !el.classList.contains('open'))) this.book.toggle(false);
     const open = force ?? !el.classList.contains('open');
@@ -525,6 +538,10 @@ export class UI {
       any = true;
       this.book.toggle(false);
     }
+    if (this.marchbook?.isOpen) {
+      any = true;
+      this.marchbook.close();
+    }
     for (const id of ['inv', 'char', 'skills', 'realm', 'station']) {
       const el = $('#' + id);
       if (el.classList.contains('open')) {
@@ -556,19 +573,26 @@ export class UI {
 
   toggleMap() {
     this.learnt('map');
+    this.marchbook?.close(); // (the map would open under it)
     if (this.realmMap) return this.realmMap.toggle();
     const el = $('#bigmap');
     el.classList.toggle('open');
     if (el.classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
   }
 
-  toast(text: string, color = '#ffd47a', ms = 3000) {
+  toast(text: string, color = '#ffd47a', ms = 3000, press?: () => void) {
     const box = $('#toasts');
     const d = document.createElement('div');
     d.className = 'toast';
     d.style.color = color;
     d.style.animationDuration = ms + 'ms';
     d.textContent = text;
+    // (the toasts let the pointer through to the world; one that leads somewhere takes it)
+    if (press) {
+      d.style.pointerEvents = 'auto';
+      d.style.cursor = 'pointer';
+      d.onclick = () => (d.remove(), press());
+    }
     box.appendChild(d);
     while (box.children.length > 4) box.firstChild!.remove();
     setTimeout(() => d.remove(), ms);
@@ -692,6 +716,55 @@ export class UI {
     $('#ctx').style.display = 'none';
   }
 
+  // ------------------------------------------------------------------ the Marchbook (docs/design/wiki.md §3.4)
+  mountBook() {
+    const g = this.g;
+    const news = (this.bookNews = new BookNews(newsSource(g), newsStore(), {
+      toast: (text, id) => this.toast(text, LORE_COLOR, 6000, () => this.readAbout(id)),
+      sound: () => void g.emit('sfx', 'levelup'),
+    }));
+    const ferry = () => (this.hideTip(), this.ferry.open(this, g));
+    this.marchbook = new Marchbook(bookOf(g, { fresh: news.fresh, read: news.read, newly: news.newly, mark: (kind) => this.markBeast(kind), ferry }), this.root);
+    for (const ev of ['spoils', 'got', 'lore', 'beasts', 'xp']) g.on(ev, () => void (this.bookDirty = true));
+  }
+
+  /** The book, at an article; at its first page when none is given or it is not open yet. */
+  readAbout(id = '', missing = false) {
+    this.hideTip();
+    this.hideCtx();
+    this.marchbook.open(id, missing);
+  }
+
+  /**
+   * L: the article of what is under the mouse, in a window or in the world (`world`); for one that has none yet ('') the first page, which
+   * says so. With nothing there, the first page, or the book is shut if it is up.
+   */
+  readKey(world: () => string | null) {
+    const hovered = document.querySelectorAll(':hover');
+    const el = hovered[hovered.length - 1];
+    const id = el && this.root.contains(el) ? articleAtElement(this.g, el, (tip) => this.goodOfTip(tip)) : world();
+    if (!id && this.marchbook.isOpen) this.marchbook.close();
+    else this.readAbout(id ?? '', id === '');
+  }
+
+  goodOfTip(id: string): string | undefined {
+    this.tipGood = undefined;
+    this.tipCache.get(id)?.();
+    return this.tipGood;
+  }
+
+  /** "Read about it" for what a window shows under the pointer. */
+  readMenu(e: MouseEvent) {
+    if (e.defaultPrevented) return;
+    // (a long press sends this from the window itself: what is under the finger is found by its point)
+    const win = e.currentTarget as HTMLElement;
+    const el = document.elementsFromPoint(e.clientX, e.clientY).find((x) => win.contains(x));
+    const id = el && articleAtElement(this.g, el, (tip) => this.goodOfTip(tip));
+    if (!id) return;
+    e.preventDefault();
+    this.ctxMenu(e.clientX, e.clientY, [['Read about it', () => this.readAbout(id)]]);
+  }
+
   // ------------------------------------------------------------------ chat
   chatLine(m: ChatMsg): string {
     const mins = Math.floor((this.g.now % 86400) / 60);
@@ -759,6 +832,9 @@ export class UI {
     this.introTick(dt);
     if (this.panelTimer <= 0) {
       this.panelTimer = 0.25;
+      // (news of the Marchbook looks every 2 s; what stands open there is written again when what it counts has moved)
+      if (this.bookNews.tick(this.introClock).length) this.bookDirty = true;
+      if (this.bookDirty) ((this.bookDirty = false), this.marchbook.render());
       // (a server's page runs no Game.update, which leads the road's arrow elsewhere)
       if (this.g.remoteOp) this.g.world.guide?.update(this.g.p.x, this.g.p.y, this.g.now);
       this.fingerpost.update();
@@ -766,6 +842,8 @@ export class UI {
       if (this.dirty.char && $('#char').classList.contains('open')) this.renderChar();
       if (this.dirty.skills && $('#skills').classList.contains('open')) this.renderSkills();
       if (this.dirty.goals) this.renderGoals();
+      // (a craft begins and ends when the realm says so, not when its button is pressed)
+      if (this.stationKind && !this.kilnShown() && craftMoved(this.g, this.stationKind as StationId)) this.dirty.station = true;
       if (this.dirty.station && this.stationKind) (this.renderStation(), this.markAsked());
       this.book.update(0.25);
     }
@@ -855,6 +933,11 @@ export class UI {
     const qOpen = bookOpen(g);
     if ((qb.style.display === 'none') === qOpen) qb.style.display = qOpen ? '' : 'none';
     setBadge(qb, bookBadge(g));
+    // (a gilt dot, not a badge: it is no notice to roll up to the phone's Menu button)
+    if (this.bookNews) {
+      const book = $('#menubar [data-open="marchbook"]');
+      if (book.hasAttribute('data-gilt') !== this.bookNews.unread()) book.toggleAttribute('data-gilt');
+    }
     this.menu.sync();
     this.mapTimer -= 0.1;
     if (this.mapTimer <= 0 || this.r.pinging) {
@@ -1318,11 +1401,11 @@ export class UI {
     this.modal(
       `<h1 class="title">How to play</h1>
       <p class="touch-help"><span class="kbd">Tap</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">Drag</span> walk · <span class="kbd">Pinch</span> zoom<br>
-      <span class="kbd">Long-press</span> an item for its menu · <span class="kbd">Tap</span> any icon to see its details · <span class="kbd">Tap</span> the small map for the big one<br>
+      <span class="kbd">Long-press</span> an item for its menu, or a beast, a tree or a vein to read about it · <span class="kbd">Tap</span> any icon to see its details · <span class="kbd">Tap</span> the small map for the big one<br>
        Bar at the bottom: techniques, eat, draught${this.g.chunked ? ' · <span class="kbd">Places</span> in the menu: where everything is, in town' : ''}</p>
       <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
-      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close${this.g.chunked ? ' · <span class="kbd">F</span> where everything is, in town' : ''}</p>
+      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">L</span> Marchbook (what is under the mouse) · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close${this.g.chunked ? ' · <span class="kbd">F</span> where everything is, in town' : ''}</p>
       ${this.g.chunked ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
       Bags full? Store your hoard in the town Vault.

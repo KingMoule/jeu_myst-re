@@ -28,9 +28,8 @@ import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
 import { escapeHtml } from '../core/util';
 import { KEEPSAKE, KEEPSAKES } from '../data/homestead';
-import { UNIQUE } from '../data/uniques';
 import { keepsakeEarned, mountedTrophies } from '../game/homestead';
-import { PITY_CAP, chaseOdds, chestSpec, claimedUniques, owedUniques, pityBonus } from '../game/questrewards';
+import { chaseOdds, chestSpec, claimedUniques, owedUniques, pityBonus } from '../game/questrewards';
 import { ROUND_GOAL, ROUND_ID, longRound } from '../game/longround';
 import { lastOnRoad } from '../game/roundseen';
 import { WEEK_ID, WEEK_LEN, noticeCycle, noticePosted, weekIndex } from '../game/notices';
@@ -95,23 +94,22 @@ const SYS_NAME: Partial<Record<SysIcon, string>> = {
 export const sysName = (s: SysIcon) => SYS_NAME[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * A reward as short parts ("150g", "400 Cooking xp", "the title Good Company", "a reward chest"). A chest with a chase
- * item names it and its odds, with the realm's stirring (`pity`, the player's) added; one that pays what is owed, its odds
- * while any unique is (`owed`: how many).
+ * A reward as short parts ("150g", "400 Cooking xp", "the title Good Company", "a reward chest"). A chest that may
+ * hold a unique says that it may, never which or how likely; one that pays what is owed, while any unique is (`owed`: how many).
  */
-export function rewardBits(r: Reward, pity = 0, owed = 0): string[] {
-  return rewardParts(r, pity, owed).map(([, words]) => words);
+export function rewardBits(r: Reward, owed = 0): string[] {
+  return rewardParts(r, owed).map(([, words]) => words);
 }
 
 /** The same, each with the picture of its cell. */
-function rewardParts(r: Reward, pity: number, owed: number): [pic: string, words: string][] {
+function rewardParts(r: Reward, owed = 0): [pic: string, words: string][] {
   const out: [string, string][] = [];
   if (r.gold) out.push(['💰', `${r.gold}g`]);
   for (const x of r.xp ?? []) out.push([SKILL_BY_ID[x.skill]?.icon ?? '✦', `${x.n} ${SKILL_BY_ID[x.skill]?.name ?? x.skill} xp`]);
   const chest = chestSpec(r.chest);
   if (chest) {
-    const odds = chaseOdds(chest, pity, owed);
-    out.push(['🎁', chest.small ? 'a small reward chest' : odds ? `a reward chest (${Math.round(odds * 100)}% chance of ${chest.owed ? 'a unique owed to you' : chest.chaseBy ? 'a unique for your weapon' : UNIQUE[chest.chase!].name})` : 'a reward chest']);
+    const unique = chaseOdds(chest, 0, owed) > 0;
+    out.push(['🎁', chest.small ? 'a small reward chest' : unique ? `a reward chest (it may hold a unique${chest.owed ? ' owed to you' : ''})` : 'a reward chest']);
   }
   if (r.keepsake) out.push([KEEPSAKE[r.keepsake]?.icon ?? '🎁', `the keepsake ${KEEPSAKE[r.keepsake]?.name ?? r.keepsake}`]);
   if (r.title) out.push(['✦', `the title ${r.title}`]);
@@ -228,8 +226,8 @@ export function questCard(g: Game, v: QuestView): QuestCard {
     pinned: v.pinned,
     fresh: v.fresh,
     resumes: v.resumes,
-    reward: rewardBits(v.reward, g.p.quests?.pity ?? 0),
-    pics: rewardParts(v.reward, g.p.quests?.pity ?? 0, 0).map(([pic]) => pic),
+    reward: rewardBits(v.reward),
+    pics: rewardParts(v.reward).map(([pic]) => pic),
     journal: def.journal,
   };
   if (v.status === 'active' && run && cur >= 0) {
@@ -254,7 +252,7 @@ function withBook(g: Game, c: QuestCard, owed: OwedLine[]): QuestCard {
   const reward = defOf(g, c.id)!.reward;
   if (c.status !== 'done' && chestSpec(reward.chest)?.owed) {
     c.owed = owed;
-    c.reward = rewardBits(reward, g.p.quests?.pity ?? 0, owed.length);
+    c.reward = rewardBits(reward, owed.length);
   }
   if (c.id !== ROUND_ID) return c;
   const run = g.p.quests?.a[c.id];
@@ -612,7 +610,7 @@ function journalHtml(m: QuestbookModel): string {
         .join('')}</div>`,
     );
   if (J.stirs)
-    parts.push(`<div class="q-stirs">The realm stirs: your next reward chest that can hold a unique has +${J.stirs}% to hold it (${Math.round(PITY_CAP * 100)}% at most). It settles when one turns up.</div>`);
+    parts.push(`<div class="q-stirs">The realm stirs: your next reward chest that can hold a unique is likelier to hold it. It settles when one turns up.</div>`);
   if (J.owed)
     parts.push(
       `${sectHtml('Owed to you', J.owed.length || undefined)}${

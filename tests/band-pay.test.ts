@@ -260,19 +260,16 @@ describe('company: band-pay', () => {
       g.loot.length = 0;
       const dry = g.p.beastDry?.[kind.id] ?? 0;
       g.hitMonster(make(elite), 1e9, i % 2 ? a.id : ME);
-      for (const l of g.loot) if (l.entry) own.add(l.entry.kind === 'mat' ? l.entry.id : (l.entry.item.uniqueId ?? l.entry.item.base));
+      for (const l of g.loot) if (l.entry) own.add(l.entry.kind === 'mat' ? l.entry.id : (l.entry.item.uniqueId ?? l.entry.item.setId ?? l.entry.item.base));
       expect(g.p.beasts![kind.id]).toBe((marks = Math.min(cap, marks + (elite ? ELITE_MARKS : 1))));
       expect((g.p.beastDry?.[kind.id] ?? 0) - dry).toBeLessThanOrEqual(elite ? 1 : 0);
-      const listed = [...own].filter((id) => kind.carry === id || kind.lean.includes(id) || kind.drops.some((d) => d.id === id));
-      const seen = g.p.beastSeen?.[kind.id] ?? {};
-      expect(Object.keys(seen).sort()).toEqual(listed.sort());
-      expect(Object.values(seen).every((v) => typeof v === 'number')).toBe(true);
+      expect(new Set([...Object.keys(g.p.spoils?.[kind.id] ?? {}), ...Object.keys(g.p.spoils?.[`${kind.id}*`] ?? {})])).toEqual(own);
     }
     expect(own.size).toBeGreaterThan(1);
-    const before = JSON.stringify([g.p.beasts, g.p.beastSeen, g.p.beastDry]);
+    const before = JSON.stringify([g.p.beasts, g.p.felled, g.p.spoils, g.p.beastDry]);
     band.paid = new Map([[ME, 0], [a.id, 1]]);
     g.hitMonster(make(true), 1e9, a.id);
-    expect(JSON.stringify([g.p.beasts, g.p.beastSeen, g.p.beastDry])).toBe(before);
+    expect(JSON.stringify([g.p.beasts, g.p.felled, g.p.spoils, g.p.beastDry])).toBe(before);
   });
 
   it('a player outside the company who struck it is paid as today, the company one player beside them', () => {

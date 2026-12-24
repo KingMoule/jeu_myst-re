@@ -6,14 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RNG } from '../src/core/rng';
-import { beastAt, BEAST_TUNING, oddsWords } from '../src/data/beastlore';
+import { beastAt, BEAST_TUNING } from '../src/data/beastlore';
 import { ELITE_LOOT, ELITE_MIN_LEVEL } from '../src/data/elites';
 import { DROP_BASES, MAT } from '../src/data/items';
 import { MONSTER, type MonsterDef } from '../src/data/monsters';
 import { RECIPE } from '../src/data/recipes';
 import { UNIQUE } from '../src/data/uniques';
 import { mine } from '../src/game/actor';
-import { beastPage } from '../src/game/beastlore';
 import { BEAST_FIND_GAP } from '../src/game/chatdirector';
 import { applyElite } from '../src/game/elites';
 import { Game, type Monster } from '../src/game/game';
@@ -22,8 +21,8 @@ import { LEAN } from '../src/game/loot';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { spawnRealm2 } from '../src/game/regionals';
 import { migrate, newGame, saveJson, unpackSave } from '../src/game/save';
-import { itemRarityName } from '../src/game/sets';
 import { tele } from '../src/game/telemetry';
+import { article } from '../src/game/wiki';
 import { RealmView, bindGame } from '../src/net/realmview';
 import { ROWS_BEFORE } from './beast-rows-before';
 import { WICK, as, layOut, open, v1, viewer } from './s36-kit';
@@ -76,7 +75,7 @@ function slay(g: Game, m: Monster): { goods: Map<string, number>; gear: string[]
 /** Within `s` standard errors of `p` over `n` tries. */
 const near = (hits: number, n: number, p: number, what: string, s = 4.5) => expect(Math.abs(hits / n - p), `${what}: ${hits} of ${n}, ${p}`).toBeLessThan(s * Math.sqrt((p * (1 - p)) / n) + 1e-9);
 
-/** A long hunt of each of `kinds`, `n` kills each: the goods against the page's odds, the gear against its favourites. */
+/** A long hunt of each of `kinds`, `n` kills each: what the record says of it against the kind's own rows, the gear against its favourites. */
 function hunt(g: Game, kinds: MonsterDef[], n: number) {
   let [pieces, favoured, expected] = [0, 0, 0];
   for (const def of kinds) {
@@ -89,17 +88,14 @@ function hunt(g: Game, kinds: MonsterDef[], n: number) {
       expect(got.uniques, `${def.id}: no plain beast leaves a unique`).toEqual([]);
     }
     (g.p.beasts ??= {})[def.id] = beastAt(def)[4];
-    const page = beastPage(g, def.id)!;
-    for (const box of page.boxes) {
-      const row = def.drops.find((r) => r.id === box.id);
-      if (box.what !== 'good' || !row) continue;
-      expect(box.often, `${def.id} ${row.id}`).toBe(oddsWords(row.chance));
+    const [h] = article(g, `beast.${def.id}`)!.spoils!;
+    expect(h.kills, def.id).toBe(n);
+    for (const row of def.drops) {
       near(fell[row.id] ?? 0, n, row.chance, `${def.id} ${row.id}`);
-      if (fell[row.id]) expect(typeof g.p.beastSeen![def.id][row.id], `${def.id} ${row.id}`).toBe('number');
+      expect(h.finds.find((x) => x.id === row.id)?.times, `${def.id} ${row.id}`).toBe(fell[row.id]);
     }
-    // the page's gear is the kind's lean, and nothing else it says it favours
-    const said = page.boxes.filter((b) => b.what === 'gear').map((b) => b.id!);
-    expect(said).toEqual(def.lean);
+    expect(h.gear, def.id).toBe(gear.length);
+    const said = [...def.lean!];
     const weight = (id: string) => (['ring', 'amulet'].includes(DROP_BASES.find((b) => b.id === id)!.slot) ? 0.5 : 1);
     const all = DROP_BASES.reduce((s, b) => s + weight(b.id) * (said.includes(b.id) ? LEAN : 1), 0);
     const share = said.reduce((s, id) => s + weight(id) * LEAN, 0) / all;
@@ -113,12 +109,12 @@ function hunt(g: Game, kinds: MonsterDef[], n: number) {
 }
 
 describe('monster lore, QA of release B', () => {
-  it('solo: over 600 paid kills of every kind, each good falls as often as its page says, and the gear leans as it says', () => {
+  it('solo: over 600 paid kills of every kind, each good falls at the chance of its row and the page counts it so, and the gear leans as its kind does', () => {
     // (a hoarwisp comes apart as it dies: its halves pay again, counted elsewhere)
     hunt(solo(21), WILD.filter((d) => d.behavior !== 'split'), 600);
   }, 60_000);
 
-  it('a named beast: its goods as its page says, never two of its uniques at once, Gristlejaw\'s by its flat odds alone', () => {
+  it('a named beast: its goods for sure, never two of its uniques at once, Gristlejaw\'s by its flat odds alone', () => {
     const g = solo(22);
     for (const def of NAMED) {
       const n = 400;
@@ -157,7 +153,7 @@ describe('monster lore, QA of release B', () => {
       for (let i = 0; i < n; i++) got += slay(g, beast(g, def, 45, true)).uniques.includes(def.carry!) ? 1 : 0;
       expect(n / got, def.id).toBeGreaterThan(20);
       expect(n / got, def.id).toBeLessThan(45);
-      expect(typeof g.p.beastSeen![def.id][def.carry!], def.id).toBe('number');
+      expect(g.p.spoils![`${def.id}*`][def.carry!][0], def.id).toBe(got);
     }
     // no carrier: 1% of any of the general pool, and no count kept
     let any = 0;
@@ -250,7 +246,7 @@ describe('monster lore, QA of release B', () => {
     expect([...theirs].filter((id) => !got.has(id))).toEqual([]);
   }, 60_000);
 
-  it('hearsay: every name in the notes is of one who had just had the thing there, said once a while at most, and never of a kind not met', () => {
+  it('hearsay: what is told is what they had just had there, once a while at most, and the book writes none of it', () => {
     const g = solo(27);
     const sim = g.sim as any;
     const agents = g.s.agents.slice(0, 6);
@@ -260,7 +256,6 @@ describe('monster lore, QA of release B', () => {
     g.p.beasts = Object.fromEntries(met.map((d) => [d.id, 1]));
     const lines: { t: number; from: string; text: string }[] = [];
     const find = sim.director.beastFind.bind(sim.director);
-    const truth: string[] = [];
     let asked = 0;
     sim.director.beastFind = (a: any, item: string, mob: string) => {
       asked++;
@@ -268,10 +263,6 @@ describe('monster lore, QA of release B', () => {
       if (said) lines.push({ t: g.now, from: a.name, text: `${item}|${mob}` });
       return said;
     };
-    const seen = new Set<string>();
-    g.on('chat', (c: { text: string }) => {
-      for (const d of WILD) if (d.carry && c.text.includes(`[${UNIQUE[d.carry].name}]`)) truth.push(`${d.id} ${d.carry} ${c.text}`);
-    });
     const span = 6000;
     for (let i = 0; i < span; i++) {
       g.s.time += 1;
@@ -280,28 +271,20 @@ describe('monster lore, QA of release B', () => {
       const bag = { ...a.bag };
       const m = beast(g, def, 45, i % 5 === 0);
       m.contrib.clear();
-      const was = JSON.stringify(g.p.beastSeen?.[def.id] ?? {});
+      const told = lines.length;
       sim.onAgentKill(a.id, m);
       g.monsters = g.monsters.filter((o) => o !== m);
-      const now = (g.p.beastSeen?.[def.id] ?? {}) as Record<string, string>;
-      for (const [id, who] of Object.entries(now)) {
-        if (JSON.parse(was)[id] !== undefined) continue;
-        seen.add(`${def.id} ${id}`);
-        expect(who, `${def.id} ${id}`).toBe(a.name);
-        if (UNIQUE[id]) expect(truth.some((t) => t.startsWith(`${def.id} ${id} ${a.name} found ${itemRarityName({ uniqueId: id } as never)}`)), `${def.id} ${id}`).toBe(true);
-        else {
-          expect((a.bag[id] ?? 0) > (bag[id] ?? 0), `${def.id} ${id}: ${who} had none`).toBe(true);
-          const r = def.drops.findIndex((x) => x.id === id);
-          expect(r > 0 && !def.drops[r].own && def.drops[r].chance <= BEAST_TUNING.hearsay, `${def.id} ${id}`).toBe(true);
-        }
-      }
+      if (lines.length === told) continue;
+      const row = def.drops.findIndex((x) => lines[told].text === `${MAT[x.id].name}|${def.name}`);
+      const { id, own, chance } = def.drops[row];
+      expect((a.bag[id] ?? 0) > (bag[id] ?? 0), `${def.id} ${id}: ${a.name} had none`).toBe(true);
+      expect(row > 0 && !own && chance <= BEAST_TUNING.hearsay, `${def.id} ${id}`).toBe(true);
     }
     expect(lines.length).toBeGreaterThan(5);
     expect(asked).toBeGreaterThan(lines.length); // (most finds go untold)
     expect(lines.length).toBeLessThanOrEqual(span / BEAST_FIND_GAP + 1);
     for (let i = 1; i < lines.length; i++) expect(lines[i].t - lines[i - 1].t).toBeGreaterThanOrEqual(BEAST_FIND_GAP);
-    expect(seen.size).toBeGreaterThan(2);
-    for (const k of Object.keys(g.p.beastSeen ?? {})) expect(met.some((d) => d.id === k), k).toBe(true);
+    for (const k of ['beastSeen', 'felled', 'spoils', 'got'] as const) expect(g.p[k], k).toBeUndefined();
     // far away, or in a catch-up: nobody hears
     for (const a of agents) [a.x, a.y] = [g.p.x + 200, g.p.y];
     const n = lines.length;
@@ -309,12 +292,12 @@ describe('monster lore, QA of release B', () => {
     expect(lines.length).toBe(n);
   }, 60_000);
 
-  it('an old save opens with its pages, and one of release A keeps its notes, gains the new boxes and numbers its next first', () => {
+  it('an old save opens with its pages, and one that kept notes keeps them as had before', () => {
     const packed: string = JSON.parse(readFileSync(new URL('./fixtures/save-v1-quests.json', import.meta.url), 'utf8'));
     const old = () => migrate(JSON.parse(unpackSave(packed)));
     const g0 = new Game(old(), 3);
     const kills = mine(g0).tele?.p?.kills ?? {};
-    for (const d of KINDS) expect(!!beastPage(g0, d.id), d.id).toBe((kills[d.id] ?? 0) + (kills[d.id + '*'] ?? 0) >= 1);
+    for (const d of KINDS) expect(!!article(g0, `beast.${d.id}`), d.id).toBe((kills[d.id] ?? 0) + (kills[d.id + '*'] ?? 0) >= 1);
     // before the notes: its kills are its credit
     const s = old();
     for (const k of ['beasts', 'beastSeen', 'beastDry'] as const) delete s.player[k];
@@ -324,7 +307,7 @@ describe('monster lore, QA of release B', () => {
     Object.assign(tele(mine(g1)).p.kills, { golem: 90, 'golem*': 2 });
     const g2 = new Game(migrate(JSON.parse(saveJson(g1.s))), 3);
     expect(g2.p.beasts!.golem).toBe(100);
-    expect(beastPage(g2, 'golem')!.boxes.map((b) => [b.what, b.dark])).toEqual([['good', false], ['good', false], ['gear', false], ['gear', false], ['unique', true]]);
+    expect(article(g2, 'beast.golem')!.spoils).toBeUndefined();
     // release A: a mere list of goods, one of a row the kind does not have (let go on load)
     const a = old();
     a.player.beasts = { golem: 20, wolf: 60 };
@@ -334,20 +317,21 @@ describe('monster lore, QA of release B', () => {
     const g = new Game(migrate(JSON.parse(saveJson(a))), 3);
     expect(g.p.beastSeen).toEqual({ golem: { cinder: 2 }, wolf: { hide: 0 } });
     expect(g.p.beasts).toEqual({ golem: 20, wolf: 60 });
-    const page = beastPage(g, 'golem')!;
-    expect(page.boxes[0]).toMatchObject({ id: 'cinder', from: 'Your 2nd ash golem', dark: false });
-    expect(page.boxes.slice(1).every((b) => b.dark)).toBe(true);
-    // the next first is its own number: the kill of the kind it is
+    const table = (x: Game) => article(x, 'beast.golem')!.spoils!;
+    expect(table(g)).toMatchObject([{ kills: 0, finds: [], before: [{ id: 'cinder' }] }]);
+    // the count starts at the next kill
     vi.spyOn(g.r, 'chance').mockReturnValue(true);
     slay(g, beast(g, MONSTER.golem, 40, true));
     vi.restoreAllMocks();
-    const seen = g.p.beastSeen!.golem;
-    expect([seen.cinder, seen.ore_cobalt, seen[MONSTER.golem.carry!]]).toEqual([2, 21, 21]);
+    expect(g.p.beastSeen!.golem).toEqual({ cinder: 2 });
+    expect(table(g)[0].before).toEqual([]);
+    expect(table(g)[1]).toMatchObject({ key: 'golem*', kills: 1 });
+    expect(table(g)[1].finds.map((x) => x.id)).toEqual(expect.arrayContaining(['cinder', 'ore_cobalt', MONSTER.golem.carry]));
     const back = new Game(migrate(JSON.parse(saveJson(g.s))), 3);
-    expect([back.p.beasts, back.p.beastSeen, back.p.beastDry]).toEqual([g.p.beasts, g.p.beastSeen, g.p.beastDry]);
+    expect([back.p.beasts, back.p.beastDry, table(back)]).toEqual([g.p.beasts, g.p.beastDry, table(g)]);
   });
 
-  it('a realm: its goods fall as the page says; the client shown it reads the very page the server holds, hearsay and count and all', async () => {
+  it('a realm: its goods fall at the chance of their rows; the client shown it reads the very page the server holds, count and all', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'hm-qabeastb-'));
     undo.push(() => rmSync(dir, { recursive: true, force: true }));
     await layOut(dir, v1());
@@ -358,11 +342,11 @@ describe('monster lore, QA of release B', () => {
     as(o.host, WICK, (g) => {
       const kept = g.r;
       g.r = new RNG(28);
-      for (const k of ['beasts', 'beastSeen', 'beastDry'] as const) delete g.p[k];
+      for (const k of ['beasts', 'beastSeen', 'beastDry', 'felled', 'spoils', 'got'] as const) delete g.p[k];
       hunt(g, kinds.map((k) => MONSTER[k]), 500);
       for (let i = 0; i < 40; i++) slay(g, beast(g, MONSTER.golem, 45, true));
       g.p.beasts = { ...g.p.beasts, wolf: 60, husk: 15, bandit: 1 };
-      (g.p.beastSeen ??= {}).husk = { u_mournspike: 'Wren Tallow' };
+      g.p.beastSeen = { husk: { essence: 0 } };
       g.r = kept;
     });
     const socket = viewer(o.host, WICK);
@@ -376,12 +360,12 @@ describe('monster lore, QA of release B', () => {
     bindGame(c, view, { send: () => {} });
     const same = () => {
       for (const d of KINDS) {
-        const theirs = as(o.host, WICK, (g) => JSON.stringify(beastPage(g, d.id)));
-        expect(JSON.stringify(beastPage(c, d.id)), d.id).toBe(theirs);
+        const theirs = as(o.host, WICK, (g) => JSON.stringify(article(g, `beast.${d.id}`)));
+        expect(JSON.stringify(article(c, `beast.${d.id}`)), d.id).toBe(theirs);
       }
     };
     same();
-    expect(beastPage(c, 'husk')!.boxes.find((b) => b.what === 'unique')).toMatchObject({ told: true, from: 'Wren Tallow had one' });
+    expect(article(c, 'beast.husk')!.spoils![0].before.map((x) => x.id)).toEqual(['essence']);
     // an elite more: its count and its first pieces come with the next frame
     as(o.host, WICK, (g) => slay(g, beast(g, MONSTER.troll, 45, true)));
     view.apply({ t: 'd', d: JSON.parse(JSON.stringify(socket.frame())) } as never);

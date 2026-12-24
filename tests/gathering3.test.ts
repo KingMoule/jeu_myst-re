@@ -52,7 +52,7 @@ import { claimCroft, harvestBed, sowBed } from '../src/game/homestead';
 import { rollCatches, tendWarren } from '../src/game/trapping';
 import { addMat, countMat } from '../src/game/inventory';
 import { trophyRows } from '../src/render/homestead';
-import { loreTabHtml, loreTipHtml } from '../src/ui/lore';
+import { article } from '../src/game/wiki';
 import { RNG } from '../src/core/rng';
 import type { Warren } from '../src/game/world';
 
@@ -187,12 +187,10 @@ describe('Gathering 3: lore of the rows and the warrens', () => {
     atField(g2);
     const plain = grow(g2, hr.id, runs, true) / runs;
     expect(lore).toBeGreaterThan(plain);
-    // the tab and the tooltip know the crop
-    const tab = loreTabHtml(g, () => 't');
-    expect(tab).toContain('Hearthroot lore');
-    expect(tab).toContain('Thistlehog lore');
-    expect(loreTipHtml(g, l)).toContain('harvests');
-    expect(loreTipHtml(g, WARREN_LORE[1])).toContain('catches');
+    // the book's page knows the crop and the warren, and what each counts
+    expect(article(g, `res.${l.node}`)).toMatchObject({ unit: 'harvests' });
+    g.p.lore!.n[WARREN_LORE[1].node] = 1;
+    expect(article(g, `res.${WARREN_LORE[1].node}`)).toMatchObject({ unit: 'catches' });
   });
 
   it('crop curios: a stateless roll with bad-luck protection, from the field and the garden', () => {
