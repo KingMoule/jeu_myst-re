@@ -2,6 +2,7 @@ import { applyEdge, edgeHitMul, tickEdge, useHone } from './hones';
 import { SCORCH_SHUT, SCORCH_WELL_TIP } from '../data/outpost';
 import { BARTER_RANGE, barterBook, barterCamp, campFireAt } from './campbarter';
 import { STALL_SITE, holdStallLooker, stallStand } from './croftguests';
+import { known } from './aside';
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
 import { BASE, EVASION_CAP, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
@@ -1805,7 +1806,7 @@ export class Game {
 
   eat(slot: number) {
     const e = this.p.inv[slot];
-    if (!e || e.kind !== 'mat' || !MAT[e.id].heal) return;
+    if (!e || e.kind !== 'mat' || !MAT[e.id]?.heal) return;
     if (this.eatTimer > 0) return;
     if (this.p.hp >= this.stats.maxHp) return this.toast('You are at full health.', '#cccccc');
     removeMat(this.p.inv, e.id, 1);
@@ -1821,7 +1822,7 @@ export class Game {
     const e = this.p.inv[slot];
     if (!e || e.kind !== 'mat') return;
     const def = MAT[e.id];
-    if (!def.buff) return;
+    if (!def?.buff) return;
     const list = (this.p.tonics ??= []);
     const same = list.find((t) => MAT[t.id]?.buff?.stat === def.buff!.stat && t.until > this.now);
     if (same && MAT[same.id].buff!.value > def.buff.value) return this.toast(`A stronger ${MAT[same.id].name} is still working.`, '#cccccc');
@@ -1840,7 +1841,7 @@ export class Game {
   /** Use a consumable from the bags: food/draughts heal, tonics buff. */
   useConsumable(slot: number) {
     const e = this.p.inv[slot];
-    if (!e || e.kind !== 'mat') return;
+    if (!e || e.kind !== 'mat' || !known(e)) return;
     if (MAT[e.id].buff) this.drink(slot);
     else if (MAT[e.id].edge) useHone(this, slot);
     else if (MAT[e.id].mend) useKit(this, slot);
@@ -1883,7 +1884,7 @@ export class Game {
     let bestSlot = -1;
     let bestHeal = 0;
     this.p.inv.forEach((e, i) => {
-      if (e && e.kind === 'mat' && MAT[e.id].heal && MAT[e.id].heal! > bestHeal) {
+      if (e && e.kind === 'mat' && MAT[e.id]?.heal && MAT[e.id].heal! > bestHeal) {
         bestHeal = MAT[e.id].heal!;
         bestSlot = i;
       }
@@ -1903,7 +1904,7 @@ export class Game {
 
   equip(slot: number) {
     const e = this.p.inv[slot];
-    if (!e || e.kind !== 'item') return;
+    if (!e || e.kind !== 'item' || !known(e)) return;
     const it = e.item;
     const s: Slot = BASE[it.base].slot;
     const req = this.equipReq(it);
@@ -2006,7 +2007,7 @@ export class Game {
   /** The vendor buys anything, cheaply. */
   sellToVendor(slot: number, all = false) {
     const e = this.p.inv[slot];
-    if (!e) return;
+    if (!known(e)) return; // (nothing is paid, and nothing taken, for what has no price)
     let g = 0;
     let q = 1;
     if (e.kind === 'item') {
@@ -2092,7 +2093,7 @@ export class Game {
   stashDepositMats(): number {
     let n = 0;
     this.p.inv.forEach((e, i) => {
-      if (e && e.kind === 'mat' && !isPouched(e) && !MAT[e.id].heal && this.stashDepositQuiet(i)) n++;
+      if (e && e.kind === 'mat' && !isPouched(e) && known(e) && !MAT[e.id].heal && this.stashDepositQuiet(i)) n++;
     });
     if (n) this.emit('inv');
     return n;
