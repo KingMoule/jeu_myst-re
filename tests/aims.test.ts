@@ -30,7 +30,7 @@ describe('aims', () => {
     const p = new Game(newGame('Aim')).p;
     p.xp.logging = xpForLevel(11);
     expect(aimsAt('tree_pine').map((a) => a.id)).toEqual(['resin_pine', 'log_pitch']);
-    expect(aimsAt('rock_copper')).toEqual([]);
+    expect(aimsAt('crag_slate')).toEqual([]);
     expect(aimOf(p, pine)).toEqual(PLAIN);
     p.aims = { tree_pine: 'log_pitch' };
     expect(aimOf(p, pine)).toEqual(PITCH);

@@ -138,7 +138,10 @@ describe('the Circle as a bench', () => {
   it('is one for an adventurer who holds the motes', () => {
     const a = maker(20);
     a.bag = { mote_faint: 3 };
-    a.beliefs = { ...a.beliefs, mote_faint: 5, mote_bright: 40 };
+    a.beliefs = { ...a.beliefs, mote_faint: 0.5 * MAT.mote_faint.baseValue, mote_bright: 1.1 * MAT.mote_bright.baseValue };
+    expect(bookReady(a)?.id).not.toBe('ench_condense_bright');
+    // (only while the pressed one is dear)
+    a.beliefs.mote_bright = 1.3 * MAT.mote_bright.baseValue;
     expect(bookReady(a)?.id).toBe('ench_condense_bright');
     expect(g.world.station(RECIPE.ench_condense_bright.station)).toBeTruthy();
   });

@@ -63,12 +63,14 @@ export function unpickCurio(g: Game, id: string): boolean {
   return true;
 }
 
+/** Closed without the wave of the item book it came with. */
+const OPEN = ITEMS.some((e) => e.id === 'charm_motelamp');
 /** An adventurer pays at most this share of what the motes fetch. */
 const PAYS = 0.8;
-/** At the post (Sim.tradeAtPost): the curio that leaves the most, bought and unpicked. (Closed with the item book.) */
+/** At the post (Sim.tradeAtPost): the curio that leaves the most, bought and unpicked. */
 export function agentUnpick(g: Game, a: AgentState): void {
   const lvl = levelForXp(a.xp.enchanting ?? 0);
-  if (!ITEMS.length || lvl < YIELD[1].level) return;
+  if (!OPEN || lvl < YIELD[1].level) return;
   const m = g.s.market;
   const now = g.now;
   const worth: Record<number, number> = {};

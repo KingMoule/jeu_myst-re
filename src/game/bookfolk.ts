@@ -80,6 +80,9 @@ const ALL: readonly Row[] = BOOK_RECIPES.map(rowOf);
 const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
 /** The rows a steady good of the book goes in with nothing rare beside it: bid for by today's rule (kilnfolk.ts aimBids), not kept in mind. */
 export const AIM_FED: readonly Recipe[] = BOOK_RECIPES.filter((r) => r.outMat && r.inputs.some((i) => STEADY.has(i.id)) && r.inputs.every((i) => STEADY.has(i.id) || !BOOK.has(i.id)));
+/** They press motes (docs/design/items2.md §5.3) only while the pressed one is this far over its worth, or the many small ones would drown it (§5.7: motes hold their price; scripts/motebench.ts). */
+const PRESS_OVER = 1.2;
+const idlePress = ({ r }: Row, price: (mat: string) => number): boolean => r.station === 'runestone' && !!r.outMat && !BOOK.has(r.outMat.id) && price(r.outMat.id) < PRESS_OVER * MAT[r.outMat.id].baseValue;
 const PIECES: readonly Row[] = ALL.filter((x) => x.r.outGear);
 const MADE: readonly Row[] = ALL.filter((x) => x.r.outMat && !AIM_FED.includes(x.r));
 
@@ -129,7 +132,7 @@ export function bookMind(
     const lvl = levelForXp(a.xp[r.skill]);
     if (lvl < r.level || (r.skill === 'stonewright' && !mason) || r.inputs.some((i) => shut.has(i.id) || absent?.has(i.id))) continue;
     const share = costOf(x, price) / Math.max(1, valueOf(x, lvl, offer));
-    if (share > PAYS || (x.name && unsold(x.name))) continue;
+    if (share > PAYS || (x.name && unsold(x.name)) || idlePress(x, price)) continue;
     const asked = r.outMat ? Math.min(3, bidQty(r.outMat.id) / r.outMat.qty) : 0;
     const held = a.bag[x.key.id] >= x.key.qty ? 4 : 0;
     const v = (1 + PAYS - share + asked + held) * (1 + (hash(`${a.id}${r.id}${turn}`) % 1000));
@@ -175,7 +178,7 @@ export function bookReady(a: AgentState, unsold?: (a: AgentState, name: string) 
     if (lvl < r.level || !r.inputs.every((i) => a.bag[i.id] >= i.qty)) continue;
     const price = (mat: string) => believed(a, mat);
     const left = valueOf(x, lvl, price) - costOf(x, price);
-    if (!(left > 0) || !(left > most || (r.outGear && !best?.r.outGear)) || (x.name && unsold?.(a, x.name))) continue;
+    if (!(left > 0) || !(left > most || (r.outGear && !best?.r.outGear)) || (x.name && unsold?.(a, x.name)) || idlePress(x, price)) continue;
     (best = x), (most = left);
   }
   return best?.r;
