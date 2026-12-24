@@ -257,6 +257,9 @@ export function haulHtml(h: Haul, kind: ArticleKind, title: string, open: (id: s
   return `${title ? `<h4>${title}</h4>` : ''}${count}${list}${rest}${gilt}${arms}${none}${before}`;
 }
 
+/** On a good's own tip: what has left this player one (game/wiki.ts `sourcesOf`). '' for none. */
+export const sourcesLine = (names: readonly string[]): string => (names.length ? `<div class="dim">From: ${names.map(escapeHtml).join(', ')}</div>` : '');
+
 const lineHtml = (l: Line, open: (id: string) => boolean): string =>
   `<li>${l.link && open(l.link) ? linkHtml(l.link, l.text) : escapeHtml(l.text)}${l.mark ? ` <button type="button" class="small mb-mark" data-mark="${escapeHtml(l.mark)}">Mark on map</button>` : ''}</li>`;
 const noteHtml = (n: Note, open: (id: string) => boolean): string =>

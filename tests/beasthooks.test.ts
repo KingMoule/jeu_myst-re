@@ -3,13 +3,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BEAST_TUNING } from '../src/data/beastlore';
 import { ELITE_LOOT } from '../src/data/elites';
-import type { Item } from '../src/data/items';
 import type { DropRow } from '../src/data/monsters';
 import { UNIQUES } from '../src/data/uniques';
 import { SOLO_REF, charOf, mine } from '../src/game/actor';
-import { adoptBeasts, noteBeast, noteDrop, rollCarried } from '../src/game/beastlore';
+import { adoptBeasts, carriedFell, noteBeast, rollCarried } from '../src/game/beastlore';
 import { applyElite, onEliteDeath } from '../src/game/elites';
-import { Game, type GroundLoot, type Monster } from '../src/game/game';
+import { Game, type Monster } from '../src/game/game';
 import { randomDrop } from '../src/game/loot';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { newGame } from '../src/game/save';
@@ -19,8 +18,7 @@ import { RNG } from '../src/core/rng';
 // (no `importOriginal`: the module sits in a cycle with game.ts, and the game would be given the real one)
 vi.mock('../src/game/beastlore', () => ({
   noteBeast: vi.fn(),
-  noteDrop: vi.fn(),
-  noteHearsay: vi.fn(),
+  carriedFell: vi.fn(),
   rollCarried: vi.fn(() => null),
   adoptBeasts: vi.fn(),
   sanitizeBeasts: vi.fn(),
@@ -57,10 +55,6 @@ const ROWS: DropRow[] = [
   { id: 'trap_quill', chance: 0, min: 1, max: 1 },
 ];
 const rows = (m: Monster, drops: DropRow[], more: Partial<Monster['def']> = {}) => (m.def = { ...m.def, ...more, drops });
-const idOf = (l: GroundLoot) => (l.entry!.kind === 'mat' ? l.entry!.id : (l.entry as { item: Item }).item.uniqueId ?? (l.entry as { item: Item }).item.base);
-const fallen = (g: Game, from: number) => g.loot.slice(from).filter((l) => l.entry).map(idOf).sort();
-const noted = () => vi.mocked(noteDrop).mock.calls.map((c) => c[2]).sort();
-
 const AWAKE = { ...BEAST_TUNING };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -71,12 +65,13 @@ afterEach(() => {
 });
 
 describe('monster lore: the hooks (A2)', () => {
-  it('a paid kill calls noteBeast once for each payee, as the acting player, after teleKill and before any noteDrop; an unpaid one never', () => {
+  it('a paid kill calls noteBeast once for each payee, as the acting player, after teleKill and before anything falls; an unpaid one never', () => {
     const g = fresh();
     const b = second(g);
     const log: string[] = [];
     vi.mocked(noteBeast).mockImplementation((game, m) => void log.push(`beast ${game.actor.id} ${mine(game).tele?.p?.kills?.[m.def.id]}`));
-    vi.mocked(noteDrop).mockImplementation((game) => void log.push(`drop ${game.actor.id}`));
+    const drop = g.dropLoot.bind(g);
+    g.dropLoot = (...a) => (log.push(`drop ${g.actor.id}`), drop(...a));
     const m = beast(g);
     rows(m, [{ id: 'hide', chance: 1, min: 1, max: 1 }]);
     m.contrib.set(SOLO_REF, 50);
@@ -91,45 +86,14 @@ describe('monster lore: the hooks (A2)', () => {
     expect(noteBeast).toHaveBeenCalledTimes(2);
 
     vi.mocked(noteBeast).mockClear();
-    vi.mocked(noteDrop).mockClear();
     const solo = fresh();
     const other = beast(solo);
     other.contrib.set(solo.sim.agents[0].id, other.maxHp);
     solo.killMonster(other, solo.sim.agents[0].id);
     expect(noteBeast).not.toHaveBeenCalled();
-    expect(noteDrop).not.toHaveBeenCalled();
   });
 
-  it('every good, gear piece (by its base) and unique that falls for the player calls noteDrop, elites\' spoils too, with full bags too', () => {
-    const g = fresh();
-    g.p.inv = Array.from({ length: 200 }, () => ({ kind: 'mat' as const, id: 'hide', qty: 1 }));
-    // a plain kill, until gear has fallen
-    const m = beast(g);
-    rows(m, [{ id: 'hide', chance: 1, min: 1, max: 1 }]);
-    let gear = false;
-    for (let i = 0; i < 60 && !gear; i++) {
-      vi.mocked(noteDrop).mockClear();
-      const from = g.loot.length;
-      g.rewardPlayerKill(m);
-      expect(noted()).toEqual(fallen(g, from));
-      gear = g.loot.slice(from).some((l) => l.entry?.kind === 'item');
-    }
-    expect(gear).toBe(true);
-    // an elite's spoils, with today's unique among them
-    const unique = UNIQUES[0];
-    vi.mocked(rollSpecialDrop).mockReturnValueOnce(makeUnique(new RNG(1), unique, unique.minIlvl));
-    vi.mocked(noteDrop).mockClear();
-    const e = beast(g, true);
-    rows(e, ROWS);
-    const from = g.loot.length;
-    g.killMonster(e, SOLO_REF);
-    expect(noted()).toEqual(fallen(g, from));
-    expect(noted()).toContain(unique.id);
-    expect(noted()).toContain('essence');
-    expect(vi.mocked(noteDrop).mock.calls.every((c) => c[1] === e)).toBe(true);
-  });
-
-  it('rollCarried is asked once a payee of an elite, after today\'s roll; what it gives falls and is noted', () => {
+  it('rollCarried is asked once a payee of an elite, after today\'s roll; what it gives falls, and the count is told of both', () => {
     const g = fresh();
     g.killMonster(beast(g), SOLO_REF);
     expect(rollCarried).not.toHaveBeenCalled();
@@ -141,14 +105,14 @@ describe('monster lore: the hooks (A2)', () => {
     vi.mocked(rollSpecialDrop).mockImplementationOnce(() => (log.push('today'), item));
     vi.mocked(rollSpecialDrop).mockImplementationOnce(() => (log.push('today'), null));
     vi.mocked(rollCarried).mockImplementation((game) => (log.push(`carried ${game.actor.id}`), game.actor.id === SOLO_REF ? item : null));
-    vi.mocked(noteDrop).mockImplementation((game, _m, id) => void (id === unique.id && log.push(`noted ${game.actor.id}`)));
+    vi.mocked(carriedFell).mockImplementation((game, _m, it) => void (it === item && log.push(`fell ${game.actor.id}`)));
     const e = beast(g, true);
     e.contrib.set(SOLO_REF, 50);
     e.contrib.set(b.ref, 50);
     const from = g.loot.length;
     g.killMonster(e, SOLO_REF);
-    // (noted after both rolls, so a count the carried roll added does not outlive today's unique)
-    expect(log).toEqual(['today', `carried ${SOLO_REF}`, `noted ${SOLO_REF}`, `noted ${SOLO_REF}`, 'today', `carried ${b.id}`]);
+    // (told after both rolls, so a count the carried roll added does not outlive today's unique)
+    expect(log).toEqual(['today', `carried ${SOLO_REF}`, `fell ${SOLO_REF}`, `fell ${SOLO_REF}`, 'today', `carried ${b.id}`]);
     expect(rollCarried).toHaveBeenCalledTimes(2);
     const got = g.loot.slice(from).filter((l) => l.entry?.kind === 'item' && l.entry.item === item);
     expect(got.map((l) => l.owner)).toEqual([SOLO_REF, SOLO_REF]);

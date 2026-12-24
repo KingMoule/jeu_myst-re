@@ -1,33 +1,19 @@
-// Monster lore, the wiring of the view (docs/design/monster-lore.md, ticket A6): the two halves of the Lore tab, "From:" on a
-// good's tip, "Mark on map" as the wardens' tally pins. No DOM: the UI's methods on stand-ins.
+// "From:" on a good's tip, by the player's own record, and "Mark on map". No DOM: the UI's methods on stand-ins.
 import { describe, expect, it, vi } from 'vitest';
-import { BEAST_TAB } from '../src/data/beastlore';
 import { MONSTER } from '../src/data/monsters';
+import { LORE_BY_CURIO } from '../src/data/lore';
+import { pinHunt } from '../src/game/beastlore';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { setTownWire } from '../src/game/townkit';
-import { beastTabHtml } from '../src/ui/beastlore';
-import { loreHalvesHtml } from '../src/ui/lore';
 import { UI } from '../src/ui/ui';
 
 type Proto = Record<string, (...a: unknown[]) => unknown>;
 const proto = UI.prototype as unknown as Proto;
 const fresh = () => new Game(newGame('Wick', 3), 3);
 
-describe('monster lore: the panel (A6)', () => {
-  it('the Lore tab has two halves, the one shown pressed', () => {
-    const html = loreHalvesHtml('beasts');
-    expect(html).toContain('data-lore-half="harvests" aria-pressed="false"');
-    expect(html).toContain('data-lore-half="beasts" aria-pressed="true"');
-  });
-
-  it('the Beasts half takes its words from the data', () => {
-    const none = beastTabHtml([], () => null, () => 't0');
-    for (const word of [BEAST_TAB.all, BEAST_TAB.started, BEAST_TAB.missing, BEAST_TAB.intro, BEAST_TAB.emptyNotes]) expect(none).toContain(word);
-    expect(beastTabHtml([], () => null, () => 't0', 'started')).toContain(BEAST_TAB.emptyStarted);
-  });
-
-  it('a good\'s tip says which beasts it is from, once it is named on a page', () => {
+describe('the player\'s own record, on other views', () => {
+  it('a good\'s tip says what it is from once it has fallen from it, whatever the rank; a curio says where from once found', () => {
     const g = fresh();
     const id = MONSTER.wolf.drops[0].id;
     // (the tip's key hints ask what kind of pointer this is)
@@ -35,9 +21,16 @@ describe('monster lore: the panel (A6)', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const tip = () => proto.matTip.call({ g }, id) as string;
     expect(tip()).not.toContain('From:');
-    g.p.beasts = { wolf: 1 };
-    g.p.beastSeen = { wolf: { [id]: 1 } };
-    expect(tip()).toContain('From: Grey Wolf');
+    g.p.beasts = { wolf: 100 };
+    g.p.felled = { wolf: [80, 0], 'wolf*': [1, 0], camp1: [1, 0] };
+    expect(tip()).not.toContain('From:');
+    g.p.spoils = { wolf: { [id]: [1, 1, 80] }, 'wolf*': { [id]: [1, 2, 1] }, camp1: { [id]: [1, 1, 1] } };
+    expect(tip()).toContain('From: Grey Wolf<');
+    const curio = 'cur_sapbeetle';
+    const about = () => proto.matTip.call({ g }, curio) as string;
+    expect(about()).not.toContain(LORE_BY_CURIO[curio].from);
+    g.p.lore = { n: { tree_pine: 3 }, dry: {}, found: [curio] };
+    expect(about()).toContain(LORE_BY_CURIO[curio].from);
     vi.unstubAllGlobals();
   });
 
@@ -45,13 +38,11 @@ describe('monster lore: the panel (A6)', () => {
     const g = fresh();
     g.p.beasts = { wolf: 20 };
     const setGround = vi.fn();
-    const toast = vi.fn();
     Object.defineProperty(g.world, 'guide', { value: { setGround, update: () => {} }, configurable: true });
-    proto.markBeast.call({ g, toast }, 'wolf');
+    expect(pinHunt(g, 'wolf')).toBe(false);
     expect(setGround).not.toHaveBeenCalled();
     setTownWire(g, { hunts: { wolf: [['Alder Reach', 120, 80, 4, 9, 33]] } } as never);
-    proto.markBeast.call({ g, toast }, 'wolf');
+    expect(pinHunt(g, 'wolf')).toBe(true);
     expect(setGround).toHaveBeenCalledWith({ x: 120, y: 80, name: 'Grey Wolf', band: [4, 9] });
-    expect(toast).toHaveBeenCalledWith('Pinned. Follow the gold arrow.');
   });
 });

@@ -3,11 +3,11 @@ import { MAT, NODE_DEF } from '../data/items';
 import { ALL_LORES, FIELD_LORE_AT, LORE_AT, LORE_COLOR, LORE_MAX, LORE_RANK_NAMES, SET_NAMES, SHELF_SKILLS, type LoreDef } from '../data/lore';
 import { SKILL_BY_ID } from '../data/skills';
 import type { Game } from '../game/game';
-import { collectorPrice, curioChance, curioPity, loreAt, loreCount, loreProgress, loreSkill, loreUnit, perkLine, setBonusLine, setComplete, setCurios, shelfOf } from '../game/lore';
+import { collectorPrice, loreAt, loreCount, loreProgress, loreSkill, loreUnit, perkLine, setBonusLine, setComplete, setCurios, shelfOf } from '../game/lore';
 
 /**
  * Gathering 2: the Lore tab of the skills panel (lore.ts). Each gathering trade's four kinds of node: rank, progress,
- * perks, and their curio (a silhouette until found); and whether the trade's row on the croft's curio shelf is full.
+ * perks, and their curio once it is found; and whether the trade's row on the croft's curio shelf is full.
  * Gathering 3: the same for Cultivation's four crops and Trapping's four kinds of warren.
  */
 
@@ -16,12 +16,10 @@ const kindLabel = (l: LoreDef): string => (l as { label?: string }).label ?? NOD
 
 const pips = (rank: number) => Array.from({ length: LORE_MAX }, (_, i) => `<span style="color:${i < rank ? LORE_COLOR : '#4a4030'}">◆</span>`).join('');
 
-function curioIcon(g: Game, id: string): string {
-  const found = g.p.lore?.found.includes(id);
-  return found ? MAT[id].icon : `<span class="lore-unk">${MAT[id].icon}</span>`;
-}
+/** Nothing says what has not been found: the row of a kind whose curio has not turned up has the book's own sign. */
+const curioIcon = (g: Game, id: string): string => (g.p.lore?.found.includes(id) ? MAT[id].icon : '📜');
 
-/** A kind's tooltip: what each rank gives, the next one, and its curio. */
+/** A kind's tooltip: what each rank gives, the next one, and its curio once found. */
 export function loreTipHtml(g: Game, l: LoreDef): string {
   const n = loreCount(g.p, l.node);
   const at = loreAt(l);
@@ -33,35 +31,23 @@ export function loreTipHtml(g: Game, l: LoreDef): string {
     .join('');
   const found = g.p.lore?.found.includes(l.curio);
   const c = MAT[l.curio];
-  const dry = g.p.lore?.dry[l.node] ?? 0;
-  const odds = `About 1 in ${Math.round(1 / curioChance(pr.rank, l))} ${unit} at your rank; never more than ${fmtNum(curioPity(l))} without one (${fmtNum(dry)} so far).`;
-  const curio = found
-    ? `<div style="color:${c.color}">${c.icon} ${c.name}</div><div class="dim">${c.desc}</div><div class="dim">Collector: ${collectorPrice(l.curio)}g · ${odds}</div>`
-    : `<div class="dim">❔ An unknown curio turns up ${l.at} now and then. ${odds}</div>`;
-  return `<div class="nm" style="color:${LORE_COLOR}">📜 ${l.name}</div><div class="dim">${kindLabel(l)} · ${skill ? SKILL_BY_ID[skill].name : ''} · ${fmtNum(n)} ${unit}</div><hr>${perks}<hr>${curio}`;
+  const curio = found ? `<hr><div style="color:${c.color}">${c.icon} ${c.name}</div><div class="dim">${c.desc}</div><div class="dim">Collector: ${collectorPrice(l.curio)}g</div>` : '';
+  return `<div class="nm" style="color:${LORE_COLOR}">📜 ${l.name}</div><div class="dim">${kindLabel(l)} · ${skill ? SKILL_BY_ID[skill].name : ''} · ${fmtNum(n)} ${unit}</div><hr>${perks}${curio}`;
 }
 
-export type LoreView = 'all' | 'started' | 'missing';
-
-/** Monster lore: the Lore tab's two halves. */
-export type LoreHalf = 'harvests' | 'beasts';
-export function loreHalvesHtml(half: LoreHalf): string {
-  const button = (id: LoreHalf, name: string) => `<button data-lore-half="${id}" aria-pressed="${half === id}" class="${half === id ? 'on' : ''}">${name}</button>`;
-  return `<div class="tabs2" role="group" aria-label="Lore of">${button('harvests', 'Harvests')}${button('beasts', 'Beasts')}</div>`;
-}
+export type LoreView = 'all' | 'started';
 
 export function loreTabHtml(g: Game, tip: (fn: () => string) => string, view: LoreView = 'all'): string {
   const shelf = shelfOf(g.s);
   const visible = ALL_LORES.filter(l => {
-    if (view === 'missing') return !g.p.lore?.found.includes(l.curio);
     if (view === 'all') return true;
     const n = loreCount(g.p, l.node);
     return n > 0 && loreProgress(n, loreAt(l)).next !== null;
   });
   const filter = (id: LoreView, name: string) =>
     `<button data-lore-view="${id}" aria-pressed="${view === id}" class="${view === id ? 'on' : ''}">${name}</button>`;
-  const filters = `<div role="group" aria-label="Show lore" class="lore-views">${filter('all', 'All')}${filter('started', 'In progress')}${filter('missing', 'Unfound')}</div>`;
-  const empty = view === 'missing' ? 'Every curio found.' : 'No unfinished ranks under way. Harvest or catch something to start.';
+  const filters = `<div role="group" aria-label="Show lore" class="lore-views">${filter('all', 'All')}${filter('started', 'In progress')}</div>`;
+  const empty = 'No unfinished ranks under way. Harvest or catch something to start.';
   const sections = SHELF_SKILLS.map((skill) => {
     const entries = visible.filter(l => loreSkill(l) === skill);
     if (!entries.length) return '';
@@ -70,7 +56,7 @@ export function loreTabHtml(g: Game, tip: (fn: () => string) => string, view: Lo
     const done = setComplete(g.s, skill);
     const setLine = done
       ? `<span style="color:${LORE_COLOR}" title="${setBonusLine(skill)}">✨ ${SET_NAMES[skill]}: ${setBonusLine(skill)}</span>`
-      : `<span class="dim" title="All four on the curio shelf: ${setBonusLine(skill)}">${SET_NAMES[skill]}: ${onShelf}/4 on the shelf</span>`;
+      : `<span class="dim" title="All four on the curio shelf: ${setBonusLine(skill)}">${SET_NAMES[skill]}${onShelf ? `: ${onShelf} on the shelf` : ''}</span>`;
     const rows = entries
       .map((l) => {
         const n = loreCount(g.p, l.node);
@@ -82,7 +68,6 @@ export function loreTabHtml(g: Game, tip: (fn: () => string) => string, view: Lo
       .join('');
     return `<div class="row fs-sm" style="margin:6px 0 3px"><b style="white-space:nowrap">${SKILL_BY_ID[skill].icon} ${SKILL_BY_ID[skill].name}</b><span class="spacer"></span><span class="fs-xs">${setLine}</span></div>${rows}`;
   }).join('');
-  const found = g.p.lore?.found.length ?? 0;
-  const intro = `<div class="dim fs-xs" style="margin-bottom:4px">Every harvest teaches you its kind of node, apart from your skill: ranks at ${LORE_AT.slice(1).map(fmtNum).join(', ')} harvests, each a small perk for that kind. Crops and warrens teach faster (${FIELD_LORE_AT.cultivation.slice(1).map(fmtNum).join(', ')} harvests of a crop; ${FIELD_LORE_AT.trapping.slice(1).map(fmtNum).join(', ')} catches at a kind of warren). Curios turn up now and then (${found}/${ALL_LORES.length} found): set them on the curio shelf under your croft's trophy wall (${shelf.length} there), sell them to the collector at General Goods, or trade them at the Trading Post.</div>`;
+  const intro = `<div class="dim fs-xs" style="margin-bottom:4px">Every harvest teaches you its kind of node, apart from your skill: ranks at ${LORE_AT.slice(1).map(fmtNum).join(', ')} harvests, each a small perk for that kind. Crops and warrens teach faster (${FIELD_LORE_AT.cultivation.slice(1).map(fmtNum).join(', ')} harvests of a crop; ${FIELD_LORE_AT.trapping.slice(1).map(fmtNum).join(', ')} catches at a kind of warren). Curios turn up now and then: set them on the curio shelf under your croft's trophy wall (${shelf.length} there), sell them to the collector at General Goods, or trade them at the Trading Post.</div>`;
   return `${filters}${view === 'all' ? intro : ''}${sections || `<p role="status">${empty}</p>`}`;
 }

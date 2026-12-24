@@ -2,8 +2,12 @@ import { CLAYS } from '../data/kiln';
 import { BASE, MAT, NODE_DEFS, type InvEntry, type Slot } from '../data/items';
 import { ALL_LORES, LORE_BY_KIND } from '../data/lore';
 import { CAMP_KINDS, MONSTER, RIFT_BOSSES } from '../data/monsters';
+import { ROOTGRUBBER_GOLD } from '../data/places';
+import { RECIPE } from '../data/recipes';
 import { SET, SET_COLOR, UNIQUE, UNIQUE_COLOR } from '../data/uniques';
+import { isRare, STEPS } from '../data/wikidefs';
 import { WORLD_BOSS } from '../data/worldbosses';
+import { mine } from './actor';
 import type { Game, Monster } from './game';
 import type { PlayerState } from './state';
 
@@ -28,8 +32,9 @@ import type { PlayerState } from './state';
  * Saved, optional, mended by migrate (`sanitizeSpoils`), made by the first kill or harvest. Bounded: the content's keys and ids only.
  *
  * `PlayerState.got` counts each material that came by the player's own hands, whatever gave it: not what they bought, were given or found in a chest.
+ * An older character is credited once with what their save still shows of it (`adoptGoods`).
  *
- * A view asks `haulOf`, `haulKeys`, `fellFrom` and `gotCount`, and nothing else: they hold no word of what has not been found, nor that there is any.
+ * A view asks `haulOf`, `haulKeys`, `fellFrom`, `bestOf` and `gotCount`, and nothing else: they hold no word of what has not been found, nor that there is any.
  */
 
 /** Kills (or harvests) since the record began, and the coin they left in all. */
@@ -154,8 +159,8 @@ function fresh(f: Fall, what: string): boolean {
 const kindOf = (key: string) => (key.endsWith('*') ? key.slice(0, -1) : key);
 
 /**
- * Was `id` found at `key` before the record began? The hunter's notes and the curio book know (a name there is only what somebody told
- * them). They are written as things fall too, so only a thing neither of the kind's records holds is from before.
+ * Was `id` found at `key` before the record began? The old notes and the curio book know. The curio book is written as they turn up too, so
+ * only a thing neither of the kind's records holds is from before.
  */
 function foundBefore(p: PlayerState, key: string, id: string): boolean {
   const kind = kindOf(key);
@@ -258,10 +263,44 @@ export function fellFrom(p: PlayerState, id: string): string[] {
   return haulKeys(p).filter((key) => !!p.spoils?.[key]?.[id] || beforeAt(p, key).includes(id));
 }
 
+/** What a key has left this player most often, for a line of its own: "Hide, 41 of 97"; '' when no good has fallen there. Cheap: a hover asks it every frame. */
+export function bestOf(p: PlayerState, key: string): string {
+  const own = p.spoils?.[key];
+  let best = '';
+  let most = 0;
+  for (const id in own) if (own[id][0] > most && Object.hasOwn(MAT, id)) (best = id), (most = own[id][0]);
+  return best && `${MAT[best].name}, ${most} of ${p.felled?.[key]?.[0] ?? most}`;
+}
+
 /** How many of a material came by this player's own hands since the record began. */
 export const gotCount = (p: PlayerState, id: string): number => p.got?.[id] ?? 0;
 
 // ------------------------------------------------------------------ loading
+
+/**
+ * Credit for an older character (Game's start, `addActor`), once: only when neither `got` nor `felled` is there and they have lived a little.
+ * 1 for each good that their bags, vault, shelf, curio book or old notes hold; of what they made, what the play data says, up to the last step
+ * of the good's article. And Old Rootgrubber: his den is only `found` by the kill, so that is known; what fell with it is not. (The Peatmaw's
+ * pool is found by looking into it: nothing to go by.) No kill or rate is made up for anything else.
+ */
+export function adoptGoods(g: Game): void {
+  const p = g.p;
+  if (p.got !== undefined || p.felled !== undefined || !(p.stats.kills > 0 || p.stats.gathered > 0)) return;
+  const w = mine(g);
+  const got: Record<string, number> = {};
+  const one = (id: string) => void (Object.hasOwn(MAT, id) && (got[id] ??= 1));
+  for (const [id, n] of Object.entries(w.tele?.p?.crafts ?? {})) {
+    const out = Object.hasOwn(RECIPE, id) ? RECIPE[id].outMat : undefined;
+    if (!out || !(n >= 1)) continue;
+    const steps = isRare(out.id) ? STEPS.rare : STEPS.item;
+    got[out.id] = Math.min(steps[steps.length - 1].at, (got[out.id] ?? 0) + Math.floor(n) * out.qty);
+  }
+  for (const bag of [p.inv, p.stash]) for (const e of bag) if (e?.kind === 'mat') one(e.id);
+  for (const id of [...(w.homestead?.shelf ?? []), ...(p.lore?.found ?? [])]) one(id);
+  for (const seen of Object.values(p.beastSeen ?? {})) for (const id of Object.keys(seen)) one(id);
+  if (Object.keys(got).length) p.got = got;
+  if (w.places?.found.includes('gw_den')) p.felled = { gw_den: [1, ROOTGRUBBER_GOLD] };
+}
 
 const MOST = 1e9;
 const plain = (o: unknown): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o);

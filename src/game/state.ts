@@ -83,8 +83,8 @@ export interface PlayerState {
   lore?: LoreSave;
   /** The hunter's notes (beastlore.ts): marks by kind of beast, capped at the last rank. Made by the first kill. */
   beasts?: Record<string, number>;
-  /** By kind, what is known to fall from it (goods, bases it favours, its unique): which kill of the kind first gave it (0: before the notes), or who told. */
-  beastSeen?: Record<string, Record<string, number | string>>;
+  /** By kind, what the player had had of it before `spoils` was kept (goods, bases, its unique). Read, no longer written. */
+  beastSeen?: Record<string, Record<string, number>>;
   /** By kind, the paid elites able to hold its unique since the last one fell (beastlore.ts `rollCarried`). */
   beastDry?: Record<string, number>;
   /** By record key (a kind of beast or node, a boss, a camp's land: spoils.ts), the kills or harvests since the record began and their coin. */

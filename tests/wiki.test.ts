@@ -216,7 +216,7 @@ describe('the pages', () => {
       g.monsters = [];
     }
     // (what another told of is no find of this player's)
-    g.p.beastSeen = { wolf: { champion_fang: 'Wren Tallow' } };
+    g.p.beastSeen = { wolf: { champion_fang: 'Wren Tallow' } } as never;
     const unfound = Object.values(MAT).filter((m) => !g.p.got?.[m.id]).map((m) => m.name);
     // (a good had may carry another's name inside its own: Moonbarley Seeds)
     const had = Object.keys(g.p.got ?? {}).map((id) => MAT[id].name).sort((a, b) => b.length - a.length);

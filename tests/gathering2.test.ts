@@ -105,7 +105,7 @@ function atCroft(g: Game, wall = 1) {
 describe('Gathering 2: lore and curios', () => {
   it('keeps discovery and unfinished ranks independent, without awarding anything on repeated views', () => {
     const g = game();
-    const render = (view: 'started' | 'missing') => loreTabHtml(g, () => 't', view);
+    const render = (view: 'started') => loreTabHtml(g, () => 't', view);
     expect(render('started')).toContain('No unfinished ranks');
     expect(g.p.lore).toBeUndefined();
     const lo = ensureLore(g.p);
@@ -116,21 +116,13 @@ describe('Gathering 2: lore and curios', () => {
     const before = JSON.stringify(g.s);
     for (let i = 0; i < 10; i++) {
       const started = render('started');
-      const missing = render('missing');
       expect(started).toContain('Pine lore');
       expect(started).toContain(field.name);
-      expect(missing).not.toContain('Pine lore');
-      expect(missing).toContain(field.name);
-      expect(missing.match(/class="skill lore"/g)).toHaveLength(CURIO_IDS.length - 1);
     }
     expect(JSON.stringify(g.s)).toBe(before);
     lo.n.tree_pine = LORE_AT[LORE_AT.length - 1];
     lo.n[field.node] = 1e6;
     expect(render('started')).toContain('No unfinished ranks');
-    expect(render('missing')).toContain(field.name);
-    lo.found = [...CURIO_IDS];
-    expect(render('missing')).toContain('Every curio found');
-    expect(render('missing')).not.toContain('on the shelf');
   });
 
   it('gives every gathering node kind a lore and an original curio that is never an ingredient', () => {
@@ -513,12 +505,12 @@ describe('Gathering 2: lore and curios', () => {
         expect(px(empty).includes(ch)).toBe(false);
       }
     }
-    // the panel: a silhouette until found, then the curio
+    // the panel: not a word or a picture of a curio until it is found
     const g = game();
     const before = loreTabHtml(g, () => 't');
     expect(before).toContain('Pine lore');
-    expect(before).toContain('lore-unk');
-    expect(before).toContain('0/4 on the shelf');
+    for (const id of CURIO_IDS) expect(before.includes(MAT[id].name), id).toBe(false);
+    expect(before).not.toContain('on the shelf');
     ensureLore(g.p).found.push('cur_sapbeetle');
     ensureLore(g.p).n.tree_pine = 160;
     const after = loreTabHtml(g, () => 't');

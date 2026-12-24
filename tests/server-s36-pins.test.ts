@@ -27,7 +27,7 @@ afterAll(() => {
 /** The same value whatever the order its keys were written in (the client reads by key). */
 const sorted = (_k: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
 // (the first page of the beast notes says where they are since: told in the old words, `fight` holds)
-const text = (v: unknown) => JSON.stringify(v, sorted).replaceAll(' Read them under Skills, Lore, Beasts.', '');
+const text = (v: unknown) => JSON.stringify(v, sorted).replaceAll(' Read it in the Marchbook.', '');
 /** (the pins are older than the words a defeat now says: only the toast changed) */
 const oldToast = (line: string) => line.replace(/"[^"]+ got the better of you\. You wake in [^"]+"/g, '"You died"');
 const hash = (v: unknown) => createHash('sha1').update(oldToast(coarse(JSON.parse(text(v))))).digest('hex').slice(0, 16);
@@ -50,16 +50,18 @@ const hash = (v: unknown) => createHash('sha1').update(oldToast(coarse(JSON.pars
  * stats, and that word is all that moved in any frame.
  * Ruin to back re-pinned for the first walks, realm/firstwalks.ts: hunters and camps by the first places stand farther off, so other wanderings
  * and rolls once those chunks wake; as many frames as before, and without `settleWalks` and `calmAt` the old ruin, place and back hold. Fight
- * and walk had moved before it, with the first goals' new order.) S36_LOG=<file> writes every frame (diff two of them). */
+ * and walk had moved before it, with the first goals' new order.
+ * Fight and back re-pinned for the record of what fell (spoils.ts) and the end of the old notes' own (beastlore.ts): `pk` holds `felled`,
+ * `spoils` and `got`, `beastSeen` and the floating "New in your notes" are gone; nothing else moved in any frame.) S36_LOG=<file> writes every frame (diff two of them). */
 const PINS: Record<string, string> = {
   snap: '1 4a04cc5166a28ec0',
   rest: '20 ddf66e8b875bf9fb',
   post: '95 8b67a83f9d66d07b',
   ruin: '84 5d3a68bd2ca8443f', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
   place: '84 af9460971dd22509',
-  fight: '183 336bd33ac18e5ea2',
+  fight: '183 628c6c7aefc70404',
   walk: '61 d3be8f422484f6b0',
-  back: '41 06eba4d0a963d188',
+  back: '41 70f173b7e70c6091',
 };
 
 describe('S3.6: one player on the realm host sees what the S2 host showed', () => {

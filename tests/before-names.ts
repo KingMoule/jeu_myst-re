@@ -5,7 +5,7 @@
 export const oldWords = (line: string): string =>
   line
     .replaceAll('smoulderfoxes', 'smoulderfoxs')
-    .replace(' Read them under Skills, Lore, Beasts.', '')
+    .replace(' Read it in the Marchbook.', '')
     .replace(/(nobody has answered .+?)'s Need for /, "$1's notice for ")
     .replace(', the Need is up at ', ', notice is up at ')
     .replace('does anyone actually read the contract board?', 'does anyone actually read the notice board?')

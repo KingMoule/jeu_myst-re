@@ -19,10 +19,9 @@ import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { XpRate, hudSkill, savedPin, skillPctLabel, skillXpLine, togglePin, xpRateLine } from './skillrow';
 import { plural, recipeMakes, urgentSummary } from './text';
 import { snareTipHtml } from './trapping';
-import { loreHalvesHtml, loreTabHtml, type LoreHalf, type LoreView } from './lore';
-import { beastTabHtml, favourLine, sourcesLine, wireBeastKeys } from './beastlore';
-import { beastLands, beastPage, favouring, sourcesOf } from '../game/beastlore';
-import { townWire } from '../game/townkit';
+import { loreTabHtml, type LoreView } from './lore';
+import { sourcesLine } from './wiki';
+import { sourcesOf } from '../game/wiki';
 import { FerryBox } from './ferrydialog';
 import { Fingerpost } from './fingerpost';
 import type { ResidentCard } from './townsfolk';
@@ -96,7 +95,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = 
 function skillFocusSelector(panel: HTMLElement): string | undefined {
   const active = document.activeElement;
   if (!active || !panel.contains(active)) return;
-  for (const attr of ['data-pin', 'data-sk', 'data-close', 'data-lore-view', 'data-lore-half', 'data-beast', 'data-beast-mark', 'data-ferry']) {
+  for (const attr of ['data-pin', 'data-sk', 'data-close', 'data-lore-view', 'data-ferry']) {
     const value = active.getAttribute(attr);
     if (value !== null) return `[${attr}="${CSS.escape(value)}"]`;
   }
@@ -183,7 +182,6 @@ export class UI {
   /** The skills panel's tab: the skills, or the lore of the gathering nodes (Gathering 2). */
   private skillsTab: 'skills' | 'lore' = 'skills';
   private loreView: LoreView = 'all';
-  private loreHalf: LoreHalf = 'harvests';
   private ferry = new FerryBox();
   /** A drawn town's list of its services (fingerpost.ts). */
   fingerpost!: Fingerpost;
@@ -406,7 +404,6 @@ export class UI {
       this.showTip(el.dataset.tip!, e.clientX, e.clientY);
     });
     this.root.addEventListener('mouseleave', () => !this.tipShift && this.hideTip());
-    wireBeastKeys($('#skills'), (id, x, y) => this.showTip(id, x, y), () => this.hideTip());
     // a scrolled panel keeps its header on top, with a backdrop once the content slides under it
     this.root.addEventListener(
       'scroll',
@@ -710,7 +707,7 @@ export class UI {
     const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '') + (m.edge ? `<div class="good">Edge: +${m.edge.value}% Damage for ${fmtDuration(m.edge.dur)} (+${m.edge.value * 2}% against elites and bosses)</div>` : '');
     const lore = LORE_BY_CURIO[id];
     const curio = lore
-      ? `<div class="fs-xs" style="color:${LORE_COLOR};margin-top:4px">A curio from ${lore.from}. Set it on the curio shelf under your croft's trophy wall, or sell it to the collector at General Goods (${collectorPrice(id)}g).</div>`
+      ? `<div class="fs-xs" style="color:${LORE_COLOR};margin-top:4px">A curio${this.g.p.lore?.found.includes(id) ? ` from ${lore.from}` : ''}. Set it on the curio shelf under your croft's trophy wall, or sell it to the collector at General Goods (${collectorPrice(id)}g).</div>`
       : '';
     return `<div class="nm" style="color:${m.color}">${matIcon(m.id)} ${m.name}</div><div class="dim">${lore ? `Curio · ${SKILL_BY_ID[curioSkill(id) ?? 'logging'].name}` : `Tier ${m.tier} material`}</div><hr>
       <div>${m.desc}</div>${heal}${curio}${sourcesLine(sourcesOf(this.g.p, id))}<hr>
@@ -1220,13 +1217,8 @@ export class UI {
     const cells = order
       .map((s) => {
         const it = g.p.equip[s];
-        if (!it) {
-          // monster lore: an empty slot tells which beasts are known to favour a piece for it
-          const favour = favourLine(favouring(g.p, s));
-          const hint = favour ? ` data-tip="${this.regTip(() => `<div class="nm">${SLOT_NAMES[s]}</div>${favour}`)}"` : '';
-          return `<div class="cell empty"${hint}><span class="lbl">${SLOT_NAMES[s]}</span></div>`;
-        }
-        const tip = this.regTip(() => this.itemTip(it, `${favourLine(favouring(g.p, s))}<div class="dim" style="margin-top:4px">Click: unequip</div>`));
+        if (!it) return `<div class="cell empty"><span class="lbl">${SLOT_NAMES[s]}</span></div>`;
+        const tip = this.regTip(() => this.itemTip(it, `<div class="dim" style="margin-top:4px">Click: unequip</div>`));
         // worn gear reads at a glance: its name (in its rarity's colour) under the icon; empty slots keep the slot's name
         return `<div class="cell r${it.rarity}${cellX(it)}" data-s="${s}" data-tip="${tip}"><span class="ic">${BASE[it.base].icon}</span><span class="nm" style="color:${itemColor(it)}">${escapeHtml(it.name)}</span></div>`;
       })
@@ -1368,19 +1360,6 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ skills
-  /** Monster lore: "Mark on map", the nearest ground of a kind, pinned as the wardens' tally pins its own. */
-  private markBeast(kind: string) {
-    const g = this.g;
-    const hunt = townWire(g).hunts?.[kind]?.[0];
-    const page = beastPage(g, kind);
-    const { guide } = g.world;
-    if (!hunt || !page || !guide?.setGround) return;
-    const [, x, y, lo, hi] = hunt;
-    guide.setGround({ x, y, name: page.name, band: [lo, hi] });
-    guide.update(g.p.x, g.p.y, g.now);
-    this.toast('Pinned. Follow the gold arrow.');
-  }
-
   renderSkills() {
     this.dirty.skills = false;
     const g = this.g;
@@ -1400,10 +1379,7 @@ export class UI {
     const tabs = `<div class="tabs2"><button data-sk="skills" class="${this.skillsTab === 'skills' ? 'on' : ''}">Skills</button><button data-sk="lore" class="${this.skillsTab === 'lore' ? 'on' : ''}">📜 Lore</button></div>`;
     const body =
       this.skillsTab === 'lore'
-        ? loreHalvesHtml(this.loreHalf) +
-          (this.loreHalf === 'beasts'
-            ? beastTabHtml(beastLands(g), (kind) => beastPage(g, kind), (fn) => this.regTip(fn), this.loreView)
-            : '<button data-ferry>♫ The ferryman’s box <span>Open ›</span></button>' + loreTabHtml(g, (fn) => this.regTip(fn), this.loreView))
+        ? '<button data-ferry>♫ The ferryman’s box <span>Open ›</span></button>' + loreTabHtml(g, (fn) => this.regTip(fn), this.loreView)
         : `${rows}
       <ul class="sk-how fs-xs">${SKILL_HOWTO.map(([k, v]) => `<li><b>${k}</b> ${keyHints(v)}</li>`).join('')}</ul>`;
     // Live XP updates replace the markup. Restore only the control that already had focus.
@@ -1413,8 +1389,6 @@ export class UI {
     el.scrollTop = top;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('skills', false);
     el.querySelectorAll<HTMLElement>('[data-sk]').forEach((b) => (b.onclick = () => ((this.skillsTab = b.dataset.sk as 'skills' | 'lore'), this.hideTip(), this.renderSkills())));
-    el.querySelectorAll<HTMLElement>('[data-lore-half]').forEach((b) => (b.onclick = () => ((this.loreHalf = b.dataset.loreHalf as LoreHalf), this.hideTip(), this.renderSkills())));
-    el.querySelectorAll<HTMLElement>('[data-beast-mark]').forEach((b) => (b.onclick = () => this.markBeast(b.dataset.beastMark!)));
     el.querySelectorAll<HTMLButtonElement>('[data-lore-view]').forEach(b => {
       b.onclick = () => {
         this.loreView = b.dataset.loreView as LoreView;
