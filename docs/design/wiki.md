@@ -15,7 +15,7 @@ An article's id is `<kind>.<key>`. **The list is worked out from the game's tabl
 | Kind | Key | How many | It exists for the player | What moves it on |
 |---|---|---|---|---|
 | `beast` | `MONSTER` id | 42 | first paid kill | marks, as today (`p.beasts`: 1 a kill, 5 an elite or a camp's captain) |
-| `boss` | 4 colossi (`wb_`), 5 rift bosses (`rb_`, new keys), `gw_den` Old Rootgrubber, `mf_pool` Peatmaw | 11 | first kill paid | paid kills |
+| `boss` | 4 colossi (`wb_`), 5 rift guardians (`rb_`, new keys), the Stair's wardens (`stair_warden`), `gw_den` Old Rootgrubber, `mf_pool` Peatmaw | 12 | first kill paid | paid kills |
 | `res` | 24 kinds of `ALL_LORES`; 2 crags (`crag_field`, `crag_slate`) and 2 clays (`CLAYS` ids), new | 28 | first harvest | harvests (`p.lore.n`; crags and clays: `felled`, §2.1, never `lore.n`, which would give them perks) |
 | `skill` | `SkillId` | 16 | first xp in it | **the skill's level**, crafts and Combat too |
 | `item` | `MAT` id | about 220, more tonight | first time it is got by one's own hands: fallen, gathered, grown, made | how many got that way (`p.got`, stops at the last threshold) |
@@ -142,13 +142,13 @@ export type Words = Record<string, ArticleWords>;
 - The words are **loaded when the book is first opened** (a dynamic import, its own chunk): the game's start and the server never carry them.
 
 ## 8. Writing brief: three lots, no file shared
-**`look` of a beast exists** (`HABITS`, else `def.lore` in monsters.ts): copy it into the entry word for word, do not rewrite it; its other four sections are new, and say more than it does. For all others, write all five. 463 new sections, some 20,000 words.
+**`look` of a beast exists** (`HABITS`, else `def.lore` in monsters.ts): copy it into the entry word for word, do not rewrite it; its other four sections are new, and say more than it does. For all others, write all five. 468 new sections, some 20,000 words.
 Write an article whole before the next. In one file no two sections of a kind open the same way, no joke comes twice, and no `truth` is "it is lonely". One file, one export `WORDS`, in the order below; strings in single quotes; format §6; the type's import resolves once the skeleton is in. Files are in `src/data/wiki/`.
 | Lot | File | Articles | New sections |
 |---|---|---|---|
-| **A** (155) | `green.ts` | `beast.` moss_slime, boar, wolf, bandit, thicket_whelp, bramblekite, mossweaver, snagroot, stonebrow_ram, shingle_urchin, reedback_snapper, wat_coppersmile, old_clatterjack, gristlejaw | 56 |
+| **A** (160) | `green.ts` | `beast.` moss_slime, boar, wolf, bandit, thicket_whelp, bramblekite, mossweaver, snagroot, stonebrow_ram, shingle_urchin, reedback_snapper, wat_coppersmile, old_clatterjack, gristlejaw | 56 |
 | | `fen.ts` | `beast.` toad, lurker, husk, mud_gulper, fen_leaper, siltcoil, fen_tender, hollin_stag, lampmoth, hackthorn, thrumgill | 44 |
-| | `bosses.ts` | `boss.` wb_mossback, wb_murkmother, wb_kilnheart, wb_shepherd (data/worldbosses.ts); rb_maw, rb_veyr, rb_gorrath, rb_hollowbone, rb_bell (`RIFT_BOSSES`, in order); gw_den (Old Rootgrubber, data/places.ts), mf_pool (the Peatmaw, data/keepingpool.ts) | 55 |
+| | `bosses.ts` | `boss.` wb_mossback, wb_murkmother, wb_kilnheart, wb_shepherd (data/worldbosses.ts); rb_maw, rb_veyr, rb_gorrath, rb_hollowbone, rb_bell (`RIFT_BOSSES`, in order); gw_den (Old Rootgrubber, data/places.ts), mf_pool (the Peatmaw, data/keepingpool.ts); stair_warden (whatever holds the last room of a floor of the Hollow Stair: a post, not a beast; `DELVE_BIOMES` in game/dungeon.ts) | 60 |
 | **B** (148) | `ash.ts` | `beast.` imp, golem, raider, ember_skulk, kindlehound, slagheaver, sootshell, cinder_mole, ashrunner, ashbanner_vell | 40 |
 | | `snow.ts` | `beast.` wraith, troll, stalker, drift_lurker, snowheaver, hoarwisp, rime_bulwark | 28 |
 | | `grown.ts` | `res.` fish_minnow, fish_trout, fish_pike, fish_glow, herb_dawnpetal, herb_mirewort, herb_emberthistle, herb_rimebell, crop_hearthroot, crop_moonbarley, crop_cinderpepper, crop_frostgourd, warren_thistlehog, warren_mirevole, warren_smoulderfox, warren_rimeowl | 80 |
