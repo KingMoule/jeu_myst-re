@@ -22,37 +22,37 @@ export async function testProfiles(page, mobile) {
   await press(pin);
   assert.equal(await pin.getAttribute('aria-pressed'), 'false');
 
-  await press(panel.locator('[data-sk=lore]'));
-  const missing = panel.locator('[data-lore-view=missing]');
-  await press(missing);
-  const rows = panel.locator('.lore-next');
-  assert(await rows.count() > 0);
-  await missing.focus();
+  // The Marchbook, from the panel's own door.
+  const book = page.locator('#marchbook');
+  await press(panel.locator('[data-read=""]'));
+  await book.waitFor({ state: 'visible' });
+  const opener = book.locator('[data-ferry]');
+  await opener.waitFor();
+  await opener.focus();
   assert(await page.evaluate(() => {
-    const el = document.querySelector('#skills');
-    el.scrollTop = el.scrollHeight;
-    const top = el.scrollTop;
-    for (let i = 0; i < 20; i++) window.__ui.renderSkills();
-    const ok = document.activeElement.dataset.loreView === 'missing' && Math.abs(el.scrollTop - top) <= 1;
-    el.scrollTop = 0;
+    const m = window.__ui.marchbook;
+    const el = [...document.querySelectorAll('#marchbook .mb-page, #marchbook .mb-body')].find(e => e.scrollHeight > e.clientHeight + 1);
+    if (el) el.scrollTop = el.scrollHeight;
+    const top = el?.scrollTop;
+    for (let i = 0; i < 20; i++) {
+      m.drawn = {};
+      m.render();
+    }
+    const ok = document.activeElement.dataset.ferry !== undefined && (!el || Math.abs(el.scrollTop - top) <= 1);
+    if (el) el.scrollTop = 0;
     return ok;
   }), 'reading position or focus lost on refresh');
   for (const viewport of mobile ? [{ width: 320, height: 568 }, { width: 812, height: 375 }] : [size]) {
     await page.setViewportSize(viewport);
     await page.waitForFunction(w => innerWidth === w, viewport.width);
-    assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-    assert(await rows.evaluateAll(list => list.length > 0 && list.every(row => row.scrollWidth <= row.clientWidth + 1)));
+    assert(await book.evaluate(el => [el, ...el.querySelectorAll('.mb-page, .mb-nav, .mb-body')].every(e => e.scrollWidth <= e.clientWidth + 1)), 'the Marchbook scrolls sideways');
   }
   await page.setViewportSize(size);
-  await press(panel.locator('[data-lore-view=started]'));
-  await panel.getByRole('status').waitFor();
-  await press(panel.locator('[data-lore-view=all]'));
 
   // Escape from a focused control must not clear the panel underneath.
-  const opener = panel.locator('[data-ferry]');
   await opener.focus();
   await page.keyboard.press('h');
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('.modal[role=dialog]');
   await dialog.waitFor();
   await page.keyboard.press('Shift+Tab');
   assert(await focused(dialog.getByRole('button').last()));
@@ -61,8 +61,9 @@ export async function testProfiles(page, mobile) {
   await escape();
   assert.equal(await dialog.count(), 0);
   assert(await focused(opener));
-  await press(panel.locator('[data-sk=skills]'));
   await escape();
+  assert(!await book.isVisible());
+  if (await panel.isVisible()) await escape();
   assert(!await panel.isVisible());
 
   // Cancel with the destructive button focused. Never click it.

@@ -3804,7 +3804,7 @@
 - **Fix**: world bosses and rift guardians were made from an ambusher and hid like one (small, dark, no name) until somebody came close. They stand in the open now, and notice people at 7 tiles as they were meant to.
 - The night's board (docs/SPRINT.md): items, look and the Marchbook.
 
-## vNEXT — 2026-12-24 - The Marchbook
+## v0.247.0 — 2026-12-24 - The Marchbook
 - The Marchbook (L, the side menu, a click on a first kill's toast, right-click on a good): an in-game encyclopedia
   whose articles (beasts, bosses, trees and ores and waters, trades, goods, lands and places) open section by section
   as the player kills, gathers, crafts and walks. Spec: docs/design/wiki.md; core src/game/wiki.ts, words src/data/wiki/,
