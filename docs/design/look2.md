@@ -331,3 +331,20 @@ After each wave: the lead reviews the diff against its Accept lines, then the lo
 is cut back before it ships.
 
 ## 5. Measured
+2026-12-23, on a PC shared with other agents (so times are only good against each other, taken minutes apart), plants, coats,
+litter and icons together against the commit before them (b3635bee):
+
+| | before | after |
+| --- | --- | --- |
+| `prof --scene busy --cpu 4`, frame, two runs | 117, 108 ms | 101, 85 ms (no loss seen; the machine's load moved more than the change) |
+| render's share of it | 78, 72 ms | 66, 59 ms |
+| busy scene, draw calls | 73, 75 | 89, 88 |
+| busy scene, triangles | 349,000 | 537,000 to 550,000 |
+| a wood (zone 1), draw calls and triangles | 55, 309,000 | 73, 458,000 |
+| painting one ground chunk, best of 12, with litter off and on | 13.5, 12.9 ms | 11.3, 12.4 ms (no cost seen) |
+
+**The open risk is the graphics card, not the processor.** The profile slows the processor only, so what half as many
+triangles again cost a weak card or a phone is not known. Try it on one before wave 3 adds more. If it is too much, the first
+thing to give back is the variants of one kind (`VARIANTS` 3 -> 2: fewer draw calls), then the coats' grain (DEPTH, coat.ts).
+Shading crowns in steps of two pixels was tried: 5% fewer triangles, not worth it. Budget for later waves: busy scene at
+most 100 calls and 600,000 triangles.
