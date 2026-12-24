@@ -63,6 +63,8 @@ export const STEPS: Record<string, readonly Step[]> = {
   camp: beast(BEAST_AT.camp, 3, 18, 60),
   named: beast(BEAST_AT.named, 2, 5, 13),
   boss: written(1, 2, 3, 6, 12),
+  /** One who is beaten once in a life (Old Rootgrubber): the whole page at once. */
+  once: written(1, 1, 1, 1, 1),
   node: gathered(LORE_AT, 10, 80, 300),
   crop: gathered(FIELD_LORE_AT.cultivation, 3, 18, 60),
   warren: gathered(FIELD_LORE_AT.trapping, 10, 60, 200),
@@ -87,11 +89,11 @@ export const HEADINGS: Record<ArticleKind, Partial<Record<SectionId, string>>> =
 };
 
 /** The twelve great ones: `key` the article's (`boss.<key>`), `record` its key in the record (game/spoils.ts), `land` its zone. */
-export const BOSSES: readonly { key: string; record: string; name: string; land?: number }[] = [
+export const BOSSES: readonly { key: string; record: string; name: string; land?: number; once?: boolean }[] = [
   ...WORLD_BOSSES.map((b) => ({ key: b.id, record: b.id, name: b.name, land: b.zone })),
   // (a rift opens in any land)
   ...RIFT_BOSSES.map((b) => ({ key: b.id, record: b.id, name: b.name })),
-  { key: 'gw_den', record: 'gw_den', name: ROOTGRUBBER.name, land: 1 },
+  { key: 'gw_den', record: 'gw_den', name: ROOTGRUBBER.name, land: 1, once: true },
   { key: 'mf_pool', record: 'mf_pool', name: PEATMAW.name, land: 2 },
   // (whatever beast wears the part: game/spoils.ts STAIR_WARDEN)
   { key: 'stair_warden', record: 'stair_warden', name: 'Warden of the Stair' },

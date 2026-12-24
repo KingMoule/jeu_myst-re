@@ -226,6 +226,7 @@ describe('an older character', () => {
     expect(PLACES.some((p) => p.id === 'gw_den')).toBe(true);
     expect(Object.keys(g.p.felled ?? {})).toEqual(['gw_den']);
     expect(article(g, 'boss.gw_den')!.have).toBe(1);
+    expect(article(g, 'boss.gw_den')!.steps.every((s) => s.at === 1)).toBe(true);
     expect(article(g, 'boss.mf_pool')).toBeNull();
 
     const fresh = load(newGame('Wick', 9));

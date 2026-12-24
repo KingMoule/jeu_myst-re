@@ -41,6 +41,9 @@ describe('the numbers', () => {
     expect(row('camp')).toEqual([1, 3, 8, 18, 30, 60, 100]);
     expect(row('named')).toEqual([1, 2, 3, 5, 8, 13, 20]);
     expect(row('boss')).toEqual([1, 2, 3, 6, 12]);
+    // (his den is empty for good once he is beaten: a page nobody could finish otherwise)
+    expect(row('once')).toEqual([1, 1, 1, 1, 1]);
+    expect(BOSSES.filter((b) => b.once).map((b) => b.key)).toEqual(['gw_den']);
     expect(row('node')).toEqual([1, 10, 30, 80, 150, 300, 500, 1500, 1500]);
     expect(row('crop')).toEqual([1, 3, 8, 18, 30, 60, 90, 240, 240]);
     expect(row('warren')).toEqual([1, 10, 25, 60, 100, 200, 300, 800, 800]);

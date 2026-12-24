@@ -15,7 +15,7 @@ An article's id is `<kind>.<key>`. **The list is worked out from the game's tabl
 | Kind | Key | How many | It exists for the player | What moves it on |
 |---|---|---|---|---|
 | `beast` | `MONSTER` id | 42 | first paid kill | marks, as today (`p.beasts`: 1 a kill, 5 an elite or a camp's captain) |
-| `boss` | 4 colossi (`wb_`), 5 rift guardians (`rb_`, new keys), the Stair's wardens (`stair_warden`), `gw_den` Old Rootgrubber, `mf_pool` Peatmaw | 12 | first kill paid | paid kills |
+| `boss` (Rootgrubber, beaten once in a life: his whole page at the first) | 4 colossi (`wb_`), 5 rift guardians (`rb_`, new keys), the Stair's wardens (`stair_warden`), `gw_den` Old Rootgrubber, `mf_pool` Peatmaw | 12 | first kill paid | paid kills |
 | `res` | 24 kinds of `ALL_LORES`; 2 crags (`crag_field`, `crag_slate`) and 2 clays (`CLAYS` ids), new | 28 | first harvest | harvests (`p.lore.n`; crags and clays: `spoils[key].n`, §2.1, never `lore.n`, which would give them perks) |
 | `skill` | `SkillId` | 16 | first xp in it | **the skill's level**, crafts and Combat too |
 | `item` | `MAT` id | about 220, more tonight | first time it is got by one's own hands: fallen, gathered, grown, made | how many got that way (`p.got`, stops at the last threshold) |

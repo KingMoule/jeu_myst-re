@@ -150,7 +150,7 @@ function headOf(g: Game, kind: string, key: string): ArticleHead | null {
     }
     case 'boss': {
       const b = BOSSES.find((x) => x.key === key);
-      return b ? head(kind, key, b.name, 'The great ones', p.felled?.[b.record]?.[0] ?? 0, STEPS.boss) : null;
+      return b ? head(kind, key, b.name, 'The great ones', p.felled?.[b.record]?.[0] ?? 0, b.once ? STEPS.once : STEPS.boss) : null;
     }
     case 'res': {
       if (!RES_KEYS.includes(key)) return null;
