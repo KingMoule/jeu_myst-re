@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { levelProgress, xpForLevel, MAX_LEVEL } from '../src/data/skills';
+import { levelProgress, xpForLevel, MAX_LEVEL, SKILLS } from '../src/data/skills';
 import { migrate, newGame } from '../src/game/save';
-import { hudSkill, savedPin, skillPctLabel, skillXpLine, togglePin, XpRate, xpRateLine } from '../src/ui/skillrow';
+import { howtoOpen, hudSkill, savedPin, skillPctLabel, skillSections, skillXpLine, togglePin, XpRate, xpRateLine } from '../src/ui/skillrow';
 
 const fmt = (n: number) => String(Math.floor(n));
 
@@ -103,5 +103,23 @@ describe('skill pin (Polish: UI 2)', () => {
     s.settings.hudSkill = undefined;
     expect(JSON.stringify(s)).not.toContain('hudSkill');
     for (const bad of ['juggling', 'toString', '', 3, null, {}]) expect(savedPin(bad)).toBeNull();
+  });
+});
+
+describe('skills panel sections (look 2)', () => {
+  it('every skill stands once, under fighting, gathering or crafting', () => {
+    const xp = newGame('Sections').player.xp;
+    xp.mining = xpForLevel(5) + (xpForLevel(6) - xpForLevel(5)) / 2;
+    const sections = skillSections(xp);
+    expect(sections.map((s) => s.title)).toEqual(['Fighting', 'Gathering', 'Crafting']);
+    expect(sections.flatMap((s) => s.rows.map((r) => r.def.id)).sort()).toEqual(SKILLS.map((s) => s.id).sort());
+    for (const s of sections) for (const r of s.rows) expect(r.def.kind).toBe(s.kind);
+    expect(sections[1].rows.find((r) => r.def.id === 'mining')).toMatchObject({ level: 5, label: '50%' });
+  });
+  it('the how-to is open early on, and stays as the player left it', () => {
+    expect(howtoOpen(15)).toBe(true);
+    expect(howtoOpen(40)).toBe(false);
+    expect(howtoOpen(40, true)).toBe(true);
+    expect(howtoOpen(15, false)).toBe(false);
   });
 });

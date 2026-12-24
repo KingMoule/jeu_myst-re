@@ -1,6 +1,6 @@
 // Skills panel rows: how far each skill is from its next level, readable without hovering (phones have no hover).
 import { fmtDuration } from '../core/util';
-import { SKILL_BY_ID, type SkillId } from '../data/skills';
+import { SKILLS, SKILL_BY_ID, levelProgress, type SkillDef, type SkillId } from '../data/skills';
 
 export interface LevelProgressLike {
   level: number;
@@ -86,3 +86,28 @@ export function hudSkill(pinned: string | null, last: string): string {
 export function togglePin(pinned: string | null, id: string): string | null {
   return pinned === id ? null : id;
 }
+
+// ---- look 2 (docs/design/look2-ui.md, ticket A6): the rows by section, and when the how-to stands open ----
+
+export interface SkillSection {
+  kind: SkillDef['kind'];
+  title: string;
+  rows: { def: SkillDef; level: number; pct: number; label: string }[];
+}
+const SECTIONS: readonly [SkillDef['kind'], string][] = [['combat', 'Fighting'], ['gathering', 'Gathering'], ['crafting', 'Crafting']];
+
+/** The panel's rows: fighting, gathering, crafting, each in the order of the skills' list. */
+export function skillSections(xp: Readonly<Record<SkillId, number>>): SkillSection[] {
+  return SECTIONS.map(([kind, title]) => ({
+    kind,
+    title,
+    rows: SKILLS.filter((def) => def.kind === kind).map((def) => {
+      const lp = levelProgress(xp[def.id]);
+      return { def, level: lp.level, pct: lp.pct, label: skillPctLabel(lp) };
+    }),
+  }));
+}
+
+/** The how-to stands open while the total level is under this, unless the player has folded or opened it. */
+const HOWTO_UNDER = 40;
+export const howtoOpen = (total: number, chosen?: boolean): boolean => chosen ?? total < HOWTO_UNDER;
