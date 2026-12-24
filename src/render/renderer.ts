@@ -2450,7 +2450,7 @@ export class Renderer implements Host3D {
     if (hs) this.onGround((ctx, s) => this.stationRing(ctx, s, hs));
     // ground loot (its names are laid out and painted after everything that stands: layDropNames, paintDropNames)
     this.dropN = this.dropsNamed = this.nameN = 0;
-    const naming = this.zoom > 1.5, under = this.hover ? this.namedUnder : null, namePx = Math.round(9 + this.zoom * 1.5);
+    const naming = this.zoom > 1.5, onName = this.hover ? this.namedUnder : null, namePx = Math.round(9 + this.zoom * 1.5);
     if (namePx !== this.namePx) (this.nameWide.clear(), (this.namePx = namePx), (this.nameFont = `${namePx}px sans-serif`));
     for (const l of g.loot) {
       if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
@@ -2493,7 +2493,7 @@ export class Renderer implements Host3D {
         const drop = dropSprite(l.entry), spr = drop ?? lootSprite(color), k = drop ? DROP_SCALE : 1;
         if (three) {
           // (on a name, the drop named lights up, whichever of the heap the ground there would pick)
-          this.hl = !under ? this.hlFor(l) : l === under && this.hot ? this.hlFor(this.hot) : 0;
+          this.hl = !onName ? this.hlFor(l) : l === onName && this.hot ? this.hlFor(this.hot) : 0;
           this.drawSprite(spr, l.x, l.y + 0.3, k);
           this.hl = 0;
           if (naming) {
@@ -2510,7 +2510,7 @@ export class Renderer implements Host3D {
         const p = (this.dropSpots[this.dropN] ??= { x0: 0, y0: 0, x1: 0, y1: 0, nx: 0, ny: 0, w: 0, rarity: 0, hovered: false });
         ((p.x0 = px - hw), (p.x1 = px + hw), (p.y0 = top), (p.y1 = foot), (p.nx = sx), (p.ny = sy - s * 0.75), (p.rarity = rarity));
         p.w = rarity >= 1 && l.entry?.kind === 'item' ? this.nameWidth(l.entry.item.name) : 0;
-        p.hovered = under ? l === under : l === this.hot;
+        p.hovered = onName ? l === onName : l === this.hot;
         if (p.w) this.dropsNamed++;
         this.dropLoot[this.dropN++] = l;
       }
