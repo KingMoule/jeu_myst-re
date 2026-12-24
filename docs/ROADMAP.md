@@ -19,7 +19,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   potter's hourly wage unmeasured, a realm of 200 with bodies not run.
 - [ ] Willows and heath birches never grow on the realm (`src/game/realm/chunk.ts`, `decorOf`).
 - [ ] Nobody has listened to the sounds of v0.231, v0.241 and v0.244 (local session, or the owner's word).
-- [ ] Own work heard (vNEXT): a listen (does a long dig tire?); a try on a real phone.
+- [ ] Own work heard (v0.254.1): a listen (does a long dig tire?); a try on a real phone.
 - [ ] Sound, next in worth: `coin` is two rising square notes, too near a well-known game's coin (also in the quest and bounty cues); `levelup` is the same for every small honour; the player's hit is the same with every weapon; the work between two crafted items is silent.
 - [ ] `feat/e-restart` (local, eef6db98): the restart bench compares by the stop's own state; test-only, never released.
 - [ ] Look 3 (docs/design/look3.md): S1, N1, S2, P1, G1, G2 shipped with their judgement. Left: dusk in the wild is brown on brown (in progress, feat/n-dusk); the veil's edge is square on a mountain; boulders in three shapes, larger near a mountain's foot (docs/look/weakest.md 6), drawing only.

@@ -3919,7 +3919,7 @@
 - Left: the veil's own edge is still square on a mountain; a few sand-coloured blocks where sand meets a bank; boulders are the next most
   repeated thing on screen.
 
-## vNEXT — Polish: the player's own work is heard
+## v0.254.1 — Polish: the player's own work is heard
 - Each stroke of the player's tool sounds as it lands (it was silent three times in four), under the harvest's cue, which keeps a clear
   moment before and after. The rod: a ripple now and then. Within the two channels others' work already had; nothing more at rest.
 - The harvest of wood is no longer 11 dB under the others; the crafting cue no longer repeats to the sample.
