@@ -19,6 +19,24 @@ import { untilNextDay } from '../game/ruins';
 import type { PlaceSite } from '../game/world';
 import { fromMatrix } from './sprites';
 import { poolBadge, poolPiece } from './keepingpool';
+import { coatBy } from './props';
+
+/** What the places are made of (props.ts `coatBy`). Earth, moss, reeds, bone, snow, water, paper and all that burns stay flat. */
+const LOOKOUT_COAT = coatBy({ wood: 'rRpbPD' }); // (legs, braces and ladder, a pixel wide, speckled: flat; its lamp too)
+const CAIRN_COAT = coatBy({ stone: 'sSdc', wood: 'k', cloth: 'r' });
+const STUMP_COAT = coatBy({ wood: 'TtBbr', cloth: 'kKy' });
+const DEN_COAT = coatBy({ wood: 'R' });
+const SHRINE_COAT = coatBy({ stone: 'sSd', metal: 'bBt' }, ['moss']);
+const SKIFF_COAT = coatBy({ wood: 'Hhjl', cloth: 'kKy' });
+const FORGE_COAT = coatBy({ stone: 'sSdc', metal: 'Aa' });
+const SLEEPER_COAT = coatBy({ stone: 'Kk', cloth: 'Ccm', wood: 'l' });
+const PAGE_COAT = coatBy({ stone: 'kK' });
+const BEACON_COAT = coatBy({ stone: 'sSdc', metal: 'iI', wood: 'lL' });
+const HARP_COAT = coatBy({ wood: 'bBPpkK', cloth: 'r' });
+const LANTERN_COAT = coatBy({ wood: 'Pp', metal: 'hfF', cloth: 'r' });
+const HIVE_COAT = coatBy({ wood: 'bBr' });
+const CHEST_COAT = coatBy({ wood: 'HhKk', metal: 'by', cloth: 'r' });
+const FLAGSTONE_COAT = coatBy({ stone: 'LSkd' });
 
 /** A watch platform on splayed legs, braced, with a ladder up the middle under a shingled roof (19 x 34 px). */
 export function lookoutRows(): string[] {
@@ -125,7 +143,7 @@ export const LOOKOUT_HALF = 0.375;
 const LOOKOUT_PAL = { r: '#6e3b2a', R: '#93523a', p: '#5a3e26', b: '#8a6440', P: '#a8804f', D: '#4a3220', l: '#5f4128', L: '#b8925e', x: '#4e3520' };
 const LOOKOUT_PARTS: Record<string, string[]> = { roof: LOOKOUT_ROOF, rail: LOOKOUT_RAIL, deck: LOOKOUT_DECK, legs: LOOKOUT_LEGS, back: LOOKOUT_LEGS_BACK, srail: LOOKOUT_SIDE_RAIL, slegs: LOOKOUT_SIDE_LEGS };
 export function lookoutPart(part: keyof typeof LOOKOUT_PARTS & string): HTMLCanvasElement {
-  return fromMatrix(`place:lookout:${part}`, LOOKOUT_PARTS[part], LOOKOUT_PAL);
+  return fromMatrix(`place:lookout:${part}`, LOOKOUT_PARTS[part], LOOKOUT_PAL, undefined, false, part === 'deck' ? undefined : LOOKOUT_COAT); // (two rows of planks: a coat adds half as many corners again, for nothing seen)
 }
 
 /** The cairn: three heights as the realm's stones pile up; the tallest wears a traveller's ribbon on a stick. */
@@ -197,22 +215,22 @@ export const DEN = denRows();
 
 /** `lamp`: 0 none, 1 the player's lamp hangs dark on the rail, 2 it burns (places.ts `lampHung`, `lampLit`). */
 export function lookoutSprite(lamp = 0): HTMLCanvasElement {
-  if (lamp) return fromMatrix(`place:lookout:lamp${lamp}`, () => lookoutLampRows(), { ...LOOKOUT_PAL, ...LAMP_PAL[lamp - 1] });
-  return fromMatrix('place:lookout', LOOKOUT, LOOKOUT_PAL);
+  if (lamp) return fromMatrix(`place:lookout:lamp${lamp}`, () => lookoutLampRows(), { ...LOOKOUT_PAL, ...LAMP_PAL[lamp - 1] }, undefined, false, LOOKOUT_COAT);
+  return fromMatrix('place:lookout', LOOKOUT, LOOKOUT_PAL, undefined, false, LOOKOUT_COAT);
 }
 
 export function cairnSprite(tier: number): HTMLCanvasElement {
   const k = Math.max(0, Math.min(CAIRNS.length - 1, tier | 0));
-  return fromMatrix(`place:cairn:${k}`, CAIRNS[k], { s: '#8c877d', S: '#b0aa9e', d: '#625d55', c: '#d8cfa8', m: '#56703e', r: '#b8403a', k: '#6a4a2a' });
+  return fromMatrix(`place:cairn:${k}`, CAIRNS[k], { s: '#8c877d', S: '#b0aa9e', d: '#625d55', c: '#d8cfa8', m: '#56703e', r: '#b8403a', k: '#6a4a2a' }, undefined, false, CAIRN_COAT);
 }
 
 export function stumpSprite(full: boolean): HTMLCanvasElement {
-  return fromMatrix(`place:stump:${full ? 1 : 0}`, STUMPS[full ? 1 : 0], { T: '#c4a070', t: '#8a6a44', H: '#24160c', B: '#4a3220', b: '#6a4a2e', r: '#5a3e26', k: '#c8b080', K: '#9a8458', y: '#7a4a2a' });
+  return fromMatrix(`place:stump:${full ? 1 : 0}`, STUMPS[full ? 1 : 0], { T: '#c4a070', t: '#8a6a44', H: '#24160c', B: '#4a3220', b: '#6a4a2e', r: '#5a3e26', k: '#c8b080', K: '#9a8458', y: '#7a4a2a' }, undefined, false, STUMP_COAT);
 }
 
 /** The wallow; once its boar is beaten the bracken lies flat and yellowed. */
 export function denSprite(empty: boolean): HTMLCanvasElement {
-  return fromMatrix(`place:den:${empty ? 1 : 0}`, DEN, { e: '#5e4a32', E: '#7e6444', d: '#3a2c1e', r: '#4a3220', R: '#8a6a44', h: '#120a06', w: '#e8e0c8', g: empty ? '#8a8048' : '#3f6e2a', G: empty ? '#b0a060' : '#78a848' });
+  return fromMatrix(`place:den:${empty ? 1 : 0}`, DEN, { e: '#5e4a32', E: '#7e6444', d: '#3a2c1e', r: '#4a3220', R: '#8a6a44', h: '#120a06', w: '#e8e0c8', g: empty ? '#8a8048' : '#3f6e2a', G: empty ? '#b0a060' : '#78a848' }, undefined, false, DEN_COAT);
 }
 
 /** Rows padded to one width (so hand-drawn rows never shear). */
@@ -368,11 +386,11 @@ export function shrineSprite(stage: number): HTMLCanvasElement {
     s: '#5e665c', S: '#8a9286', d: '#40463e', h: '#1c221e', m: '#5a7a3a', M: '#3a3424',
     w: done ? '#8fd0d8' : '#4a5a40', L: letters[0], l: letters[1], b: '#3e6a58', B: '#6aa08a', t: done ? '#3e6a58' : '#b0a858',
     r: '#8a9a48', g: '#5e7030', R: '#6a4a2a',
-  });
+  }, undefined, false, SHRINE_COAT);
 }
 
 export function skiffSprite(full: boolean): HTMLCanvasElement {
-  return fromMatrix(`place:skiff:${full ? 1 : 0}`, SKIFFS[full ? 1 : 0], { H: '#8a6a44', h: '#5e4a34', j: '#46362a', M: '#3a3a26', w: '#6a8a80', l: '#9a7a50', k: '#a8986a', K: '#7a6a48', y: '#5a3a22' });
+  return fromMatrix(`place:skiff:${full ? 1 : 0}`, SKIFFS[full ? 1 : 0], { H: '#8a6a44', h: '#5e4a34', j: '#46362a', M: '#3a3a26', w: '#6a8a80', l: '#9a7a50', k: '#a8986a', K: '#7a6a48', y: '#5a3a22' }, undefined, false, SKIFF_COAT);
 }
 
 /** The forge; its coals burn low once they have been read for the day. */
@@ -380,7 +398,7 @@ export function forgeSprite(dim: boolean): HTMLCanvasElement {
   return fromMatrix(`place:forge:${dim ? 1 : 0}`, FORGE, {
     s: '#4a4440', S: '#6a625c', d: '#34302c', h: '#1a1210', c: '#3a3430', A: '#5a5e68', a: '#3a3d45',
     E: dim ? '#8a3a1e' : '#ff7a2a', e: dim ? '#4a2418' : '#c03a1a', O: dim ? '#c0602a' : '#ffd27a',
-  });
+  }, undefined, false, FORGE_COAT);
 }
 
 export function sleeperSprite(stage: number): HTMLCanvasElement {
@@ -388,13 +406,13 @@ export function sleeperSprite(stage: number): HTMLCanvasElement {
   return fromMatrix(`place:sleeper:${k}`, SLEEPERS[k], {
     K: '#8a96a2', k: '#5e6a76', W: '#eef4fa', w: '#c8d6e4', C: k >= 2 ? '#3e4a5e' : '#6a4a3a', c: k >= 2 ? '#2e3848' : '#4a3428',
     f: '#d8c0a8', e: '#7a5a48', m: '#5a3a2a', P: '#f4ecd0', p: '#d8ccb0', l: '#7a5a3a', b: '#3a2a20',
-  });
+  }, undefined, false, SLEEPER_COAT);
 }
 
 /** A page under its stone (`frame` 0/1 while it flutters), or the bare stone (2). */
 export function pageSprite(frame: number): HTMLCanvasElement {
   const k = Math.max(0, Math.min(2, frame | 0));
-  return fromMatrix(`place:page:${k}`, PAGES[k], { p: '#c8b07a', P: '#efdfae', i: '#5a4a3a', k: '#5e6a76', K: '#8a96a2', W: '#eef4fa' });
+  return fromMatrix(`place:page:${k}`, PAGES[k], { p: '#c8b07a', P: '#efdfae', i: '#5a4a3a', k: '#5e6a76', K: '#8a96a2', W: '#eef4fa' }, undefined, false, PAGE_COAT);
 }
 
 /**
@@ -458,7 +476,7 @@ export function beaconSprite(stage: number, flame: number, tint: 'fire' | 'rift'
     s: '#5a524c', S: '#7a706a', d: '#3a3430', t: '#c8b8a0', c: '#4a4440', i: '#2e2c2c', I: '#4a4644',
     a: '#8a8680', A: '#b0aca4', n: '#6a5a3a', h: '#1a1412', l: '#a8a296', L: '#8a8478', e: '#c0401a', E: '#ff8a3a',
     ...FLAME_PAL[tint],
-  }));
+  }), undefined, false, BEACON_COAT);
 }
 
 /**
@@ -522,7 +540,7 @@ export function harpSprite(strung: number, hum: 'rift' | 'boss' | '' = ''): HTML
   return fromMatrix(`place:harp:${k}:${hum}`, HARPS[k], {
     a: '#ece4cc', A: '#b8ae94', b: '#5a4630', B: '#7a6044', P: '#4a3a2a', p: '#6a5238', r: '#a83a2a', W: '#eef4fa', w: '#c8d6e4', g: str[0], G: str[1],
     k: '#6e604c', K: '#5a4e3e',
-  });
+  }, undefined, false, HARP_COAT);
 }
 
 /**
@@ -582,7 +600,7 @@ export function lanternSprite(stage: number, flick = 0, hum: 'rift' | 'boss' | '
   return fromMatrix(`place:lantern:${k}:${f}:${hum}`, () => (hum && k < LANTERN_STAGES ? lanternRows(LANTERN_STAGES, f) : lanternRows(k, f)), () => ({
     P: '#4a3c2a', p: '#6a5638', r: '#a8402a', h: '#2a2a28', f: '#5a5e5a', F: '#7a807a', m: '#4a6a32', M: '#5e8040',
     q: '#2a3a3e', k: '#3a4a4e', o: '#6fae5a', L: pane[0], W: pane[1], Y: pane[2], V: '#2e4a44', v: '#3e5e54', R: '#8a9a5a', e: '#5a7a3a',
-  }));
+  }), undefined, false, LANTERN_COAT);
 }
 
 /**
@@ -631,7 +649,7 @@ export function beeTreeSprite(frame: number, cross: boolean): HTMLCanvasElement 
   const f = frame & 1;
   return fromMatrix(`place:hive:${f}:${cross ? 1 : 0}`, () => beeTreeRows(f, cross), {
     l: '#4f7e34', L: '#6e9e46', b: '#6a4a2e', B: '#4a3220', h: '#1e140a', r: '#5a3e26', c: '#e0a030', C: '#f4c850', y: '#f6d23a',
-  });
+  }, undefined, false, HIVE_COAT);
 }
 
 /** How tall the cairn stands for this many stones. */
@@ -805,7 +823,7 @@ export function sunkChestSprite(glint = 0): HTMLCanvasElement {
   return fromMatrix(`hidden:sunkchest:${f}`, () => sunkChestRows(f), {
     H: '#6e5236', h: '#4a3622', K: '#5a4228', k: '#3a2a1a', b: '#34363c', y: '#b08a38', Y: '#f0d27a', r: '#8a7a52',
     M: '#2a2a1e', m: '#3a3a28', w: '#4e6a5e',
-  });
+  }, undefined, false, CHEST_COAT);
 }
 /**
  * Quests Q9: the loose flagstone on Hollow Stair depth 12, rocked up at its back edge out of its bed: a worn grey
@@ -821,7 +839,7 @@ export function flagstoneRows(): string[] {
   ]);
 }
 export function flagstoneSprite(): HTMLCanvasElement {
-  return fromMatrix('hidden:flagstone', flagstoneRows, { L: '#d2d0c8', S: '#a3a39c', c: '#1c1a1c', k: '#6c6c68', d: '#38363a' });
+  return fromMatrix('hidden:flagstone', flagstoneRows, { L: '#d2d0c8', S: '#a3a39c', c: '#1c1a1c', k: '#6c6c68', d: '#38363a' }, undefined, false, FLAGSTONE_COAT);
 }
 /** A hidden thing's sprite, by id (the Sunk Chest, the loose flagstone). */
 export function hiddenSprite(id: string, t = 0): HTMLCanvasElement | null {

@@ -2,7 +2,8 @@
  * Coats (docs/design/look2.md): what turns a flat matrix sprite into a lit thing of fur, bark or stone. A sprite's rows
  * say which pixel is of which paint (its palette); its coat says what each paint is MADE of, and the coat works out the
  * fall of the light, the lit and the dark edge and the grain, with the icon kit's own materials, so that a hide on a
- * beast and a hide in a bag are one stuff. `accents` are what the land did to it (frost, moss, soot, coals).
+ * beast and a hide in a bag are one stuff. `accents` are what the land did to it (frost, moss, soot, coals); `rim` is
+ * an edge that tells it from the ground it stands on.
  * Worked out once, when the sprite is first painted; nothing in the frame. Both views, since both start from the sprite.
  */
 import { ACCENT, type Easel, roll, solidAt } from './icons/accents';
@@ -13,6 +14,8 @@ export interface Coat {
   /** What each palette letter is made of. A letter left out keeps its flat colour (eyes, glass, flame). */
   mats: Readonly<Record<string, MatName>>;
   accents?: readonly AccentName[];
+  /** Added to the light of every pixel with an open side: under 0 a dark edge (on snow), over 0 a pale one (on mud). */
+  rim?: number;
   /** Varies the grain of two alike. */
   seed?: number;
 }
@@ -33,7 +36,8 @@ export function putOn(coat: Coat, rgb: Int32Array, letters: readonly string[], w
     if (!paints) ramps.set(key, (paints = ramp(rgb[i], m.depth * DEPTH)));
     body ??= paints;
     let v = 3.3 + (m.grain?.(x, y, roll(x, y, sd)) ?? 0) - ((y - top) / Math.max(1, foot - top)) * 1.5;
-    v += (solidAt(e, x, y - 1) ? 0 : 1) + (solidAt(e, x - 1, y) ? 0 : 0.4) - (solidAt(e, x, y + 1) ? 0 : 0.8) - (solidAt(e, x + 1, y) ? 0 : 0.5);
+    const up = solidAt(e, x, y - 1), left = solidAt(e, x - 1, y), down = solidAt(e, x, y + 1), right = solidAt(e, x + 1, y);
+    v += (up ? 0 : 1) + (left ? 0 : 0.4) - (down ? 0 : 0.8) - (right ? 0 : 0.5) + (up && left && down && right ? 0 : (coat.rim ?? 0));
     rgb[i] = paints[Math.max(0, Math.min(m.shiny ? 5 : 4, Math.round(v)))];
   }
   if (body) for (const a of coat.accents ?? []) ACCENT[a](e, sd, body);

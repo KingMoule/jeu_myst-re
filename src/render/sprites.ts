@@ -5,7 +5,9 @@
 
 import { BANDIT_ROWS, BOG_ROWS, BULWARK_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS, HEAVER_ROWS, HOUND_ROWS, SKULK_ROWS, STALKER_ROWS } from './foes';
 import { type Coat, putOn } from './coat';
-import { coatOf } from './coats';
+import { BOSS_LOOKS, GUARDIANS } from './bossrows';
+import { HURT, STEPPERS, from, moved } from './strides';
+import { MARK, coatOf } from './coats';
 import { grow, plantPalette, type PlantKind } from './plants';
 
 export type Palette = Record<string, string>;
@@ -318,14 +320,18 @@ export const WHELP_ROWS: string[][] = [
 const LOOKS: Record<string, string> = {
   boar: 'boar', wolf: 'wolf', stalker: 'stalker', kindlehound: 'hound', ember_skulk: 'skulk', snowheaver: 'heaver', thicket_whelp: 'whelp', cinder_mole: 'mole', drift_lurker: 'drift',
   bandit: 'bandit', husk: 'husk', raider: 'raider', troll: 'troll', rime_bulwark: 'bulwark', lurker: 'bog', fen_tender: 'tender', mud_gulper: 'gulper', fen_leaper: 'leaper',
+  wb_mossback: 'mossback', wb_murkmother: 'murkmother', wb_kilnheart: 'kilnheart', wb_shepherd: 'shepherd',
 };
-export const lookOfMonster = (id: string, shape: string): string => LOOKS[id] ?? shape;
+/** `color` tells the rift's guardians apart, who share an id. */
+export const lookOfMonster = (id: string, shape: string, color = ''): string => LOOKS[id] ?? ((id === 'rift_boss' && GUARDIANS[color]) || shape);
 /** How much higher than most a look stands (tiles, at size 1): horns and hoods its name and health bar make way for. */
 export const headroom = (look: string): number => Math.max(0, (FOES[look]?.[0].length ?? 0) - 14) / 16;
 /** The pictures of those in foes.ts, by look (as many as its walk has). */
-const FOES: Record<string, string[][]> = { skulk: SKULK_ROWS, hound: HOUND_ROWS, stalker: STALKER_ROWS, heaver: HEAVER_ROWS, mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS };
+const FOES: Record<string, string[][]> = { skulk: SKULK_ROWS, hound: HOUND_ROWS, stalker: STALKER_ROWS, heaver: HEAVER_ROWS, mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS, ...Object.fromEntries(Object.entries(BOSS_LOOKS).map(([k, b]) => [k, b.frames])) };
+/** Every look gathers itself and strikes (strides.ts, or drawn); only the great ones have a picture of being hurt. */
+export const hasPicture = (look: string, frame: number): boolean => frame < HURT || !!BOSS_LOOKS[look];
 /** Kinds with a picture for each step of the walk (0 standing, 1, 2); the others have two in all. */
-export const STRIDES = new Set(['beast', 'boar', 'wolf', 'whelp', 'humanoid', 'mole', 'drift', 'bandit', 'husk', 'raider', 'skulk', 'hound', 'stalker']);
+export const STRIDES = new Set(['beast', 'boar', 'wolf', 'whelp', 'humanoid', 'mole', 'drift', 'bandit', 'husk', 'raider', 'skulk', 'hound', 'stalker', ...STEPPERS]);
 const SLIME = [
   '................',
   '................',
@@ -1459,7 +1465,11 @@ const HORROR = [
 ];
 const HORROR_B = [...HORROR.slice(0, 14), 'c....cc...c..c...cc....c', 'a.....c...a..a...c.....a'];
 
-function monsterSpriteRaw(shape: string, color: string, accent: string, frame: number, flip: boolean): HTMLCanvasElement {
+function monsterSpriteRaw(shape: string, color: string, accent: string, asked: number, flip: boolean, mark = ''): HTMLCanvasElement {
+  // (some pictures are worked out from another: a step, a blow; strides.ts)
+  const frame = BOSS_LOOKS[shape] ? asked : from(shape, asked), id = frame === asked ? '' : `<${asked}`;
+  // a champion whose nature shows on its body (coats.ts MARK) has pictures of its own
+  const tag = MARK[mark] ? `:${mark}` : '';
   const pal = (): Palette => ({ c: color, C: shade(color, -0.3), a: accent, e: '#111', n: '#222', l: shade(color, -0.4), H: shade(color, 0.45), w: shade(accent, -0.2), s: '#d9a37a' });
   let rows: string[];
   switch (shape) {
@@ -1566,36 +1576,24 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     default: {
       const own = FOES[shape];
-      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip, coatOf(shape));
+      const great = BOSS_LOOKS[shape];
+      if (great) {
+        const c = fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}`, own[frame % own.length], () => great.paints(color, accent), 'rgba(10,5,5,0.95)', flip, great.coat);
+        depthOf.set(c, great.half);
+        return c;
+      }
+      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}${id}${tag}`, moved(shape, own[frame % own.length], asked), () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip, coatOf(shape, mark));
       // humanoid monsters reuse the human body
       const p = (): Palette => ({ h: accent, s: shade(color, 0.2), e: '#ff3030', t: color, T: shade(color, -0.3), c: accent, b: '#222', p: shade(color, -0.4), B: '#111' });
-      return fromMatrix(`mh:${color}:${accent}:${frame}`, HUMAN_ROWS[frame] ?? HUMAN_ROWS[0], p, 'rgba(10,5,5,0.95)', flip);
+      return fromMatrix(`mh:${color}:${accent}:${frame}${id}`, moved(shape, HUMAN_ROWS[frame] ?? HUMAN_ROWS[0], asked), p, 'rgba(10,5,5,0.95)', flip);
     }
   }
-  return fromMatrix(`m:${shape}:${color}:${accent}:${frame}`, rows, pal, 'rgba(10,5,5,0.95)', flip, coatOf(shape));
+  return fromMatrix(`m:${shape}:${color}:${accent}:${frame}${id}${tag}`, moved(shape, rows, asked), pal, 'rgba(10,5,5,0.95)', flip, coatOf(shape, mark));
 }
 
 // ------------------------------------------------------------------ world objects
-const STUMP = ['................', '.....tttttt.....', '....tTTTTTTt....', '....tttttttt....', '.....tttttt.....'];
-/** A Stonewright crag: a stepped outcrop of bedded stone, tall and squared (r body, R light ledge, d seam, m moss). */
-const CRAG = [
-  '................',
-  '......RRRR......',
-  '.....RrrrrR.....',
-  '.....rrrrrrd....',
-  '...RRrddddrrR...',
-  '..Rrrrrrrrrrrd..',
-  '..rrrrrrrrrrrd..',
-  '..dddrrddddrrd..',
-  '.Rrrrrrrrrrrrrd.',
-  '.mrrrrrrrrrrrrd.',
-  '.mmdddddddddddd.',
-];
+/** A Stonewright crag that has been cut down (r body, R light ledge, d seam, m moss). */
 const CRAG_CUT = ['................', '................', '...RRRRR..RRR...', '..Rrrrrrd.rrrd..', '.mrrrrrrddrrrrd.', '.mmddddddddddd..'];
-const RUBBLE = ['................', '................', '....rr....r.....', '...rRrr..rrr....', '..rrrr..rrRr....'];
-const REED = ['.g..g...', '.g.gg..g', '.gg.g.g.', '..g.gg..', '..gggg..'];
-const FLOWER = ['.r..y.', '.g.rg.', '..gg..'];
-const CRYSTAL = ['...c...', '..cCc..', '..cCc.c', '.ccCccC', '.cCcccc'];
 
 /** A tree's colours: leaves, their light, trunk and its light (a snow pine's light needles are snow). */
 export function treePalette(kind: string, leaf: string, trunk: string): Palette {
@@ -1604,26 +1602,27 @@ export function treePalette(kind: string, leaf: string, trunk: string): Palette 
 
 /** A tree, grown (plants.ts): `v` is which of its kind's variants. */
 function treeSpriteRaw(kind: string, leaf: string, trunk: string, v = 0): HTMLCanvasElement {
-  if (kind === 'stump') return fromMatrix(`tree:stump:${leaf}:${trunk}`, STUMP, () => treePalette(kind, leaf, trunk));
   return fromMatrix(`tree:${kind}:${leaf}:${trunk}:${v}`, () => grow(kind as PlantKind, v), () => plantPalette(leaf, trunk));
 }
 
 /** A boulder, grown (plants.ts); `ore` '' for plain stone. */
 function rockSpriteRaw(rock: string, ore: string, depleted: boolean, v = 0): HTMLCanvasElement {
-  if (depleted) return fromMatrix(`rock:${rock}:out`, RUBBLE, () => ({ r: rock, R: shade(rock, 0.25) }));
+  if (depleted) return fromMatrix(`rock:${rock}:out:${v}`, () => grow('rubble', v), () => plantPalette(rock, rock));
   return fromMatrix(`rock:${rock}:${ore}:${v}`, () => grow('rock', v, !!ore), () => plantPalette(rock, ore || rock));
 }
 
-function cragSpriteRaw(rock: string, moss: string, cut: boolean): HTMLCanvasElement {
-  const pal = (): Palette => ({ r: rock, R: shade(rock, 0.25), d: shade(rock, -0.3), m: moss });
-  return fromMatrix(`crag:${rock}:${moss}:${cut}`, cut ? CRAG_CUT : CRAG, pal);
+function cragSpriteRaw(rock: string, moss: string, cut: boolean, v = 0): HTMLCanvasElement {
+  if (cut) return fromMatrix(`crag:${rock}:${moss}:cut`, CRAG_CUT, () => ({ r: rock, R: shade(rock, 0.25), d: shade(rock, -0.3), m: moss }));
+  // (a grown crag's moss is its `g`, which is stone in a plant's own paints)
+  return fromMatrix(`crag:${rock}:${moss}:${v}`, () => grow('crag', v), () => ({ ...plantPalette(rock, rock), g: moss }));
 }
 
+/** The blooms of the three flower tufts. */
+const BLOOM = ['#e0607a', '#e8c046', '#d8584c'];
+/** A bush, reed, flower tuft or crystal, grown: `color` is its leaf (or its stone); a reed's heads are brown. */
 function smallSpriteRaw(kind: string, color: string, v = 0): HTMLCanvasElement {
-  if (kind === 'bush') return fromMatrix(`small:bush:${color}:${v}`, () => grow('bush', v), () => plantPalette(color, color), 'rgba(20,14,10,0.7)');
-  const pal = (): Palette => ({ g: color, G: shade(color, 0.3), r: '#e05050', y: '#f0d040', c: color, C: shade(color, 0.5) });
-  const rows = kind === 'reed' ? REED : kind === 'flower' ? FLOWER : CRYSTAL;
-  return fromMatrix(`small:${kind}:${color}`, rows, pal, kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
+  const second = kind === 'reed' ? '#7a4a28' : kind === 'flower' ? BLOOM[v] : color;
+  return fromMatrix(`small:${kind}:${color}:${v}`, () => grow(kind as PlantKind, v), () => plantPalette(color, second), kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
 }
 
 /**

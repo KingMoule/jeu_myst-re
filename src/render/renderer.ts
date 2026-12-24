@@ -16,9 +16,10 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
+import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
-import { offTile, rockScaleAt, TREE_SCALE, treeScaleAt, variantAt } from './plants';
-import { STRIDES, boulderSprite, cragSprite, fromMatrix, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { bushLeaf, offTile, rockScaleAt, TREE_SCALE, treeScaleAt, variantAt, woodAt } from './plants';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
@@ -71,6 +72,7 @@ import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMar
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
 import { BASE } from '../data/items';
+import { DROP_SCALE, dropSprite } from './dropsprite';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
 /** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
@@ -273,9 +275,10 @@ import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
 import { MeetingFires, Pastimes, bear, findSprite, handsFree, restFrame, seated, type Rest } from './pastimes';
-import { PERSON, aloft, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
+import { GATHER, HURT, STRIKE } from './strides';
+import { PERSON, aloft, blowShown, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
-import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles, LOOK_NAMES } from './realmlooks';
+import { BASE_TILE_COLORS, dangerOf, lookTileColor, type LookName, type RealmTiles, LOOK_NAMES } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
 import { drawPoolGround, poolRope } from './keepingpool';
 import { nightInk } from './nightink';
@@ -485,7 +488,7 @@ const TILE_COLORS: Record<number, string> = {
 const TREE_LOOK: Record<string, [string, string, string]> = {
   tree_pine: ['pine', '#2f6b35', '#5a3a22'],
   tree_oak: ['oak', '#3f7f2f', '#6b4423'],
-  tree_ash: ['oak', '#a9a99a', '#6f6f66'],
+  tree_ash: ['oak', '#c9c3a4', '#4f463e'],
   tree_iron: ['pine', '#3e4a52', '#2a2a30'],
 };
 /** Stonewright crags: stone, and the moss at its foot. */
@@ -1374,6 +1377,8 @@ export class Renderer implements Host3D {
       }
     // what lies about on the open ground (litter.ts)
     if (!this.g.delve) paintLitter(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, w.lookAt ? (x, y) => LOOK_NAMES[w.lookAt!(x, y)] : (x, y) => soloLook(w.zoneAt(x, y)));
+    // and the rubble at the foot of a cliff (debris2d.ts)
+    if (!this.g.delve) paintDebris(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, (x, y) => w.safeAt(x, y));
     // Kilncraft: the clay cuts are the ground's own (those of the next chunks reach over the edge)
     if (KILN_OPEN && !this.g.delve)
       for (const n of w.nodesIn(cx * CHUNK - CUT_REACH - 1, cy * CHUNK - CUT_REACH - 1, (cx + 1) * CHUNK + CUT_REACH + 1, (cy + 1) * CHUNK + CUT_REACH + 1)) {
@@ -2397,6 +2402,10 @@ export class Renderer implements Host3D {
         ctx.fillStyle = grd;
         ctx.fillRect(sx - s * 0.08, sy - s * 3, s * 0.16, s * 3);
         ctx.globalAlpha = 1;
+      } else if (rarity === 1) {
+        // the picture wears the thing's own colours, not its rarity's: a small pool of green says uncommon
+        if (three) three.lightPool(l.x, l.y + 0.3, 0.9, 0.75, 0.85, this.tintDisc(WHITE), color);
+        else ctx.drawImage(this.tintDisc(color), sx - s * 0.45, sy - s * 0.2, s * 0.9, s * 0.6);
       }
       if (!l.entry && l.gold) {
         ctx.fillStyle = '#ffd700';
@@ -2404,15 +2413,17 @@ export class Renderer implements Host3D {
         ctx.arc(sx, sy, s * 0.1, 0, Math.PI * 2);
         ctx.arc(sx + s * 0.12, sy + s * 0.04, s * 0.08, 0, Math.PI * 2);
         ctx.fill();
-      } else if (three) {
-        this.hl = this.hlFor(l);
-        this.drawSprite(lootSprite(color), l.x, l.y + 0.3);
-        this.hl = 0;
-      }
-      else {
-        const spr = lootSprite(color);
-        const bw = spr.width * this.zoom;
-        ctx.drawImage(spr, sx - bw / 2, sy - bw / 2, bw, spr.height * this.zoom);
+      } else {
+        // the thing itself (dropsprite.ts); the bag only for what has no picture
+        const drop = dropSprite(l.entry), spr = drop ?? lootSprite(color), k = drop ? DROP_SCALE : 1;
+        if (three) {
+          this.hl = this.hlFor(l);
+          this.drawSprite(spr, l.x, l.y + 0.3, k);
+          this.hl = 0;
+        } else {
+          const bw = spr.width * this.zoom * k, bh = spr.height * this.zoom * k;
+          ctx.drawImage(spr, sx - bw / 2, sy - bh / 2, bw, bh);
+        }
       }
       if (rarity >= 1 && this.zoom > 1.5) {
         ctx.font = `${Math.round(9 + this.zoom * 1.5)}px sans-serif`;
@@ -3512,12 +3523,20 @@ export class Renderer implements Host3D {
     this.drawTall(treeSprite(kind, leaf, bark, variantAt(x, y)), x, y, cx, by, size, vox);
   }
 
+  /** The land of a tile by name, for what grows there (plants.ts). */
+  private landAt(x: number, y: number): LookName {
+    const w = this.g.world;
+    return w.lookAt ? LOOK_NAMES[w.lookAt(x, y)] : soloLook(w.zoneAt(x, y));
+  }
+
   private drawDecor(kind: string, x: number, y: number, v = 0) {
     const cx = x + 0.5;
     const by = y + 1;
     switch (kind) {
-      case 'tree':
-        return this.drawTree('oak', '#3a7a2e', '#5a3a22', x, y, SWAY_TREE);
+      case 'tree': {
+        const [tree, leaf, bark] = woodAt(this.landAt(x, y), x, y);
+        return this.drawTree(tree, leaf, bark, x, y, SWAY_TREE);
+      }
       case 'pine':
         return this.drawTree('pine', '#2a5e30', '#4a3020', x, y, SWAY_PINE);
       case 'snowpine':
@@ -3527,13 +3546,13 @@ export class Renderer implements Host3D {
       case 'rock':
         return this.drawSprite(rockSprite('#6a625c', '', false, variantAt(x, y)), cx + offTile(x, y, 0), by + offTile(x, y, 1), rockScaleAt(x, y));
       case 'bush':
-        return this.drawSprite(smallSprite('bush', '#3f7a35', variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_BUSH);
+        return this.drawSprite(smallSprite('bush', bushLeaf(this.landAt(x, y)), variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_BUSH);
       case 'reed':
-        return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by, 1, 1, undefined, SWAY_REED);
+        return this.drawSprite(smallSprite('reed', '#7a8a3a', variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_REED);
       case 'flower':
-        return this.drawSprite(smallSprite('flower', '#3f7a35'), cx, by - 0.2, 1, 1, undefined, SWAY_REED);
+        return this.drawSprite(smallSprite('flower', '#3f7a35', variantAt(x, y)), cx, by - 0.2, 1, 1, undefined, SWAY_REED);
       case 'crystal':
-        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff'), cx, by - 0.1);
+        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff', variantAt(x, y)), cx, by - 0.1);
       case 'lamp': {
         const biome = this.g.delve?.floor.biome;
         const flame = biome?.def.torch ?? '255,150,60';
@@ -3948,7 +3967,7 @@ export class Renderer implements Host3D {
     if (n.def.skill === 'logging') {
       const [kind, leaf, trunk] = TREE_LOOK[n.def.id];
       this.shadow(cx, by - 0.1, 1.3);
-      if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
+      if (dep) this.drawSprite(treeSprite('stump', leaf, trunk, variantAt(n.x, n.y)), cx, by);
       else {
         // 3D: the crown keeps the sky off the ground around the trunk (felled trees take their shade with them)
         this.groundShade(cx, by - 0.05, TREE_SHADE);
@@ -3967,7 +3986,7 @@ export class Renderer implements Host3D {
     } else if (n.def.skill === 'stonewright') {
       const [rock, moss] = CRAG_LOOK[n.def.id] ?? CRAG_LOOK.crag_field;
       this.shadow(cx, by - 0.1, 1.1);
-      this.drawSprite(cragSprite(rock, moss, dep), cx, by);
+      this.drawSprite(cragSprite(rock, moss, dep, variantAt(n.x, n.y)), cx, by);
     } else if (n.def.skill === 'mining') {
       const [rock, ore] = ROCK_LOOK[n.def.id];
       this.drawSprite(rockSprite(rock, ore, dep, variantAt(n.x, n.y)), cx, by);
@@ -4799,7 +4818,8 @@ export class Renderer implements Host3D {
     const ang = heldAngle(held, face, swing) + (face < 0 ? -hold : hold);
     // the hand goes where the body bends
     const up = HELD_H + (pose ? pose.lift : 0);
-    const hx = x + face * HELD_X + (pose ? pose.lean * HELD_H : 0);
+    // (a bow is held out ahead: nearer, its stave lay across the face)
+    const hx = x + face * (kind === 'bow' ? HELD_X + 3 * PX : HELD_X) + (pose ? pose.lean * HELD_H : 0);
     const gy = y + 0.05;
     const three = this.three;
     if (kind === 'rod') {
@@ -5384,7 +5404,7 @@ export class Renderer implements Host3D {
     const sky = m.skyAt !== undefined ? skyLift(now, m) : 0;
     const diving = m.swoopOff !== undefined && now >= m.swoopOff;
     // hit-stop: a monster reeling from a crit holds its pose for a beat
-    const look = lookOfMonster(m.def.id, m.def.shape);
+    const look = lookOfMonster(m.def.id, m.def.shape, m.color);
     const move = moveOf(look);
     const walk = this.gait(m, m.x, m.y, move.stride * m.size);
     const step = stepOf(walk);
@@ -5451,7 +5471,12 @@ export class Renderer implements Host3D {
     // a sleeping snagroot is just a stump (frame 2): no tag, no bar, full colour; a careful eye may spot it
     // (Realm 2.0: a ram pawing over its line and running it, head down; a captain with the horn at his lips)
     const pose = posed(m, now, this.t, frozen);
-    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : frame, m.face < 0);
+    // it gathers itself for a blow, throws itself into it, and one of the great ones shows a hard one taken (strides.ts;
+    // what flies has its own pictures)
+    const kick = this.kicks.get(m);
+    const blow = this.calm || sky > 0 ? 0 : blowShown(Math.min(sinceBlow(walk, m.atkTimer, !!m.target, this.t), m.worldBoss ? this.sinceSlam() : Infinity), kick ? this.t - kick.t : -1, kick?.k ?? 0, !!m.boss);
+    const act = blow === 1 ? STRIKE : blow ? HURT : !this.calm && sky <= 0 && walk.back > 0.25 ? GATHER : 0;
+    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : act && hasPicture(look, act) ? act : frame, m.face < 0, m.elite?.mods[0]);
     // hidden or not, what it is after is followed: it starts as it bursts out, not as it comes into view
     if (m.lurk || burrowed(m)) watch(walk, this.t, !m.lurk && !!m.target && !m.boss);
     if (m.lurk && m.def.behavior === 'root') {
@@ -5464,16 +5489,18 @@ export class Renderer implements Host3D {
       this.drawSprite(monsterSprite('slime', '#6b5536', '#4a3a26', tick % 2, m.face < 0), m.x, m.y + 0.05, m.size * 0.45, this.three ? 1 : 0.7, this.three ? LURK : undefined);
       return;
     }
-    if (m.lurk) {
-      // a hidden ambusher: half sunk, dim and still, no name or bar
+    if (m.lurk && !m.boss) {
+      // a hidden ambusher: half sunk, dim and still, no name or bar (a boss never hides, whatever kind it was made from)
       this.drawSprite(monsterSprite(look, m.color, m.accent, 0, m.face < 0), m.x, m.y + 0.05, m.size * 0.7, this.three ? 1 : 0.5, this.three ? LURK : undefined);
       return;
     }
-    if (m.boss) {
+    // a boss's own light: in 3D a pool under its feet (painted over the view it lay on the model like a fog)
+    if (m.boss && this.three) this.three.lightPool(m.x, m.y + 0.1, m.size * 2.8, m.size * 2.3, 0.4 + 0.5 * this.night, this.tintDisc(WHITE), m.accent);
+    else if (m.boss) {
       const [sx, sy] = this.worldToScreen(m.x, m.y - 0.8);
       const gl = this.ctx.createRadialGradient(sx, sy, 0, sx, sy, this.scale * 2);
-      gl.addColorStop(0, m.worldBoss ? hexA(m.accent, 0.3) : 'rgba(255,79,216,0.35)');
-      gl.addColorStop(1, m.worldBoss ? hexA(m.accent, 0) : 'rgba(255,79,216,0)');
+      gl.addColorStop(0, hexA(m.accent, m.worldBoss ? 0.3 : 0.35));
+      gl.addColorStop(1, hexA(m.accent, 0));
       this.ctx.fillStyle = gl;
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
@@ -5540,8 +5567,8 @@ export class Renderer implements Host3D {
     }
     if (m.worldBoss) {
       const wtop = m.y - (spr.height * m.size) / TS - 0.05;
-      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent, true);
-      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950);
+      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent, true, m.y - wtop);
+      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950, undefined, m.y - wtop + 0.15);
       return;
     }
     // a boulder held overhead: the name and the bar ride above it
@@ -5826,6 +5853,13 @@ export class Renderer implements Host3D {
   private reaches(m: Monster): boolean {
     const t = m.target === 'player' ? this.g.p : this.g.sim.byId(m.target!);
     return !t || Math.hypot(t.x - m.x, t.y - m.y) <= blowReach(m) + 0.3;
+  }
+
+  /** Seconds since a world boss's last slam or ring came down. */
+  private sinceSlam(): number {
+    let s = Infinity;
+    for (const t of telegraphs(this.g)) if (t.hit) s = Math.min(s, this.g.now - t.at);
+    return s;
   }
 
   /** A melee monster's hop toward its target right after it strikes. */

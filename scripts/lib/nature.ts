@@ -2,10 +2,12 @@
 import { grow, plantPalette, VARIANTS, type PlantKind } from '../../src/render/plants';
 import { cragSprite, fromMatrix, rockSprite, smallSprite, treeSprite } from '../../src/render/sprites';
 
-const GROWN: [PlantKind, string, string][] = [['oak', '#3a7a2e', '#5a3a22'], ['pine', '#2a5e30', '#4a3020'], ['snowpine', '#3a6a5a', '#4a3020'], ['birch', '#7a9a3a', '#cfc8b8'], ['willow', '#5f7a3a', '#5a4630'], ['dead', '#4a3a2a', '#4a3a2a'], ['bush', '#3f7a35', '#4a3020'], ['rock', '#6a625c', '#4a3020']];
+/** The last: paints of its own over the plant's (a crag's moss is not its stone). */
+const GROWN: [PlantKind, string, string, Record<string, string>?][] = [['oak', '#3a7a2e', '#5a3a22'], ['pine', '#2a5e30', '#4a3020'], ['snowpine', '#3a6a5a', '#4a3020'], ['birch', '#7a9a3a', '#cfc8b8'], ['willow', '#5f7a3a', '#5a4630'], ['dead', '#4a3a2a', '#4a3a2a'], ['bush', '#3f7a35', '#4a3020'], ['rock', '#6a625c', '#4a3020'],
+  ['stump', '#3a7a2e', '#8a5c36'], ['rubble', '#8a8078', '#4a3020'], ['reed', '#7a8a3a', '#7a4a28'], ['fern', '#4a8a3a', '#4a3020'], ['flower', '#3f7a35', '#e0607a'], ['crystal', '#a6e4ff', '#4a3020'], ['crag', '#8a8474', '#8a8474', { g: '#5f8a3a' }]];
 export const NATURE = (): [string, HTMLCanvasElement][] => [
   ['oak', treeSprite('oak', '#3a7a2e', '#5a3a22')], ['pine', treeSprite('pine', '#2a5e30', '#4a3020')], ['snowpine', treeSprite('snowpine', '#3a6a5a', '#4a3020')], ['dead', treeSprite('dead', '#000', '#4a3a2a')], ['stump', treeSprite('stump', '#3a7a2e', '#5a3a22')],
   ['rock', rockSprite('#6a625c', '#6a625c', false)], ['copper', rockSprite('#6a625c', '#c47a45', false)], ['rubble', rockSprite('#6a625c', '#c47a45', true)], ['crag', cragSprite('#8a8474', '#5f7a3a', false)], ['crag cut', cragSprite('#8a8474', '#5f7a3a', true)],
   ['bush', smallSprite('bush', '#3f7a35')], ['reed', smallSprite('reed', '#7a8a3a')], ['flower', smallSprite('flower', '#3f7a35')], ['crystal', smallSprite('crystal', '#a6e4ff')],
-  ...GROWN.flatMap(([k, leaf, bark]) => Array.from({ length: VARIANTS }, (_, v): [string, HTMLCanvasElement] => [`${k} ${v}`, fromMatrix(`grown:${k}:${v}`, grow(k, v), plantPalette(leaf, bark))])),
+  ...GROWN.flatMap(([k, leaf, bark, own]) => Array.from({ length: VARIANTS }, (_, v): [string, HTMLCanvasElement] => [`${k} ${v}`, fromMatrix(`grown:${k}:${v}`, grow(k, v), { ...plantPalette(leaf, bark), ...own })])),
 ];
