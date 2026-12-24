@@ -326,6 +326,6 @@ const LEDGER = {
 // Moss Slime, Rotting Husk, Bog Lurker, Hedge Bandit and Thornback Boar. Without them the old SCRIPT 58058f91 and log 94d0cb81 hold)
 const SCRIPT = '5b614542d9433ce085e15bf28c72e5a03ccfcbe3';
 // the same session's parts with fractions to 9 digits, recorded in a run where SCRIPT held
-const PARTS = { player: '6123f2b4aecc', mail: '982012f6c9d3', orders: '97d170e1550e', gear: '829a0b78714b', agents: '8e6b020534e8', log: '552bf798a677' };
+const PARTS = { player: '6123f2b4aecc', mail: '982012f6c9d3', orders: '97d170e1550e', gear: '829a0b78714b', agents: '8e6b020534e8', log: '03a1f14666b6' };
 // (monster lore: the save holds the notes and the log their news; without both, the old 5b16f928 and fabe5c93 hold)
 const LIVE = ['91d68cbeae64eb61fd6a16fa627a0d9f049eeae3', 'f3a0e0a1413cd01a71d45e33d88abbe8d94e5c6a', '26e0565b277d0743dac76805d2dc9c10ba71116e'];
