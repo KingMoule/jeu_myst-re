@@ -134,6 +134,16 @@ export function scaleChance(chance: number, w: number): number {
   return w === 1 || chance >= 1 ? chance : chance * w;
 }
 
+/** The drop a click at (x, y) means: the nearest within reach of the pointer. In a heap the first of the list was somebody else's. */
+export function lootAt(all: Iterable<GroundLoot>, x: number, y: number, ref?: Ref): GroundLoot | undefined {
+  let best: GroundLoot | undefined;
+  let bd = 0.7;
+  for (const l of all) {
+    const d = dist(l.x, l.y, x, y);
+    if (d < bd && (ref === undefined || canTake(l, ref))) (bd = d), (best = l);
+  }
+  return best;
+}
 /** May the player `ref` see and take this loot? Free loot (no owner: always solo) or their own. */
 export function canTake(l: GroundLoot, ref: Ref): boolean {
   return l.owner === undefined || l.owner === ref;

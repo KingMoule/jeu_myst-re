@@ -22,7 +22,7 @@ import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
 import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, mine, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
-import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
+import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, lootAt, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
@@ -1556,7 +1556,7 @@ export class Game {
       return;
     }
     // loot?
-    const l = this.loot.find((l) => canTake(l, this.actor.ref) && dist(l.x, l.y, wx, wy) < 0.7);
+    const l = lootAt(this.loot, wx, wy, this.actor.ref);
     if (l) {
       this.action = { type: 'loot', loot: l };
       this.walkTo(Math.floor(l.x), Math.floor(l.y));
@@ -2493,7 +2493,12 @@ export class Game {
       }
       this.moving = true;
     }
-    for (const l of this.loot) if (dist(p.x, p.y, l.x, l.y) < (l.entry?.kind === 'item' ? 1.6 : 2.4) && canTake(l, this.actor.ref)) this.pickUp(l);
+    const near = (l: GroundLoot) => dist(p.x, p.y, l.x, l.y) < (l.entry?.kind === 'item' ? 1.6 : 2.4) && canTake(l, this.actor.ref);
+    // (what was clicked first: the last free place in the bags is for it, on the way there too)
+    const meant = this.action?.type === 'loot' && this.loot.includes(this.action.loot) ? this.action.loot : undefined;
+    if (meant && near(meant)) this.pickUp(meant);
+    const kept = !!meant?.entry && freeSlots(this.p.inv) <= 1;
+    for (const l of this.loot) if (l !== meant && !(kept && l.entry) && near(l)) this.pickUp(l);
 
     const a = this.action;
     if (!a) return;
