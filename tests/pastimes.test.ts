@@ -12,6 +12,7 @@ import { dressTown } from '../src/render/three/kit/dress';
 import { buildKit } from '../src/render/three/kit/kit';
 import { Supper } from '../src/render/supper';
 import { BENCHES, yardSeats } from '../src/game/supperyard';
+import { pickTown } from '../src/game/townpick';
 import { peopled } from './r2live-kit';
 
 const DT = 1 / 30;
@@ -51,13 +52,15 @@ describe('the pictures kept', () => {
     (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
     const p = new Pastimes();
     const who = Array.from({ length: 200 }, (_, i) => ({ o: {}, seed: hash01(`p${i}`), f: { ...bare, tunic: `#${(100000 + i * 977) % 1000000}`.padEnd(7, '0'), style: i % 32, head: i % 5, chest: (i * 3) % 5 } }));
+    // (some on a bench of the town's, some at the Hearth's table, on both its sides)
+    const spots = who.map((_, i): Spot => ({ fire: i % 3 ? NaN : 1, wall: 0, seat: i % 4 ? undefined : { id: i, dx: 0, dy: 0.2, back: i % 8 === 0, table: i % 12 ? 1 : undefined } }));
     let most = 0;
     for (let t = 5; t < 185; t += 0.1) {
       figureFrame(t);
       p.frame(t, true, false, false);
       who.forEach((w, i) => {
-        const r = p.at(w.o, w.seed, i % 20, Math.floor(i / 20), { fire: i % 3 ? NaN : 1, wall: 0 }, t, 0.1);
-        figurePic(w.f, restFrame(r), r.face < 0);
+        const r = p.at(w.o, w.seed, i % 20, Math.floor(i / 20), spots[i], t, 0.1);
+        figurePic(w.f, restFrame(r, t, false), r.face < 0);
       });
       sweepFigures();
       most = Math.max(most, picsKept());
@@ -308,6 +311,29 @@ describe('the seats that stand there already', () => {
     expect(sat / all).toBeGreaterThan(0.8);
     expect(other).toBeGreaterThan(0);
   });
+  it('two on one tile: the one without the seat stands clear of who has it, and is clicked where they are drawn', () => {
+    const g = peopled(0), t = g.world.towns![0];
+    for (const [at, seat] of TOWN_SEATS) {
+      const p = new Pastimes(), [dx, dy] = at.split(',').map(Number), x = t.x + dx + 0.5, y = t.y + dy + 0.5;
+      const spot = spotOn(g, t.x + dx, t.y + dy, false, false)!, who = [{}, {}];
+      let near = 9;
+      for (let k = 5; k < 305; k += DT) {
+        p.frame(k, false, false, false);
+        const [a, b] = who.map((o, i) => p.at(o, hash01(`w${i}`), x, y, spot, k, DT));
+        // (one gets up as the other sits down: a moment's crossing)
+        if (k > 8 && (a.seat || b.seat) && a.kind !== 'lean' && b.kind !== 'lean' && Math.min(k - a.from, k - b.from) > 1) near = Math.min(near, Math.hypot(a.ox - b.ox, a.oy - b.oy));
+        expect(p.aside(who[0])).toBe(a);
+      }
+      expect(near, at).toBeGreaterThan(0.5);
+      expect(Math.hypot(seat.dx, seat.dy), at).toBeGreaterThan(0.2);
+      // a click on the body, half a tile over where they sit
+      const one = { online: true, x, y } as never, real = g.s.agents;
+      g.s.agents = [one];
+      const opts = { three: false, pad: 0, reach: 0, rows: () => 0, aside: () => ({ ox: seat.dx, oy: seat.dy }) };
+      expect(pickTown(g, x + seat.dx, y + seat.dy - 0.4, opts)[0]?.agent, at).toBe(one);
+      g.s.agents = real;
+    }
+  });
   it('before the notice board they read it, turned to it, and now and then point', () => {
     const g = peopled(0), t = g.world.towns![0];
     const l = spotOn(g, t.x + 4, t.y - 5, false, false)!, r = spotOn(g, t.x + 7, t.y - 5, false, false)!;
@@ -356,6 +382,32 @@ describe('the guests at supper', () => {
       expect(s.seatAt(X + seats[0].x + 0.5, Y + seats[0].y + 0.5)).toBeNull();
     }
     expect([supping(0.1, 'table'), supping(0.1, 'sup'), supping(0.9, 'sup')]).toEqual(['sup', 'cup', 'table']);
+  });
+  it('on a thin evening a guest draws up a stool: behind their knees in the 3D view, and it is gone from the table', () => {
+    const ctx = { createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }), putImageData: () => undefined };
+    (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+    for (const three of [true, false]) {
+      const s = new Supper(), town = { plan: BRINDLEHOLLOW, x: 100, y: 100 }, at: [number, number][] = [];
+      s.look = 0;
+      s.update(town, undefined, 0, 1);
+      const host = { three, t: 0, night: 1, draw: (c: HTMLCanvasElement, x: number, y: number) => void (c.width === 10 && c.height === 8 && at.push([x, y])), shadow: () => undefined, light: () => undefined };
+      const frame = (guests: number) => {
+        const list: { y: number; f: () => void }[] = [];
+        s.update(town, undefined, 0, 1);
+        s.drawables(list, host, { glow: () => undefined }, () => true);
+        at.length = 0;
+        for (let i = 0; i < guests; i++) s.sitDown(50 + i, 60);
+        list.forEach((d) => d.f());
+        return at.map(([x, y]) => [x, y]);
+      };
+      expect(frame(0).length).toBe(2);
+      for (const n of [1, 2, 3]) {
+        const drawn = frame(n);
+        expect(drawn.length).toBe(2);
+        expect(drawn[0]).toEqual([50, three ? 59.7 : 60]);
+        expect(drawn.filter(([x]) => x >= 50 && x < 53).length).toBe(Math.min(2, n));
+      }
+    }
   });
   it('with reduced motion the spoon stays where it is', () => {
     const r = { kind: 'sup', n: 3, seat: null } as unknown as Rest;

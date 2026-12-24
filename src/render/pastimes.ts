@@ -85,6 +85,7 @@ const NEAR = 2.3;
 const BESIDE = 0.6;
 const FIRE_REACH = 2.3;
 const AWAY = 0.5;
+const WAY = 0.3;
 
 /**
  * Fire baskets by the meeting spots, in tiles from the starting town's middle: on grass and yard beside the paving, where
@@ -205,13 +206,18 @@ export class Pastimes {
       this.next(r, spot, t);
       r.until = t + (r.until - t) * (0.15 + 0.85 * this.roll(r));
       r.from = t - 9;
+      this.giveWay(r, spot);
       r.ox = r.tx;
       r.oy = r.ty;
       // (the yard laid or cleared under them, too: what they sat on is no longer theirs)
     } else if (t >= r.until || (r.seat ? r.seat !== spot.seat : !!spot.seat?.table && r.kind !== 'stand') || (r.kind === 'look' && r.mate && t - r.mate.seen > AWAY)) this.next(r, spot, t);
+    this.giveWay(r, spot);
     this.ease(r, dt);
     return r;
   }
+
+  /** How far from their tile this one is drawn; null: never seen at rest. */
+  readonly aside = (o: object): Rest | null => this.rests.get(o) ?? null;
 
   /** They are not at rest (they walk, fight, work): what is left of a lean against a wall is let go of. Null: nothing. */
   walked(o: object, dt: number): Rest | null {
@@ -252,6 +258,13 @@ export class Pastimes {
   private taken(r: Rest, seat: Seat): boolean {
     for (const o of this.here) if (o !== r && o.seat === seat) return true;
     return false;
+  }
+  /** Two on one tile, and the other has its seat: this one stands away from it, or one would be drawn in the other. */
+  private giveWay(r: Rest, { seat }: Spot) {
+    if (!seat || r.seat || r.kind === 'lean') return;
+    const other = this.taken(r, seat);
+    r.tx = other ? (seat.dx > 0 ? -WAY : WAY) : 0;
+    r.ty = other ? (seat.dy > 0 ? -WAY : WAY) : 0;
   }
   private sit(r: Rest, seat: Seat) {
     r.seat = seat;

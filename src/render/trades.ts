@@ -200,7 +200,8 @@ export function workAt(key: string, i: number, t: number, rest: number, was: num
 /** What the other hand has. */
 export const extraSprite = (e: 'quill' | 'letter'): HTMLCanvasElement =>
   e === 'quill'
-    ? fromMatrix('trade:quill', ['...w', '..wW', '..wW', '.wW.', '.w..', 'i...'], { w: '#f7f1dd', W: '#c9c2ae', i: '#2a2420' }, 'rgba(20,14,10,0.9)')
+    ? // (a jay's feather: a white one is lost on the white page)
+      fromMatrix('trade:quill', ['....w', '...wW', '..wWw', '..wWw', '..wW.', '.wW..', '.s...', 'i....'], { w: '#4f86c6', W: '#b4d4f4', s: '#f7f1dd', i: '#2a2420' }, 'rgba(20,14,10,0.9)')
     : fromMatrix('trade:letter', ['wwwwww', 'wllllw', 'wwrrww', 'wlrrlw', 'wwwwww'], { w: '#f7efd8', l: '#a89878', r: '#d23a2e' }, 'rgba(20,14,10,0.9)');
 
 /** What stands by one at their post, how far ahead of them and in front (tiles). */

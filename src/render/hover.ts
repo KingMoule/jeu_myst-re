@@ -61,6 +61,8 @@ export function townRows(g: Game, st: Station): number {
 
 let rowsOf: Game;
 const opts: TownPickOpts = { three: false, pad: 0, reach: 0, rows: (st) => townRows(rowsOf, st) };
+/** Who is drawn beside their tile (pastimes.ts) is hovered and clicked where they are drawn. */
+export const drawnAside = (f: TownPickOpts['aside']) => void (opts.aside = f);
 /** pickTown's options for this view (one object, reused). `pad`: a finger's reach; `reach`: the menu's. */
 export function townOpts(g: Game, three: boolean, pad = 0, reach = 0): TownPickOpts {
   rowsOf = g;

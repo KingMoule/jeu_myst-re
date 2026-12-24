@@ -230,7 +230,8 @@ export class Supper {
   sitDown(x: number, y: number) {
     if (this.shown !== 0 || this.pulled > 1 || !this.host) return;
     this.pulled++;
-    this.host.draw(spr('stool', stoolRows), x, y, STOOL);
+    // (a model as deep as they are: in the 3D view it stands behind their knees, or it would cover them to the chin)
+    this.host.draw(spr('stool', stoolRows), x, this.host.three ? y - 0.3 : y, STOOL);
   }
   /** Stools drawn up to the table in this frame. */
   private pulled = 0;

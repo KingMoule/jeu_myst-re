@@ -35,6 +35,8 @@ export interface TownPickOpts {
   pad: number;
   /** Rows of ground the building of a service or a home covers behind it (0: cut open). */
   rows(st: Station): number;
+  /** How far from their tile an adventurer is drawn (on a bench, at a table); null: not at all. */
+  aside?(a: AgentState): { readonly ox: number; readonly oy: number } | null;
   /** 0: what is under the point. More: whoever is within that many tiles (the menu of the person behind). */
   reach: number;
 }
@@ -129,12 +131,12 @@ function postOf(plan: TownPlan): XY | null {
 }
 
 /** The nearest online adventurer within `r` of a point (their circle is round their body). */
-function nearest(g: Game, wx: number, wy: number, r: number): AgentState | null {
+function nearest(g: Game, wx: number, wy: number, r: number, o: TownPickOpts): AgentState | null {
   let best: AgentState | null = null;
   let bd = r;
   for (const a of g.s.agents) {
     if (!a.online) continue;
-    const d = Math.hypot(a.x - wx, a.y - 0.4 - wy);
+    const s = o.aside?.(a), d = Math.hypot(a.x + (s ? s.ox : 0) - wx, a.y + (s ? s.oy : 0) - 0.4 - wy);
     if (d < bd) {
       bd = d;
       best = a;
@@ -240,7 +242,7 @@ export function pickTown(g: Game, wx: number, wy: number, o: TownPickOpts): read
   for (const m of g.monsters) if (!m.dead && Math.hypot(m.x - wx, m.y - 0.3 * m.size - wy) / m.size < 0.6) return hits;
   const near = o.reach;
   const body = Math.max(BODY, o.pad);
-  services(g, wx, wy, o, near ? null : nearest(g, wx, wy, body));
+  services(g, wx, wy, o, near ? null : nearest(g, wx, wy, body, o));
   const post = postOf(t.plan);
   if (post) {
     const x = t.x + post[0];
@@ -253,8 +255,8 @@ export function pickTown(g: Game, wx: number, wy: number, o: TownPickOpts): read
   if (t.plan.hub === TOWNSFOLK_HUB) residents(g, wx, wy, Math.max(o.pad, near), near > 0);
   for (const a of g.s.agents) {
     if (!a.online) continue;
-    const d = Math.hypot(a.x - wx, a.y - 0.4 - wy);
-    if (d < r) add(2 + d / 10, 'agent', null, a, a.x, a.y);
+    const s = o.aside?.(a), x = a.x + (s ? s.ox : 0), y = a.y + (s ? s.oy : 0), d = Math.hypot(x - wx, y - 0.4 - wy);
+    if (d < r) add(2 + d / 10, 'agent', null, a, x, y);
   }
   // (after people: they move on, the thing stays)
   const read = t.plan.hub === TOWNSFOLK_HUB ? reads?.at(t, wx, wy, near || Math.max(0, o.pad - BODY)) : null;

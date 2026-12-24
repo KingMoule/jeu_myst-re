@@ -37,7 +37,7 @@ import { WORK_LOOKS, workSites, workStage } from './workstages';
 import { catchMul, coursesDone } from '../game/works';
 import { WORK } from '../data/works';
 import { warrenDrawables } from './trapping';
-import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, treeOver, type HoverHit, type HoverKind } from './hover';
+import { drawnAside, HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, treeOver, type HoverHit, type HoverKind } from './hover';
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
@@ -976,6 +976,7 @@ export class Renderer implements Host3D {
     public g: Game,
   ) {
     this.ctx = canvas.getContext('2d')!;
+    drawnAside(this.pastimes.aside);
     this.minimap = document.createElement('canvas');
     this.minimapBase = this.buildMinimapBase();
     this.cacheWorld = g.world;
@@ -5093,6 +5094,7 @@ export class Renderer implements Host3D {
     if (!body) return;
     // (one who sits further up than they stand must not wear their name on their face)
     const tagY = Math.min(a.y - (rest && seated(rest.kind) ? 1.1 : 1.25), rest?.seat ? py - (rest.seat.up ?? 0) - 1 : Infinity) - this.crown(ag);
+    const tagX = rest?.seat ? px : a.x;
     this.shadow(px, py, 1);
     if (rest?.seat?.table) this.residents.supper.sitDown(px, py);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
@@ -5140,7 +5142,7 @@ export class Renderer implements Host3D {
     if (!al && ah < 0.7) this.lantern(px, py, face, hash01(a.id + 'l') * 10, shield || !free || twoHanded(aHeld));
     if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames && this.advTagShows(a.x, tagY, near)) {
+    if (g.s.settings.showNames && this.advTagShows(tagX, tagY, near)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
@@ -5148,10 +5150,10 @@ export class Renderer implements Host3D {
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      const line = secondLine(this.nameTown, this.zoom, near || this.hoveredTag(a.x, tagY));
-      this.nameTag(a.x, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pal ? PAL_PRIO : pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
+      const line = secondLine(this.nameTown, this.zoom, near || this.hoveredTag(tagX, tagY));
+      this.nameTag(tagX, tagY, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pal ? PAL_PRIO : pc || mate ? PARTY_PRIO : 0, rg, a.y - tagY);
     }
-    if (a.hp < maxHp * 0.98) this.hpBar(a.x, tagY + 0.15, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, tagY)), a.y - tagY - 0.15);
+    if (a.hp < maxHp * 0.98) this.hpBar(tagX, tagY + 0.15, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(tagX, tagY)), a.y - tagY - 0.15);
   }
 
   /**
@@ -5301,9 +5303,9 @@ export class Renderer implements Host3D {
     const [ahead, hand, front] = r.hand, up = hand + work.up + pose.lift, hx = r.x + r.face * (ahead + work.ahead) + pose.lean * hand, gy = r.y + 0.05, three = this.three;
     this.inHand(held.spr, hx, gy, up, ang, held.pivX, held.pivY, held.gripX, held.gripY, front);
     if (work.extra) {
-      // (the quill's point on the page, a letter up before their eyes)
+      // (the quill's point on the page; a letter at arm's length, beside the face and not over it)
       const quill = work.extra === 'quill', spr = extraSprite(work.extra), wide = spr.width / 2, t = this.t * 9;
-      const x = hx + r.face * (quill ? 0.1 + 0.05 * Math.sin(t) : -0.02), h = up + (quill ? 0.12 + 0.02 * Math.sin(t * 1.7) : 0.24 * work.k - 0.12);
+      const x = hx + r.face * (quill ? 0.1 + 0.05 * Math.sin(t) : 0.22), h = up + (quill ? 0.12 + 0.02 * Math.sin(t * 1.7) : 0.24 * work.k - 0.2);
       this.inHand(spr, x, gy, h, 0, 0, 0, wide, spr.height - 1, front + 0.08);
     }
     const post = r.post ? POSTS[r.body.key] : undefined;
