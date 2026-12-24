@@ -79,6 +79,10 @@ export function bareAt(cut: ArrayLike<number>, px: number, py: number): boolean 
   return u + v < cut[0] || u + (1 - v) < cut[1] || 1 - u + (1 - v) < cut[2] || 1 - u + v < cut[3];
 }
 
+/** Is it rock right beside such ground (the classic view draws the mountain's outline there)? */
+export const rimAt = (cut: ArrayLike<number>, px: number, py: number): boolean =>
+  !bareAt(cut, px, py) && (bareAt(cut, px - 2, py) || bareAt(cut, px + 2, py) || bareAt(cut, px, py - 2) || bareAt(cut, px, py + 2));
+
 /** Snow lies on the high ground of the cold lands (`cold`) where this says so. */
 export const SNOWY = '#dfe7ee';
 /**
@@ -89,6 +93,8 @@ export const SNOWY = '#dfe7ee';
 export function cragAmt(depth: number, drop: number, cold: boolean, flat: boolean, x: number, y: number, px: number, py: number): number {
   const gx = x * 8 + (px >> 1), gy = y * 8 + (py >> 1), n = hash2(gx, gy, SEED + 1);
   if (flat && drop & 2 && py >= (depth > 1 ? 10 : 8)) return py < (depth > 1 ? 12 : 10) ? 0.2 : -0.42 + (n - 0.5) * 0.1 - (py > 13 ? 0.12 : 0);
+  // (the classic view's line round the whole mountain, as round its figures)
+  if (flat && depth === 1 && ((drop & 1 && px < 2) || (drop & 4 && px > 13) || (drop & 8 && py < 2))) return -0.45;
   if ((drop & 8 && py < 2) || (drop & 1 && px < 2)) return 0.2;
   if ((drop & 2 && py > 13) || (drop & 4 && px > 13)) return -0.18;
   // (two slow noises laid across each other: the ground between their lines is a face, the lines are cracks)

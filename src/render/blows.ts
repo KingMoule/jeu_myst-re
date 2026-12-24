@@ -15,7 +15,7 @@ const at = (lean: number, grow: number, step: number, swing = 0, reach = 0, rais
 
 /** By what a person holds. `swing` is weapons.ts's phase: below 0 the weapon goes back past its rest, 1 is the end of its arc. */
 export const ARMS = {
-  sword: { wind: 0.26, in: 0.07, hold: 0.06, out: 0.24, back: at(-0.12, -0.04, -0.06, -0.4, -0.05, 0.06), hit: at(0.22, -0.05, 0.18, 1.05, 0.1, -0.02), rise: 0 },
+  sword: { wind: 0.26, in: 0.07, hold: 0.06, out: 0.24, back: at(-0.16, -0.03, -0.08, -0.6, -0.12, 0.14), hit: at(0.22, -0.05, 0.18, 1.05, 0.1, -0.02), rise: 0 },
   axe: { wind: 0.34, in: 0.08, hold: 0.1, out: 0.32, back: at(-0.18, 0.06, -0.05, -0.5, -0.08, 0.14), hit: at(0.28, -0.12, 0.16, 1.1, 0.08, -0.08), rise: 0 },
   staff: { wind: 0.32, in: 0.08, hold: 0.09, out: 0.28, back: at(-0.1, 0.05, -0.04, -0.35, -0.04, 0.14), hit: at(0.16, -0.03, 0.06, 0.8, 0.14, 0.04), rise: 0 },
   bow: { wind: 0.34, in: 0.04, hold: 0.06, out: 0.22, back: at(-0.16, 0.03, -0.05, -0.3, 0.09, 0.05), hit: at(0.06, -0.04, -0.08, 0.6, 0.02, 0.06), rise: 0 },
