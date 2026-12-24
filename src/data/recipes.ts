@@ -1,6 +1,7 @@
 import { KILN_OPEN, whenKiln, whenMore } from './kilnopen';
 import type { SkillId } from './skills';
 import { TALISMANS } from './talismans';
+import { BOOK_RECIPES, BOOK_TALISMANS } from './itembook';
 import { STONE_TIERS } from './stonewright';
 import { CURE_YIELD, LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
 
@@ -131,7 +132,7 @@ RECIPES.push({ id: 'cook_gift_pasty', station: 'hearth', skill: 'cooking', level
 RECIPES.push({ id: 'forge_gift_toastcup', station: 'forge', skill: 'smithing', level: 12, xp: 70, time: 2.4, inputs: [{ id: 'bar_copper', qty: 2 }], outMat: { id: 'gift_toastcup', qty: 1 }, name: 'Hammer a toast-cup' });
 // Talismanry: the Trophy Lodge carves monster trophies into rings and amulets that keep the trophy's virtue
 // (data/talismans.ts; the item is made by game/talismanry.ts makeTalisman).
-for (const t of TALISMANS)
+for (const t of TALISMANS.filter((x) => !BOOK_TALISMANS.includes(x)))
   RECIPES.push({ id: t.id, station: 'lodge', skill: 'talismanry', level: t.level, xp: t.xp, time: 3.0, inputs: t.inputs, outGear: { base: t.base, tier: t.tier }, name: t.name });
 
 // Landmarks 4 (game/ruinwalks.ts): alchemists steep a lintel-shard's script into a long, gentle study draught.
@@ -221,7 +222,8 @@ export const AIM_RECIPES: Recipe[] = [
     { id: 'cook_breambarley', station: 'hearth', skill: 'cooking', level: 22, xp: 140, time: 4.2, inputs: [{ id: 'fish_bream', qty: 5 }, { id: 'crop_moonbarley', qty: 2 }], outMat: { id: 'food_breamcrock', qty: 2 }, name: 'Bake bream and barley in a dish' },
   ]),
 ];
-RECIPES.push(...whenKiln(AIM_RECIPES));
+// the item book's rows, patterns and talismans, last
+RECIPES.push(...whenKiln(AIM_RECIPES), ...BOOK_RECIPES);
 /** What the player's station lists show: every recipe. */
 export const PLAYER_RECIPES: Recipe[] = KILN_OPEN ? [...RECIPES, ...KILN_RECIPES] : RECIPES;
 

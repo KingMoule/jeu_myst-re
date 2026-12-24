@@ -6,6 +6,7 @@
  * ids (saved in `GameState.places`): never rename one once released, add new ones instead.
  */
 import { FIRST_LANDS, FIRST_LAND, type LandKind } from './firstlands';
+import { beastRows } from './itembook';
 import type { MonsterDef } from './monsters';
 
 /** The decor piece standing at a place (drawn by render/places.ts). */
@@ -286,7 +287,7 @@ export const ROOTGRUBBER: MonsterDef = {
   dmgMul: 1.15,
   speed: 2.2,
   aggro: 9,
-  drops: [{ id: 'hide', chance: 1, min: 3, max: 4 }],
+  drops: [{ id: 'hide', chance: 1, min: 3, max: 4 }, ...beastRows('gw_rootgrubber')],
   size: 1.5,
 };
 export const ROOTGRUBBER_LEVEL = 7;

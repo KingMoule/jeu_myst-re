@@ -1,0 +1,212 @@
+/**
+ * What adventurers do with the item book's goods (data/itembook.ts), by rule and never by name: hunters and gatherers come
+ * by them (bookdrops.ts) and sell what they do not want; a maker keeps one row in mind and bids for what it takes; whoever
+ * an entry's `wanted` names buys the thing and uses it up as they do the older ones. No dice, nothing saved: everything is
+ * worked out from who they are, the hour and the prices.
+ */
+import { BOOK_AIMS, BOOK_IDS, BOOK_RECIPES, ITEM, ITEMS, PATTERN, type From, type ItemEntry } from '../data/itembook';
+import { MAT } from '../data/items';
+import { MONSTER, REALM2_MONSTERS } from '../data/monsters';
+import { REALM2_REGIONS } from '../data/realm2';
+import { RECIPES, type Recipe } from '../data/recipes';
+import { levelForXp } from '../data/skills';
+import { PATTERN_VALUE, pieceWorth } from './bookgear';
+import { totalLevel, type AgentState } from './state';
+
+const BOOK: ReadonlySet<string> = new Set(BOOK_IDS);
+/** The book's rows: out of the makers' best few (sim.ts knownRecipes), made through `bookReady` only. */
+export const BOOK_ROWS: ReadonlySet<Recipe> = new Set(BOOK_RECIPES);
+/** The draughts adventurers drink at a hunt's start, whatever they do (sim.ts agentDrinkTonic knows the older kinds by their stat). */
+export const BOOK_HUNT_TONICS: ReadonlySet<string> = new Set(ITEMS.filter((e) => e.buff && (e.buff.stat === 'moveSpeed' || e.buff.stat === 'evasion')).map((e) => e.id));
+/** What they eat on an outing beside their usual food. */
+export const BOOK_DISHES: readonly string[] = ITEMS.filter((e) => e.heal).map((e) => e.id);
+
+// ------------------------------------------------------------------ what is not to be had here
+const CLOSED_BOSS = (boss: string) => boss.startsWith('wb_') || boss.startsWith('rift') || boss === 'warden';
+const REALM_KIND: ReadonlySet<string> = new Set(REALM2_MONSTERS.map((d) => d.id));
+const FAMILIES: ReadonlySet<number> = new Set(REALM2_REGIONS.map((r) => r.family));
+/** Is a source open: on the shared realm no rift, colossus or Stair (sim.ts absentGoods); in the solo game none of the realm's own kinds. */
+function open(f: From, realm: boolean): boolean {
+  if ('boss' in f) return !realm || !CLOSED_BOSS(f.boss);
+  if ('beast' in f) return realm ? !MONSTER[f.beast] || REALM_KIND.has(f.beast) || FAMILIES.has(MONSTER[f.beast].zone) : !REALM_KIND.has(f.beast);
+  return true;
+}
+/** The book's goods nobody can come by here: every way to them is shut, or takes what is (`closed`: older goods that are). */
+export function bookShut(realm: boolean, closed: ReadonlySet<string> = new Set()): ReadonlySet<string> {
+  const shut = new Set(BOOK_IDS);
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const id of shut) {
+      const e = ITEM[id];
+      const had = !!e.fired || e.from?.some((f) => open(f, realm)) || RECIPES.some((r) => r.outMat?.id === id && r.inputs.every((i) => !shut.has(i.id) && !closed.has(i.id)));
+      if (had) (shut.delete(id), (moved = true));
+    }
+  }
+  return shut;
+}
+const SHUT = [bookShut(false), bookShut(true)] as const;
+/** The same for the solo game and the shared realm, worked out once. */
+export const shutHere = (realm: boolean): ReadonlySet<string> => SHUT[realm ? 1 : 0];
+/** Is a row to be listed here: not one that takes what cannot be had. */
+export const rowListed = (r: Recipe, realm: boolean): boolean => !BOOK_ROWS.has(r) || r.inputs.every((i) => !shutHere(realm).has(i.id));
+
+// ------------------------------------------------------------------ makers
+/** What they pay at most for all a row takes: this share of what its work is worth to them... */
+const PAYS = 0.8;
+/** ...and no more a piece than this times its worth. */
+const OVER_WORTH = 1.5;
+/** Others' standing bids for a good at which nobody adds one. */
+const BID_CAP = 24;
+/** A maker thinks of something else after so long (seconds): long enough for a rare part to be bid for and come. */
+const MIND = 7200;
+
+const hash = (text: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  return (h ^ (h >>> 13)) >>> 0;
+};
+interface Row {
+  r: Recipe;
+  /** The good that brings a maker to it: the first of the book's it takes, else the first it takes. */
+  key: Recipe['inputs'][number];
+  /** The worth of all it takes. */
+  worth: number;
+  /** A pattern's name: no second one while the first is unsold. */
+  name?: string;
+}
+const rowOf = (r: Recipe): Row => ({ r, key: r.inputs.find((i) => BOOK.has(i.id)) ?? r.inputs[0], worth: r.inputs.reduce((s, i) => s + (MAT[i.id]?.baseValue ?? 0) * i.qty, 0), name: PATTERN[r.id]?.name });
+const ALL: readonly Row[] = BOOK_RECIPES.map(rowOf);
+const STEADY: ReadonlySet<string> = new Set(BOOK_AIMS.map((x) => x.id));
+/** The rows a steady good of the book goes in with nothing rare beside it: bid for by today's rule (kilnfolk.ts aimBids), not kept in mind. */
+export const AIM_FED: readonly Recipe[] = BOOK_RECIPES.filter((r) => r.outMat && r.inputs.some((i) => STEADY.has(i.id)) && r.inputs.every((i) => STEADY.has(i.id) || !BOOK.has(i.id)));
+const PIECES: readonly Row[] = ALL.filter((x) => x.r.outGear);
+const MADE: readonly Row[] = ALL.filter((x) => x.r.outMat && !AIM_FED.includes(x.r));
+
+/** What a row's work is worth to who makes it: a pattern's by its goods (bookgear.ts), a carving's by what it sells for, a good's by its price. */
+function valueOf(x: Row, lvl: number, price: (mat: string) => number): number {
+  if (x.r.outMat) return price(x.r.outMat.id) * x.r.outMat.qty;
+  return x.name ? PATTERN_VALUE * x.worth : pieceWorth(x.r, lvl);
+}
+/** What it costs them: the book's goods at their price, older ones at their worth (bought as they always are) where the piece is a pattern. */
+function costOf(x: Row, price: (mat: string) => number): number {
+  let cost = 0;
+  for (const i of x.r.inputs) cost += (x.name && !BOOK.has(i.id) ? MAT[i.id].baseValue : price(i.id)) * i.qty;
+  return cost;
+}
+
+/**
+ * The row a maker has in mind for two hours: gear two times in three. Of what they can make and what leaves them a fifth,
+ * one drawn by their own hash, more often the more it leaves, the more others bid for it, and most of all what they hold
+ * the key of: so makers spread over the rows, and what is asked for is made. `absent`: the older goods not to be had here
+ * (sim.ts absentGoods); `bidQty`: the bids standing; `unsold`: is a piece of theirs of that name still on the board?
+ */
+export function bookMind(
+  a: AgentState,
+  now: number,
+  realm: boolean,
+  mason: boolean,
+  price: (mat: string) => number,
+  bidQty: (mat: string) => number = () => 0,
+  unsold: (name: string) => boolean = () => false,
+  absent?: ReadonlySet<string>,
+): Recipe | undefined {
+  if (!ALL.length) return undefined;
+  const turn = Math.floor(now / MIND + (hash(a.id) % 97) / 97);
+  const rows = turn % 3 === 0 || !PIECES.length ? MADE : PIECES;
+  const shut = shutHere(realm);
+  let best: Row | undefined;
+  let most = 0;
+  for (const x of rows) {
+    const { r } = x;
+    const lvl = levelForXp(a.xp[r.skill]);
+    if (lvl < r.level || (r.skill === 'stonewright' && !mason) || r.inputs.some((i) => shut.has(i.id) || absent?.has(i.id))) continue;
+    const share = costOf(x, price) / Math.max(1, valueOf(x, lvl, price));
+    if (share > PAYS || (x.name && unsold(x.name))) continue;
+    const asked = r.outMat ? Math.min(3, bidQty(r.outMat.id) / r.outMat.qty) : 0;
+    const held = a.bag[x.key.id] >= x.key.qty ? 4 : 0;
+    const v = (1 + PAYS - share + asked + held) * (1 + (hash(`${a.id}${r.id}${turn}`) % 1000));
+    if (v > most) (best = x), (most = v);
+  }
+  return best?.r;
+}
+
+/** What a maker bids for the row they have in mind, onto the maps Sim.tradeAtPost is filling: one set of what it takes. */
+export function bookBids(
+  a: AgentState,
+  mind: Recipe | undefined,
+  needs: Record<string, number>,
+  priceCap: Record<string, number>,
+  price: (mat: string) => number,
+  bidQty: (mat: string) => number,
+): void {
+  if (!mind) return;
+  const x = rowOf(mind);
+  const pay = PAYS * valueOf(x, levelForXp(a.xp[mind.skill]), price);
+  for (const i of mind.inputs) {
+    const held = Math.min(i.qty, a.bag[i.id] ?? 0);
+    const want = BOOK.has(i.id) && held < i.qty && bidQty(i.id) >= BID_CAP ? held : i.qty;
+    if (want <= 0) continue;
+    needs[i.id] = Math.max(needs[i.id] ?? 0, want);
+    // (an older good is bought as they always buy it: no cap of the book's on it)
+    if (BOOK.has(i.id)) priceCap[i.id] = Math.max(priceCap[i.id] ?? 0, Math.min((pay * MAT[i.id].baseValue) / x.worth, OVER_WORTH * MAT[i.id].baseValue));
+  }
+}
+
+const believed = (a: AgentState, mat: string): number => a.beliefs[mat] ?? MAT[mat].baseValue;
+/**
+ * A row of the book they hold everything for, at its level: gear first (they bought for it), else the one that leaves the
+ * most, when it leaves anything. Asked at every pick of a recipe: one look in the bag a row, and more only where the key is held.
+ */
+export function bookReady(a: AgentState, unsold?: (a: AgentState, name: string) => boolean): Recipe | undefined {
+  let best: Row | undefined;
+  let most = 0;
+  for (const x of ALL) {
+    const { r, key } = x;
+    if (!(a.bag[key.id] >= key.qty) || (best?.r.outGear && !r.outGear)) continue;
+    const lvl = levelForXp(a.xp[r.skill]);
+    if (lvl < r.level || !r.inputs.every((i) => a.bag[i.id] >= i.qty)) continue;
+    const price = (mat: string) => believed(a, mat);
+    const left = valueOf(x, lvl, price) - costOf(x, price);
+    if (!(left > 0) || !(left > most || (r.outGear && !best?.r.outGear)) || (x.name && unsold?.(a, x.name))) continue;
+    (best = x), (most = left);
+  }
+  return best?.r;
+}
+
+// ------------------------------------------------------------------ who uses what
+const WHO: Record<NonNullable<NonNullable<ItemEntry['wanted']>['who']>[number], readonly AgentState['personality'][]> = {
+  fighters: ['grinder', 'hunter', 'casual'],
+  hunters: ['hunter'],
+  casuals: ['casual'],
+  gatherers: ['gatherer', 'casual'],
+  makers: ['crafter', 'merchant'],
+};
+const WANTED = ITEMS.flatMap((e) => (e.wanted ? [{ id: e.id, w: e.wanted, who: e.wanted.who && new Set(e.wanted.who.flatMap((k) => WHO[k])) }] : []));
+
+/** What an adventurer buys of the book to use, onto the same maps: when one is on sale, or their purse is five times its price. */
+export function bookWants(
+  a: AgentState,
+  now: number,
+  realm: boolean,
+  needs: Record<string, number>,
+  priceCap: Record<string, number>,
+  onSale: (mat: string) => boolean,
+  bidQty: (mat: string) => number,
+): void {
+  const shut = shutHere(realm);
+  for (const e of WANTED) {
+    const { w } = e;
+    if (a.gold < w.purse || (e.who && !e.who.has(a.personality)) || shut.has(e.id)) continue;
+    const lvl = w.skill === 'total' ? totalLevel(a.xp) : levelForXp(a.xp[w.skill]);
+    if (lvl < w.from || lvl > (w.to ?? Infinity)) continue;
+    if (w.oneIn && hash(`${a.id}${e.id}${Math.floor(now / 600)}`) % w.oneIn) continue;
+    const held = Math.min(w.keep ?? 1, a.bag[e.id] ?? 0);
+    const buys = onSale(e.id) || (a.gold >= 5 * believed(a, e.id) && bidQty(e.id) < BID_CAP);
+    const want = buys ? w.keep ?? 1 : held;
+    if (want <= 0) continue;
+    needs[e.id] = Math.max(needs[e.id] ?? 0, want);
+    priceCap[e.id] = OVER_WORTH * MAT[e.id].baseValue;
+    if (w.instead) delete needs[w.instead];
+  }
+}

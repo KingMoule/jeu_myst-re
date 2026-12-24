@@ -67,6 +67,9 @@ import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { adoptBeasts, noteBeast, noteDrop } from './beastlore';
+import { playerFinds, playerPart, playerSpoils } from './bookdrops';
+import { makePattern, patternPiece } from './bookgear';
+import { BOOK_SHOP, type BookRow } from '../data/itembook';
 import { campRestMul } from './roadcamps';
 import { awayFill, awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
@@ -1322,7 +1325,12 @@ export class Game {
     const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus) * this.sim.guilds.goldMult(refOf(this)) * w);
     this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
     for (const d of m.def.drops)
-      if (this.r.chance(scaleChance(d.chance, w))) {
+      if (d.late) {
+        const n = playerPart(this, m, d as BookRow, w);
+        if (!n) continue;
+        this.dropLoot(m.x, m.y - 0.3, { kind: 'mat', id: d.id, qty: n }, 0);
+        noteDrop(this, m, d.id);
+      } else if (this.r.chance(scaleChance(d.chance, w))) {
         this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
         noteDrop(this, m, d.id);
       }
@@ -1341,6 +1349,7 @@ export class Game {
       noteDrop(this, m, it.base);
     }
     const sp = m.boss ? rollSpecialDrop(this.r, clamp(m.level + 2, 1, 999), 'rift', this.stats.magicFind) : null;
+    if (m.def.id === 'rift_boss') for (const boss of ['rift', `rift:${m.name}`]) playerSpoils(this, boss, m.x, m.y);
     if (sp) {
       this.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
       noteDrop(this, m, sp.uniqueId ?? sp.base);
@@ -1992,6 +2001,7 @@ export class Game {
       { id: 'food_minnow', price: 14 },
       { id: 'food_trout', price: 38 },
       ...seedStock(),
+      ...BOOK_SHOP,
     ];
   }
 
@@ -2211,7 +2221,8 @@ export class Game {
       const tal = talismanOf(rcp.id);
       // and a leather piece (Tannery) its cut's grain (leatherwork.ts)
       const lea = leatherOf(rcp.id);
-      const it = tal ? makeTalisman(this.r, tal, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : lea ? makeLeather(this.r, lea, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, ilvl, rarity as 0 | 1 | 2 | 3, this.p.name);
+      const pat = patternPiece(rcp.id);
+      const it = pat ? makePattern(this.r, pat, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : tal ? makeTalisman(this.r, tal, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : lea ? makeLeather(this.r, lea, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, ilvl, rarity as 0 | 1 | 2 | 3, this.p.name);
       this.giveItem(refOf(this), it);
       this.float(this.p.x, this.p.y - 1.2, it.name, RARITY_COLORS[it.rarity]);
       if (it.rarity >= 2) this.say('', `You crafted ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
@@ -2389,7 +2400,7 @@ export class Game {
   /** A chunked realm's Contract Board: old notices down, new ones up (the Sim's beat does it on the solo map). */
   private postContracts() {
     const posted = this.s.contracts.nextId;
-    if (tickContracts(this.s, this.roster).length || posted !== this.s.contracts.nextId) this.emit('contracts');
+    if (tickContracts(this.s, this.roster, this.chunked).length || posted !== this.s.contracts.nextId) this.emit('contracts');
   }
 
   /** S3.3 (per player, from `worldTick`): the acting character's explored mask, in their own `PlayerWorld`. */
@@ -2601,6 +2612,7 @@ export class Game {
           if (!(spare && this.r.chance(spare))) n.charges--;
           if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3) * lt.respawnMul * regrowMul(this, n.def.skill, n.x, n.y);
           playerHarvest(this, n);
+          playerFinds(this, n.def.id, 1, n.x, n.y);
           this.act('gather', c.yields, dbl);
           this.emit('inv');
           this.checkGoals();

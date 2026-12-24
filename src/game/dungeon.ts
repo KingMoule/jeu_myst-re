@@ -6,6 +6,7 @@
  * inside puts the player back at the entrance on load (`player.inDelve`). Only `player.deepest` / `player.checkpoint` / `agent.deepest`
  * are persisted.
  */
+import { agentSpoils, playerSpoils } from './bookdrops';
 import { CUTTING_LINES, agentCuttings, agentRunSeed, usePacked } from './cuttings';
 import type { GameWorld } from './worldlike';
 import { RNG, hash2 } from '../core/rng';
@@ -641,6 +642,7 @@ export function onDelveKill(g: Game, m: Monster, credited: boolean) {
     // ML3: a deep warden may let fall a cutting (hashed from the run and the floor: no rng drawn)
     const cut = cuttingDrop(run.runSeed, run.depth);
     if (cut) g.dropLoot(m.x + 0.4, m.y - 0.4, { kind: 'mat', id: cut, qty: 1 }, 0);
+    playerSpoils(g, 'warden', m.x, m.y, run.depth);
     if (mod === 'wrathward') {
       const extra = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + 0.5 + modRarity(run.floor.biome));
       g.dropLoot(m.x - 0.4, m.y - 0.4, { kind: 'item', item: extra }, 0);
@@ -1044,6 +1046,7 @@ export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentStat
     if (res.depth > (m.deepest ?? 0)) m.deepest = res.depth;
     if (res.died) m.deaths++;
     if (shardsOf[i]) m.bag.warden_shard = (m.bag.warden_shard ?? 0) + shardsOf[i];
+    if (wardens >= start) agentSpoils(g, m, 'warden', (wardens - start + 1) / n, wardens);
     const gold = i === 0 ? out.gold - each * (n - 1) : each;
     if (gold > 0) m.gold += gold;
   });

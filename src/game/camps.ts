@@ -1,3 +1,4 @@
+import { agentSpoils, crewParts, playerSpoils } from './bookdrops';
 import { RNG } from '../core/rng';
 import { dist } from '../core/util';
 import { ELITE_MIN_LEVEL } from '../data/elites';
@@ -303,7 +304,8 @@ export function onCampDeath(g: Game, m: Monster) {
   if (l.members.every((o) => o.dead)) clearCamp(g, i, l);
 }
 
-function clearCamp(g: Game, i: number, l: CampLive) {
+/** `felled`: the beasts adventurers felled: those they did the most to, or in the catch-up all that stood. */
+function clearCamp(g: Game, i: number, l: CampLive, felled = l.members.filter((m) => byAdventurers(g, m))) {
   const rt = campRuntime(g);
   rt.live.delete(i);
   rt.cleared++;
@@ -315,6 +317,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
       a.task.ref = undefined;
       a.task.until = 0;
     }
+  crewParts(g, felled, l.credit);
   const total = [...l.credit.values()].reduce((s, v) => s + v, 0) || 1;
   const winners = [...l.credit.entries()].filter(([, v]) => v / total >= MIN_SHARE).sort((a, b) => b[1] - a[1]);
   const nameOf = (id: Ref) => {
@@ -339,6 +342,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
         const by = c.y + 1.2;
         g.dropLoot(bx, by, null, gold);
         g.dropLoot(bx + g.r.range(-0.4, 0.4), by + 0.2, { kind: 'mat', id: k.cache.mat, qty }, 0);
+        playerSpoils(g, `camp:${k.zone}`, bx, by);
         if (g.r.chance(0.6)) g.dropLoot(bx + g.r.range(-0.5, 0.5), by + 0.3, { kind: 'item', item: randomDrop(g.r, c.level + 2, g.stats.magicFind, 0.6) }, 0);
         g.p.stats.camps = (g.p.stats.camps ?? 0) + 1;
         g.act('camp', campActId(k.zone));
@@ -351,6 +355,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
       g.credit(a.id, gold, 'camp cache');
       g.ledger('in', 'camp cache', gold);
       a.bag[k.cache.mat] = (a.bag[k.cache.mat] ?? 0) + qty;
+      agentSpoils(g, a, `camp:${k.zone}`);
       g.sim.recordDeed(a, `Cleared the ${k.name} in ${zn}.`);
       if (k.zone === ROAD_CAMP_ZONE) seenOnRoad(g, 'rime', a.name);
       if (a.online) talkers.push(a);
@@ -412,6 +417,7 @@ export function campCoarse(g: Game, step: number) {
   // an elite leader may leave its fang for the Trophy Lodge (Talismanry 2), as a live kill would
   if (l.members.some((m) => m.leader && m.elite && !m.dead) && r.chance(FANG_CHANCE)) crew[0].bag[ELITE_FANG] = (crew[0].bag[ELITE_FANG] ?? 0) + 1;
   let xp = 0;
+  const felled = l.members.filter((m) => !m.dead);
   for (const m of l.members) {
     if (!m.dead) xp += m.xp;
     m.dead = true;
@@ -422,7 +428,14 @@ export function campCoarse(g: Game, step: number) {
     l.credit.set(a.id, 1);
     g.sim.grantXp(a, 'combat', xp / crew.length);
   }
-  clearCamp(g, c.i, l);
+  clearCamp(g, c.i, l, felled);
+}
+
+function byAdventurers(g: Game, m: Monster): boolean {
+  let best = 0;
+  let who = '';
+  for (const [ref, v] of m.contrib) if (v > best) (best = v), (who = ref);
+  return !!who && !!g.sim.byId(who);
 }
 
 /** Load-time repair of GameState.camps: finite timers only, none absurdly far in the future. */

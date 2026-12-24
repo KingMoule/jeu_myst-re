@@ -1,3 +1,4 @@
+import { keepsName } from './bookgear';
 import type { RNG } from '../core/rng';
 import { AFFIXES, BASE, MAT, RARITY_AFFIXES, RARITY_NAMES, type Affix, type AffixDef, type InvEntry, type Item, type Rarity } from '../data/items';
 import { levelForXp } from '../data/skills';
@@ -151,14 +152,14 @@ export function applyOp(r: RNG, op: EnchantOp, it: Item, level: number, affixIdx
       if (!a) break;
       it.affixes.push(a);
     }
-    if (!it.virtue) it.name = itemName(r, it);
+    if (!keepsName(it)) it.name = itemName(r, it);
     return { ok: true, text: it.virtue ? `Reforged ${it.name}: its virtue holds` : it.grain ? `Reforged into ${it.name}: its grain holds` : `Reforged into ${it.name}` };
   }
   if (op === 'inscribe') {
     const a = newAffix(r, it);
     if (!a) return { ok: false, text: 'Nothing would take' };
     it.affixes.push(a);
-    if (it.affixes.length === 1 && !it.virtue) it.name = itemName(r, it);
+    if (it.affixes.length === 1 && !keepsName(it)) it.name = itemName(r, it);
     const def = AFFIXES.find((d) => d.stat === a.stat)!;
     return { ok: true, text: `Inscribed ${def.name.replace('{v}', String(Math.round(a.value * 10) / 10))}` };
   }
@@ -176,7 +177,7 @@ export function applyOp(r: RNG, op: EnchantOp, it: Item, level: number, affixIdx
     if (!a) break;
     it.affixes.push(a);
   }
-  if (!it.virtue) it.name = itemName(r, it); // a talisman keeps its pattern's name
+  if (!keepsName(it)) it.name = itemName(r, it); // a talisman keeps its pattern's name
   return { ok: true, text: `Ascended to ${RARITY_NAMES[to]}: ${it.name}` };
 }
 

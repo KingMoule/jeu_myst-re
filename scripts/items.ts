@@ -8,6 +8,10 @@
 import { writeFileSync } from 'fs';
 import { MATERIALS, MAT, NODE_DEFS, NODE_DEF } from '../src/data/items';
 import { NODE_AIMS } from '../src/data/aims';
+import { PATTERNS, bossRows } from '../src/data/itembook';
+import { BOOK_ROWS } from '../src/game/bookfolk';
+import { pieceWorth } from '../src/game/bookgear';
+import { RECIPE } from '../src/data/recipes';
 import { PLAYER_RECIPES } from '../src/data/recipes';
 import { WORLD_BOSSES } from '../src/data/worldbosses';
 import { RIFT_BOSSES, CAMP_KINDS, ZONES } from '../src/data/monsters';
@@ -17,6 +21,11 @@ import { ENCHANT_OP } from '../src/game/enchanting';
 import { ALL_KINDS, BANDS, CROPS, PLACE_BEASTS, SKILLS, UNIQUES, WARES, bandOf, breeders, build, coinCost, counterPrice, levelOf, levelOfKind, ownThings, realUses, skillOf, skillsTouched, type Links } from './lib/itemgraph';
 
 const { links, unread } = build();
+/** What the item book gives bosses of their own. */
+const ownOf = (bosses: readonly (readonly [string, string])[]): string => {
+  const has = bosses.filter(([, key]) => bossRows(key).length).map(([who, key]) => `${who}: ${bossRows(key).map((r) => name(r.id)).join(', ')}`);
+  return has.length ? `of their own: ${has.join('; ')}` : '**none has anything of its own**';
+};
 const out: string[] = [];
 const p = (s = '') => out.push(s);
 const h = (s: string) => (p(), p(`## ${s}`), p());
@@ -65,10 +74,10 @@ for (const d of [...ALL_KINDS].sort((a, b) => levelOfKind(a) - levelOfKind(b))) 
 }
 p();
 p(`- Named beasts of places: ${PLACE_BEASTS.map(([d, l]) => `L${l} ${d.name} (${d.drops.map((r) => name(r.id)).join(', ')}, nothing of its own)`).join('; ')}`);
-p(`- World bosses: ${WORLD_BOSSES.map((b) => `${b.name} (${ZONES[b.zone].name})`).join(', ')}: all leave the same Colossus Heartstone; **none has anything of its own**`);
-p(`- Rift bosses: ${RIFT_BOSSES.map((b) => b.name).join(', ')}: all the same Rift Embers and horn; **none has anything of its own**`);
-p(`- Camp leaders: ${CAMP_KINDS.map((k) => `${k.leaderName} (cache of ${name(k.cache.mat)}; unique ${UNIQUES.find((u) => u.campZone === k.zone)?.name ?? 'none'})`).join('; ')}`);
-p('- Hollow Stair wardens: Warden\'s Splinters and the two cuttings, the same for every biome');
+p(`- World bosses: ${WORLD_BOSSES.map((b) => `${b.name} (${ZONES[b.zone].name})`).join(', ')}: all leave the same Colossus Heartstone; ${ownOf(WORLD_BOSSES.map((b) => [b.name, b.id]))}`);
+p(`- Rift bosses: ${RIFT_BOSSES.map((b) => b.name).join(', ')}: all the same Rift Embers and horn; ${ownOf([...RIFT_BOSSES.map((b): [string, string] => [b.name, `rift:${b.name}`]), ['any of them', 'rift']])}`);
+p(`- Camp leaders: ${CAMP_KINDS.map((k) => `${k.leaderName} (cache of ${name(k.cache.mat)}; unique ${UNIQUES.find((u) => u.campZone === k.zone)?.name ?? 'none'})`).join('; ')}; ${ownOf(CAMP_KINDS.map((k) => [k.leaderName, `camp:${k.zone}`]))}`);
+p(`- Hollow Stair wardens: Warden's Splinters and the two cuttings, the same for every biome; ${ownOf([['wardens', 'warden']])}`);
 
 h('3. New things by skill and level');
 const unlocks: Record<string, { level: number; what: string }[]> = Object.fromEntries(SKILLS.map((s) => [s.id, []]));
@@ -129,6 +138,12 @@ p(`- Recipes that more than double it: ${margins.filter((m) => m.ratio > 2).map(
 p(`- Value added, middle of each skill: ${makers.map((m) => { const x = margins.filter((q) => q.r.skill === m).map((q) => q.ratio).sort((a, b) => a - b); return x.length ? `${m} x${x[Math.floor(x.length / 2)].toFixed(2)}` : ''; }).filter(Boolean).join(', ')}`);
 const cost = coinCost();
 p(`- Bought at the shop, worked and sold back over the counter at a gain: ${ids.filter((id) => counterPrice(id) > cost[id]).map((id) => `${name(id)} (costs ${cost[id].toFixed(1)}g, sells for ${counterPrice(id)}g)`).join(', ') || 'none'}`);
+p(`- Rows of the item book that adventurers leave to players (under 1.25 times what goes in): ${margins.filter((m) => BOOK_ROWS.has(m.r) && m.ratio < 1.25).map((m) => `${m.r.id} (x${m.ratio.toFixed(2)})`).join(', ') || 'none'}`);
+const dear = PATTERNS.map((x) => {
+  const inn = Object.entries(x.in).reduce((v, [id, n]) => v + n * MAT[id].baseValue, 0);
+  return { x, inn, sells: pieceWorth(RECIPE[x.id], x.level + 12) };
+}).filter((d) => d.inn > d.sells);
+if (PATTERNS.length) p(`- Patterns whose goods are worth more than a plain piece a practised maker sells: ${dear.map((d) => `${d.x.name} (${d.inn}g in, ${d.sells}g out)`).join(', ') || 'none'}`);
 p(`- Goods that breed by going round recipes: ${breeders().join(', ') || 'none'}`);
 
 h('7. Every good, by level and skill');

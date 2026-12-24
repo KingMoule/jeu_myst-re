@@ -1,9 +1,11 @@
 // The goods on the Trading Post's Materials list, by group. The order book takes every material (playerops.ts
 // `marketBuy`), so every material stands in one group: tests/marketgroups.test.ts finds one that is left out.
 import { CURIO_IDS } from '../data/lore';
+import { BOOK_HEADINGS, bookGroup } from '../data/itembook';
 import { whenKiln, whenMore } from '../data/kilnopen';
 
-export const MARKET_GROUPS: readonly (readonly [title: string, ids: readonly string[]])[] = [
+type Group = readonly [title: string, ids: readonly string[]];
+const GROUPS: readonly Group[] = [
   ['Logs', ['log_pine', 'log_oak', 'log_ash', 'log_iron', ...whenKiln(['resin_pine', 'log_pitch', 'burl_oak'])]],
   ['Ore', ['ore_copper', 'ore_iron', 'ore_cobalt', 'ore_star']],
   ['Stone', ['st_fieldstone', 'st_fenslate']],
@@ -33,3 +35,5 @@ export const MARKET_GROUPS: readonly (readonly [title: string, ids: readonly str
   ['Old-realm ruins', ['ruin_relic', 'pot_graven']],
   ['Curios', CURIO_IDS],
 ];
+/** The item book's goods stand after the older ones of their heading, or under one of its own. */
+export const MARKET_GROUPS: readonly Group[] = [...GROUPS.map(([title, ids]): Group => [title, [...ids, ...bookGroup(title)]]), ...BOOK_HEADINGS.filter((t) => bookGroup(t).length).map((t): Group => [t, bookGroup(t)])];

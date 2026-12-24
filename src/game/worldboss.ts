@@ -1,3 +1,4 @@
+import { agentSpoils, playerSpoils } from './bookdrops';
 import { RNG } from '../core/rng';
 import { clamp, dist } from '../core/util';
 import { ZONES, monsterStats } from '../data/monsters';
@@ -361,6 +362,7 @@ function rewardAgent(g: Game, a: AgentState, k: BossKillInfo, share: number, top
   const sim = g.sim;
   const drops = [{ id: WB_TROPHY, chance: 1, min: top ? 2 : 1, max: top ? 2 : 1 }, { ...HORN_DROP, chance: top ? 0.6 : HORN_DROP.chance / 2 }];
   sim.rewardAgentKill(a, k.level, k.xp * clamp(0.25 + share * 2, 0.25, 1), Math.round(k.gold * clamp(0.3 + share * 2, 0.3, 1.5)), drops, k.def.name, true);
+  agentSpoils(g, a, k.def.id);
   // the boosted world-boss roll on top of the usual boss drop
   const it = randomDrop(sim.r, k.level + 2, sim.stats(a).magicFind, 2.5);
   if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
@@ -397,6 +399,7 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
         if (it.rarity < 2) it = makeItem(g.r, it.base, it.tier, it.ilvl, 2);
         g.dropLoot(m.x + g.r.range(-0.8, 0.8), m.y + g.r.range(-0.8, 0.8), { kind: 'item', item: it }, 0);
         if (i < 3) g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: WB_TROPHY, qty: 1 }, 0);
+        playerSpoils(g, def.id, m.x, m.y);
         g.say('', `You earned a share of ${def.name}'s spoils (${Math.round(share * 100)}% of the damage).`, 'loot', WB_COLOR);
         g.toast(`${def.name} defeated! Spoils dropped.`, WB_COLOR);
         g.act('boss', def.id, 1, i < 3 ? 'top' : undefined);

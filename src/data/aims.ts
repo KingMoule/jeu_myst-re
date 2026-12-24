@@ -5,6 +5,7 @@
 import { AIM_MATS, MORE_MATS } from './items';
 import { KILN_IDS } from './kiln';
 import { KILN_MORE, whenMore } from './kilnopen';
+import { BOOK_AIMS, BOOK_IDS } from './itembook';
 
 export interface NodeAim {
   /** The good it yields, and the aim's id. */
@@ -35,6 +36,7 @@ export const NODE_AIMS: readonly NodeAim[] = [
     { id: 'fish_eel', node: 'fish_minnow', level: 11, xp: 21, time: 3.5, gear: 'ware_sinker' },
     { id: 'fish_barbel', node: 'fish_trout', level: 24, xp: 49, time: 3.9, gear: 'ware_sinker', blue: true },
   ]),
+  ...BOOK_AIMS,
 ];
 
 /** The aims' goods that want gear: caught only while somebody fires it, so nobody counts on a stock of them. */
@@ -44,5 +46,5 @@ export const GEARED: ReadonlySet<string> = new Set(NODE_AIMS.filter((a) => a.gea
 export const AIM_IDS: readonly string[] = AIM_MATS.map((m) => m.id);
 /** Kilncraft's second helping (items.ts MORE_MATS). */
 export const MORE_IDS: readonly string[] = MORE_MATS.map((m) => m.id);
-/** Every good this plan adds: out of the sim's rolls (sim.ts NO_ROLL), and what `simhash --without late` leaves out. */
-export const LATE_IDS: readonly string[] = [...KILN_IDS, ...AIM_IDS, ...MORE_IDS];
+/** Every good this plan and the item book add: out of the sim's rolls (sim.ts NO_ROLL), and what `simhash --without late` leaves out. */
+export const LATE_IDS: readonly string[] = [...KILN_IDS, ...AIM_IDS, ...MORE_IDS, ...BOOK_IDS];

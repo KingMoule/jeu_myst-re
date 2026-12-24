@@ -33,7 +33,7 @@ import { noteCraft, noteStore } from './deeds';
 import type { SeatId } from '../data/townsfolk';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
 import { collectorPrice, curioSkill, nearCollector, shelfBlock } from '../game/lore';
-import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
+import { virtueText, lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
 import { bindWorks, worksHtml } from './works';
 import { bindKiln, kilnHtml } from './kiln';
 import { patchHtml } from './patch';
@@ -74,6 +74,8 @@ import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 import { MARKET_GROUPS } from './marketgroups';
+import { rowListed, shutHere } from '../game/bookfolk';
+import { patternPiece, patternRange } from '../game/bookgear';
 import { mountMenuSheet, phoneLayout, setBadge } from './menusheet';
 import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from './chatidle';
 import { mountHotbar } from './hotbar';
@@ -1138,7 +1140,7 @@ export class UI {
         const opts: [string, () => void][] = [];
         if (e.kind === 'item') opts.push(['Equip', () => g.equip(i)]);
         if (e.kind === 'mat' && MAT[e.id].heal) opts.push(['Eat', () => g.eat(i)]);
-        if (e.kind === 'mat' && MAT[e.id].buff) opts.push(['Drink', () => g.drink(i)]);
+        if (e.kind === 'mat' && MAT[e.id].buff) opts.push([MAT[e.id].verb ?? 'Drink', () => g.drink(i)]);
         if (e.kind === 'mat' && MAT[e.id].edge) opts.push(['Hone weapon', () => g.useConsumable(i)]);
         if (e.kind === 'mat' && MAT[e.id].mend) opts.push(['Mend gear', () => g.useConsumable(i)]);
         if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => (noteStore(g, i), g.stashDeposit(i))]);
@@ -1658,7 +1660,7 @@ export class UI {
 
   private renderCrafting(st: StationId) {
     const g = this.g;
-    const list = PLAYER_RECIPES.filter((r) => r.station === st);
+    const list = PLAYER_RECIPES.filter((r) => r.station === st && rowListed(r, g.chunked));
     const skill = list[0].skill;
     const lvl = g.level(skill);
     const busy = g.action?.type === 'craft' ? g.action : null;
@@ -1673,12 +1675,13 @@ export class UI {
         const out = r.outMat ? MAT[r.outMat.id] : null;
         const pack = packOf(r.id);
         const lea = leatherOf(r.id);
+        const pat = patternPiece(r.id);
         // a pack you already wear, or one too big for now, is not worth a row
         if (pack && g.p.inv.length >= pack.bags) return '';
         const icon = out ? out.icon : pack ? '🎒' : BASE[r.outGear!.base].icon;
         const pname = r.patron ? PATRONS.find((p) => p.id === r.patron)?.name ?? '' : '';
         const tal = talismanOf(r.id);
-        const name = (r.patron && out ? `${r.name} → ${r.outMat!.qty} ${out.name}` : out ? out.name + (r.outMat!.qty > 1 ? ` <span class="dim">×${r.outMat!.qty}</span>` : '') : tal ? tal.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w)) + (r.patron ? ` <span class="fs-xs" style="color:#ffcf6a" title="A trade secret of ${escapeHtml(pname)}">✦ ${secret ? `needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(pname)}` : 'patron secret'}</span>` : '');
+        const name = (r.patron && out ? `${r.name} → ${r.outMat!.qty} ${out.name}` : out ? out.name + (r.outMat!.qty > 1 ? ` <span class="dim">×${r.outMat!.qty}</span>` : '') : tal || pat ? r.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w)) + (r.patron ? ` <span class="fs-xs" style="color:#ffcf6a" title="A trade secret of ${escapeHtml(pname)}">✦ ${secret ? `needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(pname)}` : 'patron secret'}</span>` : '');
         const inputs = r.inputs
           .map((i) => {
             const have = g.craftHave(i.id);
@@ -1687,7 +1690,7 @@ export class UI {
           })
           .join(', ');
         const tip = tal ? this.regTip(() => talismanTipHtml(tal, lvl)) : lea ? this.regTip(() => leatherTipHtml(lea, lvl)) : pack ? this.regTip(() => packTipHtml(pack, g.p.inv.length)) : r.outGear ? this.regTip(() => `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`) : out ? this.regTip(() => this.matTip(out.id)) : '';
-        return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div class="fs-xs">${inputs}</div>${tal ? talismanRowHtml(tal, lvl) : lea ? leatherRowHtml(lea, lvl) : pack ? packRowHtml(pack, g.p.inv.length) : ''}</div>
+        return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div class="fs-xs">${inputs}</div>${tal ? talismanRowHtml(tal, lvl) : lea ? leatherRowHtml(lea, lvl) : pack ? packRowHtml(pack, g.p.inv.length) : pat ? `<div class="fs-xs grain">≋ ${BASE[pat.base].name} · grain ${virtueText(pat.stat, ...patternRange(pat, Math.max(lvl, pat.level)))}</div>` : ''}</div>
           <span class="dim rc-req">${lvl < r.level ? `Lv ${r.level}` : secret ? 'Secret' : `${r.xp} xp`}</span>
           ${pack ? `<button data-c="${r.id}" data-n="1" ${locked || max < 1 ? 'disabled' : ''}>Sew</button></div>` : `<button data-c="${r.id}" data-n="1" ${locked || max < 1 ? 'disabled' : ''}>1</button><button data-c="${r.id}" data-n="5" ${locked || max < 5 ? 'disabled' : ''}>5</button><button data-c="${r.id}" data-n="${max}" ${locked || max < 1 ? 'disabled' : ''}>All (${max})</button></div>`}`;
       })
@@ -2006,7 +2009,7 @@ export class UI {
             ? ` <span class="fs-xs" title="${escapeHtml(`To ${c.why ?? 'help'}`)}" style="color:#e8a86a;border:1px solid #e8a86a55;border-radius:3px;padding:0 3px">Urgent</span>`
             : '';
         return `<div class="recipe" data-tip="${tip}"><span class="ic">${matIcon(c.mat)}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim fs-xs">for ${escapeHtml(c.patron)}</span> <span class="fs-xs" style="color:${pt.color}">${pt.name}</span></div>
-          <div class="fs-xs"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · ${left < 300 ? `<span class="warn">expires in ${fmtDuration(left)}</span>` : `<span class="dim">expires in ${fmtDuration(left)}</span>`}${c.from && c.why ? ` · <span style="color:#e8a86a">to ${escapeHtml(c.why)}</span>` : ''}${this.rivalHtml(c.patron, contractRep(c))}</div></div>
+          <div class="fs-xs"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · ${left < 300 ? `<span class="warn">expires in ${fmtDuration(left)}</span>` : `<span class="dim">expires in ${fmtDuration(left)}</span>`}${c.why ? ` · <span style="color:#e8a86a">${c.from ? 'to ' : ''}${escapeHtml(c.why)}</span>` : ''}${this.rivalHtml(c.patron, contractRep(c))}</div></div>
           <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim fs-xs">+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp</div></div>
           <button data-ct="${c.id}" ${ok ? 'class="primary"' : 'disabled'}>Deliver</button></div>`;
       })
@@ -2162,6 +2165,7 @@ export class UI {
         ([title, ids]) =>
           `<tr><th colspan="4">${title}</th></tr>` +
           ids
+            .filter((id) => !shutHere(g.chunked).has(id)) // (the item book's goods of the other game's beasts)
             .map((id) => {
               const now = avgPrice(m, id, g.now, 1800);
               const old = avgPrice(m, id, g.now - 3600, 3600);

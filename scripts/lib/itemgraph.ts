@@ -7,10 +7,11 @@ import { BASES, MATERIALS, MAT, NODE_DEFS, NODE_DEF } from '../../src/data/items
 import { PLAYER_RECIPES, type Recipe } from '../../src/data/recipes';
 import { CAMP_KINDS, HURLER_HAUNTS, MONSTERS, NESTS, REALM2_MONSTERS, ZONES, monsterStats, type DropRow, type MonsterDef } from '../../src/data/monsters';
 import { NODE_AIMS, AIM_WEAR } from '../../src/data/aims';
+import { BOOK_SHOP, BOOK_TABLES, ITEMS } from '../../src/data/itembook';
 import { CROPS, SHADE_CROPS, CUTTING_DEPTH } from '../../src/data/crops';
 import { BAITS, SNARE_KITS, TRAP_TIERS } from '../../src/data/trapping';
 import { CLAYS, FUELS, KILN_BATCH, WARES, WARE_ROWS } from '../../src/data/kiln';
-import { ALL_LORES } from '../../src/data/lore';
+import { ALL_LORES, FIELD_LORES } from '../../src/data/lore';
 import { ELITE_FANG, FANG_CHANCE, HORN_DROP } from '../../src/data/talismans';
 import { WB_TROPHY, WORLD_BOSSES } from '../../src/data/worldbosses';
 import { SEASONS } from '../../src/data/seasons';
@@ -27,6 +28,11 @@ import { RUIN_GOODS } from '../../src/game/ruins';
 import { seedStock } from '../../src/game/farming';
 import { ROOTGRUBBER, ROOTGRUBBER_LEVEL } from '../../src/data/places';
 import { PEATMAW, PEATMAW_LEVEL } from '../../src/data/keepingpool';
+
+const ODD = 'an odd ask';
+const bossName = (b: string): string =>
+  WORLD_BOSSES.find((w) => w.id === b)?.name ?? (b.startsWith('rift:') ? b.slice(5) : b === 'rift' ? 'any rift boss' : b.startsWith('camp:') ? `${CAMP_KINDS.find((k) => `${k.zone}` === b.slice(5))?.name}'s cache` : 'Hollow Stair wardens');
+const bossLevelOf = (b: string): number => ZONES[WORLD_BOSSES.find((w) => w.id === b)?.zone ?? Number(b.split(':')[1])]?.minLevel ?? 15;
 
 export type SourceKind = 'node' | 'crop' | 'trap' | 'dig' | 'monster' | 'boss' | 'recipe' | 'vendor' | 'find' | 'season' | 'disenchant' | 'croft';
 export type UseKind = 'recipe' | 'quest' | 'upgrade' | 'contract' | 'eat' | 'gear' | 'talk' | 'shelf' | 'sale';
@@ -91,6 +97,7 @@ function eachGood(v: unknown, hit: (id: string, path: string) => void, path = ''
  * index, an alias or words (nothing by itself). A table that names goods and stands neither here nor in READ is `unread`.
  */
 const WALKED: Record<string, string> = {
+  'game/bookfolk BOOK_ROWS': '-', 'game/bookfolk BOOK_HUNT_TONICS': '-', 'game/bookfolk BOOK_DISHES': '-', 'game/aims GEAR_SKILLS': '-', // (the item book's: read through its entries)
   'data/quests QUESTS': '-', 'data/quests QUEST': '-', 'data/quests REALM_QUEST': '-', // (questUses)
   'data/questtown TOWN_QUESTS': '-', 'data/questweb WEB_QUESTS': '-', 'data/questlands LAND_QUESTS': '-',
   'data/questrites RITES': 'u:quest:a season\'s rite', 'data/questrites RITE': '-', 'data/questrites RITE_BY_SEASON': '-',
@@ -116,6 +123,8 @@ const WALKED: Record<string, string> = {
 };
 /** Tables read by name in `build` below. */
 const READ = new Set([
+  ...['ITEMS', 'ITEM', 'BOOK_IDS', 'BOOK_MATS', 'BOOK_RECIPES', 'BOOK_AIMS', 'BOOK_TABLES', 'BOOK_SHOP', 'BOOK_WARES', 'BOOK_SNARES', 'BOOK_BAITS', 'BOOK_TALISMANS', 'PATTERNS', 'PATTERN'].map((n) => `data/itembook ${n}`),
+  'data/trapping KITS_BY_WORTH', 'data/trapping BAITS_BY_WORTH',
   'data/items MATERIALS', 'data/items MAT', 'data/items UNDERCROFT_MATS', 'data/items KILN_MATS', 'data/items AIM_MATS', 'data/items MORE_MATS', 'data/items NODE_DEFS', 'data/items NODE_DEF',
   'data/recipes RECIPES', 'data/recipes RECIPE', 'data/recipes KILN_RECIPES', 'data/recipes AIM_RECIPES', 'data/recipes UNDERCROFT_RECIPES', 'data/recipes PLAYER_RECIPES', 'game/dungeon SIGIL_RECIPES',
   'data/monsters MONSTERS', 'data/monsters REALM2_MONSTERS', 'data/monsters MONSTER', 'data/monsters CAMP_KINDS', 'data/monsters CAMP_KIND', 'data/places ROOTGRUBBER', 'data/keepingpool PEATMAW',
@@ -181,6 +190,18 @@ export function build(): { links: Record<string, Links>; unread: string[] } {
   src('rift_ember', { kind: 'boss', what: 'rift bosses 100% x1-3', skill: 'combat', level: 15 });
   src(WB_TROPHY, { kind: 'boss', what: `the ${WORLD_BOSSES.length} world bosses`, skill: 'combat', level: 10 });
   src('warden_shard', { kind: 'boss', what: 'Hollow Stair wardens', skill: 'combat', level: 10 });
+  // the item book's own chances (its beasts' parts are in their `drops`)
+  for (const [at, rows] of BOOK_TABLES.find) {
+    const n = NODE_DEF[at];
+    const f = FIELD_LORES.find((x) => x.node === at);
+    const field = f && (CROPS.find((c) => c.id === at) ?? TRAP_TIERS.find((t) => t.tier === f.tier));
+    for (const r of rows) src(r.id, { kind: 'find', what: `${n?.name ?? f?.label ?? at}, 1 in ${Math.round(1 / r.chance)}`, skill: n?.skill ?? f?.skill, level: r.level ?? n?.level ?? field?.level });
+  }
+  for (const [boss, rows] of BOOK_TABLES.boss) for (const r of rows) src(r.id, { kind: 'boss', what: `${bossName(boss)} ${pct(r.chance)}${r.depth ? `, depth ${r.depth}+` : ''}`, skill: 'combat', level: bossLevelOf(boss) });
+  for (const e of ITEMS) {
+    if (e.ask) use(e.id, { kind: 'contract', what: `${ODD} ${e.ask.why}`, skill: e.ask.skill });
+    if (e.tool) use(e.id, { kind: 'gear', what: `doubles the parts of ${ZONES[e.tool].name}`, skill: 'combat' });
+  }
   for (const m of MOTES) src(m, { kind: 'disenchant', what: 'broken gear', skill: 'enchanting', level: 1 });
   src('ruin_relic', { kind: 'find', what: 'old-realm ruins (rare)', level: 20 });
   for (const [tier, rows] of Object.entries(RUIN_GOODS)) for (const r of rows) src(r.id, { kind: 'find', what: `old-realm ruins, tier ${tier}`, level: BANDS[Number(tier) - 1][0] });
@@ -191,7 +212,7 @@ export function build(): { links: Record<string, Links>; unread: string[] } {
     for (const id of s.demand) use(id, { kind: 'contract', what: `${s.name} demand` });
   }
   for (const [id, what] of [['honeycomb', 'the croft hive'], ['beeswax', 'the croft hive'], ['croft_egg', 'the croft coop'], ['hen_feather', 'the croft coop']]) src(id, { kind: 'croft', what });
-  for (const s of [{ id: 'food_minnow', price: 14 }, { id: 'food_trout', price: 38 }, ...seedStock()]) src(s.id, { kind: 'vendor', what: `General Goods, ${s.price}g` });
+  for (const s of [{ id: 'food_minnow', price: 14 }, { id: 'food_trout', price: 38 }, ...seedStock(), ...BOOK_SHOP]) src(s.id, { kind: 'vendor', what: `General Goods, ${s.price}g` });
 
   // ---- recipes: both ends
   for (const r of PLAYER_RECIPES) {
@@ -243,7 +264,7 @@ export function build(): { links: Record<string, Links>; unread: string[] } {
   for (const [file, mod] of Object.entries(MODULES)) {
     const f = file.replace('../../src/', '').replace(/\.ts$/, '');
     for (const [name, v] of Object.entries(mod)) {
-      if (!v || typeof v === 'function') continue;
+      if (!v || typeof v === 'function' || f.startsWith('data/book/')) continue; // (the shelves: read as the item book)
       const key = `${f} ${name}`;
       if (READ.has(key)) continue;
       const names = new Set<string>();
@@ -264,7 +285,7 @@ export function build(): { links: Record<string, Links>; unread: string[] } {
 }
 
 /** Uses that take a good out of the realm or turn it into something; selling and being asked for on a board do not count. */
-export const realUses = (l: Links): Use[] => l.uses.filter((u) => u.kind !== 'contract' && u.kind !== 'sale');
+export const realUses = (l: Links): Use[] => l.uses.filter((u) => (u.kind !== 'contract' || u.what.startsWith(ODD)) && u.kind !== 'sale');
 
 /** The level a good is met at: the lowest of its sources that name one, else its tier's. */
 export function levelOf(id: string, l: Links): number {
@@ -301,7 +322,7 @@ export function skillsTouched(r: Pick<Recipe, 'inputs' | 'skill'>, links: Record
 }
 
 /** What the General Goods asks for what it sells. */
-export const SHOP: Readonly<Record<string, number>> = Object.fromEntries([['food_minnow', 14], ['food_trout', 38], ...seedStock().map((s) => [s.id, s.price] as const)]);
+export const SHOP: Readonly<Record<string, number>> = Object.fromEntries([['food_minnow', 14], ['food_trout', 38], ...seedStock().map((s) => [s.id, s.price] as const), ...BOOK_SHOP.map((s) => [s.id, s.price] as const)]);
 /** What it pays for a good over the counter (Game.matVendorPrice). */
 export const counterPrice = (id: string): number => Math.max(1, Math.floor(MAT[id].baseValue * 0.35));
 

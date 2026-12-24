@@ -87,6 +87,8 @@ export interface PlayerState {
   beastSeen?: Record<string, Record<string, number | string>>;
   /** By kind, the paid elites able to hold its unique since the last one fell (beastlore.ts `rollCarried`). */
   beastDry?: Record<string, number>;
+  /** The item book's bad luck (bookdrops.ts): misses in a row at each good that has a chance of its own. Optional; absent = none. */
+  dry?: Record<string, number>;
   /** The Questbook (quests.ts): made on the first write once goal `gear` is done (or by the v1 -> v2 migration). */
   quests?: QuestSave;
   /** Kilncraft: the fire, the banked batches, the hands' memory (game/kiln.ts). Optional; made at the first batch. */
