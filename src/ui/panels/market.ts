@@ -74,7 +74,7 @@ export function renderMarket(ui: UI) {
     el.querySelectorAll<HTMLInputElement>(`[data-${attr}]`).forEach((box) => {
       box.oninput = () => (set(box.value), ui.hideTip(), ui.renderMarket());
       // (the page's own keys walk and open the chat; Escape still closes)
-      box.onkeydown = (e) => e.key !== 'Escape' && e.stopPropagation();
+      box.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
     });
   search('mfind', (typed) => (view.find = typed));
   search('gfind', (typed) => (view.gear = typed));

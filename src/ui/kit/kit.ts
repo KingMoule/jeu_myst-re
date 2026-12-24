@@ -142,9 +142,14 @@ export const gearTipHead = (it: Item, sub: string): Pick<Tip, 'cell' | 'name' | 
 };
 
 // ---- the page's side
-/** A selector that finds the same control again after its panel was written anew: its tag, its id, its data-*. */
+/**
+ * A selector that finds the same control again after its panel was written anew: its tag, its id, its data-*. Not
+ * `data-n`: how many "All (36)" makes changes while it is held, so `keepFocus` goes by its place among its like.
+ */
 export function focusKey(el: { tagName: string; id?: string; attributes: ArrayLike<{ name: string; value: string }> }): string {
-  const data = Array.from(el.attributes).filter((a) => a.name.startsWith('data-') && a.name !== 'data-tip');
+  const all = Array.from(el.attributes).filter((a) => a.name.startsWith('data-') && a.name !== 'data-tip');
+  const named = all.filter((a) => a.name !== 'data-n');
+  const data = named.length ? named : all;
   if (!el.id && !data.length) return '';
   return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${data.map((a) => `[${a.name}="${a.value.replace(/["\\]/g, '\\$&')}"]`).join('')}`;
 }
@@ -156,8 +161,11 @@ export function keepFocus(root: HTMLElement, draw: () => void): void {
   const had = document.activeElement as HTMLInputElement | null;
   const key = had && root.contains(had) && had.matches(':focus-visible') ? focusKey(had) : '';
   const caret = key && had!.type === 'search' ? had!.selectionStart : null;
+  const like = () => (key ? [...root.querySelectorAll<HTMLInputElement>(key)] : []);
+  const at = like().indexOf(had!);
   draw();
-  const now = key ? root.querySelector<HTMLInputElement>(key) : null;
+  const after = like();
+  const now = after[at] ?? after.at(-1);
   if (!now || now === document.activeElement) return;
   now.focus({ preventScroll: true });
   if (caret !== null) now.setSelectionRange(caret, caret);

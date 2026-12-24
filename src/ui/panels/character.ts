@@ -218,5 +218,5 @@ function bind(ui: UI, el: HTMLElement) {
   const deeds = el.querySelector<HTMLDetailsElement>('.ch-deeds')!;
   deeds.ontoggle = () => (view.deeds = deeds.open);
   // (Enter opens the chat and Space strikes unless the fold keeps them; Escape still closes)
-  $('summary', deeds).onkeydown = (e) => e.key !== 'Escape' && e.stopPropagation();
+  $('summary', deeds).onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
 }
