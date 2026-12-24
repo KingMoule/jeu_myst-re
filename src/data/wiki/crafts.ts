@@ -14,7 +14,7 @@ export const WORDS: Words = {
     signs: 'Catch a [[res.fish_minnow|minnow]], carry it to the Hearth, and hold it over the heat until it stops looking at you. That is the first lesson, whole. Mother Ressa gives it with a spoon in her hand, and she has yet to let a beginner go away with only a fish.',
     life: 'Raw, a fish does nobody any good. Cooked, it puts back what the day took out, and the bigger the fish, the more of the day. After fish come the crops, for a pot holds more than went in: [[res.crop_hearthroot|a root]] makes a minnow go round, and [[res.crop_moonbarley|barley]] makes a root respectable. A good cook sends people out heavier than they came in. It is the cheapest armour there is.',
     tale: 'There is one pot at the Hearth that belongs to nobody. People put in what they can spare, and people eat from it, and the two are not compared. "Sit down, and then tell me why you can\'t stay," says Mother Ressa. A man called Huw Prentiss once asked what was in it. He was handed the spoon.',
-    truth: 'The oldest recipe in the Hall is from the first winter. Take flour, if there is any. Take fat, if there is any. It goes on so. At the foot: serve hot, and do not say what was left out. Ressa has never seen it. She cooks from it daily.',
+    truth: 'Somebody wrote a recipe down in the first winter, on the back of a wagon bill, and the Hall has it. Take flour, if there is any. Take fat, if there is any. It goes on so. At the foot: serve hot, and do not say what was left out. Ressa has never seen it. She cooks from it daily.',
   },
   'skill.woodcraft': {
     look: 'Planks first, and then everything else. A smith can bury a mistake under a polish. A joiner has to make a chair of his, and then somebody sits on it.',
@@ -32,9 +32,9 @@ export const WORDS: Words = {
   },
   'skill.enchanting': {
     look: 'To take a thing apart so thoroughly that whatever made it good comes out as a light, and then persuade the light to live in something else. The stones help. Nobody knows why.',
-    signs: 'Go to the Runestone Circle, with a piece of gear you can bear to lose. Wait until the stones have been swept; Vesper Ault does it, barefoot, and likes to finish. Then break the piece there, and do not be thinking of what you paid for it.',
+    signs: 'It begins at the Runestone Circle, with a piece of gear that has seen you through a good deal and will not see you through the next thing. Set it among the stones and let it be broken. Vesper Ault, who sweeps there barefoot, says that the stones keep asking something. Beginners look at her to see what.',
     life: 'There are four works, learnt in order of regret. The first sharpens one virtue of a piece, or dulls it. The second throws them all in the air. The third writes in a new one, where there is room. The last asks a thing to be better than it is, and is paid whether or not the thing agrees. [[skill.smithing|Smiths]] regard all four as criticism, and so they are.',
-    tale: 'Couples parting for good used to have the wedding cup broken at the stones, and share out the light evenly. It was thought kinder than a lawyer. Rafe and Sunniva Dell went up to do it, quarrelled over who should carry the cup, and were seen going home with it. Neither would ever say who had won.',
+    tale: 'Couples parting for good used to have the wedding cup broken at the stones, and share out the light evenly. It was thought kinder than a lawyer. Rafe and Merle Dell went up to do it, quarrelled over who should carry the cup, and were seen going home with it. Neither would ever say who had won.',
     truth: 'People suppose that enchanters put the light into things. It is what the maker left there by paying attention. I was present when a child\'s spoon went into the circle by mistake, one that her father had whittled. A plain [[skill.woodcraft|bit of pine]]. We all had to look away.',
   },
   'skill.talismanry': {
@@ -55,7 +55,7 @@ export const WORDS: Words = {
     look: 'One takes a stone that has no corners and gives it some. All the rest, bridges and towers and roads that stay where they are put, is the same thing done a great many times.',
     signs: 'Start at a [[res.crag_field|crag]] with chisel, wedge and low hopes, and bring what you cut to the Mason\'s Yard. Una Plumb is there. She lays a line along a beginner\'s first block. Silence is praise. If she says a word, it is the right one, and you begin again.',
     life: 'One face is cut flat, and the others are measured from it, so that a mistake made early is made six times. Good blocks go to the realm\'s works, course upon course, and whoever lays them is written on the plaque. Some stone is kept for edges, and a blade drawn over it bites better. [[res.crag_slate|Slate]] splits thinner and forgives less. The eye for it comes before the back does.',
-    tale: 'When the last course of a wall is laid, the masons stand off, and the eldest of them kicks it. That is the whole ceremony. Dunmore Sprague kicked one so hard that he limped for the rest of his life, and was equally proud of the wall and the limp. Nobody else was ever allowed to repair it.',
+    tale: 'When the last course of a wall is laid, the masons stand off, and the eldest of them kicks it. That is the whole ceremony. Dunmore Sprague kicked one so hard that he limped ever after, and was equally proud of the wall and the limp. Nobody else was ever allowed to repair it.',
     truth: 'The plaques name those whose blocks show. Break a wall open, and between its two good faces it is packed with rubble: the chipped, the crooked, everybody\'s first tries. Faces alone would fall apart by spring. What holds a wall up is the middle, and the middle is mistakes.',
   },
   'skill.kilncraft': {

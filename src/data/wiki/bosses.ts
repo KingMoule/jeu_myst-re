@@ -6,7 +6,7 @@ export const WORDS: Words = {
   'boss.wb_mossback': {
     look: 'A hill that has stood up. Trees grow along its shoulders, stones hang in its elbows, and under the moss are two pale green eyes that do not seem to have been woken gently.',
     signs: '[[land.1|The wood]] goes quiet from the middle outwards. Then the crows rise, the ground gives one slow heave, and a skyline you have known all your life changes shape. It wakes where the axes and the shouting have been loudest. People go to look, and bring more shouting.',
-    life: 'It used to be a place. The oldest maps mark it as a hill, with a path over the top and a bench. It is roots holding stones and stones holding roots, and at some time the grip became a will. It brings a limb down on whoever it has picked, and when crowded it shakes out a cloud of spores. Then it lies down, and is a hill.',
+    life: 'It used to be a place. The oldest maps mark it as a hill, with a path over the top and a bench. It is roots holding stones and stones holding roots, and at some time the grip became a will. It brings a limb down on whoever it has picked, and when crowded it shakes out a cloud of spores. Then it lies down again, wherever it happens to be, and the maps are wrong.',
     tale: 'Woodcutters lay the first [[skill.logging|axe]] of the year on the ground and allow the forest one quiet morning. They have done so since the day it came down as far as the fields, and stood looking at the new palisade, which had been its northern slope. It took back a single post and went home.',
     truth: 'The bench is still up there. Two climbers have sworn to it, neither of them with time to sit. It has been mended. The slats are living branches, grown straight and close, and it is the only thing on that hill where the moss has not been let settle.',
   },
@@ -32,17 +32,17 @@ export const WORDS: Words = {
     truth: 'They say it is never satisfied, as though it were greedy. I asked about the people it counts. Mostly they are found at the foot of the pass, asleep, out of the wind, in a neat row. It means us no harm. It is one short, and has to look.',
   },
   'boss.rb_maw': {
-    look: 'It came through the tear mouth first, and nobody agrees on where the mouth ends. Broad and stooping, the colour of a bruise, with something bright at the back of the throat.',
+    look: 'It came through the tear mouth first, and nobody agrees on where the mouth ends. Broad and stooping, the colour of spilt wine, with something bright at the back of the throat.',
     signs: 'Bread goes stale in the bag. Dogs eat their supper, and then the bowl. If you suddenly think, out on the road, of a meal you had as a child, look up, for the sky will have gone pink. Others step out of a tear. This one leans.',
-    life: 'I can report only what it does, for it does not say. It sets its feet, lowers that great head and swings, like a man clearing a table with his arm. It hits very hard and has no tricks at all. Wherever it came from, it was the end of something there. If [[skill.combat|the fight]] goes on too long the tear shuts, and it is gone.',
-    tale: 'When a tear opens, Mother Ressa puts a crust on the sill that faces it. "It won\'t help," she says. "But it\'s rude to hear a stomach go like that and do nothing." By morning the crust has gone. Wilf says birds. Tib says that birds do not, as a rule, close [[skill.cooking|the kitchen]] window after them.',
-    truth: 'We named it for an appetite, and I believe it has none. Those who stood nearest say that a wind blew out of it, all through the fight, and smelt of orchards. It has swallowed somewhere whole. I think it has been trying ever since to give it back.',
+    life: 'What it was, I can only work out from its manners. It sets its feet, lowers that great head and swings, like a man clearing a table with his arm. It hits very hard and has no tricks at all. Nobody has ever seen it chew, or swallow, or shut its mouth. If [[skill.combat|the fight]] goes on too long the tear closes behind it, and it is gone, as empty-handed as it came.',
+    tale: 'When a tear opens, Mother Ressa puts a crust on [[skill.cooking|the kitchen]] sill that faces it. "It won\'t help," she says. "But it\'s rude to hear a stomach go like that and do nothing." By morning the crust has gone, and somebody has wiped the sill.',
+    truth: 'That brightness at the back of the throat is a window. Three people have told me so, separately, and each asked me not to write it down. There is a lamp in it, and a table laid. Whatever place it swallowed is still in there, at supper. It keeps its mouth open so that they can breathe.',
   },
   'boss.rb_veyr': {
     look: 'Tall, dark as a plum, with pale violet edges that do not quite keep up with the rest. Veyr arrives, and a moment later arrives again, in the same place.',
-    signs: 'First come the footsteps, and some while after that the feet. People on the road find that they have said good morning twice, or reach for a latch they have already lifted. When the air splits, it splits along a line that you could swear was there yesterday.',
+    signs: 'First come the footsteps, and some while after that the feet. People on the road find that they have said good morning twice, or reach for a latch they have already lifted. The air splits for Veyr as it does for [[boss.rb_bell|others of that kind]], but along a line that you could swear was there yesterday.',
     life: 'One walk is the one we see: out of the tear and into whoever is waiting. The other is the same walk again, as though somebody followed close behind and trod in the prints. It makes a single line of tracks, twice as deep as it should be. [[skill.combat|Those who fight it]] say that a blow from Veyr is felt, and is felt again later, on the way home.',
-    tale: 'Two guilds once claimed the beating of Veyr on one and the same afternoon, both with witnesses, and both sets of witnesses were honest. It came to me for a ruling. I entered it twice. The quarrel goes on, but each side now believes that [[boss.rb_bell|the other]] was only being humoured.',
+    tale: 'Two guilds once claimed the beating of Veyr on one and the same afternoon, both with witnesses, and both sets of witnesses were honest. It came to me for a ruling. I entered it twice. The quarrel goes on, but each side now believes that the other was only being humoured.',
     truth: 'That other Veyr, the late one, has a scar the first has not. Several people told me so, and none had thought it odd. I take them for one person. The one in front is about to be beaten. The one behind remembers it, and has come all the same.',
   },
   'boss.rb_gorrath': {
@@ -56,14 +56,14 @@ export const WORDS: Words = {
     look: 'Bone white from head to foot, robed or ribbed, it is hard to say which, with a red light where the breath should be. She keeps her hands folded until the last moment.',
     signs: 'A tune, whistled through something that is not lips. It is new to you, and you know how it goes on. Flowers dry where they stand and keep their colour. The tear she comes by is narrow, like a door in a cloister, and she bows her head to pass.',
     life: 'There must have been an order of them once. She keeps silence between blows, and turns to face each person properly before she strikes. The wind goes through her and makes the tune. All agree that she comes alone. All agree too that she walks as if she were following someone, and leaves a space in front of her [[skill.combat|on the field]] for them to stand in.',
-    tale: 'Grave-diggers will hear nothing against her. She has crossed two burying grounds to get at the living, and trod on no mound in either. Philippa Dow, a sexton\'s widow, went out afterwards with a broom to put the paths right, and found it done. The broom is in the tool shed still. It is not used.',
-    truth: 'A fiddler wrote the tune down for me. It is a lullaby, and the middle is missing. I showed it to Mother Ressa, who hums [[skill.cooking|at her work]], and she put the middle in without a thought. Her grandmother had it, she says, from a sister.',
+    tale: 'Grave-diggers will hear nothing against her. She has crossed two burying grounds to get at the living, and trod on no mound in either. Philippa Dow, a sexton\'s widow, went out afterwards with a broom to put [[skill.stonewright|the paths]] right, and found it done. The broom is in the tool shed still. It is not used.',
+    truth: 'A fiddler wrote the tune down for me. It is a lullaby, and the middle is missing. I tried it on a very old woman in Wellside, who has since died, and she put the middle in without opening her eyes. Her grandmother had it, she said, from a sister.',
   },
   'boss.rb_bell': {
     look: 'Slate blue, heavy in the shoulder and narrow at the head, like a bell that has been given legs. It does not ring when it is struck. It rings a little before.',
     signs: 'Every clapper within reach begins to lean, all of them one way, towards a place where there is no bell. Cups hum on their hooks. People break off in the middle of a word and discover that they were counting. When the count gets to nine, the air comes apart.',
     life: 'It was cast, that much is plain. There is a seam where the moulds met, and a line of letters round the lip that nobody has been able to read for long. Bells are hung to tell people a thing: fire, flood, supper, the dead. This one goes about on foot. It [[skill.combat|fights]] the way a messenger might who has been stopped at every door and told to wait.',
-    tale: 'Ringers count aloud as far as eight, and then they say "and the rest". Whoever says the other number buys the ale. Aldith Toll, who cast the town\'s first bell, left a mould behind her, under a sheet, that no one was to use. Every Toll at [[skill.smithing|the forge]] has oiled it since. None has poured it.',
+    tale: 'Ringers count aloud as far as eight, and then they say "and the rest". Whoever says the other number buys the ale. [[skill.smithing|The old bellfounders]] went further. An order for a longer chime was filled up to eight, with a polite note to say that the metal had run out. The Hall has a drawer of these notes. It never once ran out at seven.',
     truth: 'Doom is what people hear in it. I have had the letters from several hands, and they fit. ALL IN, it says, ALL HOME. It is the bell for the end of an evening, when everyone is through the gate. It has not yet found the gate.',
   },
   'boss.gw_den': {
@@ -82,9 +82,9 @@ export const WORDS: Words = {
   },
   'boss.stair_warden': {
     look: 'Whatever holds the last room of a floor. It was some ordinary creature of the upper world once. Now it is half as big again, edged in pale violet, and it stands up very straight.',
-    signs: 'The other rooms are quarrelsome, and this one is quiet. It is the farthest from where you came in. There is a stair, shut, and one occupant beside it. It has heard all of your visit so far, and waits like a clerk at the end of a queue.',
+    signs: 'The other rooms are quarrelsome, and this one is quiet. It is the farthest from where you came in. There is a stair, shut, with somebody standing over it, and perhaps a hanger-on. It has heard all of your visit so far, and waits like a clerk at the end of a queue.',
     life: 'It is a post, and something is always found to fill it. A beast strays in from [[land.1|above]], goes farther down than it meant to, and at some step stops being lost. After that it does not hunt, or sleep, or leave. It has the strength of several of its kind and spends it on one duty. When it falls the stair opens. By the next visit, another is appointed.',
     tale: 'People who go down often are strict about manners. One nods to the warden before [[skill.combat|beginning]]. One does not sit on its stair afterwards to eat. Aubrey Fitch, who went down more often than to market, used to read each of them a short address of thanks. He was asked if they minded. "They stand up straighter," he said.',
-    truth: 'Everybody supposes that it is there to stop us going down. Consider which way it faces. In the sketches I have, its back is to the door we came in by and its eyes are on the stair. We walk up behind it, and are hurt when it turns round.',
+    truth: 'Everybody supposes that it is there to stop us going down. One, at the top, would have done for that. There is one on every floor, and each stands at the very lip of the next stair, close enough to hear. I do not think that we are what they are listening for.',
   },
 };

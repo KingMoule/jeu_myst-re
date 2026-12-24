@@ -43,7 +43,7 @@ export const WORDS: Words = {
     signs: 'Something is scratching in the bracken, and it sounds three times the size it is. Look for rust and cream, and a head going to and fro like a clerk\'s pen. It has seen you long since. It is carrying on with its lunch.',
     life: 'It eats beetles, snails and thorns, and nests on the ground in the middle of a bramble, where no sensible thing would follow. The wings are kept for quarrels. Once struck, it climbs, turns above your head, picks the spot where you are standing and falls on it. If you have moved, it meets [[land.1|the forest floor]] with its whole weight, and has to sit and think.',
     tale: 'A kite in the yard is said to bring a quarrel into the house, so most cooks shake a cloth at it. Mother Ressa does not. "It\'s eating my snails," she says. "Let it quarrel with those." Hers are the best [[skill.cultivation|greens]] in the lane, and no one has thought to ask why.',
-    truth: 'Praise is always given to its aim. From the top of its climb a kite sees only smudges, and chooses the place where the smudge last stood. By the time it falls it has shut its eyes. I have that from a man who lay down to make sure.',
+    truth: 'Praise is always given to its aim. The aiming is all done at the top. Halfway down it shuts its eyes, since it cares for the rest no more than you do, and it keeps them shut until something stops it. I have that from a man who lay down to make sure.',
   },
   'beast.mossweaver': {
     look: 'Fell it, and its webs blow away with it. Until then, the bite is worse for anyone standing in silk.',
@@ -64,7 +64,7 @@ export const WORDS: Words = {
     signs: 'Listen for a knock, stone on stone, and a pause after it as if for thought. Then look for short grass, and boulders with a pale bruise at the height of a ram\'s head. Sheep stand in a bunch. One that stands alone in the open, facing you, is measuring.',
     life: 'The horn grows a ridge each winter, as hard as the hill, until the beast can scarcely lift it to look at the sky. So it runs with its head down and sees nothing but turf. It goes for where you were, dead straight, and on past, until something stops it. [[res.crag_field|A crag]] stops it best. It then stands there with its legs apart, waiting for the hill to settle.',
     tale: 'An apprentice\'s first piece of [[skill.stonewright|walling]] is called the ram\'s wall. It is built where they run, and he is not a mason until it has stood a month. Hew Ault\'s stood. He was so proud that he leaned on it, one fine morning, in a red waistcoat.',
-    truth: 'Temper has nothing to do with it. The ringing in that skull never quite stops, and what quiets it is another good hard knock. A ram that has just met a rock is the calmest animal on the hill. For a moment or two, it can hear the larks.',
+    truth: 'People put it down to temper. The ringing in that skull never quite stops, and what quiets it is another good hard knock. A ram that has just met a rock is the calmest animal on the hill. For a moment or two, it can hear the larks.',
   },
   'beast.shingle_urchin': {
     look: 'Looses its spines four ways at once. Every third time, it turns and fills the gaps as well.',
