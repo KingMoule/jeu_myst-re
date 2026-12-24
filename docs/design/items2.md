@@ -32,7 +32,7 @@ wants it round the neck. You split a pine and there is a limb in it that has bee
 | Bad luck | a count a good, kept with the player (`dry`, optional, mended on load): at the row's **Dry** number the next one is sure, then back to 0. A quest that waits on a good halves its Dry |
 | Elites, camp leaders | three times the odds (today's rule for later rows), and count 5 for Dry |
 | A share of a kill | odds and count by weight, as today's rows |
-| Tool in the bags | doubles the odds of parts from beasts of its family (`zone` 1 to 4). Each part taken has 1 chance in 8 to use the tool up: "Your Paring Hook has done its work." |
+| Tool in the bags | doubles the odds of parts from beasts of its family (`zone` 1 to 4). Each part taken has 1 chance in 20 to use the tool up (some 20 parts, 10 of them extra: worth two and a half times its price): "Your Paring Hook has done its work." |
 | Find | rolled after a harvest, a catch or a reaped row, beside the curio, whatever the aim. Tier 1-2: 1 in 45, Dry 110. Rows 1 in 8, Dry 20. Warrens 1 in 12 a catch, Dry 30 |
 | Adventurers | parts at a **quarter** of the odds, finds at the row's own rate. No Dry count. Tools double theirs too |
 | **Own dice** | every new roll draws from a stream of its own (realm seed, who, good, running count), never `g.r` or `sim.r`: the next wave moves no old die |
@@ -105,16 +105,16 @@ Adventurers: 1 in 160 a harvest (nodes), 1 in 40 a row reaped, 1 in 45 a catch.
 | `fd_verdigris` | Verdigris Bloom | 1 | 12 | rock_copper | 🟩 `flower:metal` #5fb89a | Copper that flowered in the dark. The green comes off on everything you own. | Copper goes to flower where nobody looks. |
 | `fd_shoalroe` | Shoal Roe | 1 | 9 | fish_minnow | 🟠 `seeds:flesh` #f0a050 | A spoonful of tomorrow's minnows. They pop, if you are not careful, and if you are. | The shallows keep their savings somewhere. |
 | `fd_latebud` | Late Bud | 1 | 11 | herb_dawnpetal | 🌷 `bell:petal` #f0c8a0 | A dawnpetal that never opened. All of its morning is still inside. | Not every dawnpetal gets up. |
-| `fd_heartflint` | Heart Flint | 1 | 12 | crag_field | 🔺 `shard:stone+crack` #4a4a52 | A black heart in a plain grey stone. Knock it once and it has an edge; knock it twice and so has your thumb. | Plain stones have hearts, now and then. |
-| `fd_rootrunner` | Hearthroot Runner | 1 | 10 | crop_hearthroot, reaped | 🧶 `skein:bark` #b06a4a | A runner as long as a room and as thin as string. It is string. Field hands have never bought any. | What a hearthroot does when it wants to be elsewhere. |
+| `fd_heartflint` | Heart Flint | 1 | 12 | crag_field | 🔺 `shard:stone+crack` #4a4a52 | A black heart in a plain grey stone. Knock it once and it has an edge; knock it twice and so has your thumb. | Plain stones hide a sharp thought, now and then. |
+| `fd_rootrunner` | Hearthroot Runner | 1 | 10 | crop_hearthroot, reaped | 🧶 `skein:bark` #b06a4a | A runner as long as a room and as thin as string. It is string. Field hands have never bought any. | What the crop does when it wants to be elsewhere. |
 | `fd_hogtruffle` | Hog Truffle | 1 | 14 | warren_thistlehog | 🍄 `mushroom:bark` #5a4032 | Dug up by a thistlehog and hardly chewed. It smells like the whole wood in one breath. | A thistlehog digs for more than safety. |
-| `fd_stormoak` | Storm-Killed Oak | 2 | 26 | tree_oak | ⚡ `log/bolt` #6a4a34 | The lightning went down it and never came out. Hold it on a damp evening and your hair lifts. | Something once struck an oak and stayed. |
-| `fd_ironrose` | Iron Rose | 2 | 28 | rock_iron | 🌹 `flower:metal` #7c5a5a | Thin dark blades of ore, grown into a flower with nobody there to see. It cuts like one, too. | Iron has one tender habit. |
+| `fd_stormoak` | Storm-Killed Oak | 2 | 26 | tree_oak | ⚡ `log/bolt` #6a4a34 | The lightning went down it and never came out. Hold it on a damp evening and your hair lifts. | Something once struck a tree and stayed. |
+| `fd_ironrose` | Iron Rose | 2 | 28 | rock_iron | 🌹 `flower:metal` #7c5a5a | Thin dark blades of ore, grown into a flower with nobody there to see. It cuts like one, too. | Ore has one tender habit. |
 | `fd_caddis` | Caddis Jewel | 2 | 26 | fish_trout | 💎 `gem+gilt` #c8b45a | A river grub's house: gold flecks and garnets, glued up by something the size of a fingernail. | Under the stones of the run, someone small is building. |
 | `fd_sundew` | Mire Sundew | 2 | 24 | herb_mirewort | 🌺 `sprig:petal/drop` #d85a6a | A red leaf that closes on your thumb and thinks about it. | Mirewort has a neighbour that bites. |
-| `fd_fernslate` | Fern Slate | 2 | 26 | crag_slate | 🌿 `block:stone/leaf` #5a6a72 | Split the slate and there is a fern in it, every leaf. Nothing like it grows in the fen now. | Slate is an old book. Open the right page. |
+| `fd_fernslate` | Fern Slate | 2 | 26 | crag_slate | 🌿 `block:stone/leaf` #5a6a72 | Split the slate and there is a fern in it, every leaf. Nothing like it grows in the fen now. | Some stone is an old book. Open the right page. |
 | `fd_peatnut` | Peat Nut | 2 | 24 | warren_mirevole | 🌰 `seeds:wood` #6a4a2a | Buried by a mirevole and forgotten for a hundred years. Sweet as smoke. | Voles hide more than they remember. |
-| `fd_moonmalt` | Moon-Sprouted Barley | 2 | 22 | crop_moonbarley, reaped | 🌾 `grain/moon` #e8e0b8 | It sprouted in the ear on a bright night, all by itself. A brewer would call it halfway done. | On a bright enough night, barley cannot wait. |
+| `fd_moonmalt` | Moon-Sprouted Barley | 2 | 22 | crop_moonbarley, reaped | 🌾 `grain/moon` #e8e0b8 | It sprouted in the ear on a bright night, all by itself. A brewer would call it halfway done. | On a bright enough night, the crop cannot wait. |
 
 ### 2.3 Tools and made goods
 | Id | Name | T | Worth | What it does | Icon | Text |
@@ -259,7 +259,7 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 - A tool worn out: `there goes my {tool}. it had a good run` / `{tool} finally gave up. so did my thumb, nearly`
 
 ### 2.8 Economy
-- **In**: an hour's hunt gains 8% in tiers 1-2 bare-handed, 17% with the tool, before the tool's cost (some 5%). Gathering gains 5 to 7% in finds. No new coin but the shop's 35% on what nobody buys.
+- **In**: an hour's hunt gains 8% in tiers 1-2 bare-handed, 17% with the tool, before the tool's cost (some 3%). Gathering gains 5 to 7% in finds. No new coin but the shop's 35% on what nobody buys.
 - **Out**: parts, bars, planks, leathers and herbs into gear worn and mended; the odd ask's pay stands in the place of a plain ask, not on top. Two quests: 470 gold once a player, for about 230 of goods.
 - **Prices that should move**: hides, copper and iron bars, slate blocks up a little (new buyers); essence and herbs not at all. Musk and silver quills off the floor.
 
@@ -273,6 +273,194 @@ Talismans (rows of `TALISMANS`, station lodge, 3 s): the stat is their **virtue*
 | 1e | qa-tester | tests | below |
 
 **Tests**: every id in a row exists; every good has a source and two uses (a row, an ask, a quest or its own effect); no row makes less than it takes, none over 1.9 times; nothing gains over the counter; a part is sure at its Dry number, and the count survives a save; a tool doubles and wears out; an old save loads with none of the new fields; a pattern always has its stat and keeps it through Reforge; an adventurer finds, sells, buys and makes one of each family within two simulated days; the dice of the old rows do not move when a row is added; no `realm` row shows in solo; questtext.test.ts passes.
+
+---
+
+## 3. Wave 2: Ash and Snow (levels 30 to 60)
+Same machine, rows only. Cinders and rime shards lie on the shop's floor today (16 and 32 for a worth of 45 and 90): nine rows here burn them, and two of those (`smelt_flux_3`, `smelt_flux_4`) beat plain smelting **only while the shard costs less than one ore**, so the floor lifts by itself and stops by itself.
+### 3.1 Parts
+| Id | Name | T | Worth | Beast, odds, Dry | Icon | Text | Hint |
+|---|---|---|---|---|---|---|---|
+| `pt_impwick` | Imp's Wick | 3 | 55 | imp 0.05, 50 | 🕯️ `tail:cloth+ember` #e8a050 | The bit in the middle that stays lit. Pinch it and it goes out. Look away and it does not. | Every flame is standing on something. |
+| `pt_houndcoal` | Hound-Coal | 3 | 60 | kindlehound 0.05, 50 | 🔥 `stone+ember` #5a4640 | A coal it carried under its tongue all its life. It was fond of it. Do not sniff. | It carries this in its mouth and will not fetch it. |
+| `pt_skulkpouch` | Skulk's Cheek-Pouch | 3 | 55 | ember_skulk 0.05, 50 | 👝 `pouch:leather+ember` #8a4438 | Stretched, scorched, and full of somebody else's pepper. | Where the peppers go. |
+| `pt_keptstone` | Heaver's Favourite | 3 | 62 | slagheaver 0.05, 50 | 🪨 `orb:stone+crack` #8a7466 | It throws every stone it owns but this one. It fits the hand as if somebody had asked it to. | The one it never throws. |
+| `pt_moleclaw` | Digging Claw | 3 | 64 | cinder_mole 0.05, 50 | 🐾 `claw+ember` #6a564c | Broad as a trowel, and it has been through worse than you have. | Broad as a trowel, and never clean. |
+| `pt_clinkerheart` | Clinker Heart | 3 | 75 | golem 0.05, 50 | 🫀 `heart:stone+ember` #6e6862 | Grey, glassy, and warm in the middle. It ticks as it cools, and it never quite cools. | Something in there is ticking. |
+| `pt_knottedbraid` | Knotted Braid | 3 | 62 | raider 0.05, 50 | 🪢 `skein:cloth+soot` #a0522d | One knot for each place they burned. This one had begun to run out of braid. | They keep count, and not on paper. |
+| `pt_shedtail` | Shed Tail | 3 | 60 | Realm: ashrunner 0.05, 50 | 🦎 `tail:scale+ember` #57484c | It left this so that you would look at it. You did. It is still trying to run. | Let go of by its owner, on purpose. |
+| `pt_heldbreath` | Held Breath | 4 | 125 | wraith 0.045, 56 | 💨 `orb:glass+frost` #cfeaff | A breath somebody took and never let out, frozen round as a marble. Do not open it indoors. | Somebody drew this in and never gave it back. |
+| `pt_twinspark` | Twin Spark | 4 | 120 | hoarwisp 0.045, 56 | ✨ `mote+frost+spark` #7fb4e6 | Two lights that were one light. Part them and each leans toward the other, sulking. | It is of two minds, and here they both are. |
+| `pt_rimeknuckle` | Frozen Knuckle | 4 | 140 | troll 0.045, 56 | 👊 `bone+frost` #8fb6c9 | The size of a loaf. It still wants to be part of a fist. | One of eight, and all of them have met somebody. |
+| `pt_whitemask` | White Mask | 4 | 130 | drift_lurker 0.045, 56 | 🎭 `hide:fur+frost` #eef4f8 | The fur of its face, flat and blank as a field of snow. That was the last thing a good many hares saw. | You looked straight at this and saw a snowfield. |
+| `pt_oldsnowball` | Old Snowball | 4 | 125 | snowheaver 0.045, 56 | ⚪ `stone+frost` #dfe8ee | Packed so hard, for so many winters, that it has forgotten how to melt. | It was saving this one. |
+| `pt_bulwarkplate` | Bulwark Plate | 4 | 140 | rime_bulwark 0.045, 56 | 🛡️ `block:stone+frost` #7d97a8 | Ice over stone over ice. The dents are all on the outside. | Knock on it. Nobody comes. |
+| `pt_quietpaw` | Quiet Paw | 4 | 140 | stalker 0.045, 56 | 🐾 `claw:fur+frost` #dbe2e6 | Drop it on a stone floor. Listen. Drop it again, if you like. | It weighs as much as a boot and makes no sound at all. |
+
+Sootshell keeps its scute as its own thing: a second use once lifted that good to five times its worth (monster-lore.md §4.5), so none is added.
+
+### 3.2 Finds
+Tier 3: 1 in 50, Dry 125. Tier 4: 1 in 55, Dry 140. Rows and warrens as in wave 1. Adventurers: nodes 1 in 180, rows 1 in 45, catches 1 in 50.
+| Id | Name | T | Worth | Where | Icon | Text | Hint |
+|---|---|---|---|---|---|---|---|
+| `fd_emberknot` | Ember Knot | 3 | 60 | tree_ash | 🪵 `log+ember` #a89884 | A knot that caught fire once, inside the tree, and kept it to itself. | Ashwood remembers a fire or two. |
+| `fd_bluedrip` | Blue Drip | 3 | 62 | rock_cobalt | 💧 `crystal/drop` #4a7ad0 | A thousand years of one slow drop. It rings if you flick it, so do not flick it. | Behind some cobalt, one bead has been falling for ages. |
+| `fd_pikejaw` | Old Pike's Jaw | 3 | 58 | fish_pike | 🦷 `fang:bone+moss` #c8c4a0 | Seven old hooks in it, none of them yours. It still closes if you press here. Do not press here. | The deep pool has one that got away from everybody. |
+| `fd_thistlewool` | Thistle Wool | 3 | 55 | herb_emberthistle | ☁️ `skein:cloth` #f0d8c0 | Down so light that it falls upward, and it will not burn. The thistle saw to that. | Some of them go to fluff, and the fluff goes up. |
+| `fd_palepepper` | Pale Cinderpepper | 3 | 60 | crop_cinderpepper, reaped | 🌶️ `horn:petal` #f6ecd0 | White, because the red has gone inside to be with the heat. | One in a row turns the wrong colour, and means it. |
+| `fd_foxlarder` | Fox's Larder | 3 | 62 | warren_smoulderfox | 🍖 `meat+soot` #9a5a40 | A joint of something, buried by a Smoulderfox and smoked by the ground it was buried in. | It never eats the best bit first. |
+| `fd_ringingwood` | Ringing Wood | 4 | 125 | tree_iron | 🔔 `log:metal/wave` #7a6a72 | Struck, it gives a note. Struck twice, it gives the same note, which is more than most bells can say. | Knock on enough ironbark and one of them answers. |
+| `fd_starseed` | Star Seed | 4 | 135 | rock_star | 🌟 `seeds:metal+spark` #c8b8ff | A black grain from the middle of a fallen star. Everything near it leans in a little. | The sky plants things too. |
+| `fd_nightpearl` | Night Pearl | 4 | 120 | fish_glow | 🫧 `orb:gem` #3a5a8a | Dark all day. After sunset it remembers the fish. | Not everything in that water shines by day. |
+| `fd_mutebell` | Mute Bell | 4 | 120 | herb_rimebell | 🔕 `bell:petal+frost` #b8c0e0 | A rimebell that never rang. Hold it up and the wind goes quiet, waiting its turn. | In every patch there is one that listens. |
+| `fd_gourdsnow` | Gourd Snow | 4 | 125 | crop_frostgourd, reaped | 🍧 `bowl:leaf+frost` #a8d8d0 | Cut it open and it is full of snow, clean and sweet, from no winter you were here for. | Some of them keep a little winter back. |
+| `fd_owlpellet` | Rimeowl Pellet | 4 | 120 | warren_rimeowl | 🥚 `egg:fur` #8a8078 | Fur, bones, one brass button and a speck of light. An owl does not apologise for its supper. | What an owl cannot use, it returns. |
+
+### 3.3 Tools and made goods
+| Id | Name | T | Worth | What it does | Icon | Text |
+|---|---|---|---|---|---|---|
+| `tool_ashtongs` | Ash Tongs | 3 | 260 | tool, family 3 | 🗜️ `hook:metal+ember` #5a7ab0 | Long blue jaws, so your hands need not. Carry them, and the beasts of the ash leave twice as many parts worth having. They wear out in the end. |
+| `tool_rimesaw` | Rime Saw | 4 | 560 | tool, family 4 | 🪚 `hook:metal+frost` #c0b4e8 | Starmetal teeth, set in a knuckle. Carry it, and the beasts of the snow leave twice as many parts worth having. It wears out in the end. |
+| `pot_downwind` | Downwind Tonic | 3 | 120 | buff moveSpeed 10, 600 s | 🧪 `flask/wave` #f0c8a0 | You go where the wind is going, only sooner. |
+| `pot_skulkstep` | Skulkstep Draught | 3 | 155 | buff evasion 8, 600 s | 🧪 `flask/eye` #a04a38 | Something swings at you. You find that you had already left. |
+| `pot_whitemask` | Blank-Face Philter | 4 | 270 | buff evasion 10, 600 s | 🧪 `flask/moon+frost` #eaf2f6 | For ten minutes you have the sort of face that eyes slide off. |
+| `pot_quietstep` | Quietfoot Philter | 4 | 285 | buff moveSpeed 12, 900 s | 🧪 `flask/hand+frost` #b8c4d0 | The snow does not creak. It would like to, and it cannot find you. |
+| `food_larderstew` | Larder Stew | 3 | 80 | heal 300 | 🍲 `bowl/flame` #9a5a40 | A fox chose the meat and buried it with care. You only added water and an apology. Restores health. |
+| `food_pepperpike` | White-Pepper Pike | 3 | 74 | heal 270 | 🍽️ `plate` #f0e0b0 | It bites back, which in a pike is only fair. Restores health. |
+| `food_longbroth` | Long Broth | 4 | 150 | heal 460 | 🍲 `bowl+frost` #d8c070 | Two days on the coals, and nobody was allowed to stir it but the one who started it. Restores health. |
+| `food_gourdice` | Gourd Ice | 4 | 140 | buff regen 18, 1200 s; button "Eat" | 🍨 `cup:glass+frost` #c0ece4 | Snow, honey and a pinch of salt. It mends you from the inside, slowly, and your teeth never. |
+| `salt_rime` | Rime Salt | 4 | 60 | goes into larders and tanpits | 🧂 `pouch:cloth/flake` #e4f0f4 | Rime shards, boiled down on a flat stone until only the cold is left. |
+| `brick_slow` | Slow Brick | 3 | 52 | buff regen 14, 900 s; button "Warm" | 🧱 `block:clay+ember` #7a5248 | Cinders pressed between slates. Put it in your coat. Take it out again before you sit down. |
+| `hone_drip` | Blue-Drip Hone | 3 | 62 | edge 8, 900 s | 🪨 `hone/drop` #4a7ad0 | It weeps a little as it works. +8% damage for 15 minutes, twice that against elites and bosses. |
+| `hone_star` | Star-Seed Hone | 4 | 130 | edge 10, 600 s | 🪨 `hone/star` #b0a0e8 | The edge leans toward whatever it is pointed at. +10% damage for 10 minutes, twice that against elites and bosses. |
+| `cup_snowtile` | Winter Tile | 4 | 250 | buff xpGain 7, 2400 s; button "Study" | 🔲 `sigil:stone/flake+gilt` #a8bcc8 | A slate with a slice of old snowball let into it. You can count the winters, like rings. |
+| `snare_owlwire` | Owlwire Snare | 4 | 470 | snare kit: speed 1.7, cap 18, uses 70, rare 1.7 | 🪤 `snare:metal+frost` #a8c8e0 | Down, ironbark and one half of a quarrel between two sparks. Set it at a warren: fills 70% faster and holds 18 catches. Wears out after 70. |
+| `bait_pelletmash` | Pellet Mash | 4 | 65 | bait: catches 7, extra 0.55, rare 6 | 🥣 `bowl:crust+frost` #9aa89a | It smells like the end of somebody's supper. Baits a snare for 7 catches: usually an extra good, and rare critters come far more often. |
+| `ware_coalpot` | Coal Pot | 3 | 44 | buff gatherSpeed 14, 900 s; button "Light" | 🏺 `jar:clay/flame+ember` #6a84a0 | A hound's own coal in a blue clay pot. It warms your hands and growls at strangers. |
+| `ware_snowlamp` | Snow Lamp | 4 | 66 | buff evasion 7, 1200 s; button "Light" | 🏮 `candle:clay+frost` #9cc4e8 | Half a spark in blue clay. It leans toward its other half, and away from trouble. |
+
+`snare_owlwire` and `bait_pelletmash` go at the end of their lists.
+
+### 3.4 Patterns
+| Id | Bench, skill, level | In | Makes | Sure stat | XP, s |
+|---|---|---|---|---|---|
+| `pat_wickstaff` | workbench, woodcraft 38 | 2 plank_ash + 2 pt_impwick + 1 fd_emberknot | staff 3, "Wicklight Staff" | dmgPct | 350, 3.6 |
+| `pat_clawgauntlets` | forge, smithing 39 | 2 bar_cobalt + 2 pt_moleclaw | gauntlets 3, "Mole-Claw Gauntlets" | gatherYield | 370, 3.6 |
+| `pat_coalgloves` | tannery, leatherwork 40 | 2 leather_smoke + 2 pt_houndcoal | lth_gloves 3, "Hound-Coal Gloves" | atkSpeed | 370, 3.6 |
+| `pat_jawbow` | workbench, woodcraft 41 | 2 plank_ash + 1 fd_pikejaw + 1 fd_thistlewool | bow 3, "Pike-Jaw Bow" | crit | 350, 3.6 |
+| `pat_braidsword` | forge, smithing 41 | 2 bar_cobalt + 2 pt_knottedbraid + 1 fd_bluedrip | sword 3, "Braidcutter" | lifeOnHit | 380, 3.6 |
+| `pat_heavershield` | workbench, woodcraft 43 | 3 plank_ash + 2 pt_keptstone | shield 3, "Heaver's Shield" | hp | 510, 3.6 |
+| `pat_clinkercuirass` | forge, smithing 43 | 4 bar_cobalt + 1 pt_clinkerheart + 2 cinder | cuirass 3, "Clinker Cuirass" | armor | 730, 3.8 |
+| `pat_woolhood` | tannery, leatherwork 43 | 2 leather_smoke + 2 fd_thistlewool | lth_hood 3, "Thistlewool Hood" | xpGain | 370, 3.6 |
+| `pat_bulwarkhelm` | forge, smithing 53 | 2 bar_star + 2 pt_bulwarkplate | helm 4, "Bulwark Helm" | hp | 730, 3.8 |
+| `pat_ringbow` | workbench, woodcraft 53 | 2 plank_iron + 1 fd_ringingwood + 1 frost_shard | bow 4, "Ringing Bow" | atkSpeed | 680, 3.8 |
+| `pat_maskhood` | tannery, leatherwork 53 | 2 leather_rime + 1 pt_whitemask + 1 fd_owlpellet | lth_hood 4, "White-Mask Hood" | magicFind | 730, 3.8 |
+| `pat_starsword` | forge, smithing 55 | 2 bar_star + 1 fd_starseed + 1 pt_twinspark | sword 4, "Seedstar" | crit | 740, 3.8 |
+| `pat_breathstaff` | workbench, woodcraft 56 | 2 plank_iron + 2 pt_heldbreath | staff 4, "Held-Breath Staff" | critDmg | 690, 3.8 |
+| `pat_quietboots` | tannery, leatherwork 56 | 3 leather_rime + 2 pt_quietpaw | lth_boots 4, "Quiet Treads" | moveSpeed | 1080, 3.8 |
+| `pat_knucklegreaves` | forge, smithing 58 | 3 bar_star + 2 pt_rimeknuckle | greaves 4, "Knuckle Greaves" | armor | 1080, 3.8 |
+| `pat_bulwarkshield` | workbench, woodcraft 58 | 3 plank_iron + 2 pt_bulwarkplate + 1 frost_shard | shield 4, "Bulwark Shield" | armor | 1010, 3.8 |
+
+| Id | Name | Base, tier, level | In | Virtue | XP | Trophy line |
+|---|---|---|---|---|---|---|
+| `tal_wick` | Wick Locket | amulet 3, 33 | 2 pt_impwick + 1 ore_cobalt | goldFind | 380 | Two wicks in one locket: by that light, coins have nowhere to hide. |
+| `tal_digger` | Digger's Band | ring 3, 38 | 1 pt_moleclaw + 1 pt_skulkpouch + 1 ore_cobalt | gatherSpeed | 430 | A claw for digging and a pouch for keeping: your hands know the order of things. |
+| `tal_shedtail` | Shed-Tail Pendant | Realm: amulet 3, 41 | 2 pt_shedtail + 1 ore_cobalt | moveSpeed | 460 | Two tails, both still running. You only have to keep up. |
+| `tal_twinspark` | Twin-Spark Band | ring 4, 50 | 2 pt_twinspark + 1 ore_star | crit | 800 | Two sparks that will not be parted: they meet where you strike. |
+| `tal_pellet` | Pellet Locket | amulet 4, 53 | 2 fd_owlpellet + 1 frost_shard + 1 ore_star | xpGain | 840 | What the owl could not use, you can. |
+| `tal_nightpearl` | Night-Pearl Band | ring 4, 56 | 2 fd_nightpearl + 1 ore_star | regen | 870 | Two pearls that shine for nobody: they keep the light for you. |
+| `tal_knuckle` | Knuckle Pendant | amulet 4, 59 | 2 pt_rimeknuckle + 1 ore_star | dmgPct | 920 | Two knuckles on a chain: it is as if somebody large agreed with you. |
+
+### 3.5 Other rows
+| Id | Bench, skill, level | In | Out | XP, s | Label |
+|---|---|---|---|---|---|
+| `mason_slowbrick` | yard, stonewright 30 | 2 cinder + 1 blk_slate | 3 brick_slow | 140, 2.8 | Press slow bricks |
+| `forge_ashtongs` | forge, smithing 33 | 1 bar_cobalt + 1 pt_moleclaw + 1 fd_bluedrip | 1 tool_ashtongs | 260, 3 | Forge ash tongs |
+| `mason_hone_drip` | yard, stonewright 33 | 1 blk_slate + 1 fd_bluedrip | 2 hone_drip | 150, 2.6 | Set blue-drip hones |
+| `brew_downwind` | alembic, alchemy 33 | 1 fd_thistlewool + 1 herb_emberthistle | 1 pot_downwind | 150, 2.8 | Steep thistle wool |
+| `brew_downwind_tail` | Realm: alembic, alchemy 33 | 1 pt_shedtail + 1 herb_emberthistle | 1 pot_downwind | 150, 2.8 | Steep a shed tail |
+| `cook_larderstew` | hearth, cooking 34 | 1 fd_foxlarder + 2 fish_pike + 2 crop_hearthroot | 2 food_larderstew | 180, 2.6 | Stew a fox's larder |
+| `wood_emberboard` | workbench, woodcraft 36 | 1 fd_emberknot + 2 log_ash | 2 plank_ash | 130, 2.4 | Split an ember knot |
+| `smelt_flux_3` | forge, smithing 36 | 3 ore_cobalt + 1 cinder | 2 bar_cobalt | 150, 3 | Smelt cobalt over a cinder |
+| `tan_cure_coal` | tannery, leatherwork 36 | 3 hide + 1 pt_houndcoal | 2 leather_smoke | 125, 2.4 | Smoke hides over a hound-coal |
+| `brew_skulkstep` | alembic, alchemy 37 | 1 pt_skulkpouch + 2 herb_emberthistle | 1 pot_skulkstep | 200, 2.8 | Boil a cheek-pouch |
+| `cook_pepperpike` | hearth, cooking 38 | 1 fd_palepepper + 2 fish_pike | 2 food_pepperpike | 190, 2.6 | Pepper a pike white |
+| `mason_kit_kept` | yard, stonewright 38 | 1 pt_keptstone + 1 plank_ash | 3 kit_mend_3 | 190, 2.8 | Break up a favourite stone |
+| `brew_wickwrath` | alembic, alchemy 40 | 1 pt_impwick + 2 herb_emberthistle + 1 cinder | 2 pot_wrath | 260, 3 | Draw wrathroot through a wick |
+| `cook_palelure` | hearth, cooking 41 | 1 fd_palepepper + 2 crop_hearthroot | 3 bait_pepperlure | 170, 2.2 | Mash a pale lure |
+| `tan_kit_wool` | tannery, leatherwork 41 | 1 fd_thistlewool + 1 leather_smoke | 3 kit_mend_2 | 190, 2.6 | Pad a roll with thistle wool |
+| `mason_hone_clinker` | yard, stonewright 42 | 1 pt_clinkerheart + 1 blk_slate + 1 cinder | 3 hone_drip | 230, 2.8 | Cut hones from a clinker heart |
+| `brew_rimesalt` | alembic, alchemy 45 | 2 frost_shard + 1 blk_field | 4 salt_rime | 260, 3 | Boil down rime salt |
+| `cook_saltglow` | hearth, cooking 46 | 3 fish_glow + 1 salt_rime | 3 food_glow | 290, 3 | Salt a catch of glowfin |
+| `mason_snowtile` | yard, stonewright 47 | 1 pt_oldsnowball + 2 blk_slate | 1 cup_snowtile | 330, 3 | Let a snowball into slate |
+| `cook_longbroth` | hearth, cooking 48 | 2 fish_glow + 1 crop_frostgourd + 1 salt_rime | 2 food_longbroth | 330, 3.2 | Keep a long broth |
+| `brew_breathheal` | alembic, alchemy 48 | 1 pt_heldbreath + 2 herb_rimebell | 2 pot_heal_4 | 340, 3 | Let out a held breath |
+| `forge_rimesaw` | forge, smithing 49 | 1 bar_star + 1 pt_rimeknuckle + 1 fd_ringingwood | 1 tool_rimesaw | 520, 3.2 | Forge a rime saw |
+| `tan_cure_salt` | tannery, leatherwork 49 | 4 hide + 2 salt_rime + 1 log_ash | 2 leather_rime | 240, 2.6 | Salt-cure hides |
+| `cook_pelletmash` | hearth, cooking 50 | 1 fd_owlpellet + 1 crop_frostgourd | 4 bait_pelletmash | 300, 2.6 | Pound a pellet mash |
+| `wood_ringplank` | workbench, woodcraft 51 | 1 fd_ringingwood + 2 log_iron | 2 plank_iron | 270, 2.6 | Saw ringing wood |
+| `brew_whitemask` | alembic, alchemy 51 | 1 pt_whitemask + 1 herb_rimebell | 1 pot_whitemask | 340, 3 | Render a white mask |
+| `brew_mutesage` | alembic, alchemy 52 | 1 fd_mutebell + 1 herb_rimebell | 1 pot_sage | 330, 2.8 | Steep a mute bell |
+| `cook_gourdice` | hearth, cooking 52 | 1 fd_gourdsnow + 1 honeycomb + 1 salt_rime | 2 food_gourdice | 350, 2.6 | Churn gourd ice |
+| `cook_gourdice_plain` | hearth, cooking 54 | 1 fd_gourdsnow + 1 crop_moonbarley + 1 salt_rime | 2 food_gourdice | 350, 2.6 | Churn gourd ice on barley sugar |
+| `smelt_flux_4` | forge, smithing 52 | 3 ore_star + 1 frost_shard | 2 bar_star | 300, 3 | Quench starmetal in rime |
+| `mason_hone_star` | yard, stonewright 54 | 1 fd_starseed + 2 blk_slate | 2 hone_star | 360, 2.8 | Set star-seed hones |
+| `brew_quietstep` | alembic, alchemy 54 | 1 pt_quietpaw + 1 herb_rimebell | 1 pot_quietstep | 370, 3 | Simmer a quiet paw |
+| `wood_snare_owlwire` | workbench, woodcraft 54 | 1 plank_iron + 1 pt_twinspark + 1 trap_rimedown | 1 snare_owlwire | 560, 3.2 | String an owlwire snare |
+
+**Kiln**: `ware_coalpot`, level 31, 16 clay_blue + 2 pt_houndcoal, straw, 60 s, xp 130, bank 8. `ware_snowlamp`, level 46, 16 clay_blue + 2 pt_twinspark, straw, 70 s, xp 210, bank 10.
+
+### 3.6 Odd asks, wants, quests
+| Good | Who, skill | The notice's reason |
+|---|---|---|
+| pt_knottedbraid | wardens, combat | to read which roads they mean to burn |
+| pt_houndcoal | ressa, combat | the back room will not stay warm |
+| pt_shedtail (realm) | wynna, combat | to see whether it stops |
+| fd_pikejaw | quartermaster, fishing | to settle a bet |
+| fd_foxlarder | ressa, trapping | nobody else is to know where from |
+| fd_emberknot | haldric, logging | for a stool that is warm in the morning |
+| pt_oldsnowball | pell, combat | to be dated |
+| fd_mutebell | bellfounders, herbalism | to tune by |
+| fd_gourdsnow | wynna, cultivation | for a fever |
+| fd_nightpearl | pell, fishing | for reading after the lamps are out |
+
+**Wants**: `tool_ashtongs` fighters 32-46, purse 1,500. `tool_rimesaw` fighters from 47, purse 3,000. `pot_downwind` hunters and casuals 30-46, purse 900. `pot_skulkstep` fighters 32-48, purse 1,200. `pot_whitemask` fighters from 47, purse 2,200. `pot_quietstep` hunters from 47, purse 2,400. `food_larderstew` 2 and `food_pepperpike` 2, fighters 32-48, purse 700, one visit in three each. `food_longbroth` 2, fighters from 46, purse 1,300. `food_gourdice` fighters from 48, purse 1,500. `brick_slow` 2, fighters and gatherers from 28, purse 450 (the great eater of cinders). `hone_drip` hunters 28-46, purse 700. `hone_star` hunters from 47, purse 1,500. `cup_snowtile` total level 140, purse 3,000. `snare_owlwire` Trapping from 48. `bait_pelletmash` 2, Trapping from 45. `ware_coalpot` gatherers from 30, purse 400. `ware_snowlamp` fighters from 46, purse 700. `salt_rime` as an input only.
+
+`q_fire_that_keeps`, chain. Title "A Fire That Keeps". Giver `{ person: 'innkeeper', station: 'hearth' }`, found "Found at the Hearth, with Mother Ressa". Zones 0, 3. Band 30-42, offerAt 30. Gloss: "Mother Ressa: keeper of the town's inn.", C.
+- Clue: `"There is a room at the back I do not let," says Ressa. "It is cold in there in June. I have tried logs, and I have tried singing. Somebody told me of bricks that do not know the fire is out. And a coal with a temper, to mind them. Bring me those, and I will let the room."`
+- Nudge 1: `Cinder Cores and a Slate Block go to the Mason's Yard and come back as bricks. The coal is carried by something on four legs that burns, in the camps of the Ashen Reach.`
+- Nudge 2: `Press 3 Slow Bricks at the Mason's Yard: 2 Cinder Cores and 1 Slate Block. Kindlehounds carry Hound-Coal. Hand Mother Ressa the bricks, then the coal, at the Hearth.`
+
+| Step | sys | Goal | Mark |
+|---|---|---|---|
+| Press 3 Slow Bricks. | yard | act craft brick_slow 3 | station yard |
+| Take a Hound-Coal from a Kindlehound. | combat | have pt_houndcoal 1 | zone |
+| Hand Ressa the 3 Slow Bricks. | adventurers | act give brick_slow 3, extra innkeeper | station hearth |
+| Hand Ressa the Hound-Coal. | adventurers | act give pt_houndcoal 1, extra innkeeper | station hearth |
+
+- Reward: 620 gold, stonewright 1,600, combat 900, chest. Journal: `The back room is let. The guest is a carter with a bad hip, who asked for one night and is still there. He says something under the hearthstone growls at him when he snores, and that he has never slept so well.`
+
+`q_breath_let_go`, chain, **solo until the snow opens on the realm**. Title "A Breath Let Go". Giver `{ person: 'apothecary', station: 'alembic' }`, found "Found at the Alembic, with Dorcas Venn". Zones 0, 4. Band 46-60, offerAt 46. Gloss: "Dorcas Venn: the town's apothecary.", C.
+- Clue: `Dorcas does not look up. "My brother went up the Whitewold in the bad year. They say the cold keeps a last breath, and that wraiths hoard them. I do not need to know whose. Bring one down. And a rimebell that never rang, to hold beside it. I would like it to be quiet."`
+- Nudge 1: `Frost Wraiths keep what they took. The flower grows where rimebells grow, one among many: pick on, and it cannot hide for ever.`
+- Nudge 2: `Take 1 Held Breath from a Frost Wraith and find 1 Mute Bell in the Rimebell Clusters. Hand Dorcas the bell first, then the breath, at the Alembic.`
+
+| Step | sys | Goal | Mark |
+|---|---|---|---|
+| Bring down a Held Breath. | combat | have pt_heldbreath 1 | zone |
+| Find a Mute Bell among the rimebells. | herbs | have fd_mutebell 1 | zone |
+| Hand Dorcas the Mute Bell. | adventurers | act give fd_mutebell 1, extra apothecary | station alembic |
+| Hand Dorcas the Held Breath. | adventurers | act give pt_heldbreath 1, extra apothecary | station alembic |
+
+- Reward: 1,100 gold, alchemy 4,200, combat 2,400, chest, title "Breathbearer". Journal: `She opened it by the window. It took no longer than a breath does. The bell did not ring. Dorcas put both hands on the sill for a while, and then she asked whether you had eaten.`
+
+### 3.7 Economy
+- **In**: an hour's hunt gains 7% at tier 3 and 6% at tier 4 bare-handed, twice that with the tool.
+- **Out**: a slow brick burns two thirds of a cinder; with the flux, the wick and the hones the tier should eat a third of the cinders now sold to the counter. Rime shards the same by salt and flux.
+- **Prices that should move**: cinder 16 to 24-34, frost shard 32 to 45-65. Cobalt ore must stay above 70% of today: the flux saves one ore in four. If it falls, raise `smelt_flux_3` to 2 cinders before anything else. Bars -8% at most.
+
+### 3.8 Tickets
+2a data-clerk: §3.1, §3.2, §3.3. 2b data-clerk: §3.4, §3.5, kiln, asks, wants. 2c data-clerk: the two quests. 2d qa-tester: wave 1's tests run over the new rows (they read the tables), plus the gate of §6. No new code. Files as wave 1.
 
 ---
 
