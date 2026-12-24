@@ -77,7 +77,7 @@ export const LANDS: Partial<Record<LookName, Land>> = {
   rock: { share: 0.18, lies: [['pebbles', 4], ['cracks', 2], ['lichen', 2]] },
 };
 /** Ground that keeps litter (never a road, a floor, water or lava). */
-const KEEPS: ReadonlySet<number> = new Set([T.GRASS, T.DARKGRASS, T.SWAMP, T.ASH, T.SNOW, T.SAND]);
+export const KEEPS: ReadonlySet<number> = new Set([T.GRASS, T.DARKGRASS, T.SWAMP, T.ASH, T.SNOW, T.SAND]);
 
 const SEED = 8821;
 export interface Lying { stamp: StampName; dx: number; dy: number; flip: boolean }

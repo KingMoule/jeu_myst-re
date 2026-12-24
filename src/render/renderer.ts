@@ -16,6 +16,7 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
+import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
 import { offTile, rockScaleAt, TREE_SCALE, treeScaleAt, variantAt } from './plants';
 import { HURT, STRIDES, STRIKE, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
@@ -1375,6 +1376,8 @@ export class Renderer implements Host3D {
       }
     // what lies about on the open ground (litter.ts)
     if (!this.g.delve) paintLitter(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, w.lookAt ? (x, y) => LOOK_NAMES[w.lookAt!(x, y)] : (x, y) => soloLook(w.zoneAt(x, y)));
+    // and the rubble at the foot of a cliff (debris2d.ts)
+    if (!this.g.delve) paintDebris(ctx, cx * CHUNK, cy * CHUNK, CHUNK, tileAt, (x, y) => w.safeAt(x, y));
     // Kilncraft: the clay cuts are the ground's own (those of the next chunks reach over the edge)
     if (KILN_OPEN && !this.g.delve)
       for (const n of w.nodesIn(cx * CHUNK - CUT_REACH - 1, cy * CHUNK - CUT_REACH - 1, (cx + 1) * CHUNK + CUT_REACH + 1, (cy + 1) * CHUNK + CUT_REACH + 1)) {
