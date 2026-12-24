@@ -48,6 +48,7 @@ export const QUEST_ITEMS_2: QuestDef[] = [
     ],
     steps: [
       { text: 'Bring down a Held Breath.', sys: 'combat', goal: { have: 'pt_heldbreath', n: 1 }, mark: 'zone' },
+      { text: 'Find a Mute Bell among the rimebells.', sys: 'alembic', goal: { have: 'fd_mutebell', n: 1 }, mark: 'zone' },
       { text: 'Hand Dorcas the Mute Bell.', sys: 'adventurers', goal: { act: 'give', id: 'fd_mutebell', n: 1, extra: 'apothecary' }, mark: { station: 'alembic' } },
       { text: 'Hand Dorcas the Held Breath.', sys: 'adventurers', goal: { act: 'give', id: 'pt_heldbreath', n: 1, extra: 'apothecary' }, mark: { station: 'alembic' } },
     ],

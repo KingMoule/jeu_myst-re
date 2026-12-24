@@ -99,7 +99,8 @@ function eachGood(v: unknown, hit: (id: string, path: string) => void, path = ''
 const WALKED: Record<string, string> = {
   'game/bookfolk BOOK_ROWS': '-', 'game/bookfolk AIM_FED': '-', 'game/bookfolk BOOK_HUNT_TONICS': '-', 'game/bookfolk BOOK_DISHES': '-', 'game/aims GEAR_SKILLS': '-', // (the item book's: read through its entries)
   'data/quests QUESTS': '-', 'data/quests QUEST': '-', 'data/quests REALM_QUEST': '-', // (questUses)
-  'data/questtown TOWN_QUESTS': '-', 'data/questweb WEB_QUESTS': '-', 'data/questitems QUEST_ITEMS': '-','data/questlands LAND_QUESTS': '-',
+  'data/questtown TOWN_QUESTS': '-', 'data/questweb WEB_QUESTS': '-', 'data/questitems QUEST_ITEMS': '-',
+  'data/questitems2 QUEST_ITEMS_2': '-','data/questlands LAND_QUESTS': '-',
   'data/questrites RITES': 'u:quest:a season\'s rite', 'data/questrites RITE': '-', 'data/questrites RITE_BY_SEASON': '-',
   'data/questrites RIDDLE_SITES': 'u:quest:the week\'s riddle', 'data/questround ROUND_ROADS': 'u:quest:the Long Round', 'data/questround ROUND_HANDS': 'u:quest:the Long Round',
   'data/aftermath AFTERMATH': 'u:contract:aftermath call',
