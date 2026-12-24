@@ -5,27 +5,29 @@
 import { MAT, type InvEntry } from '../data/items';
 import { isMe, refOf } from './actor';
 import type { Game } from './game';
-import { countMat, removeMat } from './inventory';
+import { bagSize, clearSlot, countMat, removeMat } from './inventory';
 import { mailboxOf, tellSeller } from './mail';
 import { buyListing, cancelOrder, delistItem, listItem, orderBlocked, placeOrder } from './market';
 import type { Listing } from './state';
 
 /** The bags sorted: gear first (rarest, then highest level), then materials by id; empty slots last. */
 export function sortBags(g: Game): void {
-  const items = g.p.inv.filter(Boolean) as InvEntry[];
+  const size = bagSize(g.p.inv);
+  const pouch = (g.p.inv.slice(size) as { kind: 'mat'; id: string; qty: number }[]).sort((a, b) => MAT[a.id].tier - MAT[b.id].tier || MAT[a.id].name.localeCompare(MAT[b.id].name));
+  const items = g.p.inv.slice(0, size).filter(Boolean) as InvEntry[];
   items.sort((a, b) => {
     if (a.kind !== b.kind) return a.kind === 'item' ? -1 : 1;
     if (a.kind === 'item' && b.kind === 'item') return b.item.rarity - a.item.rarity || b.item.ilvl - a.item.ilvl;
     if (a.kind === 'mat' && b.kind === 'mat') return a.id.localeCompare(b.id);
     return 0;
   });
-  g.p.inv = [...items, ...new Array(g.p.inv.length - items.length).fill(null)];
+  g.p.inv = [...items, ...new Array(size - items.length).fill(null), ...(pouch as InvEntry[])];
 }
 
 /** A bag slot destroyed for good. False if it held nothing. */
 export function destroySlot(g: Game, slot: number): boolean {
   if (!g.p.inv[slot]) return false;
-  g.p.inv[slot] = null;
+  clearSlot(g.p.inv, slot);
   g.emit('inv');
   return true;
 }

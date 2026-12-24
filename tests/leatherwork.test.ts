@@ -3,6 +3,7 @@ import { RNG } from '../src/core/rng';
 import { AFFIXES, BASE, DROP_BASES, EVASION_CAP, MAT, RARITY_AFFIXES, type Item, type Rarity } from '../src/data/items';
 import { LEATHER_CUTS, LEATHER_PATTERN, LEATHER_PATTERNS, LEATHER_TIERS, PACK, PACKS, PACK_STEP } from '../src/data/leather';
 import { CHAT } from '../src/data/names';
+import { BOOK_RECIPES } from '../src/data/itembook';
 import { RECIPE, RECIPES, STATION_NAMES, craftedIlvl } from '../src/data/recipes';
 import { SKILL_BY_ID, xpForLevel } from '../src/data/skills';
 import { agentKnowsRecipe } from '../src/game/contracts';
@@ -54,7 +55,7 @@ describe('leatherwork: data', () => {
   it('defines the skill, the Tannery, a curing per tier, four cuts per tier and four packs', () => {
     expect(SKILL_BY_ID.leatherwork.kind).toBe('crafting');
     expect(STATION_NAMES.tannery).toBe('Tannery');
-    const tan = RECIPES.filter((r) => r.station === 'tannery');
+    const tan = RECIPES.filter((r) => r.station === 'tannery' && !BOOK_RECIPES.includes(r)); // (the item book's rows: tests/itemrules.test.ts)
     // (+3: ML2's stitcher's roll, a mending kit; the leather cured in bark, Kilncraft; the cure of a sloughed coil, monster lore)
     expect(tan.length).toBe(LEATHER_TIERS.length + LEATHER_PATTERNS.length + PACKS.length + 3);
     expect(new Set(tan.map((r) => r.id)).size).toBe(tan.length);

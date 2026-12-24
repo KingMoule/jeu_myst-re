@@ -479,7 +479,8 @@ export interface Item {
 }
 
 /** A single inventory slot: either a stack of materials or a unique item. */
-export type InvEntry = { kind: 'mat'; id: string; qty: number } | { kind: 'item'; item: Item };
+/** `pouch`: a part or a find in the belt pouch, behind the last bag slot, taking none (game/inventory.ts). */
+export type InvEntry = { kind: 'mat'; id: string; qty: number; pouch?: 1 } | { kind: 'item'; item: Item };
 
 export interface GatherNodeDef {
   id: string;

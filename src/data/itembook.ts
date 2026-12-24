@@ -204,6 +204,8 @@ const NONE: readonly BookRow[] = [];
 export const beastRows = (beast: string): readonly BookRow[] => tables.beast.get(beast) ?? NONE;
 /** What a harvest at a node kind, a crop's rows or a warren may turn up. */
 export const findRows = (at: string): readonly BookRow[] => tables.find.get(at) ?? NONE;
+/** The finds that ask a skill level, and where they hide. */
+export const GATED: readonly { at: string; level: number }[] = [...tables.find].flatMap(([at, rows]) => rows.flatMap((r) => (r.level ? [{ at, level: r.level }] : [])));
 /** A boss's own spoils. */
 export const bossRows = (boss: string): readonly BookRow[] => tables.boss.get(boss) ?? NONE;
 /** Every place a chance of the book is rolled at (the audit and the tests read them). */
@@ -218,6 +220,9 @@ export const BOOK_BAITS: readonly BaitDef[] = ITEMS.flatMap((e) => (e.bait ? [{ 
 export const BOOK_HEADINGS: readonly string[] = ['Finds', 'Tools'];
 /** The goods of a heading of the Trading Post. */
 export const bookGroup = (title: string): string[] => ITEMS.filter((e) => e.group === title).map((e) => e.id);
+const POUCHED: ReadonlySet<string> = new Set(ITEMS.filter((e) => e.from?.some((f) => 'beast' in f || 'find' in f || 'boss' in f)).map((e) => e.id));
+/** Parts, finds and spoils go in the pouch on the belt, and take no room in the bags. */
+export const pouched = (id: string): boolean => POUCHED.has(id);
 /** The tools of a land family. */
 export const toolsOf = (zone: number): readonly string[] => TOOLS[zone] ?? [];
 const TOOLS: Record<number, string[]> = {};
