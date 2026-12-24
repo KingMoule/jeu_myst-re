@@ -16,6 +16,8 @@ export interface Coat {
   accents?: readonly AccentName[];
   /** Added to the light of every pixel with an open side: under 0 a dark edge (on snow), over 0 a pale one (on mud). */
   rim?: number;
+  /** How far its light and shade stand apart, times the usual: more for what is of one colour with its ground. */
+  depth?: number;
   /** Varies the grain of two alike. */
   seed?: number;
 }
@@ -33,7 +35,7 @@ export function putOn(coat: Coat, rgb: Int32Array, letters: readonly string[], w
     if (part[i] < 0 || !name) continue;
     const m: IconMat = MATS[name], key = `${letters[i]}${rgb[i]}`;
     let paints = ramps.get(key);
-    if (!paints) ramps.set(key, (paints = ramp(rgb[i], m.depth * DEPTH)));
+    if (!paints) ramps.set(key, (paints = ramp(rgb[i], m.depth * DEPTH * (coat.depth ?? 1))));
     body ??= paints;
     let v = 3.3 + (m.grain?.(x, y, roll(x, y, sd)) ?? 0) - ((y - top) / Math.max(1, foot - top)) * 1.5;
     const up = solidAt(e, x, y - 1), left = solidAt(e, x - 1, y), down = solidAt(e, x, y + 1), right = solidAt(e, x + 1, y);
