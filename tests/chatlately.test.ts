@@ -213,6 +213,14 @@ describe('the places it is seen at', () => {
     expect(rows(g).map((x) => [x.id, x.a])).toEqual([['ware.used', a]]);
   });
 
+  it('not one who used up a sinker or a seedpot: no batch goes further for them', () => {
+    const { g, a } = trio();
+    a.bag.ware_sinker = 2;
+    (g.sim as unknown as { spendWare(a: AgentState, ware: string, n: number): void }).spendWare(a, 'ware_sinker', 1);
+    expect(a.bag.ware_sinker).toBe(1);
+    expect(rows(g)).toHaveLength(0);
+  });
+
   it('an evening of the solo realm: deals with makers, fights side by side, answers; every line is whole and short enough', { timeout: 240_000 }, () => {
     const g = new Game(newGame('Tess', 11), 11);
     g.sim.catchUp(3 * 3600);
@@ -274,6 +282,28 @@ describe('a line just said is answered on the spot', () => {
       for (const l of got) expect(l.text).not.toMatch(/\{\w*\}|undefined/);
     }
     expect(answered).toBeGreaterThan(1);
+  });
+});
+
+describe('an onlooker is one', () => {
+  it('neither the seller nor the maker answers a purchase as if they had only watched it', () => {
+    let answered = 0;
+    for (let seed = 0; seed < 40; seed++) {
+      const { g, a, b, c, got, pass } = trio();
+      (g.sim.chatter as unknown as { nextAt: number }).nextAt = Infinity; // (no talk but this)
+      for (let i = 0; i < seed; i++) (g.sim.chatter as unknown as { r: { range(a: number, b: number): number } }).r.range(0, 1);
+      g.sim.director.bought('gear', a, '[Oak Staff]', 40, 0, 0, 1, b, c.name);
+      pass(20);
+      expect(got).toHaveLength(1);
+      const k = trio();
+      (k.g.sim.chatter as unknown as { nextAt: number }).nextAt = Infinity;
+      for (let i = 0; i < seed; i++) (k.g.sim.chatter as unknown as { r: { range(a: number, b: number): number } }).r.range(0, 1);
+      k.g.sim.director.bought('good', k.a, '6 Iron Ore', 12, 0, 0, 1, k.b);
+      k.pass(20);
+      if (k.got.length > 1) answered++;
+      for (const l of k.got) expect([k.a.name, k.c.name]).toContain(l.from);
+    }
+    expect(answered).toBeGreaterThan(3);
   });
 });
 

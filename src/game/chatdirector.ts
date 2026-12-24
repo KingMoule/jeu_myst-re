@@ -182,8 +182,8 @@ export interface ChatHost {
   words?(pool: readonly string[], other?: readonly string[]): string | null;
   /** chatter.ts: what `a` and `b` say in a thread, turn by turn (`a` first); null: they leave it unsaid. */
   talk?(cause: ThreadCause, a: AgentState, b: AgentState, vars: Record<string, string | number>): string[] | null;
-  /** chatter.ts: `a` says a line of this kind in `after` s, as the first of `turn`: somebody near may answer it. */
-  follow?(kind: 'bargain' | 'gear' | 'good' | 'find' | 'need', a: AgentState, after: number, turn: Exchange, vars: Record<string, string | number>): void;
+  /** chatter.ts: `a` says a line of this kind in `after` s, as the first of `turn`: somebody near may answer it (none of `not`: an onlooker). */
+  follow?(kind: 'bargain' | 'gear' | 'good' | 'find' | 'need', a: AgentState, after: number, turn: Exchange, vars: Record<string, string | number>, not?: readonly (string | undefined)[]): void;
 }
 
 const areaKey = (x: number, y: number) => Math.floor(x / AREA) * 4096 + Math.floor(y / AREA);
@@ -436,9 +436,10 @@ export class ChatDirector {
    * (the speaker's last line, the area's last line) and keep their own (`BUY_GAP` per area, `BUY_AGENT_GAP` per buyer),
    * and draw from the host's `side` rng: the sim's rng, `a.lastChat` and the other causes' budgets are untouched.
    * `odds` is the chance to speak once the budgets allow it. Slots: good/gear {item} {gold}; bargain {item} {each} {worth}.
-   * `seller`: the adventurer who sold in this fill, who may answer a bargain (`sellerAnswer`).
+   * `seller`: the adventurer who sold in this fill, who may answer a bargain (`sellerAnswer`);
+   * neither they nor the item's `maker` answer as an onlooker.
    */
-  bought(cause: BuyCause, a: AgentState, item: string, gold: number, each: number, worth: number, odds: number, seller?: AgentState): boolean {
+  bought(cause: BuyCause, a: AgentState, item: string, gold: number, each: number, worth: number, odds: number, seller?: AgentState, maker?: string): boolean {
     const now = this.h.now;
     if (this.h.quiet || !a.online) return false;
     if (now - (this.buyAt.get(a.id) ?? -1e9) < BUY_AGENT_GAP || now - a.lastChat < PLAYER_QUIET) return false;
@@ -461,7 +462,7 @@ export class ChatDirector {
     // (a line the realm will not say leaves nothing to answer)
     if (this.h.closed?.(text)) return true;
     if (cause === 'bargain' && seller && this.sellerAnswer(seller, a, each, at, r, turn)) return true;
-    this.h.follow?.(cause, a, at, turn, cause === 'bargain' ? { item, each, worth } : { item, gold });
+    this.h.follow?.(cause, a, at, turn, cause === 'bargain' ? { item, each, worth } : { item, gold }, [seller?.name, maker]);
     return true;
   }
 

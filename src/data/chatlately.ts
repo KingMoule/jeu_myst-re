@@ -270,6 +270,7 @@ const OUT: Record<string, Talk> = {
 const RAG: Record<string, Talk> = {
   near: {
     slots: 'what',
+    here: true,
     one: ['red rag on a stake. somebody was kind enough to warn us', 'I count the red rags on the way out, and again on the way back', 'past the red rag: {what}. I believe the rag', 'a red rag is somebody saying "I went first"', 'nobody wash the red rags. one of you will think of it. do not'],
     by: {
       grinder: ['red rag. good, this way then', '{what} past the rag? how many. be honest'],
@@ -303,6 +304,14 @@ const AIM: Record<string, Talk> = {
   fish_bream: {
     one: ['bream: broad as a plate, which saves on plates', 'leaving the trout be. bream are bigger and not as clever. we suit each other', '{mat}, one after another. the trout look relieved'],
     many: ['A bream today|B not trout?|A trout are clever. I am tired', 'A:a how do you tell a bream from a trout on the line?|B a trout argues|A and a bream?|B sighs', 'A who eats bream?|B people with big pans'],
+  },
+  fish_eel: {
+    one: ['after {mat}. they live under everything, so that is where the line goes', 'an eel does not want to be held. I do not want to hold it. and yet', 'clay on the line, line on the bottom, me on the bank. eel'],
+    many: ['A eel today|B how do you hold one?|A briefly', 'A:a the minnow are up top and the eel are down below|B how far below?|A until it stops being nice', 'A who eats eel?|B anybody who did not see it first'],
+  },
+  fish_barbel: {
+    one: ['{mat}. all whiskers and opinions', 'a barbel pulls like it is late for something', 'the trout are up there having a laugh. the barbel are down on the stones, and so is my line'],
+    many: ['A a barbel has whiskers|B what for?|A feeling about in the dark|B so, like you and your boots', 'A it pulls and it pulls|B a trout?|A a barbel. a trout shows off', 'A:a barbel want the line right down on the stones|B and you?|A I want soup'],
   },
   resin_pine: {
     one: ['bleeding pines for resin. I will be sticky until I am old', 'not one log in the bag, and everything in it stuck to everything else. resin', 'you cut a little, you wait a lot. that is resin', 'pine resin on both gloves. waved at somebody and lost a glove'],
@@ -388,7 +397,7 @@ const KILN_TALK: Record<string, Talk> = {
 };
 
 // ---------------------------------------------------------------- beasts' tricks: said at the beast (BEHAVIOR_HINTS)
-const lore = (one: string[], many: string[]): Talk => ({ slots: 'mob', one, many });
+const lore = (one: string[], many: string[]): Talk => ({ slots: 'mob', here: true, one, many });
 const LORE: Record<string, Talk> = {
   pack: lore(['strike one {mob} and you have met the family', 'count them before you start, not after. every {mob} has kin'], ['A only one {mob}. easy|B look behind it|A oh. ohh', 'A do you fight a {mob} alone?|B nobody does. that is the point of them']),
   skittish: lore(['a {mob} runs when it is losing. then it comes back rested. I wish I could', 'do not cheer when a {mob} runs. it has only gone for a breath'], ['A it ran off! I won|B it will be back, mended|A then I half won']),

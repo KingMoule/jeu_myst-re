@@ -62,7 +62,7 @@ const HOUSE: Record<string, Talk> = {
   /** They have just paid {gold}g for work on it. */
   work: {
     slots: 'gold',
-    one: ['{gold}g. the carpenter smiled. that is how you know', 'another {gold}g into the house. it had better thank me in winter', '{gold}g for work on the house, and somehow there is more dust than before'],
+    one: ['{gold}g. the carpenter smiled. that is how you know', '{gold}g into the house. it had better thank me in winter', '{gold}g for work on the house, and somehow there is more dust than before'],
     many: [
       'A {gold}g on the house today|B what do you get for that?|A a door that shuts|B you had a door|A it did not shut',
       'A do carpenters eat gold?|B how much was it?|A {gold}g|B then yes',

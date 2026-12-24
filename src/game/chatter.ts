@@ -18,7 +18,7 @@ import { FOLLOW } from '../data/chatlately';
 import { BOND_WORDS, BYE_HOUR, CAST, GREET_HOUR, NEWCOMER, REPLY_HI, REPLY_Q, REQUEST_WORDS, TALK, TRADE_WORDS, type Talk } from '../data/chattalk';
 import { AIM_IDS, NODE_AIMS } from '../data/aims';
 import { MAT, MATERIALS, NODE_DEF, NODE_DEFS } from '../data/items';
-import { WARES } from '../data/kiln';
+import { WARE_ROWS } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
 import { ZONES } from '../data/monsters';
 import type { Personality } from '../data/names';
@@ -311,10 +311,10 @@ export class Chatter {
    * `a` says a line of this kind in `after` s (its `turn` queued): now and then somebody near answers it, and `a` them. The
    * budgets are only read, every draw is the chat's.
    */
-  follow(kind: keyof typeof FOLLOW, a: AgentState, after: number, turn: Exchange, slots: Slots): boolean {
+  follow(kind: keyof typeof FOLLOW, a: AgentState, after: number, turn: Exchange, slots: Slots, not: readonly (string | undefined)[] = []): boolean {
     const now = this.g.now;
     if (now - (this.followedAt.get(kind) ?? -Infinity) < FOLLOW_GAP || this.g.sim.pace.hushed(now) || !this.r.chance(FOLLOWED[kind])) return false;
-    const near = this.company(a, { id: '', w: 0 }, true);
+    const near = this.company(a, { id: '', w: 0, not: not.filter((n) => n !== undefined) }, true);
     if (!near.length) return false;
     const pool = this.byRest(FOLLOW[kind].many.filter((t) => this.words.rested(t)));
     for (const t of pool.slice(0, 8)) {
@@ -598,7 +598,7 @@ export class Chatter {
   /** A ware of the kiln: for sale, or asked for in vain. */
   private wareFacts(add: (id: string, w: number, slots: Slots) => void) {
     if (!KILN_OPEN) return;
-    const { id } = this.r.pick(WARES as (typeof WARES)[number][]);
+    const id = this.r.pick(WARE_ROWS as (typeof WARE_ROWS)[number][]).ware; // (the pots of the benches: what the lines speak of)
     const m = this.g.s.market;
     const ask = bestAsk(m, id);
     if (ask) add('ware.shelf', 1.6, { ...wareSaid(id), price: Math.max(1, Math.round(ask.price)) });

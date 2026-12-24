@@ -790,7 +790,7 @@ export class Sim {
       closed: g.chunked ? (text) => this.closedLine(text) : undefined,
       words: (pool, other) => (other && this.chatter.words.pick(pool, true)) || this.chatter.words.pick(other ?? pool),
       talk: (cause, a, b, vars) => this.chatter.thread(cause, a, b, vars),
-      follow: (kind, a, after, turn, vars) => void this.chatter.follow(kind, a, after, turn, vars),
+      follow: (kind, a, after, turn, vars, not) => void this.chatter.follow(kind, a, after, turn, vars, not),
       queue: (from, text, delay, partyColor, turn) => {
         if (partyColor === undefined) this.queueLine(from, text, delay, 'world', undefined, turn);
         else if (!this.quiet && text) this.replyQueue.push({ at: g.now + delay, from, text, kind: 'party', color: partyColor, turn: this.counted(turn, delay) });
@@ -1436,7 +1436,7 @@ export class Sim {
     // chat9: the buyer may say what they just got (the director's side rng and own budgets: nothing else moves)
     if (b && b.online && !this.quiet && price * _q >= 1) {
       if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN && Math.round(worth) > Math.round(price)) this.director.bought('bargain', b, goodsName(mat, _q), Math.round(price * _q), Math.round(price), Math.round(worth), 0.6, s ?? undefined);
-      else this.director.bought('good', b, goodsName(mat, _q), Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12);
+      else this.director.bought('good', b, goodsName(mat, _q), Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12, s ?? undefined);
     }
   }
 
@@ -3380,9 +3380,10 @@ export class Sim {
         a.gold -= l.price;
         buyListing(m, S, l.id, a.id);
         // chat9: the buyer may show off the upgrade (side rng, own budgets)
-        if (!this.quiet) this.director.bought('gear', a, `[${l.item.name}]`, Math.round(l.price), 0, 0, 0.5);
-        const maker = l.item.crafter && l.item.crafter !== a.name && !this.away ? this.agents.find((q) => q.name === l.item.crafter) : undefined;
-        if (maker?.online) this.chatter.saw('deal.maker', a, maker, { item: `[${l.item.name}]`, gold: Math.round(l.price) }, 20);
+        if (!this.quiet) this.director.bought('gear', a, `[${l.item.name}]`, Math.round(l.price), 0, 0, 0.5, this.byId(l.seller), l.item.crafter);
+        // (of its maker's own hand: worn gear is sold on by others)
+        const maker = l.item.crafter && l.item.crafter !== a.name && !this.away ? this.byId(l.seller) : undefined;
+        if (maker?.online && maker.name === l.item.crafter) this.chatter.saw('deal.maker', a, maker, { item: `[${l.item.name}]`, gold: Math.round(l.price) }, 20);
         if (!tellSeller(g, l, a.name) && l.price >= BIG_SALE && !this.quiet) {
           // chat8: a big gear sale between adventurers; the seller (when online) or someone near them talks about it
           const sl = this.byId(l.seller);
@@ -3621,7 +3622,10 @@ export class Sim {
 
   /** Kilncraft: now and then, one who just used a ware up says so (`wareused`). */
   private wareUsed(a: AgentState, rcp: Recipe) {
-    this.sayWare(a, wareOf(rcp));
+    const ware = wareOf(rcp);
+    // (chatlately.ts `ware.*` speaks of pots that stretch a batch: not of a sinker or a seedpot)
+    if (ware && !this.quiet && a.online) this.chatter.saw('ware.used', a, undefined, wareSaid(ware));
+    this.sayWare(a, ware);
   }
 
   /** Kilncraft: `n` of a ware used up at the water or in the rows. */
@@ -3632,7 +3636,6 @@ export class Sim {
   }
 
   private sayWare(a: AgentState, ware: string | undefined) {
-    if (ware && !this.quiet && a.online) this.chatter.saw('ware.used', a, undefined, wareSaid(ware));
     if (!ware || this.quiet || !a.online || !this.r.chance(0.15) || !this.director.allow(a, Prio.Ambient)) return;
     const pool = ware === 'ware_flask' ? [...WAREUSED.flask, ...WAREUSED.any] : WAREUSED.any;
     const fresh = pool.filter((t) => !this.recentChat.includes(t));

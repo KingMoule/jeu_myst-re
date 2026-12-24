@@ -2,7 +2,7 @@
 export const TRAVEL_LINES = {
   /** A small group sets off together ({c}: the companions, {what}: "to hunt Grey Wolves"). */
   depart: [
-    '{c}, last chance to stay home. No? Then on to {zone}.', 'Off {what}, and {c} is coming too. Watch out, {zone}.', 'Me, {c}, and all my good socks. To {zone}!', 'Off to {zone} {what}. {c}, keep up!',
+    '{c}, last chance to stay home. No? Then on to {zone}.', 'Off {what}, with {c} along. Watch out, {zone}.', 'Me, {c}, and all my good socks. To {zone}!', 'Off to {zone} {what}. {c}, keep up!',
     'Road to {zone} it is, with {c} along.',
     'Setting out for {zone} {what}. Good company today: {c}.',
     'Heading to {zone} with {c}. Wish us luck.',
