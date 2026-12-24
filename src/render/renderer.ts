@@ -5475,8 +5475,8 @@ export class Renderer implements Host3D {
       this.drawSprite(monsterSprite('slime', '#6b5536', '#4a3a26', tick % 2, m.face < 0), m.x, m.y + 0.05, m.size * 0.45, this.three ? 1 : 0.7, this.three ? LURK : undefined);
       return;
     }
-    if (m.lurk) {
-      // a hidden ambusher: half sunk, dim and still, no name or bar
+    if (m.lurk && !m.boss) {
+      // a hidden ambusher: half sunk, dim and still, no name or bar (a boss never hides, whatever kind it was made from)
       this.drawSprite(monsterSprite(look, m.color, m.accent, 0, m.face < 0), m.x, m.y + 0.05, m.size * 0.7, this.three ? 1 : 0.5, this.three ? LURK : undefined);
       return;
     }
