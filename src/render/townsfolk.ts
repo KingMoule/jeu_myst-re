@@ -8,6 +8,7 @@
 // For the renderer: `Renderer.residents` is a `Residents`. `on` shows them (main.ts), `scrolls` who has a quest for you,
 // `list` has every body with its place of this frame and `top`, where a plate goes; `marks` how far the town is mended.
 import { TOWN_BODIES, TOWNSFOLK_HUB, type SeatId, type TownBody } from '../data/townsfolk';
+import type { Seat } from '../data/towns/types';
 import type { Game } from '../game/game';
 import { townOf } from '../game/realm/town';
 import { whereIs, type Whereabouts } from '../game/realm/townsfolk';
@@ -16,6 +17,7 @@ import { scrollsOf } from '../game/townanswers/quests';
 import { residentsTown, townWire, type TownWire } from '../game/townkit';
 import { fromMatrix, type Palette } from './sprites';
 import { Supper } from './supper';
+import { hammer, newWork, workAt, type Work } from './trades';
 import type { HeldKind } from './weapons';
 import { NO_MARKS, type TownMarks } from './townmarks';
 
@@ -282,8 +284,19 @@ export interface Resident {
   /** The hand (ahead, up, in front, as `Look.hand`) and the tool's movement in it, 0 to 1 (`heldAngle`). */
   readonly hand: readonly [number, number, number];
   swing: number;
+  /** What they are at while they stand (trades.ts), and whether that is at their post, where the things of their trade are. */
+  readonly work: Work;
+  post: boolean;
   /** How high their head is, in tiles over their feet as on screen: a plate goes just above. */
   readonly top: number;
+}
+
+/** Is (x, y) where they work, by day or in the rain? */
+function atWork(seat: Seat | undefined, x: number, y: number): boolean {
+  if (!seat) return false;
+  if (seat.rain[0] === x && seat.rain[1] === y) return true;
+  for (const p of seat.work) if (p[0] === x && p[1] === y) return true;
+  return false;
 }
 
 export class Residents {
@@ -306,12 +319,15 @@ export class Residents {
   private heard: TownMarks = NO_MARKS;
   readonly list: readonly Resident[] = TOWN_BODIES.map(({ seat, body }) => {
     const l = LOOKS[body.key];
-    return { seat, body, tool: l?.holds ?? body.tool, out: false, x: 0, y: 0, moving: false, face: l?.side ?? 1, spr: null, hand: l?.hand ?? [0.3, 0.3, 0.12], swing: 0, top: l ? (l.rows.length + l.stand.length) / 16 : 1 };
+    return { seat, body, tool: l?.holds ?? body.tool, out: false, x: 0, y: 0, moving: false, face: l?.side ?? 1, spr: null, hand: l?.hand ?? [0.3, 0.3, 0.12], swing: 0, work: newWork(), post: false, top: l ? (l.rows.length + l.stand.length) / 16 : 1 };
   });
+  private was = 0;
   private readonly at: Whereabouts = { x: 0, y: 0, moving: false, fx: 0, fy: 1, home: true };
 
   /** Places everybody for a frame; `t`: the picture's own seconds. Nothing is made here: it runs every frame. */
-  update(g: Game, t: number) {
+  update(g: Game, t: number, calm = false) {
+    const was = this.was;
+    this.was = t;
     const town = this.on && !g.delve ? residentsTown(g) : null, drawn = town && townOf(TOWNSFOLK_HUB);
     this.supper.update(town, town ? townWire(g).supper : undefined, g.now, t);
     if (!town || !drawn) {
@@ -344,9 +360,15 @@ export class Residents {
       // (walking up or down the screen they keep the side they had)
       if (!w.moving) r.face = l.side;
       else if (Math.abs(w.fx) > 0.2) r.face = w.fx < 0 ? -1 : 1;
+      const s = Math.sin(t * l.beat + i * 1.9), rest = l.tap && !w.moving ? Math.max(0, s) ** 3 : 0.5 + 0.5 * s;
+      r.post = !w.moving && atWork(town.plan.seats[r.body.key], w.x, w.y);
+      // (walking the hand is as it was)
+      workAt(w.moving ? '' : r.body.key, i, t, r.post && l.tap ? 0.1 : rest, was, r.post, calm || w.moving, r.work);
+      if (w.moving && !calm) r.work.swing = rest;
+      if (r.work.turned) r.face = r.face < 0 ? 1 : -1;
+      // (the forge is heard by it, whatever is seen)
+      r.swing = calm && r.post && l.tap ? hammer(t) : r.work.swing;
       r.spr = residentSprite(r.body, w.moving ? Math.floor(t * 5 + i * 0.37) & 1 : 0, r.face < 0);
-      const s = Math.sin(t * l.beat + i * 1.9);
-      r.swing = l.tap && !w.moving ? Math.max(0, s) ** 3 : 0.5 + 0.5 * s;
     }
   }
 }

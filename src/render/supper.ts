@@ -12,6 +12,7 @@
 import type { TownPlan } from '../data/towns/types';
 import { BENCHES, EVENINGS, KEG, LONG as LONG_TILES, SHORT as SHORT_TILES, STOOL as STOOL_AT, TABLES, potAt, yardSeats, type Look } from '../game/supperyard';
 import type { SupperWire } from '../game/townkit';
+import type { Spot } from './pastimes';
 import { campfireSprite } from './roadcamps';
 import { fromMatrix, type Palette } from './sprites';
 import type { VoxelOpts } from './three/voxel';
@@ -154,6 +155,15 @@ const STRING_Y = 0.95;
 const LAY = 7;
 
 const SEATS = ([0, 1, 2] as const).map(yardSeats);
+/** On a thin evening they draw the two stools up to the table, this far down their tile. */
+const DRAWN_UP = 0.2;
+/** The same places as somewhere to sit (pastimes.ts): on the bench before them, those south of the table with their back to us. */
+const SPOTS: readonly (readonly Spot[])[] = SEATS.map((seats, look) =>
+  seats.map((s, i) => {
+    const north = s.y < 1, bench = (north ? 1.5 + BENCHES[0] + 0.02 : 1.5 + BENCHES[1] + 0.02) - (s.y + 0.5);
+    return { fire: NaN, wall: 0, seat: { id: 100 + look * 100 + i, dx: 0, dy: look ? bench : DRAWN_UP, back: !north, table: s.face } };
+  }),
+);
 
 export class Supper {
   /** Testing: an evening set by hand; null: as the wire tells it. */
@@ -176,6 +186,7 @@ export class Supper {
   update(town: { plan: TownPlan; x: number; y: number } | null, wire: SupperWire | undefined, now: number, t: number) {
     const dt = Number.isNaN(this.was) ? 0 : Math.max(0, Math.min(0.5, t - this.was));
     this.was = t;
+    this.pulled = 0;
     const yard = town?.plan.meet.hearth_yard;
     if (!town || !yard) return void ((this.shown = null), (this.laid = 0));
     this.ox = town.x + yard[0] + 0.5;
@@ -205,6 +216,22 @@ export class Supper {
   }
   private at: [number, number] = [NaN, NaN];
 
+  /** The place at a table one who stands at (x, y) sits down at, once the yard is laid; null: none. */
+  seatAt(x: number, y: number): Spot | null {
+    if (this.shown === null || this.laid < LAY - 0.5) return null;
+    const dx = Math.floor(x - this.ox + 0.5), dy = Math.floor(y - this.oy), seats = SEATS[this.shown];
+    for (let i = 0; i < seats.length; i++) if (seats[i].x === dx && seats[i].y === dy) return SPOTS[this.shown][i];
+    return null;
+  }
+  /** One sits at (x, y), before they are drawn: on a thin evening one of the two stools goes under them. */
+  sitDown(x: number, y: number) {
+    if (this.shown !== 0 || this.pulled > 1 || !this.host) return;
+    this.pulled++;
+    this.host.draw(spr('stool', stoolRows), x, y, STOOL);
+  }
+  /** Stools drawn up to the table in this frame. */
+  private pulled = 0;
+
   /** Which way one who stands still at (x, y) looks: to the table they are at (-1 left, 1 right); 0: at none. */
   faceAt(x: number, y: number): -1 | 0 | 1 {
     if (this.shown === null) return 0;
@@ -231,7 +258,11 @@ export class Supper {
       put(dx, dy + back + feet, spr(`laid:${look}:n:${solid}`, () => laidRows(w, upN, N)), LAID, dy + 0.01);
       put(dx, dy + front + feet, spr(`laid:${look}:s:${solid}`, () => laidRows(w, upS, S)), LAID, dy + 0.02);
       if (look) put(dx, dy + BENCHES[1] + feet, spr(`bench:${solid}`, () => benchRows(LONG - 4, solid)), BENCH);
-      else for (const s of [-1, 1]) put(dx + s * STOOL_AT, dy + 0.1, spr('stool', stoolRows), STOOL);
+      // (the guests, north of the table, are drawn first: a stool somebody drew up is not here)
+      else for (const s of [-1, 1]) {
+        const sx = x + s * STOOL_AT, left = s < 0 ? 0 : 1;
+        out.push({ y: y + 0.1, from: n(), f: () => { if (this.pulled <= left) h.draw(spr('stool', stoolRows), sx, y + 0.1, STOOL); } });
+      }
       // a table has one light: the candle in its middle, or the one lamp of a thin evening, which is no weaker
       const hh = (TOP + 6) * PX;
       out.push({ y: y + 0.03, from: n(), f: () => h.light(x, y, hh, (look ? 1.1 : 1.4) * k(), false) });

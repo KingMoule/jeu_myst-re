@@ -214,6 +214,7 @@ export function toppleAt(since: number): { angle: number; sink: number; alpha: n
 
 /** Hit sparks on a normal blow (3D): a pinch of white-gold, short and bright. */
 const HIT_SPARKS = ['#ffffff', '#fff0c0', '#ffd070'];
+const ANVIL_SPARKS = ['#fff0c0', '#ffd070', '#ff9a3a'];
 const HIT_BURST = { n: 4, speed: 2.2, up: 1, life: 0.2, size: 0.035, grav: 3, glow: 1.3 };
 /** Adventurers' gathering chips: at most this many bursts a second across the view. */
 export const AGENT_CHIPS_PER_S = 6;
@@ -253,6 +254,7 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 /** 0 → 1 → 0 strike curve, `since` seconds after a blow landed (render/weapons.ts: its timing drives the trails). */
 export { strike };
 import { lampBurns } from './townmarks';
+import { POSTS, extraSprite } from './trades';
 import { Residents, residentSprite, scrollSprite, type Resident } from './townsfolk';
 import { TownSpeech, plateRow, SPEECH_FADE, SPEECH_SHOWN, wrapSpeech } from './townspeech';
 import { Waysiders, type Wayside } from './waysiders';
@@ -2238,7 +2240,7 @@ export class Renderer implements Host3D {
     if (three && day) overSnow(day, this.snowShare(dt));
     this.night = day?.night ?? 0;
     this.fullMoon = !g.delve && (this.moonOverride ?? isFullMoon(g.wallClock()));
-    this.residents.update(g, this.t);
+    this.residents.update(g, this.t, this.calm);
     this.waysiders.watching = !!g.chunked && sackRun(g) !== null;
     this.waysiders.update(g);
     if (three) (three.day = day), (three.marks = this.residents.marks);
@@ -5044,9 +5046,10 @@ export class Renderer implements Host3D {
   /** What adventurers at rest in the starting town are at (pastimes.ts), and the fires they stand round. */
   readonly pastimes = new Pastimes();
   private readonly meetingFires = new MeetingFires();
-  /** What this one is at, if they are at rest: not in the player's company, nor at the Hearth's table. */
+  /** What this one is at, if they are at rest: not in the player's company. At the Hearth's table they sit and eat. */
   private restOf(ag: AgentState, rnd: number, busy: boolean): Rest | null {
-    const spot = busy || isPlayerRef(ag.id) || this.pals.has(ag.id) || this.g.sim.parties.colorOf(ag.id) || this.residents.supper.faceAt(ag.x, ag.y) ? null : this.pastimes.spotAt(this.g, ag);
+    const { supper } = this.residents;
+    const spot = busy || isPlayerRef(ag.id) || this.pals.has(ag.id) || this.g.sim.parties.colorOf(ag.id) ? null : supper.faceAt(ag.x, ag.y) ? supper.seatAt(ag.x, ag.y) : this.pastimes.spotAt(this.g, ag);
     return spot ? this.pastimes.at(ag, rnd, ag.x, ag.y, spot, this.t, this.frameDt) : this.pastimes.walked(ag, this.frameDt);
   }
 
@@ -5086,10 +5089,12 @@ export class Renderer implements Host3D {
     if (rest) face = rest.face;
     // (with nothing to look at, they look about them)
     face = idleFace(walk, face, this.t, rnd * 6.3, this.calm);
-    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), rest ? restFrame(rest) : stepOf(walk), face < 0, this.toldLevel(ag));
+    const body = this.agentBody(ag, a.look, a.gear, Math.floor(rnd * 1000), rest ? restFrame(rest, this.t, this.calm) : stepOf(walk), face < 0, this.toldLevel(ag));
     if (!body) return;
-    const tagY = a.y - (rest && seated(rest.kind) ? 1.1 : 1.25) - this.crown(ag);
+    // (one who sits further up than they stand must not wear their name on their face)
+    const tagY = Math.min(a.y - (rest && seated(rest.kind) ? 1.1 : 1.25), rest?.seat ? py - (rest.seat.up ?? 0) - 1 : Infinity) - this.crown(ag);
     this.shadow(px, py, 1);
+    if (rest?.seat?.table) this.residents.supper.sitDown(px, py);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     // another player (net/folkview.ts): never drawn plainer, their name in the players' colour behind a mark
     const mate = !al && isPlayerRef(ag.id);
@@ -5285,21 +5290,28 @@ export class Renderer implements Host3D {
     // hovered: a click walks to them and opens their card
     this.hl = this.hlFor(r.body);
     const walk = this.gait(r, r.x, r.y, PERSON.stride);
-    const pose = this.personPose(walk, r.x, r.face, 0);
+    const pose = this.personPose(walk, r.x, r.face, 0), work = r.work;
+    pose.lean += r.face * work.lean;
+    grow(pose, -work.dip);
     this.drawSprite(residentSprite(r.body, stepOf(walk) ? 1 : 0, r.face < 0) ?? r.spr, r.x, r.y + 0.05, 1, 1, undefined, undefined, 0, pose);
     this.hl = 0;
     // (high enough that the trade under the name clears a hat)
     this.nameTag(r.x, plateRow(r, this.zoom, this.scale), r.body.name, RESIDENT_NAME, trades[r.body.key], r.body.key, RESIDENT_PRIO);
-    const held = heldSprite(r.tool, '#bbb', r.face < 0), ang = heldAngle(held, r.face, r.swing);
-    const [ahead, hand, front] = r.hand, up = hand + pose.lift, hx = r.x + r.face * ahead + pose.lean * hand, gy = r.y + 0.05, three = this.three;
-    if (three) three.held(held.spr, hx, gy, up, ang, held.pivX, held.pivY, front);
-    else {
-      const ctx = this.ctx, z = this.zoom, [sx, sy] = this.worldToScreen(hx, gy - up);
-      ctx.save();
-      ctx.translate(Math.round(sx), Math.round(sy));
-      ctx.rotate(-ang);
-      ctx.drawImage(held.spr, -held.gripX * z, -held.gripY * z, held.spr.width * z, held.spr.height * z);
-      ctx.restore();
+    const held = heldSprite(work.tool ?? r.tool, '#bbb', r.face < 0), ang = heldAngle(held, r.face, work.swing) - r.face * work.tilt;
+    const [ahead, hand, front] = r.hand, up = hand + work.up + pose.lift, hx = r.x + r.face * (ahead + work.ahead) + pose.lean * hand, gy = r.y + 0.05, three = this.three;
+    this.inHand(held.spr, hx, gy, up, ang, held.pivX, held.pivY, held.gripX, held.gripY, front);
+    if (work.extra) {
+      // (the quill's point on the page, a letter up before their eyes)
+      const quill = work.extra === 'quill', spr = extraSprite(work.extra), wide = spr.width / 2, t = this.t * 9;
+      const x = hx + r.face * (quill ? 0.1 + 0.05 * Math.sin(t) : -0.02), h = up + (quill ? 0.12 + 0.02 * Math.sin(t * 1.7) : 0.24 * work.k - 0.12);
+      this.inHand(spr, x, gy, h, 0, 0, 0, wide, spr.height - 1, front + 0.08);
+    }
+    const post = r.post ? POSTS[r.body.key] : undefined;
+    if (post) {
+      const px = r.x + (r.work.turned ? -r.face : r.face) * post.ahead, py = r.y + post.front;
+      this.shadow(px, py, 0.7);
+      this.drawSprite(post.spr(), px, py);
+      if (three && work.hit && this.zoom >= 1.8) three.burst(px, py, post.top, ANVIL_SPARKS, HIT_BURST, true, false);
     }
     const k = r.tool === 'lantern' ? lanternGlow(this.night) : 0;
     if (k <= 0) return;
@@ -5311,6 +5323,17 @@ export class Renderer implements Host3D {
     }
     const [sx, sy] = this.worldToScreen(lx, gy, h);
     this.glows.push({ x: sx, y: sy, r: this.scale * 1.3, rgb: '255,200,110', k: 0.9 * k });
+  }
+
+  /** A thing in a hand: `up` tiles over the ground at (x, y), turned by `ang` about its grip (`front`: tiles nearer to us). */
+  private inHand(spr: HTMLCanvasElement, x: number, y: number, up: number, ang: number, pivX: number, pivY: number, gripX: number, gripY: number, front: number) {
+    if (this.three) return this.three.held(spr, x, y, up, ang, pivX, pivY, front);
+    const ctx = this.ctx, z = this.zoom, [sx, sy] = this.worldToScreen(x, y - up);
+    ctx.save();
+    ctx.translate(Math.round(sx), Math.round(sy));
+    ctx.rotate(-ang);
+    ctx.drawImage(spr, -gripX * z, -gripY * z, spr.width * z, spr.height * z);
+    ctx.restore();
   }
 
   /** A camper settled by a road camp's fire: sitting up, or asleep under a blanket with their feet to the fire. */
