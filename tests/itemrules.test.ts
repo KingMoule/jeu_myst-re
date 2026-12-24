@@ -21,7 +21,7 @@ const KNOWN = {
   /** Only the notice board and the counter take it. */
   boardOnly: ['gift_pasty'],
   /** Rows worth less than they take. */
-  losing: ['brew_rootmend', 'forge_relic_gloam'],
+  losing: ['brew_rootmend'],
 };
 
 describe('every item', () => {

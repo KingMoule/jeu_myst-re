@@ -4,6 +4,7 @@ import { AFFIXES, BASE, MAT, RARITY_AFFIXES, type Item, type Rarity } from '../s
 import { CHAT } from '../src/data/names';
 import { RECIPE, RECIPES, STATION_NAMES, craftedIlvl } from '../src/data/recipes';
 import { SKILL_BY_ID, xpForLevel } from '../src/data/skills';
+import { BOOK_TALISMANS } from '../src/data/itembook';
 import { TALISMAN, TALISMANS } from '../src/data/talismans';
 import { Game } from '../src/game/game';
 import { GOAL_TARGETS } from '../src/game/goalmarker';
@@ -49,7 +50,8 @@ describe('talismanry: data', () => {
       const def = AFFIXES.find((a) => a.stat === t.virtue)!;
       expect(!def.slots || def.slots.includes(BASE[t.base].slot), `${t.id} ${t.virtue}`).toBe(true);
       // every pattern carves at least one trophy (a monster drop or a critter good), set in raw ore, never in bars
-      expect(t.inputs.some((i) => TROPHIES.has(i.id) || i.id.startsWith('trap_'))).toBe(true);
+      // (the item book's take its own parts and crops: tests/itemrules.test.ts)
+      if (!BOOK_TALISMANS.includes(t)) expect(t.inputs.some((i) => TROPHIES.has(i.id) || i.id.startsWith('trap_'))).toBe(true);
       expect(t.inputs.some((i) => i.id.startsWith('bar_'))).toBe(false);
     }
     // the monster drops that had little use, and the trap lines, all feed the Lodge

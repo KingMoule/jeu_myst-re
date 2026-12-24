@@ -101,7 +101,7 @@ export function aimsMend(p: PlayerState): void {
 }
 
 /** The id hash of sim.ts `isMason`, on another quarter of the roll (no rng drawn, so old saves get theirs too). */
-function isChooser(id: string): boolean {
+export function isChooser(id: string): boolean {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   return (h >>> 0) % 4 === 0;

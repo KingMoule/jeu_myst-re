@@ -119,7 +119,7 @@ describe('ruins', () => {
     const rc = RECIPE.forge_relic_gloam;
     expect(rc.inputs.some((i) => i.id === 'ruin_relic')).toBe(true);
     const inVal = rc.inputs.reduce((s, i) => s + MAT[i.id].baseValue * i.qty, 0);
-    expect(MAT[rc.outMat!.id].baseValue).toBeGreaterThanOrEqual(inVal * 0.8);
+    expect(MAT[rc.outMat!.id].baseValue * rc.outMat!.qty).toBeGreaterThanOrEqual(inVal * 0.8);
   });
 });
 

@@ -6,12 +6,12 @@
  */
 import { ITEMS } from '../data/itembook';
 import { MAT } from '../data/items';
+import { CURIO_IDS, isCurio } from '../data/lore';
 import { UNPICK_LINES } from '../data/namesaid';
 import { levelForXp } from '../data/skills';
 import { mine, refOf } from './actor';
 import type { Game } from './game';
 import { canAddMat } from './inventory';
-import { CURIO_IDS, isCurio } from './lore';
 import { avgPrice, bestAsk, placeOrder } from './market';
 import type { AgentState } from './state';
 

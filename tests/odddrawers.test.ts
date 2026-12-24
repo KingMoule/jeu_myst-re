@@ -1,6 +1,6 @@
 // Items 2, wave 4 (docs/design/items2.md §5): the Circle's rows, unpicking, the finding tools, aims at standing nodes.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AIM_IDS } from '../src/data/aims';
+import { NODE_AIMS } from '../src/data/aims';
 import { BOOK_AIMS, FIND_TOOLS, findRows } from '../src/data/itembook';
 import { MAT, NODE_DEF } from '../src/data/items';
 import { ALL_LORES } from '../src/data/lore';
@@ -29,7 +29,7 @@ const atCircle = () => {
   g.p.x = st.x + 0.5;
   g.p.y = st.y + 2.5;
 };
-const shelf = (...ids: string[]) => void (g.p.homestead = { ...(g.p.homestead ?? {}), shelf: ids } as typeof g.p.homestead);
+const shelf = (...ids: string[]) => void (g.s.homestead = { at: 0, lv: { trophywall: 2 }, store: {}, ready: {}, visits: 0, shelf: ids });
 const level = (skill: 'enchanting' | 'mining' | 'fishing', n: number) => void (g.p.xp[skill] = xpForLevel(n));
 const maker = (n: number): AgentState => {
   const a = g.sim.agents[0];
@@ -66,7 +66,7 @@ describe('unpicking a curio', () => {
     expect(act(g, 'unpickCurio', id)).toBeTruthy();
     expect([countMat(g.p.inv, id), countMat(g.p.inv, 'mote_faint')]).toEqual([1, 3]);
     expect(g.p.xp.enchanting).toBeGreaterThan(xp);
-    expect(g.p.homestead!.shelf).toEqual([id]);
+    expect(g.s.homestead!.shelf).toEqual([id]);
   });
   it('wants the Circle, the level and the curio', () => {
     const id = curio(3);
@@ -151,6 +151,7 @@ describe('the finding tools', () => {
   const run = (at: string, tool: string | undefined, n: number) => {
     let found = 0;
     let worn = 0;
+    g.s.time = 1000;
     const row = findRows(at)[0];
     for (let i = 0; i < n; i++) {
       g.s.time += 1;
@@ -198,7 +199,7 @@ describe('steady goods at the nodes that stand', () => {
   it('are twelve aims, each worth 5 to 12% more a minute and the same xp within 5%', () => {
     expect(steady.length).toBe(12);
     for (const x of steady) {
-      expect(AIM_IDS).toContain(x.id);
+      expect(NODE_AIMS.some((n) => n.id === x.id)).toBe(true);
       const d = NODE_DEF[x.node];
       const worth = MAT[x.id].baseValue / x.time / (MAT[d.yields].baseValue / d.time);
       const xp = x.xp / x.time / (d.xp / d.time);

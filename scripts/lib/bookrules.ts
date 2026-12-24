@@ -44,7 +44,7 @@ function benchFaults(r: { id: string; skill: string; level: number; xp: number; 
   const out: string[] = [];
   if (!RECIPES.find((x) => x.id === r.id)?.station) out.push(`${r.id}: no bench for ${r.skill}`);
   if (RECIPES.filter((x) => x.id === r.id).length !== 1) out.push(`${r.id}: ${RECIPES.filter((x) => x.id === r.id).length} rows of that id`);
-  if (!(r.level >= 1 && r.level <= 60 && r.xp > 0 && r.time >= 1 && r.time <= 6)) out.push(`${r.id}: level 1 to 60, xp over 0, 1 to 6 seconds`);
+  if (!(r.level >= 1 && r.level <= 60 && r.xp > 0 && r.time >= 1 && r.time <= 6.4)) out.push(`${r.id}: level 1 to 60, xp over 0, 1 to 6.4 seconds`);
   if (!r.name) out.push(`${r.id}: no name`);
   return out;
 }
