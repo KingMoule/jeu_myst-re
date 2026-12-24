@@ -24,7 +24,7 @@ this branch before it was written down, unless it says "not tried".
 | 1 | **N1** moonlight on what stands | `three/world3d.ts`, new `tests/moonrim.test.ts` | **yes, beside it**: the shader of the instanced and batched material (`withTintGlow` in world3d.ts); not voxel.ts, mixed.ts, grass.ts, nor how instances are filled |
 | 1 | **S2** the bench's blows | `scripts/lib/look/motion.ts`, `families.ts`, `scripts/lookbench.mjs`, `docs/LOOKBENCH.md`, new `tests/lookmotion.test.ts` | no |
 | 1 | **P1** flasks, the rest | `tests/icons.test.ts`, `docs/design/look2.md` | no |
-| 2 | **G1** borders and mountains, painted | `renderer.ts`, `groundedge.ts`, `debris2d.ts` + `tests/groundedge.test.ts` | no |
+| 2 | **G1** borders and mountains, painted | `renderer.ts`, `groundedge.ts`, `debris2d.ts` + `tests/groundedge.test.ts`, `tests/debris2d.test.ts` | no |
 | 2 | **G2** mountains, raised | `three/world3d.ts` (`buildChunk` only) | no: terrain chunks are plain meshes |
 | 3 | **V** look at the lot | nothing (a judge's pass) | no |
 
@@ -70,6 +70,8 @@ The damage lands when it did: `stage` only reads the timers. The tables `ARMS` (
 6. `dust` (smash): `stepDust(m.x + step, m.y, m.size)` once, on the frame `since` first passes `in`, in view only.
 7. `windUp` and `WIND_UP` stay in bodylang.ts: `tests/blowwire.test.ts` and `qa_trio` hold the wire to them.
 
+**Not seen yet:** the sword's draw-back in `ARMS` was made stronger after its last picture (16 in 3D, 38 in 2D before that). If it
+is still under 20 in 3D, set its `back` swing from -0.6 to -0.8, nothing else.
 **Must show:** on `motion-3d` and `motion-2d` (S2) no row under 20 in `back` or `blow` but the bow's `blow`; the wound and the
 thrown figure are told apart from their black shape. No weapon through its own head. `creatures` and `characters`: only
 `attack` and `strike` cells change.
@@ -81,7 +83,7 @@ thrown figure are told apart from their black shape. No weapon through its own h
 
 **Tried and dropped:** a pale pool on the ground under each figure (strength 0.12 and 0.22) moved nothing: lost by night
 38.2% before, 38.6 and 38.0 after. The ground is not what is missing, the figure's own edge is.
-**What works:** the moon catches the tops and the left sides of everything that stands, and nothing of the ground, so the
+**What works:** the moon catches the tops and the left sides of what stands still or walks, and nothing of the ground nor of the foliage, so the
 night stays as dark and each body gets a lit edge.
 
 | `MOON_RIM` | creatures lost by night | over half lost | plants and trees | over half lost |
@@ -99,18 +101,17 @@ night stays as dark and each body gets a lit edge.
    vertex shader, at the end of the `color_vertex` block:
    `vMoon = uMoon * (0.35 + 0.65 * tintBase) * (0.55 * max(normal.y, 0.0) + max(-normal.x, 0.0));` with `varying vec3 vMoon`.
    Fragment: `outgoingLight += vTintGlow * uGlowK + vMoon;`. The cache key stays one word for all: `'tint-glow'`.
-2. One `moonU = { uGlowK: this.glowU.uGlowK, uMoon: { value: new THREE.Vector3() } }`, given to `spriteMat`, `mixed`,
-   `swayMat` (trees, bushes; so `mixedSway` too). **Not to `grass`**: tufts are ground, they keep `glowU`.
+2. One `moonU = { uGlowK: this.glowU.uGlowK, uMoon: { value: new THREE.Vector3() } }`, given to `spriteMat` and `mixed`
+   only. **Not to `swayMat`, `mixedSway` or `grass`**: what the wind moves (trees, bushes, tufts) stays the dark the lit figures
+   stand before, and a tree does not change as it goes see-through. The numbers above were taken so.
 3. Where `uGlowK` is set each frame: `uMoon.value.set(0.55, 0.72, 1).multiplyScalar(delve ? 0 : MOON_RIM * night)`.
    Export `MOON_RIM`. It takes no allocation, no draw call, no triangle.
-4. `ghostMaterial()` (trees gone see-through) goes through `withTintGlow` with `moonU` too, or a crown would lose its light as it
-   fades; the stand-in in the warm-up list with it (not tried).
-5. `three/voxel.ts` keeps a `normal` on every model (after `feat/j-fps` too, as normalised bytes): nothing to do there. A model
+4. `three/voxel.ts` keeps a `normal` on every model (after `feat/j-fps` too, as normalised bytes): nothing to do there. A model
    turned about the vertical takes its own left side: accepted.
 
 Classic 2D has no such shader and is judged legible already (its figures have dark outlines): nothing there.
 **Must show:** `creatures-3d-night` and `plants-3d-night` at or under the numbers above; every `-day` sheet unchanged
-to the pixel; no tree crown reads as snow. `scenes` night `bright`: if it goes up by more than 2, take 0.30 and say so (not measured).
+to the pixel; no rock or ore reads as snow. `scenes` night `bright`: if it goes up by more than 2, take 0.30 and say so (not measured).
 **Tests:** `tests/moonrim.test.ts`: the patched vertex and fragment sources hold `uMoon` and `vMoon` exactly where asked (call
 `onBeforeCompile` with a stub shader, as tests of `withSway` do), and a material without `uMoon` gets a zero vector.
 **Cut first:** nothing; it is thirty lines.
@@ -145,9 +146,10 @@ steppe and meadow) meet on the bare tile line, and a mountain is one brick patte
 
 **Must show:** `lands-3d-day` B, C, D and `lands-2d-day`: no border along the tile grid for more than a tile; roads as wide and as
 whole as before. H and L: no bricks, faces and cracks of the land's own stone, white high ground in L. No seam on a chunk's edge.
+(Pale square patches on a mountain are `hazeTile`'s, the lands not yet woven in: not yours.)
 **Tests:** `crag groundedge groundlayer townground litter`-named files, and one new case in `groundedge.test.ts`: two neighbouring
 chunks painted apart agree on their shared border. **Time:** a chunk's paint (`chunkSteps` run to its end, 40 chunks of land D,
-the middle one) at most 25% over before; over that, skip `blendAt` for tiles whose nine ids are the same first (`mixedTile` does).
+the middle one; 3.2 ms here with all of this in, not measured without) at most 25% over before; over that, skip `blendAt` for tiles whose nine ids are the same first (`mixedTile` does).
 **Cut first:** 5, 6 and 8 (with G2).
 
 ## 4. G2: mountains that rise
