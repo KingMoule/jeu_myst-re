@@ -11,8 +11,8 @@ export const BASE_TILE_COLORS: Record<number, string> = {
   [T.GRASS]: '#4f7a3a',
   [T.DARKGRASS]: '#476f3a',
   [T.ROAD]: '#8a7552',
-  [T.WATER]: '#2f6290',
-  [T.DEEP]: '#20436e',
+  [T.WATER]: '#38788a',
+  [T.DEEP]: '#24566f',
   [T.SAND]: '#c9b67e',
   [T.SWAMP]: '#4b5a37',
   [T.ASH]: '#5b514b',
@@ -152,7 +152,7 @@ export function coarseTile(cx: number, cy: number, lookAt: (x: number, y: number
     for (let i = 0; i < COARSE_PX; i++) {
       const name = lookAt(cx * TILE_PX + i * step + 2, cy * TILE_PX + j * step + 2) as LookName;
       const l = LOOK_NAMES.indexOf(name);
-      const c = l < 0 ? 0x20436e : LOOK_RGB[l * 16 + COARSE_KIND[name]];
+      const c = l < 0 ? 0x24566f : LOOK_RGB[l * 16 + COARSE_KIND[name]];
       const o = (j * COARSE_PX + i) * 4;
       out[o] = (c >> 16) & 255;
       out[o + 1] = (c >> 8) & 255;

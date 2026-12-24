@@ -9,7 +9,10 @@ beforeAll(() => {
 });
 
 const keyed = <M extends THREE.Material>(m: M, k: string) => ((m.customProgramCacheKey = () => k), m);
+const batch = (k: string) => new THREE.BatchedMesh(1, 3, 0, keyed(new THREE.MeshLambertMaterial({ vertexColors: true }), k));
 const source = () => ({
+  mixed: batch('tint'),
+  mixedSway: Object.assign(batch('sway'), { customDepthMaterial: new THREE.MeshDepthMaterial() }),
   sprite: keyed(new THREE.MeshLambertMaterial({ vertexColors: true }), 'tint'),
   sway: { mat: keyed(new THREE.MeshLambertMaterial({ vertexColors: true }), 'sway'), depth: new THREE.MeshDepthMaterial() },
   ghost: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }),
@@ -23,7 +26,7 @@ describe('shaders compiled ahead of use', () => {
     const looks = lookStandIns(source());
     const sig = (m: THREE.Mesh) => {
       const t = m.material as THREE.MeshBasicMaterial;
-      return [t.type, !!t.map, !!t.alphaMap, t.vertexColors && m.geometry.getAttribute('color').itemSize, t.transparent, t.side, t.fog, (m as THREE.InstancedMesh).isInstancedMesh ?? false, t.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey ? '' : t.customProgramCacheKey()].join();
+      return [t.type, !!t.map, !!t.alphaMap, t.vertexColors && m.geometry.getAttribute('color').itemSize, t.transparent, t.side, t.fog, (m as THREE.InstancedMesh).isInstancedMesh ?? false, (m as unknown as THREE.BatchedMesh).isBatchedMesh ?? false, t.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey ? '' : t.customProgramCacheKey()].join();
     };
     expect(new Set(looks.map(sig)).size).toBe(looks.length);
     for (const m of looks) {

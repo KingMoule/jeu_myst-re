@@ -35,7 +35,7 @@ const round = (g: Game) => longRound(g, weekIndex(g.now))!;
 const roadLine = (g: Game) => `${round(g).road.label}, then ${round(g).hand.label}`;
 /** A card's status line (Notices tab), and the whole of a slot with no card: a title and a line, no button, no steps. */
 const statusLine = (line: string) => `<div class="q-next fs-xs">${escapeHtml(line)}</div>`;
-const twoLines = (title: string, line: string) => `<div class="q-card"><div class="q-head"><span class="q-name">${escapeHtml(title)}</span></div><div class="q-next dim fs-xs">${escapeHtml(line)}</div></div>`;
+const twoLines = (title: string, line: string) => `<div class="card q-card"><div class="q-head"><span class="q-name">${escapeHtml(title)}</span></div><div class="q-next dim fs-xs">${escapeHtml(line)}</div></div>`;
 /** A slot with these words and a card, which shows the desktop line on desktop and the short one on the phone. */
 function running(g: Game, id: string, line: string, short: string) {
   const s = slot(g, id);
@@ -250,12 +250,12 @@ describe('what is owed', () => {
     g.p.quests!.d.push('q_palisade', 'q_drowned_asks');
     expect(questbookModel(g).journal.owed).toEqual(due.map((u) => ({ name: u.name, lore: u.lore })));
     const owing = journal(g);
-    expect(owing).toContain('<div class="sect title">Owed to you</div>');
+    expect(owing).toContain('<div class="title sect">Owed to you');
     expect(owing).toContain('Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.');
     for (const u of due) expect(owing).toContain(row(u));
     due.forEach((u, i) => (g.p.inv[i] = { kind: 'item', item: makeUnique(new RNG(3), u, 50) }));
     const held = journal(g);
-    expect(held).toContain('<div class="sect title">Owed to you</div>');
+    expect(held).toContain('<div class="title sect">Owed to you');
     expect(held).toContain('Nothing is owed to you: you have every unique your finished quests can pay. If one leaves your hands, it is owed again.');
     for (const u of due) expect(held).not.toContain(u.lore);
   });

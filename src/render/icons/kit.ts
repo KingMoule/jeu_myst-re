@@ -8,6 +8,7 @@
  * which part: light, volume, grain and the dark line round it are worked out here, the same way for every item.
  * Pictures are 16 pixels square and made once. No canvas, no page: see itemicon.ts for the page's side.
  */
+import { ACCENT, roll } from './accents';
 import { ACCENTS, MARKS, type AccentName, type MarkName } from './marks';
 import { edgeOf, luma, MATS, mix, ramp, rgb, type IconMat, type MatName, type Rgb } from './materials';
 import { SHAPES, type IconShape, type ShapeName } from './shapes';
@@ -33,12 +34,6 @@ export function readLook(text: string): Look | undefined {
   return { shape: m[1] as ShapeName, mat: m[2] as MatName | undefined, mark: m[3] as MarkName | undefined, accents, second: m[5] };
 }
 
-/** A fixed roll of 0 to 1 for a pixel: the same picture every time, in every place. */
-const roll = (x: number, y: number, seed: number) => {
-  let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263) ^ Math.imul(seed + 1, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1103515245);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
 const seedOf = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h & 1023; };
 
 const PARTS = 'abcdef';
@@ -80,7 +75,7 @@ export function paintIcon(look: Look, color: string, seed = ''): Int32Array {
     out[i] = paints[p][step[i]];
   }
   if (look.mark) paintMark(out, part, look, def.mark ?? [w >> 1, h >> 1], ox, oy, paints[0]);
-  for (const a of look.accents) ACCENT[a](out, part, sd, paints[0]);
+  for (const a of look.accents) ACCENT[a]({ out, part, w: IC, h: IC }, sd, paints[0]);
   outline(out, part, look, mats, color);
   if (look.accents.includes('spark') || look.accents.includes('glow')) sparkle(out, rgb(look.second ?? color), sd);
   return out;
@@ -97,58 +92,6 @@ function paintMark(out: Int32Array, part: Int8Array, look: Look, [mx, my]: reado
     }
   });
 }
-
-type Paint = (out: Int32Array, part: Int8Array, sd: number, body: Rgb[]) => void;
-/** Every pixel of the thing, with whether it is open to the sky and whether it is on its lower edge. */
-function each(part: Int8Array, f: (i: number, x: number, y: number, top: boolean, foot: boolean) => void) {
-  for (let y = 0; y < IC; y++) for (let x = 0; x < IC; x++) {
-    const i = y * IC + x;
-    if (part[i] >= 0) f(i, x, y, y === 0 || part[i - IC] < 0, y === IC - 1 || part[i + IC] < 0);
-  }
-}
-const HOT = [0xffe9a0, 0xffa23c, 0xd8481e], ICE = [0xf4fdff, 0xbfe6f7, 0x86bfe0], MOSS = [0x9cc95a, 0x6a9a3c, 0x47702e], GOLD = [0xffe4a0, 0xdc9a3c, 0x9a6126], RED = [0xd8433c, 0x9c2028];
-const crown = (tones: readonly number[], often: number): Paint => (out, part, sd) => each(part, (i, x, y, top) => {
-  if (!top || roll(x, 3, sd) > often) return;
-  out[i] = tones[0];
-  if (part[i + IC] >= 0 && roll(x, 5, sd) < 0.7) out[i + IC] = tones[1];
-  if (part[i + 2 * IC] >= 0 && roll(x, 7, sd) < 0.25) out[i + 2 * IC] = tones[2];
-});
-const ACCENT: Record<AccentName, Paint> = {
-  /** Coals along its foot, a spark or two higher up. */
-  ember: (out, part, sd) => each(part, (i, x, y, _top, foot) => {
-    const r = roll(x, y, sd + 11);
-    if (foot ? r < 0.75 : r < 0.07) out[i] = HOT[foot && r > 0.3 ? 1 : 0];
-    if (foot && part[i - IC] >= 0 && r < 0.5) out[i - IC] = HOT[2];
-  }),
-  frost: crown(ICE, 0.85),
-  moss: crown(MOSS, 0.7),
-  /** Bound in gold along its edge, every other pixel in shadow. */
-  gilt: (out, part) => each(part, (i, x, y) => {
-    const open = x === 0 || x === IC - 1 || y === 0 || y === IC - 1 || part[i - 1] < 0 || part[i + 1] < 0 || part[i - IC] < 0 || part[i + IC] < 0;
-    if (open) out[i] = GOLD[x + y < 13 ? 0 : x + y < 18 ? 1 : 2];
-  }),
-  glow: (out, part, _sd, body) => each(part, (i, x, y) => {
-    if (part[i] === 0 && Math.hypot(x - 7.5, y - 7.5) < 2.4) out[i] = mix(body[5], 0xffffff, 0.5);
-  }),
-  spark: () => {},
-  /** One crooked crack from the top to the middle. */
-  crack: (out, part, sd, body) => {
-    let x = 6 + Math.floor(roll(1, 1, sd) * 4);
-    for (let y = 0, left = 7; y < IC && left; y++) {
-      if (part[y * IC + x] < 0) continue;
-      out[y * IC + x] = body[0];
-      x += roll(x, y, sd) < 0.5 ? -1 : 1;
-      left--;
-    }
-  },
-  blood: (out, part, sd) => each(part, (i, x, y, top) => {
-    if (!top || roll(x, 9, sd) > 0.6) return;
-    for (let k = 0, long = 1 + Math.floor(roll(x, 13, sd) * 4); k < long && part[i + k * IC] >= 0; k++) out[i + k * IC] = RED[k ? 1 : 0];
-  }),
-  soot: (out, part, sd) => each(part, (i, x, y) => {
-    if (y > 7 && roll(x, y, sd) < (y - 6) / 11) out[i] = mix(out[i], 0x17121a, 0.7);
-  }),
-};
 
 /** The dark line round the thing, a little lighter where the light falls; with `glow`, light instead. */
 function outline(out: Int32Array, part: Int8Array, look: Look, mats: readonly IconMat[], color: string) {

@@ -6,7 +6,7 @@ import { RNG } from '../src/core/rng';
 import { crownOf, figureFrame, figurePic, figureRows, LEATHER, LYING, NONE, PER_FRAME, PICS_KEPT, picsKept, REST, SITTING, sweepFigures, type Figure, type Pic } from '../src/render/figures';
 import { headroom, spritePixels } from '../src/render/sprites';
 import { MixedBatch } from '../src/render/three/mixed';
-import { forgetVoxels, voxelGeometry } from '../src/render/three/voxel';
+import { forgetVoxels, voxelModel, type VoxelModel } from '../src/render/three/voxel';
 
 beforeAll(() => {
   const ctx = { createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }), putImageData: () => undefined };
@@ -37,7 +37,7 @@ describe('pictures of people', () => {
       const group = folk.slice((step % 25) * 40, (step % 25) * 40 + 40);
       for (let k = 0; k < 50; k++) {
         figureFrame(step * 5 + k / 10);
-        const drawn: [Pic, THREE.BufferGeometry][] = [];
+        const drawn: [Pic, VoxelModel][] = [];
         group.forEach((a, n) => {
           const i = (Math.floor(k / 3) + n) % 6;
           let p = a.pics[i];
@@ -48,7 +48,7 @@ describe('pictures of people', () => {
             a.pics[i] = p;
           }
           p.used = step * 5 + k / 10;
-          const geo = voxelGeometry(p.spr!);
+          const geo = voxelModel(p.spr!);
           batch.add(geo, mats, cols, 0);
           drawn.push([p, geo]);
           // the same clothes as the first time

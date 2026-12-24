@@ -9,7 +9,7 @@
  * So anything new drawn with drawSprite shows up in 3D with no extra work.
  */
 import * as THREE from 'three';
-// TODO(R1.7): terrain, shore and water fields span the whole solo World; streaming 3D builds them per chunk
+// TODO(R1.7): the solo world's terrain and water fields span the whole map; a chunked realm's are made per chunk or window
 import { delveEntrance, type DelveFloor } from '../../game/dungeon';
 import { MAP_H, MAP_W, T, soloMap, type Station, type World } from '../../game/world';
 import type { GameWorld } from '../../game/worldlike';
@@ -17,7 +17,7 @@ import type { Glint, Ink } from '../nightglint';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { bend, type Down, type Pose } from '../bodylang';
-import { PX, forgetVoxels, voxelGeometry, type VoxelOpts } from './voxel';
+import { PX, ROLL, TURN, UP, castModel, forgetVoxels, voxelModel, type Stand, type VoxelModel, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
@@ -35,7 +35,8 @@ import { onCutGround } from '../kiln';
 import { windowGlow, type Daylight } from '../daylight';
 import { shopLight } from '../towncraft';
 import { PoolSheet } from './poolsheet';
-import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
+import { LOOK_NAMES } from '../realmlooks';
+import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, windowSteps, type LavaPool, type WindowField } from './water';
 import {
   CLOUD, cloudShade, cloudStep, cloudWrap, fadeStep, frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_AIR, rainFalls, rainLean, RAIN_LIFE, rainShare, SNOW_AIR, snowFalls, snowShare, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn,
   rainRingRate, WADE_WATER, wadeKind, WAKES, wakeRate,
@@ -59,8 +60,8 @@ export const emberEvery = (n: number) => (n <= 0 ? Infinity : Math.max(0.06, 0.5
 
 export interface Host3D {
   /** The game's map: solo's World, a Hollow Stair floor, or a chunked realm's (R1.5: drawn without the solo-only
-   * whole-map passes; R1.7 brings back its grass tufts and contact shade from its chunks. TODO(R1.7+): a chunked
-   * realm's shore foam and water depth (a windowed shore field, made off the frame), lava pools, falling leaves). */
+   * whole-map passes; R1.7 brings back its grass tufts and contact shade from its chunks, and its water's shore field is
+   * a window round the view. TODO(R1.7+): a chunked realm's lava pools, falling leaves). */
   readonly world: GameWorld;
   /** The Hollow Stair's floor while `world` is one: its pools take their sheen from it (poolsheet.ts). */
   floor?(): DelveFloor | null;
@@ -93,6 +94,8 @@ const CHUNKS_A_FRAME = 3;
 /** One chunk just outside the view is built every this many frames, so a walk or a zoom finds them ready. */
 const AHEAD_EVERY = 4;
 const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear filtering
+/** Tiles a chunked realm's shore field reaches past the view each way. */
+const SHORE_MARGIN = 16;
 /** Ripples alive at once (one draw call): fishing spots, fish rising, wakes, rain rings and puddles. */
 export const RIPPLES = 128;
 /** Light pools (lanterns at night) drawn per frame as instanced quads; more than this in view are left out. */
@@ -242,6 +245,8 @@ export function withSway<M extends THREE.Material>(
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;\nuniform float uLean;\nuniform vec4 uPush[' + FEET + '];\nuniform float uFrost;')
       .replace('#include <color_vertex>', '#include <color_vertex>\n' + FROST_VERTEX)
+      // of the many models of a shared batch each brings its own sway, in its matrix (mixed.ts)
+      .replace('#include <batching_vertex>', '#include <batching_vertex>\n#ifdef USE_BATCHING\n  float ownSway = batchingMatrix[0][3];\n  batchingMatrix[0][3] = 0.0;\n#endif')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -249,7 +254,10 @@ export function withSway<M extends THREE.Material>(
           vec2 ip = vec2(0.0);
           // the world's +x in the model's own frame (the first row of its turn): (1, 0) for an unturned model
           vec2 wd = vec2(1.0, 0.0);
-          #ifdef USE_INSTANCING
+          #ifdef USE_BATCHING
+            ip = batchingMatrix[3].xz;
+            wd = normalize(vec2(batchingMatrix[0][0], batchingMatrix[2][0]) + vec2(1e-6, 0.0));
+          #elif defined( USE_INSTANCING )
             ip = instanceMatrix[3].xz;
             wd = normalize(vec2(instanceMatrix[0][0], instanceMatrix[2][0]) + vec2(1e-6, 0.0));
           #else
@@ -260,6 +268,9 @@ export function withSway<M extends THREE.Material>(
           #endif
           float hy = max(position.y, 0.0);
           float bend = uSway * hy * hy * uWind.y;
+          #ifdef USE_BATCHING
+            bend = ownSway * hy * hy * uWind.y;
+          #endif
           float ph = uWind.x * 1.7 + ip.x * 0.71 + ip.y * 0.43;
           float along = bend * (uLean + sin(ph) * 0.75 + sin(ph * 2.31 + 0.6) * 0.25);
           float across = bend * 0.35 * sin(ph * 0.83 + 1.1);
@@ -400,6 +411,10 @@ function beamFadeTexture(): THREE.Texture {
 
 interface Batch {
   mesh: THREE.InstancedMesh;
+  /** Its mesh's matrices and colours, and whose it is. */
+  mats: Float32Array;
+  cols: Float32Array;
+  of: World3D;
   n: number;
   idle: number;
 }
@@ -441,6 +456,8 @@ function waterNormals(): THREE.CanvasTexture {
 const FOAM_DECL = `
 uniform sampler2D uShore;
 uniform vec2 uShoreSize;
+uniform vec2 uShoreAt; // the field's first tile (a chunked realm's field is a window)
+uniform vec2 uMapSize;
 uniform vec2 uFoam; // strength (0 = off), time
 uniform vec3 uShallow;
 uniform vec3 uDeep;
@@ -448,12 +465,14 @@ uniform vec3 uMurkShallow;
 uniform vec3 uMurkDeep;
 uniform vec3 uColdShallow;
 uniform vec3 uColdDeep;
+uniform vec3 uAshShallow;
+uniform vec3 uAshDeep;
 uniform vec2 uWaterOn; // 1 once the shore field is built, night (0..1)
 uniform vec3 uGlint; // the light dashes' colour: the sun's (warm at dusk)
 varying vec2 vShoreP;
 `;
 /**
- * The water's own colour (Water 2): from a light, clear teal over the shallows to a deep, nearly opaque blue, read from
+ * The water's own colour (Water 2): from a light, clear teal over the shallows to a deep, nearly opaque sea blue (each climate its own), read from
  * the shore field, so the blocky ground under deep water no longer shows through. On the art's pixel grid: slow swell
  * bands in steps, and short light dashes that glint here and there (the 2D water's highlights).
  */
@@ -461,17 +480,25 @@ const WATER_FRAG = `
 float wDeep = 1.0;
 float wMurk = 0.0;
 float wCold = 0.0;
+float wAsh = 0.0;
 vec2 wp = (floor(vShoreP * 16.0) + 0.5) / 16.0;
 if (uWaterOn.x > 0.5) {
-  vec3 wf = texture2D(uShore, wp / uShoreSize).rgb;
+  vec4 wf = texture2D(uShore, (wp - uShoreAt) / uShoreSize);
   wDeep = smoothstep(0.0, 0.7, wf.r); // a shallow tile's middle already reads as water, not as a wash over sand
   wMurk = wf.g;
   wCold = wf.b;
+  wAsh = wf.a;
 }
 {
   float wt = uFoam.y;
-  vec3 wShallow = mix(mix(uShallow, uMurkShallow, wMurk), uColdShallow, wCold);
-  vec3 wc = mix(wShallow, mix(mix(uDeep, uMurkDeep, wMurk), uColdDeep, wCold), wDeep);
+  // each climate by its share, clear water the rest: mixed one into the next, clear blue showed through where two met
+  float wAll = max(1.0, wMurk + wCold + wAsh);
+  wMurk /= wAll;
+  wCold /= wAll;
+  wAsh /= wAll;
+  float wSea = max(0.0, 1.0 - wMurk - wCold - wAsh);
+  vec3 wShallow = uShallow * wSea + uMurkShallow * wMurk + uColdShallow * wCold + uAshShallow * wAsh;
+  vec3 wc = mix(wShallow, uDeep * wSea + uMurkDeep * wMurk + uColdDeep * wCold + uAshDeep * wAsh, wDeep);
   // caustics: light dancing on the lakebed under clear shallows by day, in steps on the pixel grid
   float wClear = (1.0 - smoothstep(0.15, 0.6, wDeep)) * (1.0 - wMurk) * (1.0 - uWaterOn.y);
   if (wClear > 0.01) {
@@ -489,15 +516,17 @@ if (uWaterOn.x > 0.5) {
   float glint = step(0.975, seed) * smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.22, 0.36, ph)) * smoothstep(0.3, 0.7, wDeep) * (1.0 - 0.7 * wMurk);
   diffuseColor.rgb = mix(wc, uGlint, glint * 0.5) * (1.0 - 0.5 * uWaterOn.y); // the moon's blue light would light it up
   diffuseColor.a = mix(0.68 + 0.12 * wMurk, 0.92, wDeep);
-  // past the map's edge there is no lakebed under the sheet: open water there is opaque (no seam at the edge)
-  if (any(lessThan(vShoreP, vec2(0.0))) || any(greaterThan(vShoreP, uShoreSize))) diffuseColor.a = 1.0;
+  // past the map's edge there is no lakebed under the sheet: open water there is opaque, and turns so over the last
+  // tiles before it (no seam at the edge)
+  vec2 inMap = min(vShoreP, uMapSize - vShoreP);
+  diffuseColor.a = mix(1.0, diffuseColor.a, smoothstep(0.0, 5.0, min(inMap.x, inMap.y)));
 }
 `;
 const FOAM_FRAG = `
 float shoreFoam = 0.0;
 if (uFoam.x > 0.0) {
   vec2 sp = (floor(vShoreP * 16.0) + 0.5) / 16.0;
-  float depth = texture2D(uShore, sp / uShoreSize).r * ${SHORE_DEPTH.toFixed(3)};
+  float depth = texture2D(uShore, (sp - uShoreAt) / uShoreSize).r * ${SHORE_DEPTH.toFixed(3)};
   float ft = uFoam.y;
   float n = (sin(sp.x * 1.7 + sp.y * 1.3 + ft * 0.7) + sin(sp.x * 4.3 - sp.y * 3.7 - ft * 1.1) * 0.5) / 1.5;
   float reach = 0.025 + 0.01 * sin(ft * 1.3 + n * 1.5);
@@ -728,18 +757,28 @@ export class World3D {
   private camY = 0;
   private water: THREE.Mesh;
   private waterTex: THREE.CanvasTexture;
-  /** The shore field of the world the foam was built for (water.ts), and the water shader's foam uniforms. */
-  private shore: { world: World; tex: THREE.DataTexture } | null = null;
+  /**
+   * The shore field of the world the foam was built for (water.ts): solo's covers the map, a chunked realm's is a window
+   * of `cols` x `rows` tiles from (x, y), with `holes` where ground was still missing at terrain `rev`, made `at` then.
+   * Below it, the water shader's foam uniforms.
+   */
+  private shore: { w: GameWorld; tex: THREE.DataTexture; x: number; y: number; cols: number; rows: number; holes: boolean; rev: number; at: number } | null = null;
+  /** A chunked realm's next shore field, a part a frame. */
+  private shoreMaking: { w: GameWorld; it: Generator<void, WindowField>; x: number; y: number; cols: number; rows: number; rev: number } | null = null;
   private foamU = {
     uShore: { value: null as THREE.Texture | null },
     uShoreSize: { value: new THREE.Vector2(MAP_W, MAP_H) },
+    uShoreAt: { value: new THREE.Vector2() },
+    uMapSize: { value: new THREE.Vector2(MAP_W, MAP_H) },
     uFoam: { value: new THREE.Vector2() },
-    uShallow: { value: new THREE.Color('#3a86a8') },
-    uDeep: { value: new THREE.Color('#1b4678') },
-    uMurkShallow: { value: new THREE.Color('#62794a') },
-    uMurkDeep: { value: new THREE.Color('#24463c') },
-    uColdShallow: { value: new THREE.Color('#86aebb') },
-    uColdDeep: { value: new THREE.Color('#1d3550') },
+    uShallow: { value: new THREE.Color('#4f9aa0') },
+    uDeep: { value: new THREE.Color('#24566f') },
+    uMurkShallow: { value: new THREE.Color('#6d7a48') },
+    uMurkDeep: { value: new THREE.Color('#34432f') },
+    uColdShallow: { value: new THREE.Color('#9cc8d6') },
+    uColdDeep: { value: new THREE.Color('#3f6f8c') },
+    uAshShallow: { value: new THREE.Color('#8a7a68') },
+    uAshDeep: { value: new THREE.Color('#3b3230') },
     uGlint: { value: new THREE.Color(0.75, 0.86, 1.0) },
     uWaterOn: { value: new THREE.Vector2() },
   };
@@ -784,7 +823,7 @@ export class World3D {
   /** The stations the houses were built for (a chunked realm finds more as its awake ring moves). */
   private stationsSeen = 0;
   /** Sprite instances by voxel model, gathered through the frame; drawn instanced, or in `mixed` when few. */
-  private batches = new Map<THREE.BufferGeometry, Batch>();
+  private batches = new Map<VoxelModel, Batch>();
   private ghosts: Ghost[] = [];
   private ghostN = 0;
   // loot beams: pooled additive light shafts, one material each (for its colour)
@@ -835,10 +874,12 @@ export class World3D {
   /** The few-of-a-kind models of the frame, in one draw call (and one for their shadows). Its own copy of the sprite
    * material: a material shared by instanced and batched meshes would switch shader programs back and forth. */
   private mixed = new MixedBatch(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU));
+  /** The same of the foliage that sways: trees and bushes of many sorts, each with its own hold of the wind. */
+  private mixedSway = this.swayBatch();
   /**
    * Models drawn at most this many times in a frame go in the mixed batch. Without WEBGL_multi_draw three.js draws a
    * batch one call per instance (a light call: no state changes between them), so there only models drawn once do:
-   * one call each either way, while a model drawn 2-4 times costs one instanced call instead of 2-4.
+   * one call each either way, while a model drawn several times costs one instanced call instead of as many.
    */
   private fewMax = FEW;
   private frameNo = 0;
@@ -1000,7 +1041,7 @@ export class World3D {
     this.ripMesh.renderOrder = 1.5; // over the water, under the ground marks
     this.scene.add(still(this.ripMesh));
     this.scene.add(still(this.poolSheet.mesh), still(this.ground.mesh));
-    this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.trails.mesh), this.grass.mesh);
+    this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.mixedSway.mesh), still(this.trails.mesh), this.grass.mesh);
     this.scene.add(this.rainSheet.mesh, this.snowSheet.mesh, this.clouds.mesh);
     // asking the driver for a shader's messages waits for it: only while developing
     this.gl.debug.checkShaderErrors = import.meta.env.DEV;
@@ -1008,7 +1049,7 @@ export class World3D {
     white.colorSpace = THREE.SRGBColorSpace;
     this.warm = new ShaderWarm(
       lookStandIns({
-        sprite: this.spriteMat, sway: this.swayMat(0.1), ghost: ghostMaterial(), beam: beamMaterial(white),
+        sprite: this.spriteMat, sway: this.swayMat(0.1), mixed: this.mixed.mesh, mixedSway: this.mixedSway.mesh, ghost: ghostMaterial(), beam: beamMaterial(white),
         ghostSway: withSway(ghostMaterial(), { uSway: { value: 0 }, uWind: this.windU.uWind }),
         ground: [this.groundMaterial(white, false), this.groundMaterial(white, true)],
       }),
@@ -1203,7 +1244,7 @@ export class World3D {
     if (this.host.world !== this.cur) this.resetWorld();
     else if (!this.world && this.cur) this.raiseStations();
     if (this.cur?.towns || this.kitTown) this.raiseTown();
-    if (!delve && this.world && this.shore?.world !== this.world) this.buildShore();
+    if (!delve && this.world && this.shore?.w !== this.world) this.buildShore();
     // a chunked realm's water sheet follows the camera (the solo map's covers the whole map)
     if (!this.world) (this.water.position.set(camX, WATER_Y, camY), this.water.updateMatrix());
     const d = this.aim(camX, camY, zoom);
@@ -1278,6 +1319,7 @@ export class World3D {
     this.beamN = 0;
     this.trails.begin();
     this.viewRect();
+    if (!delve && !this.world) this.realmShore();
     this.poolSheet.update(dt, delve && this.quality >= 1, this.calm, this.dx0, this.dy0, this.dx1, this.dy1);
     this.sky(dt, d, night);
     // grass tufts over the view (placed again only when the view leaves their window); none below ground
@@ -1395,10 +1437,10 @@ export class World3D {
     this.drawRipples();
     this.drawPools();
     for (const [geo, b] of this.batches) {
-      // a model drawn only a few times goes in the shared batch: one draw call for all of them, not one each
-      // (swaying foliage keeps its own instanced call: the shared batch has no wind)
-      const few = b.n > 0 && b.n <= this.fewMax && !geo.userData.sway;
-      if (few) for (let i = 0; i < b.n; i++) this.mixed.add(geo, b.mesh.instanceMatrix.array, b.mesh.instanceColor!.array, i);
+      // a model drawn only a few times goes in a shared batch: one draw call for all of them, not one each
+      const few = b.n > 0 && b.n <= this.fewMax;
+      const mixed = geo.userData.sway ? this.mixedSway : this.mixed;
+      if (few) mixed.add(geo, b.mats, b.cols, 0, b.n);
       b.mesh.count = few ? 0 : b.n;
       // an empty batch stays out of both passes (no draw call either way, but no per-object work)
       b.mesh.visible = b.mesh.count > 0;
@@ -1412,9 +1454,11 @@ export class World3D {
         b.mesh.dispose();
         geo.dispose();
         this.batches.delete(geo);
+        geo.userData.batch = undefined;
       }
     }
     this.mixed.end();
+    this.mixedSway.end();
     this.trails.end();
     for (let i = this.ghostN; i < this.ghosts.length; i++) this.ghosts[i].visible = false;
     for (let i = this.beamN; i < this.beams.length; i++) this.beams[i].visible = false;
@@ -1744,7 +1788,8 @@ export class World3D {
             g.holes = true;
             return 0;
           }
-          const k = tuftKind(w.tile(x, y));
+          const look = w.lookAt?.(x, y);
+          const k = tuftKind(w.tile(x, y), look === undefined ? undefined : LOOK_NAMES[look]);
           if (!k || !w.walkable(x, y) || decorAt(x, y)) return 0;
           // the clay cuts stay bare
           if (onCutGround(w, x, y, ready)) return 0;
@@ -1824,7 +1869,8 @@ export class World3D {
     this.poolSheet.set(this.host.floor?.() ?? null);
     const w = this.world;
     this.pools = w ? lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H) : [];
-    if (!w) this.shore = null;
+    if (!w) (this.shore?.tex.dispose(), (this.shore = null), (this.shoreMaking = null), (this.foamU.uWaterOn.value.x = 0));
+    this.foamU.uMapSize.value.set(this.cur.mapW, this.cur.mapH);
     this.kitTown?.dispose();
     this.kitTown = null;
     // the kit's one picture goes to the graphics card with the world, not with the first town in sight
@@ -1947,14 +1993,53 @@ export class World3D {
   private buildShore() {
     const w = this.world;
     if (!w) return;
-    this.shore?.tex.dispose();
-    const field = waterField((x, y) => w.tile(x, y), (x, y) => w.zoneAt(x, y), MAP_W, MAP_H);
-    const tex = new THREE.DataTexture(field, MAP_W * SHORE_RES, MAP_H * SHORE_RES, THREE.RGBAFormat);
-    tex.minFilter = tex.magFilter = THREE.LinearFilter;
-    tex.unpackAlignment = 1;
+    this.setShore(w, waterField((x, y) => w.tile(x, y), (x, y) => w.zoneAt(x, y), MAP_W, MAP_H), 0, 0, MAP_W, MAP_H, false);
+  }
+
+  /**
+   * A chunked realm's shore field (R1.7): a window of it round the view, made again when the view leaves the window, or,
+   * twice a second at most, when ground it was still missing has come. Only ground in memory is read, and a frame makes
+   * one part of it.
+   */
+  private realmShore() {
+    const w = this.cur, s = this.shore;
+    if (!w?.ready || !w.lookAt) return;
+    let m = this.shoreMaking;
+    if (m?.w !== w) m = this.shoreMaking = this.nextShore(w, s);
+    if (!m) return;
+    const r = m.it.next();
+    if (!r.done) return;
+    this.shoreMaking = null;
+    this.setShore(w, r.value.data, m.x, m.y, m.cols, m.rows, r.value.holes, m.rev);
+  }
+
+  /** The window a chunked realm's water wants now, its work not begun; null while the one it has will do. */
+  private nextShore(w: GameWorld, s: World3D['shore']): World3D['shoreMaking'] {
+    const covers = s?.w === w && this.dx0 >= s.x && this.dy0 >= s.y && this.dx1 <= s.x + s.cols && this.dy1 <= s.y + s.rows;
+    if (covers && !(s.holes && s.rev !== this.terrainRev && this.time - s.at > 0.5)) return null;
+    // (sides in steps of 32 tiles, so that the texture is mostly kept)
+    const cols = Math.ceil((this.dx1 - this.dx0 + 2 * SHORE_MARGIN) / 32) * 32, rows = Math.ceil((this.dy1 - this.dy0 + 2 * SHORE_MARGIN) / 32) * 32;
+    const x = Math.round((this.dx0 + this.dx1 - cols) / 2), y = Math.round((this.dy0 + this.dy1 - rows) / 2);
+    const ready = w.ready!.bind(w), lookAt = w.lookAt!.bind(w);
+    const it = windowSteps({ mapW: w.mapW, mapH: w.mapH, ready, tile: (a, b) => w.tile(a, b), look: (a, b) => LOOK_NAMES[lookAt(a, b)] }, x, y, cols, rows);
+    return { w, it, x, y, cols, rows, rev: this.terrainRev };
+  }
+
+  /** Hands the water its field: the same texture while the window keeps its size. */
+  private setShore(w: GameWorld, field: Uint8Array, x: number, y: number, cols: number, rows: number, holes: boolean, rev = this.terrainRev) {
+    let tex = this.shore?.tex;
+    if (tex && tex.image.width === cols * SHORE_RES && tex.image.height === rows * SHORE_RES) (tex.image.data as Uint8Array).set(field);
+    else {
+      tex?.dispose();
+      tex = new THREE.DataTexture(field, cols * SHORE_RES, rows * SHORE_RES, THREE.RGBAFormat);
+      tex.minFilter = tex.magFilter = THREE.LinearFilter;
+      tex.unpackAlignment = 1;
+    }
     tex.needsUpdate = true;
-    this.shore = { world: w, tex };
+    this.shore = { w, tex, x, y, cols, rows, holes, rev, at: this.time };
     this.foamU.uShore.value = tex;
+    this.foamU.uShoreAt.value.set(x, y);
+    this.foamU.uShoreSize.value.set(cols, rows);
     this.foamU.uWaterOn.value.x = 1;
   }
 
@@ -2070,7 +2155,7 @@ export class World3D {
    */
   sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color, opts?: VoxelOpts, h = 0, pose?: Pose) {
     if (!spr.width || !spr.height) return;
-    const geo = voxelGeometry(spr, opts);
+    const geo = this.model(spr, opts, UP);
     this.v.set(x, this.groundAt(x, y) + h * VS, y);
     this.sc.set(scale, scale * VS, scale);
     this.m4.compose(this.v, this.q, this.sc);
@@ -2107,7 +2192,7 @@ export class World3D {
   /** A body going down (bodylang.ts `falling`): turned about its middle, sunk `sink` tiles into the ground and faded to `alpha`. */
   topple(spr: HTMLCanvasElement, x: number, y: number, scale: number, d: Down, sink: number, alpha: number, tint?: THREE.Color) {
     if (!spr.width || !spr.height || alpha <= 0.01) return;
-    const geo = voxelGeometry(spr);
+    const geo = this.model(spr, undefined, ROLL);
     this.m4.makeTranslation(0, -(spr.height * PX) / 2, 0);
     this.m4.premultiply(this.m4b.makeScale(d.sx, d.sy, 1));
     this.m4.premultiply(this.m4b.makeRotationZ(-d.roll));
@@ -2126,7 +2211,7 @@ export class World3D {
    */
   turned(spr: HTMLCanvasElement, x: number, y: number, h: number, yaw: number, scale = 1, thin = 1, tint?: THREE.Color, opts?: VoxelOpts) {
     if (!spr.width || !spr.height) return;
-    const geo = voxelGeometry(spr, opts);
+    const geo = this.model(spr, opts, yaw ? TURN : UP);
     turnMatrix(this.m4, this.m4b, x, this.groundAt(x, y) + h * VS, y, yaw, scale, thin);
     this.instance(geo, tint);
   }
@@ -2148,12 +2233,13 @@ export class World3D {
    * A see-through model at this.m4 this frame (pooled meshes: transparency cannot share an instanced batch). `shadow`:
    * it still casts its shadow (a model fading away, like a fallen foe sinking, does not).
    */
-  private ghost(geo: THREE.BufferGeometry, alpha: number, tint?: THREE.Color, shadow = false) {
+  private ghost(geo: VoxelModel, alpha: number, tint?: THREE.Color, shadow = false) {
     let g = this.ghosts[this.ghostN];
     if (!g) {
       const plain = ghostMaterial();
       g = Object.assign(new THREE.Mesh(geo, plain), { plain, sway: null, swayU: { value: 0 } }) as Ghost;
       g.receiveShadow = true;
+      castModel(g);
       this.ghosts.push(g);
       this.scene.add(g);
     }
@@ -2161,7 +2247,7 @@ export class World3D {
     g.geometry = geo;
     // swaying foliage (a tree over the player's feet) keeps swaying in step with the instanced trees it left: the
     // same bend and gusts (its own sway strength, the shared wind), and a swaying shadow
-    const k: number = geo.userData.sway ?? 0;
+    const k = geo.userData.sway;
     if (k && !g.sway) g.sway = withSway(ghostMaterial(), { uSway: g.swayU, uWind: this.windU.uWind });
     g.swayU.value = k;
     const mat = k ? g.sway! : g.plain;
@@ -2651,7 +2737,7 @@ export class World3D {
    */
   held(spr: HTMLCanvasElement, x: number, y: number, h: number, angle: number, pivX: number, pivY: number, dz: number, tint?: THREE.Color) {
     if (!spr.width || !spr.height) return;
-    const geo = voxelGeometry(spr, HELD);
+    const geo = this.model(spr, HELD, ROLL);
     // rotate around the grip in sprite space, then stretch like every standing model, then place
     this.m4.makeTranslation(-pivX, -pivY, 0);
     this.m4.premultiply(this.m4b.makeRotationZ(angle));
@@ -2677,42 +2763,58 @@ export class World3D {
   /** The swaying sprite material (and its shadow pass) for a sway strength, made once. */
   private swayMat(k: number) {
     let m = this.swayMats.get(k);
-    if (!m) {
-      const u = { uSway: { value: k }, uWind: this.windU.uWind };
-      m = {
-        mat: withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), u),
-        depth: withSway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), u),
-      };
-      this.swayMats.set(k, m);
-    }
+    if (!m) this.swayMats.set(k, (m = this.swaying(k)));
     return m;
+  }
+  private swaying(k: number) {
+    const u = { uSway: { value: k }, uWind: this.windU.uWind };
+    return {
+      mat: withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), u),
+      depth: withSway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), u),
+    };
+  }
+  private swayBatch() {
+    const { mat, depth } = this.swaying(0); // (each model brings its own: mixed.ts)
+    return new MixedBatch(mat, depth, 1 << 16, 256);
   }
 
   /** After a frame: a picture that is let go of (figures.ts). Its models leave the batches and the graphics card. */
   forget(spr: HTMLCanvasElement) {
     for (const geo of forgetVoxels(spr)) {
-      this.mixed.forget(geo);
+      (geo.userData.sway ? this.mixedSway : this.mixed).forget(geo);
       const b = this.batches.get(geo);
-      if (b) (this.scene.remove(b.mesh), b.mesh.dispose(), this.batches.delete(geo));
+      if (b) (this.scene.remove(b.mesh), b.mesh.dispose(), this.batches.delete(geo), (geo.userData.batch = undefined));
       geo.dispose();
     }
   }
 
-  private instance(geo: THREE.BufferGeometry, tint?: THREE.Color) {
-    let b = this.batches.get(geo);
-    if (!b || b.n >= b.mesh.instanceMatrix.count) b = this.grow(geo, b);
-    b.mesh.setMatrixAt(b.n, this.m4);
-    b.mesh.setColorAt(b.n, tint ?? this.col.setRGB(1, 1, 1));
+  /** The model of a sprite that stands so. Below ground the torch among them casts the shadows, not the sun. */
+  private model(spr: HTMLCanvasElement, opts: VoxelOpts | undefined, stand: Stand): VoxelModel {
+    return voxelModel(spr, opts, stand, this.delve);
+  }
+
+  private instance(geo: VoxelModel, tint?: THREE.Color) {
+    // (a thousand times a frame: written straight into the arrays)
+    let b = geo.userData.batch as Batch | undefined;
+    if (b?.of !== this) b = this.batches.get(geo);
+    if (!b || (b.n + 1) * 16 > b.mats.length) b = this.grow(geo, b);
+    const { mats, cols } = b;
+    const e = this.m4.elements;
+    for (let i = 0, o = b.n * 16; i < 16; i++) mats[o + i] = e[i];
+    const o = b.n * 3;
+    cols[o] = tint ? tint.r : 1;
+    cols[o + 1] = tint ? tint.g : 1;
+    cols[o + 2] = tint ? tint.b : 1;
     b.n++;
   }
 
-  private grow(geo: THREE.BufferGeometry, old?: Batch): Batch {
+  private grow(geo: VoxelModel, old?: Batch): Batch {
     const cap = old ? old.mesh.instanceMatrix.count * 2 : 4;
-    const sway: number = geo.userData.sway ?? 0;
+    const { sway } = geo.userData;
     const sm = sway ? this.swayMat(sway) : null;
     const mesh = new THREE.InstancedMesh(geo, sm ? sm.mat : this.spriteMat, cap);
     if (sm) mesh.customDepthMaterial = sm.depth;
-    mesh.castShadow = true;
+    castModel(mesh);
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     mesh.setColorAt(0, this.col.setRGB(1, 1, 1));
@@ -2723,8 +2825,9 @@ export class World3D {
       old.mesh.dispose();
     }
     this.scene.add(still(mesh));
-    const b: Batch = { mesh, n: old?.n ?? 0, idle: 0 };
+    const b: Batch = { mesh, mats: mesh.instanceMatrix.array as Float32Array, cols: mesh.instanceColor!.array as Float32Array, of: this, n: old?.n ?? 0, idle: 0 };
     this.batches.set(geo, b);
+    geo.userData.batch = b;
     return b;
   }
 }

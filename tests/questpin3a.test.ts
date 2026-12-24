@@ -5,6 +5,7 @@ import './before-kiln'; // the pins are older than Kilncraft
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { expect, it } from 'vitest';
+import { said } from './pinwords';
 import { pinSession3a } from './questpin3a';
 import { oldOdds } from './before-odds';
 
@@ -18,6 +19,7 @@ it('a scripted session of slice A, the shipped cards and the v1 save give the pi
   }
   expect(got.v1).toEqual(want.v1);
   expect(got.pity).toEqual(want.pity);
-  expect(got.onOffer).toEqual(want.onOffer);
-  expect(got.done).toEqual(want.done);
+  // (the cards are dressed with the interface kit since: their words and buttons are held to the fixture, not their tags)
+  expect(said(got.onOffer)).toEqual(said(want.onOffer));
+  expect(said(got.done)).toEqual(said(want.done));
 });

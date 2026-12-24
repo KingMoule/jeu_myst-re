@@ -7,11 +7,11 @@ import { Game } from '../src/game/game';
 import { migrate, newGame, unpackSave } from '../src/game/save';
 import { xpForLevel } from '../src/data/skills';
 import { GOAL_ORDER } from '../src/game/goals';
-import { BOOK_GOAL } from '../src/data/quests';
-import { accept, claim, defOf, markSeen, markerSpec, pinQuest, readWelcome } from '../src/game/quests';
+import { BOOK_GOAL, QUESTS } from '../src/data/quests';
+import { accept, claim, defOf, markSeen, markerSpec, pinQuest, questView, readWelcome } from '../src/game/quests';
 import { WEEK_ID, WEEK_LEN, weekRiddle } from '../src/game/notices';
 import { ROUND_ID, longRound } from '../src/game/longround';
-import { Questbook, bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questbookModel, questOp, rewardBits, waitLine } from '../src/ui/questbook';
+import { Questbook, bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questCard, questbookModel, questOp, rewardBits, waitLine } from '../src/ui/questbook';
 
 const SEED = 4242;
 const T0 = 1_800_000_000_000;
@@ -168,6 +168,30 @@ describe('questbook: the cards', () => {
     expect(freshRiddle(g)?.id).toBe(R1);
     questOp(g, 'questSeen', [R1, 'q_feathers_opinion']);
     expect(freshRiddle(g)).toBeNull();
+  });
+});
+
+describe("questbook: a step's goods", () => {
+  // (the card of quest `id` standing at the step whose words are `text`)
+  const at = (g: Game, text: string) => {
+    const def = QUESTS.find((q) => q.steps.some((s) => s.text === text))!;
+    g.p.quests = { v: 1, a: { [def.id]: { s: def.steps.findIndex((s) => s.text === text), c: 0, t: g.now } }, d: [], j: [], titles: [], seen: [], rc: {}, pity: 0, w: 1 };
+    return questCard(g, questView(g, def.id)!);
+  };
+  it('a good the words name is a chip with what the bags hold, on the card and folded, and its count is said once', () => {
+    const g = pastGear();
+    g.giveMat('player', 'bar_iron', 2);
+    const c = at(g, 'Have 6 Iron Bars: smelted, bought, or already yours.');
+    expect(c.needs).toEqual([{ id: 'bar_iron', need: 6, have: 2 }]);
+    for (const html of [cardHtml(c, null), cardHtml(c, true)]) {
+      expect(html).toContain('<b>2/6</b> Iron Bar');
+      expect(html).not.toContain('class="qs-n"');
+    }
+  });
+  it('a good the words leave to be found out is never told by a chip', () => {
+    const c = at(pastGear(), "Answer the shrine's request.");
+    expect(c.needs).toBeUndefined();
+    expect(cardHtml(c, null)).not.toContain('k-chip');
   });
 });
 

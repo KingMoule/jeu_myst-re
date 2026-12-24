@@ -1,0 +1,41 @@
+/* The Realm window's Guilds, Economy and Chronicle tabs (guildui.ts, realmEcon.ts): layout only, the look is kit/kit.css. */
+#realm .gd-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-2); }
+#realm .gd-head > .title { min-width: 0; font-size: var(--fs-lg); }
+#realm .gd-acts, #realm .gd-wager, #realm .gd-found { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: var(--sp-2) 0; }
+#realm .gd-found > input { flex: 1; min-width: 140px; }
+#realm .gd-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 var(--sp-4); }
+#realm .gd-card .recipe { padding: var(--sp-2) var(--sp-2); }
+#realm .gd-card .recipe.nd-reserved { padding-left: var(--sp-4); }
+#realm .gd-card .bar { margin: var(--sp-2) 0; }
+#realm .gd-card table, #realm .gd-card .tscroll table { width: 100%; }
+#realm .gd-num { text-align: right; white-space: nowrap; }
+
+/* the five numbers, a plate each, on one line where they fit */
+#realm .ec-plates { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+#realm .ec-plate { flex: 1 1 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; text-align: center; }
+#realm .ec-chart { display: block; width: 100%; margin: var(--sp-3) 0; }
+#realm .ec-tall { height: 130px; }
+#realm .ec-mid { height: 120px; }
+#realm .ec-low { height: 100px; }
+/* a good's price: one line, pressed for its chart */
+#realm .ec-prices .recipe { min-height: var(--hit); padding: var(--sp-1) var(--sp-2); cursor: pointer; }
+#realm .ec-prices .recipe.ec-on { background: var(--lit); box-shadow: inset 3px 0 0 var(--gold); }
+#realm .ec-prices .recipe > .ic { width: 22px; height: 22px; font-size: var(--fs-md); }
+#realm .ec-prices .recipe > .ic > .mat-ic { width: 16px; height: 16px; }
+#realm .ec-spark { flex: none; display: block; width: 90px; height: 20px; }
+/* price, change and base value, each in its column */
+#realm .ec-nums { flex: none; display: grid; grid-template-columns: 52px 44px 66px; column-gap: var(--sp-3); align-items: center; text-align: right; font-variant-numeric: tabular-nums; }
+#realm #econ-ledger { margin-top: var(--sp-5); }
+#realm #econ-ledger > summary { cursor: pointer; line-height: var(--hit); }
+
+/* an issue: its headline larger when it is the newest */
+#realm .gd-next { margin-bottom: var(--sp-3); }
+#realm .chron > .title { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--fs-lg); }
+#realm .chron.latest > .title { font-size: var(--fs-xl); }
+#realm .chron > p { margin: var(--sp-1) 0; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #realm .ec-spark { width: 48px; }
+  /* (the base value goes under the two others: the row keeps its name) */
+  #realm .ec-nums { grid-template-columns: 44px 40px; }
+  #realm .ec-base { grid-column: 1 / -1; line-height: 1.1; }
+}
