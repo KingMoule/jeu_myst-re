@@ -7,6 +7,7 @@ import type { Game } from './game';
 import { activeGatherAttunements } from './attune';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { playerFieldLore, warrenLore, warrenTuning } from './lore';
+import { noteHarvest, noteHaul } from './spoils';
 import type { SnareState } from './state';
 import type { Warren } from './world';
 import { catchMul } from './works';
@@ -201,7 +202,10 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
     if (canAddMat(g.p.inv, tier.good, qty + extra)) qty += extra;
   }
   if (qty > 0) addMat(g.p.inv, tier.good, qty);
+  const kind = warrenLore(tier.tier)?.node ?? '';
+  noteHarvest(g, kind, n);
   if (r.rare > 0) {
+    noteHaul(g, kind, tier.rareGood, r.rare, r.rare);
     addMat(g.p.inv, tier.rareGood, r.rare);
     g.say('', `A ${tier.rareCritter} was in your snare! +${r.rare} ${MAT[tier.rareGood].name}`, 'loot', MAT[tier.rareGood].color);
     g.float(w.x + 0.5, w.y - 0.9, `+${r.rare} ${MAT[tier.rareGood].name}`, MAT[tier.rareGood].color);

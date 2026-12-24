@@ -103,8 +103,24 @@ function craftRowHtml(ui: UI, x: CraftRow): string {
   });
 }
 
+/** The craft the window was last drawn with, and how far it had come when last looked at. */
+let drawn: { st?: StationId; recipe?: Recipe; left?: number; at: number } = { at: 0 };
+const craftNow = (g: Game) => (g.action?.type === 'craft' ? g.action : null);
+/**
+ * The craft is no longer the one `st`'s window shows: begun, ended, one item further, or started over. On a realm's page
+ * the order leaves with the click and the craft comes with a later message, often after the click's own redraw.
+ */
+export function craftMoved(g: Game, st: StationId): boolean {
+  if (drawn.st !== st) return false;
+  const a = craftNow(g);
+  const at = a?.timer ?? 0;
+  const moved = a?.recipe !== drawn.recipe || a?.left !== drawn.left || at < drawn.at;
+  drawn.at = at;
+  return moved;
+}
+
 function busyHtml(g: Game): string {
-  const a = g.action?.type === 'craft' ? g.action : null;
+  const a = craftNow(g);
   if (!a) return '';
   const { recipe: r } = a;
   // (the seconds one takes, as game.ts counts them)
@@ -148,6 +164,9 @@ export function renderCrafting(ui: UI, st: StationId) {
     ${st === 'lodge' ? recarveHtml(heldTalismans(ui), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
     <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
   );
+
+  const now = craftNow(g);
+  drawn = { st, recipe: now?.recipe, left: now?.left, at: now?.timer ?? 0 };
 
   // ---- what its buttons do
   const again = () => (ui.dirty.station = true);

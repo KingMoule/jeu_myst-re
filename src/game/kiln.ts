@@ -6,6 +6,7 @@ import { MAT } from '../data/items';
 import { BANK_LOG, BANK_SECS, bankSlots, CLAYS, CUT_HOLDS, CUT_REFILL, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARES, type ClayId, type Ware } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
 import { mine } from './actor';
+import { noteHarvest } from './spoils';
 import { blueWater } from './aims';
 import { wareSaid } from './chatter';
 import type { Game } from './game';
@@ -115,6 +116,7 @@ export function digClay(g: Game, node: GatherNode): string {
   // (the cuts that have filled since are forgotten: what is kept is what one can dig in CUT_REFILL seconds)
   for (const k in own) if (g.now - own[k][1] >= CUT_REFILL) delete own[k];
   own[node.y * g.world.mapW + node.x] = [dug + 1, g.now];
+  noteHarvest(g, cut.clay);
   g.addXp('kilncraft', clay.xp);
   g.p.stats.gathered++;
   g.act('gather', cut.clay, 1);

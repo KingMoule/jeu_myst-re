@@ -5,6 +5,7 @@ import { charOf, isPlayerRef } from './actor';
 import { eliteOnHit } from './elites';
 import type { Ember, FireRing, Game, Lane, Monster, Pulse, Ref, Smoke, Sweep, Wave, Web } from './game';
 import { scaleForCompany, unscale } from './shares';
+import { halfOf } from './spoils';
 import { T } from './world';
 import type { WorldLike } from './worldlike';
 
@@ -1865,6 +1866,7 @@ export function splitApart(g: Game, m: Monster, killer: Ref) {
     }
     const h = g.spawnLoose(def, m.level, x, y);
     h.half = true;
+    halfOf(g, m, h);
     h.xp = Math.round(base.xp * SPLIT_REWARD);
     h.gold = Math.round(base.gold * SPLIT_REWARD);
     h.homeX = h.wx = m.homeX;

@@ -12,7 +12,7 @@ export async function testBox(page, mobile) {
     window.__game.s.settings.music = !window.matchMedia('(pointer: coarse)').matches;
   });
   const press = async locator => mobile ? locator.tap() : locator.click();
-  await press(page.locator('[data-sk="lore"]'));
+  await press(page.locator('#skills [data-read=""]'));
   await press(page.locator('[data-ferry]'));
   const dialog = page.locator('.ferry-box');
   const status = dialog.locator('.fb-status');

@@ -163,7 +163,7 @@ our names over every door. Bring back a piece of one, its letters still sharp, t
 
 | Fact | Words in the clue | Where the player can check it, today |
 |---|---|---|
-| item: Graven Lintel-Shard | "a piece of one, its letters still sharp" | The item card: "from the doorway of an older realm, its script still sharp". The collection list shows it under "Old-realm ruins" |
+| item: Graven Lintel-Shard | "a piece of one, its letters still sharp" | The item card: "a carved fragment of a doorway, its script still sharp". The collection list shows it under "Old-realm ruins" |
 | place: Old-realm ruins | "the pillars that outlived us" | Broken pillars stand at every ruin, and the hover names it "Old-realm ruins". Four stand: two in the Mirefen, two in the Ashen Reach. Any of them is right |
 | part: Dusk | "as the day closes" | The dial's Dusk; the week's riddles use the same phrase for it |
 

@@ -61,6 +61,7 @@ import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import type { AgentState, GameState, PlayerState } from './state';
 import type { GatherNode } from './world';
 import { mine, refOf, type PlayerWorld } from './actor';
+import { noteGot, noteHaul } from './spoils';
 
 /**
  * Gathering 2: lore and curios (data/lore.ts).
@@ -253,6 +254,8 @@ function announceRank(g: Game, l: LoreDef, rank: number, n: number, x: number, y
 function announceCurio(g: Game, l: LoreDef, qty: number, x: number, y: number) {
   const lo = ensureLore(g.p);
   const c = MAT[l.curio];
+  noteHaul(g, l.node, l.curio, qty, qty);
+  noteGot(g, l.curio, qty);
   g.giveMat(refOf(g), l.curio, qty);
   const first = !lo.found.includes(l.curio);
   if (first) lo.found.push(l.curio);

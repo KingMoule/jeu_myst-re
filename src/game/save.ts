@@ -23,6 +23,7 @@ import { ensureWorks } from './works';
 import { ensureIntros } from './intros';
 import { sanitizeLore } from './lore';
 import { sanitizeBeasts } from './beastlore';
+import { sanitizeSpoils } from './spoils';
 import { sanitizeQuests } from './quests';
 import { sanitizeQuestRealm } from './notices';
 import { FAIR_MATS, MARK_IDS, MARKS } from '../data/townsfolk';
@@ -209,6 +210,8 @@ export function migrate(raw: any): GameState {
   if (raw.player.lore !== undefined) sanitizeLore(raw.player);
   // the hunter's notes (optional): repaired here, made by the first kill
   sanitizeBeasts(raw.player);
+  // what each thing they felled or gathered at has left them (optional): the same
+  sanitizeSpoils(raw.player);
   // the Questbook (optional): repaired here, made by the first accept once the book opens
   if (raw.player.quests !== undefined) sanitizeQuests(raw.player);
   // a damaged purse (NaN / negative / not a number) would spread through wagers, loans and resets: start it at zero
