@@ -71,7 +71,7 @@ import { renderInv, confirmDestroy, listDialog } from './panels/bags';
 import { renderChar } from './panels/character';
 import { markBeast, renderSkills } from './panels/skills';
 import { renderRealm } from './panels/realm';
-import { CREST, renderCrafting } from './panels/crafting';
+import { CREST, craftMoved, renderCrafting } from './panels/crafting';
 import { renderVendor } from './panels/vendor';
 import { renderVault } from './panels/vault';
 import { renderContracts } from './panels/contracts';
@@ -764,6 +764,8 @@ export class UI {
       if (this.dirty.char && $('#char').classList.contains('open')) this.renderChar();
       if (this.dirty.skills && $('#skills').classList.contains('open')) this.renderSkills();
       if (this.dirty.goals) this.renderGoals();
+      // (a craft begins and ends when the realm says so, not when its button is pressed)
+      if (this.stationKind && !this.kilnShown() && craftMoved(this.g, this.stationKind as StationId)) this.dirty.station = true;
       if (this.dirty.station && this.stationKind) (this.renderStation(), this.markAsked());
       this.book.update(0.25);
     }
