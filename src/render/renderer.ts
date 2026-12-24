@@ -19,7 +19,7 @@ import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, u
 import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
 import { bushLeaf, offTile, rockScaleAt, stoneOf, treeScaleAt, variantAt, woodAt } from './plants';
-import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
@@ -72,7 +72,7 @@ import { townGroundSteps } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
-import { DROP_SCALE, dropSprite } from './dropsprite';
+import { DROP_FORE, dropPicture, dropUnder } from './dropaim';
 import { BASELINE, layoutNames, nameAt, ROW_H, type DropSpot, type NameRow } from './lootnames';
 import { ARMS, bodyBlow, mixOf, newStage, stage, type Bent, type Blow } from './blows';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
@@ -1237,8 +1237,9 @@ export class Renderer implements Host3D {
   /**
    * The world point the pointer means: the ground under it, the boss whose drawn body it is on (bossaim.ts), or the tree
    * whose crown it is on. Whatever else a click would act on there (a monster, a person, a house) keeps it from the tree;
-   * what stands or lies before a boss keeps it from the boss. A drop's painted name (`namedUnder`) lies over them all. For
-   * the click and the hover alike.
+   * what stands or lies before a boss keeps it from the boss. A drop's painted name (`namedUnder`) lies over them all; where
+   * the ground would mean a drop, a node or nothing, the drop whose picture is there is meant as if by its name (dropaim.ts).
+   * For the click and the hover alike.
    */
   aim(sx: number, sy: number): [number, number] {
     const at = this.screenToWorld(sx, sy);
@@ -1250,6 +1251,10 @@ export class Renderer implements Host3D {
     // (a tree standing before it hides it)
     const before = on && !g.delve ? treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize) : null;
     if (on && !(before && before.y + 0.95 > on.y)) return middleOf(on);
+    // (a house before a drop hides it, and so does a tree, unless the ground there is the drop's own)
+    const pick = (!hit.kind && !hit.label) || hit.kind === 'loot' || hit.kind === 'gather' ? dropUnder(g.loot, at[0], at[1], sx, sy, onScreen, !!this.three) : null;
+    const hides = pick && hit.kind !== 'loot' && !g.delve ? treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize) : null;
+    if (pick && !(hides && hides.y + 0.95 > pick.y + DROP_FORE)) return (this.namedUnder = pick), [pick.x, pick.y];
     if (g.delve) return at;
     if (hit.kind && !(hit.kind === 'gather' && hit.obj === g.world.nodeOn(Math.floor(at[0]), Math.floor(at[1])))) return at;
     const n = treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize);
@@ -2501,15 +2506,15 @@ export class Renderer implements Host3D {
         ctx.fill();
       } else {
         // the thing itself (dropsprite.ts); the bag only for what has no picture
-        const drop = dropSprite(l.entry), spr = drop ?? lootSprite(color), k = drop ? DROP_SCALE : 1;
+        const { spr, k } = dropPicture(l)!;
         if (three) {
           // (on a name, the drop named lights up, whichever of the heap the ground there would pick)
           this.hl = !onName ? this.hlFor(l) : l === onName && this.hot ? this.hlFor(this.hot) : 0;
-          this.drawSprite(spr, l.x, l.y + 0.3, k);
+          this.drawSprite(spr, l.x, l.y + DROP_FORE, k);
           this.hl = 0;
           if (naming) {
-            const [bx, by] = this.worldToScreen(l.x, l.y + 0.3);
-            ((px = bx), (hw = (spr.width * k * s) / (2 * TS)), (foot = by), (top = this.worldToScreen(l.x, l.y + 0.3, (spr.height * k) / TS)[1]));
+            const [bx, by] = this.worldToScreen(l.x, l.y + DROP_FORE);
+            ((px = bx), (hw = (spr.width * k * s) / (2 * TS)), (foot = by), (top = this.worldToScreen(l.x, l.y + DROP_FORE, (spr.height * k) / TS)[1]));
           }
         } else {
           const bw = spr.width * this.zoom * k, bh = spr.height * this.zoom * k;
