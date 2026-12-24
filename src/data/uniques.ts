@@ -117,7 +117,7 @@ export const UNIQUES: UniqueDef[] = [
     id: 'u_briar_oath', name: 'The Briar Oath', base: 'shield', tier: 1, minIlvl: 6, campZone: 1,
     affixes: [{ stat: 'armor', q: 0.85 }, { stat: 'hp', q: 0.8 }, { stat: 'regen', q: 0.5 }],
     power: 'thorns', value: 18,
-    lore: 'Every captain of the hideout swore on it. None of them kept the oath, but the thorns did.',
+    lore: 'A good many hands have sworn on it. None of them kept the oath, but the thorns did.',
   },
   {
     id: 'u_wardens_moss', name: "Warden's Moss Grips", base: 'gauntlets', tier: 2, minIlvl: 14, campZone: 2,
@@ -135,20 +135,20 @@ export const UNIQUES: UniqueDef[] = [
     id: 'u_rimeback_hide', name: 'Rimeback Hide', base: 'cuirass', tier: 4, minIlvl: 42, campZone: 4,
     affixes: [{ stat: 'armor', q: 0.95 }, { stat: 'hp', q: 0.9 }, { stat: 'regen', q: 0.6 }],
     power: 'lastStand', value: 28,
-    lore: 'Frost still creeps across it at night, as if the old beast were trying to grow it back.',
+    lore: 'Frost still creeps across it at night, looking for the rest of the winter.',
   },
   // Landmark keepsakes (First hours 4): each given once by its landmark's story (game/places.ts), never dropped.
   {
     id: 'u_last_beacon', name: 'Ember of the Last Beacon', base: 'amulet', tier: 0, minIlvl: 34, place: 'ar_beacon',
     affixes: [{ stat: 'hp', q: 0.7 }, { stat: 'regen', q: 0.6 }, { stat: 'moveSpeed', q: 0.5 }],
     power: 'killHaste', value: 12,
-    lore: "A beacon coal sealed in an iron cage, Warden Thrale's once. It runs warm when trouble is near.",
+    lore: 'A coal sealed in an iron cage, not out yet and not about to be. It runs warm when trouble is near.',
   },
   {
     id: 'u_homeward_note', name: 'The Homeward Note', base: 'ring', tier: 0, minIlvl: 44, place: 'ww_harp',
     affixes: [{ stat: 'hp', q: 0.7 }, { stat: 'xpGain', q: 0.6 }, { stat: 'gatherSpeed', q: 0.5 }],
     power: 'lastStand', value: 12,
-    lore: 'A loop of harp-string bound in silver. In a whiteout it hums, very faintly, toward home.',
+    lore: 'A loop of old wire bound in silver. In a whiteout it hums, very faintly, toward home.',
   },
   // Quest chase items (Q9): held only by their quest's reward chest, never in the general drop pool.
   {
@@ -161,14 +161,14 @@ export const UNIQUES: UniqueDef[] = [
     id: 'u_fenn_tally', name: "Fenn's Tally", base: 'ring', tier: 0, minIlvl: 44, quest: 'q_sleepers_count',
     affixes: [{ stat: 'hp', q: 0.85 }, { stat: 'regen', q: 0.7 }, { stat: 'xpGain', q: 0.7 }],
     power: 'lastStand', value: 25,
-    lore: "A brother's ring, kept under a stone that moves. Whoever wears it counts their steps home, and gets there.",
+    lore: 'A plain ring, notched on the inside, once for each safe return. Whoever wears it counts their steps home, and gets there.',
   },
   // Regional signatures: carried only by that land's regional elite, never in the general drop pool.
   {
     id: 'u_undertooth', name: 'The Undertooth', base: 'amulet', tier: 0, minIlvl: 14, regional: 'gristlejaw',
     affixes: [{ stat: 'lifeOnHit', q: 0.8 }, { stat: 'crit', q: 0.7 }, { stat: 'hp', q: 0.6 }],
     power: 'echoStrike', value: 10,
-    lore: 'Pulled from the lower jaw of something patient. The first bite is only how it finds you.',
+    lore: 'One long tooth on a cord, and very patient. The first bite is only how it finds you.',
   },
 ];
 export const UNIQUE: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));
