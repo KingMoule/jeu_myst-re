@@ -3893,7 +3893,7 @@
 - Checked by one reviewer (old rules against new) and three rehearsals (a role, an executor, a lead); `tests/instructions.test.js` holds paths,
   commands, shared blocks and size.
 
-## vNEXT — Polish: a face for every named thing
+## v0.253.0 — Polish: a face for every named thing
 - Every named pattern, talisman, unique and set piece has a picture of its own in bags, tips, the market and on the ground; worn models
   unchanged. A new one costs one line: `look: 'shape/mark+accent#colour'` on its row, or its id in `src/render/icons/namedlooks.ts`; a test refuses
   a named piece without a distinct look. Sheet: `npx --no-install vite-node scripts/iconsheet.ts named out.png` (or `signs`).
