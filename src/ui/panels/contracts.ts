@@ -8,13 +8,14 @@ import { MAT, RARITY_COLORS } from '../../data/items';
 import { SKILL_BY_ID } from '../../data/skills';
 import { plural, urgentSummary } from '../text';
 import type { BoardTab, Slates } from '../slates';
-import { emptyHtml, gearIcon, goodCell, headHtml, needsHtml, plainCell, rowHtml, sectHtml, tagHtml } from '../kit/kit';
+import { emptyHtml, gearIcon, goodCell, goodIcon, headHtml, needsHtml, plainCell, rowHtml, sectHtml, tagHtml } from '../kit/kit';
 import { countMat } from '../../game/inventory';
 import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, sponsorBlock, sponsorName, sponsorWait } from '../../game/gatherings';
 import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, contractTitle, gearTitle, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearReward, playerReward, repOf, repTier, type Contract, type GearContract } from '../../game/contracts';
 import { NEEDS_ABOUT, bindNeedsBoard, needsBoardHtml, readyNeeds } from '../needsboard';
 import { $ } from './shared';
 import type { UI } from '../ui';
+import { signs } from '../kit/signs';
 
 const GEAR_ABOUT = 'Patrons want equipment, crafted or found. Hand in a piece from your bags; it earns more standing than a delivery of goods. Rings and amulets cannot be forged: find them, or buy one on the market.';
 
@@ -40,7 +41,7 @@ export function grandHtml(ui: UI): string {
       });
     })
     .join('');
-  const reward = `${fmtGold(gc.gold)} + ${gc.reward.map((r) => `${r.qty} ${MAT[r.mat].icon} ${escapeHtml(MAT[r.mat].name)}`).join(', ')} + standing with every patron`;
+  const reward = `${fmtGold(gc.gold)} + ${gc.reward.map((r) => `${r.qty} ${goodIcon(r.mat)} ${escapeHtml(MAT[r.mat].name)}`).join(', ')} + standing with every patron`;
   return `<div class="card ct-moot">
     <div class="ct-head"><b class="gold">Grand Contract of ${escapeHtml(GRAND_PATRON)}</b><span class="k-n">${gc.done ? 'Completed — a new order next week, in' : 'Closes in'} ${fmtDuration(left)}</span></div>
     <div class="dim fs-xs">A standing weekly order. Deliver piece by piece; the reward is paid when every line is full.</div>
@@ -206,7 +207,7 @@ export function renderSlate(ui: UI, slates: Slates, sub: string, tabs: string) {
   if (ui.slateDrawn && (slates.held || body === ui.slateDrawn)) {
     // (the slate stays as it is, so no row moves and no open list shuts: only the title's count runs on)
     const count = $('.sub', win);
-    if (count) count.innerHTML = sub;
+    if (count) count.innerHTML = signs(sub);
     return;
   }
   const el = ui.stationShell(boardHead(sub), body);

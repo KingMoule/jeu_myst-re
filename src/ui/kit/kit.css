@@ -92,7 +92,7 @@
 .panel h2 .x { margin-left: auto; flex: none; }
 .panel h2 > span:not([class]) { min-width: 0; white-space: normal; overflow-wrap: anywhere; } /* (a long title takes two lines, the close button keeps its place) */
 /* the plate a window's own sign hangs on */
-.k-crest { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: -2px 0; font-size: 17px; line-height: 1; letter-spacing: 0; border: 1px solid #8a6a3c; border-radius: 4px; background: radial-gradient(circle at 50% 30%, #4d3a24, #1b130c 78%); box-shadow: inset 0 1px 0 #ffda9044, 0 1px 2px #000a; }
+.k-crest { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: -5px 0; font-size: 17px; line-height: 1; letter-spacing: 0; border: 1px solid #8a6a3c; border-radius: 4px; background: radial-gradient(circle at 50% 30%, #4d3a24, #1b130c 78%); box-shadow: inset 0 1px 0 #ffda9044, 0 1px 2px #000a; }
 /* the skill a window trains: its way to the next level, along the header's lower edge */
 .k-prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: #0d0906; }
 .k-prog > i { display: block; height: 100%; background: linear-gradient(#8fe89a, #3c9a48); }
@@ -233,6 +233,7 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 /* ---- nothing here: a picture, one line, and (where there is one) the way out of it */
 .k-empty { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: 22px var(--sp-6); text-align: center; color: var(--soft); }
 .k-empty > .k-i { font-size: 26px; line-height: 1; filter: grayscale(0.6); opacity: 0.7; }
+.k-crest > .mat-ic, .k-empty > .k-i > .mat-ic { width: 32px; height: 32px; vertical-align: middle; }
 
 /* ---- dialogs */
 .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 40; }

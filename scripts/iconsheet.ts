@@ -4,6 +4,7 @@
  *   npx vite-node scripts/iconsheet.ts [out.png]                    every shape, in its own material
  *   npx vite-node scripts/iconsheet.ts items [out.png]              every item of the game that has a picture (lists the others)
  *   npx vite-node scripts/iconsheet.ts named [out.png]              every named piece of gear, base by base, the plain one first
+ *   npx vite-node scripts/iconsheet.ts signs [out.png]              the interface's own signs, then the attunements
  *   npx vite-node scripts/iconsheet.ts 'fang/drop+ember#c04030' ... these looks, big, each with its colour at the end
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -15,9 +16,10 @@ import { IC, paintIcon, readLook } from '../src/render/icons/kit';
 import { lookOf } from '../src/render/icons/looks';
 import { NAMED } from '../src/render/icons/namedlooks';
 import { SHAPES } from '../src/render/icons/shapes';
+import { ATTUNE, SIGNS } from '../src/ui/kit/signs';
 import { png } from './lib/kitpng';
 
-const args = process.argv.slice(2), out = args.find((a) => a.endsWith('.png')) ?? 'reports/icons.png', asks = args.filter((a) => a !== out && a !== 'items' && a !== 'named');
+const args = process.argv.slice(2), out = args.find((a) => a.endsWith('.png')) ?? 'reports/icons.png', asks = args.filter((a) => a !== out && !['items', 'named', 'signs'].includes(a));
 const HUES = ['#c98a5a', '#8d8d95', '#6fae5a', '#4d82ec', '#d8643a', '#d8d2ff', '#e8cf8a', '#a6e4ff'];
 const cells: [name: string, look: string, color: string][] = [];
 if (asks.length) for (const a of asks) { const i = a.lastIndexOf('#') > a.lastIndexOf('~') + 1 ? a.lastIndexOf('#') : a.length; cells.push([a, a.slice(0, i), a.slice(i) || HUES[0]]); }
@@ -28,6 +30,7 @@ else if (args.includes('named')) for (const b of BASES) {
   for (const n of own) cells.push([n.id, n.look, tint[PATTERN[n.id]?.tier ?? 2]]);
   while (cells.length % 12) cells.push(['', '', '']);
 }
+else if (args.includes('signs')) for (const [id, look] of Object.entries({ ...SIGNS, ...ATTUNE })) cells.push([id, look, HUES[0]]);
 else Object.keys(SHAPES).forEach((n, i) => cells.push([n, n, HUES[i % HUES.length]], [`${n} 2`, n, HUES[(i + 3) % HUES.length]]));
 
 const named = args.includes('named'), up = named ? 5 : !asks.length ? 3 : asks.length > 16 ? 4 : 10, box = IC + 3, cols = named ? 12 : Math.min(asks.length || 16, 16), W = cols * box, H = Math.ceil(cells.length / cols) * box;

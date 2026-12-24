@@ -6,6 +6,7 @@ import { MIN_SHARE, SPONSOR_SHARE, activeCaravan, caravanAxleLeft, caravanDest, 
 import { MAT } from '../data/items';
 import { OUTPOST_ID, OUTPOST_NAME } from '../data/outpost';
 import { outpostFound } from '../game/outpost';
+import { goodIcon } from './kit/kit';
 
 const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const dirTo = (fx: number, fy: number, tx: number, ty: number) => DIRS[Math.round((Math.atan2(ty - fy, tx - fx) / (Math.PI * 2)) * 8 + 8) % 8];
@@ -74,7 +75,7 @@ export function caravanBoardHtml(g: Game): string {
       const d = MAT[c.mat];
       const net = c.net;
       const can = g.p.gold >= fee + c.cap * c.qty;
-      return `<tr><td>${d.icon} ${escapeHtml(d.name)}</td><td>${c.qty}</td><td>${g1(c.ask)}</td><td>${g1(c.price)}</td><td class="${c.need >= 1.1 ? 'good' : 'dim'}">${c.need >= 1 ? '+' : ''}${Math.round((c.need - 1) * 100)}%</td><td class="${net >= 0 ? 'good' : 'bad'}" title="If every crate sells: your share, less the cargo (about ${g1(c.cost)}) and the fee">${net >= 0 ? '+' : ''}${fmtNum(Math.round(net))}g</td><td><button data-sponsor="${c.mat}" ${can ? '' : 'disabled'} title="About ${g1(fee + c.cost)} now: the fee and the cargo (up to ${g1(fee + c.cap * c.qty)} is held while it buys)">Send</button></td></tr>`;
+      return `<tr><td>${goodIcon(c.mat)} ${escapeHtml(d.name)}</td><td>${c.qty}</td><td>${g1(c.ask)}</td><td>${g1(c.price)}</td><td class="${c.need >= 1.1 ? 'good' : 'dim'}">${c.need >= 1 ? '+' : ''}${Math.round((c.need - 1) * 100)}%</td><td class="${net >= 0 ? 'good' : 'bad'}" title="If every crate sells: your share, less the cargo (about ${g1(c.cost)}) and the fee">${net >= 0 ? '+' : ''}${fmtNum(Math.round(net))}g</td><td><button data-sponsor="${c.mat}" ${can ? '' : 'disabled'} title="About ${g1(fee + c.cost)} now: the fee and the cargo (up to ${g1(fee + c.cap * c.qty)} is held while it buys)">Send</button></td></tr>`;
     })
     .join('');
   const table = block

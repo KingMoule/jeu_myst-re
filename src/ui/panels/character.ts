@@ -11,6 +11,7 @@ import type { Game } from '../../game/game';
 import { bindCells, gearCell, gearIcon, headHtml, keepFocus, plainCell, sectHtml, tagHtml } from '../kit/kit';
 import { $, keyHints } from './shared';
 import type { UI } from '../ui';
+import { attuneIcon, signs } from '../kit/signs';
 
 // ---- what is shown
 export interface StatCard {
@@ -91,8 +92,8 @@ export function treeRows(ui: UI, tiers: [AttuneNode, AttuneNode][], levels: numb
       const nodes = pair
         .map((n) => {
           const chosen = picks[t] === n.id;
-          const tip = ui.regTip(() => `<div class="nm">${n.icon} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? `<div class="dim">${keyHints('Click to attune')}</div>` : ''}`);
-          return `<button class="small${chosen ? ' on' : ''}" aria-pressed="${chosen}" data-tip="${tip}" ${open ? attr(n) : 'disabled'}>${n.icon} ${n.name}</button>`;
+          const tip = ui.regTip(() => `<div class="nm">${attuneIcon(n)} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? `<div class="dim">${keyHints('Click to attune')}</div>` : ''}`);
+          return `<button class="small${chosen ? ' on' : ''}" aria-pressed="${chosen}" data-tip="${tip}" ${open ? attr(n) : 'disabled'}>${attuneIcon(n)} ${n.name}</button>`;
         })
         .join('');
       return `<div class="ch-tier">${pts > t ? `<span class="dim fs-xs">T${t + 1}</span>` : `<span>${tagHtml(`Lv ${levels[t]}`, 'lock')}</span>`}${nodes}</div>`;
@@ -162,11 +163,11 @@ export function renderChar(ui: UI) {
   const ttl = shownTitle(g.s);
   const head = headHtml({ crest: '🛡', title: escapeHtml(g.p.name), sub: ttl ? `<span class="gold">✦ ${escapeHtml(ttl)}</span>` : undefined });
   keepFocus(el, () => {
-    el.innerHTML = `<h2 class="title">${head}<button class="x" data-close>✕</button></h2>
+    el.innerHTML = signs(`<h2 class="title">${head}<button class="x" data-close>✕</button></h2>
       <div class="ch-worn">${ORDER.map((s) => wornHtml(ui, s)).join('')}</div>
       <div class="ch-cards">${statCards(g).map(cardHtml).join('')}</div>
       ${attuneHtml(ui)}
-      ${deedsHtml(g)}`;
+      ${deedsHtml(g)}`);
     bind(ui, el);
   });
 }

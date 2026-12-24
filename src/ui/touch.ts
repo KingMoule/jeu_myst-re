@@ -1,6 +1,8 @@
 // Touch / phone support. Desktop (mouse + keyboard) behaviour is untouched: every listener here reacts
 // to touch events only, and the extra buttons are hidden by CSS unless the pointer is coarse.
 
+import { signIcon } from './kit/signs';
+
 export const TAP_SLOP = 12; // px a finger may wander and still count as a tap
 export const LONG_PRESS_MS = 480;
 
@@ -224,7 +226,7 @@ export function mountTouch(h: TouchHooks) {
     b.className = 'touch-only';
     b.title = 'Map';
     b.setAttribute('aria-label', 'Map');
-    b.innerHTML = '🗺<span class="lb">Map</span>';
+    b.innerHTML = `${signIcon('🗺')}<span class="lb">Map</span>`;
     b.onclick = () => h.toggleMap();
     menubar.appendChild(b);
   }
@@ -237,7 +239,7 @@ export function mountTouch(h: TouchHooks) {
     b.style.display = 'none'; // (only inside a town: fingerpost.ts shows it there)
     b.title = 'Places';
     b.setAttribute('aria-label', 'Places');
-    b.innerHTML = '📍<span class="lb">Places</span>';
+    b.innerHTML = `${signIcon('📍')}<span class="lb">Places</span>`;
     b.onclick = () => h.places!();
     bar.appendChild(b);
   }

@@ -40,6 +40,7 @@ import { liveNotices } from '../game/questboard';
 import { BOUNTY_BAND, BOUNTY_SHARE, articleFor, spoilWord } from '../data/questboard';
 import { ELITE_MOD } from '../data/elites';
 import { MONSTER } from '../data/monsters';
+import { signs } from './kit/signs';
 
 export type BookTab = 'active' | 'available' | 'done' | 'notices' | 'journal';
 export const BOOK_TABS: readonly [BookTab, string][] = [
@@ -802,7 +803,7 @@ export class Questbook {
     const html = bookHtml(m, this.tab, (id) => (phone ? !this.unfolded.has(id) : null));
     if (html === this.lastHtml) return;
     const scroll = this.el.scrollTop;
-    const draw = () => void (this.el.innerHTML = html);
+    const draw = () => void (this.el.innerHTML = signs(html));
     // (the headless tests have a book and no page)
     if (typeof document === 'undefined') draw();
     else keepFocus(this.el, draw);

@@ -23,8 +23,8 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #pframe .row > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pf-lvl { flex: none; }
 #pf-hpt, #pf-gold, #pf-xpt { font-variant-numeric: tabular-nums; }
-#pf-gold { flex-shrink: 0; max-width: 53%; }
-#pf-xpt { text-align: right; }
+#pframe .pf-purse { flex-shrink: 0; max-width: 53%; }
+#pframe .pf-skill { text-align: right; cursor: help; }
 /* A fine brass inlay catches the light along the upper rim. */
 #pframe, #mapbox, #goals, #hotbar {
   background:
@@ -47,7 +47,7 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
   20% { box-shadow: 0 0 7px 1px rgba(190, 150, 255, 0.75), inset 0 0 4px rgba(255, 255, 255, 0.35); }
   100% { box-shadow: 0 0 0 0 rgba(190, 150, 255, 0), inset 0 0 0 0 rgba(255, 255, 255, 0); }
 }
-#pframe #pf-xpt, #pframe .xp { cursor: help; }
+#pframe .xp { cursor: help; }
 @media (prefers-reduced-motion: reduce) { #pframe .xp.gain { animation: none; } }
 
 /* minimap */
@@ -61,6 +61,8 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #mapbox #daysky { position: absolute; left: 10px; top: 10px; width: 22px; height: 22px; border: 0; image-rendering: auto; pointer-events: auto; cursor: help; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
 #menubar { position: absolute; right: 214px; top: 10px; display: flex; flex-direction: column; gap: 4px; }
 #menubar button { width: 40px; height: 36px; padding: 0; font-size: 18px; position: relative; }
+/* a menu entry's own sign (ui/kit/signs.ts), twice its 16 pixels */
+#menubar .mat-ic { width: 32px; height: 32px; vertical-align: middle; }
 #menubar button .k { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); color: var(--dim); }
 /* touch never shows a hover title: phones get a tiny caption under each menubar icon instead of the key letter */
 #menubar button .lb { display: none; }
@@ -145,7 +147,7 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 /* a material drawn, not an emoji (ui/maticon.ts): as big as the text it stands in */
 /* item pictures (render/icons): 16 pixels square, shown at whole multiples so that every pixel keeps its shape */
 .mat-ic { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; background: center / 100% 100% no-repeat; image-rendering: pixelated; }
-.cell .mat-ic, .recipe .ic .mat-ic, .kiln-ware .ic .mat-ic { width: 32px; height: 32px; vertical-align: middle; }
+.cell .mat-ic, .recipe .ic .mat-ic, .kiln-ware .ic .mat-ic, #hotbar .buff .mat-ic { width: 32px; height: 32px; vertical-align: middle; }
 #actionbar { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); font-size: var(--fs-sm); text-shadow: 0 0 3px #000; color: #ffe6a8; }
 /* what a gatherer is after (skills-next §4): chips over the action bar */
 /* centred, and never as wide as the chat box beside it (448px a side) */
@@ -444,7 +446,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 @media (pointer: coarse) { .cb-q { grid-template-columns: 40px 40px 66px; } }
 @media (max-width: 380px) { .cb-q { grid-template-columns: 34px 34px 58px; } }
 .cb-row .nw { white-space: nowrap; }
-@media (max-width: 380px) { .cb-row { gap: var(--sp-2); } .cb-row .ic { width: 22px; font-size: 18px; } }
+@media (max-width: 380px) { .cb-row { gap: var(--sp-2); } .cb-row .ic { width: 22px; font-size: 18px; } .recipe.cb-row > .ic > .mat-ic { width: 16px; height: 16px; } }
 /* Quests Q2: the Questbook (ui/questbook.ts) and the HUD's quest line */
 #quests { left: 50%; top: 60px; transform: translateX(-50%); width: 560px; max-height: calc(calc(100 * var(--vh)) - 200px); overflow-y: auto; --q: #e8c87a; }
 /* with the book open, toasts (quest feedback) sit under it, above the hotbar, instead of over its cards */

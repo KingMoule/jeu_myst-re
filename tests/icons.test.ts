@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PATTERNS } from '../src/data/itembook';
 import { BASE, BASES, MATERIALS } from '../src/data/items';
+import { SKILLS } from '../src/data/skills';
 import { TALISMANS } from '../src/data/talismans';
 import { SETS, UNIQUES } from '../src/data/uniques';
+import { ATTUNE_TREES, GATHER_TREES } from '../src/game/attune';
 import { GEAR_TINT } from '../src/render/icons/gearshapes';
 import { IC, paintIcon, readLook } from '../src/render/icons/kit';
 import { lookOf } from '../src/render/icons/looks';
@@ -10,6 +12,7 @@ import { MARKS } from '../src/render/icons/marks';
 import { LOOKS, NAMED, namedPiece } from '../src/render/icons/namedlooks';
 import { pngUrl } from '../src/render/icons/png';
 import { SHAPES, type ShapeName } from '../src/render/icons/shapes';
+import { ATTUNE, SIGNS, attuneIcon, signIcon, signs, skillIcon } from '../src/ui/kit/signs';
 
 const goods = [...MATERIALS, ...BASES];
 const color = (d: (typeof goods)[number]) => ('color' in d ? d.color : '#a4a8b4');
@@ -98,5 +101,32 @@ describe('the icon kit', () => {
     expect([...b.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
     expect([b.readUInt32BE(16), b.readUInt32BE(20)]).toEqual([IC, IC]);
     expect(url.length).toBeLessThan(1100);
+  });
+});
+
+describe('the signs of the interface', () => {
+  // (a sign's look has its own colour at the end: `shape[:material][/mark][+accent][~#second]#body`)
+  const drawing = (look: string) => paintIcon(readLook(look)!, '#c8c0b0', 'x').join();
+  it('are looks the kit can draw, no two alike but for the pairs that mean the same', () => {
+    for (const [what, look] of [...Object.entries(SIGNS), ...Object.entries(ATTUNE)]) expect([what, readLook(look) !== undefined, /#[0-9a-f]{6}$/.test(look)]).toEqual([what, true, true]);
+    const looks = [...new Set(Object.values(SIGNS))];
+    expect(new Set(looks.map(drawing)).size).toBe(looks.length);
+  });
+  it('give each attunement a drawing of its own within its tree, and each skill one', () => {
+    for (const tree of [...Object.values(ATTUNE_TREES), ...Object.values(GATHER_TREES)]) {
+      const nodes = tree.tiers.flat();
+      for (const n of nodes) expect([n.id, ATTUNE[n.id] !== undefined, attuneIcon(n).includes('mat-ic')]).toEqual([n.id, true, true]);
+      expect(new Set(nodes.map((n) => drawing(ATTUNE[n.id]))).size).toBe(nodes.length);
+    }
+    for (const s of SKILLS) expect([s.id, skillIcon(s.id).includes('mat-ic')]).toEqual([s.id, true]);
+    expect(new Set(SKILLS.map((s) => skillIcon(s.id))).size).toBe(SKILLS.length);
+  });
+  it('take the place of an emoji that shows, and of nothing else', () => {
+    const cog = signIcon('⚙️');
+    expect(cog).toContain('mat-ic');
+    expect(signIcon('⚙')).toBe(cog); // (with or without the "in colour" mark)
+    expect(signs('<b>⚙️ Set</b> ⚙')).toBe(`<b>${cog} Set</b> ${cog}`);
+    for (const html of ['<i title="⚙ a > b" data-x=\'⚙\'>x</i>', '<select><option value="1">⚙ One</option></select>', '<textarea>⚙</textarea>', '✕ ★ → 3 < 4', '🧸 plain']) expect(signs(html)).toBe(html);
+    expect(signs(signs('⚙ and 🎒'))).toBe(signs('⚙ and 🎒'));
   });
 });

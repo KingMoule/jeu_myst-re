@@ -16,6 +16,7 @@ import type { PlannedTown } from '../game/worldlike';
 import { arrowFor } from '../render/signposts';
 import type { UI } from './ui';
 import './fingerpost.css';
+import { signs } from './kit/signs';
 
 /** This near a door (tiles) one is there. */
 export const NEAR = 2.6;
@@ -287,7 +288,7 @@ export class Fingerpost {
       }
       this.stop();
       row.shown = false;
-      el.outerHTML = rowHtml(row, i);
+      el.outerHTML = signs(rowHtml(row, i));
       rowEl(i)!.querySelector('button')!.focus();
     };
     // (the game's own keys sleep under a dialog: the list reads its own)

@@ -12,6 +12,7 @@ import { GEAR_SHAPES } from './gearshapes';
 import type { MatName } from './materials';
 import { NAMED_SHAPES } from './namedshapes';
 import { ODD_SHAPES } from './oddshapes';
+import { SIGN_SHAPES } from './signshapes';
 
 export interface IconShape {
   mat: MatName;
@@ -27,6 +28,7 @@ export const SHAPES = s({
   ...GEAR_SHAPES,
   ...ODD_SHAPES,
   ...NAMED_SHAPES,
+  ...SIGN_SHAPES,
   // ---- raw stuff
   log: { mat: 'bark', with: { b: 'heartwood' }, mark: [4, 5], rows: [
     '.........aa...',

@@ -7,7 +7,7 @@
 import { escapeHtml } from '../core/util';
 import { BASE, MAT } from '../data/items';
 import { GEAR_TINT } from '../render/icons/gearshapes';
-import { paintIcon, readLook } from '../render/icons/kit';
+import { paintIcon, readLook, type Look } from '../render/icons/kit';
 import { lookOf, type Drawable } from '../render/icons/looks';
 import { namedPiece } from '../render/icons/namedlooks';
 import { pngUrl } from '../render/icons/png';
@@ -153,19 +153,24 @@ const DRAWN: ReadonlyMap<string, string> = new Map(Object.keys(DRAWINGS).map((id
 
 /** The page's own sheet of pictures: one rule an item, added the first time it is shown, so that a full bag stays a few short words of html. */
 let sheet: HTMLStyleElement | undefined;
+function pictureHtml(cls: string, look: Look, color: string, seed: string): string {
+  if (typeof document !== 'undefined') {
+    if (!sheet) {
+      sheet = document.createElement('style');
+      document.head?.appendChild(sheet);
+    }
+    sheet.sheet?.insertRule(`.${cls}{background-image:url(${pngUrl(paintIcon(look, color, seed), 16)})}`);
+  }
+  return `<i class="mat-ic ${cls}" aria-hidden="true"></i>`;
+}
+/** One of the interface's own signs (ui/kit/signs.ts), which keeps the html. */
+export const signPicture = (id: string, look: string): string => pictureHtml(`is-${id}`, readLook(look)!, '#c8c0b0', id);
 const kitHtml = new Map<string, string | null>();
 function kitIcon(d: Drawable, color: string): string | null {
   let html = kitHtml.get(d.id);
   if (html !== undefined) return html;
   const text = lookOf(d), look = text ? readLook(text) : undefined;
-  html = look ? `<i class="mat-ic ii-${d.id}" aria-hidden="true"></i>` : null;
-  if (look && typeof document !== 'undefined') {
-    if (!sheet) {
-      sheet = document.createElement('style');
-      document.head?.appendChild(sheet);
-    }
-    sheet.sheet?.insertRule(`.ii-${d.id}{background-image:url(${pngUrl(paintIcon(look, color, d.id), 16)})}`);
-  }
+  html = look ? pictureHtml(`ii-${d.id}`, look, color, d.id) : null;
   kitHtml.set(d.id, html);
   return html;
 }
