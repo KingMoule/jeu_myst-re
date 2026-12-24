@@ -2623,7 +2623,6 @@ export class Renderer implements Host3D {
     this.stationNames(cw, ch);
     this.layDropNames(cw, ch);
     this.flushLabels(dt);
-    this.paintDropNames();
     this.flushScrolls();
     // what a resident says aloud, over the plates already placed
     this.speech.draw(ctx, g, this.residents, this.placed, this, !!this.reducedMotion && this.reducedMotion.matches);
@@ -2697,6 +2696,8 @@ export class Renderer implements Host3D {
     // the stations' names, laid out before the people's (townNames, stationNames)
     this.drawTownNames();
     if (gm && this.inTown) this.goalPointer(gm, cw, ch);
+    // the drops' names over all of these: what a click takes is what is seen on top
+    this.paintDropNames();
     ctx.restore();
 
     // hover badge for trapping warrens (the cursor is set by hoverPick, only when it changes)
