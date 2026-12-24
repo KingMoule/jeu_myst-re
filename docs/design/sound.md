@@ -158,3 +158,35 @@ Twenty adventurers fighting round the player, 30 s; "over the rest" is the playe
 
 The loudest cue alone is `loot.5` (-14.9 dBFS peak). One look costs about 0.1 ms four times a second, a frame 0.01 to 0.07 ms
 in that render (every sound layer together).
+
+## The player's own work (2026-12-24)
+Found by playing a new character's first minutes through the real sound code (`scripts/soundsession.ts`, solo and realm):
+the tool lands every 0.70 s on screen but was heard only at each harvest, every 2.4 to 2.8 s, while others' strokes near by
+sounded. And `craft` was the same to the sample each time, 11 to 25 times a minute.
+
+- **Each stroke of the player's tool sounds as it lands** (`ownStrokeOf`, the picture's own beat; `ownStrokes` in
+  `fieldsound.ts`), never on the way there. Digging sounds as mining. The rod: a ripple in 45% of its sways, in half of
+  them the float dips (a falling note, where the catch cue rises).
+- **Under the harvest, which stays the news.** Nothing for 0.2 s after its cue, nor in the 0.15 s before it is due
+  (`CLEAR`). Strokes settle to 0.7 over the first 12 (`OWN_WORK`); soft trades are lifted over the land's bed (`OWN_LIFT`).
+- **No channel more.** They use the two of `work`; while the player works, others' strokes keep to one of them.
+- **Harvested wood** is now a crack (noise, bandpass 1300 Hz, 0.05 s) and the trunk's answer (bandpass 600 Hz, 0.1 s;
+  triangle 230 to 120 Hz, 0.12 s). It was 11 dB under the other harvests.
+- **`craft`** keeps its three notes and their steps; pitch, weight and length move at each play.
+
+| Alone (master 0.6) | Before: dBA, peak | Now |
+|---|---|---|
+| Harvest: wood | -45.6, -22.5 | -38.2, -19.3 |
+| Harvest: ore, herbs, fish (code unchanged) | -33.9, -34.5, -39.1 | -33.7, -34.8, -38.8 |
+| `craft`; play to play | -36.1, -24.7; 0 dB, 0% | -35.3, -24.5; 0.8 dB, 5% |
+| Own stroke: wood, ore, herbs, line | silent | -48.1, -46.5, -50.8, -47.7 |
+
+| One minute at work, scenes `toil-*` | Harvest over all the rest, mean (least): before | Now | Strokes |
+|---|---|---|---|
+| Wood | 13.6 (9.2) dBA | 12.8 (8) | 72 |
+| Ore | 18 (13) | 17.7 (14.1) | 72 |
+| Herbs | 17.3 (13.4) | 17.6 (14.4) | 72 |
+| Fish | 14.1 (9.8) | 14.2 (9.1) | 11 |
+
+"Before" in the second table is the same build without the strokes. Highest peak in these scenes -15.2 dBFS (at night). A quiet wood makes as many nodes as
+before (73 in 30 s). No human ear has judged it.

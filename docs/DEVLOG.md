@@ -3918,3 +3918,10 @@
 - Frame times level with main in both views; a realm chunk of mountain costs about 0.3 ms more to paint, in steps.
 - Left: the veil's own edge is still square on a mountain; a few sand-coloured blocks where sand meets a bank; boulders are the next most
   repeated thing on screen.
+
+## vNEXT — Polish: the player's own work is heard
+- Each stroke of the player's tool sounds as it lands (it was silent three times in four), under the harvest's cue, which keeps a clear
+  moment before and after. The rod: a ripple now and then. Within the two channels others' work already had; nothing more at rest.
+- The harvest of wood is no longer 11 dB under the others; the crafting cue no longer repeats to the sample.
+- `scripts/soundsession.ts` plays a new character's first minutes and counts what is heard and what is seen but silent; `soundcheck.mjs` has the
+  scenes `toil-*`. Figures: `docs/design/sound.md`, "The player's own work". Nobody has listened. Tests: `fieldsound`, `sfx`.
