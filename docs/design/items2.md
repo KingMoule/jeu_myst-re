@@ -788,3 +788,121 @@ Measured after each wave with `scripts/dropbench.ts`, `DIAG=1` and `scripts/item
 
 ## 7. Out of scope
 New stations or skills; new beasts; anything in a town but its people's words; the sealed lands; set pieces; fuel for the hearths; selling parts by contract to other players. Tier 3 and 4 stone (the Stonewright's next chapter: skills-next.md).
+
+## How items are managed (gameplay-programmer)
+**One entry says everything about an item.** It stands on a shelf of the item book, `src/data/book/`; the game's
+tables are fed from it (`src/data/itembook.ts`, whose types say what each field means). Nothing else is written by hand:
+
+| The entry says | and this follows |
+|---|---|
+| `id name icon look tier worth color desc group` | the good, its picture, its place at the Trading Post |
+| `heal`, `buff` (+ `verb`: its button's word), `mend`, `edge` | what using it does; adventurers use it so too |
+| `from` | who leaves it, where it turns up, what one may aim for, which boss, the shop |
+| `made`, `fired` | its rows at a bench, or at the Kiln |
+| `tool`, `snare`, `bait` | doubles the parts of a land family; set at a warren |
+| `wanted` | which adventurers buy it to use, at what levels and purse |
+| `ask` | the board's odd ask |
+| `hint`, `tale` | the motto and the paragraph of its article (wiki.md §6), once found |
+
+A shelf has four lists: `goods` (above), `patterns` (named gear with one sure stat), `talismans` (as in `talismans.ts`) and `rows`
+(another way to make a good that exists, old or new). **Quests** stay words: `src/data/questitems.ts`. A realm-only beast needs no
+mark: what only it leaves, and every row that needs it, is not listed solo, and the other way round on the realm.
+
+**The files**, three a wave, so that two hands never share one (N is the wave):
+| File | Holds | From this document |
+|---|---|---|
+| `wNraw.ts` | `goods`: parts, finds, trophies, steady goods, each with its `ask` | §2.1, 2.2, 2.6 · §3.1, 3.2, 3.6 · §4.1 · §5.1, 5.6 |
+| `wNmade.ts` | `goods`: tools, draughts, food, wares, each with its own rows, firing and `wanted` | §2.3, 2.5, 2.6 · §3.3, 3.5, 3.6 · §4.2, 4.4, 4.5 · §5.2, 5.5, 5.6 |
+| `wNgear.ts` | `patterns`, `talismans`, and the `rows` that make an **older** good | §2.4, 2.5 · §3.4, 3.5 · §4.3, 4.4 · §5.4, 5.5 |
+
+A file alone fails the rules' tests while the goods it takes are in one not typed yet: run them when the wave's three are in.
+
+### To add an item
+1. Copy the nearest entry below to the **end** of its list in its file. Type the values; never rename or move a released id.
+2. `npx vite-node scripts/iconsheet.ts '<look><color>' reports/mine.png` shows the picture. No two items may share one.
+3. `npx vitest run tests/itemrules.test.ts tests/itembook.test.ts tests/icons.test.ts`. What fails names the item and what is wrong.
+4. `npx vite-node scripts/items.ts --good pt_wolfruff` prints its links; without `--good`, the whole audit.
+5. `npx vite-node scripts/simhash.ts --old` must still print main's hash: the game without the book has not moved. The plain hash
+   does move with every entry (adventurers trade it): say so, and give the new one.
+
+### The worked example: a part, a tool, a pattern, a second row
+```ts
+// w1raw.ts
+export const W1_RAW: Shelf = {
+  goods: [
+    { // a PART: §2.1's row, column by column ("wolf 0.06, 42" is beast, odds, Dry; the ask is from §2.6)
+      id: 'pt_wolfruff', name: "Wolf's Ruff", tier: 1, worth: 14, icon: '🧣', look: 'lock', color: '#a8a8b0', group: 'Monster parts',
+      desc: 'The thick of the neck, where the wind goes to give up.',
+      hint: 'The warmest part of it, and the last the wind gets to.',
+      from: [{ beast: 'wolf', odds: 0.06, dry: 42 }],
+      ask: { patron: 'quartermaster', skill: 'combat', why: 'for the men on the north wall' },
+    },
+  ],
+};
+// w1made.ts
+export const W1_MADE: Shelf = {
+  goods: [
+    { // a MADE good, here a TOOL: its row (§2.5) is inside it, its buyers are from "Wants"
+      id: 'tool_paringhook', name: 'Paring Hook', tier: 1, worth: 48, icon: '🪝', look: 'hook:metal', color: '#c98a52', group: 'Tools',
+      desc: 'Tusk for a grip, flint for a bite. Carry it, and the beasts of woods and shore leave twice as many parts worth having. It wears out in the end.',
+      tool: 1,
+      made: [{ id: 'forge_paringhook', skill: 'smithing', level: 9, in: { bar_copper: 1, pt_boartusk: 1, fd_heartflint: 1 }, xp: 70, time: 2.8, name: 'Forge a paring hook' }],
+      wanted: { who: ['fighters'], skill: 'combat', from: 8, to: 22, purse: 250 },
+    },
+  ],
+};
+// w1gear.ts
+export const W1_GEAR: Shelf = {
+  patterns: [ // named gear: the bench follows from the skill
+    { id: 'pat_ruffhood', name: 'Wolfruff Hood', skill: 'leatherwork', level: 12, in: { leather_barktan: 2, pt_wolfruff: 1, fd_rootrunner: 1 }, base: 'lth_hood', tier: 1, stat: 'regen', xp: 100, time: 3.4 },
+  ],
+  rows: [ // one more way to make a good that exists; `n` when it makes several
+    { id: 'tan_wrap_ruff', skill: 'leatherwork', level: 10, in: { pt_wolfruff: 1, resin_pine: 1, fd_rootrunner: 1 }, out: 'kit_mend_0', xp: 44, time: 2.2, name: 'Wind a ruff wrap' },
+  ],
+};
+```
+**The other sources** (one `from` may hold several):
+```ts
+{ find: 'tree_pine' }                    // a find; also 'crag_field', 'crop_hearthroot', 'warren_thistlehog'. Odds, dry and adventurers' rate are §1.1's unless written; from tier 3 write odds and dry
+{ find: 'warren_thistlehog', level: 8 }  // only from Trapping 8 (the skill that works there)
+{ beast: 'mud_gulper', odds: 0.25, dry: 10 }                   // a kind met only in camps; `agents: 0.1` on any source is an adventurer's own rate
+{ beast: 'gw_rootgrubber', odds: 1, qty: [2, 2] }              // sure, two of them; 'mf_peatmaw' likewise
+{ node: 'rock_copper', level: 8, xp: 20, time: 4 }             // steady work: an aim at that node
+{ boss: 'wb_mossback', odds: 0.35, dry: 5 }                    // also 'rift' (any), 'rift:The Hungering Maw', 'camp:1' (its cache), 'warden' with `depth: 5`
+{ shop: 40 }                             // never under its worth
+```
+**The other uses**: `buff: { stat: 'moveSpeed', value: 8, dur: 600 }`, `verb: 'Light'`; `mend: { pct, bestPct, best }`; `edge: { value, dur }`;
+`snare: { speed: 1.3, cap: 13, uses: 45, rare: 1.1 }`; `bait: { catches: 5, extra: 0.42, rare: 3.5 }`;
+`fired: { level: 13, clay: { clay_red: 12, pt_slimepip: 6 }, colour: 'orange', hold: 50, xp: 56, bank: 6 }`.
+**`wanted`**: `who` is any of `fighters hunters casuals gatherers makers` (left out: anybody); `skill` may be `'total'` (levels added up);
+`keep: 2` how many; `oneIn: 3` one visit in three; `instead: 'food_fenjerky'` the older good it replaces that visit.
+**`group`**: a heading of `src/ui/marketgroups.ts`, or `'Finds'`, `'Tools'`. Parts go under `Monster parts`, boss things under `Trophies`.
+
+### What the rules hold (`scripts/lib/bookrules.ts`, `tests/itemrules.test.ts`)
+Every good, old or new, has a source, a use beside the counter, an emoji and a place at the Trading Post. A new one also has a `look` the kit draws, two
+uses if it is a part or a find, a hint if it is found, and a buyer if it is used up. No row makes under 1.05
+times what it takes, or over 1.9 (under 1.25 adventurers leave it to players: the audit says which). No part is worth over 2 gold a tier a kill, its odds counted (9 for a kind met only in camps). No aim pays over twice its node's plain good. Nothing had for
+coin alone sells for more over the counter, and no ring of rows breeds goods. Old offenders are named in `KNOWN`; nothing joins them.
+
+### How it runs
+- **Own dice** (`src/game/bookdrops.ts`): a chance is a hash of the realm's seed, who, their running count and the row. A new entry
+  moves no old roll. Misses are kept in `PlayerState.dry` (optional, mended on load; no save version).
+- **The record** (wiki.md §2.1): parts and spoils fall through `dropLoot` while the kill is recorded; a find goes through
+  `noteFind` in `bookdrops.ts`, whose body is the one line the two branches' merge fills in. No hint is shown for a good not found.
+- **Adventurers** (`src/game/bookfolk.ts`, `bookgear.ts`): by rule, never by name. They come by parts and finds and sell them; a maker
+  keeps one row in mind for two hours, drawn by their own hash among those that leave them a fifth, more often what others bid for and what
+  they hold the key of; bids up to 80% of its value (a pattern's: 1.8 times its goods, `PATTERN_VALUE`), makes it as soon as all is in the
+  bag, wears it or lists it; whoever `wanted` names buys and uses. A row fed by a steady good and nothing rare goes through `aimBids`.
+  A crew that clears a camp rolls each beast's part once, at the player's odds (`crewParts`).
+- **Tests of the format** use a made-up shelf with one of everything, `tests/fixtures/bookshelf.ts`: a new field gets an entry there.
+- `tests/before-kiln.ts` closes the book as well, for tests with pins older than it.
+
+### Room for waves 3 and 4 (not built)
+| Need | Where it goes |
+|---|---|
+| trophies (§4.1) | ready: `boss`, or `beast` for a named one of the realm |
+| re-carving a trophy | a field `recarve: 0.1` on the entry, read by `RECARVE_TROPHIES` (`game/talismanry.ts`) |
+| a lure (§4.2) | `lure: 1` to `4`, beside `tool`; the calling itself is a new small module |
+| finding tools (§5.2) | `tool` takes a second form, `{ finds: 'water' }` or `{ finds: 'rock' }`; doubled in `playerFinds` and `agentFinds` |
+| rows at the Circle (§5.3) | `skill: 'enchanting'` with one line in `STATION` (itembook.ts) and the station in `recipes.ts` |
+| unpicking a curio | an operation of the Circle, not an entry |
