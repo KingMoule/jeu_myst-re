@@ -93,7 +93,7 @@ describe('a copper bar', () => {
   });
   it('says how many are to the next level, once it can be made', () => {
     const xp = (g: Game) => part(good(g, 'bar_copper'), 'made')!.boxes![0].facts.find((f) => f.label === 'XP')!.value;
-    expect(String(xp(field()))).toMatch(/^\d+, \d+ more to Smithing 2$/);
+    expect(String(xp(field()))).toMatch(/^\d+ \(\d+ more to Smithing 2\)$/);
     const far = Object.keys(MAT).find((id) => known(field()).entries.has(`item.${id}`) && RECIPES.some((r) => r.outMat?.id === id && r.level > 5 && r.level < 15))!;
     expect(typeof part(good(field(), far), 'made')!.boxes!.at(-1)!.facts.find((f) => f.label === 'XP')!.value).toBe('number');
   });

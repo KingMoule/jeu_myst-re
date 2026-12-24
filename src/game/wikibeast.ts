@@ -9,7 +9,7 @@ import { bestOf, STAIR_WARDEN } from './spoils';
 import { townWire } from './townkit';
 import { levelFloor, levelsOf, openArticles, type ArticleHead } from './wiki';
 import { catsOf, crumbs, fact, inLead, leftLine, nextFact, once, own, plain, refs } from './wikikit';
-import { landOf, ref, type Known } from './wikiknown';
+import { landChip, landOf, ref, type Known } from './wikiknown';
 import { beastRank, leftBy, type Left } from './wikirows';
 import type { Entry, Fact, Navbox, Page, Ref, Row, Section } from './wikitypes';
 
@@ -101,7 +101,7 @@ function kindPage(g: Game, k: Known, e: Entry, head: ArticleHead): Page {
 
   return {
     entry: e,
-    crumbs: crumbs(k, 'list.beasts', `land.${def.zone}`),
+    crumbs: crumbs(k, 'list.beasts', landChip(id)),
     picture: { kind: 'beast', key: id },
     ...(rank === 4 && { gilt: true }),
     facts: [...infobox(g, id, rank, landRef, levels, haunts), ...(mark ? [{ label: '', value: mark }] : []), ...nextFact(head)],

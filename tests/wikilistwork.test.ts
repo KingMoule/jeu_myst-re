@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { PACK } from '../src/data/leather';
 import { PLAYER_RECIPES, type StationId } from '../src/data/recipes';
-import { NOTES, SAY, STATION_WHERE, STATION_WHERE_REALM } from '../src/data/wiki/site';
+import { SAY, STATION_WHERE, STATION_WHERE_REALM } from '../src/data/wiki/site';
 import type { Game } from '../src/game/game';
 import { addMat } from '../src/game/inventory';
 import { packOf } from '../src/game/leatherwork';
@@ -178,7 +178,7 @@ describe('what a trade gathers', () => {
     expect(tagged(l, 'can')).toEqual(can);
     expect(l.chips).toEqual([{ id: 'can', name: 'Can work', n: can.length }]);
   });
-  it('gives the rate within your level, and says what the dash is', () => {
+  it('gives the rate within your level, and says whose rate it is', () => {
     const g = field();
     const l = list(g, 'res.logging');
     for (const r of l.table.rows) {
@@ -186,7 +186,7 @@ describe('what a trade gathers', () => {
       expect(cell(l, r, 'rate'), r.id).toBe(res.level > 1 ? null : Math.round((res.xp * 60) / workSecs(g, res)!));
       expect(cell(l, r, 'gives'), r.id).toMatchObject({ id: `item.${res.yields}` });
     }
-    expect(l.table.note).toBe(`${SAY.rateNote} ${NOTES.dash}`);
+    expect(l.table.note).toBe(SAY.rateNote);
     expect(list(levels(field(), 120), 'res.logging').table.note).toBe(SAY.rateNote);
     // (no rate at all, no column of it: nothing to explain)
     expect(list(levels(field(), 120), 'res.cultivation').table.note).toBeUndefined();

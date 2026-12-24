@@ -2,7 +2,7 @@ import { beastAt, oddsWords } from '../data/beastlore';
 import { AFFIXES, BASE } from '../data/items';
 import { MONSTER } from '../data/monsters';
 import { craftedIlvl, type Recipe } from '../data/recipes';
-import { BEFORE_COUNT, COLS, FELLED_LINE, NOTES } from '../data/wiki/site';
+import { BEFORE_COUNT, COLS, FELLED_LINE } from '../data/wiki/site';
 import { RATE } from '../data/wikidefs';
 import type { Game } from './game';
 import { loreProgress } from './lore';
@@ -17,9 +17,6 @@ import type { Known } from './wikiknown';
 import type { Cell, Col, Row, Table } from './wikitypes';
 
 /** Rows that more than one kind of page has (docs/design/wiki2.md, "Build plan"): a beast's ground, a haul, a piece's figures. DOM-free; reads only. */
-
-/** For a table with a dash in it: the line that says what a dash is. */
-export const dashNote = (rows: readonly Row[]): { note?: string } => (rows.some((r) => r.cells.includes(null)) ? { note: NOTES.dash } : {});
 
 // ------------------------------------------------------------------ a beast's ground
 
@@ -70,7 +67,7 @@ export function leftBy(g: Game, k: Known, record: string, id: string): Left | nu
   return {
     kills: h.kills,
     line: h.kills ? FELLED_LINE(h.kills, h.coinEach >= 0.05 ? gold(h.coinEach) : undefined) : '',
-    table: { id, cols: FOUND_COLS, rows, sort: '-came', first: 10, ...dashNote(rows) },
+    table: { id, cols: FOUND_COLS, rows, sort: '-came', first: 10 },
     gear: h.finds.filter((f) => f.what === 'gear').map((f) => ({ id: f.id, cells: [thingCell(k, f), f.qty] })),
   };
 }

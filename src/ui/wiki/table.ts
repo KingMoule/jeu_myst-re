@@ -199,6 +199,10 @@ export function tableHtml(t: Table, s: TableState = {}): string {
   const more = !folds ? '' : `<button type="button" class="wp-more" data-whole="${escapeHtml(t.id)}" aria-expanded="${cut === rows.length}">${cut < rows.length ? SITE.showAll : SITE.showLess}</button>`;
   // (the line on dashes goes with the columns that have some)
   const dashes = cols.filter(({ i }) => rows.slice(0, cut).some((r) => !r.lit && r.cells[i] === null)).map(({ c }) => c.p ?? 1);
-  const notes = [t.note && escapeHtml(t.note), dashes.length && !/\bdash\b/i.test(t.note ?? '') && `<span class="p${Math.min(...dashes)}">${NOTES.dash}</span>`].filter(Boolean);
+  // (a line that explains one column, "XP a minute: ...", goes with it)
+  const told = t.cols.findIndex((c) => c.title && t.note?.startsWith(`${c.title}:`));
+  const of = cols.find(({ i }) => i === told);
+  const note = !t.note || (told >= 0 && !of) ? '' : of && (of.c.p ?? 1) > 1 ? `<span class="p${of.c.p}">${escapeHtml(t.note)}</span>` : escapeHtml(t.note);
+  const notes = [note, dashes.length && !/\bdash\b/i.test(t.note ?? '') && `<span class="p${Math.min(...dashes)}">${NOTES.dash}</span>`].filter(Boolean);
   return `<div class="wp-tw${cols.length < 4 ? ' few' : ''}"><table class="wp-t"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}${notes.length ? `<p class="wp-note">${notes.join(' ')}</p>` : ''}</div>`;
 }

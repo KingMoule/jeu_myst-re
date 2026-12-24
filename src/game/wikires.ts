@@ -1,7 +1,7 @@
 import { LORE_BY_KIND } from '../data/lore';
 import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
-import { COLS, FACTS, LEAD, linked, LISTS, NOTES, RES_DO, SAY, STUB, TITLES } from '../data/wiki/site';
+import { COLS, FACTS, LEAD, linked, LISTS, RES_DO, SAY, STUB, TITLES } from '../data/wiki/site';
 import { HEADINGS } from '../data/wikidefs';
 import type { Game } from './game';
 import { loreAt, loreCount, loreProgress, perkLine } from './lore';
@@ -9,7 +9,7 @@ import { openArticles } from './wiki';
 import { usesOf } from './wikigood';
 import { catsOf, crumbs, nextFact, once, perMinute, priceOf, refs, secs, tradeRef, wayTo, workSecs, xpText } from './wikikit';
 import { AIM_ROWS, CATCH_AHEAD, ref, RESOURCE, type Known, type Resource } from './wikiknown';
-import { dashNote, FOUND_COLS, leftBy } from './wikirows';
+import { FOUND_COLS, leftBy } from './wikirows';
 import type { Cell, Entry, Navbox, Page, Ref, Row, Section } from './wikitypes';
 
 /** The page of a resource (docs/design/wiki2.md §4.2): what it gives, what it can be worked for, what the hands know of it. */
@@ -53,7 +53,7 @@ function givesSection(g: Game, k: Known, r: Resource): Section[] {
   const good = ref(k, `item.${r.yields}`);
   const first: Row[] = good ? [{ id: r.yields, cells: [good, SAY.everyTime, null, null, priceOf(g, r.yields)] }] : [];
   const rows = [...first, ...(leftBy(g, k, r.key, 'gives')?.table.rows ?? [])];
-  return rows.length ? [{ id: 'gives', title: TITLES.gives, table: { id: 'gives', cols: FOUND_COLS, rows, first: 10, ...dashNote(rows) } }] : [];
+  return rows.length ? [{ id: 'gives', title: TITLES.gives, table: { id: 'gives', cols: FOUND_COLS, rows, first: 10 } }] : [];
 }
 
 /** The catches to choose from at a node, as far ahead as its chips tell, and any it has already given. */
@@ -76,8 +76,7 @@ function aimsSection(g: Game, k: Known, r: Resource): Section[] {
   const rows = [...row(r.yields, r.level, r.xp, ''), ...caught];
   const num = (key: string, title: string, p?: 3) => ({ key, title, num: true, ...(p && { p }) });
   const cols = [{ key: 'good', title: COLS.good }, num('level', COLS.level), num('rate', SAY.perMinute), num('xp', COLS.xp, 3), num('time', SAY.time, 3), { key: 'gear', title: SAY.gear, p: 2 as const }];
-  const note = rows.some((x) => x.cells.includes(null)) ? `${SAY.rateNote} ${NOTES.dash}` : SAY.rateNote;
-  return [{ id: 'aims', title: SAY.aims, table: { id: 'aims', cols, rows, sort: 'level', note } }];
+  return [{ id: 'aims', title: SAY.aims, table: { id: 'aims', cols, rows, sort: 'level', note: SAY.rateNote } }];
 }
 
 /** The perks earned at this kind, and the next one. A crag and a clay keep no lore. */

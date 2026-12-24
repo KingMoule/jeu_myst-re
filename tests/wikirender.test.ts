@@ -117,6 +117,13 @@ describe('a table', () => {
     // (a short one is read at a glance: nothing to press)
     expect(tableHtml(table({ rows: rows.slice(1) }), { sort: '-n' })).not.toMatch(/aria-sort|<button/);
   });
+  it('keeps a note on one column with that column', () => {
+    const rate = (rows: Table['rows'], p?: 2) => tableHtml(table({ cols: [{ key: 'n', title: 'Name' }, { key: 'r', title: 'Rate', num: true, ...(p && { p }) }], rows, note: 'Rate: at your level.' }));
+    expect(rate([{ cells: ['A', 3] }])).toContain('Rate: at your level.');
+    expect(rate([{ cells: ['A', 3] }], 2)).toContain('<span class="p2">Rate: at your level.</span>');
+    expect(rate([{ cells: ['A', null] }])).not.toContain('Rate: at your level.');
+  });
+
   it('explains its dashes in one line, unless its note does', () => {
     expect(tableHtml(table())).toContain(NOTES.dash);
     expect(tableHtml(table({ rows: table().rows.slice(0, 1) }))).not.toContain(NOTES.dash);

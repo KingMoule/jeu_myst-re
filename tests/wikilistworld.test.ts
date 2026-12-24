@@ -111,7 +111,6 @@ describe('beasts', () => {
     expect(l.table.sort).toBe('-felled');
     expect(cell(l, `beast.${a}`, 'level')).toBeNull();
     expect(cell(l, `beast.${a}`, 'felled')).toBe(1);
-    expect(l.table.note).toBeTruthy();
     g.p.beasts = { [a]: 1, [b]: 3 };
     l = list(g, 'list.beasts');
     expect(names(l)).toEqual([`beast.${b}`, `beast.${a}`]);
@@ -137,8 +136,10 @@ describe('beasts', () => {
     expect(l.chips.length).toBeGreaterThan(2);
     expect(l.chips.reduce((n, c) => n + c.n, 0)).toBe(l.table.rows.length);
     for (const c of l.chips) {
-      expect(c.name).toBe(ZONES[Number(c.id.slice(5))].name);
-      expect(l.table.rows.filter((r) => r.tags?.includes(c.id)).length, c.id).toBe(c.n);
+      // a chip holds the beasts whose Land column says its name, and no other
+      const under = l.table.rows.filter((r) => r.tags?.includes(c.id));
+      expect(under.length, c.id).toBe(c.n);
+      for (const r of under) expect((r.cells[2] as Ref).text, r.id).toBe(c.name);
     }
   });
   it('of a region of the realm name it, without a link', () => {
@@ -161,7 +162,7 @@ describe('great ones', () => {
     expect(cell(l, 'boss.wb_mossback', 'land')).toMatchObject({ id: 'land.1' });
     expect(cell(l, 'boss.wb_mossback', 'felled')).toBe(5);
     expect(cell(l, 'boss.rb_maw', 'land')).toBe('Any rift');
-    expect(cell(l, 'boss.stair_warden', 'land')).toMatchObject({ id: '', text: 'the Hollow Stair' });
+    expect(cell(l, 'boss.stair_warden', 'land')).toMatchObject({ id: '', text: 'The Hollow Stair' });
     expect(l.table.cols[1].title).toBe('Where');
   });
 });

@@ -60,7 +60,8 @@ export function thingAtWorld(g: Game, wx: number, wy: number, three: boolean): W
   const found = place !== undefined && articleOf(g, { boss: place, place }) !== null;
   if (node) return found ? { node, boss: place, place } : { node };
   if (found) return { boss: place, place };
-  const st = g.world.stations.find((s) => s.x === tx && s.y === ty);
+  // (in a drawn town a bench is its whole building, as for a click)
+  const st = g.world.stations.find((s) => s === obj || (s.x === tx && s.y === ty));
   return st && BENCHES.has(st.id) ? { station: st.id } : null;
 }
 

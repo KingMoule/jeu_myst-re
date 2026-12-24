@@ -81,7 +81,7 @@ describe('column', () => {
   it('marks the page open now, and the list a page stands in', () => {
     const groups = navGroups(FIXTURE_KNOWN);
     expect(navHtml(groups, 'list.beasts').match(/aria-current/g)).toHaveLength(1);
-    const inside = navHtml(groups, 'beast.wolf', FIXTURE_KNOWN.entries.get('beast.wolf'));
+    const inside = navHtml(groups, 'beast.wolf', 'list.beasts');
     expect(inside).not.toContain('aria-current');
     expect(inside).toMatch(/class="wk-nl in" data-go="list.beasts"/);
   });

@@ -6,7 +6,7 @@ import type { Game } from './game';
 import { article, openArticles, type ArticleHead } from './wiki';
 import { catsOf, crumbs, inLead, nextFact, own, tradeRef } from './wikikit';
 import { ref, RESOURCE, type Known } from './wikiknown';
-import { dashNote, knownLevel } from './wikirows';
+import { knownLevel } from './wikirows';
 import type { Col, Entry, Navbox, Page, Ref, Row, Section } from './wikitypes';
 
 /**
@@ -33,7 +33,7 @@ function ofLand(g: Game, k: Known, e: Entry): Page | null {
 
   const sections: Section[] = [];
   const add = (id: string, title: string, cols: Col[], rows: Row[], sort?: string) => {
-    if (rows.length) sections.push({ id, title, table: { id, cols, rows, ...(sort && { sort }), ...dashNote(rows) } });
+    if (rows.length) sections.push({ id, title, table: { id, cols, rows, ...(sort && { sort }) } });
   };
 
   const creatures = of('beast', 'boss').map(([h, to]): Row => {

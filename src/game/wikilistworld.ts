@@ -7,8 +7,8 @@ import { DELVE_NAME } from './dungeon';
 import type { Game } from './game';
 import { haulOf, STAIR_WARDEN } from './spoils';
 import { HOME, own, plain } from './wikikit';
-import { landOf, type Known } from './wikiknown';
-import { beastRank, dashNote, knownLevel } from './wikirows';
+import { landChip, landOf, type Known } from './wikiknown';
+import { beastRank, knownLevel } from './wikirows';
 import type { Cell, Chip, Col, Entry, ListPage, Ref, Row } from './wikitypes';
 
 /** The lists of beasts, great ones, trades, lands and places (docs/design/wiki2.md §2.5). DOM-free; reads only. */
@@ -24,7 +24,7 @@ export function worldList(g: Game, k: Known, e: Entry): ListPage | null {
     lead: LISTS[e.key].lead,
     facts: [],
     chips,
-    table: { id: e.key, cols, rows, ...(sort && { sort }), ...dashNote(rows) },
+    table: { id: e.key, cols, rows, ...(sort && { sort }) },
   };
 }
 
@@ -49,13 +49,14 @@ const byNumber = (i: number, down = false) => (a: Row, b: Row): number => {
 };
 
 function beasts(g: Game, k: Known, members: readonly Entry[]): Built {
-  const onLand = new Map<number, number>();
+  const onLand = new Map<string, { name: string; zone: number; n: number }>();
   const rows = members.map((e): Row => {
     const id = e.key;
     const def = MONSTER[id];
-    onLand.set(def.zone, (onLand.get(def.zone) ?? 0) + 1);
+    const chip = landChip(id);
+    onLand.set(chip, { name: landOf(id), zone: def.zone, n: (onLand.get(chip)?.n ?? 0) + 1 });
     const cells: Cell[] = [nameCell(e), knownLevel(g, id), landCell(k, def.zone, landOf(id)), def.behavior ? BEHAVIOR_HINTS[def.behavior] : '', g.p.beasts?.[id] ?? null];
-    return { id: e.id, cells, ...(beastRank(g, id) === 4 && { gilt: true }), tags: [`land.${def.zone}`] };
+    return { id: e.id, cells, ...(beastRank(g, id) === 4 && { gilt: true }), tags: [chip] };
   });
   // (with one level or none to go by, the count says more)
   const byLevel = rows.filter((r) => r.cells[1] !== null).length >= 2;
@@ -63,7 +64,8 @@ function beasts(g: Game, k: Known, members: readonly Entry[]): Built {
     cols: [col('name', COLS.creature), col('level', COLS.level, { num: true }), col('land', COLS.land, { p: 2 }), col('habit', COLS.habit, { p: 3 }), col('felled', COLS.felled, { num: true })],
     rows: rows.sort(byLevel ? byNumber(1) : byNumber(4, true)),
     sort: byLevel ? 'level' : '-felled',
-    chips: [...onLand].sort((a, b) => a[0] - b[0]).map(([zone, n]) => ({ id: `land.${zone}`, name: ZONES[zone].name, n })),
+    // (the lands first, then the regions of the shared realm)
+    chips: [...onLand].map(([id, c]) => ({ id, ...c })).sort((a, b) => Number(a.id === a.name) - Number(b.id === b.name) || a.zone - b.zone).map(({ id, name, n }) => ({ id, name, n })),
   };
 }
 
@@ -71,7 +73,7 @@ function greats(g: Game, k: Known, members: readonly Entry[]): Built {
   const rows = members.map((e): Row => {
     const b = BOSSES.find((x) => x.key === e.key)!;
     // (no land of its own: the Stair's warden has the Stair, any other comes out of rifts)
-    const land = b.land !== undefined ? landCell(k, b.land) : b.key === STAIR_WARDEN ? plain(DELVE_NAME) : FACTS.anyRift;
+    const land = b.land !== undefined ? landCell(k, b.land) : b.key === STAIR_WARDEN ? plain(DELVE_NAME[0].toUpperCase() + DELVE_NAME.slice(1)) : FACTS.anyRift;
     return { id: e.id, cells: [nameCell(e), land, haulOf(g.p, b.record)?.kills || null] };
   });
   return { cols: [col('name', COLS.name), col('land', COLS.where), col('felled', COLS.felled, { num: true })], rows: rows.sort(byNumber(2, true)), sort: '-felled' };

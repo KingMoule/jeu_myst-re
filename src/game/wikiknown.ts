@@ -253,6 +253,8 @@ export function landOf(key: string): string {
   const def = MONSTER[key];
   return (def.region && REALM2_REGIONS.find((r) => r.id === def.region)?.name) || ZONES[def.zone].name;
 }
+/** The chip of the list of beasts it stands under: its land's, or its region's by name. */
+export const landChip = (key: string): string => (landOf(key) === ZONES[MONSTER[key].zone].name ? `land.${MONSTER[key].zone}` : landOf(key));
 /** "Tree, Logging 1". */
 export const resUnder = (r: Resource): string => `${r.word[0].toUpperCase()}${r.word.slice(1)}, ${SKILL_BY_ID[r.skill].name} ${r.level}`;
 
@@ -292,7 +294,7 @@ export function known(g: Game, seen: readonly string[] = []): Known {
   };
 
   for (const h of heads) {
-    if (h.kind === 'beast') add('beast', h.key, h.name, UNDER.beast(landOf(h.key)), ['list.beasts', `list.beasts#land.${MONSTER[h.key].zone}`]);
+    if (h.kind === 'beast') add('beast', h.key, h.name, UNDER.beast(landOf(h.key)), ['list.beasts', `list.beasts#${landChip(h.key)}`]);
     else if (h.kind === 'boss') add('boss', h.key, h.name, UNDER.great, ['list.greats']);
   }
   for (const r of RESOURCES) if (door.has(`res.${r.key}`)) add('res', r.key, r.name, resUnder(r), [r.list]);

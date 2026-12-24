@@ -9,7 +9,7 @@ import { gotCount } from './spoils';
 import { sourcesOfGood, usesOf } from './wikigood';
 import { atLevel, crumbs, HOME, lasting, outRef, priceOf, stationRef } from './wikikit';
 import { gearList, GROUP_OF, ref, visibleRows, type Known } from './wikiknown';
-import { dashNote, figures } from './wikirows';
+import { figures } from './wikirows';
 import type { Cell, Chip, Col, Entry, ListPage, Ref, Row } from './wikitypes';
 
 /** The lists of goods and of gear (docs/design/wiki2.md §2.5): one table with its chips. DOM-free; reads only. */
@@ -20,7 +20,7 @@ export function goodsList(g: Game, k: Known, e: Entry): ListPage | null {
   return e.key.startsWith('gear.') ? gear(g, k, e) : goods(g, k, e);
 }
 
-const listPageOf = (e: Entry, path: Ref[], cols: Col[], rows: Row[], sort: string, chips: Chip[], more: { note?: string }): ListPage => ({
+const listPageOf = (e: Entry, path: Ref[], cols: Col[], rows: Row[], sort: string, chips: Chip[], more: { note?: string } = {}): ListPage => ({
   entry: e,
   crumbs: path,
   picture: { kind: 'none', key: '' },
@@ -69,7 +69,7 @@ function goods(g: Game, k: Known, e: Entry): ListPage {
     })
     // (by the word in the column; within a group in the Trading Post's own order)
     .sort((a, b) => (a.cells[1] as string).localeCompare(b.cells[1] as string, 'en'));
-  return listPageOf(e, [HOME], cols, rows, 'kind', chipsOf(rows, GROUPS), dashNote(rows));
+  return listPageOf(e, [HOME], cols, rows, 'kind', chipsOf(rows, GROUPS));
 }
 
 // ------------------------------------------------------------------ food and draughts
@@ -111,7 +111,7 @@ function food(g: Game, k: Known, e: Entry): ListPage {
       const { made, tags } = bench(g, x.key);
       return dish(x, [ref(k, x.id), MAT[x.key].heal!, buffOf(x.key), made && atLevel(made.skill, made.level), priceOf(g, x.key)], tags);
     });
-  return listPageOf(e, crumbs(k, 'list.goods'), cols, rows, '-heals', eaten(rows), dashNote(rows));
+  return listPageOf(e, crumbs(k, 'list.goods'), cols, rows, '-heals', eaten(rows));
 }
 
 function draughts(g: Game, k: Known, e: Entry): ListPage {
@@ -119,7 +119,7 @@ function draughts(g: Game, k: Known, e: Entry): ListPage {
     { key: 'name', title: COLS.draught },
     { key: 'does', title: COLS.effect },
     { key: 'lasts', title: COLS.lasts, p: 3 },
-    { key: 'level', title: COLS.toMake, num: true },
+    { key: 'level', title: COLS.toMake, num: true, p: 2 },
     { key: 'price', title: COLS.price, num: true },
   ];
   const rows = listed(k, e)
@@ -130,7 +130,7 @@ function draughts(g: Game, k: Known, e: Entry): ListPage {
     })
     // (what no recipe in sight makes comes last)
     .sort((a, b) => ((a.cells[3] as number | null) ?? Number.MAX_SAFE_INTEGER) - ((b.cells[3] as number | null) ?? Number.MAX_SAFE_INTEGER));
-  return listPageOf(e, [HOME], cols, rows, 'level', eaten(rows), dashNote(rows));
+  return listPageOf(e, [HOME], cols, rows, 'level', eaten(rows));
 }
 
 // ------------------------------------------------------------------ gear
@@ -142,9 +142,11 @@ const SLOT_CHIPS: readonly (readonly [string, string])[] = SLOTS.map((s) => [s, 
 function gear(g: Game, k: Known, e: Entry): ListPage {
   // (a ring or an amulet has health alone: then it is no side figure)
   const measures: Figure[] = e.key === 'gear.weapon' ? ['dmg', 'hp'] : e.key === 'gear.jewel' ? ['hp'] : ['armor', 'hp'];
+  // (weapons all go in one hand: no column for that)
+  const oneSlot = e.key === 'gear.weapon' || e.key === 'gear.offhand';
   const cols: Col[] = [
     { key: 'name', title: COLS.piece },
-    { key: 'slot', title: COLS.slot, p: 3 },
+    { key: 'slot', title: oneSlot ? '' : COLS.slot, p: 3 },
     { key: 'level', title: COLS.toMake, num: true },
     { key: 'at', title: COLS.madeAt, p: 2 },
     ...measures.map((key, i): Col => ({ key, title: FIGURE[key], num: true, ...(i > 0 && { p: 3 as const }) })),
@@ -158,7 +160,7 @@ function gear(g: Game, k: Known, e: Entry): ListPage {
       const slot = BASE[r.outGear!.base].slot;
       const f = figures(g, r);
       const tags = recipeState(g, r) === 'open' ? [slot, 'can'] : [slot];
-      return [{ id: r.id, cells: [name, SLOT_NAMES[slot], r.level, stationRef(k, r.station), ...measures.map((m) => f[m] || '')], tags }];
+      return [{ id: r.id, cells: [name, oneSlot ? '' : SLOT_NAMES[slot], r.level, stationRef(k, r.station), ...measures.map((m) => f[m] || '')], tags }];
     });
   const slots = chipsOf(rows, SLOT_CHIPS);
   const chips = [...(slots.length > 1 ? slots : []), ...chipsOf(rows, [['can', CHIPS.can]])];

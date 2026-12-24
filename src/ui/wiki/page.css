@@ -80,6 +80,8 @@
 .wp-t .wp-do { width: 1%; text-align: right; white-space: nowrap; }
 .wp-act { white-space: nowrap; }
 .wp-t .wp-name { min-width: 128px; }
+/* (a name of two or three words, "The Greenwood", stays on its line beside a long sentence) */
+.wp-t td:not(.wp-name) > .wp-a:only-child { white-space: nowrap; }
 .wp-who { display: flex; align-items: center; gap: var(--sp-4); min-height: 32px; }
 .wp-who + .wp-who { margin-top: 2px; }
 .wp-i { flex: none; width: 32px; height: 32px; display: grid; place-items: center; font-size: calc(var(--fs-xl) + 4px); line-height: 1; }
@@ -139,6 +141,8 @@
 .wp-lf > div { display: flex; gap: var(--sp-3); }
 .wp-list .wp-tw { margin-top: var(--sp-5); }
 .wp-list .k-filter { margin-top: var(--sp-5); }
+/* (a mouse has nothing to slide the line with) */
+@media (pointer: fine) { .wp-list .k-filter { flex-wrap: wrap; } }
 
 /* ---- a card over a link */
 .wp-card { width: 300px; box-sizing: border-box; font-size: var(--fs-md); line-height: 1.4; color: var(--text); }
@@ -183,6 +187,9 @@
   .wp .wp-fold, .wp .wp-nh, .wp .wp-more, .wp .wp-act, .wp .wp-sort { min-height: 44px; }
   .wp-sort i, .wp .wp-act, .wp :is(.k-chip, .k-chip *, .k-n) { font-size: var(--fs-sm); }
   .wp-toc li, .wp-see li, .wp-cats li { padding-block: 6px; }
+  /* (its links would take a line each: a bar that unfolds them) */
+  .wp-toc.folded { display: flex; width: auto; }
+  .wp-toc.folded ol { display: none; }
   .wp-nr li { padding-block: 5px; }
   .wp-t tbody :is(td, th) { height: 44px; }
   .wp-t tbody .wp-lit > td { height: 26px; }

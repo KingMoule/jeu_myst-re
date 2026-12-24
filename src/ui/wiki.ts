@@ -323,7 +323,7 @@ export class Marchbook {
     this.el.classList.toggle('finding', this.seeking);
     this.el.classList.toggle('drawer', this.drawer);
     this.put('ways', '.wk-ways', waysHtml(this.track.canBack, this.track.canForward, this.drawer));
-    this.put('nav', '.mb-nav', navHtml(navGroups(this.known, this.recent.filter((id) => id !== at.id)), at.find === undefined ? at.id : null, this.known.entries.get(at.id)));
+    this.put('nav', '.mb-nav', navHtml(navGroups(this.known, this.recent.filter((id) => id !== at.id)), at.find === undefined ? at.id : null, leaf?.entry.kind === 'list' ? undefined : leaf?.crumbs[1]?.id));
     this.put('page', '.mb-page', leaf ? this.leafHtml(leaf) : home ? this.homeHtml() : this.resultsHtml(at.find!));
     if (leaf && 'sections' in leaf) {
       for (const f of this.src.fresh?.(at.id) ?? []) this.lit.add(f);

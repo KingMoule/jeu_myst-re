@@ -117,7 +117,6 @@ describe('a land', () => {
     expect(of('beast.boar')[1]).toBeNull();
     expect(of('boss.gw_den').slice(1)).toEqual([null, '', 1]);
     expect(t.rows[0].id).toBe('beast.wolf');
-    expect(t.note).toBeTruthy();
     const pine = rows(page(g, 'land.1')!, 'grows')[0].cells;
     expect((pine[1] as Ref).id).toBe('skill.logging');
     expect([pine[2], pine[4]]).toEqual([1, 44]);

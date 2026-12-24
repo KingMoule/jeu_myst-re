@@ -97,12 +97,11 @@ export function navGroups(k: Known, recent: readonly string[] = []): NavGroup[] 
   return groups.filter((g) => g.links.length);
 }
 
-/** `at`: the page open now ('' the main page, null results). Its list is marked too, more quietly: that is where it stands. */
-export function navHtml(groups: readonly NavGroup[], at: string | null, inside?: Entry): string {
-  const near = new Set(inside?.cats.map((c) => c.split('#')[0]).slice(0, 1));
+/** `at`: the page open now ('' the main page, null results). `inside`, the list its crumbs lead through, is marked more quietly: that is where it stands. */
+export function navHtml(groups: readonly NavGroup[], at: string | null, inside?: string): string {
   const link = (id: string, name: string, g = '') => {
     const here = id === at && g !== 'recent';
-    return `<li><button type="button" class="wk-nl${here ? ' on' : near.has(id) ? ' in' : ''}" data-go="${escapeHtml(id)}"${here ? ' aria-current="page"' : ''}>${escapeHtml(name)}</button></li>`;
+    return `<li><button type="button" class="wk-nl${here ? ' on' : id === inside ? ' in' : ''}" data-go="${escapeHtml(id)}"${here ? ' aria-current="page"' : ''}>${escapeHtml(name)}</button></li>`;
   };
   return `<ul>${link('', NAV_HOME)}</ul>${groups.map((g) => `<h3 id="wk-g-${g.id}">${g.title}</h3><ul aria-labelledby="wk-g-${g.id}">${g.links.map((l) => link(l.id, l.name, g.id)).join('')}</ul>`).join('')}`;
 }

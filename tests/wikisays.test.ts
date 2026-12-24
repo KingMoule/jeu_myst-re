@@ -80,6 +80,7 @@ describe('the Marchbook: what a page may say', () => {
         navHtml(navGroups(k, []), null) + homeHtml({ reader: 'Wick', known: k, trades: [], newly: [], brought: [], near: [], pic: () => '', ferry: true }) +
           k.lists.map((e) => pageHtml(listPage(g, e.id, k)!)).join(''),
       );
+      expect(lists).not.toMatch(/undefined|NaN|\$\{|\[\[/);
       for (const id of new Set(unfallen.map(([, id]) => id))) if (UNIQUE[id] && !kinds.some((d) => had(d).has(id))) expect(says(lists, nameOf(id)), id).toBe(false);
     };
     check();

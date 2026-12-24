@@ -1,7 +1,7 @@
 import { KILN_BATCH } from '../data/kiln';
 import { ZONES } from '../data/monsters';
 import { PLAYER_RECIPES, type StationId } from '../data/recipes';
-import { CHIPS, COLS, FACTS, LEAD, linked, LISTS, NOTES, SAY, STATION_WHERE, STATION_WHERE_REALM } from '../data/wiki/site';
+import { CHIPS, COLS, FACTS, LEAD, linked, LISTS, SAY, STATION_WHERE, STATION_WHERE_REALM } from '../data/wiki/site';
 import type { Game } from './game';
 import { AHEAD, craftKind, recipesAt, recipeState } from './recipebook';
 import { openArticles } from './wiki';
@@ -33,7 +33,6 @@ const RES_COLS: Col[] = [
 
 function resList(g: Game, k: Known, e: Entry): ListPage {
   const taken = new Map(openArticles(g).map((h) => [h.id, h.have]));
-  let dash = false;
   const rows = k.listed
     .filter((x) => x.cats.includes(e.id))
     .map((x) => ({ x, r: RESOURCE[x.key] }))
@@ -41,7 +40,6 @@ function resList(g: Game, k: Known, e: Entry): ListPage {
     .sort((a, b) => a.r.level - b.r.level)
     .map(({ x, r }): Row => {
       const rate = perMinute(g, r.skill, r.level, r.xp, workSecs(g, r));
-      if (rate === null) dash = true;
       const land = r.zone === undefined ? null : ref(k, `land.${r.zone}`) ?? plain(ZONES[r.zone].name);
       return {
         id: x.id,
@@ -56,7 +54,7 @@ function resList(g: Game, k: Known, e: Entry): ListPage {
     lead: LISTS[e.key].lead,
     facts: [],
     chips: chipsOf(rows, [['can', CHIPS.work]]),
-    table: { id: e.key, cols: RES_COLS, rows, sort: 'level', ...(rows.some((x) => x.cells[3] !== null) && { note: dash ? `${SAY.rateNote} ${NOTES.dash}` : SAY.rateNote }) },
+    table: { id: e.key, cols: RES_COLS, rows, sort: 'level', ...(rows.some((x) => x.cells[3] !== null) && { note: SAY.rateNote }) },
   };
 }
 

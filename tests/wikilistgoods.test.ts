@@ -68,7 +68,6 @@ describe('every list of goods and gear', () => {
     const l = list(g, 'list.goods');
     expect(cell(l, 'item.bar_copper', 'price')).toBeNull();
     expect(cell(l, 'item.bar_copper', 'had')).toBeNull();
-    expect(l.table.note).toBeTruthy();
   });
   it('is there for a known one alone', () => {
     const g = field();

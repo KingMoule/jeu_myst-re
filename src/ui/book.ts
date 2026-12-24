@@ -55,7 +55,7 @@ export class BookDoor {
   }
   go(to: Stop & { text?: string }, missing = false): void {
     this.when(() => {
-      this.stale = true;
+      ((this.stale = true), (this.asked = -Infinity)); // (by this very moment)
       this.book!.go(to, missing);
     });
   }

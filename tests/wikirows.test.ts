@@ -4,7 +4,7 @@ import { RECIPES, STATION_NAMES, type StationId } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
 import { craftKind, recipesAt, recipeState } from '../src/game/recipebook';
 import { known, visibleRows } from '../src/game/wikiknown';
-import { beastRank, dashNote, figures, FOUND_COLS, knownLevel, leftBy, mainFigure, sureStat } from '../src/game/wikirows';
+import { beastRank, figures, FOUND_COLS, knownLevel, leftBy, mainFigure, sureStat } from '../src/game/wikirows';
 import type { Ref } from '../src/game/wikitypes';
 import { fell, field, inRealm, levels, veteran } from './fixtures/wikifield';
 
@@ -98,9 +98,4 @@ it('a named pattern says what it always carries, a plain piece nothing', () => {
   expect(said.length).toBeGreaterThan(10);
   for (const s of said) expect(s).toMatch(/^[A-Z][A-Za-z ]+$/);
   expect(sureStat(RECIPES.find((r) => r.id === 'smith_sword_1')!)).toBeNull();
-});
-
-it('a dash has its line under the table, and no table without one has it', () => {
-  expect(dashNote([{ cells: [1, null] }]).note).toBeTruthy();
-  expect(dashNote([{ cells: [1, 2] }])).toEqual({});
 });

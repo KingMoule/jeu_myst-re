@@ -113,7 +113,7 @@ export function homeHtml(o: HomeOpts): string {
   // (release 2 puts the featured page here, over `near`)
   const boxes = start + box(HOME.fresh, fresh.slice(0, start ? 4 : NEW_ROWS).join('')) + box(HOME.near, near.join(''));
 
-  return `${o.missing ? `<p class="wk-missing" role="status">${NO_PAGE}</p>` : ''}${band}${tiles ? `<section class="wk-tiles"><h3>${HOME.portals}</h3><ul>${tiles}</ul></section>` : ''}${trades ? `<section class="wk-trades"><h3>${HOME.trades}</h3><ul>${trades}</ul></section>` : ''}${boxes ? `<div class="wk-boxes">${boxes}</div>` : ''}${o.ferry ? '<p class="wk-last"><button type="button" class="wk-a" data-ferry>${HOME.ferry}</button></p>' : ''}`;
+  return `${o.missing ? `<p class="wk-missing" role="status">${NO_PAGE}</p>` : ''}${band}${tiles ? `<section class="wk-tiles"><h3>${HOME.portals}</h3><ul>${tiles}</ul></section>` : ''}${trades ? `<section class="wk-trades"><h3>${HOME.trades}</h3><ul>${trades}</ul></section>` : ''}${boxes ? `<div class="wk-boxes">${boxes}</div>` : ''}${o.ferry ? `<p class="wk-last"><button type="button" class="wk-a" data-ferry>${HOME.ferry}</button></p>` : ''}`;
 }
 
 /** A newcomer's box: the best trade, food, the forge, how the book works; each only when it has a page. */

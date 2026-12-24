@@ -49,22 +49,23 @@ export function outRef(k: Known, r: Recipe): Ref | null {
   return ref(k, r.outGear ? `gear.${r.outGear.base}` : stationList(r.station), { text, row: r.id });
 }
 
-/** A chip's name: a land, a slot, a group of goods, or one of site.ts CHIPS. */
-function chipName(k: Known, chip: string): string {
+/** A chip's name: a land, a region by its own name, a slot, a group of goods, or one of site.ts CHIPS. */
+function chipName(chip: string): string {
   if (chip in CHIPS) return CHIPS[chip as keyof typeof CHIPS];
   // (a felled beast stands under its land before that land has a page)
   const land = ZONES[Number(/^land\.(\d+)$/.exec(chip)?.[1] ?? -1)]?.name;
   return SLOT_NAMES[chip as Slot] ?? land ?? chip;
 }
-/** The lists a page stands in; where it stands under a chip, that alone. */
+/** The lists a page stands in; where it stands under a chip, that alone. A chip that goes by the name of a list of its own is not told twice. */
 export function catsOf(k: Known, e: Entry): Ref[] {
-  return e.cats.filter((c) => c.includes('#') || !e.cats.some((x) => x.startsWith(`${c}#`))).flatMap((c) => {
+  const all = e.cats.filter((c) => c.includes('#') || !e.cats.some((x) => x.startsWith(`${c}#`))).flatMap((c) => {
     const [id, chip] = c.split('#');
-    return refs(ref(k, id, chip ? { chip, text: chipName(k, chip) } : {}));
+    return refs(ref(k, id, chip ? { chip, text: chipName(chip) } : {}));
   });
+  return all.filter((r) => !r.chip || !all.some((x) => !x.chip && x.text === r.text));
 }
 /** Main page, the list, and with `chip` its part. */
-export const crumbs = (k: Known, list: string, chip?: string): Ref[] => [HOME, ...refs(ref(k, list), chip ? ref(k, list, { chip, text: chipName(k, chip) }) : null)];
+export const crumbs = (k: Known, list: string, chip?: string): Ref[] => [HOME, ...refs(ref(k, list), chip ? ref(k, list, { chip, text: chipName(chip) }) : null)];
 
 /** The thing behind a key of the record (game/spoils.ts), an elite's (`*`) with its kind; a camp's cache by the camp's name, without a page. */
 export function sourceOf(record: string): { id: string; name: string } | null {
@@ -122,11 +123,11 @@ export function workSecs(g: Game, r: Resource, what?: { level: number; time: num
 /** XP a minute, at the player's level and speed; null while the level is not there, or with no time to it. */
 export const perMinute = (g: Game, skill: SkillId, level: number, xp: number, sec: number | null): number | null =>
   sec && g.level(skill) >= level ? Math.round((xp * 60) / sec) : null;
-/** "14, 23 more to Smithing 13"; the XP alone while the level is not there, and at the top. */
+/** "14 (23 more to Smithing 13)"; the XP alone while the level is not there, and at the top. */
 export function xpText(g: Game, skill: SkillId, level: number, xp: number): string | number {
   const at = levelProgress(g.p.xp[skill] ?? 0);
   if (g.level(skill) < level || !at.need || !(xp > 0)) return xp;
-  return `${fmtNum(xp)}, ${SAY.xpTo(Math.ceil((at.need - at.cur) / xp), SKILL_BY_ID[skill].name, at.level + 1)}`;
+  return `${fmtNum(xp)} (${SAY.xpTo(Math.ceil((at.need - at.cur) / xp), SKILL_BY_ID[skill].name, at.level + 1)})`;
 }
 
 // ------------------------------------------------------------------ what comes next
