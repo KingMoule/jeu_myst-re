@@ -51,6 +51,8 @@ let tab: 'build' | 'garden' | 'smoke' | 'store' | 'trophies' | 'curios' | 'decor
 let pad = 0;
 /** Quests Q5: the earned piece the player is about to hang in the place of another (UI only). */
 let swapIn: string | null = null;
+/** Phones: how far the line of tabs has slid (the window is drawn anew every second); null: the open one is to be brought into view. */
+let slid: number | null = null;
 
 export function homesteadTitle(g: Game): string {
   const { owner } = shownCroft(g);
@@ -460,7 +462,13 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
         refresh();
       }),
   );
-  el.querySelectorAll<HTMLElement>('[data-hstab]').forEach((b) => (b.onclick = () => ((tab = b.dataset.hstab as typeof tab), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-hstab]').forEach((b) => (b.onclick = () => ((tab = b.dataset.hstab as typeof tab), (slid = null), refresh())));
+  const line = el.querySelector<HTMLElement>('.cr-tabs');
+  const open = line?.querySelector<HTMLElement>('.on');
+  if (line && open) {
+    line.scrollLeft = slid ?? open.offsetLeft + open.offsetWidth / 2 - line.clientWidth / 2;
+    line.onscroll = () => (slid = line.scrollLeft);
+  }
   el.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => (b.onclick = () => (act(g, 'homeBuild', b.dataset.build as HomeStructId), refresh())));
   el.querySelectorAll<HTMLElement>('[data-hang]').forEach((b) => (b.onclick = () => (act(g, 'homeHang', b.dataset.hang!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-take]').forEach((b) => (b.onclick = () => (act(g, 'homeTake', b.dataset.take!, b.dataset.n ? +b.dataset.n : Infinity), refresh())));

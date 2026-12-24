@@ -937,7 +937,7 @@ export class UI {
         const up = this.introShown ? KEY_HINT[this.introShown] : undefined;
         const unread = up && !up.urgent && !busy ? this.introQ.giveWay(this.introClock) : null;
         if (unread) unmarkCard(this.g.s, unread);
-      } else this.introQ.near(place ?? hint?.id ?? null);
+      } else this.introQ.near('fight' in $('#ui').dataset ? null : place ?? hint?.id ?? null); // (a phone in a fight: what can wait does)
       if (this.g.remoteOp) keepIntros(this.g.s, newsStore());
     }
     const id = this.introQ.tick(this.introClock, busy);

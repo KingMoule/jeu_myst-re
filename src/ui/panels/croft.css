@@ -3,7 +3,7 @@
 /* a line of buttons over or under a list, with a word beside them */
 #station .cr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-4); }
 #station .cr-seeds { align-items: stretch; }
-#station .cr-seeds > .k-tag { display: inline-flex; align-items: center; }
+#station .cr-seeds > .k-tag { display: inline-flex; align-items: center; min-height: var(--hit); box-sizing: border-box; }
 #station .cr-tabs { flex-wrap: wrap; }
 #station .cr-sign { font-style: italic; }
 #station .cr-pips { letter-spacing: 1px; white-space: nowrap; }
@@ -11,6 +11,7 @@
 /* (amber while it grows, the bar's own green once ripe) */
 #station .cr-growing { --fill: var(--amber); }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #station[data-kind="homestead"] .recipe > .k-acts > button { min-width: var(--hit); }
   /* seven parts of the croft on one line that slides */
   #station .cr-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #station .cr-tabs::-webkit-scrollbar { display: none; }
