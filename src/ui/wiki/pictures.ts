@@ -232,7 +232,7 @@ export function iconHtml(id: string, row = '', text = '', place?: PlacePainter):
 function signFor(id: string, row: string, text: string): string {
   // (a recipe's line knows the metal; where the name leads elsewhere, to a station or a beast, that is what is shown)
   const made = /^(?:item|gear)\.|^$/.test(id) ? RECIPE[row] : undefined;
-  if (made?.outGear) return signOf('gear', made.outGear.base, made.outGear.tier);
+  if (made?.outGear) return signOf('gear', made.outGear.base, made.outGear.tier, made.name);
   if (made?.outMat) return signOf('item', made.outMat.id);
   const dot = id.indexOf('.');
   if (dot > 0) return signOf(id.slice(0, dot) as Picture['kind'], id.slice(dot + 1));

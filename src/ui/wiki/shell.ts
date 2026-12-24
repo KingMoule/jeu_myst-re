@@ -125,7 +125,7 @@ export const waysHtml = (canBack: boolean, canForward: boolean, drawer: boolean)
 const LIST_PIC: Readonly<Record<string, { good?: string; gear?: string; sign?: string }>> = {
   beasts: { sign: '🐾' }, greats: { sign: '👑' }, food: { good: 'food_trout' }, draughts: { good: 'pot_heal_1' }, materials: { good: 'bar_copper' }, finds: { sign: '💎' }, goods: { sign: '🎒' },
   'gear.weapon': { gear: 'sword' }, 'gear.offhand': { gear: 'shield' }, 'gear.armour': { gear: 'helm' }, 'gear.jewel': { gear: 'ring' },
-  trades: { sign: '🏅' }, ready: { sign: '🧰' }, lands: { sign: '🗺' }, places: { sign: '🧭' }, guides: { sign: '📖' },
+  trades: { sign: '🏆' }, ready: { sign: '🛠' }, lands: { sign: '🗺' }, places: { sign: '🧭' }, guides: { sign: '📖' },
   'res.logging': { sign: '🪓' }, 'res.mining': { sign: '⛏' }, 'res.fishing': { sign: '🎣' }, 'res.herbalism': { sign: '🌿' }, 'res.cultivation': { sign: '🌱' }, 'res.trapping': { sign: '🕸️' }, 'res.stone': { sign: '🧱' },
   'making.forge': { sign: '🔨' }, 'making.hearth': { sign: '🍳' }, 'making.workbench': { sign: '🏹' }, 'making.alembic': { sign: '⚗' }, 'making.lodge': { sign: '🧿' }, 'making.tannery': { sign: '🧵' }, 'making.yard': { sign: '🧱' }, 'making.kiln': { sign: '🏺' },
 };

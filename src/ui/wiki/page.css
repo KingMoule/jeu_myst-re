@@ -136,6 +136,7 @@
 .wp-lh .wp-pic { flex: none; width: 128px; height: 72px; border: 1px solid var(--border); border-radius: var(--radius); }
 .wp-lh .wp-pic img { width: 256px; height: 72px; margin-left: -128px; }
 .wp-lh .wp-thing { font-size: calc(var(--fs-2xl) * 1.4); }
+.wp-lh .wp-thing .mat-ic { width: 48px; height: 48px; }
 .wp-lh .wp-lead { flex: 1; min-width: 0; }
 .wp-lf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); padding-top: var(--sp-4) !important; }
 .wp-lf > div { display: flex; gap: var(--sp-3); }
