@@ -50,6 +50,13 @@ const BUSH_LEAF: Partial<Record<LookName, string>> = {
 };
 export const bushLeaf = (look: LookName) => BUSH_LEAF[look] ?? '#3f7a35';
 
+/** A boulder is of its land's stone: pale and cold on snow, dark on ash, sandy by the sea. */
+const STONE: Partial<Record<LookName, string>> = {
+  snow: '#808995', frost: '#808995', tundra: '#777c74', rock: '#77736c', beach: '#93866c', dunes: '#97845f', saltflat: '#918c80',
+  marsh: '#686a56', bog: '#686a56', ash: '#5c5552', cinder: '#544c4a', slag: '#77645e',
+};
+export const stoneOf = (look: LookName) => STONE[look] ?? '#6a625c';
+
 type Ball = readonly [x: number, y: number, rx: number, ry: number];
 interface Grid { w: number; h: number; at: string[] }
 const blank = (w: number, h: number): Grid => ({ w, h, at: new Array<string>(w * h).fill('.') });

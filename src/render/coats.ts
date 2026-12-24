@@ -16,10 +16,10 @@ const AIR: Coat = { mats: { c: 'glow', C: 'glow', H: 'glow' } };
 
 const COATS: Readonly<Record<string, Coat>> = {
   boar: of('fur', 'bone'), wolf: FUR, whelp: FUR, beast: FUR, hound: of('fur', 'glow'), skulk: of('fur', 'glow'), heaver: FUR, stalker: onSnow(FUR), ram: onSnow(of('fur', 'bone')), stag: of('fur', 'bone'), bear: FUR, mole: of('fur', 'glow'), brute: FUR,
-  golem: STONE, bulwark: STONE, colossus: STONE, treeling: of('bark', 'leaf'), troll: of('bark', 'leaf'), tender: onMud(of('leaf', 'glow')),
+  golem: { ...STONE, rim: -2.4, depth: 1.4 }, bulwark: STONE, colossus: STONE, treeling: of('bark', 'leaf'), troll: of('bark', 'leaf'), tender: onMud(of('leaf', 'glow')),
   slime: of('liquid', 'liquid'), toad: onMud(HIDE), gulper: onMud(HIDE), leaper: onMud(HIDE), newt: onMud(HIDE), salamander: of('leather', 'glow'), serpent: of('scale', 'scale'), pike: of('scale', 'scale'), snapper: of('scale', 'leather'), shell: of('scale', 'leather'), crab: of('scale', 'bone'), urchin: of('scale', 'bone'), crawler: of('scale', 'fur'),
   bandit: CLOTH, raider: CLOTH, captain: CLOTH, warlord: CLOTH, husk: CLOTH, bog: { ...onMud(of('leaf', 'glow')), rim: 3 }, imp: of('leather', 'bone'), bird: of('fur', 'fur'), moth: of('cloth', 'cloth'),
-  wraith: onSnow(AIR), wisp: onSnow(AIR),
+  wraith: { ...AIR, rim: -3.2, depth: 1.7 }, wisp: onSnow(AIR),
 };
 // The champions' own marks, put in the accent table from here (an item's words name only marks.ts ACCENTS).
 type Paint = (typeof ACCENT)[AccentName];

@@ -18,7 +18,7 @@ import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
-import { bushLeaf, offTile, rockScaleAt, TREE_SCALE, treeScaleAt, variantAt, woodAt } from './plants';
+import { bushLeaf, offTile, rockScaleAt, stoneOf, treeScaleAt, variantAt, woodAt } from './plants';
 import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
@@ -191,6 +191,8 @@ const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale:
  */
 const SWAY_TREE: VoxelOpts = { sway: 0.03 };
 const SWAY_PINE: VoxelOpts = { sway: 0.015 };
+/** A dead tree's boughs are thin: as deep as wide they were a clump. */
+const DEAD_VOX: VoxelOpts = { maxHalf: 2 };
 const SWAY_BUSH: VoxelOpts = { sway: 0.1 };
 const SWAY_REED: VoxelOpts = { sway: 0.2 };
 /** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
@@ -635,6 +637,8 @@ function drawLodgeDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number,
   for (const [lx, ly] of [[2, 1], [8, 1], [1, 3], [9, 3], [1, 8], [9, 8], [2, 10], [8, 10]]) ctx.fillRect(fx + lx, fy + ly, 1, 1);
 }
 
+/** How many beasts and things on the ground a frame keeps clear of tree crowns, at most. */
+const SHY_MAX = 24;
 /** Tiles from the player within which a plain monster wears its name tag (any distance once zoomed in past 2.8). */
 export const TAG_NEAR = 7;
 /** Whether a plain (not boss, elite or leader) monster shows its name tag. */
@@ -848,6 +852,9 @@ export class Renderer implements Host3D {
   /** Feet that trees and walls must not hide this frame (x, y of the soles): the player's, then their target's. */
   private feet = [0, 0, 0, 0];
   private feetN = 0;
+  /** Beasts and things on the ground near the player, which no tree may hide (x, y pairs; the first `shyN`). */
+  private shy = new Float64Array(SHY_MAX * 2);
+  private shyN = 0;
   /** Classic 2D: the planned towns' pictures (kit2d.ts). */
   private flats = new FlatTowns(pictureCanvas);
   /** The residents of the planned town and its marks (townsfolk.ts): nothing of them shows while `residents.on` is false. */
@@ -1159,10 +1166,10 @@ export class Renderer implements Host3D {
     return [(sx - this.canvas.width / 2) / s + this.camX, (sy - this.canvas.height / 2) / s + this.camY];
   }
   private aimed: HoverHit = newHoverHit();
-  private treeSize = (id: string) => {
+  private treeSize = (id: string, x: number, y: number) => {
     const [kind, leaf, trunk] = TREE_LOOK[id] ?? TREE_LOOK.tree_pine;
-    const spr = treeSprite(kind, leaf, trunk);
-    return { w: (spr.width / TS) * TREE_SCALE, h: (spr.height / TS) * TREE_SCALE };
+    const spr = treeSprite(kind, leaf, trunk, variantAt(x, y)), k = treeScaleAt(x, y) / TS;
+    return { w: spr.width * k, h: spr.height * k };
   };
   /**
    * The world point the pointer means: the ground under it, or the tree whose crown it is on. Whatever else a click would
@@ -3502,7 +3509,7 @@ export class Renderer implements Host3D {
    * of the player or their target (seeThrough), never just for standing in front of them.
    */
   private drawTall(spr: HTMLCanvasElement, x: number, y: number, cx: number, by: number, scale = 1, vox?: VoxelOpts) {
-    this.drawSprite(spr, cx, by, scale, this.seeThrough(y * 65536 + x, spr, cx, by, scale, by - 0.05), undefined, vox);
+    this.drawSprite(spr, cx, by, scale, this.seeThrough(y * 65536 + x, spr, cx, by, scale, by - 0.05, true), undefined, vox);
   }
 
   private plates = new Map<string, HTMLCanvasElement>();
@@ -3557,17 +3564,17 @@ export class Renderer implements Host3D {
       case 'snowpine':
         return this.drawTree('snowpine', '#3a6a5a', '#4a3020', x, y, SWAY_PINE);
       case 'deadtree':
-        return this.drawTree('dead', '#5c4a3a', '#5c4a3a', x, y);
+        return this.drawTree('dead', '#5c4a3a', '#5c4a3a', x, y, DEAD_VOX);
       case 'rock':
-        return this.drawSprite(rockSprite('#6a625c', '', false, variantAt(x, y)), cx + offTile(x, y, 0), by + offTile(x, y, 1), rockScaleAt(x, y));
+        return this.drawSprite(rockSprite(stoneOf(this.landAt(x, y)), '', false, variantAt(x, y)), cx + offTile(x, y, 0), by + offTile(x, y, 1), rockScaleAt(x, y));
       case 'bush':
-        return this.drawSprite(smallSprite('bush', bushLeaf(this.landAt(x, y)), variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_BUSH);
+        return this.drawSprite(smallSprite('bush', bushLeaf(this.landAt(x, y)), variantAt(x, y)), cx + offTile(x, y, 0), by + offTile(x, y, 1), 1, 1, undefined, SWAY_BUSH);
       case 'reed':
-        return this.drawSprite(smallSprite('reed', '#7a8a3a', variantAt(x, y)), cx, by, 1, 1, undefined, SWAY_REED);
+        return this.drawSprite(smallSprite('reed', '#7a8a3a', variantAt(x, y)), cx + offTile(x, y, 0) * 1.4, by + offTile(x, y, 1) * 1.6, rockScaleAt(x, y), 1, undefined, SWAY_REED);
       case 'flower':
-        return this.drawSprite(smallSprite('flower', '#3f7a35', variantAt(x, y)), cx, by - 0.2, 1, 1, undefined, SWAY_REED);
+        return this.drawSprite(smallSprite('flower', '#3f7a35', variantAt(x, y)), cx + offTile(x, y, 0), by - 0.2 + offTile(x, y, 1), 1, 1, undefined, SWAY_REED);
       case 'crystal':
-        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff', variantAt(x, y)), cx, by - 0.1);
+        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff', variantAt(x, y)), cx + offTile(x, y, 0), by - 0.1 + offTile(x, y, 1), rockScaleAt(x, y));
       case 'lamp': {
         const biome = this.g.delve?.floor.biome;
         const flame = biome?.def.torch ?? '255,150,60';
@@ -4285,6 +4292,15 @@ export class Renderer implements Host3D {
       f[3] = a.monster.y + 0.05;
       this.feetN = 2;
     }
+    // what a tall tree must not swallow near the player either: a beast on its feet, a thing to pick up
+    let k = 0;
+    const s = this.shy;
+    const near = (x: number, y: number, d: number) => {
+      if (k < SHY_MAX && Math.abs(x - g.p.x) < d && Math.abs(y - g.p.y) < d) (s[k * 2] = x), (s[k * 2 + 1] = y), k++;
+    };
+    for (const l of g.loot) near(l.x, l.y + 0.3, 8);
+    for (const m of g.monsters) if (!m.dead && !m.lurk) near(m.x, m.y + 0.05, 6);
+    this.shyN = k;
     if (this.seeA.size > 64) this.seeA.clear();
     // (3D) houses turn see-through over the target's feet too, not only the player's
     this.three?.alsoSee(this.feetN > 1, f[2], f[3]);
@@ -4295,13 +4311,19 @@ export class Renderer implements Host3D {
    * depth `back`; `key` its tile) this frame: see-through only while it hides the feet of the player or their target,
    * eased in and out. Cheap when nothing is near: a box test per foot, the pixels only over the feet.
    */
-  private seeThrough(key: number, spr: HTMLCanvasElement, cx: number, by: number, scale: number, back: number): number {
+  private seeThrough(key: number, spr: HTMLCanvasElement, cx: number, by: number, scale: number, back: number, tall = false): number {
     let hid = false;
     const f = this.feet;
     const k = TS / scale;
     for (let i = 0; i < this.feetN && !hid; i++) {
       const fx = f[i * 2];
       const fy = f[i * 2 + 1];
+      if (fy >= back || fy <= by - spr.height / k || Math.abs(fx - cx) > spr.width / (2 * k) + 0.15) continue;
+      const px = spritePixels(spr)?.data;
+      hid = !!px && hidesFeet(px, spr.width, spr.height, cx, by, scale, back, fx, fy);
+    }
+    if (tall) for (let i = 0; i < this.shyN && !hid; i++) {
+      const fx = this.shy[i * 2], fy = this.shy[i * 2 + 1];
       if (fy >= back || fy <= by - spr.height / k || Math.abs(fx - cx) > spr.width / (2 * k) + 0.15) continue;
       const px = spritePixels(spr)?.data;
       hid = !!px && hidesFeet(px, spr.width, spr.height, cx, by, scale, back, fx, fy);

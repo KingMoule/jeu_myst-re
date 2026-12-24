@@ -158,7 +158,7 @@ function townHover(g: Game, h: TownHit, out: HoverHit): HoverHit {
 }
 
 /** A tree as drawn: its size in tiles (height as worldToScreen's `h`). */
-export type TreeSize = (id: string) => { w: number; h: number };
+export type TreeSize = (id: string, x: number, y: number) => { w: number; h: number };
 type ToScreen = (x: number, y: number, h?: number) => readonly [number, number];
 
 /**
@@ -173,7 +173,7 @@ export function treeOver(world: Game['world'], wx: number, wy: number, sx: numbe
     for (let x = tx - 1; x <= tx + 1; x++) {
       const n = world.nodeOn(x, y);
       if (!n || n.charges <= 0 || n.def.skill !== 'logging') continue;
-      const { w, h } = size(n.def.id);
+      const { w, h } = size(n.def.id, n.x, n.y);
       const [fx, fy] = toScreen(x + 0.5, y + 0.95);
       const [rx] = toScreen(x + 0.5 + w / 2, y + 0.95);
       const [, top] = toScreen(x + 0.5, y + 0.95, h);
