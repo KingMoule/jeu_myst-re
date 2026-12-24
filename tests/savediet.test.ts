@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Game } from '../src/game/game';
-import { SAVE_KEY, exportSave, importSave, loadGame, migrate, newGame, packSave, saveJson } from '../src/game/save';
+import { SAVE_KEY, exportSave, importSave, loadGame, migrate, newGame, packSave, saveJson, storedJson } from '../src/game/save';
 import { HISTORY_CAP, HISTORY_KEEP, HISTORY_MIN, avgPrice, lastPrice, trimSeries } from '../src/game/market';
 import { SNAP_CAP, SNAP_EVERY, SNAP_FULL, SNAP_HOURLY, thinSnaps, type EconHistory, type EconSnap } from '../src/game/history';
 import { MATERIALS } from '../src/data/items';
@@ -222,7 +222,14 @@ describe('the save diet: saves', () => {
     const rows = saveJson(g.s).length / JSON.stringify(g.s).length;
     const four = () => (g.sim.catchUp(4 * 86400, { maxSeconds: 4 * 86400, step: 3600 }), size());
     const day16 = four();
-    const later = [four(), four()];
+    // what a player's browser holds is the stored form (saveGame), and it has a line of its own
+    const kept = () => packSave(storedJson(g.s)).length;
+    const stored = [kept()];
+    const later = [0, 0].map(() => {
+      const x = four();
+      stored.push(kept());
+      return x;
+    });
     expect(g.s.agents.length).toBeGreaterThan(100);
     // the rows alone (beliefs, snapshot prices) take a third off the JSON
     expect(rows).toBeLessThan(0.75);
@@ -239,5 +246,7 @@ describe('the save diet: saves', () => {
     const early = (day12 + day16) / 2;
     expect(Math.abs((later[0] + later[1]) / 2 - early)).toBeLessThan(early * 0.03);
     for (const x of later) expect(x).toBeLessThan(850_000);
+    // (425 k at most on days 16 to 24 with the bags and the snapshots' prices as rows, 495 k before them: tests/bagrows.test.ts)
+    for (const x of stored) expect(x).toBeLessThan(600_000);
   }, 90_000);
 });

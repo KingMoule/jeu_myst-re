@@ -912,12 +912,180 @@ function ordersFromRows(m: unknown) {
   m.orders = orders;
 }
 
-/** The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear (GEAR_FIELD), memory (MEM_FIELD) and orders (ORDER_FIELD) and the price series (HIST_FIELD) as rows. */
+/**
+ * The list of goods the sixth and seventh diets count by, in the save beside `matKeys`. The very same list, and on purpose: a build
+ * from before these rows writes a `matKeys` (and `memKeys`) of its own over ours and hands the rows over, and by its list
+ * a place would name another good. It does not know `rowKeys`, so that one always belongs to the rows. Goods may be added
+ * anywhere in MATERIALS: a place only ever means the list written with it.
+ */
+const ROW_KEYS = 'rowKeys';
+
+/**
+ * The stored save's sixth diet: an adventurer's bag, in a field `bagRow`: `[good, count, good, count...]`, a good by its place in
+ * `rowKeys`. Only a bag of materials in whole counts above zero; any other stays as it is, altogether.
+ *
+ * `bag` stays behind empty. A build from before these rows plays on with empty bags and hands `bagRow` over: it never
+ * spent any of it, so what it put in the bag since is added to the rows.
+ */
+const BAG_FIELD = 'bagRow';
+const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
+
+/** `agent` (a copy) with its bag as a row. */
+function bagToRow(agent: Record<string, any>): Record<string, any> {
+  if (!isRow(agent.bag)) return agent;
+  const row: number[] = [];
+  for (const k in agent.bag) {
+    const i = matAt!.get(k);
+    if (i === undefined || !isCount(agent.bag[k])) return agent;
+    row.push(i, agent.bag[k]);
+  }
+  if (!row.length) return agent;
+  agent.bag = {};
+  agent[BAG_FIELD] = row;
+  return agent;
+}
+
+/** The bag's row back in it, under what came later. A damaged pair is left out. */
+function bagFromRow(agent: Record<string, any>, keys: unknown[] | undefined) {
+  const row = agent[BAG_FIELD];
+  delete agent[BAG_FIELD];
+  if (!keys || !Array.isArray(row)) return;
+  const bag: Record<string, unknown> = {};
+  for (let i = 0; i + 1 < row.length; i += 2) {
+    const k = keys[row[i]];
+    if (typeof k === 'string' && isCount(row[i + 1])) bag[k] = row[i + 1];
+  }
+  // (a later count that is no count: migrate() would drop the good, and the row's with it)
+  if (isRow(agent.bag))
+    for (const k of Object.keys(agent.bag)) {
+      const [was, more] = [bag[k], agent.bag[k]];
+      if (!Object.hasOwn(bag, k)) bag[k] = more;
+      else if (Number.isFinite(more) && more > 0) bag[k] = (was as number) + more;
+    }
+  agent.bag = bag;
+}
+
+/**
+ * The stored save's seventh diet: the prices of the economy's snapshots, in one field `snapRows` of the history: `[t, text, t,
+ * text...]`, a snapshot by its time. A text goes through the goods in the order of `rowKeys`: three characters for a price (or
+ * a hole) as in a beliefs text, or one, from RUN on, for 1 to RUN_MOST goods that stand as in the text before (the first:
+ * holes); past its end there are only holes. A price of over four digits (a dear good's 1234.5: nearly every snapshot of an
+ * older realm has one) is FINE and its tenths (pushNum). Nothing is rounded: a snapshot with any other price keeps its number row.
+ *
+ * The snapshot stays in its place with `prices` empty. The texts lean on one another, so they are kept apart from the
+ * snapshots: a build from before these rows thins those out and adds its own, but hands `snapRows` over whole.
+ */
+const SNAP_FIELD = 'snapRows';
+/** The first character of a belief's three is a digit below this (2 + 45 * 9000 < 47 * 93^2). */
+const RUN = 47;
+const RUN_MOST = BASE93 - RUN;
+/** Three characters that no belief has: the first number past theirs, 405002, in base 93. */
+const FINE = DIGITS[46] + DIGITS[76] + DIGITS[80];
+
+/** A price (or a hole) as text; undefined when it does not fit. */
+function priceToText(v: unknown): string | undefined {
+  const text = beliefToText([v]);
+  if (text !== undefined && beliefFromText(text)[0] === v) return text;
+  const tenths = typeof v === 'number' ? Math.round(v * 10) : -1;
+  return Number.isSafeInteger(tenths) && tenths >= 0 && tenths / 10 === v ? FINE + pushNum(tenths) : undefined;
+}
+
+/** A number row of prices (toRow) as text; undefined when a price does not fit. */
+function pricesToText(row: unknown[], before: unknown[]): string | undefined {
+  let out = '';
+  let run = 0;
+  const endRun = () => {
+    for (; run > 0; run -= RUN_MOST) out += DIGITS[RUN + Math.min(run, RUN_MOST) - 1];
+    run = 0;
+  };
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === (before[i] ?? null)) {
+      run++;
+      continue;
+    }
+    const price = priceToText(row[i]);
+    if (price === undefined) return undefined;
+    endRun();
+    out += price;
+  }
+  endRun();
+  return out;
+}
+
+/** The number row of a prices text; from an unknown character on, only holes. */
+function pricesFromText(text: string, before: unknown[]): unknown[] {
+  const row: unknown[] = [];
+  for (let i = 0; i < text.length; ) {
+    const d = DIGIT_AT.get(text[i]);
+    if (d === undefined) break;
+    if (d >= RUN) {
+      for (let n = d - RUN + 1; n > 0; n--) row.push(before[row.length] ?? null);
+      i++;
+      continue;
+    }
+    const price = text.slice(i, i + 3);
+    i += 3;
+    if (price !== FINE) row.push(beliefFromText(price)[0] ?? null);
+    else {
+      const tenths = textReader(text.slice(i)).num();
+      if (!Number.isSafeInteger(tenths)) break;
+      row.push(tenths / 10);
+      i += pushNum(tenths).length;
+    }
+  }
+  return row;
+}
+
+/** The history with its snapshots' prices as number rows (a copy); `stored`: as texts, where they fit. */
+function snapsToRows(h: EconHistory, stored: boolean): unknown {
+  const rows: unknown[] = [];
+  let before: unknown[] = [];
+  let last = -Infinity;
+  const snaps = h.snaps.map((sn) => {
+    const prices = toRow(sn.prices, false);
+    if (stored && isRow(sn.prices) && Array.isArray(prices) && prices.length && Number.isFinite(sn.t) && sn.t > last) {
+      const text = pricesToText(prices, before);
+      if (text !== undefined) {
+        rows.push(sn.t, text);
+        before = prices;
+        last = sn.t;
+        return { ...sn, prices: {} };
+      }
+    }
+    return { ...sn, prices };
+  });
+  return rows.length ? { ...h, snaps, [SNAP_FIELD]: rows } : { ...h, snaps };
+}
+
+/** The texts' prices back in the snapshots that are still there. */
+function snapsFromRows(h: unknown, keys: unknown[] | undefined) {
+  if (!isRow(h)) return;
+  const rows = h[SNAP_FIELD];
+  delete h[SNAP_FIELD];
+  if (!keys || !Array.isArray(rows) || !Array.isArray(h.snaps)) return;
+  const at = new Map<unknown, unknown[]>();
+  let before: unknown[] = [];
+  for (let i = 0; i + 1 < rows.length; i += 2) {
+    // (a damaged text: holes, and so what the next ones have from it)
+    before = typeof rows[i + 1] === 'string' ? pricesFromText(rows[i + 1], before) : [];
+    at.set(rows[i], before);
+  }
+  for (const sn of h.snaps) {
+    const row = isRow(sn) && isRow(sn.prices) && !Object.keys(sn.prices).length ? at.get(sn.t) : undefined;
+    if (row) sn.prices = fromRow(row, keys);
+  }
+}
+
+/**
+ * The JSON of the save kept in storage (saveGame): `saveJson` with the adventurers' gear (GEAR_FIELD), memory (MEM_FIELD), bags
+ * (BAG_FIELD) and orders (ORDER_FIELD), the price series (HIST_FIELD) and the snapshots' prices (SNAP_FIELD) as rows.
+ */
 export const storedJson = (s: GameState): string => saveJson(s, true);
 
 /**
  * The state as JSON with its number rows (see KEYS_FIELD): what exportSave and the home server's realm write.
- * `stored` (storedJson): the adventurers' gear, memory and orders and the price series as rows too. `migrate()` reads both.
+ * `stored` (storedJson): the adventurers' gear, memory, bags and orders, the price series and the snapshots' prices as rows too.
+ * `migrate()` reads both.
  */
 export function saveJson(s: GameState, stored = false): string {
   matKeys ??= MATERIALS.map((m) => m.id);
@@ -927,17 +1095,17 @@ export function saveJson(s: GameState, stored = false): string {
     ...s,
     agents: s.agents.map((a) => {
       const copy = { ...a, beliefs: toRow(a.beliefs, true) };
-      return stored ? memToRows(gearToRows(copy)) : copy;
+      return stored ? bagToRow(memToRows(gearToRows(copy))) : copy;
     }),
     ...(stored ? { market: ordersToRows(historyToRows(s.market)) } : undefined), // (`market` keeps its place)
-    history: h && Array.isArray(h.snaps) ? { ...h, snaps: h.snaps.map((sn) => ({ ...sn, prices: toRow(sn.prices, false) })) } : h,
+    history: h && Array.isArray(h.snaps) ? snapsToRows(h, stored) : h,
     [KEYS_FIELD]: matKeys,
-    ...(stored ? { [MEM_KEYS]: keysMark(matKeys) } : undefined),
+    ...(stored ? { [MEM_KEYS]: keysMark(matKeys), [ROW_KEYS]: matKeys } : undefined),
   };
   return JSON.stringify(view);
 }
 
-/** Number rows back into keyed maps, gear, memory, price and order rows into theirs (saveJson's encoding; a save without rows is left as it is). */
+/** Number rows back into keyed maps, gear, memory, bag, price and order rows into theirs (saveJson's encoding; a save without rows is left as it is). */
 function decodeRows(raw: any) {
   if (!raw || typeof raw !== 'object') return;
   const k = raw[KEYS_FIELD];
@@ -945,17 +1113,21 @@ function decodeRows(raw: any) {
   const keys = Array.isArray(k) ? k : undefined;
   const memKeys = keys && raw[MEM_KEYS] === keysMark(keys) ? keys : undefined;
   delete raw[MEM_KEYS];
+  const rowKeys = Array.isArray(raw[ROW_KEYS]) ? raw[ROW_KEYS] : undefined;
+  delete raw[ROW_KEYS];
   if (Array.isArray(raw.agents))
     for (const a of raw.agents) {
       if (!isRow(a)) continue;
       if (Array.isArray(a.beliefs)) a.beliefs = fromRow(a.beliefs, keys);
       gearFromRows(a);
       memFromRows(a, memKeys);
+      bagFromRow(a, rowKeys);
     }
   historyFromRows(raw.market);
   ordersFromRows(raw.market);
   const snaps = raw.history?.snaps;
   if (Array.isArray(snaps)) for (const sn of snaps) if (sn && Array.isArray(sn.prices)) sn.prices = fromRow(sn.prices, keys);
+  snapsFromRows(raw.history, rowKeys);
 }
 
 /** An older save's price series and snapshots, trimmed as the running game keeps them (market.ts trimSeries, history.ts thinSnaps). */
