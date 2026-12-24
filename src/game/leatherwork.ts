@@ -2,6 +2,7 @@ import type { RNG } from '../core/rng';
 import { BASE, type InvEntry, type Item, type Rarity, type StatId } from '../data/items';
 import { LEATHER_PATTERN, PACK, PACK_STEP, type LeatherPatternDef, type PackDef } from '../data/leather';
 import { craftedIlvl } from '../data/recipes';
+import { bagSize } from './inventory';
 import { itemName, makeItem } from './loot';
 import { virtueStrength, virtueValue } from './talismanry';
 
@@ -54,14 +55,16 @@ export const grainLabel = (s: StatId): string => GRAIN_WORDS[s] ?? 'grain';
 
 /** Can the player sew this pack now? null when yes, else why not (bags already that big, or the pack before first). */
 export function packBlock(inv: readonly (InvEntry | null)[], p: PackDef): string | null {
-  if (inv.length >= p.bags) return 'Already sewn';
-  if (inv.length < p.bags - PACK_STEP) return `Needs bags of ${p.bags - PACK_STEP} slots first`;
+  const size = bagSize(inv);
+  if (size >= p.bags) return 'Already sewn';
+  if (size < p.bags - PACK_STEP) return `Needs bags of ${p.bags - PACK_STEP} slots first`;
   return null;
 }
 
 /** Sew a pack on: the bags grow to its size (never shrink). Returns the slots added. */
 export function sewPack(inv: (InvEntry | null)[], p: PackDef): number {
-  const add = Math.max(0, p.bags - inv.length);
-  for (let i = 0; i < add; i++) inv.push(null);
+  const size = bagSize(inv);
+  const add = Math.max(0, p.bags - size);
+  inv.splice(size, 0, ...new Array<null>(add).fill(null)); // (before the pouch)
   return add;
 }

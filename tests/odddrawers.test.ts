@@ -11,7 +11,7 @@ import { agentFinds, playerFinds } from '../src/game/bookdrops';
 import { AIM_FED, bookReady } from '../src/game/bookfolk';
 import { oddAsk } from '../src/game/contracts';
 import { Game } from '../src/game/game';
-import { addMat, countMat } from '../src/game/inventory';
+import { STACK_MAX, addMat, bagSize, countMat, isPouched } from '../src/game/inventory';
 import { aimBids } from '../src/game/kilnfolk';
 import { placeOrder } from '../src/game/market';
 import { act } from '../src/game/ops';
@@ -243,6 +243,21 @@ describe('steady goods at the nodes that stand', () => {
     }
     expect(seen).toBeGreaterThan(0);
   });
+});
+
+it('a curio goes in the pouch, and takes no room', () => {
+  for (let i = 0; i < bagSize(g.p.inv); i++) g.p.inv[i] = { kind: 'mat', id: 'ore_copper', qty: STACK_MAX };
+  const id = curio(1);
+  expect(addMat(g.p.inv, id, 2)).toBe(0);
+  expect(isPouched(g.p.inv[g.p.inv.length - 1])).toBe(true);
+  shelf(id);
+  atCircle();
+  level('enchanting', 8);
+  // (the motes are no curio: they want room)
+  expect(unpickCurio(g, id)).toBe(false);
+  g.p.inv[0] = null;
+  expect(unpickCurio(g, id)).toBe(true);
+  expect([countMat(g.p.inv, id), countMat(g.p.inv, 'mote_faint')]).toEqual([1, 3]);
 });
 
 it('goes through a save', () => {

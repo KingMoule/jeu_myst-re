@@ -352,7 +352,7 @@ const whole = (v: number) => Math.max(0, Math.floor(v));
 function refund(p: PlayerState, ware: Ware) {
   for (const c of ware.clay) {
     const left = addMat(p.inv, c.id, c.qty);
-    if (left > 0) addMat(p.stash, c.id, left);
+    if (left > 0) addMat(p.stash, c.id, left, false);
   }
 }
 

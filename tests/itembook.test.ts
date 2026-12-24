@@ -8,7 +8,7 @@ import { MAT, MATERIALS, type Item } from '../src/data/items';
 import { MONSTER } from '../src/data/monsters';
 import { RECIPE, RECIPES } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
-import { agentFinds, agentPart, agentSpoils, crewParts, playerFinds, playerPart, playerSpoils } from '../src/game/bookdrops';
+import { agentFinds, agentPart, agentSpoils, crewParts, farParts, playerFinds, playerPart, playerSpoils } from '../src/game/bookdrops';
 import { bookMind, bookReady, bookWants, rowListed, shutHere } from '../src/game/bookfolk';
 import { makePattern, pieceWorth } from '../src/game/bookgear';
 import { makeContract, oddAsk, playerHandIn, tickContracts } from '../src/game/contracts';
@@ -211,6 +211,21 @@ describe('adventurers', () => {
     expect(n).toBeGreaterThan(30);
     expect(n).toBeLessThan(85);
     expect(a.bag.zz_tuft).toBeGreaterThan(g.sim.agents[1].bag.zz_tuft ?? 0);
+  });
+  it('far from every player, find the parts of the realm\'s own kinds among a land\'s kills, at their own rate', () => {
+    const a = agent({});
+    let kills = 0;
+    for (let i = 0; i < 2000; i++) {
+      a.kills += 40;
+      kills += 40;
+      farParts(g, a, 1, 12, 40, true);
+    }
+    const want = kills * 0.1 * 0.06 * 0.25;
+    expect(a.bag.zz_deep).toBeGreaterThan(want * 0.8);
+    expect(a.bag.zz_deep).toBeLessThan(want * 1.2);
+    a.bag = {};
+    for (let i = 0; i < 200; i++) (a.kills++, farParts(g, a, 1, 1, 40, true), farParts(g, a, 1, 12, 40, false));
+    expect(a.bag.zz_deep).toBeUndefined(); // (too low for it; or not of this realm)
   });
   it('buy what is wanted when one is on sale, or when their purse is deep', () => {
     const a = agent({ combat: 12 }, 300);

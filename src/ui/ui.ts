@@ -58,7 +58,7 @@ import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { playerLineHtml } from './playerline';
 import { currentGoal, goalCount } from '../game/goalmarker';
 import { goalTally } from '../game/goals';
-import { countMat, freeSlots } from '../game/inventory';
+import { bagSize, countMat, freeSlots } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { durability, isBroken, maxDurability, playerRepairCost, playerRepairables } from '../game/repair';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, lastPrice } from '../game/market';
@@ -1094,10 +1094,11 @@ export class UI {
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
         return `<div class="cell r${e.item.rarity}${cellX(e.item)}" draggable="true" data-i="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
-      })
-      .join('');
+      });
+    const size = bagSize(g.p.inv);
+    const pouch = cells.length > size ? `<div class="dim fs-xs" style="grid-column:1/-1;margin-top:6px">Pouch</div>${cells.slice(size).join('')}` : '';
     el.innerHTML = `<h2 class="title">Bags <span class="sub">${g.freeSlots()} free</span><button class="x" data-close>✕</button></h2>
-      <div class="grid" id="bgrid">${cells}</div>
+      <div class="grid" id="bgrid">${cells.slice(0, size).join('')}${pouch}</div>
       <div class="row" style="margin-top:8px"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('inv', false);
     ($('#sortinv', el) as HTMLElement).onclick = () => {
@@ -1680,7 +1681,7 @@ export class UI {
         const lea = leatherOf(r.id);
         const pat = patternPiece(r.id);
         // a pack you already wear, or one too big for now, is not worth a row
-        if (pack && g.p.inv.length >= pack.bags) return '';
+        if (pack && bagSize(g.p.inv) >= pack.bags) return '';
         const icon = out ? out.icon : pack ? '🎒' : BASE[r.outGear!.base].icon;
         const pname = r.patron ? PATRONS.find((p) => p.id === r.patron)?.name ?? '' : '';
         const tal = talismanOf(r.id);
@@ -1692,8 +1693,8 @@ export class UI {
             return `<span class="${have >= i.qty ? '' : 'bad'}">${i.qty}× ${MAT[i.id].name} <span class="dim">(${have}${vault > 0 ? ` · ${vault} in vault` : ''})</span></span>`;
           })
           .join(', ');
-        const tip = tal ? this.regTip(() => talismanTipHtml(tal, lvl)) : lea ? this.regTip(() => leatherTipHtml(lea, lvl)) : pack ? this.regTip(() => packTipHtml(pack, g.p.inv.length)) : r.outGear ? this.regTip(() => `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`) : out ? this.regTip(() => this.matTip(out.id)) : '';
-        return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div class="fs-xs">${inputs}</div>${tal ? talismanRowHtml(tal, lvl) : lea ? leatherRowHtml(lea, lvl) : pack ? packRowHtml(pack, g.p.inv.length) : pat ? `<div class="fs-xs grain">≋ ${BASE[pat.base].name} · grain ${virtueText(pat.stat, ...patternRange(pat, Math.max(lvl, pat.level)))}</div>` : ''}</div>
+        const tip = tal ? this.regTip(() => talismanTipHtml(tal, lvl)) : lea ? this.regTip(() => leatherTipHtml(lea, lvl)) : pack ? this.regTip(() => packTipHtml(pack, bagSize(g.p.inv))) : r.outGear ? this.regTip(() => `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`) : out ? this.regTip(() => this.matTip(out.id)) : '';
+        return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div class="fs-xs">${inputs}</div>${tal ? talismanRowHtml(tal, lvl) : lea ? leatherRowHtml(lea, lvl) : pack ? packRowHtml(pack, bagSize(g.p.inv)) : pat ? `<div class="fs-xs grain">≋ ${BASE[pat.base].name} · grain ${virtueText(pat.stat, ...patternRange(pat, Math.max(lvl, pat.level)))}</div>` : ''}</div>
           <span class="dim rc-req">${lvl < r.level ? `Lv ${r.level}` : secret ? 'Secret' : `${r.xp} xp`}</span>
           ${pack ? `<button data-c="${r.id}" data-n="1" ${locked || max < 1 ? 'disabled' : ''}>Sew</button></div>` : `<button data-c="${r.id}" data-n="1" ${locked || max < 1 ? 'disabled' : ''}>1</button><button data-c="${r.id}" data-n="5" ${locked || max < 5 ? 'disabled' : ''}>5</button><button data-c="${r.id}" data-n="${max}" ${locked || max < 1 ? 'disabled' : ''}>All (${max})</button></div>`}`;
       })
@@ -1701,7 +1702,7 @@ export class UI {
     const lp = levelProgress(g.p.xp[skill]);
     const el = this.stationShell(
       `${this.outpostStation()?.name ?? STATION_NAMES[st]} <span class="sub">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
-      `${KILN_OPEN ? this.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${escapeHtml(recipeMakes(busy.recipe))} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
+      `${KILN_OPEN ? this.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, bagSize(g.p.inv)) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${escapeHtml(recipeMakes(busy.recipe))} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (noteCraft(g, b.dataset.c!), g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));

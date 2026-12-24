@@ -17,7 +17,7 @@ import { RECARVE_TROPHIES, makeTalisman, recarve, recarveBlock, recarveCost, tal
 import { leatherOf, makeLeather, packBlock, packOf, sewPack } from './leatherwork';
 import { playerKnowsRecipe, tickContracts } from './contracts';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
-import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
+import { addItem, addMat, bagSize, canAddMat, clearSlot, countMat, freeSlots, isPouched, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
@@ -67,7 +67,7 @@ import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { adoptBeasts, noteBeast, noteDrop } from './beastlore';
-import { playerFinds, playerPart, playerSpoils } from './bookdrops';
+import { playerFinds, playerPart, playerSpoils, tellReach, tiePouch } from './bookdrops';
 import { useLure } from './lures';
 import { makePattern, patternPiece } from './bookgear';
 import { BOOK_SHOP, LURE_ZONE, type BookRow } from '../data/itembook';
@@ -1059,6 +1059,7 @@ export class Game {
       this.toast(`${SKILL_BY_ID[skill].name} level ${after}!`, '#7dff9a');
       this.float(this.p.x, this.p.y - 1.2, `${SKILL_BY_ID[skill].name} ${after}!`, '#7dff9a', true);
       this.system(`You reached ${SKILL_BY_ID[skill].name} level ${after}.`, '#7dff9a');
+      tellReach(this, skill, before, after);
       this.addFx('levelup', this.p.x, this.p.y);
       if (skill === 'combat') {
         this.recalc();
@@ -1404,6 +1405,7 @@ export class Game {
     if (l.entry) {
       if (l.entry.kind === 'mat') {
         const left = addMat(this.p.inv, l.entry.id, l.entry.qty);
+        tiePouch(this, l.entry.id);
         if (left === l.entry.qty) {
           this.toast('Your bags are full!', '#ff7070');
           return false;
@@ -2042,10 +2044,10 @@ export class Game {
       if (!addItem(this.p.stash, e.item)) return (this.toast('The Vault is full.', '#ff8080'), false);
       this.p.inv[slot] = null;
     } else {
-      const left = addMat(this.p.stash, e.id, e.qty);
+      const left = addMat(this.p.stash, e.id, e.qty, false);
       if (left === e.qty) return (this.toast('The Vault is full.', '#ff8080'), false);
       if (left > 0) e.qty = left;
-      else this.p.inv[slot] = null;
+      else clearSlot(this.p.inv, slot);
     }
     this.emit('inv');
     return true;
@@ -2072,7 +2074,7 @@ export class Game {
   stashDepositMats(): number {
     let n = 0;
     this.p.inv.forEach((e, i) => {
-      if (e && e.kind === 'mat' && !MAT[e.id].heal && this.stashDepositQuiet(i)) n++;
+      if (e && e.kind === 'mat' && !isPouched(e) && !MAT[e.id].heal && this.stashDepositQuiet(i)) n++;
     });
     if (n) this.emit('inv');
     return n;
@@ -2081,10 +2083,10 @@ export class Game {
   private stashDepositQuiet(slot: number): boolean {
     const e = this.p.inv[slot];
     if (!e || e.kind !== 'mat') return false;
-    const left = addMat(this.p.stash, e.id, e.qty);
+    const left = addMat(this.p.stash, e.id, e.qty, false);
     if (left === e.qty) return false;
     if (left > 0) e.qty = left;
-    else this.p.inv[slot] = null;
+    else clearSlot(this.p.inv, slot);
     return true;
   }
 
@@ -2215,7 +2217,7 @@ export class Game {
       // sewn onto your own pack: the bags grow a row (leatherwork.ts)
       const added = sewPack(this.p.inv, pack);
       this.float(this.p.x, this.p.y - 1.2, `+${added} bag slots`, '#e0c890');
-      this.system(`You sew the ${pack.name} onto your pack: your bags now hold ${this.p.inv.length} slots.`, '#e0c890');
+      this.system(`You sew the ${pack.name} onto your pack: your bags now hold ${bagSize(this.p.inv)} slots.`, '#e0c890');
     } else if (rcp.outMat) {
       const left = addMat(this.p.inv, rcp.outMat.id, rcp.outMat.qty);
       if (left) this.mailMat(rcp.outMat.id, left);

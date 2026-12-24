@@ -5,9 +5,10 @@
  * `g.r` or `sim.r`: a new entry moves no old roll. **Bad luck.** A player's misses at a good are counted (`p.dry`, saved,
  * optional): at the row's `dry` the next is sure. A quest that waits on the good halves that. Adventurers have no count.
  */
-import { FIND_TOOLS, bossRows, findRows, toolsOf, type BookRow } from '../data/itembook';
+import { FIND_TOOLS, GATED, beastRows, bossRows, findRows, pouched, toolsOf, type BookRow } from '../data/itembook';
 import { MAT, NODE_DEF } from '../data/items';
 import type { BOOKSAID } from '../data/names';
+import { MONSTER, MONSTERS, ZONES } from '../data/monsters';
 import type { QuestDef } from '../data/quests';
 import { levelForXp, type SkillId } from '../data/skills';
 import { refOf } from './actor';
@@ -134,8 +135,52 @@ function findTools(at: string): readonly string[] {
 }
 const NO_TOOL: readonly string[] = [];
 
+/** The first part or find in hand ties the pouch to their belt: said once. */
+export function tiePouch(g: Game, id: string): void {
+  if (g.p.stats.pouch || !pouched(id)) return;
+  g.p.stats.pouch = 1;
+  g.system('You tie a pouch to your belt. Parts and finds go in it, and take no room in your bags.', '#e0c890');
+}
+
 /** Is their skill enough for a find that asks a level? */
 const reaches = (xp: Readonly<Record<SkillId, number>>, at: string, row: BookRow): boolean => !row.level || levelForXp(xp[skillAt(at)]) >= row.level;
+
+/** Of a far hunter's kills in a land, how many are of each kind that is met on the realm alone, of each that keeps to camps, and of the first beast of all, which hunters outgrow in an hour. */
+const FAR = { wild: 0.1, camp: 0.04, first: 0.1 };
+const FAR_ROWS: ReadonlyMap<number, { row: BookRow; level: number; share: number; solo: boolean }[]> = (() => {
+  const by = new Map<number, { row: BookRow; level: number; share: number; solo: boolean }[]>();
+  for (const d of Object.values(MONSTER)) {
+    const first = d === MONSTERS[0];
+    if (d.regional || !(d.realm || d.campOnly || first)) continue;
+    for (const row of beastRows(d.id)) {
+      if (!by.has(d.zone)) by.set(d.zone, []);
+      by.get(d.zone)!.push({ row, level: ZONES[d.zone].minLevel + d.levelOffset, share: d.realm ? FAR.wild : first ? FAR.first : FAR.camp, solo: first });
+    }
+  }
+  return by;
+})();
+/**
+ * An adventurer far from every player hunts by the hour, and only the lands' plain kinds near their level are counted out.
+ * Some of those kills were of others: their parts, or nobody would ever sell one. `realm`: the shared realm, with its own
+ * kinds, and the camps' (solo, crews clear those: `crewParts`).
+ */
+export function farParts(g: Game, a: AgentState, zone: number, level: number, kills: number, realm: boolean): void {
+  const rows = FAR_ROWS.get(zone);
+  if (!rows || !(kills > 0)) return;
+  const tool = toolsOf(zone).some((id) => a.bag[id] > 0) ? TOOL.odds : 1;
+  for (const { row, level: from, share, solo } of rows) {
+    if (level + 2 < from || !(solo || realm)) continue;
+    const n = Math.floor(kills * share * row.agents * tool + ownRoll(g.s.seed, a.id, a.kills, row.late + 6));
+    if (n > 0) a.bag[row.id] = (a.bag[row.id] ?? 0) + n;
+  }
+}
+
+/** A level that opens a find: one line, and no word of what it is. */
+export function tellReach(g: Game, skill: SkillId, before: number, after: number): void {
+  if (skill !== 'trapping' && skill !== 'cultivation') return;
+  if (GATED.some((f) => f.level > before && f.level <= after && skillAt(f.at) === skill))
+    g.system(skill === 'trapping' ? 'Your snares reach a little deeper than they did.' : 'You see more in a row than you did.', '#7dff9a');
+}
 
 /** After `count` harvests, catches or reaped rows of the acting player at `at` (a node kind, a crop, a warren). (x, y): where the news floats. */
 export function playerFinds(g: Game, at: string, count: number, x: number, y: number): void {
@@ -157,6 +202,7 @@ export function playerFinds(g: Game, at: string, count: number, x: number, y: nu
     const m = MAT[row.id];
     noteFind(g, at, row.id, n);
     g.giveMat(refOf(g), row.id, n);
+    tiePouch(g, row.id);
     // (not `g.float`: that draws an old die for its place)
     g.floaters.push({ x: x + 0.5, y: y - 1.5, text: `${m.icon} ${n > 1 ? `${n} ` : ''}${m.name}!`, color: m.color, t: 0, big: true, small: false, of: refOf(g) });
     g.say('', `${m.icon} You turned up something odd: ${n > 1 ? `${n} ` : ''}[${m.name}].`, 'loot', m.color);
