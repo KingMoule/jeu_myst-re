@@ -43,7 +43,7 @@ export const QUEST_ITEMS: QuestDef[] = [
     gloss: ["Archivist Pell: keeper of the town's records.", CHEST_LINE, 'Elite: a stronger beast with a name and a glow.'],
     clue: 'Pell turns a tin tag to the light. "Husks wear these. Somebody scratched a name on each, so that its owner could be sent home, and then nobody was sent. I cannot send them. I can read them out, and cut them where rain will not reach. Four, if you can bear it. And slate."',
     nudges: [
-      'Rotting Husks walk the Mirefen, and one in a while still has its tag. An elite is three times as likely to. The slate must be dressed square: the Mason\'s Yard does that, or the Trading Post sells it.',
+      'Rotting Husks walk the Mirefen, and one in a while still has its tag. An elite is three times as likely to. The slate must be dressed square, which takes Stonewright 15 at the Mason\'s Yard. The Trading Post seldom has any.',
       "Gather 4 Husk's Name-Tins and 2 Slate Blocks. Hand Archivist Pell the blocks first, then the tins, standing where the guilds sign in.",
     ],
     steps: [

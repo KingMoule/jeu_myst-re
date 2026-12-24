@@ -9,6 +9,7 @@ import { tiePouch } from '../src/game/bookdrops';
 import { SOLO_REF } from '../src/game/actor';
 import { oddAsk, playerHandIn } from '../src/game/contracts';
 import { Game } from '../src/game/game';
+import { GOALS } from '../src/game/goals';
 import { STACK_MAX, addMat, bagSize, canAddMat, countMat, freeSlots, isPouched, removeMat } from '../src/game/inventory';
 import { packBlock, sewPack } from '../src/game/leatherwork';
 import { PACK } from '../src/data/leather';
@@ -44,6 +45,11 @@ describe('the pouch', () => {
     expect([bagSize(inv()), freeSlots(inv())]).toEqual([INV_SIZE, 0]);
     expect(addMat(inv(), 'zz_tuft', STACK_MAX)).toBe(0);
     expect(pouch()).toEqual([['zz_tuft', STACK_MAX], ['zz_tuft', 7]]);
+  });
+  it('is no satchel: a pouch of parts does not end the goal of sewing one', () => {
+    const goal = GOALS.find((x) => x.id === 'satchel')!;
+    for (let i = 0; i < PACK_STEP; i++) inv().push({ kind: 'mat', id: 'zz_tuft', qty: STACK_MAX, pouch: 1 });
+    expect([inv().length, goal.check(g)]).toEqual([INV_SIZE + PACK_STEP, false]);
   });
   it('is spoken of once', () => {
     const said: string[] = [];

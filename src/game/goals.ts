@@ -1,7 +1,7 @@
 import { KILN_OPEN, whenKiln } from '../data/kilnopen';
 import { mine } from './actor';
 import type { Game } from './game';
-import { countMat } from './inventory';
+import { bagSize, countMat } from './inventory';
 import { beaconLit, lanternLit, placeFound } from './places';
 import { outpostFound } from './outpost';
 import { CLAIM_COST } from '../data/homestead';
@@ -107,7 +107,7 @@ export const GOALS: Goal[] = [
   { id: 'claim', title: 'A Place of Your Own', hint: `Thistledown Croft, an overgrown plot outside the walls, has no owner. Walk out to it and buy the claim (${CLAIM_COST} gold).`, reward: 60, requires: 'c10', after: 'c10', check: (g) => !!mine(g).homestead },
   // Leatherwork: the hides piling up from the hunt go to the Tannery, after the Lodge's first carvings
   { id: 'tan', title: 'Hides to Leather', hint: 'Rough Hide cures into leather at the Tannery, outside the north wall. Cure some Barktan Leather: 3 Rough Hide and a Pine Log for the bark make 2.', reward: 40, requires: 'smelt', after: 'virtue', check: (g) => (g.p.xp.leatherwork ?? 0) > 0 },
-  { id: 'satchel', title: 'Room to Carry', hint: 'Sew a Hide Satchel onto your pack at the Tannery (6 Barktan Leather, 2 Pine Planks, Leatherwork 2): eight more slots in your bags.', reward: 60, requires: 'tan', after: 'tan', check: (g) => g.p.inv.length >= INV_SIZE + PACK_STEP },
+  { id: 'satchel', title: 'Room to Carry', hint: 'Sew a Hide Satchel onto your pack at the Tannery (6 Barktan Leather, 2 Pine Planks, Leatherwork 2): eight more slots in your bags.', reward: 60, requires: 'tan', after: 'tan', check: (g) => bagSize(g.p.inv) >= INV_SIZE + PACK_STEP },
   { id: 'raise', title: 'Raise the Rafters', hint: 'Build something on your croft: planks from the Workbench, bars from the Forge, hides from the hunt. A storehouse, a smokehouse, a cottage or a trophy wall.', reward: 80, requires: 'claim', after: 'claim', check: (g) => Object.values(mine(g).homestead?.lv ?? {}).some((v) => (v ?? 0) > 0) },
   // Monsters 6: the Greenwood's kites teach the dive: a marked ring, then a window to strike while it is grounded
   { id: 'pinion', title: 'Feathers in the Wind', hint: 'Bramblekites nest out in the Greenwood. When one circles you and marks a ring, step out of it, then strike while it is on the ground. Bring home 3 Kite Pinions.', reward: 30, requires: 'slime', after: 'rootgrubber', check: (g) => countMat(g.p.inv, 'kite_pinion') >= 3, count: has('kite_pinion'), of: 3 },

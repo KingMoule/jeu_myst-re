@@ -3821,7 +3821,7 @@
 - A phone on its side: the counter and the bags stand side by side, with whole rows of each.
 - The keyboard walks lists (arrows, Enter) and keeps its place when a list changes.
 
-## vNEXT — Items 2, wave 1: everything wants something
+## v0.248.0 — Items 2, wave 1: everything wants something
 - The item book (src/data/itembook.ts, src/data/book/*.ts): one entry a good, from which the materials, recipes, drops, finds,
   asks, looks and Post headings are built. New goods are rows; see docs/design/items2.md. Audit: `npx vite-node scripts/items.ts`;
   gate before a release: scripts/itemgate.ts.
