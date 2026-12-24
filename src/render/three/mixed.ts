@@ -10,8 +10,12 @@
 import * as THREE from 'three';
 import type { VoxelModel } from './voxel';
 
-/** A model drawn at most this many times in a frame goes in the mixed batch rather than its own instanced call. */
-export const FEW = 4;
+/**
+ * A model drawn at most this many times in a frame goes in the mixed batch rather than its own instanced call. Measured
+ * (look2.md, "Measured"): a far view of the town at 4, 8, 16 and any number is 155, 127, 81 and 51 calls, and the
+ * graphics card needs 3.1, 2.9, 2.35 and 2.3 ms; past 16 the frame's own work grows again.
+ */
+export const FEW = 16;
 /** Frames a model must have gone unused before it can be dropped to make room. */
 export const KEEP = 300;
 
@@ -65,7 +69,7 @@ export class MixedBatch {
   private col = new THREE.Color();
 
   /** `depth`: the shadow material, where the plain one will not do (foliage in the wind). */
-  constructor(mat: THREE.Material, depth?: THREE.Material, verts = 1 << 16, instances = 128) {
+  constructor(mat: THREE.Material, depth?: THREE.Material, verts = 1 << 17, instances = 512) {
     this.room = verts;
     const mesh = new ModelMesh(instances, verts, verts * 1.5, mat);
     this.mesh = mesh as unknown as THREE.BatchedMesh;

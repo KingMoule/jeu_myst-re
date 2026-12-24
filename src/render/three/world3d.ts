@@ -2769,7 +2769,7 @@ export class World3D {
   }
   private swayBatch() {
     const { mat, depth } = this.swaying(0); // (each model brings its own: mixed.ts)
-    return new MixedBatch(mat, depth, 1 << 14);
+    return new MixedBatch(mat, depth, 1 << 16, 256);
   }
 
   /** After a frame: a picture that is let go of (figures.ts). Its models leave the batches and the graphics card. */
