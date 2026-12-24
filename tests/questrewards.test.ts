@@ -166,8 +166,8 @@ describe('Q5: the chase item and the shared pity', () => {
     const m = questbookModel(a.g);
     expect(m.journal.stirs).toBe(a.it.uniqueId ? 0 : 5);
     expect(a.g.p.quests!.pity).toBe(a.it.uniqueId ? 0 : 1);
-    // the card's reward names the chase item and its odds with the stirring
-    expect(rewardBits(QUEST.q_drowned_asks.reward, 2)).toEqual(['260g', 'a reward chest (13% chance of The Grieving Lantern)']);
+    // the card says that a unique may be in it: not which, nor how likely
+    expect(rewardBits(QUEST.q_drowned_asks.reward)).toEqual(['260g', 'a reward chest (it may hold a unique)']);
     expect(rewardBits(QUEST.q_red_hour.reward)).toEqual(['80g', 'a small reward chest', 'the title Roadfriend']);
   });
 });

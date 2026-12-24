@@ -91,6 +91,7 @@ import type { Game, Ref } from './game';
 import { articleFor } from '../data/questboard';
 import { growth, rollHarvest, sownAt } from './farming';
 import { cropLore, playerFieldLore } from './lore';
+import { noteGot, noteHarvest, noteHaul } from './spoils';
 import { free } from './hunters';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { ORDERS_FULL, avgPrice, bestBid, orderBlocked, placeOrder } from './market';
@@ -1216,9 +1217,14 @@ export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
   settleCoop(h, nowMs);
   h.garden![i] = null;
   let seed = 0;
-  if (g.r.chance(hv.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
-    addMat(g.p.inv, c.seed, 1);
-    seed = 1;
+  noteHarvest(g, c.id);
+  if (g.r.chance(hv.seedBack)) {
+    noteHaul(g, c.id, c.seed, 1);
+    noteGot(g, c.seed, 1);
+    if (canAddMat(g.p.inv, c.seed, 1)) {
+      addMat(g.p.inv, c.seed, 1);
+      seed = 1;
+    }
   }
   h.grown = (h.grown ?? 0) + 1;
   g.p.stats.gathered += q;
@@ -1676,6 +1682,7 @@ export function collectEggs(g: Game, nowMs = g.wallClock()): number {
   const c = croftOf(g);
   if (c) g.float(c.bx + COOP_SPOT.x + 0.5, c.by + COOP_SPOT.y - 0.4, `${n ? `+${n} egg${n === 1 ? '' : 's'}` : ''}${n && nf ? ' ' : ''}${nf ? `+${nf} feather${nf === 1 ? '' : 's'}` : ''}`, MAT.croft_egg.color);
   if (n > 0) g.act('harvest', 'croft_egg', n);
+  noteGot(g, 'hen_feather', nf);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');

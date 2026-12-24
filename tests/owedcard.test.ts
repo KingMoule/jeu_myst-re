@@ -8,7 +8,6 @@ import { RITES } from '../src/data/questrites';
 import { UNIQUE } from '../src/data/uniques';
 import type { Game } from '../src/game/game';
 import { accept, pinQuest, questView } from '../src/game/quests';
-import { OWED_ODDS } from '../src/game/questrewards';
 import { makeUnique } from '../src/game/sets';
 import { bookHtml, cardHtml, questCard, questbookModel, sysName, type QuestCard } from '../src/ui/questbook';
 import { hero } from './questkit';
@@ -37,11 +36,11 @@ const lore = escapeHtml(UNIQUE.u_bramblecoat.lore);
 const times = (html: string, part: string) => html.split(part).length - 1;
 
 describe('The Door Below the Door', () => {
-  it('on offer with one unique owed: the odds on its reward line, then the name and its lore line', () => {
+  it('on offer with one unique owed: its reward line says so and no odds, then the name and its lore line', () => {
     const g = reader('q_palisade');
     const u = UNIQUE.u_bramblecoat;
     expect(card(g, DOOR).owed).toEqual([{ name: u.name, lore: u.lore }]);
-    expect(card(g, DOOR).reward).toContain(`a reward chest (${Math.round(OWED_ODDS * 100)}% chance of a unique owed to you)`);
+    expect(card(g, DOOR).reward).toContain('a reward chest (it may hold a unique owed to you)');
     const html = bookHtml(questbookModel(g), 'available', desk);
     expect(html).toContain(HOLDS);
     expect(html).toContain(u.lore);

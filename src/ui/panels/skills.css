@@ -1,4 +1,4 @@
-/* The Skills panel (skills.ts): layout only, the look is kit/kit.css. The Lore tab's rows (.skill) are not touched. */
+/* The Skills panel (skills.ts): layout only, the look is kit/kit.css. */
 
 /* a section's bars in its own colour */
 #skills .sk-combat { --fill: var(--red); }
@@ -6,7 +6,7 @@
 #skills .sk-crafting { --fill: var(--amber); }
 
 /* a row is one button: an icon's plate, then name, percent and level over a thin bar */
-#skills .sk-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: 32px; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; color: inherit; text-align: left; line-height: 1.25; }
+#skills .sk-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: 32px; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; text-align: left; line-height: 1.25; }
 #skills .sk-row:hover:not(:disabled) { background: var(--lit); color: inherit; }
 #skills .sk-row:focus-visible { outline-offset: -2px; }
 #skills .sk-row.sk-on { background: var(--lit); }
@@ -17,6 +17,15 @@
 .sk-row .bar { display: block; margin-top: var(--sp-1); }
 .sk-lvl { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* the doors to the Marchbook: the whole of it on top, and at the end of a row its own article (a quiet mark, not a sixteenth box) */
+.sk-march { width: 100%; }
+.sk-line { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.sk-line > .sk-row { flex: 1; min-width: 0; }
+.sk-book { flex: none; width: 32px; }
+#skills button.sk-book { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: var(--fs-md); opacity: 0.6; }
+#skills button.sk-book:is(:hover, :focus-visible) { background: var(--lit); opacity: 1; }
+#skills button.sk-book:focus-visible { outline-offset: -2px; }
+
 /* the how-to, folded away once the player knows the way */
 .sk-fold { margin-top: var(--sp-5); border-top: 1px solid var(--line); }
 .sk-fold > summary { min-height: var(--hit); line-height: var(--hit); cursor: pointer; }
@@ -24,5 +33,6 @@
 #skills .sk-fold > .sk-how { margin-top: 0; padding-top: 0; border-top: 0; }
 
 @media (pointer: coarse) {
-  #skills .sk-row { min-height: 44px; }
+  #skills .sk-row, .sk-march { min-height: 44px; }
+  .sk-book { width: 44px; }
 }

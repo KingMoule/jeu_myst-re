@@ -1,0 +1,24 @@
+{
+  "id": "discovery-v2",
+  "topic": "collection-progress",
+  "replaces": "discovery-v1",
+  "owner": "game-designer",
+  "rule": "The Marchbook tells only what this player has had or done. Filters, search and reading grant no progress.",
+  "why": "The owner asked for an encyclopedia that fills by play, its loot tables built from the player's own finds.",
+  "source": "docs/design/wiki.md",
+  "files": [
+    "src/ui/wiki.ts",
+    "src/game/wiki.ts",
+    "src/game/spoils.ts",
+    "src/game/lore.ts",
+    "src/ui/ui.ts"
+  ],
+  "checks": [
+    "tests/wiki.test.ts",
+    "tests/wikihonest.test.ts",
+    "tests/gathering2.test.ts",
+    "tests/gathering3.test.ts"
+  ],
+  "result": "QA passed the branch on Dec 24: tables hold only what fell to the reader, reading changes no state.",
+  "open": "Watch a newcomer open the book for the first time: do they find why most pages are shut?"
+}

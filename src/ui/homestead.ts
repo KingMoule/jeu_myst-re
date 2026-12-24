@@ -36,7 +36,7 @@ import {
 } from '../game/homestead';
 import { croftOwners, shownCroft, type CroftFace } from '../game/croftvisit';
 import { CROP } from '../data/crops';
-import { LORE_BY_CURIO, LORE_COLOR, SET_NAMES, SHELF_SKILLS, SHELF_SLOTS } from '../data/lore';
+import { LORE_COLOR, SET_NAMES, SHELF_SKILLS, SHELF_SLOTS } from '../data/lore';
 import { SKILL_BY_ID } from '../data/skills';
 import { countMat } from '../game/inventory';
 import { setBonusLine, setComplete, setCurios, shelfBlock, shelfOf, shelfSlots } from '../game/lore';
@@ -227,23 +227,20 @@ function curiosHtml(g: Game): string {
     const items = setCurios(skill)
       .map((id) => {
         const c = MAT[id];
-        const l = LORE_BY_CURIO[id];
         const on = shelf.includes(id);
         const have = countMat(g.p.inv, id) + (g.s.homestead?.store[id] ?? 0);
-        const known = on || have > 0 || found.has(id);
+        if (!on && !have && !found.has(id)) return '';
         const why = on ? '' : shelfBlock(g, id);
         const state = on
           ? '<span style="color:#ffcf6a">on the shelf</span>'
           : have
             ? `<span class="good">you have ${have}</span>`
-            : known
-              ? '<span class="dim">found before: none in your bags</span>'
-              : `<span class="dim">not found yet: it turns up ${l.at}</span>`;
+            : '<span class="dim">found before: none in your bags</span>';
         const btn = on ? `<button data-unshelf="${id}">Take down</button>` : have ? `<button data-shelf="${id}" ${why ? `disabled title="${why}"` : ''}>Set on shelf</button>` : '';
-        return `<div class="recipe ${known ? '' : 'locked'}"><span class="ic">${known ? c.icon : `<span class="lore-unk">${c.icon}</span>`}</span><div style="flex:1">${known ? c.name : 'An unknown curio'}<div class="fs-xs">${state}</div></div>${btn}</div>`;
+        return `<div class="recipe"><span class="ic">${c.icon}</span><div style="flex:1">${c.name}<div class="fs-xs">${state}</div></div>${btn}</div>`;
       })
       .join('');
-    return head + items;
+    return head + (items || '<div class="dim fs-xs">You have found nothing for this row.</div>');
   }).join('');
   return `<div class="dim fs-xs" style="margin-bottom:6px">${shelf.length}/${slots} on the shelf${slots < SHELF_SLOTS[SHELF_SLOTS.length - 1] ? ` (${SHELF_SLOTS[lv + 1]} with the next stage of the wall)` : ''}. Curios turn up while gathering, in the crop rows and in your snares; each trade's four curios on the shelf give that trade a small lasting bonus. Visitors notice them.</div>${rows}`;
 }

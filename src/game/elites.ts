@@ -6,7 +6,7 @@ import type { MonsterDef } from '../data/monsters';
 import { ELITE_FANG, FANG_CHANCE } from '../data/talismans';
 import { BEAST_TUNING } from '../data/beastlore';
 import { isMe } from './actor';
-import { noteDrop, rollCarried } from './beastlore';
+import { carriedFell, rollCarried } from './beastlore';
 import { makeItem, randomDrop } from './loot';
 import { seenOnRoad } from './roundseen';
 import { rollSpecialDrop } from './sets';
@@ -185,18 +185,15 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
     const part = () => w >= 1 || g.r.chance(w); // (whole: no roll)
     g.withActor(a, () => {
       const pieces = eliteLoot(g.r, m.level, g.stats.magicFind, m.def.lean, w);
-      for (const it of pieces) {
-        g.dropLoot(m.x + g.r.range(-0.7, 0.7), m.y + g.r.range(-0.7, 0.7), { kind: 'item', item: it }, 0);
-        noteDrop(g, m, it.base);
-      }
+      for (const it of pieces) g.dropLoot(m.x + g.r.range(-0.7, 0.7), m.y + g.r.range(-0.7, 0.7), { kind: 'item', item: it }, 0);
       const sp = part() ? rollSpecialDrop(g.r, clamp(m.level + 1, 1, 999), 'elite', g.stats.magicFind) : null;
       if (sp) g.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
       // the unique its kind may carry (monster lore), rolled after today's; no roll, no dry kill
       const carried = part() ? rollCarried(g, m) : null;
       if (carried) g.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: carried }, 0);
-      // (noted after both rolls: a carried unique that fell leaves the kind's dry count at 0, whatever the roll above added)
-      if (sp) noteDrop(g, m, sp.uniqueId ?? sp.base);
-      if (carried) noteDrop(g, m, carried.uniqueId ?? carried.base);
+      // (after both rolls: a carried unique that fell leaves the kind's dry count at 0, whatever the roll above added)
+      if (sp) carriedFell(g, m, sp);
+      if (carried) carriedFell(g, m, carried);
       if (got) got.gear += pieces.length + (sp ? 1 : 0) + (carried ? 1 : 0);
       // its goods: the first row (and every row while eliteRow is 0, and a named beast's) sure, at twice its most
       const again = m.def.regional ? 0 : BEAST_TUNING.eliteRow;
@@ -205,13 +202,9 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
         const sure = i === 0 || !again;
         if (sure ? !part() : !g.r.chance(d.chance * again * w)) continue;
         g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: d.id, qty: sure ? d.max * ELITE_LOOT.matMul : g.r.int(d.min, d.max) }, 0);
-        noteDrop(g, m, d.id);
       }
       // its fang, for the Trophy Lodge (Talismanry 2)
-      if (g.r.chance(FANG_CHANCE * w)) {
-        g.dropLoot(m.x + g.r.range(-0.4, 0.4), m.y + 0.4, { kind: 'mat', id: ELITE_FANG, qty: 1 }, 0);
-        noteDrop(g, m, ELITE_FANG);
-      }
+      if (g.r.chance(FANG_CHANCE * w)) g.dropLoot(m.x + g.r.range(-0.4, 0.4), m.y + 0.4, { kind: 'mat', id: ELITE_FANG, qty: 1 }, 0);
       const who = isMe(g, killer) ? 'You slew' : 'You helped slay';
       g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR, true);
       g.p.stats.eliteKills = (g.p.stats.eliteKills ?? 0) + 1;

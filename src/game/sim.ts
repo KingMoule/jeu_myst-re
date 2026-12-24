@@ -21,7 +21,6 @@ import { Chatter, HEARING, fillLine, goodsName, wareSaid } from './chatter';
 import { BUY_BARGAIN, ChatDirector, ChatPace, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE, type Exchange } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare, type DropRow, type MonsterDef } from '../data/monsters';
 import { BEAST_TUNING } from '../data/beastlore';
-import { noteHearsay } from './beastlore';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Act, FolkLink } from './realm/folkkit';
@@ -1589,7 +1588,7 @@ export class Sim {
   /** Monster lore: `a` may tell of a good they really just got from a beast, where a player is there to hear of it. */
   private tellFind(a: AgentState | undefined, id: string, def: MonsterDef) {
     if (this.quiet || !a?.online || !this.playerHears(a)) return;
-    if (this.director.beastFind(a, MAT[id].name, def.name)) noteHearsay(this.g, def.id, id, a, false);
+    this.director.beastFind(a, MAT[id].name, def.name);
   }
 
   /** Is a player within sight of `a` (none below ground), or in their party? */
@@ -1610,12 +1609,11 @@ export class Sim {
     if (sp.rarity > a.bestDrop) a.bestDrop = sp.rarity;
     this.recordDeed(a, `Found the ${itemRarityName(sp)} item [${sp.name}] on ${mobName}.`);
     if (a.online && !this.quiet) {
-      // monster lore: the unique a beast carries is told with the beast, and fills its box for those who have met it
+      // monster lore: the unique a beast carries is told with the beast
       const carried = def?.carry && sp.uniqueId === def.carry ? def : null;
       const on = !carried ? '' : carried.regional ? ` on ${carried.regional.title}` : ` on ${/^[AEIOU]/.test(carried.name) ? 'an' : 'a'} ${carried.name}`;
       this.g.say('', `${a.name} found ${itemRarityName(sp)} [${sp.name}]${on}!`, 'loot', itemColor(sp));
       this.bonds.onRareFind(a, `[${sp.name}]`);
-      if (carried) noteHearsay(this.g, carried.id, carried.carry!, a, true);
     }
     this.partyLoot(a, sp);
     return true;

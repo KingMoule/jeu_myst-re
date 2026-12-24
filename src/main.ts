@@ -8,6 +8,7 @@ import { RealmDawn } from './render/realmdawn';
 import { breathe, inSlices } from './render/breathe';
 import type { RealmTiles } from './render/realmlooks';
 import { UI } from './ui/ui';
+import { articleAtWorld } from './ui/wikiways';
 import { matIcon } from './ui/maticon';
 import { mountPartyUI } from './ui/partyui';
 import { mountGuildUI } from './ui/guildui';
@@ -647,6 +648,14 @@ async function boot() {
       case 'h':
         ui.help();
         break;
+      case 'l': {
+        // (a letter typed in a box stays there, and Ctrl+L is the browser's)
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.closest('input, textarea, select'))) return;
+        e.preventDefault();
+        const at = renderer.hover;
+        ui.readKey(() => (at ? articleAtWorld(g, at.wx, at.wy, !!renderer.three) : null));
+        break;
+      }
       case 'f':
         if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) (e.preventDefault(), ui.fingerpost.key());
         break;
@@ -742,6 +751,13 @@ async function boot() {
     }));
     return true;
   };
+  /** A long press on a beast, a node or a place that has an article reads it. */
+  const readWorld = (x: number, y: number): boolean => {
+    const [wx, wy] = renderer.aim(x, y);
+    const id = articleAtWorld(g, wx, wy, !!renderer.three);
+    if (id) ui.readAbout(id);
+    return !!id;
+  };
   canvas.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     // (the press would otherwise take the focus back from the list it opened)
@@ -751,7 +767,7 @@ async function boot() {
     canvas,
     root: ui.root,
     tapWorld: (x, y) => tapWorld(x, y, true),
-    longWorld: (x, y) => menuWorld(x, y, true),
+    longWorld: (x, y) => menuWorld(x, y, true) || readWorld(x, y),
     setMove: (x, y) => ((g.keys.x = x), (g.keys.y = y)),
     getZoom: () => renderer.zoom,
     setZoom: (z) => (renderer.zoom = z),

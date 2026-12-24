@@ -112,7 +112,7 @@ export const GOALS: Goal[] = [
   // Monsters 6: the Greenwood's kites teach the dive: a marked ring, then a window to strike while it is grounded
   { id: 'pinion', title: 'Feathers in the Wind', hint: 'Bramblekites nest out in the Greenwood. When one circles you and marks a ring, step out of it, then strike while it is on the ground. Bring home 3 Kite Pinions.', reward: 30, requires: 'slime', after: 'rootgrubber', check: (g) => countMat(g.p.inv, 'kite_pinion') >= 3, count: has('kite_pinion'), of: 3 },
   // Gathering 2: every kind of node keeps its own lore (lore.ts); thirty harvests of one kind earn its first rank
-  { id: 'lore', title: 'Knowing the Grain', hint: 'Every kind of tree, vein, water and herb keeps its own lore, apart from your skill. Harvest one kind 30 times (the Pine Trees outside town will do) to earn its first rank: see the Lore tab in Skills.', reward: 25, requires: 'chop', after: 'seeds', check: (g) => bestLoreRank(g.p) >= 1, count: (g) => Math.max(0, ...Object.values(g.p.lore?.n ?? {})), of: 30 },
+  { id: 'lore', title: 'Knowing the Grain', hint: 'Every kind of tree, vein, water and herb keeps its own lore, apart from your skill. Harvest one kind 30 times (the Pine Trees outside town will do) to earn its first rank. Your Marchbook keeps the count.', reward: 25, requires: 'chop', after: 'seeds', check: (g) => bestLoreRank(g.p) >= 1, count: (g) => Math.max(0, ...Object.values(g.p.lore?.n ?? {})), of: 30 },
   // Homestead 2: the croft's kitchen garden, once something stands on it
   { id: 'kitchen', title: 'Kitchen Garden', hint: 'The old beds in your croft are tilled again. Sow seeds there (General Goods sells them) and harvest when they ripen. Spare produce can go on a stall by the gate.', reward: 60, requires: 'raise', after: 'raise', check: (g) => (mine(g).homestead?.grown ?? 0) >= 1 },
   // Homestead 3: a beehive beside the garden (the garden's blooms speed the bees)
@@ -153,7 +153,7 @@ export const GOAL_TEXT_REALM: Readonly<Record<string, string>> = {
   post: 'Click the Trading Post on the Cartmarket, west of the well, then pick any good in its list to see its price. By day, Sabeth Crane at its door says what sells.',
   plank: 'Saw Pine Logs into 3 Pine Planks at the Workbench, south-east of the well. Each plank takes 2 logs.',
   sell: "Sell something: a plank will do. Click it in your bags at General Goods, which pays at once, or ask Sabeth at the Trading Post what buyers want.",
-  lore: 'Harvest one kind 30 times (pines will do). See Lore in Skills.',
+  lore: 'Harvest one kind 30 times (pines will do). Your Marchbook counts.',
   cook: 'Cook 5 Raw Minnows at the Hearth, south-west of the well. Mother Ressa is at its door.',
   brew: 'Brew a Mending Tonic from Dawnpetals at the Alembic, in the north-east of town. By day, Dorcas Venn is at its door.',
   smelt: 'Smelt your Copper Ore into bars at the Forge in Bell Yard, east of the well: 8 teach you enough to forge a Copper Sword from 2 more. By day, Hilde Toll is at its door.',

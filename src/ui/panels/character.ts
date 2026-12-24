@@ -5,8 +5,6 @@ import { act } from '../../game/ops';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../../core/util';
 import { BASE, EVASION_CAP, SLOT_NAMES, type Item, type Slot } from '../../data/items';
 import { SKILL_BY_ID } from '../../data/skills';
-import { favourLine } from '../beastlore';
-import { favouring } from '../../game/beastlore';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, type AttuneNode, type GatherGroup } from '../../game/attune';
 import { shownTitle } from '../../game/quests';
 import type { Game } from '../../game/game';
@@ -75,12 +73,9 @@ function wornHtml(ui: UI, s: Slot): string {
   const g = ui.g;
   const it = g.p.equip[s];
   if (!it) {
-    // monster lore: an empty slot tells which beasts are known to favour a piece for it
-    const favour = favourLine(favouring(g.p, s));
-    const tip = favour ? ui.regTip(() => `<div class="nm">${SLOT_NAMES[s]}</div>${favour}`) : undefined;
-    return `<div class="ch-slot">${plainCell(`<span class="ch-shape">${gearIcon(SHAPE[s])}</span>`, SLOT_NAMES[s], { state: 'empty', tip })}<span class="ch-nm fs-xs dim">${SLOT_NAMES[s]}</span></div>`;
+    return `<div class="ch-slot">${plainCell(`<span class="ch-shape">${gearIcon(SHAPE[s])}</span>`, SLOT_NAMES[s], { state: 'empty' })}<span class="ch-nm fs-xs dim">${SLOT_NAMES[s]}</span></div>`;
   }
-  const tip = ui.regTip(() => ui.itemTip(it, `${favourLine(favouring(g.p, s))}<div class="dim">Click: unequip</div>`));
+  const tip = ui.regTip(() => ui.itemTip(it, '<div class="dim">Click: unequip</div>'));
   // worn gear reads at a glance: its name (in its rarity's colour) under the icon; empty slots keep the slot's name
   return `<div class="ch-slot">${gearCell(it, { tip, press: true, data: { s } })}<span class="ch-nm fs-xs ${rarityClass(it)}">${escapeHtml(it.name)}</span></div>`;
 }
