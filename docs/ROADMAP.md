@@ -5,11 +5,11 @@ the bottom of the right section. An item that ships is deleted here (the DEVLOG 
 open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are old: measure again before you plan on one.
 
 ## Next up (high value)
-- [ ] Small fix lot, first: "Your bags are full!" is sent 75-95 times a second with full bags beside dropped materials
+- [ ] Small fix lot, first: (claimed: local 2026-12-24) "Your bags are full!" is sent 75-95 times a second with full bags beside dropped materials
   (`game.ts`; the limit must draw nothing from the rng). A night fight costs ~10 % more render time than v0.249.0 (15.9 against
   14.5 ms, processor slowed 4x) and a far wood ~1 ms: find it and take it back. In 3D a click on a picture in a tight heap means
   its neighbour one time in five.
-- [ ] Items 2, wave 2 (#452; plan in `items2.md` on that branch): the stored save's diet it waited for shipped in v0.251.0; the exported
+- [ ] (claimed: local 2026-12-24) Items 2, wave 2 (#452; plan in `items2.md` on that branch): the stored save's diet it waited for shipped in v0.251.0; the exported
   form is still over its 850k line with the wave in: the lead decides that line before merging. Also: nobody trades Winter Tile or Gourd Ice; processor cost to measure again
   (limit x1.10); camp-only elites leave parts worth up to 140 g (decide). Its commit fdac9282 also mends a small live defect:
   adventurers bid again for goods they already bid for (`bookWants` lacks `ownQty`).
@@ -21,7 +21,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Willows and heath birches never grow on the realm (`src/game/realm/chunk.ts`, `decorOf`).
 - [ ] Nobody has listened to the sounds of v0.231, v0.241 and v0.244 (local session, or the owner's word).
 - [ ] `feat/e-restart` (local, eef6db98): the restart bench compares by the stop's own state; test-only, never released.
-- [ ] Look 3 (docs/design/look3.md): S1, N1, S2, P1 shipped with their judgement. Left: G1+G2, ground borders and crags (crag.ts, groundblend.ts wired to nothing yet); dusk in the wild is brown on brown.
+- [ ] (claimed: local 2026-12-24) Look 3 (docs/design/look3.md): S1, N1, S2, P1 shipped with their judgement. Left: G1+G2, ground borders and crags (crag.ts, groundblend.ts wired to nothing yet); dusk in the wild is brown on brown.
 - [ ] Eight realm rows of the item book's wave 1 are never made.
 - [ ] (critics 2026-12-24; technical-artist) Named gear needs a picture of its own: an optional `look` per pattern (`src/data/book/w1gear.ts`), with the icon kit's marks and accents; worn models stay.
 - [ ] (critics 2026-12-24; ui-ux-designer) Drawn icons for the side menu and the attunements: the last system emoji always on screen (`ui.ts`, `panels/character.ts`).
