@@ -1,56 +1,53 @@
 # Hollowmarch — project instructions for every coding agent
 
 One source for all tools: Codex reads this file directly, Claude Code through the import in `CLAUDE.md`. Keep it under
-150 lines: facts and rules that every task needs. A rule for one area goes to `.claude/rules/` (loaded with the files it
-names); a procedure goes to `docs/` or a skill.
+150 lines: facts and rules that every task needs. Where everything else goes: `docs/README.md`.
 
 ## Read only what the task needs
-- Before drawing or changing the look or the UI: `.claude/rules/graphics.md`, then `docs/ART_DIRECTION.md`.
+- Any work in the repo: `docs/AGENT_RULES.md` (git, the owner's PC, tests, reports).
+- Before planning what to build: `docs/OWNER.md` (what the owner wants, and what is on hold).
+- Before changing game logic, data, saves, server or tests: `.claude/rules/simulation.md`.
+- Before drawing or changing the look or the UI: `.claude/rules/graphics.md`.
 - Tasks offered to Codex: `docs/CODEX_TASKS.md`. Notes between the tools: `docs/CODEX_HANDOFF.md`.
-- `docs/ROADMAP.md` and `docs/DEVLOG.md` are very long: search them, never read them whole (newest DEVLOG entry last).
+- `docs/ROADMAP.md`, `docs/DEVLOG.md` and `docs/SERVER.md` are long: search them, never read them whole (newest DEVLOG
+  entry last).
 
 ## The owner's rules (non-negotiable)
 - This is a **mystery game** for the repo owner. **Never reveal game content, mechanics, plans or changes to the owner**
-  in chat, PR descriptions meant for them, questions, or task lists. When talking to the owner (in French), only talk
-  about process: "a new update is live", the URL, what setup you need from them. Repo files (docs/, src/) are the
-  spoiler zone; the owner has agreed not to read them.
-- The game text/UI is in **English**.
-- The game never ends. Keep iterating: deepen systems, add horizontal content, keep the simulated MMO alive.
-- Draw inspiration from the owner's tastes (ARPG loot like Diablo/PoE/Grim Dawn, OSRS/Melvor skilling, WoW, survival &
-  crafting, colony/economy sims) **without copying** any existing game's mechanics, names, characters or art.
-- Token budget is limited: prefer small, high-value vertical slices per session. Don't rewrite what works.
-  Expensive models decide and judge, cheap ones build: **docs/WORKFLOW.md** (read it at the start of every session).
+  in chat, PR descriptions, questions or task lists. Talk to them in French, about process only: "a new update is live",
+  the URL, what you need from them. Repo files (docs/, src/) are the spoiler zone; the owner has agreed not to read them.
+- The game text and UI are in **English**. The game never ends.
+- Draw on the owner's tastes (ARPG loot, skilling, MMO life, survival and crafting, colony and economy sims) **without
+  copying** any existing game's mechanics, names, characters or art.
+- Usage is limited: slices small enough to release on their own. Don't rewrite what works. No new runtime dependency.
 
 ## Stack
-- TypeScript + Vite, Canvas 2D + Three.js (the 3D view; the only runtime dep). `npm run dev`, `npm test` (vitest), `npm run build`.
+- TypeScript + Vite, Canvas 2D + Three.js (the 3D view; the only runtime dep). `npm run dev`, `npm run build`, vitest.
 - Deployed to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main` (tests must pass).
 - Live URL: https://kingmoule.github.io/jeu_myst-re/
 
 ## Architecture (src/)
 - `core/` rng (seeded mulberry32 + noise), util.
 - `data/` pure data: skills + XP curve, items/materials/affixes/nodes, monsters/zones, recipes, names/chat lines.
+  `data/book/` is where an item is described once with all its links (`docs/design/items2.md`).
 - `game/state.ts` the **saved** state types (`GameState`) + stat formulas. Anything in GameState is persisted.
 - `game/world.ts` deterministic world gen from `WORLD_SEED` (map, town, nodes, spawners), A* pathfinding.
 - `game/game.ts` `Game`: player, monsters, combat, loot, crafting, vendor, goals, events (`on/emit`).
-- `game/sim.ts` `Sim`: the simulated players (agents): sessions, utility-ish task choice, gathering, fighting,
-  crafting, trading (belief-based pricing), chat (always triggered by real sim events), rifts, and `catchUp()` —
-  the coarse offline simulation used when the player returns.
+- `game/sim.ts` `Sim`: the simulated players (agents): sessions, task choice, gathering, fighting, crafting, trading
+  (belief-based pricing), chat, rifts, and `catchUp()`, the coarse offline simulation used when the player returns.
 - `game/market.ts` order book (price-time priority, resting price, tax) + gear listings.
 - `game/save.ts` save/load/migrations/export. `game/goals.ts` guided onboarding goals.
+- `game/realm/` the big world the home server runs (chunks, lands, towns, adventurers near players); `net/` the page's
+  side of it. Solo play in the browser uses the small world: a change must hold in both.
 - `render/` procedural pixel-art sprites (string matrices) + renderer (chunk-cached terrain, y-sorted entities).
   `render/three/` the 3D view (default): voxel models built from the sprites, height-shaped terrain, water, 3D houses.
-  See `.claude/rules/graphics.md`.
-- `ui/` DOM UI (panels, market, crafting, tooltips, chat).
-- `server/` (S1 in progress, owner decision 2026-12-16): the home server, see `docs/SERVER.md` and the build spec
-  `docs/design/server-s1.md` (tickets S1.1-S1.8). `npm run server` runs it on port 8787; its own build and tsconfig. `src/game` must stay DOM-free
-  so the same realm core runs in Node.
+- `ui/` DOM UI (panels, market, crafting, tooltips, chat). `audio/` procedural sound.
+- `server/` the home server (`docs/SERVER.md`): the same `src/game` core in Node, its own build and tsconfig.
 
-## Save compatibility (players keep playing during development!)
-- Bump `SAVE_VERSION` in `state.ts` and add a migration in `save.ts` `migrations[oldVersion]` whenever the saved
-  shape changes in a way defaults can't cover. Never edit released migrations. `migrate()` also fills missing fields.
-- Content IDs (materials, bases, nodes, monsters, recipes) are **immutable** once released. Add, don't rename.
-- World gen may change; the player is moved to town if their tile becomes unwalkable.
-- Add a test with an old-save fixture when you write a migration.
+## Save compatibility (players keep playing during development)
+Old saves always load and content ids (materials, bases, nodes, monsters, recipes) are **immutable** once released: add,
+don't rename. The rules for a changed shape are in `.claude/rules/simulation.md`. World gen may change; a player whose tile
+becomes unwalkable is moved to town.
 
 ## Design pillars
 1. **A living realm** — simulated adventurers are the heart: they must visibly gather, fight, trade, craft, chat and

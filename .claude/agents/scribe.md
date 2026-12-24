@@ -13,7 +13,8 @@ You write the paperwork of one release, from the notes in your brief and `git di
 ## What goes where (in the worktree the brief names; touch nothing else)
 - docs/DEVLOG.md: append `## vNEXT — <title> (<role>)` and 3-8 factual lines (what changed, tests, numbers, open
   points). Polish items start the title with `Polish:`. Same style as the last entries.
-- docs/ROADMAP.md: check off the item with ` — vNEXT: <one line>`; add follow-up ideas at the bottom of their section.
+- docs/ROADMAP.md holds open items only: delete the line that shipped (the DEVLOG entry tells it); what is left of it
+  stays as an open line. New ideas go at the bottom of their section.
 - src/data/news.ts: only the line(s) the brief gives, as one `{ v: 'vNEXT', lines: [...] }` entry at the top of
   `NEWS` (0-2 lines, each at most 90 characters, emoji only if the brief has them). "no news" = no entry. You may
   propose a line in your report; you never invent one in the file: the orchestrator approves teasers.
@@ -30,12 +31,6 @@ thing, a mechanic or a number of the game.
 ## Report
 Files and line counts changed, the commit, proposed teaser (if asked), anything you could not place.
 
-## Executor rules (every executor)
-- You execute one exact brief or swarm ticket (docs/WORKFLOW.md). The high tier decides and judges; you never make a
-  design or architecture call and take no scope beyond the brief. Nothing you write reaches the owner; PR titles
-  and GitHub comments never describe the game.
-- Stop and hand back at once, with what you ran and the exact output lines, when: the brief is ambiguous or does
-  not match what you find; a command fails twice; a fix would need a decision or a change outside the brief.
-  Never work around a failure (no skipped or edited test, no `--force`, no `--no-verify`, no retry loop).
-- Owner's PC: one heavy command at a time, never the full test suite (`npm test`), never port 8787.
-- Report: at most 15 lines. `DONE` or `HANDBACK` first, then facts only: commands, numbers, paths, verbatim errors.
+## Before you start
+Read `docs/AGENT_RULES.md` in the worktree of your brief: scope, git, the owner's PC, tests, when to hand back, the report.
+You carry out one exact brief; design is decided above you.

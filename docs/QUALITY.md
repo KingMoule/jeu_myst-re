@@ -1,7 +1,8 @@
 # Quality checks
 
 Use a clean worktree. Keep screenshots, raw errors and details of the game out of owner-facing messages.
-Run one heavy job at a time on the owner's PC. Never use the home server for QA.
+On the owner's PC every command below goes through `scripts/slot.sh` (`docs/AGENT_RULES.md`). Never use the home server
+for QA.
 
 ## Browser checks
 
@@ -16,7 +17,8 @@ contexts and a fake clipboard. They do not rebuild or open the owner's browser p
 | `node scripts/qa.mjs --baseline reports/before.json` | As above, also shows percentage change in startup and mean frame interval by configuration. |
 | `npm run shot` | Dev-server views and staging for manual review. A page or console error exits nonzero. |
 
-If Chromium is missing, use `npx playwright-core install --only-shell chromium` or an installed Chrome or Edge.
+If Chromium is missing: an installed Chrome or Edge is used. In the cloud, `npx playwright-core install --only-shell
+chromium`; on the owner's PC a download needs their yes.
 For a comparison, run the baseline build first, copy `reports/quality.json` to `reports/before.json`,
 build the candidate, then run with `--baseline`. Keep hardware and browser version fixed. Each run overwrites
 quality.json. Positive time deltas are slower. The 20-frame sample is a diagnostic, not a performance budget.
@@ -66,7 +68,7 @@ $env:SCALE = '1'
 node node_modules/vitest/vitest.mjs run tests/scale3.test.ts tests/savediet.test.ts tests/savespace.test.ts tests/release.test.js
 ```
 The scale suite covers a crowded live update, an offline day and the size of a 30-day state. Compare to the
-budgets in tests/scale3.test.ts. For a pure optimization, compare `npx vite-node scripts/simhash.ts` on base and
+budgets in tests/scale3.test.ts. For a pure optimization, compare `npx --no-install vite-node scripts/simhash.ts` on base and
 candidate using the same runtime. Use `--expect <hash>` to fail on drift.
 
 ## Release checks

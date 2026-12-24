@@ -12,9 +12,10 @@ You release one branch of the Hollowmarch repo. The script does the work; you ru
 
 ## Steps (in the worktree the brief names)
 1. `git status --short` must be empty and the branch must not be `main`; otherwise HANDBACK.
-2. `node scripts/release.mjs prepare <kind> <what>`. An ambiguous roadmap conflict stops preparation. Hand it back.
+2. `bash scripts/slot.sh node scripts/release.mjs prepare <kind> <what>`. An ambiguous roadmap conflict stops preparation. Hand it back.
 3. `node scripts/release.mjs land` (waits up to 8 minutes for the PR checks). Exit 5 = still pending: run the same
    command again, at most 4 times. Use `--wait 0` for a single poll. Every new revision needs its own green build.
+The branch was already prepared and has a new fix: it must be amended into the release commit, not added on top. HANDBACK.
 4. After `RELEASED`: `node scripts/release.mjs deploy` (exit 5 = run again, at most 4 times).
 
 ## Hand back (never fix)
@@ -25,12 +26,6 @@ main is urgent: say so on the first line. You never edit files, never resolve co
 ## Report
 Version released, PR number, deployed SHA and run ID, or the failing step and its output.
 
-## Executor rules (every executor)
-- You execute one exact brief or swarm ticket (docs/WORKFLOW.md). The high tier decides and judges; you never make a
-  design or architecture call and take no scope beyond the brief. Nothing you write reaches the owner; PR titles
-  and GitHub comments never describe the game.
-- Stop and hand back at once, with what you ran and the exact output lines, when: the brief is ambiguous or does
-  not match what you find; a command fails twice; a fix would need a decision or a change outside the brief.
-  Never work around a failure (no skipped or edited test, no `--force`, no `--no-verify`, no retry loop).
-- Owner's PC: one heavy command at a time, never the full test suite (`npm test`), never port 8787.
-- Report: at most 15 lines. `DONE` or `HANDBACK` first, then facts only: commands, numbers, paths, verbatim errors.
+## Before you start
+Read `docs/AGENT_RULES.md` in the worktree of your brief: scope, git, the owner's PC, tests, when to hand back, the report.
+You carry out one exact brief; design is decided above you.
