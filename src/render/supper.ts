@@ -157,13 +157,16 @@ const LAY = 7;
 const SEATS = ([0, 1, 2] as const).map(yardSeats);
 /** On a thin evening they draw the two stools up to the table, this far down their tile. */
 const DRAWN_UP = 0.2;
+/** The classic view shows a table's top over its front: who sits behind it is drawn this much further back, or a hat is all one sees. */
+const CLEAR = 0.32;
 /** The same places as somewhere to sit (pastimes.ts): on the bench before them, those south of the table with their back to us. */
-const SPOTS: readonly (readonly Spot[])[] = SEATS.map((seats, look) =>
+const spotsOf = (flat: boolean): readonly (readonly Spot[])[] => SEATS.map((seats, look) =>
   seats.map((s, i) => {
     const north = s.y < 1, bench = (north ? 1.5 + BENCHES[0] + 0.02 : 1.5 + BENCHES[1] + 0.02) - (s.y + 0.5);
-    return { fire: NaN, wall: 0, seat: { id: 100 + look * 100 + i, dx: 0, dy: look ? bench : DRAWN_UP, back: !north, table: s.face } };
+    return { fire: NaN, wall: 0, seat: { id: 100 + look * 100 + i, dx: 0, dy: look ? bench - (flat && north ? CLEAR : 0) : DRAWN_UP, back: !north, table: s.face } };
   }),
 );
+const SPOTS = spotsOf(false), FLAT_SPOTS = spotsOf(true);
 
 export class Supper {
   /** Testing: an evening set by hand; null: as the wire tells it. */
@@ -220,7 +223,7 @@ export class Supper {
   seatAt(x: number, y: number): Spot | null {
     if (this.shown === null || this.laid < LAY - 0.5) return null;
     const dx = Math.floor(x - this.ox + 0.5), dy = Math.floor(y - this.oy), seats = SEATS[this.shown];
-    for (let i = 0; i < seats.length; i++) if (seats[i].x === dx && seats[i].y === dy) return SPOTS[this.shown][i];
+    for (let i = 0; i < seats.length; i++) if (seats[i].x === dx && seats[i].y === dy) return (this.host?.three === false ? FLAT_SPOTS : SPOTS)[this.shown][i];
     return null;
   }
   /** One sits at (x, y), before they are drawn: on a thin evening one of the two stools goes under them. */
