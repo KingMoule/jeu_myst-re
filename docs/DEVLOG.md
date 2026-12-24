@@ -3835,7 +3835,7 @@
 - New references with the book: full bf38086a, core 049dd47c. Solo catch-up x1.07; a 24-day save 776k of 850k.
 - Fixed: a coarse step too short for one gathering left a line of 0 herbs in an adventurer's bag.
 
-## vNEXT — The look, second wave, and the last panels
+## v0.249.0 — The look, second wave, and the last panels
 - A way to judge the art: docs/LOOKBENCH.md and scripts/lookbench.mjs (fixed scenes, measures, six marks by a judge; docs/look/history.md
   and weakest.md say what to do next). Marks went from 2,2,3,2,2,2 to 3,3,3,3,2,3; motion and the wild at night are the weakest left.
 - Engines for later art (docs/design/look2.md): coats of beasts, plants of many shapes, litter of each land, drawn icons for every good
