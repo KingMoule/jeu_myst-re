@@ -5,10 +5,9 @@ the bottom of the right section. An item that ships is deleted here (the DEVLOG 
 open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are old: measure again before you plan on one.
 
 ## Next up (high value)
-- [ ] Small fix lot, first: "Your bags are full!" is sent 75-95 times a second with full bags beside dropped materials
-  (`game.ts`; the limit must draw nothing from the rng). A night fight costs ~10 % more render time than v0.249.0 (15.9 against
-  14.5 ms, processor slowed 4x) and a far wood ~1 ms: find it and take it back. In 3D a click on a picture in a tight heap means
-  its neighbour one time in five.
+- [ ] Goods a build does not know (after v0.253): the mailbox (`save.ts` sanitizeMarket, `server/realmdocs.ts` soundMailbox) and the player's own
+  orders still drop them on load: send them to `aside` too; `owedUniques` (`questrewards.ts`) does not look there; tell the player goods wait.
+- [ ] A click on a drop within 2 s of "bags are full" gets no answer (`game.ts`); a drop behind an ownerless home may be picked through the house.
 - [ ] Items 2, wave 2 (#452; plan in `items2.md` on that branch): the stored save's diet it waited for shipped in v0.251.0; the exported
   form is still over its 850k line with the wave in: the lead decides that line before merging. Also: nobody trades Winter Tile or Gourd Ice; processor cost to measure again
   (limit x1.10); camp-only elites leave parts worth up to 140 g (decide). Its commit fdac9282 also mends a small live defect:
@@ -25,7 +24,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] The last emoji a player sees: gathering ring (`src/render/gathering.ts:29`), festival flourish (`renderer.ts`), floaters and chat/toast lines of `bookdrops.ts`, `lore.ts`, `seasons.ts`; a sign is one line in `src/ui/kit/signs.ts`.
 - [ ] Eight realm rows of the item book's wave 1 are never made.
 - [ ] (critics 2026-12-24; ui-ux-designer) A tip hides the goal card for up to 9 s: keep the goal's title line above it. Add the Marchbook and a filled pouch to the standard shots.
-- [ ] (QA 2026-12-24; engine-programmer) `save.ts` never checks `inv` entries: an unknown good loads, then selling it throws. Mend without losing goods a newer build knows.
 - [ ] (spec: docs/design/hands2.md, measured, not greenlit: read its Producer's note first; it covers the next two lines too) (critics 2026-12-23, must-have; game-designer then gameplay-programmer) Scarcity draws hands in solo too: 39-49 of 152 goods sit above 2.7x base and as many under 0.45x after 3 days; the big realm's rule (work goes where goods are dear, `sim.ts` `gatherSkill` and the hunt's pick) only runs with `folk`. Several seeds, economy gate; moves the simhash.
 - [ ] (critics 2026-12-23; game-designer) Purses inflate: 13.7M gold in against 6.5M out over 72 h (seed 7), the median purse 1.1k at 6 h, 18.4k at 72 h. Try a steeper upkeep above about 10k.
 - [ ] (critics 2026-12-23; game-designer) The works run out: all four stood finished after 3 days on two seeds. A small seasonal repair that keeps their effect, so there is always something to build.
