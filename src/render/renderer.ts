@@ -71,6 +71,7 @@ import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMar
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
 import { BASE } from '../data/items';
+import { DROP_SCALE, dropSprite } from './dropsprite';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
 /** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
@@ -2397,6 +2398,10 @@ export class Renderer implements Host3D {
         ctx.fillStyle = grd;
         ctx.fillRect(sx - s * 0.08, sy - s * 3, s * 0.16, s * 3);
         ctx.globalAlpha = 1;
+      } else if (rarity === 1) {
+        // the picture wears the thing's own colours, not its rarity's: a small pool of green says uncommon
+        if (three) three.lightPool(l.x, l.y + 0.3, 0.9, 0.75, 0.85, this.tintDisc(WHITE), color);
+        else ctx.drawImage(this.tintDisc(color), sx - s * 0.45, sy - s * 0.2, s * 0.9, s * 0.6);
       }
       if (!l.entry && l.gold) {
         ctx.fillStyle = '#ffd700';
@@ -2404,15 +2409,17 @@ export class Renderer implements Host3D {
         ctx.arc(sx, sy, s * 0.1, 0, Math.PI * 2);
         ctx.arc(sx + s * 0.12, sy + s * 0.04, s * 0.08, 0, Math.PI * 2);
         ctx.fill();
-      } else if (three) {
-        this.hl = this.hlFor(l);
-        this.drawSprite(lootSprite(color), l.x, l.y + 0.3);
-        this.hl = 0;
-      }
-      else {
-        const spr = lootSprite(color);
-        const bw = spr.width * this.zoom;
-        ctx.drawImage(spr, sx - bw / 2, sy - bw / 2, bw, spr.height * this.zoom);
+      } else {
+        // the thing itself (dropsprite.ts); the bag only for what has no picture
+        const drop = dropSprite(l.entry), spr = drop ?? lootSprite(color), k = drop ? DROP_SCALE : 1;
+        if (three) {
+          this.hl = this.hlFor(l);
+          this.drawSprite(spr, l.x, l.y + 0.3, k);
+          this.hl = 0;
+        } else {
+          const bw = spr.width * this.zoom * k, bh = spr.height * this.zoom * k;
+          ctx.drawImage(spr, sx - bw / 2, sy - bh / 2, bw, bh);
+        }
       }
       if (rarity >= 1 && this.zoom > 1.5) {
         ctx.font = `${Math.round(9 + this.zoom * 1.5)}px sans-serif`;
