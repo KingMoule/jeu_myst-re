@@ -3900,7 +3900,7 @@
 - Drawn signs instead of system emoji in the side menu, attunements, skills, toasts and the busiest panels (`src/ui/kit/signs.ts`, one line a sign).
 - A unique's affix no longer prints its whole fraction ("+13.200000000000001%").
 
-## vNEXT — Polish: a small fix lot
+## v0.253.1 — Polish: a small fix lot
 - Full bags are said once in 8 s per player (2 s for the drop one went for), not 75-95 times a second.
 - Goods and gear a build does not know are kept aside on load (`src/game/aside.ts`, optional `PlayerState.aside`) and come back with the build that
   knows them; nothing throws on them. QA: 2000 rounds of load/save between builds, no good lost or doubled.
