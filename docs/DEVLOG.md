@@ -3768,7 +3768,7 @@
 - Phones: small sounds yield first, a fight's warnings never; 22 to 24% fewer audio nodes in the busiest minute, everywhere about 10% less audio time, same loudness.
 - Left: nobody has listened yet (the ox bell, the kiln's rising and falling notes first); no real phone tried; caravan arrival seen in tests only.
 
-## vNEXT — Skills, second helping, and a quest of several crafts (gameplay, QA)
+## v0.242.0 — Skills, second helping, and a quest of several crafts (gameplay, QA)
 - Fishing: two more aims, eel and barbel, that wear a clay sinker now and then. Kilncraft: sinker, seedpot (a sown row of the Tilled Field starts ahead), stone crock. Cooking: eel, barbel and bream dishes, plain and in a crock (`data/recipes.ts`, `game/aims.ts`, `farming.ts`, `kilnfolk.ts`).
 - Adventurers buy the ware and the dishes and use them, and fish with a sinker once they have one; they make no ware (no potters yet): the player is the maker, and without one there is no sinker, eel or barbel to buy. Twenty of each ware put up for sale all sold in 24 h (4 solo seeds, realms of 200 and 800; six more realm seeds in QA), none at the floor.
 - Fix: a bid under a tenth of a gold is given back; it was lifted to .1 without being charged (`placeOrder`).
