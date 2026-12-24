@@ -207,6 +207,12 @@ function shapeOf(spr: HTMLCanvasElement, opts: VoxelOpts): Shape {
   return shape(data, w, h, deep && opts.maxHalf === undefined ? { ...opts, maxHalf: deep } : opts);
 }
 
+/** Its model without options, as columns: `half` the half-depth of pixel (x, y), 0 where there is none; `base` the row boundary it stands on. */
+export function columnsOf(spr: HTMLCanvasElement): { w: number; h: number; base: number; half: (x: number, y: number) => number } {
+  const { w, h, half, base } = shapeOf(spr, NO_OPTS);
+  return { w, h, base, half: (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : half[(y + 1) * (w + 2) + x + 1]) };
+}
+
 /** The voxel model of RGBA pixels (`w` × `h`), every face of it, triangle by triangle. */
 export function voxelFromPixels(data: Uint8ClampedArray, w: number, h: number, opts: VoxelOpts = {}): THREE.BufferGeometry {
   return loose(shape(data, w, h, opts));

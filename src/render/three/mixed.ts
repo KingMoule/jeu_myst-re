@@ -13,9 +13,11 @@ import type { VoxelModel } from './voxel';
 /**
  * A model drawn at most this many times in a frame goes in the mixed batch rather than its own instanced call. Measured
  * (look2.md, "Measured"): a far view of the town at 4, 8, 16 and any number is 155, 127, 81 and 51 calls, and the
- * graphics card needs 3.1, 2.9, 2.35 and 2.3 ms. The processor's share did not differ by more than the noise.
+ * graphics card needs 3.1, 2.9, 2.35 and 2.3 ms. A thick wood in a far view, switched back and forth within one page at
+ * 16, 32, 64 and any number: 109, 86, 65 and 59 calls; from 16 to 64 a frame takes 1.9 ms less of 24.7 (processor slowed
+ * four times), 0.8 less of 6.4 with the card waited for. (Two page loads of one build differ by more than that.)
  */
-export const FEW = 16;
+export const FEW = 64;
 /** Frames a model must have gone unused before it can be dropped to make room. */
 export const KEEP = 300;
 

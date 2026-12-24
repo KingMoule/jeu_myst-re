@@ -13,7 +13,7 @@ import type { Listing } from './state';
 /** The bags sorted: gear first (rarest, then highest level), then materials by id; empty slots last. */
 export function sortBags(g: Game): void {
   const size = bagSize(g.p.inv);
-  const pouch = (g.p.inv.slice(size) as { kind: 'mat'; id: string; qty: number }[]).sort((a, b) => MAT[a.id].tier - MAT[b.id].tier || MAT[a.id].name.localeCompare(MAT[b.id].name));
+  const pouch = (g.p.inv.slice(size) as { kind: 'mat'; id: string; qty: number }[]).sort((a, b) => (MAT[a.id]?.tier ?? 0) - (MAT[b.id]?.tier ?? 0) || (MAT[a.id]?.name ?? a.id).localeCompare(MAT[b.id]?.name ?? b.id));
   const items = g.p.inv.slice(0, size).filter(Boolean) as InvEntry[];
   items.sort((a, b) => {
     if (a.kind !== b.kind) return a.kind === 'item' ? -1 : 1;

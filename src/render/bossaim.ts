@@ -8,7 +8,7 @@ import type { Monster } from '../game/game';
 import type { HoverHit } from './hover';
 import { depthOf, spritePixels } from './sprites';
 
-type ToScreen = (x: number, y: number, h?: number) => readonly [number, number];
+export type ToScreen = (x: number, y: number, h?: number) => readonly [number, number];
 /** A creature as drawn last: its picture, its feet (tiles) and its size. */
 export interface Drawn {
   spr: HTMLCanvasElement;

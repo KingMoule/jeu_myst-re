@@ -3899,3 +3899,11 @@
   a named piece without a distinct look. Sheet: `npx --no-install vite-node scripts/iconsheet.ts named out.png` (or `signs`).
 - Drawn signs instead of system emoji in the side menu, attunements, skills, toasts and the busiest panels (`src/ui/kit/signs.ts`, one line a sign).
 - A unique's affix no longer prints its whole fraction ("+13.200000000000001%").
+
+## v0.253.1 — Polish: a small fix lot
+- Full bags are said once in 8 s per player (2 s for the drop one went for), not 75-95 times a second.
+- Goods and gear a build does not know are kept aside on load (`src/game/aside.ts`, optional `PlayerState.aside`) and come back with the build that
+  knows them; nothing throws on them. QA: 2000 rounds of load/save between builds, no good lost or doubled.
+- A click takes the drop whose picture is under the pointer, front one first (`src/render/dropaim.ts`): wrong picks 33 % -> 2 % in 3D, 0 in 2D.
+- Far views share more draw calls (`FEW` 16 -> 64, `mixed.ts`): a wood at zoom 1 24.7 -> 23.0 ms (processor slowed 4x). The night fight's "10 %"
+  measured as 2 %, within noise; `scripts/prof.mjs` has the scenes `wood` and `fight`.

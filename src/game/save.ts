@@ -1,4 +1,5 @@
 import { sanitizeDry } from './bookdrops';
+import { mendGoods } from './aside';
 import { sanitizeHome } from './homes';
 import { sanitizeTies } from './ties';
 import { sanitizeFavors } from './favors';
@@ -145,6 +146,8 @@ export function migrate(raw: any): GameState {
     if (!Array.isArray(raw.player.stashNames)) delete raw.player.stashNames;
     else raw.player.stashNames = raw.player.stashNames.slice(0, raw.player.stashTabs).map(sanitizeTabName);
   }
+  // goods this build does not know: aside, and back once it does
+  mendGoods(raw.player);
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
   // a damaged Trading Post or mailbox: what cannot be read goes, the rest stays
   sanitizeMarket(raw);
