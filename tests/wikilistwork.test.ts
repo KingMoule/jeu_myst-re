@@ -2,13 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { PACK } from '../src/data/leather';
 import { PLAYER_RECIPES, type StationId } from '../src/data/recipes';
-import { NOTES, STATION_WHERE, STATION_WHERE_REALM } from '../src/data/wiki/site';
+import { NOTES, SAY, STATION_WHERE, STATION_WHERE_REALM } from '../src/data/wiki/site';
 import type { Game } from '../src/game/game';
 import { addMat } from '../src/game/inventory';
 import { packOf } from '../src/game/leatherwork';
 import { AHEAD, recipesAt } from '../src/game/recipebook';
 import { noteHarvest } from '../src/game/spoils';
-import { craftSecs, SAY, workSecs } from '../src/game/wikikit';
+import { craftSecs, workSecs } from '../src/game/wikikit';
 import { known, RESOURCE, WARE_ROWS } from '../src/game/wikiknown';
 import { listPage } from '../src/game/wikilists';
 import type { Cell, ListPage, Row } from '../src/game/wikitypes';

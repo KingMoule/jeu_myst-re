@@ -1,3 +1,4 @@
+import { fmtNum } from '../../core/util';
 import type { SkillId } from '../skills';
 import type { Words } from '../wikidefs';
 
@@ -55,8 +56,8 @@ export const NAV_HOME = 'Main page';
 
 export const HOME = {
   welcome: 'Welcome to the Marchbook',
-  /** Under it. `n` counts the pages there are; it never says of how many. */
-  pages: (n: number, reader: string): string => `${count(n, 'page')} in ${reader}'s copy`,
+  /** Under it: what the copy holds and, of that, what the reader's own work put there. It never says of how many. */
+  pages: (n: number, own: number): string => (n ? `**${fmtNum(n)} ${n === 1 ? 'page' : 'pages'}**, ${own === n ? (n === 1 ? 'from your own work' : 'all from your own work') : `${own ? fmtNum(own) : 'none'} of them from your own work`}` : '**No pages yet**'),
   sub: 'Look up what you hold, what you fight and what you mean to make.',
   portals: 'Browse',
   trades: 'Trades',
@@ -64,6 +65,13 @@ export const HOME = {
   featured: 'Featured page',
   readOn: 'Read on',
   start: 'Good places to start',
+  near: 'Close to opening',
+  /** In `fresh`: a page that is new, the pages a level brought, a page with more than one new section. */
+  newPage: 'New page',
+  brought: (n: number): string => `${n} new ${n === 1 ? 'page' : 'pages'}`,
+  sections: (n: number): string => `${n} new sections`,
+  /** The last entry: the profile and its patterns. */
+  ferry: 'The ferryman’s box',
 } as const;
 
 /** The main page's tiles, one line each. The three last lead straight to a list. */
@@ -137,7 +145,7 @@ export const LISTS: Readonly<Record<string, ListWords>> = {
   'gear.offhand': { name: 'Off hand', lead: 'What goes in the other hand.' },
   'gear.armour': { name: 'Armour', lead: 'What is worn from head to foot. The chips narrow it to one part of you.' },
   'gear.jewel': { name: 'Rings and amulets', lead: 'Small pieces, worn for what they add and not for their armour.' },
-  trades: { name: 'Trades', lead: 'Sixteen trades, each raised by doing it, with where you stand in every one.' },
+  trades: { name: 'Trades', lead: 'Every trade there is, each raised by doing it, and where you stand in it.' },
   lands: { name: 'Lands', lead: 'The lands of the realm by the levels that suit them.' },
   places: { name: 'Places', lead: 'The places you have found on foot.' },
   'res.logging': { name: 'Trees', lead: 'Trees to fell, by the Logging level each one asks.' },
@@ -354,11 +362,8 @@ export const TRADE_BEGIN: Readonly<Record<SkillId, string>> = {
 export const EMPTY = {
   /** What it has left you. */
   left: 'Nothing yet but the coin. Whatever else it leaves you is written here.',
-  /** Where from. */
-  from: 'Nobody has written down where it comes from. Ask at the Trading Post: others sell what they find.',
-  /** Where it is. */
-  where: 'Not noted yet. Fell a few more and its ground goes on your map.',
-  whereRes: 'Not noted yet. Work it once and the land is written here.',
+  /** The same for a kill older than the count: what it gave is not known. */
+  leftBefore: 'What it left you before you began to count was not written down.',
   /** Trade: no order either way. */
   trade: 'Nobody is buying or selling it just now. Place an order and it waits for you.',
   /** What it is for: no recipe in sight takes it. */
@@ -368,10 +373,6 @@ export const EMPTY = {
   /** The tip on an en dash. */
   cell: 'Not noted yet',
 } as const;
-
-/** The infobox's last row: the reader's own count toward the next page of notes. `unit`: "felled", "harvests". */
-export const NEXT_NOTES = (have: number, at: number, unit: string): string => `Next page of notes: ${have} of ${at} ${unit}`;
-export const UNITS = { beast: 'felled', boss: 'felled', res: 'harvests', warren: 'catches', skill: 'levels', item: 'had', land: 'pages' } as const;
 
 // ------------------------------------------------------------------ infobox labels
 
@@ -419,7 +420,7 @@ export const FACTS = {
 export const AT_LEVEL = (level: number): string => `at level ${level}`;
 /** "Had in all" at the counter's cap. */
 export const OR_MORE = (n: number): string => `${n} or more`;
-export const ACTS = { mark: 'Mark on map', goto: 'Go to it', way: 'Show the way' } as const;
+export const ACTS = { mark: 'Mark on map', goto: 'Go to it', way: 'Show me the way' } as const;
 
 // ------------------------------------------------------------------ headings: sections and tables
 
@@ -531,10 +532,62 @@ export const NOTES = {
   own: 'These are your own counts, and nobody else’s.',
   /** Under a gear table. */
   common: 'Figures are for a Common piece made at your level.',
-  /** After the last row of a trade's level table. */
-  onward: 'The table goes on as you do.',
   /** On the rule across it. */
   you: (level: number): string => `You are here: level ${level}`,
+} as const;
+
+/** The small sentences between the tables, which the builders of the pages share (game/wikikit.ts). */
+export const SAY = {
+  /** The infobox's last row; its value is `leftLine`. */
+  nextPage: 'Next page of notes',
+  /** Where from, when only the Trading Post is left to say. */
+  noSource: 'You have not found where it comes from yet.',
+  /** Where it is, before the page that tells it: with `leftLine`. */
+  notNoted: (left: string): string => `Not noted yet: ${left}.`,
+  noAsk: 'Nobody is selling one now',
+  /** A good in the bags that never came by the reader's own hands. */
+  bought: 'You hold some, but none came by your own hands. Your notes start when one does.',
+  notHad: 'You have not had one yet.',
+  /** The lead of a good with neither a source nor a use in sight. */
+  listed: (title: string, group: string): string => `**${title}** is a good the Trading Post lists under ${group}.`,
+  collected: 'Collected',
+  coop: 'Hen coop',
+  hive: 'Beehive',
+  field: 'Tilled Field',
+  shadeBed: 'Shaded croft bed',
+  post: 'Trading Post',
+  counter: 'General Goods',
+  inVault: (n: number): string => `${fmtNum(n)} in the Vault`,
+  edge: (pct: number): string => `+${pct}% Damage, twice that against elites and bosses`,
+  mends: 'Mends the gear you wear',
+  gives: 'Gives',
+  time: 'Time',
+  xpTo: (n: number, trade: string, level: number): string => `${fmtNum(n)} more to ${trade} ${level}`,
+  /** The table of what a node can be worked for, and its column. */
+  aims: 'What you can work it for',
+  perMinute: 'XP a minute',
+  rateNote: 'XP a minute: at your level, with your speed.',
+  /** The same under a bench's list, whose goods run out. */
+  makeNote: 'XP a minute: at your level, while the goods last.',
+  gear: 'Gear',
+  /** Under a trade's level table. */
+  onward: (ahead: number): string => `Shown up to ${ahead} levels past your own.`,
+  /** The Kind of what opens in a trade, when it is no recipe. */
+  kinds: { work: 'To work', technique: 'Technique', rune: 'At the runes', more: 'Room for more' },
+  plots: (n: number): string => `${n} plots on the Tilled Field`,
+  snares: (n: number): string => `${n} snares set at once`,
+  /** What it feeds: the goods a trade hands another. */
+  feedTrade: 'Trade',
+  feedWith: 'With',
+  everyTime: 'every time',
+  next: (what: string): string => `Next: ${what}`,
+  health: (n: number, level: number): string => `${fmtNum(n)} at level ${level}`,
+  stands: 'Stands',
+  /** A patron's recipe the reader may not make yet. */
+  secret: 'Patron secret',
+  trust: (tier: string, patron: string): string => `needs ${tier} with ${patron}`,
+  /** What a good is gathered from when both have one name. */
+  wild: { herb: 'the wild herb of its name', crop: 'the crop of its name', clay: 'a clay bank' } as Partial<Record<ResWord, string>>,
 } as const;
 
 /** Under "How quality works", with a link to its guide after them. */
@@ -591,6 +644,7 @@ export const EVERYDAY: readonly { words: readonly string[]; to: string }[] = [
   { words: ['metal', 'ore', 'rock'], to: 'list.res.mining' },
   { words: ['plant', 'flower'], to: 'list.res.herbalism' },
   { words: ['farm', 'farming', 'seed', 'garden'], to: 'list.res.cultivation' },
+  { words: ['bank', 'storage', 'inventory'], to: 'list.goods' },
   { words: ['skill', 'job', 'profession'], to: 'list.trades' },
   { words: ['map', 'zone', 'area', 'region'], to: 'list.lands' },
   { words: ['sell', 'buy', 'market', 'shop', 'money', 'gold', 'tax', 'auction'], to: 'guide.trading' },
@@ -603,18 +657,4 @@ export const EVERYDAY: readonly { words: readonly string[]; to: string }[] = [
 
 // ------------------------------------------------------------------ the ways in (§5; wired in ui.ts, bags.ts, keyhints.ts)
 
-export const LOOK_IT_UP = 'Look it up';
-
-/** The teaching card `key:book`. `touch` keeps "Menu, then ", which keyhints.ts drops where the buttons stand open. */
-export const BOOK_CARD = {
-  name: 'The Marchbook',
-  card: 'Press L over anything to look it up: where it comes from and what it is for.',
-  touch: 'Hold a finger on a thing to look it up, or tap Menu, then Marchbook to search.',
-} as const;
-
-/** The Help window's lines, as [key, words]. */
-export const HELP_DESK: readonly (readonly [string, string])[] = [
-  ['L', 'look up what is under the mouse, or open the Marchbook'],
-  ['Right click', 'an item, a beast or a tree: look it up'],
-];
-export const HELP_TOUCH: readonly (readonly [string, string])[] = [['Long-press', 'an item for its menu, or a beast, a tree or a vein to look it up']];
+export { BOOK_CARD, HELP_DESK, HELP_TOUCH, LOOK_IT_UP } from '../wikidefs';

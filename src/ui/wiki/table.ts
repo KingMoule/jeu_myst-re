@@ -141,6 +141,9 @@ function namedHtml(c: Cell, r: Row, s: TableState, slot = ''): string {
   return typeof c === 'string' && c ? one({ id: '', text: c }) : cellHtml(c, s);
 }
 
+/** From so many rows on a table can be sorted by its headings (docs/design/wiki2.md §4.1). */
+export const SORTS_FROM = 8;
+
 export function tableHtml(t: Table, s: TableState = {}): string {
   const start = sortAtFirst(t), sort = s.sort ?? start;
   const kept = s.chip ? t.rows.filter((r) => r.lit || r.tags?.includes(s.chip!)) : t.rows;
@@ -159,7 +162,7 @@ export function tableHtml(t: Table, s: TableState = {}): string {
       const p = `p${c.p ?? 1}`;
       if (!c.title) return `<td${cls(p)}></td>`;
       const title = escapeHtml(c.title);
-      if (!t.sort || kept.some((r) => isChips(r.cells[i]) || isAct(r.cells[i]))) return `<th scope="col"${cls(p, c.num && 'num')}>${title}</th>`;
+      if (!t.sort || kept.filter((r) => !r.lit).length < SORTS_FROM || kept.some((r) => isChips(r.cells[i]) || isAct(r.cells[i]))) return `<th scope="col"${cls(p, c.num && 'num')}>${title}</th>`;
       const way = sort === c.key ? 'ascending' : sort === `-${c.key}` ? 'descending' : 'none';
       return `<th scope="col"${cls(p, c.num && 'num', way !== 'none' && 'by')} aria-sort="${way}"><button type="button" class="wp-sort" data-sort="${escapeHtml(t.id)}" data-key="${escapeHtml(c.key)}">${title}<i aria-hidden="true">${way === 'ascending' ? '▲' : '▼'}</i></button></th>`;
     })

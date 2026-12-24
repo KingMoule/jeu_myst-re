@@ -1,12 +1,12 @@
 import { BASE, SLOT_NAMES, SLOTS } from '../data/items';
 import type { Recipe } from '../data/recipes';
 import { SKILL_BY_ID } from '../data/skills';
-import { bold, COLS, FACTS, HOW_QUALITY, LEAD, LISTS, NOTES, SLOT_IS, STUB, TITLES } from '../data/wiki/site';
+import { bold, COLS, FACTS, HOW_QUALITY, LEAD, LISTS, NOTES, SAY, SLOT_IS, STUB, TITLES } from '../data/wiki/site';
 import { patternPiece } from './bookgear';
 import type { Game } from './game';
 import { recipeLabel } from './recipebook';
 import { talismanOf } from './talismanry';
-import { catsOf, crumbs, fact, inLead, needs, once, refs, SAY, secs, stationRef, tradeRef } from './wikikit';
+import { catsOf, crumbs, fact, inLead, needs, once, refs, secs, stationRef, tradeRef } from './wikikit';
 import { gearList, ref, visibleRows, type Known } from './wikiknown';
 import { figures, mainFigure, sureStat } from './wikirows';
 import type { Entry, Navbox, Page, Ref, Section } from './wikitypes';

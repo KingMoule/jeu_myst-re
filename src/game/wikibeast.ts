@@ -1,14 +1,14 @@
 import { beastAt } from '../data/beastlore';
 import { BEHAVIOR_HINTS, CAMP_KINDS, MONSTER, monsterStats, ZONES } from '../data/monsters';
 import { PLACE, placeZone } from '../data/places';
-import { ACTS, COLS, EMPTY, FACTS, LEAD, LISTS, midway, TITLES } from '../data/wiki/site';
+import { ACTS, COLS, EMPTY, FACTS, LEAD, LISTS, midway, SAY, TITLES } from '../data/wiki/site';
 import { BOSSES, HEADINGS, type SectionId } from '../data/wikidefs';
 import { DELVE_NAME } from './dungeon';
 import type { Game } from './game';
 import { bestOf, STAIR_WARDEN } from './spoils';
 import { townWire } from './townkit';
 import { levelFloor, levelsOf, openArticles, type ArticleHead } from './wiki';
-import { catsOf, crumbs, fact, inLead, leftLine, nextFact, once, own, plain, refs, SAY } from './wikikit';
+import { catsOf, crumbs, fact, inLead, leftLine, nextFact, once, own, plain, refs } from './wikikit';
 import { landOf, ref, type Known } from './wikiknown';
 import { beastRank, leftBy, type Left } from './wikirows';
 import type { Entry, Fact, Navbox, Page, Ref, Row, Section } from './wikitypes';
@@ -37,10 +37,10 @@ function words(head: ArticleHead, kind: 'beast' | 'boss', sec: SectionId): Secti
  * What a record has left: the line and the table, or the line that says there is nothing yet; that line is not said
  * beside a table of gear, and with nothing else to say the section is left out.
  */
-function leftSection(left: Left | null, gear: readonly Row[]): Section[] {
+function leftSection(left: Left | null, gear: readonly Row[], none: string = EMPTY.left): Section[] {
   const table = left?.table.rows.length ? left.table : undefined;
   if (!table && !left?.line && gear.length) return [];
-  return [{ id: 'left', title: TITLES.left, ...(left?.line && { text: left.line }), ...(table ? { table } : !gear.length && { stub: EMPTY.left }) }];
+  return [{ id: 'left', title: TITLES.left, ...(left?.line && { text: left.line }), ...(table ? { table } : !gear.length && { stub: none }) }];
 }
 
 /** Arms and armour, by base; none when none was left. */
@@ -162,6 +162,8 @@ function greatPage(g: Game, k: Known, e: Entry, head: ArticleHead): Page {
   const stair = b.record === STAIR_WARDEN;
   const left = leftBy(g, k, b.record, 'left');
   const gear = gearOf(left, null);
+  // (the old boar always leaves a first taker something: a kill of him with nothing is the credit of an older character, spoils.ts `adoptGoods`)
+  const none = b.record === 'gw_den' ? EMPTY.leftBefore : EMPTY.left;
   const greats = k.listed.filter((x) => x.kind === 'boss');
   return {
     entry: e,
@@ -173,7 +175,7 @@ function greatPage(g: Game, k: Known, e: Entry, head: ArticleHead): Page {
       ...nextFact(head),
     ],
     lead: LEAD.great({ title: e.title, land: landRef ? inLead(landRef) : stair ? DELVE_NAME : undefined, rift: !landRef && !stair }),
-    sections: [...words(head, 'boss', 'signs'), ...leftSection(left, gear), ...gearSection(gear), ...words(head, 'boss', 'life'), ...words(head, 'boss', 'tale'), ...words(head, 'boss', 'truth')],
+    sections: [...words(head, 'boss', 'signs'), ...leftSection(left, gear, none), ...gearSection(gear), ...words(head, 'boss', 'life'), ...words(head, 'boss', 'tale'), ...words(head, 'boss', 'truth')],
     nav: greats.length > 1 ? [{ title: LISTS.greats.name, rows: [{ label: '', refs: greats.map(linkTo) }] }] : [],
     see: refs(landRef, ...goodsOf(left, 5)).filter((r) => r.id).slice(0, SEE),
     cats: catsOf(k, e),

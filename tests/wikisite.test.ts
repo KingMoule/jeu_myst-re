@@ -21,7 +21,7 @@ const HERE = '[[res.x|Xx]]';
 
 /** What the functions say, called with short, plain values. */
 const SAID: Record<string, string> = {
-  pages: S.HOME.pages(102, 'Wick'), onePage: S.HOME.pages(1, 'Wick'),
+  pages: S.HOME.pages(102, 41), onePage: S.HOME.pages(1, 1), brought: S.HOME.brought(3), sections: S.HOME.sections(2),
   startTrade: S.START.trade('Smithing', 12), all: S.SEARCH.all('copper'), results: S.SEARCH.results('copper'),
   underBeast: S.UNDER.beast('The Greenwood'), underBeast0: S.UNDER.beast(), underPlace: S.UNDER.place('Mirefen'), underPlace0: S.UNDER.place(),
   beast: S.LEAD.beast({ title: 'Xx', land: HERE }), beast0: S.LEAD.beast({ title: 'Xx' }),
@@ -45,7 +45,9 @@ const SAID: Record<string, string> = {
   stubRes: S.STUB.res({ do: S.RES_DO.vein, trade: 'Mining', level: 1, have: 9 }), stubResLow: S.STUB.res({ do: S.RES_DO.vein, trade: 'Mining', level: 15, have: 9 }),
   stubGear: S.STUB.gear({ station: 'the Forge', trade: 'Smithing', level: 1, have: 9 }), stubGearLow: S.STUB.gear({ station: 'the Forge', trade: 'Smithing', level: 15, have: 9 }),
   stubTrade: S.STUB.trade({ do: S.TRADE_BEGIN.mining }),
-  next: S.NEXT_NOTES(12, 15, S.UNITS.beast), at: S.AT_LEVEL(4), more: S.OR_MORE(50), howSold: S.HOW.sold('14 g'), asked: S.HOW.asked('12 g'),
+  notNoted: S.SAY.notNoted('up to 4 kills'), listed: S.SAY.listed('Xx', 'Hides'), inVault: S.SAY.inVault(12), onward: S.SAY.onward(10), plots: S.SAY.plots(4), snares: S.SAY.snares(2),
+  sayNext: S.SAY.next('Xx'), health: S.SAY.health(1200, 30), trust: S.SAY.trust('Xx', 'Xx'),
+  at: S.AT_LEVEL(4), more: S.OR_MORE(50), howSold: S.HOW.sold('14 g'), asked: S.HOW.asked('12 g'),
   felled: S.FELLED_LINE(97, '7 g'), felled0: S.FELLED_LINE(3), you: S.NOTES.you(12),
   eachCombat: S.EACH_LEVEL.combat(12, 2), eachGather: S.EACH_LEVEL.gather(), eachMake: S.EACH_LEVEL.make(), eachGear: S.EACH_LEVEL.gear(2),
   eachGrow: S.EACH_LEVEL.grow(), eachSnare: S.EACH_LEVEL.snare(), eachEnchant: S.EACH_LEVEL.enchant(40),
@@ -57,6 +59,8 @@ function strings(x: unknown, at: string): [string, string][] {
   if (x && typeof x === 'object') return Object.entries(x).flatMap(([k, v]) => strings(v, `${at}.${k}`));
   return [];
 }
+/** Two sums that no ban below is about: what a thing does, and the way to the next level. */
+const SUMS = [S.SAY.edge(4), S.SAY.xpTo(1230, 'Smithing', 13)];
 const SITE_TEXT = [...Object.entries(S).flatMap(([k, v]) => (k === 'EVERYDAY' ? [] : strings(v, k))), ...strings(SAID, 'said')];
 const GUIDE_TEXT = GUIDES.flatMap((g) => strings(g, g.id)).filter(([at]) => !/\.(see|id)\b/.test(at));
 const TEXT = [...SITE_TEXT, ...GUIDE_TEXT];
@@ -73,10 +77,14 @@ describe('the words of the site', () => {
   it('calls every function of the file above', () => {
     const src = Object.entries(S).flatMap(([k, v]) => (typeof v === 'object' ? Object.entries(v).filter(([, f]) => typeof f === 'function').map(([n]) => `${k}.${n}`) : []));
     expect(src.sort()).toEqual(
-      ['EACH_LEVEL.combat', 'EACH_LEVEL.enchant', 'EACH_LEVEL.gather', 'EACH_LEVEL.gear', 'EACH_LEVEL.grow', 'EACH_LEVEL.make', 'EACH_LEVEL.snare', 'HOME.pages', 'HOW.asked', 'HOW.sold',
-        'LEAD.beast', 'LEAD.gear', 'LEAD.good', 'LEAD.great', 'LEAD.land', 'LEAD.place', 'LEAD.res', 'LEAD.station', 'LEAD.trade', 'NOTES.you', 'SEARCH.all', 'SEARCH.results', 'START.trade',
+      ['EACH_LEVEL.combat', 'EACH_LEVEL.enchant', 'EACH_LEVEL.gather', 'EACH_LEVEL.gear', 'EACH_LEVEL.grow', 'EACH_LEVEL.make', 'EACH_LEVEL.snare', 'HOME.brought', 'HOME.pages', 'HOME.sections', 'HOW.asked', 'HOW.sold',
+        'LEAD.beast', 'LEAD.gear', 'LEAD.good', 'LEAD.great', 'LEAD.land', 'LEAD.place', 'LEAD.res', 'LEAD.station', 'LEAD.trade', 'NOTES.you', 'SAY.edge', 'SAY.health', 'SAY.inVault', 'SAY.listed', 'SAY.next', 'SAY.notNoted', 'SAY.onward', 'SAY.plots', 'SAY.snares', 'SAY.trust', 'SAY.xpTo', 'SEARCH.all', 'SEARCH.results', 'START.trade',
         'STUB.gear', 'STUB.good', 'STUB.res', 'STUB.trade', 'UNDER.beast', 'UNDER.place'],
     );
+  });
+
+  it('writes the numbers of a sum out', () => {
+    expect(SUMS).toEqual(['+4% Damage, twice that against elites and bosses', '1,230 more to Smithing 13']);
   });
 
   it('says no percentage, no odds and nothing of what is missing', () => {

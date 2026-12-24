@@ -1,11 +1,11 @@
 // The page of a resource (docs/design/wiki2.md §4.2): what it gives, what it can be worked for, what the hands know of it.
 import { describe, expect, it } from 'vitest';
 import { LORE_AT, LORE_BY_KIND } from '../src/data/lore';
-import { LEAD, STUB, RES_DO } from '../src/data/wiki/site';
+import { ACTS, LEAD, RES_DO, SAY, STUB } from '../src/data/wiki/site';
 import type { Game } from '../src/game/game';
 import { perkLine } from '../src/game/lore';
 import { noteHarvest, noteHaul } from '../src/game/spoils';
-import { SAY, workSecs } from '../src/game/wikikit';
+import { workSecs } from '../src/game/wikikit';
 import { AIM_ROWS, known, RESOURCE } from '../src/game/wikiknown';
 import { page } from '../src/game/wikipages';
 import type { Page, Row, Section } from '../src/game/wikitypes';
@@ -82,7 +82,7 @@ describe("a new character's pine tree", () => {
     expect(p.lead).toBe(LEAD.res({ title: 'Pine Tree', word: 'tree', trade: '[[skill.logging|Logging]]', level: 1, gives: '[[item.log_pine|Pine Log]]' }));
     expect(fact(p, 'Taken')).toBe(0);
     expect(fact(p, 'Land')).toBe('The Greenwood');
-    expect(act(p)).toEqual({ act: 'way', arg: 'node:tree_pine', text: SAY.way });
+    expect(act(p)).toEqual({ act: 'way', arg: 'node:tree_pine', text: ACTS.way });
     expect(rows(p, 'gives').map((r) => r.id)).toEqual(['log_pine']);
     expect(rows(p, 'gives')[0].cells.slice(1, 4)).toEqual([SAY.everyTime, null, null]);
     expect(part(p, 'signs')).toBeUndefined();

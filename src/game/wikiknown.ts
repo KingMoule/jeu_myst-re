@@ -354,13 +354,13 @@ export function ref(k: Known, id: string, more: { text?: string; row?: string; c
 
 /**
  * The pages a trade's level brought, in reading order; `from`: the last level told of before (without it the one below).
- * What the player's own work has opened since is not among them.
+ * What the player's own work has opened since is not among them. `k`: what is known, when it is at hand.
  */
-export function broughtBy(g: Game, skill: SkillId, level: number = g.level(skill), from: number = level - 1): Entry[] {
+export function broughtBy(g: Game, skill: SkillId, level: number = g.level(skill), from: number = level - 1, k?: Known): Entry[] {
   const now = doors(g, [], { skill, level }).door;
   const then = doors(g, [], { skill, level: from }).door;
   const fresh = new Set([...now].filter(([id, d]) => d === 'shown' && then.get(id) !== 'shown').map(([id]) => id));
-  return fresh.size ? known(g).listed.filter((e) => e.door === 'shown' && fresh.has(e.id)) : [];
+  return fresh.size ? (k ?? known(g)).listed.filter((e) => e.door === 'shown' && fresh.has(e.id)) : [];
 }
 
 /** "Smithing 12: 3 new pages": one line of "New in your copy" for each trade that brought any. */
@@ -373,9 +373,9 @@ export interface LevelNews {
 }
 
 /** A row for each trade whose level brought pages, `from` as in `broughtBy`; the rest are left out. */
-export function levelNews(g: Game, reached: readonly (readonly [skill: SkillId, level: number, from?: number])[]): LevelNews[] {
+export function levelNews(g: Game, reached: readonly (readonly [skill: SkillId, level: number, from?: number])[], k?: Known): LevelNews[] {
   return reached.flatMap(([skill, level, from]) => {
-    const entries = broughtBy(g, skill, level, from);
+    const entries = broughtBy(g, skill, level, from, k);
     return entries.length ? [{ skill, name: SKILL_BY_ID[skill].name, level, entries }] : [];
   });
 }

@@ -173,9 +173,3 @@
 @media (prefers-reduced-motion: reduce) {
   .mb-nav { transition: none !important; }
 }
-
-/* ---- the ways in: the side menu's gilt dot while something is unread (the skills panel's doors: panels/skills.css) */
-#menubar button[data-gilt]::after { content: ''; position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; border: 1px solid #1a0f08; background: radial-gradient(circle at 35% 30%, #fff3c0, #f0c866 45%, #a8781e); pointer-events: none; }
-/* the phone's Menu button, until the book is first opened: on the left corner, for the right one is its badge's */
-#menubar #btn-menu[data-page]::before { content: ''; position: absolute; top: -4px; left: -4px; width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 1px solid #1a0f08; background: radial-gradient(circle at 35% 30%, #fff3c0, #f0c866 45%, #a8781e); pointer-events: none; }
-#menubar.open #btn-menu[data-page]::before { display: none; }

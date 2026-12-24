@@ -1,11 +1,11 @@
 import { KILN_BATCH } from '../data/kiln';
 import { ZONES } from '../data/monsters';
 import { PLAYER_RECIPES, type StationId } from '../data/recipes';
-import { CHIPS, COLS, FACTS, LEAD, linked, LISTS, NOTES, STATION_WHERE, STATION_WHERE_REALM } from '../data/wiki/site';
+import { CHIPS, COLS, FACTS, LEAD, linked, LISTS, NOTES, SAY, STATION_WHERE, STATION_WHERE_REALM } from '../data/wiki/site';
 import type { Game } from './game';
 import { AHEAD, craftKind, recipesAt, recipeState } from './recipebook';
 import { openArticles } from './wiki';
-import { craftSecs, HOME, needs, outRef, perMinute, plain, SAY, tradeRef, wayTo, workSecs } from './wikikit';
+import { craftSecs, HOME, needs, outRef, perMinute, plain, tradeRef, wayTo, workSecs } from './wikikit';
 import { GROUP_OF, ref, RESOURCE, WARE_ROWS, type Known } from './wikiknown';
 import type { Chip, Col, Entry, ListPage, Row } from './wikitypes';
 

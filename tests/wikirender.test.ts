@@ -5,7 +5,7 @@ import type { Page, Table } from '../src/game/wikitypes';
 import { lineHtml, pageHtml } from '../src/ui/wiki/page';
 import { iconHtml, pictureHtml } from '../src/ui/wiki/pictures';
 import { firstSentence, previewHtml } from '../src/ui/wiki/preview';
-import { cellHtml, nextSort, numberIn, numHtml, sortAtFirst, sortRows, tableHtml } from '../src/ui/wiki/table';
+import { cellHtml, nextSort, numberIn, numHtml, sortAtFirst, sortRows, SORTS_FROM, tableHtml } from '../src/ui/wiki/table';
 import { FIXTURE_LISTS, FIXTURES } from './fixtures/wikipages';
 
 const PAGES = Object.entries({ ...FIXTURES, ...FIXTURE_LISTS });
@@ -106,13 +106,16 @@ describe('sorting', () => {
 
 describe('a table', () => {
   it('has headings a reader hears: scope, and aria-sort on those that sort', () => {
-    const html = tableHtml(table(), { sort: '-n' });
+    const rows = Array.from({ length: SORTS_FROM }, (_, i) => ({ id: `r${i}`, cells: [`r${i}`, i] }));
+    const html = tableHtml(table({ rows }), { sort: '-n' });
     expect(html.match(/<th scope="col"/g)).toHaveLength(2);
-    expect(html.match(/<th scope="row"/g)).toHaveLength(3);
+    expect(html.match(/<th scope="row"/g)).toHaveLength(SORTS_FROM);
     expect(html).toContain('aria-sort="descending"');
     expect(html).toContain('aria-sort="none"');
     expect(html).toContain('data-sort="t" data-key="n"');
-    expect(tableHtml(table({ sort: undefined }))).not.toMatch(/aria-sort|<button/);
+    expect(tableHtml(table({ rows, sort: undefined }))).not.toMatch(/aria-sort|<button/);
+    // (a short one is read at a glance: nothing to press)
+    expect(tableHtml(table({ rows: rows.slice(1) }), { sort: '-n' })).not.toMatch(/aria-sort|<button/);
   });
   it('explains its dashes in one line, unless its note does', () => {
     expect(tableHtml(table())).toContain(NOTES.dash);

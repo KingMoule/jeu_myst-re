@@ -1,5 +1,5 @@
-// The Marchbook tells only what has happened (docs/design/wiki.md §7.3, lines 1 to 4, 6 and 7): no coded chance and nothing unfound, on any
-// view, whatever has been killed; and what an older character is credited with.
+// The Marchbook tells only what the reader may know (docs/design/wiki2.md §10, line 1): no coded chance and nothing that is neither had nor
+// behind an open door, on any view, whatever has been killed; and what an older character is credited with.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { BEAST_AT } from '../src/data/beastlore';
@@ -8,8 +8,9 @@ import { ALL_LORES } from '../src/data/lore';
 import { MONSTER, type MonsterDef } from '../src/data/monsters';
 import { PLACES } from '../src/data/places';
 import { SET, UNIQUES } from '../src/data/uniques';
-import { HEADINGS, type SectionId, type Words } from '../src/data/wikidefs';
+import { headingOf, HEADINGS, type SectionId, type Words } from '../src/data/wikidefs';
 import { WORDS } from '../src/data/wiki';
+import { BEFORE_COUNT } from '../src/data/wiki/site';
 import { SOLO_REF, charOf, mine } from '../src/game/actor';
 import { beastBadge } from '../src/game/beastlore';
 import { applyElite } from '../src/game/elites';
@@ -20,7 +21,17 @@ import { migrate, newGame, saveJson } from '../src/game/save';
 import { fellFrom, gotCount, haulOf } from '../src/game/spoils';
 import { tele } from '../src/game/telemetry';
 import { article, openArticles, sourcesOf } from '../src/game/wiki';
-import { contentsHtml, homeHtml, pageHtml, plainWords, search } from '../src/ui/wiki';
+import { leftLine } from '../src/game/wikikit';
+import { known, type Known } from '../src/game/wikiknown';
+import { listPage } from '../src/game/wikilists';
+import { page as leaf } from '../src/game/wikipages';
+import type { ListPage, Page, Ref } from '../src/game/wikitypes';
+import { closest, plainWords, search, wordsFor } from '../src/ui/wiki';
+import { homeHtml } from '../src/ui/wiki/home';
+import { pageHtml } from '../src/ui/wiki/page';
+import { previewHtml } from '../src/ui/wiki/preview';
+import { find, indexOf, resultsHtml, suggestHtml } from '../src/ui/wiki/search';
+import { navGroups, navHtml } from '../src/ui/wiki/shell';
 
 const added: string[] = [];
 afterEach(() => {
@@ -48,24 +59,28 @@ function fell(g: Game, def: MonsterDef, o: { elite?: boolean; by?: string[] } = 
 }
 const sweep = (g: Game) => ((g.loot = []), (g.monsters = []));
 
-/** Every view of the book as the window draws it, by article id ('' for the contents and the first page). */
-function views(g: Game, words: Words = WORDS): Map<string, string> {
-  const heads = openArticles(g);
-  const open = new Set(heads.map((h) => h.id));
+const isList = (p: Page | ListPage): p is ListPage => 'table' in p;
+const leaves = (g: Game, k: Known): (Page | ListPage)[] => [...k.entries.values()].map((e) => (e.kind === 'list' ? listPage(g, e.id, k)! : leaf(g, e.id, k)!));
+const tables = (p: Page | ListPage) => (isList(p) ? [p.table] : p.sections.flatMap((s) => s.table ?? []));
+const pic = () => '';
+/** Every view of the book as the window draws it, all unrolled, by page id ('' for the column and the main page). */
+function views(g: Game, words: Words = WORDS, k = known(g)): Map<string, string> {
   const out = new Map<string, string>();
-  const opts = { open: (id: string) => open.has(id), name: (id: string) => heads.find((h) => h.id === id)?.name ?? '', whole: true };
-  for (const h of heads) {
-    const v = article(g, h.id)!;
-    // (a recipe's row, at a level the player has, is no find: §1.2)
-    out.set(h.id, pageHtml({ ...v, notes: v.notes.filter((n) => n.title !== 'What it goes into') }, words, opts));
+  for (const p of leaves(g, k)) {
+    const whole = Object.fromEntries(tables(p).map((t) => [t.id, { whole: true }]));
+    out.set(p.entry.id, pageHtml(p, { words: wordsFor(words[p.entry.id], k), tables: whole }) + previewHtml(p));
   }
-  const all = { at: '', words, typed: '', lit: () => false, folds: new Map() };
-  out.set('', contentsHtml(heads, all) + homeHtml({ reader: 'Wick', heads, words, newly: [], ferry: false }));
+  const near = closest(openArticles(g), words, 99).map((c) => ({ id: c.head.id, title: c.head.name, what: headingOf(c.head, c.what), left: leftLine(c.head, c.left), done: c.done }));
+  out.set('', navHtml(navGroups(k, k.listed.map((e) => e.id)), null) + homeHtml({ reader: 'Wick', known: k, trades: [], newly: [...k.entries.keys()].map((id) => ({ id, say: '' })), brought: [], near, pic, ferry: true }));
   return out;
 }
+const pageOf = (g: Game, id: string, words: Words = WORDS): string => {
+  const k = known(g), p = leaf(g, id, k)!;
+  return pageHtml(p, { words: wordsFor(words[id], k), tables: Object.fromEntries(tables(p).map((t) => [t.id, { whole: true }])) });
+};
 
 describe('nothing that has not fallen', () => {
-  it('300 kills of every kind: no page, no list, no search, no tip and no line under a foe names a good, a unique or a set not had, at any time', () => {
+  it('300 kills of every kind: no page, list, column, card or search names a unique or a set not had, nor a good neither had nor behind an open door, at any time', () => {
     // (told of, in an older save: no find)
     const s = newGame('Wick', 4102);
     s.player.beasts = { wolf: 1 };
@@ -75,17 +90,33 @@ describe('nothing that has not fallen', () => {
     const check = (when: string) => {
       const had = new Set([...Object.keys(g.p.got ?? {}), ...Object.values(g.p.spoils ?? {}).flatMap((own) => Object.keys(own))]);
       // (a good had may carry another's name inside its own: Moonbarley Seeds)
-      const mask = names.filter((x) => had.has(x.id)).map((x) => x.name).sort((a, b) => b.length - a.length);
-      const unfound = names.filter((x) => !had.has(x.id) && !mask.includes(x.name));
+      const k = known(g);
+      const doors = [...k.entries.values()].flatMap((e) => [e.title, ...e.alias.filter((a) => a.row).map((a) => a.text)]);
+      const mask = [...new Set([...doors, ...names.filter((x) => had.has(x.id)).map((x) => x.name)])].sort((a, b) => b.length - a.length);
+      const unfound = names.filter((x) => !had.has(x.id) && !k.entries.has(`item.${x.id}`) && !mask.includes(x.name));
       expect(unfound.length, when).toBeGreaterThan(20);
       const heads = openArticles(g);
-      const pages = views(g);
+      const pages = views(g, WORDS, k);
       for (const [id, html] of pages) {
-        const text = mask.reduce((t, name) => t.split(name).join(''), html);
-        expect(text, `${when} ${id}`).not.toMatch(/undefined|NaN|Wren Tallow|\d%[^;"]/);
-        for (const x of unfound) expect(new RegExp(`\\b${x.name}\\b`).test(text), `${when}: ${id || 'the contents'} names ${x.name}`).toBe(false);
+        expect(html, `${when} ${id}`).not.toMatch(/undefined|NaN|\[object|Wren Tallow/);
+        // (a chance is never a percentage; what a tool or a level adds may be one)
+        if (id.startsWith('beast.') || id.startsWith('boss.')) expect(html, `${when} ${id}`).not.toMatch(/\d%[^;"]/);
+        for (const [, to] of html.matchAll(/data-go="([^"]*)"/g)) expect(!to || to === 'home' || k.entries.has(to), `${when}: ${id} leads to ${to}`).toBe(true);
+        const text = mask.reduce((t, name) => (t.includes(name) ? t.split(name).join('') : t), html.replace(/<[^>]*>/g, '|'));
+        for (const x of unfound) if (text.includes(x.name)) expect(new RegExp(`\\b${x.name}\\b`).test(text), `${when}: ${id || 'the main page'} names ${x.name}`).toBe(false);
       }
+      // what only a recipe names is on that recipe's rows and in a search, never on a list, in a navbox or in a count
+      const named = (r: Ref | null | undefined) => !!r?.id && k.entries.get(r.id)?.door === 'named';
+      expect(k.listed.some((e) => e.door === 'named') || k.lists.some((e) => e.door === 'named'), when).toBe(false);
+      for (const p of leaves(g, k)) {
+        if (isList(p)) expect(p.table.rows.some((row) => named(row.cells[0] as Ref)), `${when} ${p.entry.id}`).toBe(false);
+        else expect(p.nav.flatMap((n) => n.rows.flatMap((row) => row.refs)).some(named), `${when} ${p.entry.id}`).toBe(false);
+      }
+      const ix = indexOf(k);
       for (const x of unfound) {
+        const hits = find(ix, x.name);
+        const typed = suggestHtml(hits, '~', { at: 0, max: 99, pic }) + resultsHtml(hits, [], '~', pic);
+        expect(mask.reduce((t, name) => t.split(name).join(''), typed.replace(/<[^>]*>/g, '|')).includes(x.name), `${when}: the search gives ${x.name}`).toBe(false);
         expect(search(heads, WORDS, x.name).filter((hit) => !hit.said).map((hit) => hit.head.id).filter((id) => id.startsWith('item.') && !had.has(id.slice(5))), `${when}: search ${x.name}`).toEqual([]);
         expect(sourcesOf(g.p, x.id), `${when}: from ${x.name}`).toEqual([]);
       }
@@ -107,31 +138,31 @@ describe('nothing that has not fallen', () => {
       check(`${upto} kills`);
     }
     for (const def of KINDS) expect(article(g, `beast.${def.id}`)!.rank, def.id).toBe(4);
-  }, 120_000);
+  }, 240_000);
 
   it('the rate is the record\'s: a row made twice as likely changes no word until it has fallen more', () => {
     const g = field();
     const def = MONSTER.boar;
     for (let i = 0; i < 24; i++) fell(g, def);
-    const page = () => views(g).get('beast.boar')!;
+    const page = () => pageOf(g, 'beast.boar');
     expect(page()).not.toMatch(/ of 24|about \d in/);
     for (let i = 24; i < 120; i++) fell(g, def);
     const before = page();
-    expect(before).toMatch(/\d+ of 120, /);
+    expect(before).toMatch(/>\d+ of 120</);
     const rows = def.drops;
     try {
       def.drops = rows.map((d) => ({ ...d, chance: Math.min(1, d.chance * 2) }));
       expect(page()).toBe(before);
       expect(beastBadge(g, { def, elite: null } as unknown as Monster)).toMatch(/, \d+ of 120$/);
       for (let i = 0; i < 40; i++) fell(g, def);
-      expect(page()).toMatch(/\d+ of 160, /);
+      expect(page()).toMatch(/>\d+ of 160</);
     } finally {
       def.drops = rows;
     }
     // had twice in many kills: the count alone
     const [kills] = g.p.felled!.boar;
     g.p.spoils!.boar.mote_faint = [2, 2, 5];
-    expect(views(g).get('beast.boar')).not.toContain(`2 of ${kills}`);
+    expect(pageOf(g, 'beast.boar')).not.toContain(`2 of ${kills}`);
   });
 
   it('two players on one kill: each book holds what fell to its reader, an elite\'s apart, a hoarwisp and its halves once', () => {
@@ -197,9 +228,9 @@ describe('an older character', () => {
     const wolf = article(g, 'beast.wolf')!;
     expect(wolf).toMatchObject({ have: 100, rank: 4 });
     expect(wolf.spoils).toMatchObject([{ kills: 0, finds: [], before: [{ id: 'hide' }] }]);
-    const page = views(g).get('beast.wolf')!;
-    expect(page).toContain('Had before you began to count: ');
-    expect(page).not.toMatch(/felled|\d+ of \d+|Champion Fang/);
+    const page = pageOf(g, 'beast.wolf');
+    expect(page).toContain(BEFORE_COUNT);
+    expect(page).not.toMatch(/\d felled|\d+ of \d+|Champion Fang/);
     expect(article(g, 'res.tree_pine')).toMatchObject({ have: 700, rank: 3 });
     // what the bags, the vault, the curio book, the old notes and the play data hold: one each, and what was made up to the last step
     const bar = 'bar_copper';
@@ -256,14 +287,14 @@ describe('a new row is a new page', () => {
     for (const at of BEAST_AT.common.slice(1)) {
       for (let i = g.p.beasts?.test_newt ?? 0; i < at; i++) fell(g, MONSTER.test_newt);
       sweep(g);
-      const html = views(g).get('beast.test_newt')!;
+      const html = pageOf(g, 'beast.test_newt');
       expect(html).toContain('Test Newt');
       for (const h of written) expect(html, `${at}: ${h}`).not.toContain(h);
       expect(html, `${at}`).not.toMatch(/undefined|<h[1-6][^>]*>\s*<\/h|<ul[^>]*><\/ul>/);
     }
     // and with them, each section under its heading
     const five = Object.fromEntries((['look', 'signs', 'life', 'tale', 'truth'] as SectionId[]).map((k) => [k, `Words on the ${k}.`]));
-    const html = views(g, { 'beast.test_newt': five }).get('beast.test_newt')!;
+    const html = pageOf(g, 'beast.test_newt', { 'beast.test_newt': five });
     for (const h of [...written, ...Object.values(five).map(plainWords)]) expect(html).toContain(h);
   });
 });

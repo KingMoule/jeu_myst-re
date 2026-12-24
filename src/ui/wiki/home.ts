@@ -1,5 +1,5 @@
 /** The main page of the Marchbook (docs/design/wiki2.md §2.3): the band with the large search, the tiles, the trades, what is new. Pure html. */
-import { escapeHtml, fmtNum } from '../../core/util';
+import { escapeHtml } from '../../core/util';
 import { HOME, NO_PAGE, PORTALS, SITE, START } from '../../data/wiki/site';
 import type { Known } from '../../game/wikiknown';
 import type { Entry } from '../../game/wikitypes';
@@ -39,10 +39,8 @@ export interface HomeOpts {
   ferry?: boolean;
 }
 
-// (two lines src/data/wiki/site.ts has no words for yet)
-/** What the band counts: pages there are, and of them the reader's own. Never of how many. */
-export const bandLine = (n: number, own: number): string => !n ? '<b>No pages yet</b>' : `<b>${fmtNum(n)} ${n === 1 ? 'page' : 'pages'}</b>, ${own === n ? (n === 1 ? 'from your own work' : 'all from your own work') : `${own ? fmtNum(own) : 'none'} of them from your own work`}`;
-const NEAR = 'Close to opening';
+/** What the band counts. */
+export const bandLine = (n: number, own: number): string => HOME.pages(n, own).replace(/\*\*(.*)\*\*/, '<b>$1</b>');
 
 /** So few pages of one's own, and the left box tells where to begin instead of what is new. */
 const NEWCOMER = 8;
@@ -104,18 +102,18 @@ export function homeHtml(o: HomeOpts): string {
   for (const n of o.newly) if (k.entries.has(n.id)) said.set(n.id, [...(said.get(n.id) ?? []), n.say]);
   const levels = o.brought.flatMap((b) => {
     const e = k.entries.get(`skill.${b.skill}`);
-    return e && b.n > 0 ? [rowHtml(e.id, pic(e), `${e.title} ${b.level}`, b.n === 1 ? '1 new page' : `${b.n} new pages`)] : [];
+    return e && b.n > 0 ? [rowHtml(e.id, pic(e), `${e.title} ${b.level}`, HOME.brought(b.n))] : [];
   });
-  const fresh = [...levels, ...[...said].map(([id, what]) => rowHtml(id, pic(k.entries.get(id)!), k.entries.get(id)!.title, what.includes('') ? 'New page' : what.length > 1 ? `${what.length} new sections` : what[0]))].slice(0, NEW_ROWS);
+  const fresh = [...levels, ...[...said].map(([id, what]) => rowHtml(id, pic(k.entries.get(id)!), k.entries.get(id)!.title, what.includes('') ? HOME.newPage : what.length > 1 ? HOME.sections(what.length) : what[0]))].slice(0, NEW_ROWS);
 
   const near = o.near
     .filter((n) => k.entries.has(n.id))
     .map((n) => rowHtml(n.id, pic(k.entries.get(n.id)!), n.title, n.left, `<span class="wk-ink" aria-hidden="true"><i style="width:${Math.round(Math.min(1, n.done) * 1000) / 10}%"></i></span>`));
   const start = own < NEWCOMER ? startHtml(o) : '';
   // (release 2 puts the featured page here, over `near`)
-  const boxes = start + box(HOME.fresh, fresh.slice(0, start ? 4 : NEW_ROWS).join('')) + box(NEAR, near.join(''));
+  const boxes = start + box(HOME.fresh, fresh.slice(0, start ? 4 : NEW_ROWS).join('')) + box(HOME.near, near.join(''));
 
-  return `${o.missing ? `<p class="wk-missing" role="status">${NO_PAGE}</p>` : ''}${band}${tiles ? `<section class="wk-tiles"><h3>${HOME.portals}</h3><ul>${tiles}</ul></section>` : ''}${trades ? `<section class="wk-trades"><h3>${HOME.trades}</h3><ul>${trades}</ul></section>` : ''}${boxes ? `<div class="wk-boxes">${boxes}</div>` : ''}${o.ferry ? '<p class="wk-last"><button type="button" class="wk-a" data-ferry>The ferryman’s box</button></p>' : ''}`;
+  return `${o.missing ? `<p class="wk-missing" role="status">${NO_PAGE}</p>` : ''}${band}${tiles ? `<section class="wk-tiles"><h3>${HOME.portals}</h3><ul>${tiles}</ul></section>` : ''}${trades ? `<section class="wk-trades"><h3>${HOME.trades}</h3><ul>${trades}</ul></section>` : ''}${boxes ? `<div class="wk-boxes">${boxes}</div>` : ''}${o.ferry ? '<p class="wk-last"><button type="button" class="wk-a" data-ferry>${HOME.ferry}</button></p>' : ''}`;
 }
 
 /** A newcomer's box: the best trade, food, the forge, how the book works; each only when it has a page. */

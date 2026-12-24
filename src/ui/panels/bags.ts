@@ -12,7 +12,6 @@ import { bagSize } from '../../game/inventory';
 import { LISTING_TAX } from '../../game/market';
 import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
-import { articleOf } from '../../game/wiki';
 import { holdChoices, holdOff } from '../kit/holdings';
 import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, sectHtml, type Choice } from '../kit/kit';
 import { phoneLayout } from '../menusheet';
@@ -161,8 +160,7 @@ export function renderInv(ui: UI) {
             },
           ]);
       }
-      const page = e.kind === 'mat' ? articleOf(g, { mat: e.id }) : null;
-      if (page) opts.push(['Read about it', () => ui.readAbout(page)]);
+      opts.push(...ui.lookLine(e.kind === 'mat' ? { mat: e.id } : { gear: e.item.base }));
       opts.push(['Destroy', () => ui.confirmDestroy(i)]);
       // (a click made with the keyboard has no place of its own: the item's)
       const at = c.getBoundingClientRect();

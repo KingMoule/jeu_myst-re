@@ -1,13 +1,13 @@
 import { LORE_BY_KIND } from '../data/lore';
 import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
-import { COLS, FACTS, LEAD, linked, LISTS, NOTES, RES_DO, STUB, TITLES } from '../data/wiki/site';
+import { COLS, FACTS, LEAD, linked, LISTS, NOTES, RES_DO, SAY, STUB, TITLES } from '../data/wiki/site';
 import { HEADINGS } from '../data/wikidefs';
 import type { Game } from './game';
 import { loreAt, loreCount, loreProgress, perkLine } from './lore';
 import { openArticles } from './wiki';
 import { usesOf } from './wikigood';
-import { catsOf, crumbs, nextFact, once, perMinute, priceOf, refs, SAY, secs, tradeRef, wayTo, workSecs, xpText } from './wikikit';
+import { catsOf, crumbs, nextFact, once, perMinute, priceOf, refs, secs, tradeRef, wayTo, workSecs, xpText } from './wikikit';
 import { AIM_ROWS, CATCH_AHEAD, ref, RESOURCE, type Known, type Resource } from './wikiknown';
 import { dashNote, FOUND_COLS, leftBy } from './wikirows';
 import type { Cell, Entry, Navbox, Page, Ref, Row, Section } from './wikitypes';

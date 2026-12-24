@@ -48,3 +48,6 @@ export function linksHtml(l: Pick<ItemLinks, 'made' | 'uses'>): string {
   const made = by ? `<div><span class="k-lead">Made at the ${STATION_NAMES[by.station]}:</span> ${by.inputs.map((i) => `${i.qty}× ${MAT[i.id].name}`).join(', ')}</div>` : '';
   return made + (l.uses.length ? usesHtml(l.uses) : '');
 }
+
+/** "From: Grey Wolf": the beasts it has fallen from, on a good's tip. */
+export const sourcesLine = (names: readonly string[]): string => (names.length ? `<div class="dim">From: ${names.map(escapeHtml).join(', ')}</div>` : '');

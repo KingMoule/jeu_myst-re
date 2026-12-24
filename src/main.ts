@@ -8,7 +8,7 @@ import { RealmDawn } from './render/realmdawn';
 import { breathe, inSlices } from './render/breathe';
 import type { RealmTiles } from './render/realmlooks';
 import { UI } from './ui/ui';
-import { articleAtWorld } from './ui/wikiways';
+import { thingAtWorld } from './ui/wikiways';
 import { matIcon } from './ui/maticon';
 import { mountPartyUI } from './ui/partyui';
 import { mountGuildUI } from './ui/guildui';
@@ -653,7 +653,7 @@ async function boot() {
         if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.closest('input, textarea, select'))) return;
         e.preventDefault();
         const at = renderer.hover;
-        ui.readKey(() => (at ? articleAtWorld(g, at.wx, at.wy, !!renderer.three) : null));
+        ui.readKey(() => (at ? thingAtWorld(g, at.wx, at.wy, !!renderer.three) : null));
         break;
       }
       case 'f':
@@ -742,24 +742,19 @@ async function boot() {
     if (site && FIRST_LAND[site.id]?.opens === 'card' && pickHover(g, wx, wy, under, !!renderer.three).obj === site) goingTo = { land: site };
     return clickAt(g, wx, wy, townOpts(g, !!renderer.three, touch ? touchPad(renderer.zoom) : 0), clickUi);
   };
-  /** A right-click or a long press where a drawn town has more than one thing: a menu of them. True when it opened. */
+  /** A right-click or a long press: a menu of what a drawn town has there when it is more than one thing, and "Look it up" for what has a page. True when it opened. */
   const menuWorld = (x: number, y: number, touch = false): boolean => {
     ui.hideCtx();
     const [wx, wy] = renderer.screenToWorld(x, y);
     const hits = pickTown(g, wx, wy, townOpts(g, !!renderer.three, touch ? touchPad(renderer.zoom) : 0, MENU_REACH));
-    if (hits.length < 2) return false;
-    ui.ctxMenu(x, y, hits.map((hit): [string, () => void] => {
+    const lines = hits.length < 2 ? [] : hits.map((hit): [string, () => void] => {
       const h = { ...hit }; // (the list is reused by the next pointer move)
       return [townMenuLabel(g, h), () => actTown(g, h, clickUi)];
-    }));
-    return true;
-  };
-  /** A long press on a beast, a node or a place that has an article reads it. */
-  const readWorld = (x: number, y: number): boolean => {
-    const [wx, wy] = renderer.aim(x, y);
-    const id = articleAtWorld(g, wx, wy, !!renderer.three);
-    if (id) ui.readAbout(id);
-    return !!id;
+    });
+    const [ax, ay] = renderer.aim(x, y);
+    lines.push(...ui.lookLine(thingAtWorld(g, ax, ay, !!renderer.three)));
+    if (lines.length) ui.ctxMenu(x, y, lines);
+    return lines.length > 0;
   };
   canvas.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
@@ -770,7 +765,7 @@ async function boot() {
     canvas,
     root: ui.root,
     tapWorld: (x, y) => tapWorld(x, y, true),
-    longWorld: (x, y) => menuWorld(x, y, true) || readWorld(x, y),
+    longWorld: (x, y) => menuWorld(x, y, true),
     setMove: (x, y) => ((g.keys.x = x), (g.keys.y = y)),
     getZoom: () => renderer.zoom,
     setZoom: (z) => (renderer.zoom = z),

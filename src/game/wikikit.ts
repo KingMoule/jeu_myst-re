@@ -4,7 +4,7 @@ import type { ClayId } from '../data/kiln';
 import { CAMP_KIND, MONSTER, ZONES } from '../data/monsters';
 import type { Recipe, StationId } from '../data/recipes';
 import { levelProgress, SKILL_BY_ID, type SkillId } from '../data/skills';
-import { ACTS, CHIPS, HOW, LISTS, midway, NAV_HOME, type ResWord } from '../data/wiki/site';
+import { ACTS, CHIPS, HOW, LISTS, midway, NAV_HOME, SAY, type ResWord } from '../data/wiki/site';
 import { BOSSES } from '../data/wikidefs';
 import { gatherTuning, playerGatherSet } from './attune';
 import type { Game } from './game';
@@ -23,61 +23,6 @@ import type { Act, Entry, Fact, Need, Ref } from './wikitypes';
  * A name of the game's tables goes through `ref` (null: leave the row out); a name of the player's own record through `own`,
  * which never loses it. DOM-free; reads only.
  */
-
-/** Sentences of the core's that site.ts has no words for yet. */
-export const SAY = {
-  /** The infobox's last row; its value is `leftLine`. */
-  nextPage: 'Next page of notes',
-  /** Where from, when only the Trading Post is left to say. */
-  noSource: 'You have not found where it comes from yet.',
-  /** Where it is, before the page that tells it: with `leftLine`. */
-  notNoted: (left: string): string => `Not noted yet: ${left}.`,
-  noAsk: 'Nobody is selling one now',
-  /** A good in the bags that never came by the reader's own hands. */
-  bought: 'You hold some, but none came by your own hands. Your notes start when one does.',
-  notHad: 'You have not had one yet.',
-  /** The lead of a good with neither a source nor a use in sight. */
-  listed: (title: string, group: string): string => `**${title}** is a good the Trading Post lists under ${group}.`,
-  collected: 'Collected',
-  coop: 'Hen coop',
-  hive: 'Beehive',
-  field: 'Tilled Field',
-  shadeBed: 'Shaded croft bed',
-  post: 'Trading Post',
-  counter: 'General Goods',
-  inVault: (n: number): string => `${fmtNum(n)} in the Vault`,
-  edge: (pct: number): string => `+${pct}% Damage, twice that against elites and bosses`,
-  mends: 'Mends the gear you wear',
-  gives: 'Gives',
-  time: 'Time',
-  xpTo: (n: number, trade: string, level: number): string => `${fmtNum(n)} more to ${trade} ${level}`,
-  way: 'Show me the way',
-  /** The table of what a node can be worked for, and its column. */
-  aims: 'What you can work it for',
-  perMinute: 'XP a minute',
-  rateNote: 'XP a minute: at your level, with your speed.',
-  /** The same under a bench's list, whose goods run out. */
-  makeNote: 'XP a minute: at your level, while the goods last.',
-  gear: 'Gear',
-  /** Under a trade's level table. */
-  onward: (ahead: number): string => `Shown up to ${ahead} levels past your own.`,
-  /** The Kind of what opens in a trade, when it is no recipe. */
-  kinds: { work: 'To work', technique: 'Technique', rune: 'At the runes', more: 'Room for more' },
-  plots: (n: number): string => `${n} plots on the Tilled Field`,
-  snares: (n: number): string => `${n} snares set at once`,
-  /** What it feeds: the goods a trade hands another. */
-  feedTrade: 'Trade',
-  feedWith: 'With',
-  everyTime: 'every time',
-  next: (what: string): string => `Next: ${what}`,
-  health: (n: number, level: number): string => `${fmtNum(n)} at level ${level}`,
-  stands: 'Stands',
-  /** A patron's recipe the reader may not make yet. */
-  secret: 'Patron secret',
-  trust: (tier: string, patron: string): string => `needs ${tier} with ${patron}`,
-  /** What a good is gathered from when both have one name. */
-  wild: { herb: 'the wild herb of its name', crop: 'the crop of its name', clay: 'a clay bank' } as Partial<Record<ResWord, string>>,
-} as const;
 
 // ------------------------------------------------------------------ links
 
@@ -217,7 +162,7 @@ export function goalLine(g: Game, id: string): string | null {
 }
 
 /** [Show me the way]: a kind of node, or a station. */
-export const wayTo = (what: { node: string } | { station: StationId }): Act => ({ act: 'way', arg: 'node' in what ? `node:${what.node}` : `station:${what.station}`, text: SAY.way });
+export const wayTo = (what: { node: string } | { station: StationId }): Act => ({ act: 'way', arg: 'node' in what ? `node:${what.node}` : `station:${what.station}`, text: ACTS.way });
 export const goTo = (r: Recipe): Act => ({ act: 'goto', arg: r.id, text: ACTS.goto });
 /** A row that is there only when it says something. */
 export const fact = (label: string, value: Fact['value'] | undefined): Fact[] => (value === undefined || value === '' ? [] : [{ label, value }]);

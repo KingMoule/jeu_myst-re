@@ -88,6 +88,34 @@ export const HEADINGS: Record<ArticleKind, Partial<Record<SectionId, string>>> =
   place: {},
 };
 
+export const SECTIONS: readonly SectionId[] = ['look', 'signs', 'life', 'tale', 'truth'];
+/** The heading of a written section of an article ('' for the look). */
+export const headingOf = (a: { kind: ArticleKind; key: string }, what: SectionId): string =>
+  a.kind === 'res' && what === 'life' && /^(rock|crag|clay)_/.test(a.key) ? 'How it lies' : (HEADINGS[a.kind][what] ?? '');
+/** One thing opened: an article, and which of its sections. */
+export interface Opened {
+  id: string;
+  what: SectionId;
+}
+
+// ---- the ways in (docs/design/wiki2.md §5). Here and not in wiki/site.ts: the page has them before the book is loaded (§6).
+
+export const LOOK_IT_UP = 'Look it up';
+
+/** The teaching card `key:book`. `touch` keeps "Menu, then ", which keyhints.ts drops where the buttons stand open. */
+export const BOOK_CARD = {
+  name: 'The Marchbook',
+  card: 'Press L over anything to look it up: where it comes from and what it is for.',
+  touch: 'Hold a finger on a thing to look it up, or tap Menu, then Marchbook to search.',
+} as const;
+
+/** The Help window's lines, as [key, words]. */
+export const HELP_DESK: readonly (readonly [string, string])[] = [
+  ['L', 'look up what is under the mouse, or open the Marchbook'],
+  ['Right click', 'an item, a beast or a tree: look it up'],
+];
+export const HELP_TOUCH: readonly (readonly [string, string])[] = [['Long-press', 'an item for its menu, or a beast, a tree or a vein to look it up']];
+
 /** The twelve great ones: `key` the article's (`boss.<key>`), `record` its key in the record (game/spoils.ts), `land` its zone. */
 export const BOSSES: readonly { key: string; record: string; name: string; land?: number; once?: boolean }[] = [
   ...WORLD_BOSSES.map((b) => ({ key: b.id, record: b.id, name: b.name, land: b.zone })),

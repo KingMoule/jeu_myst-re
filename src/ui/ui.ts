@@ -18,9 +18,11 @@ import { SKILL_BY_ID, levelProgress } from '../data/skills';
 import { XpRate, hudSkill, savedPin, skillXpLine, xpRateLine } from './skillrow';
 import { recipeMakes } from './text';
 import { LORE_COLOR } from '../data/lore';
-import { bookOf, Marchbook } from './wiki';
+import { HELP_DESK, HELP_TOUCH, LOOK_IT_UP } from '../data/wikidefs';
+import { lookOf, lookOver, lookTarget } from '../game/look';
+import { BookDoor } from './book';
 import { BookNews, newsSource } from './wikinews';
-import { articleAtElement, articleNamed } from './wikiways';
+import { articleNamed, thingAtElement, type TipThing, type What } from './wikiways';
 import { FerryBox } from './ferrydialog';
 import { Fingerpost } from './fingerpost';
 import type { ResidentCard } from './townsfolk';
@@ -45,7 +47,7 @@ import { windingUp } from '../game/behaviors';
 import { telegraphs } from '../game/worldboss';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { playerLineHtml } from './playerline';
-import { currentGoal, goalCount } from '../game/goalmarker';
+import { currentGoal, goalCount, pageGoals } from '../game/goalmarker';
 import { goalTally } from '../game/goals';
 import { FightHud, goalLine } from './fighthud';
 import { countMat, freeSlots } from '../game/inventory';
@@ -131,6 +133,9 @@ if (KILN_OPEN) sfx.kilnFire = onceASecond(sfx.kilnFire.bind(sfx), () => performa
 
 
 
+/** The Help window's lines of the Marchbook. */
+const helpKeys = (lines: readonly (readonly [string, string])[]): string => lines.map(([key, words]) => `<span class="kbd">${key}</span> ${words}`).join(' · ');
+
 export class UI {
   root: HTMLElement;
   chatFilter: 'all' | 'trade' | 'loot' = 'all';
@@ -187,13 +192,15 @@ export class UI {
   menu!: ReturnType<typeof mountMenuSheet>;
   /** The Questbook (questbook.ts): its panel, the HUD quest line's flash, the riddle cards and quest toasts. */
   book!: Questbook;
-  /** The Marchbook (wiki.ts), the game's own encyclopedia, its news and what has been read (wikinews.ts). */
-  marchbook!: Marchbook;
+  /** The Marchbook, the game's own encyclopedia, by its door (book.ts: the window itself loads later), its news and what has been read (wikinews.ts). */
+  marchbook!: BookDoor;
   bookNews!: BookNews;
   /** Something the open book counts has changed: it is written again with the panels. */
   bookDirty = false;
-  /** The good the last tooltip made was about (panels/tips.ts matTip). */
-  tipGood: string | undefined;
+  /** What the last tooltip made was about (panels/tips.ts). */
+  tipThing: TipThing | undefined;
+  /** A bench's window has been opened since the start: the time to tell of the book. */
+  benchSeen = false;
 
   constructor(
     public g: Game,
@@ -393,7 +400,7 @@ export class UI {
     });
     this.root.addEventListener('focusout', () => !this.tipShift && this.hideTip());
     // a good with no menu of its own (the vault, the market, a recipe): right-click or a long press offers its article
-    $('#station').oncontextmenu = (e) => this.readMenu(e);
+    for (const id of ['station', 'skills', 'char', 'inv', 'realm']) $(`#${id}`).oncontextmenu = (e) => this.readMenu(e);
     // a scrolled panel keeps its header on top, with a backdrop once the content slides under it
     this.root.addEventListener(
       'scroll',
@@ -724,48 +731,93 @@ export class UI {
       toast: (text, id) => this.toast(text, LORE_COLOR, 6000, () => this.readAbout(id)),
       sound: () => void g.emit('sfx', 'levelup'),
     }));
-    const ferry = () => (this.hideTip(), this.ferry.open(this, g));
-    this.marchbook = new Marchbook(bookOf(g, { fresh: news.fresh, read: news.read, newly: news.newly, mark: (kind) => this.markBeast(kind), ferry }), this.root);
-    for (const ev of ['spoils', 'got', 'lore', 'beasts', 'xp']) g.on(ev, () => void (this.bookDirty = true));
+    this.marchbook = new BookDoor(
+      g,
+      news,
+      {
+        mark: (kind) => this.markBeast(kind),
+        act: ({ act, arg }) => (act === 'way' ? this.showWay(arg) : (this.marchbook.close(), this.showInStation('recipe', arg))),
+        tip: (id) => this.matTip(id),
+        ferry: () => (this.hideTip(), this.ferry.open(this, g)),
+      },
+      this.root,
+      () => this.toast('The Marchbook did not load. Try again in a moment.', '#ff8080'),
+    );
+    for (const ev of ['spoils', 'got', 'lore', 'beasts', 'xp', 'inv', 'equip', 'levelup', 'goals']) g.on(ev, () => ((this.bookDirty = true), this.marchbook.touch()));
+    this.marchbook.preload();
   }
 
-  /** The book, at an article; at its first page when none is given or it is not open yet. */
-  readAbout(id = '', missing = false) {
+  /** The book, at a page (and a line of it); at its first page when none is given or it is not open yet. */
+  readAbout(id = '', missing = false, row?: string) {
     this.hideTip();
     this.hideCtx();
-    this.marchbook.open(id, missing);
+    this.marchbook.go({ id, row }, missing);
+    this.learntBook();
+  }
+  /** The book, at the page of a thing; at its first page, which says so, when it has none. */
+  lookUp(what: What) {
+    this.hideTip();
+    this.hideCtx();
+    this.marchbook.seek(what);
+    this.learntBook();
+  }
+  private learntBook() {
     this.learnt('book');
     knowBook(this.g.s);
   }
 
   /**
-   * L: the article of what is under the mouse, in a window or in the world (`world`); for one that has none yet ('') the first page, which
-   * says so. With nothing there, the first page, or the book is shut if it is up.
+   * L: the page of what is under the mouse, in a window or in the world (`world`); for one that has none yet the first page, which says so.
+   * With nothing there, the first page. The book is shut if it is up and there is nothing to turn to.
    */
-  readKey(world: () => string | null) {
+  readKey(world: () => What | null) {
     const hovered = document.querySelectorAll(':hover');
     const el = hovered[hovered.length - 1];
-    const id = el && this.root.contains(el) ? articleAtElement(this.g, el, (tip) => this.goodOfTip(tip)) : world();
-    if (!id && this.marchbook.isOpen) this.marchbook.close();
-    else this.readAbout(id ?? '', id === '');
+    const what = el && this.root.contains(el) ? thingAtElement(el, (tip) => this.goodOfTip(tip)) : world();
+    if (this.marchbook.isOpen && (!what || !this.marchbook.find(what, true))) this.marchbook.close();
+    else if (what) this.lookUp(what);
+    else this.readAbout();
   }
 
-  goodOfTip(id: string): string | undefined {
-    this.tipGood = undefined;
+  /** What a tooltip is about: a good, a piece of gear, or neither. */
+  goodOfTip(id: string): TipThing | undefined {
+    this.tipThing = undefined;
     this.tipCache.get(id)?.();
-    return this.tipGood;
+    return this.tipThing;
   }
 
-  /** "Read about it" for what a window shows under the pointer. */
+  /** The line of a menu that looks a thing up; none for what has no page. */
+  lookLine(what: What | null): [string, () => void][] {
+    return what && this.marchbook.find(what) ? [[LOOK_IT_UP, () => this.lookUp(what)]] : [];
+  }
+
+  /** "Look it up" for what a window shows under the pointer. */
   readMenu(e: MouseEvent) {
     if (e.defaultPrevented) return;
     // (a long press sends this from the window itself: what is under the finger is found by its point)
     const win = e.currentTarget as HTMLElement;
     const el = document.elementsFromPoint(e.clientX, e.clientY).find((x) => win.contains(x));
-    const id = el && articleAtElement(this.g, el, (tip) => this.goodOfTip(tip));
-    if (!id) return;
+    const line = this.lookLine(el ? thingAtElement(el, (tip) => this.goodOfTip(tip)) : null);
+    if (!line.length) return;
     e.preventDefault();
-    this.ctxMenu(e.clientX, e.clientY, [['Read about it', () => this.readAbout(id)]]);
+    this.ctxMenu(e.clientX, e.clientY, line);
+  }
+
+  /** "Show me the way" of a page: the gold arrow, to the nearest of its kind in sight. Asked again, it is put away. */
+  showWay(arg: string) {
+    const look = lookOf(arg);
+    if (!look) return;
+    this.marchbook.close();
+    if (pageGoals.look?.key === look.key) {
+      pageGoals.look = null;
+      return this.toast(`${look.name}: the arrow is put away.`);
+    }
+    const near = lookTarget(this.g, look);
+    // (the small world is all there is of it; of the realm the page has only what lies around)
+    if (!near && !this.g.chunked) return this.toast(`${look.name}: none is to be found just now.`);
+    this.fingerpost.stop();
+    pageGoals.look = look;
+    this.toast(near ? `${look.name}: follow the gold arrow.` : `${look.name}: none in sight from here. The arrow will show the first one you come near.`, undefined, near ? undefined : 5000);
   }
 
   // ------------------------------------------------------------------ chat
@@ -841,6 +893,7 @@ export class UI {
       // (a server's page runs no Game.update, which leads the road's arrow elsewhere)
       if (this.g.remoteOp) this.g.world.guide?.update(this.g.p.x, this.g.p.y, this.g.now);
       this.fingerpost.update();
+      if (pageGoals.look && (this.g.delve || this.g.p.hp <= 0 || lookOver(this.g, pageGoals.look))) pageGoals.look = null;
       if (this.dirty.inv && $('#inv').classList.contains('open')) this.renderInv();
       if (this.dirty.char && $('#char').classList.contains('open')) this.renderChar();
       if (this.dirty.skills && $('#skills').classList.contains('open')) this.renderSkills();
@@ -1050,7 +1103,7 @@ export class UI {
     if (this.chatFocused || document.querySelector('.modal-back, #ui .panel.open, #bigmap.open, #realmmap.open, #menubar.open')) return null;
     const near = (x: number, y: number) => Math.hypot(x - g.p.x, y - g.p.y) < 14;
     const marked = telegraphs(g).length > 0 || g.monsters.some((m) => !m.dead && near(m.x, m.y) && windingUp(g.now, m));
-    return hintNow(g, { open: this.introClock, sinceHurt: this.introClock - this.hurtAt, marked, page: this.bookNews.begun() });
+    return hintNow(g, { open: this.introClock, sinceHurt: this.introClock - this.hurtAt, marked, page: this.benchSeen });
   }
 
   /** The player just did what the key hint `id` teaches: it is not told any more, and leaves at once if it is up. */
@@ -1148,6 +1201,7 @@ export class UI {
       return;
     }
     this.stationKind = st.id;
+    if (st.id in CREST) this.benchSeen = true;
     this.kilnDrawn = this.kilnLit = false;
     // (a resident's "Make it" at the yard is on its own tab, not the Kiln's)
     if (this.asked?.kind === 'yard') this.yardTab = 'yard';
@@ -1408,11 +1462,12 @@ export class UI {
     this.modal(
       `<h1 class="title">How to play</h1>
       <p class="touch-help"><span class="kbd">Tap</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">Drag</span> walk · <span class="kbd">Pinch</span> zoom<br>
-      <span class="kbd">Long-press</span> an item for its menu, or a beast, a tree or a vein to read about it · <span class="kbd">Tap</span> any icon to see its details · <span class="kbd">Tap</span> the small map for the big one<br>
+      ${helpKeys(HELP_TOUCH)} · <span class="kbd">Tap</span> any icon to see its details · <span class="kbd">Tap</span> the small map for the big one<br>
        Bar at the bottom: techniques, eat, draught${this.g.chunked ? ' · <span class="kbd">Places</span> in the menu: where everything is, in town' : ''}</p>
       <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
-      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">L</span> Marchbook (what is under the mouse) · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close${this.g.chunked ? ' · <span class="kbd">F</span> where everything is, in town' : ''}</p>
+      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close${this.g.chunked ? ' · <span class="kbd">F</span> where everything is, in town' : ''}<br>
+      ${helpKeys(HELP_DESK)}</p>
       ${this.g.chunked ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
       Bags full? Store your hoard in the town Vault.

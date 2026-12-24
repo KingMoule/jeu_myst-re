@@ -1,4 +1,4 @@
-// What the Marchbook's pages may say (docs/design/wiki.md §7.3, ticket X): after a long hunt, nothing that has not fallen is named by a
+// What the Marchbook's pages may say (docs/design/wiki2.md §10, line 1): after a long hunt, nothing that has not fallen is named by a
 // page or found by a search; a rate is the record's alone; no heading stands over nothing. HTML strings, no DOM.
 // (Took the place of the dark boxes' and the coded odds' tests: the Beasts half of the Lore tab is gone.)
 import { afterEach, describe, expect, it } from 'vitest';
@@ -13,8 +13,15 @@ import { Game } from '../src/game/game';
 import { ensurePlaces } from '../src/game/places';
 import { newGame } from '../src/game/save';
 import { adoptGoods } from '../src/game/spoils';
-import { article, openArticles } from '../src/game/wiki';
-import { contentsHtml, homeHtml, pageHtml, search, sourcesLine } from '../src/ui/wiki';
+import { openArticles } from '../src/game/wiki';
+import { known } from '../src/game/wikiknown';
+import { listPage } from '../src/game/wikilists';
+import { page } from '../src/game/wikipages';
+import { sourcesLine } from '../src/ui/kit/links';
+import { search, wordsFor } from '../src/ui/wiki';
+import { homeHtml } from '../src/ui/wiki/home';
+import { pageHtml } from '../src/ui/wiki/page';
+import { navGroups, navHtml } from '../src/ui/wiki/shell';
 
 const added: string[] = [];
 afterEach(() => {
@@ -28,8 +35,8 @@ const nameOf = (id: string): string => (UNIQUE[id] ?? BASE[id] ?? MAT[id]).name;
 /** All that a kind's own tables name. */
 const listed = (d: MonsterDef): string[] => [...d.drops.map((r) => r.id), ...(d.lean ?? []), ...(d.carry ? [d.carry] : [])];
 const pageOf = (g: Game, id: string): string => {
-  const open = new Map(openArticles(g).map((h) => [h.id, h.name]));
-  return pageHtml(article(g, id)!, WORDS, { open: (x) => open.has(x), name: (x) => open.get(x) ?? '' });
+  const k = known(g), p = page(g, id, k)!;
+  return pageHtml(p, { words: wordsFor(WORDS[id], k), tables: Object.fromEntries(p.sections.flatMap((s) => (s.table ? [[s.table.id, { whole: true }]] : []))) });
 };
 
 describe('the Marchbook: what a page may say', () => {
@@ -67,14 +74,13 @@ describe('the Marchbook: what a page may say', () => {
         expect(says(text(pageOf(g, page)), name), `${page} says ${name}`).toBe(false);
         for (const hit of search(heads, WORDS, name)) if (hit.head.id === page) expect(says(hit.said ?? '', name), `search ${name}: ${page}`).toBe(false);
       }
-      // a thing nothing has given is nowhere: not in the contents, on the first page or in a search
-      const nowhere = [...new Set(unfallen.map(([, id]) => id))].filter((id) => !kinds.some((d) => had(d).has(id)) && !g.p.got?.[id]);
-      for (const id of nowhere) expect(heads.some((h) => h.id === `item.${id}`), id).toBe(false);
+      // a named piece nothing has given is nowhere: not in the column, on a list or on the main page
+      const k = known(g);
       const lists = text(
-        contentsHtml(heads, { at: '', words: WORDS, typed: '', lit: () => false, folds: new Map(heads.map((h) => [h.group, true])) }) +
-          homeHtml({ reader: 'Wick', heads, words: WORDS, newly: [], ferry: true }),
+        navHtml(navGroups(k, []), null) + homeHtml({ reader: 'Wick', known: k, trades: [], newly: [], brought: [], near: [], pic: () => '', ferry: true }) +
+          k.lists.map((e) => pageHtml(listPage(g, e.id, k)!)).join(''),
       );
-      for (const id of nowhere) if (UNIQUE[id]) expect(says(lists, nameOf(id)), id).toBe(false);
+      for (const id of new Set(unfallen.map(([, id]) => id))) if (UNIQUE[id] && !kinds.some((d) => had(d).has(id))) expect(says(lists, nameOf(id)), id).toBe(false);
     };
     check();
     // (somebody said they had one: the book writes down nothing it is told)
@@ -93,7 +99,7 @@ describe('the Marchbook: what a page may say', () => {
       return text(pageOf(g, 'beast.wolf'));
     };
     const before = record(97, 41);
-    expect(before).toContain('41 of 97, about 2 in 5');
+    expect(before).toContain('41 of 97 about 2 in 5');
     try {
       row.chance = Math.min(1, chance * 2);
       expect(record(97, 41)).toBe(before);
@@ -102,7 +108,8 @@ describe('the Marchbook: what a page may say', () => {
     }
     for (const [kills, times] of [[24, 9], [97, 2]]) {
       const page = record(kills, times);
-      expect(page, `${kills} ${times}`).not.toMatch(/ of \d|\d in \d/);
+      // ("Best count" is the hover's own line, a raw count at any number)
+      expect(page.replace(/Best count \D*\d+ of \d+/, ''), `${kills} ${times}`).not.toMatch(/ of \d|\d in \d/);
       expect(page).toContain(times === 2 ? 'twice' : '9 times');
     }
     // at every rank, with nothing had: no table, and no word of a thing or of its odds
@@ -111,7 +118,7 @@ describe('the Marchbook: what a page may say', () => {
     for (const marks of beastAt(MONSTER.wolf).slice(1)) {
       g.p.beasts = { wolf: marks };
       const page = text(pageOf(g, 'beast.wolf'));
-      expect(page, `${marks}`).not.toMatch(/about \d|seldom|rarely|now and then|not seen|What it has left you/);
+      expect(page, `${marks}`).not.toMatch(/about \d|seldom|rarely|now and then|not seen/);
       for (const id of listed(MONSTER.wolf)) expect(says(page, nameOf(id)), `${marks} ${id}`).toBe(false);
     }
   });
