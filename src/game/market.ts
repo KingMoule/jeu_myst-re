@@ -37,6 +37,9 @@ interface BookIndex {
   byOwner: Map<string, Order[]>;
   /** Lower bound on creation times. Removing the oldest may make us scan early, never late. */
   oldest: number;
+  /** Do the ids rise all along the book, as this module gives them? Then an order's id is its place (`topId` the highest); else SEQ holds it. */
+  byId: boolean;
+  topId: number;
 }
 /**
  * One material's orders in book order. R2.1 (was perf 3e's cached best, rescanned after every fill): each side's orders
@@ -51,23 +54,25 @@ interface MatBook {
   ss: Order[];
   oddB: number;
   oddS: number;
+  /** The index's `byId`. */
+  byId: boolean;
 }
-/** Book order of the indexed orders (R2.1: ties of the sorted sides); given in book order by buildIndex and addOrder. */
+/** Book order of the indexed orders (R2.1: ties of the sorted sides) where their ids do not tell it (BookIndex.byId); given in book order by buildIndex and addOrder. */
 const SEQ = new WeakMap<Order, number>();
 let seqNext = 0;
 const fine = (o: Order) => typeof o.price === 'number' && Number.isFinite(o.price);
 /** Does `x` come before `y` on its side (a better price, or the same one earlier in the book)? */
-function ahead(x: Order, y: Order, buy: boolean): boolean {
+function ahead(x: Order, y: Order, buy: boolean, byId: boolean): boolean {
   if (x.price !== y.price) return buy ? x.price > y.price : x.price < y.price;
-  return SEQ.get(x)! < SEQ.get(y)!;
+  return byId ? x.id < y.id : SEQ.get(x)! < SEQ.get(y)!;
 }
 /** Where `o` belongs on its sorted side (the first entry it comes ahead of). */
-function slot(l: Order[], o: Order, buy: boolean): number {
+function slot(l: Order[], o: Order, buy: boolean, byId: boolean): number {
   let lo = 0;
   let hi = l.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (ahead(l[mid], o, buy)) lo = mid + 1;
+    if (ahead(l[mid], o, buy, byId)) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -80,7 +85,7 @@ function sideAdd(e: MatBook, o: Order) {
     return;
   }
   const l = buy ? e.bs : e.ss;
-  l.splice(slot(l, o, buy), 0, o);
+  l.splice(slot(l, o, buy, e.byId), 0, o);
 }
 /** Take `o` (at the price it was sorted by) off its sorted side; false if it is not there. */
 function sideCut(e: MatBook, o: Order): boolean {
@@ -92,26 +97,26 @@ function sideCut(e: MatBook, o: Order): boolean {
     return true;
   }
   const l = buy ? e.bs : e.ss;
-  let i = slot(l, o, buy);
+  let i = slot(l, o, buy, e.byId);
   if (l[i] !== o) i = l.indexOf(o);
   if (i < 0) return false;
   l.splice(i, 1);
   return true;
 }
-function newMatBook(): MatBook {
-  return { orders: [], bs: [], ss: [], oddB: 0, oddS: 0 };
+function newMatBook(byId: boolean): MatBook {
+  return { orders: [], bs: [], ss: [], oddB: 0, oddS: 0, byId };
 }
 /** A fresh book is in sequence order even when IDs repeat or are out of order.
  * Search large books by sequence. Verify identity for stale references, and
  * fall back to a scan if a caller has shared objects across different books. */
-function orderIndex(arr: Order[], o: Order, indexed: boolean): number {
+function orderIndex(arr: Order[], o: Order, indexed: boolean, byId: boolean): number {
   if (indexed && arr.length >= 1024) {
-    const seq = SEQ.get(o);
+    const seq = byId ? o.id : SEQ.get(o);
     if (seq !== undefined) {
       let lo = 0, hi = arr.length;
       while (lo < hi) {
         const mid = (lo + hi) >>> 1;
-        if (SEQ.get(arr[mid])! < seq) lo = mid + 1;
+        if ((byId ? arr[mid].id : SEQ.get(arr[mid])!) < seq) lo = mid + 1;
         else hi = mid;
       }
       if (arr[lo] === o) return lo;
@@ -149,11 +154,20 @@ function buildIndex(m: MarketState): BookIndex {
   const byMat = new Map<string, MatBook>();
   const byOwner = new Map<string, Order[]>();
   let oldest = Infinity;
+  let byId = true;
+  let topId = -Infinity;
+  for (const o of m.orders) {
+    if (typeof o.id !== 'number' || !(o.id > topId)) {
+      byId = false;
+      break;
+    }
+    topId = o.id;
+  }
   for (const o of m.orders) {
     if (o.created < oldest) oldest = o.created;
-    SEQ.set(o, seqNext++);
+    if (!byId) SEQ.set(o, seqNext++);
     let l = byMat.get(o.mat);
-    if (!l) byMat.set(o.mat, (l = newMatBook()));
+    if (!l) byMat.set(o.mat, (l = newMatBook(byId)));
     l.orders.push(o);
     if (!fine(o)) {
       if (o.side === 'buy') l.oddB++;
@@ -168,7 +182,7 @@ function buildIndex(m: MarketState): BookIndex {
     l.bs.sort((x, y) => y.price - x.price);
     l.ss.sort((x, y) => x.price - y.price);
   }
-  const b: BookIndex = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat, byOwner, oldest };
+  const b: BookIndex = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat, byOwner, oldest, byId, topId };
   seal(b);
   books.set(m, b);
   return b;
@@ -182,7 +196,7 @@ export function ordersBy(m: MarketState, owner: string): Order[] {
 /** Take `o` out of the index's lists (false if it is not where it should be). */
 function unindex(b: BookIndex, o: Order): boolean {
   const e = b.byMat.get(o.mat);
-  const j = e ? orderIndex(e.orders, o, true) : -1;
+  const j = e ? orderIndex(e.orders, o, true, b.byId) : -1;
   const w = b.byOwner.get(o.owner);
   const k = w ? w.indexOf(o) : -1;
   if (j < 0 || k < 0) return false;
@@ -205,7 +219,8 @@ function removeOrder(m: MarketState, i: number, o: Order) {
 }
 /** Take a resting order off the book (no refund: the caller settles it). */
 export function takeOrder(m: MarketState, o: Order) {
-  const i = orderIndex(m.orders, o, fresh(m, books.get(m)));
+  const b = books.get(m);
+  const i = orderIndex(m.orders, o, fresh(m, b), !!b?.byId);
   // a stale reference (already filled, cancelled or expired) is a no-op: splice(-1) would drop the last order
   if (i >= 0) removeOrder(m, i, o);
 }
@@ -225,7 +240,7 @@ export function takeOrders(m: MarketState, os: readonly Order[]) {
   const at: number[] = [];
   const gone: Order[] = [];
   for (const o of os) {
-    const i = orderIndex(arr, o, ok);
+    const i = orderIndex(arr, o, ok, !!b?.byId);
     if (i < 0 || at.includes(i)) continue;
     at.push(i);
     gone.push(o);
@@ -257,10 +272,17 @@ function addOrder(m: MarketState, o: Order) {
   bookEdits++;
   touch(m, o.mat);
   if (!ok) return;
+  if (b!.byId) {
+    if (!(o.id > b!.topId)) {
+      // (an id out of its turn: the index is built anew, by SEQ)
+      books.delete(m);
+      return;
+    }
+    b!.topId = o.id;
+  } else SEQ.set(o, seqNext++);
   if (o.created < b!.oldest) b!.oldest = o.created;
-  SEQ.set(o, seqNext++);
   let e = b!.byMat.get(o.mat);
-  if (!e) b!.byMat.set(o.mat, (e = newMatBook()));
+  if (!e) b!.byMat.set(o.mat, (e = newMatBook(b!.byId)));
   e.orders.push(o);
   sideAdd(e, o);
   const w = b!.byOwner.get(o.owner);
@@ -330,6 +352,48 @@ interface AvgMemo {
   minT: number;
 }
 const avgMemo = new WeakMap<Trade[], AvgMemo[]>();
+/**
+ * A series' buckets as columns of plain numbers (`n` of them from place `o`): the averages read a hundred buckets at a time, and
+ * the objects lie all over the memory. Only the last bucket ever changes, new ones follow it and old ones leave at the front
+ * (`record`, `trimSeries`): so the start moves along, and what is missing is read from the last bucket known.
+ */
+interface Columns {
+  o: number;
+  n: number;
+  last: Trade | undefined;
+  t: Float64Array;
+  p: Float64Array;
+  q: Float64Array;
+}
+const columnsBy = new WeakMap<Trade[], Columns>();
+function columnsOf(h: Trade[]): Columns {
+  const n = h.length;
+  let c = columnsBy.get(h);
+  if (!c) columnsBy.set(h, (c = { o: 0, n: 0, last: undefined, t: new Float64Array(0), p: new Float64Array(0), q: new Float64Array(0) }));
+  // how many left at the front since: the first bucket's own time tells, and the last one known must stand where that puts it
+  const front = h[0].t;
+  let gone = 0;
+  while (gone < c.n && c.t[c.o + gone] !== front) gone++;
+  let i = c.n - 1 - gone;
+  if (i < 0 || c.last !== h[i]) (i = 0), (c.o = 0);
+  else c.o += gone;
+  if (c.o + n > c.t.length) {
+    if (n * 2 > c.t.length) {
+      const room = Math.max(64, n * 3);
+      (c.t = new Float64Array(room)), (c.p = new Float64Array(room)), (c.q = new Float64Array(room));
+    }
+    (c.o = 0), (i = 0);
+  }
+  for (; i < n; i++) {
+    const b = h[i];
+    c.t[c.o + i] = b.t;
+    c.p[c.o + i] = b.p;
+    c.q[c.o + i] = b.q;
+  }
+  c.n = n;
+  c.last = h[n - 1];
+  return c;
+}
 
 /** Volume-weighted average over the last `window` seconds; falls back to last price. */
 export function avgPrice(m: MarketState, mat: string, now: number, window = 3600): number {
@@ -379,10 +443,18 @@ function avgScan(h: Trade[], now: number, window: number): number {
   let q = 0;
   let i = h.length - 1;
   let minT = Infinity;
-  for (; i >= 0 && h[i].t >= now - window; i--) {
-    pq += h[i].p * h[i].q;
-    q += h[i].q;
-    if (h[i].t < minT) minT = h[i].t;
+  const start = now - window;
+  // (nothing in the window: no columns for a good that seldom trades)
+  if (h[i].t >= start) {
+    const c = columnsOf(h);
+    const { o, t, p, q: qs } = c;
+    for (; i >= 0; i--) {
+      const at = t[o + i];
+      if (!(at >= start)) break;
+      pq += p[o + i] * qs[o + i];
+      q += qs[o + i];
+      if (at < minT) minT = at;
+    }
   }
   scanFrom = i + 1;
   scanMinT = minT;
@@ -710,9 +782,9 @@ export function expireOrders(m: MarketState, s: Settlement, now: number): Order[
   let any = false;
   let oldest = Infinity;
   for (const o of m.orders) {
-    if (isPlayerRef(o.owner)) continue;
-    if (now - o.created > AGENT_ORDER_TTL) any = true;
-    else if (o.created < oldest) oldest = o.created;
+    // (whose it is comes last: a look at the owner's name costs more than the clock)
+    if (now - o.created > AGENT_ORDER_TTL) any ||= !isPlayerRef(o.owner);
+    else if (o.created < oldest && !isPlayerRef(o.owner)) oldest = o.created;
   }
   if (!any) {
     if (keep) keep.oldest = oldest;
@@ -722,7 +794,7 @@ export function expireOrders(m: MarketState, s: Settlement, now: number): Order[
   const n0 = old.length;
   const edits = bookEdits;
   m.orders = m.orders.filter((o) => {
-    if (!isPlayerRef(o.owner) && now - o.created > AGENT_ORDER_TTL) {
+    if (now - o.created > AGENT_ORDER_TTL && !isPlayerRef(o.owner)) {
       expired.push(o);
       refund(s, o.owner, o.side, o.mat, o.price, o.qty);
       return false;

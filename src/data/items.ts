@@ -1,5 +1,6 @@
 import { whenKiln, whenMore } from './kilnopen';
 import type { SkillId } from './skills';
+import { BOOK_MATS } from './itembook';
 
 export type Slot = 'weapon' | 'offhand' | 'head' | 'chest' | 'legs' | 'hands' | 'feet' | 'ring' | 'amulet';
 export const SLOTS: Slot[] = ['weapon', 'offhand', 'head', 'chest', 'legs', 'hands', 'feet', 'ring', 'amulet'];
@@ -24,10 +25,14 @@ export interface MaterialDef {
   icon: string;
   tier: number;
   baseValue: number;
+  /** Its picture, in the icon kit's words (docs/design/look2.md §1); without it the emoji finds one. Never saved. */
+  look?: string;
   /** Healing when eaten (food) or drunk (draughts). */
   heal?: number;
   /** Timed effect when drunk (alchemy tonics). */
   buff?: { stat: BuffStat; value: number; dur: number };
+  /** What the button that uses it says, where "Drink" would be silly (a lamp: "Light"). */
+  verb?: string;
   /** A mending kit (game/repair.ts useKit): restores `pct` % of max durability on every worn piece, `bestPct` on the
    *  pieces of its own kind (metal plate, leather, or arms: weapons and shields). */
   mend?: { pct: number; bestPct: number; best: 'metal' | 'leather' | 'arms' };
@@ -280,7 +285,7 @@ export const MORE_MATS: readonly MaterialDef[] = whenMore([
   { id: 'food_eelcrock', name: 'Slow Eel and Hearthroot', icon: '🥘', tier: 1, baseValue: 22, heal: 110, color: '#8a5a34', desc: 'Left so long by the fire that neither remembers which was the fish. Restores health.' },
   { id: 'food_breamcrock', name: 'Bream under Barley', icon: '🍛', tier: 2, baseValue: 60, heal: 190, color: '#d0b070', desc: 'Whole bream buried in moonbarley and baked until the grain has drunk the river. Restores a lot of health.' },
 ]);
-MATERIALS.push(...whenKiln([...KILN_MATS, ...AIM_MATS]), ...MORE_MATS);
+MATERIALS.push(...whenKiln([...KILN_MATS, ...AIM_MATS]), ...MORE_MATS, ...BOOK_MATS);
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
 
@@ -340,6 +345,8 @@ export interface BaseDef {
   weapon?: WeaponKind;
   name: string; // e.g. "Sword"
   icon: string;
+  /** As MaterialDef.look. */
+  look?: string;
   wood?: boolean; // crafted with woodcraft instead of smithing
   /** Stitched at the Tannery (leatherwork): never dropped by monsters, always carries its cut's grain. */
   leather?: boolean;
@@ -472,7 +479,8 @@ export interface Item {
 }
 
 /** A single inventory slot: either a stack of materials or a unique item. */
-export type InvEntry = { kind: 'mat'; id: string; qty: number } | { kind: 'item'; item: Item };
+/** `pouch`: a part or a find in the belt pouch, behind the last bag slot, taking none (game/inventory.ts). */
+export type InvEntry = { kind: 'mat'; id: string; qty: number; pouch?: 1 } | { kind: 'item'; item: Item };
 
 export interface GatherNodeDef {
   id: string;

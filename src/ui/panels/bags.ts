@@ -8,12 +8,13 @@ import { noteStore } from '../deeds';
 import { isCurio } from '../../data/lore';
 import { collectorPrice, nearCollector, shelfBlock } from '../../game/lore';
 import { itemValue, vendorPrice } from '../../game/loot';
+import { bagSize } from '../../game/inventory';
 import { LISTING_TAX } from '../../game/market';
 import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
 import { articleOf } from '../../game/wiki';
 import { holdChoices, holdOff } from '../kit/holdings';
-import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, type Choice } from '../kit/kit';
+import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, sectHtml, type Choice } from '../kit/kit';
 import { phoneLayout } from '../menusheet';
 import { $ } from './shared';
 import type { UI } from '../ui';
@@ -71,13 +72,15 @@ export function renderInv(ui: UI) {
       }
       const tip = ui.regTip(() => ui.itemTip(e.item, `<div class="dim">Click: equip · Right-click: options</div>`));
       return gearCell(e.item, { tip, data: { i }, press: true, drag: true, state });
-    })
-    .join('');
+    });
+  // (the pouch's goods stand behind the last bag slot)
+  const size = bagSize(g.p.inv);
+  const pouch = cells.length > size ? `<div class="bg-pouch">${sectHtml('Pouch', cells.length - size)}</div>${cells.slice(size).join('')}` : '';
   const find = f.find ? { attr: 'bfind', value: view.find, label: 'Find…' } : undefined;
   keepFocus(el, () => {
     el.innerHTML = `<h2 class="title">${headHtml({ crest: '🎒', title: 'Bags', sub: `${g.freeSlots()} free` })}<button class="x" data-close>✕</button></h2>
     ${f.choices.length ? filterHtml('bk', f.choices, view.pick, find) : ''}
-    <div class="grid" id="bgrid">${cells}</div>
+    <div class="grid" id="bgrid">${cells.slice(0, size).join('')}${pouch}</div>
     <div class="row bg-foot"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
     bindCells($('#bgrid', el));
   });
@@ -132,7 +135,7 @@ export function renderInv(ui: UI) {
       const opts: [string, () => void][] = [];
       if (e.kind === 'item') opts.push(['Equip', () => g.equip(i)]);
       if (e.kind === 'mat' && MAT[e.id].heal) opts.push(['Eat', () => g.eat(i)]);
-      if (e.kind === 'mat' && MAT[e.id].buff) opts.push(['Drink', () => g.drink(i)]);
+      if (e.kind === 'mat' && MAT[e.id].buff) opts.push([MAT[e.id].verb ?? 'Drink', () => g.drink(i)]);
       if (e.kind === 'mat' && MAT[e.id].edge) opts.push(['Hone weapon', () => g.useConsumable(i)]);
       if (e.kind === 'mat' && MAT[e.id].mend) opts.push(['Mend gear', () => g.useConsumable(i)]);
       if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => (noteStore(g, i), g.stashDeposit(i))]);

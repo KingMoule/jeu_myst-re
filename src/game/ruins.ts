@@ -127,7 +127,7 @@ export function rollRuin(seed: number, i: number, day: number, z: number, dry: n
 }
 
 /** Modest finds by tier: the goods an older realm's cellar might still hold. */
-const RUIN_GOODS: Record<number, { id: string; q: [number, number] }[]> = {
+export const RUIN_GOODS: Record<number, { id: string; q: [number, number] }[]> = {
   2: [
     { id: 'ore_iron', q: [2, 4] },
     { id: 'essence', q: [1, 2] },

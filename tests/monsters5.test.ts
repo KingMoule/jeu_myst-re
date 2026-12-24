@@ -63,7 +63,8 @@ function tick(g: Game, secs: number, dt = 0.02, each?: () => void) {
 }
 
 /** A kill's goods at base value. */
-const worth = (d: MonsterDef) => d.drops.reduce((s, r) => s + r.chance * ((r.min + r.max) / 2) * MAT[r.id].baseValue, 0);
+/** (the item book's part comes on top, and a camp's own kinds leave theirs one kill in four: items2.md §1.1) */
+const worth = (d: MonsterDef) => d.drops.filter((r) => !r.late).reduce((s, r) => s + r.chance * ((r.min + r.max) / 2) * MAT[r.id].baseValue, 0);
 
 describe('Monsters 5.0: data', () => {
   it('both behaviours are given out, spread over zones 1 to 4', () => {

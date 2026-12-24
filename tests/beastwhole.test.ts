@@ -68,7 +68,8 @@ describe('monster lore, whole', () => {
     for (const k of ['beasts', 'beastSeen', 'beastDry']) expect(k in g.p, k).toBe(false);
     expect(saveJson(g.s)).not.toContain('"beast');
 
-    // (every good for sure, so the first kill shows them all)
+    // (every good for sure, so the first kill shows them all: the item book's part falls by dice of its own, and is sure at the end of its count)
+    g.p.dry = Object.fromEntries(MONSTER.moss_slime.drops.filter((r) => r.late).map((r) => [r.id, 1e6]));
     const chance = vi.spyOn(g.r, 'chance').mockReturnValue(true);
     g.killMonster(slime(g), SOLO_REF);
     chance.mockRestore();

@@ -165,8 +165,8 @@ describe('monster lore, QA of release A', () => {
     g.p.beastSeen = Object.fromEntries(KINDS.map((d) => [d.id, Object.fromEntries(boxes(d).map((id) => [id, 1234]))]));
     g.p.beastDry = Object.fromEntries(KINDS.filter((d) => d.carry).map((d) => [d.id, 1000]));
     // One number a kind and one a box, never one a kill: only a new kind or a new row moves this. 42 kinds hold some 190 boxes since
-    // release B a kind is 100 to 110 bytes whole.
-    expect(weigh()).toBeLessThan(KINDS.length * 120);
+    // release B a kind is 100 to 110 bytes whole, 125 with the parts of the item book.
+    expect(weigh()).toBeLessThan(KINDS.length * 130);
     const back = migrate(JSON.parse(saveJson(g.s))).player;
     expect([back.beasts, back.beastSeen, back.beastDry]).toEqual([g.p.beasts, g.p.beastSeen, g.p.beastDry]);
   });

@@ -1,4 +1,5 @@
 import type { StatId } from './items';
+import { BOOK_TALISMANS } from './itembook';
 
 /**
  * Talismanry: monster trophies (hides, essence, cinder cores, rime shards) and critter goods are carved at the Trophy
@@ -51,5 +52,8 @@ export const BOSS_HORN = 'tyrant_horn';
 export const FANG_CHANCE = 0.35;
 /** A boss's horn, on the boss's drop table (rift bosses; world bosses roll it too). */
 export const HORN_DROP = { id: BOSS_HORN, chance: 0.3, min: 1, max: 1 };
+
+// the item book's (their rows are the last of RECIPES)
+TALISMANS.push(...BOOK_TALISMANS);
 
 export const TALISMAN: Record<string, TalismanDef> = Object.fromEntries(TALISMANS.map((t) => [t.id, t]));

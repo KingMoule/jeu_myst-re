@@ -1,3 +1,5 @@
+import { BOOK_BAITS, BOOK_SNARES } from './itembook';
+
 /**
  * Trapping: snares set at warrens in the wilds fill with catches over real time (offline too), up to a cap.
  * One warren tier per zone; the catch is a critter good used by the Hearth and the Alembic.
@@ -65,7 +67,10 @@ export const SNARE_KITS: SnareKitDef[] = [
   { id: 'snare_braided', speed: 1.2, cap: 12, uses: 40, rare: 1 },
   { id: 'snare_sinew', speed: 1.4, cap: 14, uses: 50, rare: 1.25 },
   { id: 'snare_emberwire', speed: 1.6, cap: 16, uses: 60, rare: 1.5 },
+  ...BOOK_SNARES, // (last: the older ones are read by their place)
 ];
+/** Weakest first: which one is taken when the bags hold several. */
+export const KITS_BY_WORTH: readonly SnareKitDef[] = [...SNARE_KITS].sort((a, b) => a.speed - b.speed);
 export const SNARE_KIT: Record<string, SnareKitDef> = Object.fromEntries(SNARE_KITS.map((k) => [k.id, k]));
 
 /**
@@ -81,7 +86,9 @@ export interface BaitDef {
 export const BAITS: BaitDef[] = [
   { id: 'bait_rootmash', catches: 4, extra: 0.35, rare: 2.5 },
   { id: 'bait_pepperlure', catches: 6, extra: 0.5, rare: 5 },
+  ...BOOK_BAITS,
 ];
+export const BAITS_BY_WORTH: readonly BaitDef[] = [...BAITS].sort((a, b) => a.rare - b.rare);
 export const BAIT: Record<string, BaitDef> = Object.fromEntries(BAITS.map((b) => [b.id, b]));
 
 /**

@@ -6,6 +6,7 @@
  * keeps lapsing, so a save made mid-run heals itself on load). Companions follow the player's footsteps, fight what
  * fights the party, take a cut of the gold the player picks up, and talk about the run when they climb back out.
  */
+import { agentSpoils } from './bookdrops';
 import { clamp, dist } from '../core/util';
 import { MAT } from '../data/items';
 import { levelForXp } from '../data/skills';
@@ -310,6 +311,7 @@ export function alliesOnWarden(g: Game, depth: number) {
     const a = g.sim.byId(al.id);
     if (!a) continue;
     al.depth = Math.max(al.depth, depth);
+    agentSpoils(g, a, 'warden', 1, depth);
     if (g.r.chance(0.35)) {
       a.bag.warden_shard = (a.bag.warden_shard ?? 0) + 1;
       al.shards++;

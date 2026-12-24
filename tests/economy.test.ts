@@ -6,6 +6,8 @@ import { newGame } from '../src/game/save';
 import { MATERIALS } from '../src/data/items';
 import { MORE_IDS } from '../src/data/aims';
 import { KILN_IDS } from '../src/data/kiln';
+import { BOOK_IDS, ITEM } from '../src/data/itembook';
+import { shutHere } from '../src/game/bookfolk';
 import { avgPrice } from '../src/game/market';
 
 /** Gold that exists in the realm: agents, the player, buy-order escrow and the mailbox. */
@@ -23,9 +25,12 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 // (and Kilncraft's clay and ware: only players dig and fire yet, adventurers buy what they list; tests/kilnmarket.test.ts.
 // So too what only a sinker or a crock brings about, but the bream dish, which some realms bake without one.)
 const WARE_BORN = [...KILN_IDS, ...MORE_IDS.filter((id) => id !== 'food_breamcrock')];
-const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight'].includes(m.id) || KILN_IDS.includes(m.id) || MORE_IDS.includes(m.id)).map((m) => m.id));
+// (the item book's goods of the open realm do not exist here, and its ware is the player's to fire)
+const NOT_HERE = shutHere(false);
+const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => NOT_HERE.has(m.id) || !!ITEM[m.id]?.fired || m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight'].includes(m.id) || KILN_IDS.includes(m.id) || MORE_IDS.includes(m.id)).map((m) => m.id));
 // (and the slate block: a Stonewright 15+ mason dresses it, and the one binding hones from it is often the same hand)
-const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate']);
+// (and the iron rose: some sixty a day in a young realm, but after a month those who still dig iron are few and use their own)
+const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate', 'fd_ironrose']);
 // Miretan is mostly used by the hand that cures it: 3 to 48 trades in 30 days over seven of eight realms (v0.223.0 and
 // v0.224.0, four seeds each), none in the eighth
 // the rift ember: 1 to 141 on the books of fourteen realms before Kilncraft, 0 to 67 since (none in one): luck.
@@ -78,6 +83,8 @@ describe('economy balance', () => {
     // (except the two top leathers: they only trade once a realm happens to raise a Leatherwork 30+ / 45+ adventurer
     // besides the one curing them; v0.134 traded neither in the same 30 days at ECON_SEED=1, and Smokecured only twice
     // at this seed, so any change to the sim's streams could tip it. Their prices are still checked above.)
+    const fresh = BOOK_IDS.filter((id) => !LIVE_ONLY.has(id) && !(g.s.market.history[id]?.length > 0));
+    if (fresh.length) console.log('book goods never traded:', fresh.join(' '));
     const untraded = MATERIALS.filter((m) => !LIVE_ONLY.has(m.id) && !SLOW_LEATHER.has(m.id) && !(g.s.market.history[m.id]?.length > 0)).map((m) => m.id);
     // a thin good may miss one realm's month, never two: it must have changed hands in a second realm
     expect(untraded.filter((id) => !THIN.has(id))).toEqual([]);

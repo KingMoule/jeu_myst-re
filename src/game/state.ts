@@ -47,7 +47,7 @@ export interface PlayerState {
   equip: Partial<Record<Slot, Item>>;
   /** Kills since the last Rare-or-better drop (bad luck protection). */
   pity: number;
-  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number; raids?: number; camps?: number; sales?: number; caravans?: number; sponsored?: number; sponsorGold?: number; /** (1: looked up a good's price at the Trading Post) */ priced?: number };
+  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number; raids?: number; camps?: number; /** (1: the pouch is tied, inventory.ts) */ pouch?: number; sales?: number; caravans?: number; sponsored?: number; sponsorGold?: number; /** (1: looked up a good's price at the Trading Post) */ priced?: number };
   goalsDone: string[];
   created: number;
   /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */
@@ -87,6 +87,8 @@ export interface PlayerState {
   beastSeen?: Record<string, Record<string, number>>;
   /** By kind, the paid elites able to hold its unique since the last one fell (beastlore.ts `rollCarried`). */
   beastDry?: Record<string, number>;
+  /** The item book's bad luck (bookdrops.ts): misses in a row at each good that has a chance of its own. Optional; absent = none. */
+  dry?: Record<string, number>;
   /** By record key (a kind of beast or node, a boss, a camp's land: spoils.ts), the kills or harvests since the record began and their coin. */
   felled?: Record<string, Felled>;
   /** By record key, each thing those left: times, how many in all, which of them gave the first (0: found before the record). */

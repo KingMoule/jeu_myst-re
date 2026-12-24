@@ -1,6 +1,6 @@
 import { MAT } from '../data/items';
 import { levelForXp } from '../data/skills';
-import { BAIT, BAITS, RARE_CATCH, SNARE_CAP, SNARE_KIT, SNARE_KITS, SNARE_UNLOCKS, TRAP_TIER, TRAP_TIERS, type SnareKitDef, type TrapTierDef } from '../data/trapping';
+import { BAIT, BAITS_BY_WORTH, KITS_BY_WORTH, RARE_CATCH, SNARE_CAP, SNARE_KIT, SNARE_KITS, SNARE_UNLOCKS, TRAP_TIER, TRAP_TIERS, type SnareKitDef, type TrapTierDef } from '../data/trapping';
 import { dist } from '../core/util';
 import { mine as mineOf } from './actor';
 import type { Game } from './game';
@@ -56,12 +56,12 @@ export function snareNext(s: SnareState, tier: TrapTierDef, nowMs: number, mul =
 
 /** Best snare kit in the bags (most catches per hour), if any. */
 export function bestKitIn(g: Game): SnareKitDef | undefined {
-  for (let i = SNARE_KITS.length - 1; i >= 0; i--) if (countMat(g.p.inv, SNARE_KITS[i].id) > 0) return SNARE_KITS[i];
+  for (let i = KITS_BY_WORTH.length - 1; i >= 0; i--) if (countMat(g.p.inv, KITS_BY_WORTH[i].id) > 0) return KITS_BY_WORTH[i];
   return undefined;
 }
 /** Strongest bait in the bags, if any. */
 function bestBaitIn(g: Game) {
-  for (let i = BAITS.length - 1; i >= 0; i--) if (countMat(g.p.inv, BAITS[i].id) > 0) return BAITS[i];
+  for (let i = BAITS_BY_WORTH.length - 1; i >= 0; i--) if (countMat(g.p.inv, BAITS_BY_WORTH[i].id) > 0) return BAITS_BY_WORTH[i];
   return undefined;
 }
 /** Bait the snare from the bags if it has no bait left. Returns the bait used, if any. */
@@ -270,9 +270,9 @@ export function agentTrapLine(
   r: { next(): number; chance(p: number): boolean },
 ): { tier: TrapTierDef; qty: number; rare: number; xp: number; kitWorn?: string; bait?: string } {
   let kit: SnareKitDef | undefined;
-  for (const k of SNARE_KITS) if ((bag[k.id] ?? 0) > 0) kit = k;
-  let bait: (typeof BAITS)[number] | undefined;
-  for (const b of BAITS) if ((bag[b.id] ?? 0) > 0) bait = b;
+  for (const k of KITS_BY_WORTH) if ((bag[k.id] ?? 0) > 0) kit = k;
+  let bait: (typeof BAITS_BY_WORTH)[number] | undefined;
+  for (const b of BAITS_BY_WORTH) if ((bag[b.id] ?? 0) > 0) bait = b;
   const y = agentTrapYield(level, seconds * (kit?.speed ?? 1), r.next());
   const take = (id: string) => {
     bag[id]--;

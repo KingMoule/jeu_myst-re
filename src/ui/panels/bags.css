@@ -11,3 +11,5 @@
     border-top: 1px solid var(--line);
   }
 }
+/* the pouch's line, over the parts and finds behind the bag slots */
+#bgrid .bg-pouch { grid-column: 1 / -1; margin-top: var(--sp-2); }

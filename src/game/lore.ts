@@ -1,3 +1,4 @@
+import { agentFinds, playerFinds } from './bookdrops';
 import { RNG, hash2 } from '../core/rng';
 import { MAT, NODE_DEFS, type GatherNodeDef } from '../data/items';
 import {
@@ -326,6 +327,7 @@ export function playerFieldLore(g: Game, l: FieldLoreDef | undefined, count: num
   const res: HarvestResult = { rankUp: 0, curio: null };
   count = Math.floor(count);
   if (!l || !(count >= 1)) return res;
+  playerFinds(g, l.node, count, x, y); // (the item book's, beside the curio)
   const lo = ensureLore(g.p);
   const id = l.node;
   const at = loreAt(l);
@@ -527,6 +529,7 @@ export function agentFieldFind(g: Game, a: AgentState, l: FieldLoreDef | undefin
   if (!l || !(qty > 0)) return 0;
   const rt = loreRuntime(g);
   const n = qty / AGENT_FIELD_PER[l.skill];
+  agentFinds(g, a, l.node, n, a.xp[l.skill]);
   const p = 1 - Math.pow(1 - AGENT_FIELD_CURIO[l.skill], n);
   if (!rt.rf.chance(p)) return 0;
   agentFound(g, a, l, live, rt, rt.rf, FIELD_CURIO_LINES);

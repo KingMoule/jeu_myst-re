@@ -223,8 +223,8 @@ describe('Sabeth Crane: what should I sell?', () => {
     expect(sabeth(g).facts.craft).toBeUndefined();
     ask(g, 'herb_dawnpetal', 30, 9);
     ask(g, 'herb_dawnpetal', 10, 9);
-    // 2 x 200 less the tax, less 2 petals at 10
-    expect(sabeth(g).rows[0].sub).toBe('as 2 Mending Tonics: 364g');
+    // (three roots and a petal make two) 4 x 200 less the tax, less 2 petals at 10
+    expect(sabeth(g).rows[0].sub).toBe('as 4 Mending Tonics: 748g');
   });
 
   it("a recipe over the player's level, or a patron's secret they do not know: no sub-row", () => {
@@ -311,10 +311,11 @@ describe('what a sale would pay, and what is kept back', () => {
     bid(g, 'pot_heal_1', 200, 1);
     bid(g, 'pot_heal_1', 100, 5);
     ask(g, 'herb_dawnpetal', 10, 1);
-    expect(sabeth(g).rows[0].sub).toBe('as 1 Mending Tonic: 182g');
+    // one petal, one making of two: (200 + 100) x 0.96, less 10
+    expect(sabeth(g).rows[0].sub).toBe('as 2 Mending Tonics: 278g');
     ask(g, 'herb_dawnpetal', 30, 5);
-    // (200 + 100) x 0.96, less 10 and 30
-    expect(sabeth(g).rows[0].sub).toBe('as 2 Mending Tonics: 248g');
+    // (200 + 3 x 100) x 0.96, less 10 and 30
+    expect(sabeth(g).rows[0].sub).toBe('as 4 Mending Tonics: 440g');
   });
 
   it('a notice holds goods back only if bags and Vault can fill it', () => {

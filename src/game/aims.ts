@@ -6,7 +6,7 @@ import { AIM_WEAR, NODE_AIMS, type NodeAim } from '../data/aims';
 import { MAT, NODE_DEF, NODE_DEFS, type GatherNodeDef } from '../data/items';
 import { BLUE_BANK } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
-import { levelForXp } from '../data/skills';
+import { levelForXp, type SkillId } from '../data/skills';
 import type { Game } from './game';
 import { countMat } from './inventory';
 import type { AgentState, PlayerState } from './state';
@@ -144,6 +144,15 @@ export function agentAim(a: AgentState, def: GatherNodeDef, errand = false): Cat
 }
 
 const GEAR_AIMS: readonly NodeAim[] = NODE_AIMS.filter((x) => x.gear);
+/** The gathering skills beside Fishing with an aim that wants gear. */
+export const GEAR_SKILLS: readonly SkillId[] = [...new Set(GEAR_AIMS.map((x) => NODE_DEF[x.node].skill))].filter((k) => k !== 'fishing');
+const GEARS: readonly string[] = [...new Set(GEAR_AIMS.map((x) => x.gear!))];
+/** Which gear of an aim they hold, as one number: it moves when any is bought or lost (Sim.haul keeps an answer by it). */
+export function gearHeld(a: AgentState): number {
+  let held = 0;
+  for (let i = 0; i < GEARS.length; i++) if (a.bag[GEARS[i]] > 0) held += 2 ** i;
+  return held;
+}
 /**
  * The aim that wants gear an adventurer would be after with this skill, wherever it is taken: the one that brings the
  * most a second of those their level allows, when that is more than the plain catch of `def`, their best node, brings.

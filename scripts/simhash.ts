@@ -6,6 +6,9 @@
 // e.g. the hash main prints, checked on a branch of pure optimisations.
 // `--without late` leaves out every key and list entry of Kilncraft and the gathering aims (data/aims.ts LATE_IDS): what
 // is left of a run is the rest of the realm, to lay beside a build from before them (docs/design/skills-next.md, Gate A).
+// `--old` empties the item book (src/data/book): the game before it, whatever is written there since. Those hashes must
+// never move by a change to the book: an entry that moves them has moved an old roll.
+import './lib/nobook';
 import { createHash } from 'crypto';
 import { LATE_IDS } from '../src/data/aims';
 import { Game } from '../src/game/game';

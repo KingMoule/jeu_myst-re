@@ -1,3 +1,5 @@
+import { beastRows } from './itembook';
+
 export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab' | 'stag' | 'bear' | 'snapper' | 'pike' | 'moth' | 'newt' | 'salamander' | 'warlord';
 
 /**
@@ -48,6 +50,8 @@ export interface DropRow {
   min: number;
   max: number;
   own?: true;
+  /** Of the item book (itembook.ts BookRow): rolled on dice of its own, for players and adventurers (game/bookdrops.ts). */
+  late?: number;
 }
 
 export interface MonsterDef {
@@ -187,6 +191,9 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   { id: 'ashrunner', name: 'Ashrunner', shape: 'salamander', color: '#3b3436', accent: '#ff8a3d', zone: 3, levelOffset: 8, hpMul: 1.15, dmgMul: 1.2, speed: 3.0, aggro: 5, behavior: 'ringfire', realm: 'realm2', region: 'G', band: [30, 44], lore: 'It never bites first. It draws a line round you and lets the hill do it.', drops: [{ id: 'cinder', chance: 0.42, min: 1, max: 2 }, { id: 'hide', chance: 0.38, min: 1, max: 2 }, { id: 'herb_emberthistle', chance: 0.06, min: 1, max: 2, own: true }], lean: ['boots', 'gauntlets'], size: 1.2 },
   { id: 'ashbanner_vell', name: 'Raider Warlord', shape: 'warlord', color: '#4a3a38', accent: '#d8482e', zone: 3, levelOffset: 19, hpMul: 3.8, dmgMul: 1.3, speed: 2.5, aggro: 6, behavior: 'banner', rally: 'raider', realm: 'realm2', region: 'G', band: [46, 46], regional: { title: 'Ashbanner Vell' }, lore: 'She has lost every fight she had without the banner. Both of them.', drops: [{ id: 'cinder', chance: 0.9, min: 2, max: 4 }, { id: 'ore_cobalt', chance: 0.6, min: 1, max: 3 }], carry: 'u_whisperwillow', size: 1.35 },
 ];
+
+// the item book's parts, after every older row of their beast
+for (const d of [...MONSTERS, ...REALM2_MONSTERS]) if (beastRows(d.id).length) d.drops = [...d.drops, ...beastRows(d.id)];
 
 export const MONSTER: Record<string, MonsterDef> = Object.fromEntries([...MONSTERS, ...REALM2_MONSTERS].map((m) => [m.id, m]));
 
