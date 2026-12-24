@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Game, type Monster } from '../src/game/game';
 import { newGame, migrate, exportSave, importSave } from '../src/game/save';
 import { placeOrder, cancelOrder, newMarket, listItem, buyListing, delistItem, MARKET_TAX, type Settlement } from '../src/game/market';
-import { countMat, freeSlots } from '../src/game/inventory';
+import { bagSize, countMat, freeSlots } from '../src/game/inventory';
 import { INV_SIZE, type GameState } from '../src/game/state';
 import { BASE, MAT, MATERIALS, AFFIXES } from '../src/data/items';
 import { RECIPE } from '../src/data/recipes';
@@ -38,7 +38,7 @@ function checkInvariants(g: Game) {
   const s = g.s;
   expect(nonFinite(s)).toEqual([]);
   expect(s.player.gold).toBeGreaterThanOrEqual(-1e-6);
-  expect(s.player.inv.length).toBe(INV_SIZE);
+  expect(bagSize(s.player.inv)).toBe(INV_SIZE); // (the slots: what a beast leaves lies in the pouch behind them, items2.md, and takes none)
   for (const e of s.player.inv) if (e?.kind === 'mat') expect(e.qty).toBeGreaterThan(0);
   for (const a of s.agents) {
     expect(a.gold, `${a.name} gold`).toBeGreaterThanOrEqual(-1e-6);

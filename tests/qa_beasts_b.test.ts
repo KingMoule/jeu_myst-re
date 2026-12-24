@@ -179,11 +179,17 @@ describe('monster lore, QA of release B', () => {
     const g = solo(25);
     const n = 300;
     const rich: string[] = [];
-    let [sum, sumBefore] = [0, 0];
+    let [sum, sumBefore, parts] = [0, 0, 0];
     for (const def of WILD.filter((d) => d.behavior !== 'split')) {
-      let worth = 0;
-      for (let i = 0; i < n; i++) for (const [id, q] of slay(g, beast(g, def, 30, true)).goods) if (def.drops.some((r) => r.id === id)) worth += q * MAT[id].baseValue;
+      let [worth, part] = [0, 0];
+      for (let i = 0; i < n; i++)
+        for (const [id, q] of slay(g, beast(g, def, 30, true)).goods) {
+          const row = def.drops.find((r) => r.id === id);
+          if (row?.late) part += q * MAT[id].baseValue;
+          else if (row) worth += q * MAT[id].baseValue;
+        }
       worth /= n;
+      parts += part / n;
       // before: the plain roll of every row, then every row sure at twice its most
       const before = ROWS_BEFORE[def.id].reduce((s, r) => s + (r.chance * ((r.min + r.max) / 2) + r.max * ELITE_LOOT.matMul) * MAT[r.id].baseValue, 0);
       sum += worth;
@@ -193,13 +199,17 @@ describe('monster lore, QA of release B', () => {
     }
     expect(rich).toEqual([]);
     expect(sum / sumBefore).toBeLessThan(1.05);
+    // (the item book's part comes on top, by its own rule: three times the odds from an elite, items2.md §1.1; a few coins on the whole)
+    expect(parts / sumBefore).toBeLessThan(0.05);
   }, 60_000);
 
   it('a player\'s own rows never reach an adventurer: last blows beside the player, elites, and a day offline', () => {
     const g = solo(26);
     const sim = g.sim as any;
     const OWN = new Set(WILD.flatMap((d) => d.drops.filter((r) => r.own).map((r) => r.id)));
-    const theirs = new Set(WILD.flatMap((d) => d.drops.filter((r) => !r.own).map((r) => r.id)));
+    // (the item book's parts are theirs too, at a quarter of the player's odds, items2.md §1.1: too rare for every one to fall in this many kills)
+    const theirs = new Set(WILD.flatMap((d) => d.drops.filter((r) => !r.own && !r.late).map((r) => r.id)));
+    const parts = new Set(WILD.flatMap((d) => d.drops.filter((r) => r.late).map((r) => r.id)));
     let pays = 0;
     const leaks = new Set<string>();
     const got = new Set<string>();
@@ -248,6 +258,7 @@ describe('monster lore, QA of release B', () => {
     expect([...leaks]).toEqual([]);
     // (while their own part of the new rows does reach them)
     expect([...theirs].filter((id) => !got.has(id))).toEqual([]);
+    expect([...parts].some((id) => got.has(id))).toBe(true);
   }, 60_000);
 
   it('hearsay: every name in the notes is of one who had just had the thing there, said once a while at most, and never of a kind not met', () => {

@@ -3,6 +3,7 @@ import { Game } from '../src/game/game';
 import { newGame, migrate } from '../src/game/save';
 import { MAT, MATERIALS } from '../src/data/items';
 import { CROPS, PLOT_COUNT } from '../src/data/crops';
+import { BOOK_RECIPES } from '../src/data/itembook';
 import { RECIPE, RECIPES } from '../src/data/recipes';
 import { SKILL_BY_ID, xpForLevel } from '../src/data/skills';
 import { addMat, countMat } from '../src/game/inventory';
@@ -31,7 +32,9 @@ describe('cultivation', () => {
       expect(Math.floor(MAT[c.seed].baseValue * 0.35)).toBeLessThan(c.seedPrice);
     }
     const uses = RECIPES.filter((r) => r.inputs.some((i) => i.id.startsWith('crop_')));
-    expect(uses.length).toBe(15); // eel with hearthroot, bream with barley (their crock rows are PLAYER_RECIPES), + undercroft tonic and lantern stew (ML3), + hearthroot bake (homestead 4), + honeycake (homestead 3), + sharing pasty (contracts 6.0), fenland jerky, rootmash and pepperlure bait (trapping), rootstew and rootmend (cultivation 2.0)
+    const book = uses.filter((r) => BOOK_RECIPES.includes(r));
+    expect(book.length).toBeGreaterThan(0); // (the item book's rows have rules of their own, tests/itemrules.test.ts: the count is of the others)
+    expect(uses.length - book.length).toBe(15); // eel with hearthroot, bream with barley (their crock rows are PLAYER_RECIPES), + undercroft tonic and lantern stew (ML3), + hearthroot bake (homestead 4), + honeycake (homestead 3), + sharing pasty (contracts 6.0), fenland jerky, rootmash and pepperlure bait (trapping), rootstew and rootmend (cultivation 2.0)
     for (const r of uses) for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();
   });
 

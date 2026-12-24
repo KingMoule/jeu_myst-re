@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AIM_WEAR, LATE_IDS, MORE_IDS, NODE_AIMS, AIM_IDS } from '../src/data/aims';
-import { CLAYS, SEEDPOT_CROPS, WARES, WARE, WARE_ROWS } from '../src/data/kiln';
+import { CLAYS, SEEDPOT_CROPS, WARES, WARE, WARE_ROWS, type Ware } from '../src/data/kiln';
 import { MAT, MATERIALS, NODE_DEFS, type MaterialDef } from '../src/data/items';
 import { AIM_RECIPES, KILN_RECIPES, RECIPES } from '../src/data/recipes';
 import { POT_TAKES } from '../src/data/townsfolk';
+import { BOOK_IDS } from '../src/data/itembook';
 import { KIT_IDS } from '../src/game/repair';
 import { vendorFloor } from '../src/game/sim';
 import { WAREUSED } from '../src/data/names';
@@ -24,6 +25,12 @@ const COSTS: Record<string, readonly [number, number, number]> = {
   ware_sinker: [3.6, 4.5, 4.0],
   ware_seedpot: [6.0, 7.5, 7.0],
   ware_crock_stone: [15.6, 19.5, 19.0],
+};
+/** The same by the plan's sum, for the wares of the item book, which are in no table of it: clay and fuel over ten pieces, over eight, and half a coin less. */
+const FUEL: Record<string, number> = { cherry: 20, orange: 28, straw: 36 };
+const costOf = (w: Ware): [number, number, number] => {
+  const all = FUEL[w.colour] + w.clay.reduce((s, c) => s + worth(c.id, c.qty), 0);
+  return [all / 10, all / 8, all / 8 - 0.5];
 };
 
 describe('kilndata', () => {
@@ -46,7 +53,8 @@ describe('kilndata', () => {
       ...NODE_AIMS.flatMap((a) => a.gear ?? []),
       'ware_seedpot', // farming.ts plant, sim.ts doFarm
     ]);
-    for (const m of MATERIALS.filter((x) => LATE_IDS.includes(x.id)) as MaterialDef[]) {
+    // (the item book's goods come off beasts and bosses too: tests/itemrules.test.ts asks both of every good in the game)
+    for (const m of MATERIALS.filter((x) => LATE_IDS.includes(x.id) && !BOOK_IDS.includes(x.id)) as MaterialDef[]) {
       const usable = used.has(m.id) || !!m.edge || !!m.mend || !!m.heal || !!m.buff;
       expect(made.has(m.id), `source of ${m.id}`).toBe(true);
       expect(usable, `use of ${m.id}`).toBe(true);
@@ -77,8 +85,8 @@ describe('kilndata', () => {
 
   it('every ware costs less than its worth to fire, plain or banked, and the vendor pays less than that cost', () => {
     for (const w of WARES) {
-      const cost = COSTS[w.id];
-      expect(cost, w.id).toBeDefined();
+      const cost = costOf(w);
+      if (!BOOK_IDS.includes(w.id)) COSTS[w.id].forEach((c, i) => expect(cost[i], w.id).toBeCloseTo(c, 5));
       for (const c of cost) expect(c, w.id).toBeLessThan(MAT[w.id].baseValue);
       expect(0.35 * MAT[w.id].baseValue, w.id).toBeLessThan(Math.min(...cost));
       expect(WARE[w.id]).toBe(w);

@@ -100,7 +100,7 @@ describe('chatter: the words', () => {
     expect(goodsName('pot_sage', 1)).toBe('Clearsight Philter');
     expect(fillLine('{qty} {mat} for the pot', { qty: 6, mat: 'Iron Bar', goods: '6 Iron Bars' })).toBe('6 Iron Bars for the pot');
     // (moss is counted like ore: "3 Tending Moss")
-    for (const m of MATERIALS) expect(goodsName(m.id, 3)).not.toMatch(/(?<!mo)ss$/);
+    for (const m of MATERIALS) expect(goodsName(m.id, 3)).not.toMatch(/(?<!mo)ss$/i);
   });
   it('gives nothing back within the hour while something else is left', () => {
     let now = 0;

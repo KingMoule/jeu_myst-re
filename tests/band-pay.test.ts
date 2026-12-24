@@ -200,7 +200,7 @@ describe('company: band-pay', () => {
     expect(paid).not.toHaveBeenCalled();
     expect(player).not.toHaveBeenCalled();
     g.killMonster(mob(g), b.id);
-    expect(paid.mock.calls.map((c) => [(c[0] as AgentState).id, c[9]])).toEqual([[b.id, undefined]]);
+    expect(paid.mock.calls.map((c) => [(c[0] as AgentState).id, c[9]])).toEqual([[b.id, 1]]); // (the whole of it: said since the call says after it whether the beast was of a camp)
   });
 
   it('only who struck an elite down says so; each remembers it', () => {
