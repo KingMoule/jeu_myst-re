@@ -19,7 +19,7 @@ import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, u
 import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
 import { bushLeaf, offTile, rockScaleAt, TREE_SCALE, treeScaleAt, variantAt, woodAt } from './plants';
-import { HURT, STRIDES, STRIKE, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
@@ -275,6 +275,7 @@ import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { labelSpot } from './labelspot';
 import { MeetingFires, Pastimes, bear, findSprite, handsFree, restFrame, seated, type Rest } from './pastimes';
+import { GATHER, HURT, STRIKE } from './strides';
 import { PERSON, aloft, blowShown, bodyPose, follow, footfall, idleFace, gladHop, grow, holdAt, mood, moveOf, newGait, newPose, sight, sinceBlow, squeeze, stepOf, stung, falling, fallOf, type Down, type Fall, thrown, watch, WIND_UP, windUp, type Gait, type Pose } from './bodylang';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type LookName, type RealmTiles, LOOK_NAMES } from './realmlooks';
@@ -5469,11 +5470,12 @@ export class Renderer implements Host3D {
     // a sleeping snagroot is just a stump (frame 2): no tag, no bar, full colour; a careful eye may spot it
     // (Realm 2.0: a ram pawing over its line and running it, head down; a captain with the horn at his lips)
     const pose = posed(m, now, this.t, frozen);
-    // (a blow it lands, a blow that shakes it: pictures 8 and 9 of the looks that have them)
+    // it gathers itself for a blow, throws itself into it, and one of the great ones shows a hard one taken (strides.ts;
+    // what flies has its own pictures)
     const kick = this.kicks.get(m);
-    const blow = this.calm ? 0 : blowShown(Math.min(sinceBlow(walk, m.atkTimer, !!m.target, this.t), m.worldBoss ? this.sinceSlam() : Infinity), kick ? this.t - kick.t : -1, kick?.k ?? 0, !!m.boss);
-    const act = blow === 1 ? STRIKE : HURT;
-    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : blow && hasPicture(look, act) ? act : frame, m.face < 0, m.elite?.mods[0]);
+    const blow = this.calm || sky > 0 ? 0 : blowShown(Math.min(sinceBlow(walk, m.atkTimer, !!m.target, this.t), m.worldBoss ? this.sinceSlam() : Infinity), kick ? this.t - kick.t : -1, kick?.k ?? 0, !!m.boss);
+    const act = blow === 1 ? STRIKE : blow ? HURT : !this.calm && sky <= 0 && walk.back > 0.25 ? GATHER : 0;
+    const spr = monsterSprite(look, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : act && hasPicture(look, act) ? act : frame, m.face < 0, m.elite?.mods[0]);
     // hidden or not, what it is after is followed: it starts as it bursts out, not as it comes into view
     if (m.lurk || burrowed(m)) watch(walk, this.t, !m.lurk && !!m.target && !m.boss);
     if (m.lurk && m.def.behavior === 'root') {

@@ -4,7 +4,8 @@ import { RIFT_BOSSES } from '../src/data/monsters';
 import { WORLD_BOSSES } from '../src/data/worldbosses';
 import { BLOW_SHOWN, HURT_SHOWN, blowShown, moveOf } from '../src/render/bodylang';
 import { BOSS_LOOKS } from '../src/render/bossrows';
-import { HURT, STRIKE, hasPicture, lookOfMonster, monsterSprite } from '../src/render/sprites';
+import { hasPicture, lookOfMonster, monsterSprite } from '../src/render/sprites';
+import { HURT, STRIKE } from '../src/render/strides';
 
 const looks = [...WORLD_BOSSES.map((b) => ({ ...b, look: lookOfMonster(b.id, b.shape, b.color) })), ...RIFT_BOSSES.map((b) => ({ ...b, look: lookOfMonster('rift_boss', 'boss', b.color) }))];
 
@@ -29,7 +30,7 @@ describe('the great ones', () => {
       expect(hasPicture(b.look, HURT)).toBe(true);
       expect(monsterSprite(b.look, b.color, b.accent, STRIKE, true).width).toBe(frames[STRIKE][0].length + 2);
     }
-    expect(hasPicture('wolf', STRIKE)).toBe(false);
+    expect([hasPicture('wolf', STRIKE), hasPicture('wolf', HURT)]).toEqual([true, false]);
   });
   it('shows a blow over a hurt, and shakes a boss only with a crit', () => {
     expect(blowShown(0, 0, 1, false)).toBe(1);
