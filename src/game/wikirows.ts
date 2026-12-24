@@ -1,13 +1,16 @@
 import { beastAt, oddsWords } from '../data/beastlore';
-import { BASE } from '../data/items';
+import { AFFIXES, BASE } from '../data/items';
 import { MONSTER } from '../data/monsters';
 import { craftedIlvl, type Recipe } from '../data/recipes';
 import { BEFORE_COUNT, COLS, FELLED_LINE, NOTES } from '../data/wiki/site';
 import { RATE } from '../data/wikidefs';
 import type { Game } from './game';
 import { loreProgress } from './lore';
+import { patternPiece } from './bookgear';
+import { leatherOf } from './leatherwork';
 import { baseNumbers } from './loot';
 import { haulOf, type Find, type Thing } from './spoils';
+import { talismanOf } from './talismanry';
 import { levelFloor } from './wiki';
 import { gold, own, plain, priceOf, times } from './wikikit';
 import type { Known } from './wikiknown';
@@ -78,6 +81,11 @@ export function leftBy(g: Game, k: Known, record: string, id: string): Left | nu
 export function figures(g: Game, r: Recipe): { ilvl: number; dmg: number; armor: number; hp: number } {
   const ilvl = craftedIlvl(r.outGear!.tier, Math.max(r.level, g.level(r.skill)));
   return { ilvl, ...baseNumbers(r.outGear!.base, ilvl, 0) };
+}
+/** What a named pattern always carries, in words ("Attack Speed"): the bench tells how much. null for a plain piece. */
+export function sureStat(r: Recipe): string | null {
+  const stat = talismanOf(r.id)?.virtue ?? leatherOf(r.id)?.grain ?? patternPiece(r.id)?.stat;
+  return AFFIXES.find((a) => a.stat === stat)?.name.replace(/^\+\{v\}%? /, '') ?? null;
 }
 /** What a base is measured by. */
 export const mainFigure = (base: string): 'dmg' | 'armor' | 'hp' => (BASE[base].slot === 'weapon' ? 'dmg' : BASE[base].armor ? 'armor' : 'hp');

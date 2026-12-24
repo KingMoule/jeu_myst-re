@@ -3,8 +3,8 @@ import { MONSTER } from '../src/data/monsters';
 import { RECIPES, STATION_NAMES, type StationId } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
 import { craftKind, recipesAt, recipeState } from '../src/game/recipebook';
-import { known } from '../src/game/wikiknown';
-import { beastRank, dashNote, figures, FOUND_COLS, knownLevel, leftBy, mainFigure } from '../src/game/wikirows';
+import { known, visibleRows } from '../src/game/wikiknown';
+import { beastRank, dashNote, figures, FOUND_COLS, knownLevel, leftBy, mainFigure, sureStat } from '../src/game/wikirows';
 import type { Ref } from '../src/game/wikitypes';
 import { fell, field, inRealm, levels, veteran } from './fixtures/wikifield';
 
@@ -90,6 +90,14 @@ describe('the figures of a piece', () => {
     expect(figures(g, swords[0]).ilvl).toBe(f[0].ilvl + 5);
     expect([mainFigure('sword'), mainFigure('cuirass'), mainFigure('ring')].slice(0, 2)).toEqual(['dmg', 'armor']);
   });
+});
+
+it('a named pattern says what it always carries, a plain piece nothing', () => {
+  const named = visibleRows(levels(field(), 120)).filter((r) => r.outGear);
+  const said = named.map(sureStat).filter((s): s is string => s !== null);
+  expect(said.length).toBeGreaterThan(10);
+  for (const s of said) expect(s).toMatch(/^[A-Z][A-Za-z ]+$/);
+  expect(sureStat(RECIPES.find((r) => r.id === 'smith_sword_1')!)).toBeNull();
 });
 
 it('a dash has its line under the table, and no table without one has it', () => {

@@ -62,7 +62,9 @@ export const SAY = {
   /** Under a trade's level table. */
   onward: (ahead: number): string => `Shown up to ${ahead} levels past your own.`,
   /** The Kind of what opens in a trade, when it is no recipe. */
-  kinds: { work: 'To work', technique: 'Technique', rune: 'At the runes' },
+  kinds: { work: 'To work', technique: 'Technique', rune: 'At the runes', more: 'Room for more' },
+  plots: (n: number): string => `${n} plots on the Tilled Field`,
+  snares: (n: number): string => `${n} snares set at once`,
   /** What it feeds: the goods a trade hands another. */
   feedTrade: 'Trade',
   feedWith: 'With',
