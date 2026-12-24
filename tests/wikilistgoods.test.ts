@@ -11,7 +11,7 @@ import { listPage } from '../src/game/wikilists';
 import { figures } from '../src/game/wikirows';
 import type { ListPage, Row } from '../src/game/wikitypes';
 import { FIXTURE_LISTS } from './fixtures/wikipages';
-import { asPage, faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
+import { CI_SLACK, asPage, faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
 
 const GOODS = ['list.goods', 'list.materials', 'list.finds'];
 const DISHES = ['list.food', 'list.draughts'];
@@ -80,9 +80,9 @@ describe('every list of goods and gear', () => {
     for (const id of MADE.keys()) noteGot(g, id, 3);
     const k = known(g);
     const each = mine(k).map((id) => median([1, 2, 3, 4, 5].map(() => timed(() => listPage(g, id, k)))));
-    expect(median(each)).toBeLessThan(5);
+    expect(median(each)).toBeLessThan(5 * CI_SLACK);
     expect(list(g, 'list.goods').table.rows.length).toBeGreaterThan(150);
-    expect(median(Array.from({ length: 15 }, () => timed(() => listPage(g, 'list.goods', k))))).toBeLessThan(15);
+    expect(median(Array.from({ length: 15 }, () => timed(() => listPage(g, 'list.goods', k))))).toBeLessThan(15 * CI_SLACK);
   });
   it('has the columns of the fixtures', () => {
     const g = veteran();

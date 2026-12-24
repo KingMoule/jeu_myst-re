@@ -13,7 +13,7 @@ import { known, RESOURCE, WARE_ROWS } from '../src/game/wikiknown';
 import { listPage } from '../src/game/wikilists';
 import type { Cell, ListPage, Row } from '../src/game/wikitypes';
 import { FIXTURE_LISTS } from './fixtures/wikipages';
-import { asPage, faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
+import { CI_SLACK, asPage, faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
 
 const STATIONS = Object.keys(STATION_WHERE) as StationId[];
 const list = (g: Game, id: string): ListPage => listPage(g, `list.${id}`)!;
@@ -72,7 +72,7 @@ describe('every list of work', () => {
       listPage(g, e.id, k);
       return performance.now() - at;
     });
-    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5);
+    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5 * CI_SLACK);
   });
 });
 

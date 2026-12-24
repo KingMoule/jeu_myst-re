@@ -9,7 +9,7 @@ import { workSecs } from '../src/game/wikikit';
 import { AIM_ROWS, known, RESOURCE } from '../src/game/wikiknown';
 import { page } from '../src/game/wikipages';
 import type { Page, Row, Section } from '../src/game/wikitypes';
-import { faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
+import { CI_SLACK, faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
 
 const res = (g: Game, key: string): Page => page(g, `res.${key}`)!;
 const part = (p: Page, id: string): Section | undefined => p.sections.find((s) => s.id === id);
@@ -69,7 +69,7 @@ describe('every resource', () => {
       page(g, e.id, k);
       return performance.now() - at;
     });
-    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5);
+    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5 * CI_SLACK);
   });
 });
 

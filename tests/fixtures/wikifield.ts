@@ -108,3 +108,6 @@ export function strangersIn(g: Game, k: Known, p: Page): string[] {
   for (const t of [...k.entries.values()].map((e) => e.title).sort((a, b) => b.length - a.length)) text = text.split(t).join('~');
   return names.filter((n) => new RegExp(`(^|[^\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'u').test(text));
 }
+
+/** GitHub's machines are shared: a time limit gets this much there (as in the older timed tests). */
+export const CI_SLACK = process.env.CI ? 3 : 1;

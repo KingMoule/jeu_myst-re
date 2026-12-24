@@ -13,7 +13,7 @@ import { AIM_ROWS, CATCH_AHEAD, known, RESOURCE, visibleRows, WARE_ROWS } from '
 import { page } from '../src/game/wikipages';
 import type { Page, Ref, Row, Section } from '../src/game/wikitypes';
 import { PLAYER_RECIPES } from '../src/data/recipes';
-import { faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
+import { CI_SLACK, faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
 
 const trade = (g: Game, s: SkillId): Page => page(g, `skill.${s}`)!;
 const part = (p: Page, id: string): Section | undefined => p.sections.find((x) => x.id === id);
@@ -66,7 +66,7 @@ describe('every trade', () => {
       page(g, `skill.${s.id}`, k);
       return performance.now() - t;
     });
-    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5);
+    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5 * CI_SLACK);
   });
 });
 

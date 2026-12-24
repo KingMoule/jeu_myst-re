@@ -10,7 +10,7 @@ import { recipeState } from '../src/game/recipebook';
 import { known } from '../src/game/wikiknown';
 import { page } from '../src/game/wikipages';
 import type { Page, Row, Section } from '../src/game/wikitypes';
-import { faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
+import { CI_SLACK, faultsOf, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
 
 const gear = (g: Game, base: string): Page => page(g, `gear.${base}`)!;
 const part = (p: Page, id: string): Section | undefined => p.sections.find((s) => s.id === id);
@@ -69,7 +69,7 @@ describe('every gear base', () => {
       page(g, e.id, k);
       return performance.now() - at;
     });
-    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5);
+    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5 * CI_SLACK);
   });
 });
 

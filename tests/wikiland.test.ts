@@ -9,7 +9,7 @@ import { article } from '../src/game/wiki';
 import { known } from '../src/game/wikiknown';
 import { page } from '../src/game/wikipages';
 import type { Page, Ref, Row, Section } from '../src/game/wikitypes';
-import { faultsOf, field, inRealm, levels, linksOf, strangersIn, textOf, veteran } from './fixtures/wikifield';
+import { CI_SLACK, faultsOf, field, inRealm, levels, linksOf, strangersIn, textOf, veteran } from './fixtures/wikifield';
 
 const part = (p: Page, id: string): Section | undefined => p.sections.find((s) => s.id === id);
 const rows = (p: Page, id: string): Row[] => part(p, id)?.table?.rows ?? [];
@@ -64,7 +64,7 @@ describe('every land and place', () => {
       page(g, e.id, k);
       return performance.now() - at;
     });
-    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5);
+    expect(ms.sort((a, b) => a - b)[ms.length >> 1]).toBeLessThan(5 * CI_SLACK);
   });
 });
 

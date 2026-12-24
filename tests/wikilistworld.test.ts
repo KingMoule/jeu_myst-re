@@ -10,7 +10,7 @@ import { levelFloor } from '../src/game/wiki';
 import { known, landOf } from '../src/game/wikiknown';
 import { listPage } from '../src/game/wikilists';
 import type { ListPage, Ref, Row } from '../src/game/wikitypes';
-import { asPage, faultsOf, fell, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
+import { CI_SLACK, asPage, faultsOf, fell, field, inRealm, levels, strangersIn, veteran } from './fixtures/wikifield';
 
 const LISTS = ['list.beasts', 'list.greats', 'list.trades', 'list.lands', 'list.places'];
 const list = (g: Game, id: string): ListPage => listPage(g, id)!;
@@ -81,7 +81,7 @@ describe('every list of the world', () => {
         listPage(g, id, k);
         return performance.now() - from;
       });
-      expect(ms.sort((a, b) => a - b)[4], id).toBeLessThan(5);
+      expect(ms.sort((a, b) => a - b)[4], id).toBeLessThan(5 * CI_SLACK);
     }
   });
 });

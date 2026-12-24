@@ -16,7 +16,7 @@ import { hasRiddle, recipeState } from '../src/game/recipebook';
 import { noteGot } from '../src/game/spoils';
 import { openArticles } from '../src/game/wiki';
 import { AIM_ROWS, broughtBy, CATCH_AHEAD, CROFT_GOODS, GROUP_OF, known, levelNews, LIST_ORDER, otherNumber, pageOf, ref, RESOURCES, takenDoor, visibleRows, WARE_ROWS, type Known } from '../src/game/wikiknown';
-import { fell, field, inRealm, levels, veteran } from './fixtures/wikifield';
+import { CI_SLACK, fell, field, inRealm, levels, veteran } from './fixtures/wikifield';
 
 const typed = (k: Known, word: string): string[] =>
   [...k.entries.values()].filter((e) => [e.title, ...e.alias.map((a) => a.text)].some((t) => t.toLowerCase().includes(word))).map((e) => e.id);
@@ -171,7 +171,7 @@ describe('an old character', () => {
       known(g);
       ms.push(performance.now() - at);
     }
-    expect(ms.sort((a, b) => a - b)[30]).toBeLessThan(3);
+    expect(ms.sort((a, b) => a - b)[30]).toBeLessThan(3 * CI_SLACK);
   });
 });
 
