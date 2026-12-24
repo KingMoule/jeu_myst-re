@@ -4,7 +4,7 @@ import { BOOK_SHOP, ITEM, PATTERNS, type BookRow } from '../data/itembook';
 import { SEEDPOT_CROPS } from '../data/kiln';
 import { KILN_MORE, KILN_OPEN } from '../data/kilnopen';
 import { agentAim, aimsAt, gearAim, gearHeld, GEAR_SKILLS, type Catch as Haul } from './aims';
-import { agentFinds, agentPart, agentSpoils, ofCrew } from './bookdrops';
+import { agentFinds, agentPart, agentSpoils, bookSaid, ofCrew } from './bookdrops';
 import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, shutHere } from './bookfolk';
 import { makePattern, patternPiece, patternValue } from './bookgear';
 import { agentCalls, agentCallsAway } from './lures';
@@ -1604,7 +1604,10 @@ export class Sim {
       if (win === a.id) a.bag[d.id] = (a.bag[d.id] ?? 0) + q;
       else this.g.giveMat(win, d.id, q);
       // a find worth telling: rare enough, and not the kind's trade good
+      const told = this.director.beastLines;
       if (def && !boss && d.chance <= BEAST_TUNING.hearsay && d.id !== def.drops[0].id) this.tellFind(win === a.id ? a : this.byId(win), d.id, def);
+      // a part of the item book, in its own words (bookdrops.ts), unless it was just told as that
+      if (d.late && told === this.director.beastLines) bookSaid(this.g, win === a.id ? a : this.byId(win), 'part', { part: MAT[d.id].name, beast: def?.name ?? mobName });
     }
     if (this.r.chance(boss ? 1 : 0.18 * gearMul * w)) {
       const st = this.stats(a);
@@ -3764,6 +3767,7 @@ export class Sim {
       const it = pat ? makePattern(this.r, pat, l, rarity as 0 | 1 | 2 | 3, a.name) : tal ? makeTalisman(this.r, tal, l, rarity as 0 | 1 | 2 | 3, a.name) : lea ? makeLeather(this.r, lea, l, rarity as 0 | 1 | 2 | 3, a.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
       if (rarity >= 2) this.recordDeed(a, `Crafted ${RARITY_NAMES[rarity]} [${it.name}].`);
       if (rarity >= 2 && !this.quiet) this.folk?.made(a, rcp.station, '', it.name);
+      if (pat) bookSaid(this.g, a, 'gear', { gear: it.name });
       // a fresh carve at the Lodge is news worth a line now and then (only when it really happened, online)
       if (tal && a.online && !this.quiet && this.r.chance(0.15)) this.chat(a, 'talisman', { item: it.name, trophy: MAT[tal.inputs[0].id].name.toLowerCase(), virtue: virtueLabel(tal.virtue) });
       // a fresh stitch off the Tannery bench, likewise

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BOOK_IDS } from '../src/data/itembook';
 import { AIM_WEAR, LATE_IDS, MORE_IDS, NODE_AIMS, AIM_IDS } from '../src/data/aims';
 import { CLAYS, SEEDPOT_CROPS, WARES, WARE, WARE_ROWS } from '../src/data/kiln';
 import { MAT, MATERIALS, NODE_DEFS, type MaterialDef } from '../src/data/items';
@@ -46,7 +47,8 @@ describe('kilndata', () => {
       ...NODE_AIMS.flatMap((a) => a.gear ?? []),
       'ware_seedpot', // farming.ts plant, sim.ts doFarm
     ]);
-    for (const m of MATERIALS.filter((x) => LATE_IDS.includes(x.id)) as MaterialDef[]) {
+    // (the item book's: tests/itemrules.test.ts, like their firing below)
+    for (const m of MATERIALS.filter((x) => LATE_IDS.includes(x.id) && !BOOK_IDS.includes(x.id)) as MaterialDef[]) {
       const usable = used.has(m.id) || !!m.edge || !!m.mend || !!m.heal || !!m.buff;
       expect(made.has(m.id), `source of ${m.id}`).toBe(true);
       expect(usable, `use of ${m.id}`).toBe(true);
@@ -76,7 +78,7 @@ describe('kilndata', () => {
   });
 
   it('every ware costs less than its worth to fire, plain or banked, and the vendor pays less than that cost', () => {
-    for (const w of WARES) {
+    for (const w of WARES.filter((x) => !BOOK_IDS.includes(x.id))) {
       const cost = COSTS[w.id];
       expect(cost, w.id).toBeDefined();
       for (const c of cost) expect(c, w.id).toBeLessThan(MAT[w.id].baseValue);
@@ -91,7 +93,7 @@ describe('kilndata', () => {
       expect(node, a.id).toBeDefined();
       expect(a.level, a.id).toBeGreaterThanOrEqual(node!.level);
       expect(MAT[a.id], a.id).toBeDefined();
-      expect([...AIM_IDS, ...MORE_IDS].includes(a.id), a.id).toBe(true);
+      expect([...AIM_IDS, ...MORE_IDS, ...BOOK_IDS].includes(a.id), a.id).toBe(true);
       if (a.gear) expect(WARE[a.gear], a.gear).toBeDefined();
     }
   });

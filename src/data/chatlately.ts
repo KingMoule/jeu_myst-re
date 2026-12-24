@@ -7,6 +7,7 @@
  * `fight.*`, `learn.*`, `out.mates`), `B` is the other one and `{who}` their name in a line said alone.
  */
 import type { Talk, TalkBank } from './chattalk';
+import { BOOKSAID } from './names';
 
 const under = (p: string, b: Record<string, Talk>): TalkBank => Object.fromEntries(Object.entries(b).map(([k, v]) => [`${p}.${k}`, v]));
 
@@ -452,4 +453,5 @@ export const LATELY: TalkBank = {
   ...under('kiln', KILN_TALK),
   ...under('lore', LORE),
   ...under('quest', QUEST),
+  ...under('book', BOOKSAID),
 };
