@@ -448,12 +448,14 @@ uniform vec3 uMurkShallow;
 uniform vec3 uMurkDeep;
 uniform vec3 uColdShallow;
 uniform vec3 uColdDeep;
+uniform vec3 uAshShallow;
+uniform vec3 uAshDeep;
 uniform vec2 uWaterOn; // 1 once the shore field is built, night (0..1)
 uniform vec3 uGlint; // the light dashes' colour: the sun's (warm at dusk)
 varying vec2 vShoreP;
 `;
 /**
- * The water's own colour (Water 2): from a light, clear teal over the shallows to a deep, nearly opaque blue, read from
+ * The water's own colour (Water 2): from a light, clear teal over the shallows to a deep, nearly opaque sea blue (each climate its own), read from
  * the shore field, so the blocky ground under deep water no longer shows through. On the art's pixel grid: slow swell
  * bands in steps, and short light dashes that glint here and there (the 2D water's highlights).
  */
@@ -461,17 +463,19 @@ const WATER_FRAG = `
 float wDeep = 1.0;
 float wMurk = 0.0;
 float wCold = 0.0;
+float wAsh = 0.0;
 vec2 wp = (floor(vShoreP * 16.0) + 0.5) / 16.0;
 if (uWaterOn.x > 0.5) {
-  vec3 wf = texture2D(uShore, wp / uShoreSize).rgb;
+  vec4 wf = texture2D(uShore, wp / uShoreSize);
   wDeep = smoothstep(0.0, 0.7, wf.r); // a shallow tile's middle already reads as water, not as a wash over sand
   wMurk = wf.g;
   wCold = wf.b;
+  wAsh = wf.a;
 }
 {
   float wt = uFoam.y;
-  vec3 wShallow = mix(mix(uShallow, uMurkShallow, wMurk), uColdShallow, wCold);
-  vec3 wc = mix(wShallow, mix(mix(uDeep, uMurkDeep, wMurk), uColdDeep, wCold), wDeep);
+  vec3 wShallow = mix(mix(mix(uShallow, uMurkShallow, wMurk), uColdShallow, wCold), uAshShallow, wAsh);
+  vec3 wc = mix(wShallow, mix(mix(mix(uDeep, uMurkDeep, wMurk), uColdDeep, wCold), uAshDeep, wAsh), wDeep);
   // caustics: light dancing on the lakebed under clear shallows by day, in steps on the pixel grid
   float wClear = (1.0 - smoothstep(0.15, 0.6, wDeep)) * (1.0 - wMurk) * (1.0 - uWaterOn.y);
   if (wClear > 0.01) {
@@ -734,12 +738,14 @@ export class World3D {
     uShore: { value: null as THREE.Texture | null },
     uShoreSize: { value: new THREE.Vector2(MAP_W, MAP_H) },
     uFoam: { value: new THREE.Vector2() },
-    uShallow: { value: new THREE.Color('#3a86a8') },
-    uDeep: { value: new THREE.Color('#1b4678') },
-    uMurkShallow: { value: new THREE.Color('#62794a') },
-    uMurkDeep: { value: new THREE.Color('#24463c') },
-    uColdShallow: { value: new THREE.Color('#86aebb') },
-    uColdDeep: { value: new THREE.Color('#1d3550') },
+    uShallow: { value: new THREE.Color('#4f9aa0') },
+    uDeep: { value: new THREE.Color('#24566f') },
+    uMurkShallow: { value: new THREE.Color('#6d7a48') },
+    uMurkDeep: { value: new THREE.Color('#34432f') },
+    uColdShallow: { value: new THREE.Color('#9cc8d6') },
+    uColdDeep: { value: new THREE.Color('#3f6f8c') },
+    uAshShallow: { value: new THREE.Color('#8a7a68') },
+    uAshDeep: { value: new THREE.Color('#3b3230') },
     uGlint: { value: new THREE.Color(0.75, 0.86, 1.0) },
     uWaterOn: { value: new THREE.Vector2() },
   };

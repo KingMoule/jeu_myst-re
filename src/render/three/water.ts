@@ -105,12 +105,16 @@ export function shoreField(tile: TileAt, w: number, h: number, res = SHORE_RES):
 export const MURKY_ZONES: readonly number[] = [2];
 /** Zones whose water is cold (a pale, icy shallow and a dark slate deep): the Whitewold. */
 export const COLD_ZONES: readonly number[] = [4];
+/** Zones whose water is ashen (a grey-brown shallow and a near-black deep): the burnt land. */
+export const ASHEN_ZONES: readonly number[] = [3];
+/** The water's climates, in the order of the field's G, B and A: by solo zone, or in a chunked realm by the tile's look. */
+const CLIMATES: readonly { zones: readonly number[]; looks: readonly string[] }[] = [
+  { zones: MURKY_ZONES, looks: ['marsh', 'bog', 'reeds'] },
+  { zones: COLD_ZONES, looks: ['snow', 'frost', 'tundra'] },
+  { zones: ASHEN_ZONES, looks: ['ash', 'cinder', 'slag'] },
+];
 
-/**
- * The water shader's field (an RGBA texture, `res` texels per tile): R is the shore field (depth), G how murky the
- * water is there, B how cold (255 in such a zone, 0 elsewhere, faded over MURK_BLUR tiles at a zone's edge), A unused.
- */
-/** Tiles each way a murky zone's tint fades over. */
+/** Tiles each way a climate's tint fades over. */
 export const MURK_BLUR = 3;
 
 /** A box blur of a w×h field along x (`horiz`) or y, `r` cells each way (the edge cells repeat). */
@@ -130,20 +134,24 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number, horiz: bool
   return out;
 }
 
-export function waterField(tile: TileAt, zoneAt: (x: number, y: number) => number, w: number, h: number, res = SHORE_RES): Uint8Array {
+/**
+ * The water shader's field (an RGBA texture, `res` texels per tile): R is the shore field (depth), G how murky the
+ * water is there, B how cold, A how ashen (255 in such a place, 0 elsewhere, faded over MURK_BLUR tiles at its edge).
+ * The climate is the zone's, or the tile's look where `lookAt` is given (a chunked realm).
+ */
+export function waterField(tile: TileAt, zoneAt: (x: number, y: number) => number, w: number, h: number, res = SHORE_RES, lookAt?: (x: number, y: number) => string): Uint8Array {
   const depth = shoreField(tile, w, h, res);
   const out = new Uint8Array(depth.length * 4);
-  for (let i = 0; i < depth.length; i++) (out[i * 4] = depth[i]), (out[i * 4 + 3] = 255);
-  tintChannel(out, zoneAt, MURKY_ZONES, 1, w, h, res);
-  tintChannel(out, zoneAt, COLD_ZONES, 2, w, h, res);
+  for (let i = 0; i < depth.length; i++) out[i * 4] = depth[i];
+  CLIMATES.forEach((c, k) => tintChannel(out, lookAt ? (x, y) => c.looks.includes(lookAt(x, y)) : (x, y) => c.zones.includes(zoneAt(x, y)), k + 1, w, h, res));
   return out;
 }
 
-/** Channel `ch` of a water field: 255 in `zones`, faded over MURK_BLUR tiles at their edges. */
-function tintChannel(out: Uint8Array, zoneAt: (x: number, y: number) => number, zones: readonly number[], ch: number, w: number, h: number, res: number) {
-  // murk per tile, blurred over MURK_BLUR tiles each way so a zone's edge fades instead of stepping
+/** Channel `ch` of a water field: 255 where `has` says so, faded over MURK_BLUR tiles at the edges. */
+function tintChannel(out: Uint8Array, has: (x: number, y: number) => boolean, ch: number, w: number, h: number, res: number) {
+  // the climate per tile, blurred over MURK_BLUR tiles each way so its edge fades instead of stepping
   const m = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = zones.includes(zoneAt(x, y)) ? 1 : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = has(x, y) ? 1 : 0;
   const blurred = boxBlur(boxBlur(m, w, h, MURK_BLUR, true), w, h, MURK_BLUR, false);
   const W = w * res;
   for (let y = 0; y < h; y++)
