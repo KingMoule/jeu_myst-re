@@ -8,7 +8,7 @@ export const cellX = (it: Item) => (it.uniqueId ? ' uq' : it.setId ? ' st' : '')
 const STAT_LABEL: Record<string, string> = Object.fromEntries(AFFIXES.map((a) => [a.stat, a.name]));
 
 export function affixText(stat: string, v: number) {
-  return (STAT_LABEL[stat] ?? stat).replace('{v}', String(v));
+  return (STAT_LABEL[stat] ?? stat).replace('{v}', String(Math.round(v * 10) / 10)); // (a unique's is a product: 13.200000000000001)
 }
 
 /** Key hints in tooltips and panels: on touch screens "Click" reads "Tap" and "Right-click" reads "Long-press". */
