@@ -310,22 +310,26 @@ export function withSway<M extends THREE.Material>(
  * lit colour. Works for instanced and batched meshes.
  *
  * With `uMoon` the moon catches the model's tops and left sides (by its own normals), so what stands in the dark has a
- * lit edge. Not for what sways: trees and tufts stay the dark the lit figures stand before. A low sun in the wild lights
+ * lit edge: all of it for who walks and what can be gathered, a little for the scenery one walks into, none for tufts
+ * (VoxelOpts.edge, in the length of the model's normals), so that what matters stands before the dark. A low sun in the wild lights
  * the same edge in its own colour: `uRim.x` is the side it comes from, 1 the left (moon, dusk) to -1 the right (dawn),
- * `uRim.y` the share of it on tops: more at dusk, whose blue sky would have every back to itself.
+ * `uRim.y` the share of it on tops: more at dusk, whose blue sky would have every back to itself. `uShy`, 0 the moon to 1 a low
+ * sun, is how far a model with a part of the edge takes its share twice over: cream steps on a pine are paint, not light.
  */
 export const MOON_RIM = 0.36;
 export const SUN_RIM = 0.3;
 const RIM_TOP = 0.55, DUSK_TOP = 2;
 const NO_MOON = { value: new THREE.Vector3() };
 const LEFT = { value: new THREE.Vector2(1, RIM_TOP) };
-export function withTintGlow<M extends THREE.Material>(mat: M, u: { uGlowK: { value: number }; uMoon?: { value: THREE.Vector3 }; uRim?: { value: THREE.Vector2 } }): M {
+const BOLD = { value: 0 };
+export function withTintGlow<M extends THREE.Material>(mat: M, u: { uGlowK: { value: number }; uMoon?: { value: THREE.Vector3 }; uRim?: { value: THREE.Vector2 }; uShy?: { value: number } }): M {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGlowK = u.uGlowK;
     sh.uniforms.uMoon = u.uMoon ?? NO_MOON;
     sh.uniforms.uRim = u.uRim ?? LEFT;
+    sh.uniforms.uShy = u.uShy ?? BOLD;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTintGlow;\nvarying vec3 vMoon;\nuniform vec3 uMoon;\nuniform vec2 uRim;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTintGlow;\nvarying vec3 vMoon;\nuniform vec3 uMoon;\nuniform vec2 uRim;\nuniform float uShy;')
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
@@ -341,7 +345,8 @@ export function withTintGlow<M extends THREE.Material>(mat: M, u: { uGlowK: { va
           tintK = getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb;
         #endif
         vTintGlow = tintBase * max(tintK - 1.0, vec3(0.0));
-        vMoon = uMoon * (0.35 + 0.65 * tintBase) * (uRim.y * max(normal.y, 0.0) + max(-normal.x * uRim.x, 0.0));`,
+        vMoon = uMoon * (0.35 + 0.65 * tintBase) * (uRim.y * max(normal.y, 0.0) + max(-normal.x * uRim.x, 0.0));
+        vMoon *= mix(1.0, length(normal), uShy);`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTintGlow;\nvarying vec3 vMoon;\nuniform float uGlowK;')
@@ -851,8 +856,8 @@ export class World3D {
   private beamFade: THREE.Texture | null = null;
   /** How much of a model's tint above white glows on its own (hover, hit flash, lantern glass): more after dark. */
   private glowU = { uGlowK: { value: 0.3 } };
-  /** The same with the moon's rim (MOON_RIM), for what stands or walks: not for what the wind moves. */
-  private moonU = { uGlowK: this.glowU.uGlowK, uMoon: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector2(1, RIM_TOP) } };
+  /** The same with the moon's rim (MOON_RIM), for all that stands or walks; each model takes its share (VoxelOpts.edge). */
+  private moonU = { uGlowK: this.glowU.uGlowK, uMoon: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector2(1, RIM_TOP) }, uShy: { value: 0 } };
   private spriteMat = withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.moonU);
   /** The wind's clock and strength (x: time, y: strength 0..1), shared by every swaying material. */
   private windU = { uWind: { value: new THREE.Vector2(0, 1) } };
@@ -1334,6 +1339,7 @@ export class World3D {
     this.moonU.uMoon.value.set(0.55 * moon + c.r * low, 0.72 * moon + c.g * low, moon + c.b * low);
     const dawn = low > 0 && day!.sunX > 0;
     this.moonU.uRim.value.set(dawn ? (moon - low) / (moon + low) : 1, low && !dawn ? (RIM_TOP * moon + DUSK_TOP * low) / (moon + low) : RIM_TOP);
+    this.moonU.uShy.value = low ? low / (moon + low) : 0;
     this.windU.uWind.value.set(this.time, this.wind);
     // the Stillwhite's frost on the grass comes and goes over a few seconds when the season turns
     if (this.season !== null) this.frost = frostStep(this.frost, frostTarget(this.season, this.quality), dt);
@@ -2819,7 +2825,7 @@ export class World3D {
   private swaying(k: number) {
     const u = { uSway: { value: k }, uWind: this.windU.uWind };
     return {
-      mat: withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), u),
+      mat: withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.moonU), u),
       depth: withSway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), u),
     };
   }

@@ -1604,7 +1604,7 @@ export function treePalette(kind: string, leaf: string, trunk: string): Palette 
 function treeSpriteRaw(kind: string, leaf: string, trunk: string, v = 0): HTMLCanvasElement {
   // (a stump is of pale new-cut wood, whatever its bark was: from the dark trunk it passed for a boar on a phone)
   const bark = kind === 'stump' ? '#8a5c36' : trunk;
-  return fromMatrix(`tree:${kind}:${leaf}:${trunk}:${v}`, () => grow(kind as PlantKind, v), () => plantPalette(leaf, bark));
+  return fromMatrix(`tree:${kind}:${leaf}:${trunk}:${v}`, () => grow(kind as PlantKind, v), () => (kind === 'mast' ? { ...plantPalette(leaf, bark), O: '#c89a52', q: '#75482a' } : plantPalette(leaf, bark)));
 }
 
 /** A vein's rock, grown (plants.ts); `ore` '' for plain stone. */

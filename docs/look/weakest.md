@@ -8,12 +8,12 @@ No town but the starting one may change (owner).
 | --- | --- | --- | --- |
 | 1 | icons | Gear is still the system's emoji in the bags and panels; its pictures are drawn and wait for their callers (L9) | icons, first row |
 | 2 | motion | A strike looks like standing for most kinds: one lean of a pixel or two, no wind-up that is seen | creatures-3d-day-1 to -3 |
-| 3 | light | Night away from a lamp: in the fen and the wood creatures and what is gathered are dark on dark (lost 50 to 75%); in the game a glint helps the near ones only | creatures-3d-night-1, plants-3d-night |
+| 3 | light | Night away from a lamp, more than some ten tiles from the player: what is gathered, and foes, are dark on dark there by choice. Near, copper rock at dawn is still the weakest (61% lost), and on snow, in lands still closed, the bell herb is worse than it was at low sun | hours-A-3d, hours-D-3d, hours-J-3d, gather-3d |
 | 4 | ground | Two kinds of ground meet in steps along the tile grid: swamp and grass, heath and shore, ash and slag | lands-3d-day-1 B C D, water-3d D G |
 | 5 | ground | A mountain is a flat field of bricks or slates with a stepped edge: no height, no face, no peak | lands-3d-day-1 H L, water-3d I |
 | 6 | nature | Boulders have three shapes and families now, but still stand in short rows where the world lays them side by side: only world gen can mend that | stones-3d-2, crowds-afar-3d-2 |
 | 7 | nature | Ore veins are one boulder with other specks (90 to 100% one outline) | plants-3d-day |
-| 8 | nature | The pine is still the hardest tree to make out: 43% of a pine to fell is lost by day, 75 to 82% of any pine by night. The other kinds hold (oak 32%, ash 26%). An oak to fell and a wild oak share their outline and nearly their colour | trees-3d-day, trees-3d-night, woods-3d |
+| 8 | nature | Wild pines stay dark on dark by night (84% lost), on purpose, so that the one to fell stands out (72%); by day the pine to fell is still the weakest tree (43%). An oak to fell has the wild oak's outline and is told by its acorns and a yellower leaf: near and at middle zoom, not from afar | trees-3d-night, gather-3d-1 |
 | 9 | creatures | The Snowheaver and the drift lurker on snow (lost 40 to 53%); struck, all pale ones vanish in the white flash | creatures-3d-day-2 |
 | 10 | creatures | Toad, gulper, leaper, lurker, tender and wraith keep one picture as they walk: they hop or glide | creatures-3d-day-1, -2 |
 | 11 | water | The classic view has one water for every land, square at the edge, while 3D has four | water-2d |

@@ -47,6 +47,21 @@ function surface(g: THREE.BufferGeometry, w: number, keep: (n: number[]) => bool
   return out;
 }
 
+describe('the lit edge', () => {
+  it('is all for a rigid model, none for one that sways, or the share asked for: in how long its normals are', () => {
+    const c = some[0], px = spritePixels(c)!.data;
+    const long = (opts: object) => {
+      const n = modelFromPixels(px, c.width, c.height, opts, SEEN[UP]).getAttribute('normal');
+      return Math.max(...Array.from({ length: n.count }, (_, i) => Math.hypot(n.getX(i), n.getY(i), n.getZ(i))));
+    };
+    expect(long({})).toBe(1);
+    expect(long({ sway: 0.03 })).toBeLessThan(0.01);
+    expect(long({ sway: 0.03 })).toBeGreaterThan(0); // (a normal of no length has no direction to be lit from)
+    expect(long({ edge: 0.25 })).toBeCloseTo(0.25, 1);
+    expect(long({ sway: 0.03, edge: 0.8 })).toBeCloseTo(0.8, 1);
+  });
+});
+
 describe('what is drawn of a model', () => {
   it('is every surface that can be seen as it stands, in the same colours', () => {
     let worst = 0;

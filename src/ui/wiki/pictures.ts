@@ -27,7 +27,7 @@ export type PlacePainter = (key: string) => HTMLCanvasElement | null;
 // ------------------------------------------------------------------ what each thing looks like
 
 /** What the renderer paints nodes with (render/renderer.ts keeps these to itself: TREE_LOOK, CRAG_LOOK, ROCK_LOOK, HERB_LOOK). */
-const TREES: Record<string, [string, string, string]> = { tree_pine: ['pine', '#2f6b35', '#5a3a22'], tree_oak: ['oak', '#3f7f2f', '#6b4423'], tree_ash: ['oak', '#a9a99a', '#6f6f66'], tree_iron: ['pine', '#3e4a52', '#2a2a30'] };
+const TREES: Record<string, [string, string, string]> = { tree_pine: ['pine', '#285a3c', '#5a3a22'], tree_oak: ['mast', '#4f862c', '#6b4423'], tree_ash: ['ash', '#c9c3a4', '#4f463e'], tree_iron: ['iron', '#3e4a52', '#2a2a30'] };
 const CRAGS: Record<string, [string, string]> = { crag_field: ['#a8a090', '#6f8a4a'], crag_slate: ['#5e6a6c', '#4f6a48'] };
 const ROCKS: Record<string, [string, string]> = { rock_copper: ['#7a6a5c', '#d88a4a'], rock_iron: ['#6a6a70', '#c8c8d0'], rock_cobalt: ['#4f5560', '#4d82ec'], rock_star: ['#3a3a50', '#efe8ff'] };
 const HERBS: Record<string, [string, string, string]> = { herb_dawnpetal: ['bloom', '#5f9a3a', '#f2d36b'], herb_mirewort: ['spike', '#4f7a3a', '#9ad07a'], herb_emberthistle: ['spike', '#5a5a3a', '#ff6a3a'], herb_rimebell: ['bell', '#6a8aa0', '#d8e8ff'] };

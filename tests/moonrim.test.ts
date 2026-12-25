@@ -51,6 +51,16 @@ describe('the moon on what stands', () => {
     expect((compile(tree).uniforms.uMoon.value as THREE.Vector3).lengthSq()).toBe(0);
   });
 
+  it('gives a low sun the square of a model\'s share, and the moon the share itself', () => {
+    const uShy = { value: 1 };
+    const sh = compile(withTintGlow(lambert(), { uGlowK: { value: 0.3 }, uShy }));
+    expect(sh.uniforms.uShy).toBe(uShy);
+    expect(sh.vertexShader).toContain('uniform float uShy;');
+    // the normal's length is the share (voxel.ts edgeLength): once in RIM, once more here
+    expect(sh.vertexShader.indexOf('vMoon *= mix(1.0, length(normal), uShy);')).toBeGreaterThan(sh.vertexShader.indexOf(RIM));
+    expect(compile(withTintGlow(lambert(), { uGlowK: { value: 0.3 } })).uniforms.uShy.value).toBe(0);
+  });
+
   it('is as strong as the look bench chose', () => {
     expect(MOON_RIM).toBe(0.36);
   });

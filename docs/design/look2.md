@@ -334,6 +334,8 @@ kit.test.ts and kittown.test.ts pass (raise a vertex limit only by what the pane
 L18 Found in the dark · files: src/render/nightglint.ts, src/render/renderer.ts (drawNodeModel)
 The faint night glint creatures have, for nodes within 7 tiles of the player that can be gathered now: tint x (1 + 0.35 * night), and
 one small glint every 3 s, offset by the tile. Not for decor. Accept: plants-3d-night: nodes lost under 60%; no node glows by day.
+Since: reach 7 to 11 tiles, 0.35 to 0.7 by the thing's darkness (`foundMost`), foes in 3D at 0.6 of it; and the lit edge is shared out by
+`VoxelOpts.edge` (ore and bodies 1, herbs 0.8, trees to fell and stones 0.5, wild trees 0.1; of a low sun's edge the square of it).
 ```
 ```
 L19 Blades and bows · files: src/render/weapons.ts

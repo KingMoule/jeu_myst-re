@@ -125,6 +125,23 @@ export function stageOff() {
 }
 /** Puts something in one of the stage's lists. */
 export const put = (list: 'nodes' | 'places', o: Record<string, unknown>) => void (on!.lists[list] ??= []).push(o);
+/** With the stage off: these nodes stand among the land's own from now on (none: only its own again). */
+export function among(nodes: Record<string, unknown>[]) {
+  const r = R(), w = G().world;
+  delete r.render;
+  if (!nodes.length) return;
+  const render = r.render;
+  r.render = (dt: number) => {
+    const had = Object.getOwnPropertyDescriptor(w, 'nodes'), all = [...w.nodes, ...nodes];
+    Object.defineProperty(w, 'nodes', { value: all, configurable: true, writable: true });
+    try {
+      render.call(r, dt);
+    } finally {
+      if (had) Object.defineProperty(w, 'nodes', had);
+      else delete w.nodes;
+    }
+  };
+}
 export function putDecor(kind: string, x: number, y: number, v = 0) {
   const bins = on!.decor, k = Math.floor(y / 16) * 1000 + Math.floor(x / 16);
   if (!bins.has(k)) bins.set(k, []);

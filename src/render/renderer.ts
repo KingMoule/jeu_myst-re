@@ -19,12 +19,12 @@ import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, u
 import { bareAt } from './crag';
 import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
-import { boulderOf, bushLeaf, cappedIn, footOf, reedOf, offTile, rockScaleAt, stoneOf, treeScaleAt, variantAt, woodAt, type BoulderKind } from './plants';
+import { EDGE_FELL, EDGE_GATHER, EDGE_STONE, EDGE_WILD, boulderOf, bushLeaf, cappedIn, footOf, reedOf, offTile, rockScaleAt, stoneOf, treeScaleAt, variantAt, woodAt, type BoulderKind } from './plants';
 import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite, wildStone } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
-import { FOUND, FOUND_DARK, foundLight, foundSpark, glintInk, glintLevel, glintOf, type Ink } from './nightglint';
+import { FOUND, FOUND_FOE, foundLight, foundMost, foundSpark, glintInk, glintLevel, glintOf, type Ink } from './nightglint';
 import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
@@ -202,12 +202,16 @@ const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale:
  * Foliage in the wind (3D): tiles of sideways bend per (tile of height)², so a tree's crown moves a few pixels at
  * most and its trunk stays planted; small plants are lighter and bend more for their size.
  */
-const SWAY_TREE: VoxelOpts = { sway: 0.03 };
-const SWAY_PINE: VoxelOpts = { sway: 0.015 };
+const SWAY_TREE: VoxelOpts = { sway: 0.03, edge: EDGE_WILD };
+const SWAY_PINE: VoxelOpts = { sway: 0.015, edge: EDGE_WILD };
+/** The same for one that can be felled, and a herb: the moon finds them. */
+const FELL_TREE: VoxelOpts = { sway: 0.03, edge: EDGE_FELL };
+const FELL_PINE: VoxelOpts = { sway: 0.015, edge: EDGE_FELL };
+const SWAY_HERB: VoxelOpts = { sway: 0.2, edge: EDGE_GATHER };
 /** A dead tree's boughs are thin: as deep as wide they were a clump. */
-const DEAD_VOX: VoxelOpts = { maxHalf: 2, sway: 0.005 };
+const DEAD_VOX: VoxelOpts = { maxHalf: 2, sway: 0.005, edge: EDGE_WILD };
 /** How deep a boulder is: the depths where its model has the fewest triangles for its bulk (hundreds stand in a far view). */
-const STONE_VOX: Readonly<Record<BoulderKind, VoxelOpts>> = { split: { maxHalf: 4 }, slab: { maxHalf: 4 }, stones: { maxHalf: 2 } };
+const STONE_VOX: Readonly<Record<BoulderKind, VoxelOpts>> = { split: { maxHalf: 4, edge: EDGE_STONE }, slab: { maxHalf: 4, edge: EDGE_STONE }, stones: { maxHalf: 2, edge: EDGE_STONE } };
 const SWAY_BUSH: VoxelOpts = { sway: 0.1 };
 const SWAY_REED: VoxelOpts = { sway: 0.2 };
 /** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
@@ -503,7 +507,7 @@ const TILE_COLORS: Record<number, string> = {
 
 const TREE_LOOK: Record<string, [string, string, string]> = {
   tree_pine: ['pine', '#285a3c', '#5a3a22'],
-  tree_oak: ['oak', '#3f7f2f', '#6b4423'],
+  tree_oak: ['mast', '#4f862c', '#6b4423'],
   tree_ash: ['ash', '#c9c3a4', '#4f463e'],
   tree_iron: ['iron', '#3e4a52', '#2a2a30'],
 };
@@ -524,6 +528,9 @@ const HERB_LOOK: Record<string, [string, string, string]> = {
   herb_emberthistle: ['spike', '#5a5a3a', '#ff6a3a'],
   herb_rimebell: ['bell', '#6a8aa0', '#d8e8ff'],
 };
+
+/** The colour a node is mostly of: its leaf or its stone. */
+const nodeColor = (id: string) => TREE_LOOK[id]?.[1] ?? ROCK_LOOK[id]?.[0] ?? CRAG_LOOK[id]?.[0] ?? HERB_LOOK[id]?.[1] ?? '#808080';
 
 /** Building colours by station id (2D art and 3D houses). */
 const BUILDING_LOOKS: Record<string, { roof: string; wall: string; trim: string }> = {
@@ -4231,8 +4238,7 @@ export class Renderer implements Host3D {
     this.hl = n.charges > 0 ? this.hlFor(n) : 0;
     // (after dark, what can be gathered now near the player is found: nightglint.ts)
     const found = this.night > 0 && n.charges > 0 && this.g.level(n.def.skill) >= n.def.level;
-    const most = n.def.id === 'tree_pine' ? FOUND_DARK : FOUND;
-    this.lit = found ? foundLight(this.night, Math.hypot(n.x + 0.5 - this.g.p.x, n.y + 0.5 - this.g.p.y), most) : 1;
+    this.lit = found ? foundLight(this.night, Math.hypot(n.x + 0.5 - this.g.p.x, n.y + 0.5 - this.g.p.y), foundMost(nodeColor(n.def.id))) : 1;
     try {
       this.drawNodeModel(n);
       if (this.lit > 1 && !this.calm) this.foundGlint(n);
@@ -4267,13 +4273,13 @@ export class Renderer implements Host3D {
       else {
         // 3D: the crown keeps the sky off the ground around the trunk (felled trees take their shade with them)
         this.groundShade(cx, by - 0.05, TREE_SHADE);
-        this.drawTall(treeSprite(kind, leaf, trunk, variantAt(n.x, n.y)), n.x, n.y, cx, by, treeScaleAt(n.x, n.y), kind === 'pine' || kind === 'iron' ? SWAY_PINE : SWAY_TREE);
+        this.drawTall(treeSprite(kind, leaf, trunk, variantAt(n.x, n.y)), n.x, n.y, cx, by, treeScaleAt(n.x, n.y), kind === 'pine' || kind === 'iron' ? FELL_PINE : FELL_TREE);
       }
     } else if (n.def.skill === 'herbalism') {
       const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
       // in 3D the herb bends in the wind (vertex sway); classic 2D nudges the whole sprite
       const sway = dep || this.three ? 0 : Math.sin(this.t * 1.6 + n.x * 1.7 + n.y) * 0.03;
-      this.drawSprite(herbSprite(shape, leaf, flower, dep), cx + sway, by - 0.05, 1, 1, undefined, dep ? undefined : SWAY_REED);
+      this.drawSprite(herbSprite(shape, leaf, flower, dep), cx + sway, by - 0.05, 1, 1, undefined, dep ? undefined : SWAY_HERB);
       if (!dep && n.def.id === 'herb_emberthistle' && Math.sin(this.t * 3 + n.y) > 0.9) {
         const [sx, sy] = this.worldToScreen(cx + 0.1, by - 0.6);
         this.ctx.fillStyle = '#ffb060';
@@ -5874,8 +5880,10 @@ export class Renderer implements Host3D {
     if (bk.dust && since >= bk.in && since - this.frameDt < bk.in) this.stepDust(m.x + into[0], m.y + ly, m.size);
     this.hl = this.hlFor(m);
     if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, size, this.shadeTmp));
-    // (the Ember Skulk is all but lost on its own dark ground at night)
-    if (m.def.id === 'ember_skulk') this.lit = foundLight(this.night, Math.hypot(m.x - this.g.p.x, m.y - this.g.p.y));
+    // (near the player the night does not swallow a foe either: a little light in 3D; in 2D its ink outline tells it, and light
+    // would only grey that, but for the one that is as black as the ink)
+    if (this.night > 0 && !m.boss && form >= 1 && (this.three || m.def.id === 'ember_skulk'))
+      this.lit = foundLight(this.night, Math.hypot(m.x - this.g.p.x, m.y - this.g.p.y), this.three ? foundMost(m.def.color) * FOUND_FOE : FOUND);
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift, bent);
     this.lit = 1;
     if (this.night > 0.35 && !m.boss && form >= 1) this.nightGlint(m, spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, lift, bent);
