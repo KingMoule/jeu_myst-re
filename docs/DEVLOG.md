@@ -3975,7 +3975,7 @@
 - Left: Rimebell is fetched but Dorcas takes none; "Far Pour" is the weakest name; `Hand.gather` (`tests/landkit.ts`) crashes on a node with no tile
   beside it.
 
-## vNEXT — Polish: signs of our own, and tidier papers
+## v0.257.1 — Polish: signs of our own, and tidier papers
 - No emoji left for a player: the gathering ring, the festival flourish, floaters, toasts and chat lines draw the game's signs (`src/ui/kit/signs.ts`,
   `src/render/signart.ts` for the canvas). Saved lines keep their shape: the drawing replaces the character when it is shown. `tests/emoji.test.ts`
   keeps new ones out.
