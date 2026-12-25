@@ -4235,7 +4235,7 @@
 - On a large screen (`data-roomy`, now 1910 px and wider: under that the market touched the card) a person's card no longer covers the left of the crafting
   windows: they stand clear of it and of the bags.
 
-## vNEXT — Polish: what the night's playtest found
+## v0.264.3 — Polish: what the night's playtest found
 - Last session of the night: the editor and the newcomer played v0.253.0 to v0.264.2, QA played the wild's quest on a trial home server in a page.
 - The blocker, found by both: a place's card was cut to a resident's three rows, so the Answering Reeds never showed their fourth button and most calls
   could not be answered. A place now shows every act (`waysideAnswerHtml`), and `wildplaces` holds each act of the wild's two cards to its button.
