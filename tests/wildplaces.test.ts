@@ -14,6 +14,7 @@ import type { AgentState } from '../src/game/state';
 import { countMat } from '../src/game/inventory';
 import { ensurePlaces, placeSpent, usePlace } from '../src/game/places';
 import { reedCall, reedNotes } from '../src/game/wildplaces/reeds';
+import { waysideAnswerHtml } from '../src/ui/waysidecard';
 import { WILD_HEIGHT, WILD_LOOKS, wildLook } from '../src/render/wildlands';
 import { by } from './wild-kit';
 
@@ -32,6 +33,15 @@ describe('the two of them', () => {
       for (const look of Object.values(WILD_LOOKS[def.kind])) expect(look().length / 16).toBeGreaterThanOrEqual(WILD_HEIGHT[def.kind] - 0.4);
     }
     expect(LAND.constructor).toBeUndefined();
+  });
+  it('every act of a card has its button on it, the fourth of the Reeds too', () => {
+    for (const { id } of WILD_LANDS) {
+      const { g } = by(id);
+      const card = landCard(g, id)!;
+      const html = waysideAnswerHtml(card);
+      for (const a of card.acts) expect(html, `${id} ${a.act}`).toContain(`>${a.label}</button>`);
+    }
+    expect(landCard(by('wl_reeds').g, 'wl_reeds')!.acts.length).toBe(1 + REED_NOTES.length);
   });
   it('every kind of place is drawn as one, and no other standing thing has its name', () => {
     const src = readFileSync(new URL('../src/render/renderer.ts', import.meta.url), 'utf8').replace(/\r/g, '');

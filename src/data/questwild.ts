@@ -29,7 +29,7 @@ export const WILD_QUESTS: QuestDef[] = [
         mark: 'zone',
       },
       {
-        text: 'Bring down 5 Whinhares (Lv 4-12) on the heath north-west of Gullwick. They gnaw lamp ropes.',
+        text: 'Bring down 5 Whinhares (Lv 4-12) on the heath north-west of Gullwick. Strike while their ears are down.',
         sys: 'combat',
         goal: { act: 'kill', id: 'whinhare', n: 5 },
         mark: 'none',
