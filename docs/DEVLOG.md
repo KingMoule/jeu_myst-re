@@ -4083,7 +4083,7 @@
 - The gathering ring's sign is a step larger; 2 px between a sign and the words beside it on the canvas; floaters keep their words on the screen;
   small grey lines in windows are 12 px and lighter on a phone.
 
-## vNEXT — Performance: the tick after items wave 2
+## v0.259.3 — Performance: the tick after items wave 2
 - Same dice and same saves (simhash full, core, old; realm hashes). Against the branch before it: **solo tick x0.64**, **realm tick x0.92**.
   The goal was x0.85 each: only the solo tick reaches it.
 - Every beast is made by one class with every field set (`src/game/monstershape.ts`): V8 kept them as dictionaries. A new field of `Monster` goes there.
