@@ -3954,7 +3954,7 @@
 - Frame times level in both views, measured before the touches (they change values and one uniform's size, no pass or draw).
 - Left: the fen at dusk is still dark in 3D (brightness 26 against 36 by day); small drops on the fen in 2D; copper rock at dawn.
 
-## vNEXT — Longer chains round the walls
+## v0.256.0 — Longer chains round the walls
 - Priority served: content for the first evenings. Quests 5 release B (`src/data/questvale2.ts`): four chains for levels 8 to 17, two of them in the solo game too.
   One teaches a recipe, one leaves a new thing standing out of town (`secondSack`), one ends with a stranger at the gate (the role step, the cook when
   nobody is there).
