@@ -11,12 +11,14 @@ import { roll } from './icons/accents';
 import { ramp, rgb, type Rgb } from './icons/materials';
 import type { LookName } from './realmlooks';
 
-export type PlantKind = 'oak' | 'pine' | 'snowpine' | 'dead' | 'bush' | 'rock' | 'birch' | 'willow' | 'ash' | 'iron' | 'stump' | 'rubble' | 'reed' | 'fern' | 'flower' | 'crystal' | 'crag' | BoulderKind | ReedKind;
+export type PlantKind = 'oak' | 'mast' | 'pine' | 'snowpine' | 'dead' | 'bush' | 'rock' | 'birch' | 'willow' | 'ash' | 'iron' | 'stump' | 'rubble' | 'reed' | 'fern' | 'flower' | 'crystal' | 'crag' | BoulderKind | ReedKind;
 /** The shapes of a plain boulder: a tall stone split in two, a low slab, a few small ones together. The round `rock` is an ore vein's alone. */
 export type BoulderKind = 'split' | 'slab' | 'stones';
 /** What stands in the wet: brown-headed reeds, tall plumed cane, low mounds of sedge. */
 export type ReedKind = 'reed' | 'cane' | 'sedge';
 export const VARIANTS = 3;
+/** How much of the night's lit edge (voxel.ts `edge`) is for the wild's trees, for its stones (they bar the way: their tops must not sink into the ground), for a tree one can fell, and for a herb (an ore has all of it). Of a low sun's edge they take the square of it (world3d.ts `uShy`). */
+export const EDGE_WILD = 0.1, EDGE_STONE = 0.5, EDGE_FELL = 0.5, EDGE_GATHER = 0.8;
 /** Which of its variants stands on a tile. */
 export const variantAt = (x: number, y: number) => Math.floor(roll(x, y, 77) * VARIANTS);
 
@@ -57,7 +59,7 @@ export const bushLeaf = (look: LookName) => BUSH_LEAF[look] ?? '#748f38';
 
 /** A boulder is of its land's stone: pale and cold on snow, dark on ash, sandy by the sea. */
 const STONE: Partial<Record<LookName, string>> = {
-  snow: '#808995', frost: '#808995', tundra: '#777c74', rock: '#77736c', beach: '#93866c', dunes: '#97845f', saltflat: '#918c80',
+  snow: '#808995', frost: '#808995', tundra: '#777c74', rock: '#6c6861', beach: '#93866c', dunes: '#97845f', saltflat: '#918c80',
   marsh: '#686a56', bog: '#686a56', ash: '#5c5552', cinder: '#544c4a', slag: '#77645e',
 };
 export const stoneOf = (look: LookName) => STONE[look] ?? '#6a625c';
@@ -186,6 +188,13 @@ const CROWNS: Readonly<Record<'oak' | 'birch' | 'ash', readonly (readonly Mass[]
     [[0, 11, 1, 6], [8, 18, 3, 8]],
   ],
 };
+/** Where an oak in mast hangs its acorns, by twos on the shaded faces: the sign of one that can be felled. */
+const ACORNS: readonly (readonly (readonly [x: number, y: number])[])[] = [[[11, 4], [2, 10], [7, 9], [15, 8]], [[6, 5], [2, 9], [11, 10], [15, 11]], [[12, 5], [8, 3], [3, 11], [14, 10]]];
+function mast(v: number): string[] {
+  const g = { w: 19, h: [18, 19, 18][v], at: leafy('oak', v).join('').split('') };
+  for (const [x, y] of ACORNS[v]) for (const [dx, dy, c] of [[0, 0, 'q'], [1, 0, 'q'], [0, 1, 'O'], [1, 1, 'O']] as const) put(g, x + dx, y + dy, c);
+  return rowsOf(g);
+}
 function leafy(kind: 'oak' | 'birch', v: number): string[] {
   const g = kind === 'birch' ? blank(16, [20, 21, 20][v]) : blank(19, [18, 19, 18][v]), mid = g.w / 2;
   trunk(g, mid, 5, kind === 'birch' ? 2 : 4);
@@ -485,6 +494,7 @@ export function grow(kind: PlantKind, v: number, more = false): string[] {
     case 'ash': return ash(v);
     case 'willow': return willow(v);
     case 'dead': return bare(v);
+    case 'mast': return mast(v);
     case 'bush': return bush(v);
     case 'rock': return rock(v, more);
     case 'split': case 'slab': case 'stones': return boulder(kind, v, more);

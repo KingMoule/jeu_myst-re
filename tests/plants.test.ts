@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boulderOf, footOf, grow, plantPalette, reedOf, VARIANTS, type BoulderKind, type PlantKind } from '../src/render/plants';
 
-const KINDS: PlantKind[] = ['oak', 'pine', 'snowpine', 'dead', 'bush', 'rock', 'split', 'slab', 'stones', 'birch', 'willow', 'ash', 'iron', 'stump', 'rubble', 'reed', 'cane', 'sedge', 'fern', 'flower', 'crystal', 'crag'];
+const KINDS: PlantKind[] = ['oak', 'mast', 'pine', 'snowpine', 'dead', 'bush', 'rock', 'split', 'slab', 'stones', 'birch', 'willow', 'ash', 'iron', 'stump', 'rubble', 'reed', 'cane', 'sedge', 'fern', 'flower', 'crystal', 'crag'];
 const variants = Array.from({ length: VARIANTS }, (_, v) => v);
 
 describe('grown plants', () => {
@@ -43,6 +43,14 @@ describe('trees', () => {
     for (const kind of ['oak', 'willow', 'ash'] as const) for (const v of variants) {
       const rows = grow(kind, v), tops = Array.from(rows[0], (_, x) => rows.findIndex((r) => r[x] !== '.')), level = tops.filter((y, x) => y === tops[x - 1] || y === tops[x + 1]).length;
       expect([kind, v, level / tops.length > 0.7]).toEqual([kind, v, true]);
+    }
+  });
+  it('hang acorns in an oak that can be felled, which is an oak in every other way', () => {
+    for (const v of variants) {
+      const wild = grow('oak', v), own = grow('mast', v);
+      expect([...cells('mast', v)].sort()).toEqual([...cells('oak', v)].sort());
+      const other = own.flatMap((row, y) => [...row].filter((c, x) => c !== wild[y][x]));
+      expect([v, other.filter((c) => c === 'O').length, other.filter((c) => c === 'q').length, other.length]).toEqual([v, 8, 8, 16]);
     }
   });
   it('show their trunk under the crown', () => {

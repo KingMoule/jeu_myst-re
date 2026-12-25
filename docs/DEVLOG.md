@@ -4093,3 +4093,17 @@
   ticks, one running while the others wait, and divide the times of the same stretch.
 - A mended live fault: a boon under way (the Cairn's, the bell's, any of `BOONS`) threw in `renderHotbar`, since `goodIcon` knows goods only: the rest of the
   HUD's pass stopped until it wore off. `tonicIcon` (`src/ui/hotbar.ts`) gives a boon its sign; `tests/boonicons.test.ts` holds every boon.
+
+## v0.259.4 — Polish: what one can use, told from the rest, after dark
+- `VoxelOpts.edge` (`voxel.ts`): how much of the moon's and the low sun's lit edge a model takes, carried in the length of its normals, so
+  no material or draw call more. All of it for ores, creatures and people, 0.8 for herbs, 0.5 for trees to fell and boulders, 0.1 for wild trees
+  (`EDGE_*`, `plants.ts`). Models that sway had none of it before.
+- A low sun gives them the square of that share (`uShy`, `world3d.ts`): what is moonlight on a pine at night was cream paint on its steps at dusk.
+- The light the player finds things by reaches 7 tiles whole and is gone at 11, and is stronger the darker a thing's own colour (`foundMost`,
+  `nightglint.ts`). In 3D foes near the player get 0.6 of it. In 2D they do not (but for the skulk, as before): it greyed their ink outline and lost more.
+- Plain stone is a step darker, so ore stands above it. An oak to fell bears acorns and a yellower leaf (`mast`), by day too, in both views.
+- The bench has a sheet of what one gathers among the wild (`gather`), by day, dusk and night, in both views.
+- 3D over the hours, before and after: night edge 14.4 to 15.4, outline lost 32 to 30 % (the fen 38 to 30 %); 2D level. Two pairs of runs, old and
+  new: 3D woods at night 2.6 to 2.6 ms, all others level or under; same draw calls and triangles.
+- Left: wild pines stay dark on dark at night on purpose; copper rock at dawn (61 % lost); a few pale foes on grass lose a little more outline
+  than before; on snow the bell herb too; from afar an oak to fell is told by its leaf's colour only.

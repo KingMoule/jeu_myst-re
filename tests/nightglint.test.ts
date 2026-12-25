@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOUND_NEAR, FOUND_DARK, foundLight, foundSpark, GLINT_FAR, GLINT_NEAR, glintInk, glintLevel, glintsFrom } from '../src/render/nightglint';
+import { FOUND, FOUND_DARK, FOUND_FAR, FOUND_NEAR, foundLight, foundMost, foundSpark, GLINT_FAR, GLINT_NEAR, glintInk, glintLevel, glintsFrom } from '../src/render/nightglint';
 
 /** RGBA pixels of a drawing: `e` an eye, `o` the see-through outline, any other mark the hide. */
 function pixels(rows: string[]) {
@@ -48,9 +48,20 @@ describe('found in the dark', () => {
     // (a dark thing takes more of it, none by day)
     expect(foundLight(1, 1, FOUND_DARK)).toBeGreaterThan(foundLight(1, 1));
     expect(foundLight(0, 1, FOUND_DARK)).toBe(1);
-    expect(foundLight(1, FOUND_NEAR, FOUND_DARK)).toBe(1);
-    expect(foundLight(1, FOUND_NEAR)).toBe(1);
+    // (whole up to FOUND_NEAR, a little beyond it less and less, gone at FOUND_FAR)
+    expect(foundLight(1, FOUND_NEAR, FOUND_DARK)).toBeCloseTo(1 + FOUND_DARK);
+    expect(foundLight(1, (FOUND_NEAR + FOUND_FAR) / 2)).toBeCloseTo(1 + FOUND / 2);
+    expect(foundLight(1, FOUND_FAR, FOUND_DARK)).toBe(1);
+    expect(foundLight(1, FOUND_FAR)).toBe(1);
     expect(foundLight(1, 30)).toBe(1);
+  });
+
+  it('gives the darker colour the more of it', () => {
+    expect(foundMost('#8a8a90')).toBe(FOUND);
+    expect(foundMost('#101418')).toBe(FOUND_DARK);
+    const some = foundMost('#575757');
+    expect(some).toBeGreaterThan(FOUND);
+    expect(some).toBeLessThan(FOUND_DARK);
   });
 
   it('glints once every three seconds, each tile in its own moment', () => {

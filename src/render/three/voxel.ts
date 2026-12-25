@@ -27,6 +27,11 @@ export interface VoxelOpts {
    * rigid. World3D draws such models with a swaying material.
    */
   sway?: number;
+  /**
+   * The share of the moon's and the low sun's lit edge it takes (3D, world3d.ts withTintGlow), 0..1: all of it by default,
+   * none for what sways. It is what tells the things that matter after dark from the scenery (plants.ts EDGE_WILD).
+   */
+  edge?: number;
   /** The bare rows under the sprite's lowest pixel are air: the model hangs that high (a bowl on a table). By default it stands on its lowest row. */
   air?: boolean;
 }
@@ -157,7 +162,7 @@ function kept(spr: HTMLCanvasElement, opts: VoxelOpts): Kept {
   if (!seen) byOpts.set(spr, (seen = new WeakMap()));
   const quick = seen.get(opts);
   if (quick) return quick;
-  const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}:${opts.ao === false ? 0 : 1}:${opts.crease === false ? 0 : 1}:${opts.sway ?? 0}:${opts.air ? 1 : 0}`;
+  const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}:${opts.ao === false ? 0 : 1}:${opts.crease === false ? 0 : 1}:${opts.sway ?? 0}:${opts.edge ?? ''}:${opts.air ? 1 : 0}`;
   let per = cache.get(spr);
   if (!per) cache.set(spr, (per = new Map()));
   let k = per.get(key);
@@ -181,7 +186,7 @@ export function voxelModel(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS, st
   const first = (spr as Pic)[ASKED];
   for (let a = first; a; a = a.next) if (a.opts === opts && a.at === at) return a.model;
   const { models } = kept(spr, opts);
-  const model = (models[at] ??= mesh(shapeOf(spr, opts), SEEN[stand], SHADES[lamplit ? TURN : stand], opts.sway));
+  const model = (models[at] ??= mesh(shapeOf(spr, opts), SEEN[stand], SHADES[lamplit ? TURN : stand], opts.sway, opts.edge));
   let n = 0;
   for (let a = first; a; a = a.next) n++;
   // (options made anew at each call would never be found again: they are not let pile up)
@@ -219,7 +224,7 @@ export function voxelFromPixels(data: Uint8ClampedArray, w: number, h: number, o
 }
 /** Its model as `voxelModel` makes it, or with these faces only. */
 export function modelFromPixels(data: Uint8ClampedArray, w: number, h: number, opts: VoxelOpts = {}, seen: Cut = SEEN[UP], shade?: Cut): VoxelModel {
-  return mesh(shape(data, w, h, opts), seen, shade, opts.sway);
+  return mesh(shape(data, w, h, opts), seen, shade, opts.sway, opts.edge);
 }
 
 /** A sprite as columns of voxels: each pixel's half-depth (0: none) and colour. */
@@ -453,8 +458,11 @@ function quadsOf(s: Shape, cut: Cut): Quads {
   return q;
 }
 
+/** A normal's length says how much of the lit edge the model takes: the light on it does not mind (three.js makes it 1 long again). */
+export const edgeLength = (edge: number) => Math.max(1, Math.round(127 * Math.min(1, edge)));
+
 /** The faces of `seen`, then those of `shade` (positions alone matter there), as an indexed mesh: 4 corners a quad. */
-function mesh(s: Shape, seen: Cut, shade?: Cut, sway = 0): VoxelModel {
+function mesh(s: Shape, seen: Cut, shade?: Cut, sway = 0, edge = sway ? 0 : 1): VoxelModel {
   const v = quadsOf(s, seen);
   const d = shade && quadsOf(s, shade);
   const n = v.n + (d?.n ?? 0);
@@ -463,6 +471,8 @@ function mesh(s: Shape, seen: Cut, shade?: Cut, sway = 0): VoxelModel {
   const col = new Float32Array(n * 12);
   pos.set(v.pos);
   nrm.set(v.nrm);
+  const long = edgeLength(edge);
+  if (long < 127) for (let i = 0; i < v.n * 16; i++) nrm[i] = Math.sign(nrm[i]) * long;
   col.set(v.col);
   if (d) pos.set(d.pos, v.n * 12);
   const index = new Uint16Array(n * 6);

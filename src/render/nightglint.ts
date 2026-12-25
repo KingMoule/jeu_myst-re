@@ -70,16 +70,30 @@ export function glintLevel(night: number, d: number, marked: boolean): number {
   return n * (marked ? 1 : Math.max(0, Math.min(1, (GLINT_FAR - d) / (GLINT_FAR - GLINT_NEAR))));
 }
 
-/** What can be gathered this near the player (tiles) comes out of the dark. */
+/** What can be gathered, and a foe, comes out of the dark whole this near the player (tiles), and not at all from that far. */
 export const FOUND_NEAR = 7;
+export const FOUND_FAR = 11;
 
-/** How much brighter it is there, at most; what is darker than the night's ground by its own colour needs more. */
+/** How much brighter it is there, at most: a thing of a middling colour, and one darker than the night's ground by its own. */
 export const FOUND = 0.35;
 export const FOUND_DARK = 0.7;
+/** A foe's share of that: it moves, and its eyes glint already. */
+export const FOUND_FOE = 0.6;
 
-/** What a thing found in the dark is lit by, a tint over its picture: 1 by day and from FOUND_NEAR tiles, `night` 0..1. */
+const needs = new Map<string, number>();
+/** The most a thing of this colour (#rrggbb) is lit by: the darker, the more. */
+export function foundMost(color: string): number {
+  let most = needs.get(color);
+  if (most === undefined) {
+    const n = parseInt(color.slice(1), 16), light = (0.3 * ((n >> 16) & 255) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
+    needs.set(color, (most = FOUND + (FOUND_DARK - FOUND) * Math.max(0, Math.min(1, (0.4 - light) / 0.12))));
+  }
+  return most;
+}
+
+/** What a thing found in the dark is lit by, a tint over its picture: 1 by day and from FOUND_FAR tiles, `night` 0..1. */
 export function foundLight(night: number, d: number, most = FOUND): number {
-  return 1 + most * night * Math.max(0, Math.min(1, FOUND_NEAR - d));
+  return 1 + most * night * Math.max(0, Math.min(1, (FOUND_FAR - d) / (FOUND_FAR - FOUND_NEAR)));
 }
 
 /** The strength (0..1) at `t` seconds of the small glint on tile (x, y): a short one every 3 s, each tile in its own moment. */
