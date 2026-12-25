@@ -4108,7 +4108,7 @@
 - Left: wild pines stay dark on dark at night on purpose; copper rock at dawn (61 % lost); a few pale foes on grass lose a little more outline
   than before; on snow the bell herb too; from afar an oak to fell is told by its leaf's colour only.
 
-## vNEXT — The wild between the towns, release 1
+## v0.260.0 — The wild between the towns, release 1
 - Priority served: new content, for walking. On the shared realm only (spec: docs/design/wild2.md; the panel's rulings at its top). Three beasts, each a small
   puzzle about how you come near: **Whinhare** (C, 4-12; `game/wild/wary.ts`): the herd looks up together, whoever moves is seen; a blow on one unaware counts double,
   and one that had never run leaves an extra ear-tip 1 time in 4.
