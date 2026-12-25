@@ -29,7 +29,7 @@ export const WILD_QUESTS: QuestDef[] = [
         mark: { spot: 'wl_reeds' },
       },
       {
-        text: 'Bring down 5 Whinhares (Lv 4-12) on the heath north-west of Gullwick. Strike while their ears are down.',
+        text: 'Bring down 5 Whinhares (Lv 4-12) on the heath north-west of Gullwick. Strike once their ears drop.',
         sys: 'combat',
         goal: { act: 'kill', id: 'whinhare', n: 5 },
         mark: 'none',
