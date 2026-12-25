@@ -64,7 +64,8 @@ import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, ta
 import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
 import { setAim } from './aims';
-import { kilnBank, kilnClear, kilnDraw, kilnFeed, kilnSet } from './kiln';
+import { FIRST_LOGS } from '../data/kiln';
+import { kilnBank, kilnClear, kilnDraw, kilnFeed, kilnSet, logsCarried } from './kiln';
 import { playerFill } from './needs';
 import { isNotice } from './notices';
 import { playerRepairAll, playerRepairCost, playerRepairables, repairEverything } from './repair';
@@ -565,6 +566,7 @@ export const REFUSAL: Record<string, string> = {
   rung: 'It has rung. Draw it.',
   raw: 'It has not rung yet.',
   shelf: 'No room for another banked batch.',
+  logs: 'Too few logs: the fire would go out before the ware is done.',
 };
 
 /** The refusals of the town's cards that need words of their own. */
@@ -573,6 +575,7 @@ function ownWords(g: Game, op: string, code: string): string | undefined {
   // (the riddle was solved, dropped or made ready since the card was drawn)
   if (op === 'weigh') return code === 'none' ? 'There is nothing left to weigh in that one.' : undefined;
   if (op === 'bandAsk') return code === 'gone' || code === 'none' ? 'They have just left.' : code === 'full' ? 'Nobody else can come along now.' : undefined;
+  if (op === 'kilnSet' && code === 'logs') return `Too few logs: the fire would go out before the ware is done. Bring ${Math.max(FIRST_LOGS, logsCarried(g) + 1)} Pine Logs.`;
   if (op === 'bandPart') return code === 'none' ? 'Nobody is with you.' : undefined;
   if (op !== 'parcelTake') return undefined;
   if (code === 'gone') return 'Somebody was first.';

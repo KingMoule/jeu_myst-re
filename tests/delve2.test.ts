@@ -5,6 +5,7 @@ import { migrate, newGame } from '../src/game/save';
 import {
   BAND,
   beginDelve,
+  delveAdvice,
   DELVE_BIOMES,
   biomeFor,
   delveClick,
@@ -21,6 +22,7 @@ import {
   DT_FLOOR,
 } from '../src/game/dungeon';
 import { monsterStats } from '../src/data/monsters';
+import { xpForLevel } from '../src/data/skills';
 
 const SEED = 2207;
 
@@ -155,6 +157,39 @@ describe('Hollow Stair checkpoints', () => {
     for (let i = 0; i < 30 && !asked; i++) g.update(0.1);
     expect(asked).toEqual([1, 10]);
     expect(g.delve).toBeNull();
+  });
+
+  it('a lone newcomer is told what waits below before they go, and nobody strong enough is', () => {
+    const at = (lvl: number) => {
+      const g = new Game(newGame('T', SEED), SEED);
+      g.p.xp.combat = xpForLevel(lvl);
+      return g;
+    };
+    const says = (lvl: number) => delveAdvice(at(lvl));
+    expect(says(1)).toBe('On the first floor the beasts are about level 5 and their warden level 7; each floor below adds 3. Below Combat 5, or without a full set of gear and some food, you will most likely fall. The stair back up stays open.');
+    expect(says(4)).toBe(says(1));
+    expect([says(5), says(40)]).toEqual([null, null]);
+    // (the numbers are the floor's own)
+    const g = at(1);
+    const run = beginDelve(g, 1);
+    const warden = g.monsters.find((m) => m.id === run.wardenId)!;
+    expect(warden.level).toBe(7);
+    for (const m of g.monsters) if (m !== warden) expect(Math.abs(m.level - 5)).toBeLessThanOrEqual(1);
+    leaveDelve(g);
+    // the page is asked first; with no page (or strong and alone) they go straight down
+    const down = (lvl: number, page: boolean) => {
+      const h = at(lvl);
+      h.sim.agents.length = 0;
+      let asked = 0;
+      if (page) h.on('delveChoice', () => asked++);
+      const [ex, ey] = delveEntrance(h.world);
+      h.p.x = ex + 0.5;
+      h.p.y = ey + 1.5;
+      delveClick(h, ex + 0.5, ey + 0.5);
+      for (let i = 0; i < 30 && !asked && !h.delve; i++) h.update(0.1);
+      return [asked, !!h.delve];
+    };
+    expect([down(1, true), down(1, false), down(5, true)]).toEqual([[1, false], [0, true], [0, true]]);
   });
 
   it('old saves without the field load, earning checkpoints from their record', () => {

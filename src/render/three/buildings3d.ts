@@ -28,6 +28,10 @@ export const castsContactShade = (st: Station) => !FLAT.has(st.id) && st.id !== 
 /** Stations that are no house: no windows, no wall top. */
 const notHouse = (st: Station) => FLAT.has(st.id) || st.id === 'runestone' || BOARDS.has(st.id) || st.id === WELL;
 
+export const isBoard = (st: Station) => BOARDS.has(st.id);
+export const isFlat = (st: Station) => FLAT.has(st.id);
+export const isHouse = (st: Station) => !notHouse(st);
+
 export function houseDims(st: Station) {
   return { wall: Math.max(0.7, st.h * 0.45), rise: Math.max(0.5, st.h * 0.34) };
 }

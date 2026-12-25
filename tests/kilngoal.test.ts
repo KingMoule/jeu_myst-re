@@ -20,7 +20,7 @@ describe('By the Colour of It', () => {
   });
 
   it('says where the Kiln is, solo and on the realm', () => {
-    const start = 'Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln ';
+    const start = 'Chop 8 Pine Logs, dig 8 Red Clay where the bank is cut open by the water, and fire a flask at the Kiln ';
     expect(goalText(fire(), false).hint).toBe(`${start}in the Mason's Yard.`);
     expect(goalText(fire(), true).hint).toBe(`${start}on Axle Street.`);
   });

@@ -12,7 +12,7 @@ import { thingAtWorld } from './ui/wikiways';
 import { matIcon } from './ui/maticon';
 import { mountPartyUI } from './ui/partyui';
 import { mountGuildUI } from './ui/guildui';
-import { mountTouch } from './ui/touch';
+import { isTouchDevice, mountTouch } from './ui/touch';
 import { dist, escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
@@ -466,6 +466,8 @@ async function boot() {
   if (report) ui.modal(report, (m, close) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = close));
   if (fresh || remote?.first) {
     g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own. Every key and gesture is listed under Help.`, '#ffd47a');
+    // (and in a card: the chat scrolls, and is folded on a phone)
+    ui.side.show({ id: 'welcome', icon: '🧭', title: `Welcome to Hollowmarch, ${g.p.name}`, lines: ['Follow the goal at the top right, or wander off on your own.'], foot: isTouchDevice() ? 'Every gesture is listed under Menu, Help.' : 'Every key is listed under Help (H).' });
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
   if (!remote) g.tellAside(); // (the realm says it itself)
   g.checkGoals();
@@ -799,6 +801,7 @@ async function boot() {
     setZoom: (z) => (renderer.zoom = z),
     showTip: (id, x, y) => ui.showTip(id, x, y),
     hideTip: () => ui.hideTip(),
+    tipWithMenu: (id) => ui.tipWithMenu(id),
     toggleMap: () => ui.toggleMap(),
     places: g.chunked ? () => ui.fingerpost.places() : undefined,
   });

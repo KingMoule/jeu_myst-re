@@ -18,7 +18,7 @@ interface Kit {
   report: (r: PartyResult, okText?: string) => void;
   say: (t: string, c: string) => void;
   redraw: (() => void)[];
-  /** `◆` with its tooltip (hover, or tap and long-press on a phone). */
+  /** `◆` with its tooltip (hover, or a long press on a phone). */
   dia: (color: string) => string;
   ui?: UI;
 }

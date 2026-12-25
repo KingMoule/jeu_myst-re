@@ -37,8 +37,9 @@ import { WARE } from '../data/kiln';
 import { sfx } from '../audio/sfx';
 import { KILN_OPEN } from '../data/kilnopen';
 import { aimOf, aimsAt, blueWater } from '../game/aims';
-import { MENU_CALM, placeMenu, placeTip } from './tipplace';
-import { isTouchDevice } from './touch';
+import { besideMenu, MENU_CALM, placeMenu, placeTip } from './tipplace';
+import { echoOfTouch, isTouchDevice } from './touch';
+import { SideCards, ViewLines } from './sidecard';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
 import { FOLK_INTRO, INTRO, IntroQueue, introNear, introSeen, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro, unmarkCard } from '../game/intros';
@@ -55,7 +56,7 @@ import { totalLevel } from '../game/state';
 import { affinity, opinionLabel } from '../game/bonds';
 import type { AgentState } from '../game/state';
 import { ALLY_CUT, ALLY_MAX, inviteCandidates, invitedAllies } from '../game/delveallies';
-import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
+import { DELVE_MODS, DELVE_NAME, SIGIL, delveAdvice, biomeFor, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { guildTagHtml } from './guildui';
@@ -195,6 +196,8 @@ export class UI {
   /** The phone menu sheet (menusheet.ts): folds the side menu into one Menu button on phones. */
   menu!: ReturnType<typeof mountMenuSheet>;
   /** The Questbook (questbook.ts): its panel, the HUD quest line's flash, the riddle cards and quest toasts. */
+  /** A card that stays until closed: the welcome, the lookout's view. */
+  side!: SideCards;
   book!: Questbook;
   /** The Marchbook, the game's own encyclopedia, by its door (book.ts: the window itself loads later), its news and what has been read (wikinews.ts). */
   marchbook!: BookDoor;
@@ -235,7 +238,15 @@ export class UI {
       () => phoneLayout(),
     );
     this.mountBook();
-    g.on('chat', (m: ChatMsg) => this.appendChat(m));
+    this.side = new SideCards(this.root, '#inv');
+    const view = new ViewLines();
+    g.on('chat', (m: ChatMsg) => {
+      this.appendChat(m);
+      const lines = m.kind === 'system' && !m.from ? view.hear(m.text, performance.now()) : null;
+      if (lines) this.side.show({ id: 'view', icon: '🔭', title: 'From the Old Lookout', lines, foot: `The hidden corners are marked on your map${isTouchDevice() ? '' : ' (M)'}.` });
+    });
+    // (the first goal done: they have found their feet)
+    g.on('goals', () => g.p.goalsDone.length && this.side.close('welcome'));
     // (what a resident answers is said on their card while it is open, never over it)
     g.on('toast', (t: string, c: string, from?: string, of?: string) => {
       if (from && (this.resident?.hears(t, from, of) || this.wayside?.hears(t, from, of))) return;
@@ -391,6 +402,7 @@ export class UI {
     document.addEventListener('click', () => this.hideCtx());
     // tooltips (delegated)
     this.root.addEventListener('mousemove', (e) => {
+      if (echoOfTouch()) return; // (a finger's tooltip is its long press: touch.ts)
       const el = (e.target as HTMLElement).closest('[data-tip]') as HTMLElement | null;
       // holding Shift pins the open tooltip (full comparison): leaving the item keeps it, another item replaces it
       if (!el) return this.tipShift && this.tipShown ? undefined : this.hideTip();
@@ -657,6 +669,21 @@ export class UI {
     const at = placeTip(x / z, y / z, w, h, window.innerWidth / z, window.innerHeight / z);
     tip.style.left = at.left + 'px';
     tip.style.top = at.top + 'px';
+  }
+  /** A long press on a phone opens a thing's menu: its tooltip too, above or below it, never over it. */
+  tipWithMenu(id: string) {
+    const menu = $('#ctx');
+    const fn = this.hudTips.get(id) ?? this.tipCache.get(id);
+    if (menu.style.display !== 'block' || !fn) return;
+    const tip = $('#tip');
+    tip.innerHTML = signs(fn());
+    tip.style.display = 'block';
+    const z = uiScale();
+    const vw = window.innerWidth / z;
+    const at = besideMenu(menu.offsetTop, menu.offsetHeight, tip.offsetHeight, window.innerHeight / z);
+    menu.style.top = at.menu + 'px';
+    tip.style.top = at.tip + 'px';
+    tip.style.left = Math.max(8, Math.min(menu.offsetLeft, vw - tip.offsetWidth - 8)) + 'px';
   }
   /** A place named in chat: its zone, and the way from you once it is on your map. */
   placeTip(key: string): string {
@@ -1154,8 +1181,8 @@ export class UI {
     if (intro) {
       el.style.display = 'block';
       this.goalsHtml = '';
-      // (what the player is on stays readable above the tip)
-      const kept = next ? goalKept('🎯', next.title, goalTally(g, next)) : hq.place === 'slot' ? goalKept(hq.icon, hq.title, hq.count) : '';
+      // (what the player is on, and what to do for it, stays readable above the tip)
+      const kept = next ? goalKept('🎯', next.title, goalTally(g, next), keyHints(next.hint)) : hq.place === 'slot' ? goalKept(hq.icon, hq.title, hq.count, hq.step && escapeHtml(hq.step)) : '';
       el.innerHTML = `${signs(kept)}<div class="g-title">${signIcon(intro.icon)} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${key ? escapeHtml(hintWords(key, matchMedia('(pointer: coarse)').matches, phoneLayout())) : keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
       el.onclick = () => (this.introQ.dismiss(), this.introTick(0));
       return;
@@ -1426,7 +1453,10 @@ export class UI {
     if (g.delve || document.querySelector('.delve-choice')) return;
     const sigils = ownedSigils(g);
     let pick = '';
-    const btn = (d: number) => `<button data-depth="${d}" ${d > 1 ? 'class="primary"' : ''}>Depth ${d}<br><span class="dim fs-xs" data-biome="${d}">${escapeHtml(biomeLabel(biomeFor(d)))}</span></button>`;
+    const advice = delveAdvice(g);
+    // (a lone Depth 1 is the way in: it says so, and leads when nothing speaks against it)
+    const only = depths.length === 1;
+    const btn = (d: number) => `<button data-depth="${d}" ${d > 1 || (only && !advice) ? 'class="primary"' : ''}>${only ? 'Descend to depth' : 'Depth'} ${d}<br><span class="dim fs-xs" data-biome="${d}">${escapeHtml(biomeLabel(biomeFor(d)))}</span></button>`;
     const sig = (id: string, label: string, color: string, tip: string) =>
       `<label class="row" style="gap:6px;align-items:flex-start;margin:3px 0" title="${escapeHtml(tip)}"><input type="radio" name="dsig" value="${id}" ${id === '' ? 'checked' : ''}><span style="color:${color}">${label}</span></label>`;
     const sigilHtml = sigils.length
@@ -1447,6 +1477,7 @@ export class UI {
         : '';
     this.modal(
       `<h2 class="title delve-choice">Descend into ${DELVE_NAME}</h2>
+      ${advice ? `<p class="delve-advice">${signIcon('⚠')} ${escapeHtml(advice)}</p>` : ''}
       ${depths.length > 1 ? '<p class="dim">Where do you begin? Checkpoints are unlocked every five depths.</p>' : ''}
       ${sigilHtml}
       ${allyHtml}

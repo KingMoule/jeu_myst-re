@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { currentGoal, findGoalTarget, findTarget } from '../src/game/goalmarker';
 import { GOALS, REALM_CLOSED_GOALS, goalTally } from '../src/game/goals';
-import { addMat, countMat } from '../src/game/inventory';
+import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { markerSpots } from '../src/game/places';
 import { markerSpec } from '../src/game/quests';
 import { goalGoods } from '../src/game/townanswers/common';
@@ -114,6 +114,7 @@ describe('the arrow with empty bags and no coin', () => {
       const g = new Game(newGame('Orla', SEED), SEED);
       g.p.goalsDone = ['chop', 'slime', 'plank', 'post', 'sell', 'fish', 'cook', 'herbs', 'brew'];
       addMat(g.p.inv, 'pot_heal_1', 1);
+      if (how === 'quickEat') removeMat(g.p.inv, 'food_minnow', 5); // (Q eats the food first: a draught is only its last resort)
       g.p.hp -= 30;
       how === 'useConsumable' ? g.useConsumable(g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'pot_heal_1')) : g[how]();
       expect(countMat(g.p.inv, 'pot_heal_1'), how).toBe(0);

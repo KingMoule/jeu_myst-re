@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FUELS, WARE } from '../src/data/kiln';
 import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
-import { addMat, countMat } from '../src/game/inventory';
+import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { clayCut, clayLeft, clayMend, digClay, digTime, kilnBank, kilnClear, kilnDraw, kilnFeed, kilnMend, kilnSet, startHeat } from '../src/game/kiln';
 import { fireAt, kilnWind } from '../src/game/kilnfire';
 import { campNight } from '../src/game/roadcamps';
@@ -40,6 +40,13 @@ function game(level = 1, time = T0): Game {
 }
 const give = (g: Game, id: string, qty: number) => addMat(g.p.inv, id, qty);
 const have = (g: Game, id: string) => countMat(g.p.inv, id);
+/** `kilnSet` with the logs the fire asks to see in the bags, which are then taken out again: the test brings its own. */
+const setOn = (g: Game, ware: string) => {
+  give(g, 'log_pine', 40);
+  const code = kilnSet(g, ware);
+  removeMat(g.p.inv, 'log_pine', 40);
+  return code;
+};
 const stock = (g: Game) => {
   for (const id of ['clay_red', 'clay_blue', 'resin_pine', 'log_pine', 'log_oak', 'log_pitch']) give(g, id, 200);
 };
@@ -89,14 +96,14 @@ describe('kiln', () => {
 
     const g = game();
     give(g, 'clay_red', 16);
-    expect(kilnSet(g, 'ware_flask')).toBe('ok');
+    expect(setOn(g, 'ware_flask')).toBe('ok');
     expect(g.p.kiln).toEqual({ w: 'ware_flask', at: T0, h: 66 });
     g.p.kiln!.q = WARE.ware_flask.hold;
     g.p.kiln!.h = 150;
     expect(kilnDraw(g)).toBe('ok');
     expect(g.p.kiln!.e).toEqual([T0, 150]);
     expect(startHeat(g).heat).toBe(38);
-    expect(kilnSet(g, 'ware_flask')).toBe('ok');
+    expect(setOn(g, 'ware_flask')).toBe('ok');
     expect(g.p.kiln!.h).toBe(38 * 3);
   });
 
@@ -130,7 +137,7 @@ describe('kiln', () => {
     refused(g, () => kilnFeed(g, 'clay_red'), 'bad');
     refused(g, () => kilnFeed(g, 'log_pine'), 'cold');
     give(g, 'clay_red', 8);
-    expect(kilnSet(g, 'ware_flask')).toBe('ok');
+    expect(setOn(g, 'ware_flask')).toBe('ok');
     refused(g, () => kilnFeed(g, 'log_oak'), 'missing');
     expect(kilnFeed(g, 'log_pine')).toBe('ok');
     expect(g.p.kiln).toEqual({ w: 'ware_flask', at: T0, h: 66, q: 0, o: 0, f: 1 });
@@ -182,7 +189,7 @@ describe('kiln', () => {
       const said: string[] = [];
       g.on('toast', (t: string) => said.push(t));
       give(g, 'clay_red', 8);
-      kilnSet(g, 'ware_flask');
+      setOn(g, 'ware_flask');
       refused(g, () => kilnDraw(g), 'raw');
       Object.assign(g.p.kiln!, { q: WARE.ware_flask.hold, o: off });
       const xp = g.p.xp.kilncraft;

@@ -57,7 +57,7 @@ import type { GatherNode } from '../game/world';
 import { kindLoreBadge, loreBadge, warrenLore } from '../game/lore';
 import { beastBadge } from '../game/beastlore';
 import { isTouchDevice } from '../ui/touch';
-import { seasonAt, wornFlourish } from '../game/seasons';
+import { isRestless, RESTLESS_WORD, seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { fillSigned, signWidth, strokeSigned } from './signart';
 import { Color } from 'three';
@@ -76,6 +76,8 @@ import { townGroundSteps } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
+import { dart } from './dart';
+import { pointOn, stationUnder } from './roofaim';
 import { DROP_FORE, dropPicture, dropUnder } from './dropaim';
 import { BASELINE, layoutNames, nameAt, ROW_H, type DropSpot, type NameRow } from './lootnames';
 import { ARMS, bodyBlow, mixOf, newStage, stage, type Bent, type Blow } from './blows';
@@ -258,6 +260,8 @@ const TRAIL_3D = 1.15;
 const TRAIL_2D = 0.9;
 const TRAIL_2D_SEGS = 6;
 
+/** What a point of a station's ground would pick (Renderer.aim). */
+const STAND = newHoverHit();
 /** Creatures whose picture never rests, standing or not. */
 const RESTLESS = new Set(['wisp', 'serpent', 'horror', 'colossus']);
 export const HIT_STOP = 0.07;
@@ -343,7 +347,7 @@ const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), ne
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, markAnchor, houseStyle, houseWindows, serviceLabel, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
-import { avoidRects, canReach, covered, edgePoint, findTarget, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
+import { avoidRects, canReach, covered, edgePoint, findTarget, markerQuiet, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
 import { markerSpec, shownTitle } from '../game/quests';
 import { NODE_DEF } from '../data/items';
 import { ROLE_INFO } from '../game/parties';
@@ -673,6 +677,25 @@ export function plainTagged(m: { x: number; y: number; hp: number; maxHp: number
   return (m.x - px) ** 2 + (m.y - py) ** 2 <= TAG_NEAR * TAG_NEAR;
 }
 
+/** A herd of the season's restless kind says its name once: the nearest of them, held until another is this much nearer. */
+const RESTLESS_HOLD = 0.8;
+export class NearestTag<M extends { x: number; y: number }> {
+  one: M | null = null;
+  private next: M | null = null;
+  private d = 0;
+  begin() {
+    this.next = null;
+    this.d = TAG_NEAR;
+  }
+  see(m: M, px: number, py: number) {
+    const d = Math.hypot(m.x - px, m.y - py) - (m === this.one ? RESTLESS_HOLD : 0);
+    if (d < this.d) (this.next = m), (this.d = d);
+  }
+  end() {
+    this.one = this.next;
+  }
+}
+
 /**
  * The Tannery's own touches (Leatherwork): a louvred vent along the ridge (the drying loft breathes) and a stack for
  * the bark boil on the roof; on the wall, hides of the four tannages drying on a pole under the eaves where the second
@@ -865,6 +888,8 @@ export class Renderer implements Host3D {
   /** Every station's name and plate on the screen this frame (the first `n`; reused), and those that are see-through now. */
   private signBoxes: Rect[] = [];
   private signBoxN = 0;
+  /** Whose each of them is. */
+  private signKeys: object[] = [];
   private signSee = new Map<object, number>();
   /** The boxes (x0, y0, x1, y1) of the player, their target and their company, name and all: no station's name covers them. */
   private standBoxes = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -996,6 +1021,7 @@ export class Renderer implements Host3D {
   private hot: object | null = null;
   /** The name key of that person or monster ('' when it is neither). */
   private hotKey = '';
+  private restless = new NearestTag<Monster>();
   /** The moon is full today (ruins.ts); the standing stones sing after dusk. */
   fullMoon = false;
   /** Pin the full moon on (true) or off (false) when testing; undefined follows the clock. */
@@ -1260,7 +1286,7 @@ export class Renderer implements Host3D {
   /**
    * The world point the pointer means: the ground under it, the boss whose drawn body it is on (bossaim.ts), or the tree
    * whose crown it is on. Whatever else a click would act on there (a monster, a person, a house) keeps it from the tree;
-   * what stands or lies before a boss keeps it from the boss. A drop's painted name (`namedUnder`) lies over them all; where
+   * what stands or lies before a boss keeps it from the boss. A station's roof, sign and name are the station (roofaim.ts). A drop's painted name (`namedUnder`) lies over them all; where
    * the ground would mean a drop, a node or nothing, the drop whose picture is there is meant as if by its name (dropaim.ts).
    * For the click and the hover alike.
    */
@@ -1277,7 +1303,13 @@ export class Renderer implements Host3D {
     // (a house before a drop hides it, and so does a tree, unless the ground there is the drop's own)
     const pick = (!hit.kind && !hit.label) || hit.kind === 'loot' || hit.kind === 'gather' ? dropUnder(g.loot, at[0], at[1], sx, sy, onScreen, !!this.three) : null;
     const hides = pick && hit.kind !== 'loot' && !g.delve ? treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize) : null;
-    if (pick && !(hides && hides.y + 0.95 > pick.y + DROP_FORE)) return (this.namedUnder = pick), [pick.x, pick.y];
+    const drop = pick && !(hides && hides.y + 0.95 > pick.y + DROP_FORE) ? pick : null;
+    const st = g.delve ? null : stationUnder(g.world, this.signAt(sx, sy), drop ? { kind: 'loot', obj: drop } : hit, at, sx, sy, onScreen, !!this.three, g.p);
+    if (st && hit.obj !== st) {
+      const tree = treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize), on = tree && tree.y >= st.by + st.h ? null : pointOn(st, (x, y) => pickHover(g, x, y, STAND, !!this.three).obj === st);
+      if (on) return on;
+    }
+    if (drop) return (this.namedUnder = drop), [drop.x, drop.y];
     if (g.delve) return at;
     if (hit.kind && !(hit.kind === 'gather' && hit.obj === g.world.nodeOn(Math.floor(at[0]), Math.floor(at[1])))) return at;
     const n = treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize);
@@ -2113,12 +2145,7 @@ export class Renderer implements Host3D {
         ctx.translate(px, py);
         ctx.rotate(a);
         ctx.globalAlpha = 0.65 + 0.35 * Math.sin(age * 8);
-        ctx.beginPath();
-        ctx.moveTo(6, 0);
-        ctx.lineTo(-4, -5);
-        ctx.lineTo(-2, 0);
-        ctx.lineTo(-4, 5);
-        ctx.closePath();
+        dart(ctx, 7);
         ctx.fill();
       } else {
         ctx.lineWidth = 2;
@@ -2135,13 +2162,55 @@ export class Renderer implements Host3D {
       ctx.restore();
     }
     if (win) this.miniRealmMarks(ctx, sx, sy, k, W, H, full);
+    // the goal the arrow points to (a chunked realm has its own pin, above)
+    const goal = !win && !g.delve ? this.gm.tgt : null;
+    // (the full map is drawn smaller on a phone: its two names keep a size to read)
+    const em = full ? Math.max(1, W / (target.clientWidth || W)) : 1;
+    if (goal && goal.kind !== 'zone') this.goalPin(ctx, (goal.x - sx) * k, (goal.y - sy) * k, W, H, full ? goal.label : '', em);
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
     if (full && !g.delve && !win) {
-      ctx.font = '12px sans-serif';
+      ctx.font = `${Math.round(12 * em)}px sans-serif`;
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
       ctx.fillText('Brindlehollow', (TOWN_X - sx) * k, (TOWN_Y - 13 - sy) * k);
     }
+  }
+
+  /** The goal on a map: a gold pin whose point is the place, named on the full map; nothing off the small map's view. */
+  private goalPin(ctx: CanvasRenderingContext2D, x: number, y: number, W: number, H: number, name: string, em: number) {
+    if (x < 0 || y < 0 || x > W || y > H) return;
+    const r = name ? 7 * em : 5;
+    // (near the top edge it hangs under its place)
+    const up = y > r * 3 + (name ? 14 * em : 0) ? -1 : 1;
+    ctx.save();
+    ctx.fillStyle = '#ffd34a';
+    ctx.strokeStyle = 'rgba(20,14,10,0.95)';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - r * 0.9, y + up * r * 1.5);
+    ctx.arc(x, y + up * r * 1.8, r, Math.PI - up * 0.3, up * 0.3, up > 0);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(20,14,10,0.95)';
+    ctx.beginPath();
+    ctx.arc(x, y + up * r * 1.8, r * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    if (name) {
+      ctx.font = `bold ${Math.round(13 * em)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const half = ctx.measureText(name).width / 2 + 4;
+      const tx = Math.max(half, Math.min(W - half, x));
+      const ty = y + up * (r * 2.8 + 9 * em);
+      ctx.lineWidth = 3;
+      ctx.strokeText(name, tx, ty);
+      ctx.fillStyle = '#ffe296';
+      ctx.fillText(name, tx, ty);
+    }
+    ctx.restore();
   }
 
   /**
@@ -2645,7 +2714,13 @@ export class Renderer implements Host3D {
       }
     for (const h of hid) if (hiddenShows(g, HIDDEN_DEF[h.id])) list.push({ y: h.y + 0.45, f: () => this.drawHidden(h) });
     for (const d of campDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y, 1, 1, undefined, THIN), (text, x, y, col) => this.badge(text, x, y, col), this.t)) list.push(d);
-    for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
+    this.restless.begin();
+    for (const m of g.monsters) {
+      if (m.dead || !inView(m.x, m.y)) continue;
+      list.push({ y: m.y, f: () => this.drawMonster(m) });
+      if (isRestless(m)) this.restless.see(m, g.p.x, g.p.y);
+    }
+    this.restless.end();
     // Monsters 5.1: boulders rolling down their lanes stand in the world on their own
     for (const m of hz) {
       const L0 = m.hurl;
@@ -3354,14 +3429,15 @@ export class Renderer implements Host3D {
         const m = three ? markAnchor(st, this.labelAt) : null;
         const [mx, my] = m ? this.worldToScreen(m.x, m.y, m.h) : this.worldToScreen(st.bx + st.w / 2, st.by + (Math.floor(st.h * TS * 0.55) - 7.5) / TS);
         const r = (6 / TS) * this.scale;
-        this.bookBox(mx - r, my - r, mx + r, my + r);
+        this.bookBox(st, mx - r, my - r, mx + r, my + r);
       }
     }
   }
 
   /** Books a box of a station's name or plate: the people's names step aside for it, and so does the goal's pointer. */
-  private bookBox(x0: number, y0: number, x1: number, y1: number) {
+  private bookBox(key: object, x0: number, y0: number, x1: number, y1: number) {
     this.badgeRoom.push(x0, y0, x1, y1);
+    this.signKeys[this.signBoxN] = key;
     const b = (this.signBoxes[this.signBoxN++] ??= { x: 0, y: 0, w: 0, h: 0 });
     b.x = x0;
     b.y = y0;
@@ -3417,7 +3493,7 @@ export class Renderer implements Host3D {
     const mid = sy - (text.lines.length - 1) * (text.px + 1) / 2 - text.px * 0.34;
     const y1 = Math.max(sy + text.px * 0.35, mid + wide / 2);
     y0 = Math.min(y0, mid - wide / 2);
-    this.bookBox(sx - half, y0, sx + half, y1);
+    this.bookBox(key, sx - half, y0, sx + half, y1);
     // over the player, their target or their company it turns see-through with its plate, as the building does
     let over = false;
     for (let i = 0; i < this.bodyN; i += 4) over ||= sx - half < this.standBoxes[i + 2] && sx + half > this.standBoxes[i] && y0 < this.standBoxes[i + 3] && y1 > this.standBoxes[i + 1];
@@ -4624,11 +4700,8 @@ export class Renderer implements Host3D {
       m.key = key;
     }
     const tgt = m.tgt;
-    // calm down once the player is there or already doing it
-    const act = g.action;
-    const busy = !tgt || (tgt.kind === 'monster' && act?.type === 'attack') || (tgt.kind === 'node' && act?.type === 'gather' && act.node.def.id === tgt.ref);
-    const near = tgt ? Math.hypot(tgt.x - g.p.x, tgt.y - g.p.y) < (tgt.kind === 'station' ? 2.6 : tgt.kind === 'spot' ? 2.3 : 1.8) : true;
-    const want = busy || near ? 0 : 1;
+    // calm down once the player is doing it (standing by it is not enough: goalmarker.ts)
+    const want = !tgt || markerQuiet(tgt, g.action, g.p.x, g.p.y) ? 0 : 1;
     m.a += (want - m.a) * Math.min(1, dt * 4);
     if (!tgt || m.a < 0.02) return null;
     const k = Math.min(1, dt * 6);
@@ -4710,6 +4783,14 @@ export class Renderer implements Host3D {
     ctx.restore();
   }
 
+  /** The station whose name or plate is painted at the screen point (none that is see-through: the player is under it). */
+  private signAt(sx: number, sy: number): Station | null {
+    for (let i = this.signBoxN - 1; i >= 0; i--) {
+      const b = this.signBoxes[i], key = this.signKeys[i];
+      if (sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h && !this.signSee.has(key) && 'bx' in key) return key as Station;
+    }
+    return null;
+  }
   /** The stations' names and plates of this frame, for the pointer to keep off. */
   private signRects(): Rect[] {
     this.signBoxes.length = this.signBoxN;
@@ -4717,6 +4798,7 @@ export class Renderer implements Host3D {
   }
   /** How far the goal's pointer and its label stand from their plain places (px), eased; at once when the pointer is new. */
   private goalAt: Record<'up' | 'back' | 'x' | 'y', { v: number; t: number }> = { up: { v: 0, t: -1 }, back: { v: 0, t: -1 }, x: { v: 0, t: -1 }, y: { v: 0, t: -1 } };
+  private heroBox: Rect[] = [{ x: 0, y: 0, w: 0, h: 0 }];
   private glide(k: 'up' | 'back' | 'x' | 'y', to: number): number {
     const o = this.goalAt[k];
     o.v = this.calm || this.t - o.t > 0.3 ? to : o.v + (to - o.v) * Math.min(1, this.frameDt * 8);
@@ -4744,7 +4826,16 @@ export class Renderer implements Host3D {
       const at = this.worldToScreen(gm.x, gm.y, gm.h + 0.35 + bob);
       const r = Math.max(6, Math.min(11, 5 + this.zoom * 2));
       // (it goes up over a station's name, and glides there)
-      const x = at[0], y = at[1] - this.glide('up', liftOver(at[0], at[1], r * 2 + 4, r * 0.9 + 4, this.signRects()));
+      const hw = r * 2 + 4, hh = r * 0.9 + 4;
+      const signs = this.signRects();
+      let up = liftOver(at[0], at[1], hw, hh, signs);
+      // (and over the player's head and name when they stand before it)
+      const [ux, uy] = this.worldToScreen(g.p.x, g.p.y);
+      const u = this.heroBox[0], tall = this.scale * (this.three ? 1.25 : 1.6) + 14;
+      (u.x = ux - this.scale * 0.45), (u.y = uy - tall), (u.w = this.scale * 0.9), (u.h = tall);
+      const over = liftOver(at[0], at[1] - up, hw, hh, this.heroBox);
+      if (over) up += over + liftOver(at[0], at[1] - up - over, hw, hh, signs);
+      const x = at[0], y = at[1] - this.glide('up', up);
       ctx.beginPath();
       ctx.moveTo(x - r, y - r * 0.9);
       ctx.lineTo(x, y);
@@ -4780,12 +4871,7 @@ export class Renderer implements Host3D {
         ctx.translate(ex, ey);
         ctx.rotate(ang);
         ctx.fillStyle = gold;
-        ctx.beginPath();
-        ctx.moveTo(8, 0);
-        ctx.lineTo(-5, -6.5);
-        ctx.lineTo(-2.5, 0);
-        ctx.lineTo(-5, 6.5);
-        ctx.closePath();
+        dart(ctx, 11.5);
         ctx.fill();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         // the target's name, on the inner side of the arrow
@@ -5958,6 +6044,15 @@ export class Renderer implements Host3D {
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
     // a plain monster is named when it matters: close by, after you, hurt, or with the view zoomed right in (a herd
     // of boars across the screen no longer wears a forest of tags; hovering one still shows its card)
+    if (!m.boss && isRestless(m)) {
+      // (the season's restless kind comes in herds: one name among them, and what the word means on the one that is meant)
+      const a = this.g.action;
+      const fought = a?.type === 'attack' ? a.monster : null;
+      const meant = m === fought || 'm' + m.id === this.hotKey;
+      if (this.zoom > 2.0 && (meant || (m === this.restless.one && !(fought && isRestless(fought)))))
+        this.nameTag(m.x, top - 0.15, m.name, col, meant ? RESTLESS_WORD : undefined, 'm' + m.id, this.targetPrio(m), undefined, m.y - top + 0.15);
+      return;
+    }
     if (m.boss || (this.zoom > 2.0 && plainTagged(m, this.g.p.x, this.g.p.y, this.zoom)))
       this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m), undefined, m.y - top + 0.15);
   }

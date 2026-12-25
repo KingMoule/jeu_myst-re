@@ -28,6 +28,7 @@ import { croftOwner } from './homestead';
 import { OUTPOST_SHORT } from '../data/outpost';
 import { placeFound } from './places';
 import { GOAL_FEEDS, GOAL_TARGETS, currentGoal, pageGoals, type GoalTargetSpec } from './goalmarker';
+import { fireWantsLogs } from './kiln';
 import { seasonDef, seasonIndex } from './seasons';
 import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
@@ -1343,6 +1344,8 @@ export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | nu
     const short = ([mat, n]: readonly [string, number]) => g.craftHave(mat) < n;
     if (short(feed.needs) && (!feed.or || short(feed.or))) return { key: `${own.key}:feed`, spec: { node: feed.node } };
   }
+  // the first firing: the logs before the clay, and again when the fire will not last on what is left
+  if (own.key === 'fire' && fireWantsLogs(g)) return { key: 'fire:feed', spec: { node: 'tree_pine' } };
   // the tonic was sold or thrown away: what makes another, first
   if (own.key === 'quaff' && !g.p.inv.some((e) => e?.kind === 'mat' && e.id.startsWith('pot_') && MAT[e.id]?.heal))
     return g.craftHave('herb_dawnpetal') >= 2 || g.action?.type === 'craft' ? { key: 'quaff:brew', spec: { station: 'alembic' } } : { key: 'quaff:feed', spec: { node: 'herb_dawnpetal' } };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeMenu, placeTip, TIP_GAP, TIP_MARGIN } from '../src/ui/tipplace';
+import { besideMenu, placeMenu, placeTip, TIP_GAP, TIP_MARGIN } from '../src/ui/tipplace';
 
 describe('placeTip', () => {
   it('sits right of the pointer when it fits', () => {
@@ -36,4 +36,14 @@ describe('placeMenu', () => {
             expect(left >= 0 && top >= 0 && left + w <= vw && top + h <= vh, `on screen, ${vw}x${vh} ${w}x${h} at ${px},${py}`).toBe(true);
           }
   });
+});
+
+it('a tooltip beside a menu leaves the menu free, above it or below it', () => {
+  expect(besideMenu(500, 200, 300, 844)).toEqual({ menu: 500, tip: 500 - TIP_MARGIN - 300 });
+  expect(besideMenu(60, 200, 300, 844)).toEqual({ menu: 60, tip: 260 + TIP_MARGIN });
+  // no room on either side: the menu goes down under it
+  const mid = besideMenu(300, 200, 380, 844);
+  expect(mid.menu).toBeGreaterThanOrEqual(mid.tip + 380);
+  // more than the screen holds: the menu is still whole
+  expect(besideMenu(300, 200, 800, 844).menu + 200).toBeLessThanOrEqual(844);
 });

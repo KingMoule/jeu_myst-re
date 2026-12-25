@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
-import { addMat } from '../src/game/inventory';
+import { addMat, removeMat } from '../src/game/inventory';
 import { newGame } from '../src/game/save';
 import { patchHtml } from '../src/ui/patch';
 import { UI } from '../src/ui/ui';
@@ -109,7 +109,15 @@ function atKiln(mats: Record<string, number> = { clay_red: 16, log_pine: 5, log_
     if (down.isConnected && find(sel) === down && !down.disabled) down.onclick!();
     ui.renderStation();
   };
-  return { g, ui, find, pass, press };
+  /** "Tend it", with the logs a fire asks to see in the bags, which are then taken out again: the test brings its own. */
+  const light = () => {
+    addMat(g.p.inv, 'log_pine', 40);
+    ui.renderStation();
+    press('[data-kset]');
+    removeMat(g.p.inv, 'log_pine', 40);
+    ui.renderStation();
+  };
+  return { g, ui, find, pass, press, light };
 }
 
 describe('the Kiln, drawn again in place', () => {
@@ -126,7 +134,7 @@ describe('the Kiln, drawn again in place', () => {
 
   it('a redraw in place says what a fresh window would, through a whole fire', () => {
     const k = atKiln({ clay_red: 16, log_pine: 3, log_oak: 1 });
-    k.press('[data-kset]');
+    k.light();
     for (let s = 0; s < 60; s++) {
       if (s % 9 === 0 && k.find('[data-kfeed]')) k.press('[data-kfeed]');
       const kept = station.innerHTML;
@@ -159,7 +167,7 @@ describe('the Kiln, drawn again in place', () => {
 
   it('the last log of a kind keeps its place until it has burnt; out of logs, the focus is not on Clear', () => {
     const k = atKiln({ clay_red: 8, log_pine: 1 });
-    k.press('[data-kset]');
+    k.light();
     k.find('[data-kfeed]').focus();
     k.press('[data-kfeed]');
     expect(k.find('[data-kfeed]').textContent).toContain('×0');

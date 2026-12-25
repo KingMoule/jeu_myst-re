@@ -37,3 +37,13 @@ export function placeTip(px: number, py: number, w: number, h: number, vw: numbe
   const top = Math.max(TIP_MARGIN, Math.min(vh - h - TIP_MARGIN, py - h / 2));
   return { left: Math.round(left), top: Math.round(top) };
 }
+
+/**
+ * A tooltip and a menu on one narrow screen (a long press on a phone): the tooltip above the menu, or below it; where
+ * neither has the room, the tooltip at the top and the menu under it, as far down as the screen goes. Their tops.
+ */
+export function besideMenu(top: number, h: number, tipH: number, vh: number): { menu: number; tip: number } {
+  if (top - TIP_MARGIN - tipH >= TIP_MARGIN) return { menu: top, tip: top - TIP_MARGIN - tipH };
+  if (top + h + TIP_MARGIN + tipH <= vh - TIP_MARGIN) return { menu: top, tip: top + h + TIP_MARGIN };
+  return { menu: Math.max(TIP_MARGIN, Math.min(TIP_MARGIN * 2 + tipH, vh - h - TIP_MARGIN)), tip: TIP_MARGIN };
+}

@@ -1,3 +1,4 @@
+import { FIRST_CLAY, FIRST_LOGS as FIRE_LOGS, inPine } from '../data/kiln';
 import { KILN_OPEN, whenKiln } from '../data/kilnopen';
 import { mine } from './actor';
 import type { Game } from './game';
@@ -25,6 +26,8 @@ export interface Goal {
   /** The goals panel's count ("3/6"), for a goal whose words name a number: how many so far (read-only), and of how many. */
   count?: (g: Game) => number;
   of?: number;
+  /** Instead of `count`, for a goal that gathers more than one thing: the count as it is written, or null. */
+  tally?: (g: Game) => string | null;
 }
 
 /** Blocks a player lays on the Brindle Waystone for the First Course (said in its hint). */
@@ -45,6 +48,13 @@ const MINNOW_XP = 10;
 const FORGED = new Set(RECIPES.filter((r) => r.station === 'forge' && r.outGear).map((r) => r.outGear!.base));
 const forged = (g: Game) =>
   [...Object.values(g.p.equip), ...g.p.inv.map((e) => (e?.kind === 'item' ? e.item : null))].some((it) => !!it && it.crafter === g.p.name && FORGED.has(it.base));
+
+/** The first firing: the clay and the logs brought (oak and pitchwood count for the heat in them), until the ware is in the fire. */
+function fireTally(g: Game): string {
+  if (g.p.kiln?.w || g.p.kiln?.b?.length) return 'in the fire';
+  const logs = inPine((id) => countMat(g.p.inv, id));
+  return `Logs ${Math.min(FIRE_LOGS, logs)}/${FIRE_LOGS} · Clay ${Math.min(FIRST_CLAY, countMat(g.p.inv, 'clay_red'))}/${FIRST_CLAY}`;
+}
 
 /** A light guided path for new players. Each goal unlocks the next in its chain. */
 export const GOALS: Goal[] = [
@@ -79,7 +89,7 @@ export const GOALS: Goal[] = [
   { id: 'steel', title: 'Breaking It In', hint: `Click your new sword in your bags to wear it, then try it on the slimes outside town. Defeat ${FIRST_FIGHTS} monsters in all, and press Q (or click the 🍗 slot) to eat when hurt.`, reward: 25, requires: 'smelt', after: 'smelt', check: (g) => g.p.stats.kills >= FIRST_FIGHTS || g.p.goalsDone.includes('lookout'), count: (g) => g.p.stats.kills, of: FIRST_FIGHTS },
   // Kilncraft: the first errand that ends at a fire, close to town, between the first blade's lesson and the woods
   ...whenKiln<Goal>([
-    { id: 'fire', title: 'By the Colour of It', hint: "Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln in the Mason's Yard.", reward: 30, requires: 'brew', after: 'steel', check: (g) => (g.p.kiln?.n ?? 0) >= 1 },
+    { id: 'fire', title: 'By the Colour of It', hint: "Chop 8 Pine Logs, dig 8 Red Clay where the bank is cut open by the water, and fire a flask at the Kiln in the Mason's Yard.", reward: 30, requires: 'brew', after: 'steel', check: (g) => (g.p.kiln?.n ?? 0) >= 1, tally: fireTally },
   ]),
   { id: 'lookout', title: 'A View of the Greenwood', hint: 'Climb the Old Lookout in the woods outside town and see what the forest is hiding. A red rag on a stake means something out there hunts: stay on this side of it.', reward: 25, requires: 'cook', after: 'steel', check: (g) => placeFound(g, 'gw_lookout') },
   { id: 'cache', title: "The Poacher's Sack", hint: 'Someone hid a sack in a hollow stump in the Greenwood. Find it before anyone else does.', reward: 20, requires: 'lookout', after: 'lookout', check: (g) => placeFound(g, 'gw_cache') },
@@ -166,7 +176,7 @@ export const GOAL_TEXT_REALM: Readonly<Record<string, string>> = {
   talisman: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, up on Highside in the north-west of town.',
   tan: 'Rough Hide cures into leather at the Tannery, at the end of Sawyers\' Way, past the Workbench. Cure some Barktan Leather: 3 Rough Hide and a Pine Log for the bark make 2.',
   firstcourse: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard on the east side of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good.",
-  ...(KILN_OPEN && { fire: 'Dig 8 Red Clay where the bank is cut open by the water, bring 8 Pine Logs, and fire them at the Kiln on Axle Street.' }),
+  ...(KILN_OPEN && { fire: 'Chop 8 Pine Logs, dig 8 Red Clay where the bank is cut open by the water, and fire a flask at the Kiln on Axle Street.' }),
 };
 const REALM_GOALS: ReadonlyMap<string, Goal> = new Map(GOALS.filter((x) => GOAL_TEXT_REALM[x.id]).map((x) => [x.id, { ...x, hint: GOAL_TEXT_REALM[x.id] }]));
 /** A goal as its realm tells it. */
@@ -174,6 +184,7 @@ export const goalText = (x: Goal, realm: boolean): Goal => (realm && REALM_GOALS
 
 /** How far along, as the goals panel counts it beside the title: "3/6"; null for a goal with nothing to count. */
 export function goalTally(g: Game, x: Goal): string | null {
+  if (x.tally) return x.tally(g);
   if (!x.count || !x.of) return null;
   return `${Math.min(x.of, Math.max(0, x.count(g)))}/${x.of}`;
 }

@@ -12,8 +12,8 @@ const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const dirTo = (fx: number, fy: number, tx: number, ty: number) => DIRS[Math.round((Math.atan2(ty - fy, tx - fx) / (Math.PI * 2)) * 8 + 8) % 8];
 
 /**
- * Caravans 2: a top-centre banner under the rift's and the world boss's while the trade caravan is near (or the player
- * has a share in it): where it is bound, its health, where it stands, its guards, the player's share so far, and a
+ * Caravans 2: a top-centre banner under the rift's and the world boss's while the trade caravan is near (a share in it
+ * is paid from afar too, but its news then is the chat's): where it is bound, its health, where it stands, its guards, the player's share so far, and a
  * warning while an ambush is telegraphed.
  */
 export function updateCaravanHud(g: Game, el: HTMLElement, above: HTMLElement[]) {
@@ -21,7 +21,7 @@ export function updateCaravanHud(g: Game, el: HTMLElement, above: HTMLElement[])
   const cv = g.delve || g.sim.mirrored ? null : activeCaravan(g);
   const d = cv ? Math.hypot(g.p.x - cv.x, g.p.y - cv.y) : Infinity;
   const share = cv ? playerShare(cv) : 0;
-  if (!cv || (d > CARAVAN_HUD_RANGE && share <= 0)) {
+  if (!cv || d > CARAVAN_HUD_RANGE) {
     if (el.style.display !== 'none') el.style.display = 'none';
     return;
   }

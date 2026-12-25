@@ -198,6 +198,7 @@ describe('the places it is seen at', () => {
       const { g, a, b, c } = trio();
       for (const o of [a, b, c]) Object.assign(o, id ? { x: g.p.x + 1, y: g.p.y } : { x: g.p.x + 60, y: g.p.y });
       addMat(g.p.inv, 'clay_red', 8);
+      addMat(g.p.inv, 'log_pine', 12);
       expect(kilnSet(g, 'ware_flask')).toBe('ok');
       Object.assign(g.p.kiln!, { q: WARE.ware_flask.hold, o: off });
       expect(kilnDraw(g)).toBe('ok');

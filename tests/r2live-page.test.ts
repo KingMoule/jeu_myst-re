@@ -283,6 +283,10 @@ describe('R2-live: the page and its adventurers', () => {
     s.g.p.x = cv.x;
     s.g.p.y = cv.y;
     expect(hud(s.g).innerHTML).toContain('Rolls out in');
+    // (far off it takes no room, a share in it or not)
+    s.g.p.x = cv.x + 67;
+    expect(hud(s.g).innerHTML).toBe('');
+    s.g.p.x = cv.x;
     (s.g.sim as { mirrored: boolean }).mirrored = true;
     expect(hud(s.g).innerHTML).toBe('');
   });

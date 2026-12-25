@@ -1900,7 +1900,6 @@ export class Game {
     this.emit('equip');
   }
 
-  /** Eat the best food available (hotkey). */
   /** Potion slot: drink a healing draught (own cooldown, separate from eating). */
   quickDrink() {
     if (this.potionCdUntil > this.now) return;
@@ -1920,13 +1919,19 @@ export class Game {
     this.checkGoals();
   }
 
+  /** Eat the best food in the bags (hotkey). A healing draught is the potion slot's (`quickDrink`): only with no food left is one drunk here. */
   quickEat() {
     let bestSlot = -1;
     let bestHeal = 0;
+    let bestFood = false;
     this.p.inv.forEach((e, i) => {
-      if (e && e.kind === 'mat' && MAT[e.id]?.heal && MAT[e.id].heal! > bestHeal) {
-        bestHeal = MAT[e.id].heal!;
+      const heal = e?.kind === 'mat' ? MAT[e.id]?.heal ?? 0 : 0;
+      if (!heal) return;
+      const food = !(e as { id: string }).id.startsWith('pot_');
+      if (food === bestFood ? heal > bestHeal : food) {
+        bestHeal = heal;
         bestSlot = i;
+        bestFood = food;
       }
     });
     if (bestSlot < 0) return this.toast('You have no food.', '#ff8080');

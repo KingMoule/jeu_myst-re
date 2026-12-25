@@ -9,7 +9,7 @@ import { GOALS, goalTally } from '../src/game/goals';
 import { markerSpec, accept, pinQuest, readWelcome } from '../src/game/quests';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { newGame } from '../src/game/save';
-import { Questbook, hudQuest, hudQuestHtml } from '../src/ui/questbook';
+import { BOOK_SHUT, Questbook, hudQuest, hudQuestHtml } from '../src/ui/questbook';
 import { recipeMakes } from '../src/ui/text';
 
 const SEED = 4242;
@@ -145,6 +145,16 @@ describe('the first errand', () => {
     readWelcome(g);
     expect(hudQuest(g).place).toBe('none');
   });
+});
+
+it("the Questbook's key says why it stays shut before its goal", () => {
+  const said: string[] = [];
+  const cls = new Set<string>();
+  const el = { innerHTML: '', querySelector: () => null, addEventListener() {}, classList: { contains: (c: string) => cls.has(c), add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c) } };
+  const book = new Questbook(fresh(), { toast: (t) => void said.push(t), note() {}, modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el as unknown as HTMLElement, () => false);
+  book.toggle();
+  expect(said).toEqual([BOOK_SHUT]);
+  expect(cls.has('open')).toBe(false);
 });
 
 it('what is being made is said by its name, never by an id', () => {
