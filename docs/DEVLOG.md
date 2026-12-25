@@ -4163,3 +4163,21 @@
   instruction. A restless herd shows one label. The welcome and the lookout's view stay in a card until closed (`src/ui/sidecard.ts`).
 - Sell stands before Store; the book says why it is shut.
 - Reference hashes unchanged, full and core. Not seen in a page: the goal's end at the kiln (headless tests cover it).
+
+## v0.261.2 — Content: the adventurers' talk, third round
+- Trades have a reason (`src/game/tradewhy.ts`, words in `src/data/chatwhy.ts`): dearer or cheaper than yesterday, under another's price, over
+  another's bid, the last one, a long wait, what the buyer can make of it, for the house, for a friend. Each is read from the book while the trade
+  is made; no player's state is read (`qa_s34c` caught a stray read there). Trade talks also by sort of good (traps, seed, clay, wares, leather...).
+- New voices: boulders and reeds a few steps away (`scenesaid.ts`), a night by the fire and its sleepers, all 57 quests spoken of afterwards
+  (22 before), prices that moved (18 goods looked at instead of 5). Longer pools for parties, hunters, the Stair, wagons and carvings.
+- Lines that ended in the sim's own pick now go through the chat's picker too (guilds, feuds, favors, allies, charters, raids, camp tales):
+  the sim's draw stays, only the words change. Simhash full and `--core` as before.
+- An hour near a player (`scripts/chatsample.ts`, which now takes a place and prints shares and repeats), before and after:
+  solo town: said again within ten minutes 1.1 % -> 0.3 %, said before in the hour 5.3 -> 1.8 %, lines a minute 19.3 -> 19.4;
+  solo road: 3.4 -> 0.7 %, 10.4 -> 3.9 %, 21.4 -> 22.2; solo wilds: 1.5 -> 0.4 %, 7.0 -> 1.8 %, 20.0 -> 20.6;
+  realm town, road, wilds: 0.0, 0.3, 0.2 % -> 0.0, 0.0, 0.3 %; in the hour 0.9, 0.6, 1.1 % -> 1.1, 1.1, 1.7 %; lines a minute unchanged (11).
+  The most heard template is 0.6 % of an hour at most.
+- Caps and gaps are untouched.
+- Pinned sessions that hold every spoken line (`s34b`, `s34c`, `s35`, `s35b`) import `tests/before-talk.ts`, LAST of the `before-*` files: it takes
+  the added lines (`tests/fixtures/talk3-lines.json`) out of the pools. The pins are as recorded. A line reworded later belongs in `before-names.ts`.
+- Left: lines to the player on a recent deed; adventurers' own kiln firings; talks of a beaten rival; small pools (croft guests, curios, feast lines).

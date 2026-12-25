@@ -127,8 +127,9 @@ describe('chat9: buyers talk about what they really bought', () => {
     const worth = Math.round(b.beliefs[mat]);
     g.sim.onTrade(mat, Math.floor(worth / 2), 2, b.id, s.id);
     step(g, 4);
-    const l = lines.find((x) => x.from === b.name)!;
-    expect(l.text).toContain(MAT[mat].name);
+    // the line of the purchase: an ordinary word of the buyer's may come before it
+    const l = lines.find((x) => x.from === b.name && x.text.includes(MAT[mat].name))!;
+    expect(l).toBeDefined();
     expect(BUY_TALK.bargain.any.concat(...Object.values(BUY_TALK.bargain.byPers)).some((t) => l.text.startsWith(t.split('{')[0]))).toBe(true);
   });
 

@@ -454,6 +454,71 @@ const LORE: Record<string, Talk> = {
   banner: lore(['fight a {mob} away from its banner, or at the foot of it. not in between', 'the pole is half of the fight. pull it down'], ['A I hardly scratch it|B it has a banner up|A I do not mind flags|B you should mind that one']),
 };
 
+// ---------------------------------------------------------------- the open ground, and a night out on it
+/** A stands a few steps from it (game/scenesaid.ts). */
+const WILD: Record<string, Talk> = {
+  boulder: {
+    slots: '',
+    here: true,
+    one: ['big stone. no ore in it. I checked, I always check', 'that boulder was here before the road was. it has the better spot, too', 'warm side of the stone is taken. by me', 'I nod to the boulders. it costs nothing, and you never know', 'who put that stone there? nobody? NOBODY? that is worse'],
+    by: {
+      grinder: ['good stone. nothing can come at you through it'],
+      gatherer: ['a boulder is just a mountain that gave up', 'moss on one side of that stone. so that is where the weather comes from'],
+      crafter: ['I look at a stone like that and I see a doorstep. it would take me until spring'],
+      merchant: ['there is a fortune in stone lying about out here. pity about the weight'],
+      hunter: ['never walk past a boulder without looking behind it. twice'],
+      casual: ['I have sat on worse chairs than that rock. I have PAID for worse chairs'],
+    },
+    many: [
+      'A could you lift that?|B the stone?|A the stone|B I could lean on it',
+      'A do boulders grow?|B no|A that one was smaller last time|B you were further away',
+      'A:h look behind that stone|B why me?|A:h because I looked behind the last one',
+      'A:c there is a good hearth inside that rock|B inside it?|A:c with a month of work round it',
+      'A:w I am going to climb it|B why?|A:w it is there|B so is the ground',
+    ],
+  },
+  reeds: {
+    slots: '',
+    here: true,
+    one: ['where there are reeds there is a wet boot. mine, usually', 'the reeds are talking again. mostly "shh"', 'cut a reed once to make a whistle. it made a noise. not that noise', 'I like reeds. they bow to everybody', 'something moved in there. the wind. I have decided it was the wind'],
+    by: {
+      grinder: ['cannot see a thing over those reeds. neither can they, whatever they are'],
+      gatherer: ['reeds stand where the water used to be, or where it is about to be'],
+      crafter: ['a roof, a mat, a basket: it is all standing there, being rained on'],
+      merchant: ['nobody ever got rich on reeds. somebody will, and I shall be cross'],
+      hunter: ['listen for where the reeds are NOT rustling'],
+      casual: ['if I lie down in there nobody will ask me to do anything'],
+    },
+    many: [
+      'A is it deep in there?|B up to the knee|A yours or mine?|B we shall find out',
+      'A did you hear that?|B the reeds|A the reeds do not cough',
+      'A:h keep to this side of the reeds|B it is shorter through them|A:h so is a leash',
+      'A I lost a shoe in reeds like those|B did you find it?|A I found A shoe',
+    ],
+  },
+};
+/** A sits up at a lit camp by the road (game/roadcamps.ts); `asleep`: somebody lies sleeping at the same fire. */
+const CAMP_TALK: Record<string, Talk> = {
+  fire: {
+    slots: '',
+    one: ['camped by the road. the fire is doing its half, I am doing mine', 'small fire, big dark. I like the fire', 'one more log and then I stop counting noises', 'sitting up with the fire. it is a good listener', 'the ground is not as soft as it looked by daylight', 'boots off, toes to the fire. nobody attack, please'],
+    by: {
+      grinder: ['let them come to the fire. saves me the walk'],
+      gatherer: ['good dry wood on this one. I picked by the sound it makes when it snaps'],
+      crafter: ['I have mended two straps by firelight and I hope they were both mine'],
+      merchant: ['a bed in town costs money. this one costs sleep. I am still working out which is dearer'],
+      hunter: ['back to a fire, eyes to the dark. never the other way round'],
+      casual: ['why does food taste better when you have burnt it yourself, outside, in the dark'],
+    },
+    many: ['A anybody else awake?|B who is out?|A me, by a fire|B then no, go to sleep', 'A I can see one light from this camp|B is it moving?|A do not ask me that'],
+  },
+  asleep: {
+    slots: '',
+    one: ['somebody at this fire snores. I am not saying who. they cannot hear me anyway', 'somebody here went to sleep and left me the fire. it is the better company', 'people asleep right beside me. I could say anything. ...I like turnips', 'I watch, somebody else snores. a fair trade, I suppose'],
+    many: ['A somebody is asleep right next to me|B then why are you talking?|A so that I am not', 'A how does anybody sleep through that?|B through what?|A ...never mind'],
+  },
+};
+
 // ---------------------------------------------------------------- after a player's quest is done: nobody gives one away
 const quest = (one: string[], many: string[]): Talk => ({ slots: 'p', one, many });
 const QUEST: Record<string, Talk> = {
@@ -480,6 +545,42 @@ const QUEST: Record<string, Talk> = {
   q_enough_for_three: quest(['the apothecary made up three doses for somebody she has never met. {p} did the running', "{p} brought her the flowers and she counted out three. she would not say three of whom"], ['A who is ill up north?|B nobody knows. {p} helped pack for them|A and if they are not ill?|B then they have three spare', 'A {p} came back with an armful of flowers|B how sweet|A for medicine|B still sweet']),
   q_longer_wick: quest(['{p} and the smith mended a lamp that is not even ours', 'the smith was cross with a light. an actual light. {p} sorted it out'], ['A the smith is humming again|B {p} brought her what she wanted|A what was it?|B something very far away, done properly', 'A can you fix a lamp from here?|B {p} and the smith did|A how?|B she glared at it, mostly']),
   q_three_lights: quest(['{p} says there are three lights up north. the wardens count two, and believe {p} anyway', 'I asked {p} how many lights there are. {p} said three, and then went indoors'], ['A {p} says there is a third one|B a third what?|A I did not like to ask', 'A is three better than two?|B ask {p}|A I did. {p} said it depends who they are looking at']),
+  // the longer errands: what the town made of them, never what they asked
+  q_bread_bristles: quest(["the cook says {p}'s name before the word 'soup' now. that is a promotion", '{p} got to the end of the cook\'s list. I have only ever seen the top of it'], ['A the cook ran out of errands|B how?|A {p}|B quick, look busy', 'A where was {p} all week?|B on the cook\'s list|A which part of it?|B all the parts']),
+  q_red_hour: quest(['the road north says hello to {p}. it nods at me', '{p} left something for the road, and at the right hour too. I am never anywhere at the right hour'], ['A they call {p} a friend of the road|B who does?|A the road, mostly', 'A does the road really remember people?|B it remembers {p}|A and me?|B it remembers your boots']),
+  q_drowned_asks: quest(['{p} paid what was owed out in the fen. it said thank you. I would have run', 'someone finally answered that basin. {p}, of course. it is quieter out there since'], ['A {p} was out in the fen after dark|B on PURPOSE?|A with a list', 'A did it say anything to {p}?|B it left something on the stones|A that is not an answer|B it is out there']),
+  q_palisade: quest(['the outpost stands straighter since {p}. so do the people in it', 'I leaned on the wall at the outpost and it did not lean back. good work, {p}'], ['A is the outpost still there?|B there is more of it. {p} saw to that|A more of it?|B more wall, less mud', 'A:c have you seen the joints on that wall?|B I have seen {p} asleep against them|A:c then they hold']),
+  q_light_owed: quest(['the registrar closed a very old book and thanked {p}. in WORDS', '{p} paid off something older than my house. the clerk went pale, then pink'], ['A what did {p} owe?|B nothing. it was somebody else\'s|A and paid it anyway?|B that is {p} for you', 'A Pell looks pleased|B {p} brought a paper back signed|A that is all it takes?|B you try getting one signed']),
+  q_light_kept: quest(['a second paper, a second signature. {p} will be asked to run the archive soon', 'the apothecary signed something for {p} without reading it twice. she reads soup twice'], ['A {p} is paying old debts again|B whose?|A hard to say. they were very polite about it', 'A do you keep your receipts?|B since {p} went round with one, yes|A all of them?|B I am in a room with them now']),
+  q_gate_sticks: quest(['listen to that gate. nothing! {p}, you have ruined my alarm clock', 'the wardens let {p} through without looking up. that is how they say thank you'], ['A the gate used to tell me who was coming|B {p} mended it|A now it could be anyone|B it is always you', 'A:c who did the ironwork on the gate?|B {p}|A:c clean. tell them I said clean']),
+  q_no_name: quest(['the courier read something out for {p} and had to stop in the middle. dust, he said', '{p} did what a letter asked, without knowing who asked it. I would have wanted a name'], ['A who were the flowers from?|B {p} knows|A and will not say?|B says it was not theirs to say', 'A Kit is walking lighter|B {p} brought him a letter for once|A nobody ever brings HIM one|B well. there you are']),
+  q_old_patient: quest(['the apothecary has a patient who never complains. {p} did the dressing', '{p} was very gentle with somebody very old. they said nothing, but they never do'], ['A who was {p} nursing?|B you have walked past them a hundred times|A have I?|B you have LEANED on them', 'A the apothecary says her patient is mending|B thanks to {p}|A and what did the patient say?|B rustled, a bit']),
+  q_twenty_three: quest(['there is one more place laid at the Hearth. ask {p} for whom. ask gently', '{p} had supper kept for somebody. Ressa has not let anyone take the chair'], ['A whose chair is that?|B sit in another one|A but whose is it?|B ask {p}. quietly', 'A Ressa hugged {p}|B Ressa hugs people?|A no. that is why I mention it']),
+  q_three_answers: quest(['{p} gave the old stones an answer and they TOOK it. I once gave them a sandwich', 'Pell has written down what {p} told him, twice, in case he loses one'], ['A the stones asked {p} something|B stones do not ask|A these had been asking for years|B then somebody might have said', 'A what did {p} say to them?|B it was more what {p} brought|A it is always what you bring']),
+  q_fair_day: quest(['{p} did a whole day of honest trade. I had to sit down', 'the trader gave {p} a proper handshake, and did not count any fingers after'], ['A:m the trader is telling everyone about {p}|B a good price?|A:m a FAIR one. it is much rarer', 'A {p} dealt with the trader all day|B and?|A and both of them came out smiling|B then one of them has not noticed yet']),
+  q_left_over: quest(['an old account came out even, thanks to {p}. the clerk has read the page to me. twice', '{p} settled something the vault had carried for years. the shelves look lighter'], ['A Linus was humming over his locks|B {p} closed an account for him|A that is a reason to hum?|B for Linus it is a holiday', 'A I owe two people money|B ask {p}. good at that sort of thing|A at paying?|B at getting it all to come out even']),
+  q_truer_note: quest(['there are two of them to listen for now, down at the forge. {p} heard the difference first', 'the smith asked {p} what THEY thought. the smith!'], ['A which one sounds better?|B ask {p}|A I asked you|B I said "the loud one" and was sent out', 'A:c {p} fetched and carried for days for that|B for one note?|A:c for the RIGHT note']),
+  q_tibs_list: quest(['Tib is telling everybody about {p}. Tib was telling everybody anyway, but now it is about {p}', "{p} read young Tib's list out at the gate. nobody laughed. I had something in my eye"], ['A what is on Tib\'s list?|B {p} knows. ask Tib|A she will tell me all of it|B bring a chair', 'A is Tib leaving?|B she has a bag packed. {p} helped|A when does she go?|B when she has told everybody']),
+  q_cold_morning: quest(["the bench at the Hearth does not rock any more. {p}'s doing. I miss it a little", "somebody's fire is laid for a cold morning. {p} did that and then went and made tea"], ['A I sat on that bench and stayed level|B {p} mended it|A I had learned to lean!', 'A {p} left a load of wood out there|B for whom?|A whoever is cold|B I am cold|A whoever ELSE is cold']),
+  q_what_weir_keeps: quest(['the weir is catching supper again while everyone is asleep. thank {p}', 'the wardens ate standing up, as they do, and said {p} could cook. as they do not'], ['A the weir is shut|B is that bad?|A no, that is the point of it. {p} shut it', 'A how does he fish in his sleep?|B the weir does it. {p} helped|A could it do my work too?|B it has standards']),
+  q_three_clean: quest(['{p} danced with that sack and never got touched. it still owes me a tooth', "Cobb says {p} has feet. I said we all have feet. he said no"], ['A did it hit {p}?|B not once at the end|A it hits me when I walk by', 'A what is the trick with that sack?|B {p} says watch, then step|A in that order?|B you see, that was my mistake']),
+  q_button_short: quest(["a certain coat closes again. {p} went round the whole wood for it", '{p} found something THAT small, out there. I lose my hat in my own house'], ['A how do you find a button in a wood?|B you ask {p}|A how does {p}?|B by reading very slowly', 'A the coat is done up to the top|B {p} brought the last of them|A it does look smart|B do not tell him, he will stand differently']),
+  q_hook_by_the_door: quest(['something hangs in the smith\'s house where there was only a nail. {p} put it there', 'the smith keeps looking at her door, and smiling. {p}, what did you DO'], ['A what did {p} make for the smith?|B something to hang up|A that is all?|B she stood there a good while', 'A there was a bare nail there for years|B there was. {p} came by|A about time|B nobody else had asked']),
+  q_names_in_tin: quest(['{p} read names out on the guildhall steps. everybody stopped, even the carts', 'they were only scratches until {p} read them. now they are people'], ['A were you there when {p} read them?|B at the back|A me too|B I took my hat off. it was raining', 'A Pell has a new page of names|B {p} brought them in|A how did they find them?|B out where nobody looks']),
+  q_fire_that_keeps: quest(['the back room at the Hearth is let again. warm, too. {p} knows why', 'it is warm in there at sunrise and nobody got up to feed it. {p} worked that out'], ['A Ressa has let the back room|B the cold one?|A not since {p}', 'A who gets up to mind that fire?|B nobody. {p} built it right|A I want one|B you want the room. get in line']),
+  q_breath_let_go: quest(['the apothecary opened a window for {p} and we all heard it go. do not ask me what', '{p} let something go that most of us would have sold. I keep thinking about it'], ['A did you feel that? by the window?|B that was {p} and the apothecary|A it went straight past me|B it did look glad', 'A what did {p} get for it?|B a thank you|A from her?|B not from her']),
+  q_threefold: quest(['the smiths have gone quiet about {p}. it is the respectful sort of quiet', "do not ask {p} to show you. no, do. it is worth it, just stand back"], ['A:c have you seen what {p} carries now?|B heard it|A:c you do not HEAR a blade|B I heard that one']),
+  q_ring_company: quest(['{p} kept somebody company up there. nobody who talks, mind you', 'I went by the rings and they felt... friendlier? {p} was there before me'], ['A {p} sat among the stones for hours|B doing what?|A sitting|B is that all it takes?|A nobody else did it']),
+  q_sleepers_count: quest(['{p} can count! I mean PROPERLY. in the snow, with somebody watching', 'an old sum came out, up in the cold. {p} did it. I still use my fingers'], ['A {p} came down out of the snow very quiet|B did it come out?|A to the last one|B then I would be quiet too']),
+  q_masons_debt: quest(["the Yard owes {p} a nod. they are nodding. slowly, they are masons", '{p} paid for work done before any of us was born. that is manners'], ['A:c the Yard says {p} is square with them|B is that good?|A:c the Yard has never said it of ME']),
+  q_kiln_letters: quest(['{p} answered letters for people who had stopped waiting. somebody should', 'you can see a fire a long way off in the Reach now. that will be {p}'], ['A who still sends letters out there?|B somebody did, once|A and who answered?|B {p}, in the end']),
+  q_borrowed_beat: quest(['{p} gave back something most people would not lend', 'somebody is up and walking about who was not. ask {p}. bring a chair'], ['A how is that friend of {p}\'s?|B up. eating. complaining|A oh good|B yes, that is how you know']),
+  q_smoke_first: quest(['the bees did not chase {p}. they chased me, and I was only watching', '{p} took an old man\'s advice, all of it, in the right order. unheard of'], ['A {p} smells of smoke|B best way, with bees|A who told you that?|B the same man who told {p}, I expect']),
+  q_twice_lost: quest(['the fen gave somebody\'s name back. {p} went and asked for it', '{p} went out where the ground is not ground, for someone they never met'], ['A it is quieter out in the fen|B {p} settled something there|A for whom?|B for somebody who could not']),
+  q_looping_hand: quest(['Pell has stopped eating. he is READING. thank {p}, and bring him some bread', '{p} read a wall out loud and the wall was right'], ['A can {p} really read that writing?|B one line of it|A is that a lot?|B it is one more than anybody']),
+  q_door_below: quest(['{p} went down, and then went down some more. I get dizzy on the vault steps', 'there is always another door. {p} is the only one I know who knocks'], ['A what was behind it?|B {p} only smiled|A good smile or bad smile?|B a tired one']),
+  q_laid_table: quest(['{p} laid a table and people came. that is all, and it is plenty', 'I was not even hungry and I stayed for the whole of it. thank you, {p}'], ['A were you at that supper?|B {p} gave me two helpings|A I had one|B you have to look thinner']),
+  q_holds_water: quest(['a carter smiled at me. {p}, what did you PUT in it', 'no wet blankets on the road this week. that is {p}, and a good lid'], ['A the carters are cheerful|B {p} sent something along with them|A it will wear off|B then {p} had better send some more']),
 };
 
 export const LATELY: TalkBank = {
@@ -488,6 +589,8 @@ export const LATELY: TalkBank = {
   ...under('learn', LEARN),
   ...under('out', OUT),
   ...under('rag', RAG),
+  ...under('wild', WILD),
+  ...under('camp', CAMP_TALK),
   ...under('aim', AIM),
   ...under('ware', WARE_TALK),
   ...under('kiln', KILN_TALK),

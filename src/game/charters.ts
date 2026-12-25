@@ -418,7 +418,7 @@ export class Charters {
   }
   private guildSay(gd: Guild, from: AgentState | null, lines: string[], vars: Record<string, string | number>) {
     if (!from || this.sim.isQuiet || !gd.members.includes(refOf(this.g))) return;
-    this.g.say(from.name, this.fill(this.r.pick(lines), { tag: gd.tag, ...vars }), 'guild', gd.color);
+    this.g.say(from.name, this.fill((this.r.pick(lines), this.sim.chatter.own(lines)), { tag: gd.tag, ...vars }), 'guild', gd.color);
   }
   private mate(gd: Guild): AgentState | null {
     const on = gd.members.filter((m) => !isPlayerRef(m)).map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);

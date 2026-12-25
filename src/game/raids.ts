@@ -117,7 +117,7 @@ export function startRaid(g: Game, warrenIdx?: number): RaidState | null {
 
 function agentSay(g: Game, a: AgentState, lines: string[], vars: Record<string, string>) {
   if (g.sim.isQuiet || !a.online) return;
-  let text = g.sim.r.pick(lines);
+  let text = (g.sim.r.pick(lines), g.sim.chatter.own(lines)); // (the sim's draw stays, the words are the chat's)
   for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(v);
   a.lastChat = g.now;
   g.say(a.name, text, 'world');

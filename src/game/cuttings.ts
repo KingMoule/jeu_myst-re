@@ -136,7 +136,7 @@ export function raiseCutting(g: Game, a: AgentState, dt: number): string | null 
     if (!n) continue;
     a.bag[c.id] = (a.bag[c.id] ?? 0) + qty;
     g.sim.grantXp(a, 'cultivation', Math.round(c.xp * RAISE_XP) * n);
-    if (!g.sim.isQuiet && a.online && r.chance(0.6)) g.say(a.name, r.pick(RAISED_LINES).replace('{n}', String(qty)).replace('{c}', c.name), 'world');
+    if (!g.sim.isQuiet && a.online && r.chance(0.6)) g.say(a.name, (r.pick(RAISED_LINES), g.sim.chatter.own(RAISED_LINES)).replace('{n}', String(qty)).replace('{c}', c.name), 'world');
     up = c.id;
   }
   return up;
@@ -147,10 +147,14 @@ export const CUTTING_LINES = [
   'depth {d} on the Stair, and I came back up with an actual plant. {c}. it does not like the sun',
   'found this growing down there: {c}. wrapped it in a wet cloth and got out from depth {d}',
   '{c}, pried from between two flagstones. depth {d}, and my knife is ruined',
+  'everybody brings back steel. I went to depth {d} and brought back {c}',
+  '{c}, alive, from depth {d}. I held it like an egg all the way up',
 ];
 /** Said by a grower whose cutting really came up: {n} = how many, {c} = the crop. */
 export const RAISED_LINES = [
   'my shaded bed came up at last: {n} {c}',
   '{n} {c} out of the shaded bed. all it took was a shade cloth and a lot of patience',
   'pulled the shade cloth back and there they were: {n} {c}',
+  '{n} {c} and not one ray of sun. I grow better in the dark myself',
+  'out of the shade bed: {n} {c}. I lifted that cloth forty times to check. it did not help',
 ];

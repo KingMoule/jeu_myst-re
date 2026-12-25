@@ -439,7 +439,7 @@ export class ChatDirector {
    * `seller`: the adventurer who sold in this fill, who may answer a bargain (`sellerAnswer`);
    * neither they nor the item's `maker` answer as an onlooker.
    */
-  bought(cause: BuyCause, a: AgentState, item: string, gold: number, each: number, worth: number, odds: number, seller?: AgentState, maker?: string): boolean {
+  bought(cause: BuyCause, a: AgentState, item: string, gold: number, each: number, worth: number, odds: number, seller?: AgentState, maker?: string, why?: () => string | null): boolean {
     const now = this.h.now;
     if (this.h.quiet || !a.online) return false;
     if (now - (this.buyAt.get(a.id) ?? -1e9) < BUY_AGENT_GAP || now - a.lastChat < PLAYER_QUIET) return false;
@@ -452,7 +452,8 @@ export class ChatDirector {
     const bank = BUY_TALK[cause];
     const pers = bank.byPers[a.personality];
     const pool = pers && r.chance(0.4) ? pers : bank.any;
-    let text = this.h.words?.(pool, bank.any) ?? r.pick(pool);
+    // (`why`: their own reason for it, when it has words left)
+    let text = why?.() ?? this.h.words?.(pool, bank.any) ?? r.pick(pool);
     text = text.split('{item}').join(item).split('{gold}').join(String(gold)).split('{each}').join(String(each)).split('{worth}').join(String(worth));
     const at = r.range(1, 3);
     const turn: Exchange = {};
@@ -477,7 +478,8 @@ export class ChatDirector {
     if (now - (this.areaLast.get(areaKey(s.x, s.y)) ?? -1e9) < AREA_GAP[Prio.Reply] || !r.chance(SELLER_ANSWERS)) return false;
     this.answerAt.set(s.id, now);
     const pers = SELLER_ANSWER.byPers[s.personality];
-    const text = r.pick(pers && r.chance(0.4) ? pers : SELLER_ANSWER.any).split('{b}').join(b.name).split('{each}').join(String(each));
+    const pool = pers && r.chance(0.4) ? pers : SELLER_ANSWER.any;
+    const text = (this.h.words?.(pool, SELLER_ANSWER.any) ?? r.pick(pool)).split('{b}').join(b.name).split('{each}').join(String(each));
     this.h.queue(s.name, text, after + r.range(TURN_DELAY[0], TURN_DELAY[1]), undefined, turn);
     this.said++;
     this.sellerLines++;

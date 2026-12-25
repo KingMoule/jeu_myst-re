@@ -139,6 +139,87 @@ TRADE_WORDS.crop = [
   'A mud and all, {B}|B mud is free. the {mat} is {price}g',
 ];
 TRADE_WORDS.essence = TRADE_WORDS.mote;
+// (goods of the trap lines, the field, the kiln and the hunt)
+TRADE_WORDS.trap = [
+  'A {B}, did {mat} put up a fight?|B the snare did the fighting. I did the walking',
+  'A:c {mat}, and clean. you know your snares, {B}|B the snare knows. I only visit',
+  'A I would never have the patience for {mat}, {B}|B it is not patience. I forget where I put them',
+  'A {price}g for {mat}. what did it cost you, {B}?|B a very early morning',
+];
+TRADE_WORDS.snare = [
+  'A {B}, which way up does {mat} go?|B the way that does not catch your thumb',
+  'A:a {mat}! good knots, {B}|B I tie them angry. they hold better',
+  'A {mat} for {price}g. now I only need something stupid to walk by|B stand still, {A}, and we will see',
+];
+TRADE_WORDS.bait = [
+  'A {B}, what is IN {mat}?|B supper, if you have four legs',
+  'A {mat} bought. it smells like you mean it, {B}|B do not eat it. people ask',
+  'A:h {mat}, {B}. something out there is hungry|B something always is. that is the whole trade',
+];
+TRADE_WORDS.leather = [
+  'A:c {mat}, {B}. somebody took their time over this|B it took ITS time. I only turned it',
+  'A {B}, {mat} still smells of the vat|B so do I. at least you can put it down',
+  'A will {mat} keep the rain out, {B}?|B longer than you will stay in it',
+  'A {price}g for {mat}. my boots are going to be jealous, {B}|B then do the boots next',
+];
+TRADE_WORDS.hone = [
+  'A:g {mat}. I have been fighting with a spoon, {B}|B I saw. I put it up for sale out of pity',
+  'A {B}, how often do I use {mat}?|B before. never during',
+  'A {price}g and it is sharp again|B sharp costs less than sorry, {A}',
+];
+TRADE_WORDS.kit = [
+  'A {mat}, {B}. now I can mend it out there|B you can hold it together out there. mend it here',
+  'A bought {mat}. everything I own is mostly straps by now, {B}|B then you bought the right thing',
+  'A:c {mat}? neat work, {B}|B from you I will take that. from anybody else I would ask what broke',
+];
+TRADE_WORDS.seed = [
+  'A {B}, how deep do I put {mat}?|B not as deep as you are thinking',
+  'A {mat}, and a whole field of nothing. wish me luck, {B}|B luck is water. go and carry some',
+  'A {price}g for {mat}. so I am buying supper before it exists|B that is farming, {A}',
+];
+TRADE_WORDS.clay = [
+  'A {price}g for {mat}. I walk on that for free, {B}|B you walk on mud. ask anybody with a kiln',
+  'A:c {mat}, {B}, and no stones in it?|B two. I kept them, I am fond of them',
+  'A it gets everywhere, {mat}|B it got to you, {A}. my work is done',
+];
+TRADE_WORDS.ware = [
+  'A {mat}, {B}! and not one crack|B you should see the ones I did not sell',
+  'A did you fire {mat} yourself, {B}?|B I bought or I fired, I am not telling. it holds, does it not',
+  'A {price}g and it goes clink|B if it goes clonk, {A}, come back',
+  'A I will carry {mat} home in both hands, {B}|B and mind the step. everybody forgets the step',
+];
+TRADE_WORDS.cur = [
+  'A {B}, what does {mat} DO?|B it sits there. beautifully',
+  'A {mat}! I have wanted one for the shelf, {B}|B I had it on mine. it stared',
+  'A {price}g for {mat}. do not tell anyone I know, {B}|B everyone you know can see the post, {A}',
+  'A:m {mat}. somebody will want that, {B}|B:m somebody did. you',
+];
+TRADE_WORDS.pt = [
+  'A {B}, do I want to know where {mat} came from?|B off something that wanted it back',
+  'A:c {mat}, exactly what I was short of. ty {B}|B it was hanging in my bag, looking at me',
+  'A:h {mat}. clean cut, {B}|B it was the only clean part of the day',
+  'A {price}g for {mat}. cheaper than going to ask in person, {B}|B it does bite when you ask',
+];
+TRADE_WORDS.fd = [
+  'A {mat}! where does one even find that, {B}?|B looking for something else',
+  'A:a I have walked past a hundred places for {mat}, {B}|B:a so had I. it was the next one',
+  'A {price}g for {mat}. you nearly kept it, {B}|B I put it up twice and took it down once',
+  'A:c {mat} at last, {B}|B at last for you. I only tripped over it',
+];
+TRADE_WORDS.tool = [
+  'A {mat}, {B}. feels right in the hand|B it is meant to. mind the other end',
+  'A {price}g for {mat}. now I have no excuse, {B}|B you will find one. good workers always do',
+  'A:a mine wore down to a stub. {mat} just in time, {B}|B show me the stub, {A}. ...oh, that is a stub',
+];
+TRADE_WORDS.gift = [
+  'A {mat}, {B}! it is not for me|B it never is, {A}. who is it?',
+  'A {price}g on somebody else. I feel saintly|B {mat} is the cheap way to do it, {A}. good choice',
+];
+TRADE_WORDS.sigil = [
+  'A {mat}, {B}. you did not want it yourself?|B I read what it does and sold it',
+  'A {price}g to make my own day harder|B {mat} is honest about it, {A}. most things are not',
+];
+TRADE_WORDS.cup = TRADE_WORDS.ware;
 // (what a tree gives beside its logs: data/aims.ts)
 TRADE_WORDS.resin = [
   'A {B}, I have been stuck to your {mat} since noon|B then it is good {mat}',
@@ -485,23 +566,29 @@ const SELF: TalkBank = {
 const MARKET: TalkBank = {
   up: {
     slots: 'mat price was',
-    one: ['{mat} at {price}g? it was {was}g not long ago', '{mat} went from {was}g to {price}g while I was eating', '{price}g for {mat}. I remember {was}. I remember it fondly', 'the {mat} people are having a very good day'],
+    one: ['{mat} at {price}g? it was {was}g not long ago', '{mat} went from {was}g to {price}g while I was eating', '{price}g for {mat}. I remember {was}. I remember it fondly', 'the {mat} people are having a very good day', 'I had {mat} at {was}g. HAD. I sold it. ask me how I feel at {price}g', '{was}g then, {price}g now. {mat} has ideas about itself', 'not buying {mat} at {price}g. I will stand here not buying it until it is {was}g', 'somebody is making something, and it takes {mat}. {price}g, look at it'],
     by: { merchant: ['{mat}: {was}g to {price}g. told nobody, did nothing, regret everything', '{mat} climbing, {price}g. now everyone will bring some and spoil it'], gatherer: ['{mat} at {price}g? I know what I am picking today'], crafter: ['{mat} at {price}g. my poor margins'], casual: ['is {price}g a lot for {mat}? people look upset'] },
     many: [
       'A {mat} is {price}g now|B it was {was}!|A was|C I hate "was"',
       'A who bought all the {mat}?|B not me|C not me|A {price}g each. somebody is hungry',
       'A:m sell {mat} now or wait?|B:m wait|C:m now|A:m thank you both, very useful',
       'A:c {price}g for {mat}. {price}!|B:a I could go and get some|A:c do. run',
+      'A does anybody have {mat} at {was}g?|B that was before|A before what?|B before {price}g',
+      'A:g what does {mat} do, for {price}g?|B:c a lot, if you know how|A:g it did the same for {was}g',
+      'A I am short of {mat}|B so is everyone. {price}g|A then I am not short of it. I am fine',
       'A {mat} up from {was} to {price}|B good for sellers|C bad for soup|A is there {mat} in soup?|C not at {price}g',
     ],
   },
   down: {
     slots: 'mat price was',
-    one: ['{mat} is down to {price}g. it was {was}. if you need some: now', '{price}g for {mat}? was it something I said', 'whoever is dumping {mat}: breathe. one at a time', '{mat} at {price}g. a good day to be short of {mat}'],
+    one: ['{mat} is down to {price}g. it was {was}. if you need some: now', '{price}g for {mat}? was it something I said', 'whoever is dumping {mat}: breathe. one at a time', '{mat} at {price}g. a good day to be short of {mat}', 'I paid {was}g for {mat}. somebody just paid {price}. I would like to sit down', '{mat} for {price}g. at that price I shall find out what it is for', 'poor {mat}. {was}g once. now {price}g and nobody meets its eye', 'if {mat} drops any further they will pay me to take it. {price}g'],
     by: { merchant: ['{mat}, {was}g to {price}g. I buy when it is quiet', 'cheap {mat} is only expensive {mat} that has not waited yet'], gatherer: ['{mat} at {price}g. so I bent down for that'], crafter: ['{mat} at {price}g. the bench rejoices'], casual: ['{mat} got cheap. did it go off?'] },
     many: [
       'A {mat} is {price}g. it was {was}g!|B buy|C sell|B you have none, {C}|C then buy',
       'A:a I just gathered {mat}|B {price}g now|A:a do not tell me the number',
+      'A who wants {mat} at {price}g?|B I wanted it at {was}|A you did not. I asked you|B I wanted it quietly',
+      'A:c {mat} is down. stock up|B:c with what gold?|A:c with what shelf, in my case',
+      'A I am keeping my {mat} until it is {was}g again|B and if it is never?|A then I have {mat}',
       'A:m {mat} at {price}g. do I dare?|B you always dare|A:m that is why I am asking',
       'A why is {mat} so cheap?|B everyone brought some|C I brought some|A thank you for your honesty',
     ],

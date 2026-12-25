@@ -289,6 +289,8 @@ export const STALL_LINES = [
   "Picked up {n} {crop} at {p}'s gate on the way past. {price}g each, fresh out of the ground.",
   "{p}'s gate stall had {crop} going for {price}g. Cheaper than walking to the Trading Post.",
   'Left my coin in the box at Thistledown for {n} {crop}. Honest trade, {p}.',
+  "{n} {crop} from {p}'s gate, {price}g each. Nobody there but the box, so I thanked the box.",
+  'Stopped at the gate for a look. Left with {n} {crop}. {p} knows how to stack a shelf.',
 ];
 
 /**

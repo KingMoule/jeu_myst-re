@@ -93,7 +93,7 @@ export const BOUNTY_TALES: Record<EliteModId, string[]> = {
   warded: ['broke the ward on {mob}, and it raised another. rude', 'half that fight was with the shield, not with {mob}'],
 };
 /** What a sharer (dealt damage, did not land the blow) says, sometimes. {who} the claimer. */
-export const BOUNTY_SHARE_LINES = ['{who} got the last hit on {mob}, but I was there. share is fair', 'nice one {who}. {mob} had it coming'];
+export const BOUNTY_SHARE_LINES = ['{who} got the last hit on {mob}, but I was there. share is fair', 'nice one {who}. {mob} had it coming', '{who} gets the thanks, I get a share, {mob} gets nothing. fair', 'I softened it up for you, {who}', 'who hit {mob} first? me. who hit it last? {who}. it is always about last'];
 /** The event line every listener sees. */
 export const BOUNTY_EVENT = '{who} claimed the bounty on {mob} in {zone}.';
 /** The notice line when a new bounty is posted (no article before {mod}: it may start with a vowel sound). */

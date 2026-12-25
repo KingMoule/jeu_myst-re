@@ -93,7 +93,7 @@ export function alliesRuntime(g: Game): AlliesRuntime {
 
 function say(g: Game, a: AgentState, lines: string[], vars: Record<string, string>, delay: number) {
   if (g.sim.isQuiet || !a.online) return;
-  let t = g.sim.r.pick(lines);
+  let t = (g.sim.r.pick(lines), g.sim.chatter.own(lines)); // (the sim's draw stays, the words are the chat's)
   for (const k in vars) t = t.split(`{${k}}`).join(vars[k]);
   a.lastChat = g.now;
   g.sim.queueLine(a.name, t, delay);
@@ -252,7 +252,7 @@ function keepAiding(g: Game, rt: AlliesRuntime) {
       g.sim.recordDeed(a, `Came to ${w.name}'s aid in ${zone}.`);
       g.sim.recordDeed(w, `Was pulled out of a fight by ${a.name} in ${zone}.`);
       say(g, w, ALLY_LINES.thanks, { h: a.name, mob: r.mob }, g.sim.r.range(1, 2.5));
-      if (g.sim.r.chance(0.5)) say(g, a, ALLY_LINES.clear, { w: w.name }, g.sim.r.range(3, 5));
+      if (g.sim.r.chance(0.5)) say(g, a, ALLY_LINES.clear, { w: w.name, mob: r.mob }, g.sim.r.range(3, 5));
     }
     release(a);
     rt.aids.delete(id);
