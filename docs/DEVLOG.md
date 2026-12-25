@@ -4182,7 +4182,7 @@
   the added lines (`tests/fixtures/talk3-lines.json`) out of the pools. The pins are as recorded. A line reworded later belongs in `before-names.ts`.
 - Left: lines to the player on a recent deed; adventurers' own kiln firings; talks of a beaten rival; small pools (croft guests, curios, feast lines).
 
-## vNEXT — A common work that never runs out
+## v0.262.0 — A common work that never runs out
 - Priority served: the critics' "the works run out" and "adventurers do things together" (spec, rulings and figures: `docs/design/works2.md`). Each season a new
   work is staked out beside the Mason's Yard, solo and realm: four lines of goods, three stages, a small xp boon in the season's gathering skill that
   follows the goods. Adventurers give, buy and pay for it but stop at 60 % of a line: only a player's goods bring the crown. One ribbon a season, gilded for 100 marks.
