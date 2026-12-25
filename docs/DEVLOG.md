@@ -4026,7 +4026,7 @@
   chunks, their nodes and spawners, and 400,000 points of height, water and district hash the same as before.
 - Next heaviest there: the noise (four readings a tile, asked by the labels and again by the fields), then `placeContent`.
 
-## vNEXT — Polish: boulders and reeds that look like a place
+## v0.259.1 — Polish: boulders and reeds that look like a place
 - A plain boulder has one of three shapes, in 3D and 2D: a tall split stone, a low tipped slab, a few small stones (`boulderOf`, `BOULDERS`,
   `src/render/plants.ts`). A slow noise picks, so neighbours form families; one in seven strays. The round loaf is an ore vein's alone now.
 - Within three tiles of a mountain (`mountainAt`, `footOf`) they are 12 to 35 % larger, and at its very foot never small stones. No tile, node
@@ -4040,7 +4040,7 @@
   192k to 282k); reeds from afar: up to 12 calls more, triangles up 1 to 3 %.
 - Left: where the world lays boulders side by side they still stand in short rows; a group of small stones is near a spent vein in shape.
 
-## vNEXT — Polish: a wood one can read
+## v0.259.1 — Polish: a wood one can read
 - Crowns are two or three broad masses (`crown`, `Mass`, `src/render/plants.ts`): a flat lit top, a dark underside, a seam where one lies over
   another, in place of balls whose every step was a rib in 3D. Trunks show under all of them.
 - Each kind has its own outline: round oak, tiered pine, birch in small balls up a pale stem, curtained willow; ash (a flat roof on a forked stem)
