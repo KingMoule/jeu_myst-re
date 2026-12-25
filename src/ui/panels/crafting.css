@@ -31,6 +31,8 @@
 /* (room for the trunk and the sack beside it, where the screen has it) */
 #inv.open ~ #station.craft.cut.open { left: max(calc(var(--w) / 2 + 14px), calc(100% - 1300px)); }
 #ui[data-tight] #inv.open ~ #station.craft.cut.open { --w: clamp(610px, calc(100% - 400px), 830px); }
+/* (a large screen, a person's card at the left: the bench stands clear of it) */
+#ui[data-roomy][data-on~='profile'] #inv.open ~ #station.craft.cut.open { left: calc(var(--w) / 2 + 400px); }
 /* (with all three open it gives way as far as 684px, so that none lies over another from 1536px up) */
 #inv.open ~ #skills.open ~ #station.craft.cut.open { --w: clamp(640px, calc(100% - 884px), 830px); left: max(calc(var(--w) / 2 + 24px), calc(100% - 1300px)); }
 #station.craft.cut.open { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--fire, 268px); }

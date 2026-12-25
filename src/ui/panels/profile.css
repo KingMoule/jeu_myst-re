@@ -5,6 +5,7 @@
 #profile.cut.open { display: flex; flex-direction: column; }
 /* (the realm's lists stay in sight while one goes down them: the card stands on their other side, down to the chat's last lines) */
 #ui:is([data-on~='inv'], [data-on~='char'], [data-on~='skills'], [data-on~='realm']) #profile.cut { left: 14px; right: auto; }
+#ui[data-roomy][data-on~='station'] #profile.cut { left: 14px; right: auto; }
 #ui[data-on~='quests'] #profile.cut { left: 4px; right: auto; width: 330px; }
 /* (a person, a wide sheet and the bags are one too many for the width: the bags wait) */
 #ui:not([data-roomy])[data-on~='profile']:is([data-on~='realm'], [data-on~='quests']) #inv { visibility: hidden; }

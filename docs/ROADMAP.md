@@ -22,11 +22,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Solo adventurers save up for goods only the realm has (older rows of the item book, e.g. `pt_shellrim`): their wish never comes true. The
   obvious mend (`rowListed` where a wish is chosen) breaks three seeded solo tests: its own ticket, with new hashes.
 - [ ] The Cairnback is hard to make out by 3D night (edge 8, against 14 for the middle beast): a paler rim on its stones once it is up.
-- [ ] The Marchbook (`docs/design/wiki2.md`; release 1 shipped in v0.258.0). Release 2, on `feat/n-wiki2`: pages for quests, people, shops and named
-  gear, a second navigation box, cost and margin of a recipe, XP and worth of a kill as recorded, forgiving search, sorting on the phone, a page
-  of the day, kiln wares in "What can I make?". Release 3: comparing two pieces, affix pages, price history, pinned notes. Never tried: a long
-  realm session, a real phone.
-  orders still drop them on load: send them to `aside` too; `owedUniques` (`questrewards.ts`) does not look there; tell the player goods wait.
 - [ ] A drop behind an ownerless home (hubs other than the capital) can be picked through the house: `townHover` (`render/hover.ts`) gives such a home neither kind, label nor `obj`, and
   `aim` (`renderer.ts`) reads that as nothing there. Traced by reading only. Likely mend: hand back the house as `obj`, and let `aim` ask `!hit.obj` too (mind `roofaim.ts` and the glow, which read `obj`).
 - [ ] The season's work at its turn (`seasonwork.ts` `raiseAtTurn`): with no stage ready, players who had put their name down get no marks and no word (game-designer). A server crash between a
