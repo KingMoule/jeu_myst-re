@@ -602,7 +602,7 @@ describe('chapter 1: the saved book', () => {
   it('every chapter 1 quest has its reward fields wired (gold, title, chest, keepsake) and a found line', () => {
     for (const d of QUESTS) {
       expect(d.reward.gold, d.id).toBeGreaterThan(0);
-      if (['q_cold_morning', 'q_what_weir_keeps', 'q_clean_enough', 'q_listen_first', 'q_nobodys_supper', 'q_one_too_many'].includes(d.id)) expect(d.reward.xp?.length, d.id).toBeGreaterThan(1);
+      if (['q_cold_morning', 'q_what_weir_keeps', 'q_clean_enough', 'q_listen_first', 'q_nobodys_supper', 'q_one_too_many', 'q_far_hand', 'q_enough_for_three', 'q_longer_wick'].includes(d.id)) expect(d.reward.xp?.length, d.id).toBeGreaterThan(1);
       else expect(d.reward.chest, d.id).toBeTruthy();
       expect(d.found, d.id).toMatch(/^Found at/);
       expect(d.steps.length, d.id).toBeGreaterThan(0);

@@ -11,6 +11,7 @@ import { WEB_QUESTS } from './questweb';
 import { QUEST_ITEMS } from './questitems';
 import { VALE_QUESTS } from './questvale';
 import { VALE2_QUESTS } from './questvale2';
+import { FAR_QUESTS } from './questfar';
 import { whenKiln } from './kilnopen';
 import { REALM_OPEN } from './realmclosed';
 
@@ -136,6 +137,11 @@ export interface StepDef {
   mark?: GoalTargetSpec | 'zone' | 'none';
   /** Told where the player stands, once the step is done (the journal tells it again at the claim). */
   said?: string;
+  /**
+   * What `said` told is a clue for the step after it: it stays on this step's row of the card once done, and a `use` that
+   * the next step answers with a miss, within its hours, tells it again. What was seen, never what it asks for.
+   */
+  seen?: true;
   /**
    * Q11 H11: a guess at a wrong place is answered. On a step that asks for a `use` at a named place: a `use` of any
    * other named place, with every good of `holding` (if any) in the bags, says `miss.place` (quests.ts `strayWord`). Set only
@@ -307,8 +313,8 @@ export interface QuestDef {
   early?: true;
   /** The Combat level it is offered from (the book's first page is offered as soon as the book opens). */
   offerAt?: number;
-  /** `skills`: levels asked for beside `skill`. `choice`: an answer kept from an earlier quest (Choice.keep). `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
-  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number]; skills?: [SkillId, number][]; croft?: true; choice?: [quest: string, choice: string] };
+  /** `skills`: levels asked for beside `skill`. `oneOf`: any one of these levels will do. `choice`: an answer kept from an earlier quest (Choice.keep). `croft` (Q11c): the player has a croft of their own (homestead.ts `croftOwner`): not offered where it is another's. */
+  needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number]; skills?: [SkillId, number][]; oneOf?: [SkillId, number][]; croft?: true; choice?: [quest: string, choice: string] };
   /** Place or station ids it uses: not offered in a realm that lacks one of them. */
   sites?: string[];
   /** Where it starts, as the card says it ("Found at the Old Lookout"). Every quest in QUESTS has one. */
@@ -1089,6 +1095,7 @@ export const QUESTS: QuestDef[] = [
   // round the walls (data/questvale.ts, quests5.md): last
   ...VALE_QUESTS,
   ...whenKiln(VALE2_QUESTS),
+  ...whenKiln(FAR_QUESTS),
 ];
 
 /**
@@ -1163,6 +1170,10 @@ const REALM_WORDS: Record<string, RealmWords> = {
   q_light_past_the_wall: {
     steps: { 1: REALM_OPEN.party ? 'See that the road is safe: go out in company, or fell 3 elites or camp leaders.' : 'See that the road is safe: fell 3 elites or camp leaders.' },
   },
+  // (no Whitewold there yet: Rimebell and star ore lie in the Kilnback Ridges, and the Banked Forge out of Scorchwell)
+  q_enough_for_three: { steps: { 0: 'Have 12 Rimebell, from the coldest ground of the Kilnback Ridges: pick it (Herbalism 45) or buy it.' } },
+  q_longer_wick: { steps: {
+    0: 'Have 5 Starmetal Bars: smelted from the ore of the Kilnback Ridges, bought or already yours.', 2: 'Warm the 5 Starmetal Bars at the Banked Forge, out of Scorchwell Redoubt. You keep them.' } },
 };
 /** QUEST as the server's realm words it (quests.ts `defOf`): the same goals, sites and rewards. */
 export const REALM_QUEST: Record<string, QuestDef> = Object.assign(

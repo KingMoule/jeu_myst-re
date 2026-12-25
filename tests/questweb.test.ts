@@ -76,9 +76,11 @@ describe('the rows', () => {
   it('one thread each at most, in an order their needs agree with', () => {
     const web = new Set(WEB_QUESTS.map((d) => d.id));
     // (quests5.md: a thread is of the web or round the walls, never of both)
-    const [own, walls] = [WEB_THREADS.filter((ids) => web.has(ids[0])), WEB_THREADS.filter((ids) => !web.has(ids[0]))];
+    const [own, walls] = [WEB_THREADS.filter((ids) => web.has(ids.at(-1)!)), WEB_THREADS.filter((ids) => !web.has(ids.at(-1)!))];
     expect(own.flat().sort()).toEqual([...web].sort());
-    expect(new Set(WEB_THREADS.flat()).size).toBe(WEB_THREADS.flat().length);
+    // (a thread may start at a quest another thread holds, as the far hand does; what no thread may do is have a quest follow in two)
+    const after = WEB_THREADS.flatMap((ids) => ids.slice(1));
+    expect(new Set(after).size).toBe(after.length);
     for (const ids of walls) ids.forEach((id, i) => i && expect(row(id).needs?.quests, id).toContain(ids[i - 1]));
     for (const ids of own) ids.forEach((id, i) => expect(row(id).needs?.quests ?? [], id).toEqual(id === LIGHT ? [SHELL, COLD, STAR] : id === HOLDS ? [POT] : i ? [ids[i - 1]] : []));
   });

@@ -483,6 +483,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 .qs.done { color: var(--dim); }
 .qs.done .qs-t { text-decoration: line-through; text-decoration-color: #9a8c7480; }
 .qs.done .qs-ic { color: var(--green); }
+/* (an inline block: the row's strike-through stops at it) */
+.qs-said { display: inline-block; width: 100%; color: #e8d8a8; }
 .qs.cur { color: #fff2d2; font-weight: 600; background: rgba(232,200,122,0.08); border-radius: var(--radius); padding: 4px var(--sp-2); margin: 0 calc(-1 * var(--sp-2)); }
 .qs-n { color: var(--q); font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
 .qs-wait { color: #f0a878; font-size: var(--fs-xs); white-space: nowrap; font-weight: normal; }

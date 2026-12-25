@@ -295,9 +295,9 @@ import { BASE_TILE_COLORS, dangerOf, lookTileColor, type LookName, type RealmTil
 import { REGIONAL_COLOR } from '../game/regionals';
 import { drawPoolGround, poolRope } from './keepingpool';
 import { nightInk } from './nightink';
-import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutLamp, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
+import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutBead, lookoutLamp, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
-import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lampHung, lampLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
+import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lampHung, lampLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, thirdLight, usedToday } from '../game/places';
 import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
 import { OUTPOST_NAME, SCORCH_ID, SCORCH_NAME } from '../data/outpost';
@@ -315,6 +315,8 @@ const bannerFlight = (plant: number) => (plant < 0 ? 1 : Math.max(0, (plant - 0.
 const LOOKOUT_VOX: VoxelOpts = { maxHalf: 3, flat: true };
 /** The 3D lookout's parts: thin braced faces, a plank deck and a roof as deep as the tower (render/places.ts). */
 const LOOKOUT_FACE: VoxelOpts = { maxHalf: 1, flat: true };
+/** The third light's bead in 3D: brighter than the night on it, against the lamp's warm light. */
+const BEAD_SHINE = new Color(1.7, 2.1, 2.6);
 const LOOKOUT_SLAB: VoxelOpts = { maxHalf: 7, flat: true };
 const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 /** Deeper voxel models for the places that are more than a board: a boat's hull, a forge's hearth, a boulder. */
@@ -332,7 +334,7 @@ const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), ne
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, markAnchor, houseStyle, houseWindows, serviceLabel, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
-import { avoidRects, covered, edgePoint, findTarget, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
+import { avoidRects, canReach, covered, edgePoint, findTarget, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
 import { markerSpec, shownTitle } from '../game/quests';
 import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
@@ -4077,7 +4079,8 @@ export class Renderer implements Host3D {
     this.glows.push({ x: sx, y: sy, r: this.scale * (1.1 + 0.7 * this.night) * flick, rgb: '220,240,140', k: 0.5 + 0.6 * this.night });
   }
 
-  /** The lamp a player hung on the Old Lookout (`q_light_past_the_wall`): it burns from Dusk to Dawn. */
+  /** The lamp a player hung on the Old Lookout (`q_light_past_the_wall`): it burns from Dusk to Dawn, and with it the
+   * third light's bead (`q_three_lights`): a glow of its own, no real light. */
   private lookoutLight(x: number, y: number) {
     if (!lampHung(this.g) || !lampLit(this.g)) return;
     const cx = x + 0.5 + 0.5;
@@ -4087,6 +4090,10 @@ export class Renderer implements Host3D {
     if (this.three) this.three.lamp(cx, by, h, '#ffe08a', 1.1 * flick, true);
     const [sx, sy] = this.worldToScreen(cx, by, h);
     this.glows.push({ x: sx, y: sy, r: this.scale * (1.2 + 0.8 * this.night) * flick, rgb: '255,224,138', k: 0.5 + 0.6 * this.night });
+    if (!thirdLight(this.g)) return;
+    const dim = 0.9 + Math.sin(this.t * 1.7 + x) * 0.08; // (slower than the lamp: it answers another)
+    const [tx, ty] = this.worldToScreen(x + 0.5 - (this.three ? 0.56 : 0.5), by, (LOOKOUT_LIFT.deck + (this.three ? 0.5 : 2.5)) / 16);
+    this.glows.push({ x: tx, y: ty, r: this.scale * (0.7 + 0.45 * this.night) * dim, rgb: '90,170,255', k: 0.45 + 0.5 * this.night });
   }
 
   /** The Old Beacon's fire once lit (or flaring for an omen): a real fire light and a column of smoke in 3D, a glow. */
@@ -4155,7 +4162,10 @@ export class Renderer implements Host3D {
     three.turned(lookoutPart('rail'), cx, by - D, rail, 0, 1, 1, tint, LOOKOUT_FACE);
     three.turned(lookoutPart('srail'), cx - D, by, rail, F, 1, 1, tint, LOOKOUT_FACE);
     three.turned(lookoutPart('srail'), cx + D, by, rail, F, 1, 1, tint, LOOKOUT_FACE);
-    if (lampHung(this.g)) three.turned(lookoutLamp(lampLit(this.g)), cx + 8 * PX, by + D, LOOKOUT_LIFT.deck * PX, 0, 1, 1, tint, LOOKOUT_FACE);
+    if (lampHung(this.g)) {
+      three.turned(lookoutLamp(lampLit(this.g)), cx + 8 * PX, by + D, LOOKOUT_LIFT.deck * PX, 0, 1, 1, tint, LOOKOUT_FACE);
+      if (thirdLight(this.g) && lampLit(this.g)) three.turned(lookoutBead(), cx - 9 * PX, by + D, (LOOKOUT_LIFT.deck - 1) * PX, 0, 1, 1, tint ?? BEAD_SHINE, LOOKOUT_FACE);
+    }
     three.turned(lookoutPart('roof'), cx, by, LOOKOUT_LIFT.roof * PX, 0, 1, 1, tint, LOOKOUT_ROOF_VOX);
   }
 
@@ -4582,7 +4592,7 @@ export class Renderer implements Host3D {
     if (this.t >= m.at || (goal?.key ?? '') !== m.key) {
       m.at = this.t + 0.4;
       const key = goal?.key ?? '';
-      const found = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: withClay(g, goal.spec, markerSpots(g.world)), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const found = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: withClay(g, goal.spec, markerSpots(g.world)), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH, reach: (x, y) => canReach(g.world, x, y) }, (id) => NODE_DEF[id]?.name ?? id) : null;
       // out of a walled town the way is by a gate
       const w = g.world;
       const tgt = found && throughGate(found, g.p.x, g.p.y, w.gates, w.inWalls && ((x, y) => w.inWalls!(x, y)));

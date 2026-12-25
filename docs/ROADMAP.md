@@ -320,8 +320,10 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] (critics 2026-12-20, arpg) Reedback Snapper: shut the shell on health lost per cycle (or blows at least 2 s apart), not every third blow; Gristlejaw gets one signature drop before R1.3 places it.
 - [ ] (QA, v0.218) Cuttings chain: Undercroft tonic and stew stall after 2-3 days of catch-up, ~20 unfilled bids each; the tonic's cap (`UNDERCROFT_CAP`, 322g) is under what its rimebell makes it cost (200-230g for one worth 62). Another herb or a higher worth (game-designer; check more seeds first).
 - [ ] Notices: a few words on a bounty's card hinting that a harder affix has a better spoil (ui-ux-designer).
-- [ ] Quests 5 (docs/design/quests5.md): releases A and B shipped; C (feat/n-quests3) being tested. Watch: 1 or 2 new offers at Combat 5, 3 wanted; the
-  hand-over toast ("X can take your ...", `quests.ts`) shows even when the second good is missing and says "them" for one; the step banner covers the bowl's plate at 1280.
+- [ ] Quests 5 (docs/design/quests5.md): releases A, B and C shipped. Watch: 1 or 2 new offers at Combat 5, 3 wanted; Dorcas takes none of the twelve
+  Rimebell she asks for; "Far Pour" is the weakest name of the set.
+  Still open: Ash Golem, Rime Troll and the other late beasts by name (the realm has no Whitewold), a riddle round the four sides of the walls,
+  `into: 'lamps'`, `lay` early, `rift`; the watch list of section 10.
 - [ ] First lands, next: the other six quests of the plan; what its "Watch after release" list shows; the lake's far bank.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
 - [ ] Beast drops: read a week of play data (hours by kind, essence price, Undertooth sales) before another change of the rows; the bench is a coarse sieve, use at least eight fresh seeds.

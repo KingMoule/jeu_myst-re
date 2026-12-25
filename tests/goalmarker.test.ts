@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { GOALS } from '../src/game/goals';
-import { GOAL_TARGETS, avoidRects, covered, currentGoal, edgePoint, findGoalTarget, type MarkerWorld } from '../src/game/goalmarker';
+import { GOAL_TARGETS, avoidRects, canReach, covered, currentGoal, edgePoint, findGoalTarget, type MarkerWorld } from '../src/game/goalmarker';
 import { markerSpots } from '../src/game/places';
 import { NODE_DEF } from '../src/data/items';
 
@@ -53,6 +53,16 @@ describe('goal marker', () => {
     // only depleted ones: still point at the nearest
     expect(findGoalTarget('chop', world({ nodes: [nodes[0]] }))!.x).toBe(2.5);
     expect(findGoalTarget('fish', world({ nodes }))).toBeNull();
+  });
+
+  it('skips a node nobody can walk up to, and says nothing when no other is left', () => {
+    const pine = (x: number) => ({ x, y: 0, charges: 4, def: { id: 'tree_pine' } });
+    const nodes = [pine(9), pine(2), pine(5), pine(20)];
+    const at = (shut: number[]) => findGoalTarget('chop', world({ nodes, reach: (x) => !shut.includes(x) }))?.x;
+    expect([at([]), at([2]), at([2, 5]), at([2, 5, 9, 20])]).toEqual([2.5, 5.5, 9.5, undefined]);
+    // a closed land's node is out of reach even where its border has a tile to stand on
+    const ground = (haze: boolean, open: boolean) => ({ hazeAt: () => haze, approachTile: (): [number, number] | null => (open ? [0, 1] : null) });
+    expect([canReach(ground(false, true), 0, 0), canReach(ground(true, true), 0, 0), canReach(ground(false, false), 0, 0)]).toEqual([true, false, false]);
   });
 
   it('picks an ordinary living monster', () => {

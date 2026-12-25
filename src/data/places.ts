@@ -307,6 +307,7 @@ export const LOOKOUT_VIEW = {
   cairn: 'By the road to the {dir}, a cairn of stones.',
   crowd: '{n} adventurers are out in the Greenwood.',
   north: 'Far north, past the edge of the map, a small light answers yours.',
+  third: 'Far north, a small light answers yours. Past it a smaller one answers that, and never looks your way.',
   calm: 'The Greenwood is quiet. Wind in the pines, and the town smoke behind you.',
 };
 

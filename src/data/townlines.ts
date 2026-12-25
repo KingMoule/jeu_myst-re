@@ -177,6 +177,8 @@ export const LINES = {
     q_holds_water_ask: r(1, '', "Carters leak, {player}. I've tried telling them. Now I'm trying pottery. Yours.", true),
     q_holds_water_end: r(1, '', 'Dishes back clean, and not one cough on that road. I wrote it down. Twice.'),
     q_shell_side_out_end: r(1, '', "Three for the gate, one for you. Did it itch? Good. It ought to itch once, and only once."),
+    q_enough_for_three_ask: r(1, '', "Count that light with me, {player}. Long, long, long. I don't like the third.", true),
+    q_enough_for_three_end: r(1, '', "Packed for three, once a day, with food. I had to leave the name blank."),
     /** Quests2: on offer. */
     q_old_patient_ask: r(1, '', "One of my patients never visits, {player}. Not once. I've stopped taking it badly.", true),
     /** Row 1, r1 1: something to buy (n: how many draughts and meals you lack). */
@@ -204,6 +206,7 @@ export const LINES = {
     /** Quests2: done. */
     q_old_patient_done: r(2, '', 'Your patient is humming. Lower. That is good. / No change in your patient, {player}. At that age, I call that a cure.'),
     q_clean_enough_done: r(2, '', "I drink from the bowl now, {player}. One cup, mornings. I'm still counting.* / Three petals, two bottles. That's how I learned it, {player}. I was poor at the time."),
+    q_enough_for_three_done: r(2, '', "My step faces north, {player}. I chose it for the morning light. I say so, anyway. / No flasks back yet. Patients never return the flasks. I find that a comfort.*"),
     /** Row 3, b2 2: a strong draught brewed at the Alembic. */
     strong: b(2, 'who item', "{who} brewed the {item} here. Rest, water, praise. In that order.* / That's a proper {item}, {who}. I'd drink it. I don't say that."),
     /** Row 3, b2 1: a herb is dear. */
@@ -233,6 +236,8 @@ export const LINES = {
     q_held_to_straw_end: r(1, '', 'Flick the rim. No, listen. That is a pot nobody ever lied to.'),
     q_star_under_hammer_ask: r(1, '', "You pour clean now, {player}. There's a thing on my shelf that waited for it.", true),
     q_star_under_hammer_end: r(1, '', "Tap it. No, there. That is my mother's arm and mine, and they ring the same."),
+    q_longer_wick_ask: r(1, '', "Watch that far light with me, {player}. There. It stumbles. That's a poor bracket.", true),
+    q_longer_wick_end: r(1, '', "Level. That card hung crooked for a week, and nobody else could hear it."),
     /** Quests2: on offer. */
     q_truer_note_ask: r(1, '', "Come round this side, {player}. I don't like to say it where the bell can hear.", true),
     /** Row 2, r1 2: the card: first press on Repair all. */
@@ -267,6 +272,7 @@ export const LINES = {
     /** Quests2: done. */
     q_truer_note_done: r(2, '', "I tap the small one on my way past. Still true, {player}. That's your cobalt talking.* / I used to hold my breath at dusk. Now I only put the hammer down."),
     q_listen_first_done: r(2, '', "Four stones of yours under there, {player}. I hear them every time I'm right.* / That floor can sink all it likes. The anvil is standing on you now."),
+    q_longer_wick_done: r(2, '', "That light keeps time now, {player}. I tap along, some nights. It hasn't missed one. / Good bracket, that. I'll never see it up close, and I still know it's level.*"),
     /** Row 4, b2 5: the gate turns whole. */
     gateTurns: b(2, 'who', "The gate's whole. {who} gave the most iron. Shake that hand, if you meet it."),
     /** Row 3, b2 1: a rare piece made at the Forge. */
@@ -322,6 +328,10 @@ export const LINES = {
     /** The three threads (data/questweb.ts): on offer, just claimed. */
     q_light_past_the_wall_ask: r(1, '', "W: Come and look at this map. T: At the top of it. Where it stops.", true),
     q_light_past_the_wall_end: r(1, '', "W: So that's two lamps. T: Ours, and theirs. He counted twice."),
+    q_far_hand_ask: r(1, '', "W: That far light's blinking. T: It's not blinking. It's talking.", true),
+    q_far_hand_end: r(1, '', "W: You left it on the rail? T: He went up to look. Somebody's wiped it."),
+    q_three_lights_ask: r(1, '', "W: The card's full now. T: And the lamp's trimmed. I'm not climbing.", true),
+    q_three_lights_end: r(1, '', "W: Three? I only count two. T: He's counted twice. He believes you."),
     /** Row 2, r1 2: you brought down the last named beast that fell. */
     mine: r(1, 'beast', "W: {player}. Who dropped {beast}. T: He's practised saying that."),
     /** Row 2, r1 1: your last pin here, on a later visit. */
@@ -348,6 +358,8 @@ export const LINES = {
     q_light_past_the_wall_done: r(2, '', "W: I look north now, last thing. T: He waves. He thinks I can't see. / W: Still two lights. T: Good night to them both."),
     q_slow_to_let_go_done: r(2, '', "W: That cart came by again. T: In the very middle of the road. / W: Nothing has hold of the carts now. T: Only the carters."),
     q_next_boots_done: r(2, '', "W: The bag's been out once. T: And come back. Flat. We were so proud. / W: Nobody signed for that bag. T: They buckled it up after. That'll do."),
+    q_far_hand_done: r(2, '', "W: Somebody up there is tidy. T: He's wiped our rail twice since. In case. / W: I'd shake that hand. T: You'd salute it first."),
+    q_three_lights_done: r(2, '', "W: I still count two. T: We wave at three. It's only polite. / W: Those tracks stopped. T: They didn't turn, though. We looked."),
     /** Row 1, b2 5: a named beast has fallen. */
     fallen: b(2, 'beast who', "W: {beast} fell to {who}. T: It's on the board. I spelled it right. / W: No more {beast}. T: For now, he means. Well done, {who}.* / W: {who} brought down {beast}. T: I'd have paid to watch."),
     /** Row 5, b2 1: the lamps turn whole (the gate's turn is Hilde's to tell). */

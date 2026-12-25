@@ -381,7 +381,7 @@ export function lookoutView(g: Game, site: PlaceSite): string[] {
   }
   const out1 = g.s.agents.filter((a) => a.online && g.world.zoneAt(a.x, a.y) === 1).length;
   if (out1 >= 2) out.push(fill(LOOKOUT_VIEW.crowd, { n: out1 }));
-  if (lampHung(g) && lampLit(g)) out.push(LOOKOUT_VIEW.north);
+  if (lampHung(g) && lampLit(g)) out.push(thirdLight(g) ? LOOKOUT_VIEW.third : LOOKOUT_VIEW.north);
   if (!out.length) out.push(LOOKOUT_VIEW.calm);
   return out;
 }
@@ -400,6 +400,13 @@ export function secondSack(g: Game): boolean {
   return !!q?.d.includes(SACK_QUEST) || (!!run && run.s >= 3);
 }
 const SACK_QUEST = 'q_second_sack';
+/** This player sees the third light past the far one: `q_three_lights` has its last step done, claimed or not. */
+export function thirdLight(g: Game): boolean {
+  const q = g.p.quests;
+  const run = q?.a[THIRD_QUEST];
+  return !!q?.d.includes(THIRD_QUEST) || (!!run && run.s >= QUEST[THIRD_QUEST]?.steps.length);
+}
+const THIRD_QUEST = 'q_three_lights';
 /** It burns from Dusk to Dawn. */
 export const lampLit = (g: Game): boolean => timeOfDay(dayPhase(g.wallClock())).part !== 'Day';
 

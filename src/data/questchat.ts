@@ -291,6 +291,10 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
     accept: ['the bowl again, {p}? slimes first. trust me, I did it the other way', 'you are off to wash a bowl, {p}? take a brush. take two'],
     claim: ['{p} got the water clean. I may start washing', 'the apothecary put a date on your label, {p}? she keeps those'],
   },
+  q_far_hand: {
+    accept: ['the wardens found some old card, and now {p} is learning to read it', '{p} is off to watch a light blink. somebody has to'],
+    claim: ['gz {p}. somebody out there said thank you, more or less', '{p} left something for the light, and the light came and got it'],
+  },
   q_held_to_straw: {
     accept: [
       '{p} wants a fire that does not wander. good luck, mine all do',

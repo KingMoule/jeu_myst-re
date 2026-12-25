@@ -411,11 +411,11 @@ describe('quests: saves', () => {
 
   it('stays small: under 2 kB with every quest done', () => {
     const g = pastGear('all');
-    g.p.xp.combat = xpForLevel(60); // chapter 1 reaches into the Mirefen (offered from Combat 13), chapter 2 up to Combat 43
+    g.p.xp.combat = xpForLevel(63); // chapter 1 reaches into the Mirefen (offered from Combat 13), chapter 2 up to Combat 43, the late thread to 63
     // (B2-14: the residents' quests are offered in their town alone, so no solo book can take them: their own bound is below)
     // (quests5.md: nor one with a place of the first lands in it: they lie round Brindlehollow alone)
     const solo = QUESTS.filter((d) => (!('person' in d.giver) || d.giver.station) && !d.sites?.some((x) => FIRST_LAND[x]));
-    for (const [skill, n] of [['kilncraft', 22], ['alchemy', 34], ['smithing', 45], ['fishing', 11], ['cooking', 12], ['woodcraft', 9]] as const) g.p.xp[skill] = xpForLevel(n);
+    for (const [skill, n] of [['kilncraft', 22], ['alchemy', 60], ['smithing', 60], ['fishing', 11], ['cooking', 12], ['woodcraft', 9]] as const) g.p.xp[skill] = xpForLevel(n);
     for (const d of solo) {
       accept(g, d.id);
       g.p.quests!.a[d.id].s = d.steps.length;

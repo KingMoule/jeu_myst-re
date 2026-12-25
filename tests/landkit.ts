@@ -193,14 +193,14 @@ export const both = [wick, bryn];
 
 /** A new character of `level` with these goals and quests behind them. */
 export function fit(g: Game, id: string, level = QUEST[id].band[1]) {
-  const { goals = [], quests = [], skill, skills = [] } = QUEST[id].needs ?? {};
+  const { goals = [], quests = [], skill, skills = [], oneOf = [] } = QUEST[id].needs ?? {};
   g.p.goalsDone = [...goals];
   g.p.quests = quests.length ? { ...newQuestSave(), d: [...quests] } : undefined;
   // (the Questbook's own goal: only the early ones stand before it)
   if (!QUEST[id].early && !g.p.goalsDone.includes('gear')) g.p.goalsDone.push('gear');
   g.p.xp.combat = xpForLevel(level);
   for (const k of ['cooking', 'woodcraft', 'stonewright', 'mining'] as const) g.p.xp[k] = 0;
-  for (const [k, lv] of [...(skill ? [skill] : []), ...skills] as [SkillId, number][]) g.p.xp[k] = xpForLevel(lv);
+  for (const [k, lv] of [...(skill ? [skill] : []), ...skills, ...oneOf.slice(0, 1)] as [SkillId, number][]) g.p.xp[k] = xpForLevel(lv);
 }
 export function begin(id: string) {
   hour('Day');

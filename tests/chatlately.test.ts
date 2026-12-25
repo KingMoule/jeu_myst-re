@@ -69,7 +69,7 @@ describe('chat banks 4 and 5: the lines', () => {
 
   it('say of a quest of the web only that it was done, and by whom', () => {
     const quests = JSON.stringify(Object.entries(LATELY).filter(([id]) => id.startsWith('quest.')).map(([, t]) => t)).toLowerCase();
-    expect(Object.keys(LATELY).filter((id) => id.startsWith('quest.'))).toHaveLength(18);
+    expect(Object.keys(LATELY).filter((id) => id.startsWith('quest.'))).toHaveLength(22);
     for (const w of ['lookout', 'glazed', 'flask', 'whitewold', 'silver', 'straw', 'sootshell', 'beehive', 'stump', 'oak', 'philter', 'starmetal', 'dusk', 'night,', 'crucible', 'salve', 'hook']) expect(quests.includes(w), w).toBe(false);
   });
 });
