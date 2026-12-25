@@ -4056,7 +4056,7 @@
   ground's own brightness.
 - Left: pines at night stay dark on dark (75 to 82 % lost); the pine to fell is still the weakest by day; dead trees are as they were.
 
-## vNEXT — Polish: small faults players meet, lot 2
+## v0.259.2 — Polish: small faults players meet, lot 2
 - A page of the realm comes back by itself after a clean stop of the server (`closing` was a final word), and opens a newer build by itself, never
   while a line is typed and never the same build twice (`src/net/newbuild.ts`, `docs/SERVER.md`). Tests: `comeback`. Pages already open with the
   older code need one last reload by hand. A box typed in less than 30 s ago holds the reload with or without the focus; an unsent chat line and an
@@ -4070,7 +4070,7 @@
   nearest (`kiln.ts calmFor`). On the realm it knows the dens of the chunks that are awake, so it may change once on the way.
 - Reference hashes unchanged, full and core.
 
-## vNEXT — Polish: nothing in the way, and more to the right
+## v0.259.2 — Polish: nothing in the way, and more to the right
 - Centre toasts on a desktop stand at the top, in a strip of 60 px (`--strip`, `style.css`) that every window leaves free; with a window open
   they are smaller, on solid ground, at most as many as fit. A rift, boss or caravan banner takes the right half of the strip and toasts the left.
   Under 1200 px the menu bar is there: toasts pass over it and let the pointer through. The phone is as before.
