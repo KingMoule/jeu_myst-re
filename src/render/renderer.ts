@@ -57,6 +57,7 @@ import { beastBadge } from '../game/beastlore';
 import { isTouchDevice } from '../ui/touch';
 import { seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
+import { fillSigned, signWidth, strokeSigned } from './signart';
 import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
 import { fadeStep, RAIN_AIR, rainFalls, rainLean, SNOW_AIR, snowDrift, snowFalls } from './three/weather';
@@ -337,7 +338,7 @@ import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, canReach, covered, edgePoint, findTarget, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
 import { markerSpec, shownTitle } from '../game/quests';
 import { NODE_DEF } from '../data/items';
-import { ROLE_INFO, type PartyRole } from '../game/parties';
+import { ROLE_INFO } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
 import { roadCampMarks, roadCampDrawables } from './roadcamps';
@@ -349,9 +350,6 @@ import { travelPurpose } from '../game/travel';
 import { activeCaravan, caravanLabel, caravanTelegraph, type Caravan } from '../game/caravans';
 import { AMBUSH_COLOR, CARAVAN_COLOR, CARAVAN_NAME, DROVERS } from '../data/caravans';
 import { caravanSprite, drawCaravanGround } from './caravan';
-
-/** Plain text glyphs (not emoji) so they take the role colour over name tags. */
-const ROLE_GLYPH: Record<PartyRole, string> = { warden: '⬢', mender: '✚', striker: '⚔' };
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -3247,7 +3245,7 @@ export class Renderer implements Host3D {
     ctx.fill();
     this.badgeRoom.push(sx - half, sy - px, sx + half, sy + foot);
     ctx.fillStyle = color;
-    ctx.fillText(text, Math.round(sx), Math.round(sy));
+    fillSigned(ctx, text, Math.round(sx), Math.round(sy));
     ctx.restore();
   }
 
@@ -4429,7 +4427,7 @@ export class Renderer implements Host3D {
         this.textWidthN = 1;
       }
       ctx.font = font;
-      w = ctx.measureText(text).width;
+      w = signWidth(ctx, text);
       m.set(text, w);
     }
     return w;
@@ -4834,9 +4832,9 @@ export class Renderer implements Host3D {
       o.textBaseline = 'alphabetic';
       o.lineWidth = 3;
       o.strokeStyle = stroke;
-      o.strokeText(text, this.shelf.x + w / 2, this.shelf.y + base);
+      strokeSigned(o, text, this.shelf.x + w / 2, this.shelf.y + base);
       o.fillStyle = color;
-      o.fillText(text, this.shelf.x + w / 2, this.shelf.y + base);
+      fillSigned(o, text, this.shelf.x + w / 2, this.shelf.y + base);
       t = this.atlasTake(w, Math.ceil(px * 1.45) + pad * 2, base, tw, 0);
       // a reset while making room dropped the maps: file it in the live ones
       level(level(level(this.textSprites, font), color), stroke).set(text, t);
@@ -4865,13 +4863,13 @@ export class Renderer implements Host3D {
       o.lineWidth = 3;
       o.strokeStyle = 'rgba(0,0,0,0.75)';
       o.font = big;
-      o.strokeText(text, cx, cy);
+      strokeSigned(o, text, cx, cy);
       o.fillStyle = color;
-      o.fillText(text, cx, cy);
+      fillSigned(o, text, cx, cy);
       o.font = small;
-      o.strokeText(sub, cx, cy + lh);
+      strokeSigned(o, sub, cx, cy + lh);
       o.fillStyle = '#c8c8c8';
-      o.fillText(sub, cx, cy + lh);
+      fillSigned(o, sub, cx, cy + lh);
       t = this.atlasTake(w, h, base, tw, sw);
       level(level(this.tagSprites, key), text).set(sub, t);
     }
@@ -5294,7 +5292,7 @@ export class Renderer implements Host3D {
   /** The party role glyph shown before a member's name tag (none outside a party). */
   private roleGlyph(ref: string): { t: string; c: string } | undefined {
     const r = this.g.sim.parties.roleOf(ref);
-    return r ? { t: ROLE_GLYPH[r], c: ROLE_INFO[r].color } : undefined;
+    return r ? { t: ROLE_INFO[r].icon, c: ROLE_INFO[r].color } : undefined;
   }
 
   /** An adventurer; `al` draws them as the player's companion on a delve floor instead of at their overworld spot. */
@@ -5553,8 +5551,8 @@ export class Renderer implements Host3D {
       ctx.fillStyle = RESIDENT_NAME;
       b.lines.forEach((l, j) => {
         const y = Math.round(bottom - 6 - (b.lines.length - 1 - j) * step);
-        ctx.strokeText(l, x, y);
-        ctx.fillText(l, x, y);
+        strokeSigned(ctx, l, x, y);
+        fillSigned(ctx, l, x, y);
       });
     }
     ctx.restore();

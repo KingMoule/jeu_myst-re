@@ -75,7 +75,7 @@ export function specialTip(ui: UI, it: Item): string {
   const owned = [...ui.g.p.inv, ...ui.g.p.stash].flatMap((e) => (e && e.kind === 'item' ? [e.item] : []));
   const st = setTip(it, ui.g.p.equip, owned);
   if (!st) return '';
-  const mark = { equipped: ['✔', '#a6f04a'], owned: ['◇', '#d8d8d8'], missing: ['·', '#777'] } as const;
+  const mark = { equipped: ['✓', '#a6f04a'], owned: ['◇', '#d8d8d8'], missing: ['·', '#777'] } as const;
   return `<hr><div style="color:#a6f04a">${escapeHtml(st.name)}</div>
     ${st.pieces.map((p) => `<div style="color:${mark[p.state][1]}">${mark[p.state][0]} ${escapeHtml(p.name)}${p.state === 'owned' ? ' <span class="dim">(in bags/vault)</span>' : ''}</div>`).join('')}
     ${st.bonuses.map((b) => `<div style="color:${b.active ? '#a6f04a' : '#777'}">(${b.n}) ${b.lines.map(escapeHtml).join(', ')}</div>`).join('')}

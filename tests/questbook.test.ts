@@ -8,10 +8,11 @@ import { migrate, newGame, unpackSave } from '../src/game/save';
 import { xpForLevel } from '../src/data/skills';
 import { GOAL_ORDER } from '../src/game/goals';
 import { BOOK_GOAL, QUESTS } from '../src/data/quests';
+import { MAT } from '../src/data/items';
 import { accept, claim, defOf, markSeen, markerSpec, pinQuest, questView, readWelcome } from '../src/game/quests';
 import { WEEK_ID, WEEK_LEN, weekRiddle } from '../src/game/notices';
 import { ROUND_ID, longRound } from '../src/game/longround';
-import { Questbook, bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questCard, questbookModel, questOp, rewardBits, waitLine } from '../src/ui/questbook';
+import { Questbook, bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questCard, questbookModel, questOp, rewardBits, stepNeeds, waitLine } from '../src/ui/questbook';
 
 const SEED = 4242;
 const T0 = 1_800_000_000_000;
@@ -83,7 +84,7 @@ describe('questbook: the HUD line and the coexistence rule', () => {
     g.p.quests!.a[R1].s = 1; // every step done
     expect(hudQuest(g)).toMatchObject({ place: 'second', id: R1, ready: true, hint: true });
     pinQuest(g, R1);
-    expect(hudQuest(g)).toMatchObject({ place: 'second', id: R1, ready: true, icon: '✔' });
+    expect(hudQuest(g)).toMatchObject({ place: 'second', id: R1, ready: true, icon: '✓' });
     expect(hudQuest(g).hint).toBeUndefined();
   });
 
@@ -187,6 +188,31 @@ describe("questbook: a step's goods", () => {
       expect(html).toContain('<b>2/6</b> Iron Bar');
       expect(html).not.toContain('class="qs-n"');
     }
+  });
+  it('every good the words name has its chip, in their order, one they call by its last word too', () => {
+    const g = pastGear();
+    g.giveMat('player', 'pot_heal_1', 2);
+    const c = at(g, 'Give the wardens 1 Pitch-and-Cord Wrap for the bag, with the 3 tonics and the hone.');
+    expect(c.needs!.map((n) => [MAT[n.id].name, n.have, n.need])).toEqual([
+      ['Pitch-and-Cord Wrap', 0, 1],
+      ['Mending Tonic', 2, 3],
+      ['Fieldstone Hone', 0, 1],
+    ]);
+    expect(cardHtml(c, null).match(/class="k-chip /g)).toHaveLength(3);
+  });
+  it('goods of which one will do stand with an "or" between them', () => {
+    const c = at(pastGear(), 'Give the wardens 2 Thornveil Draughts, brewed or bought, or 2 Slate Hones.');
+    expect(c.needs!.map((n) => [MAT[n.id].name, !!n.or])).toEqual([['Thornveil Draught', false], ['Slate Hone', true]]);
+    expect(cardHtml(c, null).match(/class="k-or"/g)).toHaveLength(1);
+  });
+  it('no step gives away by a chip a good its words do not name', () => {
+    const g = pastGear();
+    for (const q of QUESTS)
+      for (const s of q.steps)
+        for (const n of stepNeeds(g, s, s.text, 0)) {
+          const last = MAT[n.id].name.toLowerCase().split(' ').pop()!.replace(/y$/, '');
+          expect(s.text.toLowerCase(), `${q.id}: ${n.id}`).toContain(last);
+        }
   });
   it('a good the words leave to be found out is never told by a chip', () => {
     const c = at(pastGear(), "Answer the shrine's request.");

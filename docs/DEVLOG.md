@@ -3974,3 +3974,16 @@
 - Scenarios in both worlds: `tests/questfar.test.ts`, `questfar-solo.test.ts`, `thirdlight.test.ts`.
 - Left: Rimebell is fetched but Dorcas takes none; "Far Pour" is the weakest name; `Hand.gather` (`tests/landkit.ts`) crashes on a node with no tile
   beside it.
+
+## v0.257.1 — Polish: signs of our own, and tidier papers
+- No emoji left for a player: the gathering ring, the festival flourish, floaters, toasts and chat lines draw the game's signs (`src/ui/kit/signs.ts`,
+  `src/render/signart.ts` for the canvas). Saved lines keep their shape: the drawing replaces the character when it is shown. `tests/emoji.test.ts`
+  keeps new ones out.
+- A tip keeps the title and count of the goal (or quest) it covers (`goalKept`, `fighthud.ts`).
+- A quest step shows one chip per good its words name, have/need on each, "or" between alternatives (`stepNeeds`, `questbook.ts`). It never
+  names a good that the words do not.
+- Phone: a window's second line stands beside its crest, under the title. A short desktop window with the bags open: the small map gives way to the goal card.
+- Trading Post: the price chart is drawn at the size it is shown, its highest and lowest prices readable; the book's two sides have headed columns and
+  say when they are empty.
+- Standard shots: `bags-pouch`, `marchbook`, `marchbook-page`, `goal-tip`, `questbook`; `questbook-goods` with `--only`.
+- Left: the filter chips on a phone run off the right edge with no hint that they scroll; two quest steps keep a good without a chip (a short name, an optional one).

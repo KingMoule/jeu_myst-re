@@ -115,7 +115,7 @@ export function charterHtml(g: Game, gd: Guild): string {
       const pct = cur ? Math.min(100, Math.floor((me.have / st.need) * 100)) : done ? 100 : 0;
       const bags = cur && d ? note(`In your bags: ${d.have} ${escapeHtml(MAT[d.mat]?.name ?? d.mat)}.`) : '';
       return rowHtml({
-        pic: done ? '✔' : cur ? '▸' : '·',
+        pic: done ? '✓' : cur ? '▸' : '·',
         name: `<b>${escapeHtml(stepTitle(c, i))}</b>`,
         small: `<div class="fs-xs${cur ? '' : ' dim'}">${escapeHtml(stepText(st))}${cur ? ` — ${me.have}/${st.need}` : ''}</div>${cur ? progress(pct, gd.color) : ''}${bags}`,
         right: `<span class="gold fs-xs">${fmtG(stepPurse(st))}</span>`,

@@ -159,8 +159,8 @@ export function marketCommodities(ui: UI): string {
   const [askLines, bidLines] = [agg(asks), agg(bids)];
   // (both sides to one scale: the longest line of either is the whole width)
   const deep = Math.max(1, ...askLines.map(([, q]) => q), ...bidLines.map(([, q]) => q));
-  const lines = (side: [number, number][]) =>
-    side.map(([p, q]) => `<div class="mk-line" style="--w:${Math.round((q / deep) * 100)}%"><span>${p}g</span><span>${q}</span></div>`).join('') || '<div class="dim">none</div>';
+  const lines = (side: [number, number][], none: string) =>
+    side.map(([p, q]) => `<div class="mk-line" style="--w:${Math.round((q / deep) * 100)}%"><span>${p}g</span><span>${q}</span></div>`).join('') || `<div class="mk-none dim">${none}</div>`;
   const ba = bestAsk(m, id);
   const bb = bestBid(m, id);
   if (!mk.buyP) mk.buyP = ba ? ba.price : Math.round(avgPrice(m, id, g.now) * 10) / 10;
@@ -175,8 +175,8 @@ export function marketCommodities(ui: UI): string {
   });
   const detail = `${good}
     <canvas class="chart" id="chart" width="420" height="120"></canvas>
-    <div class="mk-book"><div class="mk-asks"><div class="bad">Sellers (asks)</div>${lines(askLines)}</div>
-    <div class="mk-bids"><div class="good">Buyers (bids)</div>${lines(bidLines)}</div></div>
+    <div class="mk-book"><div class="mk-asks"><div class="mk-h bad"><span>Sellers ask</span><span>Units</span></div>${lines(askLines, 'No sellers yet.')}</div>
+    <div class="mk-bids"><div class="mk-h good"><span>Buyers offer</span><span>Units</span></div>${lines(bidLines, 'No buyers yet.')}</div></div>
     <div class="card mk-trade"><b class="good">Buy</b><label>qty <input id="bq" type="number" min="1" value="${mk.buyQ}"></label><label>at <input id="bp" type="number" min="0.1" step="0.1" value="${mk.buyP}">g</label><span class="dim" id="bcost"></span><button class="primary" id="dobuy">Place buy</button></div>
     <div class="card mk-trade"><b class="bad">Sell</b><label>qty <input id="sq" type="number" min="1" value="${Math.min(mk.sellQ, Math.max(1, have))}"></label><label>at <input id="sp" type="number" min="0.1" step="0.1" value="${mk.sellP}">g</label><button id="sall" ${have ? '' : 'disabled'}>max</button><button class="primary" id="dosell" ${have ? '' : 'disabled'}>Place sell</button></div>
     <p class="dim fs-xs">Orders that match fill instantly at the best available price. The rest waits on the book until another adventurer accepts it. Unfilled buy orders keep your gold reserved.</p>`;
@@ -188,7 +188,12 @@ export function bindTrade(ui: UI, el: HTMLElement) {
   const mk = ui.mk;
   const id = mk.mat;
   const chart = $<HTMLCanvasElement>('#chart', el);
-  if (chart) drawChart(ui, chart, sparkData(ui, id));
+  if (chart) {
+    const data = sparkData(ui, id);
+    drawChart(ui, chart, data);
+    // (again when its width changes under it: the bags closed beside it, a phone turned)
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => drawChart(ui, chart, data)).observe(chart);
+  }
   const bq = $<HTMLInputElement>('#bq', el);
   const bp = $<HTMLInputElement>('#bp', el);
   const sq = $<HTMLInputElement>('#sq', el);
@@ -237,40 +242,50 @@ export function bindTrade(ui: UI, el: HTMLElement) {
   };
 }
 
+/** Room at the chart's right for its highest and lowest price. */
+const AXIS = 48;
 export function drawChart(ui: UI, c: HTMLCanvasElement, data: number[]) {
   const ctx = c.getContext('2d')!;
-  const W = c.width;
-  const H = c.height;
-  ctx.clearRect(0, 0, W, H);
+  // (drawn at the size it is shown, so that its words are never squeezed)
+  const W = c.clientWidth || c.width;
+  const H = c.clientHeight || c.height;
+  const dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(W * dpr);
+  c.height = Math.round(H * dpr);
+  ctx.scale(dpr, dpr);
   if (data.length < 2) {
-    ctx.fillStyle = '#6a604c';
-    ctx.font = '12px sans-serif';
-    ctx.fillText('Not enough trades yet', 10, H / 2);
+    ctx.fillStyle = '#c6b798';
+    ctx.font = "12px 'Segoe UI', Tahoma, sans-serif";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Not enough trades yet', W / 2, H / 2);
     return;
   }
-  const mn = Math.min(...data) * 0.95;
-  const mx = Math.max(...data) * 1.05;
+  const [lo, hi] = [Math.min(...data), Math.max(...data)];
+  const mn = lo * 0.95;
+  const mx = hi * 1.05;
   const y = (v: number) => H - 8 - ((v - mn) / (mx - mn || 1)) * (H - 16);
   ctx.strokeStyle = 'rgba(107,83,50,0.4)';
   for (let i = 1; i < 4; i++) {
     ctx.beginPath();
     ctx.moveTo(0, (H / 4) * i);
-    ctx.lineTo(W, (H / 4) * i);
+    ctx.lineTo(W - AXIS, (H / 4) * i);
     ctx.stroke();
   }
   ctx.strokeStyle = '#ffd75a';
   ctx.lineWidth = 2;
   ctx.beginPath();
   data.forEach((v, i) => {
-    const x = (i / (data.length - 1)) * (W - 40);
+    const x = (i / (data.length - 1)) * (W - AXIS);
     if (i) ctx.lineTo(x, y(v));
     else ctx.moveTo(x, y(v));
   });
   ctx.stroke();
-  ctx.fillStyle = '#9a8c74';
-  ctx.font = '10px sans-serif';
-  ctx.fillText(mx.toFixed(1), W - 36, 12);
-  ctx.fillText(mn.toFixed(1), W - 36, H - 4);
+  ctx.fillStyle = '#c6b798';
+  ctx.font = "11px 'Segoe UI', Tahoma, sans-serif";
+  ctx.textAlign = 'right';
+  ctx.fillText(`${hi.toFixed(1)}g`, W - 6, y(hi) + 4);
+  if (y(lo) - y(hi) > 12) ctx.fillText(`${lo.toFixed(1)}g`, W - 6, y(lo) + 4);
 }
 
 /** A piece's name in its rarity's colour (the classes of its cell). */

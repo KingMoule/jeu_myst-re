@@ -13,6 +13,8 @@
 
 /* a good's book: sellers and buyers side by side, how much stands at each price drawn behind its line (--w) */
 .mk-book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); margin-bottom: var(--sp-4); font-size: var(--fs-sm); }
+.mk-h { display: flex; justify-content: space-between; padding: 0 var(--sp-2) var(--sp-1); border-bottom: 1px solid var(--border); }
+.mk-none { padding: var(--sp-2); }
 .mk-line { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-1) var(--sp-2); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); }
 .mk-asks .mk-line { background: linear-gradient(90deg, color-mix(in srgb, var(--red) 22%, transparent) var(--w), transparent var(--w)); }
 .mk-bids .mk-line { background: linear-gradient(90deg, color-mix(in srgb, var(--green) 20%, transparent) var(--w), transparent var(--w)); }

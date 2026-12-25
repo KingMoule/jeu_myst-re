@@ -248,7 +248,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
             ? `<div class="pty-menu"><button class="small" data-lead="${m.ref}">★ Make leader</button><button class="small danger" data-kick="${m.ref}">Kick</button></div>`
             : '';
         // out of sharing range: dimmed; about to log off: a small mark
-        const soon = m.leaving ? '<span class="pty-soon" title="Has to go after this fight">↩</span>' : '';
+        const soon = m.leaving ? `<span class="pty-soon" title="Has to go after this fight">${signIcon('⏳')}</span>` : '';
         const cls = `pty-m${m.you ? ' you' : ''}${m.near ? '' : ' far'}`;
         return `<div class="${cls}" data-ref="${m.ref}" ${m.near ? '' : 'title="Too far away to share kills"'}>${roleBadge(m.role)}${nm}${soon}<span class="pty-bar"><i></i></span>${more}</div>${menu}`;
       })
