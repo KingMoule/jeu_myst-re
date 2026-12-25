@@ -3964,7 +3964,7 @@
   release A carried on.
 - Left: the last chain's card shows a chip for one of the three goods it asks for (`questbook.ts`); two shared role lines speak of honey and stickiness whatever is given.
 
-## vNEXT — Quests 5C: the late thread
+## v0.257.0 — Quests 5C: the late thread
 - Four quests that follow one another (`src/data/questfar.ts`), Combat 60 to 76: two riddles and two chains. The two chains also ask a trade at 60, and each
   teaches a recipe (The Third Dose, Far Pour). The last gives a keepsake (Card of Signs) and a title.
 - Only the player who finished sees a further light on the horizon from the lookout, from Dusk to Dawn (`thirdLight`, `src/game/places.ts`).
