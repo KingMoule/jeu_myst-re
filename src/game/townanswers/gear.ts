@@ -6,8 +6,8 @@ import { SKILL_BY_ID } from '../../data/skills';
 import type { FactsOf } from '../../data/townlines';
 import { BELT_DRAUGHTS, BELT_MEALS } from '../../data/townsfolk';
 import { fmtGold } from '../../core/util';
-import { mine, refOf } from '../actor';
-import { playerKnowsRecipe, qtyName } from '../contracts';
+import { refOf } from '../actor';
+import { knowsRecipe, qtyName } from '../contracts';
 import type { Game } from '../game';
 import { canAddMat, countMat } from '../inventory';
 import { itemPower } from '../loot';
@@ -201,7 +201,7 @@ export interface NextPiece {
  * - `listing`: of `g.s.market.listings` with `BASE[item.base].slot === slot`, the seller not `refOf(g)`, `price <=
  *   g.p.gold` and `itemPower(item) > itemPower(worn)` (an empty slot is beaten by anything): the highest itemPower (a tie:
  *   the cheaper, then the lower id). Nothing dearer than the purse is ever offered.
- * - `recipe`: of RECIPES with an `outGear` whose base goes in that slot, known (`playerKnowsRecipe(mine(g), r)`), with
+ * - `recipe`: of RECIPES with an `outGear` whose base goes in that slot, known (`knowsRecipe(g, r)`), with
  *   `r.level <= lvl + 5` (`lvl = g.level(r.skill)`) and `craftedIlvl(r.outGear.tier, Math.max(lvl, r.level)) >` the worn
  *   item level (0 when empty): the highest such item level (a tie: the lower level, then RECIPES order). `recipeWhy`:
  *   `Needs Smithing 14. You have 11.` (SKILL_BY_ID name) when `r.level > lvl`; else `You lack 3 Iron Bars.` for the first
@@ -255,7 +255,7 @@ function bestRecipe(g: Game, slot: Slot, worn: Item | null, wearable = true): Re
   let best: Recipe | undefined;
   let top = worn?.ilvl ?? 0;
   for (const r of RECIPES) {
-    if (!r.outGear || !goesIn(r.outGear.base, slot, worn) || !playerKnowsRecipe(mine(g), r)) continue;
+    if (!r.outGear || !goesIn(r.outGear.base, slot, worn) || !knowsRecipe(g, r)) continue;
     const lvl = g.level(r.skill);
     if (r.level > lvl + 5) continue;
     const ilvl = craftedIlvl(r.outGear.tier, Math.max(lvl, r.level));

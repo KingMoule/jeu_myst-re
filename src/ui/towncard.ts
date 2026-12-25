@@ -470,15 +470,15 @@ export class TownCard implements TownReads {
 
   /**
    * The line in a service's window, under its title: `<div class="tc-door"><button class="small" data-read="id">{act}</button></div>`,
-   * for the card whose spot is `door: kind`, when it has a page and the player is inside the residents' town. Else ''.
+   * a button for each card whose spot is `door: kind` and that has a page, when the player is inside the residents' town. Else ''.
    */
   doorHtml(kind: string): string {
     const { g } = this;
     if (g.delve || townAt(g.world.towns, g.p.x, g.p.y)?.plan.hub !== TOWNSFOLK_HUB) return '';
-    const card = CARD_IDS.find((id) => {
+    const cards = CARD_IDS.filter((id) => {
       const at = TOWN_CARDS[id].at;
-      return !!at && 'door' in at && at.door === kind;
+      return !!at && 'door' in at && at.door === kind && this.has(id);
     });
-    return card && this.has(card) ? `<div class="tc-door"><button class="small" data-read="${card}">${escapeHtml(this.act(card))}</button></div>` : '';
+    return cards.length ? `<div class="tc-door">${cards.map((id) => `<button class="small" data-read="${id}">${escapeHtml(this.act(id))}</button>`).join('')}</div>` : '';
   }
 }

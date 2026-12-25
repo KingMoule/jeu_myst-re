@@ -598,10 +598,11 @@ describe('chapter 1: the saved book', () => {
   });
 
   // (the first lands' two openers teach a trade: they pay in its experience, and the chest comes with the next ones)
+  // (quests5.md: and those that teach a recipe or leave a keepsake pay in experience too)
   it('every chapter 1 quest has its reward fields wired (gold, title, chest, keepsake) and a found line', () => {
     for (const d of QUESTS) {
       expect(d.reward.gold, d.id).toBeGreaterThan(0);
-      if (['q_cold_morning', 'q_what_weir_keeps'].includes(d.id)) expect(d.reward.xp?.length, d.id).toBeGreaterThan(1);
+      if (['q_cold_morning', 'q_what_weir_keeps', 'q_clean_enough', 'q_listen_first', 'q_nobodys_supper', 'q_one_too_many'].includes(d.id)) expect(d.reward.xp?.length, d.id).toBeGreaterThan(1);
       else expect(d.reward.chest, d.id).toBeTruthy();
       expect(d.found, d.id).toMatch(/^Found at/);
       expect(d.steps.length, d.id).toBeGreaterThan(0);

@@ -27,6 +27,7 @@ import { PLACE } from '../data/places';
 import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
 import { escapeHtml } from '../core/util';
+import { taughtName } from '../data/recipes';
 import { KEEPSAKE, KEEPSAKES } from '../data/homestead';
 import { keepsakeEarned, mountedTrophies } from '../game/homestead';
 import { chaseOdds, chestSpec, claimedUniques, owedUniques, pityBonus } from '../game/questrewards';
@@ -113,6 +114,7 @@ function rewardParts(r: Reward, owed = 0): [pic: string, words: string][] {
     out.push(['🎁', chest.small ? 'a small reward chest' : unique ? `a reward chest (it may hold a unique${chest.owed ? ' owed to you' : ''})` : 'a reward chest']);
   }
   if (r.keepsake) out.push([KEEPSAKE[r.keepsake]?.icon ?? '🎁', `the keepsake ${KEEPSAKE[r.keepsake]?.name ?? r.keepsake}`]);
+  if (r.teaches) out.push(['📜', `Teaches: ${taughtName(r.teaches)}`]);
   if (r.title) out.push(['✦', `the title ${r.title}`]);
   return out;
 }

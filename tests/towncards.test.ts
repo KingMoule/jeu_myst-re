@@ -174,8 +174,8 @@ const WORDS: Partial<Record<CardId, string[]>> = {
 };
 
 describe('the cards and the plan', () => {
-  it('twenty-two texts and four places of names; every spot is in the plan, but two that stand nowhere yet', () => {
-    expect(CARD_IDS).toHaveLength(26);
+  it('twenty-two texts and seven places of names; every spot is in the plan, but two that stand nowhere yet', () => {
+    expect(CARD_IDS).toHaveLength(29);
     expect(ids((id) => TOWN_CARDS[id].at === null)).toEqual(['toll_token', 'long_wait_bench']);
     const plots = PLAN.plots.map((p) => p.id);
     const props = PLAN.props.map((p) => p.id);
@@ -211,16 +211,16 @@ describe('the cards and the plan', () => {
     }
   });
 
-  it('eight quests leave names, each in one place, and never on a mystery', () => {
+  it('eleven quests leave names, each in one place, and never on a mystery', () => {
     const thanks = CARD_IDS.flatMap((id) => TOWN_CARDS[id].thanks?.quest ?? []);
-    expect([...thanks].sort()).toEqual(['q_fair_day', 'q_left_over', 'q_no_name', 'q_old_patient', 'q_three_answers', 'q_tibs_list', 'q_truer_note', 'q_twenty_three']);
+    expect([...thanks].sort()).toEqual([...NAMES_OF_EIGHT, 'q_listen_first', 'q_one_too_many', 'q_priced_to_go'].sort());
     expect(ids((id) => !!TOWN_CARDS[id].mystery)).toEqual(['first_winter_stone', 'toll_plate', 'green_lamp']);
     expect(ids((id) => !!TOWN_CARDS[id].mystery && !!TOWN_CARDS[id].thanks)).toEqual([]);
     expect(TOWN_CARDS.first_winter_stone.sides[0].names).toHaveLength(22);
   });
 
-  it('words: each card has its sides as voice.md §5 has them; the four places of names have none', () => {
-    expect(ids((id) => TOWN_CARDS[id].sides.length === 0)).toEqual(['market_sign', 'alembic_jar', 'vault_step', 'bell_frame']);
+  it('words: each card has its sides as voice.md §5 has them; the seven places of names have none', () => {
+    expect(ids((id) => TOWN_CARDS[id].sides.length === 0)).toEqual(['market_sign', 'alembic_jar', 'vault_step', 'bell_frame', 'anvil_blocks', 'stall_snare', 'oddment_shelf']);
     // (the fire watch's seven streets stand in columns: they are a list to run a finger down)
     expect(TOWN_CARDS.fire_board.sides).toEqual([{ lines: ['SHOUT THE COLOUR, NOT THE STREET.'], names: ['Wagon Row, red', 'Tailboard Lane, plum', 'Quiet Street, ochre', 'Linen Lane, moss', 'Nosebag Lane, straw', 'Axle Street, tawny', 'Candle Row, bone'] }]);
     for (const [id, sides] of Object.entries(WORDS)) expect(TOWN_CARDS[id as CardId].sides.map(flatSide), id).toEqual(sides);
@@ -428,9 +428,9 @@ describe('a click on something to read', () => {
 });
 
 describe('the card', () => {
-  it('cardPages: sides then names; nobody in live.thanks: no names page, and the four places of names have no page at all', () => {
+  it('cardPages: sides then names; nobody in live.thanks: no names page, and the places of names have no page at all', () => {
     for (const id of CARD_IDS) expect(cardPages(id, live()).map((p) => p.key), id).toEqual(['front', 'back'].slice(0, TOWN_CARDS[id].sides.length));
-    const some = live({ thanks: new Map(NAMES_OF_EIGHT.map((q) => [q, { n: 1, names: ['Wick'] }])) });
+    const some = live({ thanks: new Map(CARD_IDS.flatMap((id) => TOWN_CARDS[id].thanks?.quest ?? []).map((q) => [q, { n: 1, names: ['Wick'] }])) });
     for (const id of CARD_IDS)
       expect(cardPages(id, some).map((p) => p.key), id).toEqual([...['front', 'back'].slice(0, TOWN_CARDS[id].sides.length), ...(TOWN_CARDS[id].thanks ? ['names'] : [])]);
     // (a count with no name written is nobody there)

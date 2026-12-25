@@ -9,6 +9,7 @@ import { TOWN_QUESTS } from './questtown';
 import { LAND_QUESTS } from './questlands';
 import { WEB_QUESTS } from './questweb';
 import { QUEST_ITEMS } from './questitems';
+import { VALE_QUESTS } from './questvale';
 import { whenKiln } from './kilnopen';
 import { REALM_OPEN } from './realmclosed';
 
@@ -212,6 +213,11 @@ export const STAND_INS: Record<string, StandIn> = {
   weirkeeper: { name: 'Marten', station: '', person: 'weirkeeper' },
   sparrer: { name: 'Dunstan', station: '', person: 'sparrer' },
 };
+/** Who teaches a quest's recipe, and by which quest: "Dorcas teaches this: Clean Enough to Drink." */
+export const taughtLine = (quest: string): string => {
+  const { giver, title } = QUEST[quest];
+  return `${('person' in giver && STAND_INS[giver.person]?.name) || 'A quest'} teaches this: ${title}.`;
+};
 /** A role holder away this long (world seconds: offline, or in a rift) gives the role up to another. */
 export const ROLE_AWAY = 600;
 /**
@@ -281,6 +287,8 @@ export interface Reward {
   chest?: true | ChestSpec;
   /** A keepsake for the croft's trophy wall: a KEEPSAKES id (data/homestead.ts). */
   keepsake?: string;
+  /** A recipe it teaches: a QUEST_RECIPES id (data/recipes.ts) whose `quest` is this one. Nothing is saved but the quest's end. */
+  teaches?: string;
 }
 
 export interface QuestDef {
@@ -1076,6 +1084,8 @@ export const QUESTS: QuestDef[] = [
   ...whenKiln(WEB_QUESTS),
   // the two quests of the item book (data/questitems.ts, items2.md §2.6): they need the Kiln too
   ...whenKiln(QUEST_ITEMS),
+  // round the walls (data/questvale.ts, quests5.md): last
+  ...VALE_QUESTS,
 ];
 
 /**
@@ -1096,6 +1106,10 @@ interface RealmWords {
   steps?: Record<number, string>;
 }
 const REALM_WORDS: Record<string, RealmWords> = {
+  // (the Knocking Stone stands on the realm only)
+  q_listen_first: { steps: { 0: 'Have 8 Copper Ore. The Knocking Stone, out of Bridge Gate, raps back where the fullest vein is.' } },
+  // (no Greenwood at the door there)
+  q_slow_to_let_go: { steps: { 0: 'Fell 5 Snagroots (Lv 8-12), south beyond Levels Gate. Step out when one lifts its roots.' } },
   // (no patrons' gatherings there yet)
   q_laid_table: {
     gloss: [

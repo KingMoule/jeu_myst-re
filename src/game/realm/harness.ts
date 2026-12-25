@@ -408,7 +408,8 @@ export class RealmGameWorld implements GameWorld {
   /** By the plan alone: no chunk is made or woken. */
   siteOpen(id: string): boolean {
     const plan = this.big.plan;
-    if (FIRST_LAND[id]) return !!this.landSpot(id);
+    // (a land not looked at yet is taken to stand; one found to have no ground is not)
+    if (FIRST_LAND[id]) return !!firstLandChunk(plan, id) && this.landSpots.get(id) !== null;
     const a = PLACE[id] ? realmAnchor(plan, id) : undefined;
     if (a) return plan.isWoven(a.region);
     if (id === 'homestead') return !!this.croft;

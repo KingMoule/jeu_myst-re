@@ -10,7 +10,7 @@ import { MAT } from '../../data/items';
 import { PLAYER_RECIPES, STATION_NAMES, type Recipe } from '../../data/recipes';
 import { SKILL_BY_ID } from '../../data/skills';
 import { sourcesOf } from '../../game/wiki';
-import { playerKnowsRecipe, repOf, repTier } from '../../game/contracts';
+import { knowsRecipe, repOf, repTier } from '../../game/contracts';
 import type { Game } from '../../game/game';
 import { recipeMakes } from '../text';
 
@@ -24,13 +24,14 @@ for (const r of PLAYER_RECIPES) {
   for (const i of r.inputs) put(USED, i.id, r);
 }
 
-/** Can the player make it now, may they only see it, or is it not on any list yet? (a patron's secret: once they know your name) */
+/** Can the player make it now, may they only see it, or is it not on any list yet? (a patron's secret: once they know your name; a quest's: once it is taken) */
 export function recipeState(g: Game, r: Recipe): 'open' | 'locked' | 'secret' | 'hidden' {
   // (a row of the item book that takes what cannot be had in this game)
   if (!rowListed(r, g.chunked)) return 'hidden';
-  const secret = !playerKnowsRecipe(g.s, r);
+  const secret = !knowsRecipe(g, r);
   const lvl = g.level(r.skill);
-  if (secret && repTier(repOf(g.s, r.patron!)) < 1) return 'hidden';
+  // (what a quest teaches: on the list once that quest is under way)
+  if (secret && (r.quest ? !g.p.quests?.a[r.quest] : repTier(repOf(g.s, r.patron!)) < 1)) return 'hidden';
   if ((secret || lvl < r.level) && r.level > lvl + AHEAD) return 'hidden';
   return secret ? 'secret' : lvl < r.level ? 'locked' : 'open';
 }

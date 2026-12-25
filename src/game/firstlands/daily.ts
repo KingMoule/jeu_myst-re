@@ -7,7 +7,7 @@ import type { Game } from '../game';
 import type { LandActRow, LandHandler } from '../firstlands';
 import { actCounts } from '../quests';
 import type { PlaceSite } from '../world';
-import { carried, dayRoll, doneToday, give, goods, landNum, markFound, markToday, setLandNum, take } from './common';
+import { carried, dayRoll, doneToday, give, goods, landNum, markFound, markToday, plateLine, setLandNum, take } from './common';
 
 const GAUGE = 'fl_gauge';
 const BOWL = 'fl_bowl';
@@ -15,7 +15,7 @@ const ROW = 'fl_rows';
 const OWED = 10;
 
 /** (what a quest asks for is never held back by the day) */
-const asked = (g: Game, id: string, extra: string) => actCounts(g, 'use', id, extra);
+const asked = (g: Game, id: string, extra?: string) => actCounts(g, 'use', id, extra);
 
 function done(g: Game, site: PlaceSite) {
   g.addFx('heal', site.x + 0.5, site.y + 0.5);
@@ -53,16 +53,26 @@ export const gauge: LandHandler = {
   },
 };
 
+/** Nothing left to do at the bowl today. */
+const washed = (g: Game) => doneToday(g, BOWL) && !asked(g, BOWL);
+
 // act 'wash', a plain use
 export const bowl: LandHandler = {
-  line: (g, def) => (doneToday(g, BOWL) ? { text: def.spent!, spent: true } : { text: def.hint, spent: false }),
+  line: (g, def) => (washed(g) ? { text: def.spent!, spent: true } : { text: plateLine(g, def), spent: false }),
   acts(g) {
     const row: LandActRow = { act: 'wash', label: 'Wash it', cost: '', gain: 'Something somebody lost' };
-    if (doneToday(g, BOWL)) row.why = 'Clean, for now.';
+    if (washed(g)) row.why = 'Clean, for now.';
+    else if (doneToday(g, BOWL)) row.gain = 'Nothing more today';
     return [row];
   },
   run(g, _def, _act, site) {
     markFound(g, BOWL);
+    // (washed today already, and a quest asks for it: it counts, and gives nothing more)
+    if (doneToday(g, BOWL)) {
+      g.toast('Clean already. You go round it once more.', '#9fc6d6');
+      done(g, site);
+      return undefined;
+    }
     markToday(g, BOWL);
     const roll = dayRoll(g, BOWL, 100);
     const { id, qty } = BOWL_FINDS.find((f) => roll < f.upTo)!;
@@ -90,7 +100,7 @@ const seedDue = (g: Game) => owed(g) && doneToday(g, ROW);
 // acts 'pull' and 'seed', each its own extra
 export const rows: LandHandler = {
   line(g, def) {
-    if (!pulled(g)) return { text: def.hint, spent: false };
+    if (!pulled(g)) return { text: plateLine(g, def), spent: false };
     if (seedDue(g) && carried(g, ROWS.seed) > 0) return { text: 'Put a seed back. Click to plant one', spent: false };
     return { text: def.spent!, spent: true };
   },

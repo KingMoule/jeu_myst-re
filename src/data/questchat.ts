@@ -286,6 +286,11 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
       '{p} got a whole road fed and never had to stop a cart',
     ],
   },
+  // (round the walls, data/questvale.ts: the first of them has its own words, the others the general ones)
+  q_clean_enough: {
+    accept: ['the bowl again, {p}? slimes first. trust me, I did it the other way', 'you are off to wash a bowl, {p}? take a brush. take two'],
+    claim: ['{p} got the water clean. I may start washing', 'the apothecary put a date on your label, {p}? she keeps those'],
+  },
   q_held_to_straw: {
     accept: [
       '{p} wants a fire that does not wander. good luck, mine all do',

@@ -4,8 +4,8 @@ import { BASE, MAT } from '../../data/items';
 import { PLAYER_RECIPES } from '../../data/recipes';
 import type { FactsOf } from '../../data/townlines';
 import { fmtGold } from '../../core/util';
-import { mine, refOf } from '../actor';
-import { playerKnowsRecipe, qtyName } from '../contracts';
+import { refOf } from '../actor';
+import { knowsRecipe, qtyName } from '../contracts';
 import type { Game } from '../game';
 import { canAddMat, countMat, freeSlots } from '../inventory';
 import { mailboxOf } from '../mail';
@@ -52,7 +52,7 @@ function madeOf(g: Game, mat: string, q: number, net: number): { items: string; 
   for (const r of PLAYER_RECIPES) {
     const out = r.outMat;
     const input = r.inputs.find((x) => x.id === mat);
-    if (!out || !input || g.level(r.skill) < r.level || !playerKnowsRecipe(mine(g), r)) continue;
+    if (!out || !input || g.level(r.skill) < r.level || !knowsRecipe(g, r)) continue;
     const bids = bookOf(g, out.id, 'buy');
     const others = r.inputs.filter((x) => x !== input).map((x) => ({ qty: x.qty, asks: bookOf(g, x.id, 'sell') }));
     const times = Math.min(Math.floor(q / input.qty), Math.floor(depthOf(bids) / out.qty), ...others.map((x) => Math.floor(depthOf(x.asks) / x.qty)));
@@ -80,7 +80,7 @@ function madeOf(g: Game, mat: string, q: number, net: number): { items: string; 
  *   No `cost` (it takes no gold), never a `why`.
  *
  * The crafter's sub-row (decisions.md B8): for each recipe with an `outMat` that has `mat` among its inputs, that the
- * player knows (`playerKnowsRecipe(mine(g), r)`) and whose skill they have the level for (`g.level(r.skill) >= r.level`):
+ * player knows (`knowsRecipe(g, r)`) and whose skill they have the level for (`g.level(r.skill) >= r.level`):
  * `times`: the most that `q`, the bids for the product and the asks for the other inputs all allow, passed over at 0;
  * `made = times * outMat.qty`; its worth is what `made` units fetch walking the bids, dearest first, less the tax, less
  * the other inputs walking their asks, cheapest first (decisions.md: what a sale would pay). When the best such worth is at

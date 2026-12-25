@@ -21,6 +21,9 @@ const b = (rung: Bank['rung'], slots: string, says: string): Bank => ({ kind: 'b
 export const WAYSIDE_LINES = {
   // Hessa Loy. Which one?
   cutter: {
+    /** Round the walls (data/questvale.ts): on offer, just claimed. */
+    q_shoulder_high_ask: r(1, '', "Stand by that post, {player}. No, straight. I'm only seeing how high you come.", true),
+    q_shoulder_high_end: r(1, '', "It fits. Thank you, {player}. I'll wear it on the side that faces the trees."),
     first_chop: b(1, '', 'A pine runs out after a handful of logs, so it pays to start where two stand close together.'),
     first_plank: b(1, '', "Every plank eats two logs, so six on your back is one walk to the Workbench and not two."),
     first_slime: b(1, '', "Slimes keep straight south, and Dunstan, past Bridge Gate, shows how not to be hit by the rest."),
@@ -40,6 +43,7 @@ export const WAYSIDE_LINES = {
     practised: r(2, '', "Your feet are right now, {player}. The tree can tell, and so can I.", true),
     /** Done. */
     q_cold_morning_done: r(2, '', "Ressa's bench has all its legs. I sat on it to be sure. / Twenty doors, and one of them asked who carried the wood. I said you, {player}."),
+    q_shoulder_high_done: r(2, '', "Fits me nicely, that rub, when I lean there. The top line's still over my head. / Out there I sing a bit louder now, that's all. Kind songs."),
     /** Always: the sign at Kindling Gate. */
     sign: r(2, '', "What you carry is yours, says Kindling Gate. I read that sign and bought a frame.*"),
     /** The gauge's boon runs. */

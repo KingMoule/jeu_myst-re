@@ -3925,3 +3925,11 @@
 - The harvest of wood is no longer 11 dB under the others; the crafting cue no longer repeats to the sample.
 - `scripts/soundsession.ts` plays a new character's first minutes and counts what is heard and what is seen but silent; `soundcheck.mjs` has the
   scenes `toil-*`. Figures: `docs/design/sound.md`, "The player's own work". Nobody has listened. Tests: `fieldsound`, `sfx`.
+
+## v0.255.0 — Work round the walls
+- Priority served: content for the first hours. Quests 5 release A (`docs/design/quests5.md`, `src/data/questvale.ts`): six quests for levels 2 to 9 given by
+  people of the town, three of them on the realm only; each leaves something to see (a plate, a name on a card, words said later).
+- A quest can teach a recipe: hidden before, a locked row with the quest's name while it runs, usable at the claim (`knowsRecipe`, `Recipe.quest`).
+- Reference hashes unchanged. Tests: `questvale`, `questvale-solo`, `questteach`. QA: PASS, six quests played in both worlds, two players, a
+  restart, an old save.
+- Left: the goal of three new offers at Combat 5 is not met (1 or 2); the hand-over toast appears even when the second good is missing.

@@ -9,6 +9,7 @@ import { addMat, countMat } from '../src/game/inventory';
 import { xpForLevel } from '../src/data/skills';
 import { MONSTER } from '../src/data/monsters';
 import { GOAL_ORDER } from '../src/game/goals';
+import { FIRST_LAND } from '../src/data/firstlands';
 import { tendWarren } from '../src/game/trapping';
 import { harvest, plant } from '../src/game/farming';
 import { DAY_CYCLE_MS } from '../src/render/daylight';
@@ -39,9 +40,10 @@ const T0 = 1_800_000_000_000;
 const C4 = 'q_bread_bristles';
 /** Bytes of a book holding the residents' quests done and nothing else. */
 // (quests2.md: eight more residents' quests in it, and their titles: 548. first-lands.md §4: the first night's four, given
-// by the waysiders, and two titles more: 723. Today's content measured, not a budget: that is the 2 kB of docs/design/quests.md,
+// by the waysiders, and two titles more: 723. quests5.md: Hessa's second, its id in the two lists: 759.
+// Today's content measured, not a budget: that is the 2 kB of docs/design/quests.md,
 // for the whole book. Whoever adds a person's quest moves this number by what its id and title take, and no more.)
-const TOWN_BOOK = 723;
+const TOWN_BOOK = 759;
 
 /** A character just past goal `gear` (the book opens), standing in town. */
 function pastGear(goals: 'some' | 'all' = 'some'): Game {
@@ -410,8 +412,9 @@ describe('quests: saves', () => {
     const g = pastGear('all');
     g.p.xp.combat = xpForLevel(60); // chapter 1 reaches into the Mirefen (offered from Combat 13), chapter 2 up to Combat 43
     // (B2-14: the residents' quests are offered in their town alone, so no solo book can take them: their own bound is below)
-    const solo = QUESTS.filter((d) => !('person' in d.giver) || d.giver.station);
-    for (const [skill, n] of [['kilncraft', 22], ['alchemy', 34], ['smithing', 45], ['fishing', 11], ['cooking', 12]] as const) g.p.xp[skill] = xpForLevel(n);
+    // (quests5.md: nor one with a place of the first lands in it: they lie round Brindlehollow alone)
+    const solo = QUESTS.filter((d) => (!('person' in d.giver) || d.giver.station) && !d.sites?.some((x) => FIRST_LAND[x]));
+    for (const [skill, n] of [['kilncraft', 22], ['alchemy', 34], ['smithing', 45], ['fishing', 11], ['cooking', 12], ['woodcraft', 4]] as const) g.p.xp[skill] = xpForLevel(n);
     for (const d of solo) {
       accept(g, d.id);
       g.p.quests!.a[d.id].s = d.steps.length;

@@ -51,7 +51,7 @@ const RUNTIME = new WeakMap<Game, WalkRuntime>();
 export function ruinWalkRuntime(g: Game): WalkRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x51e7a9) >>> 0), nextRuinAt: g.now + 600, nextChatAt: 0, kept: new Map(), clock: () => Date.now(), searches: 0, vigils: 0 };
+    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x51e7a9) >>> 0), nextRuinAt: g.now + 600, nextChatAt: 0, kept: new Map(), clock: () => g.wallClock(), searches: 0, vigils: 0 };
     RUNTIME.set(g, rt);
   }
   return rt;

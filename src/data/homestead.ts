@@ -176,6 +176,8 @@ export const KEEPSAKES: KeepsakeDef[] = [
   { id: 'ks_horn_button', name: 'The Sixth Button', icon: '🔘', quest: 'q_button_short', how: 'Finish the quest "One Button Short".' },
   { id: 'ks_stoppered_hum', name: 'The Stoppered Hum', icon: '🍶', quest: 'q_not_even_the_smell', how: 'Finish the quest "Not Even the Smell".' },
   { id: 'ks_far_lamp', name: 'The Other Light', icon: '🕯️', quest: 'q_light_past_the_wall', how: 'Finish the quest "A Light Past the Wall".' },
+  { id: 'ks_second_spoon', name: 'Second Spoon', icon: '🥄', quest: 'q_nobodys_supper', how: 'Finish the quest "Nobody\'s Supper".' },
+  { id: 'ks_blank_label', name: 'Blank Shelf Label', icon: '🏷️', quest: 'q_one_too_many', how: 'Finish the quest "One Too Many".' },
 ];
 export const KEEPSAKE: Record<string, KeepsakeDef> = Object.fromEntries(KEEPSAKES.map((k) => [k.id, k]));
 /** Something that hangs on the wall: a trophy or a keepsake. */

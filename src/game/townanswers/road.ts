@@ -11,10 +11,9 @@ import { SKILLS } from '../../data/skills';
 import type { FactsOf } from '../../data/townlines';
 import { POT_BOON, POT_TAKES } from '../../data/townsfolk';
 import { fmtDuration } from '../../core/util';
-import { mine } from '../actor';
 import { aimNode } from '../aims';
 import { campBackAt, campKind } from '../camps';
-import { playerKnowsRecipe, qtyName } from '../contracts';
+import { knowsRecipe, qtyName } from '../contracts';
 import type { Game } from '../game';
 import { countMat } from '../inventory';
 import { realmDay, untilNextDay } from '../ruins';
@@ -115,7 +114,7 @@ export function wardens(g: Game, now: number): SeatAnswer {
  * 1. From the current goal (`goalGoods`): the materials whose bags and Vault together hold less than it asks.
  * 2. From `wantsOf(g, now)`, in its order (quests, then the best paid): the materials whose bags and Vault together hold
  *    less than `wantedOf`.
- * 3. From recipes: for each skill in SKILLS order, the known recipe (`playerKnowsRecipe`) of the highest level at or under
+ * 3. From recipes: for each skill in SKILLS order, the known recipe (`knowsRecipe`) of the highest level at or under
  *    the player's (a tie: the last in PLAYER_RECIPES), its inputs `g.craftHave` is short of.
  * A lacking good nobody gathers (no NODE_DEFS row `yields` it) is replaced by the inputs of the first recipe that makes it
  * (`outMat.id`), one step down only, those the player is short of; inputs nobody gathers are dropped.
@@ -141,7 +140,7 @@ function lacking(g: Game, now: number): { mats: string[]; goal: number } {
   for (const s of SKILLS) {
     const lvl = g.level(s.id);
     let top: (typeof PLAYER_RECIPES)[number] | undefined;
-    for (const r of PLAYER_RECIPES) if (r.skill === s.id && r.level <= lvl && (!top || r.level >= top.level) && playerKnowsRecipe(mine(g), r)) top = r;
+    for (const r of PLAYER_RECIPES) if (r.skill === s.id && r.level <= lvl && (!top || r.level >= top.level) && knowsRecipe(g, r)) top = r;
     for (const i of top?.inputs ?? []) if (g.craftHave(i.id) < i.qty) lack(i.id);
   }
   return { mats: out, goal };

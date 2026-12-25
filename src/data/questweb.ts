@@ -384,4 +384,8 @@ export const WEB_THREADS: readonly (readonly string[])[] = [
   // (on its own: it waits for Ressa's pots too, and is told of once they are done)
   ['q_holds_water'],
   ['q_not_even_the_smell', 'q_shell_side_out'],
+  // round the walls (data/questvale.ts): water and supper, the counters, the rub
+  ['q_clean_enough', 'q_nobodys_supper'],
+  ['q_listen_first', 'q_priced_to_go', 'q_one_too_many'],
+  ['q_cold_morning', 'q_shoulder_high'],
 ];

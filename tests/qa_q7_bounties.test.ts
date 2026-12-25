@@ -1,5 +1,6 @@
 // QA gate for Quests Q7 (bounties, rework): the edge cases the review asked for, driven headlessly.
 import { describe, expect, it } from 'vitest';
+import { ruinWalkRuntime } from '../src/game/ruinwalks';
 import { Game } from '../src/game/game';
 import { exportSave, importSave, newGame } from '../src/game/save';
 import { BOUNTY_BANDS, BOUNTY_LOG, BOUNTY_PULL_MAX, BOUNTY_SLOT } from '../src/data/questboard';
@@ -157,6 +158,12 @@ describe('QA Q7: bounties at the edges', () => {
       return JSON.stringify({ b: g.s.bounties, gold: g.s.agents.map((a) => Math.round(a.gold)), tasks: g.s.agents.map((a) => a.task), r: g.sim.r.state, led: g.s.ledger });
     };
     expect(run()).toBe(run());
+  });
+
+  it('determinism: the moon the adventurers walk under is the game\'s clock, not the computer\'s', () => {
+    const g = new Game(newGame('Moon', 31337), 31337);
+    g.wallClock = () => 1797000000000;
+    expect(ruinWalkRuntime(g).clock()).toBe(1797000000000);
   });
 
   it('catch-ups of 30 min, 2 days and 30 days: bounded claims, no time travel', () => {
