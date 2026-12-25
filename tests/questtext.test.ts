@@ -135,6 +135,7 @@ describe('quest text: every card', () => {
       'q_hook_by_the_door', 'q_names_in_tin',
       // (quests5.md, round the walls: data/questvale.ts)
       'q_clean_enough', 'q_listen_first', 'q_priced_to_go', 'q_nobodys_supper', 'q_shoulder_high', 'q_one_too_many',
+      'q_second_sack', 'q_slow_to_let_go', 'q_mended_twice', 'q_next_boots',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);

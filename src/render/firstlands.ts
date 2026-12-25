@@ -6,6 +6,7 @@ import { doneToday, landNum } from '../game/firstlands/common';
 import { rowsShown } from '../game/firstlands/daily';
 import { dawnsAt } from '../game/firstlands/weir';
 import type { Game } from '../game/game';
+import { secondSack } from '../game/places';
 import type { PlaceSite } from '../game/world';
 import { fromMatrix, type Palette } from './sprites';
 
@@ -84,8 +85,8 @@ export const weirRows = (look: WeirLook, f = 0): string[] =>
     } else p(18, 24, 10, 2, 'a'), p(19 + f * 3, 24, 4, 1, 'A');
   });
 
-/** The sack on its arm: `k` -2 (struck out, to the left), -1, 0 at rest, 1 (drawn back). It scowls. */
-export const sackRows = (k: number): string[] =>
+/** The sack on its arm: `k` -2 (struck out, to the left), -1, 0 at rest, 1 (drawn back). It scowls. `two`: a smaller one, of hide, hangs still behind. */
+export const sackRows = (k: number, two = false): string[] =>
   paint(40, 38, (p) => {
     p(33, 0, 4, 38, 't');
     p(33, 0, 1, 38, 'T');
@@ -98,6 +99,10 @@ export const sackRows = (k: number): string[] =>
     p(30, 35, 9, 1, 'w');
     // the best run is chalked on the post
     for (const y of [16, 19, 22]) p(34, y, 2, 1, 'c');
+    if (two) {
+      p(28, 5, 1, 8, 'C');
+      stamp(p, 24, 13, ['..rrrr..', '.vVVVVv.', 'vVVVVVVv', 'vVkVVkVv', 'vVVVVVVv', 'vVVVVVVv', 'vVVkkVVv', 'vVkVVkVv', '.vVVVVv.', '..vvvv..']);
+    }
     const a = k * 0.33, px = 18, py = 5;
     for (let d = 0; d < 17; d++) p(Math.round(px + Math.sin(a) * d), Math.round(py + Math.cos(a) * d), 1, 1, 'C');
     const x = Math.round(px + Math.sin(a) * 21) - 6, y = Math.round(py + Math.cos(a) * 21) - 8;
@@ -217,7 +222,7 @@ export function sackSwing(wallMs: number): number {
 export const LAND_LOOKS: Record<LandKind, Record<string, () => string[]>> = {
   gauge: { bare: () => gaugeRows(false), full: () => gaugeRows(true) },
   weir: { open0: () => weirRows('open', 0), open1: () => weirRows('open', 1), shut: () => weirRows('shut'), full0: () => weirRows('full', 0), full1: () => weirRows('full', 1) },
-  sack: { '-2': () => sackRows(-2), '-1': () => sackRows(-1), '0': () => sackRows(0), '1': () => sackRows(1) },
+  sack: Object.fromEntries([-2, -1, 0, 1].flatMap((k) => [[`${k}`, () => sackRows(k)], [`${k}b`, () => sackRows(k, true)]])),
   bowl: { silt: () => bowlRows(false), clean: () => bowlRows(true) },
   knock: { stone: knockRows },
   rub: { oak: rubRows },
@@ -247,7 +252,7 @@ function lookOf(g: Game, id: string, kind: LandKind, t: number): string {
       return dawnsAt(g.wallClock()) >= from ? FULL[Math.floor(t * 4) & 1] : 'shut';
     }
     case 'sack':
-      return SWUNG[sackSwing(g.wallClock()) + 2];
+      return (secondSack(g) ? SWUNG_TWO : SWUNG)[sackSwing(g.wallClock()) + 2];
     case 'bowl':
       return doneToday(g, id) ? 'clean' : 'silt';
     case 'knock':
@@ -258,7 +263,7 @@ function lookOf(g: Game, id: string, kind: LandKind, t: number): string {
       return (doneToday(g, id) ? PULLED : PLAIN)[Math.max(ROWS.least, Math.min(ROWS.most, rowsShown(g))) - ROWS.least];
   }
 }
-const SWUNG = ['-2', '-1', '0', '1'];
+const SWUNG = ['-2', '-1', '0', '1'], SWUNG_TWO = ['-2b', '-1b', '0b', '1b'];
 
 export function landSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement {
   const { kind } = FIRST_LAND[site.id];

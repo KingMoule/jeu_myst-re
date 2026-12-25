@@ -234,6 +234,9 @@ export const QUEST_RECIPES: Recipe[] = [
   { id: 'quest_long_pour', station: 'alembic', skill: 'alchemy', level: 2, xp: 34, time: 3.0, inputs: [{ id: 'herb_dawnpetal', qty: 3 }], outMat: { id: 'pot_heal_1', qty: 2 }, name: 'Long-Poured Tonic', quest: 'q_clean_enough' },
   { id: 'quest_two_heat', station: 'forge', skill: 'smithing', level: 2, xp: 30, time: 3.0, inputs: [{ id: 'ore_copper', qty: 3 }], outMat: { id: 'bar_copper', qty: 2 }, name: 'Two-Heat Copper', quest: 'q_listen_first' },
   { id: 'quest_stretched_pot', station: 'hearth', skill: 'cooking', level: 6, xp: 46, time: 2.7, inputs: [{ id: 'crop_hearthroot', qty: 4 }, { id: 'fish_minnow', qty: 1 }], outMat: { id: 'food_rootstew', qty: 3 }, name: 'Stretched Pot', quest: 'q_nobodys_supper' },
+  ...whenKiln<Recipe>([
+    { id: 'quest_wardens_wrap', station: 'workbench', skill: 'woodcraft', level: 9, xp: 92, time: 3.3, inputs: [{ id: 'resin_pine', qty: 3 }, { id: 'hide', qty: 1 }, { id: 'plank_pine', qty: 1 }], outMat: { id: 'kit_mend_0', qty: 2 }, name: "Wardens' Wrap", quest: 'q_next_boots' },
+  ]),
 ];
 /** What the player's station lists show: every recipe. */
 export const PLAYER_RECIPES: Recipe[] = [...RECIPES, ...(KILN_OPEN ? KILN_RECIPES : []), ...QUEST_RECIPES];

@@ -393,6 +393,13 @@ export function lampHung(g: Game): boolean {
   return !!q?.d.includes(LAMP_QUEST) || (!!run && run.s >= QUEST[LAMP_QUEST]?.steps.length);
 }
 const LAMP_QUEST = 'q_light_past_the_wall';
+/** This player's second sack hangs at the ring: `q_second_sack` is past its third step, claimed or not. */
+export function secondSack(g: Game): boolean {
+  const q = g.p.quests;
+  const run = q?.a[SACK_QUEST];
+  return !!q?.d.includes(SACK_QUEST) || (!!run && run.s >= 3);
+}
+const SACK_QUEST = 'q_second_sack';
 /** It burns from Dusk to Dawn. */
 export const lampLit = (g: Game): boolean => timeOfDay(dayPhase(g.wallClock())).part !== 'Day';
 

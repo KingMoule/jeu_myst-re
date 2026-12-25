@@ -200,7 +200,7 @@ export const LINES = {
     /** The three threads (data/questweb.ts): done. */
     q_not_even_the_smell_done: r(2, '', "It still hums, {player}. I hold it to my ear once a day. No more than that. / One hum, then the stopper back. I tell them that twice. It isn't soup.*"),
     q_holds_water_done: r(2, '', "A carter paid me in eels, {player}. Eels. I know whose doing that is. / Water, supper, sleep. It's the middle one that holds. They never believe me.*"),
-    q_shell_side_out_done: r(2, '', "Tib asks for more. What for? In case, he says. That is not a dose, {player}. / Shell side out, on every jar. I say it aloud as I write it. It isn't soup either.*"),
+    q_shell_side_out_done: r(2, '', "Tib asks for more. What for? In case, she says. That is not a dose, {player}. / Shell side out, on every jar. I say it aloud as I write it. It isn't soup either.*"),
     /** Quests2: done. */
     q_old_patient_done: r(2, '', 'Your patient is humming. Lower. That is good. / No change in your patient, {player}. At that age, I call that a cure.'),
     q_clean_enough_done: r(2, '', "I drink from the bowl now, {player}. One cup, mornings. I'm still counting.* / Three petals, two bottles. That's how I learned it, {player}. I was poor at the time."),
@@ -298,6 +298,11 @@ export const LINES = {
     gaveTapers: r(1, '', "W: Much obliged for the light. T: That's him weeping, that is. / W: That'll burn a while. T: Walk home the long way. See."),
     /** Quests2: just claimed. */
     q_tibs_list_end: r(1, '', 'W: You can go, then. T: Tomorrow.'),
+    /** Round the walls (data/questvale2.ts): on offer, just claimed. */
+    q_slow_to_let_go_ask: r(1, '', "W: There's a cart at the gate. T: There's most of a cart at the gate.", true),
+    q_slow_to_let_go_end: r(1, '', "W: South road's clear. T: Clearer. He's never seen it clear."),
+    q_next_boots_ask: r(1, '', "W: Lift that bag for me. T: One finger will do. That's the trouble.", true),
+    q_next_boots_end: r(1, '', "W: That's a good bag. T: That's a heavy bag. It's better."),
     /** Quests2: step 1 is the last one done (the pike stews). */
     q_tibs_list_1: r(1, '', "W: Four. Sensible. T: He'd have said three.", true),
     /** Quests2: step 2 is the last one done (the parcel to the Redoubt). */
@@ -341,6 +346,8 @@ export const LINES = {
     q_tibs_list_done: r(2, '', "W: What else is out there? T: Listen to him. He never used to ask. / W: Never mind the last line on that list. T: It's in his writing. I mind it daily."),
     /** The three threads (data/questweb.ts): done. */
     q_light_past_the_wall_done: r(2, '', "W: I look north now, last thing. T: He waves. He thinks I can't see. / W: Still two lights. T: Good night to them both."),
+    q_slow_to_let_go_done: r(2, '', "W: That cart came by again. T: In the very middle of the road. / W: Nothing has hold of the carts now. T: Only the carters."),
+    q_next_boots_done: r(2, '', "W: The bag's been out once. T: And come back. Flat. We were so proud. / W: Nobody signed for that bag. T: They buckled it up after. That'll do."),
     /** Row 1, b2 5: a named beast has fallen. */
     fallen: b(2, 'beast who', "W: {beast} fell to {who}. T: It's on the board. I spelled it right. / W: No more {beast}. T: For now, he means. Well done, {who}.* / W: {who} brought down {beast}. T: I'd have paid to watch."),
     /** Row 5, b2 1: the lamps turn whole (the gate's turn is Hilde's to tell). */

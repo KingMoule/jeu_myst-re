@@ -1,5 +1,5 @@
-// Round the walls (docs/design/quests5.md, release B): four longer chains, Combat 8 to 17. Not in QUESTS yet: release B
-// joins them after VALE_QUESTS (the Build plan, B1), with the recipe `quest_wardens_wrap`, which needs its quest to exist.
+// Round the walls (docs/design/quests5.md, release B): four longer chains, Combat 8 to 17. In QUESTS after VALE_QUESTS;
+// The Next Pair of Boots teaches the recipe `quest_wardens_wrap`.
 import type { QuestDef } from './quests';
 
 const LAND_ZONES = [0, 1];
@@ -203,7 +203,7 @@ export const VALE2_QUESTS: QuestDef[] = [
           key: 'newcomer',
           standIn: 'cook',
           alone: 'Leave the 2 Sharing Pasties with the cook at the Hearth, for the next one through the gate.',
-          why: 'on the road since before first light',
+          why: 'a first supper in a new town',
           eats: true,
         },
         mark: 'none',

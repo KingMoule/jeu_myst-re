@@ -121,4 +121,21 @@ describe('goods this build does not know', () => {
     expect(g.p.inv[0]).toEqual(mat('zz_later', 7));
     expect(g.p.gold).toBe(gold);
   });
+
+  it('in an adventurer\'s bag: dropped, and the realm plays on (it priced them and threw)', () => {
+    const from = newGame('Wick', SEED);
+    new Game(from, SEED).sim.catchUp(3600);
+    from.agents.forEach((a) => (a.bag = { ...a.bag, zz_later: 9, ore_copper: 4 }));
+    const s = migrate(JSON.parse(saveJson(from, true)));
+    expect(s.agents.length).toBeGreaterThan(0);
+    for (const a of s.agents) {
+      expect(a.bag.zz_later).toBeUndefined();
+      expect(a.bag.ore_copper).toBe(4);
+    }
+    const g = new Game(s, SEED);
+    expect(() => {
+      g.sim.catchUp(4 * 3600);
+      for (let i = 0; i < 20 * 20; i++) g.update(0.05);
+    }).not.toThrow();
+  });
 });

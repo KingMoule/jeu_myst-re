@@ -10,6 +10,7 @@ import { dist } from '../../core/util';
 import { qtyName } from '../contracts';
 import { landCard } from '../firstlands';
 import { carried, doneToday, give, landNum, markToday, take } from '../firstlands/common';
+import { secondSack } from '../places';
 import { sackRun } from '../firstlands/sack';
 import { dawnsAt } from '../firstlands/weir';
 import type { Game } from '../game';
@@ -204,6 +205,8 @@ export function waysideAnswer(g: Game, id: WaysideId, now = g.now): WaysideModel
   if (quest?.acts[0]?.op === 'questAccept') facts[`${quest.id}_ask`] = {};
   for (const [d, run] of activeRuns(g)) if (run.s < d.steps.length) facts[`${d.id}_${run.s}`] = {};
   for (const q of g.p.quests?.d ?? []) facts[`${q}_done`] = {};
+  // ("I'm sewing a second sack": no longer, once it hangs)
+  if (secondSack(g)) delete facts.q_three_clean_done;
   return { id, name, trade, place, question, rows, ...(quest && { quest }), facts: { ...facts, ...hourFacts(g, now) } };
 }
 
