@@ -5,6 +5,9 @@ import { ferryScene } from './ferryscene';
 import { newsStore } from './news';
 import type { UI } from './ui';
 import './ferrybox.css';
+import { winHead } from './kit/kit';
+import { dress } from './cut/sheets';
+import { ferry } from './cut/sheets/ferry';
 
 const zero = [0, 0, 0];
 const rows = ['top', 'middle', 'bottom'];
@@ -19,7 +22,7 @@ export class FerryBox {
 
   open(ui: UI, game: Game) {
     if (document.querySelector('.ferry-box')) return;
-    const html = `<header><h2 class="title" id="fb-title">The ferryman’s box</h2><button data-close aria-label="Close box">×</button></header>
+    const html = `${winHead({ title: 'The ferryman’s box', id: 'fb-title' })}
       ${ferryScene()}
       <div class="fb-tabs">${AIRS.map((a, i) => `<button data-air="${i}" aria-label="${a.name}"></button>`).join('')}</div>
       <h3></h3>
@@ -37,6 +40,7 @@ export class FerryBox {
     const hidden = () => { if (document.hidden) stop(); };
     ui.modal(html, (m, close) => {
       m.classList.add('ferry-box');
+      dress(m, ferry);
       m.setAttribute('aria-labelledby', 'fb-title');
       const get = (s: string) => m.querySelector<HTMLElement>(s)!;
       const status = get('.fb-status');
@@ -166,6 +170,6 @@ export class FerryBox {
       stop();
       document.removeEventListener('visibilitychange', hidden);
       document.querySelector<HTMLElement>('[data-ferry]')?.focus({ preventScroll: true });
-    });
+    }, 'ferry');
   }
 }

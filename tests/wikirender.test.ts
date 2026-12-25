@@ -135,17 +135,6 @@ describe('a table', () => {
     // (a short one is read at a glance: nothing to press)
     expect(tableHtml(table({ rows: rows.slice(1) }), { sort: '-n' })).not.toMatch(/aria-sort|<button/);
   });
-  it('offers every column to sort by where some of them do not fit, with the one in use picked', () => {
-    const cols = [{ key: 'name', title: 'Name' }, { key: 'n', title: 'Number', num: true, p: 3 as const }];
-    const lines = Array.from({ length: SORTS_FROM }, (_, i) => ({ id: `r${i}`, cells: [`Row ${i}`, i] }));
-    const html = tableHtml(table({ cols, rows: lines }), { sort: '-n' });
-    expect(html).toMatch(/<div class="wp-by p3">/);
-    expect(html.match(/<option value="[^"]+"/g)).toHaveLength(2);
-    expect(html).toMatch(/<option value="n" selected>/);
-    expect(html).toMatch(/class="wp-turn"[^>]*data-key="n"/);
-    // (all of them fit at every width: the headings do)
-    expect(tableHtml(table({ cols: cols.map((c) => ({ ...c, p: 1 as const })), rows: lines }), { sort: '-n' })).not.toContain('wp-by');
-  });
   it('keeps a note on one column with that column', () => {
     const rate = (rows: Table['rows'], p?: 2) => tableHtml(table({ cols: [{ key: 'n', title: 'Name' }, { key: 'r', title: 'Rate', num: true, ...(p && { p }) }], rows, note: 'Rate: at your level.' }));
     expect(rate([{ cells: ['A', 3] }])).toContain('Rate: at your level.');
@@ -209,10 +198,9 @@ describe('a table', () => {
 
 describe('a page', () => {
   const wolf = FIXTURES['beast.wolf'];
-  it('has contents from three sections up; folded they are a line of links still', () => {
-    expect(pageHtml(wolf)).toContain('data-fold="toc" aria-expanded="true"');
-    for (const o of [{ low: true }, { phone: true }]) expect(pageHtml(wolf, o)).toContain('class="wp-toc folded"');
-    expect(pageHtml(wolf, { low: true, folds: { toc: true } })).toContain('data-fold="toc" aria-expanded="true"');
+  it('has contents from three sections up: a line of links, nothing to fold', () => {
+    expect(pageHtml(wolf)).toContain('<nav class="wp-toc"');
+    expect(pageHtml(wolf)).not.toContain('data-fold="toc"');
     expect(pageHtml({ ...wolf, sections: wolf.sections.filter((s) => s.table).slice(0, 2) })).not.toContain('wp-toc');
   });
   it('leaves out a section that waits for its words, and says when they will not come', () => {
@@ -221,8 +209,7 @@ describe('a page', () => {
     expect(pageHtml(p, { words: { tale: 'Old Pell says so.' } })).toMatch(/What is told<\/h3><p>Old Pell/);
     expect(pageHtml(p, { failed: true })).toContain(NO_WORDS);
   });
-  it('has its navboxes folded on a phone, and never links itself', () => {
-    expect(pageHtml(wolf, { phone: true })).not.toContain('wp-nr');
+  it('never links itself', () => {
     const foot = pageHtml(wolf).split('wp-foot')[1];
     expect(foot).toContain('aria-current="page"');
     expect(foot).not.toContain('data-go="beast.wolf"');

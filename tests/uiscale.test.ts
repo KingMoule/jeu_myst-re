@@ -31,11 +31,11 @@ describe('interface size', () => {
 });
 
 describe('rarity without colour', () => {
-  it('item cells carry one pip per rarity step above Common', () => {
+  it('item cells carry one knife stroke per rarity step above Common', () => {
     for (let r = 1; r <= 5; r++) {
       const rule = css.match(new RegExp(`\\.cell\\.r${r}::after \\{ content: '([^']*)'`));
       expect(rule).not.toBeNull();
-      expect(rule![1].split('\\2022').length - 1).toBe(r);
+      expect(rule![1]).toBe('/'.repeat(r));
     }
   });
 });

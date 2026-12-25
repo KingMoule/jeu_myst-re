@@ -7,7 +7,8 @@ import { PLAYER_RECIPES, type StationId } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
-import { filterHtml, focusKey, found, gearCell, goodCell, gridStep, headHtml, needsHtml, rowHtml, tipHtml } from '../src/ui/kit/kit';
+import { barHtml, filterHtml, focusKey, found, gearCell, goodCell, gridStep, headHtml, needsHtml, rowHtml, tabsHtml, tipHtml } from '../src/ui/kit/kit';
+import { MENUS } from '../src/ui/kit/menus';
 import { askedLine, linksHtml, linksOf, madeAt, recipeState } from '../src/ui/kit/links';
 import { sheetHtml } from '../src/ui/kit/sheet';
 import { recipeMakes } from '../src/ui/text';
@@ -17,11 +18,16 @@ import { craftChoices, craftKind, craftRows, craftShown } from '../src/ui/panels
 
 const fresh = () => new Game(newGame('Kit', 5));
 const css = import.meta.glob(['../src/ui/panels/*.css'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+/** The other sheets, and the windows that write css or inline styles from their code. */
+const sheets = import.meta.glob(['../src/ui/*.css', '../src/ui/wiki/*.css'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const code = import.meta.glob(['../src/main.ts', '../src/ui/*.ts', '../src/ui/panels/*.ts', '../src/ui/kit/*.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const wiki = import.meta.glob(['../src/ui/wiki/*.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 describe('the kit', () => {
-  it('a cell says its count, its tier and, when it can be pressed, its name', () => {
+  it('a cell says its count and, when it can be pressed, its name', () => {
     const c = goodCell('ore_copper', 1284, { tip: 't1', data: { i: 3 }, press: true });
-    for (const part of ['data-i="3"', 'data-tip="t1"', 'role="button"', 'aria-label="Copper Ore, 1284"', '<span class="q">', '<span class="tier">1</span>']) expect(c).toContain(part);
+    for (const part of ['data-i="3"', 'data-tip="t1"', 'role="button"', 'aria-label="Copper Ore, 1284"', '<span class="q">']) expect(c).toContain(part);
+    expect(c).not.toContain('class="tier"'); // (one figure a cell: The Cut, law 7)
     expect(goodCell('ore_copper')).not.toContain('role=');
     expect(goodCell('ore_copper')).not.toContain('class="q"');
   });
@@ -78,6 +84,55 @@ describe('the kit', () => {
       expect(text.length, file).toBeGreaterThan(50);
       expect(text.replace(/\/\*[^]*?\*\//g, '').match(/#[0-9a-f]{3,8}\b(?=[;\s,)])|rgba?\(|font-family|font-size:\s*\d/gi), file).toBeNull();
     }
+  });
+});
+
+describe('the look lives in kit.css', () => {
+  const bare = (t: string) => t.replace(/\/\*[^]*?\*\//g, '');
+  it('no sheet outside the kit writes a colour, a family or a text size: tokens only', () => {
+    expect(Object.keys(sheets).length).toBeGreaterThan(8);
+    for (const [file, text] of Object.entries(sheets)) {
+      const found = bare(text).match(/#[0-9a-f]{3,8}\b(?=[;\s,)])|rgba?\([^)]*\)|hsla?\([^)]*\)|font-family:(?!\s*(?:var\(|inherit))[^;]+|font-size:\s*[\d.]+(?!%|em)[^;]*|\bfont:[^;]*?\d+px(?!\s*var)[^;/]*(?=[;/])/gi);
+      expect(found, file).toBeNull();
+    }
+  });
+  it("nor does a window's inline style (a colour that comes from the data goes through)", () => {
+    for (const [file, text] of Object.entries(code)) {
+      const found = text.match(/(?:color|background|border[\w-]*|shadow):\s*[^;"'`${}]*(?:#[0-9a-f]{3,8}\b|rgba?\()|font-size:\s*\d+px|font-family:(?!\s*(?:var\(|inherit))\s*['\w]/gi);
+      // (what is drawn on a canvas or as a picture keeps its paints)
+      if (!/(kit\/sheet|charts|realmmap\w*|ferryscene|dayhud|maticon|actionicons)\.ts$/.test(file)) expect(found, file).toBeNull();
+    }
+  });
+  it('every token used is one the kit has', () => {
+    const kit = import.meta.glob(['../src/ui/kit/kit.css'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    const known = new Set(Object.values(kit).join('').match(/--[\w-]+(?=:)/g));
+    const role = /var\((--(?:fs|font|sp|r|rift|great|red|green|ember|arcane|lore|gilt|good|bad|sky|teal|soft|bright|ink|shade|shine|notice|silver|frost|whisper|violet|deep|night|gold|brass|wood|well|ground|text|dim|border|line|lit|bg|blue|amber)(?:-[\w-]+)?)\)/g;
+    for (const [file, text] of Object.entries({ ...css, ...sheets, ...code })) for (const m of text.matchAll(role)) expect(known.has(m[1]!), `${file} ${m[1]}`).toBe(true);
+  });
+});
+
+describe('one door for each piece', () => {
+  // (the Marchbook's header holds its search bar: it is written in wiki/shell.ts, and is no `code` here)
+  it('a header, its close mark, a line of tabs and a dialog are written by the kit alone', () => {
+    for (const [file, text] of Object.entries(code)) {
+      if (file.includes('/kit/')) continue;
+      expect(text.match(/<h[12] class="title|class="tabs2|<button[^>]*class="x[ "]|className = 'modal-back'/g), file).toBeNull();
+    }
+  });
+  it('every window says its name once for the sheets, and each name is on a window', () => {
+    const all = Object.entries(code).filter(([f]) => !f.endsWith('/menus.ts')).map(([, t]) => t).join('\n') + Object.values(wiki).join('\n');
+    for (const [, name] of all.matchAll(/data-menu="([\w-]+)"/g)) expect(MENUS as readonly string[]).toContain(name);
+    for (const m of MENUS) expect(new RegExp(`data-menu="${m}"|'${m}'`).test(all), m).toBe(true);
+    expect(new Set(MENUS).size).toBe(MENUS.length);
+  });
+  it('a header holds its crest, its name, a smaller word and the way to the next level, then the close mark', () => {
+    const html = barHtml(headHtml({ crest: '⚒️', title: 'Forge', sub: 'Smithing 3', pct: 0.5 }), { color: 'red' });
+    expect(html).toMatch(/^<h2 class="title k-head[^>]*--own:\s*red/);
+    for (const part of ['k-crest', 'k-title">Forge<', 'class="sub">Smithing 3<', 'width:50%', 'data-close aria-label="Close"']) expect(html).toContain(part);
+    expect(barHtml('Hail', { close: false })).not.toContain('data-close');
+    const tabs = tabsHtml('mt', [{ id: 'a', name: 'Goods' }, { id: 'b', name: 'Gear' }], 'b');
+    expect(tabs.match(/role="tab"/g)).toHaveLength(2);
+    expect(tabs).toMatch(/aria-selected="true" data-mt="b"/);
   });
 });
 

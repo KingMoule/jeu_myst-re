@@ -1,5 +1,7 @@
 # Look 2, the interface: one kit, then every window dressed from it
 
+> The look described here was replaced on 2026-12-25 by `menus-cut.md` ("The Cut"). What stays true: one kit, one file per panel, lists grouped and searched.
+
 Owner: ui-ux-designer (LOOK team, night of 2026-12-23). Item pictures are the icon kit's (`look2.md`).
 Built on `feat/j-ui`: the kit (§2), one file per panel (§3.1), the crafting stations as the worked example (§4). The
 rest is §5: tickets a Sonnet builder can take without a design question.

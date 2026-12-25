@@ -83,6 +83,7 @@ describe('a sword', () => {
     expect(cell(p, 'metal', 'smith_sword_1', 'piece')).toBe('Copper Sword');
     expect(cell(p, 'metal', 'smith_sword_1', 'takes')).toEqual({ chips: recipe('smith_sword_1').inputs.map((i) => ({ id: i.id, need: i.qty, have: 7, vault: 4 })) });
     expect(p.lead).toBe('**Sword** is a weapon, made at the [[list.making.forge|Forge]] from Smithing level 2.');
+    expect(gear(levels(field(), 45), 'lth_gloves').lead).toMatch(/^\*\*Gloves\*\* are armour for the hands, made at /);
   });
   it('is a stub only while no sword is worn, in the bags or in the Vault', () => {
     const g = strip(field());

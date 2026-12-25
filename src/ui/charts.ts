@@ -25,15 +25,26 @@ export interface ChartOpts {
   even?: boolean;
 }
 
-const AXIS = '#6b5332';
-const GRID = 'rgba(184,146,90,0.14)';
-const TEXT = '#9a8c74';
-const FONT = '10px system-ui, sans-serif';
+// (printed on the black: The Cut's letters, flat inks, lines with corners)
+const AXIS = '#a9ab9e';
+const GRID = 'rgba(238,240,226,0.12)';
+const TEXT = '#c9cbbd';
+const FONT = "500 13px 'Cut Line', sans-serif";
+const HEAD = "400 18px 'Cut Block', sans-serif";
 
+const sized = new WeakMap<HTMLCanvasElement, [w: number, h: number]>();
+/** Several charts about to be drawn: their sizes read in one go, for a size read after another was drawn lays the page out
+ *  again. `alike`: they all have the size of the first. */
+export function sizeCharts(cvs: Iterable<HTMLCanvasElement>, alike = false): void {
+  let one: [number, number] | undefined;
+  for (const cv of cvs) sized.set(cv, (one = (alike && one) || [cv.clientWidth, cv.clientHeight]));
+}
 function prep(cv: HTMLCanvasElement) {
   const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-  const w = cv.clientWidth || Number(cv.getAttribute('width')) || 300;
-  const h = cv.clientHeight || Number(cv.getAttribute('height')) || 120;
+  const at = sized.get(cv);
+  sized.delete(cv);
+  const w = (at ? at[0] : cv.clientWidth) || Number(cv.getAttribute('width')) || 300;
+  const h = (at ? at[1] : cv.clientHeight) || Number(cv.getAttribute('height')) || 120;
   cv.width = Math.round(w * dpr);
   cv.height = Math.round(h * dpr);
   const c = cv.getContext('2d');
@@ -41,6 +52,16 @@ function prep(cv: HTMLCanvasElement) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, h);
   return { c, w, h };
+}
+
+/** Where a line has got to: a cut square on its corner. */
+function diamond(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  c.beginPath();
+  c.moveTo(x - r, y);
+  c.lineTo(x, y - r);
+  c.lineTo(x + r, y);
+  c.lineTo(x, y + r);
+  c.fill();
 }
 
 /** "−6h", "−40m", "now" style relative label. */
@@ -104,8 +125,8 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
   for (let v = lo; v <= hi + step / 2; v += step) lm = Math.max(lm, c.measureText(fmt(v)).width);
   const L = Math.ceil(lm) + 8;
   const R = 8;
-  const T = o.title || series.length > 1 ? 18 : 6;
-  const B = 16;
+  const T = o.title || series.length > 1 ? 26 : 8;
+  const B = 18;
   const pw = w - L - R;
   const ph = h - T - B;
   const t0 = o.times[0];
@@ -178,8 +199,9 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
       bi++;
       continue;
     }
-    c.lineWidth = 2;
-    c.lineJoin = 'round';
+    c.lineWidth = 3;
+    c.lineJoin = 'miter';
+    c.miterLimit = 3;
     c.beginPath();
     let started = false;
     s.values.forEach((v, i) => {
@@ -192,9 +214,7 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
     c.lineWidth = 1;
     const lv = s.values[s.values.length - 1];
     if (Number.isFinite(lv)) {
-      c.beginPath();
-      c.arc(XI(n - 1), Y(lv), 2.5, 0, Math.PI * 2);
-      c.fill();
+      diamond(c, XI(n - 1), Y(lv), 5);
     }
   }
   // title + legend
@@ -202,17 +222,19 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
   c.textAlign = 'left';
   let lx = L;
   if (o.title) {
-    c.fillStyle = '#e8dcc4';
+    c.fillStyle = '#eef0e2';
+    c.font = HEAD;
     c.fillText(o.title, lx, 2);
-    lx += c.measureText(o.title).width + 12;
+    lx += c.measureText(o.title).width + 14;
+    c.font = FONT;
   }
   if (series.length > 1)
     for (const s of series) {
       c.fillStyle = s.color;
-      c.fillRect(lx, 5, 8, 3);
+      c.fillRect(lx, 6, 9, 9);
       c.fillStyle = TEXT;
-      c.fillText(s.label, lx + 11, 2);
-      lx += c.measureText(s.label).width + 24;
+      c.fillText(s.label, lx + 13, 4);
+      lx += c.measureText(s.label).width + 26;
     }
 }
 
@@ -235,13 +257,11 @@ export function sparkline(cv: HTMLCanvasElement, values: number[]) {
   if (hi - lo < 1e-9) (hi += 0.5), (lo -= 0.5);
   const X = (i: number) => 2 + (i / (v.length - 1)) * (w - 6);
   const Y = (x: number) => 2 + (h - 4) - ((x - lo) / (hi - lo)) * (h - 4);
-  const col = v[v.length - 1] > v[0] * 1.02 ? '#5dd36a' : v[v.length - 1] < v[0] * 0.98 ? '#e06a5a' : '#c9b38a';
+  const col = v[v.length - 1] > v[0] * 1.02 ? '#9ccb6a' : v[v.length - 1] < v[0] * 0.98 ? '#ff8f6d' : '#c9cbbd';
   c.strokeStyle = c.fillStyle = col;
-  c.lineWidth = 1.5;
+  c.lineWidth = 2;
   c.beginPath();
   v.forEach((x, i) => (i ? c.lineTo(X(i), Y(x)) : c.moveTo(X(i), Y(x))));
   c.stroke();
-  c.beginPath();
-  c.arc(X(v.length - 1), Y(v[v.length - 1]), 2, 0, Math.PI * 2);
-  c.fill();
+  diamond(c, X(v.length - 1), Y(v[v.length - 1]), 3);
 }

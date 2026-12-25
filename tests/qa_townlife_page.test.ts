@@ -18,6 +18,9 @@ import { dressTown } from '../src/render/three/kit/dress';
 import type { UI } from '../src/ui/ui';
 import { peopled } from './r2live-kit';
 
+// (what is drawn under a card needs a real page: looked at in pictures)
+vi.mock('../src/ui/leafcard', () => ({ onLeaf: () => {}, overChat: () => {} }));
+
 const from = 1_800_000_000_000;
 const MORNING = from + Math.round((((DAWN_AT + 0.3) % 1) - dayPhase(from) + 1) % 1 * DAY_CYCLE_MS);
 const HUBS = [['sallowmere', 'Sallowmere', 568, 1516, 676, 1], ['gullwick', 'Gullwick', 1688, 980, 1776, 1]] as TownWire['posts'];

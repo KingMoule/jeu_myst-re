@@ -5,7 +5,6 @@
  */
 import { BASE, MAT } from '../data/items';
 import { levelForXp, SKILLS } from '../data/skills';
-import { HOME, NAV_GROUPS } from '../data/wiki/site';
 import { headingOf, SECTIONS, type ArticleKind, type ArticleWords, type Opened, type SectionId, type Step, type Words } from '../data/wikidefs';
 import type { Game } from '../game/game';
 import { placeSite } from '../game/places';
@@ -18,16 +17,20 @@ import type { Act, Entry, ListPage, Page, Table } from '../game/wikitypes';
 import { placeSprite } from '../render/places';
 import { gearIcon, goodIcon, focusKey } from './kit/kit';
 import { signs } from './kit/signs';
-import { featuredOf, homeHtml as mainHtml, mainLists, opening, type Featured, type Near, type Trade } from './wiki/home';
-import { beforeHtml, look, indexOf, plain, resultsHtml, suggestHtml, type Hit as Found, type Index, type Said } from './wiki/search';
+import { bestTrade, featuredOf, homeHtml as mainHtml, mainLists, opening, type Featured, type Lead, type Near, type Trade } from './wiki/home';
+import { look, indexOf, plain, resultsHtml, suggestHtml, type Hit as Found, type Index, type Said } from './wiki/search';
 import { pageHtml as leafHtml } from './wiki/page';
 import { iconHtml } from './wiki/pictures';
-import { previewHtml } from './wiki/preview';
+import { briefFacts, previewHtml } from './wiki/preview';
 import { nextSort, type TableState } from './wiki/table';
 import { frameHtml, listPic, navGroups, navHtml, readNow, stopKey, Track, waysHtml, type Stop } from './wiki/shell';
 import { pictureHtml } from './wiki/pictures';
 import { DAY_CYCLE_MS } from '../render/daylight';
+import { overChat } from './leafcard';
+import { dress } from './cut/sheets';
+import { book } from './cut/sheets/marchbook';
 import './wiki.css';
+import { nameMenu } from './kit/menus';
 
 export { levelNews, pageOf } from '../game/wikiknown';
 export { known };
@@ -53,7 +56,9 @@ export interface BookSource {
   said?(typed: string, words: Words): readonly Said[];
   /** What of an article is new since it was last read: section ids, and ids of things in its table. */
   fresh?(id: string): ReadonlySet<string>;
-  /** The page of an article was left (or the book closed over it). */
+  /** The last page read and the thing last come by, the newest first: the main page opens on it. */
+  last?(): readonly (readonly [id: string, why: 'read' | 'got'])[];
+  /** A page was left (or the book closed over it). */
   read?(id: string): void;
   /** The last sections opened, newest first. */
   newly?(): readonly Opened[];
@@ -69,6 +74,8 @@ export interface BookSource {
   place?(key: string): HTMLCanvasElement | null;
   /** The ferryman's box. */
   ferry?(): void;
+  /** It is dark outside: the page is not the brightest thing on the screen then. */
+  night?(): boolean;
 }
 
 export function bookOf(g: Game, more: Partial<BookSource> = {}): BookSource {
@@ -161,11 +168,8 @@ export function thumbHtml(e: Pick<Entry, 'kind' | 'key'>, place?: (key: string) 
 
 // ------------------------------------------------------------------ the window
 
-/** The full sheet of a phone (wiki.css has the same line). */
-const PHONE = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
 /** Rows under the search box. */
 const HITS = 8;
-const HITS_PHONE = 6;
 /** What is known is asked for again at most this often while the window stands open, in ms. */
 const AGAIN = 1000;
 /** The pointer rests on a link this long before its card shows. */
@@ -188,7 +192,6 @@ export class Marchbook {
   private hits: Found[] = [];
   private on = 0;
   private seeking = false;
-  private drawer = false;
   /** What the reader folded, sorted and unrolled: for the session. */
   private folds: Record<string, boolean> = {};
   private tables = new Map<string, Record<string, TableState>>();
@@ -202,13 +205,14 @@ export class Marchbook {
   private drawn: { ways?: string; nav?: string; page?: string; hits?: string } = {};
   private opener: Element | null = null;
   private resting = 0;
-  /** A phone's own back button leads here while the window has an entry in the browser's history. */
-  private pushed = false;
+  /** The hand has moved since this page came up. */
+  private moved = false;
 
   /** `host`: where windows live (`#ui`). The window is hidden until `open`. */
   constructor(private src: BookSource, host: HTMLElement = document.getElementById('ui')!) {
     const el = (this.el = document.createElement('div'));
     el.id = 'marchbook';
+    nameMenu(el, 'marchbook');
     el.className = 'panel frame';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'The Marchbook');
@@ -217,17 +221,17 @@ export class Marchbook {
     el.addEventListener('click', (e) => this.click(e));
     el.addEventListener('keydown', (e) => this.key(e));
     this.box.addEventListener('input', () => this.type());
-    this.part('.mb-page').addEventListener('change', (e) => this.sortBy(e.target as HTMLSelectElement));
     this.box.addEventListener('focus', () => this.seek(true));
     // (a press on a row must not take the caret first: the rows would be gone before the click)
     this.part('.wk-hits').addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
-      if (this.seeking && !this.phone && !(e.target as HTMLElement).closest('.wk-find,[data-find]')) this.seek(false);
+      if (this.seeking && !(e.target as HTMLElement).closest('.wk-find,[data-find]')) this.seek(false);
     });
     el.addEventListener('pointerover', (e) => this.hover(e));
+    // (a page that comes under a hand at rest shows no card: the first move does)
+    el.addEventListener('pointermove', (e) => this.moved || ((this.moved = true), this.hover(e)));
     this.part('.mb-page').addEventListener('scroll', () => this.card(null), { passive: true });
     window.addEventListener('keydown', (e) => this.slash(e), true);
-    window.addEventListener('popstate', () => this.wayBack());
   }
 
   get isOpen(): boolean {
@@ -248,8 +252,9 @@ export class Marchbook {
     if (shut) {
       this.opener = document.activeElement;
       this.el.classList.add('open');
+      dress(this.el, book);
+      overChat(this.el);
       if (this.state !== 'here') void this.load();
-      if (this.phone) window.setTimeout(() => this.push(), 150); // (the menu's own entry in the history is on its way out)
     }
     this.look();
     const { at } = this.track;
@@ -272,15 +277,10 @@ export class Marchbook {
     this.leave();
     this.box.value = '';
     this.seek(false);
-    this.drawer = false;
     clearTimeout(this.later);
     this.later = 0;
     const back = this.el.contains(document.activeElement);
     this.el.classList.remove('open');
-    if (this.pushed) {
-      this.pushed = false;
-      if (history.state?.hmBook) history.back();
-    }
     if (back) {
       (document.activeElement as HTMLElement).blur();
       if (this.opener instanceof HTMLElement && this.opener.isConnected && this.opener !== document.body) this.opener.focus({ preventScroll: true });
@@ -298,9 +298,6 @@ export class Marchbook {
 
   // ---- what stands in it
 
-  private get phone(): boolean {
-    return matchMedia(PHONE).matches;
-  }
   private get box(): HTMLInputElement {
     return this.part<HTMLInputElement>('.wk-in');
   }
@@ -330,9 +327,8 @@ export class Marchbook {
     const { leaf } = this;
     const home = !leaf && at.find === undefined;
     this.el.classList.toggle('home', home);
-    this.el.classList.toggle('finding', this.seeking);
-    this.el.classList.toggle('drawer', this.drawer);
-    this.put('ways', '.wk-ways', waysHtml(this.track.canBack, this.track.canForward, this.drawer));
+    this.el.classList.toggle('night', !!this.src.night?.());
+    this.put('ways', '.wk-ways', waysHtml(this.track.canBack, this.track.canForward));
     this.put('nav', '.mb-nav', navHtml(navGroups(this.known, this.recent.filter((id) => id !== at.id)), at.find === undefined ? at.id : null, leaf?.entry.kind === 'list' ? undefined : leaf?.crumbs[1]?.id));
     this.put('page', '.mb-page', leaf ? this.leafHtml(leaf) : home ? this.homeHtml() : this.resultsHtml(at.find!));
     if (leaf && 'sections' in leaf) {
@@ -343,19 +339,12 @@ export class Marchbook {
   }
   private drawHits(): void {
     const typed = this.box.value;
-    const max = this.phone ? HITS_PHONE : HITS;
-    const html = !this.seeking ? '' : plain(typed) ? suggestHtml(this.hits, typed, { at: this.on, max, pic: this.pic, lists: mainLists(this.known) }) : this.phone ? this.beforeHtml() : '';
+    const html = !this.seeking ? '' : plain(typed) ? suggestHtml(this.hits, typed, { at: this.on, max: HITS, pic: this.pic, lists: mainLists(this.known) }) : '';
     this.put('hits', '.wk-hits', html);
     this.part('.wk-hits').hidden = !html;
     this.box.setAttribute('aria-expanded', String(!!html));
     if (html && this.hits.length) this.box.setAttribute('aria-activedescendant', `wk-hit-${this.on}`);
     else this.box.removeAttribute('aria-activedescendant');
-  }
-
-  /** What stands on a phone's search sheet before a letter: what was read last, or the lists. */
-  private beforeHtml(): string {
-    const read = this.recent.flatMap((id) => (id === this.track.at.id ? [] : (this.known.entries.get(id) ?? [])));
-    return read.length ? beforeHtml(NAV_GROUPS.recent, read, this.pic) : beforeHtml(HOME.portals, this.known.lists, this.pic);
   }
 
   /** The page of the day, painted once for each choice. */
@@ -370,14 +359,32 @@ export class Marchbook {
     return { entry: e, picture: this.shownDay.picture, text: opening(plainWords(text)) };
   }
   private shownDay: { id: string; picture: string } | null = null;
+  /** The page the main page opens on: what the reader last read or came by; else the page of the day, else their best trade. */
+  private leads(featured: Featured | null): Pick<Parameters<typeof mainHtml>[0], 'lead' | 'also'> {
+    const last = (this.src.last?.() ?? []).flatMap(([id, why]) => (this.known.entries.has(id) ? [{ entry: this.known.entries.get(id)!, why }] : []));
+    const best = bestTrade(this.known, this.src.trades());
+    const to: { entry: Entry; why: Lead['why'] } | undefined =
+      last[0] ?? (featured ? { entry: featured.entry, why: 'featured' } : best ? { entry: this.known.entries.get(`skill.${best.id}`)!, why: 'best' } : undefined);
+    if (!to) return {};
+    // (a page is asked for once, and its picture painted once, for each thing that stands here)
+    if (this.shownLead?.id !== to.entry.id || this.shownLead.known !== this.known) {
+      const leaf = this.leafOf(to.entry.id);
+      this.shownLead = { id: to.entry.id, known: this.known, picture: leaf ? pictureHtml(leaf.picture, this.src.place) : '', lead: leaf?.lead ?? '', facts: leaf ? briefFacts(leaf) : [] };
+    }
+    const { picture, facts, lead } = this.shownLead, said = wordsFor(to.entry.id, this.words[to.entry.id], this.known)?.look ?? '';
+    return { lead: { ...to, picture, facts, text: opening(`${plainWords(lead)} ${plainWords(said)}`, 300) }, also: last[1] ?? null };
+  }
+  private shownLead: { id: string; known: Known; picture: string; lead: string; facts: ReturnType<typeof briefFacts> } | null = null;
   private homeHtml(): string {
     const newly = (this.src.newly?.() ?? []).flatMap((n) => {
       const e = this.known.entries.get(n.id);
       return e ? [{ id: n.id, say: n.what === 'look' ? '' : headingOf({ kind: e.kind as ArticleKind, key: e.key }, n.what) }] : [];
     });
+    const featured = this.featured();
     return mainHtml({
+      ...this.leads(featured),
       reader: this.src.reader(), known: this.known, trades: this.src.trades(), newly, brought: this.src.brought?.() ?? [], near: this.src.closest?.(this.words) ?? [],
-      featured: this.featured(), pic: this.pic, missing: this.missing, ferry: !!this.src.ferry,
+      featured, pic: this.pic, missing: this.missing, ferry: !!this.src.ferry,
     });
   }
   private resultsHtml(typed: string): string {
@@ -387,10 +394,10 @@ export class Marchbook {
     return resultsHtml(hits, said, typed, this.pic, mainLists(this.known));
   }
   private leafHtml(leaf: Page | ListPage): string {
-    const { at } = this.track, phone = this.phone;
+    const { at } = this.track;
     const had = this.tables.get(at.id);
     const tables = Object.fromEntries(tablesOf(leaf).map((t) => [t.id, { ...had?.[t.id], at: at.row }]));
-    return leafHtml(leaf, { words: wordsFor(at.id, this.words[at.id], this.known), failed: this.state === 'failed', tables, folds: this.folds, low: innerHeight < 800, phone, chip: at.chip, place: this.src.place });
+    return leafHtml(leaf, { words: wordsFor(at.id, this.words[at.id], this.known), failed: this.state === 'failed', tables, folds: this.folds, chip: at.chip, place: this.src.place });
   }
 
   private async load(): Promise<void> {
@@ -426,7 +433,7 @@ export class Marchbook {
   private leave(): void {
     const { at } = this.track;
     this.down.set(stopKey(at), this.part('.mb-page').scrollTop);
-    if (this.leaf && 'sections' in this.leaf) this.src.read?.(at.id);
+    if (this.leaf) this.src.read?.(at.id);
     this.lit.clear();
     this.card(null);
   }
@@ -435,7 +442,7 @@ export class Marchbook {
     const from = stopKey(this.track.at);
     if (!shut) this.leave();
     this.missing = missing;
-    this.drawer = false;
+    this.moved = false;
     this.box.value = '';
     this.seek(false);
     move();
@@ -459,16 +466,16 @@ export class Marchbook {
     this.seeking = true;
     this.drawHits();
   }
-  /** Into the search, or out of it. On a phone it is a sheet of its own. */
+  /** Into the search, or out of it. */
   private seek(on: boolean): void {
     if (on === this.seeking) return;
     this.seeking = on;
-    if (on) ((this.drawer = false), (this.hits = look(this.index, this.box.value)), (this.on = 0));
+    if (on) ((this.hits = look(this.index, this.box.value)), (this.on = 0));
     else if (document.activeElement === this.box) this.box.blur();
     if (this.isOpen) this.draw();
   }
   private take1(i: number): void {
-    const n = Math.min(this.hits.length, this.phone ? HITS_PHONE : HITS);
+    const n = Math.min(this.hits.length, HITS);
     const h = this.hits[i];
     if (i < n && h) this.go({ id: h.entry.id, row: h.row });
     else if (plain(this.box.value)) this.results(this.box.value.trim());
@@ -480,19 +487,15 @@ export class Marchbook {
   // ---- hands
 
   private click(e: Event): void {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-go],[data-all],[data-back],[data-fwd],[data-close],[data-menu],[data-shade],[data-find],[data-ferry],[data-act],[data-to],[data-fold],[data-sort],[data-whole],[data-pick]');
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-go],[data-all],[data-back],[data-fwd],[data-close],[data-find],[data-ferry],[data-act],[data-to],[data-fold],[data-sort],[data-whole],[data-pick]');
     if (!t || !this.el.contains(t)) return;
     const d = t.dataset;
     if (d.go !== undefined) this.go({ id: d.go, chip: d.chip, row: d.row });
     else if (d.all !== undefined) this.results(this.box.value.trim());
     else if (d.back !== undefined) this.back();
     else if (d.fwd !== undefined) this.forward();
-    else if (d.close !== undefined) this.seeking && this.phone ? this.seek(false) : this.close();
-    else if (d.menu !== undefined || d.shade !== undefined) {
-      this.drawer = d.menu !== undefined && !this.drawer;
-      this.draw();
-      if (this.drawer) this.part('.mb-nav button').focus({ preventScroll: true });
-    } else if (d.find !== undefined) {
+    else if (d.close !== undefined) this.close();
+    else if (d.find !== undefined) {
       this.seek(true);
       this.box.focus();
     } else if (d.ferry !== undefined) this.src.ferry?.();
@@ -518,11 +521,6 @@ export class Marchbook {
     const page = this.track.at.id, all = this.tables.get(page) ?? {};
     this.tables.set(page, { ...all, [id]: { ...all[id], ...change(all[id] ?? {}) } });
     this.draw();
-  }
-  /** The list of headings on a phone: the way each heading would sort at a first click. */
-  private sortBy(pick: HTMLSelectElement): void {
-    const id = pick.dataset.by, table = id && this.leaf && tablesOf(this.leaf).find((x) => x.id === id);
-    if (table && pick.value) this.table(id, () => ({ sort: nextSort(table, '', pick.value) }));
   }
   private act(act: Act['act'], arg: string): void {
     if (act === 'mark' && this.src.mark) this.src.mark(arg);
@@ -556,9 +554,7 @@ export class Marchbook {
         this.type();
         this.seeking = typing;
         this.draw();
-      } else if (this.drawer) ((this.drawer = false), this.draw());
-      else if (this.phone && this.seeking) this.seek(false);
-      else if (!e.repeat) this.close();
+      } else if (!e.repeat) this.close();
       return;
     }
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
@@ -569,7 +565,7 @@ export class Marchbook {
     }
     if (typing) {
       e.stopPropagation(); // (letters are not the game's while they are typed here)
-      const n = this.hits.length ? Math.min(this.hits.length, this.phone ? HITS_PHONE : HITS) + 1 : 0;
+      const n = this.hits.length ? Math.min(this.hits.length, HITS) + 1 : 0;
       if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault();
         this.seeking = true;
@@ -610,8 +606,8 @@ export class Marchbook {
     if (e.pointerType !== 'mouse') return;
     const t = (e.target as HTMLElement).closest<HTMLElement>('.mb-page [data-go]');
     clearTimeout(this.resting);
-    if (!t?.dataset.go || t.closest('.wk-tile, .wk-trade') || t.dataset.go === this.track.at.id) return this.card(null);
-    this.resting = window.setTimeout(() => this.card(t), REST);
+    if (!t?.dataset.go || t.closest('.wk-go') || t.dataset.go === this.track.at.id) return this.card(null);
+    if (this.moved) this.resting = window.setTimeout(() => this.card(t), REST);
   }
   private card(over: HTMLElement | null): void {
     clearTimeout(this.resting);
@@ -620,33 +616,18 @@ export class Marchbook {
     if (!over?.isConnected || !this.isOpen) return;
     const id = over.dataset.go!;
     const leaf = this.known.entries.has(id) ? this.leafOf(id) : null;
-    const html = (id.startsWith('item.') && this.src.tip?.(id.slice(5))) || (leaf && previewHtml(leaf, this.src.place));
+    const slip = id.startsWith('item.') && this.src.tip?.(id.slice(5));
+    const html = slip || (leaf && previewHtml(leaf, this.src.place));
     if (!html) return;
+    card.classList.toggle('slip', !!slip);
     card.innerHTML = signs(html);
     card.hidden = false;
     // under the link, or over it where there is no room; never past the window's edge (in the interface's own pixels)
     const all = this.el.getBoundingClientRect(), at = over.getBoundingClientRect(), k = all.width / this.el.offsetWidth || 1;
     const x = (at.left - all.left) / k, under = (at.bottom - all.top) / k + 6, above = (at.top - all.top) / k - card.offsetHeight - 6;
     card.style.left = `${Math.max(8, Math.min(x, this.el.clientWidth - card.offsetWidth - 8))}px`;
-    card.style.top = `${under + card.offsetHeight > this.el.clientHeight - 8 && above > 0 ? above : under}px`;
+    const low = this.el.clientHeight - card.offsetHeight - 8;
+    card.style.top = `${under <= low ? under : above > 0 ? above : Math.max(8, low)}px`;
   }
 
-  // ---- a phone's own back button
-
-  private push(): void {
-    if (!this.isOpen || this.pushed) return;
-    this.pushed = true;
-    if (!history.state?.hmBook) history.pushState({ ...(history.state ?? {}), hmBook: 1 }, '');
-  }
-  private wayBack(): void {
-    // (another sheet above this one was closed: its entry is gone, ours still stands)
-    if (!this.pushed || history.state?.hmBook) return;
-    this.pushed = false;
-    if (!this.isOpen) return;
-    if (this.seeking) this.seek(false);
-    else if (this.drawer) ((this.drawer = false), this.draw());
-    else if (this.track.canBack) this.back();
-    else return this.close();
-    this.push();
-  }
 }

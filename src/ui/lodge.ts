@@ -16,9 +16,9 @@ export function virtueText(stat: StatId, lo: number, hi: number): string {
 }
 
 /** The line under a talisman recipe: its virtue at your level. */
-export function talismanRowHtml(t: TalismanDef, lvl: number): string {
+export function talismanRowHtml(t: TalismanDef, lvl: number, short = false): string {
   const [lo, hi] = virtueRange(t, Math.max(lvl, t.level));
-  return `<div class="fs-xs virtue">✦ ${BASE[t.base].name} · virtue ${virtueText(t.virtue, lo, hi)}</div>`;
+  return `<div class="fs-xs virtue">✦ ${short ? '' : `${BASE[t.base].name} · virtue `}${virtueText(t.virtue, lo, hi)}</div>`;
 }
 
 /** Tooltip of a talisman recipe. */

@@ -1,16 +1,31 @@
-/* The bags' window and its two dialogs (bags.ts): layout only, the look is kit/kit.css. */
-#inv > .bg-foot { margin-top: var(--sp-4); background: var(--ground); }
-.bg-foot input { width: 130px; }
+/* The bags' window and its two dialogs (bags.ts): a sack (cut/sheets/bags.ts), a full field of its ink under a black grid. */
 .modal > .bg-thing { margin-bottom: var(--sp-4); }
 .modal #lp { width: 120px; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  /* coin and Sort stay in reach at the bottom of the sheet, over the sheet's own padding */
-  #inv > .bg-foot {
-    position: sticky; z-index: 2; bottom: calc(-1 * max(12px, env(safe-area-inset-bottom)));
-    margin: var(--sp-4) calc(-1 * var(--panel-pad)) calc(-1 * max(12px, env(safe-area-inset-bottom)));
-    padding: var(--sp-3) var(--panel-pad) max(12px, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line);
-  }
-}
 /* the pouch's line, over the parts and finds behind the bag slots */
 #bgrid .bg-pouch { grid-column: 1 / -1; margin-top: var(--sp-2); }
+
+#inv { --print: var(--i-gold); --print2: var(--chalk); }
+#inv.cut { right: 24px; bottom: 20px; width: 344px; padding: 25px 11px 12px; max-height: max(300px, calc(100 * var(--vh) - 32px - var(--hud-b, 318px))); }
+#inv.cut.open { display: flex; flex-direction: column; }
+#inv.cut h2 { font: 400 84px/0.72 var(--block); gap: 10px; flex: none; }
+/* (how much room is left: what a full sack is opened for) */
+#inv.cut h2 .sub { padding: 0 0 1px; font-size: var(--fs-sm); }
+#inv.cut h2 .sub b { font: 400 46px/0.72 var(--block); margin-right: 3px; }
+#inv.cut .k-filter { margin: 11px 0 0 -6px; flex: none; }
+#inv.cut .cut-scroll { --pb: 11px; padding: 11px 10px 11px 11px; margin: 0 -11px; }
+#inv.cut #bgrid { position: relative; isolation: isolate; gap: 3px; margin: 0; width: 325px; }
+@media (max-height: 800px) {
+  #inv.cut { padding-top: 16px; }
+  #inv.cut h2 { font: 400 58px/0.72 var(--block); }
+  #inv.cut h2 .sub b { font: 400 38px/0.72 var(--block); }
+  #inv.cut .k-filter { margin-top: 7px; }
+}
+/* (the grid's cells lie on one black mass, `gridBlock`) */
+#bgrid > .cut-block { position: absolute; left: 0; top: 0; overflow: visible; z-index: -1; pointer-events: none; }
+#bgrid .cell { background: none; }
+#bgrid .bg-pouch .title { color: var(--print); font: 400 var(--fs-xl)/1 var(--block); padding: var(--sp-3) 0 2px; }
+#bgrid .bg-pouch .k-n { color: var(--mist); }
+.bg-foot { display: flex; flex: none; align-items: flex-end; gap: var(--sp-3); margin-top: var(--sp-1); }
+.bg-foot .gold { font: 400 26px/0.76 var(--block); }
+.bg-foot .gold small { font: 700 var(--fs-xs)/1 var(--cut); }
+.bg-foot input { width: 96px; }

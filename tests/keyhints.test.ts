@@ -6,11 +6,10 @@ import { Game } from '../src/game/game';
 import { GOALS, goalText } from '../src/game/goals';
 import { CARD_GAP, CARD_SECS, GOAL_CALM, IntroQueue, introSeen, loadIntros, keepIntros, markIntro, unmarkCard } from '../src/game/intros';
 import { addMat } from '../src/game/inventory';
-import { bookKnown, FIGHT_CALM, HINTS_END, KEY_HINT, KEY_HINTS, STAND_SECS, hintNow, hintWords, knowBook, settleHints, type HintView } from '../src/game/keyhints';
+import { bookKnown, FIGHT_CALM, HINTS_END, KEY_HINT, KEY_HINTS, STAND_SECS, hintNow, knowBook, settleHints, type HintView } from '../src/game/keyhints';
 import { OPS, act, opArgs, opAt } from '../src/game/ops';
 import { marketBuy, marketSell } from '../src/game/playerops';
 import { migrate, newGame } from '../src/game/save';
-import { touchWords } from '../src/ui/touch';
 
 const SEED = 4242;
 const fresh = () => new Game(newGame('Orla', SEED), SEED);
@@ -43,31 +42,18 @@ describe('key hints: the Marchbook', () => {
     expect([now(again, { page: true }), bookKnown(again.s)]).toEqual([null, true]);
   });
 
-  it('names the key, or the way there on a phone', () => {
-    const h = KEY_HINT['key:book'];
-    expect(hintWords(h, false, false)).toContain('Press L');
-    expect(hintWords(h, true, true)).toContain('tap Menu, then Marchbook');
-    expect(hintWords(h, true, false)).toContain('tap Marchbook');
+  it('names the key', () => {
+    expect(KEY_HINT['key:book'].card).toContain('Press L');
   });
 });
 
 describe('key hints: words', () => {
-  it('are short, and a phone is never told of a key', () => {
+  it('are short', () => {
     for (const h of KEY_HINTS) {
-      for (const line of [h.card, h.touch]) {
-        expect(line.length, line).toBeLessThanOrEqual(90);
-        expect(line).toMatch(/^[\x20-\x7e]+\.$/);
-      }
-      expect(h.touch, h.id).not.toMatch(/[Pp]ress |[Cc]lick|wheel/);
+      expect(h.card.length, h.card).toBeLessThanOrEqual(90);
+      expect(h.card).toMatch(/^[\x20-\x7e]+\.$/);
       expect(h.id.length).toBeLessThan(40); // (ensureIntros keeps no longer id)
     }
-  });
-
-  it('name the Menu only where the buttons are folded under it', () => {
-    const bags = KEY_HINT['key:bags'];
-    expect(hintWords(bags, false, false)).toContain('Press B');
-    expect(hintWords(bags, true, true)).toContain('Tap Menu, then Bags');
-    expect(hintWords(bags, true, false)).toContain('Tap Bags');
   });
 });
 
@@ -283,10 +269,9 @@ describe('the Trading Post asks for one look at a price', () => {
     expect(g.p.gold).toBe(gold);
   });
 
-  it('says what to do, to a finger too', () => {
+  it('says what to do', () => {
     for (const realm of [false, true]) {
       expect(goalText(post, realm).hint).toMatch(/^Click the Trading Post.*pick any good/);
-      expect(touchWords(goalText(post, realm).hint, true)).toMatch(/^Tap the Trading Post/);
     }
   });
 });

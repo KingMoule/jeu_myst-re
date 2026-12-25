@@ -2,7 +2,7 @@
 // do. A button stands only where it can be pressed: a red chip or a tag says why not. panels/croft.css is layout only.
 import './panels/croft.css';
 import { act } from '../game/ops';
-import { emptyHtml, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tagHtml } from './kit/kit';
+import { emptyHtml, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tabsHtml, tagHtml } from './kit/kit';
 import { barterBook } from '../game/campbarter';
 import { STALL_SITE } from '../game/croftguests';
 import { escapeHtml, fmtDuration } from '../core/util';
@@ -91,7 +91,7 @@ function buildHtml(g: Game): string {
     const cur = lv ? s.levels[lv - 1] : null;
     const nx = nextLevel(g, s.id);
     const now = cur ? small(cur.does) : aside(s.blurb);
-    const next = nx ? `<div class="fs-xs cr-next"><span class="dim">Next: <b>${nx.name}</b> — ${nx.does}</span></div>${costHtml(g, nx.gold, nx.mats)}` : '<div class="fs-xs gold">Fully built.</div>';
+    const next = nx ? `<div class="fs-xs cr-next"><span class="dim">${cur ? `Next: <b>${nx.name}</b> — ` : ''}${nx.does}</span></div>${costHtml(g, nx.gold, nx.mats)}` : '<div class="fs-xs gold">Fully built.</div>';
     return rowHtml({
       pic: s.icon,
       name: `<b>${cur ? cur.name : s.levels[0].name}</b> ${pips(lv, s.levels.length)}${cur ? '' : ` ${tagHtml('staked out')}`}`,
@@ -414,18 +414,17 @@ export function homesteadHtml(g: Game): string {
   if (!g.s.homestead) return who + unclaimedHtml(g);
   const lv = (id: HomeStructId) => g.s.homestead!.lv[id] ?? 0;
   const tabs: [typeof tab, string, boolean][] = [
-    ['build', '🔨 Build', true],
-    ['garden', '🌱 Garden', true],
-    ['smoke', `${STRUCT.smokehouse.icon} Smokehouse`, lv('smokehouse') > 0],
-    ['store', `${STRUCT.storehouse.icon} Storehouse`, lv('storehouse') > 0],
-    ['trophies', `${STRUCT.trophywall.icon} Trophies`, lv('trophywall') > 0],
-    ['curios', '🔮 Curio shelf', lv('trophywall') > 0],
-    ['decor', '🌼 Decorate', true],
+    ['build', 'Build', true],
+    ['garden', 'Garden', true],
+    ['smoke', 'Smokehouse', lv('smokehouse') > 0],
+    ['store', 'Storehouse', lv('storehouse') > 0],
+    ['trophies', 'Trophies', lv('trophywall') > 0],
+    ['curios', 'Curios', lv('trophywall') > 0],
+    ['decor', 'Decorate', true],
   ];
   if (!tabs.find((t) => t[0] === tab)![2]) tab = 'build';
-  const bar = tabs.map(([id, label, on]) => `<button data-hstab="${id}" class="${tab === id ? 'on' : ''}" ${on ? '' : 'disabled'}>${label}</button>`).join('');
   const body = tab === 'garden' ? gardenHtml(g) : tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : tab === 'curios' ? curiosHtml(g) : tab === 'decor' ? decorHtml(g) : buildHtml(g);
-  return `${who}<div class="tabs2 cr-tabs">${bar}</div>${body}`;
+  return `${who}${tabsHtml('hstab', tabs.map(([id, name, on]) => ({ id, name, off: !on })), tab, { cls: 'cr-tabs' })}${body}`;
 }
 
 export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {

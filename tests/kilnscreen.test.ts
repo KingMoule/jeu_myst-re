@@ -6,10 +6,11 @@ import { blueWater } from '../src/game/aims';
 import { Game } from '../src/game/game';
 import { addMat } from '../src/game/inventory';
 import { placeOrder } from '../src/game/market';
+import { GOALS } from '../src/game/goals';
 import { newGame } from '../src/game/save';
 import { sabeth } from '../src/game/townanswers/trade';
 import type { Station } from '../src/game/world';
-import { UI, aimChipsHtml, onceASecond } from '../src/ui/ui';
+import { UI, aimChipsHtml, kilnCalls, onceASecond } from '../src/ui/ui';
 
 const SEED = 2303;
 const game = () => new Game(newGame('Potter', SEED), SEED);
@@ -47,6 +48,14 @@ function windowOn(g: Game, kind: Station['id']) {
 }
 
 describe('kiln screens', () => {
+  it('the yard opens on its Kiln tab when a ware is on the fire or the goal in hand asks for one', () => {
+    const p = game().p;
+    expect(kilnCalls(p)).toBe(false);
+    const upToFire = GOALS.slice(0, GOALS.findIndex((x) => x.id === 'fire')).map((x) => x.id);
+    expect(kilnCalls({ ...p, goalsDone: upToFire })).toBe(true);
+    expect(kilnCalls({ ...p, goalsDone: [...upToFire, 'fire'] })).toBe(false);
+    expect(kilnCalls({ ...p, kiln: { ...p.kiln, w: { id: 'x' } } as never })).toBe(true);
+  });
   it("solo: the Mason's Yard has two tabs, the second is the Kiln", () => {
     const w = windowOn(game(), 'yard');
     expect(w.html()).toContain('data-yt="yard" class="on"');

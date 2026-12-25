@@ -11,6 +11,7 @@ import { act, refusalOf } from '../game/ops';
 import { canCall } from '../game/raising';
 import { mySeasonWork, seasonWork, spareGoods, type SeasonWorkView } from '../game/seasonwork';
 import { atSeasonSite } from '../game/worksite';
+import { seasonWorkSvg } from './cut/sheets/seasonwork';
 import { goodCell, rowHtml, sectHtml } from './kit/kit';
 import { keepTogether } from './text';
 
@@ -70,11 +71,11 @@ function stateHtml(v: SeasonWorkView): string {
           : `${cap(stageWord(v.raised + 1))} is ready at ${pct(READY_AT[v.raised])}% of all goods.`;
   const last = v.last ? `<span class="sw-last">Last load: <b>${escapeHtml(v.last)}</b></span>` : '';
   return `<div class="sw-state"><span>${words}</span>${last}</div>
-    <div class="sw-whole"><div class="bar thin"><i style="width:${all}%"></i>${READY_AT.map((at, i) => `<u class="${v.ready > i ? 'on' : ''}" style="left:${at * 100}%"></u>`).join('')}</div><span class="k-n">${all}%</span></div>`;
+    <div class="sw-whole"><div class="bar"><i style="width:${all}%"></i>${READY_AT.map((at, i) => `<u class="${v.ready > i ? 'on' : ''}" style="left:${at * 100}%"></u>`).join('')}</div><span class="k-n">${all}%</span></div>`;
 }
 
 const seasonShort = (id: string) => (SEASONS.find((s) => s.id === id)?.name ?? '').replace(/^The /, '');
-const ribbonHtml = (season: string, state: 0 | 1 | 2) => `<span class="sw-ribbon${state === 2 ? ' gilt' : state ? '' : ' none'}" style="--rib:${SEASONS.find((s) => s.id === season)?.color ?? '#c9973e'}" aria-hidden="true"></span>`;
+const ribbonHtml = (season: string, state: 0 | 1 | 2) => `<span class="sw-ribbon${state === 2 ? ' gilt' : state ? '' : ' none'}" data-season="${season}" aria-hidden="true"></span>`;
 
 function marksHtml(g: Game, v: SeasonWorkView): string {
   const my = mySeasonWork(g);
@@ -91,7 +92,7 @@ function marksHtml(g: Game, v: SeasonWorkView): string {
     const [earned, gilded] = my.ribbons[s.id];
     return `<span class="sw-kept">${ribbonHtml(s.id, gilded > 0 ? 2 : 1)}${escapeHtml(seasonShort(s.id))} ribbon ×${earned}${gilded ? `, ${gilded} gilded` : ''}</span>`;
   });
-  return `<div class="sw-mine card">${ribbonHtml(v.def.season, my.ribbon)}<div class="k-main"><div><b class="sw-marks" data-sw-marks="${n}">${num(n)} mark${n === 1 ? '' : 's'}.</b> ${words}</div>
+  return `<div class="sw-mine">${ribbonHtml(v.def.season, my.ribbon)}<div class="k-main"><div><b class="sw-marks" data-sw-marks="${n}"><i>${num(n)}</i> mark${n === 1 ? '' : 's'}.</b> ${words}</div>
     ${kept.length ? `<div class="sw-ribbons fs-xs">${kept.join('')}</div>` : `<div class="fs-xs dim">Each point you give is a mark of yours.</div>`}</div></div>`;
 }
 
@@ -164,7 +165,7 @@ function crewHtml(g: Game, v: SeasonWorkView): { html: string; lit: boolean } {
     else say = can.why === 'range' ? 'Call them from the Yard, or from the work itself.' : 'A crew comes by itself every few hours.';
   }
   const chest = v.chest >= 1 ? `<b class="gold">${num(v.chest)} gold</b> in the chest: a share from the heavy purses of the realm. It pays the crew.` : 'The chest is empty. The heavy purses of the realm fill it, and it pays the crew.';
-  return { lit, html: `<div class="sw-crew card"><div class="k-main"><div>${say}</div><div class="fs-xs dim">${chest} You are asked for no gold.</div></div>${press}</div>` };
+  return { lit, html: `<div class="sw-crew"><div class="k-main"><div>${say}</div><div class="fs-xs dim">${chest} You are asked for no gold.</div></div>${press}</div>` };
 }
 
 function singlesHtml(mine: readonly Held[]): string {
@@ -175,6 +176,7 @@ function singlesHtml(mine: readonly Held[]): string {
       pic: goodCell(h.mat),
       name: escapeHtml(MAT[h.mat].name),
       small: `<div class="fs-xs dim">${h.pts} mark${h.pts === 1 ? '' : 's'} each · you carry ${num(h.have)}</div>`,
+      fig: `+${num(h.fits * h.pts)}`,
       acts: `${h.fits > 1 ? btn(1, '1') : ''}${h.fits > 10 ? btn(10, '10') : ''}${btn(h.fits, h.fits < h.have ? `All that fit (${num(h.fits)})` : h.fits > 1 ? `All (${num(h.fits)})` : 'Give it')}`,
     });
   });
@@ -237,10 +239,10 @@ export function seasonWorkHtml(g: Game): string {
   const tag = v.raised >= 3 ? 'crowned' : `${v.raised} of 3 raised`;
   const left = standsFor(g, v);
   const short = v.raise ? 'The crew is at work' : v.ready > v.raised ? `<b class="gold">${cap(stageWord(v.raised + 1))} is ready to raise</b>` : `${tag}, ${pct(v.fill)}% of all goods`;
-  return `<section class="sw" aria-label="The ${v.def.name}"><details${foldOpen(g, v) ? ' open' : ''}>
+  return `<section class="sw" data-season="${v.def.season}" aria-label="The ${v.def.name}"><details${foldOpen(g, v) ? ' open' : ''}>
     <summary role="button" data-sw-fold="1"><span class="title sect">The ${v.def.name}<span class="sw-short">${short}</span></span></summary>
-    <div class="sw-what">${SEASON_WORK_DESC[v.def.id] ?? ''} <span class="dim">Everyone's goods go in together, and a crew raises it in three stages.</span> <span class="k-tag${v.raised >= 3 ? ' gold' : ''}">${tag}</span></div>
-    ${stateHtml(v)}${marksHtml(g, v)}${barsHtml(v, mine)}${boonHtml(v)}${giveHtml(g, v, mine, !crew.lit)}${crew.html}${singlesHtml(mine)}
+    <div class="sw-head">${seasonWorkSvg(v.def.id, v.raised, v.ready)}<div class="k-main"><div class="sw-what">${SEASON_WORK_DESC[v.def.id] ?? ''} <span class="dim">Everyone's goods go in together, and a crew raises it in three stages.</span> <span class="k-tag${v.raised >= 3 ? ' gold' : ''}">${tag}</span></div>
+    ${stateHtml(v)}</div></div>${marksHtml(g, v)}${barsHtml(v, mine)}${boonHtml(v)}${giveHtml(g, v, mine, !crew.lit)}${crew.html}${singlesHtml(mine)}
     ${left === undefined ? '' : `<div class="fs-xs dim">It stands ${waitWords(left)} more, then the next work is staked out. Ribbons are kept.</div>`}</details></section>`;
 }
 

@@ -38,8 +38,8 @@ export function mountPerf(g: Game, renderer: Renderer, perf: PerfStats) {
   const el = document.createElement('div');
   el.id = 'perf';
   el.style.cssText =
-    'position:fixed;left:8px;top:84px;z-index:60;padding:6px 8px;border-radius:6px;background:rgba(10,8,6,0.78);' +
-    'border:1px solid rgba(232,200,96,0.35);color:#e8dcc0;font:11px/1.35 ui-monospace,Consolas,monospace;' +
+    'position:fixed;left:8px;top:84px;z-index:60;padding:6px 8px;background:color-mix(in srgb, var(--well) 78%, transparent);' +
+    'border:1px solid color-mix(in srgb, var(--gold) 35%, transparent);color:var(--text);font:var(--fs-xs)/1.35 var(--font-code);' +
     'pointer-events:none;white-space:pre;display:none';
   document.body.appendChild(el);
   let on = /[?&]perf\b/.test(location.search);
@@ -59,11 +59,11 @@ export function mountPerf(g: Game, renderer: Renderer, perf: PerfStats) {
     last = now;
     const t = renderer.three?.stats();
     const online = g.sim.onlineCount();
-    const col = (ms: number, budget: number) => (ms > budget ? '#ff8a7a' : ms > budget * 0.6 ? '#ffd27a' : '#9fe39f');
+    const col = (ms: number, budget: number) => (ms > budget ? 'var(--red)' : ms > budget * 0.6 ? 'var(--gilt)' : 'var(--good)');
     const row = (k: string, ms: number, budget: number, extra = '') =>
       `<span style="color:${col(ms, budget)}">${k.padEnd(7)}${ms.toFixed(2).padStart(6)} ms</span>${extra}`;
     el.innerHTML = [
-      `<b style="color:#ffd75a">${perf.fps.toFixed(0)} fps</b>  worst ${perf.worst.toFixed(0)} ms`,
+      `<b style="color:var(--gold)">${perf.fps.toFixed(0)} fps</b>  worst ${perf.worst.toFixed(0)} ms`,
       row('update', perf.update, 4, `  ×${perf.steps.toFixed(1)}`),
       row('render', perf.render, 8),
       row('ui', perf.ui, 3),

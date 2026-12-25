@@ -283,7 +283,7 @@ describe('questbook: the reward toast of a claim', () => {
   const listen = (g: Game) => {
     const said: string[] = [];
     const el = { addEventListener() {}, classList: { contains: () => false } } as unknown as HTMLElement;
-    new Questbook(g, { toast: () => {}, note: (t) => said.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el, () => false);
+    new Questbook(g, { toast: () => {}, note: (t) => said.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el);
     return said;
   };
   /** Notice `id` taken in week `w`, done, and claimed in week `later`. */
@@ -302,7 +302,7 @@ describe('questbook: the reward toast of a claim', () => {
     const g = pastGear('all');
     const [notes, toasts]: [string[], string[]] = [[], []];
     const el = { addEventListener() {}, classList: { contains: () => false } } as unknown as HTMLElement;
-    new Questbook(g, { toast: (t) => toasts.push(t), note: (t) => notes.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el, () => false);
+    new Questbook(g, { toast: (t) => toasts.push(t), note: (t) => notes.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el);
     g.p.quests = { ...newQuestSave(), a: { q_held_to_straw: { s: 1, c: 0, t: 0 } } };
     g.emit('quest', 'step', 'q_held_to_straw');
     expect(notes[0]).toMatch(/^✓ Held to Straw: step 1 of 5 done$/);

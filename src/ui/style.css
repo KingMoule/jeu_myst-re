@@ -1,6 +1,6 @@
 /* The HUD and the panels' own layout. The shared look (tokens, frames, buttons, rows, cells) is kit/kit.css, loaded first. */
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f16; color: var(--text); user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--shade); color: var(--text); user-select: none; }
 canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; font-size: var(--fs-md); }
@@ -25,30 +25,15 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #pf-hpt, #pf-gold, #pf-xpt { font-variant-numeric: tabular-nums; }
 #pframe .pf-purse { flex-shrink: 0; max-width: 53%; }
 #pframe .pf-skill { text-align: right; cursor: help; }
-/* A fine brass inlay catches the light along the upper rim. */
-#pframe, #mapbox, #goals, #hotbar {
-  background:
-    linear-gradient(90deg, transparent, #e4bd7a99 35%, #fff1c3bd 50%, #e4bd7a99 65%, transparent) top center / 88% 1px no-repeat,
-    linear-gradient(155deg, rgba(52, 39, 26, .96), rgba(21, 17, 14, .96) 58%, rgba(27, 23, 20, .94));
-  border-color: #997549 #61482c #53402a;
-  box-shadow: 0 0 0 1px #100c08, inset 0 0 0 2px #110d0977, 0 3px 10px #0008;
-}
-#pframe .dim, #hudright .dim { color: #c6b798; }
-#pframe .hp > i { background: linear-gradient(#e04848, #8a1e1e); transition: width 0.18s ease-out; }
-#pframe .hp > i.chip { background: linear-gradient(#ffe2b0, #c98a4a); opacity: 0.85; transition: width 0.45s ease-in 0.35s; }
+#pframe .dim, #hudright .dim { color: var(--soft); }
+#pframe .bar > i { width: 100%; transform-origin: left; }
+#pframe .hp > i { background: var(--red); transition: transform 0.18s ease-out; }
+#pframe .hp > i.chip { background: var(--lore); opacity: 0.85; transition: transform 0.45s ease-in 0.35s; }
 #pframe .hp > i.chip.snap, #pframe .xp > i.snap { transition: none; }
-#pframe .xp > i { transition: width 0.35s ease-out; }
+#pframe .xp > i { transition: transform 0.35s ease-out; }
 #pframe .xp { height: 6px; margin-top: var(--sp-2); }
-#pframe .xp > i { background: linear-gradient(#b48cff, #5a3a9a); }
-/* a soft violet glint on every XP gain: the bar answers the action that fed it */
-#pframe .xp.gain { animation: xp-gain 0.7s ease-out; }
-@keyframes xp-gain {
-  0% { box-shadow: 0 0 0 0 rgba(190, 150, 255, 0), inset 0 0 0 0 rgba(255, 255, 255, 0); }
-  20% { box-shadow: 0 0 7px 1px rgba(190, 150, 255, 0.75), inset 0 0 4px rgba(255, 255, 255, 0.35); }
-  100% { box-shadow: 0 0 0 0 rgba(190, 150, 255, 0), inset 0 0 0 0 rgba(255, 255, 255, 0); }
-}
+#pframe .xp > i { background: var(--violet); }
 #pframe .xp { cursor: help; }
-@media (prefers-reduced-motion: reduce) { #pframe .xp.gain { animation: none; } }
 
 /* minimap */
 /* the right column: the minimap box, then the goal card stacked under it at whatever height the box has
@@ -56,31 +41,26 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #hudright { position: absolute; right: 10px; top: 10px; width: 196px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 #hudright > * { pointer-events: auto; }
 #mapbox { position: relative; padding: 6px; }
-#mapbox canvas { width: 184px; height: 184px; display: block; border: 1px solid #000; image-rendering: pixelated; cursor: pointer; }
+#mapbox canvas { width: 184px; height: 184px; display: block; border: 1px solid var(--shade); image-rendering: pixelated; cursor: pointer; }
 #mapbox .zone { text-align: center; margin-top: var(--sp-2); font-size: var(--fs-md); }
 /* a short window with the bags open: the map gives way, so that the goal (or a tip) is read whole above them */
-@media (min-width: 701px) and (max-height: 800px) and (pointer: fine) {
-  #ui:has(#inv.open) #minimap { display: block; width: 108px; height: 108px; margin: 0 auto; }
+@media (max-height: 800px) {
+  #ui#ui[data-on~='inv'] #minimap { display: block; width: 108px; height: 108px; margin: 0 auto; }
 }
-#mapbox #daysky { position: absolute; left: 10px; top: 10px; width: 22px; height: 22px; border: 0; image-rendering: auto; pointer-events: auto; cursor: help; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
+#mapbox #daysky { position: absolute; left: 10px; top: 10px; width: 22px; height: 22px; border: 0; image-rendering: auto; pointer-events: auto; cursor: help; }
 #menubar { position: absolute; right: 214px; top: 10px; display: flex; flex-direction: column; gap: 4px; }
-#menubar button { width: 40px; height: 36px; padding: 0; font-size: 18px; position: relative; }
+#menubar button { width: 40px; height: 36px; padding: 0; font-size: var(--fs-xl); position: relative; }
 /* a menu entry's own sign (ui/kit/signs.ts), twice its 16 pixels */
 #menubar .mat-ic { width: 32px; height: 32px; vertical-align: middle; }
 #menubar button .k { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); color: var(--dim); }
-/* touch never shows a hover title: phones get a tiny caption under each menubar icon instead of the key letter */
-#menubar button .lb { display: none; }
-/* Phone HUD: the Menu button and its sheet exist on phones only; on desktop the sheet is invisible to layout */
-#btn-menu { display: none; }
-#menusheet { display: contents; }
-/* a menu entry's badge (menusheet.ts): a count or "!" in a pip at the top right; an empty one is a plain dot */
-#menubar button[data-badge]::after { content: attr(data-badge); position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #c8402e; border: 1px solid #1a0f08; color: #fff; font: 700 10px/14px 'Segoe UI', Tahoma, sans-serif; text-align: center; pointer-events: none; }
+/* a menu entry's badge (badge.ts): a count or "!" in a pip at the top right; an empty one is a plain dot */
+#menubar button[data-badge]::after { content: attr(data-badge); position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; background: var(--notice); border: 1px solid var(--ink); color: var(--shine); font: 700 var(--fs-2xs)/14px var(--font-body); text-align: center; pointer-events: none; }
 #menubar button[data-badge='']::after { min-width: 0; width: 11px; height: 11px; padding: 0; top: -3px; right: -3px; }
 /* a locked technique on the hotbar: the icon greys out, the level it unlocks at stays readable */
 .slot-ab.sealed { filter: none; opacity: 1; border-style: dashed; }
 .slot-ab.sealed .ic, .slot-ab.sealed .key { filter: grayscale(1); opacity: 0.4; }
-.slot-ab .lk { position: absolute; left: 0; right: 0; bottom: 0; font: 700 var(--fs-2xs)/12px 'Segoe UI', Tahoma, sans-serif; text-align: center; color: #e8d6a8; background: rgba(10, 7, 4, 0.78); border-radius: 0 0 3px 3px; pointer-events: none; }
-#tip .tip-lock { margin-top: 3px; color: #e8c890; }
+.slot-ab .lk { position: absolute; left: 0; right: 0; bottom: 0; font: 700 var(--fs-2xs)/var(--fs-sm) var(--font-body); text-align: center; color: var(--lore); background: color-mix(in srgb, var(--well) 78%, transparent); pointer-events: none; }
+#tip .tip-lock { margin-top: 3px; font-weight: 700; }
 
 /* the skills panel's how-to: one line per kind of skill, its name as a lead */
 .sk-how { list-style: none; margin: var(--sp-4) 0 0; padding: var(--sp-3) 0 0; border-top: 1px solid var(--border); color: var(--dim); line-height: 1.4; }
@@ -91,25 +71,23 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #hudright > .frame { min-width: 0; width: 100%; overflow-wrap: anywhere; }
 #goals { padding: var(--sp-4); font-size: var(--fs-sm); line-height: 1.35; }
 #goals .q-line:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-/* (the card in one line, on a phone in a fight: fighthud.ts) */
-#goals > .g-fold { display: none; }
 #goals .g-title { color: var(--gold); font-weight: bold; margin-bottom: 3px; }
 /* a first-visit intro (game/intros.ts) takes the goal card's slot for a few seconds: warmer rim, a soft arrival */
-#goals.intro { border-color: #e8c27a; box-shadow: 0 0 0 1px #e8c27a40, 0 0 14px #e8c27a30; cursor: pointer; animation: intro-in 0.35s ease-out; }
-#goals .g-kept { margin: 0 0 var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 1px solid #6b533299; }
-#goals .intro-new { white-space: nowrap; font-size: var(--fs-xs); font-weight: normal; color: #1d1408; background: #e8c27a; border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+#goals.intro { border-color: var(--gilt);  cursor: pointer; animation: intro-in 0.35s ease-out; }
+#goals .g-kept { margin: 0 0 var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+#goals .intro-new { white-space: nowrap; font-size: var(--fs-xs); font-weight: normal; color: var(--ink); background: var(--gilt); padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
 @keyframes intro-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 /* a station window's first-open line, under its title */
-.intro-sub { margin: 0 0 8px; padding: 5px 8px; border-left: 3px solid #e8c27a; background: #e8c27a14; color: #f0e2c0; font-size: var(--fs-sm); border-radius: 0 3px 3px 0; }
-/* (the event banners: hover, focus or tap for a line on what the event is, bannerhints.ts) */
+.intro-sub { margin: 0 0 8px; color: var(--text); font: 700 var(--fs-md)/1.4 var(--cut); }
+/* (the event banners: hover or focus for a line on what the event is, bannerhints.ts) */
 #rift, #wboss, #cvhud { cursor: help; }
 #rift:focus-visible, #wboss:focus-visible, #cvhud:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-#rift { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #ff4fd8; min-width: 300px; }
-#rift .bar > i { background: linear-gradient(#ff4fd8, #8a1e7a); }
-#wboss { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #ffb347; min-width: 300px; }
-#wboss .bar > i { background: linear-gradient(#ffb347, #8a4a12); }
-#cvhud { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #e8b86a; min-width: 300px; }
-#cvhud .bar > i { background: linear-gradient(#e8b86a, #7a5226); }
+#rift { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: var(--rift); min-width: 300px; }
+#rift .bar > i { background: var(--rift); }
+#wboss { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: var(--great); min-width: 300px; }
+#wboss .bar > i { background: var(--great); }
+#cvhud { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: var(--gilt); min-width: 300px; }
+#cvhud .bar > i { background: var(--gilt); }
 
 /* the interface drawn large on a small screen (uiscale.ts `tightDesktop`): the side menu lies along the top, between the player's frame and
    the map, and what opens or is announced stands under it */
@@ -119,182 +97,138 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #ui[data-tight] :is(#rift, #wboss, #cvhud) { margin-top: 44px; }
 /* (the chat ends where the hotbar begins, 163px left of the middle) */
 #ui[data-tight] #chat { width: min(430px, calc(50 * var(--vw) - 179px)); }
-#ui[data-tight] #station { top: calc(50% + 23px); max-height: min(calc(84 * var(--vh)), calc(100 * var(--vh) - 70px)); }
-#ui[data-tight] :is(#inv, #char, #skills) { max-height: calc(100 * var(--vh) - 66px); }
+/* (the menu lies along the top: a window may come as far as the map. With the bags open the map makes room, whole) */
+#ui[data-tight] { --side: 218px; }
+#ui#ui[data-tight][data-on~='inv'] #mapbox { display: none; }
 
 /* hotbar */
 #hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px; display: flex; gap: 5px; align-items: flex-end; }
-.slot-ab { width: 46px; height: 46px; border: 1px solid var(--border-hi); border-radius: 4px; background: #1a140e; position: relative; font-size: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.slot-ab { width: 46px; height: 46px; border: 1px solid var(--border-hi); background: var(--ground); position: relative; font-size: var(--fs-sign); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .slot-ab .key { position: absolute; left: 3px; top: 1px; font-size: var(--fs-2xs); color: var(--gold); }
-#hotbar .slot-ab {
-  padding: 0; overflow: hidden; touch-action: manipulation;
-  background: radial-gradient(ellipse at 50% 28%, #4d3a24, #231910 74%);
-  box-shadow: inset 0 1px 0 #ffda9044, inset 0 -2px 3px #0008, 0 1px 2px #000a;
-}
+#hotbar .slot-ab { padding: 0; overflow: hidden; }
 #hotbar button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-#hotbar button:active { box-shadow: inset 0 2px 8px #000d; border-color: var(--gold); }
-@media (hover: hover) {
-  #hotbar button:hover { border-color: #ffdf8e; background: radial-gradient(ellipse at top, #75552d, #302213); }
-}
 #hotbar [data-eat] { margin-left: 8px; }
 #hotbar [data-pot], #hotbar .buff { margin-left: 4px; }
-#hotbar .key, #hotbar .q { text-shadow: 0 1px 2px black; font-variant-numeric: tabular-nums; }
-#hotbar .cd { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-md); font-variant-numeric: tabular-nums; color: white; font-weight: bold; text-shadow: 0 1px 3px black; background: conic-gradient(#090908e6 var(--remaining), #1710087a 0); }
+#hotbar .key, #hotbar .q { font-variant-numeric: tabular-nums; }
+#hotbar .cd { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-md); font-variant-numeric: tabular-nums; color: var(--chalk); font-weight: bold; }
 #hotbar .cd:empty { display: none; }
-#hotbar .cd::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; background: conic-gradient(#edc57d var(--remaining), #fff2 0); mask: radial-gradient(closest-side, transparent calc(100% - 2px), black calc(100% - 1px)); }
 #hotbar .slot-ab > * { pointer-events: none; }
-#hotbar .ic svg { display: block; filter: drop-shadow(0 2px 0 #110b08); }
+#hotbar .ic svg { display: block; }
 #hotbar .sealed .ic { transform: translateY(-4px) scale(.875); }
 #hotbar .key, #hotbar .q { z-index: 1; }
-#hotbar .q { padding: 0 2px; color: #ffebbe; border-radius: 2px; background: #1c120cdb; }
+#hotbar .q { padding: 0 2px; color: var(--bright); background: color-mix(in srgb, var(--ink) 85.9%, transparent); }
 .slot-ab.locked { filter: grayscale(1); opacity: 0.4; }
 .slot-ab .q { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); }
 /* a material drawn, not an emoji (ui/maticon.ts): as big as the text it stands in */
 /* item pictures (render/icons): 16 pixels square, shown at whole multiples so that every pixel keeps its shape */
 .mat-ic { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; background: center / 100% 100% no-repeat; image-rendering: pixelated; }
 .cell .mat-ic, .recipe .ic .mat-ic, .kiln-ware .ic .mat-ic, #hotbar .buff .mat-ic { width: 32px; height: 32px; vertical-align: middle; }
-#actionbar { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); font-size: var(--fs-sm); text-shadow: 0 0 3px #000; color: #ffe6a8; }
+#actionbar { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); font-size: var(--fs-sm); color: var(--lore); }
 /* what a gatherer is after (skills-next §4): chips over the action bar */
 /* centred, and never as wide as the chat box beside it (448px a side) */
-#aimbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-2); width: max-content; max-width: max(384px, calc(100 * var(--vw) - 896px)); font-size: var(--fs-sm); text-shadow: 0 0 3px #000; }
+#aimbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-2); width: max-content; max-width: max(384px, calc(100 * var(--vw) - 896px)); font-size: var(--fs-sm); }
 #aimbar:empty { display: none; }
-#aimbar .aim-for { padding: var(--sp-1) var(--sp-3); color: #ffe6a8; background: #1c120cdb; border-radius: var(--radius); }
-#aimbar button:disabled { opacity: 1; color: #b8aa90; background: #1c120cdb; border-color: var(--border); }
+#aimbar .aim-for { padding: var(--sp-1) var(--sp-3); color: var(--lore); background: color-mix(in srgb, var(--ink) 85.9%, transparent); }
+#aimbar button:disabled { opacity: 1; color: var(--soft); background: color-mix(in srgb, var(--ink) 85.9%, transparent); border-color: var(--border); }
 
 /* chat */
 #chat { position: absolute; left: 10px; bottom: 10px; width: 430px; height: 230px; display: flex; flex-direction: column; padding: 4px; }
 #chat .tabs { display: flex; gap: var(--sp-1); margin-bottom: var(--sp-2); }
 #chat .tabs button { padding: 0 var(--sp-4); font-size: var(--fs-xs); }
-#chat .log { flex: 1; overflow-y: auto; font-size: var(--fs-sm); line-height: 1.35; padding: 10px var(--sp-2) var(--sp-1); user-select: text;
-  /* lines scrolled half out of view fade at the top edge instead of being sliced */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px); mask-image: linear-gradient(to bottom, transparent 0, #000 12px); }
+#chat .log { flex: 1; overflow-y: auto; font-size: var(--fs-sm); line-height: 1.35; padding: 10px var(--sp-2) var(--sp-1); user-select: text; }
 #chat .log div { word-wrap: break-word; }
-#chat .log .n { color: #9fd8ff; cursor: pointer; }
-/* a place named in chat (ui/chatplaces.ts): hover or tap for where it is, click to ping it on the minimap */
-#chat .log .cplace { color: #e8d49a; border-bottom: 1px dotted #e8d49a99; cursor: pointer; }
-#chat .log .cplace:hover { color: #fff2c8; border-bottom-style: solid; }
+#chat .log .n { color: var(--sky); cursor: pointer; }
+/* a place named in chat (ui/chatplaces.ts): hover for where it is, click to ping it on the minimap */
+#chat .log .cplace { color: var(--lore); border-bottom: 1px dotted color-mix(in srgb, var(--lore) 60%, transparent); cursor: pointer; }
+#chat .log .cplace:hover { color: var(--bright); border-bottom-style: solid; }
 #chat .log .me { color: var(--gold); }
-#chat .log .plr { color: #fff; }
-#chat .log .pn { color: #8ff0b0; font-weight: 700; }
-#chat .log .trade { color: #f0c080; }
-#chat .log .sys { color: #b8b8b8; font-style: italic; }
-#chat .log .t { color: #8a7c60; font-size: var(--fs-xs); margin-right: 3px; }
+#chat .log .plr { color: var(--shine); }
+#chat .log .pn { color: var(--good); font-weight: 700; }
+#chat .log .trade { color: var(--brass-hi); }
+#chat .log .sys { color: var(--silver); }
+#chat .log .t { color: var(--dim); font-size: var(--fs-xs); margin-right: 3px; }
 #chat input { margin-top: var(--sp-2); width: 100%; }
 
 /* panels */
-#inv { right: 10px; bottom: 10px; width: var(--bags-w); max-height: calc(100 * var(--vh) - 10px - var(--strip)); overflow-y: auto; }
-#char, #skills { right: calc(20px + var(--bags-w)); bottom: 10px; width: 330px; max-height: calc(100 * var(--vh) - 10px - var(--strip)); overflow-y: auto; }
+/* (the bags stand under the goal's words, wherever those end: --hud-b, cut/safe.ts; it stops at #inv, or every cell in the bags is styled again when it changes) */
+@property --hud-b { syntax: '*'; inherits: false; }
+#inv { right: 10px; bottom: 10px; width: var(--bags-w); max-height: max(300px, calc(100 * var(--vh) - 22px - var(--hud-b, 318px))); overflow-y: auto; }
+#char, #skills { right: calc(20px + var(--bags-w)); bottom: var(--safe-b); width: 330px; max-height: calc(100 * var(--vh) - var(--safe-b) - var(--strip)); overflow-y: auto; }
 .statlist { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; font-size: var(--fs-sm); }
 .skill { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-3); }
-.skill .ic { font-size: 20px; width: 26px; text-align: center; }
+.skill .ic { font-size: var(--fs-sign); width: 26px; text-align: center; }
 /* Gathering 2: the Lore tab (ui/lore.ts): a gold bar, and an unfound curio as a dark silhouette of its icon */
 .skill.lore { margin-bottom: var(--sp-2); }
-.skill.lore .bar > i { background: linear-gradient(#e8d898, #8a7a3a); }
+.skill.lore .bar > i { background: var(--lore); }
 .skill.lore .lore-next { overflow-wrap: anywhere; }
 .lore-views { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .lore-views button { flex: auto; padding-inline: var(--sp-2); }
-/* S3.5b: whose croft (the row wraps on a phone), and another's seen by a visitor */
+/* S3.5b: whose croft, and another's seen by a visitor */
 .croft-who { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
 .croft-visit { overflow-wrap: anywhere; }
 #realm { left: 50%; top: var(--strip); transform: translateX(-50%); width: 640px; max-height: calc(78 * var(--vh)); overflow-y: auto; }
-table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
-th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid var(--border); padding: 3px var(--sp-2); position: sticky; top: 0; background: var(--bg2-solid); }
-td { padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid rgba(107,83,50,0.25); }
-tr.me td { color: var(--gold); }
 #realm th { top: calc(var(--hit) + var(--sp-3)); } /* below the sticky panel header */
-tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
 .vault-acts { margin-top: var(--sp-4); flex-wrap: wrap; row-gap: var(--sp-2); }
 
 /* station windows */
-#station { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 760px; max-height: min(calc(84 * var(--vh)), calc(100 * var(--vh) - 2 * var(--strip))); overflow: hidden; display: none; flex-direction: column; }
+/* between the hero's slab and the action bar, left of the menu's column (--side); a window sets its width as --w */
+#station { --w: 760px; left: min(50%, calc(100% - var(--side) - var(--w) / 2)); top: calc((100% + var(--safe-t) + var(--over) - var(--safe-b)) / 2); transform: translate(-50%, -50%); width: var(--w); max-width: calc(100% - var(--side) - 10px); max-height: min(calc(84 * var(--vh)), calc(100 * var(--vh) - var(--safe-t) - var(--safe-b) - var(--over))); overflow: hidden; display: none; flex-direction: column; }
 #station.open { display: flex; }
-#station[data-kind="vault"] { width: 470px; } /* the 8-wide shelf grid left half of the wide window empty */
+#station[data-kind="vault"] { --w: 470px; } /* the 8-wide shelf grid left half of the wide window empty */
 /* with the bags open beside it, the station window centres in the space left of them */
-#inv.open ~ #station.open { left: max(390px, calc((100% - 10px - var(--bags-w)) / 2)); }
+#ui[data-tight] #inv.open ~ #station.open:not([data-kind='vault'], .craft) { --w: min(760px, calc(100% - 44px - var(--bags-w))); }
+#inv.open ~ #station.open { left: max(calc(var(--w) / 2 + 10px), calc((100% - 10px - var(--bags-w)) / 2)); }
 #station > h2 { flex: none; }
 #station .body { overflow-y: auto; flex: 1; }
 .mk { display: grid; grid-template-columns: 300px 1fr; gap: 10px; min-height: 420px; }
 .mk .list { overflow-y: auto; max-height: calc(60 * var(--vh)); }
 .mk .detail { padding: var(--sp-2); }
-canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px solid var(--border); border-radius: 3px; display: block; margin: var(--sp-3) 0; }
+canvas.chart { width: 100%; height: 120px; background: var(--well); border: 1px solid var(--border); display: block; margin: var(--sp-3) 0; }
 
 /* tooltip */
-#tip .aff { color: #8fb8ff; }
 /* a talisman's trophy virtue (Trophy Lodge) */
-.virtue { color: #e8c87a; }
-.grain { color: #d8b088; }
+.virtue { color: var(--gilt); }
+.grain { color: var(--soft); }
 #tip .aff .grain { font-size: var(--fs-2xs); }
 #tip .aff .virtue { font-size: var(--fs-2xs); }
-#tip .base { color: #ece6d6; }
-#tip .tip-sub { color: var(--dim, #9a9a9a); }
-#tip .tip-rar { display: inline-block; font-size: var(--fs-2xs); font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding: 0 4px; border: 1px solid; border-radius: 3px; line-height: 14px; margin-right: 2px; }
-#tip .tip-cmp { margin-top: var(--sp-2); padding: 3px var(--sp-3); border-left: 2px solid var(--border); background: rgba(255, 255, 255, 0.04); }
+#tip .base { color: var(--text); }
+#tip .tip-sub { color: var(--dim, var(--silver)); }
 #tip .tip-keys > div { margin-top: 0 !important; }
 
 /* toasts */
 /* one place, on the desktop: the strip at the top between the character frame and the menu, which every window leaves free (--strip: they
-   begin below it), and under a banner (a rift, a great foe, a caravan) when one is up. Long lines wrap inside it. (Phones: further down) */
-#ui { --strip: 60px; }
+   begin below it), and under a banner (a rift, a great foe, a caravan) when one is up. Long lines wrap inside it. */
+#ui { --strip: 60px; --side: 268px; }
 #toasts { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); pointer-events: none; }
-.toast { font-family: Georgia, serif; font-size: var(--fs-xl); text-shadow: 0 0 4px #000, 0 0 8px #000, 0 0 2px #000; animation: toast 3s forwards; white-space: nowrap; padding: 3px 34px; border-radius: 3px; background: linear-gradient(90deg, rgba(12, 9, 6, 0) 0%, rgba(12, 9, 6, 0.66) 20%, rgba(12, 9, 6, 0.66) 80%, rgba(12, 9, 6, 0) 100%); }
-@media (min-width: 701px) and (min-height: 501px), (min-width: 701px) and (not (pointer: coarse)) {
-  #toasts { z-index: 25; width: max-content; max-width: max(420px, calc(100 * var(--vw) - 540px)); }
-  .toast { white-space: normal; text-align: center; text-wrap: balance; overflow-wrap: anywhere; line-height: 1.25; }
-  #ui[data-tight] #toasts { top: 54px; }
-  #ui:not(:has(> .panel.open)):has(> :is(#rift, #wboss, #cvhud)[style*="block"]) #toasts { top: 84px; }
-  #ui[data-tight]:not(:has(> .panel.open)):has(> :is(#rift, #wboss, #cvhud)[style*="block"]) #toasts { top: 128px; }
-  /* a window is open: the strip's height is all there is (UI.toast drops the oldest), on a ground of its own; the banner stands aside */
-  #ui:has(> .panel.open) #toasts, #ui[data-tight]:has(> .panel.open) #toasts { top: 5px; max-height: calc(var(--strip) - 8px); gap: 2px; }
-  #ui:has(> .panel.open) #toasts .toast { font-size: var(--fs-lg); padding: 1px 16px 2px; background: #17110cf2; box-shadow: inset 0 0 0 1px #6b5332; animation-name: toast-strip; }
-  #ui:not([data-tight]):has(> .panel.open) :is(#rift, #wboss, #cvhud) { left: auto; right: 264px; transform: none; }
-  #ui:not([data-tight]):has(> .panel.open):has(> :is(#rift, #wboss, #cvhud)[style*="block"]) #toasts { left: 270px; transform: none; align-items: flex-start; max-width: calc(100 * var(--vw) - 860px); }
-}
+.toast { font: 400 var(--fs-xl)/1.1 var(--block); animation: toast 3s forwards; padding: 4px 20px 5px; color: var(--chalk); background: var(--soot); clip-path: var(--e-row); }
+#toasts { z-index: 25; width: max-content; max-width: max(420px, calc(100 * var(--vw) - 540px)); }
+.toast { white-space: normal; text-align: center; text-wrap: balance; overflow-wrap: anywhere; line-height: 1.25; }
+#ui[data-tight] #toasts { top: 54px; }
+#ui#ui[data-on~='band']:not([data-on~='panel']) #toasts { top: 84px; }
+#ui#ui[data-tight][data-on~='band']:not([data-on~='panel']) #toasts { top: 128px; }
+/* a window is open: the strip's height is all there is (UI.toast drops the oldest), on a ground of its own; the banner stands aside */
+#ui[data-on~='panel'][data-on] #toasts { top: 5px; max-height: calc(var(--strip) - 8px); gap: 2px; }
+/* (at 125 % the menu stands in that strip: the words go right under it) */
+#ui[data-tight][data-on~='panel'][data-on] #toasts { top: 62px; }
+/* (the open book's top edge reaches into the strip: the words lie over it) */
+#ui[data-on~='marchbook'] #toasts { z-index: 31; }
+#ui[data-on~='panel'][data-on] #toasts .toast { font-size: var(--fs-xl); padding: 2px 16px 3px; animation-name: toast-strip; }
+#ui[data-on~='panel'][data-on]:not([data-tight]) :is(#rift, #wboss, #cvhud) { left: auto; right: 264px; transform: none; }
+#ui#ui[data-on~='panel'][data-on~='band']:not([data-tight]) #toasts { left: 270px; transform: none; align-items: flex-start; max-width: calc(100 * var(--vw) - 860px); }
 @keyframes toast-strip { 0%, 100% { opacity: 0; } 8%, 80% { opacity: 1; } }
 /* a quest's own news (step done, next step, ready, paid): long lines, in the lane between the character frame and the chat, so
    that what the player just made happen in the middle stays in sight. Hidden, or its place taken = the news goes to #toasts (lane.ts). */
 #notes { position: absolute; left: 10px; top: 108px; width: 300px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); pointer-events: none; }
-#notes .toast { text-align: left; text-wrap: wrap; font-size: var(--fs-lg); line-height: 1.3; white-space: normal; overflow-wrap: anywhere; padding: 4px 26px 5px 10px; background: linear-gradient(90deg, rgba(12, 9, 6, 0.72) 0%, rgba(12, 9, 6, 0.66) 75%, rgba(12, 9, 6, 0) 100%); }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) { #notes { display: none; } }
-/* a card that stays until closed (sidecard.ts), in the same lane; on a phone where the open chat goes, and not in a fight */
-#sidecard { display: none; position: absolute; left: 10px; top: 108px; width: 300px; box-sizing: border-box; padding: var(--sp-4); padding-right: 40px; font-size: var(--fs-sm); line-height: 1.35; animation: fold-in 0.18s ease-out; }
-#sidecard .g-title { color: var(--gold); font-weight: bold; margin-bottom: 3px; }
-#sidecard .sc-l + .sc-l { margin-top: 3px; }
-#sidecard .sc-l + .dim { margin-top: var(--sp-2); }
-#sidecard .sc-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #sidecard { background: #14100c; left: 8px; top: auto; bottom: 68px; z-index: 7; width: min(calc(100 * var(--vw) - 16px), 420px); padding-right: 56px; }
-  #sidecard .sc-x { width: 44px; height: 44px; }
-  #ui[data-fight] #sidecard { display: none !important; }
-}
+#notes .toast { text-align: left; text-wrap: wrap; font: 500 var(--fs-md)/1.35 var(--cut); overflow-wrap: anywhere; padding: 6px 20px 7px 14px; }
+/* a card that stays until closed, in the same lane: leafcard.css */
 @keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 8% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 
-/* not connected to the realm's server (linknotice.ts) */
-#linknotice { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 39; box-sizing: border-box; width: max-content; max-width: calc(calc(100 * var(--vw)) - 24px); padding: 7px 20px; font-family: Georgia, serif; font-size: var(--fs-lg); color: var(--gold); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
-#linknotice.on { opacity: 1; visibility: visible; }
 
 /* modal */
 /* dialogs: same title style as the panels, a little larger body text */
-.modal h1 { margin: 0 0 var(--sp-3); font-size: var(--fs-2xl); text-align: center; }
-.modal h2 { margin: 0 0 var(--sp-5); font-size: var(--fs-xl); line-height: 1.25; }
 .modal p { line-height: 1.5; }
-.modal .delve-advice { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4); border: 1px solid #8a6a2c; border-radius: 4px; background: rgba(120,80,20,0.18); color: #f0d8a0; }
 .modal .row { gap: var(--sp-4); }
-#bigmap { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 30; }
-#bigmap.open { display: flex; flex-direction: column; gap: var(--sp-3); }
-#bigmap .bm-close { display: none; color: var(--dim); font-size: var(--fs-sm); }
-#bigmap canvas { width: min(calc(80 * var(--vh)), calc(80 * var(--vw))); height: min(calc(80 * var(--vh)), calc(80 * var(--vw))); image-rendering: pixelated; border: 2px solid var(--border-hi); }
-.kbd { display: inline-block; border: 1px solid var(--border-hi); border-radius: 3px; padding: 0 5px; font-size: var(--fs-xs); background: #1a140e; }
 
-/* "While you were away": teaser notes after an update (src/ui/news.ts) */
-.modal.news { width: 440px; }
-.modal.news h2 { display: flex; flex-direction: column; gap: var(--sp-1); text-align: center; margin-bottom: var(--sp-4); }
-.modal.news h2 .sub { font-style: italic; font-family: Georgia, 'Times New Roman', serif; }
-.news-list { list-style: none; margin: 0; padding: var(--sp-4) 0 0; border-top: 1px solid var(--border); }
-.news-list li { position: relative; padding: var(--sp-2) 0 var(--sp-2) 20px; line-height: 1.45; }
-.news-list li::before { content: '\2726'; position: absolute; left: 2px; top: var(--sp-2); color: var(--gold); opacity: 0.8; font-size: var(--fs-sm); line-height: 1.75; }
-.news-more { margin: var(--sp-2) 0 0 20px; }
-.news-foot { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--border); }
-.news-foot button { min-width: 96px; }
 
 /* in-world "new age" notice */
 .age-banner {
@@ -304,15 +238,10 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 50;
-  font-size: 26px;
-  letter-spacing: 2px;
-  color: #f3dfa8;
-  text-shadow: 0 0 12px #000, 0 0 24px #7a4cff;
-  white-space: nowrap;
+  font-size: var(--fs-h1);
+color: var(--lore);
+white-space: nowrap;
   animation: age-fade 7s ease-in-out forwards;
-}
-@media (max-width: 600px) {
-  .age-banner { top: 62%; font-size: 17px; white-space: normal; text-align: center; width: calc(90 * var(--vw)); }
 }
 @keyframes age-fade {
   0% { opacity: 0; transform: translate(-50%, -40%); }
@@ -320,333 +249,51 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
   100% { opacity: 0; transform: translate(-50%, -55%); }
 }
 
-/* adventurer profiles */
-#profile { right: 12px; top: 70px; width: 360px; max-height: calc(80 * var(--vh)); overflow-y: auto; }
-#profile .pf-head { gap: var(--sp-4); font-size: var(--fs-md); margin-bottom: var(--sp-2); }
-#profile .pf-skills { display: flex; flex-wrap: wrap; gap: var(--sp-2) 10px; font-size: var(--fs-sm); }
-#profile .pf-deeds { margin: 0; padding-left: var(--sp-6); font-size: var(--fs-sm); line-height: 1.4; }
-#profile .pf-link { color: #cfe3ff; cursor: pointer; text-decoration: underline dotted; }
-#profile .pf-deeds .t { color: #8a7c60; font-size: var(--fs-xs); margin-right: 3px; }
-#profile .pf-whisper { margin-top: var(--sp-4); gap: var(--sp-2); }
-#profile .pf-whisper input { flex: 1; }
 .alink { cursor: pointer; text-decoration: underline dotted; }
 .alink:hover { color: var(--gold); }
-#chat .log .wh, #chat .log .wh .n { color: #e59cff; }
+#chat .log .wh, #chat .log .wh .n { color: var(--whisper); }
 
-/* ---------------------------------------------------------------- touch & small screens */
-canvas#game { touch-action: none; -webkit-touch-callout: none; }
-#ui { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
-.touch-only, .touch-help { display: none; }
-.chat-fold { display: none; margin-left: auto; }
-#stick { position: fixed; z-index: 15; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 2px solid rgba(255,215,90,0.35); background: rgba(0,0,0,0.18); pointer-events: none; display: none; }
-#stick i { position: absolute; left: 30px; top: 30px; width: 32px; height: 32px; border-radius: 50%; background: rgba(255,215,90,0.45); }
 /* idle chat (chatidle.ts): nothing new for a while and not in use -> a light, frameless strip of the last lines;
-   a new line, hover, tap or focus brings the full box back */
+   a new line, hover, click or focus brings the full box back */
 #chat { transition: background-color 0.5s, border-color 0.5s, box-shadow 0.5s, opacity 0.5s; }
-#chat.idle:not(.folded) { height: 92px; background-color: transparent; border-color: transparent; box-shadow: none; opacity: 0.82; }
-#chat.idle:not(.folded) .tabs, #chat.idle:not(.folded) input { display: none; }
-#chat.idle:not(.folded) .log { overflow: hidden; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-/* unread party lines / whispers on the folded Chat button (phones) */
-#chat .chat-fold { position: relative; }
-#chat .chat-fold[data-badge]::after { content: attr(data-badge); position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #a24fc8; border: 1px solid #1a0f08; color: #fff; font: 700 11px/16px 'Segoe UI', Tahoma, sans-serif; text-align: center; pointer-events: none; }
-#chat.folded { height: auto; }
-#chat.folded .log, #chat.folded input { display: none; }
-#chat.folded .tabs { margin-bottom: 0; }
+#chat.idle { height: 92px; background-color: transparent; border-color: transparent; opacity: 0.82; }
+#chat.idle .tabs, #chat.idle input { display: none; }
+#chat.idle .log { overflow: hidden; }
 
-@media (pointer: coarse) {
-  .touch-only { display: inline-block; }
-  .touch-help { display: block; }
-  .desk-help { display: none; }
-  #menubar button.touch-only { display: block; }
-  .chat-fold { display: inline-block; }
-  #menubar button { width: 44px; height: 50px; padding-bottom: 11px; }
-  #menubar button .k { display: none; }
-  #menubar button .lb { display: block; position: absolute; left: 0; right: 0; bottom: 3px; font-size: 9px; line-height: 1; letter-spacing: 0.01em; color: #cdbb98; white-space: nowrap; overflow: hidden; }
-  #bigmap .bm-close { display: block; }
-  .slot-ab .key { display: none; }
-  #skills button[data-pin], .lore-views button { min-height: 44px; }
-  button.x { font-size: 16px; }
-  #chat .tabs button { min-height: 44px; padding: 0 var(--sp-5); font-size: var(--fs-md); }
-  #ctx div { padding: 11px 14px; font-size: 14px; }
-  input, select, textarea { font-size: 16px; }
-  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; vertical-align: -4px; margin-right: var(--sp-2); }
-  /* a radio row (report kind, choices) is tapped as a whole line: finger-high, text beside a finger-sized dot */
-  .modal label.row:has(input[type=radio]) { display: flex; align-items: center; min-height: var(--hit); padding: 0; margin: 0 !important; }
-  .modal label.row input[type=radio] { flex: none; }
-  .modal .fs-xs { font-size: var(--fs-sm); line-height: 1.4; }
-  input[type=range] { height: 28px; }
-  .modal label { display: inline-block; padding: var(--sp-2) 0; }
-  /* rows you tap to pick (market materials, realm lists) get a finger-sized height */
-  tr.click td { padding-top: 6px; padding-bottom: 6px; }
-  /* names you tap in the realm tables (Online, Leaderboards, Guilds): a finger-high row */
-  #realm tr:has(.alink) > td { padding-top: 10px; padding-bottom: 10px; }
-  #realm td .alink { text-underline-offset: 3px; }
-}
 
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  :root { --fs-md: 14px; }
-  #pframe { left: 8px; top: 8px; width: min(230px, calc(calc(100 * var(--vw)) - 150px)); padding: var(--sp-3) var(--sp-4); }
-  #pframe .name { font-size: 14px; }
-  #hudright { right: 8px; top: 8px; width: 124px; }
-  #mapbox { padding: 4px; }
-  #mapbox canvas { width: 114px; height: 114px; }
-  #mapbox #daysky { left: 7px; top: 7px; width: 16px; height: 16px; }
-  #mapbox .zone { font-size: var(--fs-xs); }
-  #menubar { left: 8px; right: auto; top: 96px; flex-direction: row; flex-wrap: wrap; max-width: calc(calc(100 * var(--vw)) - 150px); z-index: 15; }
-  /* Phone HUD: one Menu button; its sheet is a grid of the same entries (finger-sized), folded until tapped */
-  /* a wide, clearly labelled pill (>= 48px tall): icon + "Menu" side by side, like the folded Chat button */
-  #menubar #btn-menu { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; min-width: 96px; height: 48px; padding: 0 14px 0 12px; font-size: 20px; }
-  #menubar #btn-menu .lb { display: inline; position: static; font-size: 15px; font-weight: 600; line-height: 1; color: #f0e2c0; letter-spacing: 0.02em; }
-  /* in a town: its list of places, beside the menu */
-  #menubar > #btn-places { width: 52px; height: 48px; padding-bottom: 12px; font-size: 18px; }
-  #menubar > #btn-places .lb { font-size: 10px; }
-  #menubar.open #btn-menu { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(255, 215, 90, 0.35); }
-  #menubar.open #btn-menu[data-badge]::after { display: none; }
-  #menusheet { display: none; position: absolute; left: 0; top: calc(100% + 6px); grid-template-columns: repeat(4, 60px); gap: 6px; padding: var(--sp-4); background: rgba(18, 14, 11, 0.97); border: 1px solid var(--border-hi); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }
-  #menubar.open #menusheet { display: grid; }
-  #menusheet button { width: 60px; height: 54px; padding: 0 0 13px; font-size: 21px; }
-  #menusheet button .k { display: none; }
-  #menusheet button .lb { display: block; position: absolute; left: 0; right: 0; bottom: 4px; font-size: 10px; line-height: 1; color: #cdbb98; white-space: nowrap; overflow: hidden; }
-  #goals { padding: var(--sp-3); font-size: var(--fs-xs); max-height: calc(30 * var(--vh)); overflow-y: auto; }
-  #pframe .row { gap: 2px; }
-  #pf-lvl { max-width: 55%; font-size: var(--fs-sm); }
-  #mapbox canvas#minimap { width: 100%; height: auto; }
-  #rift, #wboss { top: auto; bottom: 120px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
-  /* worldboss.ts places the banner under the rift's with an inline top: on the phone it sits at the bottom instead */
-  #wboss { top: auto !important; }
-  #cvhud { top: auto !important; bottom: 168px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
-  #hotbar { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(calc(100 * var(--vw)) - 16px); overflow-x: auto; padding: 4px; gap: 4px; }
-  .slot-ab { width: 42px; height: 42px; flex: none; }
-  #actionbar { bottom: 116px; width: calc(90 * var(--vw)); text-align: center; }
-  #aimbar { bottom: 140px; z-index: 6; max-width: calc(90 * var(--vw)); }
-  /* (the open chat takes its place) */
-  #ui:has(> #chat:not(.folded)) > #aimbar { display: none; }
-  #aimbar button { min-height: 44px; min-width: 44px; }
-  #chat { left: 8px; right: 8px; width: auto; bottom: 68px; height: calc(34 * var(--vh)); z-index: 5; }
-  #chat.folded .tabs [data-cf] { display: none; }
-  #chat.folded { left: 8px; right: auto; height: auto; }
-  /* feedback stays visible over the sheets (z 20-22) and the party frame (it never takes a tap); full width, so a
-     toast wraps only when it is longer than the phone, not at half its width */
-  #toasts { top: 30%; z-index: 30; width: calc(92 * var(--vw)); }
-  .toast { font-size: 15px; white-space: normal; text-align: center; max-width: calc(90 * var(--vw)); padding: 3px 22px; }
-  /* under the menu button, beside the map and the goal */
-  #linknotice { top: 150px; left: 8px; transform: none; max-width: calc(calc(100 * var(--vw)) - 148px); padding: 7px 12px; }
-  /* the goal / quest card is up (renderGoals sets display: block): toasts keep to the lane on its left, whatever its
-     height (148px = #hudright's 124px + 8px margin, 8px between, 8px on the left). Under a sheet: full width again */
-  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { left: 8px; width: calc(100 * var(--vw) - 148px); transform: none; }
-  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts .toast { max-width: 100%; padding: 3px 12px; overflow-wrap: anywhere; }
-  #tip { max-width: calc(calc(100 * var(--vw)) - 16px); }
-
-  /* panels become full-width bottom sheets */
-  .panel, #profile, #realm, #station, #inv, #char, #skills {
-    position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none;
-    max-height: calc(86 * var(--vh)); overflow-y: auto; transform: none; z-index: 20;
-    padding: var(--panel-pad) var(--panel-pad) max(12px, env(safe-area-inset-bottom));
-  }
-  /* the profile sheet ends with the whisper box: keep it clear of the phone's home bar */
-  #profile { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-  #station, #station[data-kind] { width: auto; max-height: calc(90 * var(--vh)); }
-  /* a station next to the bags: station on top, bags below */
-  /* Reserve a continuous lane above two stacked sheets. Opening a toast must never move the tap targets. */
-  #ui { --notice-space: max(calc(12 * var(--vh)), calc(58px + env(safe-area-inset-top))); }
-  #inv.open ~ #station.open { left: 0; top: var(--notice-space); bottom: auto; max-height: calc(54 * var(--vh) - var(--notice-space) / 2); z-index: 21; }
-  #ui:has(#station.open) #inv.open { max-height: calc(46 * var(--vh) - var(--notice-space) / 2); }
-  .mk { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  /* the vault's actions stay in reach under a grid taller than the half-height sheet */
-  .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) calc(-1 * var(--panel-pad)) 0; padding: var(--sp-3) var(--panel-pad) var(--sp-1); background: var(--bg2-solid); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
-  .mk .list { max-height: calc(34 * var(--vh)); }
-  /* (a good picked in the list brings its book up: clear of the title that sticks at the top) */
-  .mk .detail { scroll-margin-top: 88px; }
-  .modal { padding: var(--sp-6); }
-  #bigmap canvas { width: calc(96 * var(--vw)); height: calc(96 * var(--vw)); }
-  /* tables fit 390px: tighter cells, secondary columns dropped (still in tooltips/profiles), wide ones scroll sideways */
-  td, th { padding-left: var(--sp-1); padding-right: var(--sp-1); }
-  .nx { display: none; }
-  .tscroll { overflow-x: auto; }
-  .tscroll th { position: static; white-space: nowrap; }
-  /* Phone layout 2 (360px): a header's sub line drops under the title instead of squeezing into two tiny lines */
-  .panel h2:has(.sub) { flex-wrap: wrap; row-gap: 0; }
-  .panel h2 .sub { order: 2; flex: 1 0 100%; font-size: var(--fs-xs); line-height: 1.3; }
-  /* (beside the window's sign, the two lines stand as one block) */
-  .panel h2:has(> .k-crest):has(> .sub) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--sp-4); align-content: center; }
-  .panel h2:has(> .k-crest) > :is(.k-crest, .x) { grid-row: 1 / span 2; }
-  .panel h2:has(> .k-crest) > .x { grid-column: 3; }
-  .panel h2:has(> .k-crest) > .sub { grid-area: 2 / 2; }
-  .panel h2 .x { order: 1; }
-  /* crafting rows: the level / xp note shrinks to its text, so the name keeps its width */
-  .recipe { gap: var(--sp-3); }
-  .recipe .rc-req { width: auto; font-size: var(--fs-xs); }
-  .recipe button { padding-left: var(--sp-3); padding-right: var(--sp-3); }
-}
 /* Tooltips 2: aligned value | stat grid for comparisons, a quiet key hint, a pinned (Shift) state */
 #tip .tip-deltas { display: grid; grid-template-columns: auto auto 1fr; column-gap: 5px; font-variant-numeric: tabular-nums; }
 #tip .tip-deltas .cv { text-align: right; white-space: nowrap; }
-#tip .tip-deltas .cl { color: #d8d2c4; }
-#tip .tip-hint { margin-top: 2px; font-size: 10px; color: var(--dim); font-style: italic; }
-#tip .tip-cmp.full { border-left-color: var(--gold, #e8c66a); }
-/* Campfire barter: the 1 / 5 / All buttons sit in fixed columns, so they line up row to row and are finger-wide */
-.cb-q { display: grid; grid-template-columns: 34px 34px 62px; gap: 4px; flex: none; }
-.cb-q button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
-.cb-row .ic { flex: none; }
-@media (pointer: coarse) { .cb-q { grid-template-columns: 40px 40px 66px; } }
-@media (max-width: 380px) { .cb-q { grid-template-columns: 34px 34px 58px; } }
-.cb-row .nw { white-space: nowrap; }
-@media (max-width: 380px) { .cb-row { gap: var(--sp-2); } .cb-row .ic { width: 22px; font-size: 18px; } .recipe.cb-row > .ic > .mat-ic { width: 16px; height: 16px; } }
-/* Quests Q2: the Questbook (ui/questbook.ts) and the HUD's quest line */
-#quests { left: 50%; top: var(--strip); transform: translateX(-50%); width: 560px; max-height: calc(calc(100 * var(--vh)) - 200px); overflow-y: auto; --q: #e8c87a; }
-.q-tabs { display: flex; gap: 0; margin-bottom: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.q-tabs button { flex: 1; border: 0; border-radius: 0; border-right: 1px solid var(--border); background: linear-gradient(#33281b, #221a11); }
-.q-tabs button:last-child { border-right: 0; }
-.q-tabs button.on { background: linear-gradient(#5a4524, #3a2c16); color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
-.q-tabs .q-cnt { color: var(--dim); font-size: var(--fs-xs); }
-.q-tabs button.on .q-cnt { color: #d8c48a; }
-.q-dot { display: inline-block; margin-left: 4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #c8402e; color: #fff; font: 700 10px/15px 'Segoe UI', Tahoma, sans-serif; vertical-align: 1px; }
-.q-dot.ok { background: #3c8a3c; }
-.q-empty { padding: var(--sp-6) var(--sp-4); text-align: center; font-style: italic; }
-.q-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: rgba(0,0,0,0.2); box-shadow: inset 0 0 10px rgba(0,0,0,0.35); padding: var(--sp-4) 10px; margin: 0 0 var(--sp-4); }
-.q-card.pinned { box-shadow: inset 3px 0 0 var(--q), inset 0 0 10px rgba(0,0,0,0.35); }
-.q-card.ready { border-color: var(--gold); box-shadow: 0 0 0 1px #ffd75a40, 0 0 12px #ffd75a26, inset 0 0 10px rgba(0,0,0,0.35); }
-.q-head { display: flex; align-items: center; gap: var(--sp-3); }
-.q-name { font-family: Georgia, 'Times New Roman', serif; font-size: var(--fs-lg); color: var(--gold); letter-spacing: 0.3px; }
-.q-lvl { font-size: var(--fs-xs); color: #cdbb98; white-space: nowrap; border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; }
-.q-tag { font-size: var(--fs-xs); white-space: nowrap; border-radius: 3px; padding: 0 5px; background: #4a3a26; color: #e8dcc4; }
-.q-tag.new { background: #c8402e; color: #fff; }
-.q-tag.ready { background: var(--gold); color: #1d1408; font-weight: 600; }
-.q-tag.pin { background: #3a2f1a; color: var(--q); border: 1px solid #8a7040; }
-.q-fold { color: var(--dim); width: 14px; text-align: center; }
-.q-sub { margin: 1px 0 var(--sp-3); }
-.q-clue { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: var(--fs-md); line-height: 1.45; color: #efe2c2; background: linear-gradient(rgba(70,54,30,0.45), rgba(46,35,20,0.45)); border: 1px solid #5e4a2c; border-left: 3px solid var(--q); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); margin: var(--sp-3) 0; }
-.q-nudge { font-size: var(--fs-sm); margin: var(--sp-2) 0; padding-left: var(--sp-4); border-left: 2px solid #8fb8ff80; color: #d8e4f4; }
-.q-nudge b { color: #9fc4ff; font-weight: 600; }
-.q-next { margin: var(--sp-2) 0; font-style: italic; }
-.q-steps { list-style: none; margin: var(--sp-3) 0; padding: 0; }
-.qs { display: flex; align-items: baseline; gap: var(--sp-3); padding: 3px 0; }
-.qs-ic { width: 20px; flex: none; text-align: center; }
-.qs-t { flex: 1; min-width: 0; }
-.qs.done { color: var(--dim); }
-.qs.done .qs-t { text-decoration: line-through; text-decoration-color: #9a8c7480; }
-.qs.done .qs-ic { color: var(--green); }
-/* (an inline block: the row's strike-through stops at it) */
-.qs-said { display: inline-block; width: 100%; color: #e8d8a8; }
-.qs.cur { color: #fff2d2; font-weight: 600; background: rgba(232,200,122,0.08); border-radius: var(--radius); padding: 4px var(--sp-2); margin: 0 calc(-1 * var(--sp-2)); }
-.qs-n { color: var(--q); font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
-.qs-wait { color: #f0a878; font-size: var(--fs-xs); white-space: nowrap; font-weight: normal; }
-.qs.ahead { align-items: center; gap: var(--sp-2); color: var(--dim); font-size: var(--fs-xs); }
-.qs-lbl { margin-right: var(--sp-1); }
-.qs-chip { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid #6b5332a0; background: rgba(0,0,0,0.25); border-radius: 50%; font-size: 14px; line-height: 1; cursor: help; }
-.q-gloss { font-size: var(--fs-xs); color: #b8aa90; margin: var(--sp-3) 0; }
-.q-gloss b { color: #d8c8a8; font-weight: 600; }
-.q-reward { font-size: var(--fs-sm); margin-top: var(--sp-3); }
-.q-journal { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: #d8ccb0; margin: var(--sp-2) 0; line-height: 1.4; }
-.q-page { margin-bottom: var(--sp-4); }
-.q-stirs { margin: var(--sp-2) 0 var(--sp-4); padding: var(--sp-2) var(--sp-3); border-left: 2px solid #f5d76e; color: #f0e2b0; font-style: italic; background: rgba(245, 215, 110, 0.06); }
-.q-titles .row { padding: 2px 0; }
-.q-acts { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); }
-.q-acts .q-claim { padding-left: 18px; padding-right: 18px; font-weight: 600; }
-.q-cur { margin: var(--sp-2) 0 0; }
-.q-welcome { padding: var(--sp-2) var(--sp-2) var(--sp-4); }
-.q-welcome p { font-size: var(--fs-lg); line-height: 1.45; margin: 0 0 var(--sp-4); }
-.q-how { margin: 0 0 var(--sp-5); padding-left: 18px; line-height: 1.55; color: #d8ccb0; }
-.q-how b { color: var(--q); }
-.q-wgo { font-weight: 600; padding-left: 18px; padding-right: 18px; }
-.modal.q-riddle { max-width: 460px; }
+#tip .tip-deltas .cl { color: var(--text); }
+#tip .tip-hint { margin-top: 2px; font-size: var(--fs-2xs); color: var(--dim); }
 /* the HUD's quest line: under the guided goal ("Quest: ..."), or the whole goal card once the path is done */
-#goals .g-n { margin-left: 4px; color: #fff2d2; font-weight: 600; font-variant-numeric: tabular-nums; }
-#goals .q-line { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid #6b533299; cursor: pointer; display: flex; align-items: baseline; gap: var(--sp-2); border-radius: 0 0 var(--radius) var(--radius); }
-#goals .q-line:hover .q-t { color: #fff2d2; }
+#goals .g-n { margin-left: 4px; color: var(--bright); font-weight: 600; font-variant-numeric: tabular-nums; }
+#goals .q-line { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: pointer; display: flex; align-items: baseline; gap: var(--sp-2); }
+#goals .q-line:hover .q-t { color: var(--bright); }
 #goals .q-line .q-ic { flex: none; }
-#goals .q-line .q-t { flex: 1; min-width: 0; color: #e8dcc4; }
-#goals .q-lbl { color: #e8c87a; font-weight: 600; }
-#goals .q-n { color: #e8c87a; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#goals .q-wait { color: #f0a878; white-space: nowrap; font-size: var(--fs-xs); }
-#goals .q-area { margin-top: 2px; font-size: var(--fs-xs); color: #b8c8d8; }
-#goals .q-area.here { color: #9fdc8a; }
-#goals .q-line.hint .q-t { color: #e8c87a; }
+#goals .q-line .q-t { flex: 1; min-width: 0; color: var(--text); }
+#goals .q-lbl { color: var(--gilt); font-weight: 600; }
+#goals .q-n { color: var(--gilt); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#goals .q-wait { color: var(--amber); white-space: nowrap; font-size: var(--fs-xs); }
+#goals .q-area { margin-top: 2px; font-size: var(--fs-xs); color: var(--silver); }
+#goals .q-area.here { color: var(--good); }
+#goals .q-line.hint .q-t { color: var(--gilt); }
 #goals .q-line.ready .q-t, #goals .q-line.ready .q-ic { color: var(--gold); }
 #goals .q-line.slot { display: block; margin: 0; padding: 0; border: 0; }
 #goals .q-line.slot .q-step { margin-top: 1px; }
 #goals .q-line.slot .q-foot { margin-top: 3px; }
-#goals.quest { border-color: #8a7040; }
+#goals.quest { border-color: var(--lore-lo); }
 #goals .q-line.flash { animation: q-flash 1.1s ease-out; }
-@keyframes q-flash { 0% { background: rgba(255,215,90,0.38); box-shadow: 0 0 0 2px rgba(255,215,90,0.5); } 100% { background: transparent; box-shadow: 0 0 0 0 rgba(255,215,90,0); } }
+@keyframes q-flash { 0% { background: color-mix(in srgb, var(--gold) 38%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 50%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { #goals .q-line.flash { animation: none; outline: 1px solid var(--gold); } }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #quests { left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none; max-height: calc(86 * var(--vh)); }
-  #ui:has(#quests.open) #toasts { top: 8px; bottom: auto; z-index: 30; }
-  .q-tabs { position: sticky; top: 36px; z-index: 2; }
-  /* a window's small asides, a step larger and lighter: a phone is held at arm's length, in daylight */
-  .panel .dim.fs-xs { color: var(--soft); font-size: var(--fs-sm); }
-  .q-tabs button { min-height: 44px; padding: 0 var(--sp-1); font-size: var(--fs-md); }
-  .q-head { min-height: 32px; cursor: pointer; }
-  .q-name { font-size: 16px; }
-  .q-acts { flex-wrap: wrap; row-gap: var(--sp-3); }
-  .q-acts button, .q-welcome button, .q-titles button { min-height: 44px; padding-left: 14px; padding-right: 14px; font-size: var(--fs-md); }
-  .q-card.folded .q-acts { margin-top: var(--sp-3); }
-  .q-more { color: #d8c8a8; }
-  .qs-chip { width: 28px; height: 28px; }
-  /* Give the text its own row. Counters used to squeeze it out of the narrow column. */
-  #goals .q-line { min-height: 44px; flex-wrap: wrap; align-content: center; }
-  #goals .q-line .q-t { flex: 1 1 70%; }
-  /* (under a goal there is no room for the step as well: a tap on the line opens the quest) */
-  #goals .q-line:not(.slot) .q-step { display: none; }
-  #goals .q-wait, #goals .q-n { white-space: normal; overflow-wrap: anywhere; }
-  #goals .q-foot { color: #d2c3a4; }
-  #ui:has(.panel.open) #toasts { top: max(5px, env(safe-area-inset-top)); bottom: auto; }
-  #ui:has(.panel.open) .toast { padding: 4px 10px; background: #18130af5; border: 1px solid #997549; font-size: var(--fs-md); overflow-wrap: anywhere; animation-name: toast-sheet; }
-  @keyframes toast-sheet { 0%, 100% { opacity: 0; } 8%, 80% { opacity: 1; } }
-  #ui:has(.panel.open) .toast:not(:last-child) { display: none; }
-}
-/* Phone on its side: height is what is short. The goal card is wider than the map (so shorter), as far as the centred
-   hotbar leaves room beside it (--gw: half the screen less half the bar, 147px, and two 8px gaps), and may use the column
-   down to the screen's edge; only a text longer than that scrolls. Toasts keep to the lane on its left, clear of the Menu button. */
-@media (min-width: 540px) and (pointer: coarse) and (max-height: 500px) {
-  #ui { --gw: clamp(124px, 50 * var(--vw) - 163px, 204px); }
-  #hudright { width: var(--gw); max-height: calc(100 * var(--vh) - 16px); align-items: flex-end; }
-  #hudright > #mapbox { width: 124px; flex: none; }
-  /* a slightly smaller map: its 18px are another line of the goal */
-  #mapbox canvas#minimap { width: 96px; margin: 0 auto; }
-  #mapbox #daysky { left: 16px; }
-  #goals { flex: 0 1 auto; min-height: 0; max-height: none; box-sizing: border-box; line-height: 1.3; }
-  /* the event banners keep to the toasts' lane too: across the whole screen their right end ran under the goal card */
-  #rift, #wboss, #cvhud { left: 8px; width: calc(100 * var(--vw) - 24px - var(--gw)); box-sizing: border-box; transform: none; }
-  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { left: 112px; width: calc(100 * var(--vw) - 128px - var(--gw)); }
-}
 
-/* a phone in a fight (fighthud.ts): the goal is one line, and with a great foe about the map is a small one, so that what comes down the screen
-   is seen. A card with something new to say, or one that was asked for, is whole. */
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #ui[data-fight]:not([data-peek]) #goals:not(.intro) { padding: 0; overflow: visible; flex: none; background: #1a130ddd; animation: fold-in 0.18s ease-out; }
-  #ui[data-fight]:not([data-peek]) #goals:not(.intro) > :not(.g-fold) { display: none; }
-  #ui[data-fight]:not([data-peek]) #goals:not(.intro) > .g-fold { position: relative; display: flex; align-items: center; gap: 4px; width: 100%; height: 30px; padding: 0 6px; border: 0; background: none; box-shadow: none; font-size: var(--fs-xs); text-align: left; }
-  /* (thirty high to the eye, forty-four to the finger) */
-  #goals > .g-fold::after { content: ''; position: absolute; inset: -4px 0 -10px; }
-  /* (a tip that comes in the thick of it: the goal above it is its title) */
-  #ui[data-fight]:not([data-peek]) #goals .g-how { display: none; }
-  .g-fold-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--gold); }
-  .g-fold b { flex: none; font-variant-numeric: tabular-nums; }
-  #ui[data-fight='2'] #hudright { align-items: flex-end; }
-  #ui[data-fight='2'] #hudright > #mapbox { box-sizing: border-box; width: 60px; padding: 3px; animation: fold-in 0.18s ease-out; }
-  #ui[data-fight='2'] #mapbox canvas#minimap { width: 100%; }
-  #ui[data-fight='2'] #mapbox > :not(#minimap) { display: none; }
-}
 @keyframes fold-in { from { opacity: 0.35; } }
 
-/* a phone on its side: a counter and the bags stand side by side (one over the other, neither had room for a row) */
-@media (min-width: 540px) and (pointer: coarse) and (max-height: 500px) {
-  #inv.open ~ #station.open:not(:has(.kiln.lit)) { right: 42%; bottom: 0; max-height: none; }
-  #ui:has(#station.open) #inv.open { left: 58%; top: var(--notice-space); max-height: none; border-left: 1px solid var(--border); }
-  .panel h2:has(.sub), .panel h2:has(> .k-crest):has(> .sub) { display: flex; flex-wrap: nowrap; }
-  .panel h2 .sub { order: 0; flex: 0 1 auto; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   #pframe .bar > i { transition: none; }
-  #ui[data-fight] #goals, #ui[data-fight] #hudright > #mapbox { animation: none !important; }
-  #pframe .xp.gain, #goals.intro, .toast, #ui:has(.panel.open) .toast { animation: none; }
+  #goals.intro, .toast, #ui[data-on~='panel'][data-on] .toast { animation: none; }
 }
 
 /* ---- the Marchbook's ways in: the side menu's gilt dot while something is unread (its own css comes with the book) */
-#menubar button[data-gilt]::after { content: ''; position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; border: 1px solid #1a0f08; background: radial-gradient(circle at 35% 30%, #fff3c0, #f0c866 45%, #a8781e); pointer-events: none; }
-/* the phone's Menu button, until the book is first opened: on the left corner, for the right one is its badge's */
-#menubar #btn-menu[data-page]::before { content: ''; position: absolute; top: -4px; left: -4px; width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 1px solid #1a0f08; background: radial-gradient(circle at 35% 30%, #fff3c0, #f0c866 45%, #a8781e); pointer-events: none; }
-#menubar.open #btn-menu[data-page]::before { display: none; }
+#menubar button[data-gilt]::after { content: ''; position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; background: var(--print, var(--gold)); clip-path: polygon(8% 20%, 62% 0, 100% 38%, 80% 100%, 16% 88%); pointer-events: none; }

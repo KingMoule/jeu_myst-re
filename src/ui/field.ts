@@ -2,12 +2,12 @@
 // (docs/design/look2-ui.md B2). panels/croft.css is layout only.
 import './panels/croft.css';
 import { act } from '../game/ops';
-import { emptyHtml, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tagHtml } from './kit/kit';
+import { emptyHtml, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tagHtml, wayHtml } from './kit/kit';
 import { matIcon } from './maticon';
 import { fmtDuration } from '../core/util';
 import { CROPS } from '../data/crops';
 import { MAT } from '../data/items';
-import { levelProgress } from '../data/skills';
+import { MAX_LEVEL, levelProgress } from '../data/skills';
 import { plotViews } from '../game/farming';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
@@ -24,7 +24,7 @@ const STAGE_NAMES = ['Sprouting', 'Growing', 'Flowering', 'Ripe'];
 
 export function fieldTitle(g: Game): string {
   const lp = levelProgress(g.p.xp.cultivation ?? 0);
-  return headHtml({ crest: '🌱', title: 'Tilled Field', sub: `Cultivation ${lp.level} · ${Math.floor(lp.pct * 100)}%`, pct: lp.pct });
+  return headHtml({ crest: '🌱', title: 'Tilled Field', sub: `Cultivation ${lp.level}`, pct: lp.pct, way: lp.level < MAX_LEVEL ? wayHtml(lp.cur, lp.need, lp.level + 1) : undefined });
 }
 
 export function fieldHtml(g: Game): string {
@@ -41,8 +41,7 @@ export function fieldHtml(g: Game): string {
         return rowHtml({
           pic: '🟫',
           name,
-          small: '<div class="dim fs-xs">bare soil</div>',
-          right: seed ? '' : tagHtml('No seeds'),
+          why: seed ? 'bare soil' : 'No seeds',
           acts: seed ? `<button data-plant="${v.i}" class="primary">Plant ${seed.name.replace(' Seeds', '')}</button>` : '',
         });
       }
@@ -50,7 +49,8 @@ export function fieldHtml(g: Game): string {
       return rowHtml({
         pic: goodCell(v.crop.id),
         name: `${name}: ${v.crop.name}`,
-        small: `<div class="${v.ripe ? 'good' : 'dim'} fs-xs">${STAGE_NAMES[stage]}${v.ripe ? '' : `, ripe in ${fmtDuration(v.left)}`}</div><div class="bar thin${v.ripe ? '' : ' cr-growing'}"><i style="width:${Math.floor(v.pct * 100)}%"></i></div>`,
+        small: `<div class="${v.ripe ? 'good' : 'dim'} fs-xs">${STAGE_NAMES[stage]}</div><div class="bar cr-grown${v.ripe ? '' : ' cr-growing'}"${v.ripe ? '' : ` title="Ripe in ${fmtDuration(v.left)}"`}><i style="width:${Math.floor(v.pct * 100)}%"></i></div>`,
+        fig: v.ripe ? 'Ripe' : fmtDuration(v.left),
         acts: v.ripe ? `<button data-harvest="${v.i}" class="primary">Harvest</button>` : '',
       });
     })
@@ -73,7 +73,7 @@ export function fieldHtml(g: Game): string {
   const ripe = views.filter((v) => v.ripe).length;
   const empty = views.filter((v) => v.unlocked && !v.plot).length;
   return `<div class="cr-acts cr-seeds">${seeds}</div>
-    ${potRow}    <div class="cr-acts"><button id="harvestall" ${ripe ? 'class="primary"' : 'disabled'}>Harvest all (${ripe})</button><button id="plantall" ${chosen && empty ? '' : 'disabled'}>Plant all empty (${empty})</button></div>
+    ${potRow}    <div class="cr-acts"><button id="harvestall" ${ripe ? 'class="primary"' : 'disabled'}>Harvest all (${ripe})</button><button id="plantall" ${chosen && empty ? (ripe ? '' : 'class="primary"') : 'disabled'}>Plant all empty (${empty})</button></div>
     ${plots}
     ${g.sim.mirrored ? '' : ordersHtml(g)}
     <p class="dim fs-xs">Crops keep growing while you are away, and ripe crops wait for you. Seeds are sold at General Goods; harvests sometimes return a seed. The rows on the right belong to the realm's other growers.</p>`;
@@ -87,7 +87,8 @@ function orderRow(g: Game, o: CropOrder, extra = ''): string {
   return rowHtml({
     pic: goodCell(o.mat),
     name: `${o.qty} × ${m.name} <span class="dim">for ${o.patron}</span>`,
-    small: `${needsHtml([{ id: o.mat, need: o.qty, have }])}<div class="dim fs-xs">Pays <span class="gold">${o.gold}g</span> · ${o.xp} Cultivation xp · ${o.seeds.qty} ${MAT[o.seeds.id].name} · ${note}${extra}</div>`,
+    small: `${needsHtml([{ id: o.mat, need: o.qty, have }])}<div class="dim fs-xs">Pays ${o.xp} Cultivation xp · ${o.seeds.qty} ${MAT[o.seeds.id].name} · ${note}${extra}</div>`,
+    fig: `${o.gold}g`,
     acts: canFill(g, o) ? `<button data-order="${o.id}" class="primary">Deliver</button>` : '',
   });
 }

@@ -1,6 +1,8 @@
 // The Trading Post's window, dressed with the interface kit (docs/design/look2-ui.md): first what is shown (`marketShown`,
 // `gearShown`: plain data, tested), then its html from the kit's pieces, then what its buttons do. Its css (market.css) is
 // layout only.
+import { dress } from '../cut/sheets';
+import { market } from '../cut/sheets/market';
 import './market.css';
 import { act } from '../../game/ops';
 import { bindCaravanBoard, caravanBoardHtml, caravanBoardOpen } from '../caravan';
@@ -14,9 +16,10 @@ import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, lastPrice } from '
 import { itemColor } from '../../game/sets';
 import type { Listing } from '../../game/state';
 import { MARKET_GROUPS } from '../marketgroups';
-import { phoneLayout } from '../menusheet';
-import { bindCells, emptyHtml, filterHtml, found, gearCell, goodCell, goodIcon, headHtml, rowHtml, sectHtml, tagHtml } from '../kit/kit';
-import { $, keyHints } from './shared';
+import { bindCells, emptyHtml, filterHtml, found, gearCell, goodCell, goodIcon, headHtml, rowHtml, sectHtml, tabsHtml, tagHtml } from '../kit/kit';
+import { compareGear } from '../tooltipcompare';
+import { $ } from './shared';
+import { stepHtml } from './tips';
 import type { UI } from '../ui';
 
 // ---- what is shown
@@ -34,6 +37,9 @@ export const gearShown = (list: readonly Listing[], slot: Slot | 'all', typed: s
 /** What the lists show now: the goods' choice and search, and the search over the gear (its slot is `ui.mk.slot`). */
 const view = { pick: '', find: '', gear: '' };
 
+/** How an order goes: under the two orders, or on their buttons where the window is too short for it (market.css). */
+const HOW = 'What matches is filled at once, at the best price. The rest waits on the book; a buy order holds its gold.';
+
 // ---- its html
 export function renderMarket(ui: UI) {
   const g = ui.g;
@@ -45,7 +51,17 @@ export function renderMarket(ui: UI) {
   const myListings = m.listings.filter((l) => l.seller === 'player');
   // (a listing a card asked to see must not be hidden by what was typed before)
   if (ui.asked?.kind === 'market' && !ui.asked.seen) view.gear = '';
-  const tabs = `<div class="tabs2"><button data-mt="commodities" class="${mk.tab === 'commodities' ? 'on' : ''}">Materials</button><button data-mt="gear" class="${mk.tab === 'gear' ? 'on' : ''}">Equipment (${m.listings.length})</button><button data-mt="mine" class="${mk.tab === 'mine' ? 'on' : ''}">My orders (${myOrders.length + myListings.length})</button>${caravanBoardOpen(g) ? `<button data-mt="caravan" class="${mk.tab === 'caravan' ? 'on' : ''}">Caravan</button>` : ''}${mailCount ? `<span class="spacer"></span><button class="primary" id="claim">📬 Collect mailbox (${mailCount})</button>` : ''}</div>`;
+  const tabs = tabsHtml(
+    'mt',
+    [
+      { id: 'commodities', name: 'Materials' },
+      { id: 'gear', name: `Equipment (${m.listings.length})` },
+      { id: 'mine', name: `My orders (${myOrders.length + myListings.length})` },
+      ...(caravanBoardOpen(g) ? [{ id: 'caravan', name: 'Caravan' }] : []),
+    ],
+    mk.tab,
+    { right: mailCount ? `<span class="spacer"></span><button class="primary" id="claim">📬 Collect mailbox (${mailCount})</button>` : '' },
+  );
   let body = '';
   if (mk.tab === 'commodities') body = marketCommodities(ui);
   else if (mk.tab === 'gear') body = marketGear(ui);
@@ -57,6 +73,11 @@ export function renderMarket(ui: UI) {
     tabs + body,
   );
 
+  // (the slate starts under the tabs, wherever a first-visit line or a second line of tabs leaves them)
+  const mkEl = $('.mk', el);
+  let top = 0;
+  for (let e = mkEl; e && e !== el; e = e.offsetParent as HTMLElement) top += e.offsetTop;
+  dress(el, market, mk.tab === 'commodities' ? top || 111 : 0);
   // ---- what its buttons do
   el.querySelectorAll<HTMLElement>('[data-mt]').forEach((b) => (b.onclick = () => ((mk.tab = b.dataset.mt as any), ui.renderMarket())));
   const claim = $('#claim', el);
@@ -66,8 +87,6 @@ export function renderMarket(ui: UI) {
   el.querySelectorAll<HTMLElement>('[data-mat]').forEach((b) => (b.onclick = () => {
     ui.pickGood(b.dataset.mat!);
     ui.renderMarket();
-    // (a phone has the good's book under the list, out of sight: it comes up)
-    if (phoneLayout()) $('.mk .detail', el)?.scrollIntoView({ block: 'start' });
   }));
   el.querySelectorAll<HTMLElement>('[data-mpick]').forEach((b) => (b.onclick = () => ((view.pick = b.dataset.mpick!), (view.find = ''), ui.renderMarket())));
   el.querySelectorAll<HTMLElement>('[data-slot]').forEach((b) => (b.onclick = () => ((mk.slot = b.dataset.slot as any), (view.gear = ''), ui.hideTip(), ui.renderMarket())));
@@ -84,8 +103,8 @@ export function renderMarket(ui: UI) {
       (b.onclick = () => {
         const l = m.listings.find((x) => x.id === +b.dataset.buyl!);
         if (!l) return;
-        if (g.p.gold < l.price) return ui.toast('Not enough gold', '#ff8080');
-        if (g.freeSlots() < 1) return ui.toast('Your bags are full!', '#ff8080');
+        if (g.p.gold < l.price) return ui.toast('Not enough gold', 'var(--bad)');
+        if (g.freeSlots() < 1) return ui.toast('Your bags are full!', 'var(--bad)');
         act(g, 'buyGearListing', l.id);
         ui.toast(`Bought ${l.item.name}`, itemColor(l.item));
         ui.hideTip();
@@ -170,16 +189,18 @@ export function marketCommodities(ui: UI): string {
   const good = rowHtml({
     pic: goodCell(id),
     name: `<span class="title fs-lg">${MAT[id].name}</span>`,
-    small: `<div class="dim fs-xs">Avg (1h) ${avgPrice(m, id, g.now).toFixed(1)}g · traded last hour: ${vol} · you have ${have}</div>`,
+    small: `<div class="dim fs-xs">Avg (1h) ${avgPrice(m, id, g.now).toFixed(1)}g · ${vol} sold last hour · you have ${have}</div>`,
+    fig: `${(ba?.price ?? avgPrice(m, id, g.now)).toFixed(1)}g<small>${ba ? 'to buy one' : 'last hour'}</small>`,
     tip: ui.regTip(() => ui.matTip(id)),
   });
+  const how = ` data-tip="${ui.regTip(() => HOW)}"`;
   const detail = `${good}
     <canvas class="chart" id="chart" width="420" height="120"></canvas>
     <div class="mk-book"><div class="mk-asks"><div class="mk-h bad"><span>Sellers ask</span><span>Units</span></div>${lines(askLines, 'No sellers yet.')}</div>
     <div class="mk-bids"><div class="mk-h good"><span>Buyers offer</span><span>Units</span></div>${lines(bidLines, 'No buyers yet.')}</div></div>
-    <div class="card mk-trade"><b class="good">Buy</b><label>qty <input id="bq" type="number" min="1" value="${mk.buyQ}"></label><label>at <input id="bp" type="number" min="0.1" step="0.1" value="${mk.buyP}">g</label><span class="dim" id="bcost"></span><button class="primary" id="dobuy">Place buy</button></div>
-    <div class="card mk-trade"><b class="bad">Sell</b><label>qty <input id="sq" type="number" min="1" value="${Math.min(mk.sellQ, Math.max(1, have))}"></label><label>at <input id="sp" type="number" min="0.1" step="0.1" value="${mk.sellP}">g</label><button id="sall" ${have ? '' : 'disabled'}>max</button><button class="primary" id="dosell" ${have ? '' : 'disabled'}>Place sell</button></div>
-    <p class="dim fs-xs">Orders that match fill instantly at the best available price. The rest waits on the book until another adventurer accepts it. Unfilled buy orders keep your gold reserved.</p>`;
+    <div class="card mk-trade"><b class="good">Buy</b><label>qty <input id="bq" type="number" min="1" value="${mk.buyQ}"></label><label>at <input id="bp" type="number" min="0.1" step="0.1" value="${mk.buyP}">g</label><span class="dim" id="bcost"></span><button class="primary" id="dobuy"${how}>Place buy</button></div>
+    <div class="card mk-trade"><b class="bad">Sell</b><label>qty <input id="sq" type="number" min="1" value="${Math.min(mk.sellQ, Math.max(1, have))}"></label><label>at <input id="sp" type="number" min="0.1" step="0.1" value="${mk.sellP}">g</label><button id="sall" ${have ? '' : 'disabled'}>max</button><button class="primary" id="dosell"${how} ${have ? '' : 'disabled'}>Place sell</button></div>
+    <p class="dim fs-xs">${HOW}</p>`;
   return `<div class="mk"><div class="mk-side">${filters}<div class="list">${list || none}</div></div><div class="detail">${detail}</div></div>`;
 }
 
@@ -191,7 +212,7 @@ export function bindTrade(ui: UI, el: HTMLElement) {
   if (chart) {
     const data = sparkData(ui, id);
     drawChart(ui, chart, data);
-    // (again when its width changes under it: the bags closed beside it, a phone turned)
+    // (again when its width changes under it: the bags closed beside it)
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => drawChart(ui, chart, data)).observe(chart);
   }
   const bq = $<HTMLInputElement>('#bq', el);
@@ -224,26 +245,26 @@ export function bindTrade(ui: UI, el: HTMLElement) {
   ($('#sall', el) as HTMLElement).onclick = () => ((sq.value = String(countMat(g.p.inv, id))), upd());
   ($('#dobuy', el) as HTMLElement).onclick = () => {
     upd();
-    if (!valid(bq.value, true) || !valid(bp.value)) return ui.toast('Enter a valid quantity and price', '#ff8080');
+    if (!valid(bq.value, true) || !valid(bp.value)) return ui.toast('Enter a valid quantity and price', 'var(--bad)');
     const cost = mk.buyQ * mk.buyP;
-    if (g.p.gold < cost) return ui.toast('Not enough gold', '#ff8080');
+    if (g.p.gold < cost) return ui.toast('Not enough gold', 'var(--bad)');
     const f = act(g, 'marketBuy', id, mk.buyP, mk.buyQ);
-    ui.toast(f === mk.buyQ ? `Bought ${f} ${MAT[id].name}` : f ? `Bought ${f}, ${mk.buyQ - f} on order` : `Buy order placed`, '#7dff9a');
+    ui.toast(f === mk.buyQ ? `Bought ${f} ${MAT[id].name}` : f ? `Bought ${f}, ${mk.buyQ - f} on order` : `Buy order placed`, 'var(--good)');
     ui.renderMarket();
   };
   ($('#dosell', el) as HTMLElement).onclick = () => {
     upd();
-    if (!valid(sq.value, true) || !valid(sp.value)) return ui.toast('Enter a valid quantity and price', '#ff8080');
+    if (!valid(sq.value, true) || !valid(sp.value)) return ui.toast('Enter a valid quantity and price', 'var(--bad)');
     const q = Math.min(mk.sellQ, countMat(g.p.inv, id));
     if (q <= 0) return;
     const f = act(g, 'marketSell', id, mk.sellP, q)?.[0] ?? 0;
-    ui.toast(f === q ? `Sold ${f} ${MAT[id].name}` : f ? `Sold ${f}, ${q - f} listed` : `Sell order placed`, '#ffd700');
+    ui.toast(f === q ? `Sold ${f} ${MAT[id].name}` : f ? `Sold ${f}, ${q - f} listed` : `Sell order placed`, 'var(--gold)');
     ui.renderMarket();
   };
 }
 
 /** Room at the chart's right for its highest and lowest price. */
-const AXIS = 48;
+const AXIS = 56;
 export function drawChart(ui: UI, c: HTMLCanvasElement, data: number[]) {
   const ctx = c.getContext('2d')!;
   // (drawn at the size it is shown, so that its words are never squeezed)
@@ -254,8 +275,8 @@ export function drawChart(ui: UI, c: HTMLCanvasElement, data: number[]) {
   c.height = Math.round(H * dpr);
   ctx.scale(dpr, dpr);
   if (data.length < 2) {
-    ctx.fillStyle = '#c6b798';
-    ctx.font = "12px 'Segoe UI', Tahoma, sans-serif";
+    ctx.fillStyle = '#c9cbbd';
+    ctx.font = "400 13px 'Cut Line', sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Not enough trades yet', W / 2, H / 2);
@@ -265,27 +286,25 @@ export function drawChart(ui: UI, c: HTMLCanvasElement, data: number[]) {
   const mn = lo * 0.95;
   const mx = hi * 1.05;
   const y = (v: number) => H - 8 - ((v - mn) / (mx - mn || 1)) * (H - 16);
-  ctx.strokeStyle = 'rgba(107,83,50,0.4)';
-  for (let i = 1; i < 4; i++) {
-    ctx.beginPath();
-    ctx.moveTo(0, (H / 4) * i);
-    ctx.lineTo(W - AXIS, (H / 4) * i);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#ffd75a';
-  ctx.lineWidth = 2;
+  // the hour's prices as one cut shape, its top edge in chalk; the lowest and the highest at the right, level with it
+  const top = data.map((v, i) => [(i / (data.length - 1)) * (W - AXIS), y(v)] as const);
+  const run = () => top.forEach(([u, v], i) => (i ? ctx.lineTo(u, v) : ctx.moveTo(u, v)));
+  ctx.fillStyle = getComputedStyle(c).getPropertyValue('--print') || '#4d9bd3';
   ctx.beginPath();
-  data.forEach((v, i) => {
-    const x = (i / (data.length - 1)) * (W - AXIS);
-    if (i) ctx.lineTo(x, y(v));
-    else ctx.moveTo(x, y(v));
-  });
+  run();
+  ctx.lineTo(W - AXIS, H);
+  ctx.lineTo(0, H);
+  ctx.fill();
+  ctx.strokeStyle = ctx.fillStyle = '#eef0e2';
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'miter';
+  ctx.beginPath();
+  run();
   ctx.stroke();
-  ctx.fillStyle = '#c6b798';
-  ctx.font = "11px 'Segoe UI', Tahoma, sans-serif";
+  ctx.font = "400 20px 'Cut Block', sans-serif";
   ctx.textAlign = 'right';
-  ctx.fillText(`${hi.toFixed(1)}g`, W - 6, y(hi) + 4);
-  if (y(lo) - y(hi) > 12) ctx.fillText(`${lo.toFixed(1)}g`, W - 6, y(lo) + 4);
+  ctx.fillText(hi.toFixed(1), W, Math.max(17, y(hi) + 6));
+  if (y(lo) - y(hi) > 20) ctx.fillText(lo.toFixed(1), W, y(lo) + 6);
 }
 
 /** A piece's name in its rarity's colour (the classes of its cell). */
@@ -300,19 +319,21 @@ export function marketGear(ui: UI): string {
     .slice(0, 150)
     .map((l) => {
       const req = g.equipReq(l.item);
-      const tip = ui.regTip(() => ui.itemTip(l.item, `<div class="dim">Seller: ${escapeHtml(l.sellerName)}</div>${l.seller === 'player' ? '' : '<div class="dim">Buy: purchase to your bags</div>'}`));
+      const tip = ui.regTip(() => ui.itemTip(l.item, `<div class="dim">Seller: ${escapeHtml(l.sellerName)}</div>${l.seller === 'player' ? '' : `<div class="dim">Buy: ${fmtGold(l.price)}, straight to your bags</div>`}`));
       return rowHtml({
         pic: gearCell(l.item),
         name: `${gearName(l.item)}${isBroken(l.item) ? ' <span class="bad">(broken)</span>' : ''}`,
-        small: `<div class="dim fs-xs">Power ${itemPower(l.item)} · ${escapeHtml(l.sellerName)}</div>`,
-        right: `${tagHtml(`Lv ${req}`, req > cl ? 'lock' : '')}<span class="mk-price ${g.p.gold < l.price && l.seller !== 'player' ? 'bad' : 'gold'}">${fmtGold(l.price)}</span>`,
-        acts: l.seller === 'player' ? '<span class="dim">yours</span>' : `<button data-buyl="${l.id}"${g.p.gold < l.price ? ' disabled' : ''}>Buy</button>`,
+        small: `<div class="dim fs-xs"><b>Power ${itemPower(l.item)}</b> · ${l.seller === 'player' ? 'yours' : escapeHtml(l.sellerName)}</div>`,
+        right: `${req > cl ? tagHtml(`Needs Lv ${req}`, 'lock') : ''}${stepHtml(compareGear(l.item, g.p.equip[BASE[l.item.base].slot]).powerDelta)}`,
+        fig: `<span class="mk-price${l.seller === 'player' ? '' : g.p.gold < l.price ? ' bad' : ' mk-can'}">${fmtGold(l.price)}</span>`,
+        // (the price is the button; a piece that is too dear has none, its price is red)
+        acts: l.seller === 'player' || g.p.gold < l.price ? '' : `<button data-buyl="${l.id}">Buy ${fmtGold(l.price)}</button>`,
         tip,
       });
     })
     .join('');
   const none = emptyHtml('⚖', 'Nothing for sale.', mk.slot !== 'all' || view.gear ? '<button data-slot="all">Show all</button>' : '');
-  return `${filters}<div class="mk-gear">${rows || none}</div>`;
+  return `${filters}<div class="mk-gear">${rows ? `<div class="mk-col"><span>power against yours</span><span>price</span></div>${rows}` : none}</div>`;
 }
 
 /** The player's own orders and listings. */
@@ -346,5 +367,5 @@ function marketMine(ui: UI): string {
     )
     .join('');
   return `${sectHtml('Buy & sell orders', orders.length)}<div class="mk-mine">${orderRows || emptyHtml('📜', 'No open orders.')}</div>
-    ${sectHtml('Equipment listings', listings.length)}<div class="mk-mine">${listingRows || emptyHtml('🏷', keyHints('Nothing listed. Right-click gear in your bags to list it.'))}</div>`;
+    ${sectHtml('Equipment listings', listings.length)}<div class="mk-mine">${listingRows || emptyHtml('🏷', 'Nothing listed. Right-click gear in your bags to list it.')}</div>`;
 }

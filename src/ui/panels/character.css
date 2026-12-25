@@ -1,16 +1,49 @@
-/* The character sheet (character.ts): layout only, the look is kit/kit.css. */
+/* The character (character.ts): the one who wears it all at the left (cut/sheets/character.ts), the numbers and the paths beside. */
+/* (in the ink of an adventurer's card: who you are and who they are is one print) */
+#char { --print: color-mix(in srgb, var(--i-blue) 66%, var(--chalk)); --print2: var(--i-flame); --dim: var(--soft); }
+/* (its hood stands above it, its foot clear of the action bar; the bags have their place at its right) */
+#char.cut { overflow: visible; right: min(392px, calc(100% - 1018px)); top: calc(var(--strip) + 54px); bottom: auto; width: 588px; height: min(calc(100 * var(--vh) - var(--strip) - 158px), 530px); max-height: none; padding: 0; }
+#char.cut.open { display: grid; grid-template: auto minmax(0, 1fr) / 306px minmax(0, 1fr); }
+#inv.open ~ #char.cut { right: 392px; }
+/* (a low window has a smaller figure: the sheet draws it by the same measure) */
+#char.cut { container-type: size; }
+#char .ch-worn { --k: min(1, tan(atan2(100cqh, 476px))); width: 306px; height: 458px; transform: scale(var(--k)); transform-origin: 0 0; }
+/* (the menu along the top: the lane between the chat and the map) */
+#ui[data-tight] #char.cut { left: 340px; right: auto; width: calc(100% - 554px); height: calc(100 * var(--vh) - var(--strip) - 134px); max-height: none; }
+#ui[data-tight] #inv.open ~ #char.cut { left: 130px; }
+#ui[data-tight] #char.cut.open { grid-template-columns: 244px minmax(0, 1fr); }
+#ui[data-tight] #char.cut h2 { padding-top: 14px; font-size: min(64px, calc(330px / var(--len, 6))); }
+#ui[data-tight] #char .ch-big { gap: 7px; }
+#ui[data-tight] #char .ch-big > b { font: 400 56px/0.74 var(--block); }
+/* (a wide screen has the paths beside the numbers) */
+@media (min-width: 1600px) {
+  #char.cut { width: 860px; }
+  #char .ch-side { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-content: start; }
+  #char .ch-paths > .sect:first-child { margin-top: 4px; }
+}
 
-/* worn gear, three to a line: a tile and its name */
-#char .ch-worn { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--sp-3) var(--sp-2); margin-bottom: var(--sp-5); }
-.ch-slot { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-width: 0; text-align: center; }
-#char .ch-worn .cell { width: 64px; height: 64px; flex: none; }
-#char .ch-worn .cell:not(.r1, .r2, .r3, .r4, .r5, .uq, .st, .empty) { border-color: var(--border); }
-/* an empty slot: the shape of what goes there, dark */
-#char .ch-worn .cell.empty { cursor: default; border-style: dashed; }
-.ch-shape { display: grid; place-items: center; font-size: var(--fs-2xl); line-height: 1; filter: brightness(0) invert(0.35); }
-.ch-shape > .mat-ic { width: 32px; height: 32px; image-rendering: pixelated; }
-#char .ch-worn .cell.empty:not([data-tip]):hover { border-color: var(--well-edge); }
-.ch-nm { max-width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
+/* the pieces, where they are worn: a picture, and its name in its rarity's colour */
+#char .ch-worn { grid-area: 1 / 1 / 3 / 2; position: relative; }
+.ch-slot { position: absolute; width: 88px; display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; }
+.ch-slot[data-at='head'] { left: 106px; top: -2px; }
+.ch-slot[data-at='chest'] { left: 98px; top: 99px; width: 104px; }
+.ch-slot[data-at='legs'] { left: 98px; top: 230px; width: 104px; }
+.ch-slot[data-at='feet'] { left: 60px; top: 398px; width: 180px; }
+.ch-slot[data-at='amulet'] { left: 2px; top: 34px; }
+.ch-slot[data-at='weapon'] { left: -2px; top: 170px; }
+.ch-slot[data-at='ring'] { left: -2px; top: 300px; }
+.ch-slot[data-at='offhand'] { left: 216px; top: 170px; }
+.ch-slot[data-at='hands'] { left: 216px; top: 300px; }
+#char .ch-worn .cell { background: none; width: 52px; height: 52px; flex: none; font: 400 40px/1 var(--cut); }
+#char .ch-worn .cell .mat-ic { width: 48px; height: 48px; image-rendering: pixelated; }
+#char .ch-worn .cell::before { width: 50px; height: 50px; }
+#char .ch-worn .cell.empty { cursor: default; }
+.ch-shape { display: grid; place-items: center; line-height: 1; filter: brightness(0) invert(0.36); }
+/* (on the coat it is a hole in the colour) */
+.ch-slot:is([data-at='chest'], [data-at='legs'], [data-at='feet']) .ch-shape { filter: brightness(0); }
+#char .ch-shape .mat-ic { width: 32px; height: 32px; filter: none; }
+.ch-nm { max-width: 100%; font: 700 13px/1.1 var(--cut); font-size: calc(13px / var(--k, 1)); overflow-wrap: anywhere; color: var(--chalk); text-shadow: 2px 0 var(--soot), -2px 0 var(--soot), 0 2px var(--soot), 0 -2px var(--soot); }
+.ch-nm.dim { color: var(--off); font-weight: 400; }
 .ch-nm.r1 { color: var(--r1); }
 .ch-nm.r2 { color: var(--r2); }
 .ch-nm.r3 { color: var(--r3); }
@@ -18,27 +51,47 @@
 .ch-nm.r5 { color: var(--r5); }
 .ch-nm.uq { color: var(--r-uq); }
 .ch-nm.st { color: var(--r-st); }
+/* (on the coat the name is cut out of the colour; the hood's stands beside it) */
+.ch-slot:is([data-at='chest'], [data-at='legs']) > .ch-nm { color: var(--soot); text-shadow: none; }
+.ch-slot[data-at='feet'] > .ch-nm { margin-top: 7px; }
+.ch-slot[data-at='head'] > .ch-nm { position: absolute; left: 94px; top: 34px; width: 92px; text-align: left; }
 
-/* the numbers: up to three cards side by side */
-.ch-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-2); }
-.ch-cards > .ch-card { min-width: 0; line-height: 1.3; }
-.ch-card > .title { margin-bottom: var(--sp-2); }
-.ch-big { display: flex; flex-direction: column; margin-bottom: var(--sp-3); }
-.ch-big > b { font-size: var(--fs-2xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.ch-big > span { color: var(--soft); }
-/* (a value that does not fit beside its label drops under it, at the right) */
-.ch-stat { display: flex; flex-wrap: wrap; column-gap: var(--sp-3); margin-bottom: var(--sp-1); }
+/* who: the name as large as its letters allow */
+#char.cut h2 { grid-area: 1 / 2; padding: 22px 34px 6px 14px; flex-direction: column; align-items: flex-start; gap: 9px; font-size: min(92px, calc(410px / var(--len, 6))); }
+/* (one line, whatever the name: the letters shrink, the word is never cut) */
+#char.cut h2 .k-title { white-space: nowrap; overflow-wrap: normal; }
+#char.cut h2 > .k-title { text-shadow: -4px 4px 0 var(--print); }
+#char.cut h2 .sub, #char.cut h2 .sub .gold { color: var(--print2); font-size: var(--fs-md); }
+#char.cut h2 .x { right: -10px; top: -6px; }
+
+/* the numbers: how hard you strike first, the rest in lines */
+#char .ch-side { grid-area: 2 / 2; position: relative; --pb: 14px; padding: 4px 14px 14px; scrollbar-color: var(--print) transparent; }
+#char .card.ch-card { background: none; clip-path: none; padding: 0; margin: 0; }
+#char .ch-big { display: flex; align-items: flex-end; gap: 10px; margin: 4px 0 6px; }
+#char .ch-big > b { font: 400 68px/0.74 var(--block); color: var(--print2); }
+#char .ch-big > span { font: 700 13px/1.1 var(--cut); max-width: 70px; }
+#char .ch-card > .title, #char .sect, #char .ch-deeds > .title { font: 400 24px/1 var(--block); color: var(--print); background: none; border: 0; text-shadow: none; padding: 0; margin: 12px 0 3px; display: flex; align-items: baseline; gap: 8px; }
+#char .sect { flex-wrap: wrap; }
+#char .sect .k-n { font: 400 13px/1 var(--cut); color: var(--soft); }
+.ch-stat { display: flex; justify-content: space-between; gap: 10px; line-height: 21px; }
 .ch-stat > span:first-child { color: var(--soft); }
-.ch-stat > span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ch-stat > span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* attunement: a tier is a line, its number or its level before two choices */
-.ch-tree { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-3); margin-top: var(--sp-4); }
-.ch-tier { display: grid; grid-template-columns: 44px repeat(2, minmax(0, 1fr)); align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; }
+/* the paths: a tier is a line, its number or its level before two choices; the chosen one is printed */
+#char .ch-paths .dim { color: var(--soft); }
+#char .ch-paths hr { border: 0; margin: 10px 0 0; }
+#char .ch-tree { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; margin: 12px 0 2px; }
+#char .ch-tree > b { font: 400 20px/1 var(--block); color: var(--chalk); }
+#char .ch-tier { display: grid; grid-template-columns: 38px repeat(2, minmax(0, 1fr)); align-items: center; gap: 5px; margin: 4px 0; }
+#char .ch-tier > span .k-tag { background: none; border: 0; padding: 0; color: var(--off); font: 400 13px/1 var(--cut); }
+#char .ch-tier button { width: 100%; min-height: 30px; padding: 2px 7px; line-height: 1.05; text-align: left; display: flex; align-items: center; gap: 5px; background: var(--chalk); color: var(--soot); }
+#char .ch-tier button:hover:not(:disabled) { background: var(--print2); }
+#ui #char .ch-tier button.on:disabled { background: var(--print); color: var(--soot); }
+#char .ch-tier button .mat-ic { flex: none; }
 
-.ch-deeds { margin-top: var(--sp-4); border-top: 1px solid var(--line); }
-.ch-deeds > summary { min-height: var(--hit); line-height: var(--hit); cursor: pointer; }
-.ch-deeds > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  .ch-cards { grid-auto-flow: row; }
-}
+#char .ch-deeds > summary { min-height: 28px; align-items: center; cursor: pointer; list-style: none; }
+#char .ch-deeds > summary::after { content: '+'; margin-left: auto; color: var(--chalk); }
+#char .ch-deeds[open] > summary::after { content: '-'; }
+#char .ch-deeds .statlist { display: grid; grid-template-columns: 1fr auto; line-height: 21px; }
+#char .ch-deeds .statlist .dim { color: var(--soft); }
+#char .ch-deeds .statlist > span:nth-child(2n) { font-weight: 700; }

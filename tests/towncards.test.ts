@@ -21,6 +21,10 @@ import {
 } from '../src/ui/towncard';
 import { UI } from '../src/ui/ui';
 import { peopled } from './r2live-kit';
+import { barHtml, headHtml } from '../src/ui/kit/kit';
+
+// (what is drawn under a card needs a real page: looked at in pictures)
+vi.mock('../src/ui/leafcard', () => ({ onLeaf: () => {}, overChat: () => {} }));
 
 afterEach(() => {
   setTownReads(null);
@@ -66,7 +70,7 @@ class El {
   }
   querySelector(sel: string): El | null {
     if (sel === '.tc-page' || sel === '.tc-foot') {
-      const m = /<div class="tc-page"[^>]*>([\s\S]*)<\/div><div class="tc-foot row">([\s\S]*)<\/div>$/.exec(this.own);
+      const m = /<div class="tc-page"[^>]*>([\s\S]*)<\/div><div class="tc-foot row">([\s\S]*)<\/div><\/div>$/.exec(this.own);
       return m ? this.kid(sel, (k) => (k.own = m[sel === '.tc-page' ? 1 : 2])) : null;
     }
     if (sel === '.tc-foot button') return this.querySelector('.tc-foot')?.querySelector('button') ?? null;
@@ -465,7 +469,7 @@ describe('the card', () => {
   });
   it('townCardHtml: title, place, a close button; one button for every page but the one shown; every name escaped; home said last', () => {
     const html = townCardHtml('well', cardPages('well', live()), 'front', 'Wren');
-    expect(html).toContain('<h2 class="title"><span class="tc-title">The well</span><span class="sub">Well Square</span><button class="x" data-close aria-label="Close">✕</button></h2>');
+    expect(html).toContain(barHtml(headHtml({ title: 'The well', sub: 'Well Square' })));
     expect(html).toContain('<div class="tc-page" aria-live="polite"><p class="tc-cut">One bucket each.</p>');
     const at = (id: CardId, key: PageKey, l = live()) => feet(townCardHtml(id, cardPages(id, l), key, 'Wren'));
     expect([at('well', 'front'), at('well', 'back')]).toEqual([[['back', 'Look closer']], [['front', 'Step back']]]);
@@ -617,7 +621,7 @@ describe('the card', () => {
     open.coarse = true;
     stand(-3, 5.5);
     pass(1.25);
-    expect(word()?.text).toBe('The well · tap to read');
+    expect(word()?.text).toBe('The well · click to read');
 
     // another card open: no word; the well was not read, its word comes back
     card.open('quiet_sign');
@@ -626,7 +630,7 @@ describe('the card', () => {
     expect(word()).toBeNull();
     press('close');
     pass(1);
-    expect(word()?.text).toBe('The well · tap to read');
+    expect(word()?.text).toBe('The well · click to read');
     card.open('well');
     press('close');
     said.length = 0;

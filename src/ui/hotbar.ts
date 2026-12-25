@@ -24,12 +24,18 @@ function slot(parent: HTMLElement, key: string, icon: string, action: () => void
   parent.appendChild(el);
   const overlay = el.querySelector<HTMLElement>('.cd')!;
   let previous = -1;
+  el.addEventListener('animationend', () => el.classList.remove('ready'));
   function cooldown(left: number, duration: number) {
     const tenths = Math.max(0, Math.ceil(left * 10));
     if (tenths === previous) return;
+    // (the last tenth is gone: one flash says that it can be used again, and nothing runs after it)
+    if (!tenths || previous <= 0) {
+      el.classList.toggle('cooling', tenths > 0);
+      el.classList.toggle('ready', !tenths && previous > 0);
+    }
     previous = tenths;
     text(overlay, tenths ? (tenths < 30 ? (tenths / 10).toFixed(1) : String(Math.ceil(tenths / 10))) : '');
-    overlay.style.setProperty('--remaining', Math.min(100, tenths * 10 / duration) + '%');
+    el.style.setProperty('--remaining', Math.min(100, tenths * 10 / duration) + '%');
   }
   return { el, cooldown };
 }

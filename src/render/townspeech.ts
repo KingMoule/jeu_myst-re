@@ -13,6 +13,7 @@ import { priceEvents } from '../game/townanswers/trade';
 import { NEWS_LIFE, townWire, type CardLine } from '../game/townkit';
 import { bubbleFor, newsFacts, priceFacts } from '../game/townvoice';
 import { RESIDENT_NAME } from './crowdlod';
+import { cutPlate, PLATE_INK } from './cutplate';
 import { dayPhase, timeOfDay } from './daylight';
 import type { LabelSpace } from './labelspace';
 import type { Resident, Residents } from './townsfolk';
@@ -186,8 +187,6 @@ export interface SpeechHost {
   worldToScreen(x: number, y: number, h?: number): [number, number];
 }
 
-/** The road chip's shade (realmmarks.ts). */
-const BACKING = 'rgba(14,12,20,0.72)';
 /** A window, a card or a sheet over the town. */
 const COVERS = '#ui > .panel.open, #profile.open, #bigmap.open, #realmmap.open, #menubar.open, .modal-back';
 const panelOpen = (): boolean => !!document.querySelector(COVERS);
@@ -246,7 +245,7 @@ export class TownSpeech {
     const up = this.step(g, residents.list, host, cw, ch);
     if (!up) return;
     const age = g.now - this.slot * SPEECH_SLOT;
-    const px = Math.round(8 + host.zoom), font = `${px}px sans-serif`, step = px + 2;
+    const px = Math.round(8 + host.zoom), font = `${px}px 'Cut Line', sans-serif`, step = px + 2;
     ctx.save();
     ctx.globalAlpha = still ? 1 : Math.max(0, Math.min(1, age / SPEECH_FADE, (SPEECH_SHOWN - age) / SPEECH_FADE));
     ctx.font = font;
@@ -270,9 +269,8 @@ export class TownSpeech {
       b.lift = lift;
       placed.reserve(x - half, bottom - tall, x + half, bottom);
       // a soft dark ground, as under the road's chip: roofs and stalls are busy behind small text
-      ctx.fillStyle = BACKING;
-      ctx.beginPath();
-      ctx.roundRect(x - half, bottom - tall, 2 * half, tall, 6);
+      ctx.fillStyle = PLATE_INK;
+      cutPlate(ctx, x - half, bottom - tall, 2 * half, tall);
       ctx.fill();
       ctx.fillStyle = RESIDENT_NAME;
       for (let j = 0; j < b.lines.length; j++) {

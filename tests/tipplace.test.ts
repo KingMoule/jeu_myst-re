@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { besideMenu, placeMenu, placeTip, TIP_GAP, TIP_MARGIN } from '../src/ui/tipplace';
+import { heroBox, placeBeside, placeMenu, placeTip, TIP_BESIDE, TIP_FOOT, TIP_GAP, TIP_MARGIN } from '../src/ui/tipplace';
 
 describe('placeTip', () => {
   it('sits right of the pointer when it fits', () => {
@@ -38,12 +38,34 @@ describe('placeMenu', () => {
   });
 });
 
-it('a tooltip beside a menu leaves the menu free, above it or below it', () => {
-  expect(besideMenu(500, 200, 300, 844)).toEqual({ menu: 500, tip: 500 - TIP_MARGIN - 300 });
-  expect(besideMenu(60, 200, 300, 844)).toEqual({ menu: 60, tip: 260 + TIP_MARGIN });
-  // no room on either side: the menu goes down under it
-  const mid = besideMenu(300, 200, 380, 844);
-  expect(mid.menu).toBeGreaterThanOrEqual(mid.tip + 380);
-  // more than the screen holds: the menu is still whole
-  expect(besideMenu(300, 200, 800, 844).menu + 200).toBeLessThanOrEqual(844);
+describe('placeBeside', () => {
+  const bags = { left: 880, top: 330, right: 1260, bottom: 710 };
+  it('stands beside the window it speaks of, never on it', () => {
+    const at = placeBeside(500, 280, 300, 1280, 720, bags, [])!;
+    expect(at.left).toBe(880 - TIP_BESIDE - 280);
+    expect(at.top).toBe(720 - TIP_FOOT - 300); // (above the action bar)
+  });
+  it('takes the side where no other window lies', () => {
+    const skills = { left: 700, top: 100, right: 1100, bottom: 600 }, forge = { left: 200, top: 100, right: 690, bottom: 600 };
+    expect(placeBeside(300, 280, 200, 1920, 1080, skills, [forge])!.left).toBe(1100 + TIP_BESIDE);
+    expect(placeBeside(300, 280, 200, 1300, 1080, skills, [forge])!.left).toBe(700 - TIP_BESIDE - 280);
+  });
+  it('stays on screen and leaves the action bar free', () => {
+    expect(placeBeside(715, 280, 300, 1280, 720, bags, [])!.top).toBe(720 - TIP_FOOT - 300);
+    expect(placeBeside(5, 280, 300, 1280, 720, bags, [])!.top).toBe(TIP_MARGIN);
+  });
+  it('never lies on you, in the middle of the view', () => {
+    for (const [vw, vh] of [[1280, 720], [1024, 576], [1600, 900], [1920, 1080]])
+      for (const h of [120, 220, 300, 420])
+        for (let py = 340; py < vh; py += 20) {
+          const own = { ...bags, left: vw - 400, right: vw - 20 }, hero = heroBox(vw, vh), at = placeBeside(py, 262, h, vw, vh, own, [], hero)!;
+          const on = at.left < hero.right && at.left + 262 > hero.left && at.top < hero.bottom && at.top + h > hero.top;
+          expect(on, `${vw}x${vh}, ${h} high, at ${py}`).toBe(false);
+        }
+    // (a window that hides you already: the slip keeps its place beside its own)
+    expect(placeBeside(500, 280, 300, 1280, 720, bags, [{ left: 560, top: 100, right: 700, bottom: 420 }], heroBox(1280, 720))!.left).toBe(880 - TIP_BESIDE - 280);
+  });
+  it('gives up where neither side has room', () => {
+    expect(placeBeside(300, 280, 200, 800, 600, { left: 100, top: 50, right: 700, bottom: 500 }, [])).toBeNull();
+  });
 });

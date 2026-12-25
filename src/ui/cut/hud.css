@@ -1,0 +1,133 @@
+/* The Cut over the world (docs/design/menus-cut.md): every piece is the black key itself, and each has one ink. No sheet here: the
+   pieces are rewritten all the time, so their edges are cut with clip-path on a slab behind them. */
+#ui { --e1: polygon(0 5%, 31% 0, 64% 3%, 100% 0, 99% 47%, 100% 96%, 58% 100%, 22% 97%, 1% 100%, 1.4% 52%); }
+#ui :is(#pframe, #mapbox, #goals, #hotbar, #chat, #rift, #wboss, #cvhud) { background: none; border: 0; box-shadow: none; border-radius: 0; isolation: isolate; font: 500 13px/1.35 var(--cut); color: var(--chalk); --fs-2xs: 13px; --fs-xs: 13px; --fs-sm: 13px; }
+#ui :is(#pframe, #mapbox, #goals, #hotbar, #chat, #rift, #wboss, #cvhud)::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--soot); clip-path: var(--e1); }
+#ui :is(#pframe, #mapbox, #goals, #hotbar, #chat) .dim { color: #c9cbbd; }
+#ui :is(#pframe, #mapbox, #goals, #hotbar, #chat, #rift, #wboss, #cvhud) .title { font-family: var(--block); font-weight: 400; color: inherit; letter-spacing: 0; text-shadow: none; }
+
+/* the hero: a pennant, its tail cut in two; the red runs the length of it, on top, where no window reaches */
+#ui #pframe { left: 0; top: 10px; width: 292px; padding: 7px 38px 7px 14px; display: flex; flex-direction: column; }
+#ui #pframe > .bar.hp { order: -1; }
+#ui #pframe > .row:first-child { margin-top: 3px; }
+#ui #pframe::before { clip-path: polygon(0 3%, 40% 0, 100% 5%, 92% 47%, 99% 97%, 46% 100%, 0 96%); }
+#ui #pframe .name { font: 400 25px/1 var(--block); color: var(--chalk); }
+#ui #pframe #pf-lvl { font: 400 20px/1 var(--block); color: var(--chalk); }
+#ui #pframe .bar { border: 0; border-radius: 0; box-shadow: none; background: #4b4a42; }
+#ui #pframe .bar.hp { height: 23px; margin: 0 0 0 -14px !important; clip-path: polygon(0 10%, 52% 0, 100% 9%, 98.4% 92%, 38% 100%, 0 94%); background: #5b2018; }
+#ui #pframe .bar > i { box-shadow: none; }
+#ui #pframe .hp > i { background: #c5341c; }
+#ui #pframe .hp > i.chip { background: var(--chalk); opacity: 1; }
+#ui #pframe .hp > span { font: 400 20px/1 var(--block); color: var(--chalk); text-shadow: 2px 0 var(--soot), -2px 0 var(--soot), 0 2px var(--soot), 0 -2px var(--soot), 1.5px 1.5px var(--soot), -1.5px -1.5px var(--soot), 1.5px -1.5px var(--soot), -1.5px 1.5px var(--soot); }
+/* (badly hurt: the slab is bitten and shows its vermilion, the empty bar is black under a vermilion number, and a word says it) */
+#ui #pframe .pf-low { display: none; }
+#ui #pframe.low::before { clip-path: polygon(0 3%, 40% 0, 100% 5%, 95% 24%, 88% 31%, 95% 40%, 92% 47%, 99% 97%, 72% 98%, 67% 86%, 62% 99%, 46% 100%, 0 96%); }
+#ui #pframe.low::after { content: ''; position: absolute; inset: -4px -9px -7px 0; z-index: -2; background: #ee5532; clip-path: polygon(0 1%, 40% 0, 100% 3%, 93% 47%, 100% 98%, 46% 100%, 0 97%); }
+#ui #pframe.low .bar.hp { background: var(--soot); }
+#ui #pframe.low .hp > i:not(.chip) { background: #ee5532; }
+#ui #pframe.low .hp > span { color: #ee5532; font-size: 23px; transform: translateX(13px); }
+#ui #pframe.low .pf-low { display: block; position: absolute; right: 0; top: 0; bottom: 0; padding: 0 8px 0 11px; background: #ee5532; color: var(--soot); font: 400 20px/23px var(--block); clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%, 12% 55%); }
+#ui #pframe .bar.xp { height: 6px; margin: 3px 0 0; clip-path: polygon(0 20%, 60% 0, 100% 30%, 99% 100%, 0 90%); }
+#ui #pframe .xp > i { background: #ecae2a; }
+#ui #pframe .pf-purse { font: 400 20px/1 var(--block); color: #ecae2a; }
+#ui #pframe .pf-purse .mat-ic { display: none; }
+#ui #pframe .pf-skill { font-size: 13px; }
+
+/* the map: a print of the land in its own black */
+#ui #mapbox { padding: 8px 7px 7px; }
+#ui #mapbox #minimap { border: 0; width: 182px; height: 182px; clip-path: polygon(0 2%, 38% 0, 72% 1.6%, 100% 0, 98.6% 44%, 100% 99%, 60% 98.4%, 24% 100%, 1% 98.5%, 1.8% 50%); }
+@media (max-height: 800px) { #ui#ui[data-on~='inv'] #mapbox #minimap { width: 88px; height: 88px; } }
+@media (max-height: 800px) { #ui#ui[data-on~='inv']:not([data-tight]) #menubar button { height: 34px; } }
+#ui #mapbox .zone { font-size: 24px; line-height: 1; margin-top: 5px; }
+#ui #mapbox #season { color: #a5cf76 !important; }
+#ui #mapbox #daysky { filter: none; }
+
+/* the goal: a slip of chalk to be read, on its yellow */
+#ui #goals { position: relative; padding: 9px 11px 10px 13px; color: var(--soot); }
+#ui #goals::before { background: var(--chalk); }
+#ui #goals::after { content: ''; position: absolute; inset: 0; z-index: -2; background: #ecae2a; translate: -5px 5px; clip-path: polygon(0 2%, 50% 0, 99% 5%, 100% 100%, 40% 97%, 1% 100%); }
+#ui #goals .g-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 6px; overflow-wrap: normal; font: 400 20px/1 var(--block); color: var(--soot); }
+#ui #goals .g-title .mat-ic { display: none; }
+#ui #goals .g-n { font: inherit; color: #ab2413; }
+#ui #goals :is(.dim, .q-t, .q-lbl, .q-n, .q-area, .q-area.here, .q-wait) { color: #4c4a40; }
+#ui #goals .q-line { border-top: 3px solid var(--soot); border-radius: 0; }
+#ui #goals .q-line:hover .q-t { color: var(--soot); }
+#ui #goals .intro-new { flex: none; white-space: nowrap; display: inline-block; background: var(--soot); color: var(--chalk); border-radius: 0; font: 700 13px/1 var(--cut); padding: 4px 6px 2px; vertical-align: 3px; }
+
+/* (the bags beside a station want the height: the card is its titles, its words come under the pointer, goalcard.ts `goalFolded`) */
+#ui#ui[data-on~='inv'][data-on~='station'] #goals :is(.g-say, .g-how, .dim, .q-step, .q-area, .q-foot, .q-line:not(.slot)) { display: none; }
+#ui#ui[data-on~='inv'][data-on~='station'] #goals .g-kept { margin: 0 0 4px; padding: 0; border: 0; }
+
+/* the way into each menu: one black strip; the one that stands open is printed in its own ink */
+#ui #menubar { right: 214px; gap: 0; padding: 4px 0; isolation: isolate; }
+#ui #menubar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--soot); clip-path: polygon(6% 1%, 60% 0, 100% 1.4%, 95% 34%, 100% 66%, 94% 99%, 40% 100%, 0 98.6%, 5% 60%, 0 30%); }
+#ui #menubar button { width: 44px; height: 40px; background: none; border: 0; border-radius: 0; box-shadow: none; transition: translate var(--snap); }
+#ui #menubar button:not(:last-child)::before { content: ''; position: absolute; left: 7px; right: 5px; bottom: -1px; height: 2px; background: #7d7c70; clip-path: polygon(0 50%, 40% 0, 100% 60%, 40% 100%); }
+#ui #menubar button .k { font: 700 13px/1 var(--cut); color: var(--chalk); right: 4px; bottom: 2px; text-shadow: 1px 0 var(--soot), -1px 0 var(--soot), 0 1px var(--soot), 0 -1px var(--soot), 1px 1px var(--soot), -1px -1px var(--soot); }
+#ui #menubar button:is(:hover, :focus-visible) { translate: -4px 0; background: #57554a; outline: 0; clip-path: polygon(0 8%, 50% 0, 100% 6%, 96% 94%, 40% 100%, 4% 92%); }
+#ui#ui[data-on~='inv'] #menubar [data-open='inv'], #ui#ui[data-on~='char'] #menubar [data-open='char'], #ui#ui[data-on~='skills'] #menubar [data-open='skills'] { translate: -7px 3px; clip-path: polygon(0 8%, 50% 0, 100% 6%, 96% 94%, 40% 100%, 4% 92%); background: #ecae2a; }
+#ui#ui[data-on~='skills'] #menubar [data-open='skills'] { background: #8fbd5b; }
+#ui#ui[data-on~='char'] #menubar [data-open='char'] { background: #ee5532; }
+#ui #menubar button[data-badge]::after { border: 0; border-radius: 0; background: #ee5532; color: var(--soot); font: 700 13px/16px var(--cut); clip-path: polygon(10% 0, 100% 12%, 90% 100%, 0 86%); }
+
+/* the hand: one block, what parts the techniques is gouged out of it */
+#ui #hotbar { bottom: 8px; padding: 6px 12px 7px; gap: 4px; }
+#ui #hotbar::before { clip-path: polygon(0 14%, 12% 3%, 46% 6%, 78% 0, 100% 9%, 98.8% 60%, 100% 93%, 66% 100%, 24% 96%, 1% 100%); }
+#ui #hotbar .slot-ab { width: 48px; height: 48px; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; transition: translate var(--snap); }
+#ui #hotbar .slot-ab + .slot-ab::before { content: ''; position: absolute; left: -3px; top: 5px; bottom: 3px; width: 3px; background: #ecae2a; clip-path: polygon(50% 0, 100% 40%, 40% 100%, 0 35%); }
+#ui #hotbar [data-eat]::before { height: auto; width: 6px !important; left: -8px !important; background: var(--chalk) !important; }
+#ui #hotbar .slot-ab:is(:hover, :focus-visible) { translate: 0 -5px; background: #57554a; outline: 0; clip-path: polygon(0 5%, 48% 0, 100% 8%, 96% 96%, 40% 100%, 3% 94%); }
+#ui #hotbar .slot-ab:active { translate: -2px 2px; background: var(--chalk); }
+#ui #hotbar :is(.key, .q) { font: 700 14px/14px var(--cut); color: var(--chalk); background: none; padding: 0; text-shadow: 1px 0 var(--soot), -1px 0 var(--soot), 0 1px var(--soot), 0 -1px var(--soot), 1px 1px var(--soot), -1px -1px var(--soot), 2px 0 var(--soot), -2px 0 var(--soot); }
+#ui #hotbar .ic svg { filter: none; }
+#ui #hotbar .cd { font: 400 26px/1 var(--block); color: var(--chalk); text-shadow: 2px 0 var(--soot), -2px 0 var(--soot), 0 2px var(--soot), 0 -2px var(--soot); background: none; }
+/* (cooling: a grey that shows on the black runs out behind the dimmed drawing, the number stands over both) */
+#ui #hotbar .cooling .ic { position: absolute; inset: 1px; display: grid; place-items: center; background: conic-gradient(#7d7c70 var(--remaining), #0000 0); clip-path: polygon(0 5%, 48% 0, 100% 8%, 96% 96%, 40% 100%, 3% 94%); }
+#ui #hotbar .cooling .ic > * { opacity: 0.45; }
+#ui #hotbar .slot-ab.ready::after { content: ''; position: absolute; inset: 0; background: var(--chalk); clip-path: polygon(0 5%, 48% 0, 100% 8%, 96% 96%, 40% 100%, 3% 94%); opacity: 0; animation: slot-ready 0.36s steps(4, end); }
+@keyframes slot-ready { from { opacity: 1; } 50% { opacity: 1; } to { opacity: 0; } }
+#ui #hotbar .cd::before { display: none; }
+#ui #hotbar .lk { font: 700 13px/13px var(--cut); color: var(--chalk); background: var(--soot); border-radius: 0; }
+
+/* the talk: names and words, no boxes */
+#ui #chat { left: 0; bottom: 8px; padding: 9px 14px 8px 12px; }
+#ui #chat::before { clip-path: polygon(0 3%, 28% 0, 63% 2.6%, 100% 0, 98.6% 38%, 100% 97%, 71% 100%, 30% 97.6%, 0 100%); }
+#ui #chat.idle:not(.folded) { opacity: 1; }
+/* (at rest: no slab, each line on its own strip of black; it takes the pointer where there is a line, and opens under it) */
+#ui #chat:not(.folded, :hover, :focus-within) { height: 128px; padding: 0; pointer-events: none; }
+#ui #chat:not(.folded, :hover, :focus-within)::before, #ui #chat:not(.folded, :hover, :focus-within) .tabs { display: none; }
+#ui #chat:not(.folded, :hover, :focus-within) .log { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 1px; overflow: hidden; padding: 0; text-shadow: none; }
+#ui #chat:not(.folded, :hover, :focus-within) .log > * { flex: none; box-sizing: border-box; max-width: 100%; padding: 1px 12px 1px 12px; background: var(--soot); clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); pointer-events: auto; }
+/* (a line that is no longer whole at the top is not shown: only the last few can be, so only they are asked) */
+@supports (animation-timeline: view()) { #ui #chat:not(.folded, :hover, :focus-within) .log > :nth-last-child(-n + 9) { animation: log-out linear both; animation-timeline: view(); animation-range: exit 0% exit 2%; } }
+@keyframes log-out { 1%, to { visibility: hidden; } }
+#ui #chat:not(.folded, :hover, :focus-within) input { display: block; width: 168px; height: 22px; margin: 1px 0 0; padding: 0 12px; border: 0; background: var(--soot); clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); pointer-events: auto; }
+/* (a window stands in the middle: the talk is two lines under it, until it is wanted) */
+#ui#ui[data-on~='wide'] #chat:not(.folded, :focus-within) { height: 67px; opacity: 1; padding: 8px 14px 7px 12px; }
+/* (a narrow window: the talk and the bar move over, so that the sack's foot stays whole) */
+#ui#ui[data-tight][data-on~='inv'][data-on~='wide'] #chat:not(.folded, :focus-within) { width: 296px; }
+#ui#ui[data-tight][data-on~='inv'] #hotbar { left: 472px; }
+#ui#ui[data-on~='wide'] #chat:not(.folded, :focus-within) .tabs { display: none; }
+#ui#ui[data-on~='wide'] #chat:not(.folded, :focus-within) .log { overflow: hidden; padding: 0; }
+/* (its lines are whole: fewer of them rather than cut ones; the newest is always there) */
+#ui#ui[data-on~='wide'] #chat:not(.folded, :focus-within) .log > .ln:last-child { animation: none; }
+#ui#ui[data-on~='wide'] #chat:not(.folded, :focus-within) input { display: block; position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#ui #chat:focus-within { z-index: 21; }
+#ui #chat .tabs { gap: 2px; margin: 0 0 2px; }
+#ui #chat .tabs button { background: none; border: 0; border-radius: 0; box-shadow: none; color: var(--chalk); font: 400 20px/1 var(--block); min-height: 24px; padding: 0 8px; text-shadow: none; }
+#ui #chat .tabs button:hover { box-shadow: inset 0 -3px 0 var(--chalk); }
+#ui #chat .tabs button.on { background: var(--chalk); color: var(--soot); clip-path: polygon(0 8%, 50% 0, 100% 6%, 97% 94%, 40% 100%, 3% 92%); }
+#ui #chat .log { font-size: 13px; line-height: 1.32; padding: 4px 4px 2px 0; mask-image: none; -webkit-mask-image: none; scrollbar-width: thin; scrollbar-color: #7d7c70 transparent; }
+#ui #chat .log .n { color: #7fbde8; font-weight: 700; } #ui #chat .log .plr { color: var(--chalk); } #ui #chat .log .me { color: #ecae2a; }
+#ui #chat .log .trade { color: #f3a27c; } #ui #chat .log .pn { color: #a5cf76; } #ui #chat .log .cplace { color: #ecae2a; }
+#ui #chat .log .gtag { font-size: 13px; }
+#ui #chat .log .sys { color: #c9cbbd; font-style: normal; } #ui #chat .log .t { color: #a9ab9e; font-size: 13px; }
+#ui #chat input { height: 26px; background: none; border: 0; border-bottom: 3px solid var(--chalk); border-radius: 0; box-shadow: none; color: var(--chalk); font: 400 13px/1 var(--cut); padding: 0 2px; }
+#ui #chat input::placeholder { color: #c9cbbd; opacity: 1; }
+
+/* what is announced */
+#ui .toast { font: 400 23px/1.1 var(--block); text-shadow: none; background: var(--soot) !important; box-shadow: none !important; border-radius: 0; padding: 4px 20px 5px !important; clip-path: polygon(0 10%, 40% 0, 100% 7%, 98.6% 93%, 55% 100%, 1% 94%); }
+#ui[data-on~='panel'][data-on] #toasts .toast { font-size: 20px; padding: 2px 16px 3px !important; }
+/* (a page's news: one line, between the hero's slab and the menu; it ends in dots before it would touch either) */
+#ui #toasts .toast.one { font-size: 20px; padding: 2px 16px 3px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100 * var(--vw) - 640px); }
+@media (prefers-reduced-motion: reduce) { #ui :is(#menubar, #hotbar) button { transition: none; } #ui #hotbar .slot-ab.ready::after { animation: none; } }

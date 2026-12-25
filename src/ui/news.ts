@@ -3,10 +3,13 @@
 // local-storage key, apart from the save (so it works the same with saves kept on the home server).
 import { NEWS, type NewsEntry } from '../data/news';
 import { escapeHtml } from '../core/util';
+import { winHead } from './kit/kit';
 
 export const NEWS_KEY = 'hollowmarch.newsSeen';
-/** Lines shown at once; older ones are summed up as "+N earlier changes". */
-export const NEWS_SHOW_MAX = 6;
+/** Lines shown on arrival; older ones are summed up as "+N earlier changes". */
+export const NEWS_SHOW_MAX = 3;
+/** Lines of "What's new", which a player opened to read more. */
+export const NEWS_LATEST_MAX = 6;
 
 /** Compare two 'x.y.z' versions (a leading 'v' is fine): negative if a < b, 0 if equal, positive if a > b. */
 export function cmpVersion(a: string, b: string): number {
@@ -43,7 +46,7 @@ export function newsSince(seen: string, current: string, news: NewsEntry[] = NEW
 }
 
 /** The newest notes up to `current`, for "What's new" (nothing summed up: it is the recent past, not a debt). */
-export function latestNews(current: string, news: NewsEntry[] = NEWS, max = NEWS_SHOW_MAX): string[] {
+export function latestNews(current: string, news: NewsEntry[] = NEWS, max = NEWS_LATEST_MAX): string[] {
   return pick(
     news.filter((e) => cmpVersion(entryVersion(e, current), current) <= 0),
     max,
@@ -110,10 +113,10 @@ type Modal = (html: string, bind?: (el: HTMLElement, close: () => void) => void,
  */
 export function newsPanel(modal: Modal, o: { title: string; sub: string; lines: string[]; more?: number; version: string; button: string; onClose?: () => void }) {
   modal(
-    `<h2 class="title">${escapeHtml(o.title)}<span class="sub">${escapeHtml(o.sub)}</span></h2>
+    `${winHead({ title: escapeHtml(o.title), sub: escapeHtml(o.sub) })}
     <ul class="news-list">${o.lines.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
-    ${o.more ? `<p class="dim fs-sm news-more">+${o.more} earlier change${o.more > 1 ? 's' : ''}</p>` : ''}
-    <div class="row news-foot"><span class="dim fs-xs">Version ${escapeHtml(o.version)}</span><span class="spacer"></span><button class="primary" data-ok>${escapeHtml(o.button)}</button></div>`,
+    ${o.more ? `<p class="news-more">+${o.more} earlier change${o.more > 1 ? 's' : ''}</p>` : ''}
+    <div class="row pl-foot"><span class="pl-ver">Version ${escapeHtml(o.version)}</span><span class="spacer"></span><button class="primary" data-ok>${escapeHtml(o.button)}</button></div>`,
     (m, close) => {
       m.classList.add('news');
       (m.querySelector('[data-ok]') as HTMLElement).onclick = close;

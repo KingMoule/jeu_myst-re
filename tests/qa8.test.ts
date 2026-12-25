@@ -10,7 +10,6 @@ import { migrate, newGame } from '../src/game/save';
 import { FEST_GOAL, FEST_LEN, SEASON_LEN, activeFestival, agentOffer, ensureSeason, festivalGoods, seasonDef, seasonIndex } from '../src/game/seasons';
 import { snareCatches, snareNext, snareSlots, snareViews, tendWarren, warrenTier } from '../src/game/trapping';
 import { TOWN_X, TOWN_Y, type Warren } from '../src/game/world';
-import { classifyGesture, pinchZoom, stickDir } from '../src/ui/touch';
 
 const SEED = 8080;
 const T0 = 1_800_000_000_000;
@@ -241,20 +240,5 @@ describe('QA8: festivals across boundaries', () => {
     expect(typeof f2.by[a2.id]).toBe('number');
     expect(Number.isFinite(f2.pts)).toBe(true);
     for (const v of Object.values(f2.by)) expect(Number.isFinite(v)).toBe(true);
-  });
-});
-
-describe('QA8: touch gesture math', () => {
-  it('stays finite on degenerate input', () => {
-    expect(pinchZoom(2, NaN, 100)).toBe(2);
-    expect(pinchZoom(2, 100, Infinity)).toBe(2);
-    expect(pinchZoom(2, 100, 0)).toBe(2);
-    expect(pinchZoom(2, 100, 1000)).toBe(4);
-    expect(classifyGesture(0, 0, 0)).toBe('tap');
-    expect(classifyGesture(3, 3, 600)).toBe('long');
-    expect(classifyGesture(30, 0, 10)).toBe('drag');
-    expect(stickDir(0, 0)).toEqual({ x: 0, y: 0 });
-    const d = stickDir(30, 40);
-    expect(Math.hypot(d.x, d.y)).toBeCloseTo(1);
   });
 });

@@ -1,6 +1,5 @@
 // Ticket H, the cards and the bubble. docs/design/first-lands.md §2c, §3, §5. The card on a stand-in element (there is no
 // DOM in the tests).
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WAYSIDERS, WAYSIDE_IDS, type WaysideId } from '../src/data/waysiders';
 import { mine } from '../src/game/actor';
@@ -16,6 +15,9 @@ import { DOUBLE_MS, WAIT_MS } from '../src/ui/townsfolk';
 import type { UI } from '../src/ui/ui';
 import { WaysideCard, waysideAnswerHtml, waysideCardHtml } from '../src/ui/waysidecard';
 import { peopled } from './r2live-kit';
+
+// (what is drawn under a card needs a real page: looked at in pictures)
+vi.mock('../src/ui/leafcard', () => ({ onLeaf: () => {}, overChat: () => {} }));
 
 const PLACES = ['fl_gauge', 'fl_weir', 'fl_rows'] as const;
 
@@ -304,16 +306,8 @@ describe('Ticket H, the one bubble', () => {
   });
 });
 
-describe('Ticket H, on a phone (390 px wide)', () => {
-  const css = (f: string) => readFileSync(new URL(`../src/ui/${f}`, import.meta.url), 'utf8');
-  it('the card is the sheet along the bottom, with 44 px targets', () => {
-    const mine = css('waysidecard.css');
-    const phone = mine.slice(mine.indexOf('@media (max-width: 700px)'));
-    expect(phone).toMatch(/#wayside \{ position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto;/);
-    expect(phone).toContain('#wayside button { min-height: 44px; }');
-    expect(phone).toContain('#wayside button.x { width: 44px; height: 44px; }');
-    // (the rows' buttons, under a finger: the residents' own rule)
-    expect(css('townsfolk.css')).toMatch(/pointer: coarse\) \{\s*\.tf-answer button[^{]*\{ min-height: 44px; \}/);
+describe('Ticket H, the width of the card', () => {
+  it('the markup sets no width of its own', () => {
     const k = player();
     k.standByLand('fl_gauge');
     const card = landCard(k.g, 'fl_gauge')!;

@@ -1,38 +1,63 @@
-/* The Realm's window (realm.ts, seasons.ts, worldboss.ts): layout only, the look is kit/kit.css. */
-/* the season and the next world boss side by side; one alone takes the line */
-#realm .rl-now { display: flex; gap: var(--sp-4); align-items: stretch; }
-#realm .rl-now > * { flex: 1 1 0; min-width: 0; }
-#realm .rl-now > .season-realm { margin: var(--sp-2) 0 var(--sp-4); }
-#realm .wb-realm { display: flex; }
-#realm .wb-realm > .card { flex: 1; min-width: 0; margin: 0; }
-#realm .rl-card { border-top: 2px solid var(--tc); }
-/* a card's head is a row that nobody presses */
-#realm .rl-card > .recipe { align-items: flex-start; padding: 0; border: 0; background: none; }
-#realm .rl-when { flex: 0 1 auto; max-width: 40%; text-align: right; }
-#realm .rl-goal { margin: var(--sp-2) 0; }
-#realm .rl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
-#realm .rl-acts .mat-ic { width: 16px; height: 16px; vertical-align: -3px; image-rendering: pixelated; }
-/* who is about: the column names and the player's own line stay under the window's title while the rest scrolls */
-#realm .rl-online { border-collapse: separate; border-spacing: 0; }
-#realm .rl-online thead { position: sticky; top: calc(var(--hit) + var(--sp-2) - 1px); z-index: 2; }
-#realm .rl-online th { position: static; }
-#realm .rl-online tr.me td { background: var(--ground); }
-#realm .rl-online td.dim { color: var(--soft); }
-#realm .rl-num { text-align: right; white-space: nowrap; }
-/* leaderboards: a card each */
-#realm .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-4) var(--sp-5); align-items: start; }
-#realm .boards > .card { min-width: 0; margin: 0; }
-#realm .boards td:nth-child(2) { overflow-wrap: anywhere; }
-#realm .boards tr.top td { color: var(--gold); }
-#realm .tabs2 { position: relative; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #realm .rl-now { flex-direction: column; gap: 0; }
-  #realm .rl-now > * { flex: none; }
-  #realm .boards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
-  #realm .boards > .card { padding: var(--sp-2) var(--sp-2) var(--sp-3); }
-  /* the five tabs in one line that slides */
-  #realm .tabs2 { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  #realm .tabs2::-webkit-scrollbar { display: none; }
-  #realm .tabs2 button { flex: 1 0 auto; }
-  #realm .tabs2 button:focus-visible { outline-offset: -2px; }
+/* The realm (realm.ts, seasons.ts, worldboss.ts): a banner over a crowd (cut/sheets/realm.ts), the tables in the black under it. */
+#realm { --print: color-mix(in srgb, var(--i-reed) 58%, color-mix(in srgb, var(--moss), var(--navy))); --print2: var(--i-gold); }
+/* (between the chat and the menu's buttons on a small screen, in the middle of a large one) */
+#realm.cut { top: calc(var(--strip) + 46px); left: max(428px, calc(50% - 390px)); transform: none; width: min(780px, calc(100% - 696px)); height: min(calc(100 * var(--vh) - var(--strip) - 130px), 800px); max-height: none; overflow: visible; }
+/* (the menu along the top: the lane between the chat and the map) */
+#ui[data-tight] #realm.cut { left: 340px; width: calc(100% - 554px); }
+#ui[data-tight] #inv.open ~ #realm.cut { top: calc(var(--strip) + 54px); left: 130px; }
+#realm.cut { container-type: inline-size; }
+@container (width < 540px) {
+  #realm.cut h2 { font: 400 36px/0.8 var(--block); }
+  #realm.cut h2 small { font: 400 20px/1 var(--block); }
+  #realm.cut .tabs2 { padding: 4px 0 8px; }
+  #realm.cut .tabs2 button { flex: none; padding-left: 3px; padding-right: 3px; letter-spacing: -0.3px; }
+  #realm .rl-now { gap: 12px; }
+  #realm .rl-now > :last-child { flex-grow: 1.35; }
+  #realm .rl-now .rl-next { display: none; }
+  #realm .rl-when { white-space: nowrap; }
+  #realm .rl-card > .recipe .k-name { font: 400 18px/1 var(--block); }
+  #realm .rl-online :is(th, td):nth-child(4) { display: none; }
 }
+#realm .rl-card { overflow-wrap: anywhere; }
+#realm .rl-card .k-chip { white-space: normal; }
+#realm.cut.open { display: flex; flex-direction: column; }
+#realm.cut h2 { flex: none; height: 106px; box-sizing: border-box; padding: 10px 0 0 14px; align-items: flex-start; font: 400 46px/0.8 var(--block); }
+#realm.cut h2 > .k-title { color: var(--soot); text-shadow: -3px 3px 0 var(--chalk); line-height: 0.8; }
+#realm.cut h2 small { display: block; font: 400 24px/1 var(--block); text-shadow: none; margin-bottom: 4px; }
+@media (min-width: 1500px) { #realm.cut h2 { font: 400 58px/0.8 var(--block); } }
+#realm.cut .tabs2 { position: relative; flex: none; padding: 4px 12px 8px; flex-wrap: nowrap; gap: 0; justify-content: space-between; }
+#realm.cut .tabs2 button { font: 400 19px/1.1 var(--block); white-space: nowrap; }
+@container (width < 540px) { #realm.cut .tabs2 button { font: 400 17px/1.1 var(--block); } }
+#realm .rl-body { flex: 1; min-height: 0; --pb: 12px; padding: 0 14px 12px; }
+
+/* the season and the next world boss side by side, two lines each: what they bring unfolds */
+#realm .rl-now { display: flex; gap: 24px; align-items: flex-start; margin: 2px 0 8px; }
+#realm .rl-now > * { flex: 1 1 0; min-width: 0; }
+#realm .rl-card { margin: 0; padding-left: 41px; }
+/* (the picture hangs in the margin: every line of a card starts under its name) */
+#realm .rl-card > summary { margin-left: -41px; }
+#realm .rl-card > summary > .recipe { flex: 1; min-width: 0; padding: 0; gap: 0; }
+#realm .rl-card > summary > .recipe > .ic { flex: none; width: 41px; justify-content: flex-start; }
+#realm .rl-card > summary > .recipe::before { display: none; }
+#realm .rl-card > summary > .recipe .k-name { font: 400 22px/1 var(--block); white-space: nowrap; }
+#realm .rl-card > summary > .recipe .k-name b { font-weight: 400; }
+#realm .rl-card > summary:hover::after { color: var(--print2); }
+#realm .rl-when { font: 400 13px/1.35 var(--cut); }
+#realm .rl-card .k-chips { flex-direction: column; align-items: flex-start; gap: 1px; margin: 4px 0; }
+#realm .rl-card .k-chip { padding: 0; }
+#realm .rl-goal { margin: 4px 0; }
+#realm .rl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+#realm .rl-acts .mat-ic { width: 16px; height: 16px; image-rendering: pixelated; }
+/* who is about: the column names and the player's own line stay while the rest goes by */
+#realm .rl-online thead { position: sticky; top: 0; z-index: 2; }
+#realm .rl-online th { position: static; }
+#realm .rl-online :is(th, td):is(:nth-child(2), :nth-child(3)) { text-align: right; }
+#realm .rl-online :is(th, td):nth-child(3) { padding-right: 16px; }
+#realm .rl-num { text-align: right; white-space: nowrap; }
+/* the first of each kind: ten names a board */
+#realm .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 28px; align-items: start; }
+#realm .boards > .card { min-width: 0; margin: 0; }
+#realm .boards td:first-child { width: 20px; text-align: right; }
+#realm .boards td:nth-child(2) { overflow-wrap: anywhere; }
+#realm .boards tr.top:not(.me) td { font-weight: 700; }
+#realm .boards tr:first-child:not(.me) td { height: 32px; font: 400 21px/1 var(--block); color: var(--print2); }

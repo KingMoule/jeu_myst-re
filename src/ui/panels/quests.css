@@ -1,13 +1,76 @@
-/* The Questbook (questbook.ts): layout only, the look is kit/kit.css. */
-#quests .q-head .k-tag { flex: none; }
+/* The Questbook (questbook.ts) in The Cut: errands written on slips and driven on a nail (cut/sheets/quests.ts). Black on chalk;
+   the ink is the band the name stands on, the side of the errand that is followed, and what can be claimed. */
+#quests { --print: var(--i-ember); --print2: var(--i-gold); --w: 600px; --over: 44px; left: min(50%, calc(100% - var(--side) - var(--w) / 2)); top: calc(var(--safe-t) + var(--over)); transform: translateX(-50%); width: var(--w); max-height: calc(100 * var(--vh) - var(--safe-t) - var(--over) - var(--safe-b) - 12px); }
+#quests.cut { padding: 0 0 14px; }
+#quests.cut.open { display: flex; flex-direction: column; }
+#quests.cut h2.k-head { flex: none; height: 62px; margin-top: -8px; padding: 0 0 0 20px; align-items: flex-start; gap: 14px; font: 400 var(--fs-2xl)/0.76 var(--block); --big: 74px; font-size: var(--big); }
+#quests.cut h2 .sub { position: absolute; right: 18px; bottom: 5px; font: 700 var(--fs-lg)/1 var(--cut); }
+#quests.cut h2 button.x { right: -8px; top: -12px; }
+#quests.cut .tabs2 { flex: none; margin: 14px 14px 6px 14px; }
+#quests .q-body { --pb: 6px; padding: 0 20px 6px 24px; }
+/* one errand after another; what parts them is a thick cut */
+.q-card { position: relative; margin: 0; padding: 12px 0 14px; background: none; clip-path: none; }
+.q-card + .q-card::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 4px; background: var(--text); clip-path: polygon(0 60%, 30% 0, 72% 30%, 100% 20%, 78% 90%, 34% 100%); }
+.q-card.pinned::after, .q-card.ready::after { content: ''; position: absolute; left: -24px; top: 12px; bottom: 12px; width: 13px; background: var(--print); clip-path: polygon(0 0, 86% 2%, 100% 40%, 82% 100%, 0 97%); }
+.q-card.ready::after { background: var(--print2); }
+.q-head { display: flex; align-items: baseline; gap: var(--sp-4); }
+.q-head .k-tag { flex: none; }
+#quests .k-tag.gold { padding: 1px 9px; color: var(--print2); background: var(--soot); clip-path: polygon(0 8%, 46% 0, 100% 10%, 95% 96%, 4% 100%); }
+.q-name, .q-title { font: 700 var(--fs-xl)/1.15 var(--cut); color: var(--text); min-width: 0; }
+/* the one you came for: the first errand under the tabs, in big letters */
+#quests .q-body > .q-card:first-child .q-name { font: 400 var(--fs-2xl)/0.95 var(--block); }
+.q-fold { display: none; }
+.q-sub { margin: 2px 0 var(--sp-3); font-size: var(--fs-sm); color: var(--soft); }
+.q-next { margin: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--soft); }
+/* the clue is read: long lines, room between them */
+.q-clue { margin: var(--sp-4) 0; max-width: 72ch; font: 400 var(--fs-read)/1.5 var(--cut); color: var(--text); }
+.q-nudge { margin: var(--sp-3) 0; padding-left: 14px; background: linear-gradient(var(--print), var(--print)) 0 2px / 5px calc(100% - 4px) no-repeat; font-size: var(--fs-md); line-height: 1.45; color: var(--text); }
+/* the road: what is behind is quiet, the step you stand on is a black slip, what is ahead shows only what it touches */
+.q-steps { list-style: none; margin: var(--sp-4) 0; padding: 0; }
+.qs { display: flex; align-items: baseline; gap: var(--sp-4); padding: 3px 0 3px 8px; line-height: 1.35; }
+.qs-ic { width: 20px; flex: none; text-align: center; }
+.qs-t { flex: 1; min-width: 0; }
+.qs.done { color: var(--soft); }
+.qs-said { display: block; color: var(--soft); }
+.qs.cur { --soft: var(--mist); --bad: var(--i-clay); align-items: center; margin: 3px 0 3px -8px; padding: 7px 14px 7px 16px; background: var(--soot); color: var(--chalk); font-weight: 700; clip-path: var(--e-row); }
+.qs.cur .k-chip { font-weight: 400; }
+.qs-n { font: 400 var(--fs-2xl)/0.8 var(--block); white-space: nowrap; }
+.qs-wait { white-space: nowrap; font-weight: 400; }
+.qs.ahead { align-items: center; padding-left: 0; gap: var(--sp-3); color: var(--soft); }
+.qs-lbl { margin-right: var(--sp-1); }
+.qs-chip { display: inline-grid; place-items: center; width: 26px; height: 26px; font-size: var(--fs-lg); line-height: 1; cursor: help; }
+.q-gloss { margin: var(--sp-4) 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--soft); }
+.q-gloss b { color: var(--text); }
+.q-journal { max-width: 72ch; margin: var(--sp-2) 0; font: 400 var(--fs-read)/1.45 var(--cut); color: var(--text); }
+.q-page { margin-bottom: var(--sp-5); }
+.q-stirs { margin: 0 0 var(--sp-5); padding: 8px 14px; background: var(--print2); color: var(--soot); clip-path: var(--e-row); }
+.q-places { line-height: 1.6; }
 /* a reward: its cell, then its words */
-#quests .q-reward { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5); }
-#quests .q-pay { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-#quests .q-pay > .cell { flex: none; cursor: default; }
-#quests .q-acts { flex-wrap: wrap; }
-.modal.q-riddle h2 { display: flex; align-items: center; gap: var(--sp-4); }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  /* five tabs on one line, and they stay under the header while the cards go by */
-  #quests .tabs2 { position: sticky; top: 48px; z-index: 2; flex-wrap: nowrap; background: var(--ground); }
-  #quests .tabs2 button { flex: 1 1 auto; min-width: 0; padding: 0 var(--sp-1); white-space: nowrap; }
-}
+.q-reward { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) 14px; margin-top: var(--sp-4); font-size: var(--fs-md); }
+.q-pay { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; font-weight: 700; }
+.q-pay > .cell { flex: none; cursor: default; }
+/* what is done with an errand: a quiet slab, in ink when it is pointed at; a reward that waits is always in ink */
+.q-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-top: 10px; }
+#quests .q-card:not(:hover, :focus-within) .q-acts button:not(.q-claim) { background: var(--mist); color: var(--text); }
+/* what only tidies the book is words with a cut under them, as the filters are */
+#quests .q-card .q-acts button:is(.q-aside, .q-pin, .q-more):not(.on, :hover) { background: none; clip-path: none; box-shadow: inset 0 -2px 0 var(--border); }
+#quests .q-body > .q-card:first-child .q-acts button.primary { background: var(--soot); color: var(--chalk); box-shadow: none; clip-path: var(--e-btn); }
+#quests .q-acts button.on { background: var(--soot); color: var(--chalk); }
+#quests .q-acts .q-claim { min-height: 36px; padding: 0 20px; font: 400 var(--fs-xl)/1 var(--block); background: var(--print2); color: var(--soot); }
+#quests .q-acts button:hover:not(:disabled) { background: var(--print) !important; color: var(--soot) !important; }
+.q-dot { display: inline-block; margin-left: 5px; min-width: 15px; padding: 0 3px; font: 700 var(--fs-sm)/15px var(--cut); background: var(--print); color: var(--soot); vertical-align: 2px; }
+.q-dot.ok { background: var(--print2); }
+#quests .tabs2 .on .k-n { color: inherit; }
+/* how the book works, told once */
+.q-welcome { padding: 14px 24px 10px; }
+.q-welcome p { margin: 0 0 var(--sp-5); font-size: var(--fs-lg); line-height: 1.5; }
+.q-how { margin: 0 0 var(--sp-6); padding: 0; list-style: none; line-height: 1.45; }
+.q-how li { margin: 0 0 var(--sp-4); padding-left: 18px; background: linear-gradient(var(--print), var(--print)) 0 6px / 9px 8px no-repeat; }
+.q-wgo { min-height: 36px; padding: 0 20px; font: 400 var(--fs-xl)/1 var(--block); }
+.modal.q-riddle h2.k-head::after { display: none; }
+.modal.q-riddle { max-width: 480px; }
+.modal.q-riddle .q-clue { font-size: var(--fs-lg); }
+/* the goal's slip once the guided path is done: the errand has it whole */
+#ui #goals .q-line.slot { border-top: 0; }
+#ui #goals .q-line.slot .g-title { display: block; }
+#ui #goals .q-line.slot .g-title .q-lbl { display: none; }

@@ -1,0 +1,22 @@
+/* What happens in the land, told over it: a slab each (the ground is cut/hud.css), and behind it in its own ink the thing itself.
+   A rift is torn, a great foe has its teeth in it, a caravan rolls. */
+#ui :is(#rift, #wboss, #cvhud) { width: 404px; min-width: 0; box-sizing: border-box; padding: 9px 18px 10px; }
+#ui :is(#rift, #wboss, #cvhud) .title { font: 400 21px/1 var(--block); }
+#ui :is(#rift, #wboss, #cvhud) .title .dim { color: var(--chalk); font: 400 16px/1 var(--block); white-space: nowrap; }
+#ui :is(#rift, #wboss, #cvhud) .bar { height: 21px; background: var(--char); }
+#ui :is(#rift, #wboss, #cvhud) .bar > span { font: 400 17px/1 var(--block); }
+#ui :is(#rift, #wboss, #cvhud) .fs-xs { color: var(--mist); font-weight: 500; }
+#ui :is(#rift, #wboss, #cvhud)::after { content: ''; position: absolute; z-index: -2; background: var(--own); }
+#rift { --own: var(--rift); }
+#wboss { --own: var(--great); }
+#cvhud { --own: var(--gilt); }
+#ui #rift::before { clip-path: polygon(0 7%, 9% 2%, 14% 9%, 27% 0, 33% 6%, 52% 1%, 58% 8%, 74% 0, 81% 7%, 100% 3%, 97% 38%, 100% 52%, 96% 70%, 99% 97%, 84% 92%, 77% 100%, 61% 93%, 47% 100%, 39% 92%, 22% 99%, 15% 91%, 1% 98%, 4% 62%, 0 44%, 3% 25%); }
+#ui #rift::after { inset: -7px -13px -13px; clip-path: polygon(0 16%, 12% 8%, 8% 0, 30% 9%, 41% 3%, 63% 8%, 78% 0, 82% 8%, 100% 4%, 96% 36%, 100% 55%, 95% 72%, 99% 100%, 82% 90%, 71% 100%, 60% 91%, 44% 99%, 36% 90%, 17% 100%, 14% 90%, 0 95%, 4% 60%, 0 42%); }
+#ui #wboss::after { left: 36px; bottom: -17px; width: 332px; height: 30px; clip-path: path('M0 4L20 9L27 30L38 10L66 8L74 25L86 9L120 11L127 21L138 10L190 11L199 22L208 10L244 9L255 26L265 8L292 9L305 30L313 8L332 3L330 0L0 0Z'); }
+#ui #cvhud::after { left: 60px; bottom: -14px; width: 284px; height: 32px; clip-path: path('M0 0L30 0L31 9L29 19L22 28L11 32L0 28ZM36 0L248 0L248 14L36 15ZM254 0L284 0L283 20L275 29L264 32L255 26ZM0 0L0 28L-9 18Z'); }
+/* (what is said over the world begins under the banner, teeth and wheels and all) */
+#ui[data-tight] #toasts { --bn-up: 32px; }
+#ui#ui[data-on~='band']:not([data-on~='panel']) #toasts, #ui#ui[data-tight][data-on~='band']:not([data-on~='panel']) #toasts { top: calc(118px + var(--bn-up, 0px)); }
+#ui#ui[data-on~='band']:not([data-on~='panel']) #cvhud[style*="block"] ~ #toasts { top: calc(158px + var(--bn-up, 0px)); }
+#ui#ui[data-on~='band']:not([data-on~='panel']) #rift[style*="block"] ~ #wboss[style*="block"] ~ #toasts, #ui#ui[data-on~='band']:not([data-on~='panel']) :is(#rift, #wboss)[style*="block"] ~ #cvhud[style*="block"] ~ #toasts { top: calc(256px + var(--bn-up, 0px)); }
+#ui#ui[data-tight][data-on~='band']:not([data-on~='panel']) :is(#rift, #wboss)[style*="block"] ~ #cvhud[style*="block"] ~ #toasts { top: 326px; }

@@ -24,8 +24,8 @@ the old line instead of adding a second one. Server and map directions in full: 
 ## Always true
 - The game never ends, is in English, and copies no other game's mechanics, names, characters or art. Inspirations are
   feelings, not sources: ARPG loot, skilling, MMO life, survival and crafting, colony and economy sims.
-- The phone layout keeps working. (The Codex handoff reports an owner decision of 2026-12-22, "web only, computers
-  only, one URL"; the owner has not confirmed it here, so nothing is dropped on the strength of it.)
+- **Desktop computers only** (2026-12-25, the owner's word: "a game on computer only"): no more design, work or checks for
+  phone or tablet. What exists for them may be left alone or removed when it is in the way; it never holds a design back.
 - The solo game on GitHub Pages and the home server's realm both keep working at every step; saves survive updates. The
   owner plays on their own server's realm (since 2026-12-22): new content must be there too, not only in solo.
 - FPS must hold, zoomed out too: "optimise the FPS without lowering the quality".
@@ -48,6 +48,8 @@ the old line instead of adding a second one. Server and map directions in full: 
 3. **Graphics and the general look** (2026-12-14, widened 12-23): characters, NPCs, buildings, nature, monsters, map,
    interface, all of it, polished and modern in the game's own look. Judged with the bench (`docs/LOOKBENCH.md`); build
    engines and methods that make the next improvement cheaper. Sound and ambience too.
+   **The menus** (2026-12-25): all of them (bags, crafting, skills, lore, every window) looked generic, "a bit AI slop". They
+   must have the look of a video game that is like no other: one artistic voice, found by us, carried through every menu.
 4. **Performance**: measured before and after; never paid for with correctness or the look.
 5. **Adventurers (bots)**: more of them, doing more with the map, the monsters and the economy, properly inside that
    economy; much more and more varied talk, always from real events and capped per area; parties that work for the player. Grow them only as

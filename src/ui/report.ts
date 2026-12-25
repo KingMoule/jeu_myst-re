@@ -6,6 +6,7 @@
  */
 import type { Game } from '../game/game';
 import { buildReport, encodeReport } from '../game/telemetry';
+import { winHead } from './kit/kit';
 
 export const REPO_ISSUES = 'https://github.com/KingMoule/jeu_myst-re/issues/new';
 /** Longest prefilled URL GitHub reliably opens; a bigger report goes through the clipboard instead. */
@@ -55,13 +56,13 @@ type Modal = (html: string, bind?: (el: HTMLElement, close: () => void) => void)
 
 export function reportModal(modal: Modal, g: Game, version: string, kind: ReportKind = 'bug', typed = '') {
   modal(
-    `<h2 class="title">Report a bug or give feedback</h2>
-    <p class="dim">Tell what happened (or what you would like). Your game data goes with it, so it can be fixed or tuned.</p>
-    <div class="report-kinds">${KINDS.map((k) => `<label class="row" style="gap:6px;margin:3px 0"><input type="radio" name="rkind" value="${k.id}" ${k.id === kind ? 'checked' : ''}> ${k.label}</label>`).join('')}</div>
-    <textarea id="rtext" rows="6" style="width:100%;margin-top:8px;box-sizing:border-box" placeholder="What happened? What were you doing? What did you expect?"></textarea>
-    <p class="dim fs-xs">${serverSend ? 'It is sent to the developer with your game data.' : 'It opens a page on GitHub with everything filled in: press <b>Submit new issue</b> there to send it. You can also paste a screenshot on that page.'}</p>
-    <p class="dim fs-xs" id="rnote" style="min-height:1.2em"></p>
-    <div class="row"><button id="rcopy">Copy game data</button><span class="spacer"></span><button data-cancel>Cancel</button><button class="primary" id="rsend">${serverSend ? 'Send' : 'Open the report'}</button></div>`,
+    `${winHead({ title: 'Report or feedback' })}
+    <p class="pl-lead">Tell what happened (or what you would like). Your game data goes with it, so it can be fixed or tuned.</p>
+    <div class="report-kinds">${KINDS.map((k) => `<label class="pl-pick"><input type="radio" name="rkind" value="${k.id}" ${k.id === kind ? 'checked' : ''}> ${k.label}</label>`).join('')}</div>
+    <textarea id="rtext" rows="6" placeholder="What happened? What were you doing? What did you expect?"></textarea>
+    <p class="pl-ver">${serverSend ? 'It is sent to the developer with your game data.' : 'It opens a page on GitHub with everything filled in: press <b>Submit new issue</b> there to send it. You can also paste a screenshot on that page.'}</p>
+    <p id="rnote" role="status"></p>
+    <div class="row pl-foot"><button id="rcopy">Copy game data</button><span class="spacer"></span><button data-cancel>Cancel</button><button class="primary" id="rsend">${serverSend ? 'Send' : 'Open the report'}</button></div>`,
     (m, close) => {
       const text = m.querySelector('#rtext') as HTMLTextAreaElement;
       const note = m.querySelector('#rnote') as HTMLElement;
@@ -85,7 +86,7 @@ export function reportModal(modal: Modal, g: Game, version: string, kind: Report
           send.disabled = false;
           if (!sent) return void (note.textContent = 'Could not send it right now. Try again in a minute.');
           close();
-          g.toast('Thank you! Your report was sent.', '#9fe0ff');
+          g.toast('Thank you! Your report was sent.', 'var(--sky)');
           return;
         }
         // open the tab now, inside the click (popup blockers refuse a window opened after an await), fill it later
@@ -112,7 +113,7 @@ export function reportModal(modal: Modal, g: Game, version: string, kind: Report
         }
         win.location.href = url;
         close();
-        g.toast('Thank you! Press "Submit new issue" on the page that opened.', '#9fe0ff');
+        g.toast('Thank you! Press "Submit new issue" on the page that opened.', 'var(--sky)');
       };
     },
   );

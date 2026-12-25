@@ -1,4 +1,4 @@
-/* The Trading Post's window (market.ts): layout only, the look is kit/kit.css. */
+/* The Trading Post's window (market.ts): a stall (cut/sheets/market.ts), the goods on its counter, the one in hand on a slate. */
 #station .mk-side, #station .mk .detail { min-width: 0; }
 
 /* the list of goods: a line each, the groups' titles staying at the top while their goods pass under */
@@ -7,7 +7,6 @@
 #station .mk .list > .recipe > .ic { width: 22px; height: 22px; font-size: var(--fs-md); }
 #station .mk .list > .recipe > .ic > .mat-ic { width: 16px; height: 16px; }
 #station .mk .list .k-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#station .mk .list > .recipe.mk-on { background: var(--lit); box-shadow: inset 3px 0 0 var(--gold); }
 .mk-price { flex: none; min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
 .mk-ch { flex: none; width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -16,8 +15,6 @@
 .mk-h { display: flex; justify-content: space-between; padding: 0 var(--sp-2) var(--sp-1); border-bottom: 1px solid var(--border); }
 .mk-none { padding: var(--sp-2); }
 .mk-line { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-1) var(--sp-2); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); }
-.mk-asks .mk-line { background: linear-gradient(90deg, color-mix(in srgb, var(--red) 22%, transparent) var(--w), transparent var(--w)); }
-.mk-bids .mk-line { background: linear-gradient(90deg, color-mix(in srgb, var(--green) 20%, transparent) var(--w), transparent var(--w)); }
 
 /* placing an order */
 .mk-trade { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
@@ -26,31 +23,125 @@
 .mk-trade > .primary { margin-left: auto; }
 
 /* gear for sale, and one's own orders: price and button in their columns */
-#station .mk-gear .mk-price { width: 72px; }
-#station .mk-gear .k-acts, #station .mk-mine .k-acts { display: grid; flex: none; width: 72px; text-align: center; }
-.mk-nm.r1 { color: var(--r1); }
-.mk-nm.r2 { color: var(--r2); }
-.mk-nm.r3 { color: var(--r3); }
-.mk-nm.r4 { color: var(--r4); }
-.mk-nm.r5 { color: var(--r5); }
-.mk-nm.uq { color: var(--r-uq); }
-.mk-nm.st { color: var(--r-st); }
+/* (what can be done is said of the row pointed at; the prices stand under each other at the edge, slabs in the buyer's blue
+   that turn into Buy; a price beyond the purse is no slab) */
+#station .mk-gear .k-fig { padding: 0; }
+#station .mk-gear .mk-price { display: grid; align-content: center; width: 94px; height: 26px; font: 700 var(--fs-md)/1 var(--cut); text-align: center; clip-path: var(--e-btn); }
+#station .mk-gear .mk-can { background: var(--i-blue); color: var(--soot); }
+#station .mk-gear .k-side .k-acts > button { min-height: 26px; padding: 2px 4px; white-space: nowrap; }
+#station .mk-gear .recipe:is(:hover, :focus-within) > .k-side > .k-fig > .mk-can { opacity: 0; }
+#station .mk-gear .fs-xs > b { color: var(--text); }
+#station .mk-gear > .recipe:is(:hover, :focus-within) .fs-xs > b { color: var(--chalk); }
+.mk-col { display: flex; justify-content: flex-end; gap: var(--sp-4); padding: 0 var(--sp-3); font: 400 var(--fs-xs)/1 var(--cut); color: var(--grit); }
+.mk-col > :last-child { width: 94px; text-align: center; }
+/* (beside the bags at 125 % the filters take two lines: Find goes left, the heads of the columns stand on its line) */
+#ui[data-tight][data-on~='inv'] #station .k-filter > [data-gfind] { margin-left: 0; }
+#ui[data-tight][data-on~='inv'] #station .k-filter + .mk-gear > .mk-col { margin-top: calc(-1 * var(--sp-4) - 14px); padding-bottom: var(--sp-2); pointer-events: none; }
+#station .mk-mine .recipe:not(:hover, :focus-within) > .k-acts > button { opacity: 0; }
+#station .mk-gear > .recipe { content-visibility: auto; contain-intrinsic-size: auto 38px; overflow-clip-margin: 8px; }
+#station .mk-gear .k-acts, #station .mk-mine .k-acts { display: grid; flex: none; width: 76px; text-align: center; }
+#station .mk-gear .k-acts { width: 94px; }
 
-@media (pointer: coarse) {
-  #station .mk .list > .recipe { height: 44px; }
-}
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #station .mk .list > .recipe { height: 44px; }
-  .mk-trade > b { width: 100%; }
-  /* gear and one's own orders: one line still, the name on two if it must */
-  #station .mk-gear > .recipe, #station .mk-mine > .recipe { gap: var(--sp-3); }
-  #station .mk-gear .mk-price, #station .mk-mine .mk-price { width: auto; min-width: 44px; }
-  #station .mk-gear .k-acts { width: 52px; }
-}
-@media (min-width: 701px) and (max-height: 760px) {
+/* ---- the stall: sellers red, buyers blue */
+#station[data-kind='market'] { --print: var(--i-blue); --print2: var(--i-ember); }
+#station[data-kind='market'].cut { --over: 32px; padding: 0 0 6px; }
+#station[data-kind='market'].cut > h2 { flex: none; height: 82px; padding: 0 0 0 26px; font: 400 1em/0.72 var(--block); font-size: var(--title, 71px); align-items: flex-start; color: var(--chalk) !important; }
+#station[data-kind='market'].cut > h2 > .k-title { margin-top: -21px; text-shadow: -4px 4px 0 var(--print); }
+#station[data-kind='market'].cut > h2 .sub { position: absolute; right: 16px; top: 91px; color: var(--soot); font-size: var(--fs-sm); padding: 0; }
+#ui[data-tight] #inv.open ~ #station[data-kind='market'].cut > h2 .sub { top: 84px; width: 138px; text-align: right; }
+#station[data-kind='market'].cut > .body { padding: 0 14px 0 12px; min-height: 0; display: flex; flex-direction: column; }
+#station[data-kind='market'] .tabs2 { flex: none; gap: 2px; margin: 0; padding: 3px 0 1px; }
+#station[data-kind='market'] .tabs2 button { background: none; color: var(--soot); padding: 0 8px; font: 400 22px/1 var(--block); }
+#station[data-kind='market'] .tabs2 button:hover { background: none; color: var(--soot); box-shadow: inset 0 -3px 0 var(--soot); }
+#station[data-kind='market'] .tabs2 button.on { background: var(--soot); color: var(--chalk); }
+/* (what waits in the mailbox hangs under the awning, beside the board) */
+#station[data-kind='market'] .tabs2 #claim { position: absolute; right: 44px; top: 4px; background: var(--print2); color: var(--soot); font: 700 13px/1 var(--cut); min-height: 34px; }
+#station[data-kind='market'] .k-filter button.on { color: var(--chalk); }
+#station[data-kind='market'] .mk { grid-template: minmax(0, 1fr) / var(--list, 310px) minmax(0, 1fr); gap: 0; min-height: 0; flex: 1; }
+#station[data-kind='market'] .mk-side { display: flex; flex-direction: column; min-height: 0; }
+#station[data-kind='market'] .mk-side .k-filter { flex: none; flex-wrap: nowrap; padding: 1px 8px 2px 0; }
+#station[data-kind='market'] .mk-side .k-filter input { flex: 1; min-width: 0; width: 80px; margin-left: 6px; }
+/* (its bar at the left, so that the good in hand runs on into the slate) */
+#station[data-kind='market'] .mk .list { flex: 1; max-height: none; min-height: 0; direction: rtl; }
+#station[data-kind='market'] .mk .list > * { direction: ltr; }
+#station[data-kind='market'] .sect { font: 400 22px/1 var(--block); color: var(--soot); }
+#station[data-kind='market'] .mk .list > .sect { padding: 3px 0 0 6px; }
+#station[data-kind='market'] .sect .k-n { display: none; }
+#station[data-kind='market'] .recipe { position: relative; isolation: isolate; margin: 0; background: none; color: var(--soot); }
+#station[data-kind='market'] .mk .list > .recipe { height: 26px; min-height: 0; padding: 0 10px 0 6px; gap: 8px; content-visibility: auto; contain-intrinsic-size: auto 26px; overflow-clip-margin: 8px; }
+#station[data-kind='market'] .mk .list > .recipe > .ic { background: none; }
+#station[data-kind='market'] .recipe::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--soot); opacity: 0; translate: -5px 4px; clip-path: polygon(0 8%, 34% 0, 100% 0, 100% 100%, 62% 100%, 24% 94%, .6% 100%); transition: translate var(--snap); }
+#station[data-kind='market'] .recipe:is(.mk-on, [role='button']:hover, [role='button']:focus-visible)::before { opacity: 1; translate: 0 0; }
+#station[data-kind='market'] .mk .list > .recipe.mk-on { background: none; }
+#station[data-kind='market'] .recipe .k-name { font: 700 14px/1.2 var(--cut); color: inherit; }
+#station[data-kind='market'] .recipe .k-name .k-n { font: 400 13px/1 var(--cut); color: inherit; }
+#station[data-kind='market'] .mk .list .mk-price { font: 700 14px/1 var(--cut); }
+#station[data-kind='market'] .mk .list .mk-ch { width: 46px; font: 400 13px/1 var(--cut); color: var(--grit); }
+#station[data-kind='market'] .mk .list .mk-ch.good { color: var(--navy); } #station[data-kind='market'] .mk .list .mk-ch.bad { color: var(--blood); }
+#station[data-kind='market'] .mk .list > .recipe:is(.mk-on, :hover, :focus-visible) { color: var(--chalk); }
+#station[data-kind='market'] .mk .list > .recipe:is(.mk-on, :hover, :focus-visible) .mk-ch { color: var(--chalk); }
+#station[data-kind='market'] .mk .detail { display: flex; flex-direction: column; color: var(--chalk); padding: 8px 0 6px 14px; min-height: 0; overflow-y: auto; }
+#station[data-kind='market'] .detail > .recipe { flex: none; color: var(--chalk); padding: 0; gap: 12px; min-height: 50px; }
+/* (the price it goes for now: what the stall is opened for) */
+#station[data-kind='market'] .detail > .recipe > .k-fig { flex: none; margin-left: auto; font: 400 46px/0.8 var(--block); color: var(--chalk); text-align: right; }
+#station[data-kind='market'] .detail > .recipe .k-g { font: 700 26px/1 var(--cut); }
+#station[data-kind='market'] .detail > .recipe > .k-fig small { display: block; margin-top: 4px; font: 700 var(--fs-xs)/1 var(--cut); color: var(--mist); }
+#station[data-kind='market'] .detail > .recipe .title { font: 400 32px/0.9 var(--block); color: var(--chalk); }
+#station[data-kind='market'] .detail > .recipe .dim { color: var(--mist); font-size: var(--fs-sm); }
+#station[data-kind='market'] .mk canvas.chart { flex: 1 1 70px; min-height: 54px; max-height: 420px; height: 70px; background: none; margin: 4px 0 8px; }
+/* (no room for its curve beside the bags at 125 %: the book and both orders come first) */
+#ui[data-tight] #station[data-kind='market'] .mk canvas.chart { display: none; }
+/* (a short slate: the book gives up its last lines, whole ones, a line without room goes to a column out of sight) */
+#station[data-kind='market'] .mk-book { flex: 0 1 auto; min-height: 61px; grid-template-rows: minmax(0, 1fr); gap: 14px; margin: 0 0 6px; font: 700 14px/1 var(--cut); }
+#station[data-kind='market'] .mk-book > div { display: flex; flex-flow: column wrap; min-height: 0; overflow: hidden; }
+#station[data-kind='market'] .mk-book > div > * { box-sizing: border-box; flex: none; width: 100%; }
+#station[data-kind='market'] .mk-h { padding: 0 0 3px; font: 400 20px/1 var(--block); align-items: baseline; }
+#station[data-kind='market'] .mk-h span + span { font: 400 13px/1 var(--cut); color: var(--mist); }
+#station[data-kind='market'] .mk-h.bad { color: var(--print2); } #station[data-kind='market'] .mk-h.good { color: var(--print); }
+#station[data-kind='market'] .mk-line { position: relative; isolation: isolate; height: 19px; align-items: center; padding: 0 6px; background: none; }
+#station[data-kind='market'] .mk-line::before { content: ''; position: absolute; left: 0; top: 1px; bottom: 1px; width: max(3px, var(--w)); z-index: -1; background: var(--sell); clip-path: polygon(0 0, 100% 8%, calc(100% - 4px) 100%, 0 94%); }
+#station[data-kind='market'] .mk-bids .mk-line::before { background: var(--buy); }
+#station[data-kind='market'] .mk-none { color: var(--mist); font-weight: 400; padding: 3px 0; }
+#station[data-kind='market'] .mk-trade { flex: none; flex-wrap: nowrap; background: none; margin: 0; padding: 4px 0; gap: 8px; }
+#station[data-kind='market'] .mk-trade > b { width: 58px; font: 400 30px/0.8 var(--block); }
+#station[data-kind='market'] .mk-trade > b.good { color: var(--print); } #station[data-kind='market'] .mk-trade > b.bad { color: var(--print2); }
+#station[data-kind='market'] .mk-trade input { width: 62px; color: var(--chalk); border-color: var(--chalk); font: 700 15px/1 var(--cut); }
+#station[data-kind='market'] .mk-trade .dim { color: var(--mist); }
+#station[data-kind='market'] .mk-trade button { background: var(--chalk); color: var(--soot); }
+#station[data-kind='market'] .mk-trade #dobuy { background: var(--print); } #station[data-kind='market'] .mk-trade #dosell { background: var(--print2); }
+#station[data-kind='market'] .mk-trade button:hover:not(:disabled) { background: var(--chalk); }
+/* (at 125 %: a line for the good's figures, a line for each order) */
+#ui[data-tight] #station[data-kind='market'] .mk .detail { padding: 6px 0 7px 10px; }
+#ui[data-tight] #station[data-kind='market'] .detail > .recipe { min-height: 40px; gap: 8px; }
+#ui[data-tight] #station[data-kind='market'] .detail > .recipe .title { font: 400 26px/0.9 var(--block); }
+#ui[data-tight] #station[data-kind='market'] .detail > .recipe .dim { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#ui[data-tight] #station[data-kind='market'] .detail > .recipe > .k-fig { font: 400 36px/0.8 var(--block); }
+#ui[data-tight] #station[data-kind='market'] .mk-trade { gap: 6px; padding: 1px 0; white-space: nowrap; }
+#ui[data-tight] #station[data-kind='market'] .mk-trade > b { width: 54px; font: 400 26px/0.8 var(--block); }
+#ui[data-tight] #station[data-kind='market'] .mk-trade input { width: 40px; }
+#ui[data-tight] #station[data-kind='market'] .mk-trade button { min-height: 28px; padding: 2px 8px; }
+#station[data-kind='market'] .detail > p { flex: none; margin: 4px 0 0; color: var(--mist); font-size: var(--fs-sm); line-height: 1.25; }
+#station[data-kind='market'] .mk-gear .recipe .dim, #station[data-kind='market'] .mk-mine .recipe .dim { color: var(--grit); }
+/* (a piece's name: printed in black on its rarity's own slip) */
+#station[data-kind='market'] .mk-nm { display: inline-block; padding: 1px 8px 2px 5px; margin-left: -5px; color: var(--soot); clip-path: polygon(0 6%, 60% 0, 100% 8%, 98.5% 94%, 40% 100%, 1% 92%); }
+#station[data-kind='market'] .mk-nm:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) { background: var(--nc); }
+.mk-nm.r1 { --nc: var(--r1); } .mk-nm.r2 { --nc: var(--r2); } .mk-nm.r3 { --nc: var(--r3); } .mk-nm.r4 { --nc: var(--r4); } .mk-nm.r5 { --nc: var(--r5); } .mk-nm.uq { --nc: var(--r-uq); } .mk-nm.st { --nc: var(--r-st); }
+#station[data-kind='market'] .k-tag { background: none; padding: 0; font: 400 20px/1 var(--block); color: var(--soot); }
+#station[data-kind='market'] .k-tag.lock { color: var(--blood); }
+#station[data-kind='market'] :is(.mk-gear, .mk-mine) .mk-price { font: 700 18px/1 var(--cut); color: var(--soot); }
+#station[data-kind='market'] :is(.mk-gear, .mk-mine) .mk-price.bad { color: var(--blood); }
+#station[data-kind='market'] :is(.mk-gear, .mk-mine) { --off: var(--grit); --pick: var(--soot); --pick-on: var(--chalk); }
+/* (the row pointed at is black, as in the goods' list, and its price is the button) */
+#station[data-kind='market'] :is(.mk-gear, .mk-mine) > .recipe:is(:hover, :focus-within)::before { opacity: 1; translate: 0 0; }
+#station[data-kind='market'] :is(.mk-gear, .mk-mine) > .recipe:is(:hover, :focus-within) :is(.dim, .mk-price) { color: var(--chalk); }
+#station[data-kind='market'] :is(.mk-gear, .mk-mine) > .recipe:is(:hover, :focus-within) :is(.k-tag.lock, .mk-price.bad) { color: var(--i-ember); }
+#station[data-kind='market'] .mk-gear > .recipe:is(:hover, :focus-within) > .k-side button:not(:hover) { background: var(--i-blue); color: var(--soot); }
+
+@media (max-height: 760px) {
   /* a short window: both orders stay in view under the book */
   #station .mk canvas.chart { height: 76px; }
   .mk-line { padding-top: 0; padding-bottom: 0; }
   .mk-book { margin-bottom: var(--sp-2); }
   #station .mk-trade { margin: var(--sp-2) 0; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
 }
+@media (max-height: 800px) { #station[data-kind='market'] .detail > p { display: none; } }

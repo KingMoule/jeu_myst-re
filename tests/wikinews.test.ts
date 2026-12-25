@@ -54,6 +54,31 @@ describe('two worlds', () => {
   });
 });
 
+describe('the page the book opens on', () => {
+  const reader = (store: NewsStore, state: { holds: Record<string, number> }) =>
+    new BookNews({ reader: () => 'Tam', heads: () => [], tables: () => [], holds: () => new Map(Object.entries(state.holds)) }, store, { toast: () => {}, sound: () => {} });
+  it('is the last page read or the thing last come by, the newest first, and it is remembered', () => {
+    const store = memory(), state = { holds: { 'item.log': 3, 'item.ore': 2 } as Record<string, number> };
+    const news = reader(store, state);
+    news.tick(10);
+    expect(news.last()).toEqual([]); // (what they had at the start is not come by)
+    news.read('list.food');
+    news.read('beast.wolf');
+    expect(news.last()).toEqual([['beast.wolf', 'read']]);
+    state.holds = { 'item.log': 5, 'item.herb': 1, 'item.ore': 9 };
+    news.tick(20);
+    expect(news.last()).toEqual([['item.herb', 'got'], ['beast.wolf', 'read']]); // (a new thing before more of the same)
+    state.holds = { 'item.log': 1, 'item.herb': 1 };
+    news.tick(30);
+    expect(news.last()[0]).toEqual(['item.herb', 'got']); // (nor is less of a thing)
+    news.read('item.herb');
+    expect(news.last()).toEqual([['item.herb', 'read']]);
+    expect(reader(store, state).last()).toEqual([['item.herb', 'read']]);
+    store.setItem('hm.book.Tam', JSON.stringify({ read: {}, last: ['x', [3, 'got'], ['item.a', 'stolen']] }));
+    expect(reader(store, state).last()).toEqual([]);
+  });
+});
+
 describe('what has newly opened', () => {
   it('is the written sections passed since a moment ago, and a new article from its first', () => {
     const got = diff(new Map([['beast.wolf', 5]]), [wolf(40), head('res.tree_pine', 1, 'node')]);

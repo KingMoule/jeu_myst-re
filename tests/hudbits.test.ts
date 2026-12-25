@@ -1,5 +1,7 @@
+// Small pieces of the HUD: action icons, locked slots, names in a crowd, the goal above a tip, the side menu along the top.
 import { describe, expect, it } from 'vitest';
-import { PHONE_Q, phoneLayout, rollUpBadges } from '../src/ui/menusheet';
+import { goalFolded, goalKept, goalWords } from '../src/ui/goalcard';
+import { tightDesktop } from '../src/ui/uiscale';
 import { abilityLockHint, draughtHint } from '../src/ui/hotbarhints';
 import { CROWD_DIM, CROWD_FROM, CROWD_FULL, crowdDim, labelFade } from '../src/render/seethrough';
 import { ABILITIES } from '../src/game/game';
@@ -17,35 +19,7 @@ it('has distinct pixel icons with text fallbacks and no external graphics', () =
   expect(actionIcon('new-action', '★')).toBe('★');
 });
 
-describe('phone HUD: menu badge roll-up', () => {
-  it('shows nothing when no entry has a badge', () => {
-    expect(rollUpBadges([])).toBeNull();
-    expect(rollUpBadges([null, undefined, null])).toBeNull();
-    expect(rollUpBadges(['0'])).toBeNull();
-  });
-  it('sums counts, capped at 9+', () => {
-    expect(rollUpBadges(['2', null, '3'])).toBe('5');
-    expect(rollUpBadges(['7', '4'])).toBe('9+');
-  });
-  it('a count wins over notices; notices alone make a dot', () => {
-    expect(rollUpBadges(['!', '2'])).toBe('2');
-    expect(rollUpBadges(['!', null])).toBe('');
-    expect(rollUpBadges([''])).toBe('');
-  });
-});
-
-describe('phone HUD: layout switch', () => {
-  it('follows the phone breakpoint', () => {
-    const seen: string[] = [];
-    const mm = (m: boolean) => (q: string) => (seen.push(q), { matches: m });
-    expect(phoneLayout(mm(true))).toBe(true);
-    expect(phoneLayout(mm(false))).toBe(false);
-    expect(seen[0]).toBe(PHONE_Q);
-    expect(phoneLayout(undefined)).toBe(false);
-  });
-});
-
-describe('phone HUD: locked hotbar slots', () => {
+describe('locked hotbar slots', () => {
   it('says how a technique unlocks, from its Combat level', () => {
     const sweep = ABILITIES.find((a) => a.id === 'sweep')!;
     const h = abilityLockHint(sweep, 3)!;
@@ -75,4 +49,26 @@ describe('crowd labels', () => {
   it('multiplies the far fade: a near name in a crowd stays more visible than a far one at the usual zoom', () => {
     expect(labelFade(0, 0) * crowdDim(50)).toBeGreaterThan(labelFade(100, 0));
   });
+});
+
+it('the side menu lies along the top only where windows would run over it', () => {
+  expect(tightDesktop(1366, 1)).toBe(false);
+  expect(tightDesktop(1280, 1)).toBe(false);
+  expect(tightDesktop(1366, 1.5)).toBe(true);
+  expect(tightDesktop(1920, 1.5)).toBe(false);
+  // (no room between the player's frame and the map for it)
+  expect(tightDesktop(800, 1)).toBe(false);
+});
+
+it("a tip leaves the goal's title, count and instruction above it", () => {
+  const both = goalKept('🎯', 'First Timber', '2/6', 'Click a <b>pine</b>');
+  expect(both).toMatch(/^<div class="g-kept">.*First Timber.*2\/6.*Click a <b>pine<\/b>.*<\/div>$/);
+  expect(goalKept('🎯', 'First Timber', '2/6')).toBe('<div class="g-title g-kept">🎯 First Timber <span class="g-n">2/6</span></div>');
+  expect(goalKept('📜', "A <b> thing")).not.toMatch(/<b>|g-n/);
+});
+
+it('the goal folds to its title only while the bags share the page with a station, and its words are kept for the pointer', () => {
+  expect(goalFolded('panel inv station wide')).toBe(true);
+  expect(['panel inv', 'panel station wide', '', undefined].map((on) => goalFolded(on))).toEqual([false, false, false, false]);
+  expect(goalWords([[true, ' Pest Control 0/3 '], [false, 'Eat & <rest>'], [false, ' ']])).toBe('<div class="nm gold">Pest Control 0/3</div><div>Eat &amp; &lt;rest&gt;</div>');
 });

@@ -3,11 +3,12 @@
 // tested), then its html from the kit's pieces, then what its buttons do. Its css (crafting.css) is layout only.
 import './crafting.css';
 import { act } from '../../game/ops';
-import { escapeHtml } from '../../core/util';
-import { BASE, MAT, type Slot } from '../../data/items';
+import { escapeHtml, fmtDuration, fmtNum } from '../../core/util';
+import { BASE, BUFF_LABELS, MAT, type Item, type Slot } from '../../data/items';
+import { itemColor } from '../../game/sets';
 import { PLAYER_RECIPES, STATION_NAMES, craftedIlvl, type Recipe, type StationId } from '../../data/recipes';
 import { QUEST, taughtLine } from '../../data/quests';
-import { SKILL_BY_ID, levelProgress } from '../../data/skills';
+import { MAX_LEVEL, SKILL_BY_ID, levelProgress } from '../../data/skills';
 import { recipeMakes } from '../text';
 import { noteCraft } from '../deeds';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, virtueText, type HeldTalisman } from '../lodge';
@@ -22,10 +23,14 @@ import { patternPiece, patternRange } from '../../game/bookgear';
 import { PATRON_BY_ID, REP_TIERS, SECRET_TIER } from '../../game/contracts';
 import type { Game } from '../../game/game';
 import { MARKET_GROUPS } from '../marketgroups';
-import { emptyHtml, filterHtml, found, gearIcon, goodCell, goodIcon, headHtml, needsHtml, plainCell, rowHtml, runBar, sectHtml, tagHtml, type Choice } from '../kit/kit';
+import { emptyHtml, filterHtml, found, gearIcon, goodCell, goodIcon, headHtml, needsHtml, plainCell, rowHtml, runBar, sectHtml, tagHtml, wayHtml, type Choice } from '../kit/kit';
 import { recipeState } from '../kit/links';
 import { $ } from './shared';
 import type { UI } from '../ui';
+import { signs } from '../kit/signs';
+import { dress } from '../cut/sheets';
+import { forge } from '../cut/sheets/forge';
+import { TOWN } from '../cut/sheets/index';
 
 // ---- what is shown
 export interface CraftRow {
@@ -74,12 +79,20 @@ export const CREST: Partial<Record<StationId, string>> = { forge: '🔨', hearth
 let view: { st?: StationId; pick: string; find: string } = { pick: '', find: '' };
 
 // ---- its html
+const anvilTips = new Map<string, string | number>();
+/** What is held in the Vault of a material, for its slip ("" when all of it is in the bags). */
+const inVault = (g: Game, id: string): string => { const n = g.craftHave(id) - countMat(g.p.inv, id); return n > 0 ? `<div>${fmtNum(n)} of them in your Vault</div>` : ''; };
+/** What more is known of a piece than its name: a talisman's virtue, a leather's grain, a pack's slots. */
+function asideHtml(g: Game, r: Recipe, lvl: number, short = false): string {
+  const [pack, lea, tal, pat] = [packOf(r.id), leatherOf(r.id), talismanOf(r.id), patternPiece(r.id)];
+  return tal ? talismanRowHtml(tal, lvl, short) : lea ? leatherRowHtml(lea, lvl, short) : pack ? packRowHtml(pack, bagSize(g.p.inv)) : pat ? `<div class="fs-xs grain">≋ ${short ? '' : `${BASE[pat.base].name} · grain `}${virtueText(pat.stat, ...patternRange(pat, Math.max(lvl, pat.level)))}</div>` : '';
+}
 function craftRowHtml(ui: UI, x: CraftRow): string {
   const g = ui.g;
   const { r, name, max } = x;
   const lvl = g.level(r.skill);
   const out = r.outMat ? MAT[r.outMat.id] : null;
-  const [pack, lea, tal, pat] = [packOf(r.id), leatherOf(r.id), talismanOf(r.id), patternPiece(r.id)];
+  const [pack, lea, tal] = [packOf(r.id), leatherOf(r.id), talismanOf(r.id)];
   const patron = r.patron ? PATRON_BY_ID[r.patron]?.name ?? '' : '';
   const secret = r.quest ? ` ${tagHtml(x.state === 'secret' ? `✦ ${escapeHtml(QUEST[r.quest].title)}` : '✦ taught', 'gold', taughtLine(r.quest))}` : r.patron ? ` ${tagHtml(x.state === 'secret' ? `✦ needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(patron)}` : '✦ patron secret', 'gold', `A trade secret of ${patron}`)}` : '';
   const tip = ui.regTip(() =>
@@ -89,19 +102,22 @@ function craftRowHtml(ui: UI, x: CraftRow): string {
     : out ? ui.matTip(out.id)
     : `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`,
   );
-  const needs = needsHtml(r.inputs.map((i) => ({ id: i.id, need: i.qty, have: g.craftHave(i.id), vault: g.craftHave(i.id) - countMat(g.p.inv, i.id), tip: ui.regTip(() => ui.matTip(i.id)) })));
-  const extra = tal ? talismanRowHtml(tal, lvl) : lea ? leatherRowHtml(lea, lvl) : pack ? packRowHtml(pack, bagSize(g.p.inv)) : pat ? `<div class="fs-xs grain">≋ ${BASE[pat.base].name} · grain ${virtueText(pat.stat, ...patternRange(pat, Math.max(lvl, pat.level)))}</div>` : '';
-  // (what cannot be made says why, once, in its level or its red chip: no buttons that cannot be pressed)
+  anvilTips.set(r.id, tip);
+  const needs = needsHtml(r.inputs.map((i) => ({ id: i.id, need: i.qty, have: g.craftHave(i.id), tip: ui.regTip(() => ui.matTip(i.id, inVault(g, i.id))) })));
+  const extra = asideHtml(g, r, lvl, true); // (its kind and xp are on the plate)
+  // (what cannot be made says why, in words: no buttons that cannot be pressed)
+  const short = r.inputs.find((i) => g.craftHave(i.id) < i.qty);
   const btn = (n: number, words: string) => `<button data-c="${r.id}" data-n="${n}"${max < n ? ' disabled' : ''}>${words}</button>`;
-  const acts = max < 1 ? '' : pack ? btn(1, 'Sew') : `${btn(1, '1')}${btn(5, '5')}${btn(max, `All (${max})`)}`;
+  const acts = max < 1 ? '' : pack ? btn(1, 'Sew') : `${btn(1, '1')}${btn(5, '5')}${btn(max, `All ${max}`)}`;
   return rowHtml({
     pic: out ? goodCell(out.id) : plainCell(pack ? '🎒' : gearIcon(r.outGear!.base, r.outGear!.tier, r.name), name, { lvl: r.outGear?.tier }),
-    name: `${(r.patron || r.quest) && out ? `${r.name} → ` : ''}${name}${out && r.outMat!.qty > 1 ? ` <span class="k-n">×${r.outMat!.qty}</span>` : ''}${secret}`,
-    small: needs + extra,
-    right: x.state === 'open' ? `<span class="rc-req dim fs-xs">${r.xp} xp</span>` : x.state === 'locked' ? tagHtml(`Lv ${r.level}`, 'lock') : '',
+    name: `${(r.patron || r.quest) && out ? `${r.name} → ` : ''}${name}${out && r.outMat!.qty > 1 ? ` <span class="k-n">×${r.outMat!.qty}</span>` : ''}${secret}${x.state === 'open' && !tal ? ` <span class="k-n">${r.xp} xp</span>` : ''}${extra ? `<span class="k-aside">${extra}</span>` : ''}`,
+    small: needs,
+    fig: `<small>make</small>${fmtNum(max)}`, // (how many can be made: what the station is opened for)
+    why: max > 0 ? '' : x.state === 'locked' ? `${SKILL_BY_ID[r.skill].name} ${r.level}` : short ? `Need ${short.qty - g.craftHave(short.id)} ${escapeHtml(MAT[short.id].name)}` : '',
     acts,
-    tip,
-    data: { recipe: r.id },
+    // (the plate says it, and its picture has the slip: none over the buttons)
+    data: { recipe: r.id, ...(max < 1 && { short: 1 }) },
     state: `${x.state === 'open' ? '' : 'locked'}${g.action?.type === 'craft' && g.action.recipe === r ? ' cr-now' : ''}`.trim(),
   });
 }
@@ -143,6 +159,61 @@ function heldTalismans(ui: UI): HeldTalisman[] {
   return out;
 }
 
+/** What a good is for, in one line: what it does when eaten or drunk, else its own words. */
+function goodFor(id: string): string {
+  const m = MAT[id];
+  const does = [m.heal ? `Heals ${m.heal} health` : '', m.buff ? `${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}` : '', m.edge ? `+${m.edge.value}% damage for ${fmtDuration(m.edge.dur)}` : ''].filter(Boolean);
+  return does.length ? `${does.join('. ')}.` : m.desc;
+}
+
+/** The station's plate: the piece in hand (on the anvil, in the pan, on the bench). What is being made; else the row last pointed at; else the first that can be made. */
+let onAnvil = '', struck: number | undefined, last = '';
+/** The pieces already in the bags, and the one that came off the anvil last: its name stands on the plate until the next. */
+let held: Set<string> | null = null, made: Item | null = null;
+function newlyMade(g: Game): boolean {
+  const items = g.p.inv.flatMap((q) => (q?.kind === 'item' ? [q.item] : []));
+  const fresh = held && struck !== undefined ? items.filter((it) => !held!.has(it.uid) && it.crafter === g.p.name).pop() : undefined;
+  held = new Set(items.map((it) => it.uid));
+  if (fresh) made = fresh;
+  return !!fresh;
+}
+function plateHtml(g: Game, rows: readonly CraftRow[], id?: string): string {
+  const a = craftNow(g), fresh = newlyMade(g);
+  onAnvil = id || (a?.recipe?.id ?? onAnvil); // (what was struck last stays on it when it is done)
+  const x = rows.find((q) => q.r === a?.recipe) ?? rows.find((q) => q.r.id === onAnvil) ?? rows.find((q) => q.max > 0) ?? rows[0];
+  if (!x) return '';
+  const { r, name } = x;
+  const mine = made && made.base === r.outGear?.base && made.tier === r.outGear.tier ? made : null; // (another piece laid on the anvil: its own name)
+  // (struck: another piece is laid on it, or one more is done)
+  const strike = (id && last !== r.id) || (a && a.left !== struck);
+  [struck, last] = [a?.left, r.id];
+  const pic = r.outMat ? goodIcon(r.outMat.id) : r.outGear ? gearIcon(r.outGear.base, r.outGear.tier, r.name) : '🎒';
+  const word = r.outGear ? 'Higher skill, better chance of a rarer piece.' : r.outMat ? goodFor(r.outMat.id) : '';
+  const what = `Level ${r.level} · ${r.xp} xp${r.outGear ? ` · item level ${craftedIlvl(r.outGear.tier, g.level(r.skill))}` : ''}`;
+  const needs = r.inputs.map((i) => { const have = g.craftHave(i.id), far = have - countMat(g.p.inv, i.id); return `<div class="fg-need ${have >= i.qty ? 'ok' : 'no'}">${goodIcon(i.id)}<b>${fmtNum(have)}/${i.qty}</b><span>${escapeHtml(MAT[i.id].name)}${far > 0 ? ` <small>${fmtNum(far)} in vault</small>` : ''}</span></div>`; }).join('');
+  const aside = asideHtml(g, r, g.level(r.skill));
+  const out = mine ? `${fresh ? '<i class="fg-flood"></i>' : ''}<div class="fg-made${mine.rarity >= 3 ? ' fg-great' : ''}" style="--mc:${itemColor(mine)}"><small>Made</small>${escapeHtml(mine.name)}</div>` : '';
+  return `<div class="fg-pic${strike ? ' fg-strike' : ''}" data-tip="${anvilTips.get(r.id) ?? ''}">${pic}</div>${out}${a ? busyHtml(g) : `${mine ? '' : `<div class="fg-name">${escapeHtml(name)}</div>`}<div class="fg-line">${what}</div>`}<div class="fg-needs">${needs}</div>${aside && !a ? `<div class="fg-word">${aside}</div>` : ''}${word && !a ? `<div class="fg-word">${word}</div>` : ''}`;
+}
+/** Sets the plate beside the list (it does not scroll with it) and lets a row pointed at lay its piece on the anvil. */
+function plate(g: Game, el: HTMLElement, st: StationId, rows: readonly CraftRow[]): void {
+  const at = $('.fg-plate', el), list = $('.cr-list', el);
+  if (!at || !list) return;
+  el.append(at);
+  el.classList.add('craft');
+  dress(el, TOWN[st] ?? forge);
+  const mark = () => el.querySelectorAll<HTMLElement>('.recipe').forEach((q) => q.classList.toggle('k-on', q.dataset.recipe === last));
+  const point = (e: Event) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('.recipe')?.dataset.recipe;
+    if (!id || id === last || craftNow(g)) return;
+    at.innerHTML = signs(plateHtml(g, rows, id));
+    mark();
+  };
+  mark();
+  list.addEventListener('pointerover', point);
+  list.addEventListener('focusin', point);
+}
+
 export function renderCrafting(ui: UI, st: StationId) {
   const g = ui.g;
   const skill = PLAYER_RECIPES.find((r) => r.station === st)!.skill;
@@ -160,14 +231,15 @@ export function renderCrafting(ui: UI, st: StationId) {
   const find = rows.length >= FIND_AT ? { attr: 'cfind', value: view.find, label: 'Find…' } : undefined;
   const lp = levelProgress(g.p.xp[skill]);
   const el = ui.stationShell(
-    headHtml({ crest: CREST[st], title: ui.outpostStation()?.name ?? STATION_NAMES[st], sub: `${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%`, pct: lp.pct }),
-    `${KILN_OPEN ? ui.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, bagSize(g.p.inv)) : ''}${busyHtml(g)}${st === 'yard' ? seasonWorkHtml(g) : ''}
+    headHtml({ crest: CREST[st], title: ui.outpostStation()?.name ?? STATION_NAMES[st], sub: `${SKILL_BY_ID[skill].name} ${lvl}`, pct: lp.pct, way: lvl < MAX_LEVEL ? wayHtml(lp.cur, lp.need, lvl + 1) : undefined }),
+    `${KILN_OPEN ? ui.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, bagSize(g.p.inv)) : ''}${st === 'yard' ? seasonWorkHtml(g) : ''}<div class="fg-plate">${plateHtml(g, shown.length ? shown : rows)}</div>
     ${rows.length >= CHOICES_AT ? filterHtml('ck', choices, view.pick, find) : ''}
     <div class="cr-list">${groups.join('') || emptyHtml(CREST[st] ?? '🔍', view.find ? 'Nothing by that name.' : 'Nothing can be made from what you carry.', '<button data-ck="">Show all</button>')}</div>
     ${st === 'lodge' ? recarveHtml(heldTalismans(ui), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
     <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
   );
 
+  plate(g, el, st, shown.length ? shown : rows);
   const now = craftNow(g);
   drawn = { st, recipe: now?.recipe, left: now?.left, at: now?.timer ?? 0 };
 

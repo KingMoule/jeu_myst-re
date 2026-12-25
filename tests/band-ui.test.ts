@@ -38,10 +38,9 @@ let ops: unknown[][];
 let g: Game;
 let ui: UI;
 
-function open(phone: boolean, m: BandMirror | null): void {
+function open(m: BandMirror | null): void {
   const root = { querySelector: () => null, insertBefore: (el: El) => void made.set(el.id, el) };
   vi.stubGlobal('document', { createElement: () => new El(), head: new El(), getElementById: (id: string) => (id === 'ui' ? root : null) });
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: phone }) });
   const heard: (() => void)[] = [];
   g = {
     on: (ev: string, fn: () => void) => void (ev === 'band' && heard.push(fn)),
@@ -71,7 +70,7 @@ afterEach(() => {
 
 describe('company: band-ui', () => {
   it('the frame: each mate\'s name, health, what they do, tiles; `Done.`; nothing without a company', () => {
-    open(false, null);
+    open(null);
     expect(frame().on.has('on')).toBe(false);
     expect(card().on.has('on')).toBe(false);
 
@@ -100,9 +99,11 @@ describe('company: band-ui', () => {
     expect(card().on.has('on')).toBe(false);
   });
 
-  it('it folds into a chip on a phone', () => {
-    open(true, mirror());
+  it('it folds into a chip on a press', () => {
+    open(mirror());
     const chip = at(frame(), 'chip');
+    expect(frame().on.has('folded')).toBe(false);
+    chip.press();
     expect(frame().on.has('folded')).toBe(true);
     expect(chip.attrs['aria-expanded']).toBe('false');
     expect(text(chip.innerHTML)).toBe('With you 2 ▸');
@@ -121,16 +122,13 @@ describe('company: band-ui', () => {
     one.run!.done = 1;
     tell({ ...one, run: null });
     tell(one);
-    expect(frame().on.has('folded')).toBe(true);
-    expect(text(chip.innerHTML)).toBe('With you Mara Done. ▸');
-
-    // on a desk it starts open
-    open(false, mirror());
     expect(frame().on.has('folded')).toBe(false);
+    chip.press();
+    expect(text(chip.innerHTML)).toBe('With you Mara Done. ▸');
   });
 
   it('one press, one op: `bandPart`, `bandSeen`', () => {
-    open(false, mirror());
+    open(mirror());
     const part = at(frame(), 'part');
     part.press();
     part.press();
@@ -150,7 +148,7 @@ describe('company: band-ui', () => {
   });
 
   it('the end card once for each id; no line of a next step past the last', () => {
-    open(false, mirror());
+    open(mirror());
     expect(card().on.has('on')).toBe(true);
     expect(summed()).toContain('An outing with Mara and Toma');
     expect(summed()).toContain('12 beasts 5m 12s time 5,400 xp 143 gold 2 gear');
@@ -191,8 +189,8 @@ describe('company: band-ui', () => {
     };
     const m = mirror();
     m.run!.mates[0].name = m.end!.mates[0].name = '<img src=x>"&';
-    for (const phone of [false, true]) {
-      open(phone, m);
+    {
+      open(m);
       const all = [...frame().kids.values(), ...card().kids.values()].map((e) => e.innerHTML).join('');
       expect(all).not.toContain('<img');
       expect(all).toContain('&lt;img src=x&gt;&quot;&amp;');

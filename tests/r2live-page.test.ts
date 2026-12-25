@@ -73,16 +73,19 @@ class El {
     return [];
   }
   appendChild() {}
+  prepend() {}
   addEventListener() {}
 }
 
 const realmWindow = new El();
 
 beforeAll(() => {
-  vi.stubGlobal('document', { createElement: () => new El(), querySelector: (s: string) => (s === '#realm' ? realmWindow : null), activeElement: null });
+  vi.stubGlobal('document', { createElement: () => new El(), createElementNS: () => new El(), querySelector: (s: string) => (s === '#realm' ? realmWindow : null), activeElement: null });
   // (key hints ask whether the screen is touched)
   vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  // (the drawn sheet under a window is laid when the window has a size, which it never has here)
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} });
 });
 afterAll(() => void vi.unstubAllGlobals());
 
@@ -90,9 +93,9 @@ afterAll(() => void vi.unstubAllGlobals());
 function riftBanner(g: Game): El {
   const els = new Map<string, El>();
   const before = globalThis.document;
-  vi.stubGlobal('document', { querySelector: (s: string) => els.get(s) ?? (els.set(s, new El()), els.get(s)), createElement: () => new El() });
+  vi.stubGlobal('document', { querySelector: (s: string) => els.get(s) ?? (els.set(s, new El()), els.get(s)), documentElement: new El(), createElement: () => new El(), createElementNS: () => new El() });
   g.s.rift = { ...g.s.rift, active: true, bossName: 'The Maw', level: 9, x: g.p.x + 5, y: g.p.y, zone: 1, bossHp: 50, bossMaxHp: 100, closesAt: g.now + 600 };
-  const ui = { g, root: { querySelector: (s: string) => globalThis.document.querySelector(s) }, r: { drawMinimap: () => {}, pinging: false, dayOverride: null }, hudSkillId: 'combat', hudHp: 1, hudXp: 0, hudXpKey: '', xpGain: false, zoneHtml: '', mapTimer: 100, realmTimer: 100, menu: { sync: () => {} }, renderHotbar: () => {}, aimBar: () => {}, realmMap: null };
+  const ui = { g, isNight: () => false, fighting: () => false, pageNews: { tick: () => {} }, root: { querySelector: (s: string) => globalThis.document.querySelector(s) }, r: { drawMinimap: () => {}, pinging: false, dayOverride: null }, hudSkillId: 'combat', hudHp: 1, hudXp: 0, hudXpKey: '', xpGain: false, zoneHtml: '', mapTimer: 100, realmTimer: 100, menu: { sync: () => {} }, renderHotbar: () => {}, aimBar: () => {}, realmMap: null };
   (UI.prototype as unknown as { updateHud(): void }).updateHud.call(ui);
   vi.stubGlobal('document', before);
   return els.get('#rift')!;
@@ -180,7 +183,7 @@ describe('R2-live: the page and its adventurers', () => {
     const role = PERSONALITIES.find((p) => p.id === 'hunter')!.label;
     expect(c.name.textContent).toBe('Walker');
     expect(c.body.innerHTML.replace(/\n\s*/g, '')).toBe(
-      `<div class="row pf-head"><span>${role}</span><span class="spacer"></span><span>Combat <b>12</b> · Total <b>40</b></span></div>` +
+      `<div class="pf-who"><div><div>${role}</div></div><div class="pf-lv"><b>12</b><span>Combat</span><span class="dim">Total 40</span></div></div>` +
         `<div class="row pf-head"><span class="dim">Doing:</span> <span>Gathering</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">Modest</span></div>` +
         `<div class="dim fs-xs">3 kills</div>` +
         `<p class="dim">${CLOSED_PROFILE}</p>`,
@@ -212,9 +215,9 @@ describe('R2-live: the page and its adventurers', () => {
   it("the solo game's card is as before: skills, gear, bonds, deeds, the whisper line and the invite", () => {
     const { g, a } = solo();
     const c = card(g, a.id);
-    expect(c.el.innerHTML).toContain(`      <div data-pbody></div>\n      <div class="row pf-whisper"><input data-win maxlength="120" placeholder="Whisper ${a.name}…" /><button data-wsend>Whisper</button></div>`);
+    expect(c.el.innerHTML).toContain(`      <div class="cut-scroll" data-pbody></div>\n      <div class="row pf-whisper"><input data-win maxlength="120" placeholder="Whisper ${a.name}…" /><button data-wsend>Whisper</button></div>`);
     expect(c.party.innerHTML).toContain('<button class="primary" data-pinv>Invite to party</button>');
-    for (const part of ['pf-skills', 'Equipped', 'Friends:', 'Thinks of you:', 'Recent deeds']) expect(c.body.innerHTML).toContain(part);
+    for (const part of ['pf-skills', 'Equipped', 'Thinks of you:', 'Recent deeds']) expect(c.body.innerHTML).toContain(part);
     expect(c.body.innerHTML).not.toContain(CLOSED_PROFILE);
   });
 
@@ -232,7 +235,7 @@ describe('R2-live: the page and its adventurers', () => {
     g.sim.parties.colorOf = (id: string) => (id === a.id ? '#ff0000' : null) as never;
     a.task = { kind: 'gather', until: g.now + 100 };
     expect(realmHtml(g, 'online')).toContain(
-      `data-agent="${a.id}" title="Group: tap to ask to join" style="color:#ff0000;text-decoration:none">◆</span></td><td>${g.sim.combatLevel(a)}</td>`,
+      `data-agent="${a.id}" title="Group: click to ask to join" style="color:#ff0000;text-decoration:none">◆</span></td><td>${g.sim.combatLevel(a)}</td>`,
     );
     expect(realmHtml(g, 'online')).toContain(`<td>Gathering</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`);
   });
@@ -258,7 +261,7 @@ describe('R2-live: the page and its adventurers', () => {
     s.a.xp.combat = xpForLevel(5);
     s.a.x = s.g.p.x;
     s.a.y = s.g.p.y;
-    expect(delveHtml(s.g)).toContain('<button data-invite>Invite</button>');
+    expect(delveHtml(s.g)).toMatch(new RegExp(`<button[^>]* data-invite="${s.a.id}">.*Invite</span></button>`));
   });
 
   it('no world boss card, rift banner or caravan on a realm page; the solo game shows each as before', () => {
@@ -266,7 +269,7 @@ describe('R2-live: the page and its adventurers', () => {
     const s = solo();
     expect(worldBossRealmHtml(g)).toBe('');
     expect(realmHtml(g, 'online')).not.toMatch(/wb-realm|world boss/i);
-    expect(realmHtml(s.g, 'online')).toContain('<div class="wb-realm" style="margin:4px 0 8px">');
+    expect(realmHtml(s.g, 'online')).toContain('<div class="wb-realm"><details');
     expect(riftBanner(g).style.display).toBe('none');
     const rb = riftBanner(s.g);
     expect(rb.style.display).toBe('block');
@@ -331,7 +334,7 @@ describe('R2-live: the page and its adventurers', () => {
     const card = seasonRealmHtml(g);
     expect(card).toContain(def.name);
     expect(card).not.toMatch(/ left|then |Festival|data-fest|data-weave|flourish/i);
-    expect(seasonRealmHtml(s.g)).toMatch(/ left · then [\s\S]*Festival: /);
+    expect(seasonRealmHtml(s.g)).toMatch(/ left<[\s\S]*Festival: /);
     expect(seasonLine(s.g).dataset.says).toContain(def.fest.name);
     s.g.s.time = t + 20 * 3600;
     expect(seasonLine(s.g).dataset.says).toContain('left');
@@ -350,7 +353,7 @@ describe('R2-live: the page and its adventurers', () => {
     expect(guildsTabHtml(g)).not.toContain('👑');
     expect(guildsTabHtml(s.g)).toContain('<th title="World bosses where the guild dealt the most damage">👑</th>');
     expect(helpHtml(g)).not.toContain('invite that adventurer');
-    expect(helpHtml(s.g)).toContain('</p>\n      <p><span style="color:#7dffb0">◆</span> before a name:');
+    expect(helpHtml(s.g)).toContain('<p><span class="good">◆</span> before a name:');
   });
 
   it('the Chronicle promises no issue and prints nothing closed; the rest stays', () => {

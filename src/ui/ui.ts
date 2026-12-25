@@ -1,3 +1,7 @@
+import { dress } from './cut/sheets';
+import { tip as tipSheet } from './cut/sheets/tip';
+import { vault } from './cut/sheets/vault';
+import { TOWN } from './cut/sheets/index';
 import { REFUSAL, act } from '../game/ops';
 import { ProfilePanel } from './profile';
 import { latestNews, newsPanel, newsStore } from './news';
@@ -8,20 +12,21 @@ import { bannerAttrs, mountBannerHints, syncBannerHints } from './bannerhints';
 import { updateCaravanHud } from './caravan';
 import { updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
-import { dayPhase } from '../render/daylight';
-import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
+import { dayPhase, timeOfDay } from '../render/daylight';
+import { escapeHtml, fmtDuration, fmtNum } from '../core/util';
 import { BASE, MAT, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
 import { RECIPE, STATION_NAMES, type StationId } from '../data/recipes';
-import { SKILL_BY_ID, levelProgress } from '../data/skills';
+import { MAX_LEVEL, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { XpRate, hudSkill, savedPin, skillXpLine, xpRateLine } from './skillrow';
 import { recipeMakes } from './text';
 import { LORE_COLOR } from '../data/lore';
-import { HELP_DESK, HELP_TOUCH, LOOK_IT_UP } from '../data/wikidefs';
+import { HELP_DESK, LOOK_IT_UP } from '../data/wikidefs';
 import { lookOf, lookOver, lookTarget } from '../game/look';
 import { BookDoor } from './book';
 import { BookNews, newsSource } from './wikinews';
+import { canWait, FightNews, inFight, LOW_HEALTH, oneLine } from './fightnews';
 import { articleNamed, thingAtElement, type TipThing, type What } from './wikiways';
 import { FerryBox } from './ferrydialog';
 import { Fingerpost } from './fingerpost';
@@ -37,20 +42,19 @@ import { WARE } from '../data/kiln';
 import { sfx } from '../audio/sfx';
 import { KILN_OPEN } from '../data/kilnopen';
 import { aimOf, aimsAt, blueWater } from '../game/aims';
-import { besideMenu, MENU_CALM, placeMenu, placeTip } from './tipplace';
-import { echoOfTouch, isTouchDevice } from './touch';
+import { MENU_CALM, heroBox, placeBeside, placeMenu, placeTip } from './tipplace';
 import { SideCards, ViewLines } from './sidecard';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
 import { FOLK_INTRO, INTRO, IntroQueue, introNear, introSeen, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro, unmarkCard } from '../game/intros';
-import { bookKnown, KEY_HINT, hintNow, hintWords, knowBook, settleHints } from '../game/keyhints';
+import { KEY_HINT, hintNow, knowBook, settleHints } from '../game/keyhints';
 import { windingUp } from '../game/behaviors';
 import { telegraphs } from '../game/worldboss';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { playerLineHtml } from './playerline';
 import { currentGoal, goalCount, pageGoals } from '../game/goalmarker';
 import { goalTally } from '../game/goals';
-import { FightHud, goalKept, goalLine } from './fighthud';
+import { goalFolded, goalKept, goalWords } from './goalcard';
 import { countMat, freeSlots } from '../game/inventory';
 import { totalLevel } from '../game/state';
 import { affinity, opinionLabel } from '../game/bonds';
@@ -58,11 +62,12 @@ import type { AgentState } from '../game/state';
 import { ALLY_CUT, ALLY_MAX, inviteCandidates, invitedAllies } from '../game/delveallies';
 import { DELVE_MODS, DELVE_NAME, SIGIL, delveAdvice, biomeFor, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
-import type { Station } from '../game/world';
+import { type Station, soloMap } from '../game/world';
 import { guildTagHtml } from './guildui';
-import { mountMenuSheet, phoneLayout, setBadge } from './menusheet';
+import { setBadge } from './badge';
 import { clearLane, fitToasts } from './lane';
-import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from './chatidle';
+import { mountSafe } from './cut/safe';
+import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle } from './chatidle';
 import { mountHotbar } from './hotbar';
 import { bindField, fieldHtml, fieldTitle } from './field';
 import { bindCampBarter } from './campbarter';
@@ -83,11 +88,14 @@ import { renderVendor } from './panels/vendor';
 import { renderVault } from './panels/vault';
 import { renderContracts } from './panels/contracts';
 import { renderMarket, pickGood } from './panels/market';
-import { keyHints } from './panels/shared';
-import { goodIcon, keepFocus } from './kit/kit';
+import { barHtml, goodIcon, headHtml, keepFocus, sectHtml, tabsHtml, wayHtml, winHead } from './kit/kit';
+import './panels/plain.css';
+import { bigMapHtml, layBigMap } from './bigmap';
 import { unstirred } from '../game/wild/cairn';
 import { lineSigns, signIcon, signs, skillIcon } from './kit/signs';
 import { watchSlides } from './kit/slides';
+import { watchMore } from './kit/more';
+import { modalBack, type MenuId } from './kit/menus';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 // Keep the old button out of renderSkills' closure scope. Otherwise each
 // replacement's handlers can retain the previous generation of controls.
@@ -120,6 +128,9 @@ export function aimChipsHtml(g: Game): string {
   return `<span class="aim-for">${SKILL_BY_ID[def.skill].name} for:</span>${chip(def.yields, def.level)}${aims.map((x) => chip(x.id, x.level, x.gear)).join('')}`;
 }
 
+/** The Kiln is what the Mason's Yard is come for: a ware is on the fire, or the goal in hand asks for one. */
+export const kilnCalls = (p: Pick<Game['p'], 'kiln' | 'goalsDone'>): boolean => !!p.kiln?.w || currentGoal(p.goalsDone)?.id === 'fire';
+
 /** `ask`, let through at most once a second of `clock` (ms); false when it is held back. */
 export function onceASecond<A extends [heat: number, ...more: unknown[]]>(ask: (...a: A) => boolean, clock: () => number): (...a: A) => boolean {
   let last = -Infinity;
@@ -138,8 +149,13 @@ if (KILN_OPEN) sfx.kilnFire = onceASecond(sfx.kilnFire.bind(sfx), () => performa
 
 
 
-/** The Help window's lines of the Marchbook. */
-const helpKeys = (lines: readonly (readonly [string, string])[]): string => lines.map(([key, words]) => `<span class="kbd">${key}</span> ${words}`).join(' · ');
+/** The Help window's lines: the keys on their blocks, then what they do. */
+const helpKeys = (lines: readonly (readonly [string, string])[]): string => lines.map(([keys, words]) => `<div class="hk"><span class="hk-k">${keys.split('|').map((k) => `<span class="kbd">${k}</span>`).join('')}</span><span>${words}</span></div>`).join('');
+/** A line of the Settings that is on or off. */
+const setRow = (id: string, label: string, on: boolean, note = ''): string => `<label class="set-row"><span>${label}${note && `<small>${note}</small>`}</span><input type="checkbox" class="sw" id="${id}" ${on ? 'checked' : ''}></label>`;
+
+/** What scrolls in a station's window. */
+const SCROLLS = ['.body', '.mk .list'];
 
 export class UI {
   root: HTMLElement;
@@ -193,8 +209,6 @@ export class UI {
   chatIdle = newChatIdle();
   profile: ProfilePanel;
   enchant!: EnchantPanel;
-  /** The phone menu sheet (menusheet.ts): folds the side menu into one Menu button on phones. */
-  menu!: ReturnType<typeof mountMenuSheet>;
   /** The Questbook (questbook.ts): its panel, the HUD quest line's flash, the riddle cards and quest toasts. */
   /** A card that stays until closed: the welcome, the lookout's view. */
   side!: SideCards;
@@ -202,6 +216,11 @@ export class UI {
   /** The Marchbook, the game's own encyclopedia, by its door (book.ts: the window itself loads later), its news and what has been read (wikinews.ts). */
   marchbook!: BookDoor;
   bookNews!: BookNews;
+  /** A page's news: one line, and never over a fight. */
+  pageNews = new FightNews(({ text, color, page }) => (page ? this.toast(text, color, 6000, () => this.readAbout(page), $('#toasts'), 'one') : this.toast(text, color)));
+  /** When the hero's health last fell, as this page saw it. */
+  hudHurt = -99;
+  fighting = () => inFight(this.g.now, Math.max(this.g.lastHurt, this.hudHurt), this.g.action?.type === 'attack');
   /** Something the open book counts has changed: it is written again with the panels. */
   bookDirty = false;
   /** What the last tooltip made was about (panels/tips.ts). */
@@ -217,6 +236,7 @@ export class UI {
     applyUiScale(this.root, this.g.s.settings.uiScale);
     window.addEventListener('resize', () => applyUiScale(this.root, this.g.s.settings.uiScale));
     this.root.innerHTML = this.layout();
+    mountSafe(this.root);
     this.hudTips.set('hud:xp', () => this.xpTip());
     mountBannerHints(g, this.root, this.hudTips, (id, x, y) => this.showTip(id, x, y), () => this.hideTip());
     this.renderHotbar = mountHotbar(g, $('#hotbar'), this.hudTips);
@@ -230,20 +250,20 @@ export class UI {
       {
         toast: (t, c, ms) => this.toast(t, c, ms),
         note: (t, c, ms) => this.note(t, c, ms),
-        modal: (h, b, c) => this.modal(h, b, c),
+        modal: (h, b, c) => this.modal(h, b, c, 'riddle'),
         goalsDirty: () => (this.dirty.goals = true),
         beforeOpen: () => $('#realm').classList.remove('open'),
       },
       $('#quests'),
-      () => phoneLayout(),
     );
     this.mountBook();
     this.side = new SideCards(this.root, '#inv');
+    this.mountGoalTip();
     const view = new ViewLines();
     g.on('chat', (m: ChatMsg) => {
       this.appendChat(m);
       const lines = m.kind === 'system' && !m.from ? view.hear(m.text, performance.now()) : null;
-      if (lines) this.side.show({ id: 'view', icon: '🔭', title: 'From the Old Lookout', lines, foot: `The hidden corners are marked on your map${isTouchDevice() ? '' : ' (M)'}.` });
+      if (lines) this.side.show({ id: 'view', icon: '🔭', title: 'From the Old Lookout', lines, foot: `The hidden corners are marked on your map (M).` });
     });
     // (the first goal done: they have found their feet)
     g.on('goals', () => g.p.goalsDone.length && this.side.close('welcome'));
@@ -252,7 +272,8 @@ export class UI {
       if (from && (this.resident?.hears(t, from, of) || this.wayside?.hears(t, from, of))) return;
       // (a beast's news opens its article when pressed)
       const page = articleNamed(t);
-      if (page) this.toast(t, c, 6000, () => this.readAbout(page));
+      if (page) this.pageNews.tell({ text: oneLine(t), color: c, page }, this.fighting());
+      else if (canWait(t)) this.pageNews.tell({ text: t, color: c }, this.fighting());
       else this.toast(t, c);
     });
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
@@ -279,7 +300,7 @@ export class UI {
     g.on('lore', () => (this.dirty.skills = this.dirty.char = true));
     g.on('delveChoice', (depths: number[]) => this.delveChoice(depths));
     g.on('campBarter', (site: number) => {
-      if (!document.querySelector('.campbarter')) this.modal('', (m, close) => bindCampBarter(m, g, site, close));
+      if (!document.querySelector('.campbarter')) this.modal('', (m, close) => bindCampBarter(m, g, site, close), undefined, 'barter');
     });
     for (const m of g.chat) this.appendChat(m);
     engageChat(this.chatIdle); // history lines from before this visit are not unread
@@ -290,32 +311,30 @@ export class UI {
     if (this.bookNews.known) knowBook(g.s);
     this.introQ.hold(0, 5);
     watchSlides(this.root);
+    watchMore(this.root);
   }
 
   layout() {
     return `
     <div id="pframe" class="frame">
       <div class="row"><span class="name title" id="pf-name"></span><span class="spacer"></span><span id="pf-lvl" class="dim"></span></div>
-      <div class="bar hp" style="margin-top:5px"><i id="pf-hpc" class="chip"></i><i id="pf-hp"></i><span id="pf-hpt"></span></div>
+      <div class="bar hp" style="margin-top:5px"><i id="pf-hpc" class="chip"></i><i id="pf-hp"></i><span id="pf-hpt"></span><b class="pf-low">Low</b></div>
       <div class="bar xp" data-tip="hud:xp"><i id="pf-xp"></i></div>
-      <div class="row" style="margin-top:5px"><span class="gold pf-purse">${signIcon('💰')} <span id="pf-gold"></span></span><span class="spacer"></span><span class="dim fs-xs pf-skill" data-tip="hud:xp"><span id="pf-xpi"></span> <span id="pf-xpt"></span></span></div>
+      <div class="row" style="margin-top:5px"><span class="gold pf-purse">${signIcon('💰')} <span id="pf-gold"></span><i class="k-g">g</i></span><span class="spacer"></span><span class="dim fs-xs pf-skill" data-tip="hud:xp"><span id="pf-xpi"></span> <span id="pf-xpt"></span></span></div>
     </div>
     <div id="rift" class="frame" ${bannerAttrs('rift')} style="display:none"></div>
     <div id="wboss" class="frame" ${bannerAttrs('wboss')} style="display:none"></div>
     <div id="cvhud" class="frame" ${bannerAttrs('cvhud')} style="display:none"></div>
-    <div id="menubar">
-      <button id="btn-menu" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="menusheet">${signIcon('☰')}<span class="lb">Menu</span></button>
-      <div id="menusheet" role="group" aria-label="Menu">
-      <button data-open="inv" title="Bags (B)" aria-label="Bags">${signIcon('🎒')}<span class="k">B</span><span class="lb">Bags</span></button>
-      <button data-open="char" title="Character (C)" aria-label="Character">${signIcon('🛡')}<span class="k">C</span><span class="lb">Hero</span></button>
-      <button data-open="skills" title="Skills (K)" aria-label="Skills">${signIcon('📜')}<span class="k">K</span><span class="lb">Skills</span></button>
-      <button data-open="realm" title="Realm (R)" aria-label="Realm">${signIcon('🌍')}<span class="k">R</span><span class="lb">Realm</span></button>
-      <button data-open="marchbook" title="Marchbook (L)" aria-label="Marchbook">${signIcon('📔')}<span class="k">L</span><span class="lb">Marchbook</span></button>
-      <button data-open="quests" title="Questbook (J)" aria-label="Questbook" style="display:none">${signIcon('📖')}<span class="k">J</span><span class="lb">Quests</span></button>
-      <button id="btn-settings" title="Settings" aria-label="Settings">${signIcon('⚙')}<span class="lb">Settings</span></button>
-      <button id="btn-help" title="Help (H)" aria-label="Help">${signIcon('❔')}<span class="k">H</span><span class="lb">Help</span></button>
-      <button id="btn-report" title="Report a bug or give feedback" aria-label="Report a bug or give feedback">${signIcon('🐞')}<span class="lb">Report</span></button>
-      </div>
+    <div id="menubar" role="group" aria-label="Menu">
+      <button data-open="inv" title="Bags (B)" aria-label="Bags">${signIcon('🎒')}<span class="k">B</span></button>
+      <button data-open="char" title="Character (C)" aria-label="Character">${signIcon('🛡')}<span class="k">C</span></button>
+      <button data-open="skills" title="Skills (K)" aria-label="Skills">${signIcon('📜')}<span class="k">K</span></button>
+      <button data-open="realm" title="Realm (R)" aria-label="Realm">${signIcon('🌍')}<span class="k">R</span></button>
+      <button data-open="marchbook" title="Marchbook (L)" aria-label="Marchbook">${signIcon('📔')}<span class="k">L</span></button>
+      <button data-open="quests" title="Questbook (J)" aria-label="Questbook" style="display:none">${signIcon('📖')}<span class="k">J</span></button>
+      <button id="btn-settings" title="Settings" aria-label="Settings">${signIcon('⚙')}</button>
+      <button id="btn-help" title="Help (H)" aria-label="Help">${signIcon('❔')}<span class="k">H</span></button>
+      <button id="btn-report" title="Report a bug or give feedback" aria-label="Report a bug or give feedback">${signIcon('🐞')}</button>
     </div>
     <div id="hudright">
       <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)" role="button" aria-label="Open map"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
@@ -323,22 +342,22 @@ export class UI {
     </div>
     <div id="actionbar"></div>${KILN_OPEN ? '<div id="aimbar"></div>' : ''}
     <div id="hotbar" class="frame"></div>
-    <div id="chat" class="frame">
+    <div id="chat" class="frame" data-menu="chat">
       <div class="tabs"><button data-cf="all" class="on">All</button><button data-cf="trade">Trade</button><button data-cf="loot">Loot</button></div>
       <div class="log" id="chatlog"></div>
       <input id="chatin" maxlength="160" placeholder="Press Enter to chat" />
     </div>
-    <div id="inv" class="panel frame"></div>
-    <div id="char" class="panel frame"></div>
-    <div id="skills" class="panel frame"></div>
-    <div id="realm" class="panel frame"></div>
-    <div id="quests" class="panel frame" role="dialog" aria-label="Questbook"></div>
-    <div id="station" class="panel frame"></div>
+    <div id="inv" class="panel frame" data-menu="bags"></div>
+    <div id="char" class="panel frame" data-menu="character"></div>
+    <div id="skills" class="panel frame" data-menu="skills"></div>
+    <div id="realm" class="panel frame" data-menu="realm"></div>
+    <div id="quests" class="panel frame" data-menu="quests" role="dialog" aria-label="Questbook"></div>
+    <div id="station" class="panel frame" data-menu="station"></div>
     <div id="notes" role="status" aria-live="polite" aria-relevant="additions"></div>
     <div id="toasts" role="status" aria-live="polite" aria-relevant="additions"></div>
-    <div id="tip" class="frame"></div>
-    <div id="ctx" class="frame"></div>
-    <div id="bigmap" role="dialog" aria-label="World map"><canvas id="bigmapc" width="800" height="800"></canvas><div class="bm-close">Tap anywhere to close</div></div>
+    <div id="tip" class="frame" data-menu="tip"></div>
+    <div id="ctx" class="frame" data-menu="context"></div>
+    <div id="bigmap" role="dialog" aria-label="World map">${bigMapHtml()}</div>
     `;
   }
 
@@ -353,10 +372,10 @@ export class UI {
         }),
     );
     const input = $<HTMLInputElement>('#chatin');
-    input.onfocus = () => (this.learnt('chat'), (this.chatFocused = true), (this.chatIdle.focus = true), engageChat(this.chatIdle), this.syncChatIdle());
+    input.onfocus = () => (this.chatIdle.hover || this.chatDown(), this.learnt('chat'), (this.chatFocused = true), (this.chatIdle.focus = true), engageChat(this.chatIdle), this.syncChatIdle());
     input.onblur = () => ((this.chatFocused = false), (this.chatIdle.focus = false));
     const chat = $('#chat');
-    chat.addEventListener('pointerenter', () => ((this.chatIdle.hover = true), engageChat(this.chatIdle), this.syncChatIdle()));
+    chat.addEventListener('pointerenter', () => (this.chatFocused || this.chatDown(), (this.chatIdle.hover = true), engageChat(this.chatIdle), this.syncChatIdle()));
     chat.addEventListener('pointerleave', () => (this.chatIdle.hover = false));
     chat.addEventListener('pointerdown', () => (engageChat(this.chatIdle), this.syncChatIdle()));
     input.onkeydown = (e) => {
@@ -397,12 +416,10 @@ export class UI {
     $('#bigmap').onclick = () => this.toggleMap();
     $('#btn-settings').onclick = () => this.settings();
     $('#btn-help').onclick = () => this.help();
-    $('#btn-report').onclick = () => reportModal((h, b) => this.modal(h, b), this.g, __APP_VERSION__);
-    this.menu = mountMenuSheet($('#menubar'));
+    $('#btn-report').onclick = () => reportModal((h, b) => this.modal(h, b, undefined, 'report'), this.g, __APP_VERSION__);
     document.addEventListener('click', () => this.hideCtx());
     // tooltips (delegated)
     this.root.addEventListener('mousemove', (e) => {
-      if (echoOfTouch()) return; // (a finger's tooltip is its long press: touch.ts)
       const el = (e.target as HTMLElement).closest('[data-tip]') as HTMLElement | null;
       // holding Shift pins the open tooltip (full comparison): leaving the item keeps it, another item replaces it
       if (!el) return this.tipShift && this.tipShown ? undefined : this.hideTip();
@@ -454,7 +471,7 @@ export class UI {
     if (id === 'char' && open) $('#skills').classList.remove('open');
     if (id === 'skills' && open) $('#char').classList.remove('open');
     el.classList.toggle('open', open);
-    if (open) el.classList.toggle('scrolled', el.scrollTop > 0);
+    if (open) requestAnimationFrame(() => el.classList.toggle('scrolled', el.scrollTop > 0)); // (read once the page is laid out, not to have it laid out)
     (this.dirty as any)[id] = true;
     this.hideTip();
     this.hideCtx(); // a stale right-click menu would keep tooltips suppressed
@@ -472,7 +489,7 @@ export class UI {
     if (this.introShown === FOLK_INTRO.id) (this.introQ.dismiss(), this.introTick(0));
   }
 
-  /** Closes the bags where they would lie under a card (`el`, just opened): always on a phone, on a low window else. */
+  /** Closes the bags where they would lie under a card (`el`, just opened), as on a low window. */
   clearOf(el: HTMLElement) {
     const bags = $('#inv');
     if (!bags.classList.contains('open')) return;
@@ -480,13 +497,12 @@ export class UI {
     if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) this.toggle('inv', false);
   }
 
-  /** A card in the column on the left, under the player's frame, the party's and the company's: clear of the map and of the one spoken to (phones: the sheet). */
+  /** A card in the column on the left, under the player's frame, the party's and the company's: clear of the map and of the one spoken to. */
   underFrame(el: HTMLElement) {
     let top = 0;
-    if (!phoneLayout())
-      for (const id of ['pframe', 'partyframe', 'bandframe']) {
-        const a = document.getElementById(id);
-        if (a?.offsetHeight) top = Math.max(top, a.offsetTop + a.offsetHeight + 8);
+    for (const id of ['pframe', 'partyframe', 'bandframe']) {
+      const a = document.getElementById(id);
+      if (a?.offsetHeight) top = Math.max(top, a.offsetTop + a.offsetHeight + 8);
       }
     el.style.top = top ? `${top}px` : '';
     el.style.maxHeight = top ? `calc(100 * var(--vh) - ${top + 20}px)` : '';
@@ -509,7 +525,7 @@ export class UI {
     let sel: string;
     if (what === 'listing') {
       const l = this.g.s.market.listings.find((x) => x.id === Number(id));
-      if (!l) return this.toast(REFUSAL.gone, '#ff8080');
+      if (!l) return this.toast(REFUSAL.gone, 'var(--bad)');
       [kind, sel] = ['market', `[data-buyl="${l.id}"]`];
       this.mk.tab = 'gear';
       this.mk.slot = BASE[l.item.base].slot;
@@ -542,8 +558,6 @@ export class UI {
   }
 
   closeAll(): boolean {
-    // Escape folds the phone menu sheet before anything else
-    if (this.menu.close()) return true;
     let any = false;
     if (this.reads?.isOpen) {
       any = true;
@@ -573,7 +587,7 @@ export class UI {
       const el = $('#' + id);
       if (el.classList.contains('open')) {
         any = true;
-        el.classList.remove('open');
+        id === 'station' ? this.clearStation() : el.classList.remove('open');
       }
     }
     if ($('#bigmap').classList.contains('open')) {
@@ -590,8 +604,8 @@ export class UI {
   }
 
   /**
-   * A chunked realm's world map (realmmap.ts, R1.8), set by main.ts when the realm loads: M, the minimap and the phone's
-   * map button open it instead of the solo map (which stays as it is everywhere else).
+   * A chunked realm's world map (realmmap.ts, R1.8), set by main.ts when the realm loads: M and the minimap
+   * open it instead of the solo map (which stays as it is everywhere else).
    */
   realmMap: { toggle(): void; close(): boolean; tick(): void } | null = null;
 
@@ -604,7 +618,11 @@ export class UI {
     if (this.realmMap) return this.realmMap.toggle();
     const el = $('#bigmap');
     el.classList.toggle('open');
-    if (el.classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
+    this.drawBigMap();
+  }
+  private drawBigMap() {
+    const el = $('#bigmap');
+    if (el.classList.contains('open')) layBigMap(el, soloMap(this.g.world), (c, land) => this.r.drawMinimap(c, true, land));
   }
 
   /** The lane, while a quest's news is up in it. */
@@ -619,12 +637,13 @@ export class UI {
     clearLane(side, (this.toastsUp = $('#toasts')));
   }
 
-  toast(text: string, color = '#ffd47a', ms = 3000, press?: () => void, box: HTMLElement = $('#toasts')) {
+  toast(text: string, color = 'var(--gilt)', ms = 3000, press?: () => void, box: HTMLElement = $('#toasts'), kind = '') {
     const d = document.createElement('div');
-    d.className = 'toast';
+    d.className = kind ? 'toast ' + kind : 'toast';
     d.style.color = color;
     d.style.animationDuration = ms + 'ms';
-    d.innerHTML = lineSigns(escapeHtml(text));
+    // (a sum of gold keeps its small g: the block face has capitals only)
+    d.innerHTML = lineSigns(escapeHtml(text).replace(/(\d[\d.,]*[KMB]?)g\b/g, '$1<i class="k-g">g</i>'));
     // (the toasts let the pointer through to the world; one that leads somewhere takes it)
     if (press) {
       d.style.pointerEvents = 'auto';
@@ -664,32 +683,22 @@ export class UI {
     tip.style.display = 'block';
     // (positions inside #ui are in its own, zoomed units: window pixels divided by the interface size)
     const z = uiScale();
+    dress(tip, tipSheet);
     const w = tip.offsetWidth;
     const h = tip.offsetHeight;
     const at = placeTip(x / z, y / z, w, h, window.innerWidth / z, window.innerHeight / z);
+    // (a slip about something in a window stands beside that window, not on the rows being compared)
+    const boxes = [...this.root.querySelectorAll<HTMLElement>(':scope > .panel.open')].map((p) => { const b = p.getBoundingClientRect(); return { left: b.left / z, right: b.right / z, top: b.top / z, bottom: b.bottom / z }; });
+    const own = boxes.filter((b) => x / z >= b.left && x / z <= b.right && y / z >= b.top && y / z <= b.bottom).pop();
+    if (own) Object.assign(at, placeBeside(y / z, w, h, window.innerWidth / z, window.innerHeight / z, own, boxes.filter((b) => b !== own), heroBox(window.innerWidth / z, window.innerHeight / z)));
     tip.style.left = at.left + 'px';
     tip.style.top = at.top + 'px';
-  }
-  /** A long press on a phone opens a thing's menu: its tooltip too, above or below it, never over it. */
-  tipWithMenu(id: string) {
-    const menu = $('#ctx');
-    const fn = this.hudTips.get(id) ?? this.tipCache.get(id);
-    if (menu.style.display !== 'block' || !fn) return;
-    const tip = $('#tip');
-    tip.innerHTML = signs(fn());
-    tip.style.display = 'block';
-    const z = uiScale();
-    const vw = window.innerWidth / z;
-    const at = besideMenu(menu.offsetTop, menu.offsetHeight, tip.offsetHeight, window.innerHeight / z);
-    menu.style.top = at.menu + 'px';
-    tip.style.top = at.tip + 'px';
-    tip.style.left = Math.max(8, Math.min(menu.offsetLeft, vw - tip.offsetWidth - 8)) + 'px';
   }
   /** A place named in chat: its zone, and the way from you once it is on your map. */
   placeTip(key: string): string {
     const h = placeHint(this.g, key);
     if (!h) return '';
-    return `<div class="nm gold">📍 ${escapeHtml(h.name)}</div>${h.lines.map((l) => `<div>${escapeHtml(l)}</div>`).join('')}${h.ping ? `<div class="dim fs-xs" style="margin-top:3px">${keyHints('Click: show it on the minimap')}</div>` : ''}`;
+    return `<div class="nm gold">📍 ${escapeHtml(h.name)}</div>${h.lines.map((l) => `<div>${escapeHtml(l)}</div>`).join('')}${h.ping ? `<div class="dim fs-xs" style="margin-top:3px">Click: show it on the minimap</div>` : ''}`;
   }
   hideTip() {
     this.tipShown = null;
@@ -760,6 +769,10 @@ export class UI {
       el.appendChild(d);
     }
     this.hideTip();
+    // (its ink is the window's it was called from)
+    const from = document.elementFromPoint(x, y)?.closest('.panel');
+    if (from) el.style.setProperty('--print', getComputedStyle(from).getPropertyValue('--print'));
+    else el.style.removeProperty('--print');
     el.style.display = 'block';
     const z = uiScale();
     const at = placeMenu(x / z, y / z, el.offsetWidth, el.offsetHeight, window.innerWidth / z, window.innerHeight / z);
@@ -774,7 +787,7 @@ export class UI {
   mountBook() {
     const g = this.g;
     const news = (this.bookNews = new BookNews(newsSource(g), newsStore(), {
-      toast: (text, id) => this.toast(text, LORE_COLOR, 6000, () => this.readAbout(id)),
+      toast: (text, id) => this.pageNews.tell({ text: oneLine(text), color: LORE_COLOR, page: id }, this.fighting()),
       sound: () => void g.emit('sfx', 'levelup'),
     }));
     this.marchbook = new BookDoor(
@@ -785,9 +798,10 @@ export class UI {
         act: ({ act, arg }) => (act === 'way' ? this.showWay(arg) : (this.marchbook.close(), this.showInStation('recipe', arg))),
         tip: (id) => this.matTip(id),
         ferry: () => (this.hideTip(), this.ferry.open(this, g)),
+        night: () => this.isNight(),
       },
       this.root,
-      () => this.toast('The Marchbook did not load. Try again in a moment.', '#ff8080'),
+      () => this.toast('The Marchbook did not load. Try again in a moment.', 'var(--bad)'),
     );
     for (const ev of ['spoils', 'got', 'lore', 'beasts', 'xp', 'inv', 'equip', 'levelup', 'goals', 'quests']) g.on(ev, () => ((this.bookDirty = true), this.marchbook.touch()));
     this.marchbook.preload();
@@ -871,12 +885,12 @@ export class UI {
     const mins = Math.floor((this.g.now % 86400) / 60);
     const ts = `<span class="t">${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}</span>`;
     if (m.plr) return playerLineHtml(m, this.g.p.name, ts);
-    const txt = placesHtml(m.text).replace(/\[([^\]]+)\]/g, `<b style="color:${m.color ?? '#fff'}">[$1]</b>`);
+    const txt = placesHtml(m.text).replace(/\[([^\]]+)\]/g, `<b style="color:${m.color ?? 'var(--shine)'}">[$1]</b>`);
     if (m.kind === 'system' || m.kind === 'event' || m.kind === 'loot') return `<div class="sys" style="${m.color ? `color:${m.color};font-style:normal` : ''}">${ts}${txt}</div>`;
     if (m.kind === 'whisper') return `<div class="wh">${ts}${m.out ? `To <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>` : `<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span> whispers`}: ${txt}</div>`;
     if (m.kind === 'me') return `<div>${ts}<span class="me">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
-    if (m.kind === 'guild') return `<div class="guild" style="color:${m.color ?? '#9fe07a'}">${ts}[Guild] <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
-    if (m.kind === 'party') return `<div class="party" style="color:${m.color ?? '#8fe3c8'}">${ts}[Party] ${guildTagHtml(this.g, m.from)}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
+    if (m.kind === 'guild') return `<div class="guild" style="color:${m.color ?? 'var(--good)'}">${ts}[Guild] <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
+    if (m.kind === 'party') return `<div class="party" style="color:${m.color ?? 'var(--teal)'}">${ts}[Party] ${guildTagHtml(this.g, m.from)}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
     return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}${guildTagHtml(this.g, m.from)}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
   }
   passes(m: ChatMsg) {
@@ -894,23 +908,32 @@ export class UI {
     const log = $('#chatlog');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
     log.insertAdjacentHTML('beforeend', lineSigns(this.chatLine(m)));
+    log.lastElementChild?.classList.add('ln');
     while (log.children.length > 150) log.firstChild!.remove();
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
-  /** Show the chat box's idle (light) state and the folded Chat button's unread count; touches the DOM on change. */
+  /** After dark, and below ground: the chalk of every sheet goes a shade down (kit.css). */
+  isNight(): boolean {
+    return !!this.g.delve || timeOfDay(this.r.dayOverride ?? dayPhase(this.g.wallClock())).part === 'Night';
+  }
+  /** The talk opens on its last line. */
+  chatDown() {
+    const log = $('#chatlog');
+    log.scrollTop = log.scrollHeight;
+  }
+  /** Show the chat box's idle (light) state; touches the DOM on change. */
   syncChatIdle() {
     const chat = $('#chat');
     const idle = chatIsIdle(this.chatIdle);
     if (chat.classList.contains('idle') !== idle) {
       chat.classList.toggle('idle', idle);
-      const log = $('#chatlog');
-      log.scrollTop = log.scrollHeight;
+      this.chatDown();
     }
-    setBadge(chat.querySelector('.chat-fold'), unreadBadge(this.chatIdle));
   }
   rebuildChat() {
     const log = $('#chatlog');
     log.innerHTML = this.g.chat.filter((m) => this.passes(m)).map((m) => lineSigns(this.chatLine(m))).join('');
+    for (const line of log.children) line.classList.add('ln');
     log.scrollTop = log.scrollHeight;
   }
 
@@ -926,7 +949,6 @@ export class UI {
     if (this.hudTimer <= 0) {
       this.hudTimer = 0.1;
       this.xpRate.sample(this.g.p.xp, this.g.now);
-      (this.fight ??= new FightHud(this.root, $('#hudright'))).update(this.g, 0.1);
       this.updateHud();
       this.syncChatIdle();
     }
@@ -966,8 +988,6 @@ export class UI {
     }
   }
 
-  /** The phone's corner in a fight (fighthud.ts). */
-  private fight?: FightHud;
   realmTimer = 0;
   hudHp = 1;
   zoneHtml = '';
@@ -986,7 +1006,7 @@ export class UI {
     const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
     const next = `<div>${skillXpLine(lp, fmt)}</div>`;
     const rate = xpRateLine(this.xpRate.perHour(id, this.g.now), lp.need - lp.cur, fmt);
-    return `<div class="nm gold">${skillIcon(sk.id)} ${sk.name} ${lp.level}</div>${next}${rate ? `<div class="dim">${rate}</div>` : ''}<div class="dim">${this.pinnedSkill ? 'Pinned from the skills panel (tap its row again to unpin).' : 'Shows the last skill you trained.'} Total level ${totalLevel(this.g.p.xp)}.</div>`;
+    return `<div class="nm gold">${skillIcon(sk.id)} ${sk.name} ${lp.level}</div>${next}${rate ? `<div class="dim">${rate}</div>` : ''}<div class="dim">${this.pinnedSkill ? 'Pinned from the skills panel (click its row again to unpin).' : 'Shows the last skill you trained.'} Total level ${totalLevel(this.g.p.xp)}.</div>`;
   }
 
   updateHud() {
@@ -997,19 +1017,23 @@ export class UI {
     if (name.title !== p.name) name.title = p.name;
     hudText('#pf-lvl', `Combat ${g.level('combat')}`);
     const hpPct = Math.max(0, p.hp / g.stats.maxHp);
-    $('#pf-hp').style.width = hpPct * 100 + '%';
+    // (the bars are scaled, not widened: health comes back all the time, and a width on the move draws the page anew at each frame)
+    $('#pf-hp').style.transform = `scaleX(${Math.min(1, hpPct)})`;
     // the chip trails behind a hit, then drains; heals and level-ups snap without sliding backwards
     const chip = $('#pf-hpc');
     chip.classList.toggle('snap', hpPct >= this.hudHp);
-    chip.style.width = hpPct * 100 + '%';
+    chip.style.transform = `scaleX(${Math.min(1, hpPct)})`;
+    if (hpPct < this.hudHp) this.hudHurt = g.now;
     this.hudHp = hpPct;
+    $('#pframe').classList.toggle('low', hpPct < LOW_HEALTH);
+    this.pageNews.tick(this.fighting(), g.now);
     hudText('#pf-hpt', `${Math.ceil(Math.max(0, p.hp))} / ${g.stats.maxHp}`);
     const hs = this.hudSkillId;
     const lp = levelProgress(p.xp[hs as keyof typeof p.xp]);
     const xpEl = $('#pf-xp');
     const xpKey = hs + ':' + lp.level;
     xpEl.classList.toggle('snap', xpKey !== this.hudXpKey || lp.pct < this.hudXp);
-    xpEl.style.width = lp.pct * 100 + '%';
+    xpEl.style.transform = `scaleX(${lp.pct})`;
     this.hudXp = lp.pct;
     this.hudXpKey = xpKey;
     if (this.xpGain) {
@@ -1023,7 +1047,7 @@ export class UI {
     const sk = SKILL_BY_ID[hs as keyof typeof SKILL_BY_ID];
     if (hs !== this.hudXpIcon) $('#pf-xpi').innerHTML = skillIcon((this.hudXpIcon = hs));
     hudText('#pf-xpt', `${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`);
-    hudText('#pf-gold', fmtGold(Math.floor(p.gold)));
+    hudText('#pf-gold', fmtNum(Math.floor(p.gold)));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
     // (a chunked realm, R1.5: the hub or land and its district's band)
     const band = g.world.placeName ? g.world.bandAt(p.x, p.y) : null;
@@ -1033,31 +1057,27 @@ export class UI {
       this.zoneHtml = zone;
     }
     const on = g.sim.onlineCount();
-    hudText('#online', `${on + 1} adventurers online`);
+    hudText('#online', on ? `${on + 1} adventurers online` : '1 adventurer online');
+    document.documentElement.classList.toggle('night', this.isNight());
     updateSeasonHud(g, $('#season'));
-    // menu badges: full bags; on phones they roll up to the Menu button
+    // menu badges: full bags
     setBadge($('#menubar [data-open="inv"]'), freeSlots(p.inv) ? null : '!');
     // the Questbook's entry shows once the book is open; "!" for its welcome page and new offers
     const qb = $('#menubar [data-open="quests"]');
     const qOpen = bookOpen(g);
     if ((qb.style.display === 'none') === qOpen) qb.style.display = qOpen ? '' : 'none';
     setBadge(qb, bookBadge(g));
-    // (a gilt dot, not a badge: it is no notice to roll up to the phone's Menu button)
+    // (a gilt dot, not a badge: it asks for nothing)
     if (this.bookNews) {
       const book = $('#menubar [data-open="marchbook"]');
       if (book.hasAttribute('data-gilt') !== this.bookNews.unread()) book.toggleAttribute('data-gilt');
-      // (on a phone the book is out of sight: the Menu button points to it until it has been opened once)
-      const menu = $('#btn-menu');
-      const point = this.bookNews.begun() && !bookKnown(g.s);
-      if (menu.hasAttribute('data-page') !== point) menu.toggleAttribute('data-page');
     }
-    this.menu.sync();
     this.mapTimer -= 0.1;
     if (this.mapTimer <= 0 || this.r.pinging) {
       this.mapTimer = 0.25;
       this.r.drawMinimap($<HTMLCanvasElement>('#minimap'));
       updateDayHud($<HTMLCanvasElement>('#daysky'), g.delve ? null : this.r.dayOverride ?? dayPhase(g.wallClock()), moonLine(g.wallClock()));
-      if ($('#bigmap').classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
+      this.drawBigMap();
       this.realmMap?.tick();
     }
     // rift
@@ -1068,7 +1088,7 @@ export class UI {
       rb.style.display = 'block';
       const d = Math.hypot(p.x - R.x, p.y - R.y);
       const dir = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][Math.round((Math.atan2(R.y - p.y, R.x - p.x) / (Math.PI * 2)) * 8 + 8) % 8];
-      rb.innerHTML = `<div class="title" style="color:#ff8fe8">Rift: ${escapeHtml(R.bossName)} <span class="dim">Lv ${R.level}</span></div>
+      rb.innerHTML = `<div class="title" style="color:var(--rift)">Rift: ${escapeHtml(R.bossName)} <span class="dim">Lv ${R.level}</span></div>
         <div class="bar" style="margin:4px 0"><i style="width:${(R.bossHp / R.bossMaxHp) * 100}%"></i><span>${fmtNum(R.bossHp)} / ${fmtNum(R.bossMaxHp)}</span></div>
         <div class="dim fs-xs">${ZONES[R.zone].name} · ${Math.round(d)} tiles ${dir} · closes in ${fmtDuration(R.closesAt - g.now)}</div>`;
     } else rb.style.display = 'none';
@@ -1133,7 +1153,7 @@ export class UI {
         const up = this.introShown ? KEY_HINT[this.introShown] : undefined;
         const unread = up && !up.urgent && !busy ? this.introQ.giveWay(this.introClock) : null;
         if (unread) unmarkCard(this.g.s, unread);
-      } else this.introQ.near('fight' in $('#ui').dataset ? null : place ?? hint?.id ?? null); // (a phone in a fight: what can wait does)
+      } else this.introQ.near(place ?? hint?.id ?? null);
       if (this.g.remoteOp) keepIntros(this.g.s, newsStore());
     }
     const id = this.introQ.tick(this.introClock, busy);
@@ -1153,7 +1173,7 @@ export class UI {
     this.hintHp = g.p.hp;
     if (g.path.length || g.keys.x || g.keys.y) this.learnt('walk');
     if (this.r.zoom !== (this.zoom0 ||= this.r.zoom)) this.learnt('zoom');
-    if (this.chatFocused || document.querySelector('.modal-back, #ui .panel.open, #bigmap.open, #realmmap.open, #menubar.open')) return null;
+    if (this.chatFocused || document.querySelector('.modal-back, #ui .panel.open, #bigmap.open, #realmmap.open')) return null;
     const near = (x: number, y: number) => Math.hypot(x - g.p.x, y - g.p.y) < 14;
     const marked = telegraphs(g).length > 0 || g.monsters.some((m) => !m.dead && near(m.x, m.y) && windingUp(g.now, m));
     return hintNow(g, { open: this.introClock, sinceHurt: this.introClock - this.hurtAt, marked, page: this.benchSeen });
@@ -1168,6 +1188,15 @@ export class UI {
     this.introQ.drop(key);
   }
 
+  /** The goal's card folded to its title (the bags beside a station, cut/hud.css): the pointer on it shows its words. */
+  mountGoalTip() {
+    const el = $('#goals');
+    this.hudTips.set('hud:goal', () => goalWords([...el.querySelectorAll('.g-title, .g-say, .g-how, .q-step')].map((e) => [e.classList.contains('g-title'), e.textContent ?? ''])));
+    el.addEventListener('pointerenter', () => {
+      if (goalFolded(this.root.dataset.on)) el.dataset.tip = 'hud:goal';
+      else delete el.dataset.tip;
+    });
+  }
   goalsHtml = '';
   renderGoals() {
     this.dirty.goals = false;
@@ -1182,13 +1211,13 @@ export class UI {
       el.style.display = 'block';
       this.goalsHtml = '';
       // (what the player is on, and what to do for it, stays readable above the tip)
-      const kept = next ? goalKept('🎯', next.title, goalTally(g, next), keyHints(next.hint)) : hq.place === 'slot' ? goalKept(hq.icon, hq.title, hq.count, hq.step && escapeHtml(hq.step)) : '';
-      el.innerHTML = `${signs(kept)}<div class="g-title">${signIcon(intro.icon)} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${key ? escapeHtml(hintWords(key, matchMedia('(pointer: coarse)').matches, phoneLayout())) : keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
+      const kept = next ? goalKept('🎯', next.title, goalTally(g, next), next.hint) : hq.place === 'slot' ? goalKept(hq.icon, hq.title, hq.count, hq.step && escapeHtml(hq.step)) : '';
+      el.innerHTML = `${signs(kept)}<div class="g-title">${signIcon(intro.icon)} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div class="g-say">${key ? escapeHtml(key.card) : escapeHtml(intro.card)}</div><div class="dim fs-xs" style="margin-top:3px">Click to dismiss</div>`;
       el.onclick = () => (this.introQ.dismiss(), this.introTick(0));
       return;
     }
     // the guided goal keeps the slot; a pinned quest is a second line under it, or takes the slot once the path is done
-    const keyHint = isTouchDevice() ? '' : ' (J)';
+    const keyHint = ' (J)';
     const quest = hudQuestHtml(hq, keyHint);
     el.classList.toggle('quest', !next && hq.place === 'slot');
     if (!next && hq.place !== 'slot') {
@@ -1199,10 +1228,9 @@ export class UI {
     el.style.display = 'block';
     const count = goalCount(g.p.goalsDone);
     const tally = next && goalTally(g, next);
-    const line = next ? goalLine('🎯', next.title, tally || undefined) : goalLine(hq.icon, hq.title, hq.count);
-    const html = line + (next
-      ? `<div class="g-title">🎯 ${next.title}${tally ? ` <span class="g-n">${tally}</span>` : ''}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${count.done}/${count.of} done</div>${quest}`
-      : quest);
+    const html = next
+      ? `<div class="g-title">🎯 ${next.title}${tally ? ` <span class="g-n">${tally}</span>` : ''}</div><div class="g-say">${next.hint}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${count.done}/${count.of} done</div>${quest}`
+      : quest;
     if (html !== this.goalsHtml) {
       el.innerHTML = signs(html);
       this.goalsHtml = html;
@@ -1260,26 +1288,33 @@ export class UI {
     this.kilnDrawn = this.kilnLit = false;
     // (a resident's "Make it" at the yard is on its own tab, not the Kiln's)
     if (this.asked?.kind === 'yard') this.yardTab = 'yard';
+    // (with a ware on the fire, or the goal that asks for one in hand, it is the Kiln that is come for)
+    else if (st.id === 'yard' && kilnCalls(this.g.p)) this.yardTab = 'kiln';
     // its first opening: a plain-word line under the title, and no card for it any more (the window says it now)
     this.introSub = takePanelIntro(this.g.s, st.id) ? st.id : null;
     this.introQ.drop(st.id);
     if (this.introShown === st.id) (this.introQ.dismiss(), this.introTick(0));
     el.classList.add('open');
     const came = this.bagsCame || !$('#inv').classList.contains('open');
-    // (a crafting station's rows say what is carried of each good: on a phone the list takes the room the bags would)
-    if (came && phoneLayout() && st.id in CREST) this.toggle('inv', false);
-    else this.toggle('inv', true);
+    this.toggle('inv', true);
     this.bagsCame = came;
     this.dirty.station = true;
     this.renderStation();
     this.markAsked();
   }
 
+  /** The station's window goes, and its rows with it: opened again, the old ones would be styled and laid out before the new. */
+  clearStation() {
+    const el = $('#station');
+    if (el.firstChild) this.leftAt = SCROLLS.map((s) => el.querySelector(s)?.scrollTop ?? 0);
+    el.classList.remove('open');
+    el.replaceChildren();
+  }
   shutStation() {
-    $('#station').classList.remove('open');
+    this.clearStation();
     this.stationKind = null;
     if (this.bagsCame) this.toggle('inv', false);
-    this.dirty.inv = true; // (a phone's bags get their choices back)
+    this.dirty.inv = true;
   }
 
   renderStation() {
@@ -1307,8 +1342,7 @@ export class UI {
   yardTab: 'yard' | 'kiln' = 'yard';
   yardTabs(): string {
     if (!KILN_OPEN || this.g.chunked || this.stationKind !== 'yard') return '';
-    const tab = (id: 'yard' | 'kiln') => `<button data-yt="${id}" class="${this.yardTab === id ? 'on' : ''}">${STATION_NAMES[id]}</button>`;
-    return `<div class="tabs2">${tab('yard')}${tab('kiln')}</div>`;
+    return tabsHtml('yt', (['yard', 'kiln'] as const).map((id) => ({ id, name: STATION_NAMES[id] })), this.yardTab);
   }
   bindYardTabs(el: HTMLElement) {
     el.querySelectorAll<HTMLElement>('[data-yt]').forEach((b) => (b.onclick = () => ((this.yardTab = b.dataset.yt as 'yard' | 'kiln'), this.hideTip(), this.renderStation())));
@@ -1324,7 +1358,7 @@ export class UI {
   renderKiln() {
     const g = this.g;
     const lp = levelProgress(g.p.xp.kilncraft ?? 0);
-    const title = `${STATION_NAMES[this.stationKind as StationId]} <span class="sub">${SKILL_BY_ID.kilncraft.name} ${g.level('kilncraft')} · ${Math.floor(lp.pct * 100)}%</span>`;
+    const title = headHtml({ crest: '🏺', title: STATION_NAMES[this.stationKind as StationId], sub: `${SKILL_BY_ID.kilncraft.name} ${g.level('kilncraft')}`, pct: lp.pct, way: g.level('kilncraft') < MAX_LEVEL ? wayHtml(lp.cur, lp.need, g.level('kilncraft') + 1) : undefined });
     const body = this.yardTabs() + kilnHtml(g);
     let el: HTMLElement;
     if (this.kilnDrawn) {
@@ -1334,6 +1368,7 @@ export class UI {
       patchHtml(el, signs(this.shellHtml(title, body)));
       // the button in hand is gone or resting (the fire was lit, it rang, it was drawn): on to the next thing to press
       if (held && (!focus.isConnected || focus.disabled)) (el.querySelector<HTMLElement>('.kiln button:not(:disabled):not([data-kclear])') ?? el.querySelector<HTMLElement>('.kiln'))?.focus({ preventScroll: true });
+      this.layStation(el, 'kiln');
     } else el = this.stationShell(title, body);
     this.kilnDrawn = true;
     // a fire just lit is what to look at: the button that lit it stands far below the mouth
@@ -1354,17 +1389,30 @@ export class UI {
   /** What stands in the station window: its header, and `body` under the lines every station can have. */
   shellHtml(title: string, body: string): string {
     // (the yard's own line is about its stone, not about the Kiln on its second tab)
-    return `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${this.introSubHtml(this.kilnShown() ? 'kiln' : this.stationKind)}${body}</div>`;
+    return `${barHtml(title)}<div class="body">${this.introSubHtml(this.kilnShown() ? 'kiln' : this.stationKind)}${body}</div>`;
   }
 
+  /** The town's windows lie on their own sheets (cut/sheets/index.ts); a crafting station lays its own with its plate. */
+  layStation(el: HTMLElement, kind: string) {
+    const sheet = kind === 'vault' ? vault : TOWN[kind];
+    if (!sheet || CREST[kind as StationId]) return;
+    el.classList.add(kind === 'kiln' ? 'craft' : 'town');
+    dress(el, sheet, kind === 'vault' ? this.g.p.stashTabs : 0);
+  }
   stationShell(title: string, body: string) {
     this.kilnDrawn = false;
-    const el = $('#station');
-    el.dataset.kind = this.stationKind ?? '';
+    const el = $('#station'), kind = this.kilnShown() ? 'kiln' : (this.stationKind ?? '');
+    if (el.dataset.kind && el.dataset.kind !== kind) {
+      // (another station: its own sheet and classes, or the plain sheet when it has none)
+      el.classList.remove('craft', 'soot', 'town');
+      dress(el, null);
+    }
+    el.dataset.kind = kind;
     this.slateDrawn = '';
     this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : this.stationKind === 'contracts' ? this.boardTab : this.stationKind === 'yard' && KILN_OPEN ? this.yardTab : ''}`, () => {
       el.innerHTML = signs(this.shellHtml(title, body));
     });
+    this.layStation(el, kind);
     ($('[data-close]', el) as HTMLElement).onclick = () => this.openStation(null);
     return el;
   }
@@ -1375,19 +1423,21 @@ export class UI {
     const d = kind && this.introSub === kind ? INTRO[kind] : null;
     if (kind === 'homestead' && shownCroft(this.g).owner) return ''; // (another player's croft: nothing to claim there)
     const post = kind === 'market' && currentGoal(this.g.p.goalsDone)?.id === 'post';
-    if (post) return `<div class="intro-sub">🎯 ${keyHints('Click any good in the list: who sells it, who buys it, and for how much.')}</div>${read}`;
-    return (d ? `<div class="intro-sub">${d.icon} ${keyHints(escapeHtml(d.sub))}</div>` : '') + read;
+    if (post) return `<div class="intro-sub">Click any good in the list: who sells it, who buys it, and for how much.</div>${read}`;
+    return (d ? `<div class="intro-sub">${escapeHtml(d.sub)}</div>` : '') + read;
   }
 
   scrollKey = '';
+  /** How far the lists of the station that was shut last were scrolled. */
+  leftAt: number[] = [];
   /** Re-render a station window without losing how far its lists were scrolled (while the same view stays up). */
   keepScroll(el: HTMLElement, key: string, render: () => void) {
-    const areas = ['.body', '.mk .list'];
-    const prev = key === this.scrollKey ? areas.map((s) => el.querySelector(s)?.scrollTop ?? 0) : [];
+    const shut = !el.firstChild;
+    const prev = key === this.scrollKey ? SCROLLS.map((s, i) => (shut ? this.leftAt[i] : el.querySelector(s)?.scrollTop) ?? 0) : [];
     this.scrollKey = key;
     keepFocus(el, render);
     prev.forEach((top, i) => {
-      const area = top > 0 ? el.querySelector(areas[i]) : null;
+      const area = top > 0 ? el.querySelector(SCROLLS[i]) : null;
       if (area) area.scrollTop = top;
     });
   }
@@ -1402,11 +1452,9 @@ export class UI {
     return true;
   }
 
-  modal(html: string, bind?: (el: HTMLElement, close: () => void) => void, onClose?: () => void) {
+  modal(html: string, bind?: (el: HTMLElement, close: () => void) => void, onClose?: () => void, menu: MenuId = 'dialog') {
     const opener = document.activeElement;
-    const back = document.createElement('div') as HTMLDivElement & { onClose?: () => void };
-    back.className = 'modal-back';
-    back.innerHTML = `<div class="modal frame">${signs(html)}</div>`;
+    const back = modalBack(signs(html), menu) as HTMLDivElement & { onClose?: () => void };
     document.body.appendChild(back);
     const panel = back.querySelector<HTMLElement>('.modal')!;
     panel.tabIndex = -1;
@@ -1442,6 +1490,8 @@ export class UI {
     // Start on the panel so Enter cannot confirm an irreversible action.
     panel.focus({ preventScroll: true });
     bind?.(panel, close);
+    const x = panel.querySelector<HTMLElement>('.k-head [data-close]');
+    if (x) x.onclick ??= close;
     const title = panel.querySelector('h1,h2')?.textContent?.trim();
     if (title && !panel.hasAttribute('aria-labelledby') && !panel.hasAttribute('aria-label')) panel.setAttribute('aria-label', title);
     return close;
@@ -1454,14 +1504,14 @@ export class UI {
     const sigils = ownedSigils(g);
     let pick = '';
     const advice = delveAdvice(g);
-    // (a lone Depth 1 is the way in: it says so, and leads when nothing speaks against it)
-    const only = depths.length === 1;
-    const btn = (d: number) => `<button data-depth="${d}" ${d > 1 || (only && !advice) ? 'class="primary"' : ''}>${only ? 'Descend to depth' : 'Depth'} ${d}<br><span class="dim fs-xs" data-biome="${d}">${escapeHtml(biomeLabel(biomeFor(d)))}</span></button>`;
+    // (the deepest unlocked is where most go on; one not ready for the first floor is offered the first)
+    let depth = advice ? depths[0] : depths[depths.length - 1];
+    const card = (d: number) => `<label class="dv-depth"><input type="radio" name="ddepth" value="${d}" ${d === depth ? 'checked' : ''}><b>Depth <span class="k-big">${d}</span></b><span data-biome="${d}">${escapeHtml(biomeLabel(biomeFor(d)))}</span></label>`;
     const sig = (id: string, label: string, color: string, tip: string) =>
-      `<label class="row" style="gap:6px;align-items:flex-start;margin:3px 0" title="${escapeHtml(tip)}"><input type="radio" name="dsig" value="${id}" ${id === '' ? 'checked' : ''}><span style="color:${color}">${label}</span></label>`;
+      `<label class="pl-pick" title="${escapeHtml(tip)}"><input type="radio" name="dsig" value="${id}" ${id === '' ? 'checked' : ''}><span style="color:${color}">${label}</span></label>`;
     const sigilHtml = sigils.length
-      ? `<p class="dim" style="margin-bottom:4px">Break a sigil at the threshold? It is spent, and the whole descent bends into its biome.</p>
-        ${sig('', 'No sigil — the Stair as it is', '#cccccc', '')}
+      ? `${sectHtml('Sigils')}<p>Break a sigil at the threshold? It is spent, and the whole descent bends into its biome.</p>
+        ${sig('', 'No sigil — the Stair as it is', 'var(--soft)', '')}
         ${sigils.map((x) => sig(x.id, `${goodIcon(x.id)} ${escapeHtml(MAT[x.id].name)} ×${x.qty} — ${escapeHtml(SIGIL[x.id].biome.name)} · ${escapeHtml(DELVE_MODS[SIGIL[x.id].mod].name)}`, MAT[x.id].color, MAT[x.id].desc)).join('')}`
       : '';
     // Dungeon 5.0: ask adventurers along (friends and guildmates from anywhere, others nearby)
@@ -1469,33 +1519,50 @@ export class UI {
     // (R2-live: the adventurers of a realm's page are not asked along)
     const cands = g.sim.mirrored ? [] : inviteCandidates(g);
     const who = (a: AgentState, state: string) =>
-      `<div class="row" style="gap:6px;margin:2px 0" data-ally="${a.id}"><span style="color:#9fd8ff">${escapeHtml(a.name)}</span><span class="dim fs-xs">Lv ${g.sim.combatLevel(a)} · ${escapeHtml(opinionLabel(affinity(a, 'player')))}</span><span class="spacer"></span>${state}</div>`;
+      `<b>${escapeHtml(a.name)}</b><span class="pl-ver">Lv ${g.sim.combatLevel(a)} · ${escapeHtml(opinionLabel(affinity(a, 'player')))}</span><span class="spacer"></span>${state}`;
+    const coming = (a: AgentState) => `<div class="dv-ally">${who(a, '<b class="good">Coming</b>')}</div>`;
+    const ask = (a: AgentState) => `<button type="button" class="dv-ally" data-invite="${a.id}"><i class="dv-plus"></i>${who(a, '<span class="dv-ask">Invite</span>')}</button>`;
     const allyHtml =
       going.length || cands.length
-        ? `<p class="dim" style="margin:8px 0 4px">Companions (up to ${ALLY_MAX}) — they fight at your side and take a ${Math.round(ALLY_CUT * 100)}% cut of the gold you pick up.</p>
-        <div data-allies>${going.map((a) => who(a, '<span style="color:#7dffb0">Coming</span>')).join('')}${cands.map((a) => who(a, '<button data-invite>Invite</button>')).join('')}</div>`
+        ? `${sectHtml('Companions')}<p>Invite up to ${ALLY_MAX} to fight at your side. They take a ${Math.round(ALLY_CUT * 100)}% cut of the gold you pick up.</p>
+        <div data-allies>${going.map(coming).join('')}${cands.map(ask).join('')}</div>`
         : '';
     this.modal(
-      `<h2 class="title delve-choice">Descend into ${DELVE_NAME}</h2>
+      `${winHead({ title: DELVE_NAME, cls: 'delve-choice' })}
       ${advice ? `<p class="delve-advice">${signIcon('⚠')} ${escapeHtml(advice)}</p>` : ''}
-      ${depths.length > 1 ? '<p class="dim">Where do you begin? Checkpoints are unlocked every five depths.</p>' : ''}
+      ${depths.length > 1 ? '<p>Where do you begin? Checkpoints are unlocked every five depths.</p>' : ''}
+      <div class="dv-depths">${depths.map(card).join('')}</div>
       ${sigilHtml}
       ${allyHtml}
-      <div class="row" style="gap:8px;margin-top:8px">${depths.map(btn).join('')}<span class="spacer"></span><button data-no>Not now</button></div>`,
+      <div class="row pl-foot dv-foot"><span class="spacer"></span><button data-no>Not now</button><button data-go ${advice ? '' : 'class="primary"'}>Descend to depth ${depth}</button></div>`,
       (m, close) => {
+        const go = $('[data-go]', m) as HTMLElement;
+        go.onclick = () => {
+          close();
+          act(g, 'beginDelve', depth, pick || undefined);
+        };
         ($('[data-no]', m) as HTMLElement).onclick = close;
-        m.querySelectorAll<HTMLElement>('[data-ally]').forEach((row) => {
-          const b = row.querySelector<HTMLButtonElement>('[data-invite]');
-          const a = g.sim.byId(row.dataset.ally!);
-          if (!b || !a) return;
+        m.querySelectorAll<HTMLElement>('[data-invite]').forEach((b) => {
+          const a = g.sim.byId(b.dataset.invite!);
+          if (!a) return;
           b.onclick = () => {
             const ans = act(g, 'inviteAlly', a.id, 1);
-            const span = document.createElement('span');
-            span.style.color = ans.ok ? '#7dffb0' : '#ff9f6f';
-            span.textContent = ans.ok ? 'Coming' : ans.why === 'full' ? 'Party full' : 'Declined';
-            b.replaceWith(span);
+            const row = document.createElement('div');
+            row.className = 'dv-ally';
+            row.innerHTML = who(a, ans.ok ? '<b class="good">Coming</b>' : `<b class="warn">${ans.why === 'full' ? 'Party full' : 'Declined'}</b>`);
+            // (the keyboard goes on from the next one to ask)
+            const next = b.nextElementSibling ?? b.previousElementSibling;
+            b.replaceWith(row);
+            (next instanceof HTMLButtonElement ? next : go).focus({ preventScroll: true });
           };
         });
+        m.querySelectorAll<HTMLInputElement>('input[name="ddepth"]').forEach(
+          (r) =>
+            (r.onchange = () => {
+              depth = +r.value;
+              go.textContent = `Descend to depth ${depth}`;
+            }),
+        );
         m.querySelectorAll<HTMLInputElement>('input[name="dsig"]').forEach(
           (r) =>
             (r.onchange = () => {
@@ -1506,51 +1573,47 @@ export class UI {
               });
             }),
         );
-        m.querySelectorAll<HTMLElement>('[data-depth]').forEach(
-          (b) =>
-            (b.onclick = () => {
-              close();
-              act(g, 'beginDelve', +b.dataset.depth!, pick || undefined);
-            }),
-        );
       },
+      undefined,
+      'delve',
     );
   }
 
   help() {
     this.modal(
-      `<h1 class="title">How to play</h1>
-      <p class="touch-help"><span class="kbd">Tap</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">Drag</span> walk · <span class="kbd">Pinch</span> zoom<br>
-      ${helpKeys(HELP_TOUCH)} · <span class="kbd">Tap</span> any icon to see its details · <span class="kbd">Tap</span> the small map for the big one<br>
-       Bar at the bottom: techniques, eat, draught${this.g.chunked ? ' · <span class="kbd">Places</span> in the menu: where everything is, in town' : ''}</p>
-      <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings · <span class="kbd">WASD</span> / arrows move<br>
-      <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
-      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close${this.g.chunked ? ' · <span class="kbd">F</span> where everything is, in town' : ''}<br>
-      ${helpKeys(HELP_DESK)}</p>
-      ${this.g.chunked ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
-      <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
-      Bags full? Store your hoard in the town Vault.
-      The world keeps living while you are away. Your progress is saved automatically ${this.g.chunked ? 'by the realm\'s server' : 'in this browser'}.</p>
-      <div class="row"><span class="spacer"></span><button class="primary" data-ok>Got it</button></div>`,
+      `${winHead({ title: 'How to play' })}
+      <p class="pl-lead">The world keeps living while you are away. Many other adventurers gather, craft, fight and trade here; prices are set by them, and by you.</p>
+      <div class="hk-cols"><div>${sectHtml('Hands')}${helpKeys([['Left click', `move, attack, gather, talk to ${this.g.chunked ? 'people and ' : ''}buildings`], ['W|A|S|D', 'move, as the arrows do'], ['1|2|3|4', 'techniques'], ['Q', 'eat'], ['E', 'drink a draught'], ['Mouse wheel', 'zoom'], ...HELP_DESK])}</div>
+      <div>${sectHtml('Windows')}${helpKeys([['B', 'bags'], ['C', 'character'], ['K', 'skills'], ['R', 'realm'], ['J', 'questbook'], ['M', 'map'], ...(this.g.chunked ? [['F', 'where everything is, in town'] as const] : []), ['Enter', 'chat'], ['Esc', 'close']])}</div></div>
+      ${this.g.chunked ? '' : '<p><span class="good">◆</span> before a name: that adventurer is in a group. Click them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
+      <p>Bags full? Store your hoard in the town Vault. Your progress is saved automatically ${this.g.chunked ? 'by the realm\'s server' : 'in this browser'}.</p>
+      <div class="row pl-foot"><span class="spacer"></span><button class="primary" data-ok>Got it</button></div>`,
       (m, close) => (($('[data-ok]', m) as HTMLElement).onclick = close),
+      undefined,
+      'help',
     );
   }
 
   settings() {
     const g = this.g;
+    const vol = Math.round((g.s.settings.volume ?? 0.6) * 100);
     this.modal(
-      `<h2 class="title">Settings</h2>
-      <p><label><input type="checkbox" id="shownames" ${g.s.settings.showNames ? 'checked' : ''}> Show other adventurers' names</label></p>
-      <p><label><input type="checkbox" id="sound" ${g.s.settings.sound !== false ? 'checked' : ''}> Sound</label> <input type="range" id="vol" min="0" max="100" value="${Math.round((g.s.settings.volume ?? 0.6) * 100)}" style="vertical-align:middle;width:120px"></p>
-      <p><label><input type="checkbox" id="ambience" ${g.s.settings.ambience !== false ? 'checked' : ''}> Ambient sounds of the land</label></p>
-      <p><label><input type="checkbox" id="music" ${g.s.settings.music !== false ? 'checked' : ''}> Music</label></p>
-      <p><label><input type="checkbox" id="goalmark" ${g.s.settings.goalMarker !== false ? 'checked' : ''}> Point the way to the current goal</label></p>
-      <p><label><input type="checkbox" id="classic2d" ${g.s.settings.classic2d ? 'checked' : ''}> Classic 2D graphics</label> <span class="dim">(reloads the game)</span></p>
-      <p><label>Interface size <select id="uiscale">${UI_SCALES.map((s) => `<option value="${s}" ${(g.s.settings.uiScale ?? 0) === s ? 'selected' : ''}>${uiScaleLabel(s, window.innerWidth, window.innerHeight)}</option>`).join('')}</select></label></p>
-      <p class="dim">Your progress saves automatically every 20 seconds. You can copy a backup code to keep it safe or move to another browser.</p>
-      <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button></div>
-      <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__} · <button id="news">What's new</button> <button id="report">Report a bug or give feedback…</button></p>
-      <div class="row"><button id="wipe" class="danger">Delete character…</button><span class="spacer"></span><button class="primary" data-ok>Close</button></div>`,
+      `${winHead({ title: 'Settings' })}
+      <div class="set-cols"><div>${sectHtml('Sound')}
+      ${setRow('sound', 'Sound', g.s.settings.sound !== false)}
+      <label class="set-row"><span>Volume</span><input type="range" id="vol" min="0" max="100" value="${vol}" style="--v:${vol}%"></label>
+      ${setRow('ambience', 'Ambient sounds of the land', g.s.settings.ambience !== false)}
+      ${setRow('music', 'Music', g.s.settings.music !== false)}
+      </div><div>${sectHtml('On screen')}
+      ${setRow('shownames', "Show other adventurers' names", g.s.settings.showNames)}
+      ${setRow('goalmark', 'Point the way to the current goal', g.s.settings.goalMarker !== false)}
+      ${setRow('classic2d', 'Classic 2D graphics', !!g.s.settings.classic2d, 'reloads the game')}
+      <label class="set-row"><span>Interface size</span><select id="uiscale">${UI_SCALES.map((s) => `<option value="${s}" ${(g.s.settings.uiScale ?? 0) === s ? 'selected' : ''}>${uiScaleLabel(s, window.innerWidth, window.innerHeight)}</option>`).join('')}</select></label>
+      </div></div>
+      ${sectHtml('Your progress')}
+      <p>It saves by itself every 20 seconds. A backup code keeps it safe, or moves it to another browser.</p>
+      <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button><span class="spacer"></span><button id="wipe" class="danger">Delete character…</button></div>
+      <div class="row pl-foot"><span class="pl-ver">Version ${__APP_VERSION__}</span><button id="news">What's new</button><button id="report">Report or feedback…</button><span class="spacer"></span><button class="primary" data-ok>Done</button></div>`,
       (m, close) => {
         ($('[data-ok]', m) as HTMLElement).onclick = close;
         ($('#shownames', m) as HTMLInputElement).onchange = (e) => (g.s.settings.showNames = (e.target as HTMLInputElement).checked);
@@ -1566,19 +1629,25 @@ export class UI {
           g.s.settings.uiScale = +(e.target as HTMLSelectElement).value || undefined;
           applyUiScale(this.root, g.s.settings.uiScale);
         };
-        ($('#vol', m) as HTMLInputElement).oninput = (e) => (g.s.settings.volume = +(e.target as HTMLInputElement).value / 100);
+        ($('#vol', m) as HTMLInputElement).oninput = (e) => {
+          const el = e.target as HTMLInputElement;
+          g.s.settings.volume = +el.value / 100;
+          el.style.setProperty('--v', `${el.value}%`);
+        };
         ($('#exp', m) as HTMLElement).onclick = () => this.emit('export');
         ($('#imp', m) as HTMLElement).onclick = () => (close(), this.emit('import'));
         ($('#wipe', m) as HTMLElement).onclick = () => (close(), this.emit('wipe'));
-        ($('#report', m) as HTMLElement).onclick = () => (close(), reportModal((h, b) => this.modal(h, b), g, __APP_VERSION__));
+        ($('#report', m) as HTMLElement).onclick = () => (close(), reportModal((h, b) => this.modal(h, b, undefined, 'report'), g, __APP_VERSION__));
         ($('#news', m) as HTMLElement).onclick = () => (close(), this.whatsNew());
       },
+      undefined,
+      'settings',
     );
   }
 
   /** The latest teaser notes, again (Settings). */
   whatsNew() {
-    newsPanel((h, b, c) => this.modal(h, b, c), { title: "What's new", sub: 'lately in the realm', lines: latestNews(__APP_VERSION__), version: __APP_VERSION__, button: 'Close' });
+    newsPanel((h, b, c) => this.modal(h, b, c, 'news'), { title: "What's new", sub: 'lately in the realm', lines: latestNews(__APP_VERSION__), version: __APP_VERSION__, button: 'Close' });
   }
 
   handlers: Record<string, () => void> = {};

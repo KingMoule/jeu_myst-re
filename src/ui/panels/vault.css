@@ -1,11 +1,14 @@
-/* The Vault's window (vault.ts): layout only, the look is kit/kit.css. */
-#station #vgrid { justify-content: center; }
+/* The Vault's window (vault.ts): the strongroom's door stands open at the left; the large figure is how many slots are free. */
+#station[data-kind='vault'] { --print: color-mix(in srgb, var(--i-blue) 60%, var(--mist)); }
+#station.town[data-kind='vault'].cut { --w: 468px; }
+/* (the door needs 62px at the left) */
+#ui[data-tight] #inv.open ~ #station.town[data-kind='vault'].cut.open { --w: 468px; left: max(calc(var(--w) / 2 + 68px), calc((100% + 30px - var(--bags-w)) / 2)); }
+#station.town[data-kind='vault'].cut > h2 { padding: 26px 40px 12px 38px; }
+#station[data-kind='vault'] > h2 .sub { display: flex; align-items: flex-end; gap: var(--sp-3); margin-left: auto; }
+#station .vt-free { font: 400 56px/0.76 var(--block); color: var(--print); }
+/* the shelves: one black block parted by the vault's ink, as the bags' cells are by theirs */
+#station #vgrid { grid-template-columns: repeat(10, var(--cell)); position: relative; width: max-content; margin: var(--sp-5) auto; }
+#vgrid > .cut-block { position: absolute; left: 0; top: 0; overflow: visible; z-index: -1; pointer-events: none; }
+#vgrid .cell { background: none; }
 /* a chamber to open stands alone, at the far end of the tabs */
 #station .tabs2 > #vbuy { margin-left: auto; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  /* the shelves get the room: the chambers and the one to open share a line, and the three buttons theirs */
-  #station .tabs2 > [data-vt] { flex: none; min-width: 60px; }
-  #station .tabs2 > #vbuy { flex: none; }
-  #station .vault-acts { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
-  #station .vault-acts button { flex: 1 1 auto; padding: 0 var(--sp-2); }
-}

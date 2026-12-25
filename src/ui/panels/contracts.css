@@ -1,13 +1,63 @@
-/* The Contract Board's window (contracts.ts, needsboard.ts): layout only, the look is kit/kit.css. */
-#station .ct-pay { flex: none; max-width: 120px; text-align: right; }
-/* the Moot's card and the gathering's: their name and their clock on one line */
-#station .ct-moot, #station .ct-host { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-5); }
-#station .ct-moot { border-color: var(--brass); }
-#station .ct-host { border-top: 2px solid var(--tc); }
-#station .ct-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--sp-2) var(--sp-4); }
-#station .ct-gap { margin: var(--sp-2) 0 var(--sp-4); }
-#station .ct-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
-#station .ct-standing { margin: var(--sp-2) 0; }
-#station .ct-perk { border-bottom: 1px dotted; }
-#station .ct-fold { margin-top: var(--sp-5); }
-#station .ct-fold > summary { cursor: pointer; line-height: var(--hit); }
+/* The Contract Board's window (contracts.ts, needsboard.ts, slates.ts): a board under its own little roof
+   (cut/sheets/contracts.ts), the name on the paper nailed over the rest. The lines on it are soot.css. */
+#station[data-kind='contracts'] { --print: var(--i-clay); --print2: var(--i-flame); }
+#station[data-kind='contracts'].cut { overflow: visible; padding: 0; transform: none; translate: none; top: calc(var(--strip) + 90px); left: max(452px, calc(50% - 380px)); width: min(760px, calc(100% - 730px)); height: min(calc(100 * var(--vh) - var(--strip) - 186px), 780px); max-height: none; }
+/* (the menu along the top: the lane between the chat and the map) */
+#ui[data-tight] #station[data-kind='contracts'].cut { top: calc(var(--strip) + 86px); left: 340px; width: calc(100% - 560px); height: calc(100 * var(--vh) - var(--strip) - 174px); max-height: none; }
+#ui[data-tight] #inv.open ~ #station[data-kind='contracts'].cut.open { left: 24px; right: auto; width: calc(100% - 410px); }
+/* (beside the bags) */
+#inv.open ~ #station[data-kind='contracts'].cut.open { left: auto; right: 418px; width: min(740px, calc(100% - 450px)); }
+#station[data-kind='contracts'].cut > h2 { flex: none; height: 78px; box-sizing: border-box; margin: 0; padding: 15px 0 0 36px; align-items: flex-start; font: 400 48px/0.8 var(--block); }
+#station[data-kind='contracts'].cut > h2 > .k-title { color: var(--soot); text-shadow: none; line-height: 0.9; white-space: nowrap; }
+#station[data-kind='contracts'].cut > h2 .sub { position: absolute; left: 442px; right: 32px; top: 8px; padding: 0; font: 400 13px/1.3 var(--cut); color: var(--soft); }
+#station[data-kind='contracts'].cut > h2 .sub > span { white-space: nowrap; }
+/* (a narrow board has a smaller paper) */
+#station[data-kind='contracts'].cut { container-type: inline-size; }
+@container (width < 640px) {
+  #station[data-kind='contracts'].cut > h2 { padding-top: 17px; font: 400 40px/0.8 var(--block); }
+  #station[data-kind='contracts'].cut > h2 .sub { left: 378px; }
+}
+/* (narrower, a row keeps its two lines: who asks is cut before how long there is) */
+@container (width < 540px) {
+  #station[data-kind='contracts'].cut > h2 .sub, #station .ct-ready .k-main .k-tag { display: none; }
+  #station .ct-who { display: flex; white-space: pre; }
+  #station .ct-who > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #station .ct-pay { min-width: 76px; }
+}
+#station[data-kind='contracts'].cut > .body { --pb: 14px; padding: 0 20px 14px 18px; scrollbar-width: thin; scrollbar-color: var(--print) transparent; }
+#station[data-kind='contracts'] .body > .sect:first-child { margin-top: 0; }
+#station[data-kind='contracts'] .tabs2 { margin: 0 0 8px -8px; }
+
+/* what a line pays is the figure of it; what it asks for is quiet */
+#station .ct-pay { flex: none; min-width: 84px; max-width: 128px; text-align: right; }
+#station .ct-gold { font: 400 27px/0.85 var(--block); }
+#station .ct-gold i { font: 700 14px/1 var(--cut); }
+#station .recipe > .k-acts { min-width: 74px; }
+#station .ct-have { margin-left: 4px; font: 400 17px/1 var(--block); }
+#station .recipe .k-name > .k-n { margin-left: 6px; font-weight: 400; }
+/* what the bags can answer now lies on the board as a sheet of chalk: every word on it is soot, its button a slab */
+#station.cut.soot .ct-ready { background: var(--chalk); padding: 9px 12px 8px; margin: 0 0 14px; clip-path: var(--e-row); --pick: var(--soot); --pick-on: var(--chalk); }
+#station.cut.soot .ct-ready .sect { color: var(--soot); margin: 0 0 2px; }
+#station.cut.soot .ct-ready .recipe:not(:hover, :focus-within) :is(.k-main, .ct-pay), #station.cut.soot .ct-ready .recipe:not(:hover, :focus-within) :is(.k-main, .ct-pay) * { color: var(--soot) !important; }
+#station.cut.soot .ct-ready .recipe:not(:hover, :focus-within) > .k-acts button:not(:disabled) { background: var(--soot); color: var(--chalk); }
+/* the Moot's order and the gathering's: their name and their clock on one line */
+#station :is(.ct-moot, .ct-host) { display: flex; flex-direction: column; gap: 4px; margin: 18px 0 0; }
+#station .ct-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+#station .ct-head > b { font: 400 22px/1 var(--block); }
+#station .ct-gap { margin: 6px 0; }
+#station .ct-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#station .ct-standing { margin: 4px 0 2px; max-width: 320px; }
+#station .ct-fold { margin-top: 14px; }
+#station .ct-fold > summary { font: 400 22px/1 var(--block); }
+#station #cpat .recipe > .ct-pay { align-self: flex-start; }
+#station #cpat .recipe .k-n { white-space: nowrap; margin-right: -90px; overflow: hidden; text-overflow: ellipsis; }
+#station .ct-fold > p { max-width: 75ch; font: 400 14px/1.45 var(--cut); }
+
+/* the slates: a good to look for is a word, the one looked for stands on a slab */
+#station .sl > p { margin: 0 0 6px; }
+#station .sl .row { gap: 2px 6px; }
+#station.cut.soot .sl [data-good] { background: none; color: var(--chalk); padding: 0 8px; }
+#station.cut.soot .sl [data-good]:hover { background: none; box-shadow: inset 0 -3px 0 var(--print); }
+#station.cut.soot .sl [data-good].on { background: var(--print); color: var(--soot); box-shadow: none; }
+#station .sl .tf-answer .bar > i { background: var(--print); }
+#station .sl .tf-said { border: 0; padding: 0; }

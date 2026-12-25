@@ -3,6 +3,7 @@
 // hubs each way with their bands); an elite already wears its name tag. Off screen, a mark is a chip at the edge
 // toward it (every regional elite; the nearest rolled elite only, they are many; two signposts at most). The pin: a gold arrow round the player along the road, a chip naming the hub and the tiles left by road,
 // and a marker over the hub once it is in view. 2D overlay only (names and text stay flat in both views).
+import { cutPlate } from './cutplate';
 import { dart } from './dart';
 import type { FarMark } from '../game/farmarks';
 import { avoidRects, edgePoint, type Rect } from '../game/goalmarker';
@@ -21,16 +22,22 @@ export interface MarkView {
 
 /** Off-screen chips drawn at most. */
 const MAX_CHIPS = 4;
-const GOLD = '#ffe296';
+/** The inks of the marks over the world: the menus' own gold and black (ui/kit/kit.css). */
+export const GOLD = '#f2c23e';
+export const INK = '#15120e';
 
-function plate(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, edge: string) {
-  ctx.fillStyle = 'rgba(14,12,20,0.72)';
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h), 4);
+/** The letters of the marks: the game's own (ui/cut). */
+const LINE = "'Cut Line', sans-serif";
+/** A slip of the black block under some words, and under it a sliver of the ink of what it speaks of. */
+export function plate(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, edge: string) {
+  x = Math.round(x);
+  y = Math.round(y);
+  ctx.fillStyle = edge;
+  cutPlate(ctx, x, y + 3, w, h);
   ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = INK;
+  cutPlate(ctx, x, y, w, h);
+  ctx.fill();
 }
 
 /** A signpost's plate over it: its place, then one line per way. */
@@ -38,21 +45,21 @@ function signPlate(v: MarkView, m: FarMark, a: number) {
   const { ctx } = v;
   const [sx, sy] = v.toScreen(m.x, m.y, 1.9);
   const lines = m.sub ? m.sub.split('   ') : [];
-  ctx.font = 'bold 12px Georgia, serif';
+  ctx.font = `700 14px ${LINE}`;
   let w = ctx.measureText(m.label).width;
-  ctx.font = '11px sans-serif';
+  ctx.font = `13px ${LINE}`;
   for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
-  const h = 17 + lines.length * 14;
+  const h = 19 + lines.length * 15;
   ctx.globalAlpha = a;
-  plate(ctx, sx - w / 2 - 7, sy - h, w + 14, h, 'rgba(232,216,168,0.55)');
+  plate(ctx, sx - w / 2 - 7, sy - h, w + 14, h, '#c9cbbd');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 12px Georgia, serif';
+  ctx.font = `700 14px ${LINE}`;
   ctx.fillStyle = m.color;
-  ctx.fillText(m.label, sx, sy - h + 9);
-  ctx.font = '11px sans-serif';
-  ctx.fillStyle = '#d8ccb0';
-  lines.forEach((l, i) => ctx.fillText(l, sx, sy - h + 23 + i * 14));
+  ctx.fillText(m.label, sx, sy - h + 10);
+  ctx.font = `13px ${LINE}`;
+  ctx.fillStyle = '#c9cbbd';
+  lines.forEach((l, i) => ctx.fillText(l, sx, sy - h + 26 + i * 15));
   ctx.globalAlpha = 1;
 }
 
@@ -68,10 +75,10 @@ function edgeChip(v: MarkView, x: number, y: number, label: string, color: strin
   // under a HUD panel: slid back toward the player a little, or not shown (never a chip in the middle of the view)
   const e = avoidRects(ax, ay, e0[0], e0[1], v.hud(), 14);
   if (Math.hypot(e[0] - e0[0], e[1] - e0[1]) > Math.min(cw, ch) * 0.12) return false;
-  ctx.font = '11px sans-serif';
+  ctx.font = `13px ${LINE}`;
   const tw = ctx.measureText(label).width;
   const w = tw + 26;
-  const h = 18;
+  const h = 21;
   let rx = Math.min(cw - w - 4, Math.max(4, e[0] - w / 2));
   let ry = Math.min(ch - h - 4, Math.max(4, e[1] - h / 2));
   // slide along the edge past chips already drawn
@@ -95,7 +102,7 @@ function edgeChip(v: MarkView, x: number, y: number, label: string, color: strin
   ctx.fill();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f3e6c4';
+  ctx.fillStyle = '#eef0e2';
   ctx.fillText(label, rx + 19, gy + 0.5);
   return true;
 }
@@ -138,7 +145,7 @@ export function drawGoalPin(v: MarkView, pin: GuidePin): { x: number; y: number;
   ctx.save();
   const label = pin.arrived ? `${pin.name} · you are here` : `${pin.name} · Lv ${pin.band[0]}${pin.band[1] > pin.band[0] ? `-${pin.band[1]}` : ''} · ${pin.dist} tiles by road`;
   // the chip, top centre (under the HUD panels there)
-  ctx.font = 'bold 12px sans-serif';
+  ctx.font = `700 14px ${LINE}`;
   const tw = ctx.measureText(label).width;
   const w = tw + 30;
   const h = 22;
@@ -153,7 +160,7 @@ export function drawGoalPin(v: MarkView, pin: GuidePin): { x: number; y: number;
     for (let k = 0, r = hits(b); r && k < 8; k++, r = hits(b)) b = r.y - h - 6;
     if (b > v.ch * 0.6) y = b;
   }
-  plate(ctx, x, y, w, h, 'rgba(255,226,150,0.7)');
+  plate(ctx, x, y, w, h, GOLD);
   ctx.fillStyle = GOLD;
   ctx.beginPath();
   // a pin glyph
@@ -163,7 +170,7 @@ export function drawGoalPin(v: MarkView, pin: GuidePin): { x: number; y: number;
   ctx.fill();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f3e6c4';
+  ctx.fillStyle = '#eef0e2';
   ctx.fillText(label, x + 21, y + h / 2 + 0.5);
   if (!pin.arrived) {
     // the arrow round the player, toward the road ahead
@@ -176,7 +183,7 @@ export function drawGoalPin(v: MarkView, pin: GuidePin): { x: number; y: number;
     ctx.rotate(ang);
     dart(ctx, 14);
     ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(20,14,6,0.8)';
+    ctx.strokeStyle = INK;
     ctx.stroke();
     ctx.fillStyle = GOLD;
     ctx.fill();
@@ -190,7 +197,7 @@ export function drawGoalPin(v: MarkView, pin: GuidePin): { x: number; y: number;
     ctx.lineTo(hx, hy);
     ctx.closePath();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(20,14,6,0.8)';
+    ctx.strokeStyle = INK;
     ctx.stroke();
     ctx.fillStyle = GOLD;
     ctx.fill();

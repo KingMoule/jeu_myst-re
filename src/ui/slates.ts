@@ -16,6 +16,7 @@ import { beastRows, groundRows, groundsFor, lacksOf, type BeastRowModel } from '
 import { tallyRow } from '../game/townanswers/tasks';
 import { type BeastState, type CardModel, type CardRow } from '../game/townkit';
 import { answerHtml, bindAnswer, deskOf } from './townsfolk';
+import { tabsHtml } from './kit/kit';
 
 export type SlateTab = 'where' | 'beasts';
 export type BoardTab = 'notices' | SlateTab;
@@ -39,7 +40,7 @@ const rowHtml = (seat: SeatId, row: CardRow): string => answerHtml(modelOf(seat,
 function groundsHtml(g: Game, mat: string): string {
   const grounds = groundsFor(g, mat);
   // (before the snapshot told the grounds, nothing is known: not that there is none)
-  if (!grounds) return '';
+  if (!grounds) return '<p class="dim">Kit is still chalking the roads. Give him a moment.</p>';
   const rows = groundRows(g, mat);
   if (!rows.length) return '<p class="dim">Nowhere you can walk. Try the Trading Post.</p>';
   return rows
@@ -55,7 +56,7 @@ function groundsHtml(g: Game, mat: string): string {
 /** A beast's row, its chip before the button (a fallen one has none: at its end). */
 function beastHtml(row: BeastRowModel): string {
   const [word, cls] = CHIP[row.state];
-  const chip = `<span class="fs-xs ${cls}" style="flex:none;border:1px solid currentColor;border-radius:3px;padding:0 var(--sp-2)">${word}</span>`;
+  const chip = `<span class="fs-xs ${cls}" style="flex:none;font-weight:700">${word}</span>`;
   const html = rowHtml('gate_wardens', row);
   const at = row.act ? html.indexOf('<button') : html.lastIndexOf('</div>');
   return html.slice(0, at) + chip + html.slice(at);
@@ -134,11 +135,11 @@ export class Slates {
 
   constructor(private g: Game) {}
 
-  /** The board's three tabs, on one row (a phone too). */
+  /** The board's three tabs, on one row. */
   tabsHtml(tab: BoardTab): string {
     // (no row, no word of it)
     const tally = !!tallyRow(this.g, this.g.now);
-    return `<div class="tabs2" style="flex-wrap:nowrap">${TABS.map(([id, label]) => `<button data-bt="${id}" class="${id === tab ? 'on' : ''}" aria-pressed="${id === tab}">${tally && id === 'beasts' ? 'Beasts and tally' : label}</button>`).join('')}</div>`;
+    return tabsHtml('bt', TABS.map(([id, label]) => ({ id, name: tally && id === 'beasts' ? 'Beasts and tally' : label })), tab);
   }
 
   html(tab: SlateTab): string {

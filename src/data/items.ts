@@ -72,15 +72,15 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'fish_pike', name: 'Raw Pike', icon: '🐟', tier: 3, baseValue: 22, color: '#7c9a5a', desc: 'All teeth.' },
   { id: 'fish_glow', name: 'Raw Glowfin', icon: '🐟', tier: 4, baseValue: 50, color: '#7ff0e0', desc: 'Lights up the bucket.' },
   // bars
-  { id: 'bar_copper', name: 'Copper Bar', icon: '🧱', tier: 1, baseValue: 14, color: '#d88a50', desc: 'Smelted copper.' },
-  { id: 'bar_iron', name: 'Iron Bar', icon: '🧱', tier: 2, baseValue: 36, color: '#a4a4ad', desc: 'Smelted iron.' },
-  { id: 'bar_cobalt', name: 'Cobalt Bar', icon: '🧱', tier: 3, baseValue: 82, color: '#4d82ec', desc: 'Smelted cobalt.' },
-  { id: 'bar_star', name: 'Starmetal Bar', icon: '🧱', tier: 4, baseValue: 180, color: '#e6e0ff', desc: 'Smelted starmetal.' },
+  { id: 'bar_copper', name: 'Copper Bar', icon: '🧱', tier: 1, baseValue: 14, color: '#d88a50', desc: 'Soft and red, the first metal every smith learns on.' },
+  { id: 'bar_iron', name: 'Iron Bar', icon: '🧱', tier: 2, baseValue: 36, color: '#a4a4ad', desc: 'Honest grey metal. It rusts if you let it.' },
+  { id: 'bar_cobalt', name: 'Cobalt Bar', icon: '🧱', tier: 3, baseValue: 82, color: '#4d82ec', desc: 'Rings a little higher than iron, and keeps its edge.' },
+  { id: 'bar_star', name: 'Starmetal Bar', icon: '🧱', tier: 4, baseValue: 180, color: '#e6e0ff', desc: 'Pale, and never quite cold.' },
   // planks
-  { id: 'plank_pine', name: 'Pine Plank', icon: '🟫', tier: 1, baseValue: 10, color: '#c9a070', desc: 'Planed pine.' },
-  { id: 'plank_oak', name: 'Oak Plank', icon: '🟫', tier: 2, baseValue: 28, color: '#9d7044', desc: 'Planed oak.' },
-  { id: 'plank_ash', name: 'Ashwood Plank', icon: '🟫', tier: 3, baseValue: 66, color: '#b5b5a8', desc: 'Planed ashwood.' },
-  { id: 'plank_iron', name: 'Ironbark Plank', icon: '🟫', tier: 4, baseValue: 150, color: '#5e6570', desc: 'Planed ironbark.' },
+  { id: 'plank_pine', name: 'Pine Plank', icon: '🟫', tier: 1, baseValue: 10, color: '#c9a070', desc: 'Light, straight and sticky with sap.' },
+  { id: 'plank_oak', name: 'Oak Plank', icon: '🟫', tier: 2, baseValue: 28, color: '#9d7044', desc: 'Heavy boards that outlive the carpenter.' },
+  { id: 'plank_ash', name: 'Ashwood Plank', icon: '🟫', tier: 3, baseValue: 66, color: '#b5b5a8', desc: 'Bends a long way before it breaks.' },
+  { id: 'plank_iron', name: 'Ironbark Plank', icon: '🟫', tier: 4, baseValue: 150, color: '#5e6570', desc: 'Blunts a saw for every three boards.' },
   // food
   { id: 'food_minnow', name: 'Grilled Minnow', icon: '🍢', tier: 1, baseValue: 6, heal: 30, color: '#d9a066', desc: 'Restores a little health.' },
   { id: 'food_trout', name: 'Smoked Trout', icon: '🍖', tier: 2, baseValue: 16, heal: 80, color: '#c77a4a', desc: 'Restores health.' },

@@ -1,0 +1,95 @@
+/* The windows opened now and then, on the plain sheet (docs/design/menus-cut.md §13): settings, help, news, the return report,
+   the report, backup codes, destroy, list, the Stair, and the link notice. One ink each (kit.css, by data-menu); here is only
+   what each lays inside it. */
+
+/* what stands at the foot: a cut across, then the way out */
+.pl-foot { margin-top: var(--sp-5); padding-top: var(--sp-5); position: relative; }
+.pl-foot::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--line); clip-path: polygon(0 40%, 30% 0, 66% 50%, 100% 10%, 99% 90%, 50% 100%, 1% 80%); }
+.pl-ver { color: var(--soft); font-size: var(--fs-sm); }
+.pl-lead { max-width: 72ch; margin: 0 0 var(--sp-5); font-size: var(--fs-lg); line-height: 1.45; color: var(--text); }
+.kbd { display: inline-block; min-width: 24px; box-sizing: border-box; padding: 2px 6px; text-align: center; font: 700 var(--fs-sm)/1.35 var(--cut); color: var(--soot); background: var(--chalk); clip-path: polygon(0 6%, 48% 0, 100% 9%, 96% 95%, 44% 100%, 4% 92%); }
+
+/* settings: the printer's tray, a line a piece */
+.modal[data-menu='settings'] { width: 700px; }
+.set-cols, .hk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; margin-bottom: var(--sp-5); }
+.set-row { display: flex; align-items: center; gap: var(--sp-5); min-height: 36px; cursor: pointer; }
+.set-row + .set-row { box-shadow: inset 0 1px 0 var(--line); }
+.set-row > span { flex: 1; min-width: 0; }
+.set-row small { margin-left: var(--sp-3); font-size: var(--fs-sm); color: var(--soft); white-space: nowrap; }
+.set-row:hover > span { color: var(--print); }
+/* a switch: the block slides over what it hides, the word left says how it stands */
+input.sw { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 60px; height: 26px; margin: 0; background: var(--well); cursor: pointer; clip-path: polygon(0 6%, 48% 0, 100% 6%, 98.4% 95%, 40% 100%, 1.4% 92%); }
+input.sw::before { content: ''; position: absolute; left: 3px; top: 4px; width: 20px; height: 18px; background: var(--soft); clip-path: polygon(0 0, 100% 8%, 92% 100%, 6% 94%); }
+input.sw::after { content: 'Off'; position: absolute; right: 7px; top: 0; font: 700 var(--fs-sm)/26px var(--cut); color: var(--soft); }
+input.sw:checked { background: var(--print); }
+input.sw:checked::before { left: 37px; background: var(--soot); }
+input.sw:checked::after { content: 'On'; right: auto; left: 9px; color: var(--soot); }
+input[type='range'] { appearance: none; -webkit-appearance: none; width: 150px; height: 26px; margin: 0; padding: 0; border: 0; background: linear-gradient(var(--print), var(--print)) 0 50% / var(--v, 50%) 9px no-repeat, linear-gradient(var(--well-edge), var(--well-edge)) 0 50% / 100% 9px no-repeat; cursor: pointer; }
+input[type='range']::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 13px; height: 24px; background: var(--chalk); clip-path: polygon(0 4%, 100% 0, 88% 100%, 8% 95%); }
+input[type='range']::-moz-range-thumb { width: 13px; height: 24px; border: 0; border-radius: 0; background: var(--chalk); clip-path: polygon(0 4%, 100% 0, 88% 100%, 8% 95%); }
+
+/* help: every key on its block */
+.modal[data-menu='help'] { width: 720px; }
+.hk-cols { grid-template-columns: 3fr 2fr; }
+.hk { display: flex; gap: var(--sp-4); align-items: baseline; padding: 3px 0; line-height: 1.35; }
+.hk-k { flex: none; display: flex; gap: 2px; width: 112px; }
+.hk-cols > div + div .hk-k { width: 54px; }
+
+/* news, and what the realm did meanwhile: a cut before each line */
+.modal[data-menu='welcome-back'] { width: 520px; }
+.modal[data-menu='news'] { width: 680px; }
+.news-list { list-style: none; max-width: 72ch; margin: 0; padding: 0; font: 400 var(--fs-read)/1.45 var(--cut); }
+.news-list li { position: relative; padding: 5px 0 5px 24px; }
+.news-list li::before { content: ''; position: absolute; left: 0; top: 11px; width: 15px; height: 8px; background: var(--print); clip-path: polygon(0 70%, 62% 0, 100% 18%, 40% 100%); }
+.news-more { margin: var(--sp-3) 0 0 24px; color: var(--soft); }
+.aw-gold { margin: 0 0 var(--sp-4); }
+.aw-gold b { margin-right: var(--sp-3); font: 400 var(--fs-2xl)/1 var(--block); color: var(--gold); }
+.aw-move { width: 100%; border-collapse: collapse; }
+.aw-move td { height: 28px; padding: 0 var(--sp-3); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.aw-move td.ic { width: 28px; }
+.aw-move td:nth-child(n + 3) { text-align: right; }
+
+/* the report: three kinds to pick from, the words, the way it goes */
+.modal[data-menu='report'] { width: 580px; }
+.pl-pick { display: flex; align-items: center; gap: var(--sp-4); min-height: 30px; cursor: pointer; }
+.pl-pick:hover { color: var(--print); }
+#rtext { margin: var(--sp-4) 0; }
+#rnote { min-height: 1.4em; margin: 0; font-weight: 700; }
+input[type='radio'] { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; padding: 0; border: 0; background: var(--well-edge); clip-path: polygon(8% 0, 100% 10%, 92% 100%, 0 90%); cursor: pointer; }
+input[type='radio']:checked { background: var(--print); box-shadow: inset 0 0 0 4px var(--print), inset 0 0 0 9px var(--soot); }
+input[type='radio']:focus-visible { background: var(--text); }
+
+/* the Stair: how deep, on what terms, with whom */
+.delve-advice { margin: var(--sp-3) 0 var(--sp-5); padding: var(--sp-4) var(--sp-5); color: var(--soot); background: var(--chalk); clip-path: polygon(0 4%, 40% 0, 100% 3%, 99.3% 96%, 55% 100%, 0.6% 95%); }
+
+/* the realm cannot be reached: a calm word under the hero's row, over everything but a dialog */
+#linknotice { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 39; box-sizing: border-box; width: max-content; max-width: calc(100 * var(--vw) - 24px); padding: 8px 24px; font: 400 var(--fs-xl)/1.1 var(--block); text-align: center; color: var(--soot); background: var(--i-blue); border: 0; clip-path: polygon(0 10%, 40% 0, 100% 7%, 98.6% 93%, 55% 100%, 1% 94%); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
+#linknotice.on { opacity: 1; visibility: visible; transition: opacity 0.4s; }
+@media (prefers-reduced-motion: reduce) { #linknotice { transition: none; } }
+.dv-depths { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-5); }
+/* a depth is picked, not entered: its mark says which, the slab at the foot is the way down */
+.dv-depth { position: relative; min-height: 58px; padding: var(--sp-3) 36px var(--sp-3) var(--sp-5); font: 400 var(--fs-sm)/1.25 var(--cut); background: var(--btn); clip-path: var(--e-btn); cursor: pointer; }
+.dv-depth b { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 5px; font: 400 var(--fs-xl)/1.05 var(--block); }
+.dv-depth input { position: absolute; right: 12px; top: 12px; background: var(--soot); }
+.dv-depth:hover { background: var(--char); color: var(--print); }
+.dv-depth:has(:checked) { background: var(--print); color: var(--soot); }
+.dv-depth:has(:checked) input { background: var(--soot); box-shadow: inset 0 0 0 4px var(--soot), inset 0 0 0 9px var(--print); }
+.dv-depth:has(:focus-visible) { box-shadow: inset 0 0 0 3px var(--text); }
+.dv-foot { gap: var(--sp-4); position: sticky; bottom: calc(-1 * var(--pb)); z-index: 1; margin-bottom: calc(-1 * var(--pb)); padding-bottom: var(--pb); background: var(--ground, var(--soot)); }
+/* the figure you came for: how long the realm went on without you */
+.aw-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 var(--sp-5); }
+.aw-head .k-big { flex: none; color: var(--print); }
+.aw-head .pl-lead { margin: 0; }
+.modal[data-menu='delve'] { width: 700px; }
+/* who may come, two by two: the whole window is seen at once */
+[data-allies] { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.dv-ally, .dv-ally:hover:not(:disabled) { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; min-height: 34px; padding: 0 var(--sp-3); font: 400 var(--fs-md)/1.2 var(--cut); text-align: left; color: var(--text); background: none; clip-path: none; }
+.dv-ally > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-ally > b:last-child { flex: none; }
+.dv-ally .pl-ver { white-space: nowrap; }
+/* the plus: this one can be asked. The word comes where you point, or where the keyboard is */
+.dv-plus { flex: none; width: 15px; height: 15px; background: var(--print); clip-path: polygon(36% 0, 66% 4%, 64% 36%, 100% 34%, 97% 66%, 65% 65%, 67% 100%, 35% 97%, 36% 65%, 0 67%, 3% 35%, 35% 36%); }
+.dv-ask { font-weight: 700; opacity: 0; }
+button.dv-ally:is(:hover, :focus-visible):not(:disabled) { color: var(--soot); background: var(--print); --soft: var(--soot); }
+button.dv-ally:is(:hover, :focus-visible) .dv-plus { background: var(--soot); }
+button.dv-ally:is(:hover, :focus-visible) .dv-ask { opacity: 1; }

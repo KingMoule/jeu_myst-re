@@ -174,10 +174,14 @@ export function lit(text: string, typed: string): string {
 const href = (h: Hit): string => `data-go="${escapeHtml(h.entry.id)}"${h.row ? ` data-row="${escapeHtml(h.row)}"` : ''}`;
 const names = (h: Hit, typed: string): string => `<span class="wk-hn">${lit(h.as ?? h.entry.title, typed)}</span><span class="wk-hu">${escapeHtml(h.as ? `${h.entry.title} · ${h.entry.under}` : h.entry.under)}</span>`;
 
+/** Rows that lead straight to pages, under a search that found nothing. */
+export const pagesHtml = (entries: readonly Entry[], pic: Pic): string =>
+  entries.map((e) => `<button type="button" class="wk-hit" role="option" aria-selected="false" ${href({ entry: e })}>${pic(e)}<span class="wk-hn">${escapeHtml(e.title)}</span><span class="wk-hu">${escapeHtml(e.under)}</span></button>`).join('');
+
 /** The rows under the box. The last leads to the results page; with nothing found there is only that sentence. */
 export function suggestHtml(hits: readonly Hit[], typed: string, o: { at: number; max: number; pic: Pic; lists?: readonly Entry[] }): string {
   if (!plain(typed)) return '';
-  if (!hits.length) return `<p class="wk-nohit" role="status"><b>${SEARCH.none}</b> ${SEARCH.noneNext}</p>${beforeHtml('', o.lists ?? [], o.pic)}`;
+  if (!hits.length) return `<p class="wk-nohit" role="status"><b>${SEARCH.none}</b> ${SEARCH.noneNext}</p>${pagesHtml(o.lists ?? [], o.pic)}`;
   const row = (i: number, attrs: string, inner: string, cls = '') =>
     `<button type="button" class="wk-hit${cls}${i === o.at ? ' on' : ''}" role="option" id="wk-hit-${i}" tabindex="-1" aria-selected="${i === o.at}" ${attrs}>${inner}</button>`;
   const some = hits.slice(0, o.max);
@@ -185,16 +189,10 @@ export function suggestHtml(hits: readonly Hit[], typed: string, o: { at: number
   return line + some.map((h, i) => row(i, href(h), `${o.pic(h.entry)}${names(h, typed)}`)).join('') + row(some.length, 'data-all', `<span class="wk-hn">${escapeHtml(SEARCH.all(typed.trim()))}</span><span class="k-n">${hits.length}</span>`, ' all');
 }
 
-/** Before a letter is typed, on a phone, where the search is a sheet of its own: pages to go straight to, under their heading. */
-export function beforeHtml(title: string, entries: readonly Entry[], pic: Pic): string {
-  if (!entries.length) return '';
-  return `${title && `<p class="wk-hh">${title}</p>`}${entries.map((e) => `<button type="button" class="wk-hit" role="option" aria-selected="false" ${href({ entry: e })}>${pic(e)}<span class="wk-hn">${escapeHtml(e.title)}</span><span class="wk-hu">${escapeHtml(e.under)}</span></button>`).join('')}`;
-}
-
 /** The results page; with nothing found, the main lists (`lists`) to go on from. */
 export function resultsHtml(hits: readonly Hit[], said: readonly (Said & { entry: Entry })[], typed: string, pic: Pic, lists: readonly Entry[] = []): string {
   const row = (h: Hit, line = '') => `<li><button type="button" class="wk-res" ${href(h)}>${pic(h.entry)}<span class="wk-hx">${names(h, typed)}${line ? `<span class="wk-line">${lit(line, typed)}</span>` : ''}</span></button></li>`;
-  const sect = (title: string, rows: string) => `<section><h3>${title}</h3><ul class="wk-ress">${rows}</ul></section>`;
+  const sect = (title: string, rows: string) => `<section class="wk-found"><h3>${title}</h3><ul class="wk-ress">${rows}</ul></section>`;
   const body = grouped(hits).map((g) => sect(NAV_GROUPS[g.id], g.hits.map((h) => row(h)).join(''))).join('') + (said.length ? sect(SEARCH.said, said.map((s) => row({ entry: s.entry }, s.line)).join('')) : '');
   const line = hits[0]?.near ? `<p class="wk-lead" role="status">${SEARCH.near}</p>` : '';
   return `<h1 class="wk-name" tabindex="-1">${escapeHtml(SEARCH.results(typed.trim()))}</h1>${line}${body || `<p class="wk-lead" role="status">${SEARCH.none} ${SEARCH.noneNext}</p>${lists.length ? `<ul class="wk-ress">${lists.map((entry) => row({ entry })).join('')}</ul>` : ''}`}`;

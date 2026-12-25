@@ -9,9 +9,9 @@ import { gearIcon, plainCell, tipHtml } from './kit/kit';
 /** The Tannery window's extra lines (Leatherwork): grains, mastery, and the packs for your bags. */
 
 /** The line under a leather pattern: its grain at your level. */
-export function leatherRowHtml(p: LeatherPatternDef, lvl: number): string {
+export function leatherRowHtml(p: LeatherPatternDef, lvl: number, short = false): string {
   const [lo, hi] = grainRange(p, Math.max(lvl, p.level));
-  return `<div class="fs-xs grain">≋ ${BASE[p.base].name} · grain ${virtueText(p.grain, lo, hi)}</div>`;
+  return `<div class="fs-xs grain">≋ ${short ? '' : `${BASE[p.base].name} · grain `}${virtueText(p.grain, lo, hi)}</div>`;
 }
 
 /** Tooltip of a leather pattern. */

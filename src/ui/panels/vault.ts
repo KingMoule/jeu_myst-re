@@ -4,12 +4,12 @@ import './vault.css';
 import { escapeHtml, fmtGold } from '../../core/util';
 import type { InvEntry } from '../../data/items';
 import { noteStore } from '../deeds';
-import { isTouchDevice } from '../touch';
 import { STASH_NAME_MAX, STASH_TAB_SIZE } from '../../game/state';
 import { holdOff } from '../kit/holdings';
-import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml } from '../kit/kit';
+import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, tabsHtml, unitHtml } from '../kit/kit';
 import { bagsFilter, type BagsFilter } from './bags';
-import { $, keyHints } from './shared';
+import { gridBlock } from '../cut/sheets';
+import { $ } from './shared';
 import type { UI } from '../ui';
 
 // ---- what is shown
@@ -55,19 +55,17 @@ export function renderVault(ui: UI) {
       return gearCell(e.item, { tip, data: { s: i }, press: true, drag: true, state });
     })
     .join('');
-  // phones have no hover titles nor double-click: long-press renames (the touch layer turns it into a contextmenu)
-  const renameHint = isTouchDevice() ? 'Long-press to rename' : 'Double-click or right-click to rename';
-  const tabs = Array.from({ length: p.stashTabs }, (_, t) => `<button data-vt="${t}" class="${t === ui.vaultTab ? 'on' : ''}" title="${renameHint}">${escapeHtml(p.stashNames?.[t] || (NUMERALS[t] ?? String(t + 1)))}${f.hits ? ` <span class="k-n">${f.hits[t]}</span>` : ''}</button>`).join('');
+  const renameHint = 'Double-click or right-click to rename';
+  const tabs = Array.from({ length: p.stashTabs }, (_, t) => ({ id: String(t), name: escapeHtml(p.stashNames?.[t] || (NUMERALS[t] ?? String(t + 1))), n: f.hits ? f.hits[t] : undefined, title: renameHint }));
   const cost = g.stashTabCost();
-  const buy = cost !== null ? `<button id="vbuy" ${p.gold < cost ? 'disabled' : ''}>Open chamber ${NUMERALS[p.stashTabs]} — ${fmtGold(cost)}</button>` : '';
+  const buy = cost !== null ? `<button id="vbuy" ${p.gold < cost ? 'disabled' : ''}>Open chamber ${NUMERALS[p.stashTabs]} — ${unitHtml(fmtGold(cost))}</button>` : '';
   const find = f.find ? { attr: 'vfind', value: view.find, label: 'Find…' } : undefined;
   const el = ui.stationShell(
-    headHtml({ crest: '🔒', title: 'Vault', sub: `${used} / ${p.stash.length} slots used` }),
-    `<div class="tabs2">${tabs}${buy}</div>
+    headHtml({ crest: '🔒', title: 'Vault', sub: `<b class="vt-free">${p.stash.length - used}</b> <span>of ${p.stash.length}<br>slots free</span>` }),
+    `${tabsHtml('vt', tabs, String(ui.vaultTab), { right: buy })}
      ${f.choices.length || find ? filterHtml('vk', f.choices, view.pick, find) : ''}
      <div class="grid" id="vgrid">${cells}</div>
-     <div class="row vault-acts"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button></div>
-     <p class="dim">"What's stored here stays here. Even when you don't." — ${keyHints('Click or drag items between your bags and the Vault.')} Town crafting stations draw on these shelves. Food stays in your bags.</p>`,
+     <div class="row vault-acts"><button id="vmats" title="The town's stations draw on these shelves. Food stays in your bags.">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button></div>`,
   );
   const rename = (t: number) => {
     const name = window.prompt(`Name this chamber (max ${STASH_NAME_MAX} characters, empty = default):`, p.stashNames?.[t] ?? '');
@@ -91,6 +89,7 @@ export function renderVault(ui: UI) {
   });
   const vg = $('#vgrid', el) as HTMLElement;
   bindCells(vg);
+  gridBlock(vg);
   vg.ondragover = (ev) => ev.dataTransfer?.types.includes('text/hm-bag') && ev.preventDefault();
   vg.ondrop = (ev) => {
     const i = ev.dataTransfer?.getData('text/hm-bag');

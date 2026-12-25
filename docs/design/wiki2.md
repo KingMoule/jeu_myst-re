@@ -9,7 +9,7 @@ reads". **Fantasy**: the best site about the march, open on your second screen, 
 **What is wrong today**: a 1000x560 window shows one picture and a section and a half of serif prose. No facts box, table, list or path; what a
 player looks up in the middle of a task (where from, what for, what level, what does it take) is in slanted margin notes or nowhere.
 **What we take from the model**: its structure and habits only. Never its texts, pictures, logo, name, parchment skin or blue links.
-Ours stays dark walnut and brass, from the kit's tokens (`look2-ui.md` §2). Name (the Marchbook) and key (L) do not change.
+Ours has the voice of every menu (`menus-cut.md`). Name (the Marchbook) and key (L) do not change.
 
 Five questions decide every template: **where do I get it, what is it for, what do I need, where is it, what does it give.** A page answers
 those it can in its first screen (1280x720), before any prose.

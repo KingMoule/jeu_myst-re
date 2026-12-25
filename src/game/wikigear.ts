@@ -1,7 +1,7 @@
 import { BASE, SLOT_NAMES, SLOTS } from '../data/items';
 import type { Recipe } from '../data/recipes';
 import { SKILL_BY_ID } from '../data/skills';
-import { bold, COLS, FACTS, HOW_QUALITY, LEAD, LISTS, NOTES, SAY, SLOT_IS, STUB, TITLES } from '../data/wiki/site';
+import { bold, COLS, FACTS, HOW_QUALITY, isAre, LEAD, LISTS, NOTES, SAY, SLOT_IS, STUB, TITLES } from '../data/wiki/site';
 import { patternPiece } from './bookgear';
 import type { Game } from './game';
 import { recipeLabel } from './recipebook';
@@ -49,7 +49,7 @@ export function gearPage(g: Game, k: Known, e: Entry): Page | null {
     ],
     lead: first
       ? LEAD.gear({ title: e.title, what: SLOT_IS[b.slot], station: `the ${inLead(stationRef(k, first.station))}`, trade: SKILL_BY_ID[first.skill].name, level: first.level })
-      : `${bold(e.title)} is ${SLOT_IS[b.slot]}.`,
+      : `${bold(e.title)} ${isAre(e.title)} ${SLOT_IS[b.slot]}.`,
     ...(stub && { stub }),
     sections,
     nav,

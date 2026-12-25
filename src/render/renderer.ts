@@ -4,6 +4,7 @@ import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS, type Item } from '../data/items';
 import { crownOf, figureFrame, figureOf, figurePic, figureTold, LYING, PLAYER_CLOTH, PLAYER_HAIR, PLAYER_SKIN, shieldTint, SITTING, sweepFigures, type Figure, type Pic } from './figures';
 import type { BurstOpts } from './three/debris';
+import { layNames, type MapName } from './mapnames';
 import { isPlayerRef, mine, refOf } from '../game/actor';
 import { bandOf } from '../game/realm/bandkit';
 import { othersOf, wornGuessed } from '../net/folkview';
@@ -56,7 +57,6 @@ import { CLODS, clodSprite, CUT_REACH, cutHollow, cutState, cutTiles, drawKilnFi
 import type { GatherNode } from '../game/world';
 import { kindLoreBadge, loreBadge, warrenLore } from '../game/lore';
 import { beastBadge } from '../game/beastlore';
-import { isTouchDevice } from '../ui/touch';
 import { isRestless, RESTLESS_WORD, seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { fillSigned, signWidth, strokeSigned } from './signart';
@@ -76,6 +76,7 @@ import { townGroundSteps } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
 import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
+import { cutPlate, PLATE_INK } from './cutplate';
 import { dart } from './dart';
 import { pointOn, stationUnder } from './roofaim';
 import { DROP_FORE, dropPicture, dropUnder } from './dropaim';
@@ -288,7 +289,6 @@ import { POSTS, extraSprite } from './trades';
 import { Residents, residentSprite, scrollSprite, type Resident } from './townsfolk';
 import { TownSpeech, plateRow, SPEECH_FADE, SPEECH_SHOWN, wrapSpeech } from './townspeech';
 import { Waysiders, type Wayside } from './waysiders';
-import { touchWords } from '../ui/touch';
 import { SACK } from '../data/firstlands';
 import { WAYSIDERS, type WaysideId } from '../data/waysiders';
 import { landNear } from '../game/firstlands';
@@ -298,7 +298,7 @@ import { TOWN_BODIES, tradeOf } from '../data/townsfolk';
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, ragSprite, signpostSprite } from './props';
 import { ragNear } from '../game/rags';
 import { signpostAt, signpostWays } from './signposts';
-import { drawFarMarks, drawGoalPin } from './realmmarks';
+import { drawFarMarks, drawGoalPin, GOLD, INK, plate } from './realmmarks';
 import { labelSpot } from './labelspot';
 import { MeetingFires, Pastimes, bear, findSprite, handsFree, restFrame, seated, type Rest } from './pastimes';
 import { GATHER, HURT, STRIKE } from './strides';
@@ -968,10 +968,6 @@ export class Renderer implements Host3D {
   private frameNo = 0;
   private corpseDelve = false;
   private critAt = -1;
-  /** Monster lore, phones (no hover there): the kinds already struck, and the one whose line shows under it for a while. */
-  private struck = new Set<string>();
-  private struckFoe: Monster | null = null;
-  private struckUntil = 0;
   private cacheWorld: object | null = null;
   /** The 3D view (null: classic 2D, by choice or when WebGL is missing). */
   three: World3D | null = null;
@@ -1081,7 +1077,6 @@ export class Renderer implements Host3D {
     // a crit kicks the camera a hair and marks the blow for the knockback below
     g.on('sfx', (k: string) => {
       if (k === 'pickup' || k === 'loot' || k === 'gather') this.gladAt = this.t;
-      if (k === 'hit' || k === 'crit') this.firstBlow();
       if (k !== 'crit') return;
       this.critAt = this.t;
       this.shake = Math.max(this.shake, 0.05);
@@ -1968,7 +1963,8 @@ export class Renderer implements Host3D {
     return c;
   }
 
-  drawMinimap(target: HTMLCanvasElement, full = false) {
+  /** `land`: the full map's sheet (ui/bigmap.ts), printed at the canvas's own size; without it, the tiles as they are. */
+  drawMinimap(target: HTMLCanvasElement, full = false, land: HTMLCanvasElement | null = null) {
     const ctx = target.getContext('2d')!;
     const g = this.g;
     this.syncWorld();
@@ -1993,9 +1989,16 @@ export class Renderer implements Host3D {
       sw = view;
       sh = view;
     }
-    if (base.width) ctx.drawImage(base, sx - bx0, sy - by0, sw, sh, 0, 0, W, H);
+    if (land) ctx.drawImage(land, 0, 0, W, H);
+    else if (base.width) ctx.drawImage(base, sx - bx0, sy - by0, sw, sh, 0, 0, W, H);
     const k = W / sw;
+    // (the full map's names are laid out together, at the end: no two on the same spot)
+    const names = this.mapNames;
+    names.length = 0;
+    const named = (text: string, x: number, y: number, gap: number, more?: Partial<MapName>) => void names.push({ text, x, y, gap, w: 0, ...more });
     const dot = (x: number, y: number, col: string, r: number) => {
+      // (on the printed sheet a mark keeps a black edge, whatever ink it lies on)
+      if (land) (ctx.fillStyle = '#15120e'), ctx.fillRect((x - sx) * k - r / 2 - 2, (y - sy) * k - r / 2 - 2, r + 4, r + 4);
       ctx.fillStyle = col;
       ctx.fillRect((x - sx) * k - r / 2, (y - sy) * k - r / 2, r, r);
     };
@@ -2039,19 +2042,7 @@ export class Renderer implements Host3D {
         ctx.fill();
         ctx.stroke();
         // (the sleeper's pages go unnamed: three labels around him would bury his own)
-        if (full && placeDef(site)?.kind !== 'page') {
-          ctx.save();
-          ctx.font = '11px sans-serif';
-          ctx.textAlign = 'center';
-          // a dark rim keeps the name readable over the Whitewold's snow
-          ctx.strokeStyle = 'rgba(20,14,10,0.8)';
-          ctx.lineWidth = 3;
-          ctx.lineJoin = 'round';
-          ctx.strokeText(placeDef(site)?.name ?? '', px, py - r - 3);
-          ctx.fillStyle = '#f0e6c8';
-          ctx.fillText(placeDef(site)?.name ?? '', px, py - r - 3);
-          ctx.restore();
-        }
+        if (full && placeDef(site)?.kind !== 'page') named(placeDef(site)?.name ?? '', px, py, r);
       }
     // the outposts out in the wilds, once seen: a small walled square (named on the full map); Scorchwell's in stone
     for (const op of g.delve ? [] : g.world.outposts) {
@@ -2066,12 +2057,7 @@ export class Renderer implements Host3D {
       ctx.fillRect(px - r, py - r, 2 * r, 2 * r);
       ctx.fillStyle = stone ? '#ff7a3a' : '#ffb04a';
       ctx.fillRect(px - r / 3, py - r / 3, (2 * r) / 3, (2 * r) / 3);
-      if (full) {
-        ctx.font = '12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#f0e6c8';
-        ctx.fillText(stone ? SCORCH_NAME : OUTPOST_NAME, px, py - r - 4);
-      }
+      if (full) named(stone ? SCORCH_NAME : OUTPOST_NAME, px, py, r);
     }
     // Thistledown Croft: a little fenced square (green once it is the player's; named on the full map)
     const cr = g.delve ? null : g.world.croft;
@@ -2085,12 +2071,7 @@ export class Renderer implements Host3D {
       ctx.fillRect(px - r, py - r, 2 * r, 2 * r);
       ctx.fillStyle = g.s.homestead ? '#e8d8a8' : '#6e6452';
       ctx.fillRect(px - r / 2, py - r / 2, r, r * 0.9);
-      if (full) {
-        ctx.font = '12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#f0e6c8';
-        ctx.fillText(CROFT_NAME, px, py - r - 4);
-      }
+      if (full) named(CROFT_NAME, px, py, r);
     }
     // a spot a camp tale pointed at (camptales.ts): a small pulsing parchment diamond with a dark heart, named on the full map
     const tp = g.delve ? null : talePin(g);
@@ -2111,19 +2092,7 @@ export class Renderer implements Host3D {
       ctx.stroke();
       ctx.fillStyle = 'rgba(60,40,20,0.95)';
       ctx.fillRect(px - 1, py - 1, 2, 2);
-      if (full) {
-        ctx.save();
-        ctx.font = '11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = 'rgba(20,14,10,0.8)';
-        ctx.lineWidth = 3;
-        ctx.lineJoin = 'round';
-        const lbl = TALE_PIN_PREFIX + tp.label;
-        ctx.strokeText(lbl, px, py - r - 3);
-        ctx.fillStyle = TALE_COLOR;
-        ctx.fillText(lbl, px, py - r - 3);
-        ctx.restore();
-      }
+      if (full) named(TALE_PIN_PREFIX + tp.label, px, py, r);
     }
     // a place pinged from chat (ui/chatplaces.ts): rings rolling out from it for PING_SECS; off the small map's view, an
     // arrow on its rim points the way
@@ -2168,22 +2137,47 @@ export class Renderer implements Host3D {
     const goal = !win && !g.delve ? this.gm.tgt : null;
     // (the full map is drawn smaller on a phone: its two names keep a size to read)
     const em = full ? Math.max(1, W / (target.clientWidth || W)) : 1;
-    if (goal && goal.kind !== 'zone') this.goalPin(ctx, (goal.x - sx) * k, (goal.y - sy) * k, W, H, full ? goal.label : '', em);
-    dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
-    if (full && !g.delve && !win) {
-      ctx.font = `${Math.round(12 * em)}px sans-serif`;
-      ctx.fillStyle = '#fff';
-      ctx.textAlign = 'center';
-      ctx.fillText('Brindlehollow', (TOWN_X - sx) * k, (TOWN_Y - 13 - sy) * k);
-    }
+    if (goal && goal.kind !== 'zone') this.goalPin(ctx, (goal.x - sx) * k, (goal.y - sy) * k, W, H, full, em);
+    if (goal && goal.kind !== 'zone' && full) named(`Goal: ${goal.label}`, (goal.x - sx) * k, (goal.y - sy) * k, 22 * em, { first: true });
+    dot(g.p.x, g.p.y, '#ffe040', full ? 12 * em : 5);
+    if (full && !g.delve && !win) named('Brindlehollow', (TOWN_X - sx) * k, (TOWN_Y - 13 - sy) * k, 0);
+    // (you, on the mark's own yellow)
+    if (full && !g.delve && !win) named('You', (g.p.x - sx) * k, (g.p.y - sy) * k, 9 * em, { first: true, ground: '#ffe040' });
+    if (names.length) this.writeMapNames(ctx, (g.p.x - sx) * k, (g.p.y - sy) * k, W, H, em);
   }
 
-  /** The goal on a map: a gold pin whose point is the place, named on the full map; nothing off the small map's view. */
-  private goalPin(ctx: CanvasRenderingContext2D, x: number, y: number, W: number, H: number, name: string, em: number) {
+  private readonly mapNames: MapName[] = [];
+  /** The full map's names, each on a slip (black; yours yellow) beside its mark, where no other lies (mapnames.ts); (x0, y0): the player on it. */
+  private writeMapNames(ctx: CanvasRenderingContext2D, x0: number, y0: number, W: number, H: number, em: number) {
+    const px = Math.round(14 * em), h = Math.round(20 * em);
+    ctx.save();
+    ctx.font = `bold ${px}px 'Cut Line', sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    for (const n of this.mapNames) (n.w = ctx.measureText(n.text).width + 14 * em), (n.gap += 3 * em);
+    for (const { n, x, y } of layNames(this.mapNames, x0, y0, W, H, h)) {
+      const w = n.w;
+      ctx.fillStyle = n.ground ?? '#15120e';
+      ctx.beginPath();
+      ctx.moveTo(x, y + 2 * em);
+      ctx.lineTo(x + w * 0.4, y);
+      ctx.lineTo(x + w, y + em);
+      ctx.lineTo(x + w - 2 * em, y + h);
+      ctx.lineTo(x + w * 0.3, y + h - 2 * em);
+      ctx.lineTo(x + em, y + h);
+      ctx.fill();
+      ctx.fillStyle = n.ground ? '#15120e' : '#eef0e2';
+      ctx.fillText(n.text, x + 7 * em, y + h / 2 + em);
+    }
+    ctx.restore();
+  }
+
+  /** The goal on a map: a gold pin whose point is the place; nothing off the small map's view. */
+  private goalPin(ctx: CanvasRenderingContext2D, x: number, y: number, W: number, H: number, name: boolean, em: number) {
     if (x < 0 || y < 0 || x > W || y > H) return;
     const r = name ? 7 * em : 5;
     // (near the top edge it hangs under its place)
-    const up = y > r * 3 + (name ? 14 * em : 0) ? -1 : 1;
+    const up = y > r * 3 ? -1 : 1;
     ctx.save();
     ctx.fillStyle = '#ffd34a';
     ctx.strokeStyle = 'rgba(20,14,10,0.95)';
@@ -2200,18 +2194,6 @@ export class Renderer implements Host3D {
     ctx.beginPath();
     ctx.arc(x, y + up * r * 1.8, r * 0.36, 0, Math.PI * 2);
     ctx.fill();
-    if (name) {
-      ctx.font = `bold ${Math.round(13 * em)}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const half = ctx.measureText(name).width / 2 + 4;
-      const tx = Math.max(half, Math.min(W - half, x));
-      const ty = y + up * (r * 2.8 + 9 * em);
-      ctx.lineWidth = 3;
-      ctx.strokeText(name, tx, ty);
-      ctx.fillStyle = '#ffe296';
-      ctx.fillText(name, tx, ty);
-    }
     ctx.restore();
   }
 
@@ -2625,7 +2607,7 @@ export class Renderer implements Host3D {
     // ground loot (its names are laid out and painted after everything that stands: layDropNames, paintDropNames)
     this.dropN = this.dropsNamed = this.nameN = 0;
     const naming = this.zoom > 1.5, onName = this.hover?.named ?? null, namePx = Math.round(9 + this.zoom * 1.5);
-    if (namePx !== this.namePx) (this.nameWide.clear(), (this.namePx = namePx), (this.nameFont = `${namePx}px sans-serif`));
+    if (namePx !== this.namePx) (this.nameWide.clear(), (this.namePx = namePx), (this.nameFont = `${namePx}px 'Cut Line', sans-serif`));
     for (const l of g.loot) {
       if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
       const [sx, sy] = this.worldToScreen(l.x, l.y);
@@ -2867,7 +2849,9 @@ export class Renderer implements Host3D {
       ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2);
       const px = f.small ? Math.round(10 + this.zoom * 1.2) : Math.round((f.big ? 16 : 12) + this.zoom * 1.5);
       if (f.small) ctx.globalAlpha *= 0.85;
-      this.outlinedText(f.small ? `${px}px sans-serif` : `bold ${px}px sans-serif`, px, f.color, f.text, sx, sy, 'rgba(0,0,0,0.85)', undefined, true);
+      // (a wound or a cure starts over the hero's name, never on it)
+      const lift = f.color === '#ff5555' || f.color === '#5dff7a' ? px * 1.7 + this.crown(this) * this.scale : 0;
+      this.outlinedText(f.small ? `${px}px 'Cut Line', sans-serif` : `bold ${px}px 'Cut Line', sans-serif`, px, f.color, f.text, sx, sy - lift, 'rgba(0,0,0,0.85)', undefined, true);
     }
     ctx.globalAlpha = 1;
     // (in a drawn town the pointer goes over the service names, below)
@@ -2931,9 +2915,6 @@ export class Renderer implements Host3D {
       const notes = m.dead || m.lurk || burrowed(m) || unstirred(m) ? '' : beastBadge(g, m);
       if (notes) this.badge(notes, m.x, m.y + (hint ? 1.07 : 0.62), '#b8b0a0');
     }
-    // (a foe the mouse is on has its line already)
-    const struck = this.struckFoe;
-    if (struck && this.t < this.struckUntil && !struck.lurk && !burrowed(struck) && !unstirred(struck) && !(this.hover && this.hot === struck)) this.badge(beastBadge(g, struck), struck.x, struck.y + 0.62, '#b8b0a0');
     this.placeOverlays(inView);
     // old-realm ruins: searchable once a realm day
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.ruins ?? []).includes(this.hot as LandmarkSite)) {
@@ -3327,7 +3308,7 @@ export class Renderer implements Host3D {
     const sx = mid + dx;
     const sy = foot0 + dy;
     const px = Math.round(9 + this.zoom * 1.2);
-    const font = `${px}px sans-serif`;
+    const font = `${px}px 'Cut Line', sans-serif`;
     const half = this.textW(ctx, font, text) / 2 + 4;
     const foot = Math.ceil(px * 0.3);
     alpha *= labelOpacity(sx - half, sy - px, sx + half, sy + foot, this.canvas.width, this.canvas.height);
@@ -3336,9 +3317,8 @@ export class Renderer implements Host3D {
     if (alpha < 1) ctx.globalAlpha = alpha;
     ctx.font = font;
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(17,13,10,0.78)';
-    ctx.beginPath();
-    ctx.roundRect(Math.round(sx - half), Math.round(sy - px), Math.ceil(2 * half), px + foot, 3);
+    ctx.fillStyle = PLATE_INK;
+    cutPlate(ctx, Math.round(sx - half), Math.round(sy - px), Math.ceil(2 * half), px + foot);
     ctx.fill();
     this.badgeRoom.push(sx - half, sy - px, sx + half, sy + foot);
     ctx.fillStyle = color;
@@ -3463,7 +3443,7 @@ export class Renderer implements Host3D {
       for (const l of this.labels)
         if (l.key === key) {
           const px = Math.round(9 + this.zoom * 1.4);
-          half = Math.max(half, this.textW(this.ctx, `${i ? '' : 'bold '}${px}px sans-serif`, l.text) / 2);
+          half = Math.max(half, this.textW(this.ctx, `${i ? '' : 'bold '}${px}px 'Cut Line', sans-serif`, l.text) / 2);
           top = Math.min(top, l.sy - px);
           break;
         }
@@ -3757,7 +3737,7 @@ export class Renderer implements Host3D {
   /** Station-name fonts by size (px), built once: a shrunk name must not build a font string every frame. */
   private stationFonts: string[] = [];
   private stationFont(px: number): string {
-    return (this.stationFonts[px] ??= `bold ${px}px Georgia, serif`);
+    return (this.stationFonts[px] ??= `bold ${px}px 'Cut Line', sans-serif`);
   }
   private shadeTmp: Shade = { rx: 0, ry: 0, a: 0 };
   /** 3D: contact shades queued this frame, 5 numbers each (x, y, rx, ry, strength); see flushShades. */
@@ -4307,7 +4287,7 @@ export class Renderer implements Host3D {
         const [sx, sy] = this.worldToScreen(site.x + 0.7 + ph * 0.5, site.y + 0.6, 0.5 + ph * 0.9);
         ctx.save();
         ctx.globalAlpha = Math.min(1, ph * 4) * (1 - ph) * 0.95;
-        ctx.font = `bold ${Math.round(7 + this.zoom * (2 + ph * 2))}px sans-serif`;
+        ctx.font = `bold ${Math.round(7 + this.zoom * (2 + ph * 2))}px 'Cut Line', sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(20,14,10,0.8)';
@@ -4821,7 +4801,7 @@ export class Renderer implements Host3D {
     // (a door under a HUD panel is out of sight too: an arrow beside the panel says where)
     const [mx, my] = this.worldToScreen(gm.x, gm.y, gm.h + 0.35);
     const onScreen = inView && !covered(mx, my, this.hudRects(), 6);
-    const gold = '#ffe296';
+    const gold = GOLD;
     ctx.save();
     ctx.globalAlpha = 0.9 * gm.a;
     ctx.lineJoin = 'round';
@@ -4865,43 +4845,36 @@ export class Renderer implements Host3D {
         const back = this.glide('back', drawBack(ax, ay, e[0], e[1], this.signRects(), 18, 110));
         const far = Math.hypot(ax - e[0], ay - e[1]) || 1;
         const ex = e[0] + ((ax - e[0]) / far) * back, ey = e[1] + ((ay - e[1]) / far) * back;
-        ctx.fillStyle = 'rgba(14,12,20,0.62)';
-        ctx.strokeStyle = 'rgba(255,226,150,0.55)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(ex, ey, 14 * pulse, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        // a gold dart, cut out of the black block
         ctx.translate(ex, ey);
         ctx.rotate(ang);
+        dart(ctx, 14 * pulse);
+        ctx.lineWidth = 8;
+        ctx.lineJoin = 'miter';
+        ctx.strokeStyle = INK;
+        ctx.stroke();
         ctx.fillStyle = gold;
-        dart(ctx, 11.5);
         ctx.fill();
+        ctx.lineJoin = 'round';
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         // the target's name, on the inner side of the arrow
         const label = `${gm.label} · ${Math.round(gm.dist)}m`;
-        ctx.font = '11px sans-serif';
+        ctx.font = "700 14px 'Cut Line', sans-serif";
         const tw = ctx.measureText(label).width;
         const town = this.inTown;
-        const spot = labelSpot(ex, ey, ang, tw / 2 + (town ? 6 : 2), town ? 9 : 8, 19, cw, ch, this.hudRects(), this.signRects());
+        const spot = labelSpot(ex, ey, ang, tw / 2 + (town ? 9 : 2), town ? 13 : 9, 19, cw, ch, this.hudRects(), this.signRects());
         const lx = ex + this.glide('x', spot[0] - ex), ly = ey + this.glide('y', spot[1] - ey);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (town) {
           // on the plate of the road's marks (realmmarks.ts): it reads over the roofs' names
-          ctx.fillStyle = 'rgba(14,12,20,0.72)';
-          ctx.strokeStyle = 'rgba(255,226,150,0.7)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.roundRect(Math.round(lx - tw / 2 - 6) + 0.5, Math.round(ly - 9) + 0.5, Math.round(tw + 12), 17, 4);
-          ctx.fill();
-          ctx.stroke();
+          plate(ctx, lx - tw / 2 - 9, ly - 11, tw + 18, 21, gold);
         } else {
           ctx.lineWidth = 3;
-          ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+          ctx.strokeStyle = INK;
           ctx.strokeText(label, lx, ly);
         }
-        ctx.fillStyle = '#f3e6c4';
+        ctx.fillStyle = '#eef0e2';
         ctx.fillText(label, lx, ly);
       }
     }
@@ -5054,9 +5027,9 @@ export class Renderer implements Host3D {
     L.sort((a, b) => a.prio - b.prio);
     const bigPx = Math.round(9 + this.zoom * 1.4);
     const smallPx = Math.round(8 + this.zoom);
-    const big = `${bigPx}px sans-serif`;
+    const big = `${bigPx}px 'Cut Line', sans-serif`;
     const bold = `bold ${big}`;
-    const small = `${smallPx}px sans-serif`;
+    const small = `${smallPx}px 'Cut Line', sans-serif`;
     // zooming changes the fonts: the pre-drawn texts of the old size are of no more use
     if (big !== this.labelFont) {
       this.labelFont = big;
@@ -5650,7 +5623,7 @@ export class Renderer implements Host3D {
     const ctx = this.ctx;
     const px = Math.round(8 + this.zoom), step = px + 2;
     ctx.save();
-    ctx.font = `${px}px sans-serif`;
+    ctx.font = `${px}px 'Cut Line', sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const half = Math.max(...b.lines.map((l) => ctx.measureText(l).width)) / 2 + 6, tall = b.lines.length * step + 6;
@@ -5662,9 +5635,8 @@ export class Renderer implements Host3D {
     if (sx > 0 && sx < cw && bottom - tall >= 0 && bottom <= ch) {
       this.placed.reserve(x - half, bottom - tall, x + half, bottom);
       ctx.globalAlpha = this.reducedMotion && this.reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (this.t - b.until + SPEECH_SHOWN) / SPEECH_FADE, (b.until - this.t) / SPEECH_FADE));
-      ctx.fillStyle = 'rgba(14,12,20,0.72)';
-      ctx.beginPath();
-      ctx.roundRect(x - half, bottom - tall, 2 * half, tall, 6);
+      ctx.fillStyle = PLATE_INK;
+      cutPlate(ctx, x - half, bottom - tall, 2 * half, tall);
       ctx.fill();
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0,0,0,0.75)';
@@ -5692,13 +5664,9 @@ export class Renderer implements Host3D {
     }
   }
 
-  /** Asked once, at the first plate. */
-  private onTouch: boolean | null = null;
-
   /** A place's name, and what a click would do. */
   private placePlate(site: PlaceSite) {
-    const [title, words, col] = placeBadge(this.g, site);
-    const line = touchWords(words, (this.onTouch ??= isTouchDevice()));
+    const [title, line, col] = placeBadge(this.g, site);
     const x = site.x + 0.5;
     const top = site.y + 0.2 - placeHeight(site.id);
     const px = Math.round(9 + this.zoom * 1.2);
@@ -5720,7 +5688,7 @@ export class Renderer implements Host3D {
     const [hx, hy] = this.worldToScreen(p.x, p.y - 1.25);
     placed.reserve(hx - this.scale * 0.45, hy, hx + this.scale * 0.45, this.worldToScreen(p.x, p.y + 0.1)[1]);
     for (const r of this.hudRects()) placed.reserve(r.x, r.y, r.x + r.w, r.y + r.h);
-    const font = `${px}px sans-serif`;
+    const font = `${px}px 'Cut Line', sans-serif`;
     const half = Math.max(this.textW(ctx, font, title), this.textW(ctx, font, line)) / 2 + 4;
     const [sx, sy] = this.worldToScreen(x, y);
     const y0 = sy - px - row, y1 = sy + Math.ceil(px * 0.3);
@@ -6322,15 +6290,6 @@ export class Renderer implements Host3D {
     let s = Infinity;
     for (const t of telegraphs(this.g)) if (t.hit) s = Math.min(s, this.g.now - t.at);
     return s;
-  }
-
-  /** The player's first blow on a kind, on a phone: its line under the foe for 4 s. */
-  private firstBlow() {
-    const a = this.g.action;
-    if (a?.type !== 'attack' || this.struck.has(a.monster.def.id) || !isTouchDevice() || !beastBadge(this.g, a.monster)) return;
-    this.struck.add(a.monster.def.id);
-    this.struckFoe = a.monster;
-    this.struckUntil = this.t + 4;
   }
 
   /** Label priority boost for the player's current target and for monsters fighting them. */

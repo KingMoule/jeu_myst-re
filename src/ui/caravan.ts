@@ -91,9 +91,9 @@ export function bindCaravanBoard(el: HTMLElement, g: Game, refresh: () => void) 
     (b) =>
       (b.onclick = () => {
         const r = act(g, 'sponsorCaravan', b.dataset.sponsor!);
-        if (r === 'gold') g.toast('Not enough gold for the fee and the cargo.', '#ff8080');
-        else if (r === 'cargo') g.toast('That cargo is no longer on offer.', '#cccccc');
-        else if (r === 'blocked') g.toast('No caravan can leave right now.', '#cccccc');
+        if (r === 'gold') g.toast('Not enough gold for the fee and the cargo.', 'var(--bad)');
+        else if (r === 'cargo') g.toast('That cargo is no longer on offer.', 'var(--soft)');
+        else if (r === 'blocked') g.toast('No caravan can leave right now.', 'var(--soft)');
         refresh();
       }),
   );

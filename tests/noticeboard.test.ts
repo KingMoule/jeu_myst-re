@@ -196,7 +196,7 @@ describe('the Timed tab (notices)', () => {
     const toasts: string[] = [];
     const open = new Set<string>();
     const el = { classList: { contains: (c: string) => open.has(c), add: (c: string) => open.add(c), remove: (c: string) => open.delete(c) }, addEventListener: () => {}, querySelector: () => null, innerHTML: '', scrollTop: 0 };
-    const book = new Questbook(g, { toast: () => {}, note: (t) => void toasts.push(t), modal: () => () => {}, goalsDirty: () => {}, beforeOpen: () => {} }, el as unknown as HTMLElement, () => false);
+    const book = new Questbook(g, { toast: () => {}, note: (t) => void toasts.push(t), modal: () => () => {}, goalsDirty: () => {}, beforeOpen: () => {} }, el as unknown as HTMLElement);
     const fresh = () => questbookModel(g).board.filter((s) => s.card?.fresh).map((s) => s.id);
     expect(fresh()).toEqual([WEEK_ID, ROUND_ID, riteNow(g)]);
     // (with a quest running, the book opens on the tab it was left on)

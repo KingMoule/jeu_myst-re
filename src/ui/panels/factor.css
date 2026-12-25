@@ -1,0 +1,17 @@
+/* The factor's window (factor.ts): a pair of scales. What one pays stands in one column, what one gets in the next, each
+   with its own two buttons on the row pointed at. */
+#station[data-kind='scorch_factor'] { --print: color-mix(in srgb, var(--i-gold), var(--i-clay)); }
+#station.town[data-kind='scorch_factor'].cut { --over: 80px; }
+#station.town[data-kind='scorch_factor'].cut > h2 { padding-top: 40px; }
+.fc-gold { display: flex; justify-content: space-between; gap: var(--sp-5); margin-bottom: var(--sp-4); font-size: var(--fs-md); }
+.fc-heads { display: flex; margin-left: auto; font: 700 var(--fs-sm)/1 var(--cut); color: var(--soft); }
+.fc-heads > span { box-sizing: border-box; width: 158px; padding-right: 94px; text-align: right; white-space: nowrap; }
+/* (the two columns keep their names while the board goes by) */
+#station[data-kind='scorch_factor'] .sect { position: sticky; top: 0; z-index: 3; margin-top: 0; padding: 6px 0; background: var(--soot); }
+.fc-side { flex: none; display: flex; align-items: center; gap: var(--sp-4); width: 158px; }
+.fc-side .fig { flex: none; min-width: 64px; font: 400 26px/0.8 var(--block); text-align: right; font-variant-numeric: tabular-nums; }
+.recipe:not(:hover, :focus-within, :focus-visible) .fc-side .k-acts { opacity: 0; }
+.fc-side .k-acts { display: grid; grid-template-columns: 36px 36px; gap: var(--sp-2); }
+.fc-side .k-acts button { padding: 0; }
+.recipe:is(:hover, :focus-visible, :focus-within) .fc-side button:not(:hover, :disabled) { background: var(--soot); color: var(--chalk); }
+.fc-none { grid-column: 1 / -1; font-size: var(--fs-sm); }

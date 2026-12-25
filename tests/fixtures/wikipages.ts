@@ -13,7 +13,7 @@ const list = (id: string, text: string, chip?: string): Ref => ({ id: `list.${id
 const HOME = r('home', 'Main page');
 const need = (id: string, n: number, have: number, vault?: number): Need => ({ id, need: n, have, ...(vault && { vault }) });
 const mat = (id: string, text: string) => r(`item.${id}`, text);
-const col = (key: string, title: string, p: 1 | 2 | 3 = 1, num = false): Col => ({ key, title, p, ...(num && { num }) });
+const col = (key: string, title: string, p: Col['p'] = 1, num = false): Col => ({ key, title, p, ...(num && { num }) });
 const row = (id: string, cells: Cell[], more: Partial<Row> = {}): Row => ({ id, cells, ...more });
 const entry = (kind: PageKind, key: string, title: string, under: string, door: Entry['door'], cats: string[] = [], alias: Entry['alias'] = []): Entry => ({ id: `${kind}.${key}`, kind, key, title, under, door, cats, alias });
 const words = (id: 'signs' | 'life' | 'tale' | 'truth', title: string): Section => ({ id, title, words: id });
@@ -353,7 +353,7 @@ const forge: ListPage = {
   chips: [{ id: 'ready', name: 'Ready', n: 6 }, { id: 'Bars', name: 'Bars', n: 3 }, { id: 'Arms', name: 'Arms', n: 5 }, { id: 'Armour', name: 'Armour', n: 6 }, { id: 'Tools', name: 'Tools', n: 1 }],
   table: {
     id: 'making.forge', sort: 'level', note: 'XP a minute: at your level, while the goods last.',
-    cols: [col('makes', 'Makes'), col('level', 'Level', 1, true), col('takes', 'Takes', 2), col('rate', 'XP a minute at the bench', 2, true), col('xp', 'XP', 3, true), col('cost', 'Cost', 3, true), col('profit', 'Profit', 3, true), col('gain', 'Profit a minute', 3, true), col('sold', 'Sold in the last hour', 3, true)],
+    cols: [col('makes', 'Makes'), col('level', 'Level', 1, true), col('takes', 'Takes', 2), col('rate', 'XP a minute at the bench', 2, true), col('xp', 'XP', 3, true), col('cost', 'Cost', 3, true), col('profit', 'Profit', 3, true), col('gain', 'Profit a minute', 3, true), col('sold', 'Sold in the last hour', 4, true)],
     rows: (
       [
         ['smelt_1', COPPER_BAR, 1, [need('ore_copper', 2, 31)], 420, 14, 'Bars', true], ['smith_sword_1', r('gear.sword', 'Copper Sword', 'smith_sword_1'), 2, [need('bar_copper', 2, 14)], 1200, 60, 'Arms', true], ['smith_helm_1', r('gear.helm', 'Copper Helm', 'smith_helm_1'), 3, [need('bar_copper', 2, 14)], 1200, 60, 'Armour', true],
