@@ -19,7 +19,7 @@ import { avgPrice } from './game/market';
 import { justArrived } from './game/goalmarker';
 import { MENU_REACH, actTown, clickAt, pickTown, touchPad, townMenuLabel, type ClickUi } from './game/townpick';
 import { newHoverHit, pickHover, townOpts, type HoverHit } from './render/hover';
-import { FIRST_LAND } from './data/firstlands';
+import { LAND } from './data/lands';
 import type { WaysideId } from './data/waysiders';
 import { PLACE_REACH, placeAt } from './game/places';
 import type { PlaceSite } from './game/world';
@@ -767,7 +767,7 @@ async function boot() {
     }
     // (a place with a card: the click walks there, as to any place; `arrive` opens it)
     const site = placeAt(g, Math.floor(wx), Math.floor(wy));
-    if (site && FIRST_LAND[site.id]?.opens === 'card' && pickHover(g, wx, wy, under, !!renderer.three).obj === site) goingTo = { land: site };
+    if (site && LAND[site.id]?.opens === 'card' && pickHover(g, wx, wy, under, !!renderer.three).obj === site) goingTo = { land: site };
     return clickAt(g, wx, wy, townOpts(g, !!renderer.three, touch ? touchPad(renderer.zoom) : 0), clickUi);
   };
   /** A right-click or a long press: a menu of what a drawn town has there when it is more than one thing, and "Look it up" for what has a page. True when it opened. */

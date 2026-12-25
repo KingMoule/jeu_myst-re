@@ -1,7 +1,9 @@
 // Ticket D (docs/design/first-lands.md §2 "What is drawn"): what stands at a first land. One picture a place, by its state for
 // this player, all of them through `drawSprite` (a voxel model in 3D, the sprite in classic 2D). One pixel is 1/16 tile,
 // the anchor the bottom centre. Each has an outline nothing else in the Vale has, to be known from 12 tiles off.
-import { FIRST_LAND, ROWS, SACK, type LandKind } from '../data/firstlands';
+import { ROWS, SACK, type FirstKind } from '../data/firstlands';
+import { LAND, type LandKind } from '../data/lands';
+import type { WildKind } from '../data/wildlands';
 import { doneToday, landNum } from '../game/firstlands/common';
 import { rowsShown } from '../game/firstlands/daily';
 import { dawnsAt } from '../game/firstlands/weir';
@@ -9,6 +11,7 @@ import type { Game } from '../game/game';
 import { secondSack } from '../game/places';
 import type { PlaceSite } from '../game/world';
 import { fromMatrix, type Palette } from './sprites';
+import { WILD_HEIGHT, WILD_LOOKS, wildLook } from './wildlands';
 
 const PAL: Palette = {
   k: '#3a231d', t: '#73452d', w: '#94603a', T: '#bd8951', // timber
@@ -219,7 +222,7 @@ export function sackSwing(wallMs: number): number {
 }
 
 /** Every picture of a kind, by name (the tests draw them all). */
-export const LAND_LOOKS: Record<LandKind, Record<string, () => string[]>> = {
+export const LAND_LOOKS: Record<FirstKind, Record<string, () => string[]>> = {
   gauge: { bare: () => gaugeRows(false), full: () => gaugeRows(true) },
   weir: { open0: () => weirRows('open', 0), open1: () => weirRows('open', 1), shut: () => weirRows('shut'), full0: () => weirRows('full', 0), full1: () => weirRows('full', 1) },
   sack: Object.fromEntries([-2, -1, 0, 1].flatMap((k) => [[`${k}`, () => sackRows(k)], [`${k}b`, () => sackRows(k, true)]])),
@@ -228,21 +231,22 @@ export const LAND_LOOKS: Record<LandKind, Record<string, () => string[]>> = {
   rub: { oak: rubRows },
   rows: Object.fromEntries([2, 3, 4, 5].flatMap((n) => [[`${n}`, () => rowsRows(n, false)], [`${n}p`, () => rowsRows(n, true)]])),
 };
+const looksOf = (kind: LandKind) => LAND_LOOKS[kind as FirstKind] ?? WILD_LOOKS[kind as WildKind];
 const MADE = new Map<string, Map<string, HTMLCanvasElement>>();
 export function landPicture(kind: LandKind, look: string): HTMLCanvasElement {
   let of = MADE.get(kind);
   if (!of) MADE.set(kind, (of = new Map()));
   let c = of.get(look);
-  if (!c) of.set(look, (c = fromMatrix(`land:${kind}:${look}`, LAND_LOOKS[kind][look], PAL)));
+  if (!c) of.set(look, (c = fromMatrix(`land:${kind}:${look}`, looksOf(kind)[look], PAL)));
   return c;
 }
 
 /** How high (tiles) each stands: the plate goes above it. */
-export const LAND_HEIGHT: Record<LandKind, number> = { gauge: 1.9, weir: 1.65, sack: 2.4, bowl: 1.4, knock: 2.0, rub: 2.65, rows: 1.25 };
+export const LAND_HEIGHT: Record<FirstKind, number> = { gauge: 1.9, weir: 1.65, sack: 2.4, bowl: 1.4, knock: 2.0, rub: 2.65, rows: 1.25 };
 
 const FULL = ['full0', 'full1'], OPEN = ['open0', 'open1'], PLAIN = ['2', '3', '4', '5'], PULLED = ['2p', '3p', '4p', '5p'];
 /** What a place shows this player now. */
-function lookOf(g: Game, id: string, kind: LandKind, t: number): string {
+function lookOf(g: Game, id: string, kind: FirstKind, t: number): string {
   switch (kind) {
     case 'gauge':
       return doneToday(g, id) ? 'full' : 'bare';
@@ -266,6 +270,11 @@ function lookOf(g: Game, id: string, kind: LandKind, t: number): string {
 const SWUNG = ['-2', '-1', '0', '1'], SWUNG_TWO = ['-2b', '-1b', '0b', '1b'];
 
 export function landSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement {
-  const { kind } = FIRST_LAND[site.id];
-  return landPicture(kind, lookOf(g, site.id, kind, t));
+  const { kind } = LAND[site.id];
+  return landPicture(kind, Object.hasOwn(WILD_LOOKS, kind) ? wildLook(g, site.id, kind as WildKind) : lookOf(g, site.id, kind as FirstKind, t));
 }
+/** How high (tiles) what stands at a small place is; undefined: no such place. */
+export const landHeight = (id: string): number | undefined => {
+  const kind = LAND[id]?.kind;
+  return LAND_HEIGHT[kind as FirstKind] ?? WILD_HEIGHT[kind as WildKind];
+};

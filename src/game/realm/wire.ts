@@ -190,6 +190,8 @@ const NOT_EXTRA = new Set([
   'wanderAt', 'wx', 'wy', 'boss', 'flash', 'face', 'contrib', 'teleAt', 'dead', 'size', 'color', 'accent', 'elite', 'worldBoss', 'thornPricked',
   // a notice's target mark (questboard.ts): its strikers and the posting are the server's; the client draws the elite
   'bounty',
+  // the wild between the towns (src/game/wild/): whom a herd watches, what it runs from, its breath, when a pilferer finds more, a cairn's count of its stamps
+  'watch', 'boltX', 'boltY', 'bolts', 'breathAt', 'stalkedBy', 'findAt', 'roseHp', 'stomps',
 ]);
 
 /** The rest of a monster's fields. */

@@ -17,7 +17,7 @@ import type { RealmGameWorld } from '../game/realm/harness';
 import type { HubInfo, RealmPlan } from '../game/realm/plan';
 import { REGIONAL_COLOR } from '../game/regionals';
 import { ELITE_COLOR } from '../data/elites';
-import { FIRST_LANDS } from '../data/firstlands';
+import { LANDS } from '../data/lands';
 import { PLACES, placeDef } from '../data/places';
 import { placeSeen } from '../game/places';
 import { lookTileColor, COARSE_KIND, LOOK_NAMES, type RealmTiles } from '../render/realmlooks';
@@ -43,6 +43,7 @@ import {
   type MapField,
   type UnwovenLand,
 } from './realmmapdata';
+import { unstirred } from '../game/wild/cairn';
 import { signs } from './kit/signs';
 
 const SIZE = EXPLORE_CN * EXPLORE_CHUNK;
@@ -390,7 +391,7 @@ export class RealmMap {
       if (d && d.kind !== 'page') this.seenPlaces.set(site.id, { x: site.x, y: site.y, name: d.name, spent: false });
     }
     // on their map from an earlier session, its chunk asleep: about where it stands, until they come by again
-    for (const d of [...PLACES, ...FIRST_LANDS]) {
+    for (const d of [...PLACES, ...LANDS]) {
       if (d.kind === 'page' || this.seenPlaces.has(d.id) || !placeSeen(g, d.id)) continue;
       const at = this.w.placeSpot(d.id);
       if (at) this.seenPlaces.set(d.id, { x: at.x, y: at.y, name: d.name, spent: false });
@@ -1131,7 +1132,7 @@ export class RealmMap {
   /** The elites to show: regional ones seen this session, rolled ones awake now. */
   private elites(): { id: string; x: number; y: number; name: string; regional: boolean }[] {
     const out = [...this.seenElites].map(([id, e]) => ({ id, ...e, regional: true }));
-    for (const m of this.g.monsters) if (m.elite && !m.dead && !m.def.regional) out.push({ id: `m${m.id}`, x: m.x, y: m.y, name: '', regional: false });
+    for (const m of this.g.monsters) if (m.elite && !m.dead && !m.def.regional && !unstirred(m)) out.push({ id: `m${m.id}`, x: m.x, y: m.y, name: '', regional: false });
     return out;
   }
 

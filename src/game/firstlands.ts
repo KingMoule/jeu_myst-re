@@ -1,13 +1,17 @@
-// The first lands' mechanics (docs/design/first-lands.md §2, §2c): one handler a kind, under firstlands/. The rule of all
+// The mechanics of the realm's small places (data/lands.ts; docs/design/first-lands.md §2, §2c; wild2.md §4): one handler
+// a kind, under firstlands/ and wildplaces/. The rule of all
 // of them: the first click on a place that takes something, or has two acts, takes nothing: it opens the place's card, and
 // a button there sends the op `landAct`. Per player: `places.d[id]` (the realm day of the daily act) and `places.n[id]`
 // (a number of the place's own), both optional and mended on load by places.ts `ensurePlaces`.
-import { FIRST_LAND, LAND_PLATE_NEAR, type FirstLand, type LandKind } from '../data/firstlands';
+import { LAND_PLATE_NEAR } from '../data/firstlands';
+import { LAND, type LandDef, type LandKind } from '../data/lands';
 import { bowl, gauge, rows } from './firstlands/daily';
 import { knock } from './firstlands/knock';
 import { rub } from './firstlands/rub';
 import { sack } from './firstlands/sack';
 import { weir } from './firstlands/weir';
+import { lamp } from './wildplaces/lamp';
+import { reeds } from './wildplaces/reeds';
 import type { Game } from './game';
 import { PLACE_REACH } from './places';
 import { dist } from '../core/util';
@@ -26,14 +30,14 @@ export interface LandActRow {
 
 export interface LandHandler {
   /** The plate's second line now, and whether there is nothing more to do today. */
-  line(g: Game, def: FirstLand): { text: string; spent: boolean };
+  line(g: Game, def: LandDef): { text: string; spent: boolean };
   /** What can be done there now, in order. An `act` place has one row. */
-  acts(g: Game, def: FirstLand): LandActRow[];
+  acts(g: Game, def: LandDef): LandActRow[];
   /**
    * Does an act whose row has no `why`: takes, gives, says so (a toast), and marks the day. Returns the quest `extra` it
    * counts as (undefined: a plain `use`), or false: it counts for nothing yet (the sack counts its own swings).
    */
-  run(g: Game, def: FirstLand, act: string, site: PlaceSite): string | undefined | false;
+  run(g: Game, def: LandDef, act: string, site: PlaceSite): string | undefined | false;
 }
 
 // (read when asked, not when this file loads: the handlers and places.ts import one another, so whichever of them is
@@ -46,6 +50,9 @@ export const LAND_HANDLERS: Readonly<Record<LandKind, LandHandler>> = {
   get knock() { return knock; },
   get rub() { return rub; },
   get rows() { return rows; },
+  // the wild between the towns (docs/design/wild2.md)
+  get reeds() { return reeds; },
+  get wrecklamp() { return lamp; },
 };
 
 /** A place's card, as the page draws it (ui/waysidecard.ts). Null: no first land of that id. */
@@ -56,7 +63,7 @@ export interface LandCard {
   acts: LandActRow[];
 }
 export function landCard(g: Game, id: string): LandCard | null {
-  const def = FIRST_LAND[id];
+  const def = LAND[id];
   if (!def) return null;
   const h = LAND_HANDLERS[def.kind];
   return { id, name: def.name, line: h.line(g, def).text, acts: h.acts(g, def) };
@@ -64,7 +71,7 @@ export function landCard(g: Game, id: string): LandCard | null {
 
 /** The name and the line over a first land. */
 export function landPlate(g: Game, id: string): { name: string; line: string; spent: boolean } | null {
-  const def = FIRST_LAND[id];
+  const def = LAND[id];
   if (!def) return null;
   const { text, spent } = LAND_HANDLERS[def.kind].line(g, def);
   return { name: def.name, line: text, spent };
@@ -76,7 +83,7 @@ export function landNear(g: Game): PlaceSite | null {
   let best: PlaceSite | null = null;
   let bd: number = LAND_PLATE_NEAR;
   for (const p of g.world.places ?? []) {
-    if (!FIRST_LAND[p.id]) continue;
+    if (!LAND[p.id]) continue;
     const d = dist(g.p.x, g.p.y, p.x + 0.5, p.y + 0.5);
     if (d <= bd) ((bd = d), (best = p));
   }
@@ -85,7 +92,7 @@ export function landNear(g: Game): PlaceSite | null {
 
 /** `usePlace` on a first land, the player standing by it: an `act` place does its one act, a `card` place nothing at all. */
 export function useFirstLand(g: Game, site: PlaceSite): 'land' | 'card' | 'done' {
-  const def = FIRST_LAND[site.id];
+  const def = LAND[site.id];
   if (def.opens === 'card') return 'card';
   const [row] = LAND_HANDLERS[def.kind].acts(g, def);
   if (row.why) {
@@ -98,7 +105,7 @@ export function useFirstLand(g: Game, site: PlaceSite): 'land' | 'card' | 'done'
 
 /** Op `landAct`: a button of a place's card. True, or the reason in words: then nothing was taken. */
 export function landAct(g: Game, id: string, act: string): true | string {
-  const def = FIRST_LAND[id];
+  const def = LAND[id];
   const site = def && !g.delve ? (g.world.places ?? []).find((p) => p.id === id) : undefined;
   if (!site || g.p.hp <= 0 || dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > PLACE_REACH) return 'Go closer first.';
   const h = LAND_HANDLERS[def.kind];

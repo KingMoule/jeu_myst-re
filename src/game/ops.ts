@@ -10,7 +10,7 @@
 // S2.4 (docs/design/s24-ops.md): the homestead's, the guild's and the party's panels as ops too (`home*`, `guild*`,
 // `party*`); a croft op needs the player at their croft (`near`), and the guild's founding and joining wait for S3.2.
 // DOM-free (the server imports it).
-import { FIRST_LANDS } from '../data/firstlands';
+import { LANDS } from '../data/lands';
 import { landAct } from './firstlands';
 import { fmtDuration } from '../core/util';
 import { MAT, SLOTS, type InvEntry, type Slot } from '../data/items';
@@ -415,7 +415,7 @@ export const OPS = {
   setAim: { args: ['id', 'mat'], run: setAim, ok: okWord, sent: 'ok' },
   weigh: { args: ['quest', 'text', 'text', 'text'], run: (g: Game, q: string, place: string, part: string, item: string) => weigh(g, q, { place, part, item }), near: byResident('registrar'), ok: okWord, sent: 'ok' },
   // a button of a first land's card (`landAct` looks: near enough, the goods there, the act open)
-  landAct: { args: [oneOf(FIRST_LANDS.map((l) => l.id)), 'text'], run: (g: Game, id: string, a: string) => landAct(g, id, a), ...trueOr, sent: true },
+  landAct: { args: [oneOf(LANDS.map((l) => l.id)), 'text'], run: (g: Game, id: string, a: string) => landAct(g, id, a), ...trueOr, sent: true },
   // (Marten's swap, on his card: `waysideSwap` looks, too)
   waysideSwap: { args: [], run: (g: Game) => waysideSwap(g), ...trueOr, sent: true },
   // company on the realm (docs/design/realm-parties.md §3.3): who, where and whether is looked up there; closed: 'none'

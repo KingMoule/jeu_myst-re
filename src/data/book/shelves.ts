@@ -17,5 +17,6 @@ import { W3_GEAR } from './w3gear';
 import { W4_RAW } from './w4raw';
 import { W4_MADE } from './w4made';
 import { W4_GEAR } from './w4gear';
+import { WILD2 } from './wild2';
 
-export const SHELVES: Shelf[] = [W1_RAW, W1_MADE, W1_GEAR, W2_RAW, W2_MADE, W2_GEAR, W3_RAW, W3_MADE, W3_GEAR, W4_RAW, W4_MADE, W4_GEAR];
+export const SHELVES: Shelf[] = [W1_RAW, W1_MADE, W1_GEAR, W2_RAW, W2_MADE, W2_GEAR, W3_RAW, W3_MADE, W3_GEAR, W4_RAW, W4_MADE, W4_GEAR, WILD2];

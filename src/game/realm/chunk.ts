@@ -37,6 +37,7 @@ import { CROFT_H, CROFT_W, T, type GatherNode, type Warren } from '../world';
 import { CROFT_AT, CROFT_HUB, stampCroft } from './croftsite';
 import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, clearVerges, placeContent, tierOfBand, warmContent, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
 import { placeFirstHaunts } from './firsthaunts';
+import { placeWildHaunts } from './wildhaunts';
 import { settleWalks } from './firstwalks';
 import { stampFirstLands } from './firstlands';
 import { GEO_BIOMES, geoMix, type GeoBiome } from './geo';
@@ -442,7 +443,11 @@ function groundOf(look: LandBiome, n: number, x: number, y: number, seed: number
   }
 }
 
-/** Decor of a look (step 4): a solo-like density noise picks thick ground, the tile's hash picks the kind. */
+/**
+ * Decor of a look (step 4): a solo-like density noise picks thick ground, the tile's hash picks the kind. The heath's
+ * birches and the wetlands' willows (`WOODS` in render/plants.ts dresses a tree by its land) stand where a boulder or a
+ * dead tree would: solid for solid, so the ground anyone can walk is the same with them as before them.
+ */
 function decorOf(look: LandBiome, dens: number, h: number): number {
   switch (look) {
     case 'forest':
@@ -459,9 +464,9 @@ function decorOf(look: LandBiome, dens: number, h: number): number {
     case 'scrub':
       return dens > 0.6 && h < 0.22 ? D.bush : h > 0.985 ? D.rock : 0;
     case 'heath':
-      return dens > 0.62 && h < 0.18 ? D.bush : h > 0.98 ? D.rock : h > 0.97 ? D.flower : 0;
+      return dens > 0.62 && h < 0.18 ? D.bush : h > 0.988 ? D.tree : h > 0.98 ? D.rock : h > 0.97 ? D.flower : 0;
     case 'moor':
-      return dens > 0.7 && h < 0.12 ? D.rock : h > 0.975 ? D.bush : 0;
+      return dens > 0.7 && h < 0.12 ? (h < 0.04 ? D.tree : D.rock) : h > 0.975 ? D.bush : 0;
     case 'tundra':
       return dens > 0.7 && h < 0.12 ? D.snowpine : h > 0.98 ? D.rock : 0;
     case 'rock':
@@ -471,11 +476,11 @@ function decorOf(look: LandBiome, dens: number, h: number): number {
     case 'frost':
       return dens > 0.52 && h < 0.3 ? D.snowpine : h > 0.985 ? D.crystal : 0;
     case 'marsh':
-      return dens > 0.5 && h < 0.4 ? (h < 0.06 ? D.deadtree : D.reed) : h > 0.97 ? D.reed : 0;
+      return dens > 0.5 && h < 0.4 ? (h < 0.035 ? D.tree : h < 0.06 ? D.deadtree : D.reed) : h > 0.97 ? D.reed : 0;
     case 'reeds':
-      return dens > 0.4 && h < 0.55 ? D.reed : h > 0.99 ? D.deadtree : 0;
+      return dens > 0.4 && h < 0.55 ? D.reed : h > 0.995 ? D.tree : h > 0.99 ? D.deadtree : 0;
     case 'bog':
-      return dens > 0.55 && h < 0.3 ? (h < 0.12 ? D.deadtree : D.reed) : h > 0.97 ? D.reed : 0;
+      return dens > 0.55 && h < 0.3 ? (h < 0.05 ? D.tree : h < 0.12 ? D.deadtree : D.reed) : h > 0.97 ? D.reed : 0;
     case 'beach':
     case 'dunes':
       return h > 0.992 ? D.rock : h > 0.985 ? D.reed : 0;
@@ -991,6 +996,7 @@ export function realm2Chunk(plan: RealmPlan, cx: number, cy: number): RealmChunk
   placeContent(ctx);
   placeFirstHaunts(ctx);
   clearVerges(ctx);
+  placeWildHaunts(ctx);
   stampCroft(ctx);
   stampFirstLands(ctx);
   settleWalks(ctx);

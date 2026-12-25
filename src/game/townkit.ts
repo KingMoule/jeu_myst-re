@@ -304,7 +304,7 @@ export const TALLY_STANDING = 10;
 export const TALLY_NEAR = 4;
 export const TALLY_KINDS = 3;
 /**
- * The level a player's tallies are of: their Combat level, or the highest that TALLY_KINDS kinds serve (53 with today's
+ * The level a player's tallies are of: their Combat level, or the highest that TALLY_KINDS kinds serve (54 with today's
  * lands): somebody stronger than every open land hunts its strongest beasts, for their pay. 0: nothing is known yet.
  */
 export function tallyLevel(hunts: TownWire['hunts'], combat: number): number {

@@ -36,8 +36,8 @@ const kindsAt = (lv: number) => Object.keys(hunts).filter((id) => hunts[id].some
 describe('the hunts', () => {
   it('every level from 1 to 57 has a kind to hunt, the beasts of the open lands and no named one', () => {
     for (let lv = 1; lv <= 57; lv++) expect(kindsAt(lv).length, `level ${lv}`).toBeGreaterThan(0);
-    expect(Object.keys(hunts).length).toBe(22);
-    expect(kindsAt(50)).toEqual(['golem', 'imp', 'sootshell']);
+    expect(Object.keys(hunts).length).toBe(25);
+    expect(kindsAt(50)).toEqual(['cairnback', 'golem', 'imp', 'sootshell']);
     expect(hunts.wat_coppersmile).toBeUndefined();
   });
   it('a row is kept only where it is the nearest for some level; the whole weighs under 4 kB', () => {
@@ -45,8 +45,9 @@ describe('the hunts', () => {
     expect(JSON.stringify(hunts).length).toBeLessThan(4000);
     expect(hunts.bandit[0]).toEqual(['Briarholt', 987, 1077, 21, 27, 465]);
   });
-  it('the pay: 80 g at level 20, 200 at 50, and no more than 212 however strong one is', () => {
-    expect([1, 20, 50, 53, 54, 90].map((combat) => tallyGold(tallyLevel(hunts, combat)))).toEqual([4, 80, 200, 212, 212, 212]);
+  it('the pay: 80 g at level 20, 200 at 50, and no more than 216 however strong one is', () => {
+    // (the level that three kinds serve: 53 until the cairnbacks of the kilns, a third kind to 54)
+    expect([1, 20, 50, 53, 54, 90].map((combat) => tallyGold(tallyLevel(hunts, combat)))).toEqual([4, 80, 200, 212, 216, 216]);
     expect(tallyLevel(undefined, 20)).toBe(0);
   });
 });

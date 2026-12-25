@@ -3,7 +3,7 @@
  * into offscreen canvases (with an automatic dark outline) and cached by key.
  */
 
-import { BANDIT_ROWS, BOG_ROWS, BULWARK_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS, HEAVER_ROWS, HOUND_ROWS, SKULK_ROWS, STALKER_ROWS } from './foes';
+import { HARE_ROWS, BANDIT_ROWS, BOG_ROWS, BROCK_ROWS, BULWARK_ROWS, CAIRN_ROWS, DRIFT_ROWS, GULPER_ROWS, HUSK_ROWS, LEAPER_ROWS, MOLE_ROWS, RAIDER_ROWS, TENDER_ROWS, TROLL_ROWS, HEAVER_ROWS, HOUND_ROWS, SKULK_ROWS, STALKER_ROWS } from './foes';
 import { type Coat, putOn } from './coat';
 import { BOSS_LOOKS, GUARDIANS } from './bossrows';
 import { HURT, STEPPERS, from, moved } from './strides';
@@ -327,7 +327,7 @@ export const lookOfMonster = (id: string, shape: string, color = ''): string => 
 /** How much higher than most a look stands (tiles, at size 1): horns and hoods its name and health bar make way for. */
 export const headroom = (look: string): number => Math.max(0, (FOES[look]?.[0].length ?? 0) - 14) / 16;
 /** The pictures of those in foes.ts, by look (as many as its walk has). */
-const FOES: Record<string, string[][]> = { skulk: SKULK_ROWS, hound: HOUND_ROWS, stalker: STALKER_ROWS, heaver: HEAVER_ROWS, mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS, ...Object.fromEntries(Object.entries(BOSS_LOOKS).map(([k, b]) => [k, b.frames])) };
+const FOES: Record<string, string[][]> = { skulk: SKULK_ROWS, hound: HOUND_ROWS, stalker: STALKER_ROWS, heaver: HEAVER_ROWS, mole: MOLE_ROWS, drift: DRIFT_ROWS, bandit: BANDIT_ROWS, husk: HUSK_ROWS, raider: RAIDER_ROWS, troll: TROLL_ROWS, bulwark: BULWARK_ROWS, bog: BOG_ROWS, tender: TENDER_ROWS, gulper: GULPER_ROWS, leaper: LEAPER_ROWS, hare: HARE_ROWS, brock: BROCK_ROWS, cairn: CAIRN_ROWS, ...Object.fromEntries(Object.entries(BOSS_LOOKS).map(([k, b]) => [k, b.frames])) };
 /** Every look gathers itself and strikes (strides.ts, or drawn); only the great ones have a picture of being hurt. */
 export const hasPicture = (look: string, frame: number): boolean => frame < HURT || !!BOSS_LOOKS[look];
 /** Kinds with a picture for each step of the walk (0 standing, 1, 2); the others have two in all. */

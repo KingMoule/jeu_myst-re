@@ -12,6 +12,7 @@ import { applyElite } from '../src/game/elites';
 import { Game, type Monster, type Ref } from '../src/game/game';
 import { makeRegional } from '../src/game/regionals';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
+import { CAIRN_FLOOR } from '../src/game/wild/cairn';
 import { RealmView, bindGame } from '../src/net/realmview';
 import { drawHazards } from '../src/render/hazards';
 import { WICK, as, open, put, viewer, type Opened } from './s36-kit';
@@ -72,7 +73,7 @@ function drawn(g: Game, m: Monster, x: number, y: number, pad = 0.15): { over: b
 }
 
 /** The state a mark is drawn (and its blow judged) by, times and spots to the hundredth. */
-const KEYS = ['leapOff', 'leapX', 'leapY', 'embers', 'hurl', 'swoopOff', 'swoopX', 'swoopY', 'webOff', 'webX', 'webY', 'webs', 'rootOff', 'rootUntil', 'dragOff', 'smokeOff', 'smoke', 'charge', 'rallyOff', 'rallySpots', 'volley', 'surge', 'sweep', 'thornOff', 'thornUntil', 'thornBurst', 'shellUntil', 'shellSnap', 'lungeOff', 'lungeX', 'lungeY', 'lungeWide', 'dustOff', 'dustUntil', 'thrum', 'ring', 'banner', 'size'] as const;
+const KEYS = ['leapOff', 'leapX', 'leapY', 'embers', 'hurl', 'swoopOff', 'swoopX', 'swoopY', 'webOff', 'webX', 'webY', 'webs', 'rootOff', 'rootUntil', 'dragOff', 'smokeOff', 'smoke', 'charge', 'rallyOff', 'rallySpots', 'volley', 'surge', 'sweep', 'thornOff', 'thornUntil', 'thornBurst', 'shellUntil', 'shellSnap', 'lungeOff', 'lungeX', 'lungeY', 'lungeWide', 'dustOff', 'dustUntil', 'thrum', 'ring', 'banner', 'stompOff', 'size'] as const;
 const state = (m: Monster) =>
   KEYS.map((k) => [k, JSON.parse(JSON.stringify(m[k] ?? null, (q, v) => (q === 'hit' ? undefined : typeof v === 'number' ? Math.round(v * 100) : v)))]);
 const flat = (v: unknown): (string | number)[] => (Array.isArray(v) ? v.flatMap(flat) : v && typeof v === 'object' ? Object.entries(v).filter(([, x]) => x !== null).flatMap(([k, x]) => [k, ...flat(x)]) : [v as number]);
@@ -81,7 +82,7 @@ const same = (a: Monster, b: Monster) => {
   return p.length === q.length && p.every((v, i) => (typeof v === 'number' ? Math.abs(v - (q[i] as number)) <= 1.01 : v === q[i]));
 };
 
-type Case = { id: string; def?: MonsterDef; elite?: boolean; leader?: boolean; dx?: number; blows?: number; secs?: number; hits?: boolean; hurt?: boolean };
+type Case = { id: string; def?: MonsterDef; elite?: boolean; leader?: boolean; dx?: number; blows?: number; secs?: number; hits?: boolean; hurt?: boolean; heap?: boolean };
 const CASES: Case[] = [
   { id: 'moss_slime', blows: 1 }, { id: 'kindlehound', blows: 1 },
   { id: 'fen_leaper', blows: 1 }, { id: 'troll', blows: 1 }, { id: 'troll', leader: true, blows: 1 }, { id: 'mf_peatmaw', def: PEATMAW, blows: 1 },
@@ -93,6 +94,8 @@ const CASES: Case[] = [
   { id: 'hollin_stag', blows: 3, secs: 40 }, { id: 'hackthorn', blows: 1, secs: 50 },
   { id: 'reedback_snapper', blows: 1, secs: 50, hits: true }, { id: 'gristlejaw', blows: 3, secs: 40 },
   { id: 'lampmoth', dx: 2.5, blows: 1 }, { id: 'thrumgill', dx: 2.5, blows: 3, secs: 40 }, { id: 'ashrunner', dx: 2, blows: 1 }, { id: 'ashbanner_vell' },
+  // (the wild: a heap struck to its floor marks as it gets up, and again at half of that)
+  { id: 'cairnback', blows: 1, heap: true },
 ];
 
 /** The creature of a case set on Wick, and Wick's page; `frame` is a send of the server and a step of the page. */
@@ -112,6 +115,11 @@ function stage(c: Case) {
   m.maxHp = 1e8;
   m.hp = c.hurt ? 2e7 : 1e8;
   m.target = ref;
+  if (c.heap) {
+    m.heaped = true;
+    m.hp = m.maxHp * CAIRN_FLOOR;
+    behaviorOnHit(g, m, ref, false);
+  }
   const vw = viewer(h, WICK);
   const v = new RealmView();
   let clk = 0;
@@ -178,6 +186,7 @@ describe("the realm's page draws every mark the server judges by", () => {
         expect(marked).toBeGreaterThanOrEqual(8);
         expect(blows).toBeGreaterThanOrEqual(c.blows ?? 0);
         // it dies with a mark up: the mark is gone with the next word
+        if (c.heap) m.hp = m.roseHp! / 2;
         for (let f = 0; f < 250 && !hazardMonsters(page).length; f++) {
           m.target ??= ref;
           m.rallied = m.rallyTries = undefined;
@@ -217,7 +226,7 @@ describe("the realm's page draws every mark the server judges by", () => {
   });
 
   it('covers every kind with a trick on the ground', () => {
-    const QUIET = new Set(['pack', 'skittish', 'ambush', 'shield', 'mend', 'burrow', 'split']);
+    const QUIET = new Set(['pack', 'skittish', 'ambush', 'shield', 'mend', 'burrow', 'split', 'wary', 'pilfer']);
     const left = Object.values(MONSTER).filter((d) => d.behavior && !QUIET.has(d.behavior) && !CASES.some((c) => (c.def ?? MONSTER[c.id]).behavior === d.behavior));
     expect(left.map((d) => d.id)).toEqual([]);
   });

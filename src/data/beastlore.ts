@@ -33,7 +33,7 @@ export const ELITE_MARKS = 5;
  */
 export const QUICK_STUDY: ReadonlySet<string> = new Set([
   'bramblekite', 'boar', 'mossweaver', 'wolf', 'toad',
-  'stonebrow_ram', 'reedback_snapper', 'shingle_urchin', 'lampmoth', 'hollin_stag', 'ashrunner',
+  'stonebrow_ram', 'reedback_snapper', 'shingle_urchin', 'lampmoth', 'hollin_stag', 'ashrunner', 'whinhare', 'filchbrock',
 ]);
 
 export const beastAt = (def: MonsterDef): readonly number[] =>

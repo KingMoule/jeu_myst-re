@@ -13,7 +13,7 @@ import { MARK_IDS, TOWN_BODIES, type MarkId } from '../data/townsfolk';
 import { agentGood } from './aims';
 import type { ChatRng } from './chatdirector';
 import { goodsName, partOfDay, type Fact, type TalkSource } from './chatter';
-import type { Game } from './game';
+import type { Game, Monster } from './game';
 import { HOME_NAMES, homeRank } from './homes';
 import type { Folk } from './realm/folk';
 import type { RealmGameWorld } from './realm/harness';
@@ -23,6 +23,7 @@ import { seasonAt } from './seasons';
 import type { AgentState } from './state';
 import { bowlsIn, markLacks, townWire } from './townkit';
 import { newTown, stageOf } from './townwork';
+import { wildLeave } from './wildbeasts';
 import { T } from './world';
 
 /** The talk of a street by its name in the plan; the squares by their middle and reach. */
@@ -140,12 +141,13 @@ export class FolkTalk implements TalkSource {
     if (best) add('house.tease', 2.2, { home: homeSaid(best), who: best.name }, { with: best });
   }
 
-  /** The beast in hand, else one of the land's own kinds near by. */
+  /** The beast in hand, else one of the land's own kinds near by; none of the wild that lies low just now (a pilferer in its hole, a heap of stones). */
   private beasts(a: AgentState, add: (id: string, w: number, slots?: Fact['slots']) => void) {
     const t = this.g.sim.rt.get(a.id)?.target;
-    let m = t && !t.dead && !t.elite ? t : undefined;
+    const low = (q: Monster) => !!q.def.wild && wildLeave(this.g, q);
+    let m = t && !t.dead && !t.elite && !low(t) ? t : undefined;
     const busy = !!m;
-    if (!m) m = this.g.monsters.find((q) => !q.dead && !q.elite && this.talk[`kind.${q.def.id}`] && Math.abs(q.x - a.x) <= BEAST_R && Math.abs(q.y - a.y) <= BEAST_R);
+    if (!m) m = this.g.monsters.find((q) => !q.dead && !q.elite && this.talk[`kind.${q.def.id}`] && Math.abs(q.x - a.x) <= BEAST_R && Math.abs(q.y - a.y) <= BEAST_R && !low(q));
     if (!m || m.def.regional) return;
     if (this.talk[`kind.${m.def.id}`]) add(`kind.${m.def.id}`, 5, { mob: m.def.name });
     else if (busy) add('doing.fightMob', 3, { mob: m.def.name });

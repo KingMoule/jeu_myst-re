@@ -389,6 +389,24 @@ const KIND: Record<string, Talk> = {
     by: { hunter: ['wait for the {mob} to look out. everything looks out in the end'], grinder: ['who taught a {mob} to hide. come out and be hit'], gatherer: ['sat down on a stone by the reeds. {mob}. we both screamed'], casual: ['knocked on a {mob}. nobody home'], crafter: ['a {mob} shell would make a fine door. it certainly shuts like one'] },
     many: ['A how do you open a {mob}?|B wait|A and then?|B quickly', 'A the {mob} has gone in|B so?|A so now we both sit here', 'A:g I hit a {mob} for an hour|B and?|A:g and then it opened. and bit me'],
   },
+  whinhare: {
+    slots: 'mob',
+    one: ['stood still for a {mob} so long that a bird sat on me', 'one {mob} saw me and they ALL left. I felt very unpopular', 'a {mob} can hear me think. so I try not to', 'nearly had a {mob}. it is always nearly'],
+    by: { hunter: ['ears down, walk. ears up, stop. a {mob} teaches you patience or nothing'], grinder: ['ran after a {mob}. ran after it again. it got tired first. just'], casual: ['the {mob} and I looked at each other for a while. then it had somewhere to be'], gatherer: ['bent down for a flower and six ears came up. {mob}s'], merchant: ['a {mob} leaves faster than a customer who has seen the price'] },
+    many: ['A shh|B what|A {mob}s|C WHERE|A gone, now', 'A how close did you get to the {mob}?|B close|A how close?|B I saw where it had been', 'A:h chase a {mob} twice and it stops running|B and then?|A:h then it kicks|C I would too'],
+  },
+  filchbrock: {
+    slots: 'mob',
+    one: ['a {mob} went by with something in its mouth. it did not stop to explain', 'a {mob} has a spoon, a button and half a comb. I have one of those', 'what does a {mob} want with a honeycomb. no, really', 'the {mob} looked at me, looked at the hole, and I knew who was going to win'],
+    by: { hunter: ['find the hole. then the {mob}. in that order, or not at all'], grinder: ['waited at a hole for a {mob}. it waited too. I had more snacks'], casual: ['I let the {mob} go by. it looked so pleased with itself'], gatherer: ['a {mob} got to the honey before I did. it did not even have a basket'], merchant: ['a {mob} knows what is worth picking up. I have had worse partners'] },
+    many: ['A what has the {mob} got?|B something nice|A how do you know?|B look how fast it is going', 'A I nearly had the {mob}|B where did it go?|A down a hole|B and you?|A I do not fit', 'A:h stand on the hole|B and the {mob}?|A:h it has to go past you|C I have seen its teeth. I would let it'],
+  },
+  cairnback: {
+    slots: 'mob',
+    one: ['counted the cairns going up. counted them coming down. one was a {mob}', 'sat on a {mob} to eat. it let me finish', 'the path marker followed us last night. {mob}', 'you can tell a {mob} from a cairn. the cairn does not mind'],
+    by: { hunter: ['a {mob} by day is half stone. you can wake it that way. bring a spare edge'], grinder: ['waited all afternoon for a {mob} to be a {mob}'], casual: ['I put a stone on top of a {mob} for luck. it put it back'], gatherer: ['nice heap of loose stone up there. it was not loose. it was a {mob}'], merchant: ['sold a man a map of the cairns. he is back. he says the {mob}s are not on it'] },
+    many: ['A is that a {mob}?|B no, a cairn|A it was over there before|B then yes', 'A let us rest by that heap|B what time is it?|A nearly dark|B that is a {mob}. let us not', 'A:g hit it and hit it. nothing|B and then?|A:g then it got up|C ah|A:g yes. ah'],
+  },
   beastUp: {
     slots: 'beast',
     one: ['{beast} is up and about. tell the new ones', 'nobody has dealt with {beast} yet. looking at you, strong people', 'they say {beast} is out there again. I say: good, stay there'],

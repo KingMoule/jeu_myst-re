@@ -4107,3 +4107,26 @@
   new: 3D woods at night 2.6 to 2.6 ms, all others level or under; same draw calls and triangles.
 - Left: wild pines stay dark on dark at night on purpose; copper rock at dawn (61 % lost); a few pale foes on grass lose a little more outline
   than before; on snow the bell herb too; from afar an oak to fell is told by its leaf's colour only.
+
+## v0.260.0 — The wild between the towns, release 1
+- Priority served: new content, for walking. On the shared realm only (spec: docs/design/wild2.md; the panel's rulings at its top). Three beasts, each a small
+  puzzle about how you come near: **Whinhare** (C, 4-12; `game/wild/wary.ts`): the herd looks up together, whoever moves is seen; a blow on one unaware counts double,
+  and one that had never run leaves an extra ear-tip 1 time in 4.
+  **Filchbrock** (E, 16-28; `pilfer.ts`): it carries a find home; stand between it and its hole and it is cornered. **Cairnback** (H,
+  40-52; `cairn.ts`): a heap by day that takes six tenths of each blow, up at half its life or at dusk, its ring first.
+- Two places (`data/wildlands.ts`, `game/wildplaces/`): the **Answering Reeds** (three notes, by ear or by eye) and the **Wreckers' Lamp** (Pitchwood by night, flotsam at
+  Dawn). Places of all kinds share `data/lands.ts` (`LANDS`, `LAND`) now; `firstlands.ts` keeps the first town's.
+- Three goods and their patterns on the item book's shelves (`data/book/wild2.ts`), open on the realm only (`WILD_ONLY`, `bonds.ts`).
+- A heap that has not stirred is named by nothing (`unstirred`, `cairn.ts`): no plate, no elite tint, no far mark, arrow, sound or map pin, and no technique turns on it
+  unasked; a struck one shows its bar alone. The pointer still marks it as something to strike: that is how it is found out.
+- A pilferer's hole is drawn by the renderer from the beast itself (`denGround`), not as a hazard: the server's hazard list, walked for every
+  adventurer, stays empty of it.
+- One lamp's night, one hole, one heap in game: shots staged, both states of each, no page error.
+- `itemgate --realm` on the tree joined with v0.259.0, seeds 1 and 2: ear-tip and claw 0 % to the shop. **The capstone misses the 40 % line on seed 1** (36 of 47 a
+  day, 77 %; seed 2: 1 %), at about 0.55 of its worth, with its rate for adventurers down from 0.0045 to 0.0015 a kill. Before that merge 0.0045 sold them all: the
+  shield they go into is now made 14-24 times a day, not about 70. 23 goods of the book, released ones for the most part, are over the line in the same runs.
+- Tests: `wildbeasts`, `wildsound`, `wildplaces`, `wild-lamp`, `wild-pilfer`, `wild-cairn`. Reference hashes on the joined tree: `--old` 5f2b6aed
+  (unchanged), `--core` a834fa56, full 5cf4a3c2 (main's own were not taken beside them).
+- Found on the way: a live adventurer's chase, and the last try of a stuck body, looked for paths outside the realm's few per tick; both count now
+  (`ask`, `folk.ts`).
+- Left: release 2 (roadmap); the heap by 3D night is faint; an adventurer re-paths late, so it seldom cuts a pilferer off.

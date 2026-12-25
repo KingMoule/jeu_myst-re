@@ -62,10 +62,13 @@ import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
+import { unstirred } from './wild/cairn';
 import { SPLIT_GEAR, aloft, ambushMul, behaviorOnAttack, blowReach, behaviorOnHit, behaviorTakenMul, behaviorTick, biteMul, burrowed, darting, dropBoulder, holdOff, initBehavior, inHurlLane, inLeapMark, leaping, moveMul, rootRadius, skyLift, splitApart } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers, sleepCamps } from './camps';
 import { HIDDEN_REACH, PLACE_REACH, hiddenAt, onPlaceFoeDeath, placeAt, placesTick, searchHidden, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
+import { wildDeath } from './wildbeasts';
+import type { Watched } from './wild/wary';
 import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { adoptBeasts, noteBeast } from './beastlore';
@@ -296,6 +299,29 @@ export interface Monster {
   rings?: number;
   bannerAt?: number;
   banner?: WarBanner;
+  /**
+   * The wild between the towns (runtime only, src/game/wild/). A wary one: when its herd's ears began to come up, whom it
+   * watches while they are, what it runs from, how often it has bolted and when it has its breath back.
+   */
+  earsAt?: number;
+  watch?: Watched[];
+  boltX?: number;
+  boltY?: number;
+  bolts?: number;
+  breathAt?: number;
+  /** ...and who struck it unaware before it had ever bolted. */
+  stalkedBy?: Ref;
+  /** A pilferer: its hole, whether it has something in its jaws, until when it is down there, when it finds more. */
+  den?: [x: number, y: number];
+  carrying?: boolean;
+  dennedUntil?: number;
+  findAt?: number;
+  /** A cairn: a heap of stones (its hours are over); when it is up on its feet; when its foot comes down (the ring round it); the life it got up with, and how often it has stamped since. */
+  heaped?: boolean;
+  upAt?: number;
+  stompOff?: number;
+  roseHp?: number;
+  stomps?: number;
 }
 
 /**
@@ -1334,6 +1360,7 @@ export class Game {
       if (below && this.delve) onDelveKill(this, m, credited);
       if (m.elite) onEliteDeath(this, m, killer, pay);
       if (m.def.regional) onRegionalDeath(this, m, killer, pay);
+      if (m.def.wild) wildDeath(this, m, killer, pay);
     } finally {
       this.fallen = null;
     }
@@ -1368,8 +1395,9 @@ export class Game {
         this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
       }
     // gear drops
+    // (a cairn hunts all night, whatever its `aggro` says)
     // (a hoarwisp's half rolls for gear less often: a whole one already did)
-    const dropChance = m.boss ? 1 : (0.16 + (m.def.aggro ? 0.04 : 0)) * (m.half ? SPLIT_GEAR : 1);
+    const dropChance = m.boss ? 1 : (0.16 + (m.def.aggro || m.def.behavior === 'cairn' ? 0.04 : 0)) * (m.half ? SPLIT_GEAR : 1);
     const n = m.boss ? 3 : 1;
     for (let i = 0; i < n; i++) {
       if (!this.r.chance(scaleChance(dropChance, w))) continue;
@@ -1792,7 +1820,7 @@ export class Game {
     let best: Monster | null = null;
     let bd = range;
     for (const m of this.monsters) {
-      if (m.dead || burrowed(m) || aloft(m)) continue;
+      if (m.dead || burrowed(m) || aloft(m) || unstirred(m)) continue;
       const d = dist(this.p.x, this.p.y, m.x, m.y);
       if (d < bd) {
         bd = d;

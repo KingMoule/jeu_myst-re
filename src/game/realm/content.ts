@@ -845,7 +845,7 @@ function* contentCoreSteps(plan: RealmPlan): Generator<void, ContentCore> {
       lo: r.band[0],
       role: r.role,
       kinds: MONSTERS.filter((m) => m.zone === fam && !m.campOnly && !m.nests).sort((a, b) => a.levelOffset - b.levelOffset),
-      signature: REALM2_MONSTERS.find((m) => m.region === r.id && !m.regional),
+      signature: REALM2_MONSTERS.find((m) => m.region === r.id && !m.regional && !m.wild),
       nests: NESTS.map((n) => ({ nest: n, def: MONSTERS.find((m) => m.id === n.id)! })).filter((x) => x.def && x.def.zone === fam),
       hurler: hurl,
       crag: crag ? NODE_DEFS.find((d) => d.id === crag.node) : undefined,

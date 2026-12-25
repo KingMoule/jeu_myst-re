@@ -209,7 +209,7 @@ describe('the wire', () => {
   it('where a tally is hunted and where a parcel goes: told before the first tick, in open lands, nearest first', () => {
     const { hunts, posts } = townWire(g) as Required<TownWire>;
     // (the numbers of tests/townreach.test.ts, which reads every chunk of the plan)
-    expect(Object.keys(hunts)).toHaveLength(22);
+    expect(Object.keys(hunts)).toHaveLength(25);
     expect(hunts.bandit[0]).toEqual(['Briarholt', 987, 1077, 21, 27, 465]);
     expect(posts.map((p) => [p[0], p[4], p[5]])).toEqual([
       ['hollin_cross', 388, 13], ['sallowmere', 676, 8], ['sallowmere_stockade', 890, 15], ['scorchwell', 912, 30], ['lampwrights_landing', 1224, 16], ['beaconhold', 1678, 24], ['gullwick', 1776, 24],

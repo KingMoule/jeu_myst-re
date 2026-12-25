@@ -49,7 +49,9 @@ export type SfxKind =
   // the first lands (game/firstlands): the Knocking Stone rapped (arg: something full answers), a bowl washed, a root pulled
   | 'ring'
   | 'wash'
-  | 'pull';
+  | 'pull'
+  // the Answering Reeds (game/wildplaces/reeds.ts): notes of three cut reeds, in order (arg: '0' the lowest .. '2', one a digit, '-' a rest)
+  | 'reed';
 
 /** Minimum seconds between two plays of the same sound key. */
 const GAP: Record<SfxKind, number> = {
@@ -88,6 +90,7 @@ const GAP: Record<SfxKind, number> = {
   ring: 0.5,
   wash: 0.4,
   pull: 0.2,
+  reed: 0.15,
 };
 
 /** What `levelup` is told for: a small honour (nothing said), a level, a great one. The heavier is never lost behind the lighter. */
@@ -114,6 +117,11 @@ export class Throttle {
 }
 
 type Ctx = AudioContext;
+
+/** The three reeds, lowest first (Hz); the seconds from one note of a call to the next, and the most it plays. */
+const REED_HZ = [233, 311, 349];
+export const REED_STEP = 0.5;
+const REED_LONGEST = 8;
 
 /** Loudness of the note in the Kiln's fire while it is in the colour. */
 const KILN_NOTE = 0.035;
@@ -590,6 +598,19 @@ export class Sfx {
         this.tone('sine', 120 * jit, 210 * jit, t + 0.13, 0.08, 0.13);
         this.noise(t + 0.15, 0.16, 0.1, 'lowpass', 700);
         break;
+      case 'reed': {
+        // three cut lengths, a fourth and then a whole step apart; breath first, then a reedy note that sags as it dies
+        const notes = String(arg ?? '0');
+        for (let i = 0; i < Math.min(notes.length, REED_LONGEST); i++) {
+          const hz = REED_HZ[Number(notes[i])];
+          if (!hz) continue; // ('-': a rest)
+          const at = t + i * REED_STEP;
+          this.noise(at, 0.09, 0.035, 'bandpass', hz * 3.1, 1.2);
+          this.tone('triangle', hz * 0.985, hz, at + 0.02, 0.34, 0.1, 0.03);
+          this.tone('sine', hz * 2.98, hz * 3, at + 0.03, 0.22, 0.022, 0.03);
+        }
+        break;
+      }
       case 'bountyFar': {
         // the same bell, far off: no partial, no coin, scaled by the level given (0.15..1 of 0.045)
         const k = Math.max(0.15, Math.min(1, Number(arg) || 0.5));

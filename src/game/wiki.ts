@@ -1,6 +1,7 @@
 import { fmtNum } from '../core/util';
 import { BEAST_AT, beastAt, DROP_HINTS } from '../data/beastlore';
-import { FIRST_HAUNTS, FIRST_LAND, FIRST_LANDS } from '../data/firstlands';
+import { FIRST_HAUNTS } from '../data/firstlands';
+import { LAND, LANDS as NAMED_LANDS } from '../data/lands';
 import { MAT, NODE_DEF, NODE_DEFS } from '../data/items';
 import { PEATMAW } from '../data/keepingpool';
 import { CLAYS, WARES } from '../data/kiln';
@@ -79,7 +80,7 @@ export interface ArticleView extends ArticleHead {
 
 const CRAGS = NODE_DEFS.filter((d) => d.skill === 'stonewright').map((d) => d.id);
 const RES_KEYS: readonly string[] = [...ALL_LORES.map((l) => l.node), ...CRAGS, ...Object.keys(CLAYS)];
-const PLACE_KEYS: readonly string[] = [...PLACES, ...FIRST_LANDS].map((p) => p.id).filter((id) => Object.hasOwn(PLACE_LORE, id));
+const PLACE_KEYS: readonly string[] = [...PLACES, ...NAMED_LANDS].map((p) => p.id).filter((id) => Object.hasOwn(PLACE_LORE, id));
 const LANDS = ZONES.slice(1);
 /** A good's fold: its group on the Trading Post, in that order. */
 const GOOD_GROUP = new Map<string, string>(MARKET_GROUPS.flatMap(([title, ids]) => ids.map((id) => [id, title] as const)));
@@ -121,7 +122,7 @@ const beastSteps = (def: MonsterDef): readonly Step[] => {
   return at === BEAST_AT.quick ? STEPS.quick : at === BEAST_AT.camp ? STEPS.camp : at === BEAST_AT.named ? STEPS.named : STEPS.common;
 };
 
-const placeName = (id: string): string => PLACE[id]?.name ?? FIRST_LAND[id].name;
+const placeName = (id: string): string => PLACE[id]?.name ?? LAND[id].name;
 /** "the Greenwood", inside a sentence. */
 const inText = (land: string): string => land.replace(/^The /, 'the ');
 

@@ -19,6 +19,7 @@ import type { AgentState } from '../game/state';
 import { othersOf } from '../net/folkview';
 import { weaponKind } from '../render/weapons';
 import { spot, type Spot } from './placed';
+import { unstirred } from '../game/wild/cairn';
 import { heard } from './townear';
 
 /** Full loudness within `near` tiles, nothing past `far`. */
@@ -135,7 +136,7 @@ export const weaponOf = (a: AgentState): Weapon => familyOf(a.gear?.weapon?.base
 export const workOf = (skill: string): Work | null => WORKS[skill] ?? null;
 /** What rings instead of thudding when struck. */
 export const hardHide = (d: MonsterDef): boolean => d.shape === 'golem' || d.shape === 'shell' || d.shape === 'crab' || d.shape === 'snapper' || d.shape === 'urchin' || d.shape === 'colossus' || d.shape === 'treeling';
-export const quiet = (m: Monster): boolean => !!m.dead || !!m.lurk || burrowed(m);
+export const quiet = (m: Monster): boolean => !!m.dead || !!m.lurk || burrowed(m) || unstirred(m);
 
 /** Make room at `d2` in a list kept nearest first: the slot to fill, or null when all kept are nearer. */
 function slot<T extends { d2: number }>(l: Near<T>, d2: number): T | null {

@@ -307,7 +307,7 @@ describe('danger told before it falls', () => {
     const marks: Partial<Monster>[] = [
       { charge: lane(at) }, { volley: lane(at) }, { surge: lane(at) }, { sweep: lane(at) }, { thornOff: at }, { thornBurst: true, thornUntil: at - 0.2 }, { shellSnap: true, shellUntil: at - 0.2 },
       { lungeOff: at }, { rallyOff: at }, { leapOff: at }, { hurl: lane(at) }, { swoopOff: at }, { webOff: at }, { rootOff: at }, { dragOff: at }, { smokeOff: at },
-      { dustOff: at }, { thrum: lane(at) as never }, { ring: { end: at } as never }, { banner: { up: at } as never },
+      { dustOff: at }, { thrum: lane(at) as never }, { ring: { end: at } as never }, { banner: { up: at } as never }, { stompOff: at },
     ];
     expect(marks.length).toBe(MOVES.length);
     marks.forEach((o, i) => {

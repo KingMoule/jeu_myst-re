@@ -1,5 +1,5 @@
 import type { GameWorld } from './worldlike';
-import { FIRST_LAND } from '../data/firstlands';
+import { LAND } from '../data/lands';
 import { landPlate, useFirstLand } from './firstlands';
 import { sackTick } from './firstlands/sack';
 import { RNG } from '../core/rng';
@@ -328,7 +328,7 @@ export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined 
 export function placeSpent(g: Game, id: string): boolean {
   // a realm site: a land's cairn shares the Wayfarer's Cairn's stone of the day; a realm prop only shows its state
   if (id.startsWith(REALM_PLACE_PREFIX)) return /_cairn_\d+$/.test(id) ? usedToday(g, 'gw_cairn') : false;
-  if (FIRST_LAND[id]) return landPlate(g, id)!.spent;
+  if (LAND[id]) return landPlate(g, id)!.spent;
   if (omenReady(g, id)) return false;
   if (PLACE[id]?.kind === 'hive') return usedToday(g, id);
   if (PLACE[id]?.kind === 'pool') return !!poolState(g, id).sunk && !poolState(g, id).days;
@@ -501,7 +501,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
   if ((!def && !site.realm) || g.delve) return 'none';
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > PLACE_REACH) return 'far';
   if (site.realm || !def) return lookAtRealmSite(g, site);
-  if (FIRST_LAND[site.id]) return useFirstLand(g, site);
+  if (LAND[site.id]) return useFirstLand(g, site);
   // a passed omen waits to be read first (one click, one thing); the place's own use is the next click
   const om = RUNTIME.has(g) ? placeOmen(g, site.id) : undefined;
   if (om && om.endAt > 0 && !om.claimed) return readOmen(g, site, om);

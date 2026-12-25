@@ -58,7 +58,8 @@ import { worldBossCall, worldBossCoarse } from './worldboss';
 import { caravanCall, caravanCoarse } from './caravans';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
-import { SPLIT_GEAR, aloft, holdOff, moveMul, rootRadius, sidestep, type Catch } from './behaviors';
+import { SIDESTEP_WITS, SPLIT_GEAR, aloft, holdOff, moveMul, rootRadius, sidestep, type Catch } from './behaviors';
+import { wildGoal, wildHold, wildLeave } from './wildbeasts';
 import { huntersTick, riftRally } from './hunters';
 import { startTrip, travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
@@ -2127,8 +2128,9 @@ export class Sim {
   runtimeOf(a: AgentState): Runtime {
     return this.runtime(a);
   }
-  liveFight(a: AgentState, rt: Runtime, m: Monster, dt: number) {
-    this.attack(a, rt, m, dt);
+  /** `ask`: may one more path be looked for this tick (it counts the ones it grants)? */
+  liveFight(a: AgentState, rt: Runtime, m: Monster, dt: number, ask: () => boolean) {
+    this.attack(a, rt, m, dt, ask);
   }
   /** Only with a charged `rt.node` (else `doGather` would look over the whole map for one). */
   liveGather(a: AgentState, rt: Runtime, dt: number) {
@@ -3013,7 +3015,7 @@ export class Sim {
       let bd = 9;
       for (const m of g.monsters) {
         if (m.dead || m.boss || !this.parties.canEngage(a, m, cl)) continue;
-        if (m.target && m.target !== a.id) continue;
+        if ((m.target && m.target !== a.id) || (m.def.wild && wildLeave(this.g, m))) continue;
         const d = dist(a.x, a.y, m.x, m.y);
         if (d < bd) {
           bd = d;
@@ -3042,11 +3044,17 @@ export class Sim {
     this.attack(a, rt, rt.target, dt);
   }
 
-  private attack(a: AgentState, rt: Runtime, m: Monster, dt: number) {
+  private attack(a: AgentState, rt: Runtime, m: Monster, dt: number, ask?: () => boolean) {
     const st = rt.stats;
     const d = dist(a.x, a.y, m.x, m.y);
     const reach = st.range + 0.3 + m.size * 0.3;
     rt.timer -= dt;
+    // (a beast gone to ground, a heap of stones: they let it be)
+    if (m.def.wild && wildLeave(this.g, m)) {
+      rt.target = null;
+      rt.path = [];
+      return;
+    }
     // out of a leaper's mark, off a scorcher's embers (behaviors.ts)
     if (sidestep(this.g, a, 4 * (1 + st.moveSpeed / 100), dt)) {
       rt.path = [];
@@ -3055,17 +3063,19 @@ export class Sim {
     // Monsters 6: a swooper up in the air, or a snagroot's roots creeping in with them outside the ring: hold the
     // ground and wait (no chasing a shadow, no walking back into the ring)
     // (Monsters 7: nor walk into a siltcoil's whirl, nor into the smoke a sootshell sulks in: it has to come out)
-    if (aloft(m) || (m.rootOff !== undefined && d > reach && d > rootRadius(m)) || (d > reach && holdOff(this.g, m, a.x, a.y))) {
+    if (aloft(m) || (m.rootOff !== undefined && d > reach && d > rootRadius(m)) || (d > reach && (holdOff(this.g, m, a.x, a.y) || (m.def.wild && wildHold(this.g, a, m, SIDESTEP_WITS))))) {
       rt.path = [];
       return;
     }
     if (d > reach) {
       if (!rt.path.length || this.r.chance(0.05)) {
+        const to = (m.def.wild && wildGoal(this.g, a, m, SIDESTEP_WITS)) || m;
         // (no way to it a moment ago: not searched again every tick, a search that fails is the dearest there is)
         if (rt.noWay?.m === m && this.g.now < rt.noWay.until) rt.target = null;
-        else if (!this.walk(a, Math.floor(m.x), Math.floor(m.y))) {
-          const ap = this.g.world.approachTile(Math.floor(m.x), Math.floor(m.y), a.x, a.y);
-          if (!ap || !this.walk(a, ap[0], ap[1])) (rt.target = null), (rt.noWay = { m, until: this.g.now + 2 });
+        else if (ask && !ask()) return;
+        else if (!this.walk(a, Math.floor(to.x), Math.floor(to.y))) {
+          const ap = this.g.world.approachTile(Math.floor(to.x), Math.floor(to.y), a.x, a.y);
+          if (!ap || (ask && !ask()) || !this.walk(a, ap[0], ap[1])) (rt.target = null), (rt.noWay = { m, until: this.g.now + 2 });
         }
       }
       return;

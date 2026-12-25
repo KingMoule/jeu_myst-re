@@ -96,7 +96,9 @@ describe('a click in a tight heap of drops', () => {
     for (const [name, v] of VIEWS) {
       const r = new RNG(7);
       let wrong = 0, all = 0;
-      for (let n = 0; n < 6; n++) {
+      // (one or two clicks in a hundred miss, whatever lies there: six heaps were too few to tell that from the limit, and which
+      // things lie in them goes by the list of goods)
+      for (let n = 0; n < 24; n++) {
         heap(r);
         const see = sight(v);
         for (let i = 0; i < 150; i++) {

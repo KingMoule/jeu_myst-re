@@ -84,6 +84,7 @@ import { renderContracts } from './panels/contracts';
 import { renderMarket, pickGood } from './panels/market';
 import { keyHints } from './panels/shared';
 import { goodIcon, keepFocus } from './kit/kit';
+import { unstirred } from '../game/wild/cairn';
 import { lineSigns, signIcon, signs, skillIcon } from './kit/signs';
 import { watchSlides } from './kit/slides';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -1054,7 +1055,7 @@ export class UI {
     let at = '';
     if (a?.type === 'gather') at = `${SKILL_BY_ID[a.node.def.skill].name}: ${a.node.def.name} (${a.node.charges} left)`;
     else if (a?.type === 'craft') at = `Crafting ${recipeMakes(a.recipe)}: ${a.left} left`;
-    else if (a?.type === 'attack') at = `Fighting ${a.monster.name} (Lv ${a.monster.level})`;
+    else if (a?.type === 'attack') at = unstirred(a.monster) ? 'Striking a heap of stones' : `Fighting ${a.monster.name} (Lv ${a.monster.level})`;
     hudText('#actionbar', at);
     if (KILN_OPEN) this.aimBar();
     this.realmTimer -= 0.1;

@@ -9,6 +9,7 @@ import type { Game, Monster } from '../game/game';
 import { placeAt } from '../game/places';
 import { STAIR_WARDEN } from '../game/spoils';
 import { articleOf } from '../game/wiki';
+import { unstirred } from '../game/wild/cairn';
 import { newHoverHit, pickHover } from '../render/hover';
 
 const hit = newHoverHit();
@@ -50,7 +51,7 @@ const BENCHES: ReadonlySet<string> = new Set(PLAYER_RECIPES.map((r) => r.station
 export function thingAtWorld(g: Game, wx: number, wy: number, three: boolean): What | null {
   const { obj } = pickHover(g, wx, wy, hit, three);
   const m = g.monsters.find((o) => o === obj);
-  if (m) return { boss: bossOf(g, m), mob: m.def.id };
+  if (m) return unstirred(m) ? null : { boss: bossOf(g, m), mob: m.def.id }; // (a heap is only stones until it stirs)
   if (g.delve) return null;
   const tx = Math.floor(wx), ty = Math.floor(wy);
   // (a tree cut down or a vein worked out is that tree still)

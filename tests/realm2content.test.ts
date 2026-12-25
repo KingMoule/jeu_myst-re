@@ -35,6 +35,8 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
  * Re-pinned for lands D and G's pairs (vNEXT): a share of their haunts are now the Lampmoth's (12,21 18,23) and the
  * Ashrunner's (15,11 18,12 19,12); every haunt, node and site stands where it stood.
  * Re-pinned for Kilncraft's opening: 8,15 alone, the house of plot axle_3 is the Kiln (tests/kilntown.test.ts lays both side by side).
+ * Re-pinned for the wild beasts (docs/design/wild2.md §3): a share of land C's haunts are now the Whinhare's (18,12 19,12
+ * 22,10), of H's the Cairnback's (26,11); nothing moved. The two small places stand in none of these chunks.
  */
 const GOLDEN: [number, number, string][] = [
   [8, 15, '1f9ecc45'],
@@ -43,12 +45,12 @@ const GOLDEN: [number, number, string][] = [
   [11, 15, '595e5a35'],
   [12, 21, '302fd699'],
   [15, 11, '3f466488'],
-  [18, 12, 'cfba1274'],
-  [26, 11, 'c7f512d5'],
-  [19, 12, '05e4492c'],
+  [18, 12, '9db4e07b'],
+  [26, 11, '42cedb06'],
+  [19, 12, 'b5dc8b91'],
   [7, 6, '79f155af'],
   [19, 2, 'a4b53240'],
-  [22, 10, '35a10005'],
+  [22, 10, '5110ad0d'],
   [18, 23, '5ff22efd'],
   [1, 1, '811c9dc5'],
   [24, 24, '27852956'],

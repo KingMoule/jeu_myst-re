@@ -155,6 +155,8 @@ describe('what a town body owes', () => {
     t.f.bodies.get(b.id)!.live = false;
     wear(b, 0.7);
     b.gold = 5000;
+    // (nobody is struck down on the way: a death in this very step is one realm in many, and which one moves with the list of goods)
+    t.g.sim.r.chance = () => false;
     step(t.g, b);
     expect(t.n.repairs).toBe(0);
     live(t.g, 60, () => t.f.body(b)!.phase === 'work');

@@ -459,6 +459,23 @@ const ARMS = g({
     '...00aaaa0....',
     '.....0000.....',
   ] },
+  // a flat stone (b) laid over the top edge, wider than what bears it
+  capshield: { mat: 'wood', with: { b: 'rock' }, trim: 'b', rows: [
+    '.BBBBBBBBbbbb.',
+    'BBbbbb1bbbbbb1',
+    'Bbb1bbbbbb1bb1',
+    '.111111111111.',
+    '..AAaa0aaaa0..',
+    '..Aaaa0aaaa0..',
+    '..Aaaa0aaaa0..',
+    '..Aaaa0aaaa0..',
+    '..Aaaa0aaaa0..',
+    '...Aaa0aaa0...',
+    '...aaa0aaa0...',
+    '....aa0aa0....',
+    '.....a0a0.....',
+    '......00......',
+  ] },
   // bound in briar (b), thorns outward
   thornshield: { mat: 'wood', with: { b: 'green' }, trim: 'b', rows: [
     '.b....b.....b.',

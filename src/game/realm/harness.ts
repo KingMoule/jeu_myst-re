@@ -17,6 +17,7 @@
 import type { RNG } from '../../core/rng';
 import { MAT } from '../../data/items';
 import { FIRST_LAND } from '../../data/firstlands';
+import { LAND } from '../../data/lands';
 import { PLACE, REALM_PLACE_PREFIX, placeDef } from '../../data/places';
 import { firstLandChunk } from './firstlands';
 import { CROFT_NAME } from '../../data/homestead';
@@ -399,7 +400,7 @@ export class RealmGameWorld implements GameWorld {
   /** Q10b: where a place stands, its chunk awake or not (`exact`: its own tile, its chunk made on the first ask). */
   placeSpot(id: string, exact = false): { x: number; y: number } | null {
     if (FIRST_LAND[id]) return this.landSpot(id);
-    const a = PLACE[id] ? realmAnchor(this.big.plan, id) : undefined;
+    const a = PLACE[id] || LAND[id] ? realmAnchor(this.big.plan, id) : undefined;
     if (!a) return null;
     const s = exact ? this.siteById(id) : null;
     return s ? { x: s.x, y: s.y } : { x: a.x, y: a.y };
@@ -410,7 +411,7 @@ export class RealmGameWorld implements GameWorld {
     const plan = this.big.plan;
     // (a land not looked at yet is taken to stand; one found to have no ground is not)
     if (FIRST_LAND[id]) return !!firstLandChunk(plan, id) && this.landSpots.get(id) !== null;
-    const a = PLACE[id] ? realmAnchor(plan, id) : undefined;
+    const a = PLACE[id] || LAND[id] ? realmAnchor(plan, id) : undefined;
     if (a) return plan.isWoven(a.region);
     if (id === 'homestead') return !!this.croft;
     for (const h of plan.hubs()) if (h.woven && hubHas(h, id)) return true;

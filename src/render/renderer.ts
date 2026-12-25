@@ -9,7 +9,8 @@ import { bandOf } from '../game/realm/bandkit';
 import { othersOf, wornGuessed } from '../net/folkview';
 import type { Fx, Game, GroundLoot, Monster } from '../game/game';
 import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
-import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
+import { stompWindup, unstirred } from '../game/wild/cairn';
+import { boulderAt, crouchGlow, crouchShiver, drawDen, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
@@ -2153,7 +2154,7 @@ export class Renderer implements Host3D {
     ctx.strokeStyle = 'rgba(20,14,10,0.9)';
     ctx.lineWidth = 1;
     for (const m of g.monsters) {
-      if (!m.elite || m.dead) continue;
+      if (!m.elite || m.dead || unstirred(m)) continue;
       const px = (m.x - sx) * k;
       const py = (m.y - sy) * k;
       if (px < -4 || py < -4 || px > W + 4 || py > H + 4) continue;
@@ -2523,6 +2524,8 @@ export class Renderer implements Host3D {
     // Monsters 5.0: leap marks and embers (under feet, before anything stands on them)
     const hz = hazardMonsters(g);
     if (hz.length) this.hazardGround(hz, inView);
+    // the wild between the towns: a pilferer's hole, for as long as it lives (not a hazard: nothing in the game asks after it)
+    for (const m of g.monsters) if (m.den && !m.dead && inView(m.den[0], m.den[1])) this.denGround(m.den, inView);
     // Caravans 2: an ambush telegraphed ahead of the trade caravan (the brush stirs where its raiders will rise)
     const cvt = g.delve ? null : caravanTelegraph(g);
     if (cvt)
@@ -2843,16 +2846,16 @@ export class Renderer implements Host3D {
     if (this.pick.kind === 'foe' && this.hot) {
       const m = this.hot as Monster;
       const hint = m.half ? HALF_HINT : m.def.behavior && !m.boss ? BEHAVIOR_HINTS[m.def.behavior] : undefined;
-      if (hint && !m.dead && !m.lurk && !burrowed(m)) {
+      if (hint && !m.dead && !m.lurk && !burrowed(m) && !unstirred(m)) {
         this.badge(hint, m.x, m.y + 0.62, '#e8c8b8');
       }
       // the hunter's notes on its kind (not met: what the realm says of it)
-      const notes = m.dead || m.lurk || burrowed(m) ? '' : beastBadge(g, m);
+      const notes = m.dead || m.lurk || burrowed(m) || unstirred(m) ? '' : beastBadge(g, m);
       if (notes) this.badge(notes, m.x, m.y + (hint ? 1.07 : 0.62), '#b8b0a0');
     }
     // (a foe the mouse is on has its line already)
     const struck = this.struckFoe;
-    if (struck && this.t < this.struckUntil && !struck.lurk && !burrowed(struck) && !(this.hover && this.hot === struck)) this.badge(beastBadge(g, struck), struck.x, struck.y + 0.62, '#b8b0a0');
+    if (struck && this.t < this.struckUntil && !struck.lurk && !burrowed(struck) && !unstirred(struck) && !(this.hover && this.hot === struck)) this.badge(beastBadge(g, struck), struck.x, struck.y + 0.62, '#b8b0a0');
     this.placeOverlays(inView);
     // old-realm ruins: searchable once a realm day
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.ruins ?? []).includes(this.hot as LandmarkSite)) {
@@ -3894,6 +3897,8 @@ export class Renderer implements Host3D {
       case 'knock':
       case 'rub':
       case 'rows':
+      case 'reeds':
+      case 'wrecklamp':
         return this.drawPlace(kind, x, y);
       case 'stake': {
         // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it
@@ -5792,7 +5797,9 @@ export class Renderer implements Host3D {
                                         ? 1
                                         : m.banner
                                           ? plantWindup(now, m)
-                                          : -1;
+                                          : m.stompOff !== undefined
+                                            ? stompWindup(now, m)
+                                            : -1;
     const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump + (sky > 0 && !diving ? Math.sin(this.t * 5 + m.id) * 0.05 : 0);
     const bob = !this.three && HOVERING.has(m.def.shape) && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     // a hoarwisp's half still forming out of the shards: it grows into its size (Monsters 7)
@@ -5818,6 +5825,7 @@ export class Renderer implements Host3D {
       this.seen(m, spr, 0);
       return;
     }
+    if (m.dennedUntil !== undefined) return; // down its hole: only the hole is there to see
     if (burrowed(m)) {
       // underground: only a small, dark mound of churned earth moving after its quarry
       this.drawSprite(monsterSprite('slime', '#6b5536', '#4a3a26', tick % 2, m.face < 0), m.x, m.y + 0.05, m.size * 0.45, this.three ? 1 : 0.7, this.three ? LURK : undefined);
@@ -5856,13 +5864,15 @@ export class Renderer implements Host3D {
         if (q > 0) (grow(bent, -q), (bent.lean += hit.dx * q * 0.6));
       }
     }
-    if (m.elite) this.eliteAura(m, spr, bob, bent);
+    // (a cairn that has not stirred is a heap of stones: no aura, no elite's colour, no plate)
+    const heap = unstirred(m);
+    if (m.elite && !heap) this.eliteAura(m, spr, bob, bent);
     if (this.three && lift <= 0) {
       // wading: moving since last frame (where it was drawn then), rings as wide as the monster
       const was = this.drawnMons.get(m);
       this.three.wade(m.x, m.y, !!was && (was.x !== m.x || was.y !== m.y + 0.05), (m.id * 0.618) % 1, m.size);
     }
-    let tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
+    let tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite && !heap ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
     if (this.three && crouch >= 0 && m.flash <= 0) {
       const k = crouchGlow(crouch);
       tint = this.crouchTint.setRGB(1 + k * 0.9, 1 + k * 0.45, 1 + k * 0.1);
@@ -5922,6 +5932,11 @@ export class Renderer implements Host3D {
     // a boulder held overhead: the name and the bar ride above it
     const held = crouch >= 0 && m.hurl ? boulderAt(this.g.now, m) : null;
     const top = m.y - (m.size * (0.95 + headroom(look)) + 0.1) - jump - (held ? Math.max(0, held.lift + held.scale * 0.875 - m.size * 0.95) : 0);
+    if (heap) {
+      // struck, it shows how much is left of it, and still not what it is
+      if (m.hp < m.maxHp) this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, '#d33', false, m.y - top);
+      return;
+    }
     if (m.elite) {
       // (a regional elite of a chunked realm wears its own colour, as on its far mark)
       const ec = m.def.regional ? REGIONAL_COLOR : ELITE_COLOR;
@@ -6372,6 +6387,9 @@ export class Renderer implements Host3D {
    * Monsters 5.0 on the ground: leap marks and embers (hazards.ts) as one ground mark; in 3D burning embers also give
    * off sparks (a slime's goo, bubbles) that rise and wink out.
    */
+  private denGround(den: readonly [number, number], inView: (x: number, y: number) => boolean) {
+    this.onGround((ctx, s) => drawDen(ctx, s, den[0], den[1], { toScreen: (x, y) => this.worldToScreen(x, y), ry: (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : s * r * 0.46), inView }));
+  }
   private hazardGround(list: readonly Monster[], inView: (x: number, y: number) => boolean) {
     const g = this.g;
     // (one mark per monster: two fights at the edges of the view stay two small patches)

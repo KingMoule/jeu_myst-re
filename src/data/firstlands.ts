@@ -1,6 +1,7 @@
 // The first lands (docs/design/first-lands.md): the ground round Brindlehollow on the shared realm. Data only. Every
 // `at` is tiles from the town's middle (x east, y south). Not in PLACES: the solo generator walks that list, and the
 // solo world has none of this.
+import type { LandDef } from './lands';
 
 /**
  * A hunting ground near the first town: the ordinary haunts and nests inside its circle keep their tiles and take this
@@ -31,13 +32,10 @@ export const FIRST_HAUNTS: readonly FirstHaunt[] = [
 
 // ------------------------------------------------------------------------------------------------ the places (§2)
 /** What stands at a first land (drawn by render/firstlands.ts). The first night's seven. */
-export type LandKind = 'gauge' | 'weir' | 'sack' | 'bowl' | 'knock' | 'rub' | 'rows';
+export type FirstKind = 'gauge' | 'weir' | 'sack' | 'bowl' | 'knock' | 'rub' | 'rows';
 
-export interface FirstLand {
-  /** A content id (saves and quests hold it): never renamed. */
-  id: string;
-  kind: LandKind;
-  name: string;
+export interface FirstLand extends LandDef {
+  kind: FirstKind;
   /** The gate one leaves by. */
   gate: 'Bridge Gate' | 'Kindling Gate' | 'Levels Gate' | 'Fell Gate' | 'Croft Gate';
   at: readonly [number, number];
@@ -45,16 +43,6 @@ export interface FirstLand {
   by?: 'road' | 'water';
   /** Tiles all round it that must be open. */
   clear: 1 | 2;
-  /** The plate's second line, and what it says once there is nothing more to do today. */
-  hint: string;
-  spent?: string;
-  /** Once this quest is done (docs/design/quests5.md §5): the plate's second line in place of `hint`, and at a sign (the Rub) what it says when read. */
-  after?: { quest: string; line: string; read?: string };
-  /**
-   * `card`: it takes goods or has two acts, so a click opens its small card, a button an act, cost and gain said; the
-   * click itself takes nothing. `act`: one act, free: the click does it.
-   */
-  opens: 'card' | 'act';
 }
 
 export const FIRST_LANDS: readonly FirstLand[] = [

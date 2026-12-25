@@ -103,7 +103,7 @@ describe("Realm 2.0: lands D and G's pairs (data)", () => {
     expect(realm2Kinds('D').map((d) => d.id)).toEqual([MOTH, NEWT]);
     expect(realm2Kinds('G').map((d) => d.id)).toEqual([RUNNER, VELL]);
     // appended: earlier Realm 2.0 ids keep their places (chunk records index this list)
-    expect(REALM2_MONSTERS.map((d) => d.id).slice(8)).toEqual([MOTH, NEWT, RUNNER, VELL]);
+    expect(REALM2_MONSTERS.map((d) => d.id).slice(8, 12)).toEqual([MOTH, NEWT, RUNNER, VELL]);
     const { m } = setup(VELL);
     expect(m.name).toBe('Ashbanner Vell');
     expect(m.elite?.mods).toEqual([]);

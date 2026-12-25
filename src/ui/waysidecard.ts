@@ -3,7 +3,7 @@
 // they say and which rows are true: game/townanswers/wayside.ts. Opening sends nothing: a button takes, never the tap.
 import { escapeHtml } from '../core/util';
 import { hash2 } from '../core/rng';
-import { FIRST_LAND, type LandKind } from '../data/firstlands';
+import { LAND, type LandKind } from '../data/lands';
 import { WAYSIDE_IDS, type WaysideId } from '../data/waysiders';
 import { landCard, type LandCard } from '../game/firstlands';
 import type { Game } from '../game/game';
@@ -22,11 +22,11 @@ import { signs } from './kit/signs';
 /** The op of Marten's swap; until ops.ts has it, the row stands without its button. */
 export const SWAP_OP = 'waysideSwap';
 const CLICK_TO = /\s*\bClick to [^.!?]*[.!?]?/g;
-const ICONS: Readonly<Record<LandKind, string>> = { gauge: '🌲', weir: '🐟', sack: '🥾', bowl: '🥣', knock: '⛏️', rub: '🐗', rows: '🌱' };
+const ICONS: Readonly<Record<LandKind, string>> = { gauge: '🌲', weir: '🐟', sack: '🥾', bowl: '🥣', knock: '⛏️', rub: '🐗', rows: '🌱', reeds: '🌾', wrecklamp: '🏮' };
 
 /** A place's acts as rows: what it gives, what it takes, the button, and why not. */
 export function landRows(card: LandCard): CardRow[] {
-  const icon = ICONS[FIRST_LAND[card.id].kind];
+  const icon = ICONS[LAND[card.id].kind];
   return card.acts.map((a) => ({ id: a.act, icon, text: a.gain, sub: a.cost ? `Takes ${a.cost}` : 'Takes nothing.', act: { label: a.label, op: 'pin', args: [] }, ...(a.why && { why: a.why }) }));
 }
 /** A waysider's rows as the residents' markup draws them (the act's `op` is not read: the card binds its own). */

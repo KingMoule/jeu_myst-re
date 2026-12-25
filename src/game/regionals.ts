@@ -13,8 +13,9 @@ import type { Payee } from './shares';
 /** A regional elite's glow (its aura, and its 3D tint): copper, unlike the rolled elites' affix colours. */
 export const REGIONAL_COLOR = '#e0a05a';
 
-/** The Realm 2.0 kinds of a land (its map2 sketch letter), signature monster first. */
-export const realm2Kinds = (region: string): MonsterDef[] => REALM2_MONSTERS.filter((d) => d.region === region);
+/** The Realm 2.0 kinds of a land (its map2 sketch letter), signature monster first; its wild ones apart (`wildKinds`). */
+export const realm2Kinds = (region: string): MonsterDef[] => REALM2_MONSTERS.filter((d) => d.region === region && !d.wild);
+export const wildKinds = (region: string): MonsterDef[] => REALM2_MONSTERS.filter((d) => d.region === region && d.wild);
 
 /** The level a kind spawns at by default: a regional elite at its band's top, any other in the middle of its band. */
 export function realm2Level(def: MonsterDef): number {

@@ -5,6 +5,19 @@ the bottom of the right section. An item that ships is deleted here (the DEVLOG 
 open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are old: measure again before you plan on one.
 
 ## Next up (high value)
+- [ ] The wild lot's two places (`wl_reeds`, `wl_lamp`) have no page: `PLACE_LORE` (`src/data/places.ts`) has no row for them, nor for the older `fl_*` lands.
+- [ ] The capstone (`pt_capstone`, the wild lot): sells at 71-74 against a worth of 130 and 77 % / 1 % go to the shop (realm, seeds 1 / 2) even at a rate of 0.0015:
+  accepted for release 1. Give it a second use before raising its rate; about 23 goods a seed are over the 40 % line, so look at the glut as a whole.
+- [ ] The wild, release 2 (docs/design/wild2.md, last chapter; stubs on `feat/n-world-r2`, local, 28ed5496, never pushed: do not delete). Comes after the
+  menus. A hunter's review of release 1 (3.5/5): "livelier, not a destination". Wild haunts within 14 tiles of the road: Scorchwell-Slagwatch
+  13 of 64, Hollin Cross-Scorchwell 6 of 58, Brindlehollow-Hollin Cross 2 of 91, Gullwick-Beaconhold and Sallowmere-its Stockade none. In this order:
+  1. A reason to set out: a posted hunt for one named wild beast at a named spot between two towns, paid at the far end, open to adventurers too. On the
+     boards, bounties and warrants there are, no second system. In the other towns (on hold) nothing changes but a line on their board.
+  2. The Filchbrock's find shows before the chase (gear gleams in its jaws), and some have a second hole.
+  3. The Slagyoke. 4. The Three-Door Sett. 5. The Miscounted Row. For all three, the two roads that have nothing come first.
+- [ ] Solo adventurers save up for goods only the realm has (older rows of the item book, e.g. `pt_shellrim`): their wish never comes true. The
+  obvious mend (`rowListed` where a wish is chosen) breaks three seeded solo tests: its own ticket, with new hashes.
+- [ ] The Cairnback is hard to make out by 3D night (edge 8, against 14 for the middle beast): a paler rim on its stones once it is up.
 - [ ] The Marchbook (`docs/design/wiki2.md`; release 1 shipped in v0.258.0). Release 2, on `feat/n-wiki2`: pages for quests, people, shops and named
   gear, a second navigation box, cost and margin of a recipe, XP and worth of a kill as recorded, forgiving search, sorting on the phone, a page
   of the day, kiln wares in "What can I make?". Release 3: comparing two pieces, affix pages, price history, pinned notes. Never tried: a long

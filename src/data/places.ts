@@ -5,7 +5,7 @@
  * second in the Ashen Reach (the old beacon) and the Whitewold (the windharp), seasons and omens. Ids are content
  * ids (saved in `GameState.places`): never rename one once released, add new ones instead.
  */
-import { FIRST_LANDS, FIRST_LAND, type LandKind } from './firstlands';
+import { LANDS, LAND, type LandKind } from './lands';
 import { beastRows } from './itembook';
 import type { MonsterDef } from './monsters';
 
@@ -85,11 +85,11 @@ export const PLACE: Record<string, PlaceDef> = Object.fromEntries(PLACES.map((p)
  */
 export const REALM_PLACE_PREFIX = 'realm.';
 /** Can a saved place id be kept (a solo place, or a realm site's)? */
-export const placeIdOk = (id: string) => !!PLACE[id] || !!FIRST_LAND[id] || id.startsWith(REALM_PLACE_PREFIX);
+export const placeIdOk = (id: string) => !!PLACE[id] || !!LAND[id] || id.startsWith(REALM_PLACE_PREFIX);
 /** What a place is: its own def, or (a realm site) the solo place it looks and acts like, under its own name. */
 const AS_DEFS = new Map<string, PlaceDef>();
-/** The first lands as places: named, pinned and hovered like them. Not in PLACES: the solo generator walks that list. */
-const LAND_DEFS: Record<string, PlaceDef> = Object.fromEntries(FIRST_LANDS.map(({ id, kind, name, hint, spent }) => [id, { id, kind, name, hint, spent, ring: [0, 0] }]));
+/** The realm's small places (lands.ts) as places: named, pinned and hovered like them. Not in PLACES: the solo generator walks that list. */
+const LAND_DEFS: Record<string, PlaceDef> = Object.fromEntries(LANDS.map(({ id, kind, name, hint, spent }) => [id, { id, kind, name, hint, spent, ring: [0, 0] }]));
 export function placeDef(site: { id: string; as?: string; name?: string }): PlaceDef | undefined {
   const own = PLACE[site.id] ?? LAND_DEFS[site.id];
   if (own || !site.as) return own;

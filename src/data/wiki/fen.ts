@@ -59,6 +59,13 @@ export const WORDS: Words = {
     tale: 'A young forester is sworn in under a crown that a stag has shed, nailed to a beam, and has to come at it from behind. That is held to be good practice for [[skill.combat|the rest]]. The old ones reach up and touch it on the way out. It is bad luck to hang one that was not given.',
     truth: 'All the drawings are of the front. Behind the stag, in the one safe place, there is usually a hind, a fawn, and not seldom a badger. They worked it out before we did. The beast knows. It faces the way it does so that there will be a behind.',
   },
+  'beast.filchbrock': {
+    look: 'It is carrying something home. It has been carrying something home all its life.',
+    signs: 'A round hole under a root, swept clean, and a path to it no wider than a hand. Beside it, a row of small things set out by size: a button, a spoon, half a comb. None of it was ever worth stealing. All of it was worth finding.',
+    life: 'A badger, near enough, brindled, broad as a keg, and always with something in its mouth. It never goes far from its door. The moment it is noticed it runs for the hole by the shortest way, and once it is in, that is that, until it feels like coming out. But it knows only the one way home. Stand on that, and it has nothing left to do but [[skill.combat|fight]].',
+    tale: 'Charcoal burners in [[land.1|the deep wood]] leave a spoon out on the last night of autumn, a poor one, so that the good ones are let alone. Dorrit Hale once put out her wedding spoon by mistake, and would not eat soup for a year. It came back to the step the next autumn, polished, with a second one beside it. She has never found out whose.',
+    truth: 'It does not eat what it takes. I have watched one carry a candle-end out in the morning, show it to the wood, and carry it home again at night. I believe it is taking its things for a walk. What you see in its jaws when it runs is not plunder. It is whatever was next in turn.',
+  },
   'beast.lampmoth': {
     look: 'Ferrymen used to steer by them. The fen kept the ferrymen.',
     signs: 'After sunset, a warm light low over the reeds, swinging a little, like a lamp in a hand. There is no hand. By day, look under the leaning trees for something grey and folded, the size of a tablecloth. The eye on either side of it is only a marking.',
