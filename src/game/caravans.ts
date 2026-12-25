@@ -12,6 +12,7 @@ import { free } from './hunters';
 import { outpostFound, outpostFoundByAny, outpostRoute, roadRoute } from './outpost';
 import { postAftermath } from './aftermath';
 import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, refOf, type Actor } from './actor';
+import { setAside } from './aside';
 import { countFor, mailboxOf, tellFor } from './mail';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState } from './state';
@@ -216,10 +217,22 @@ export function caravanRuntime(g: Game): CaravanRuntime {
     const sc = g.s.sponsorCargo;
     if (sc !== undefined) {
       delete g.s.sponsorCargo;
-      if (sc && typeof sc === 'object' && MAT[sc.mat] && Number.isFinite(sc.qty) && sc.qty >= 1) sponsorReturned(g, { mat: sc.mat, qty: Math.floor(sc.qty) }, isPlayerRef(sc.by) ? sc.by : undefined, true);
+      const by = isPlayerRef(sc?.by) ? sc!.by : undefined;
+      if (sc && typeof sc === 'object' && Number.isFinite(sc.qty) && sc.qty >= 1) {
+        const qty = Math.floor(sc.qty);
+        if (Object.hasOwn(MAT, sc.mat)) sponsorReturned(g, { mat: sc.mat, qty }, by, true);
+        else if (typeof sc.mat === 'string') cargoAside(g, sc.mat, qty, by);
+      }
     }
   }
   return rt;
+}
+
+/** Cargo that came home in a good this build does not know (a save from a newer one): it waits with its sender (aside.ts), or with the realm until they are back (mail.ts `collectAway`). */
+function cargoAside(g: Game, mat: string, qty: number, by?: Ref) {
+  const pa = actorOf(g, by ?? SOLO_REF);
+  if (pa) g.withActor(pa, () => (setAside(g.p, [{ kind: 'mat', id: mat, qty }]), g.tellAside()));
+  else if (by) g.giveMat(by, mat, qty);
 }
 
 const slotRng = (seed: number, slot: number) => new RNG((seed ^ Math.imul(slot + 7, 0x85ebca6b) ^ 0xca7a) >>> 0);

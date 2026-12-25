@@ -228,6 +228,38 @@ describe('a Dusk with a raising', () => {
     expect([work().raise, work().raised, marks(WICK)]).toEqual([undefined, 1, ROPE_MARKS]);
   }, 170_000);
 
+  it('the season turns in the middle of it, one on the ropes dies, one leaves: it ends first, on the old work, and pays each once', async () => {
+    await evening();
+    const idx = work().idx;
+    g().s.time = (idx + 1) * SEASON_LEN - 100; // (the turn: a minute into the Dusk)
+    zero = g().now + 40;
+    work().at = g().now;
+    await o.host.join(WICK, 'Wick');
+    await o.host.join(BRYN, 'Bryn');
+    at(WICK);
+    op(WICK, 'callCrew');
+    dusk(20);
+    at(BRYN);
+    op(BRYN, 'takeRope');
+    const bryn = g().players.get(BRYN)!.ref;
+    expect(work().raise!.ropes).toHaveLength(2);
+    const until = work().raise!.until;
+    as(o.host, WICK, (x) => ((x.p.gold = 1000), x.playerDie('a boar')));
+    await o.host.leave(BRYN);
+    dusk(90);
+    expect(g().now).toBeGreaterThan((idx + 1) * SEASON_LEN);
+    expect([work().idx, work().raised, !!work().raise]).toEqual([idx, 0, true]);
+    run(until + 12 - g().now);
+    expect([work().idx, work().raised]).toEqual([idx + 1, 0]);
+    expect(own(WICK)).toMatchObject({ idx, marks: ROPE_MARKS });
+    expect(as(o.host, WICK, (x) => x.p.gold)).toBe(900);
+    expect(g().s.works!.owed).toEqual([[bryn, idx, ROPE_MARKS]]);
+    await o.host.join(BRYN, 'Bryn');
+    run(8);
+    expect(own(BRYN)).toMatchObject({ idx, marks: ROPE_MARKS });
+    expect(g().s.works!.owed).toBeUndefined();
+  }, 170_000);
+
   it('goods for two stages: one goes up at this Dusk, the other at the very next, with nobody calling', async () => {
     await evening();
     Object.assign(work(), { pts: [200, 200, 200, 60], ready: 2, next: g().now });

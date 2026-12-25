@@ -79,4 +79,31 @@ describe('the bags are full', () => {
     expect(asked).toBe(50);
     expect(said.length).toBe(1);
   });
+
+  const SWORD = { kind: 'item', item: { id: 1, base: 'rusty_sword', name: 'Sword', rarity: 0, ilvl: 1, affixes: [] } } as unknown as GroundLoot['entry'];
+  for (const [what, entry] of [['goods', { kind: 'mat', id: 'log_oak', qty: 4 }], ['gear', SWORD]] as [string, GroundLoot['entry']][])
+    it(`every click on ${what} that does not fit is answered, right after the last word too`, () => {
+      const g = new Game(newGame('Wick', SEED), SEED);
+      fill(g.p);
+      const l = drop(g, g.p.x + 0.5, g.p.y, entry);
+      g.r.chance = () => false; // (no luck with the die: only the click asks for the word)
+      const said = listen(g);
+      run(g, 0.5);
+      const before = said.length;
+      for (let i = 1; i <= 5; i++) {
+        run(g, 0.3);
+        g.clickWorld(l.x, l.y, l);
+        run(g, 0.4);
+        expect(said.length - before, `click ${i}`).toBe(i);
+      }
+      // clicks on each other's heels, and one click with a long walk in reach, are not a flood
+      run(g, 1);
+      const n = said.length;
+      for (let i = 0; i < 20; i++) {
+        g.clickWorld(l.x, l.y, l);
+        run(g, 0.05);
+      }
+      expect(said.length - n).toBeLessThanOrEqual(3);
+      expect(said.length - n).toBeGreaterThanOrEqual(1);
+    });
 });

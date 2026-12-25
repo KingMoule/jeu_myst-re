@@ -535,7 +535,8 @@ export type PlayerAction =
   /** `at`: when the way to them was last looked for (game time). `met`: their card is open, one walks along with them. */
   | { type: 'resident'; seat: SeatId; key: string; at?: number; met?: true }
   | { type: 'craft'; recipe: Recipe; left: number; timer: number }
-  | { type: 'loot'; loot: GroundLoot }
+  /** `told`: this click was answered that the bags are full. */
+  | { type: 'loot'; loot: GroundLoot; told?: boolean }
   | { type: 'snare'; warren: Warren }
   | { type: 'ruin'; ruin: number }
   | { type: 'place'; site: PlaceSite }
@@ -1446,10 +1447,21 @@ export class Game {
     return this.actor.ref;
   }
 
-  /** That `l` does not fit, now and then: what lies in reach is tried every tick. The one the player went for is answered sooner. */
+  /** The click that `l` was gone for with, when it has had no answer yet. */
+  private unanswered(l: GroundLoot) {
+    const a = this.action;
+    return a?.type === 'loot' && a.loot === l && !a.told ? a : null;
+  }
+
+  /**
+   * That `l` does not fit, now and then: what lies in reach is tried every tick. The one the player went for is answered
+   * sooner, and each new click at once (but for a second one on its heels: the word is still on screen).
+   */
   private tellFull(l: GroundLoot) {
+    const click = this.unanswered(l);
     const went = this.action?.type === 'loot' && this.action.loot === l;
-    if (this.now - this.fullSaid < (went ? 2 : 8)) return;
+    if (this.now - this.fullSaid < (click ? 0.5 : went ? 2 : 8)) return;
+    if (click) click.told = true;
     this.fullSaid = this.now;
     this.toast('Your bags are full!', '#ff7070');
   }
@@ -1479,7 +1491,8 @@ export class Game {
         }
       } else {
         if (!addItem(this.p.inv, l.entry.item)) {
-          if (this.r.chance(0.02)) this.tellFull(l);
+          // (the die is asked first, always: what is rolled next stays the same)
+          if (this.r.chance(0.02) || this.unanswered(l)) this.tellFull(l);
           return false;
         }
         const it = l.entry.item;
