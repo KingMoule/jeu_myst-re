@@ -3,6 +3,7 @@
 // settles it: nobody is told what they have just done. Only a character's first goals are walked with them; one already
 // past those is told nothing. The whole list is in Help (ui.ts `help`).
 import { MAT } from '../data/items';
+import { BOOK_CARD } from '../data/wikidefs';
 import type { Game } from './game';
 import { introSeen, markIntro, type IntroDef } from './intros';
 import type { GameState } from './state';
@@ -14,7 +15,7 @@ export interface HintView {
   sinceHurt: number;
   /** A mark is on the ground, or a creature close by gathers itself for a blow: look there, not at a card. */
   marked: boolean;
-  /** The Marchbook has a page open (wikinews.ts keeps count: no look through the whole book here). */
+  /** A bench's window has been opened: its rows are the first things one wants to look up. */
   page: boolean;
 }
 
@@ -54,7 +55,7 @@ export const KEY_HINTS: KeyHint[] = [
   hint('strike', '💥', 'Rending Blow', 'In a fight, press 1 for a much heavier blow. It is ready again in 5 seconds.', 'In a fight, tap the first slot below for a much heavier blow, every 5 seconds.', (g) => done(g, 'chop') || g.p.stats.kills >= 1),
   hint('places', '📍', 'Finding your way', 'Press F for a list of all there is in town. An arrow leads to what you pick.', 'Tap Places for a list of all there is in town. An arrow leads to what you pick.', (g) => g.chunked && done(g, 'slime') && g.world.inTown(g.p.x, g.p.y)),
   hint('bags', '🎒', 'Your bags', 'What you gather goes in your bags. Press B to look: click food to eat, gear to wear.', 'What you gather goes in your bags. Tap Menu, then Bags: tap gear to wear it.', (g) => g.p.stats.gathered >= 2),
-  hint('book', '📔', 'The Marchbook', 'All you meet gets a page in the Marchbook, and it grows with you. Press L to read it.', 'All you meet gets a page in the Marchbook. Tap Menu, then Marchbook to read it.', (_, v) => v.page),
+  hint('book', '📔', BOOK_CARD.name, BOOK_CARD.card, BOOK_CARD.touch, (_, v) => v.page),
   hint('zoom', '🔭', 'A wider view', 'Turn the mouse wheel to see farther around you, or to come closer.', 'Pinch with two fingers to see farther around you, or to come closer.', (g) => done(g, 'chop')),
   hint('map', '🗺', 'The map', 'Press M, or click the small map, to see the whole of it.', 'Tap the small map to see the whole of it.', (g) => done(g, 'slime')),
   hint('skills', '📜', 'You are learning', 'Whatever you do trains a skill. Press K to see them all, and what comes next.', 'Whatever you do trains a skill. Tap Menu, then Skills to see what comes next.', (g) => done(g, 'plank')),

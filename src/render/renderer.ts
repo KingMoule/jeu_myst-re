@@ -47,6 +47,7 @@ import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
 import { clayCut, clayDug, digTime, withClay, type ClayCut } from '../game/kiln';
+import { lookSpots } from '../game/look';
 import { fireAt, kilnWind } from '../game/kilnfire';
 import { CUT_HOLDS, WARE } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
@@ -4586,11 +4587,11 @@ export class Renderer implements Host3D {
     const g = this.g;
     const m = this.gm;
     // one marker: the guided goal's, else the pinned quest's (quests.ts markerSpec, the coexistence rule)
-    const goal = !g.delve && (pageGoals.way || g.s.settings.goalMarker !== false) ? markerSpec(g) : null;
+    const goal = !g.delve && (pageGoals.way || pageGoals.look || g.s.settings.goalMarker !== false) ? markerSpec(g) : null;
     if (this.t >= m.at || (goal?.key ?? '') !== m.key) {
       m.at = this.t + 0.4;
       const key = goal?.key ?? '';
-      const found = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: withClay(g, goal.spec, markerSpots(g.world)), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH, reach: (x, y) => canReach(g.world, x, y) }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const found = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: lookSpots(g, pageGoals.way ? null : pageGoals.look, withClay(g, goal.spec, markerSpots(g.world))), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH, reach: (x, y) => canReach(g.world, x, y) }, (id) => NODE_DEF[id]?.name ?? id) : null;
       // out of a walled town the way is by a gate
       const w = g.world;
       const tgt = found && throughGate(found, g.p.x, g.p.y, w.gates, w.inWalls && ((x, y) => w.inWalls!(x, y)));
@@ -4629,7 +4630,7 @@ export class Renderer implements Host3D {
     const v = { ctx: this.ctx, cw, ch, t: this.t, px: g.p.x, py: g.p.y, toScreen: (x: number, y: number, h?: number) => this.worldToScreen(x, y, h), hud: () => this.hudRects() };
     drawFarMarks(v, this.farList);
     const pin = g.world.guide?.pin;
-    this.chip = pin && !pageGoals.way ? drawGoalPin(v, pin) : null;
+    this.chip = pin && !pageGoals.way && !pageGoals.look ? drawGoalPin(v, pin) : null;
   }
 
   /** Where the road's chip was painted last (it goes over the names), and what the services' names keep clear of. */

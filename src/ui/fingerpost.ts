@@ -237,6 +237,7 @@ export class Fingerpost {
 
   show(row: FpRow) {
     if (!row.at) return;
+    pageGoals.look = null; // (one arrow)
     pageGoals.way = { ...row.at };
     this.ui.toast(`${row.name}: follow the gold arrow.`);
   }

@@ -314,7 +314,11 @@ export class Guilds {
       this.questCredit(gd, ref, skill);
       this.charters.credit(gd, ref, skill);
     }
-    return 1 + this.hallLevel(gd, kind === 'combat' ? 'ring' : 'loft') * HALL_BY_ID[kind === 'combat' ? 'ring' : 'loft'].per / 100;
+    return this.xpMul(ref, skill);
+  }
+  /** The hall's XP multiplier alone, for a member of `ref`'s guild. */
+  xpMul(ref: string, skill: SkillId): number {
+    return 1 + this.perk(ref, SKILL_BY_ID[skill]?.kind === 'combat' ? 'ring' : 'loft') / 100;
   }
   repairMult(ref: string): number {
     return 1 - this.perk(ref, 'bench') / 100;

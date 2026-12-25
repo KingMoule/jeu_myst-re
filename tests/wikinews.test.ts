@@ -39,6 +39,21 @@ function world(store: NewsStore | null = memory(), ...start: ArticleHead[]) {
   return { state, make, toasts, sounds: () => sounds };
 }
 
+describe('two worlds', () => {
+  const inWorld = (store: NewsStore, at: string, heads: ArticleHead[]) =>
+    new BookNews({ reader: () => 'Tam', world: () => at, heads: () => heads, tables: () => [] }, store, { toast: () => {}, sound: () => {} });
+  it('keep their own marks, and start from those of before', () => {
+    const store = memory({ 'hm.book.Tam': JSON.stringify({ read: { 'beast.wolf': [5, 0, 0] } }) });
+    const realm = inWorld(store, '@7', [wolf(40)]);
+    expect(realm.unread()).toBe(true);
+    realm.read('beast.wolf');
+    expect(realm.unread()).toBe(false);
+    expect(inWorld(store, '@7', [wolf(40)]).unread()).toBe(false);
+    expect(inWorld(store, '', [wolf(40)]).unread()).toBe(true);
+    expect(inWorld(store, '@8', [wolf(40)]).unread()).toBe(true);
+  });
+});
+
 describe('what has newly opened', () => {
   it('is the written sections passed since a moment ago, and a new article from its first', () => {
     const got = diff(new Map([['beast.wolf', 5]]), [wolf(40), head('res.tree_pine', 1, 'node')]);

@@ -30,7 +30,7 @@ export async function testProfiles(page, mobile) {
   await opener.waitFor();
   await opener.focus();
   assert(await page.evaluate(() => {
-    const m = window.__ui.marchbook;
+    const m = window.__ui.marchbook.book;
     const el = [...document.querySelectorAll('#marchbook .mb-page, #marchbook .mb-body')].find(e => e.scrollHeight > e.clientHeight + 1);
     if (el) el.scrollTop = el.scrollHeight;
     const top = el?.scrollTop;

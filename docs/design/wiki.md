@@ -1,5 +1,9 @@
 # The Marchbook: the game's own encyclopedia (game-designer, 2026-12-23)
 
+> **Second edition: `wiki2.md` (2026-12-24).** Still in force here: §1.1, §1.3, §2, §4, §5, §6, §8. Replaced there: rule 2 below (a page may be a
+> stub; an unfound thing is still never named or counted), rule 1's reach (chances are yours, plain facts are the game's), the order in §1.2,
+> all of §3 and the build plan of §7. §7 stays as the record of what v0.247.0 built.
+
 Takes in the gathering lore (`data/lore.ts`, `game/lore.ts`, `ui/lore.ts`) and the monster notes (monster-lore.md; this page replaces its §2.3, §2.4 and §2.7).
 **The fantasy.** Archivist Pell has spent his life on a book about everything in the march, and he has hardly left his desk. You have a copy with
 empty pages. He supplies the prose, you supply the going there. After a season it is the best book in the realm, and half of it is in your hand.

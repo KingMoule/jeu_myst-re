@@ -46,8 +46,8 @@ describe('key hints: the Marchbook', () => {
   it('names the key, or the way there on a phone', () => {
     const h = KEY_HINT['key:book'];
     expect(hintWords(h, false, false)).toContain('Press L');
-    expect(hintWords(h, true, true)).toContain('Tap Menu, then Marchbook');
-    expect(hintWords(h, true, false)).toContain('Tap Marchbook');
+    expect(hintWords(h, true, true)).toContain('tap Menu, then Marchbook');
+    expect(hintWords(h, true, false)).toContain('tap Marchbook');
   });
 });
 
