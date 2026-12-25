@@ -14,6 +14,7 @@ import { VALE2_QUESTS } from './questvale2';
 import { FAR_QUESTS } from './questfar';
 import { whenKiln } from './kilnopen';
 import { REALM_OPEN } from './realmclosed';
+import { QUEST_ITEMS_2 } from './questitems2';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
@@ -77,14 +78,14 @@ export type SysIcon =
   | 'trapping' | 'field' | 'hearth' | 'contracts' | 'camp' | 'party' | 'logging' | 'workbench' | 'adventurers'
   | 'market' | 'place' | 'crag' | 'yard' | 'hones' | 'elites' | 'works' | 'alembic' | 'caravans' | 'worldboss'
   | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans' | 'tannery'
-  | 'ruins' | 'rift' | 'factor' | 'croft' | 'kiln';
+  | 'ruins' | 'rift' | 'factor' | 'croft' | 'kiln' | 'herbs';
 
 export const SYS_ICON: Record<SysIcon, string> = {
   trapping: '🐾', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🔧',
   adventurers: '🧑', market: '⚖', place: '🗺', crag: '⛰', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
   alembic: '⚗', caravans: '🛒', worldboss: '🐉', dungeon: '🕳', enchanting: '✨', fishing: '🎣', mining: '⛏',
   forge: '🔨', combat: '⚔', talismans: '🦴', tannery: '🧵',
-  ruins: '🏺', rift: '🌀', factor: '💰', croft: '🏡', kiln: '🔥',
+  ruins: '🏺', rift: '🌀', factor: '💰', croft: '🏡', kiln: '🔥', herbs: '🌿',
 };
 
 /** Who gives the quest (where it starts: Q2 shows "Found at ..."). */
@@ -1092,10 +1093,12 @@ export const QUESTS: QuestDef[] = [
   ...whenKiln(WEB_QUESTS),
   // the two quests of the item book (data/questitems.ts, items2.md §2.6): they need the Kiln too
   ...whenKiln(QUEST_ITEMS),
-  // round the walls (data/questvale.ts, quests5.md): last
+  // round the walls (data/questvale.ts, quests5.md)
   ...VALE_QUESTS,
   ...whenKiln(VALE2_QUESTS),
   ...whenKiln(FAR_QUESTS),
+  // the item book's second wave (data/questitems2.ts, items2.md §3.6): last, so no quest changes its place
+  ...whenKiln(QUEST_ITEMS_2),
 ];
 
 /**
@@ -1103,7 +1106,7 @@ export const QUESTS: QuestDef[] = [
  * stockade, stair, caravan, colossus or beacon fire there. Never offered there, and what waits on one opens without it.
  * Take an id out when its systems arrive (goals.ts REALM_CLOSED_GOALS goes with it): nothing is saved.
  */
-export const REALM_CLOSED_QUESTS = new Set(['q_bread_bristles', 'q_smoke_first', 'q_palisade', 'q_sleepers_count', 'q_kiln_letters', 'q_borrowed_beat', 'q_door_below']);
+export const REALM_CLOSED_QUESTS = new Set(['q_bread_bristles', 'q_smoke_first', 'q_palisade', 'q_sleepers_count', 'q_kiln_letters', 'q_borrowed_beat', 'q_door_below', 'q_breath_let_go']);
 
 /** By id (no prototype: a damaged save's run named `constructor` is an unknown quest, not a crash). */
 export const QUEST: Record<string, QuestDef> = Object.assign(Object.create(null), Object.fromEntries(QUESTS.map((q) => [q.id, q])));

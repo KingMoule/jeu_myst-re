@@ -32,7 +32,9 @@ describe('herbalism & alchemy', () => {
     for (const r of brews) {
       expect(r.skill).toBe('alchemy');
       for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();
-      expect(MAT[r.outMat!.id].heal || MAT[r.outMat!.id].buff).toBeTruthy();
+      // (or, of the item book, something to cook and cure with: its rime salt)
+      const out = r.outMat!.id;
+      expect(MAT[out].heal || MAT[out].buff || (BOOK_RECIPES.includes(r) && RECIPES.some((x) => x.inputs.some((i) => i.id === out))), r.id).toBeTruthy();
     }
   });
 

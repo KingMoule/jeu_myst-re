@@ -10,8 +10,7 @@ beforeEach(open);
 afterEach(shut);
 
 describe('company: a whole evening, for a named beast', () => {
-  // (whether anybody has a reason to come that evening goes by the realm: 10 of 14 have somebody, 12 of 14 before Kilncraft;
-  // in realm 9 a mate is struck down on the road to their own errand afterwards, and wakes with another)
+  // (in realm 9 a mate is struck down on the road to their own errand afterwards, and wakes with another)
   for (const seed of [11, 12]) whole('beast', seed);
 });
 

@@ -5,7 +5,7 @@
  * grain through Reforge, and is no talisman (`virtue`): the stone rings do not open to it.
  */
 import type { RNG } from '../core/rng';
-import { PATTERN, PATTERNS, type PatternEntry } from '../data/itembook';
+import { BOOK_TALISMANS, PATTERN, PATTERNS, type PatternEntry } from '../data/itembook';
 import { BASE, MAT, type Item, type Rarity } from '../data/items';
 import { craftedIlvl, type Recipe } from '../data/recipes';
 import { TALISMAN } from '../data/talismans';
@@ -35,11 +35,15 @@ export function makePattern(r: RNG, p: PatternEntry, lvl: number, rarity: Rarity
   return it;
 }
 
-/** What its makers hold a pattern's piece to be worth: this many times the goods in it, whatever a plain piece of its kind sells for. */
+/** What its makers hold a pattern's piece to be worth, or a carving's of the book: this many times the goods in it, whatever a plain piece of its kind sells for (a ring of tier 4 sells for half of what a trophy is worth: nobody would set one). */
 export const PATTERN_VALUE = 1.8;
-const VALUES = new Map(PATTERNS.map((p) => [`${p.base} ${p.name}`, PATTERN_VALUE * Object.entries(p.in).reduce((s, [id, n]) => s + (MAT[id]?.baseValue ?? 0) * n, 0)]));
-/** The value of a pattern's piece to its maker (undefined: no pattern's). */
-export const patternValue = (it: Pick<Item, 'base' | 'name' | 'grain'>): number | undefined => (it.grain ? VALUES.get(`${it.base} ${it.name}`) : undefined);
+const worthOf = (goods: readonly (readonly [string, number])[]) => PATTERN_VALUE * goods.reduce((s, [id, n]) => s + (MAT[id]?.baseValue ?? 0) * n, 0);
+const VALUES = new Map([
+  ...PATTERNS.map((p) => [`${p.base} ${p.name}`, worthOf(Object.entries(p.in))] as const),
+  ...BOOK_TALISMANS.map((t) => [`${t.base} ${t.name}`, worthOf(t.inputs.map((i) => [i.id, i.qty] as const))] as const),
+]);
+/** The value of a pattern's piece to its maker, or a book carving's (undefined: neither). */
+export const patternValue = (it: Pick<Item, 'base' | 'name' | 'grain' | 'virtue'>): number | undefined => (it.grain || it.virtue ? VALUES.get(`${it.base} ${it.name}`) : undefined);
 
 const NAMED = new Set(PATTERNS.map((p) => `${p.base} ${p.name}`));
 /** Does this piece keep its name at the Runestone Circle: a talisman, or a pattern's? */

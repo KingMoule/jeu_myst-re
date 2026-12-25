@@ -19,7 +19,7 @@ import { noteGot, noteHaul } from './spoils';
 import type { AgentState, PlayerState } from './state';
 
 /** Elites and camp leaders: their parts' odds, and how much a miss counts. */
-const STRONG = { odds: 3, count: 5 };
+export const STRONG = { odds: 3, count: 5 };
 /** A tool of the hunt: what it does to the odds, and how often a part taken uses it up. */
 const TOOL = { odds: 2, wear: 1 / 20 };
 

@@ -100,6 +100,7 @@ const WALKED: Record<string, string> = {
   'game/bookfolk BOOK_ROWS': '-', 'game/bookfolk AIM_FED': '-', 'game/bookfolk BOOK_HUNT_TONICS': '-', 'game/bookfolk BOOK_DISHES': '-', 'game/aims GEAR_SKILLS': '-', // (the item book's: read through its entries)
   'data/marketgroups MARKET_GROUPS': '-', // (a list for the eye)
   'data/quests QUESTS': '-', 'data/quests QUEST': '-', 'data/quests REALM_QUEST': '-', // (questUses)
+  'data/questitems2 QUEST_ITEMS_2': '-',
   'data/questtown TOWN_QUESTS': '-', 'data/questweb WEB_QUESTS': '-', 'data/questitems QUEST_ITEMS': '-','data/questlands LAND_QUESTS': '-', 'data/questvale VALE_QUESTS': '-', 'data/questvale2 VALE2_QUESTS': '-', 'data/questfar FAR_QUESTS': '-',
   'data/questrites RITES': 'u:quest:a season\'s rite', 'data/questrites RITE': '-', 'data/questrites RITE_BY_SEASON': '-',
   'data/questrites RIDDLE_SITES': 'u:quest:the week\'s riddle', 'data/questround ROUND_ROADS': 'u:quest:the Long Round', 'data/questround ROUND_HANDS': 'u:quest:the Long Round',
@@ -131,7 +132,7 @@ const WALKED: Record<string, string> = {
 };
 /** Tables read by name in `build` below. */
 const READ = new Set([
-  ...['ITEMS', 'ITEM', 'BOOK_IDS', 'BOOK_MATS', 'BOOK_RECIPES', 'BOOK_AIMS', 'BOOK_TABLES', 'BOOK_SHOP', 'BOOK_WARES', 'BOOK_SNARES', 'BOOK_BAITS', 'BOOK_TALISMANS', 'PATTERNS', 'PATTERN'].map((n) => `data/itembook ${n}`),
+  ...['ITEMS', 'ITEM', 'BOOK_IDS', 'BOOK_MATS', 'BOOK_RECIPES', 'BOOK_AIMS', 'BOOK_TABLES', 'BOOK_SHOP', 'BOOK_WARES', 'BOOK_SNARES', 'BOOK_BAITS', 'BOOK_TALISMANS', 'PATTERNS', 'PATTERN', 'GATED'].map((n) => `data/itembook ${n}`),
   'data/trapping KITS_BY_WORTH', 'data/trapping BAITS_BY_WORTH',
   'data/items MATERIALS', 'data/items MAT', 'data/items UNDERCROFT_MATS', 'data/items KILN_MATS', 'data/items AIM_MATS', 'data/items MORE_MATS', 'data/items NODE_DEFS', 'data/items NODE_DEF',
   'data/recipes RECIPES', 'data/recipes RECIPE', 'data/recipes KILN_RECIPES', 'data/recipes AIM_RECIPES', 'data/recipes UNDERCROFT_RECIPES', 'data/recipes QUEST_RECIPES', 'data/recipes PLAYER_RECIPES', 'game/dungeon SIGIL_RECIPES',

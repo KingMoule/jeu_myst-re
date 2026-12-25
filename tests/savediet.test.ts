@@ -239,13 +239,16 @@ describe('the save diet: saves', () => {
     // a budget in all and per adventurer (packed units; gear is now the biggest part, beliefs ~0.4 k)
     // (750 k and 4.7 k until the item book; 776 k on day 12 with its first wave's 45 goods. Nothing empty is written for them: no count of
     // none in a bag, no series of a good that never sold, no belief that is still the good's worth, which 1,387 of their 7,200 were)
-    expect(day16).toBeLessThan(850_000);
-    expect(day16 / g.s.agents.length).toBeLessThan(5300);
+    // (850 k until the book's second wave: this is the EXPORTED form, a file the player keeps, not what the browser stores. The stored form
+    // has the tight line, below, and it did not move: docs/design/items2.md, "The save's diet")
+    expect(day16).toBeLessThan(1_000_000);
+    // (the same line, over the 160 adventurers of a grown realm: 5,300 was the 850 k)
+    expect(day16 / g.s.agents.length).toBeLessThan(1_000_000 / 160);
     // more days add next to nothing. One day against another swings by 4 % with the order book, both ways (measured to day
     // 36: 668-700 k, no trend), so days 20 and 24 are held against days 12 and 16: eight days of growth in under 3 %
     const early = (day12 + day16) / 2;
     expect(Math.abs((later[0] + later[1]) / 2 - early)).toBeLessThan(early * 0.03);
-    for (const x of later) expect(x).toBeLessThan(850_000);
+    for (const x of later) expect(x).toBeLessThan(1_000_000);
     // (425 k at most on days 16 to 24 with the bags and the snapshots' prices as rows, 495 k before them: tests/bagrows.test.ts)
     for (const x of stored) expect(x).toBeLessThan(600_000);
   }, 90_000);

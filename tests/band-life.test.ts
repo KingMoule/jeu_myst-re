@@ -54,6 +54,8 @@ function stage(n = 6) {
     a.gold = 5000;
     a.bonds = {};
     a.deeds = [];
+    // (what they save or lay up for is a reason too, and which good that is moves with the list of goods)
+    a.goal = undefined;
     a.personality = 'casual';
     a.xp.combat = xpForLevel(LV);
     a.hp = g.sim.runtimeOf(a).stats.maxHp;

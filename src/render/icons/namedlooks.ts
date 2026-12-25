@@ -32,7 +32,7 @@ export const LOOKS: Readonly<Record<string, string>> = {
   pat_pearljerkin: 'pearljerkin~#e8e4ff#3c4470',
   tal_wick: 'cordcandle~#4d82e6#efe2b0',
   tal_digger: 'ringpaw~#4d82e6#6a5648',
-  tal_shedtail: 'cordtail:scale~#4d82e6#6fb48a',
+  tal_shedtail: 'cordtails~#4d82e6#6fb48a',
   tal_twinspark: 'ringsparks+spark~#bcb3e6#ffe27a',
   tal_pellet: 'cordpellet~#bcb3e6#8a7f78',
   tal_nightpearl: 'ringpearl~#bcb3e6#5a5fa8',

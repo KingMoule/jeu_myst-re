@@ -305,3 +305,29 @@ describe('realm2 geography: build', () => {
     expect(src).not.toMatch(/Date\.now/);
   });
 });
+
+describe('the one reading the districts make of a tile', () => {
+  it('says the height and the water that the separate questions say, whatever was asked before', () => {
+    for (const seed of SEEDS) {
+      const g = realm2Geo(seed);
+      const wrong: string[] = [];
+      const seen = { sea: 0, river: 0, lake: 0, dry: 0 };
+      // tiles and points between tiles, over all the land; the same point asked again after another one
+      const spots: [number, number][] = [];
+      for (let y = 3; y < S; y += 13) for (let x = 5; x < S; x += 13) spots.push([x, y], [x + 0.37, y + 0.81]);
+      for (const r of g.rivers()) for (const [x, y] of r.points) spots.push([x, y], [x + 2.5, y - 1.5]);
+      for (const [x, y] of spots) {
+        const e = g.wayAt(x, y);
+        const wet = g.wayWet;
+        const land = g.landnessAt(x, y);
+        g.landnessAt(x + 1, y);
+        const river = g.riverAt(x, y) >= 0;
+        const lake = g.lakeAt(x, y) >= 0;
+        if (e !== g.elevationAt(x, y) || wet !== (river || lake) || land !== g.landnessAt(x, y)) wrong.push(`${x},${y}`);
+        seen[land <= 0 ? 'sea' : river ? 'river' : lake ? 'lake' : 'dry']++;
+      }
+      expect(wrong).toEqual([]);
+      expect(Math.min(...Object.values(seen))).toBeGreaterThan(50);
+    }
+  });
+});

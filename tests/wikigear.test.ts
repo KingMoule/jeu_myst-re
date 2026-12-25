@@ -149,7 +149,9 @@ describe('the rows of a base', () => {
     const p = gear(levels(field(), 45), 'lth_hood');
     expect(part(p, 'metal')!.title).toBe('By leather');
     expect(rows(p, 'metal').map((r) => r.id)).toEqual(['tan_hood_1', 'tan_hood_2', 'tan_hood_3', 'tan_hood_4']);
-    expect(rows(p, 'named').map((r) => r.id)).toEqual(['pat_ruffhood']);
+    const named = rows(p, 'named').map((r) => r.id);
+    expect(named).toContain('pat_ruffhood');
+    expect(named.filter((id) => !id?.startsWith('pat_'))).toEqual([]);
   });
   it('are its recipes in sight, and no hidden one', () => {
     for (const g of [field(), inRealm(field()), levels(field(), 30)]) {
@@ -161,9 +163,10 @@ describe('the rows of a base', () => {
     }
   });
   it('have no table of named patterns for a base without one', () => {
-    const p = gear(levels(field(), 45), 'greaves');
-    expect(part(p, 'metal')!.title).toBe('By metal');
-    expect(part(p, 'named')).toBeUndefined();
+    const g = levels(field(), 45);
+    const bare = BASES.filter((b) => !rows(gear(g, b.id), 'named').length);
+    for (const b of bare) expect(part(gear(g, b.id), 'named'), b.id).toBeUndefined();
+    expect(part(gear(g, 'greaves'), 'metal')!.title).toBe('By metal');
   });
   it('are by wood for a bow, and armour has its slot as a chip and its own figure', () => {
     const g = field();

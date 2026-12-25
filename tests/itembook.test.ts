@@ -234,7 +234,7 @@ describe('adventurers', () => {
       a.gold = gold;
       const needs: Record<string, number> = { food_rootstew: 3 };
       const cap: Record<string, number> = {};
-      bookWants(a, 0, false, needs, cap, () => sale, () => 0);
+      bookWants(a, 0, false, needs, cap, () => sale, () => 0, () => 0);
       return { needs, cap };
     };
     expect(ask(200, true).needs.zz_hook).toBeUndefined(); // (the purse)

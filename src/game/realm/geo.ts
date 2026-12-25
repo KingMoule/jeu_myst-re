@@ -178,6 +178,8 @@ const BUCKET = 64;
 const BN = S / BUCKET;
 const SUB = 16;
 const SBN = S / SUB;
+/** Numbers kept per river segment (Geography.segs). */
+const SEG = 12;
 
 // 16 unit gradients (literal cosines and sines of k x 22.5 degrees).
 const GX = new Float64Array([
@@ -560,9 +562,19 @@ export class RealmGeo {
   private readonly rangesList: GeoRange[] = [];
   /** Per 64-tile bucket: river segments whose valley reaches it (river * 65536 + segment). */
   private readonly buckets: number[][] = [];
-  /** The buckets cut to SUB-tile squares (segsAt). */
+  /** The buckets cut to SUB-tile squares (segsAt): places in `segs`. */
   private readonly sub: number[][] = [];
+  /**
+   * The river segments as flat numbers, SEG each: start x and y, the way to the end x and y, its length squared, then
+   * the start and the change along it of the valley's reach, the water's height and the width, and the river's index.
+   * `sub` holds places in it.
+   */
+  private segs = new Float64Array(0);
   private readonly valley: number[][] = [];
+  /** The last tile `landnessAt` read, and what it found. */
+  private landX = NaN;
+  private landY = NaN;
+  private landL = 0;
   private snowLine = 0;
   private rockLine = 0;
   private lowLine = 0;
@@ -2084,6 +2096,19 @@ export class RealmGeo {
     // that can reach its square, with the same results (the others lie farther than their valley, and the first river
     // found is still the first of the bucket's list)
     for (let b = 0; b < SBN * SBN; b++) this.sub.push([]);
+    const first: number[] = [];
+    const flat: number[] = [];
+    for (const r of this.riversList) {
+      first.push(flat.length);
+      const v = this.valley[r.index];
+      for (let i = 0; i + 1 < r.points.length; i++) {
+        const [ax, ay] = r.points[i];
+        const dx = r.points[i + 1][0] - ax;
+        const dy = r.points[i + 1][1] - ay;
+        flat.push(ax, ay, dx, dy, dx * dx + dy * dy, v[i], v[i + 1] - v[i], r.z[i], r.z[i + 1] - r.z[i], r.width[i], r.width[i + 1] - r.width[i], r.index);
+      }
+    }
+    this.segs = Float64Array.from(flat);
     const per = BUCKET / SUB;
     for (let b = 0; b < BN * BN; b++) {
       const bx = b % BN;
@@ -2099,7 +2124,7 @@ export class RealmGeo {
         const s1 = Math.min(bx * per + per - 1, Math.floor((Math.max(x0, x1) + reach) / SUB));
         const t0 = Math.max(by * per, Math.floor((Math.min(y0, y1) - reach) / SUB));
         const t1 = Math.min(by * per + per - 1, Math.floor((Math.max(y0, y1) + reach) / SUB));
-        for (let ty = t0; ty <= t1; ty++) for (let tx = s0; tx <= s1; tx++) this.sub[ty * SBN + tx].push(code);
+        for (let ty = t0; ty <= t1; ty++) for (let tx = s0; tx <= s1; tx++) this.sub[ty * SBN + tx].push(first[r.index] + i * SEG);
       }
     }
   }
@@ -2134,12 +2159,16 @@ export class RealmGeo {
 
   /** How far inland a tile is (tiles, roughly): <= 0 is sea. Never land within GEO_MARGIN of the frame. */
   landnessAt(x: number, y: number): number {
+    // (the same tile is asked several times over: is it land, whose land, how high)
+    if (x === this.landX && y === this.landY) return this.landL;
     // read at a wandering point too: where the land falls off steeply (near the frame) the coast still frays
     const wx = x + COAST_FRAY * noise(x / 34, y / 34, this.sDetail + 8);
     const wy = y + COAST_FRAY * noise(x / 34, y / 34, this.sDetail + 9);
     const v = this.bil(this.landN, wx, wy) + 9 * noise(x / 26, y / 26, this.sDetail) + 3.5 * noise(x / 9, y / 9, this.sDetail + 1);
     const edge = Math.min(x, y, S - 1 - x, S - 1 - y) - GEO_MARGIN - 8;
-    return v < edge ? v : edge;
+    this.landX = x;
+    this.landY = y;
+    return (this.landL = v < edge ? v : edge);
   }
 
   isLand(x: number, y: number): boolean {
@@ -2161,46 +2190,92 @@ export class RealmGeo {
   /** Height of the ground: 0 at sea level, about 1 on the highest peaks, negative at sea. River beds lie at their water. */
   elevationAt(x: number, y: number): number {
     const L = this.landnessAt(x, y);
-    if (L <= 0) {
-      const e = this.bil(this.el, x, y);
-      return Math.min(-0.002, e < 0 ? e : -0.002 + L * 0.0005);
-    }
-    const T = this.terrainAt(x, y);
-    const list = this.segsAt(x, y);
+    return L <= 0 ? this.seabedAt(x, y, L) : this.dryAt(x, y, this.terrainAt(x, y));
+  }
+
+  /** elevationAt at sea, of landness `L`. */
+  private seabedAt(x: number, y: number, L: number): number {
+    const e = this.bil(this.el, x, y);
+    return Math.min(-0.002, e < 0 ? e : -0.002 + L * 0.0005);
+  }
+
+  /** The river dryAt last found its tile in, -1 if none (the first of the square's list, as riverAt). */
+  private dryRiver = -1;
+
+  /** elevationAt on land, over the terrain `T`; `dryRiver` says the river on the way (one walk of the segments for both). */
+  private dryAt(x: number, y: number, T: number): number {
+    const S = this.segs;
+    let river = -1;
     let e = Infinity;
-    for (const code of list) {
-      const r = this.riversList[Math.floor(code / 65536)];
-      const i = code % 65536;
-      const [x0, y0] = r.points[i];
-      const [x1, y1] = r.points[i + 1];
-      const [d, t] = segDist(x, y, x0, y0, x1, y1);
-      const v = this.valley[r.index];
-      const V = v[i] + (v[i + 1] - v[i]) * t;
+    const list = this.segsAt(x, y);
+    for (let n = 0; n < list.length; n++) {
+      const k = list[n];
+      // (segDist, on the numbers kept)
+      const ax = S[k];
+      const ay = S[k + 1];
+      const dx = S[k + 2];
+      const dy = S[k + 3];
+      const l2 = S[k + 4];
+      let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = ax + dx * t - x;
+      const qy = ay + dy * t - y;
+      const d = Math.sqrt(qx * qx + qy * qy);
+      const w = S[k + 9] + S[k + 10] * t;
+      if (river < 0 && d < w) river = S[k + 11];
+      const V = S[k + 5] + S[k + 6] * t;
       if (d >= V) continue;
-      const bed = r.z[i] + (r.z[i + 1] - r.z[i]) * t;
-      const w = r.width[i] + (r.width[i + 1] - r.width[i]) * t;
+      const bed = S[k + 7] + S[k + 8] * t;
       const f = d <= w ? 0 : smooth01((d - w) / (V - w));
       const val = bed + (T - bed) * f;
       if (val < e) e = val;
     }
+    this.dryRiver = river;
     return e === Infinity ? T : e;
   }
 
-  /** The river (index into `rivers()`) whose water covers a tile, -1 if none. */
-  riverAt(x: number, y: number): number {
-    for (const code of this.segsAt(x, y)) {
-      const r = this.riversList[Math.floor(code / 65536)];
-      const i = code % 65536;
-      const [x0, y0] = r.points[i];
-      const [x1, y1] = r.points[i + 1];
-      const [d, t] = segDist(x, y, x0, y0, x1, y1);
-      if (d < r.width[i] + (r.width[i + 1] - r.width[i]) * t) return r.index;
+  /** What `wayAt` found on its point: is there a river or a lake? */
+  wayWet = false;
+
+  /** elevationAt, with `wayWet` told along: riverAt or lakeAt there (the districts ask both along every border tile). */
+  wayAt(x: number, y: number): number {
+    const L = this.landnessAt(x, y);
+    if (L <= 0) {
+      this.wayWet = this.riverAt(x, y) >= 0 || this.lakeAt(x, y) >= 0;
+      return this.seabedAt(x, y, L);
+    }
+    const T = this.terrainAt(x, y);
+    const e = this.dryAt(x, y, T);
+    if (this.dryRiver >= 0) this.wayWet = true;
+    else {
+      const id = this.lakeNear(x, y);
+      this.wayWet = id >= 0 && T < this.lakesList[id].surface;
+    }
+    return e;
+  }
+
+  /** The river (index into `rivers()`) whose water covers a tile, at least `inside` tiles from its bank; -1 if none. */
+  riverAt(x: number, y: number, inside = 0): number {
+    const S = this.segs;
+    const list = this.segsAt(x, y);
+    for (let n = 0; n < list.length; n++) {
+      const k = list[n];
+      const ax = S[k];
+      const ay = S[k + 1];
+      const dx = S[k + 2];
+      const dy = S[k + 3];
+      const l2 = S[k + 4];
+      let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = ax + dx * t - x;
+      const qy = ay + dy * t - y;
+      if (Math.sqrt(qx * qx + qy * qy) < S[k + 9] + S[k + 10] * t - inside) return S[k + 11];
     }
     return -1;
   }
 
-  /** The lake (index into `lakes()`) over a tile, -1 if none. */
-  lakeAt(x: number, y: number): number {
+  /** The lake whose grid nodes a tile lies by, -1 if none. */
+  private lakeNear(x: number, y: number): number {
     if (!this.inBounds(x, y)) return -1;
     const i = Math.min(GN - 2, Math.floor(x / G));
     const j = Math.min(GN - 2, Math.floor(y / G));
@@ -2209,8 +2284,13 @@ export class RealmGeo {
     if (id < 0) id = this.lakeId[k + 1];
     if (id < 0) id = this.lakeId[k + GN];
     if (id < 0) id = this.lakeId[k + GN + 1];
-    if (id < 0) return -1;
-    return this.terrainAt(x, y) < this.lakesList[id].surface ? id : -1;
+    return id < 0 ? -1 : id;
+  }
+
+  /** The lake (index into `lakes()`) over a tile, -1 if none. */
+  lakeAt(x: number, y: number): number {
+    const id = this.lakeNear(x, y);
+    return id >= 0 && this.terrainAt(x, y) < this.lakesList[id].surface ? id : -1;
   }
 
   /** Open water on a tile: the sea, a lake or a river ('' on dry land). */
@@ -2273,12 +2353,7 @@ export class RealmGeo {
   deepAt(x: number, y: number): boolean {
     const L = this.landnessAt(x, y);
     if (L <= 0) return L < -DEEP_SEA;
-    for (const code of this.segsAt(x, y)) {
-      const r = this.riversList[Math.floor(code / 65536)];
-      const i = code % 65536;
-      const [d, t] = segDist(x, y, r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1]);
-      if (d < r.width[i] + (r.width[i + 1] - r.width[i]) * t - DEEP_RIVER) return true;
-    }
+    if (this.riverAt(x, y, DEEP_RIVER) >= 0) return true;
     if (this.riverAt(x, y) >= 0 || this.lakeAt(x, y) < 0) return false;
     const s = DEEP_LAKE;
     return this.lakeAt(x - s, y) >= 0 && this.lakeAt(x + s, y) >= 0 && this.lakeAt(x, y - s) >= 0 && this.lakeAt(x, y + s) >= 0;
@@ -2321,19 +2396,35 @@ export class RealmGeo {
         const i1 = Math.min(n - 1, Math.ceil(Math.max(ax, bx) + reach) - x0);
         const j0 = Math.max(0, Math.floor(Math.min(ay, by) - reach) - y0);
         const j1 = Math.min(n - 1, Math.ceil(Math.max(ay, by) + reach) - y0);
+        const dx = bx - ax;
+        const dy = by - ay;
+        const l2 = dx * dx + dy * dy;
+        const w0 = r.width[s];
+        const dw = r.width[s + 1] - w0;
+        const v0 = v[s];
+        const dv = v[s + 1] - v0;
+        const z0 = r.z[s];
+        const dz = r.z[s + 1] - z0;
         for (let j = j0; j <= j1; j++)
           for (let i = i0; i <= i1; i++) {
             const k = j * n + i;
             if (L[k] <= 0) continue;
-            const [d, t] = segDist(x0 + i, y0 + j, ax, ay, bx, by);
-            const w = r.width[s] + (r.width[s + 1] - r.width[s]) * t;
+            // (segDist, unpacked: this runs for every tile of every reach)
+            const px = x0 + i;
+            const py = y0 + j;
+            let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const qx = ax + dx * t - px;
+            const qy = ay + dy * t - py;
+            const d = Math.sqrt(qx * qx + qy * qy);
+            const w = w0 + dw * t;
             if (d < w) {
               if (riv[k] < 0) riv[k] = r.index;
               if (d < w - DEEP_RIVER) deep[k] = 1;
             }
-            const V = v[s] + (v[s + 1] - v[s]) * t;
+            const V = v0 + dv * t;
             if (d >= V) continue;
-            const bed = r.z[s] + (r.z[s + 1] - r.z[s]) * t;
+            const bed = z0 + dz * t;
             const f = d <= w ? 0 : smooth01((d - w) / (V - w));
             const val = bed + (T[k] - bed) * f;
             if (val < E[k]) E[k] = val;

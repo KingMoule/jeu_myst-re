@@ -86,11 +86,15 @@ function hands(h: RealmHost, pid: string) {
     }
     expect(have(mat), mat).toBeGreaterThanOrEqual(want);
   };
-  /** Red clay, from the nearest cut in the bank. */
+  /**
+   * Red clay, from the nearest cut in the bank with nothing over level 4 living beside it. (The very nearest may lie in a
+   * bandits' den, as the one at 653,1083: who digs does not fight back, and a newcomer falls there within ten seconds, each
+   * time. Which of the two is nearer hangs on where the errands before it end; the goal's own mark does not look at it yet.)
+   */
   const dig = (n: number) => {
     const [x, y] = me((g) => [g.p.x, g.p.y]);
     const near = h.world.nodesIn(Math.floor(x - 90), Math.floor(y - 90), Math.ceil(x + 90), Math.ceil(y + 90));
-    const cut = near.map((q) => clayCut(h.world, q)).filter((c) => c?.clay === 'clay_red').sort((a, b) => D(a!.x, a!.y) - D(b!.x, b!.y))[0]!;
+    const cut = near.map((q) => clayCut(h.world, q)).filter((c) => c?.clay === 'clay_red' && !h.world.spawnersIn(c.x - 14, c.y - 14, c.x + 15, c.y + 15).some((q) => q.level > 4)).sort((a, b) => D(a!.x, a!.y) - D(b!.x, b!.y))[0]!;
     expect(cut, `a cut near ${x},${y}`).toBeTruthy();
     if (D(cut.x, cut.y) > 40) go(cut.x, cut.y, 4);
     expect(h.intent(pid, { t: 'dig', x: cut.x, y: cut.y })).toBeNull();
@@ -401,7 +405,10 @@ describe('value on the realm with its adventurers', () => {
     expect(purse(WICK)).toBeGreaterThan(before[0]);
     expect(purse(BRYN)).toBe(before[1]);
     // an adventurer's Need: their coin goes to the one who fills it, their goods come
-    const n = ensureNeeds(h.game.s).open.find((x) => x.kind !== 'gear' && !x.q && x.mat && h.game.sim.byId(x.by)!.gold > 2 * x.pay0); // (one whose poster still has the coin)
+    // (who is on follows the real clock, and so does what stands on the board: wait for one if it must be)
+    const need = () => ensureNeeds(h.game.s).open.find((x) => x.kind !== 'gear' && !x.q && x.mat && h.game.sim.byId(x.by));
+    for (let i = 0; i < 40 && !need(); i++) for (let k = 0; k < 100; k++) h.tick();
+    const n = need();
     expect(n, 'a Need on the board').toBeTruthy();
     if (n) {
       for (const pid of [WICK, BRYN]) as(h, pid, (g) => addMat(g.p.inv, n.mat!, n.qty!));

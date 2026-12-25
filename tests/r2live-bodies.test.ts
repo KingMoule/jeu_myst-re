@@ -196,9 +196,8 @@ describe('R2-live: bodies', () => {
     const list = g.s.agents.slice(0, 320);
     expect(list.length).toBe(320);
     const seen = new Map<AgentState['personality'], Record<Act, number> & { all: number }>();
-    // (24 turns each: some 1400 errands for the rarest personality, so an 8 % roll stays well under 10 %)
-    for (let k = 0; k < 24; k++)
-      for (const a of list) {
+    const ask = (people: AgentState[]) => {
+      for (const a of people) {
         f.bodies.delete(a.id);
         const b = turns(f).errand(a);
         let n = seen.get(a.personality);
@@ -207,8 +206,12 @@ describe('R2-live: bodies', () => {
         n.all++;
         if (b.act === 'gather') expect(b.yields).not.toBe('');
       }
+    };
+    for (let k = 0; k < 24; k++) ask(list);
     expect([...seen.values()].reduce((t, n) => t + n.all, 0)).toBe(7680);
     expect(seen.size).toBe(Object.keys(WEIGHTS).length);
+    // (at least 1400 errands for the rarest personality too, however few of them this realm has: an 8 % roll stays well under 10 % then)
+    for (const [p, n] of seen) while (n.all < 1400) ask(list.filter((a) => a.personality === p));
     const share = (p: AgentState['personality'], act: Act) => seen.get(p)![act] / seen.get(p)!.all;
     process.stdout.write(`shares ${[...seen].map(([p, n]) => `${p} f${((100 * n.fight) / n.all).toFixed(1)} c${((100 * n.craft) / n.all).toFixed(1)} g${((100 * n.gather) / n.all).toFixed(1)} i${((100 * n.idle) / n.all).toFixed(1)}`).join(' | ')}\n`);
     expect(Math.abs(share('gatherer', 'gather') - 0.92 * (1 - 0.1 - 0.08))).toBeLessThan(0.04);

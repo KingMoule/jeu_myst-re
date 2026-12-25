@@ -1,11 +1,11 @@
 import { plural } from '../data/caravans';
 import { AIM_WEAR, LATE_IDS } from '../data/aims';
-import { BOOK_SHOP, ITEM, PATTERNS, type BookRow } from '../data/itembook';
+import { BOOK_SHOP, BOOK_TALISMANS, ITEM, PATTERNS, type BookRow } from '../data/itembook';
 import { SEEDPOT_CROPS } from '../data/kiln';
 import { KILN_MORE, KILN_OPEN } from '../data/kilnopen';
 import { agentAim, aimsAt, gearAim, gearHeld, GEAR_SKILLS, type Catch as Haul } from './aims';
 import { agentFinds, agentPart, agentSpoils, bookSaid, farParts, ofCrew } from './bookdrops';
-import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, forget, rowMemo, shutHere } from './bookfolk';
+import { BOOK_DISHES, BOOK_HUNT_TONICS, bookBids, bookMind, bookWants, forget, notAsked, rowMemo, shutHere } from './bookfolk';
 import { makePattern, patternPiece, patternValue } from './bookgear';
 import { AIM_ROWS, aimBids, aimRow, aimWants, moreWants, OUTING_DISHES, wareFirst, wareOf, wareReady, wareRow, wareWants } from './kilnfolk';
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
@@ -130,7 +130,7 @@ const FITTING_MATS = new Set<string>(WORKS.flatMap((w) => (w.fitting ? [w.fittin
 const MASON_PULL = 6;
 /** Patterns' pieces the board holds beside the rest. */
 const PATTERN_ROOM = 60;
-const PATTERN_NAMES: ReadonlySet<string> = new Set(PATTERNS.map((p) => p.name));
+const PATTERN_NAMES: ReadonlySet<string> = new Set([...PATTERNS, ...BOOK_TALISMANS].map((p) => p.name));
 const BOOK_KITS = KIT_IDS.filter((id) => ITEM[id]);
 /** Everything that heals when consumed, weakest first (food and draughts). */
 const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
@@ -1491,7 +1491,7 @@ export class Sim {
   }
 
   /**
-   * The board as it was last looked over (`seen`), and what each piece is (`is`: 1 a pattern's, 2 of a pattern's name): only what is
+   * The board as it was last looked over (`seen`), and what each piece is (`is`: 1 a pattern's, 2 of a pattern's or a carving's name): only what is
    * new on it is looked at again.
    */
   private readonly patterned: { at: number; n: number; seen: Listing[]; is: number[] } = { at: -1, n: 0, seen: [], is: [] };
@@ -1510,8 +1510,9 @@ export class Sim {
     seen.length = is.length = ls.length;
     return this.patterned;
   }
-  /** Is a pattern's piece of theirs, of this name, still on the board? */
+  /** Is a pattern's piece of theirs, of this name, still on the board, or a good of theirs, of this id, on the book? */
   private readonly unsold = (a: AgentState, name: string): boolean => {
+    if (MAT[name]) return ordersBy(this.g.s.market, a.id).some((o) => o.side === 'sell' && o.mat === name);
     const { seen, is } = this.lookOver();
     for (let i = 0; i < is.length; i++) if (is[i] & 2 && seen[i].seller === a.id && seen[i].item.name === name) return true;
     return false;
@@ -1521,7 +1522,7 @@ export class Sim {
     const c = this.patterned;
     if (c.at !== this.g.now) {
       (c.at = this.g.now), (c.n = 0);
-      if (PATTERNS.length) for (const x of this.lookOver().is) c.n += x & 1;
+      if (PATTERN_NAMES.size) for (const x of this.lookOver().is) c.n += x & 1;
     }
     return c.n;
   }
@@ -2085,7 +2086,7 @@ export class Sim {
   private boardTick() {
     const g = this.g;
     const posted = g.s.contracts.nextId;
-    if (tickContracts(g.s, g.roster, g.chunked).length || posted !== g.s.contracts.nextId) g.emit('contracts');
+    if (tickContracts(g.s, g.roster, notAsked(g)).length || posted !== g.s.contracts.nextId) g.emit('contracts');
     agentsTakeContracts(g, this.r, 0.006, true);
     needsTick(g, 5, true); // adventurers' needs: post, raise, fill (needs.ts)
   }
@@ -3141,7 +3142,8 @@ export class Sim {
       if (at.now !== now) (at.now = now), at.price.clear(), at.offer.clear(), forget(at.rows);
       const known = (mat: string) => {
         let p = at.price.get(mat);
-        if (p === undefined) at.price.set(mat, (p = price(mat)));
+        // (one of the book's that nobody has bought of late costs what it is offered at, not its worth)
+        if (p === undefined) at.price.set(mat, (p = ITEM[mat] ? Math.min(price(mat), bestAsk(m, mat)?.price ?? Infinity) : price(mat)));
         return p;
       };
       const offer = (mat: string) => {
@@ -3151,7 +3153,7 @@ export class Sim {
       };
       bookBids(a, bookMind(a, now, realm, isMason(a), known, offer, bidQty, (name) => this.unsold(a, name), absentGoods(this.g), at.rows), needs, priceCap, offer, bidQty);
     }
-    bookWants(a, now, realm, needs, priceCap, (mat) => !!bestAsk(m, mat), bidQty);
+    bookWants(a, now, realm, needs, priceCap, (mat) => !!bestAsk(m, mat), bidQty, ownQty);
     if (!KILN_MORE) return;
     const cult = a.personality === 'gatherer' || a.personality === 'casual' ? lv(a, 'cultivation') : 0;
     moreWants(a, cl, bestNodeFor('fishing', lv(a, 'fishing')), cult >= 5 ? bestCropFor(cult).id : undefined, needs, priceCap, price, bidQty, ownQty, GEAR_SKILLS.map((k) => bestNodeFor(k, lv(a, k))));
@@ -3909,7 +3911,7 @@ export class Sim {
       }
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
-      tickContracts(g.s, g.roster, g.chunked);
+      tickContracts(g.s, g.roster, notAsked(g));
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
       needsTick(g, step, false);
       if (!g.chunked) {
