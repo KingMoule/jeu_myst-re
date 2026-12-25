@@ -29,7 +29,7 @@ export function uiScaleFor(setting: number | undefined, w: number, h: number): n
 export const tightDesktop = (w: number, scale: number): boolean => w / scale < 1268 && w / scale >= 850;
 
 /** A large screen: a person's card stands beside a station, or beside a wide sheet and the bags (`data-roomy`). On a smaller one, one waits for the other. */
-export const roomyDesktop = (w: number, scale: number): boolean => w / scale >= 1800;
+export const roomyDesktop = (w: number, scale: number): boolean => w / scale >= 1910;
 
 let current = 1;
 
