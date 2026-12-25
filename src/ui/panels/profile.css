@@ -4,9 +4,19 @@
 #profile.cut { overflow: visible; top: calc(var(--strip) + 72px); right: 270px; width: 372px; max-height: min(calc(100 * var(--vh) - var(--strip) - 162px), 760px); transform: none; translate: none; }
 #profile.cut.open { display: flex; flex-direction: column; }
 /* (the realm's lists stay in sight while one goes down them: the card stands on their other side, down to the chat's last lines) */
-#realm.open ~ #profile.cut { left: 14px; right: auto; }
+#ui:is([data-on~='inv'], [data-on~='char'], [data-on~='skills'], [data-on~='realm']) #profile.cut { left: 14px; right: auto; }
+#ui[data-on~='quests'] #profile.cut { left: 4px; right: auto; width: 330px; }
+/* (a person, a wide sheet and the bags are one too many for the width: the bags wait) */
+#ui[data-on~='profile']:is([data-on~='realm'], [data-on~='quests']) #inv { visibility: hidden; }
+#ui[data-on~='profile'] #inv.open ~ #realm.cut { left: max(428px, calc(50% - 390px)); }
+#ui[data-on~='profile'] #inv.open ~ #quests.cut { left: min(50%, calc(100% - var(--side) - var(--w) / 2)); }
 /* (the menu along the top: beside the lists the card takes the chat's whole place) */
 #ui[data-tight] #realm.open ~ #profile.cut { left: 4px; width: 330px; max-height: calc(100 * var(--vh) - var(--strip) - 80px); }
+#ui[data-tight]:is([data-on~='char'], [data-on~='skills']) #profile.cut { left: 4px; width: 330px; }
+#ui[data-tight][data-on~='profile']:is([data-on~='char'], [data-on~='skills']) #inv { visibility: hidden; }
+#ui#ui#ui[data-tight][data-on~='profile'] :is(#char, #skills, #realm).cut { left: 340px; right: auto; }
+#ui#ui#ui[data-tight][data-on~='profile'] #skills.cut { left: 352px; }
+#ui#ui#ui[data-tight][data-on~='profile'] #quests.cut { --w: 500px; left: 590px; }
 #profile.cut > h2 { flex: none; box-sizing: border-box; height: 64px; margin: 0; padding: 16px 128px 0 16px; font: 400 38px/1 var(--block); font-size: min(38px, calc(390px / var(--len, 10))); }
 #profile.cut > h2 > .k-title { flex: 0 1 auto; min-width: 0; padding-left: 4px; margin-left: -4px; text-shadow: -3px 3px 0 var(--print); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #profile > [data-pbody] { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; --pb: 10px; padding: 0 14px 10px 16px; scrollbar-width: thin; }

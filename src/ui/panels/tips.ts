@@ -21,7 +21,7 @@ export function itemTip(ui: UI, it: Item, extra = ''): string {
   const worn = durability(it);
   const c = pick.isEquipped ? null : compareGear(it, pick.target);
   return tipHtml({
-    ...gearTipHead(it, `${SLOT_NAMES[b.slot]}${b.weapon ? ' · ' + b.weapon : ''} · <span class="nb">iLvl ${it.ilvl}</span>`),
+    ...gearTipHead(it, `${SLOT_NAMES[b.slot]}${b.weapon ? ' · ' + b.name.toLowerCase() : ''} · <span class="nb">iLvl ${it.ilvl}</span>`),
     big: c ? `${stepHtml(c.powerDelta)}<small>power</small>` : undefined,
     parts: [
       `${it.dmg ? `<div class="base">${it.dmg} Damage${b.speed ? ` · ${b.speed}s` : ''}${b.range && b.range > 2 ? ` · range ${b.range}` : ''}</div>` : ''}

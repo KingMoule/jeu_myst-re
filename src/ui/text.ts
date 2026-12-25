@@ -9,7 +9,7 @@ export function plural(n: number, one: string, many = one + 's'): string {
 }
 
 /** A sum in block letters, its unit small beside it (there a "g" is a capital, and reads as a weight). Html. */
-export const coinHtml = (gold: number): string => fmtGold(gold).replace(/g$/, '<i>g</i>');
+export const coinHtml = (gold: number): string => fmtGold(gold).replace(/ ?(g|gold)$/, '<i>$1</i>');
 
 /** What a recipe makes, as the player reads it: a recipe's own name may hold ids ("Cook food_minnow", "Copper sword_1h"). */
 export function recipeMakes(r: Pick<Recipe, 'name' | 'outMat'>): string {

@@ -1,5 +1,5 @@
 import { act } from '../game/ops';
-import { escapeHtml, fmtDuration, fmtNum } from '../core/util';
+import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_HUD_RANGE, CARAVAN_NAME } from '../data/caravans';
 import type { Game } from '../game/game';
 import { MIN_SHARE, SPONSOR_SHARE, activeCaravan, caravanAxleLeft, caravanDest, caravanTelegraph, cargoChoices, guardsNear, playerShare, sponsorBlock, sponsorFee, sponsorOnBook } from '../game/caravans';
@@ -68,14 +68,14 @@ export function caravanBoardHtml(g: Game): string {
     status = `<div style="color:${CARAVAN_COLOR}">Your caravan: ${escapeHtml(where)}${mine.cargo ? ` · ${mine.cargo.qty} ${escapeHtml(MAT[mine.cargo.mat].name)} aboard` : ''}</div>`;
   }
   if (book.length) status += `<div class="fs-xs">On the factor's book: ${book.map((b) => `${b.qty} ${escapeHtml(MAT[b.mat].name)} at ${g1(b.price)}`).join(', ')}</div>`;
-  if (earned > 0) status += `<div class="dim fs-xs">Earned from your caravans so far: ${fmtNum(Math.floor(earned))}g</div>`;
+  if (earned > 0) status += `<div class="dim fs-xs">Earned from your caravans so far: ${fmtGold(Math.floor(earned))}</div>`;
   const picks = block ? [] : cargoChoices(g);
   const rows = picks
     .map((c) => {
       const d = MAT[c.mat];
       const net = c.net;
       const can = g.p.gold >= fee + c.cap * c.qty;
-      return `<tr><td>${goodIcon(c.mat)} ${escapeHtml(d.name)}</td><td>${c.qty}</td><td>${g1(c.ask)}</td><td>${g1(c.price)}</td><td class="${c.need >= 1.1 ? 'good' : 'dim'}">${c.need >= 1 ? '+' : ''}${Math.round((c.need - 1) * 100)}%</td><td class="${net >= 0 ? 'good' : 'bad'}" title="If every crate sells: your share, less the cargo (about ${g1(c.cost)}) and the fee">${net >= 0 ? '+' : ''}${fmtNum(Math.round(net))}g</td><td><button data-sponsor="${c.mat}" ${can ? '' : 'disabled'} title="About ${g1(fee + c.cost)} now: the fee and the cargo (up to ${g1(fee + c.cap * c.qty)} is held while it buys)">Send</button></td></tr>`;
+      return `<tr><td>${goodIcon(c.mat)} ${escapeHtml(d.name)}</td><td>${c.qty}</td><td>${g1(c.ask)}</td><td>${g1(c.price)}</td><td class="${c.need >= 1.1 ? 'good' : 'dim'}">${c.need >= 1 ? '+' : ''}${Math.round((c.need - 1) * 100)}%</td><td class="${net >= 0 ? 'good' : 'bad'}" title="If every crate sells: your share, less the cargo (about ${g1(c.cost)}) and the fee">${net >= 0 ? '+' : ''}${fmtGold(net)}</td><td><button data-sponsor="${c.mat}" ${can ? '' : 'disabled'} title="About ${g1(fee + c.cost)} now: the fee and the cargo (up to ${g1(fee + c.cap * c.qty)} is held while it buys)">Send</button></td></tr>`;
     })
     .join('');
   const table = block
