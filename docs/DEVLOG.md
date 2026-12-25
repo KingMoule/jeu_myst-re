@@ -4164,7 +4164,7 @@
 - Sell stands before Store; the book says why it is shut.
 - Reference hashes unchanged, full and core. Not seen in a page: the goal's end at the kiln (headless tests cover it).
 
-## vNEXT — Content: the adventurers' talk, third round
+## v0.261.2 — Content: the adventurers' talk, third round
 - Trades have a reason (`src/game/tradewhy.ts`, words in `src/data/chatwhy.ts`): dearer or cheaper than yesterday, under another's price, over
   another's bid, the last one, a long wait, what the buyer can make of it, for the house, for a friend. Each is read from the book while the trade
   is made; no player's state is read (`qa_s34c` caught a stray read there). Trade talks also by sort of good (traps, seed, clay, wares, leather...).
