@@ -11,6 +11,7 @@ import './before-t4'; // and older than Bounties 4 and Chat 8
 import './before-ml4'; // and older than ML4 (the works that take fittings)
 import './before-beasts'; // and older than the beasts' revised tables
 import './before-walks'; // and older than the first walks (haunts that changed places, a goal)
+import './before-talk'; // and older than the talk's third round
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';

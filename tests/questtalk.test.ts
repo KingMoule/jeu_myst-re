@@ -1,10 +1,12 @@
 // Q11 A1 (H8, H13): what the realm says of the player's quests. docs/design/quests3a-build.md §2.1, ticket A1.
 import { describe, expect, it, vi } from 'vitest';
 import { RNG } from '../src/core/rng';
+import { LATELY } from '../src/data/chatlately';
 import { OMEN_LORE } from '../src/data/places';
 import { QUEST_BY_ID, QUEST_TALK } from '../src/data/questchat';
 import { QUESTS } from '../src/data/quests';
 import { AREA_GAP, ChatDirector, PLAYER_QUIET, Prio, QUEST_GAP, type ChatHost, type ChatRng } from '../src/game/chatdirector';
+import { turnsOf } from '../src/game/chatter';
 import type { Game } from '../src/game/game';
 import { abandon, accept, claim } from '../src/game/quests';
 import { BELL_COLOR, BELL_LINE } from '../src/game/questtalk';
@@ -216,8 +218,12 @@ describe('remarks on real quest events', () => {
       step(g, 5);
     }
     expect(g.sim.director.questLines).toBeGreaterThanOrEqual(30);
-    expect(lines.length).toBe(g.sim.director.questLines);
-    for (const l of lines) expect([...own, ...general]).toContain(l.text);
+    // (people may also speak of the quest among themselves, later: those words are of the talk's own bank)
+    const talk = LATELY['quest.q_threefold'];
+    const among = [...talk.one, ...Object.values(talk.by ?? {}).flat(), ...(talk.many ?? []).flatMap((t) => turnsOf(t).map((x) => x.text))].map(fill);
+    const told = lines.filter((l) => !among.includes(l.text));
+    expect(told.length).toBe(g.sim.director.questLines);
+    for (const l of told) expect([...own, ...general]).toContain(l.text);
     expect(lines.some((l) => own.includes(l.text))).toBe(true);
     expect(lines.some((l) => general.includes(l.text))).toBe(true);
   });

@@ -33,14 +33,20 @@ export const BOOKSAID: Record<'part' | 'find' | 'gear' | 'tool', { slots: string
       'finally got a {part}. {beast} number I stopped counting',
       '{part}! straight to the Trading Post before I grow fond of it',
       'do smiths still ask for a {part}? asking for a friend. the friend is me',
+      'one {beast} less, one {part} more. the world stays in balance',
+      '{part}. there is always somebody who collects these. I hope it is me who meets them',
+      'the {beast} was not using its {part} any more. I asked, in a way',
+      'a {part}! most of a {beast} is only teeth and bad manners, but not this bit',
+      'I have a {part} now, and a {beast} smell that will not wash out',
+      'took a {part} off a {beast}. wrapped it in my other shirt',
     ],
   },
   find: {
     slots: 'find',
-    one: ['split one open and there was a {find} in it', '{find}, just lying there. well, not lying. I had to work for it', 'my gran had a {find} on the shelf. now I have two'],
+    one: ['split one open and there was a {find} in it', '{find}, just lying there. well, not lying. I had to work for it', 'my gran had a {find} on the shelf. now I have two', 'a {find}. finders, keepers, and I am both', 'nearly threw it away with the rest. it was a {find}', 'found a {find} today. I keep taking it out to look at it', 'there was a {find} in with the ordinary stuff. good day', 'my work turned up a {find}. my work never does that when somebody is watching'],
   },
-  gear: { slots: 'gear', one: ['made a {gear} today. it has a look about it', '{gear}, done. do not ask what is in the grip'] },
-  tool: { slots: 'tool', one: ['there goes my {tool}. it had a good run', '{tool} finally gave up. so did my thumb, nearly'] },
+  gear: { slots: 'gear', one: ['made a {gear} today. it has a look about it', '{gear}, done. do not ask what is in the grip', 'finished a {gear}. I keep walking past it to look at it by accident', 'a {gear}, off my own bench. pick it up. no, by the other end', 'I made a {gear} and I would like somebody to notice', '{gear}. took a while. worth the burnt thumb'] },
+  tool: { slots: 'tool', one: ['there goes my {tool}. it had a good run', '{tool} finally gave up. so did my thumb, nearly', 'goodbye, {tool}. you were sharper than I was', 'wore out a {tool}. that is what they are for, I tell myself', 'my {tool} is no more. I have kept the handle. I do not know why', '{tool}: done. it did not even break in an interesting way'] },
 };
 
 export function makeName(r: () => number): string {

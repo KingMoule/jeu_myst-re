@@ -17,6 +17,7 @@ import { BANK_BY_PERSONALITY, chatPool, type ChatKind, type ThreadCause } from '
 import { FOLLOW } from '../data/chatlately';
 import { BOND_WORDS, BYE_HOUR, CAST, GREET_HOUR, NEWCOMER, REPLY_HI, REPLY_Q, REQUEST_WORDS, TALK, TRADE_WORDS, type Talk } from '../data/chattalk';
 import { AIM_IDS, NODE_AIMS } from '../data/aims';
+import { WHY } from '../data/chatwhy';
 import { MAT, MATERIALS, NODE_DEF, NODE_DEFS } from '../data/items';
 import { WARE_ROWS } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
@@ -32,9 +33,12 @@ import type { Game, Monster } from './game';
 import { avgPrice, bestAsk, bestBid } from './market';
 import { ensureNeeds, needPay } from './needs';
 import { ragBy } from './rags';
+import { campPose, campSleepers } from './roadcamps';
+import { sceneBy } from './scenesaid';
 import { lowestDurFrac } from './repair';
 import { seasonAt } from './seasons';
 import type { AgentState } from './state';
+import { reasons, type MadeTrade, type Reason } from './tradewhy';
 
 /** Seconds before the same template may be said again, realm-wide. */
 export const FRESH = 3600;
@@ -55,6 +59,8 @@ const MANY = 0.62;
 const OWN_VOICE = 0.45;
 /** The share of the director's trade talks that are said (they were half of all lines). */
 const TRADE_SAID = 0.55;
+/** How often a trade is spoken of by the reason it was made for (tradewhy.ts), when there is one with words left. */
+const BY_REASON = 0.8;
 /** What just happened: the share of openings that tell it when there is some; seconds it stays worth telling; as much as is remembered; between two of a kind. */
 const TOLD_FIRST = 0.75;
 const NEWS_FOR = 300;
@@ -76,6 +82,8 @@ const AHEAD = 15;
 const ANYWHERE = /^(house|deal)\./;
 /** A red rag is spoken of within this many tiles of it. */
 const RAG_R = 9;
+/** Goods whose price one looks up before finding nothing to say of the book. */
+const PRICES_READ = 18;
 /** The longest line, its slots filled. */
 const LONGEST = 130;
 
@@ -576,6 +584,8 @@ export class Chatter {
     if (m && !m.dead && !m.def.regional && m.def.behavior) add(`lore.${m.def.behavior}`, 3, { mob: m.def.name });
     const rag = ragBy(g.world, a.x, a.y, RAG_R);
     if (rag?.what) add('rag.near', 5, { what: rag.what });
+    const scene = sceneBy(g.world, a.x, a.y);
+    if (scene) add(`wild.${scene}`, 1.4);
     this.bookFacts(add);
     this.wareFacts(add);
     this.boardFacts(a, add);
@@ -610,17 +620,17 @@ export class Chatter {
     else if (bestBid(m, id)) add('ware.none', 1.2, wareSaid(id));
   }
 
-  /** Prices that really moved, and goods asked for that nobody sells: a few goods looked at, the first of each kind. */
+  /** Prices that really moved, and goods asked for that nobody sells: some goods looked at, the first with something to say of it. */
   private bookFacts(add: (id: string, w: number, slots: Slots) => void) {
     const m = this.g.s.market;
     const now = this.g.now;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < PRICES_READ; i++) {
       const { id, name } = this.r.pick(MATERIALS);
       if (!m.history[id]?.length) continue;
       const price = Math.round(avgPrice(m, id, now, 1800));
       const was = Math.round(avgPrice(m, id, now - 3600, 3600));
-      if (price >= 4 && was >= 4 && price >= was * 1.25) return add('market.up', 1.6, { mat: name, price, was });
-      if (price >= 2 && was >= 4 && price <= was * 0.75) return add('market.down', 1.6, { mat: name, price, was });
+      if (price >= 4 && was >= 4 && price >= was * 1.25) return add('market.up', 2.4, { mat: name, price, was });
+      if (price >= 2 && was >= 4 && price <= was * 0.75) return add('market.down', 2.4, { mat: name, price, was });
       if (bestBid(m, id) && !bestAsk(m, id)) return add('market.none', 1.2, { mat: name });
     }
   }
@@ -641,6 +651,7 @@ export class Chatter {
     const rt = g.sim.rt.get(a.id);
     const w = 4;
     const kind = a.task.kind;
+    if (campPose(g, a)?.kind === 'sit') return [{ id: 'camp.fire', w }, ...(campSleepers(g, a) ? [{ id: 'camp.asleep', w }] : [])];
     // (out in one company: parties.ts, which the shared realm has none of)
     const mate = z && g.sim.parties.partyOf(a.id)?.members.map((id) => this.byId(id)).find((o) => o && o !== a && this.rested(o, JOIN_REST) && Math.abs(o.x - a.x) <= HEARING && Math.abs(o.y - a.y) <= HEARING);
     const own: Fact[] = mate ? [{ id: 'out.mates', w: 4, slots: { who: mate.name }, with: mate }] : [];
@@ -721,10 +732,12 @@ export class Chatter {
    * What `a` and `b` say of the trade, the bid or the friendship the director starts a talk about (`a` opens): the turns in
    * order, an even one `a`'s. Null: they leave it unsaid.
    */
-  thread(cause: ThreadCause, a: AgentState, b: AgentState, vars: Slots): string[] | null {
-    let pool: string[];
+  thread(cause: ThreadCause, a: AgentState, b: AgentState, vars: Slots, made?: MadeTrade): string[] | null {
+    let pool: readonly string[];
     if (cause === 'trade') {
       if (!this.r.chance(TRADE_SAID)) return null;
+      const why = made && this.r.chance(BY_REASON) ? this.whyTalk(made, vars) : null;
+      if (why) return why;
       const own = TRADE_WORDS[String(vars.sort ?? '')];
       pool = own && this.r.chance(0.6) ? own : TRADE_WORDS.any;
       if (!pool.some((t) => this.words.rested(t))) pool = TRADE_WORDS.any;
@@ -735,5 +748,54 @@ export class Chatter {
     const fit = pool.filter((t) => turnsOf(t).every((q) => (!q.want || q.want.includes((q.who ? b : a).personality)) && this.open(fillLine(q.text, slots))));
     const t = this.words.pick(fit, true);
     return t === null ? null : turnsOf(t).map((q) => fillLine(q.text, slots));
+  }
+
+  /** The true reasons of a trade in a drawn order, the ones not heard of lately first. */
+  private whys(made: MadeTrade): Reason[] {
+    const at = (x: Reason) => this.causeAt.get(`why.${x.why}`) ?? -Infinity;
+    const stale = (x: Reason) => Math.min(1, (this.g.now - at(x)) / 600);
+    return reasons(this.g, made, this.r, this.byId)
+      .map((x) => [stale(x) * 2 + this.r.range(0, 1), x] as const)
+      .sort((x, y) => y[0] - x[0])
+      .map(([, x]) => x);
+  }
+
+  /** What the two of a trade say of why it was made; null: nothing about it that has rested. */
+  private whyTalk(made: MadeTrade, vars: Slots): string[] | null {
+    const { buyer: a, seller: b } = made;
+    if (!b) return null;
+    for (const x of this.whys(made)) {
+      const slots: Slots = { ...vars, ...x.slots, A: a.name, B: b.name };
+      const fit = WHY[x.why].many!.filter((t) => {
+        if (made.qty < 6 && t.includes('{qty}')) return false;
+        return turnsOf(t).every((q) => (!q.want || q.want.includes((q.who ? b : a).personality)) && this.fits(q.text, slots));
+      });
+      const t = this.words.pick(fit, true);
+      if (t === null) continue;
+      this.causeAt.set(`why.${x.why}`, this.g.now);
+      return turnsOf(t).map((q) => fillLine(q.text, slots));
+    }
+    return null;
+  }
+
+  /** What a buyer says of what they just bought: why, in words that have rested; null: nothing. */
+  whyLine(made: MadeTrade): string | null {
+    const { buyer: a, id, qty } = made;
+    const goods: Slots = { mat: MAT[id].name, qty, price: Math.max(1, Math.round(made.price)), goods: goodsName(id, qty) };
+    for (const x of this.whys(made)) {
+      const slots: Slots = { ...goods, ...x.slots };
+      const fit = (l: readonly string[] | undefined) => (l ?? []).filter((t) => (qty > 1 || !t.includes('{qty}')) && this.fits(t, slots));
+      const own = fit(WHY[x.why].by?.[a.personality]);
+      const t = (this.r.chance(OWN_VOICE) ? this.words.pick(own, true) : null) ?? this.words.pick(fit(WHY[x.why].one), true) ?? this.words.pick(own, true);
+      if (t === null) continue;
+      this.causeAt.set(`why.${x.why}`, this.g.now);
+      return fillLine(t, slots);
+    }
+    return null;
+  }
+
+  private fits(t: string, slots: Slots): boolean {
+    const text = fillLine(t, slots);
+    return text.length <= LONGEST && this.open(text);
   }
 }

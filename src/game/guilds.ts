@@ -462,7 +462,7 @@ export class Guilds {
     const now = this.g.now;
     if (minor && now - (this.lastChat.get(gd.id) ?? -999) < 15) return;
     this.lastChat.set(gd.id, now);
-    const text = this.fill(this.r.pick(lines), { tag: gd.tag, guild: gd.name, ...vars });
+    const text = this.fill((this.r.pick(lines), this.sim.chatter.own(lines)), { tag: gd.tag, guild: gd.name, ...vars });
     this.told(gd, () => this.g.say(from.name, text, 'guild', gd.color));
   }
   /** A random online agent member other than `not`. */

@@ -9,4 +9,6 @@ export const oldWords = (line: string): string =>
     .replace(/(nobody has answered .+?)'s Need for /, "$1's notice for ")
     .replace(', the Need is up at ', ', notice is up at ')
     .replace('does anyone actually read the contract board?', 'does anyone actually read the notice board?')
-    .replace(/my Need for (.+) is still up\. fine/, 'board notice for $1 is still up. fine');
+    .replace(/my Need for (.+) is still up\. fine/, 'board notice for $1 is still up. fine')
+    .replace(/^Coming, (.+), right on your heels\.$/, 'Right behind you, $1.')
+    .replace(/(\d+ .+) in there after all\. I never doubted it\. I doubted it/, 'there were $1 in there after all. I never doubted it. I doubted it');

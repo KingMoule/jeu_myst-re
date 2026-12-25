@@ -891,6 +891,14 @@ const DELVE_LINES_OK = [
   'made it to depth {d} below the east gate and walked out again',
   'depth {d} on the Stair. the warden there hits like a cart',
   'cleared to depth {d}. chest had nothing worth mentioning',
+  'depth {d} and out again. my shadow is still down there, I think',
+  'up from depth {d}. somebody tell the baker I lived, and that I am hungry',
+  'depth {d}. I would do it again. not today',
+  'I have been down to depth {d} and all I brought up was this cough',
+  'turned round at depth {d}. knowing when to turn round is most of it',
+  'depth {d}, there and back. the warden sends no regards',
+  'daylight! I had begun to think depth {d} was all there is',
+  'the Hollow Stair, depth {d}. it is the climbing out that gets you',
 ];
 const DELVE_LINES_DIED = [
   'depth {d}. there was a warden. there was a plan. there is no plan any more',
@@ -900,27 +908,51 @@ const DELVE_LINES_DIED = [
   'died on depth {d} of the Stair. again.',
   'warden on depth {d} flattened me. anyone want to go down together?',
   'depth {d} ate me alive. the torches lie, it is darker than it looks',
+  'depth {d} of the Stair has my dignity. it can keep it',
+  'I would like to speak to whoever built depth {d}',
+  'fell at depth {d}. the floor is cold, in case anybody wondered',
+  'depth {d}. I zigged. it did not',
+  'woke up back here. last thing I saw was depth {d}',
+  'so that is what depth {d} looks like from the floor',
+  'the Stair won again. depth {d}, if anybody is counting',
+  'everything was going so well until depth {d}',
 ];
-const DELVE_LINES_RECORD = ['depth {d}. further down than I have ever been, and I did not like it, and I am going back', 'never been to depth {d} before. have now', 'new personal best on the Hollow Stair: depth {d}!', 'depth {d}! deepest I have ever been'];
+const DELVE_LINES_RECORD = ['depth {d}! a whole new kind of dark for me', 'one deeper than ever: depth {d}. I touched the wall and ran', 'I have a new worst place in the world, and it is depth {d}. deepest yet', 'depth {d}. my old mark can go and sit down', 'depth {d}. further down than I have ever been, and I did not like it, and I am going back', 'never been to depth {d} before. have now', 'new personal best on the Hollow Stair: depth {d}!', 'depth {d}! deepest I have ever been'];
 /** Sigil runs: {s} = sigil, {b} = its biome, {d} = depth, {r} = what they brought back. */
 const SIGIL_LINES_OK = [
   'broke a {s} at the Stair. {b}, down to depth {d}. came back with {r}',
   'the {b} is real. depth {d}, and I walked out with {r}',
   'that {s} was worth every coin: depth {d} in the {b}, {r}',
+  'one {s} gone, one look at the {b}. depth {d}, and {r} to show for it',
+  'the {b}, depth {d}. strange place. it gave me {r}',
+  'I went where a {s} goes: the {b}. depth {d} and {r}',
+  'back from the {b} with {r}. depth {d}, and I kept my hat',
 ];
 const SIGIL_LINES_DIED = [
   'wasted a {s}. the {b} had me on depth {d}',
   'the {b} is no joke. died on depth {d}, sigil and all',
+  'the {b}, depth {d}. lovely place to be carried out of',
+  'one {s}, one trip, one very short end at depth {d} in the {b}',
+  'I broke a {s} and then the {b} broke me, on depth {d}',
+  'do not ask about the {s}. do not ask about depth {d}',
 ];
 /** Party runs: {p} = companions ("A and B"; {pc} = "A, B" before "and I"), {d} = depth, {r} = the split, {w} = where they went ("the Stair" or a sigil biome). */
 const PARTY_LINES_OK = [
   'went down {w} with {p}. depth {d}, and we split {r}',
   '{pc} and I took {w} to depth {d}. fair split: {r}',
   'good run with {p}: depth {d} in {w}. {r} for the bags',
+  '{pc} and I, depth {d} in {w}, all still talking to each other. {r}',
+  'took {p} along for {w}. depth {d}, and {r} at the end of it',
+  'depth {d} in {w}. {p} did the hard part. we came out with {r}',
+  'nobody left behind: {pc} and I, {w}, depth {d}. {r} shared out',
 ];
 const PARTY_LINES_DIED = [
   '{pc} and I all went down on depth {d} of {w}. at least we fell together',
   'wiped on depth {d} with {p}. {w} does not care how many of you there are',
+  '{w}, depth {d}. {pc} and I had it. then we did not',
+  'I blame nobody. depth {d} in {w}, and {p} fell beside me',
+  '{pc} and I found the floor of depth {d} in {w}, all of us at once',
+  'that was {w} at depth {d}. sorry {p}, my idea',
 ];
 /** Suffix when a run began at a checkpoint: {c} = checkpoint depth. */
 const CHECKPOINT_TAILS = [' (started from the depth {c} checkpoint)', ' (picked up at depth {c})'];
@@ -1070,18 +1102,20 @@ export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentStat
   if (road) seenOnRoad(g, road, a.name);
   if (!g.sim.isQuiet) {
     let line: string;
+    // (each draw stays the sim's own, the words are the chat's: rested lines first)
+    const told = (pool: string[]) => (r.pick(pool), g.sim.chatter.own(pool));
     const reward = (solo: boolean) =>
       out.item ? `[${out.item}]` : out.gold ? `${out.gold} gold` : out.shards ? `${out.shards} warden's splinter${out.shards > 1 ? 's' : ''}` : solo ? 'my life' : 'nothing but bruises';
     if (n > 1) {
       const names = party.slice(1).map((m) => m.name);
       const where = sd ? `the ${sd.biome.name}` : 'the Stair';
-      line = r.pick(res.died ? PARTY_LINES_DIED : PARTY_LINES_OK).replace('{pc}', names.join(', ')).replace('{p}', joinNames(names)).replace('{w}', where).replace('{r}', reward(false));
+      line = told(res.died ? PARTY_LINES_DIED : PARTY_LINES_OK).replace('{pc}', names.join(', ')).replace('{p}', joinNames(names)).replace('{w}', where).replace('{r}', reward(false));
     } else if (sd) {
-      line = r.pick(res.died ? SIGIL_LINES_DIED : SIGIL_LINES_OK).replace('{s}', MAT[sd.id].name).replace('{b}', sd.biome.name).replace('{r}', reward(true));
-    } else if (cuttings.length && !res.died) line = r.pick(CUTTING_LINES).replace('{c}', MAT[cuttings[0]].name);
+      line = told(res.died ? SIGIL_LINES_DIED : SIGIL_LINES_OK).replace('{s}', MAT[sd.id].name).replace('{b}', sd.biome.name).replace('{r}', reward(true));
+    } else if (cuttings.length && !res.died) line = told(CUTTING_LINES).replace('{c}', MAT[cuttings[0]].name);
     else {
       const pool = record && !res.died && prevs[0] > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK;
-      line = (r.pick(pool), g.sim.chatter.own(pool)); // (its own draw stays)
+      line = told(pool);
     }
     if (start > 1) line += r.pick(CHECKPOINT_TAILS).replace('{c}', String(start));
     g.say(a.name, line.replace('{d}', String(res.depth)), 'world');
@@ -1167,10 +1201,13 @@ const CARVE_LINES = [
   'carved a {s} at the forge. the post had none, so it is up now',
   'fresh {s} on the post, still warm from the forge',
   'nobody was selling a {s}, so I carved one. it is listed',
+  'not one {s} on the post, so I made it my evening. up now',
+  'there is a {s} on the post again. you are welcome, and good luck in there',
+  'one {s}, carved, listed, and my thumb is still attached',
 ];
 /** Chat about a carving (only when the post really had none, so the line is true). */
 export function sigilCarvedNews(g: Game, a: AgentState, rcp: Recipe, r: RNG) {
   const id = rcp.outMat!.id as SigilId;
   if (!isSigil(id) || g.sim.isQuiet || !a.online || sigilSupply(g, id) > 0 || !r.chance(0.35)) return;
-  g.say(a.name, r.pick(CARVE_LINES).replace('{s}', MAT[id].name), 'trade');
+  g.say(a.name, (r.pick(CARVE_LINES), g.sim.chatter.own(CARVE_LINES)).replace('{s}', MAT[id].name), 'trade');
 }

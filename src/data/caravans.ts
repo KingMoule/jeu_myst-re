@@ -20,23 +20,26 @@ export const CARAVAN_LINES = {
     'Guarding the caravan to {zone}, come along if you can swing a blade.',
     'Caravan to {zone} pays its guards. I\'m in.',
     'Ox is harnessed, {zone} bound. Escorts to the gate!',
+    'I walk beside the wagon to {zone} and I get paid for it. Who else likes walking?',
+    'Wagon for {zone}. The drovers asked for somebody brave. I was nearest.',
+    'If you ever wanted to see {zone} from behind an ox, now is the time.',
   ],
   /** An escort when raiders fall on the wagon ({mobs}: the pack's name, plural). */
-  ambush: ['{mobs} on the wagon! Protect the cargo!', 'Ambush! Keep them off the caravan!', 'Here they come, {mobs} from the brush!', 'Guards, to the wagon!'],
+  ambush: ['{mobs} on the wagon! Protect the cargo!', 'Ambush! Keep them off the caravan!', 'Here they come, {mobs} from the brush!', 'Guards, to the wagon!', 'Wheels! Watch the wheels! {mobs}!', 'Company! The bad sort! {mobs}!', '{mobs}, both sides. Backs to the wagon!', 'I knew it was too quiet. {mobs}!', 'Leave the crates, they are heavier than you are! {mobs}!', 'There is always somebody who did not pack a lunch. {mobs}!'],
   /** An escort when the caravan rolls safely back ({zone}). */
-  arrive: ['Caravan\'s home safe. Good work, all.', 'Made it back from {zone} with every crate.', 'Paid and fed. Best guard duty all week.', 'Not a crate lost. {zone} goods are in town.'],
+  arrive: ['Caravan\'s home safe. Good work, all.', 'Made it back from {zone} with every crate.', 'Paid and fed. Best guard duty all week.', 'Not a crate lost. {zone} goods are in town.', 'Home from {zone}. The ox did most of it, we did the shouting.', 'Wagon is in. I am going to sit on something that does not move.', 'All the way to {zone} and back, and I only complained twice.'],
   /** An escort (or bystander) when the wagon is plundered ({mobs}, {zone}). */
-  plunder: ['We lost the caravan to {mobs}... grab what you can!', 'They tore the wagon apart in {zone}. Crates everywhere.', 'Caravan\'s gone. Should have brought more guards.', 'The {mobs} got the cargo. Next time we hold the line.'],
+  plunder: ['We lost the caravan to {mobs}... grab what you can!', 'They tore the wagon apart in {zone}. Crates everywhere.', 'Caravan\'s gone. Should have brought more guards.', 'The {mobs} got the cargo. Next time we hold the line.', 'The wagon is gone and I have a splinter. {mobs}. I will remember this.', 'They ate the cargo. Even the crates, I think.'],
   /** A guard when the drovers turn a hard-pressed wagon back for town (Caravans 2). */
-  turn: ['Drovers are turning back! Too many {mobs}.', 'Back to the gate! Keep them off the wheels!', 'We\'re not making {zone} today. Home, and keep together!'],
+  turn: ['Drovers are turning back! Too many {mobs}.', 'Back to the gate! Keep them off the wheels!', 'We\'re not making {zone} today. Home, and keep together!', 'We are going back. Nobody say I told you so.', 'Turn the ox! I know he does not like it! Turn him!'],
   /** A guard when the wagon unloads at Sallowmere Stockade's factor (Caravans 2). */
-  stockade: ['Wagon\'s at {zone}. The factor\'s already counting crates.', 'Unloading at {zone}. Fen goods going on for the ride home.', 'Made the stockade. Half the job done.'],
+  stockade: ['Wagon\'s at {zone}. The factor\'s already counting crates.', 'Unloading at {zone}. Fen goods going on for the ride home.', 'Made the stockade. Half the job done.', '{zone}. Mind your boots, the mud has first claim on them.', 'Crates off, crates on, at {zone}. My back wants a word with somebody.'],
   /** Caravans 4: a guard when the wagon unloads at Scorchwell's Factor's Counter ({zone}: Scorchwell; {mat}: what went on his shelves, or what came off). */
-  scorch: ['Wagon\'s at {zone}. The factor\'s been waiting on that {mat}.', '{zone} at last. Unload the {mat} and let\'s not linger in the heat.', 'Made the redoubt. {mat} off, Reach goods on.'],
+  scorch: ['Wagon\'s at {zone}. The factor\'s been waiting on that {mat}.', '{zone} at last. Unload the {mat} and let\'s not linger in the heat.', 'Made the redoubt. {mat} off, Reach goods on.', 'You could cook on the crates. {zone} says thank you for the {mat}.', 'Safe in {zone}. Everybody drink something that is not on fire.'],
   /** Caravans 4: a guard when the wagon's axle cracks on the road and the drovers stop to mend it. */
-  axle: ['Axle\'s cracked! Ring the wagon, they\'ll smell a stopped cart.', 'We\'re stuck till the drovers mend that axle. Stay close, all of you.', 'Wheel\'s down! Hold the ring!'],
+  axle: ['Axle\'s cracked! Ring the wagon, they\'ll smell a stopped cart.', 'We\'re stuck till the drovers mend that axle. Stay close, all of you.', 'Wheel\'s down! Hold the ring!', 'Crack! That was the axle. I hoped it was my knee.', 'Nobody move. Except the drovers. Drovers, move.'],
   /** Caravans 4: a guard when the drovers have the wagon rolling again. */
-  mended: ['Axle\'s mended. Rolling again!', 'Wheel\'s back on. Nobody touched the cargo.'],
+  mended: ['Axle\'s mended. Rolling again!', 'Wheel\'s back on. Nobody touched the cargo.', 'It rolls! Do not ask how long it will. It rolls!', 'One new axle, no missing guards. I call that a good stop.'],
 };
 
 /**

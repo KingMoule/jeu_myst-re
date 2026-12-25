@@ -105,7 +105,7 @@ export class Favors {
 
   private whisper(a: AgentState | undefined, lines: string[], vars: Record<string, string | number> = {}) {
     if (!a || this.sim.isQuiet || !a.online) return;
-    let t = this.r.pick(lines);
+    let t = (this.r.pick(lines), this.sim.chatter.own(lines));
     for (const [k, v] of Object.entries(vars)) t = t.split(`{${k}}`).join(String(v));
     this.sim.queueLine(a.name, t, this.r.range(0.5, 1.5), 'whisper', refOf(this.g));
   }

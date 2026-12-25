@@ -428,7 +428,7 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
   // the claimer speaks through the chat director (a real kill); a sharer may answer
   if (claimer && line && g.sim.director.claim(claimer)) g.say(claimer.name, line, 'world');
   const other = sharers.map((id) => (isPlayerRef(id) ? null : g.sim.byId(id))).find((a): a is AgentState => !!a && a.online);
-  if (claimer && other && g.sim.r.chance(0.4) && g.sim.director.allow(other, 2 /* Prio.Rare */)) g.say(other.name, fill(g.sim.r.pick(BOUNTY_SHARE_LINES), { who: claimer.name, mob: m.name }), 'world');
+  if (claimer && other && g.sim.r.chance(0.4) && g.sim.director.allow(other, 2 /* Prio.Rare */)) g.say(other.name, fill((g.sim.r.pick(BOUNTY_SHARE_LINES), g.sim.chatter.own(BOUNTY_SHARE_LINES)), { who: claimer.name, mob: m.name }), 'world');
   const rt = RUNTIME.get(g);
   if (rt) for (let i = 0; i < rt.mobs.length; i++) if (rt.mobs[i] === m) rt.mobs[i] = null;
   const bi = BOUNTY_BANDS.indexOf(band);

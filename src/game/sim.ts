@@ -61,6 +61,7 @@ import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
 import { SIDESTEP_WITS, SPLIT_GEAR, aloft, holdOff, moveMul, rootRadius, sidestep, type Catch } from './behaviors';
 import { wildGoal, wildHold, wildLeave } from './wildbeasts';
 import { huntersTick, riftRally } from './hunters';
+import type { MadeTrade } from './tradewhy';
 import { startTrip, travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
 import { HAUL_REF, haulAct, haulCoarse, haulSimTick } from './haulers';
@@ -798,7 +799,7 @@ export class Sim {
       side: chatR,
       closed: g.chunked ? (text) => this.closedLine(text) : undefined,
       words: (pool, other) => (other && this.chatter.words.pick(pool, true)) || this.chatter.words.pick(other ?? pool),
-      talk: (cause, a, b, vars) => this.chatter.thread(cause, a, b, vars),
+      talk: (cause, a, b, vars) => this.chatter.thread(cause, a, b, vars, this.made ?? undefined),
       follow: (kind, a, after, turn, vars, not) => void this.chatter.follow(kind, a, after, turn, vars, not),
       queue: (from, text, delay, partyColor, turn) => {
         if (partyColor === undefined) this.queueLine(from, text, delay, 'world', undefined, turn);
@@ -1419,6 +1420,7 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------- events from the game
+  private made: MadeTrade | null = null;
   onTrade(mat: string, price: number, _q: number, buyer: string, seller: string) {
     const b = this.byId(buyer);
     const s = this.byId(seller);
@@ -1430,7 +1432,13 @@ export class Sim {
     if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
     this.bonds.onTrade(buyer, seller, b, s);
     // N6: two adventurers who really traded sometimes talk it over (a thread the chat director paces)
-    if (b && s && b.online && s.online && !this.quiet && this.r.chance(0.35)) this.director.thread('trade', b, s, { mat: MAT[mat].name, qty: _q, price: Math.max(1, Math.round(price)), goods: goodsName(mat, _q), sort: mat.split('_')[0] }, TRADE_DONE);
+    // (`made`: what the chat may read the reason of the trade from; tradewhy.ts)
+    const made: MadeTrade | null = b && b.online && !this.quiet ? { id: mat, price, qty: _q, buyer: b, seller: s ?? undefined, home: b.home?.want?.[mat] } : null;
+    if (b && s && b.online && s.online && !this.quiet && this.r.chance(0.35)) {
+      this.made = made;
+      this.director.thread('trade', b, s, { mat: MAT[mat].name, qty: _q, price: Math.max(1, Math.round(price)), goods: goodsName(mat, _q), sort: mat.split('_')[0] }, TRADE_DONE);
+      this.made = null;
+    }
     this.merchants.onTrade(mat, price, _q, buyer, seller, b, s);
     if (b?.home?.want) {
       const n = homeUses(this.g, b, mat, _q);
@@ -1445,7 +1453,7 @@ export class Sim {
     // chat9: the buyer may say what they just got (the director's side rng and own budgets: nothing else moves)
     if (b && b.online && !this.quiet && price * _q >= 1) {
       if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN && Math.round(worth) > Math.round(price)) this.director.bought('bargain', b, goodsName(mat, _q), Math.round(price * _q), Math.round(price), Math.round(worth), 0.6, s ?? undefined);
-      else this.director.bought('good', b, goodsName(mat, _q), Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12, s ?? undefined);
+      else this.director.bought('good', b, goodsName(mat, _q), Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12, s ?? undefined, undefined, () => (made ? this.chatter.whyLine(made) : null));
     }
   }
 

@@ -1333,7 +1333,7 @@ export function stallSale(g: Game, a: AgentState, r: RNG, live: boolean): number
   if (live && !g.sim.isQuiet) {
     g.system(`${a.name} bought ${n} ${MAT[id].name} at your gate stall (+${gold}g).`, '#ffd700');
     const rt = homeRuntime(g);
-    say(g, rt, a, fill(r.pick(STALL_LINES), { p: g.p.name, crop: MAT[id].name, n, price }));
+    say(g, rt, a, fill((r.pick(STALL_LINES), g.sim.chatter.own(STALL_LINES)), { p: g.p.name, crop: MAT[id].name, n, price }));
     const c = croftOf(g);
     if (c) g.float(c.gx + 2.5, c.gy + 0.6, `+${gold}g`, '#ffd700');
     postNotice(g, rt, a, id, n, gold, !h.stall);

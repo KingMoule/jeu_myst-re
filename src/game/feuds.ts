@@ -506,12 +506,12 @@ export class Feuds {
   }
   private say(from: AgentState, lines: string[], vars: Record<string, string | number>, delay: [number, number]) {
     if (this.sim.isQuiet || !from.online) return;
-    this.sim.queueLine(from.name, this.fill(this.r.pick(lines), vars), this.r.range(delay[0], delay[1]), 'world');
+    this.sim.queueLine(from.name, this.fill((this.r.pick(lines), this.sim.chatter.own(lines)), vars), this.r.range(delay[0], delay[1]), 'world');
   }
   private guildSay(gd: Guild, lines: string[], vars: Record<string, string | number>) {
     const from = this.onlineMember(gd);
     if (!from || this.sim.isQuiet) return;
-    const text = this.fill(this.r.pick(lines), { tag: gd.tag, ...vars });
+    const text = this.fill((this.r.pick(lines), this.sim.chatter.own(lines)), { tag: gd.tag, ...vars });
     this.guilds.told(gd, () => this.g.say(from.name, text, 'guild', gd.color));
   }
 }

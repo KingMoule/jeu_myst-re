@@ -286,7 +286,7 @@ function rumourSay(g: Game, rt: RumourRuntime, a: AgentState, lines: string[], v
   if (g.sim.isQuiet || !a.online || g.now < rt.nextChatAt) return;
   rt.nextChatAt = g.now + RUMOUR_CHAT_GAP;
   a.lastChat = g.now;
-  g.sim.queueLine(a.name, tell(rt.r.pick(lines), vars), rt.r.range(1, 3));
+  g.sim.queueLine(a.name, tell((rt.r.pick(lines), g.sim.chatter.own(lines)), vars), rt.r.range(1, 3));
 }
 
 /** Is this tale something one can walk to (or sell into) right now? */
