@@ -4196,3 +4196,14 @@
 - Tests: `seasonwork`, `-save`, `-ui`, `-realm`, `raising`, `seasonlooks`. Pins from before it import `tests/before-works2.ts`, which turns it off.
 - Reference hashes move on purpose: `--old` 602acca7, `--core` d3217ce7, full b106540c. With the switch off they are the tree's before it (5f2b6aed, a834fa56).
 - Left: purses still inflate (helped, not closed); the gate was not run again after the last change, the turn's.
+
+## vNEXT — Polish: every menu redrawn in one voice, "The Cut"
+- The owner's order (2026-12-25): the menus looked generic; find an artistic voice, redo them all; computers only from now on. Three directions were
+  drawn on real windows and judged by a panel of four; the law of the chosen one is `docs/design/menus-cut.md`.
+- Relief prints: one black, chalk, one or two flat inks per window laid slightly out of register, which snap in when pointed at. A window's outline is the
+  thing itself (`src/ui/cut/sheets/`, laid with `dress`). Two faces of our own, *Cut Block* and *Cut Line* (`scripts/font.ts` into `src/ui/font/`).
+- Tool side: big figures, quiet rows, the main action on the row pointed at or focused, tips never over the hero, rarity counted in knife strokes.
+- Gone: rounded boxes, thin gold borders, serif titles, translucent grey cards, striped tip bars, and the touch and phone layouts with their tests.
+- `tests/cutlaws.test.ts` holds the laws (corners, blur, gradients, faces, sizes, colours outside the kit, one silhouette per daily window);
+  `scripts/menucost.mjs` measures what a window costs to open.
+- Reference hashes unchanged.

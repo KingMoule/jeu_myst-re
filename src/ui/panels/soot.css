@@ -1,0 +1,36 @@
+/* What the windows printed on black have in common beyond the kit (.soot beside .cut): the realm, the boards, the cards of the
+   living. Their sheets are cut/sheets/<window>.ts, their places each window's own css. */
+.panel.cut.soot { padding: 0; overflow: visible; --dim: var(--soft); --gold: var(--print2); }
+.panel.cut.soot h2 .x { position: absolute; right: -10px; top: -10px; z-index: 3; }
+.panel.cut.soot .cut-scroll { scrollbar-color: var(--print) transparent; }
+.panel.cut.soot .mat-ic { vertical-align: -3px; }
+
+/* the first word about a window */
+.panel.cut.soot .intro-sub { margin: 0 0 6px; padding: 0; border: 0; background: none; font: 700 var(--fs-md)/1.4 var(--cut); color: var(--print2); }
+.panel.cut.soot .tabs2 { margin: 0; }
+
+/* a part: a word in block, its lines under it; no box round anything */
+.panel.cut.soot :is(.sect, .title) { font: 400 22px/1 var(--block); color: var(--print); margin: 14px 0 4px; }
+.panel.cut.soot .card { background: none; clip-path: none; padding: 0; margin: 0 0 16px; }
+.panel.cut.soot .k-part { background: none; margin: 6px 0 0; padding: 0; }
+.panel.cut.soot p { margin: 4px 0; }
+
+/* a line: what is done with it is a word until one points at the line, then a slab */
+.panel.cut.soot .recipe { padding: 4px; min-height: 28px; }
+.panel.cut.soot .recipe .k-acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.panel.cut.soot .recipe:not(:hover, :focus-within, .k-on) > .k-acts button:not(:disabled) { background: none; color: var(--print); }
+.panel.cut.soot .nd-quest { color: var(--print2); font: 700 var(--fs-xs)/1.2 var(--cut); }
+.panel.cut.soot .bar { height: 16px; }
+.panel.cut.soot .bar.thin { height: 11px; }
+
+/* tables: figures under figures, a line only under what is pointed at; your own line is the one you look for */
+.panel.cut.soot table { border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
+.panel.cut.soot th { z-index: 1; padding: 0 6px; color: var(--print); box-shadow: none; white-space: nowrap; }
+.panel.cut.soot td { padding: 0 6px; border: 0; }
+.panel.cut.soot tr:hover > td { background: none; color: inherit; box-shadow: inset 0 -2px 0 var(--print); }
+.panel.cut.soot tr.me > td { background: var(--print2); color: var(--soot); }
+.panel.cut.soot .alink { text-decoration: none; }
+.panel.cut.soot .alink:hover { color: var(--print2); text-decoration: underline; text-decoration-thickness: 2px; }
+.panel.cut.soot details > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; list-style: none; }
+.panel.cut.soot details > summary::after { content: '+'; margin-left: 10px; color: var(--text); font: 400 22px/1 var(--block); }
+.panel.cut.soot details[open] > summary::after { content: '-'; }

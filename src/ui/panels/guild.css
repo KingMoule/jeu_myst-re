@@ -1,41 +1,45 @@
-/* The Realm window's Guilds, Economy and Chronicle tabs (guildui.ts, realmEcon.ts): layout only, the look is kit/kit.css. */
-#realm .gd-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-2); }
-#realm .gd-head > .title { min-width: 0; font-size: var(--fs-lg); }
-#realm .gd-acts, #realm .gd-wager, #realm .gd-found { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: var(--sp-2) 0; }
+/* The realm's Guilds, Economy and Chronicle pages (guildui.ts, realmEcon.ts); what they share with the rest is soot.css. */
+#realm .gd-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 6px 0 4px; }
+#realm .gd-head > .title { min-width: 0; margin: 0; }
+#realm .gd-acts, #realm .gd-wager, #realm .gd-found { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0; }
 #realm .gd-found > input { flex: 1; min-width: 140px; }
-#realm .gd-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 var(--sp-4); }
-#realm .gd-card .recipe { padding: var(--sp-2) var(--sp-2); }
-#realm .gd-card .recipe.nd-reserved { padding-left: var(--sp-4); }
-#realm .gd-card .bar { margin: var(--sp-2) 0; }
-#realm .gd-card table, #realm .gd-card .tscroll table { width: 100%; }
+#realm .gd-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 12px; }
+#realm .gd-members .recipe { padding: 0 4px; min-height: 26px; }
+#realm .gd-members .recipe > .ic { width: 20px; height: 20px; font-size: var(--fs-md); }
+#realm .gd-card .bar { margin: 6px 0; }
 #realm .gd-num { text-align: right; white-space: nowrap; }
+/* (a head stands over its figures) */
+#realm .rl-body table:has(.gd-num) th:nth-child(n + 3) { text-align: right; }
+#realm .gd-num.gold { font-weight: 700; }
 
-/* the five numbers, a plate each, on one line where they fit */
-#realm .ec-plates { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-4); }
-#realm .ec-plate { flex: 1 1 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; text-align: center; }
-#realm .ec-chart { display: block; width: 100%; margin: var(--sp-3) 0; }
-#realm .ec-tall { height: 130px; }
-#realm .ec-mid { height: 120px; }
-#realm .ec-low { height: 100px; }
+/* five numbers: the coin there is leads, the others stand quiet beside it */
+#realm .ec-plates { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin: 6px 0 4px; }
+#realm .ec-plate { flex: none; display: flex; flex-direction: column; margin: 0; }
+#realm .ec-plate > b { font: 400 24px/0.9 var(--block); white-space: nowrap; }
+#realm .ec-plate:first-child > b { font: 400 52px/0.78 var(--block); margin-bottom: 4px; }
+#realm .ec-chart { display: block; width: 100%; margin: 10px 0; }
+#realm .ec-tall { height: 140px; }
+#realm .ec-mid { height: 130px; }
+#realm .ec-low { height: 112px; }
+/* (a capital G after a figure is no coin: the unit is written small) */
+#realm .ec-plate i { font: 700 20px/1 var(--cut); }
 /* a good's price: one line, pressed for its chart */
-#realm .ec-prices .recipe { min-height: var(--hit); padding: var(--sp-1) var(--sp-2); cursor: pointer; }
-#realm .ec-prices .recipe.ec-on { background: var(--lit); box-shadow: inset 3px 0 0 var(--gold); }
-#realm .ec-prices .recipe > .ic { width: 22px; height: 22px; font-size: var(--fs-md); }
+#realm .ec-prices .recipe { min-height: 28px; padding: 0 4px; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 28px; overflow-clip-margin: 8px; }
+#realm .ec-prices .recipe:is(:hover, :focus-visible)::before, #realm .ec-prices .recipe.ec-on::before { opacity: 1; translate: 0 0; }
+#realm .ec-prices .recipe:is(:hover, :focus-visible, .ec-on), #realm .ec-prices .recipe:is(:hover, :focus-visible, .ec-on) .ec-nums * { color: var(--soot); }
+#realm .ec-prices .recipe > .ic { width: 22px; height: 22px; }
 #realm .ec-prices .recipe > .ic > .mat-ic { width: 16px; height: 16px; }
-#realm .ec-spark { flex: none; display: block; width: 90px; height: 20px; }
+#realm .ec-spark { flex: none; display: block; width: 90px; height: 20px; background: var(--soot); }
 /* price, change and base value, each in its column */
-#realm .ec-nums { flex: none; display: grid; grid-template-columns: 52px 44px 66px; column-gap: var(--sp-3); align-items: center; text-align: right; font-variant-numeric: tabular-nums; }
-#realm #econ-ledger { margin-top: var(--sp-5); }
-#realm #econ-ledger > summary { cursor: pointer; line-height: var(--hit); }
+#realm .ec-nums { flex: none; display: grid; grid-template-columns: 56px 48px 72px; column-gap: 8px; align-items: baseline; text-align: right; font-variant-numeric: tabular-nums; }
+#realm .ec-nums > .gold { font-weight: 700; }
+#realm #econ-ledger { margin-top: 16px; }
 
-/* an issue: its headline larger when it is the newest */
-#realm .gd-next { margin-bottom: var(--sp-3); }
-#realm .chron > .title { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--fs-lg); }
-#realm .chron.latest > .title { font-size: var(--fs-xl); }
-#realm .chron > p { margin: var(--sp-1) 0; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #realm .ec-spark { width: 48px; }
-  /* (the base value goes under the two others: the row keeps its name) */
-  #realm .ec-nums { grid-template-columns: 44px 40px; }
-  #realm .ec-base { grid-column: 1 / -1; line-height: 1.1; }
-}
+/* the chronicle is paper: each issue a sheet of it, the newest with the largest word */
+#realm .gd-next { margin: 4px 0 10px; }
+#realm .chron { position: relative; background: var(--chalk); color: var(--soot); padding: 14px 18px 14px; margin: 0 0 14px; clip-path: polygon(0 5px, 31% 0, 64% 4px, 100% 1px, calc(100% - 3px) 48%, 100% calc(100% - 4px), 58% 100%, 27% calc(100% - 4px), 3px 100%); }
+#realm .chron :is(.dim, .gd-head *) { color: var(--grit); }
+#realm .chron .gd-head { margin: 0; font: 400 13px/1.2 var(--cut); }
+#realm .chron > .title { color: var(--soot); font: 400 26px/1 var(--block); margin: 6px 0; text-wrap: balance; }
+#realm .chron.latest > .title { font: 400 40px/0.92 var(--block); }
+#realm .chron > p { margin: 6px 0; font: 400 14px/1.45 var(--cut); max-width: 68ch; }

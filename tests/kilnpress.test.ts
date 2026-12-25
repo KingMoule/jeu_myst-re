@@ -9,6 +9,8 @@ import { newGame } from '../src/game/save';
 import { patchHtml } from '../src/ui/patch';
 import { UI } from '../src/ui/ui';
 
+vi.mock('../src/ui/cut/sheets', async (real) => ({ ...(await real<object>()), dress() {} }));
+
 /** As much of a page as the window needs: elements, text, attributes, simple selectors. */
 class El {
   childNodes: El[] = [];
@@ -26,6 +28,12 @@ class El {
   get firstChild() { return this.childNodes[0] ?? null; }
   get nextSibling(): El | null { const kin = this.parentNode!.childNodes; return kin[kin.indexOf(this) + 1] ?? null; }
   get isConnected(): boolean { return this === station || !!this.parentNode?.isConnected; }
+  /** (the window's own drawing, `dress`, is not under test here) */
+  get classList() {
+    const now = () => (this.getAttribute('class') ?? '').split(' ').filter(Boolean);
+    const set = (c: string[]) => this.setAttribute('class', c.join(' '));
+    return { add: (...n: string[]) => set([...new Set([...now(), ...n])]), remove: (...n: string[]) => set(now().filter((c) => !n.includes(c))), contains: (n: string) => now().includes(n) };
+  }
   get disabled() { return this.hasAttribute('disabled'); }
   getAttribute(name: string) { return this.attributes?.find((a) => a.name === name)?.value ?? null; }
   hasAttribute(name: string) { return this.getAttribute(name) !== null; }

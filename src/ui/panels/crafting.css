@@ -1,15 +1,13 @@
-/* The crafting stations' window (crafting.ts): layout only, the look is kit/kit.css. */
+/* The crafting stations' window (crafting.ts): the rows, then the stations with a drawing of their own. */
 #station .cr-list > .sect { position: sticky; top: 0; z-index: 2; margin: 0 0 var(--sp-1); padding: var(--sp-3) 0 var(--sp-2); background: var(--ground); }
 .cr-busy { display: flex; align-items: center; gap: var(--sp-4); }
 .cr-busy .bar { margin-top: var(--sp-2); }
 .cr-pic { flex: none; font-size: var(--fs-xl); line-height: 1; }
 .cr-pic > .mat-ic { width: 32px; height: 32px; image-rendering: pixelated; }
-.recipe.cr-now { background: var(--lit); box-shadow: inset 3px 0 0 var(--gold); padding-left: var(--sp-4); }
-/* (the open ones without buttons keep their xp in line with the rest) */
-#station .recipe[data-recipe] > .rc-req:last-child { margin-right: 158px; }
+.recipe.cr-now { background: linear-gradient(var(--print), var(--print)) 0 50% / 5px 78% no-repeat; padding-left: var(--sp-5); }
 /* the three buttons stand in columns, so they line up from row to row */
-.recipe[data-recipe] > .k-acts { display: grid; grid-template-columns: 34px 34px 74px; gap: var(--sp-2); flex: none; }
-.recipe[data-recipe] > .k-acts button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
+.recipe[data-recipe] .k-acts { display: grid; grid-template-columns: 34px 34px 74px; gap: var(--sp-2); flex: none; }
+.recipe[data-recipe] .k-acts button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
 .recipe[data-recipe] > .k-tag { margin-right: var(--sp-2); }
 /* the Lodge's and the Tannery's opening speech, folded to its first sentence */
 .cr-speech { margin: 0 0 var(--sp-2); }
@@ -19,24 +17,63 @@
 .cr-speech[open] > summary::after { content: '\25b4'; }
 /* the yard's works: a course's bar, and the same three columns for what is laid */
 .cr-works { margin: var(--sp-3) 0 var(--sp-2); }
-.recipe[data-work] .bar { --fill: linear-gradient(var(--brass-hi), var(--brass)); margin: var(--sp-2) 0; }
+.recipe[data-work] .bar { margin: var(--sp-2) 0; }
 .recipe[data-work] > .k-acts { display: grid; grid-template-columns: 34px 34px 74px; gap: var(--sp-2); flex: none; }
 .recipe[data-work] > .k-acts button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
 .wk-fit { display: inline-flex; gap: var(--sp-2); }
 /* re-carving: a button to each trophy */
 .recipe[data-talisman] > .k-acts { display: flex; gap: var(--sp-2); flex: none; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  .recipe[data-work], .recipe[data-talisman] { flex-wrap: wrap; }
-  .recipe[data-work] > .k-main, .recipe[data-talisman] > .k-main { flex-basis: calc(100% - 60px); }
-  .recipe[data-work] > .k-acts { flex: 1 0 100%; grid-template-columns: 1fr 1fr 2fr; }
-  .recipe[data-talisman] > .k-acts { flex: 1 0 100%; }
-  .recipe[data-talisman] > .k-acts button { flex: 1; }
-  .wk-fit { display: flex; margin-top: var(--sp-2); }
-  .wk-fit > button { flex: 1; }
-  /* a finger's width for each, under the name and what it takes */
-  .recipe[data-recipe] { flex-wrap: wrap; }
-  .recipe[data-recipe] > .k-main { flex-basis: calc(100% - 130px); }
-  #station .recipe[data-recipe] > .rc-req:last-child { margin-right: 0; }
-  .recipe[data-recipe] > .rc-req { align-self: flex-start; }
-  .recipe[data-recipe] > .k-acts { flex: 1 0 100%; grid-template-columns: 1fr 1fr 2fr; }
-}
+
+/* ---- a station with its drawing (`.craft.cut`, `plate` in crafting.ts): the list on soot, the piece on the ink beside it.
+   The drawing's width is --fire (its `Sheet.vars`); each station has its own --print and --print2 */
+#station[data-kind='forge'] { --print: var(--i-ember); --print2: var(--i-flame); }
+#station.craft.cut { --w: 830px; --over: 44px; padding: 0; }
+/* (room for the trunk and the sack beside it, where the screen has it) */
+#inv.open ~ #station.craft.cut.open { left: max(calc(var(--w) / 2 + 14px), calc(100% - 1300px)); }
+#ui[data-tight] #inv.open ~ #station.craft.cut.open { --w: clamp(610px, calc(100% - 400px), 830px); }
+/* (with all three open it gives way as far as 684px, so that none lies over another from 1536px up) */
+#inv.open ~ #skills.open ~ #station.craft.cut.open { --w: clamp(640px, calc(100% - 884px), 830px); left: max(calc(var(--w) / 2 + 24px), calc(100% - 1300px)); }
+#station.craft.cut.open { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--fire, 268px); }
+/* (the way to the next level stands beside a short name and falls whole under a long one, never under the picture) */
+#station.craft.cut > h2 { grid-area: 1 / 1; flex-wrap: wrap; min-width: 0; position: static; padding: 18px 16px 8px 24px; font: 400 1em/0.72 var(--block); font-size: var(--title, 84px); gap: 14px; }
+#station.craft.cut > h2 > .k-title { text-shadow: -5px 5px 0 var(--print); }
+#station.craft.cut > h2 .sub { font-size: var(--fs-md); padding-left: 4px; }
+#station.craft.cut > h2 .sub { flex: none; white-space: nowrap; }
+#station.craft.cut > h2 > .k-headway { flex: 1 1 236px; align-self: flex-end; min-width: 0; }
+#station.craft.cut > h2 .k-way > .bar { min-width: 34px; }
+@media (max-width: 1600px) { #station.craft.cut > h2, #station.craft.cut > h2 .k-way { gap: 8px; } }
+#station.craft.cut > .body { grid-area: 2 / 1; --pb: 14px; padding: 0 18px 14px; overflow-y: auto; min-height: 0; }
+#station.craft .cr-list > .sect { color: var(--print); padding: 10px 4px 3px; }
+#station.craft .cr-list > .sect .k-n { display: none; }
+#station.craft .recipe { padding: 0 4px; gap: 9px; }
+#station.craft .body > p { color: var(--soft); padding: 6px 4px 0; margin: 0; }
+.fg-plate { grid-area: 1 / 2 / 3 / 3; position: relative; min-height: 0; overflow: hidden; color: var(--chalk); padding: calc(var(--anvil, 252px) + 66px) 12px 12px 14px; box-sizing: border-box; }
+.fg-pic { position: absolute; left: calc(var(--fire, 268px) / 2 - 64px); top: calc(var(--anvil, 252px) - 18px - var(--piece, 128px)); width: var(--piece, 128px); height: 128px; font: 96px/1 var(--cut); }
+.fg-pic .mat-ic { width: 128px; height: 128px; image-rendering: pixelated; filter: drop-shadow(5px 0 0 var(--soot)) drop-shadow(-5px 0 0 var(--soot)) drop-shadow(0 5px 0 var(--soot)) drop-shadow(0 -5px 0 var(--soot)); }
+/* (what was made: its name on a slip of its rarity's ink, which floods the plate for a blink; from Epic up it stays full) */
+.fg-made { position: relative; isolation: isolate; width: fit-content; margin: 0 0 8px -6px; padding: 5px 12px 7px 8px; background: var(--mc); color: var(--soot); clip-path: var(--e-row); font: 400 27px/0.86 var(--block); text-wrap: balance; }
+.fg-made small { display: block; font: 700 var(--fs-xs)/1 var(--cut); margin-bottom: 4px; }
+.fg-great { width: auto; margin-right: -4px; font: 400 34px/0.86 var(--block); padding-block: 10px 13px; }
+.fg-flood { position: absolute; inset: calc(var(--anvil, 252px) + 56px) 0 0; background: var(--chalk); animation: fg-flood 190ms steps(3) both; }
+@keyframes fg-flood { from { opacity: 1; } to { opacity: 0; } }
+.fg-name { font: 400 30px/0.86 var(--block); text-wrap: balance; }
+.fg-line { color: var(--print2); margin: 8px 0 7px; font-size: var(--fs-sm); }
+.fg-needs { display: grid; gap: 3px; }
+.fg-plate .cr-busy + .fg-needs { margin-top: 12px; }
+.fg-word { margin-top: 12px; color: var(--soft); }
+/* (at 125 % what the piece asks for comes first: no word under it, and the plate scrolls for the longest, as at the other stations) */
+#ui[data-tight] #station[data-kind='forge'] .fg-plate { overflow-y: auto; scrollbar-width: thin; }
+#ui[data-tight] #station[data-kind='forge'] .fg-word { display: none; }
+.fg-need { display: grid; grid-template-columns: 20px auto 1fr; gap: 7px; align-items: center; }
+.fg-need .mat-ic { width: 16px; height: 16px; image-rendering: pixelated; display: block; }
+.fg-need small { font-size: var(--fs-xs); color: var(--soft); white-space: nowrap; }
+.fg-need b { font: 400 18px/1 var(--block); }
+.fg-need.no { color: var(--print2); }
+.fg-plate .cr-busy { display: block; background: none; padding: 0; margin: 0; clip-path: none; }
+.fg-plate .cr-busy .cr-pic { display: none; }
+.fg-plate .cr-busy .gold { font: 400 30px/0.86 var(--block); color: var(--chalk); display: block; }
+.fg-plate .cr-busy .k-n { color: var(--print2); display: block; margin: 8px 0; }
+.fg-plate .cr-busy .bar { height: 26px; clip-path: polygon(0 48%, 20% 14%, 78% 0, 100% 40%, 82% 86%, 24% 100%); margin: 0 0 10px; --fill: var(--print2); }
+.fg-plate #stopc { background: var(--print); color: var(--soot); }
+.fg-strike { animation: fg-strike 160ms steps(4) 1; }
+@keyframes fg-strike { 0% { translate: 0 -14px; } 50% { translate: 0 5px; scale: 1.06 0.92; } 100% { translate: 0 0; } }

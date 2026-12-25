@@ -6,7 +6,7 @@
  *   data-go="<entry id>" [data-row] [data-chip]   a link: also with Enter (role="link", tabindex 0)
  *   data-act="mark|goto|way" data-arg             a button of the game's (wikitypes.ts `Act`)
  *   data-to="<section id>"                        a line of the contents: scroll to [data-sec="<section id>"]
- *   data-fold="toc" | "nav.<n>"                   fold or unfold; the new state is the opposite of its aria-expanded
+ *   data-fold="nav.<n>"                           fold or unfold; the new state is the opposite of its aria-expanded
  *   data-sort="<table id>" data-key="<column>"    a heading: `nextSort` (table.ts) gives the new `TableState.sort`
  *   data-whole="<table id>"                       show all, show fewer
  *   data-pick="<chip id>"                         a list's chip; '' is all
@@ -28,12 +28,8 @@ export interface PageState {
   failed?: boolean;
   /** By table id. */
   tables?: Readonly<Record<string, TableState>>;
-  /** What the player folded (false) or unfolded (true) in this session: `toc`, `nav.0`, `nav.1`. */
+  /** What the player folded (false) or unfolded (true) in this session: `nav.0`, `nav.1`. */
   folds?: Readonly<Record<string, boolean>>;
-  /** The window is under 800 px high: the contents start as one line of links. */
-  low?: boolean;
-  /** Under 700 px wide: contents and navboxes start folded. */
-  phone?: boolean;
   /** A list's chip. */
   chip?: string;
   place?: PlacePainter;
@@ -64,9 +60,10 @@ function infoHtml(page: Page, here: string, place?: PlacePainter): string {
   return `<aside class="wp-info${page.gilt ? ' gilt' : ''}" aria-label="${title}"><div class="wp-ih"><div class="title">${title}</div><div class="wp-under-t">${escapeHtml(page.entry.under)}</div></div>${pic}${facts ? `<dl>${facts}</dl>` : ''}</aside>`;
 }
 
-function tocHtml(shown: readonly Section[], open: boolean): string {
+/** The parts of the page, on one line. */
+function tocHtml(shown: readonly Section[]): string {
   const lines = shown.map((s) => `<li><a class="wp-a" role="link" tabindex="0" data-to="${escapeHtml(s.id)}">${escapeHtml(s.title)}</a></li>`).join('');
-  return `<nav class="wp-toc${open ? '' : ' folded'}" aria-label="${SITE.contents}"><div class="wp-toc-h"><b>${SITE.contents}</b><button type="button" class="wp-fold" data-fold="toc" aria-expanded="${open}">${open ? SITE.hide : SITE.show}</button></div><ol>${lines}</ol></nav>`;
+  return `<nav class="wp-toc" aria-label="${SITE.contents}"><b>${SITE.contents}</b><ol>${lines}</ol></nav>`;
 }
 
 const boxHtml = (b: Box, here: string): string => `<div class="wp-box" data-id="${escapeHtml(b.id)}"><h4>${escapeHtml(b.title)}</h4><dl>${factsHtml(b.facts, here)}</dl></div>`;
@@ -81,7 +78,7 @@ function sectionHtml(s: Section, o: PageState, here: string): string {
     s.table && tableHtml(s.table, { here, by: s.title ? `wp-s-${s.id}` : 'wp-title', place: o.place, ...o.tables?.[s.table.id] }),
   ].filter(Boolean).join('');
   if (!inner) return '';
-  return `<section class="wp-sec${s.table || s.boxes ? ' wide' : ''}" data-sec="${escapeHtml(s.id)}">${s.title ? `<h3 class="title" id="wp-s-${escapeHtml(s.id)}" tabindex="-1">${escapeHtml(s.title)}</h3>` : ''}${inner}</section>`;
+  return `<section class="wp-sec${s.table || s.boxes ? ' wide' : ''}${inner.includes(' full"') ? ' whole' : ''}" data-sec="${escapeHtml(s.id)}">${s.title ? `<h3 class="title" id="wp-s-${escapeHtml(s.id)}" tabindex="-1">${escapeHtml(s.title)}</h3>` : ''}${inner}</section>`;
 }
 
 function navHtml(n: Navbox, i: number, here: string, open: boolean): string {
@@ -105,12 +102,13 @@ export function pageHtml(page: Page | ListPage, o: PageState = {}): string {
   const foot = [
     o.failed && page.sections.some((s) => s.words) && `<p class="wp-none">${NO_WORDS}</p>`,
     see.length && `<section class="wp-sec wp-see"><h3 class="title">${SITE.see}</h3><ul>${see.map((r) => `<li>${refHtml(r)}</li>`).join('')}</ul></section>`,
-    ...page.nav.slice(0, 2).map((n, i) => navHtml(n, i, here, folds[`nav.${i}`] ?? !o.phone)),
+    ...page.nav.slice(0, 2).map((n, i) => navHtml(n, i, here, folds[`nav.${i}`] ?? true)),
     page.cats.length && `<div class="wp-cats"><b>${SITE.cats}</b><ul>${page.cats.map((r) => `<li>${refHtml(r)}</li>`).join('')}</ul></div>`,
   ].filter(Boolean).join('');
-  return `<div class="wp">${pathHtml(page)}<h1 class="title wp-h" id="wp-title" tabindex="-1">${escapeHtml(page.entry.title)}</h1><div class="wp-body">${infoHtml(page, here, o.place)}<div class="wp-lead"><p>${lineHtml(page.lead, here)}</p>${look ? proseHtml(look, here) : ''}</div>${
+  const info = infoHtml(page, here, o.place);
+  return `<div class="wp${info && ' beside'}">${pathHtml(page)}<h1 class="title wp-h" id="wp-title" tabindex="-1">${escapeHtml(page.entry.title)}</h1><div class="wp-body">${info}<div class="wp-lead"><p>${lineHtml(page.lead, here)}</p>${look ? proseHtml(look, here) : ''}</div>${
     page.stub ? `<p class="wp-stub">${escapeHtml(page.stub)}</p>` : ''
-  }${titled.length >= 3 ? tocHtml(titled, folds.toc ?? !(o.low || o.phone)) : ''}${sections.map(([, html]) => html).join('')}</div>${foot ? `<footer class="wp-foot">${foot}</footer>` : ''}</div>`;
+  }${titled.length >= 3 ? tocHtml(titled) : ''}${sections.map(([, html]) => html).join('')}</div>${foot ? `<footer class="wp-foot">${foot}</footer>` : ''}</div>`;
 }
 
 function listHtml(page: ListPage, o: PageState): string {

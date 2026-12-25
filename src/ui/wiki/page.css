@@ -1,212 +1,201 @@
-/* A page of the Marchbook: page.ts, table.ts, preview.ts (docs/design/wiki2.md §2). Layout and tokens only. A page answers to the
-   width of its own column (container `wp`), a table to its own (`wt`): beside the infobox it is a narrow one. Colours: titles and what is chosen
-   are gold, links brass, nothing else. */
-.wp { container: wp / inline-size; font-size: var(--fs-md); line-height: 1.55; color: var(--text); overflow-wrap: break-word; user-select: text; }
+/* A page of the Marchbook: page.ts, table.ts, preview.ts. Colours are the window's (--fg --link --quiet --rule --pale, ui/wiki.css): a thing on black
+   sets them anew there, never here. A page answers to the width of its own column (container `wp`), a table to its own (`wt`): beside the infobox
+   it is a narrow one. Under the title nothing is set in Cut Block but the name in the box of facts. */
+.wp { container: wp / inline-size; font: 400 14px/1.45 var(--cut); overflow-wrap: break-word; user-select: text; }
 .wp :is(h1, h3, h4, p, ul, ol, dl, dd) { margin: 0; padding: 0; }
 .wp :is(ul, ol) { list-style: none; }
 .wp-body { display: flow-root; }
-.wp-body p { font-size: calc(var(--fs-md) + 1px); max-width: 76ch; }
+.wp-body p { max-width: 66ch; }
 
-/* ---- links */
-.wp-a { color: var(--brass-hi); text-decoration: none; cursor: pointer; border-radius: 2px; }
-.wp-a:hover { text-decoration: underline; text-underline-offset: 2px; }
-.wp :is(.wp-a, button):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-.wp-h:focus, .wp-sec h3:focus { outline: none; }
-.wp-dash { color: var(--soft); }
-.wp-old { display: block; font-size: var(--fs-sm); line-height: 1.1; color: var(--soft); }
+/* ---- links: the second ink; pointed at, they are printed black */
+.wp-a { color: var(--link); text-decoration: none; cursor: pointer; }
+.wp-body p .wp-a { font-weight: 700; }
+.wp-a:hover { color: var(--chalk); background: var(--soot); box-shadow: 0 0 0 2px var(--soot); }
+:is(.wp-info, .wp-t tbody tr:hover) .wp-a:hover { color: var(--soot); background: var(--chalk); box-shadow: 0 0 0 2px var(--chalk); }
+.wp-dash { color: var(--quiet); }
+.wp-old { font-size: var(--fs-sm); color: var(--quiet); }
 
 /* ---- the head */
-.wp-path { font-size: var(--fs-sm); color: var(--soft); }
-.wp-path i { margin: 0 var(--sp-3); font-style: normal; }
-.wp .wp-h { font-size: var(--fs-2xl); line-height: 1.2; font-weight: normal; padding-bottom: var(--sp-2); margin-bottom: var(--sp-5); border-bottom: 1px solid var(--border); }
-.wp-lead p + p { margin-top: var(--sp-4); }
-.wp-stub, .wp-none { color: var(--soft); font-style: italic; }
-.wp-body .wp-stub { margin-top: var(--sp-4); }
+.wp-path { font-size: var(--fs-sm); color: var(--quiet); }
+.wp-path i { margin: 0 6px; font-style: normal; }
+#marchbook .wp-h { margin: 4px 0 14px; padding: 0 0 2px 4px; border: 0; font: 400 50px/0.88 var(--block); color: var(--fg); text-shadow: -4px 4px 0 var(--print); }
+.wp-lead p { text-wrap: pretty; }
+.wp-lead p + p { margin-top: 9px; }
+.wp-lead p:first-child { --size: 15px; font-size: var(--size); }
+.wp-stub, .wp-none { color: var(--quiet); }
+.wp-body .wp-stub { margin-top: 9px; }
 
-/* ---- the infobox */
-.wp-info { float: right; width: 264px; box-sizing: border-box; margin: 0 0 var(--sp-6) calc(var(--sp-6) + 4px); padding: 3px; background: var(--well); border: 1px solid var(--border-hi); border-radius: var(--radius); font-size: var(--fs-md); line-height: 1.4; }
-.wp-ih { padding: var(--sp-3) var(--sp-4); text-align: center; background: var(--wood); border-radius: 2px 2px 0 0; }
-.wp-ih .title { font-size: var(--fs-lg); }
-.wp-under-t { font-size: var(--fs-sm); color: var(--soft); }
-.wp-pic { position: relative; height: 144px; overflow: hidden; background: var(--ground); display: grid; place-items: center; }
+/* ---- the box of facts: a black block, its picture let in */
+.wp-info { float: right; width: 270px; box-sizing: border-box; margin: 0 0 16px 22px; padding: 12px 12px 14px; color: var(--fg); background: var(--soot); clip-path: polygon(0 1%, 38% 0, 100% .8%, 98.8% 48%, 100% 99%, 55% 100%, 1% 99.2%, 1.2% 52%); font-size: var(--fs-md); line-height: 1.35; }
+.wp-ih { padding: 0 0 8px; }
+#marchbook .wp-ih .title { font: 400 26px/0.92 var(--block); color: var(--chalk); text-wrap: balance; }
+.wp-under-t { margin-top: 5px; font-size: var(--fs-sm); color: var(--print); }
+.wp-pic { position: relative; height: 144px; overflow: hidden; background: var(--print); clip-path: polygon(0 3%, 40% 0, 100% 4%, 98.8% 60%, 100% 97%, 52% 100%, .8% 96%, 1.4% 40%); display: grid; place-items: center; }
 .wp-pic img { position: absolute; left: 50%; top: 0; width: 512px; height: 144px; margin-left: -256px; max-width: none; image-rendering: pixelated; }
-.wp-thing { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--fs-2xl) * 2.4); line-height: 1; }
+.wp-thing { position: absolute; inset: 0; display: grid; place-items: center; --size: 72px; font-size: var(--size); line-height: 1; }
 .wp-thing .mat-ic { width: 96px; height: 96px; image-rendering: pixelated; }
-.wp-info dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--sp-4); padding: 5px var(--sp-4); border-top: 1px solid var(--border); }
+.wp-info dl { margin-top: 6px; }
+.wp-info dl > div { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 8px; padding: 5px 2px; border-top: 1px solid var(--rule); }
 .wp-info dl > div:first-child { border-top: 0; }
 .wp-info dl > .wide { display: block; }
-.wp-info dl > .do { padding: var(--sp-4); }
-.wp-info .do button { width: 100%; }
-.wp dt { color: var(--soft); }
+.wp-info dl > .do { padding: 7px 2px 3px; }
+#marchbook .wp-info .do button { width: 100%; color: var(--soot); background: var(--print); }
+#marchbook .wp-info .do button:hover { background: var(--chalk); }
+.wp dt { color: var(--quiet); }
 .wp dd { font-variant-numeric: tabular-nums; }
+/* where there is room it stands beside the title, which it then need not say again */
+@container wp (min-width: 730px) {
+  .wp.beside .wp-path { margin-right: 292px; }
+  #marchbook .wp.beside .wp-h { margin-right: 292px; }
+  .wp-info { margin-top: -78px; }
+  .wp-ih .title { display: none; }
+  .wp-under-t { margin-top: 0; }
+}
 /* its last word is earned */
-.wp-info.gilt { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--brass); }
+.wp-info.gilt { box-shadow: inset 0 0 0 5px var(--print); padding: 17px; }
 
 /* ---- the contents */
-.wp-toc { display: inline-block; box-sizing: border-box; min-width: 200px; max-width: 100%; margin-top: var(--sp-6); padding: var(--sp-3) var(--sp-5) var(--sp-4); background: var(--well); border: 1px solid var(--border); border-radius: var(--radius); }
-.wp-toc-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); }
-.wp .wp-fold { min-height: 0; padding: 2px var(--sp-3); background: none; border: 0; box-shadow: none; font-size: var(--fs-sm); color: var(--brass-hi); }
-.wp .wp-fold:hover { text-decoration: underline; }
-.wp-toc ol { counter-reset: s; }
-.wp-toc li { counter-increment: s; }
-.wp-toc li::before { content: counter(s); display: inline-block; min-width: 18px; color: var(--soft); font-variant-numeric: tabular-nums; }
-.wp-toc.folded { display: flex; align-items: baseline; gap: var(--sp-5); width: fit-content; padding-block: var(--sp-3); }
-.wp-toc.folded .wp-toc-h { display: contents; }
-.wp-toc.folded .wp-fold { order: 3; margin-left: auto; }
-.wp-toc.folded ol { display: flex; flex-wrap: wrap; gap: 0 var(--sp-6); }
-.wp-toc.folded li::before { min-width: 0; margin-right: 5px; }
+.wp-toc { display: flex; align-items: baseline; gap: 14px; margin-top: 14px; }
+.wp-toc ol { display: flex; flex-wrap: wrap; gap: 0 16px; }
 
-/* ---- sections */
-.wp-sec { margin-top: calc(var(--sp-6) + var(--sp-4)); }
+/* ---- sections: a thick cut over the heading */
+.wp-sec { margin-top: 24px; }
 .wp-sec.wide { display: flow-root; min-width: min(100%, 440px); }
-.wp .wp-sec h3 { display: flow-root; font-size: var(--fs-xl); line-height: 1.3; font-weight: normal; padding-bottom: 3px; margin-bottom: var(--sp-4); border-bottom: 1px solid var(--border); scroll-margin-top: var(--sp-5); }
-.wp-sec > p + p, .wp-sec > p + div { margin-top: var(--sp-4); }
-.wp-boxes { display: grid; gap: var(--sp-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
-.wp-boxes + .wp-tw { margin-top: var(--sp-5); }
-.wp-box { background: var(--well); border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; }
-.wp .wp-box h4 { font-size: var(--fs-md); font-weight: 600; color: var(--text); padding: 5px var(--sp-4); background: var(--wood); }
-.wp-box dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-4); padding: 4px var(--sp-4); border-top: 1px solid var(--border); }
+/* (five columns with what a thing takes among them want the whole page: they start under the infobox) */
+.wp-sec.whole { min-width: min(100%, 560px); }
+#marchbook .wp-sec h3 { display: flow-root; margin: 0 0 8px; padding: 0; border: 0; font: 700 18px/1.3 var(--cut); color: var(--fg); scroll-margin-top: 10px; }
+.wp-sec h3::before { content: ''; display: block; height: 6px; margin-bottom: 5px; background: var(--soot); clip-path: var(--cutline); }
+.wp-sec > p + p, .wp-sec > p + div { margin-top: 9px; }
+.wp-boxes { display: grid; gap: 14px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.wp-boxes + .wp-tw { margin-top: 14px; }
+#marchbook .wp-box h4 { padding: 5px 10px; font: 700 14px/1.3 var(--cut); color: var(--fg); background: var(--soot); clip-path: polygon(0 5%, 46% 0, 100% 6%, 99.4% 94%, 58% 100%, .5% 95%); }
+.wp-box dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 9px; padding: 4px 10px; border-bottom: 1px solid var(--rule); }
 .wp-box dl > .do { display: block; font-size: var(--fs-sm); }
-.wp-box .do dd { color: var(--soft); }
+.wp-box .do dd { color: var(--quiet); }
 
-/* ---- tables */
+/* ---- tables: a black head that stays, rows of 28, the row pointed at printed black */
 .wp-tw { container: wt / inline-size; }
 /* (two or three columns do not stand at the two ends of a wide page) */
 .wp-sec .wp-tw.few { max-width: 600px; }
-.wp-t { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-md); line-height: 1.35; font-variant-numeric: tabular-nums; }
-.wp-t :is(td, th) { box-sizing: border-box; padding: 4px var(--sp-4); text-align: left; vertical-align: middle; font-weight: normal; border-bottom: 1px solid var(--border); position: static; background: none; color: var(--text); }
-.wp-t thead :is(td, th) { position: sticky; top: var(--wp-top, 0px); z-index: 1; height: 30px; padding-block: 0; background: var(--wood); color: var(--soft); font-size: var(--fs-sm); white-space: nowrap; border-bottom-color: var(--border-hi); }
-.wp-t tbody tr:last-child > * { border-bottom: 0; }
-.wp-t tbody tr:nth-child(even) > * { background: color-mix(in srgb, var(--well) 55%, transparent); }
-.wp-t tbody tr:hover > * { background: color-mix(in srgb, var(--brass) 14%, transparent); }
+.wp-t { width: 100%; border-collapse: separate; border-spacing: 0; border: 0; font-size: var(--fs-md); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.wp-t :is(td, th) { box-sizing: border-box; height: 28px; padding: 1px 9px; text-align: left; vertical-align: middle; font-weight: 400; border: 0; border-bottom: 1px solid var(--rule); position: static; background: none; box-shadow: none; color: var(--fg); }
+#marchbook .wp-t thead :is(td, th) { box-shadow: none; position: sticky; top: var(--wp-top, 0px); z-index: 1; height: 30px; padding-block: 0; background: var(--soot); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; border-bottom: 0; }
+.wp-t tbody tr:nth-child(even) > * { background: var(--pale); }
+.wp-t tbody tr:hover > * { background: var(--soot); border-bottom-color: var(--soot); }
 .wp-t .num { text-align: right; white-space: nowrap; }
 /* a long heading over a figure takes two lines before the table grows wider than its page */
-.wp-t thead .num { white-space: normal; line-height: 1.15; }
+#marchbook .wp-t thead .num { white-space: normal; line-height: 1.15; }
 .wp .num > .wp-sort { justify-content: flex-end; padding-block: 3px; text-align: right; }
 .wp-t .wp-do { width: 1%; text-align: right; white-space: nowrap; }
-.wp-act { white-space: nowrap; }
+/* (at rest a word; its slab is printed on the row that is pointed at) */
+#marchbook .wp-t .wp-act { min-height: 24px; padding: 0 9px; white-space: nowrap; color: var(--link); background: none; }
+#marchbook .wp-t :is(tr:hover, tr:focus-within) .wp-act { color: var(--soot); background: var(--print); }
+#marchbook .wp-t .wp-act:hover { background: var(--chalk); }
 .wp-t .wp-name { min-width: 128px; }
+.wp-t.many :is(td, th:not(.sorts), .wp-sort) { padding-right: 7px; }
+.wp-t.many :is(td, th:not(.sorts)) { padding-left: 7px; }
+/* (a name of two words on one line, where there is room for it; a table of many columns stands closer in a small window) */
+@container wt (min-width: 700px) { .wp-t .wp-name { min-width: 166px; } }
+@container wt (max-width: 859px) { .wp-t.many :is(td, th:not(.sorts), .wp-sort) { padding-right: 4px; } .wp-t.many :is(td, th:not(.sorts)) { padding-left: 4px; }
+  .wp-t.many .wp-name { min-width: 150px; } }
+/* (what of it lies in the vault: there the chip says it when pointed at) */
+#marchbook .wp-t.many .k-far { display: none; }
+@container wt (min-width: 700px) { #marchbook .wp-t .k-chip { white-space: nowrap; } }
+@container wt (max-width: 640px) { #marchbook .wp-t .k-far { display: none; } }
 /* (a name of two or three words, "The Greenwood", stays on its line beside a long sentence) */
 .wp-t td:not(.wp-name) > .wp-a:only-child { white-space: nowrap; }
-.wp-who { display: flex; align-items: center; gap: var(--sp-4); min-height: 32px; }
-.wp-who + .wp-who { margin-top: 2px; }
-.wp-i { flex: none; width: 32px; height: 32px; display: grid; place-items: center; font-size: calc(var(--fs-xl) + 4px); line-height: 1; }
-.wp-i img, .wp-i .mat-ic { display: block; width: 32px; height: 32px; image-rendering: pixelated; }
-.wp-under { display: none; padding: 1px 0 3px 40px; font-size: var(--fs-sm); color: var(--soft); }
-.wp-under .no { color: color-mix(in srgb, var(--red) 65%, var(--text)); }
-.wp-t .k-chips { gap: 3px var(--sp-3); }
+.wp-who { display: flex; align-items: center; gap: 9px; min-height: 26px; }
+.wp-t .wp-name .wp-a { font-weight: 700; }
+.wp-i { flex: none; width: 26px; height: 24px; display: grid; place-items: center; --size: 18px; font-size: var(--size); line-height: 1; }
+.wp-i img, .wp-i .mat-ic { display: block; width: 24px; height: 24px; image-rendering: pixelated; }
+.wp-under { display: none; padding: 0 0 3px 35px; font-size: var(--fs-sm); color: var(--quiet); }
+.wp-under .no { font-weight: 700; color: var(--fg); }
+.wp-t .k-chips { display: flex; flex-wrap: wrap; gap: 1px 12px; }
+#marchbook .k-chip { display: block; white-space: normal; padding: 0 0 0 21px; text-indent: -21px; border: 0; border-radius: 0; box-shadow: none; background: none; color: inherit; font: 400 var(--fs-md)/1.3 var(--cut); }
+#marchbook .k-chip > .k-i { margin-right: 5px; }
+#marchbook .k-chip b, #marchbook .k-chip.ok b::before { color: inherit; font-weight: 700; }
+/* (what one is short of says so: its count in the second ink, underlined by hand) */
+#marchbook .k-chip.no b { color: var(--link); text-decoration: underline 2px; text-underline-offset: 2px; }
+#marchbook .k-chip .k-far { margin-left: 4px; color: var(--quiet); white-space: nowrap; }
 
 /* a heading that sorts */
-.wp-t th:has(> .wp-sort) { padding: 0; }
-.wp .wp-sort { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 30px; padding: 0 var(--sp-4); background: none; border: 0; border-radius: 0; box-shadow: none; font: inherit; color: inherit; text-align: left; }
-.wp-sort i { font-style: normal; font-size: var(--fs-2xs); visibility: hidden; }
+#marchbook .wp-t th.sorts { padding: 0; }
+#marchbook .wp-sort { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 30px; padding: 0 9px; background: none; clip-path: none; font: inherit; color: inherit; text-align: left; translate: none; }
+.wp-sort i { font-style: normal; visibility: hidden; }
 .wp-sort:hover i, .wp-sort:focus-visible i, .by .wp-sort i { visibility: visible; }
-.wp .wp-sort:hover { color: var(--text); }
-.wp .by .wp-sort { color: var(--gold); }
-.wp .wp-sort:focus-visible { outline-offset: -2px; }
-/* (the arrow stands before the title, so that the title ends where the numbers do) */
-.num .wp-sort { flex-direction: row-reverse; justify-content: flex-start; }
+#marchbook .wp-sort:hover, #marchbook .by .wp-sort { color: var(--link); }
+/* (the arrow stands before the title, so that the title ends where the numbers do, and takes no width of its own) */
+#marchbook .num .wp-sort { position: relative; padding-left: 14px; }
+.wp-t .num .wp-sort i { position: absolute; left: 3px; }
 
 /* a find that has a name; the line a link led to; the reader's own level */
-.wp-t .gilt > * { background: color-mix(in srgb, var(--gold) 9%, transparent) !important; }
-.wp-t .gilt > :first-child { box-shadow: inset 3px 0 0 var(--gold); }
-.wp-t .at > * { background: color-mix(in srgb, var(--brass) 26%, transparent) !important; }
-.wp-t .at > :first-child { box-shadow: inset 3px 0 0 var(--brass-hi); }
-.wp-t .wp-lit > td { height: 24px; padding-block: 0; color: var(--gold); font-size: var(--fs-sm); background: color-mix(in srgb, var(--gold) 7%, transparent) !important; border-top: 1px solid var(--brass); border-bottom: 1px solid var(--brass); }
+.wp-t tbody .gilt:not(:hover) { --link: var(--soot); --quiet: var(--soot); }
+.wp-t tbody .gilt:not(:hover) > * { background: color-mix(in srgb, var(--print) 30%, var(--chalk)); }
+.wp-t tbody .at:not(:hover) { --link: var(--soot); --quiet: var(--soot); }
+.wp-t tbody .at:not(:hover) > * { background: var(--print); border-bottom-color: var(--print); }
+.wp-t .wp-lit > td, .wp-t .wp-lit:nth-child(even) > td { height: 26px; padding-block: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--link); background: var(--soot); }
 
-.wp .wp-more { display: block; width: 100%; margin-top: var(--sp-3); }
-.wp .wp-more.over { margin: 0 0 var(--sp-2); }
-.wp-body .wp-note { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--soft); max-width: none; }
+#marchbook .wp-more { display: block; margin-top: 9px; }
+#marchbook .wp-more.over { margin: 0 0 6px; }
+.wp-body .wp-note { margin-top: 8px; font-size: var(--fs-sm); color: var(--quiet); }
 
-/* sorting where some columns have no room */
-.wp-by { display: none; align-items: center; justify-content: flex-end; gap: var(--sp-2); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--soft); }
-.wp-by label { display: flex; align-items: center; gap: var(--sp-3); }
-.wp-by select { max-width: 190px; }
-.wp .wp-turn { min-width: var(--hit); min-height: var(--hit); padding: 0; }
-
-@container wt (max-width: 419.9px) { .wp-by.p2 { display: flex; } }
-@container wt (max-width: 559.9px) { .wp-by.p3 { display: flex; } }
 @container wt (max-width: 419.9px) { :is(.wp-t, .wp-note) .p2 { display: none; } .wp-under.u2 { display: block; } }
+@container wt (max-width: 859.9px) { :is(.wp-t, .wp-note) .p4 { display: none; } .wp-under.u4 { display: block; } }
 @container wt (max-width: 559.9px) { :is(.wp-t, .wp-note) .p3 { display: none; } .wp-under.u3 { display: block; } }
 
 /* ---- the foot */
 .wp-foot { clear: both; }
-.wp-see ul, .wp-cats ul { display: flex; flex-wrap: wrap; gap: 2px var(--sp-6); }
-.wp-nav { margin-top: var(--sp-6); border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; background: var(--well); }
-.wp-see + .wp-nav { margin-top: calc(var(--sp-6) + var(--sp-3)); }
-.wp-nav + .wp-nav { margin-top: var(--sp-4); }
-.wp .wp-nh { display: flex; align-items: center; justify-content: center; position: relative; width: 100%; min-height: 32px; padding: 0 64px; background: var(--wood); border: 0; border-radius: 0; box-shadow: none; }
-.wp-nh .title { font-size: var(--fs-md); }
-.wp-fw { position: absolute; right: var(--sp-5); font-size: var(--fs-sm); color: var(--brass-hi); }
-.wp-nr { display: grid; grid-template-columns: 116px minmax(0, 1fr); border-top: 1px solid var(--border); }
+.wp-see ul, .wp-cats ul { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.wp-nav { margin-top: 24px; }
+.wp-nav + .wp-nav { margin-top: 12px; }
+#marchbook .wp-nh { display: flex; align-items: center; width: 100%; min-height: 32px; padding: 0 10px; color: var(--fg); background: var(--soot); clip-path: polygon(0 5%, 46% 0, 100% 6%, 99.7% 94%, 58% 100%, .3% 95%); }
+#marchbook .wp-nh .title { font: 700 14px/1.3 var(--cut); color: inherit; }
+.wp-fw { margin-left: auto; font-weight: 400; font-size: var(--fs-sm); color: var(--link); }
+.wp-nr { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 10px; padding: 5px 10px; border-bottom: 1px solid var(--rule); }
 .wp-nr.one { grid-template-columns: minmax(0, 1fr); }
-.wp-nl { display: grid; align-content: center; padding: 5px var(--sp-4); text-align: right; color: var(--soft); background: color-mix(in srgb, var(--wood) 60%, transparent); }
-.wp-nr ul { display: flex; flex-wrap: wrap; padding: 5px var(--sp-5); }
-.wp-nr li:not(:last-child)::after { content: '·'; margin: 0 var(--sp-3); color: var(--soft); }
-.wp-cats { display: flex; align-items: baseline; gap: var(--sp-5); margin-top: var(--sp-6); padding: 5px var(--sp-5); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-sm); }
-.wp-cats b { font-weight: normal; color: var(--soft); }
+.wp-nl { font-weight: 700; }
+.wp-nr ul { display: flex; flex-wrap: wrap; }
+.wp-nr li:not(:last-child)::after { content: '·'; margin: 0 6px; }
+.wp-cats { display: flex; align-items: baseline; gap: 14px; margin-top: 16px; padding: 0 10px; font-size: var(--fs-sm); }
+.wp-cats b { color: var(--fg); }
 
 /* ---- a list */
-.wp-lh { display: flex; align-items: flex-start; gap: var(--sp-6); }
-.wp-lh .wp-pic { flex: none; width: 128px; height: 72px; border: 1px solid var(--border); border-radius: var(--radius); }
+.wp-lh { display: flex; align-items: flex-start; gap: 16px; }
+.wp-lh .wp-pic { flex: none; width: 128px; height: 72px; }
 .wp-lh .wp-pic img { width: 256px; height: 72px; margin-left: -128px; }
-.wp-lh .wp-thing { font-size: calc(var(--fs-2xl) * 1.4); }
+.wp-lh .wp-thing { --size: 44px; font-size: var(--size); }
 .wp-lh .wp-thing .mat-ic { width: 48px; height: 48px; }
 .wp-lh .wp-lead { flex: 1; min-width: 0; }
-.wp-lf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); padding-top: var(--sp-4) !important; }
-.wp-lf > div { display: flex; gap: var(--sp-3); }
-.wp-list .wp-tw { margin-top: var(--sp-5); }
-.wp-list .k-filter { margin-top: var(--sp-5); }
-/* (a mouse has nothing to slide the line with) */
-@media (pointer: fine) { .wp-list .k-filter { flex-wrap: wrap; } }
+.wp-lf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding-top: 9px !important; }
+.wp-lf > div { display: flex; gap: 6px; }
+.wp-lf dd { font-weight: 700; }
+.wp-list .wp-tw { margin-top: 12px; }
+#marchbook .wp-list .k-filter { margin: 14px 0 0 -4px; }
 
-/* ---- a card over a link */
-.wp-card { width: 300px; box-sizing: border-box; font-size: var(--fs-md); line-height: 1.4; color: var(--text); }
-.wp-card .wp-pic { height: 108px; border-radius: 2px; }
+/* ---- a card over a link: a slip off the same press */
+.wp-card { width: 300px; box-sizing: border-box; padding: 12px 14px 13px; font: 400 var(--fs-md)/1.4 var(--cut); color: var(--soot); background: var(--chalk); clip-path: polygon(0 1.5%, 44% 0, 100% 1%, 98.8% 50%, 100% 98.5%, 40% 100%, 1% 98.8%); }
+.wp-card .wp-pic { height: 108px; }
 .wp-card .wp-pic img { width: 384px; height: 108px; margin-left: -192px; }
 .wp-card .wp-thing .mat-ic { width: 64px; height: 64px; }
-.wp-card-h { padding: var(--sp-4) 0 var(--sp-3); }
-.wp-card-h .title { font-size: var(--fs-lg); }
+.wp-card-h { padding: 9px 0 6px; }
+#marchbook .wp-card-h .title { font: 400 24px/0.92 var(--block); color: var(--soot); }
+.wp-card .wp-under-t { color: var(--link); }
 .wp-card :is(dl, dd, p) { margin: 0; }
-.wp-card dl { padding: var(--sp-3) 0; border-top: 1px solid var(--border); }
-.wp-card dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--sp-4); }
-.wp-card dt { color: var(--soft); }
-.wp-card p { padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+.wp-card dl { padding: 4px 0; border-top: 1px solid var(--rule); }
+.wp-card dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 9px; }
+.wp-card dt { color: var(--quiet); }
+.wp-card p { padding-top: 5px; border-top: 1px solid var(--rule); }
 
-/* ---- a narrow column: the infobox is a band under the title, its facts in two columns */
+/* ---- a narrow column: the box of facts is a band under the title, its facts in two columns */
 @container wp (max-width: 729.9px) {
-  .wp-info { float: none; width: auto; margin: 0 0 var(--sp-5); display: grid; grid-template-columns: 192px minmax(0, 1fr); align-items: start; }
-  .wp-info > .wp-ih { grid-column: 1 / -1; text-align: left; padding: 4px var(--sp-4); }
+  .wp-info { float: none; width: auto; margin: 0 0 14px; display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 0 14px; align-items: start; }
+  .wp-info > .wp-ih { grid-column: 1 / -1; }
   .wp-ih .title { display: none; }
-  .wp-info dl { grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .wp-ih .wp-under-t { margin: 0; }
+  .wp-info dl { grid-column: 2; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-content: start; }
   .wp-info > dl:nth-child(2) { grid-column: 1 / -1; }
-  .wp-info dl > div, .wp-info dl > div:first-child { display: block; padding: 4px var(--sp-4); border-top: 0; border-bottom: 1px solid var(--border); }
+  .wp-info dl > div, .wp-info dl > div:first-child { display: block; padding: 3px 0; border-top: 0; border-bottom: 1px solid var(--rule); }
   .wp-info dl > :is(.wide, :last-child:nth-child(odd)) { grid-column: 1 / -1; }
   .wp-info dt { font-size: var(--fs-sm); line-height: 1.3; }
-  .wp-info .do button { width: auto; }
-}
-@container wp (max-width: 519.9px) {
-  .wp-info { grid-template-columns: minmax(0, 1fr); }
-  .wp-info .wp-pic { height: 108px; }
-  .wp-info .wp-pic img { width: 384px; height: 108px; margin-left: -192px; }
-  .wp-info .wp-thing .mat-ic { width: 64px; height: 64px; }
-  .wp-info dl { grid-column: 1; }
-  .wp-info .do button { width: 100%; }
-  .wp-lh .wp-pic { width: 64px; }
-  .wp-nr { grid-template-columns: minmax(0, 1fr); }
-  .wp-nl { text-align: left; }
-  .wp-cats { display: block; }
-}
-
-/* ---- fingers */
-@media (pointer: coarse) {
-  .wp .wp-fold, .wp .wp-nh, .wp .wp-more, .wp .wp-act, .wp .wp-sort { min-height: 44px; }
-  .wp-sort i, .wp .wp-act, .wp :is(.k-chip, .k-chip *, .k-n) { font-size: var(--fs-sm); }
-  .wp-toc li, .wp-see li, .wp-cats li { padding-block: 6px; }
-  /* (its links would take a line each: a bar that unfolds them) */
-  .wp-toc.folded { display: flex; width: auto; }
-  .wp-toc.folded ol { display: none; }
-  .wp-nr li { padding-block: 5px; }
-  .wp-t tbody :is(td, th) { height: 44px; }
-  .wp-t tbody .wp-lit > td { height: 26px; }
+  #marchbook .wp-info .do button { width: auto; }
 }

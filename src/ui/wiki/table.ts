@@ -138,7 +138,7 @@ export function numHtml(n: number, dec?: number): string {
 const needName = (n: Need): string => MAT[n.id]?.name ?? n.id;
 /** The kit's chip ("✓ 14/2 Copper Bar"), its name a link. */
 const chipHtml = (n: Need, here: string): string =>
-  `<span class="k-chip ${n.have >= n.need ? 'ok' : 'no'}"><span class="k-i">${MAT[n.id] ? goodIcon(n.id) : ''}</span><b>${fmtNum(n.have)}/${fmtNum(n.need)}</b> ${refHtml({ id: `item.${n.id}`, text: needName(n) }, here)}${n.vault ? `<span class="k-far">${fmtNum(n.vault)} in vault</span>` : ''}</span>`;
+  `<span class="k-chip ${n.have >= n.need ? 'ok' : 'no'}"${n.vault ? ` title="${fmtNum(n.vault)} in vault"` : ''}><span class="k-i">${MAT[n.id] ? goodIcon(n.id) : ''}</span><b>${fmtNum(n.have)}/${fmtNum(n.need)}</b> ${refHtml({ id: `item.${n.id}`, text: needName(n) }, here)}${n.vault ? `<span class="k-far">${fmtNum(n.vault)} in vault</span>` : ''}</span>`;
 
 export function cellHtml(c: Cell, o: { here?: string; dec?: number; none?: string } = {}): string {
   if (c === null || c === undefined) return dashHtml(o.none);
@@ -198,11 +198,11 @@ export function tableHtml(t: Table, s: TableState = {}): string {
       const title = escapeHtml(c.num ? held(c.title) : c.title);
       if (!sorts || barred.has(i)) return `<th scope="col"${cls(p, c.num && 'num')}>${title}</th>`;
       const way = sort === c.key ? 'ascending' : sort === `-${c.key}` ? 'descending' : 'none';
-      return `<th scope="col"${cls(p, c.num && 'num', way !== 'none' && 'by')} aria-sort="${way}"><button type="button" class="wp-sort" data-sort="${escapeHtml(t.id)}" data-key="${escapeHtml(c.key)}">${title}<i aria-hidden="true">${way === 'ascending' ? '▲' : '▼'}</i></button></th>`;
+      return `<th scope="col"${cls(p, c.num && 'num', way !== 'none' && 'by', 'sorts')} aria-sort="${way}"><button type="button" class="wp-sort" data-sort="${escapeHtml(t.id)}" data-key="${escapeHtml(c.key)}">${title}<i aria-hidden="true">${way === 'ascending' ? '▲' : '▼'}</i></button></th>`;
     })
     .join('');
 
-  // what a phone has no column for but a maker needs: what it takes, under the name
+  // what a narrow window has no column for but a maker needs: what it takes, under the name
   const takes = cols.filter(({ c, i }) => (c.p ?? 1) > 1 && kept.some((r) => isChips(r.cells[i])));
   // (and what the rows go by, when that is a column it has no room for)
   const by = cols.find(({ c, i }) => sort && sort !== start && (c.p ?? 1) > 1 && !barred.has(i) && (sort === c.key || sort === `-${c.key}`));
@@ -224,7 +224,7 @@ export function tableHtml(t: Table, s: TableState = {}): string {
       const cells = cols
         .map(({ c, i }, at) => {
           const x = r.cells[i] ?? null, tag = at ? 'td' : 'th scope="row"';
-          const inner = i === named ? namedHtml(x, r, s, slot, c.none) + under(r) : cellHtml(x, { here: s.here, dec: dec.get(i), none: c.none }) + (markOf(r, c.key) && `<small class="wp-old">${markOf(r, c.key)}</small>`);
+          const inner = i === named ? namedHtml(x, r, s, slot, c.none) + under(r) : (markOf(r, c.key) && `<small class="wp-old">${markOf(r, c.key)}</small> `) + cellHtml(x, { here: s.here, dec: dec.get(i), none: c.none });
           return `<${tag}${cls(`p${c.p ?? 1}`, c.num && 'num', i === named && 'wp-name', isAct(x) && 'wp-do')}>${inner}</${at ? 'td' : 'th'}>`;
         })
         .join('');
@@ -249,8 +249,5 @@ export function tableHtml(t: Table, s: TableState = {}): string {
     return on.length ? `<span class="p${Math.min(...on.map(({ c }) => c.p ?? 1))}">${escapeHtml(line)}</span>` : '';
   });
   const notes = [...lines.map(noteOf), ...marks, ...dashes].filter(Boolean);
-  // under the width at which some columns go, a list of all of them to sort by takes the place of the headings that are gone
-  const open = cols.filter(({ i }) => !barred.has(i)), now = sort.replace(/^-/, '');
-  const picks = !sorts || open.every(({ c }) => (c.p ?? 1) === 1) ? '' : `<div class="wp-by p${Math.max(...open.map(({ c }) => c.p ?? 1))}"><label>${SITE.sortBy} <select data-by="${escapeHtml(t.id)}">${open.some(({ c }) => c.key === now) ? '' : '<option value="" selected></option>'}${open.map(({ c }) => `<option value="${escapeHtml(c.key)}"${c.key === now ? ' selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}</select></label>${now ? `<button type="button" class="wp-turn" data-sort="${escapeHtml(t.id)}" data-key="${escapeHtml(now)}" aria-label="${SITE.sortTurn}" title="${SITE.sortTurn}">${sort.startsWith('-') ? '▼' : '▲'}</button>` : ''}</div>`;
-  return `<div class="wp-tw${cols.length < 4 ? ' few' : ''}">${picks}${over}<table class="wp-t"${s.by ? ` aria-labelledby="${escapeHtml(s.by)}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}${notes.length ? `<p class="wp-note">${notes.join(' ')}</p>` : ''}</div>`;
+  return `<div class="wp-tw${cols.length < 4 ? ' few' : ''}">${over}<table${cls('wp-t', cols.length > 6 && 'many', cols.length > 4 && takes.length > 0 && 'full')}${s.by ? ` aria-labelledby="${escapeHtml(s.by)}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}${notes.length ? `<p class="wp-note">${notes.join(' ')}</p>` : ''}</div>`;
 }

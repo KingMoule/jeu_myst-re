@@ -1,78 +1,61 @@
-/* The Kiln's window (ui/kiln.ts). Every rule under .kiln; buttons 44 px high at 390 px wide. */
-.kiln h3 {
-  margin: var(--sp-5) 0 var(--sp-2);
-}
+/* The Kiln's window (ui/kiln.ts): the shelf at the left, the dome of brick at the right with its fire (cut/sheets/kiln.ts draws
+   the dome; the mouth is drawn here, in the same measures). Every rule under .kiln. */
+#station[data-kind='kiln'] { --print: color-mix(in srgb, var(--i-ember) 75%, var(--i-clay)); --print2: var(--i-flame); }
+#station.craft[data-kind='kiln'].cut > .body { display: flex; flex-direction: column; overflow: visible; --pb: 0px; padding: 0 0 14px 18px; min-height: 0; }
+.kiln { flex: 1; min-height: 0; display: flex; }
+.kiln .kn-shelf { flex: 1; min-height: 0; overflow-y: auto; padding-right: 18px; }
+.kiln .kn-fire { position: absolute; right: 0; top: 0; bottom: 0; width: var(--fire, 268px); box-sizing: border-box; padding: var(--foot, 338px) 12px 6px 14px; overflow-y: auto; }
+.kiln h3 { margin: var(--sp-4) 0 var(--sp-1); font: 400 24px/1 var(--block); color: var(--print); }
 
 /* the mouth */
-.kiln .kiln-mouth { display: block; width: 100%; max-width: 420px; margin: 0 auto; }
-.kiln .kiln-brick { fill: #6e4430; }
-.kiln .kiln-mouth.warm .kiln-brick { fill: #8a4a32; }
-.kiln .kiln-joint { fill: none; stroke: #3e251a; stroke-width: 2; }
-.kiln .kiln-hole { fill: #1a100c; }
-.kiln .kiln-sill { fill: #3e251a; }
-.kiln .kiln-wood { fill: none; stroke: #2a170f; stroke-width: 6; stroke-linecap: round; }
+.kiln .kiln-mouth { position: absolute; left: 0; top: 0; width: 100%; height: calc(326px * var(--squash, 1)); }
+.kiln .kiln-hole { fill: var(--soot); }
+.kiln .kiln-wood { fill: var(--soot); }
 /* five paints, half a second from one to the next (the window is patched in place, so the same shape stays) */
 .kiln .kiln-glow { fill: var(--paint); transition: fill 0.5s linear; }
-.kiln .p-dull { --paint: #5a2018; }
-.kiln .p-cherry { --paint: #c83a28; }
-.kiln .p-orange { --paint: #f07828; }
-.kiln .p-straw { --paint: #ffd070; }
-.kiln .p-white { --paint: #fff6e0; }
-.kiln .kiln-embers circle { fill: #ffd070; animation: kiln-ember 1s ease-in infinite; }
+.kiln .p-dull { --paint: var(--heat-1); }
+.kiln .p-cherry { --paint: var(--heat-2); }
+.kiln .p-orange { --paint: var(--heat-3); }
+.kiln .p-straw { --paint: var(--heat-4); }
+.kiln .p-white { --paint: var(--heat-5); }
+.kiln .kiln-embers { fill: var(--heat-4); animation: kiln-ember 1s ease-in infinite; }
 @keyframes kiln-ember {
   to { transform: translateY(18px); opacity: 0; }
 }
 
 /* the scale of colours: the ware's own stands out, the mark slides under it */
-.kiln .kiln-scale { position: relative; height: 10px; max-width: 300px; margin: var(--sp-3) auto 14px; border-radius: 3px; opacity: 0.95; background: linear-gradient(90deg, #5a2018 0 40%, #c83a28 40% 56%, #f07828 56% 72%, #ffd070 72% 88%, #fff6e0 88%); }
-.kiln .kiln-want { position: absolute; top: -3px; bottom: -3px; box-sizing: border-box; border: 2px solid var(--text, #f2e6cc); border-radius: 4px; background: var(--paint); }
-.kiln .kiln-at { position: absolute; top: 13px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top-width: 0; border-bottom: 8px solid var(--text, #f2e6cc); transition: left 1s linear; }
+.kiln .kiln-scale { position: relative; height: 10px; margin: var(--sp-2) 0 14px; background: linear-gradient(var(--heat-1), var(--heat-1)) 0 0 / 40% 100% no-repeat, linear-gradient(var(--heat-2), var(--heat-2)) 0 0 / 56% 100% no-repeat, linear-gradient(var(--heat-3), var(--heat-3)) 0 0 / 72% 100% no-repeat, linear-gradient(var(--heat-4), var(--heat-4)) 0 0 / 88% 100% no-repeat, var(--heat-5); }
+.kiln .kiln-want { position: absolute; top: -3px; bottom: -3px; box-sizing: border-box; border: 2px solid var(--text); background: var(--paint); }
+.kiln .kiln-at { position: absolute; top: 13px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top-width: 0; border-bottom: 8px solid var(--text); transition: left 1s linear; }
 .kiln .kiln-at.down { opacity: 0.6; }
 
-/* the words */
-.kiln .kiln-word {
-  text-align: center;
-  font-weight: 600;
-  margin: var(--sp-3) 0 0;
-}
-.kiln .kiln-on,
-.kiln .kiln-why,
-.kiln .kiln-short,
-.kiln .kiln-first,
-.kiln .kiln-nologs { text-align: center; margin: var(--sp-2) 0; }
-.kiln .kiln-how { text-align: center; margin: var(--sp-5) 0 0; }
+/* the words: the fire's own is the large one */
+.kiln .kiln-word { font: 400 22px/0.88 var(--block); margin: 0 0 var(--sp-1); }
+.kiln :is(.kiln-on, .kiln-why, .kiln-short, .kiln-first, .kiln-nologs) { margin: var(--sp-1) 0; color: var(--soft); }
+.kiln .kiln-how { margin: var(--sp-5) 0 0; color: var(--soft); }
 .kiln .kiln-how p { margin: var(--sp-2) 0; }
 
+/* who wants the ware pointed at: on the plate (kept in its row for a reader of the page) */
+.kiln .kn-say { margin-top: var(--sp-3); }
+.kiln .kn-say b { font: 400 30px/0.86 var(--block); }
+.kiln .kn-say p { margin: 9px 0 0; color: var(--soft); }
+.kiln .kn-wants { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 /* buttons and the shelf */
-.kiln .kiln-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); margin: var(--sp-3) 0; }
-.kiln .kiln-banked { padding: var(--sp-2); }
-.kiln .kiln-ware { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid rgba(107, 83, 50, 0.3); }
-.kiln .kiln-ware .ic { font-size: 22px; width: 30px; text-align: center; }
-.kiln .kiln-what { flex: 1 1 220px; min-width: 0; }
-.kiln .kiln-ware .kiln-acts { margin: 0 0 0 auto; }
-.kiln .locked .ic,
-.kiln .locked .kiln-what { opacity: 0.55; }
-.kiln button { min-width: 44px; }
-.kiln button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.kiln .kiln-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0; }
+.kiln .kn-fire > .kiln-acts { display: inline-flex; margin: 0 6px 2px 0; }
+.kiln .kn-fire button { background: var(--print); color: var(--soot); }
+.kiln .kn-fire button:hover:not(:disabled) { background: var(--chalk); }
+.kiln .kn-fire button .dim { color: inherit; }
+.kiln .kiln-what { flex: 1 1 200px; min-width: 0; }
+.kiln .kiln-ware .kiln-acts { margin: 0 0 0 auto; flex: none; }
+.kiln .kiln-ware .kiln-acts button { min-width: 82px; padding: 2px 8px; line-height: 1.1; }
+.kiln .kiln-ware .kiln-acts button > span { display: block; }
+.kiln .kn-no .kiln-acts { display: none; }
+.kiln .kiln-ware { min-height: 42px; }
+.kiln button[aria-disabled='true'], .kiln button[aria-disabled='true']:hover { background: none; color: var(--off); cursor: default; }
 .kiln:focus { outline: none; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  .kiln button { min-height: 44px; }
-  /* a fire is watched: until the ware is drawn the bags wait (the log buttons count them), and the mouth, its words and the logs
-     stand in one view. The window's top never moves. */
-  #ui:has(#station.open .kiln.lit) #inv.open { display: none; }
-  #inv.open ~ #station.open:has(.kiln.lit) { max-height: calc(100 * var(--vh) - var(--notice-space) - 8px); }
-  .kiln .kiln-mouth { width: auto; height: min(140px, calc(20 * var(--vh))); max-width: 100%; }
-  .kiln.cold .kiln-mouth,
-  .kiln.full .kiln-mouth { height: min(72px, calc(9 * var(--vh))); }
-  /* the first ware shows under a cold mouth: how to fire is said below them all */
-  .kiln { display: flex; flex-direction: column; }
-  .kiln .kiln-how { order: 1; }
-}
-/* a phone on its side: how the fire starts was read before it was lit, now the logs need the room */
-@media (pointer: coarse) and (max-height: 500px) {
-  .kiln.lit .kiln-why { order: 1; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .kiln .kiln-embers circle { animation: none; }
+  .kiln .kiln-embers { animation: none; }
   .kiln .kiln-at { transition: none; }
 }

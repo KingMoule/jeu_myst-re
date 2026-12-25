@@ -1,72 +1,77 @@
-/* The season's work in the Yard's window (ui/seasonwork.ts). Every rule under .sw. */
-.sw { margin: var(--sp-5) 0; }
+/* The season's work in the Yard's window (ui/seasonwork.ts), printed in the season's own ink: its drawing (cut/sheets/seasonwork.ts),
+   my ribbon, the four lines as long cuts. Every rule under .sw. What is mine is chalk, what everybody gave is ink. */
+.sw, .sw-ribbon { --print: var(--i-moss); }
+:is(.sw, .sw-ribbon)[data-season='cinderwane'] { --print: var(--i-ember); }
+:is(.sw, .sw-ribbon)[data-season='greyrun'] { --print: var(--i-blue); }
+:is(.sw, .sw-ribbon)[data-season='stillwhite'] { --print: var(--i-bone); }
+.sw { margin: 6px 0 14px; padding: 0 4px; --gold: var(--print); --good: var(--print); }
 /* its head line: the Yard's crafts stand below, one press away */
-.sw summary { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--hit); cursor: pointer; list-style: none; }
+.sw summary { display: flex; align-items: center; gap: var(--sp-3); min-height: 34px; cursor: pointer; list-style: none; }
 .sw summary::-webkit-details-marker { display: none; }
 .sw summary::after { content: 'Show \25be'; flex: none; font-size: var(--fs-sm); color: var(--soft); }
 .sw details[open] > summary::after { content: 'Fold \25b4'; }
-.sw summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-@media (hover: hover) { .sw summary:hover::after { color: var(--text); } }
-.sw summary > .sect { flex: 1; min-width: 0; margin: 0; }
-.sw .sw-short { font: var(--fs-sm) 'Segoe UI', Tahoma, sans-serif; letter-spacing: 0; color: var(--soft); }
+.sw summary:hover::after { color: var(--chalk); }
+.sw summary > .sect { flex: 1; min-width: 0; margin: 0; font: 400 2.1em/1 var(--block); color: var(--print); flex-wrap: wrap; gap: 2px 12px; }
+.sw .sw-short { font: 500 var(--fs-md)/1.2 var(--cut); color: var(--soft); }
 .sw details[open] .sw-short { display: none; }
+.sw .sect { color: var(--print); }
+.sw .sw-plus { white-space: nowrap; }
+
+/* the work itself, stage by stage, and how far the whole is: three cuts through the mark, one a stage */
+.sw .sw-head { display: flex; gap: 16px; align-items: flex-start; margin: 2px 0 12px; }
+.sw .sw-work { flex: none; width: 136px; height: 112px; }
 .sw .sw-what { line-height: 1.4; }
-.sw .sw-what .k-tag { margin-left: 2px; }
-.sw .sw-plus { font-size: var(--fs-xs); color: var(--gold); white-space: nowrap; }
+.sw .k-tag { font-weight: 700; color: var(--print); }
+.sw .sw-state { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--sp-5); margin: 6px 0; font-weight: 700; }
+.sw .sw-last { color: var(--soft); font-weight: 500; overflow-wrap: anywhere; }
+.sw .sw-whole { display: flex; align-items: center; gap: 10px; }
+.sw .sw-whole .bar { flex: 1; height: 24px; }
+.sw .sw-whole u { position: absolute; top: 0; bottom: 0; width: 5px; margin-left: -2px; background: var(--soot); transform: skewX(-14deg); }
+.sw .sw-whole .k-n { min-width: 2.2em; text-align: right; font: 400 1.7em/1 var(--block); color: var(--print); }
 
-/* how far the whole is: three notches, one a stage */
-.sw .sw-state { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--sp-5); margin: var(--sp-4) 0 var(--sp-2); }
-.sw .sw-last { color: var(--soft); overflow-wrap: anywhere; }
-.sw .sw-whole { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-4); }
-.sw .sw-whole .bar { flex: 1; height: 10px; --fill: linear-gradient(#e8b85a, #8a5f1e); }
-.sw .sw-whole u { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #cbb891; box-shadow: 0 0 0 1px #000; }
-.sw .sw-whole u.on { background: #fff3c8; }
-.sw .sw-whole .k-n { min-width: 34px; text-align: right; }
-
-/* my marks, and the ribbons kept */
-.sw .sw-mine { display: flex; align-items: center; gap: var(--sp-4); }
-.sw .sw-marks { color: var(--gold); font-size: var(--fs-lg); }
-.sw .sw-ribbon { flex: none; width: 14px; height: 26px; background: linear-gradient(90deg, #0003, transparent 30% 70%, #0003), var(--rib); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
-.sw .sw-ribbon.gilt { background: linear-gradient(90deg, #ffe08a 0 20%, transparent 20% 80%, #c9973e 80%), var(--rib); }
-.sw .sw-ribbon.none { background: #4a3f30; }
-.sw .sw-ribbons { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); margin-top: var(--sp-1); color: var(--soft); }
-.sw .sw-kept { display: inline-flex; align-items: center; gap: var(--sp-2); }
-.sw .sw-kept .sw-ribbon { width: 8px; height: 14px; }
-.sw .sw-gain { display: inline-block; margin-left: var(--sp-3); font-weight: 700; color: var(--green); animation: sw-gain 2.6s ease-out both; }
+/* my marks on my ribbon, and the ribbons kept */
+.sw .sw-mine { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.sw .sw-mine > .k-main { line-height: 1.4; }
+.sw .sw-marks { margin-right: 4px; }
+.sw .sw-marks > i { font: 400 2em/0.8 var(--block); color: var(--chalk); margin-right: 1px; }
+.sw .sw-ribbon { position: relative; flex: none; width: 30px; height: 48px; background: var(--print); clip-path: polygon(4% 3%, 98% 0, 94% 52%, 100% 100%, 50% 76%, 0 97%, 6% 48%); }
+/* (gilded: an edge of gold down each side; none yet: only its outline) */
+.sw .sw-ribbon::after { position: absolute; inset: 0; }
+.sw .sw-ribbon.gilt { background: var(--i-gold); }
+.sw .sw-ribbon.gilt::after { content: ''; inset: 0 26%; background: var(--print); box-shadow: 2px 0 0 var(--soot), -2px 0 0 var(--soot); }
+.sw .sw-ribbon.none { background: var(--print); }
+.sw .sw-ribbon.none::after { content: ''; inset: 3px; background: var(--soot); clip-path: polygon(4% 3%, 98% 0, 94% 52%, 100% 96%, 50% 72%, 0 92%, 6% 48%); }
+.sw .sw-ribbons { display: flex; flex-wrap: wrap; gap: var(--sp-1) 14px; color: var(--soft); }
+.sw .sw-kept { display: inline-flex; align-items: center; gap: 6px; }
+.sw .sw-kept .sw-ribbon { width: 11px; height: 18px; }
+.sw .sw-gain { display: inline-block; margin-left: var(--sp-3); font: 400 1.7em/0.8 var(--block); color: var(--print); animation: sw-gain 2.6s steps(12) both; }
 @keyframes sw-gain {
   0% { opacity: 0; transform: translateY(8px); }
   12%, 75% { opacity: 1; transform: none; }
   100% { opacity: 0; }
 }
 
-/* the four lines; what my bags would add stands beyond the fill, hatched */
-.sw .sw-bars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-5); margin-bottom: var(--sp-4); }
-.sw .sw-lh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px; }
-.sw .sw-line .bar > b { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #ffe08a 0 3px, #ffe08a55 3px 6px); }
-.sw .sw-wood { --fill: linear-gradient(#b9834a, #6e4720); }
-.sw .sw-stone { --fill: linear-gradient(#a9a79f, #64625c); }
-.sw .sw-metal { --fill: linear-gradient(#8fb0c8, #456478); }
-.sw .sw-hide { --fill: linear-gradient(#cda77a, #7d5a38); }
-.sw .sw-herb { --fill: linear-gradient(#7fbf62, #3c7430); }
-.sw .sw-food { --fill: linear-gradient(#dc8a4c, #8a4420); }
+/* the four lines, one long cut each; what my bags would add is chalk, past the ink */
+.sw .sw-bars { display: grid; gap: 5px; margin-bottom: 12px; }
+.sw .sw-line { display: grid; grid-template-columns: 116px minmax(0, 1fr) 128px; align-items: center; gap: 12px; min-height: 24px; }
+.sw .sw-lh { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; }
+.sw .sw-lh .k-n { font: 400 1.45em/1 var(--block); color: var(--chalk); }
+.sw .sw-line .bar { height: 18px; }
+.sw .sw-line .bar > b { position: absolute; top: 0; bottom: 0; background: var(--chalk); }
+.sw .k-lead { color: var(--chalk); font-weight: 700; }
 
-.sw .sw-boon { line-height: 1.4; margin-bottom: var(--sp-4); }
-.sw .sw-give { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-4); }
-.sw .sw-give > div { flex: 1 1 220px; }
-.sw .sw-none { color: var(--soft); }
-.sw .sw-crew { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
-.sw .sw-crew .k-main { flex: 1 1 260px; }
-.sw .sw-goods button { min-width: var(--hit); }
-
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  .sw .sw-give > button,
-  .sw .sw-crew > button { flex: 1 1 100%; }
-}
-@media (max-width: 700px) {
-  .sw .sw-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sw .sw-goods .recipe { flex-wrap: wrap; }
-  .sw .sw-goods .k-acts { margin-left: auto; }
-}
+.sw .sw-boon { line-height: 1.4; margin-bottom: 12px; }
+.sw .sw-boon .good { color: var(--print); }
+.sw .sw-give, .sw .sw-crew { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; margin-bottom: 12px; line-height: 1.4; }
+.sw .sw-give > button { grid-area: 1 / 2; }
+.sw .sw-none { margin: 0 0 12px; color: var(--soft); }
+.sw :is(.sw-give, .sw-crew) > button { min-height: 34px; padding-inline: 16px; }
+.sw .sw-goods .k-acts { display: grid; grid-template-columns: 34px 34px 116px; gap: var(--sp-2); }
+.sw .sw-goods .k-acts button { padding-inline: 0; }
+.sw .sw-goods .k-acts button:last-child { grid-column: 3; }
+#ui[data-tight] .sw .sw-work { width: 102px; height: 84px; }
+#ui[data-tight] .sw .sw-line { grid-template-columns: 104px minmax(0, 1fr) 116px; gap: 9px; }
+#ui[data-tight] .sw .sw-goods .k-acts { grid-template-columns: 29px 29px 68px; }
 @media (prefers-reduced-motion: reduce) {
   .sw .sw-gain { animation: none; }
 }

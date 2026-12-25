@@ -29,8 +29,12 @@ import { weighLists, type Guess } from '../game/weigh';
 import type { Station } from '../game/world';
 import type { Band } from '../game/worldlike';
 import type { UI } from './ui';
+import { onLeaf } from './leafcard';
+import './leafcard.css';
 import './townsfolk.css';
 import { signs } from './kit/signs';
+import { winHead } from './kit/kit';
+import { nameMenu } from './kit/menus';
 
 /** How long a row says what was done, and how long an answer is waited for (ms of the page). */
 export const DONE_MS = 4000;
@@ -651,7 +655,7 @@ const noteHtml = ({ said, text }: NonNullable<AnswerState['note']>, under?: stri
 
 /** The quest just taken on or moved on: what to do next. No button: the Questbook has it from here. */
 const nextHtml = (n: NextStep): string =>
-  `<div class="recipe tf-quest"><span class="ic">📜</span><div class="tf-main"><div class="tf-title">${escapeHtml(n.title)}</div><div class="fs-xs">${escapeHtml(n.text)}</div>${n.where ? `<div class="fs-xs dim">${escapeHtml(n.where)}</div>` : ''}</div></div>`;
+  `<div class="recipe tf-quest"><span class="ic">📜</span><div class="k-main tf-main"><div class="tf-title">${escapeHtml(n.title)}</div><div class="fs-xs">${escapeHtml(n.text)}</div>${n.where ? `<div class="fs-xs dim">${escapeHtml(n.where)}</div>` : ''}</div></div>`;
 
 /** The quest to give, to speak of or to hand in: the scroll, its title and words, a button an answer. */
 function questHtml(quest: CardQuest, state: AnswerState, rid: string): string {
@@ -668,7 +672,7 @@ function questHtml(quest: CardQuest, state: AnswerState, rid: string): string {
   if (state.note?.id === id) reasons += noteHtml(state.note, quest.id);
   // (just taken on, and its first step is with them: the clue has made room for the answers)
   if (state.next?.id === quest.id && state.next.where) reasons += `<div class="fs-xs dim">${escapeHtml(state.next.where)}</div>`;
-  return `<div class="recipe tf-quest" data-row="${escapeHtml(id)}"><span class="ic">📜</span><div class="tf-main"><div class="tf-title">${escapeHtml(quest.title)}</div><div class="fs-xs">${escapeHtml(quest.text)}</div>${reasons}</div><span class="tf-acts">${buttons.join('')}</span></div>`;
+  return `<div class="recipe tf-quest" data-row="${escapeHtml(id)}"><span class="ic">📜</span><div class="k-main tf-main"><div class="tf-title">${escapeHtml(quest.title)}</div><div class="fs-xs">${escapeHtml(quest.text)}</div>${reasons}</div><span class="tf-acts">${buttons.join('')}</span></div>`;
 }
 
 /** A riddle's three lists. The first choice of each is empty: not named. */
@@ -697,11 +701,11 @@ function rowHtml(row: CardRow, state: AnswerState, rid: string, mark: boolean): 
     buttons = armed ? `<span class="tf-two">${button('pay', `Pay ${fmtGold(act.cost!)}`, ' class="primary"')}${button('no', 'Not now')}</span>` : state.gift?.id === row.id && !off ? button('free', state.gift.ask, ' class="primary"') : button('go', act.label, act.op === 'tallyPay' ? ' class="primary"' : '');
   }
   if (weighing) buttons = `<span class="tf-picks">${listsHtml(weighing, row.text)}${buttons}</span>`;
-  return `<div class="recipe${mark ? ' tf-mark' : ''}${weighing ? ' tf-weigh' : ''}" data-row="${escapeHtml(row.id)}"><span class="ic">${cardIcon(row.icon)}</span><div class="tf-main"><div>${escapeHtml(row.text)}</div>${barHtml(row)}${row.sub ? `<div class="fs-xs dim">${escapeHtml(row.sub)}</div>` : ''}${row.danger ? `<div class="fs-xs bad">${escapeHtml(row.danger)}</div>` : ''}${reason ? `<div class="fs-xs bad" id="${rid}">${escapeHtml(reason)}</div>` : ''}</div>${buttons}</div>`;
+  return `<div class="recipe${mark ? ' tf-mark' : ''}${weighing ? ' tf-weigh' : ''}" data-row="${escapeHtml(row.id)}"><span class="ic">${cardIcon(row.icon)}</span><div class="k-main tf-main"><div>${escapeHtml(row.text)}</div>${barHtml(row)}${row.sub ? `<div class="fs-xs dim">${escapeHtml(row.sub)}</div>` : ''}${row.danger ? `<div class="fs-xs bad">${escapeHtml(row.danger)}</div>` : ''}${reason ? `<div class="fs-xs bad" id="${rid}">${escapeHtml(reason)}</div>` : ''}</div>${buttons}</div>`;
 }
 
 const doneHtml = (d: NonNullable<AnswerState['done']>, mark: boolean): string =>
-  `<div class="recipe${mark ? ' tf-mark' : ''}"><span class="ic">${escapeHtml(d.icon)}</span><div class="tf-main good">${escapeHtml(d.text)}</div></div>`;
+  `<div class="recipe${mark ? ' tf-mark' : ''}"><span class="ic">${escapeHtml(d.icon)}</span><div class="k-main tf-main good">${escapeHtml(d.text)}</div></div>`;
 
 /** The quest row, the answer's rows (ROWS_MAX at most) and the keeper's thin one. `pre` keeps the ids of card and slate apart. */
 export function answerHtml(model: CardModel, state: AnswerState = {}, pre = 'tf'): string {
@@ -717,7 +721,7 @@ export function answerHtml(model: CardModel, state: AnswerState = {}, pre = 'tf'
   // a refusal whose row is gone still says why
   const quest = model.quest && questHtml(model.quest, state, `${pre}-why-${model.seat}-quest`);
   if (note && note.id !== sent?.id && note.id !== mark?.id && !(model.quest && note.id === questRow(model.quest)) && !model.rows.some((r) => r.id === note.id)) {
-    list.splice(Math.min(note.at, list.length), 0, `<div class="recipe"><span class="ic">${escapeHtml(note.icon)}</span><div class="tf-main">${noteHtml(note)}</div></div>`);
+    list.splice(Math.min(note.at, list.length), 0, `<div class="recipe"><span class="ic">${escapeHtml(note.icon)}</span><div class="k-main tf-main">${noteHtml(note)}</div></div>`);
   }
   const thin = !mark ? '' : done?.id === mark.id ? doneHtml(done, true) : rowHtml(mark, state, `${pre}-why-${model.seat}-mark`, true);
   // (the same quest's own row says the step already, or that it is done)
@@ -783,8 +787,8 @@ const whole = (text: string): string => escapeHtml(text).replaceAll(' ', '\u00a0
 
 /** The card's frame: the title, the question, and the places the rest goes in. */
 export function cardHtml(m: CardModel): string {
-  return `<h2 class="title">${escapeHtml(m.name)}<span class="sub">${whole(m.trade)} · ${whole(m.place)}</span><button class="x" data-close aria-label="Close">✕</button></h2>
-    <div class="tf-q">${escapeHtml(m.question)}</div><div class="tf-line" role="status"></div><div class="tf-answer"></div><div class="tf-foot row"></div>`;
+  return `${winHead({ title: escapeHtml(m.name), sub: `${whole(m.trade)} · ${whole(m.place)}` })}
+    <div class="cut-scroll"><div class="tf-q">${escapeHtml(m.question)}</div><div class="tf-line" role="status"></div><div class="tf-answer"></div><div class="tf-foot row"></div></div>`;
 }
 
 export const lineHtml = (line: readonly CardLine[]): string => line.map((l) => `<div>${l.who ? `${escapeHtml(l.who)}: ` : ''}"${escapeHtml(l.text)}"</div>`).join('');
@@ -793,7 +797,7 @@ export const lineHtml = (line: readonly CardLine[]): string => line.map((l) => `
 export function footHtml(station: string | undefined, standing?: { patron: string; tier: number }): string {
   const t = standing && REP_TIERS[standing.tier];
   const patron = standing && standing.patron.charAt(0).toUpperCase() + standing.patron.slice(1);
-  return `${station ? `<button data-foot>Open the ${escapeHtml(station)}</button>` : ''}<span class="spacer"></span>${t ? `<span class="fs-xs dim">${escapeHtml(patron!)}: <span style="color:${t.color}">${t.name}</span></span>` : ''}`;
+  return `${station ? `<button data-foot>Open the ${escapeHtml(station)}</button>` : ''}<span class="spacer"></span>${t ? `<span class="fs-xs dim">${escapeHtml(patron!)}: <b class="tf-rep" style="--c:${t.color}">${t.name}</b></span>` : ''}`;
 }
 
 /** What the page remembers of your last visit, as facts for the words (a later visit says it once). */
@@ -859,6 +863,7 @@ export class ResidentCard {
   ) {
     const el = (this.el = document.createElement('div'));
     el.id = 'resident';
+    nameMenu(el, 'resident');
     el.className = 'panel frame';
     el.tabIndex = -1;
     el.setAttribute('role', 'dialog');
@@ -912,6 +917,7 @@ export class ResidentCard {
     this.html = { line: '', answer: '', foot: '' };
     this.timer = this.age = 0;
     this.render(model);
+    onLeaf(this.el);
     this.ui.underFrame(this.el);
     this.ui.clearOf(this.el);
     // (not out of the chat box, where one may be writing)

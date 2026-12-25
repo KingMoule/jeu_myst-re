@@ -4,20 +4,20 @@ import './panels/enchant.css';
 import { act } from '../game/ops';
 import { escapeHtml } from '../core/util';
 import { AFFIXES, BASE, MAT, RARITY_AFFIXES, RARITY_NAMES, SLOT_NAMES, type Item } from '../data/items';
-import { levelProgress } from '../data/skills';
+import { MAX_LEVEL, levelProgress } from '../data/skills';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { affixValue } from '../game/loot';
 import { ENCHANT_OPS, MOTES, affixPool, ascendChance, canAfford, disenchantYield, opBlocked, opCost, opXp, type EnchantOp, type EnchantOpDef } from '../game/enchanting';
 import { RNG } from '../core/rng';
-import { bindCells, emptyHtml, gearCell, gearTipHead, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tagHtml, tipHtml } from './kit/kit';
+import { gridBlock } from './cut/sheets';
+import { bindCells, emptyHtml, gearCell, gearTipHead, goodCell, goodIcon, headHtml, needsHtml, rowHtml, sectHtml, tipHtml, wayHtml } from './kit/kit';
 import type { UI } from './ui';
 
 const fmtV = (v: number) => String(Math.round(v * 10) / 10);
 const affLine = (stat: string, v: string) => (AFFIXES.find((d) => d.stat === stat)?.name ?? stat).replace('{v}', v);
 const OP_SIGN: Record<EnchantOp, string> = { temper: '🔨', reforge: '🔁', inscribe: '✒️', ascend: '⬆️' };
-/** A work's xp, or the level it waits for. */
-const xpTag = (xp: number) => `<span class="rc-req dim fs-xs">${xp} xp</span>`;
+const xpFig = (xp: number) => `${xp}<small> xp</small>`;
 
 /** The Runestone Circle panel: pick an item from your bags, then disenchant it or work an enchantment. */
 export class EnchantPanel {
@@ -85,11 +85,13 @@ export class EnchantPanel {
     // (a level waited for is said by its tag, a mote short by its red chip: only the other reasons are written out)
     if (why && !locked) extra = `<span class="bad">${escapeHtml(why)}</span>`;
     const needs = needsHtml(cost.map((c) => ({ id: c.id, need: c.qty, have: g.craftHave(c.id), vault: g.craftHave(c.id) - countMat(g.p.inv, c.id), tip: ui.regTip(() => ui.matTip(c.id)) })));
+    const short = cost.find((c) => g.craftHave(c.id) < c.qty);
     return rowHtml({
       pic: OP_SIGN[o.id],
       name: `${o.name} <span class="dim fs-xs">${o.desc}</span>`,
       small: `${needs}${extra ? `<div class="fs-xs">${extra}</div>` : ''}`,
-      right: locked ? tagHtml(`Lv ${o.level}`, 'lock') : xpTag(opXp(o.id, it)),
+      fig: xpFig(opXp(o.id, it)),
+      why: locked ? `Lv ${o.level}` : !why && short ? `Need ${short.qty - g.craftHave(short.id)} ${escapeHtml(MAT[short.id].name)}` : undefined,
       acts: why || !canAfford((id) => g.craftHave(id), cost) ? '' : `<button data-eo="${o.id}">${o.name}</button>`,
       state: locked ? 'locked' : '',
     });
@@ -103,7 +105,7 @@ export class EnchantPanel {
       pic: '💥',
       name: 'Disenchant <span class="dim fs-xs">Destroy the item for motes.</span>',
       small: `<div class="fs-xs">Yields ${dyText}</div>`,
-      right: xpTag(dy.xp),
+      fig: xpFig(dy.xp),
       acts: `<button data-ed="1" class="${this.armed ? 'danger' : ''}">${this.armed ? 'Really?' : 'Disenchant'}</button>`,
     });
   }
@@ -123,7 +125,7 @@ export class EnchantPanel {
         return gearCell(e.item, { press: true, tip, data: { es: i }, state: i === this.slot ? 'sel' : '' });
       })
       .join('');
-    const choose = 'Choose an item from your bags (here or in the bag panel). Equipped gear must be unequipped first.';
+    const choose = 'Choose an item from your bags, here or in the bag panel: disenchant it into motes, or spend motes to work on it. Equipped gear must be unequipped first.';
     const detail = it
       ? `${this.pieceHtml(it)}<div class="en-works">${this.disenchantHtml(it)}${sectHtml('Enchantments')}${ENCHANT_OPS.map((o) => this.opHtml(o, it, lvl)).join('')}</div>`
       : emptyHtml('✨', choose);
@@ -131,7 +133,7 @@ export class EnchantPanel {
     // (the line of pieces slides on a phone: it stays where it was when the window is written anew)
     const at = document.querySelector('#station .en-pieces')?.scrollLeft ?? 0;
     const el = ui.stationShell(
-      headHtml({ crest: '✨', title: 'Runestone Circle', sub: `Enchanting ${lvl} · ${Math.floor(lp.pct * 100)}%`, pct: lp.pct }),
+      headHtml({ crest: '✨', title: 'Runestone Circle', sub: `Enchanting ${lvl}`, pct: lp.pct, way: lvl < MAX_LEVEL ? wayHtml(lp.cur, lp.need, lvl + 1) : undefined }),
       `<div class="en-motes">${motes}</div>
       ${cells ? `<div class="en"><div class="en-pieces">${cells}</div><div class="en-side">${res}${detail}</div></div>` : `${res}${emptyHtml('✨', 'No gear in bags.', `<p class="dim fs-xs">${choose}</p>`)}`}
       <p class="dim fs-xs">Motes come from disenchanting gear, or from other adventurers at the Trading Post.</p>`,
@@ -144,6 +146,7 @@ export class EnchantPanel {
       const left = sel ? sel.offsetLeft - line.offsetLeft : 0;
       if (sel && (left < line.scrollLeft || left + sel.offsetWidth > line.scrollLeft + line.clientWidth)) line.scrollLeft = left;
       bindCells(line);
+      gridBlock(line);
     }
     el.querySelectorAll<HTMLElement>('[data-es]').forEach((c) => (c.onclick = () => (this.select(+c.dataset.es!), ui.hideTip())));
     el.querySelectorAll<HTMLInputElement>('[data-ea]').forEach((r) => (r.onchange = () => (this.affixIdx = +r.dataset.ea!)));

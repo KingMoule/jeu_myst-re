@@ -1,0 +1,19 @@
+{
+  "id": "gesture-v2",
+  "topic": "touch-actions",
+  "replaces": "gesture-v1",
+  "owner": "ui-ux-designer",
+  "rule": "The game is for computers only: mouse and keyboard. Pointing shows, a click acts once, nothing waits on a touch gesture.",
+  "why": "The owner dropped tablets and phones on 2026-12-25; the touch code and its checks went with them.",
+  "source": "docs/OWNER.md",
+  "files": [
+    "src/ui/ui.ts",
+    "src/ui/style.css",
+    "src/main.ts"
+  ],
+  "checks": [
+    "tests/cutlaws.test.ts",
+    "tests/hudlayout.test.ts"
+  ],
+  "result": "The menus were redone for 1280x720 and up, without a phone layout."
+}

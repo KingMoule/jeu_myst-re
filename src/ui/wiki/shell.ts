@@ -114,11 +114,11 @@ const button = (cls: string, data: string, sign: string, name: string, off = fal
 
 /** The window's fixed parts: the header with its search, the column, the page. Only their contents are written again. */
 export const frameHtml = (): string =>
-  `<h2 class="title wk-head"><span class="wk-ways"></span><span class="wk-find" role="search"><input type="search" class="wk-in" placeholder="${SITE.search}" aria-label="${SITE.search}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wk-hits"><kbd aria-hidden="true">/</kbd><span class="wk-hits" id="wk-hits" role="listbox" aria-label="${SITE.search}" hidden></span></span>${button('wk-open-find', 'data-find', '<i class="wk-lens"></i>', SITE.search)}${button('x', 'data-close', '✕', SITE.close)}</h2><div class="mb-body"><nav class="mb-nav" aria-label="${SITE.name}"></nav><div class="wk-shade" data-shade></div><article class="mb-page"></article></div>`;
+  `<h2 class="title k-head wk-head"><span class="wk-ways"></span><span class="wk-find" role="search"><input type="search" class="wk-in" placeholder="${SITE.search}" aria-label="${SITE.search}" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wk-hits"><kbd aria-hidden="true">/</kbd><span class="wk-hits" id="wk-hits" role="listbox" aria-label="${SITE.search}" hidden></span></span>${button('x', 'data-close', '✕', SITE.close)}</h2><div class="mb-body"><nav class="mb-nav" aria-label="${SITE.name}"></nav><article class="mb-page"></article></div>`;
 
-/** Its left end: menu (a phone's), the name, back and forward. */
-export const waysHtml = (canBack: boolean, canForward: boolean, drawer: boolean): string =>
-  `<button type="button" class="wk-hb wk-menu" data-menu aria-label="${SITE.menu}" aria-expanded="${drawer}"><i class="wk-bars"></i></button><button type="button" class="wk-brand" data-go="" title="${NAV_HOME}"><span class="wk-book" aria-hidden="true">📖</span>${SITE.name}</button>${button('wk-back', 'data-back', '‹', SITE.back, !canBack)}${button('wk-fwd', 'data-fwd', '›', SITE.forward, !canForward)}`;
+/** Its left end: the name, back and forward. */
+export const waysHtml = (canBack: boolean, canForward: boolean): string =>
+  `<button type="button" class="wk-brand" data-go="" title="${NAV_HOME}">${SITE.name}</button>${button('wk-back', 'data-back', '‹', SITE.back, !canBack)}${button('wk-fwd', 'data-fwd', '›', SITE.forward, !canForward)}`;
 
 // ------------------------------------------------------------------ a list's picture
 

@@ -2,7 +2,7 @@
 // Its css (bags.css) is layout only; the look is the kit's (docs/design/look2-ui.md).
 import './bags.css';
 import { act } from '../../game/ops';
-import { escapeHtml, fmtGold } from '../../core/util';
+import { escapeHtml, fmtGold, fmtNum } from '../../core/util';
 import { MAT, type InvEntry } from '../../data/items';
 import { noteStore } from '../deeds';
 import { isCurio } from '../../data/lore';
@@ -13,11 +13,12 @@ import { LISTING_TAX } from '../../game/market';
 import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
 import { holdChoices, holdOff } from '../kit/holdings';
-import { bindCells, emptyCell, filterHtml, findHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, sectHtml, type Choice } from '../kit/kit';
-import { phoneLayout } from '../menusheet';
+import { bindCells, type Choice, emptyCell, filterHtml, findHtml, gearCell, goodCell, keepFocus, rowHtml, sectHtml, winHead } from '../kit/kit';
 import { $ } from './shared';
 import type { UI } from '../ui';
 import { signs } from '../kit/signs';
+import { dress, gridBlock } from '../cut/sheets';
+import { bags } from '../cut/sheets/bags';
 
 // ---- what is shown
 /** The choices show from this many full slots, the search box from that many. */
@@ -52,14 +53,15 @@ export function thingRow(e: InvEntry): string {
 
 /** What the grid is narrowed to. */
 const view = { pick: '', find: '' };
+/** How far the grid is scrolled, kept as it moves: read from the page, it would lay out the bags about to be written anew. */
+let scrolled = 0;
 
 // ---- the window
 export function renderInv(ui: UI) {
   ui.dirty.inv = false;
   const g = ui.g;
   const el = $('#inv');
-  // (on a phone a station takes the upper half: the bags keep their room for the cells)
-  const f = bagsFilter(ui.stationKind && phoneLayout() ? [] : g.p.inv, view.pick, view.find);
+  const f = bagsFilter(g.p.inv, view.pick, view.find);
   view.pick = f.pick;
   view.find = f.typed;
   const cells = g.p.inv
@@ -77,15 +79,19 @@ export function renderInv(ui: UI) {
   const size = bagSize(g.p.inv);
   const pouch = cells.length > size ? `<div class="bg-pouch">${sectHtml('Pouch', cells.length - size)}</div>${cells.slice(size).join('')}` : '';
   const find = f.find ? { attr: 'bfind', value: view.find, label: 'Find…' } : undefined;
-  // (a desktop's filters fill their line: the box stands at the foot, where there is room)
-  const foot = !phoneLayout();
+  // (the filters fill their line: the box stands at the foot, where there is room)
   keepFocus(el, () => {
-    el.innerHTML = signs(`<h2 class="title">${headHtml({ crest: '🎒', title: 'Bags', sub: `${g.freeSlots()} free` })}<button class="x" data-close>✕</button></h2>
-    ${f.choices.length ? filterHtml('bk', f.choices, view.pick, foot ? undefined : find) : ''}
-    <div class="grid" id="bgrid">${cells.slice(0, size).join('')}${pouch}</div>
-    <div class="row bg-foot"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span>${foot && find ? findHtml(find) : ''}<button id="sortinv">Sort</button></div>`);
+    el.innerHTML = signs(`${winHead({ crest: '🎒', title: 'Bags', sub: `<b>${g.freeSlots()}</b>free` })}
+    ${f.choices.length ? filterHtml('bk', f.choices, view.pick) : ''}
+    <div class="cut-scroll"><div class="grid" id="bgrid">${cells.slice(0, size).join('')}${pouch}</div></div>
+    <div class="row bg-foot"><span class="gold">${fmtNum(Math.floor(g.p.gold))} <small>gold</small></span><span class="spacer"></span>${find ? findHtml(find) : ''}<button id="sortinv">Sort</button></div>`);
     bindCells($('#bgrid', el));
   });
+  dress(el, bags);
+  gridBlock($('#bgrid', el));
+  const area = $('.cut-scroll', el);
+  if (scrolled) area.scrollTop = scrolled;
+  area.onscroll = () => (scrolled = area.scrollTop);
 
   // ---- what its buttons do
   ($('[data-close]', el) as HTMLElement).onclick = () => ui.toggle('inv', false);
@@ -176,14 +182,13 @@ export function renderInv(ui: UI) {
 export function confirmDestroy(ui: UI, i: number) {
   const e = ui.g.p.inv[i];
   if (!e) return;
-  const name = e.kind === 'item' ? e.item.name : `${e.qty}x ${MAT[e.id].name}`;
-  ui.modal(`<h2 class="title">Destroy?</h2>${thingRow(e)}<p>Permanently destroy <b>${escapeHtml(name)}</b>?</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-yes>Destroy</button></div>`, (m, close) => {
+  ui.modal(`${winHead({ title: 'Destroy?' })}${thingRow(e)}<p>It will be gone <b class="bad">for good</b>.</p><div class="row"><span class="spacer"></span><button data-no class="primary">Keep it</button><button data-yes>Destroy</button></div>`, (m, close) => {
     ($('[data-no]', m) as HTMLElement).onclick = close;
     ($('[data-yes]', m) as HTMLElement).onclick = () => {
       act(ui.g, 'destroySlot', i);
       close();
     };
-  });
+  }, undefined, 'destroy');
 }
 
 export function listDialog(ui: UI, i: number) {
@@ -193,14 +198,14 @@ export function listDialog(ui: UI, i: number) {
   const similar = ui.g.s.market.listings.filter((l) => l.item.base === it.base && l.item.rarity === it.rarity && Math.abs(l.item.ilvl - it.ilvl) <= 5).map((l) => l.price);
   const sug = similar.length ? Math.round(similar.sort((a, b) => a - b)[Math.floor(similar.length / 2)]) : itemValue(it);
   ui.modal(
-    `<h2 class="title">List on the Trading Post</h2>${thingRow(e)}
+    `${winHead({ title: 'List for sale' })}${thingRow(e)}
     <p class="dim">Similar listings: ${similar.length ? `${similar.length}, median ${fmtGold(sug)}` : 'none'} · Estimated value ${fmtGold(itemValue(it))}<br>A ${Math.round(LISTING_TAX * 100)}% fee is taken when it sells.</p>
     <div class="row">Price <input type="number" id="lp" value="${sug}" min="1"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-yes>List</button></div>`,
     (m, close) => {
       ($('[data-no]', m) as HTMLElement).onclick = close;
       ($('[data-yes]', m) as HTMLElement).onclick = () => {
         const raw = +($('#lp', m) as HTMLInputElement).value;
-        if (!Number.isFinite(raw) || raw <= 0) return ui.toast('Enter a valid price', '#ff8080');
+        if (!Number.isFinite(raw) || raw <= 0) return ui.toast('Enter a valid price', 'var(--bad)');
         const price = Math.max(1, Math.round(raw));
         if (ui.g.p.inv[i] !== e) return close();
         act(ui.g, 'listGear', i, price);
@@ -208,5 +213,7 @@ export function listDialog(ui: UI, i: number) {
         close();
       };
     },
+    undefined,
+    'list',
   );
 }

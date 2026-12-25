@@ -1,19 +1,25 @@
-/* The croft's window and the Tilled Field's (homestead.ts, field.ts): layout only, the look is kit/kit.css. */
+/* The croft's window and the Tilled Field's (homestead.ts, field.ts): under its own roof the one, over its furrows the other. */
+#station[data-kind='homestead'] { --print: color-mix(in srgb, var(--i-ember) 70%, var(--i-plum)); --print2: var(--i-bone); }
+#station[data-kind='field'] { --print: color-mix(in srgb, var(--i-clay) 80%, var(--i-gold)); --print2: var(--i-moss); }
+#station.town[data-kind='homestead'].cut { --over: 88px; }
+#station.town[data-kind='homestead'].cut > h2 { padding: 58px 60px 8px 24px; }
+#station.town[data-kind='homestead'].cut > h2 .sub { white-space: nowrap; }
+#station.town[data-kind='homestead'].cut > h2 .x { top: 38px; }
+#station.town[data-kind='field'].cut > h2 { height: 126px; box-sizing: border-box; padding: 24px 60px 0 20px; align-items: center; align-content: flex-start; gap: 17px 14px; }
+#ui[data-tight] #station.town[data-kind='field'].cut > h2 { row-gap: 28px; }
 #station[data-kind="homestead"] .recipe > .k-acts, #station[data-kind="field"] .recipe > .k-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); flex: 0 1 auto; max-width: 60%; }
+/* what a croft's row costs runs under its words; its picture stands by the first line */
+#station[data-kind='homestead'] .recipe { padding-top: 5px; padding-bottom: 5px; }
 /* a line of buttons over or under a list, with a word beside them */
 #station .cr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-4); }
 #station .cr-seeds { align-items: stretch; }
+#station .cr-seeds > * { display: inline-flex; align-items: center; gap: var(--sp-3); }
 #station .cr-seeds > .k-tag { display: inline-flex; align-items: center; min-height: var(--hit); box-sizing: border-box; }
-#station .cr-tabs { flex-wrap: wrap; }
-#station .cr-sign { font-style: italic; }
-#station .cr-pips { letter-spacing: 1px; white-space: nowrap; }
+#station .cr-tabs { gap: 2px; }
+#station .cr-tabs button { padding: 0 7px; }
+#station .cr-pips { white-space: nowrap; }
 #station .cr-next { margin-top: var(--sp-2); }
-/* (amber while it grows, the bar's own green once ripe) */
-#station .cr-growing { --fill: var(--amber); }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #station[data-kind="homestead"] .recipe > .k-acts > button { min-width: var(--hit); }
-  /* seven parts of the croft on one line that slides */
-  #station .cr-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  #station .cr-tabs::-webkit-scrollbar { display: none; }
-  #station .cr-tabs button { flex: 1 0 auto; }
-}
+/* how far it has grown: the thick mark */
+#station .cr-grown { height: 12px; margin-top: 3px; max-width: 330px; --fill: var(--moss); }
+#station .cr-growing { --fill: var(--print); }
+#station .recipe:is(:hover, :focus-visible, :focus-within) .cr-grown { --fill: var(--soot); background: var(--print2); }

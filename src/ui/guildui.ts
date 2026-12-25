@@ -1,6 +1,7 @@
 // Guilds: the Realm window's tab, in the interface kit's cards and rows (docs/design/look2-ui.md B4), the guild's tag
 // beside a name, and the invite. panels/guild.css is layout only.
 import './panels/guild.css';
+import './panels/mates.css';
 import { escapeHtml } from '../core/util';
 import { rowHtml, sectHtml, tagHtml } from './kit/kit';
 import type { Game } from '../game/game';
@@ -10,6 +11,9 @@ import { WAGER_TAX } from '../game/feuds';
 import { CHARTER_BANK_CUT, charterName, RACE_BONUS, sealPurse, stepPurse, stepText, stepTitle } from '../game/charters';
 import { MAT } from '../data/items';
 import { totalLevel } from '../game/state';
+import { nameMenu } from './kit/menus';
+import { dress } from './cut/sheets';
+import { faceOf, recruits } from './cut/sheets/ask';
 
 const fmtG = (v: number) => `${Math.floor(v).toLocaleString()}g`;
 /** A guild name that never breaks a layout: ellipsis past the width, full name on hover. */
@@ -293,23 +297,25 @@ export function bindGuilds(el: HTMLElement, g: Game, rerender: () => void, setFo
 export function mountGuildUI(g: Game) {
   const css = document.createElement('style');
   css.textContent = `
-#guildinv { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 14px; z-index: 25; display: none; text-align: center; font-size: var(--fs-md); }
-#guildinv .row { justify-content: center; margin-top: var(--sp-4); gap: var(--sp-4); }
 #chat .log .guild .n { color: inherit; font-weight: bold; }
-.gtag { font-weight: bold; font-size: 0.92em; }
+.gtag { font-weight: bold; font-size: var(--fs-xs); }
 .gname { display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 `;
   document.head.appendChild(css);
   const inv = document.createElement('div');
   inv.id = 'guildinv';
+  nameMenu(inv, 'guild-invite');
   inv.className = 'frame';
-  document.body.appendChild(inv);
+  // (in #ui: it grows with the interface, and gives way to an open window, mates.css)
+  (document.getElementById('ui') ?? document.body).appendChild(inv);
   const G = () => g.sim.guilds;
   g.on('guildInvite', (gd: Guild, leader: string) => {
-    inv.innerHTML = `<div style="color:${gd.color}"><b>${escapeHtml(leader)}</b> invites you to join <b>&lt;${escapeHtml(gd.tag)}&gt; ${gName(gd, 260)}</b> (${gd.members.length} members).</div>
-      <div class="dim fs-xs">Guildmates chat on the <span style="color:${GUILD_CHAT_COLOR}">[Guild]</span> channel and like to group up.</div>
-      <div class="row"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>`;
+    inv.innerHTML = `<b class="ask-who">${escapeHtml(leader)}</b>
+      <div class="ask-what">invites you to join <b style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt; ${gName(gd, 260)}</b> (${gd.members.length} members).</div>
+      <div class="ask-note">Guildmates chat on the <span style="color:${GUILD_CHAT_COLOR}">[Guild]</span> channel and like to group up.</div>
+      <div class="ask-btns"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>`;
     inv.style.display = 'block';
+    dress(inv, recruits, faceOf(leader));
     (inv.querySelector('[data-a]') as HTMLElement).onclick = () => act(g, 'guildAccept');
     (inv.querySelector('[data-d]') as HTMLElement).onclick = () => act(g, 'guildDecline');
   });

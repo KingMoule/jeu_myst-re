@@ -15,5 +15,5 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // simulation-heavy tests can be slow on busy CI runners; agent worktrees under .claude/ are other checkouts
   // (css.include: tests read the UI stylesheet as raw text; by default vitest hands them an empty file)
-  test: { testTimeout: 30_000, maxWorkers: workers, minWorkers: 1, setupFiles: ['tests/setup.ts'], css: { include: [/style\.css/, /kit\.css/, /ui.panels/] }, exclude: ['**/node_modules/**', '**/dist/**', '.claude/**'] },
+  test: { testTimeout: 30_000, maxWorkers: workers, minWorkers: 1, setupFiles: ['tests/setup.ts'], css: { include: [/font\.css/, /style\.css/, /kit\.css/, /ui.panels/] }, exclude: ['**/node_modules/**', '**/dist/**', '.claude/**'] },
 });

@@ -9,22 +9,22 @@ import { collectorPrice } from '../../game/lore';
 import { countMat } from '../../game/inventory';
 import { playerRepairCost, playerRepairables } from '../../game/repair';
 import { emptyHtml, goodCell, headHtml, rowHtml, sectHtml } from '../kit/kit';
-import { $, keyHints } from './shared';
+import { $ } from './shared';
 import type { UI } from '../ui';
 
 export function renderVendor(ui: UI) {
   const g = ui.g;
-  const price = (n: number, short = false) => `<span class="vd-price ${short ? 'bad' : 'gold'}">${n}g</span>`;
-  const buy = (id: string, n: number, cost: number) => `<button data-b="${id}" data-n="${n}"${g.p.gold < cost ? ' disabled' : ''}>Buy ${n}</button>`;
+  const buy = (id: string, n: number, cost: number) => `<button data-b="${id}" data-n="${n}"${g.p.gold < cost ? ' disabled' : ''}>${n} for ${fmtGold(cost)}</button>`;
   const stock = g.vendorStock();
   const goods = stock
     .map((s) =>
       rowHtml({
         pic: goodCell(s.id),
         name: MAT[s.id].name,
-        small: `<div class="dim fs-xs">${MAT[s.id].heal ? `<span class="good">heals ${MAT[s.id].heal}</span> · ` : ''}${MAT[s.id].desc}</div>`,
-        right: price(s.price, g.p.gold < s.price),
-        acts: `${buy(s.id, 1, s.price)}${buy(s.id, 10, s.price * 10)}`,
+        small: `<div class="dim fs-xs">${MAT[s.id].heal ? `<span class="good">Heals ${MAT[s.id].heal} health.</span> ` : ''}${MAT[s.id].heal ? MAT[s.id].desc.replace(/ ?Restores [a-z ]*health\.$/, '') : MAT[s.id].desc}</div>`,
+        fig: `${s.price}g`,
+        right: g.p.gold < s.price ? `<span class="vd-short">Need ${s.price - g.p.gold}g more</span>` : '',
+        acts: g.p.gold < s.price ? '' : `${buy(s.id, 1, s.price)}${buy(s.id, 10, s.price * 10)}`,
         tip: ui.regTip(() => ui.matTip(s.id)),
       }),
     )
@@ -46,7 +46,7 @@ export function renderVendor(ui: UI) {
     });
   const el = ui.stationShell(
     headHtml({ crest: '🧺', title: escapeHtml(sutler?.name ?? 'General Goods') }),
-    `<p class="dim">${sutler ? '"Out here I buy what you can\'t carry home. Don\'t expect town prices."' : '"I\'ll buy anything you drag in here. Not for much, mind."'} — ${keyHints('Click an item in your bags to sell it.')}</p>
+    `<p class="dim">${sutler ? '"Don\'t expect town prices."' : '"I\'ll buy anything. Not for much, mind."'} Click an item in your bags to sell it.</p>
     ${sectHtml('For sale', stock.length)}<div class="vd-goods">${goods}</div>
     ${sutler ? '' : collectorHtml(ui)}
     ${sectHtml('Your gear')}<div class="vd-gear">${gear}</div>`,
@@ -68,8 +68,8 @@ export function collectorHtml(ui: UI): string {
       return rowHtml({
         pic: goodCell(id, n),
         name: MAT[id].name,
-        right: `<span class="vd-price gold">${collectorPrice(id)}g</span>`,
-        acts: `<button data-coll="${id}" data-n="1">Sell 1</button>${n > 1 ? `<button data-coll="${id}">Sell all</button>` : ''}`,
+        fig: `${collectorPrice(id)}g`,
+        acts: `<button data-coll="${id}" data-n="1">Sell for ${fmtGold(collectorPrice(id))}</button>${n > 1 ? `<button data-coll="${id}">All for ${fmtGold(collectorPrice(id) * n)}</button>` : ''}`,
         tip: ui.regTip(() => ui.matTip(id)),
       });
     })

@@ -5,8 +5,6 @@
  * panel capped at 80% of the window stays at 80% whatever the size.
  */
 
-import { phoneLayout } from './menusheet';
-
 /** The choices offered in the settings (0 = auto). */
 export const UI_SCALES: readonly number[] = [0, 0.9, 1, 1.15, 1.3, 1.5];
 
@@ -26,9 +24,9 @@ export function uiScaleFor(setting: number | undefined, w: number, h: number): n
 /**
  * Is the window too narrow, at this interface size, for the side menu to stand clear of the open windows? A station's (760 wide, in the
  * middle) runs under the menu's column (254 from the right edge) below 1268. The menu lies along the top then (style.css `data-tight`),
- * which wants room between the player's frame and the map. Phones have a menu of their own.
+ * which wants room between the player's frame and the map.
  */
-export const tightDesktop = (w: number, scale: number, phone: boolean): boolean => !phone && w / scale < 1268 && w / scale >= 850;
+export const tightDesktop = (w: number, scale: number): boolean => w / scale < 1268 && w / scale >= 850;
 
 let current = 1;
 
@@ -40,7 +38,7 @@ export function applyUiScale(root: HTMLElement, setting: number | undefined) {
   current = uiScaleFor(setting, window.innerWidth, window.innerHeight);
   root.style.setProperty('zoom', String(current));
   document.documentElement.style.setProperty('--uiz', String(current));
-  root.toggleAttribute('data-tight', tightDesktop(window.innerWidth, current, phoneLayout()));
+  root.toggleAttribute('data-tight', tightDesktop(window.innerWidth, current));
 }
 
 /** A label for a choice in the settings. */

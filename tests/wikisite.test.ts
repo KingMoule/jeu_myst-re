@@ -107,7 +107,6 @@ describe('the words of the site', () => {
     expect(over({ ...S.NAV_GROUPS, h: S.NAV_HOME, ...Object.values(S.LISTS).map((l) => l.name) }, 'nav', 22)).toEqual([]);
     expect(over([S.FACTS, S.COLS, S.CHIPS, S.ACTS, S.MARKET, S.LOOK_IT_UP], 'label', 21)).toEqual([]);
     expect(over(S.TITLES, 'title', 26)).toEqual([]);
-    expect(over(Object.values(S.PORTALS).map((p) => p.line), 'portal', 44)).toEqual([]);
     expect(over([Object.values(S.LISTS).map((l) => l.lead), S.LIST_EMPTY, S.EMPTY, SAID, S.HOW_QUALITY, S.NOTES], 'line', 170)).toEqual([]);
   });
 
@@ -137,10 +136,9 @@ describe('the words of the site', () => {
     expect(S.EVERYDAY.length).toBeGreaterThanOrEqual(15);
   });
 
-  it('writes a teaching card as the others are: 90 characters, the key, the menu', () => {
+  it('writes a teaching card as the others are: 90 characters, the key', () => {
     expect(S.BOOK_CARD.card).toContain('Press L');
-    expect(S.BOOK_CARD.touch).toContain('Menu, then ');
-    for (const t of [S.BOOK_CARD.card, S.BOOK_CARD.touch]) expect(t.length, t).toBeLessThanOrEqual(90);
+    expect(S.BOOK_CARD.card.length).toBeLessThanOrEqual(90);
   });
 
   it('puts the article back in the middle of a sentence', () => {

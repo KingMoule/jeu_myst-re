@@ -1,5 +1,7 @@
+import './ui/font/font.css';
 import './ui/kit/kit.css';
 import './ui/style.css';
+import './ui/cut/hud.css';
 import { Game } from './game/game';
 import { exportSave, importSave, loadGame, newGame, saveGame, wipeSave } from './game/save';
 import type { GameState } from './game/state';
@@ -12,12 +14,11 @@ import { thingAtWorld } from './ui/wikiways';
 import { matIcon } from './ui/maticon';
 import { mountPartyUI } from './ui/partyui';
 import { mountGuildUI } from './ui/guildui';
-import { isTouchDevice, mountTouch } from './ui/touch';
 import { dist, escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
 import { justArrived } from './game/goalmarker';
-import { MENU_REACH, actTown, clickAt, pickTown, touchPad, townMenuLabel, type ClickUi } from './game/townpick';
+import { MENU_REACH, actTown, clickAt, pickTown, townMenuLabel, type ClickUi } from './game/townpick';
 import { newHoverHit, pickHover, townOpts, type HoverHit } from './render/hover';
 import { LAND } from './data/lands';
 import type { WaysideId } from './data/waysiders';
@@ -59,6 +60,9 @@ import { reportModal, sendReportsTo } from './ui/report';
 import { tabStore, takeTyped } from './net/typed';
 import { awayLines, awayMark } from './ui/awayreport';
 import { arrivalNews, newsStore, pendingNews } from './ui/news';
+import { sectHtml, winHead } from './ui/kit/kit';
+import { modalBack } from './ui/kit/menus';
+import { titlePage } from './ui/titlepage';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -73,21 +77,23 @@ resize();
 /** The name modal. `serverNote` (S2.3, the server's realm): why the last name was refused, and the realm's own words. */
 function nameModal(serverNote?: string): Promise<string> {
   return new Promise((resolve) => {
-    const back = document.createElement('div');
-    back.className = 'modal-back';
-    back.innerHTML = `<div class="modal frame">
-      <h1 class="title">Hollowmarch</h1>
-      <p style="text-align:center" class="dim">A living realm. Its people gather, craft, fight and trade — with or without you.</p>
-      <p style="text-align:center">What do they call you, adventurer?</p>
-      <div class="row" style="justify-content:center"><input id="nm" maxlength="16" placeholder="Your name" style="width:200px;font-size:var(--fs-lg)"><button class="primary" id="go">Enter the realm</button></div>
-      ${serverNote !== undefined ? `${serverNote ? `<p class="bad" style="text-align:center;margin-top:10px">${escapeHtml(serverNote)}</p>` : ''}<p class="dim fs-xs" style="text-align:center;margin-top:14px">Your name is yours alone in this realm, and it stays.</p>` : '<p class="dim fs-xs" style="text-align:center;margin-top:14px">Your progress is saved in this browser.</p>'}</div>`;
+    const back = modalBack(
+      `${winHead({ title: 'Hollowmarch', big: true, close: false })}
+      <div class="tt-slip"><p>A living realm. Its people gather, craft, fight and trade, with or without you.</p>
+      <p class="tt-ask">What do they call you?</p>
+      <div class="row"><input id="nm" maxlength="16" placeholder="Your name" aria-label="Your name"><button class="primary" id="go">Enter the realm</button></div>
+      ${serverNote ? `<p class="bad">${escapeHtml(serverNote)}</p>` : ''}
+      <p class="tt-small">${serverNote !== undefined ? 'Your name is yours alone in this realm, and it stays.' : 'Your progress is saved in this browser.'}</p></div>`,
+      'title',
+    );
+    titlePage(back);
     document.body.appendChild(back);
     const input = back.querySelector('#nm') as HTMLInputElement;
     input.focus();
     const go = () => {
       const n = input.value.trim().replace(/[^\w\- ]/g, '').slice(0, 16);
       if (n.length < 2) {
-        input.style.borderColor = '#e04848';
+        input.classList.add('tt-no');
         return;
       }
       back.remove();
@@ -102,13 +108,14 @@ function nameModal(serverNote?: string): Promise<string> {
 }
 
 function loadingModal(text: string) {
-  const back = document.createElement('div');
-  back.className = 'modal-back';
-  back.innerHTML = `<div class="modal frame" style="text-align:center;min-width:260px"><h2 class="title">${text}</h2><p class="dim">The realm is catching up…</p>
-    <div class="bar" style="margin-top:10px"><i style="width:0%;background:linear-gradient(#e8c060,#b08030);transition:width .15s"></i></div></div>`;
+  const back = modalBack(
+    `${winHead({ title: 'Hollowmarch', big: true, close: false })}<div class="tt-slip" role="status"><p class="tt-ask">${escapeHtml(text)}</p><p class="tt-say">The realm is catching up…</p><div class="bar"><i style="width:0%"></i></div></div>`,
+    'wait',
+  );
+  titlePage(back);
   document.body.appendChild(back);
   const fill = back.querySelector('.bar > i') as HTMLElement;
-  const note = back.querySelector('p') as HTMLElement;
+  const note = back.querySelector('.tt-say') as HTMLElement;
   return { done: () => back.remove(), say: (t: string) => void (note.textContent = t), progress: (k: number) => (fill.style.width = `${Math.round(k * 100)}%`) };
 }
 
@@ -238,7 +245,7 @@ async function bootServerRealm(
     const mark = document.createElement('div');
     mark.id = 'opsending';
     mark.textContent = 'Sending…';
-    mark.style.cssText = 'position:fixed;left:50%;top:6px;transform:translateX(-50%);padding:2px 10px;border-radius:9px;background:rgba(20,16,10,.78);color:#e8dcc4;font-size:12px;pointer-events:none;z-index:60;opacity:0;transition:opacity .2s';
+    mark.style.cssText = 'position:fixed;left:50%;top:6px;transform:translateX(-50%);padding:3px 14px;background:var(--soot);clip-path:polygon(0 10%,38% 0,100% 6%,98% 94%,52% 100%,1% 92%);color:var(--chalk);font-weight:700;font-size:var(--fs-sm);pointer-events:none;z-index:60;opacity:0;transition:opacity .2s';
     document.body.appendChild(mark);
     let markT: ReturnType<typeof setTimeout> | null = null;
     v.onPending = (n) => {
@@ -293,6 +300,9 @@ async function prepareFrame(renderer: Renderer) {
 }
 
 async function boot() {
+  // The letters are there before anything is measured with them (renderer.ts and the market keep widths). Never a
+  // top-level await: with one, Rollup cuts the bundle in twenty more files to keep the lazy ones clear of it.
+  await Promise.all(["400 13px 'Cut Line'", "700 13px 'Cut Line'", "400 20px 'Cut Block'"].map((f) => document.fonts.load(f))).catch(() => []);
   // the home server's page carries a tag (server mode: saves also go to the server); the Pages build never does
   const net = BIG_REALM ? null : connectServer(browserEnv());
   // S2.2: the server's realm, only on its page with a key (anything else is the game as always)
@@ -307,11 +317,10 @@ async function boot() {
       // (the server was updated between this page and its realm)
       const opens = otherBuild(why) && newBuild?.go();
       if (why === UNLOADED) newBuild?.again();
-      const back = document.createElement('div');
-      back.className = 'modal-back';
-      back.innerHTML = `<div class="modal frame" style="text-align:center;min-width:260px"><h2 class="title">The realm is out of reach</h2><p class="dim">${escapeHtml(
+      const back = modalBack(`${winHead({ title: 'Hollowmarch', big: true, close: false })}<div class="tt-slip" role="status"><p class="tt-ask">The realm is out of reach</p><p>${escapeHtml(
         opens ? NEW_BUILD : why === UNLOADED ? AWAY_TEXT.long : (BYE_TEXT[why] ?? 'The server could not open its realm. Try again later.'),
-      )}</p></div>`;
+      )}</p></div>`, 'wait');
+      titlePage(back);
       document.body.appendChild(back);
       return;
     }
@@ -354,19 +363,19 @@ async function boot() {
     const ordersAfter = g.s.market.orders.filter((o) => o.owner === 'player').reduce((s, o) => s + o.qty, 0);
     const listingsAfter = g.s.market.listings.filter((l) => l.seller === 'player').length;
     const gained = g.p.gold - goldBefore;
-    report = `<h1 class="title">Welcome back, ${escapeHtml(g.p.name)}</h1>
-      <p style="text-align:center" class="dim">You were away for ${fmtDuration(away)}. The realm did not wait.</p>
-      <ul>
-        ${joined ? `<li>${joined} new adventurer${joined > 1 ? 's' : ''} arrived in Hollowmarch.</li>` : ''}
-        ${left ? `<li>${left} adventurer${left > 1 ? 's' : ''} left the realm for good.</li>` : ''}
+    report = `${winHead({ title: 'Welcome back' })}
+      <div class="aw-head"><b class="k-big">${fmtDuration(away)}</b><p class="pl-lead">away, ${escapeHtml(g.p.name)}. The realm did not wait.</p></div>
+      ${gained > 0 ? `<p class="aw-gold"><b>+${fmtGold(Math.round(gained))}</b> from trading</p>` : ''}
+      <ul class="news-list">
         ${ordersBefore > ordersAfter ? `<li class="good">Your market orders moved: ${ordersBefore - ordersAfter} units traded.</li>` : ''}
         ${listingsBefore > listingsAfter ? `<li class="good">${listingsBefore - listingsAfter} of your listed items sold.</li>` : ''}
-        ${gained > 0 ? `<li class="gold">You earned ${fmtGold(Math.round(gained))} from trading.</li>` : ''}
         ${awayLines(g, mark).map((l) => `<li${l.good ? ' class="good"' : ''}>${escapeHtml(l.text)}</li>`).join('')}
+        ${joined ? `<li>${joined} new adventurer${joined > 1 ? 's' : ''} arrived in Hollowmarch.</li>` : ''}
+        ${left ? `<li>${left} adventurer${left > 1 ? 's' : ''} left the realm for good.</li>` : ''}
       </ul>
-      <div class="title sect" style="margin-top:var(--sp-4)">Market movers</div>
-      <table>${movers.map((x) => `<tr><td>${matIcon(x.m.id)} ${x.m.name}</td><td>${x.before.toFixed(1)}g → ${x.after.toFixed(1)}g</td><td class="${x.ch > 0 ? 'good' : 'bad'}">${x.ch > 0 ? '+' : ''}${(x.ch * 100).toFixed(0)}%</td></tr>`).join('')}</table>
-      <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="primary" data-ok>Continue</button></div>`;
+      ${movers.length ? `${sectHtml('Market movers')}
+      <table class="aw-move">${movers.map((x) => `<tr><td class="ic">${matIcon(x.m.id)}</td><td>${x.m.name}</td><td>${x.before.toFixed(1)}g → ${x.after.toFixed(1)}g</td><td class="${x.ch > 0 ? 'good' : 'bad'}">${x.ch > 0 ? '+' : ''}${(x.ch * 100).toFixed(0)}%</td></tr>`).join('')}</table>` : ''}
+      <div class="row pl-foot"><span class="spacer"></span><button class="primary" data-ok>Continue</button></div>`;
   }
 
   if (big || remote) await breathe();
@@ -390,7 +399,7 @@ async function boot() {
   mountGuildUI(g);
   // who is out with you, on a page of the realm (nothing while the server says nothing of it)
   if (remote) void import('./ui/bandui').then((m) => m.mountBandUI(g, ui)).catch((e) => console.warn('company', e));
-  net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
+  net?.onNotice((t) => ui.toast(t, 'var(--sky)', 8000));
   if (remote) {
     // L2: while the page is not connected it says so; a last word stays (the world behind it no longer moves)
     const { client } = remote;
@@ -413,23 +422,23 @@ async function boot() {
     const { chat, report } = takeTyped(tabStore());
     const line = document.querySelector<HTMLInputElement>('#chatin');
     if (chat && line && !line.value) line.value = chat;
-    if (report) reportModal((h, b) => ui.modal(h, b), g, APP_VERSION, report.kind, report.text);
+    if (report) reportModal((h, b) => ui.modal(h, b, undefined, 'report'), g, APP_VERSION, report.kind, report.text);
   }
 
   ui.onAction('export', async () => {
-    if (big || remote) return ui.toast('The dev realm keeps no save', '#ff8080');
+    if (big || remote) return ui.toast('The dev realm keeps no save', 'var(--bad)');
     saveGame(g.s);
     const code = exportSave(g.s);
     try {
       await navigator.clipboard.writeText(code);
       ui.toast('Backup code copied to clipboard');
     } catch {
-      ui.modal(`<h2 class="title">Backup code</h2><textarea style="height:160px">${code}</textarea><div class="row"><span class="spacer"></span><button data-ok>Close</button></div>`, (m, c) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = c));
+      ui.modal(`${winHead({ title: 'Backup code' })}<textarea rows="8">${code}</textarea><div class="row"><span class="spacer"></span><button data-ok>Close</button></div>`, (m, c) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = c), undefined, 'backup');
     }
   });
   ui.onAction('import', () => {
-    if (big || remote) return ui.toast('The dev realm keeps no save', '#ff8080');
-    ui.modal(`<h2 class="title">Restore from backup code</h2><p class="dim">This replaces your current character.</p><textarea id="code" style="height:140px"></textarea><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok>Restore</button></div>`, (m, close) => {
+    if (big || remote) return ui.toast('The dev realm keeps no save', 'var(--bad)');
+    ui.modal(`${winHead({ title: 'Restore a backup' })}<p>Paste your backup code. It replaces your current character.</p><textarea id="code" rows="7"></textarea><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok>Restore</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       const error = document.createElement('div');
       error.className = 'bad';
@@ -448,11 +457,11 @@ async function boot() {
           error.textContent = 'That code is not valid';
         }
       };
-    });
+    }, undefined, 'backup');
   });
   ui.onAction('wipe', () => {
-    if (big || remote) return ui.toast('The dev realm keeps no save', '#ff8080');
-    ui.modal(`<h2 class="title">Delete character?</h2><p>This permanently deletes <b>${escapeHtml(g.p.name)}</b> and the realm around them. There is no undo (unless you saved a backup code).</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-ok>Delete forever</button></div>`, (m, close) => {
+    if (big || remote) return ui.toast('The dev realm keeps no save', 'var(--bad)');
+    ui.modal(`${winHead({ title: 'Delete character?' })}<p>This permanently deletes <b>${escapeHtml(g.p.name)}</b> and the realm around them. There is no undo (unless you saved a backup code).</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-ok>Delete forever</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
         stopSaving = true;
@@ -460,14 +469,14 @@ async function boot() {
         wipeSave();
         location.reload();
       };
-    });
+    }, undefined, 'destroy');
   });
 
-  if (report) ui.modal(report, (m, close) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = close));
+  if (report) ui.modal(report, (m, close) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = close), undefined, 'welcome-back');
   if (fresh || remote?.first) {
-    g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own. Every key and gesture is listed under Help.`, '#ffd47a');
-    // (and in a card: the chat scrolls, and is folded on a phone)
-    ui.side.show({ id: 'welcome', icon: '🧭', title: `Welcome to Hollowmarch, ${g.p.name}`, lines: ['Follow the goal at the top right, or wander off on your own.'], foot: isTouchDevice() ? 'Every gesture is listed under Menu, Help.' : 'Every key is listed under Help (H).' });
+    g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own. Every key is listed under Help.`, '#ffd47a');
+    // (and in a card: the chat scrolls)
+    ui.side.show({ id: 'welcome', icon: '🧭', title: `Welcome to Hollowmarch, ${g.p.name}`, lines: ['Follow the goal at the top right, or wander off on your own.'], foot: 'Every key is listed under Help (H).' });
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
   if (!remote) g.tellAside(); // (the realm says it itself)
   g.checkGoals();
@@ -604,7 +613,7 @@ async function boot() {
   if (news) {
     const show = (): void => {
       if (document.querySelector('.modal-back')) setTimeout(show, 700);
-      else arrivalNews((h, b, c) => ui.modal(h, b, c), news, store, APP_VERSION);
+      else arrivalNews((h, b, c) => ui.modal(h, b, c, 'news'), news, store, APP_VERSION);
     };
     setTimeout(show, 900);
   }
@@ -712,7 +721,7 @@ async function boot() {
   // (a town's fingerpost is a sign: read at once from anywhere, no walk and no intent)
   const clickUi: ClickUi = { post: (x, y) => ui.fingerpost.tap(x, y), profile: (id) => ui.profile.open(id), say: (text) => ui.toast(text), read: (id) => (ui.wayside?.close(), ui.reads?.open(id)) };
   // the first lands and the waysiders (docs/design/first-lands.md §2c, §3): a card opens once the player stands by
-  /** Tapped and not stood by yet: a waysider, or a place that opens a card. */
+  /** Clicked and not stood by yet: a waysider, or a place that opens a card. */
   let goingTo: { who: WaysideId } | { land: PlaceSite } | null = null;
   let wentAt = 0;
   let walks = 0;
@@ -751,7 +760,7 @@ async function boot() {
     goingTo = null;
   };
   /** True when it opened a list, which has taken the focus. */
-  const tapWorld = (x: number, y: number, touch = false): boolean => {
+  const tapWorld = (x: number, y: number): boolean => {
     ui.hideCtx();
     const [wx, wy] = renderer.aim(x, y);
     goingTo = null;
@@ -770,13 +779,13 @@ async function boot() {
     // (a place with a card: the click walks there, as to any place; `arrive` opens it)
     const site = placeAt(g, Math.floor(wx), Math.floor(wy));
     if (site && LAND[site.id]?.opens === 'card' && pickHover(g, wx, wy, under, !!renderer.three).obj === site) goingTo = { land: site };
-    return clickAt(g, wx, wy, townOpts(g, !!renderer.three, touch ? touchPad(renderer.zoom) : 0), clickUi);
+    return clickAt(g, wx, wy, townOpts(g, !!renderer.three), clickUi);
   };
-  /** A right-click or a long press: a menu of what a drawn town has there when it is more than one thing, and "Look it up" for what has a page. True when it opened. */
-  const menuWorld = (x: number, y: number, touch = false): boolean => {
+  /** A right-click: a menu of what a drawn town has there when it is more than one thing, and "Look it up" for what has a page. True when it opened. */
+  const menuWorld = (x: number, y: number): boolean => {
     ui.hideCtx();
     const [wx, wy] = renderer.screenToWorld(x, y);
-    const hits = pickTown(g, wx, wy, townOpts(g, !!renderer.three, touch ? touchPad(renderer.zoom) : 0, MENU_REACH));
+    const hits = pickTown(g, wx, wy, townOpts(g, !!renderer.three, 0, MENU_REACH));
     const lines = hits.length < 2 ? [] : hits.map((hit): [string, () => void] => {
       const h = { ...hit }; // (the list is reused by the next pointer move)
       return [townMenuLabel(g, h), () => actTown(g, h, clickUi)];
@@ -790,20 +799,6 @@ async function boot() {
     if (e.button !== 0) return;
     // (the press would otherwise take the focus back from the list it opened)
     if (tapWorld(e.clientX, e.clientY)) e.preventDefault();
-  });
-  mountTouch({
-    canvas,
-    root: ui.root,
-    tapWorld: (x, y) => tapWorld(x, y, true),
-    longWorld: (x, y) => menuWorld(x, y, true),
-    setMove: (x, y) => ((g.keys.x = x), (g.keys.y = y)),
-    getZoom: () => renderer.zoom,
-    setZoom: (z) => (renderer.zoom = z),
-    showTip: (id, x, y) => ui.showTip(id, x, y),
-    hideTip: () => ui.hideTip(),
-    tipWithMenu: (id) => ui.tipWithMenu(id),
-    toggleMap: () => ui.toggleMap(),
-    places: g.chunked ? () => ui.fingerpost.places() : undefined,
   });
   canvas.addEventListener('mousemove', (e) => {
     const [wx, wy] = renderer.aim(e.clientX, e.clientY);
@@ -829,7 +824,7 @@ async function boot() {
     if (performance.now() - saveWarnedAt < 5 * 60_000) return;
     saveWarnedAt = performance.now();
     teleError(g.s, __APP_VERSION__, new Error('save failed: browser storage refused the save'));
-    ui.toast('⚠ Your progress could not be saved: this browser refused to store it. Settings → Copy backup code keeps a copy.', '#ff8080');
+    ui.toast('⚠ Your progress could not be saved: this browser refused to store it. Settings → Copy backup code keeps a copy.', 'var(--bad)');
   };
   setInterval(save, 20000);
   window.addEventListener('beforeunload', save);

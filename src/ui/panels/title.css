@@ -1,0 +1,31 @@
+/* The first page and the wait (ui/titlepage.ts) in The Cut: the town printed in the season's two inks over the whole screen,
+   the game's name across its sky, and one slip at the end of the road for what is asked. */
+.tt-page { --print: var(--i-moss); --print2: var(--i-flame); background: var(--print); display: block; overflow: hidden; }
+.tt-page[data-season='cinderwane'] { --print: var(--i-ember); }
+.tt-page[data-season='greyrun'] { --print: var(--i-blue); --print2: var(--i-bone); }
+.tt-page[data-season='stillwhite'] { --print: var(--i-blue); --print2: var(--chalk); }
+.tt-print { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tt-page > .modal.frame { position: absolute; inset: 0; width: auto; max-width: none; max-height: none; padding: 0; overflow: hidden; background: none; clip-path: none; color: var(--soot); }
+.tt-page > .modal .k-head { position: absolute; left: calc(3.2 * var(--vw)); top: calc(5.5 * var(--vh)); margin: 0; padding: 0; background: none; font: 400 var(--fs-2xl)/0.74 var(--block); --big: min(calc(14.3 * var(--vw)), calc(36 * var(--vh))); font-size: var(--big); color: var(--soot) !important; }
+.tt-page .k-head::before, .tt-page .k-head::after { display: none; }
+.tt-page .k-head > .k-title { white-space: nowrap; text-shadow: calc(-0.03em) 0.03em 0 var(--chalk); }
+/* the slip: where a name is written, or how far the realm has come */
+.tt-slip { position: absolute; left: 50%; bottom: calc(6.5 * var(--vh)); width: 440px; translate: -50% 0; isolation: isolate; padding: 20px 26px 20px; color: var(--soot); font: 400 var(--fs-lg)/1.45 var(--cut);
+  --text: var(--soot); --soft: var(--grit); --dim: var(--grit); --bad: var(--blood); --btn: var(--soot); }
+.tt-slip::before, .tt-slip::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--chalk); clip-path: polygon(0 3%, 34% 0, 71% 2.4%, 100% 0, 99.2% 52%, 100% 98%, 60% 100%, 22% 97.4%, 0.6% 100%); }
+.tt-slip::before { z-index: -2; background: var(--soot); translate: -8px 8px; }
+.tt-slip p { margin: 0 0 10px; }
+.tt-slip .tt-ask { font: 400 var(--fs-2xl)/1 var(--block); --big: 32px; font-size: var(--big); margin-bottom: 8px; }
+.tt-slip .row { display: flex; gap: 12px; align-items: stretch; }
+.tt-slip #nm { flex: 1; min-width: 0; font: 400 var(--fs-2xl)/1 var(--block); --big: 28px; font-size: var(--big); color: var(--soot); height: 44px; padding: 0 4px; border-bottom: 4px solid var(--soot); }
+.tt-slip #nm::placeholder { color: var(--smoke); }
+.tt-slip #nm.tt-no { border-bottom-color: var(--blood); }
+.tt-slip #go { font: 400 var(--fs-2xl)/1 var(--block); --big: 24px; font-size: var(--big); padding: 0 18px; background: var(--soot); color: var(--chalk); }
+.tt-slip #go:hover { background: var(--print2); color: var(--soot); }
+.tt-slip .tt-small { margin: 12px 0 0; font-size: var(--fs-sm); color: var(--grit); }
+.tt-slip .bad { margin: 12px 0 0; font-weight: 700; color: var(--blood); }
+/* the wait: the thick mark, filling */
+.tt-slip .bar { height: 24px; background: var(--mist); }
+.tt-slip .bar > i { background: var(--soot); transition: width .15s; }
+.tt-slip .tt-say { margin: 0 0 12px; }
+@media (prefers-reduced-motion: reduce) { .tt-slip .bar > i { transition: none; } }

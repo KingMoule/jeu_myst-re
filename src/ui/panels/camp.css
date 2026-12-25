@@ -1,0 +1,18 @@
+/* The campfire barter (campbarter.ts): a tent with its flaps drawn back, the trade in its mouth. A row's figure is the price each. */
+.modal[data-menu='barter'] { --print: color-mix(in srgb, var(--i-bone) 72%, var(--i-clay)); --print2: var(--i-ember); }
+.modal[data-menu='barter'].cut { width: 560px; min-height: 260px; max-height: calc(100 * var(--vh) - 130px); display: flex; flex-direction: column; translate: 0 44px; }
+.modal[data-menu='barter'].cut > h2.k-head { flex: none; flex-direction: column; align-items: center; gap: 7px; padding: 66px 90px 6px; text-align: center; }
+.modal[data-menu='barter'].cut > h2 > .k-title { text-shadow: -3px 3px 0 var(--i-ember); }
+.modal[data-menu='barter'].cut > h2 .x { right: -34px; top: 96px; }
+.cb-body { flex: 1; --pb: 6px; padding: 0 26px 6px 30px; }
+.modal[data-menu='barter'] > p { padding: 0 30px; }
+.modal[data-menu='barter'] .sect { color: var(--print); }
+.cb-each { margin-left: auto; padding-right: 10px; font: 700 var(--fs-sm)/1 var(--cut); color: var(--soft); }
+.cb-short { flex: none; font-size: var(--fs-sm); color: var(--soft); }
+.cb-gold { flex: none; padding: 8px 30px 16px; }
+.cb-q { display: grid; grid-template-columns: 34px 34px 62px; gap: 4px; flex: none; }
+/* (the price stays where it is when the row is pointed at; a place with no button keeps its slab, so the three line up) */
+.cb-body .k-side { display: flex; flex-direction: row-reverse; gap: 12px; }
+.cb-body .recipe .k-side > .k-fig { min-width: 62px; text-align: right; opacity: 1; }
+.cb-q > span { background: color-mix(in srgb, var(--soot) 16%, var(--print)); }
+.cb-q button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }

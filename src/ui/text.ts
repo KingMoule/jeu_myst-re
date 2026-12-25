@@ -1,5 +1,5 @@
 // Small wording helpers for interface strings (DOM-free, tested in tests/uitext.test.ts).
-import { fmtDuration } from '../core/util';
+import { fmtDuration, fmtGold } from '../core/util';
 import { BASE, MAT } from '../data/items';
 import type { Recipe } from '../data/recipes';
 
@@ -7,6 +7,9 @@ import type { Recipe } from '../data/recipes';
 export function plural(n: number, one: string, many = one + 's'): string {
   return `${Math.round(n).toLocaleString('en-US')} ${Math.round(n) === 1 ? one : many}`;
 }
+
+/** A sum in block letters, its unit small beside it (there a "g" is a capital, and reads as a weight). Html. */
+export const coinHtml = (gold: number): string => fmtGold(gold).replace(/g$/, '<i>g</i>');
 
 /** What a recipe makes, as the player reads it: a recipe's own name may hold ids ("Cook food_minnow", "Copper sword_1h"). */
 export function recipeMakes(r: Pick<Recipe, 'name' | 'outMat'>): string {

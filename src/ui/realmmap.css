@@ -1,73 +1,62 @@
-/* Realm 2.0 world map (ui/realmmap.ts, R1.8): a parchment map in the game's frame, above the HUD (outside #ui).
-   Loaded with the realm's lazy chunk (the solo game's style.css never carries it); it uses style.css's variables. */
-#realmmap { position: fixed; inset: 0; z-index: 35; display: none; align-items: center; justify-content: center; background: rgba(6,4,2,0.62); font-family: 'Segoe UI', Tahoma, sans-serif; font-size: var(--fs-md); color: var(--text); user-select: none; }
+/* Realm 2.0 world map (ui/realmmap.ts, R1.8) in The Cut (docs/design/menus-cut.md): one sheet folded in eight, above the
+   HUD (outside #ui). Loaded with the realm's lazy chunk; the land itself is painted flat by realmmap.ts, in the same inks. */
+#realmmap { --print: var(--i-reed); --print2: var(--i-gold); --off: var(--mist); position: fixed; inset: 0; z-index: 35; display: none; align-items: center; justify-content: center; background: color-mix(in srgb, var(--soot) 55%, transparent); font: 400 var(--fs-md)/1.35 var(--cut); color: var(--chalk); user-select: none; }
 #realmmap.open { display: flex; }
-#realmmap .rm-frame { width: min(1180px, 95vw); height: min(800px, 93vh); display: flex; flex-direction: column; overflow: hidden; }
-#realmmap .rm-head { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--border); background: var(--bg2); }
-#realmmap .rm-title { font-size: var(--fs-xl); }
-#realmmap .rm-where { color: var(--dim); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#realmmap .rm-frame { position: relative; isolation: isolate; width: min(1240px, calc(100 * var(--vw) - 56px)); height: min(860px, calc(100 * var(--vh) - 52px)); display: flex; flex-direction: column; background: none; clip-path: none; }
+#realmmap .rm-head { position: relative; display: flex; align-items: flex-end; gap: 12px; height: 54px; flex: none; padding: 0 58px 8px 18px; margin: 0; color: var(--soot); }
+#realmmap .rm-title { flex: none; font: 400 var(--fs-2xl)/0.7 var(--block); --big: min(58px, calc(4.5 * var(--vw))); font-size: var(--big); color: var(--soot); letter-spacing: 0; text-shadow: -3px 3px 0 var(--chalk); }
+#realmmap .rm-where { font: 700 var(--fs-lg)/1.1 var(--cut); color: var(--soot); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#realmmap button { font: 700 var(--fs-xs)/1 var(--cut); border: 0; border-radius: 0; box-shadow: none; text-shadow: none; background: var(--soot); color: var(--chalk); min-height: 28px; padding: 0 12px; clip-path: var(--e-btn); transition: translate var(--snap); }
+#realmmap button:hover:not(:disabled) { background: var(--chalk); color: var(--soot); }
+#realmmap button:active:not(:disabled) { translate: -2px 2px; background: var(--print2); color: var(--soot); }
+#realmmap button:focus-visible { outline: 3px solid var(--chalk); outline-offset: -4px; }
+#realmmap button:disabled { background: none; color: var(--mist); opacity: 1; }
+/* the four sizes of the land are words; the one that stands is a block */
 #realmmap .rm-stops { display: flex; }
-#realmmap .rm-stops button { border-radius: 0; min-width: 58px; }
-#realmmap .rm-stops button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
-#realmmap .rm-stops button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
-#realmmap .rm-stops button + button { border-left: none; }
-#realmmap .rm-x { width: 36px; padding: 0; }
-#realmmap .rm-body { position: relative; flex: 1; min-height: 0; overflow: hidden; box-shadow: inset 0 0 40px rgba(40,24,8,0.55); }
-#realmmap .rm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
-#realmmap .rm-body::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.6), inset 0 0 36px rgba(48,30,10,0.5); }
-#realmmap .rm-ctrl { position: absolute; left: var(--sp-5); top: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); z-index: 1; }
-#realmmap .rm-ctrl button { width: 36px; height: 36px; padding: 0; font-size: 18px; font-weight: bold; box-shadow: 0 2px 6px rgba(0,0,0,0.45); }
-#realmmap .rm-ctrl [data-key] { font-size: 15px; }
-/* the key: shown on desktop, folded on phones; its button flips that */
+#realmmap .rm-stops button { min-width: 58px; background: none; color: var(--soot); }
+#realmmap .rm-stops button:hover:not(.on) { background: none; color: var(--soot); box-shadow: inset 0 -3px 0 var(--soot); }
+#realmmap .rm-stops button.on { background: var(--soot); color: var(--print); }
+#realmmap .rm-x { right: 12px; top: 8px; width: 32px; min-height: 32px; padding: 0; font: 400 var(--fs-xl)/1 var(--block); }
+#realmmap .rm-body { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--soot); clip-path: polygon(0 0.5%, 25% 0, 25.1% 0.7%, 50% 0, 50.1% 0.6%, 75% 0, 75.1% 0.7%, 100% 0.1%, 99.7% 48%, 100% 99.6%, 62% 100%, 24% 99.4%, 0 100%, 0.3% 52%); }
+#realmmap .rm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+#realmmap .rm-ctrl { position: absolute; left: 16px; top: 18px; display: flex; flex-direction: column; gap: 3px; z-index: 1; }
+#realmmap .rm-ctrl button { width: 36px; height: 34px; padding: 0; font-size: var(--fs-xl); }
+/* the key: shown; its button hides it */
 #realmmap.rm-keyflip .rm-legend { display: none; }
-#realmmap .rm-legend { position: absolute; left: var(--sp-5); bottom: 44px; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); max-width: min(620px, 62%); padding: var(--sp-3) var(--sp-4); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); font-size: var(--fs-xs); color: var(--text); pointer-events: none; }
-#realmmap .rm-legend span { display: inline-flex; align-items: center; gap: var(--sp-3); white-space: nowrap; }
-#realmmap .rm-sw { display: inline-block; width: 18px; border-top: 3px var(--d, solid) var(--c); }
-#realmmap .rm-ic { display: inline-block; width: 12px; height: 12px; border: 1.5px solid #20160c; }
-#realmmap .rm-hub { background: #f4ead0; border-radius: 50%; }
-#realmmap .rm-cross { background: #2a1e14; border-color: #e8d8a8; border-radius: 50%; }
-#realmmap .rm-fire { background: radial-gradient(circle at 50% 70%, #ffd36a 30%, #c86a18 75%); border-radius: 50% 50% 30% 30%; border-color: #5a3a1a; }
-#realmmap .rm-haze { background: repeating-linear-gradient(-45deg, #ece6d8 0 3px, #a89c88 3px 4px); }
-#realmmap .rm-past { background: repeating-linear-gradient(45deg, #d6c49e 0 3px, #96281c 3px 4px); }
-#realmmap .rm-parch { background: #d8caa4; }
-#realmmap .rm-status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: var(--sp-4) var(--sp-6); background: var(--bg); border: 1px solid var(--border-hi); border-radius: var(--radius-lg); color: var(--gold); font-family: Georgia, serif; }
+#realmmap .rm-legend { position: absolute; left: 16px; bottom: 44px; z-index: 1; display: grid; grid-template-columns: repeat(5, auto); gap: 3px 16px; padding: 9px 14px 10px; background: var(--soot); clip-path: polygon(0 5%, 31% 0, 64% 3%, 100% 0, 99.4% 47%, 100% 96%, 58% 100%, 22% 97%, 0.6% 100%); pointer-events: none; }
+#realmmap .rm-legend span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+#realmmap .rm-sw { display: inline-block; width: 20px; border-top: 4px var(--d, solid) var(--c); }
+#realmmap .rm-ic { display: inline-block; width: 14px; height: 13px; background: var(--chalk); }
+#realmmap .rm-hub { clip-path: polygon(50% 0, 100% 42%, 88% 100%, 10% 100%, 0 42%); }
+#realmmap .rm-cross { clip-path: polygon(0 30%, 36% 30%, 36% 0, 66% 0, 66% 30%, 100% 34%, 100% 66%, 66% 66%, 64% 100%, 36% 100%, 36% 68%, 0 66%); }
+#realmmap .rm-fire { background: var(--i-ember); clip-path: polygon(50% 0, 72% 36%, 92% 22%, 100% 74%, 74% 100%, 24% 100%, 0 68%, 14% 30%, 34% 48%); }
+#realmmap .rm-haze { background: var(--mist); mask: repeating-linear-gradient(-45deg, var(--soot) 0 2px, transparent 2px 5px); }
+#realmmap .rm-past { background: var(--i-ember); mask: repeating-linear-gradient(45deg, var(--soot) 0 2px, transparent 2px 5px); }
+#realmmap .rm-parch { background: var(--soot); box-shadow: inset 0 0 0 2px var(--mist); }
+#realmmap .rm-status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 22px; background: var(--soot); color: var(--chalk); font: 400 var(--fs-2xl)/1 var(--block); --big: 26px; font-size: var(--big); }
 #realmmap .rm-status[hidden] { display: none; }
-#realmmap .rm-card { position: absolute; right: var(--sp-5); top: var(--sp-5); z-index: 2; width: 300px; max-height: calc(100% - 2 * var(--sp-5)); overflow-y: auto; padding: var(--panel-pad) var(--sp-5) var(--sp-5); }
+/* a place's card: a slip of chalk laid on the map, to be read */
+#realmmap .rm-card { position: absolute; right: 18px; top: 18px; z-index: 2; width: 300px; max-height: calc(100% - 36px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--soot) transparent; padding: 14px 16px 16px; background: var(--chalk); color: var(--soot); border: 0; border-radius: 0; box-shadow: none; clip-path: polygon(0 1%, 42% 0, 100% 0.8%, 99.2% 46%, 100% 99%, 55% 100%, 0.8% 99.2%, 0.9% 50%); }
 #realmmap .rm-card[hidden] { display: none; }
-#realmmap .rm-card-head { display: flex; align-items: flex-start; gap: var(--sp-4); }
+#realmmap .rm-card-head { display: flex; align-items: flex-start; gap: 10px; }
 #realmmap .rm-card-head > div { flex: 1; min-width: 0; }
-#realmmap .rm-card-name { font-family: Georgia, serif; font-size: var(--fs-xl); color: var(--gold); line-height: 1.2; }
-#realmmap .rm-card-sub { color: var(--dim); font-size: var(--fs-sm); margin-top: var(--sp-1); }
-#realmmap .rm-card-x { width: 32px; height: 32px; min-height: 32px; padding: 0; flex: none; }
-#realmmap .rm-chips { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: var(--sp-4) 0 var(--sp-2); }
-#realmmap .rm-chip { display: inline-flex; align-items: center; gap: var(--sp-2); padding: 2px var(--sp-4); border: 1px solid var(--c); color: var(--c); border-radius: 11px; font-size: var(--fs-sm); background: rgba(0,0,0,0.25); }
-#realmmap .rm-sect { margin: var(--sp-5) 0 var(--sp-3); font-family: Georgia, serif; color: var(--border-hi); font-size: var(--fs-sm); letter-spacing: 1px; text-transform: uppercase; }
-#realmmap .rm-tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-#realmmap .rm-tags span { padding: 2px var(--sp-4); background: #241c14; border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-sm); }
-#realmmap .rm-needs { margin: 0; padding-left: 18px; font-size: var(--fs-sm); line-height: 1.45; }
-#realmmap .rm-needs li + li { margin-top: var(--sp-1); }
-#realmmap .rm-note { margin: var(--sp-3) 0; color: var(--dim); font-size: var(--fs-sm); line-height: 1.4; }
-#realmmap .rm-actions { display: flex; gap: var(--sp-4); margin-top: var(--sp-6); }
-#realmmap .rm-actions button { flex: 1; min-height: 44px; }
-#realmmap .rm-foot { margin-top: var(--sp-3); min-height: 1.2em; color: var(--dim); font-size: var(--fs-xs); }
-#realmmap .rm-bar { position: relative; height: 16px; border: 1px solid var(--border-hi); border-radius: 8px; background: #1a140e; overflow: hidden; }
-#realmmap .rm-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#e0a030, #a86a10); }
-#realmmap .rm-bar span { position: absolute; inset: 0; text-align: center; font-size: var(--fs-xs); line-height: 14px; color: #fff; text-shadow: 0 1px 2px #000; }
-@media (pointer: coarse) {
-  #realmmap .rm-ctrl button, #realmmap .rm-x, #realmmap .rm-card-x { width: 44px; height: 44px; min-height: 44px; }
-  #realmmap .rm-stops button { min-height: 44px; }
-}
-/* phone: the map fills the screen, the key folds behind a button, a card rises from the bottom */
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #realmmap { background: #0b0f16; }
-  #realmmap .rm-frame { width: 100vw; height: 100%; border-radius: 0; border: none; }
-  #realmmap .rm-head { padding: var(--sp-3) var(--sp-4); gap: var(--sp-3); flex-wrap: wrap; }
-  #realmmap .rm-title { font-size: var(--fs-lg); }
-  #realmmap .rm-where { order: 9; flex-basis: 100%; font-size: var(--fs-xs); }
-  #realmmap .rm-stops button { min-width: 0; padding: 0 var(--sp-4); }
-  #realmmap .rm-ctrl { left: auto; right: var(--sp-4); top: var(--sp-4); }
-  #realmmap .rm-legend { display: none; left: var(--sp-4); right: 60px; bottom: 44px; max-width: none; font-size: var(--fs-sm); gap: var(--sp-3) var(--sp-5); }
-  #realmmap.rm-keyflip .rm-legend { display: flex; }
-  #realmmap .rm-card { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 58%; border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(var(--sp-5) + env(safe-area-inset-bottom, 0px)); }
-  #realmmap.rm-carded .rm-legend { display: none; }
-}
+#realmmap .rm-card-name { font: 400 var(--fs-2xl)/0.92 var(--block); --big: 32px; font-size: var(--big); letter-spacing: 0; color: var(--soot); text-shadow: none; }
+#realmmap .rm-card-sub { margin-top: 5px; font-weight: 700; }
+#realmmap .rm-card-x { width: 30px; height: 30px; padding: 0; flex: none; font-size: var(--fs-xl); }
+#realmmap .rm-card button:hover:not(:disabled) { background: var(--print); color: var(--soot); }
+#realmmap .rm-card button:focus-visible { outline-color: var(--print); }
+#realmmap .rm-card button:disabled { color: var(--soot); padding: 0; }
+#realmmap .rm-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 11px 0 4px; }
+#realmmap .rm-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; background: var(--soot); color: var(--c); font-weight: 700; clip-path: polygon(0 8%, 50% 0, 100% 6%, 98.5% 92%, 40% 100%, 1% 94%); }
+#realmmap .rm-sect { margin: 14px 0 6px; padding-top: 7px; border-top: 3px solid var(--soot); font: 700 var(--fs-md)/1 var(--cut); color: var(--soot); letter-spacing: 0; }
+#realmmap .rm-tags { display: flex; flex-wrap: wrap; gap: 2px 0; }
+#realmmap .rm-tags span:not(:last-child)::after { content: ','; margin-right: 5px; }
+#realmmap .rm-needs { margin: 0; padding-left: 16px; font-size: var(--fs-read); line-height: 1.45; }
+#realmmap .rm-needs li + li { margin-top: 3px; }
+#realmmap .rm-note { margin: 9px 0; font-size: var(--fs-read); line-height: 1.45; }
+#realmmap .rm-actions { display: flex; gap: 6px; margin-top: 16px; }
+#realmmap .rm-actions button { flex: 1; min-height: 40px; }
+#realmmap .rm-foot { margin-top: 8px; min-height: 1.2em; }
+#realmmap .rm-bar { position: relative; height: 20px; background: var(--soot); clip-path: polygon(0 10%, 52% 0, 100% 9%, 99% 92%, 38% 100%, 0 94%); }
+#realmmap .rm-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--grit); }
+#realmmap .rm-bar span { position: absolute; inset: 0; text-align: center; font: 700 var(--fs-xs)/20px var(--cut); color: var(--chalk); }

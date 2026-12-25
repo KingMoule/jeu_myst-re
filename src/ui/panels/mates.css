@@ -1,0 +1,94 @@
+/* Who is with you, and who asks: the party's frame and the company's, the two invites, the card that sums an outing up. The kit
+   gives the ground, the buttons and the cut edge of a bar; here is where things stand. */
+
+/* the frames, under the hero's pennant */
+:is(#partyframe, #bandframe) { position: absolute; left: 0; top: 104px; width: 244px; box-sizing: border-box; padding: 9px 14px 11px; display: none; font: 500 var(--fs-sm)/1.3 var(--cut); }
+#bandframe.on { display: block; }
+:is(#partyframe, #bandframe).folded { width: auto; max-width: 244px; padding-bottom: 8px; }
+:is(#partyframe.folded .pty-body, #bandframe.folded .bnd-body) { display: none; }
+:is(.pty-chip, .bnd-chip) { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; padding: 0; background: none; clip-path: none; color: var(--text); font: 400 20px/1 var(--block); text-align: left; }
+:is(.pty-chip, .bnd-chip) > b, .bnd-t b { color: var(--print); font-weight: 400; }
+:is(.pty-chip, .bnd-chip):is(:hover, :focus-visible) { color: var(--print); }
+:is(.pty-chip, .bnd-chip) .caret { margin-left: auto; font: 700 var(--fs-lg)/1 var(--cut); }
+.bnd-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pty-dia { cursor: help; }
+/* (somebody is low: a drop of red, cut) */
+:is(.pty-chip .low, .bnd-low) { flex: none; width: 11px; height: 16px; background: var(--red); clip-path: polygon(52% 0, 100% 62%, 78% 96%, 26% 100%, 0 66%); }
+.pty-chip .low { display: none; }
+#partyframe.folded .low.on { display: block; }
+.bnd-done { color: var(--good); }
+#partyframe .pty-goal, #bandframe .bnd-goal { padding: 0 0 5px; color: var(--soft); }
+#partyframe .pty-goal .dim { display: none; } /* (it stands under the title: it needs no label) */
+
+.pty-m { display: flex; align-items: center; gap: 5px; min-height: 26px; }
+.pty-m.far :is(.pty-nm, .pty-bar) { opacity: 0.55; }
+.pty-soon { flex: none; cursor: help; }
+.pty-role { width: 17px; flex: none; text-align: center; cursor: help; }
+.pty-nm { flex: none; width: 92px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.pty-m.you .pty-nm { cursor: default; }
+.pty-nm:not([style*='gold']):hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.pty-nm .lead { margin-right: 3px; cursor: help; }
+:is(.pty-bar, .bnd-bar) { flex: 1; min-width: 40px; height: 11px; background: var(--btn); overflow: hidden; clip-path: polygon(0 24%, 24% 6%, 76% 0, 100% 22%, 98.8% 78%, 70% 100%, 22% 94%, .6% 80%); }
+:is(.pty-bar, .bnd-bar) i { display: block; height: 100%; }
+.pty-bar i { transform-origin: left; transition: transform 0.3s; }
+.pty-more { flex: none; width: 28px; min-height: 24px; padding: 0; background: none; color: var(--text); font-size: var(--fs-lg); line-height: 1; }
+.pty-more:is(:hover, :focus-visible, .on) { background: var(--print); color: var(--soot); }
+.pty-menu { display: flex; gap: 4px; margin: 2px 0 6px 22px; }
+.pty-me { margin-top: 5px; }
+#partyframe .pty-leave, #bandframe .bnd-part { margin-top: 8px; }
+
+.bnd-l { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.bnd-m { padding: 3px 0 6px; }
+.bnd-nm { min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bnd-do { flex: none; color: var(--soft); }
+.bnd-bar { margin-top: 3px; }
+
+/* somebody asks (cut/sheets/ask.ts): who, in block; the answer under it, and the time it waits is the cut along the foot */
+:is(#partyinv, #guildinv) { position: absolute; left: 50%; transform: translateX(-50%); width: 408px; box-sizing: border-box; min-height: 158px; padding: 26px 20px 16px 124px; display: none; background: none; clip-path: none; isolation: isolate; color: var(--chalk); font: 500 var(--fs-md)/1.35 var(--cut); --print: var(--i-clay); --print2: var(--i-gold); }
+#partyinv { bottom: 104px; z-index: 6; }
+#partyinv.on { display: block; }
+#guildinv { top: 130px; z-index: 25; }
+/* (what happens in the land is told at the top: the question then stands above the action bar, as the party's does) */
+#ui[data-on~='band'] > #guildinv { top: auto; bottom: 104px; }
+.ask-who { display: block; font: 400 30px/0.95 var(--block); overflow-wrap: anywhere; }
+.ask-what { font-weight: 700; }
+:is(.pty-inv-h, .pty-note, #guildinv .dim) { color: inherit; }
+:is(#partyinv .pty-goal, .pty-note, .ask-note) { margin-top: 5px; }
+.ask-note, #partyinv .dim { color: var(--soft); }
+.ask-btns { display: flex; gap: 8px; margin-top: 11px; }
+.ask-btns button { min-height: 34px; min-width: 96px; font-size: var(--fs-lg); }
+.pty-cd { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-weight: 700; }
+.pty-cdbar { flex: 1; height: 9px; background: var(--btn); overflow: hidden; clip-path: polygon(0 24%, 24% 6%, 76% 0, 100% 22%, 98.8% 78%, 70% 100%, 22% 94%, .6% 80%); }
+.pty-cdbar i { display: block; height: 100%; background: var(--print2); transition: width 0.25s linear; }
+.pty-cdbar i.low { background: var(--i-ember); }
+/* A window is open: who asks and what, on two lines in the lane over it, so that neither covers the other; the drawing and the
+   small print wait until it is shut. With the menu along the top (tight) the lane is the talk's two lines. */
+#ui#ui[data-on~='panel'] > :is(#partyinv, #guildinv) { left: 286px !important; right: 268px; top: 5px; bottom: auto; width: auto; max-width: 620px; min-height: 0; height: 52px; padding: 6px 216px 0 16px; transform: none; z-index: 25; background: var(--soot); clip-path: var(--e-row); font-size: var(--fs-sm); overflow: hidden; }
+#ui#ui[data-on~='panel'][data-on~='band'] > :is(#partyinv, #guildinv) { right: 572px; }
+#ui#ui[data-tight][data-on~='panel'] > :is(#partyinv, #guildinv) { left: 0 !important; right: auto; top: auto; bottom: 8px; width: min(430px, calc(50 * var(--vw) - 179px)); height: 67px; padding: 7px 100px 0 12px; line-height: 1.2; }
+#ui[data-on~='panel'] > :is(#partyinv, #guildinv) :is(.ask-who, .ask-what, .pty-goal) { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui[data-on~='panel'] > :is(#partyinv, #guildinv) .ask-who { font: 400 20px/1 var(--block); }
+#ui[data-on~='panel'] > :is(#partyinv, #guildinv) :is(.pty-note, .ask-note, [data-s]), #ui[data-on~='panel'] > :is(#partyinv, #guildinv) > .cut-sheet { display: none; }
+#ui[data-on~='panel'] > #partyinv .k-title { display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-sm); }
+#ui[data-on~='panel'] > :is(#partyinv, #guildinv) .ask-btns { position: absolute; right: 14px; top: 8px; margin: 0; }
+#ui[data-on~='panel'] > :is(#partyinv, #guildinv) .pty-cd { position: absolute; left: 16px; right: 16px; bottom: 2px; margin: 0; }
+#ui[data-on~='panel'] > :is(#partyinv, #guildinv) .pty-cdbar { height: 5px; }
+#ui[data-tight][data-on~='panel'] > #partyinv .k-title { display: block; }
+#ui[data-tight][data-on~='panel'] > #partyinv .k-title > .pty-dia { display: none; }
+#ui[data-tight][data-on~='panel'] > #guildinv .ask-what { white-space: normal; }
+#ui[data-tight][data-on~='panel'] > :is(#partyinv, #guildinv) .ask-btns { flex-direction: column; gap: 3px; right: 8px; top: 6px; }
+#ui[data-tight][data-on~='panel'] > :is(#partyinv, #guildinv) .ask-btns button { min-height: 28px; min-width: 84px; font-size: var(--fs-md); padding-block: 0; }
+
+/* what came of an outing: five figures, then a line for each who came */
+#bandend { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 408px; max-height: calc(70 * var(--vh)); overflow-y: auto; box-sizing: border-box; padding: 18px 22px 18px; display: none; z-index: 6; font: 500 var(--fs-md)/1.4 var(--cut); }
+#bandend.on { display: block; }
+.bnd-h { font: 400 26px/1 var(--block); overflow-wrap: anywhere; }
+.bnd-h b { color: var(--print); font-weight: 400; }
+.bnd-sum { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0 14px; }
+.bnd-sum b { display: block; color: var(--i-gold); font: 400 28px/1 var(--block); white-space: nowrap; }
+.bnd-sum span { color: var(--soft); }
+.bnd-em { margin-top: 10px; }
+.bnd-em b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bnd-em .bnd-l span { flex: none; font-weight: 700; }
+.bnd-rem { margin-top: 10px; font-weight: 700; color: var(--i-gold); }
+#bandend .bnd-close { margin-top: 14px; min-width: 120px; min-height: 34px; font-size: var(--fs-lg); }

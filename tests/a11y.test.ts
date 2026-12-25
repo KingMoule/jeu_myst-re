@@ -29,13 +29,12 @@ describe('icon-only controls get an English name', () => {
     expect(iconLabel({ text: '◆' })).toBe('');
   });
 
-  it('every menubar button carries its own aria-label and a phone caption', () => {
-    const bar = ui.slice(ui.indexOf('<div id="menubar">'), ui.indexOf('<div id="hudright">'));
+  it('every menubar button carries its own aria-label', () => {
+    const bar = ui.slice(ui.indexOf('<div id="menubar"'), ui.indexOf('<div id="hudright">'));
     const buttons = bar.match(/<button[^>]*>.*?<\/button>/g) ?? [];
     expect(buttons.length).toBeGreaterThanOrEqual(7);
     for (const b of buttons) {
       expect(b).toMatch(/aria-label="[A-Z][a-z]/);
-      expect(b).toMatch(/<span class="lb">\w+<\/span>/);
     }
   });
 });

@@ -1,0 +1,75 @@
+/* The town's windows with a drawing of their own (`.town.cut`, `TOWN` in index.ts): what they share. Soot under everything, one
+   ink a window (its own css names it), one large figure a row; a row's buttons print when it is pointed at. */
+#station.town.cut { --w: 700px; --over: 50px; padding: 0; }
+#station.town.cut.open { display: flex; flex-direction: column; }
+#station.town.cut > h2 { flex: none; padding: 18px 60px 10px 24px; font-size: var(--name, 74px); line-height: 0.72; gap: 14px; }
+#station.town.cut > h2 > .k-title { text-shadow: -4px 4px 0 var(--slip, var(--print)); }
+#station.town.cut > h2 .sub { font-size: var(--fs-md); }
+/* (a skill's own window: its level and the way to the next one on a line under the name, as on the crafts) */
+#station.town.cut > h2.k-has-way { flex-wrap: wrap; }
+#station.town.cut > h2.k-has-way > .k-title { flex: 1 0 100%; }
+#station.town.cut > h2.k-has-way > .sub { flex: none; }
+#station.town.cut > h2.k-has-way > .k-headway { flex: 1 1 200px; max-width: 420px; }
+#station:is(.town, .craft).cut > h2 .x { right: -10px; top: -10px; }
+/* what a window teaches when it is first opened: one plain line (the stone and the empty bench say it themselves) */
+#station:is(.town, .craft) .intro-sub { margin: 0 0 var(--sp-4); padding: 0; border: 0; background: none; color: var(--soft); }
+#station[data-kind='runestone'] .intro-sub { display: none; }
+/* a craft that wants something: its reason stands by the name, so that all it asks for is read whole on the line under */
+#station .recipe[data-short] { position: relative; }
+#station .recipe[data-short] > :is(.k-side, .k-why) { position: absolute; right: 6px; top: 5px; }
+#station .recipe[data-short] .k-name { padding-right: 136px; }
+#station .recipe[data-short] .k-chips { flex-wrap: nowrap; }
+#station.town.cut > .body { flex: 1; min-height: 0; --pb: 16px; padding: 0 20px 16px 24px; overflow-y: auto; }
+#station.town .sect { color: var(--print); }
+#station.town .recipe { min-height: 42px; margin-left: -4px; }
+/* a title that lies on the ink, not on the soot */
+#station:is([data-kind='field'], [data-kind='vendor']).cut > h2 > .k-title, #station[data-kind='vendor'].cut > h2 > .sub { color: var(--soot); }
+#station[data-kind='field'].cut > h2 > .k-title, #station[data-kind='vendor'].cut > h2 > .k-title { text-shadow: -4px 4px 0 var(--chalk); }
+
+/* ---- the two boxes with a drawing of their own (the camp's tent, the ferryman's box) */
+.modal.frame.cut { background: none; clip-path: none; overflow: visible; padding: 0; position: relative; }
+.modal.frame.cut > h2.k-head { position: relative; top: auto; margin: 0; background: none; display: flex; color: var(--chalk) !important; }
+.modal.frame.cut > h2.k-head::before, .modal.frame.cut > h2.k-head::after { display: none; }
+.modal.frame.cut > h2 > :is(.k-title, .sub) { background: none; }
+.modal.frame.cut > h2 > .k-title { text-shadow: -3px 3px 0 var(--slip, var(--print)); }
+/* (the long names, cut smaller so that they stop short of the drawing) */
+#station .cr-tabs button { font-size: 19px; }
+#station[data-kind='workbench'] { --name: 74px; }
+#station:is([data-kind='yard'], [data-kind='kiln']) { --name: 62px; }
+#station[data-kind='lodge'] { --name: 60px; }
+#station[data-kind='homestead'] { --name: 50px; }
+#station[data-kind='runestone'] { --name: 56px; }
+.modal[data-menu='barter'].cut > h2.k-head { font-size: 33px; }
+.modal.ferry-box.cut > h2.k-head { font-size: 38px; }
+
+/* ---- the stations whose tool stands at the right (`station` in station.ts): the forge's layout (panels/crafting.css), each with
+   its inks, its words at the foot of its own drawing (--foot) and the piece as large as the window's height lets it (--piece) */
+#station[data-kind='hearth'] { --print: color-mix(in srgb, var(--i-ember), var(--i-gold)); --print2: var(--i-flame); }
+#station[data-kind='workbench'] { --print: color-mix(in srgb, var(--i-clay) 60%, var(--i-bone)); --print2: var(--i-bone); }
+#station[data-kind='alembic'] { --print: var(--i-reed); }
+#station[data-kind='lodge'] { --print: var(--i-plum); }
+#station[data-kind='tannery'] { --print: var(--i-clay); --print2: var(--i-bone); }
+#station[data-kind='yard'] { --print: color-mix(in srgb, var(--i-blue) 30%, var(--mist)); --print2: var(--i-bone); }
+/* (--name, not the forge's --title: that one is written on the window itself and outlives the forge) */
+#station.craft.cut:not([data-kind='forge']) > h2 { font-size: var(--name, 84px); }
+/* (one height, whatever is sorted out of the list) */
+#station.craft.cut:not([data-kind='forge']) { --over: 58px; height: 720px; }
+#station.craft:not([data-kind='forge']) .fg-plate { padding-top: var(--foot, 336px); --pb: 12px; overflow-y: auto; scrollbar-width: thin; }
+#station.craft:not([data-kind='forge']) .fg-pic { left: calc((var(--fire, 268px) - var(--piece, 128px)) / 2); height: var(--piece, 128px); }
+#station.craft:not([data-kind='forge']) .fg-pic .mat-ic { width: var(--piece, 128px); height: var(--piece, 128px); }
+.fg-plate :is(.virtue, .grain) { color: var(--chalk); font-size: var(--fs-md); font-weight: 700; }
+/* (at 125 % on a small screen the list's column is 396px: names cut to it, and the plate scrolls when a piece asks for much) */
+#ui[data-tight] #station:is([data-kind='hearth'], [data-kind='alembic'], [data-kind='tannery']) { --name: 66px; }
+#ui[data-tight] #station:is([data-kind='workbench'], [data-kind='field']) { --name: 60px; }
+#ui[data-tight] #station:is([data-kind='lodge'], [data-kind='yard'], [data-kind='kiln']) { --name: 52px; }
+#ui[data-tight] #station .fg-name { font-size: 25px; }
+#ui[data-tight] #station .fg-line { margin: 4px 0; }
+#ui[data-tight] #station[data-kind='runestone'] { --name: 48px; }
+#ui[data-tight] #station[data-kind='homestead'] { --name: 46px; }
+/* (no room there for a virtue beside a reason: the plate says it in full; the shelves come up so that their buttons are seen) */
+#ui[data-tight] #station [data-short] .virtue { display: none; }
+#ui[data-tight] #station[data-kind='vault'] { --name: 60px; }
+#ui[data-tight] #station #vgrid { margin: var(--sp-3) auto; }
+#ui[data-tight] #station .kiln-ware { position: relative; }
+#ui[data-tight] #station .kiln-ware > .k-why { position: absolute; right: 6px; bottom: 5px; }
+#ui[data-tight] #station .kiln-word { font-size: 18px; }

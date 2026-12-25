@@ -131,7 +131,7 @@ describe('the first errand', () => {
     // a tap on its line opens the book on it; opened for itself, the book still says first how it works
     const cls = new Set<string>();
     const el = { innerHTML: '', scrollTop: 0, addEventListener() {}, querySelector: () => null, classList: { contains: (c: string) => cls.has(c), add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c) } };
-    const book = new Questbook(g, { toast() {}, note() {}, modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el as unknown as HTMLElement, () => false);
+    const book = new Questbook(g, { toast() {}, note() {}, modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el as unknown as HTMLElement);
     book.toggle(true, Q);
     expect(el.innerHTML).toContain(`data-qcard="${Q}"`);
     book.toggle(false);
@@ -151,7 +151,7 @@ it("the Questbook's key says why it stays shut before its goal", () => {
   const said: string[] = [];
   const cls = new Set<string>();
   const el = { innerHTML: '', querySelector: () => null, addEventListener() {}, classList: { contains: (c: string) => cls.has(c), add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c) } };
-  const book = new Questbook(fresh(), { toast: (t) => void said.push(t), note() {}, modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el as unknown as HTMLElement, () => false);
+  const book = new Questbook(fresh(), { toast: (t) => void said.push(t), note() {}, modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el as unknown as HTMLElement);
   book.toggle();
   expect(said).toEqual([BOOK_SHUT]);
   expect(cls.has('open')).toBe(false);

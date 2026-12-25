@@ -45,7 +45,8 @@ export async function testProfiles(page, mobile) {
   for (const viewport of mobile ? [{ width: 320, height: 568 }, { width: 812, height: 375 }] : [size]) {
     await page.setViewportSize(viewport);
     await page.waitForFunction(w => innerWidth === w, viewport.width);
-    assert(await book.evaluate(el => [el, ...el.querySelectorAll('.mb-page, .mb-nav, .mb-body')].every(e => e.scrollWidth <= e.clientWidth + 1)), 'the Marchbook scrolls sideways');
+    // (the window itself scrolls nothing: its sheet hangs over its edge on purpose, so only what stands in it is measured)
+    assert(await book.evaluate(el => getComputedStyle(el).overflowX === 'visible' && [...el.querySelectorAll('.mb-page, .mb-nav, .mb-body')].every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1)), 'the Marchbook scrolls sideways');
   }
   await page.setViewportSize(size);
 

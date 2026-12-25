@@ -31,6 +31,8 @@ export interface NewsSource {
   tables(a: ArticleHead): readonly (Haul | null)[];
   /** The pages of what the player has on them or in the vault. */
   held?(): readonly string[];
+  /** How many of each of those, wherever they lie: more than a look ago, and they have come by one. */
+  holds?(): ReadonlyMap<string, number>;
   /** Every trade's level. */
   levels?(): Readonly<Partial<Record<SkillId, number>>>;
 }
@@ -51,6 +53,14 @@ export const newsSource = (g: Game): NewsSource => ({
     ...[...g.p.inv, ...g.p.stash].flatMap((e) => (!e ? [] : e.kind === 'mat' ? `item.${e.id}` : gearIds(e.item))),
     ...Object.values(g.p.equip).flatMap((it) => (it ? gearIds(it) : [])),
   ],
+  holds: () => {
+    const out = new Map<string, number>();
+    const add = (id: string, n: number) => out.set(id, (out.get(id) ?? 0) + n);
+    // (worn, in the bags or put away: what only changes its place is not come by)
+    for (const e of [...g.p.stash, ...g.p.inv]) if (e) add(e.kind === 'mat' ? `item.${e.id}` : gearIds(e.item).at(-1)!, e.kind === 'mat' ? e.qty : 1);
+    for (const it of Object.values(g.p.equip)) if (it) add(gearIds(it).at(-1)!, 1);
+    return out;
+  },
   levels: () => Object.fromEntries(TRADES.map((s) => [s, g.level(s)])),
 });
 
@@ -90,6 +100,9 @@ export function diff(before: ReadonlyMap<string, number>, now: readonly ArticleH
 type Mark = [have: number, kills: number, elites: number];
 const NONE: Mark = [0, 0, 0];
 
+/** The last page read, or the thing last come by. */
+export type Last = readonly [id: string, why: 'read' | 'got'];
+
 export class BookNews {
   private key: string;
   private marks = new Map<string, Mark>();
@@ -104,6 +117,9 @@ export class BookNews {
   private looked = -Infinity;
   private said = -Infinity;
   private any = false;
+  /** What they had of each thing at the last look. */
+  private had: ReadonlyMap<string, number> | null = null;
+  private lately: readonly Last[] = [];
   /** A page open at the start had been read before: this reader has had the book open (or came with their pages, long past being told of it). */
   readonly known: boolean;
 
@@ -124,6 +140,7 @@ export class BookNews {
     const more = this.climb();
     if (this.add(source.held?.() ?? []) || more || !own) this.save();
     this.any = this.anyFresh();
+    this.had = source.holds?.() ?? null;
   }
 
   /** Looks again, at most every NEWS_EVERY (`now`: seconds on any clock that only goes on). Returns what has opened, for a redraw. */
@@ -135,7 +152,8 @@ export class BookNews {
     this.take(heads);
     this.any = this.anyFresh();
     const more = this.climb();
-    if (this.add(this.source.held?.() ?? []) || more) this.save();
+    const got = this.cameBy();
+    if (this.add(this.source.held?.() ?? []) || more || got) this.save();
     if (!news.length) return news;
     this.opened = [...news.map(({ id, what }) => ({ id, what })), ...this.opened].slice(0, NEWLY_KEPT);
     this.save();
@@ -187,16 +205,35 @@ export class BookNews {
     return out;
   };
 
-  /** The page of an article was left. */
+  /** A page was left. */
   read = (id: string): void => {
+    this.lastly(id, 'read');
     // (as it stands this moment, not at the last look; what news compares with is not touched)
     const a = this.source.heads().find((h) => h.id === id);
-    if (!a) return;
+    if (!a) return this.save();
     this.heads.set(id, a);
     this.marks.set(id, this.markOf(a));
     this.any = this.anyFresh();
     this.save();
   };
+
+  /** The last page read and the thing last come by, the newest first. */
+  last = (): readonly Last[] => this.lately;
+  private lastly(id: string, why: Last[1]): void {
+    this.lately = [[id, why], ...this.lately.filter((l) => l[1] !== why && l[0] !== id)];
+  }
+  /** Of several things at once, one they had none of before; true when there was any. */
+  private cameBy(): boolean {
+    const now = this.source.holds?.(), had = this.had;
+    if (!now) return false;
+    this.had = now;
+    if (!had) return false;
+    let id = '';
+    for (const [k, n] of now) if (n > (had.get(k) ?? 0) && (!id || !had.has(k) || had.has(id))) id = k;
+    if (!id || this.lately[0]?.[0] === id) return false;
+    this.lastly(id, 'got');
+    return true;
+  }
 
   /** The last sections opened, newest first. */
   newly = (): readonly Opened[] => this.opened;
@@ -231,6 +268,7 @@ export class BookNews {
     this.shown.clear();
     this.list = null;
     this.risen = [];
+    this.lately = [];
   }
 
   private take(heads: readonly ArticleHead[]): void {
@@ -252,13 +290,14 @@ export class BookNews {
   /** False when there is nothing to go by. */
   private load(key: string): boolean {
     try {
-      const raw = JSON.parse(this.store?.getItem(key) ?? 'null') as { read?: unknown; newly?: unknown; seen?: unknown; levels?: unknown; ups?: unknown } | null;
+      const raw = JSON.parse(this.store?.getItem(key) ?? 'null') as { read?: unknown; newly?: unknown; seen?: unknown; levels?: unknown; ups?: unknown; last?: unknown } | null;
       if (!raw?.read || typeof raw.read !== 'object') return false;
       for (const [id, m] of Object.entries(raw.read)) if (Array.isArray(m) && m.length === 3 && m.every(Number.isFinite)) this.marks.set(id, m as Mark);
       if (Array.isArray(raw.newly)) this.opened = (raw.newly as Opened[]).filter((n) => typeof n?.id === 'string' && SECTIONS.includes(n.what)).slice(0, NEWLY_KEPT);
       if (Array.isArray(raw.seen)) for (const id of raw.seen) if (typeof id === 'string') this.shown.add(id);
       if (raw.levels && typeof raw.levels === 'object') this.levels = Object.fromEntries(Object.entries(raw.levels).filter(([s, n]) => (TRADES as readonly string[]).includes(s) && Number.isFinite(n)));
       if (Array.isArray(raw.ups)) this.risen = (raw.ups as Up[]).filter((u) => Array.isArray(u) && (TRADES as readonly unknown[]).includes(u[0]) && Number.isFinite(u[1]) && Number.isFinite(u[2])).slice(0, NEWLY_KEPT);
+      if (Array.isArray(raw.last)) this.lately = (raw.last as Last[]).filter((l) => Array.isArray(l) && typeof l[0] === 'string' && (l[1] === 'read' || l[1] === 'got')).slice(0, 2);
       return true;
     } catch {
       return false;
@@ -267,7 +306,7 @@ export class BookNews {
 
   private save(): void {
     try {
-      this.store?.setItem(this.key, JSON.stringify({ read: Object.fromEntries(this.marks), newly: this.opened, seen: this.seen, levels: this.levels ?? undefined, ups: this.risen }));
+      this.store?.setItem(this.key, JSON.stringify({ read: Object.fromEntries(this.marks), newly: this.opened, seen: this.seen, levels: this.levels ?? undefined, ups: this.risen, last: this.lately }));
     } catch {
       /* storage refused: everything counts as read next time */
     }

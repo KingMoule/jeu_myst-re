@@ -1,4 +1,6 @@
 // Every panel, station window and modal, one line each (npm run shot's `ui` view, npm run look's panels): stage a few items, then open every panel, station and modal in turn.
+import { cardStage } from './cardstage.mjs';
+
 export const UI_SCENES = [
   ['bags', `__ui.toggle('inv', true)`],
   ['character', `__ui.toggle('char', true)`],
@@ -21,14 +23,25 @@ export const UI_SCENES = [
   ['tip-good', `__ui.toggle('inv', true); __stage.tip('.cell[aria-label^="Copper Ore"]')`],
   ['list', `__stage.station('market'); __ui.listDialog(__stage.item())`],
   ['bags-pouch', `__stage.pouch(); __ui.toggle('inv', true); __ui.renderInv(); document.querySelector('#inv .bg-pouch').scrollIntoView()`],
+  ['station-factor', `__stage.station('scorch_factor')`, true],
+  ['camp-barter', `__stage.camp()`, true],
+  ['hud-fight', `__stage.fight()`, true],
   ['marchbook', `__ui.readAbout()`],
-  ['marchbook-page', `__ui.readAbout(__stage.article({ mat: 'ore_copper' }))`],
+  // (a page of each kind, by its id; a beast has one once it is felled)
+  ['marchbook-page', `__ui.readAbout('item.ore_copper')`],
+  ['marchbook-beast', `__stage.met().then(() => __ui.readAbout('beast.wolf'))`],
+  ['marchbook-trade', `__ui.readAbout('skill.smithing')`],
+  ['marchbook-table', `__ui.readAbout('list.making.forge')`],
+  ['resident-card', `__stage.card('resident')`],
+  ['town-card', `__stage.card('town')`],
+  ['wayside-card', `__stage.card('wayside')`],
   ['goal-tip', `__stage.goalTip('key:bags')`],
   ['questbook', `__stage.quests(); __ui.book.toggle(true)`],
   ['questbook-goods', `__stage.quests(true); __ui.book.toggle(true)`, true],
 ];
 
 export async function stageUi(page, rich = false) {
+  await page.evaluate(`window.__cardStage = ${cardStage}`);
   await page.evaluate(async (rich) => {
     const g = window.__game;
     const { makeItem } = await import('/src/game/loot.ts');
@@ -54,7 +67,6 @@ export async function stageUi(page, rich = false) {
     const { pouched } = await import('/src/data/itembook.ts');
     const { MATERIALS } = await import('/src/data/items.ts');
     const { QUESTS } = await import('/src/data/quests.ts');
-    const { articleOf } = await import('/src/game/wiki.ts');
     const POUCH = MATERIALS.map((m) => m.id).filter(pouched).filter((_, i) => i % 2 === 0);
     const GOODS_STEPS = [['q_next_boots', 3], ['q_tibs_list', 5], ['q_smoke_first', 5]];
     window.__stage = {
@@ -65,7 +77,14 @@ export async function stageUi(page, rich = false) {
         window.__ui.showTip(c.dataset.tip, b.left, b.top);
       },
       item: () => g.p.inv.findIndex((e) => e && e.kind === 'item'),
-      article: (what) => articleOf(g, what) ?? '',
+      // the beasts a hunter of level 45 has felled
+      met: async () => {
+        const { veteran } = await import('/tests/fixtures/wikifield.ts');
+        const { beasts, felled } = veteran(30).p;
+        g.p.beasts = { ...structuredClone(beasts), ...g.p.beasts };
+        g.p.felled = { ...structuredClone(felled), ...g.p.felled };
+      },
+      card: window.__cardStage,
       // a pouch with parts, finds and spoils of every kind in it
       pouch: () => POUCH.forEach((id, i) => g.giveMat('player', id, 1 + ((i * 7) % 23))),
       // the questbook under way: a road's step, a riddle, an errand (`goods`: steps that ask for several goods instead)
@@ -94,9 +113,48 @@ export async function stageUi(page, rich = false) {
         if (best) ((g.p.x = best.x + 0.5), (g.p.y = best.y + 0.5), (g.path = []));
         g.emit('station', st);
       },
+      // a fight that is going badly: an elite and two wolves on the hero, a quarter of their health left, two techniques cooling
+      async fight() {
+        const { applyElite } = await import('/src/game/elites.ts');
+        const wolves = g.monsters.filter((m) => !m.dead && m.def.id === 'wolf').slice(0, 3);
+        const [first] = wolves;
+        [g.p.x, g.p.y, g.path] = [first.x + 1, first.y, []];
+        if (!first.elite) applyElite(first, ['frenzied', 'warded'], 'Frenzied Grey Wolf');
+        wolves.forEach((m, i) => (([m.x, m.y] = [g.p.x + [1.2, -1.1, 0.2][i], g.p.y + [0.3, 0.7, -1.2][i]]), (m.hp = m.maxHp * 0.6)));
+        g.playerDie = () => {};
+        const hold = () => {
+          g.p.hp = g.stats.maxHp * 0.27;
+          [g.cooldowns.rend, g.cooldowns.sweep] = [g.now + 2.4, g.now + 6.2];
+          g.action ??= { type: 'attack', monster: first };
+          for (const m of wolves) ((m.target = 'player'), (m.hp = Math.max(m.hp, m.maxHp * 0.3)));
+        };
+        hold();
+        clearInterval(window.__fight);
+        window.__fight = setInterval(hold, 100);
+      },
+      // a night fire by a road with three campers at it who have goods and coin, the player beside it, and their barter open
+      async camp() {
+        const R = await import('/src/game/roadcamps.ts');
+        const phase = (R.PITCH_FROM + R.PITCH_UNTIL) / 2, { DAY_CYCLE_MS } = await import('/src/render/daylight.ts');
+        g.wallClock = () => (Math.floor(Date.now() / DAY_CYCLE_MS) + phase) * DAY_CYCLE_MS;
+        const folk = g.s.agents.filter((a) => a.online).slice(0, 3);
+        const site = R.campSites(g.world).findIndex((_, i) => !R.roadCamps(g).some((c) => c.site === i));
+        if (site < 0) throw new Error('no road camps in this world (the solo one has them)');
+        const c = R.pitchCamp(g, site, folk, true);
+        c.lit = g.now || 1;
+        folk.forEach((a, i) => {
+          [a.x, a.y] = [c.x + 1.2 * Math.cos(i * 2), c.y + 1.2 * Math.sin(i * 2)];
+          a.gold = Math.max(a.gold, 900);
+          for (const [m, q] of [['ore_copper', 14], ['log_pine', 22], ['food_trout', 9], ['hide', 12]].slice(i)) ((a.bag[m] = (a.bag[m] ?? 0) + q), (a.beliefs[m] ??= 6 + i));
+        });
+        [g.p.x, g.p.y, g.path] = [c.x + 1.8, c.y, []];
+        g.emit('campBarter', site);
+      },
       reset() {
+        if (window.__fight) (clearInterval(window.__fight), delete window.__fight, delete g.playerDie, (g.p.hp = g.stats.maxHp));
         g.stopAction?.();
         window.__ui.closeAll();
+        document.querySelector('.trial')?.remove();
         window.__ui.marchbook.close();
         window.__ui.book.toggle(false);
         if (window.__ui.introShown) ((window.__ui.introShown = null), delete window.__ui.introTick, window.__ui.renderGoals());

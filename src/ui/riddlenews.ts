@@ -22,6 +22,6 @@ export function hookRiddleNews(g: Game, toast: (text: string, color: string, ms:
     if (kind === 'ready' && id === WEEK_ID) g.addFx('levelup', g.p.x, g.p.y);
   });
   g.on('questRealm', (kind: string) => {
-    if (kind === 'solve' && riddleNewsHeard(g)) toast(riddleNewsLine(g), '#cfc0a0', 4000);
+    if (kind === 'solve' && riddleNewsHeard(g)) toast(riddleNewsLine(g), 'var(--soft)', 4000);
   });
 }

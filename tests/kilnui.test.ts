@@ -31,7 +31,7 @@ function game(level = 1, mats: Record<string, number> = {}) {
 /** A ware on the fire as it was `ago` seconds ago, `heat` in degrees. */
 const light = (g: Game, w: string, heat: number, more: Partial<KilnSave> = {}, ago = 0) => (g.p.kiln = { w, at: Math.floor(g.now) - ago, h: heat * 3, ...more });
 const word = (html: string) => /<p class="kiln-word" aria-live="polite">([^<]*)<\/p>/.exec(html)?.[1];
-const row = (html: string, ware: string) => html.split('<div class="kiln-ware').find((r) => r.includes(`data-ware="${ware}"`))!;
+const row = (html: string, ware: string) => html.split('<div class="recipe kiln-ware').find((r) => r.includes(`data-ware="${ware}"`))!;
 /** The html's buttons as the page would find them. */
 function page(html: string) {
   const buttons = [...html.matchAll(/<button([^>]*)>/g)].map(([, a]) => ({
@@ -99,7 +99,7 @@ describe('kilnui', () => {
     expect(kilnHtml(g)).toContain('kiln-hole');
     expect(word(kilnHtml(g))).toBeUndefined();
     const css = readFileSync(new URL('../src/ui/kiln.css', import.meta.url), 'utf8');
-    for (const paint of ['#5a2018', '#c83a28', '#f07828', '#ffd070', '#fff6e0']) expect(css).toContain(paint);
+    for (const heat of [1, 2, 3, 4, 5]) expect(css).toContain(`--paint: var(--heat-${heat})`);
     expect(css).toContain('transition: fill 0.5s');
   });
 
@@ -108,7 +108,7 @@ describe('kilnui', () => {
     g.p.kiln = { w: '', at: 0, h: 0, t: { ware_flask: 7, ware_crock: 25 } };
     const html = kilnHtml(g);
     const flask = row(html, 'ware_flask');
-    for (const text of ['Clay Flask', 'Lv 1', '8× Red Clay', 'wants cherry', 'true 7 of 10']) expect(flask).toContain(text);
+    for (const text of ['Clay Flask', 'Lv 1', '<b>8/8</b> Red Clay', 'wants cherry', 'true 7 of 10']) expect(flask).toContain(text);
     expect(flask).toContain('The Alembic: eight petals and a flask make six tonics where four came.');
     expect(row(html, 'ware_crock')).toContain('true 10 of 10');
     for (const use of WARE_ROWS) {
@@ -119,7 +119,7 @@ describe('kilnui', () => {
     const glazed = row(html, 'ware_flask_glazed');
     expect(glazed).toContain(' locked');
     expect(glazed).toContain('Lv 16');
-    expect(glazed).toContain('4× Pine Resin');
+    expect(glazed).toContain('<b>0/4</b> Pine Resin');
     expect(page(html).find('kset', 'ware_flask_glazed')!.disabled).toBe(true);
     expect(page(html).find('kset', 'ware_flask')!.disabled).toBe(false);
     // 16 clay for a crock, 8 in the bags
@@ -271,11 +271,11 @@ describe('kilnui', () => {
     expect(toast).not.toHaveBeenCalled();
     answer = 'bags';
     press('kdraw');
-    expect(toast).toHaveBeenLastCalledWith(refusalOf(g, 'kilnDraw', 'bags'), '#ff8080');
+    expect(toast).toHaveBeenLastCalledWith(refusalOf(g, 'kilnDraw', 'bags'), 'var(--bad)');
     breath.mockRestore();
   });
 
-  it("`lit` until the ware is drawn (a phone's bags wait), `full` when it has rung and they have no room", () => {
+  it("`lit` until the ware is drawn (the bags wait), `full` when it has rung and they have no room", () => {
     const g = game();
     const state = () => /^<div class="kiln (\w+)"/.exec(kilnHtml(g))![1];
     expect(state()).toBe('cold');
@@ -285,10 +285,5 @@ describe('kilnui', () => {
     expect(state()).toBe('lit');
     g.p.inv.forEach((e, i) => e ?? (g.p.inv[i] = { kind: 'mat', id: 'hide', qty: 1 }));
     expect(state()).toBe('full');
-  });
-
-  it('44 px buttons on a phone', () => {
-    const css = readFileSync(new URL('../src/ui/kiln.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/@media \(max-width: 700px\)[^{]*\{\s*\.kiln button \{ min-height: 44px; \}/);
   });
 });

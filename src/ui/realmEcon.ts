@@ -1,7 +1,7 @@
 // Realm › Economy charts and Realm › Chronicle feed, in the interface kit (docs/design/look2-ui.md B4). Kept out of
 // ui.ts so it stays small. panels/guild.css is layout only.
 import './panels/guild.css';
-import { escapeHtml, fmtDuration, fmtGold } from '../core/util';
+import { escapeHtml, fmtDuration } from '../core/util';
 import { bindCells, emptyHtml, rowHtml, sectHtml } from './kit/kit';
 import { MAT, MATERIALS } from '../data/items';
 import { matIcon } from './maticon';
@@ -9,8 +9,8 @@ import { CLOSED_ECON, CLOSED_TALK } from '../data/realmclosed';
 import type { Game } from '../game/game';
 import { SNAP_EVERY, ensureHistory, moneySupply, priceSeries } from '../game/history';
 import { ensureChronicle } from '../game/chronicle';
-import { lineChart, sparkline } from './charts';
-import { touchWords } from './touch';
+import { lineChart, sizeCharts, sparkline } from './charts';
+import { coinHtml } from './text';
 
 let selMat = '';
 let ledgerOpen = false;
@@ -43,12 +43,12 @@ export function econHtml(g: Game, ledgerTable: string): string {
   const span = h.snaps.length > 1 ? fmtDuration(h.snaps[h.snaps.length - 1].t - h.snaps[0].t) : '';
   const plate = (label: string, value: string) => `<div class="card ec-plate"><b>${value}</b><span class="k-n">${label}</span></div>`;
   const chart = (id: string, size: string) => `<canvas id="${id}" class="ec-chart ${size}"></canvas>`;
-  return `<div class="ec-plates">${plate('Coin in circulation', `<span class="gold">${fmtGold(Math.round(moneySupply(g.s)))}</span>`)}${plate('Price index', `${last ? last.index.toFixed(2) : '—'}× base`)}${plate('Adventurers', String(g.s.agents.length + 1))}${plate('Open orders', String(g.s.market.orders.length))}${plate('Gear listings', String(g.s.market.listings.length))}</div>
+  return `<div class="ec-plates">${plate('Coin in circulation', `<span class="gold">${coinHtml(Math.round(moneySupply(g.s)))}</span>`)}${plate('Price index', `${last ? last.index.toFixed(2) : '—'}× base`)}${plate('Adventurers', String(g.s.agents.length + 1))}${plate('Open orders', String(g.s.market.orders.length))}${plate('Gear listings', String(g.s.market.listings.length))}</div>
     <div class="dim fs-xs">${h.snaps.length} snapshots${span ? ` over ${span}` : ''}: one every 10 minutes lately, sparser further back.</div>
     ${chart('ch-supply', 'ec-tall')}
     ${chart('ch-flow', 'ec-mid')}
     ${chart('ch-index', 'ec-low')}
-    ${sectHtml('Material prices', traded.length)}<div class="dim fs-xs">${touchWords('click one for its chart')}</div>
+    ${sectHtml('Material prices', traded.length)}<div class="dim fs-xs">click one for its chart</div>
     ${selMat ? chart('ch-mat', 'ec-tall') : ''}
     <div class="ec-prices">${rows || emptyHtml('📈', 'No trades recorded yet.')}</div>
     <details id="econ-ledger"${ledgerOpen ? ' open' : ''}><summary class="title">Gold created & destroyed (all time)</summary>${ledgerTable}</details>`;
@@ -66,29 +66,32 @@ export function bindEcon(el: HTMLElement, g: Game, rerender: () => void) {
     return (v * SNAP_EVERY) / Math.max(SNAP_EVERY, dt);
   };
   const cv = (id: string) => el.querySelector<HTMLCanvasElement>('#' + id);
+  const sparks = el.querySelectorAll<HTMLCanvasElement>('[data-spark]');
+  sizeCharts(el.querySelectorAll<HTMLCanvasElement>('.ec-chart'));
+  sizeCharts(sparks, true);
   const s1 = cv('ch-supply');
-  if (s1) lineChart(s1, [{ label: 'Gold', color: '#ffd75a', values: snaps.map((s) => s.supply) }], { times, now, yFmt: short, title: 'Money supply (gold)', even: true });
+  if (s1) lineChart(s1, [{ label: 'Gold', color: '#ecae2a', values: snaps.map((s) => s.supply) }], { times, now, yFmt: short, title: 'Money supply (gold)', even: true });
   const s2 = cv('ch-flow');
   if (s2)
     lineChart(
       s2,
       [
-        { label: 'Created', color: '#5dd36a', values: snaps.map((s, i) => per10(s.faucet, i)), bars: true },
-        { label: 'Destroyed', color: '#e06a5a', values: snaps.map((s, i) => per10(s.sink, i)), bars: true },
+        { label: 'Created', color: '#9ccb6a', values: snaps.map((s, i) => per10(s.faucet, i)), bars: true },
+        { label: 'Destroyed', color: '#ee5532', values: snaps.map((s, i) => per10(s.sink, i)), bars: true },
       ],
       { times, now, yFmt: short, title: 'Faucets vs sinks (per 10 min)', zero: true, even: true },
     );
   const s3 = cv('ch-index');
-  if (s3) lineChart(s3, [{ label: 'Index', color: '#5aa8ff', values: snaps.map((s) => s.index) }], { times, now, yFmt: (v) => v.toFixed(2), title: 'Price index (median price ÷ base value)', ref: { v: 1, label: 'base' }, even: true });
+  if (s3) lineChart(s3, [{ label: 'Index', color: '#2fa394', values: snaps.map((s) => s.index) }], { times, now, yFmt: (v) => v.toFixed(2), title: 'Price index (median price ÷ base value)', ref: { v: 1, label: 'base' }, even: true });
   const s4 = cv('ch-mat');
   if (s4 && selMat) {
     const ser = priceSeries(h, selMat);
     const m = MAT[selMat];
-    lineChart(s4, [{ label: m.name, color: m.color || '#ffd75a', values: ser.map((p) => p.v) }], { times: ser.map((p) => p.t), now, yFmt: short, title: `${m.name} — last trade price (gold)`, ref: { v: m.baseValue, label: `base ${m.baseValue}g` }, even: true });
+    lineChart(s4, [{ label: m.name, color: m.color || '#ecae2a', values: ser.map((p) => p.v) }], { times: ser.map((p) => p.t), now, yFmt: short, title: `${m.name} — last trade price (gold)`, ref: { v: m.baseValue, label: `base ${m.baseValue}g` }, even: true });
   }
   const det = el.querySelector<HTMLDetailsElement>('#econ-ledger');
   if (det) det.ontoggle = () => (ledgerOpen = det.open);
-  el.querySelectorAll<HTMLCanvasElement>('[data-spark]').forEach((c) => sparkline(c, priceSeries(h, c.dataset.spark!).map((p) => p.v)));
+  sparks.forEach((c) => sparkline(c, priceSeries(h, c.dataset.spark!).map((p) => p.v)));
   const list = el.querySelector<HTMLElement>('.ec-prices');
   if (list) bindCells(list);
   el.querySelectorAll<HTMLElement>('[data-emat]').forEach(

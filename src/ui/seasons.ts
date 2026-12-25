@@ -8,6 +8,7 @@ import { countMat } from '../game/inventory';
 import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, festivalAt, festivalGoods, festivalTop, offerValue, ownSeason, seasonDef, seasonMods } from '../game/seasons';
 import { goodIcon, rowHtml } from './kit/kit';
 import { signs } from './kit/signs';
+import { foldAttr } from './panels/shared';
 import { keepTogether } from './text';
 
 /** One-line HUD label under the minimap (tooltip lists the modifiers). */
@@ -49,26 +50,27 @@ function festivalHtml(g: Game): string {
   </div>`;
 }
 
-/** Realm panel card: the current season, its modifiers and what comes next. */
+/** Realm panel card: the current season and what comes next; unfolded, what it changes, its find and its festival. */
 export function seasonRealmHtml(g: Game): string {
   const { def, idx, end } = currentSeason(g);
   const next = seasonDef(idx + 1);
   const ks = ownSeason(g).keepsakes ?? 0;
   // R2-live: a realm's page names the season, and says nothing of its turn or its feast
   const sighted = g.sim.mirrored;
+  const fest = sighted ? '' : festivalHtml(g);
   const head = rowHtml({
     pic: def.icon,
     name: `<b style="color:${def.color}">${escapeHtml(def.name)}</b>`,
-    small: `<div class="dim fs-xs rl-flavor">${escapeHtml(def.flavor)}</div>`,
-    right: sighted ? '' : `<span class="k-n rl-when">${fmtDuration(end - g.now)} left · then ${next.icon} ${escapeHtml(next.name)}</span>`,
+    small: sighted ? '' : `<div class="rl-when">${fmtDuration(end - g.now)} left<span class="rl-next"> · </span>${fest ? '<span class="gold">its festival is on</span>' : `<span class="rl-next">then ${next.icon} ${escapeHtml(next.name)}</span>`}</div>`,
   });
-  return `<div class="season-realm card rl-card" style="--tc:${def.color}">
-    ${head}
+  return `<details class="season-realm card rl-card"${foldAttr('season')} style="--tc:${def.color}">
+    <summary>${head}</summary>
+    <div class="dim fs-xs">${escapeHtml(def.flavor)}</div>
     <div class="k-chips">${seasonMods(def).map((m) => `<span class="k-chip">${escapeHtml(m)}</span>`).join('')}</div>
     <div class="dim fs-xs">Seasonal find: <span style="color:${MAT[def.mat].color}">${goodIcon(def.mat)} ${escapeHtml(MAT[def.mat].name)}</span> (brewed at the Alembic into ${escapeHtml(MAT[def.tonic].name)})${ks && !sighted ? ` · Festival keepsakes: ${ks}` : ''}</div>
-    ${sighted ? '' : festivalHtml(g)}
+    ${fest}
     ${sighted ? '' : flourishHtml(g)}
-  </div>`;
+  </details>`;
 }
 
 /** Festival flourishes: weave a spare keepsake into this season's cosmetic, and pick which one to wear. */

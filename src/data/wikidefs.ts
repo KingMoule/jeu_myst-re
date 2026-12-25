@@ -102,11 +102,10 @@ export interface Opened {
 
 export const LOOK_IT_UP = 'Look it up';
 
-/** The teaching card `key:book`. `touch` keeps "Menu, then ", which keyhints.ts drops where the buttons stand open. */
+/** The teaching card `key:book`. */
 export const BOOK_CARD = {
   name: 'The Marchbook',
   card: 'Press L over anything to look it up: where it comes from and what it is for.',
-  touch: 'Hold a finger on a thing to look it up, or tap Menu, then Marchbook to search.',
 } as const;
 
 /** The Help window's lines, as [key, words]. */
@@ -114,7 +113,6 @@ export const HELP_DESK: readonly (readonly [string, string])[] = [
   ['L', 'look up what is under the mouse, or open the Marchbook'],
   ['Right click', 'an item, a beast or a tree: look it up'],
 ];
-export const HELP_TOUCH: readonly (readonly [string, string])[] = [['Long-press', 'an item for its menu, or a beast, a tree or a vein to look it up']];
 
 /** The twelve great ones: `key` the article's (`boss.<key>`), `record` its key in the record (game/spoils.ts), `land` its zone. */
 export const BOSSES: readonly { key: string; record: string; name: string; land?: number; once?: boolean }[] = [

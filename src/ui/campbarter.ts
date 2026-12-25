@@ -1,13 +1,15 @@
 import { act } from '../game/ops';
 import { escapeHtml, fmtGold } from '../core/util';
 import { MAT } from '../data/items';
-import { CAMP_COLOR } from '../data/roadcamps';
 import { STALL_SITE } from '../game/croftguests';
 import { BARTER_RANGE, barterBook, type BarterOffer } from '../game/campbarter';
 import { countMat } from '../game/inventory';
 import type { Game } from '../game/game';
 import { signs } from './kit/signs';
-import { goodIcon } from './kit/kit';
+import { goodCell, rowHtml, sectHtml, winHead } from './kit/kit';
+import { dress } from './cut/sheets';
+import { camp } from './cut/sheets/camp';
+import './panels/camp.css';
 
 /**
  * Adventurers × map 5: the Campfire barter dialog. Two short lists, what the campers carry and what they would take
@@ -16,8 +18,8 @@ import { goodIcon } from './kit/kit';
 export function campBarterHtml(g: Game, site: number): string {
   const book = barterBook(g, site);
   const stall = site === STALL_SITE;
-  const head = `<h2 class="title campbarter" style="color:${CAMP_COLOR}">${stall ? 'Barter at the gate' : 'Campfire barter'}${book?.camp ? ` <span class="sub">${escapeHtml(book.place)}</span>` : ''}</h2>`;
-  if (!book) return `${head}<p class="dim">${stall ? 'Nobody at the gate stall is in the mood to trade.' : 'The fire is too far, or nobody by it is in the mood to trade.'}</p><div class="row"><span class="spacer"></span><button data-no>Close</button></div>`;
+  const head = winHead({ cls: 'campbarter', title: stall ? 'Barter at the gate' : 'Campfire barter', sub: book?.camp ? escapeHtml(book.place) : undefined });
+  if (!book) return `${head}<p class="dim">${stall ? 'Nobody at the gate stall is in the mood to trade.' : 'The fire is too far, or nobody by it is in the mood to trade.'}</p>`;
   const qtys = (o: BarterOffer, cap: number, side: 'buy' | 'sell') =>
     barterQtySlots(o.max)
       .map((n, i) => {
@@ -28,18 +30,24 @@ export function campBarterHtml(g: Game, site: number): string {
       })
       .join('');
   const row = (o: BarterOffer, side: 'buy' | 'sell') => {
-    const d = MAT[o.mat];
     const cap = side === 'buy' ? Math.floor(g.p.gold / o.unit) : o.max;
     const note = side === 'sell' ? ` · you have ${countMat(g.p.inv, o.mat)}` : '';
-    return `<div class="recipe cb-row" data-${side}="${o.mat}" data-ag="${o.agent.id}"><span class="ic" style="color:${d.color}">${goodIcon(o.mat)}</span><div style="flex:1;min-width:0"><div>${escapeHtml(d.name)} <span class="nw"><span class="gold">${fmtGold(o.unit)}</span><span class="dim fs-xs"> each</span></span></div>
-      <div class="dim fs-xs">${escapeHtml(o.agent.name)} · up to ${o.max}${note}</div></div><div class="cb-q">${qtys(o, cap, side)}</div></div>`;
+    return rowHtml({
+      pic: goodCell(o.mat),
+      name: escapeHtml(MAT[o.mat].name),
+      small: `<div class="dim fs-xs">${escapeHtml(o.agent.name)} · up to ${o.max}${note}</div>`,
+      right: cap < 1 ? `<span class="cb-short">Need ${fmtGold(o.unit - g.p.gold)} more</span>` : '',
+      fig: `${fmtGold(o.unit)}`,
+      acts: cap < 1 ? '' : `<span class="cb-q">${qtys(o, cap, side)}</span>`,
+      data: { [side]: o.mat, ag: o.agent.id },
+    });
   };
   const sells = book.sells.length ? book.sells.map((o) => row(o, 'buy')).join('') : '<p class="dim fs-xs">Their packs hold nothing they will part with.</p>';
   const buys = book.buys.length ? book.buys.map((o) => row(o, 'sell')).join('') : '<p class="dim fs-xs">You carry nothing they want, or their purses are thin.</p>';
-  return `${head}<p class="dim fs-xs">Each ${stall ? 'guest' : 'camper'} names their own price, a little over what they think a thing is worth when selling and a little under when buying. No post, no tax: the coin goes straight from hand to hand.</p>
-    <h3 style="margin:8px 0 4px">They carry</h3>${sells}
-    <h3 style="margin:10px 0 4px">They would take</h3>${buys}
-    <div class="row" style="margin-top:10px"><span class="gold">Your gold: ${fmtGold(g.p.gold)}</span><span class="spacer"></span><button data-no>Close</button></div>`;
+  return `${head}<div class="cb-body cut-scroll"><p class="dim fs-xs" title="A little over what they think a thing is worth when selling, a little under when buying. The coin goes straight from hand to hand.">Each ${stall ? 'guest' : 'camper'} names their own price. No post, no tax.</p>
+    ${sectHtml('They carry <span class="cb-each">each</span>')}${sells}
+    ${sectHtml('They would take <span class="cb-each">each</span>')}${buys}</div>
+    <div class="cb-gold">Your gold: <b>${fmtGold(g.p.gold)}</b></div>`;
 }
 
 /**
@@ -64,7 +72,8 @@ export function bindCampBarter(el: HTMLElement, g: Game, site: number, close: ()
   const draw = () => {
     shown = g.p.gold;
     el.innerHTML = signs(campBarterHtml(g, site));
-    el.querySelectorAll<HTMLElement>('[data-no]').forEach((b) => (b.onclick = close));
+    dress(el, camp);
+    el.querySelectorAll<HTMLElement>('[data-close]').forEach((b) => (b.onclick = close));
     el.querySelectorAll<HTMLElement>('[data-ag]').forEach((r) =>
       r.querySelectorAll<HTMLButtonElement>('[data-q]').forEach(
         (b) =>
@@ -74,10 +83,10 @@ export function bindCampBarter(el: HTMLElement, g: Game, site: number, close: ()
             const book = barterBook(g, site);
             const unit = (r.dataset.buy ? book?.sells : book?.buys)?.find((o) => o.agent.id === r.dataset.ag && o.mat === mat)?.unit ?? 0;
             const res = r.dataset.buy ? act(g, 'barterBuy', site, r.dataset.ag!, r.dataset.buy, q) : act(g, 'barterSell', site, r.dataset.ag!, r.dataset.sell!, q);
-            if (res !== 'ok') g.toast(WHY[res] ?? 'No trade.', '#ff8080');
+            if (res !== 'ok') g.toast(WHY[res] ?? 'No trade.', 'var(--bad)');
             else {
               const name = MAT[mat]?.name ?? 'goods';
-              g.toast(`${r.dataset.buy ? 'Bought' : 'Sold'} ${q} ${name} for ${fmtGold(unit * q)}`, '#ffd47a');
+              g.toast(`${r.dataset.buy ? 'Bought' : 'Sold'} ${q} ${name} for ${fmtGold(unit * q)}`, 'var(--gilt)');
             }
             draw();
           }),

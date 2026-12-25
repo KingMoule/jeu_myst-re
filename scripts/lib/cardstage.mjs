@@ -1,0 +1,16 @@
+// The cards of a town and of the road, for the pictures (uiscenes.mjs): only a realm has the people behind them, so a picture of the
+// page alone lays the card's own html on its own panel, with words made for the picture. Runs in the page.
+export async function cardStage(kind) {
+  const F = await import('/src/ui/townsfolk.ts'), { onLeaf } = await import('/src/ui/leafcard.ts'), { signs } = await import('/src/ui/kit/signs.ts');
+  const { nameMenu } = await import('/src/ui/kit/menus.ts'), T = await import('/src/ui/towncard.ts'), W = await import('/src/ui/waysidecard.ts');
+  let el = document.querySelector('.trial');
+  el?.remove();
+  el = document.createElement('div'); el.className = 'panel frame trial'; document.querySelector('#ui').append(el);
+  const rows = [{ id: 'a', icon: '⚒️', text: 'Four tin bars, for the bell rope.', sub: 'You carry 2 of 4.', bar: [2, 4], act: { op: 'x', label: 'Hand in', args: [] }, why: 'Need 2 more tin bars.' }, { id: 'b', icon: '💰', text: 'A week of the vault, kept for you.', act: { op: 'x', label: 'Pay 40g', args: [] } }, { id: 'c', icon: '📜', text: 'The tally is full and can be handed in.', act: { op: 'tallyPay', label: 'Hand it in', args: [] } }];
+  const model = { seat: 'courier', name: 'Oswin Tarrow', trade: 'the courier', place: 'the gate yard', question: 'What is on the road today?', line: [], rows, mark: { id: 'm', icon: '🔖', text: 'Your mark: 12 parcels brought.' }, quest: { id: 'q', title: 'The Long Way Round', text: 'Take the sealed letter to the toll house before the lamps are lit.', acts: [{ op: 'questAccept', label: 'I will take it', args: ['q'] }, { op: 'townTalk', label: 'Ask about the seal', args: ['courier', 'q'] }] }, facts: {} };
+  if (kind === 'resident') { el.id = 'resident'; el.innerHTML = signs(F.cardHtml(model)); el.querySelector('.tf-line').innerHTML = F.lineHtml([{ text: 'Mud to the axles past the ford, and two wheels gone. If you are going that way, go early.' }]); el.querySelector('.tf-answer').innerHTML = signs(F.answerHtml(model, { note: { id: 'quest:q', at: 0, icon: '', text: "The seal is the reeve's own. I did not ask twice.", said: { quest: 'q', title: 'x' } } })); el.querySelector('.tf-foot').innerHTML = F.footHtml('Notice Board', { patron: 'the wardens', tier: 3 }); }
+  if (kind === 'town') { el.id = 'towncard'; const { TOWN_CARDS } = await import('/src/data/towncards.ts').catch(() => ({})); const id = Object.keys(TOWN_CARDS)[0]; el.innerHTML = signs(T.townCardHtml(id, [{ key: 'front', lines: ['Raised by those who stayed,', 'for those who went on ahead.', { seen: 'The lower half is worn smooth by hands.' }], names: ['Aldith Rooke', 'Shotbot', 'Wen Harrow', 'Corin Vale'], more: 12 }, { key: 'back', lines: ['x'] }], 'front', 'Shotbot', 'Home of the bell ringer and two cats.')); }
+  if (kind === 'wayside') { el.id = 'wayside'; el.innerHTML = signs(W.waysideCardHtml({ ...model, name: 'Marten Ashby' })); el.querySelector('.tf-line').innerHTML = F.lineHtml([{ text: "Sit if you like. The fire is nobody's." }]); el.querySelector('.tf-answer').innerHTML = signs(F.answerHtml({ ...model, quest: undefined, mark: undefined }, {})); }
+  nameMenu(el, kind);
+  el.classList.add('open'); onLeaf(el); window.__ui.underFrame(el);
+}

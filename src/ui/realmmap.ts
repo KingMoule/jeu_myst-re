@@ -1,9 +1,9 @@
 // Realm 2.0 R1.8 (docs/design/map2.md §6 "World map", §7): the world map of a chunked realm (the `?realm=big` dev
-// harness; the server's realm later). Opened by M, the minimap or the phone's map button in place of the solo map.
+// harness; the server's realm later). Opened by M, or the minimap in place of the solo map.
 // - Three zooms (Realm, Land, Local), with wheel, buttons, drag, double-click and a two-finger pinch in between.
-// - The base comes from the plan, never a chunk: a coarse field (realmmapdata.ts) painted as parchment, with coasts,
-//   land borders, rivers and ridges; the explored mask (realm/explored.ts) lifts the parchment where the character has
-//   been, showing the land's own colours (the chunk stream's colour tiles, kept in an atlas as they come).
+// - The base comes from the plan, never a chunk: a coarse field (realmmapdata.ts) cut into plates, one flat ink a land by how
+//   hard it is, its woods as strokes, water and the closed lands left standing in the black; where the character has been
+//   (realm/explored.ts) the ground itself is printed (the chunk stream's colour tiles, kept in an atlas as they come).
 // - Over it: roads tinted by their band's danger against your level (closed ones dashed), districts' bands in the
 //   same tints, crossings, hubs, unwoven lands in their haze with their work's progress, the frontier hatched past the Beacon Line and the
 //   line's chain (linked links glow, a cold link is a dotted gap), camps, places and elites seen, you and your goal.
@@ -20,6 +20,8 @@ import { ELITE_COLOR } from '../data/elites';
 import { LANDS } from '../data/lands';
 import { PLACES, placeDef } from '../data/places';
 import { placeSeen } from '../game/places';
+import { cut, gouge, hand, path } from './cut/knife';
+import { outlines } from './cut/sheets/land';
 import { lookTileColor, COARSE_KIND, LOOK_NAMES, type RealmTiles } from '../render/realmlooks';
 import {
   buildField,
@@ -45,6 +47,10 @@ import {
 } from './realmmapdata';
 import { unstirred } from '../game/wild/cairn';
 import { signs } from './kit/signs';
+import { dress } from './cut/sheets';
+import { realmmap as realmmapSheet } from './cut/sheets/realmmap';
+import { nameMenu } from './kit/menus';
+import { closeHtml } from './kit/kit';
 
 const SIZE = EXPLORE_CN * EXPLORE_CHUNK;
 /** Atlas pixels a tile's side (the explored colours: 4 tiles a pixel, 16 px a chunk). */
@@ -55,14 +61,71 @@ const SLICE_MS = 5;
 /** Hub and crossing hit radius in CSS pixels (map2 §6: 44 px targets). */
 const HIT = 22;
 
-const INK = '#2b2116';
-const HALO = 'rgba(244,234,208,0.9)';
-const GOLD = '#ffd34a';
-/** Parchment by land family (1 forest, 2 fen, 3 ash, 4 snow). */
-const PARCH: Record<number, [number, number, number]> = { 1: [214, 204, 160], 2: [206, 200, 164], 3: [212, 194, 168], 4: [224, 220, 206] };
-const PARCH_DEFAULT: [number, number, number] = [216, 202, 166];
-const SEA: [number, number, number] = [156, 178, 176];
-const LAKE: [number, number, number] = [138, 172, 182];
+/** The map's plates (docs/design/menus-cut.md): the unseen is the block nobody has cut, what was walked is printed. */
+const SOOT = '#15120e';
+const CHALK = '#eef0e2';
+const STONE = '#8b8f80';
+const HAZE = '#c3c6b6';
+const EMBER = '#ee5532';
+const GOLD = '#f2c23e';
+const LETTERS = "'Cut Line', sans-serif";
+const BLOCK = "'Cut Block', 'Cut Line', sans-serif";
+type Rgb = [number, number, number];
+/** The block itself: water, and the lands nobody has opened, are left standing in it. */
+const BLOCK_RGB: Rgb = [21, 18, 14];
+/** Water on walked ground, and the swell of the sea. */
+const LAKE: Rgb = [30, 82, 80];
+const SEA = '#235c58';
+/** The inks of the open lands, by how hard they are, and what their names are cut in. */
+const LAND = [
+  { upto: 12, ink: '#53b5a3', name: SOOT },
+  { upto: 28, ink: '#2b6f66', name: CHALK },
+  { upto: 46, ink: '#e0823c', name: SOOT },
+  { upto: Infinity, ink: CHALK, name: SOOT },
+];
+const landInk = (top: number) => LAND.find((l) => top <= l.upto)!;
+const WOODED = new Set(['woods', 'forest', 'pinewood', 'thicket']);
+const BURNT = new Set(['ash', 'cinder', 'slag']);
+/** The inks walked ground is printed in. */
+const PRINT: Record<'field' | 'wood' | 'bare' | 'fire' | 'rock', Rgb> = { field: [79, 179, 160], wood: [43, 111, 102], bare: [238, 240, 226], fire: [224, 130, 60], rock: [92, 92, 80] };
+
+/** One of the few inks for a colour of the world: a print has no in-betweens. */
+export function inkOf(r: number, g: number, b: number): Rgb {
+  const top = Math.max(r, g, b), low = Math.min(r, g, b), lum = r * 0.3 + g * 0.59 + b * 0.11;
+  if (top - low < 28) return lum > 138 ? PRINT.bare : lum > 48 ? PRINT.rock : BLOCK_RGB;
+  if (b === top) return lum > 165 ? PRINT.bare : LAKE;
+  if (g === top) return lum > 84 ? PRINT.field : PRINT.wood;
+  return lum > 128 ? PRINT.bare : lum > 58 ? PRINT.fire : PRINT.rock;
+}
+function print(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  const im = ctx.getImageData(x, y, w, h);
+  const d = im.data;
+  for (let o = 0; o < d.length; o += 4) if (d[o + 3]) [d[o], d[o + 1], d[o + 2]] = inkOf(d[o], d[o + 1], d[o + 2]);
+  clean(d, w, h);
+  clean(d, w, h);
+  ctx.putImageData(im, x, y);
+}
+/** A knife cuts no single dots: a pixel that few of its eight neighbours share takes the ink most of them have. */
+function clean(d: Uint8ClampedArray, w: number, h: number) {
+  const ink = new Int32Array(w * h), near = new Int32Array(8);
+  for (let k = 0; k < ink.length; k++) ink[k] = d[k * 4 + 3] ? (d[k * 4] << 16) | (d[k * 4 + 1] << 8) | d[k * 4 + 2] : -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      if (ink[k] < 0) continue;
+      let n = 0;
+      for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++)
+        for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) if ((i !== x || j !== y) && ink[j * w + i] >= 0) near[n++] = ink[j * w + i];
+      let best = ink[k], most = 0, own = 0;
+      for (let a = 0; a < n; a++) {
+        let c = 0;
+        for (let b = 0; b < n; b++) if (near[b] === near[a]) c++;
+        if (near[a] === ink[k]) own = c;
+        if (c > most) (most = c), (best = near[a]);
+      }
+      if (own < 4 && most > own) (d[k * 4] = best >> 16), (d[k * 4 + 1] = (best >> 8) & 255), (d[k * 4 + 2] = best & 255);
+    }
+}
 
 /** What a click on the map found. */
 type Pick =
@@ -79,7 +142,6 @@ interface Pointer {
   sy: number;
 }
 
-const hex = (c: [number, number, number]) => `rgb(${c[0]},${c[1]},${c[2]})`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export class RealmMap {
@@ -94,10 +156,13 @@ export class RealmMap {
   private field: MapField | null = null;
   private fieldIt: Generator<number> | null = null;
   private fieldDone = 0;
-  private parch: HTMLCanvasElement | null = null;
+  /** The lands as cut plates, first to last, in tiles. */
+  private plates: { ink: string; d: Path2D; strokes?: boolean }[] = [];
+  private closed: Path2D | null = null;
+  /** The print under the marks, kept until the view or what it shows changes. */
+  private readonly under = document.createElement('canvas');
+  private underKey = '';
   private colourBase: HTMLCanvasElement | null = null;
-  private coast: Path2D | null = null;
-  private borders: Path2D | null = null;
   private districtLines: Path2D | null = null;
   private rivers: { path: Path2D; w: number }[] = [];
   private anchors: ({ x: number; y: number; depth: number } | null)[] = [];
@@ -105,8 +170,10 @@ export class RealmMap {
   // the explored colours and the fog
   private readonly atlas: HTMLCanvasElement;
   private readonly atlasHas = new Uint8Array(EXPLORE_CN * EXPLORE_CN);
-  private fog: HTMLCanvasElement | null = null;
-  private fogKey = '';
+  private seen: Path2D | null = null;
+  private seenKey = '';
+  /** The crisp tiles of the local zoom, printed in the map's inks. */
+  private readonly printed = new WeakMap<object, HTMLCanvasElement>();
   private tilesRev = -1;
   // layers rebuilt as the realm or the level changes
   private hazeMask: HTMLCanvasElement | null = null;
@@ -114,7 +181,6 @@ export class RealmMap {
   private stateKey = '';
   private hatchHaze: HTMLCanvasElement | null = null;
   private hatchLine: HTMLCanvasElement | null = null;
-  private grain: HTMLCanvasElement | null = null;
   private scratch: HTMLCanvasElement | null = null;
   // things seen this session (positions: the save keeps their ids, the chunks their places)
   private readonly seenPlaces = new Map<string, { x: number; y: number; name: string; spent: boolean }>();
@@ -152,15 +218,16 @@ export class RealmMap {
     this.atlas.width = this.atlas.height = ATLAS;
     const el = document.createElement('div');
     el.id = 'realmmap';
+    nameMenu(el, 'realmmap');
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'World map');
     el.innerHTML = `<div class="rm-frame frame">
-      <div class="rm-head">
-        <span class="title rm-title">The March</span>
+      <div class="rm-head k-head">
+        <span class="title k-title rm-title">The March</span>
         <span class="rm-where"></span>
         <span class="spacer"></span>
         <div class="rm-stops" role="group" aria-label="Zoom">${ZOOM_NAMES.map((n, i) => `<button class="small" data-z="${i}">${n}</button>`).join('')}</div>
-        <button class="rm-x" aria-label="Close the map" title="Close (M or Esc)">✕</button>
+        ${closeHtml({ cls: 'rm-x', label: 'Close the map', title: 'Close (M or Esc)' })}
       </div>
       <div class="rm-body">
         <canvas class="rm-canvas"></canvas>
@@ -225,6 +292,7 @@ export class RealmMap {
     // the first time, it opens on the land round you; then as you left it
     if (!this.opened) this.scale = this.stops()[1];
     this.opened = true;
+    dress(this.el.querySelector<HTMLElement>('.rm-frame')!, realmmapSheet);
     this.centreOnPlayer(false);
     this.dirty = true;
     this.loop();
@@ -274,63 +342,33 @@ export class RealmMap {
     this.field = f;
   }
 
-  /** Once the field is in: the parchment, the land colours, the coasts, borders and rivers, the names' anchors. */
+  /** Once the field is in: the lands' plates, the walked ground's colours, the rivers, the names' anchors. */
   private *bake(f: MapField): Generator<void> {
     const n = f.n;
     const regions = this.plan.regions();
-    const parch = canvasOf(n);
     const base = canvasOf(n);
-    const pi = parch.getContext('2d')!.createImageData(n, n);
     const bi = base.getContext('2d')!.createImageData(n, n);
     for (let j = 0; j < n; j++) {
       if (j % 32 === 0) yield;
       for (let i = 0; i < n; i++) {
         const k = j * n + i;
         const o = k * 4;
-        const e = f.elev[k];
-        // a hill shade from the north-west, and a little grain
-        const en = f.elev[Math.max(0, j - 1) * n + Math.max(0, i - 1)];
-        const shade = Math.max(-0.12, Math.min(0.12, (en - e) * 3.2));
-        const grain = ((Math.imul(k, 2654435761) >>> 27) - 16) * 0.004;
-        let c: [number, number, number];
-        if (f.water[k] === W_SEA) c = SEA;
-        else if (f.water[k] === W_LAKE) c = LAKE;
-        else {
-          const r = regions[f.region[k]];
-          const p = (r && PARCH[r.family]) || PARCH_DEFAULT;
-          const m = 1 - shade + grain;
-          c = [p[0] * m, p[1] * m, p[2] * m];
-        }
-        pi.data[o] = c[0];
-        pi.data[o + 1] = c[1];
-        pi.data[o + 2] = c[2];
-        pi.data[o + 3] = 255;
+        bi.data[o + 3] = 255;
         // the land's own colours (explored ground still on its way: the plan's looks)
         if (f.water[k] === W_SEA) {
-          // (the sea under the fog is the parchment's: no dark seam where the fog's edge thins)
-          bi.data.set([SEA[0], SEA[1], SEA[2], 255], o);
+          [bi.data[o], bi.data[o + 1], bi.data[o + 2]] = LAKE;
           continue;
         }
         const look = f.look[k];
         const name = look < LOOK_NAMES.length ? LOOK_NAMES[look] : 'sea';
         const rgb = parseInt(lookTileColor(look, COARSE_KIND[name]).slice(1), 16);
-        const m2 = 1 - shade * 0.8;
-        bi.data[o] = ((rgb >> 16) & 255) * m2;
-        bi.data[o + 1] = ((rgb >> 8) & 255) * m2;
-        bi.data[o + 2] = (rgb & 255) * m2;
-        bi.data[o + 3] = 255;
+        [bi.data[o], bi.data[o + 1], bi.data[o + 2]] = inkOf((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
       }
     }
     yield;
-    parch.getContext('2d')!.putImageData(pi, 0, 0);
     base.getContext('2d')!.putImageData(bi, 0, 0);
-    this.parch = parch;
     this.colourBase = base;
-    yield;
-    this.coast = toPath(yield* borderSteps(f, (k) => (f.water[k] === W_SEA ? -1 : 0)));
-    yield;
-    this.borders = toPath(yield* borderSteps(f, (k) => (f.water[k] === W_SEA ? -1 : f.region[k]), true));
-    yield;
+    yield* this.cutLands(f);
     this.districtLines = toPath(yield* borderSteps(f, (k) => (f.region[k] < 0 ? -1 : f.district[k]), true));
     yield;
     this.anchors = regionAnchors(f, regions.length, this.plan.hubs());
@@ -357,9 +395,77 @@ export class RealmMap {
     }
     this.rivers.sort((a, b) => a.w - b.w);
     yield;
-    this.grain = grainCanvas();
-    this.hatchHaze = hatchCanvas(10, 'rgba(110,100,88,0.32)', 1);
-    this.hatchLine = hatchCanvas(7, 'rgba(150,40,28,0.42)', -1);
+    this.hatchHaze = hatchCanvas(11, STONE, 1);
+    this.hatchLine = hatchCanvas(13, EMBER, -1);
+  }
+
+  /** Every land cut out of the block with straight strokes, as the solo map is (cut/sheets/land.ts): the open ones in the ink of
+   *  how hard they are, their woods and ash as strokes across the way to their middle; the closed ones an outline. */
+  private *cutLands(f: MapField): Generator<void> {
+    const { n, step } = f;
+    const regions = this.plan.regions();
+    const box = regions.map(() => [n, n, 0, 0]);
+    for (let k = 0; k < n * n; k++) {
+      const b = f.water[k] === W_SEA ? undefined : box[f.region[k]];
+      if (!b) continue;
+      const x = k % n, y = (k / n) | 0;
+      if (x < b[0]) b[0] = x;
+      if (y < b[1]) b[1] = y;
+      if (x > b[2]) b[2] = x;
+      if (y > b[3]) b[3] = y;
+    }
+    const closed = new Path2D();
+    // the open sea: a few strokes of the knife in groups, well off every shore
+    const q = hand(53), S = 62, sea = (x: number, y: number) => x < 0 || y < 0 || x >= n || y >= n || f.water[y * n + x] === W_SEA;
+    let swell = '';
+    for (let y = S / 2; y < n; y += S)
+      for (let x = S / 2 - n; x < n * 2; x += S) {
+        const cx = Math.round(x + (q() - 0.5) * S * 0.7), cy = Math.round(y + (q() - 0.5) * S * 0.7);
+        if (q() < 0.3 || ![-13, 0, 13].every((v) => [-20, 0, 20].every((u) => sea(cx + u, cy + v)))) continue;
+        for (let i = 0; i < 3; i++) swell += gouge((cx - 15 + i * 6) * step, (cy - 6 + i * 6) * step, (cx + 7 + i * 6 + q() * 7) * step, (cy - 8 + i * 6) * step, 3.6 * step, 0.4);
+      }
+    this.plates = [{ ink: SEA, d: new Path2D(swell), strokes: true }];
+    for (const g of regions) {
+      const [x0, y0, x1, y1] = box[g.index];
+      if (x1 < x0) continue;
+      yield;
+      const w = x1 - x0 + 1, h = y1 - y0 + 1;
+      const at = (x: number, y: number) => (y + y0) * n + x + x0;
+      const ring = (inside: (k: number) => boolean, slack: number, least: number) =>
+        outlines((x, y) => inside(at(x, y)), w, h, slack, least).map((r) => path(r.map(([x, y]) => [(x + x0) * step, (y + y0) * step]))).join('');
+      const mine = (k: number) => f.region[k] === g.index && f.water[k] !== W_SEA;
+      const land = ring(mine, 1.2, 14);
+      if (!g.woven) {
+        closed.addPath(new Path2D(land));
+        continue;
+      }
+      const { ink } = landInk(g.band[1]);
+      this.plates.push({ ink, d: new Path2D(land) });
+      yield;
+      const r = hand(31 + g.index), G = 6, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      let d = '';
+      for (let y = 0; y < h - G; y += G)
+        for (let x = 0; x < w - G; x += G) {
+          let wood = 0, burnt = 0, own = 0;
+          for (let c = 0; c < G * G; c++) {
+            const k = at(x + (c % G), y + ((c / G) | 0));
+            if (!mine(k)) continue;
+            own++;
+            const look = LOOK_NAMES[f.look[k]] ?? '';
+            if (WOODED.has(look)) wood++;
+            else if (BURNT.has(look)) burnt++;
+          }
+          const most = Math.max(wood, burnt);
+          if (own < G * G || most < G * G * 0.4) continue;
+          const cx = x + x0 + G * (0.5 + (r() - 0.5) * 0.7), cy = y + y0 + G * (0.5 + (r() - 0.5) * 0.7);
+          const a = Math.atan2(cy - my, cx - mx) + (wood >= burnt ? 0.9 : 0.35) + (r() - 0.5) * 0.3, q = G * (0.4 + (most / (G * G)) * 0.32);
+          d += gouge((cx - Math.cos(a) * q) * step, (cy - Math.sin(a) * q) * step, (cx + Math.cos(a) * q) * step, (cy + Math.sin(a) * q) * step, G * step * (0.24 + r() * 0.18), 0.35);
+        }
+      const lakes = ring((k) => f.region[k] === g.index && f.water[k] === W_LAKE, 0.8, 6);
+      this.plates.push({ ink: SOOT, d: new Path2D(d), strokes: true }, { ink: SOOT, d: new Path2D(lakes) });
+    }
+    this.closed = closed;
+    yield;
   }
 
   /** The explored colours: each explored chunk's colour tile, kept in the atlas once it comes (16 px a chunk). */
@@ -376,9 +482,10 @@ export class RealmMap {
       if (this.atlasHas[id] || !isExplored(bits, id)) continue;
       const c = t.tile(id);
       if (!c || c.width < 64) continue;
-      ctx.drawImage(c, (id % EXPLORE_CN) * side, ((id / EXPLORE_CN) | 0) * side, side, side);
+      const ax = (id % EXPLORE_CN) * side, ay = ((id / EXPLORE_CN) | 0) * side;
+      ctx.drawImage(c, ax, ay, side, side);
+      print(ctx, ax, ay, side, side);
       this.atlasHas[id] = 1;
-      this.fogKey = '';
     }
   }
 
@@ -402,35 +509,29 @@ export class RealmMap {
     }
   }
 
-  /** The fog: the parchment, lifted (softly) where the character has been. Rebuilt as the mask grows. */
-  private fogLayer(): HTMLCanvasElement | null {
-    if (!this.parch) return null;
+  /** Where the character has been, cut out of the block with straight strokes (in tiles). Cut again as they walk on. */
+  private seenGround(): Path2D {
     const bits = exploredMask(this.g.s);
     const key = `${exploredCount(bits)}:${this.g.s.realm2?.explored ?? ''}`;
-    if (this.fog && key === this.fogKey) return this.fog;
-    this.fogKey = key;
-    const fog = this.fog ?? canvasOf(ATLAS);
-    const ctx = fog.getContext('2d')!;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, ATLAS, ATLAS);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.parch, 0, 0, ATLAS, ATLAS);
-    // the mask: a pixel a chunk, upscaled softly
-    const m = canvasOf(EXPLORE_CN);
-    const mi = m.getContext('2d')!.createImageData(EXPLORE_CN, EXPLORE_CN);
-    for (let id = 0; id < EXPLORE_CN * EXPLORE_CN; id++) if (isExplored(bits, id)) mi.data[id * 4 + 3] = 255;
-    m.getContext('2d')!.putImageData(mi, 0, 0);
-    const big = canvasOf(ATLAS);
-    const bc = big.getContext('2d')!;
-    bc.imageSmoothingEnabled = false;
-    bc.filter = 'blur(5px)';
-    bc.drawImage(m, 0, 0, ATLAS, ATLAS);
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.drawImage(big, 0, 0);
-    ctx.drawImage(big, 0, 0);
-    ctx.globalCompositeOperation = 'source-over';
-    this.fog = fog;
-    return fog;
+    if (this.seen && key === this.seenKey) return this.seen;
+    this.seenKey = key;
+    // four cells a chunk; a corner of the grid is cut off where most of what lies round it is unseen
+    const K = 4, n = EXPLORE_CN * K, cell = EXPLORE_CHUNK / K;
+    const at = (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n && isExplored(bits, Math.floor(y / K) * EXPLORE_CN + Math.floor(x / K));
+    const inside = (x: number, y: number) => {
+      let k = 0;
+      for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (at(x + u, y + v)) k++;
+      return k > 12;
+    };
+    const r = hand(7);
+    const out = new Path2D();
+    for (const ring of outlines(inside, n, n, 1.3)) {
+      const pts = cut(ring.map(([x, y]) => [x * cell, y * cell] as [number, number]), r, 60, 4);
+      pts.forEach(([x, y], i) => (i ? out.lineTo(x, y) : out.moveTo(x, y)));
+      out.closePath();
+    }
+    this.seen = out;
+    return out;
   }
 
   /** The masks of the unwoven lands (the haze) and of the land past the Beacon Line (the frontier, less the ground round linked sites). */
@@ -702,10 +803,10 @@ export class RealmMap {
       const c = hubCard(this.plan, h, lvl, road, here, sighted);
       const target = this.w.guide.pin?.hub === h.id;
       const dz = DANGER[c.danger];
-      html = `<div class="rm-card-head"><div><div class="rm-card-name">${esc(c.name)}</div><div class="rm-card-sub">${esc(c.kind)}${c.start ? ' · start' : ''}</div></div>
-        <button class="rm-card-x" aria-label="Close the card">✕</button></div>
+      html = `<div class="rm-card-head"><div><div class="k-title rm-card-name">${esc(c.name)}</div><div class="rm-card-sub">${esc(c.kind)}${c.start ? ' · start' : ''}</div></div>
+        ${closeHtml({ cls: 'rm-card-x', label: 'Close the card' })}</div>
         <div class="rm-chips"><span class="rm-chip" style="--c:${dz.color}"><b>${c.band}</b> ${dz.word}</span>${
-          c.here ? '<span class="rm-chip" style="--c:#9fe0ff">You are here</span>' : c.road ? `<span class="rm-chip" style="--c:#e8dcc4">${c.road.minutes} min by road · ${c.road.tiles} tiles</span>` : c.woven ? '' : '<span class="rm-chip" style="--c:#cfc6b0">In the haze</span>'
+          c.here ? `<span class="rm-chip" style="--c:${GOLD}">You are here</span>` : c.road ? `<span class="rm-chip" style="--c:${CHALK}">${c.road.minutes} min by road · ${c.road.tiles} tiles</span>` : c.woven ? '' : `<span class="rm-chip" style="--c:${HAZE}">In the haze</span>`
         }</div>
         ${c.woven ? '' : '<p class="rm-note">This land is not woven in yet: its roads fade into the haze.</p>'}
         <div class="rm-sect">Services</div><div class="rm-tags">${c.services.map((s) => `<span>${esc(s)}</span>`).join('')}</div>
@@ -718,16 +819,16 @@ export class RealmMap {
     } else if (p.kind === 'crossing') {
       const t = crossingText(p.id, p.open, lvl);
       const dz = t.danger === null ? null : DANGER[t.danger];
-      html = `<div class="rm-card-head"><div><div class="rm-card-name">${esc(t.name)}</div><div class="rm-card-sub">Crossing</div></div><button class="rm-card-x" aria-label="Close the card">✕</button></div>
-        <div class="rm-chips">${p.open ? '<span class="rm-chip" style="--c:#7fc46a">Open</span>' : '<span class="rm-chip" style="--c:#cfc6b0">Closed</span>'}${dz ? `<span class="rm-chip" style="--c:${dz.color}">${dz.word} for you</span>` : ''}</div>
+      html = `<div class="rm-card-head"><div><div class="k-title rm-card-name">${esc(t.name)}</div><div class="rm-card-sub">Crossing</div></div>${closeHtml({ cls: 'rm-card-x', label: 'Close the card' })}</div>
+        <div class="rm-chips">${p.open ? `<span class="rm-chip" style="--c:${DANGER[0].color}">Open</span>` : `<span class="rm-chip" style="--c:${HAZE}">Closed</span>`}${dz ? `<span class="rm-chip" style="--c:${dz.color}">${dz.word} for you</span>` : ''}</div>
         <ul class="rm-needs">${t.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
     } else if (p.kind === 'beacon') {
       const b = this.plan.line().find((x) => x.id === p.id);
       if (!b) return this.select(null);
       const before = b.after ? this.plan.line().find((x) => x.id === b.after)?.name : null;
       const state = b.linked ? 'Lit and linked: the Beacon Line holds here.' : b.lit ? 'Lit, but cut off: the site before it is dark.' : 'Cold. No fire burns here.';
-      html = `<div class="rm-card-head"><div><div class="rm-card-name">${esc(cap(b.name))}</div><div class="rm-card-sub">Beacon site · ${esc(this.plan.regionName(b.region))}</div></div><button class="rm-card-x" aria-label="Close the card">✕</button></div>
-        <div class="rm-chips"><span class="rm-chip" style="--c:${b.linked ? GOLD : b.lit ? '#ffb060' : '#cfc6b0'}">${b.linked ? 'Linked' : b.lit ? 'Lit' : 'Cold'}</span></div>
+      html = `<div class="rm-card-head"><div><div class="k-title rm-card-name">${esc(cap(b.name))}</div><div class="rm-card-sub">Beacon site · ${esc(this.plan.regionName(b.region))}</div></div>${closeHtml({ cls: 'rm-card-x', label: 'Close the card' })}</div>
+        <div class="rm-chips"><span class="rm-chip" style="--c:${b.linked ? GOLD : b.lit ? EMBER : HAZE}">${b.linked ? 'Linked' : b.lit ? 'Lit' : 'Cold'}</span></div>
         <ul class="rm-needs"><li>${state}</li><li>${b.root ? 'A root of the line: the chain climbs from here.' : `A link of the chain, after ${esc(before ?? 'another site')}.`}</li><li>Past the line: no respawn, no caravan, and the best spoils.</li></ul>`;
     } else {
       const r = this.plan.regions()[p.region];
@@ -735,8 +836,8 @@ export class RealmMap {
       const hubs = this.plan.hubs().filter((h) => h.region === r.index);
       const dz = DANGER[dangerFor(r.band, lvl)];
       const role = r.role === 'start' ? 'A starting land' : r.role === 'frontier' ? 'Frontier, past the Beacon Line' : r.role === 'sealed' ? 'Sealed' : 'A land of the middle bands';
-      html = `<div class="rm-card-head"><div><div class="rm-card-name">${esc(r.name)}</div><div class="rm-card-sub">${role}</div></div><button class="rm-card-x" aria-label="Close the card">✕</button></div>
-        <div class="rm-chips"><span class="rm-chip" style="--c:${dz.color}"><b>${bandText(r.band)}</b> ${dz.word}</span>${u ? `<span class="rm-chip" style="--c:#cfc6b0">${u.turn}</span>` : ''}</div>
+      html = `<div class="rm-card-head"><div><div class="k-title rm-card-name">${esc(r.name)}</div><div class="rm-card-sub">${role}</div></div>${closeHtml({ cls: 'rm-card-x', label: 'Close the card' })}</div>
+        <div class="rm-chips"><span class="rm-chip" style="--c:${dz.color}"><b>${bandText(r.band)}</b> ${dz.word}</span>${u ? `<span class="rm-chip" style="--c:${HAZE}">${u.turn}</span>` : ''}</div>
         ${u ? workHtml(u) : ''}
         ${hubs.length ? `<div class="rm-sect">Hubs</div><div class="rm-tags">${hubs.map((h) => `<span>${esc(h.name)} · ${bandText(h.band)}</span>`).join('')}</div>` : ''}`;
     }
@@ -761,14 +862,12 @@ export class RealmMap {
     // bring a picked mark into the open part of the map when the card would cover it
     const mark = p.kind === 'hub' ? { x: p.hub.x, y: p.hub.y } : p.kind === 'crossing' ? p : p.kind === 'beacon' ? this.plan.line().find((b) => b.id === p.id) : null;
     if (fresh && mark) {
-      const [x, y] = this.toScreen(mark.x, mark.y);
+      const [x] = this.toScreen(mark.x, mark.y);
       const r = this.card.getBoundingClientRect();
       const cr = this.canvas.getBoundingClientRect();
       const cardLeft = r.left - cr.left;
-      const cardTop = r.top - cr.top;
-      const phone = r.width > cr.width * 0.8;
-      if ((phone && y > cardTop - 30) || (!phone && x > cardLeft - 30)) {
-        const [tx, ty] = this.toTile(phone ? this.W / 2 : cardLeft / 2, phone ? cardTop / 2 : this.H / 2);
+      if (x > cardLeft - 30) {
+        const [tx, ty] = this.toTile(cardLeft / 2, this.H / 2);
         this.animateTo(this.cx + mark.x - tx, this.cy + mark.y - ty, this.scale);
       }
     }
@@ -835,10 +934,8 @@ export class RealmMap {
     this.measure();
     this.clampView();
     const ctx = this.ctx;
-    const { W, H, dpr } = this;
+    const { dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = hex(SEA);
-    ctx.fillRect(0, 0, W, H);
     const stops = this.stops();
     const detail = detailAt(this.scale, stops);
     this.el.querySelectorAll<HTMLButtonElement>('[data-z]').forEach((b) => b.classList.toggle('on', +b.dataset.z! === nearestStop(this.scale, stops)));
@@ -847,53 +944,28 @@ export class RealmMap {
     const whereText = where >= 0 ? `${this.plan.regionName(where)} · ${bandText(this.plan.groundBandAt(this.g.p.x, this.g.p.y))}` : '';
     if (whereEl.textContent !== whereText) whereEl.textContent = whereText;
     if (!this.field) {
+      ctx.fillStyle = SOOT;
+      ctx.fillRect(0, 0, this.W, this.H);
       this.status.textContent = `Unrolling the map… ${Math.round(this.fieldDone * 100)}%`;
       this.status.hidden = false;
       return;
     }
     this.status.hidden = true;
-    // the ground: the land's colours under the fog, the explored colour tiles, the fog (the parchment)
-    const tile = (img: CanvasImageSource, side: number, smooth: boolean) => {
-      ctx.imageSmoothingEnabled = smooth;
-      const [x0, y0] = this.toScreen(0, 0);
-      ctx.drawImage(img, x0, y0, SIZE * this.scale, SIZE * this.scale);
-      void side;
-    };
-    tile(this.colourBase!, 0, true);
-    tile(this.atlas, 0, this.scale < ATLAS_K * 2);
-    if (detail === 2 && this.tiles) this.drawCrisp();
-    const fog = this.fogLayer();
-    if (fog) {
-      tile(fog, 0, true);
-      // rivers ink the parchment only: explored ground shows its own water
-      this.throughFog(fog, (c, px) => {
-        c.lineJoin = c.lineCap = 'round';
-        c.strokeStyle = 'rgba(70,112,140,0.9)';
-        for (const r of this.rivers) {
-          c.lineWidth = Math.max(1.3 * px, r.w * 2);
-          c.stroke(r.path);
-        }
-        // the coast's ink too: the field's coast is coarse, explored ground shows its own shore
-        if (this.coast) {
-          c.strokeStyle = 'rgba(58,48,36,0.8)';
-          c.lineWidth = 1.4 * px;
-          c.stroke(this.coast);
-        }
-      });
-    }
+    // the print is drawn again only when the view, the walked ground or a land's state changes
+    const seen = this.seenGround();
     this.stateLayers();
-    if (this.hazeMask) this.hatch(this.hazeMask, this.hatchHaze!, 'rgba(238,232,218,0.42)');
-    if (this.lineMask) this.hatch(this.lineMask, this.hatchLine!, null);
-    // paper grain over it all
-    if (this.grain) {
-      ctx.save();
-      ctx.globalAlpha = 0.5;
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.fillStyle = ctx.createPattern(this.grain, 'repeat')!;
-      ctx.fillRect(0, 0, W, H);
-      ctx.restore();
+    const key = `${this.canvas.width}x${this.canvas.height}:${dpr}:${this.cx}:${this.cy}:${this.scale}:${this.seenKey}:${this.stateKey}:${this.tilesRev}`;
+    if (key !== this.underKey) {
+      this.underKey = key;
+      this.drawUnder(detail, seen);
+      const u = this.under;
+      if (u.width !== this.canvas.width || u.height !== this.canvas.height) ((u.width = this.canvas.width), (u.height = this.canvas.height));
+      u.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    } else {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(this.under, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    this.drawLines(detail);
     this.drawRoads(detail);
     this.drawChain(detail);
     this.drawCrossings(detail);
@@ -902,6 +974,54 @@ export class RealmMap {
     this.drawLabels(detail);
     this.drawYou();
     this.drawScale();
+  }
+
+  /** The lands as cut plates, the walked ground printed inside its own edge, the closed lands' hatching, borders and peaks. */
+  private drawUnder(detail: number, seen: Path2D) {
+    const ctx = this.ctx;
+    ctx.fillStyle = SOOT;
+    ctx.fillRect(0, 0, this.W, this.H);
+    const tile = (img: CanvasImageSource, smooth: boolean) => {
+      ctx.imageSmoothingEnabled = smooth;
+      const [x0, y0] = this.toScreen(0, 0);
+      ctx.drawImage(img, x0, y0, SIZE * this.scale, SIZE * this.scale);
+    };
+    this.tileSpace((c, px) => {
+      c.lineJoin = 'miter';
+      c.strokeStyle = SOOT;
+      // (two lands never touch: the knife went between them)
+      c.lineWidth = 3.4 * px;
+      for (const p of this.plates) {
+        // (close by, a stroke would be as large as a field)
+        if (p.strokes && detail === 2) continue;
+        c.fillStyle = p.ink;
+        c.fill(p.d, 'evenodd');
+        if (p.ink !== SOOT && !p.strokes) c.stroke(p.d);
+      }
+      c.lineJoin = c.lineCap = 'round';
+      for (const r of this.rivers) {
+        c.lineWidth = Math.max(2.2 * px, r.w * 2);
+        c.stroke(r.path);
+      }
+    });
+    ctx.save();
+    this.tileSpacePath((c) => c.clip(seen, 'evenodd'));
+    tile(this.colourBase!, true);
+    tile(this.atlas, false);
+    if (detail === 2 && this.tiles) this.drawCrisp();
+    ctx.restore();
+    this.tileSpace((c, px) => {
+      c.lineJoin = 'miter';
+      c.strokeStyle = SOOT;
+      c.lineWidth = 9 * px;
+      c.stroke(seen);
+      c.strokeStyle = CHALK;
+      c.lineWidth = 3.4 * px;
+      c.stroke(seen);
+    });
+    if (this.hazeMask) this.hatch(this.hazeMask, this.hatchHaze!, null);
+    if (this.lineMask) this.hatch(this.lineMask, this.hatchLine!, null);
+    this.drawLines(detail);
   }
 
   /** The local zoom: each explored chunk's own colour tile, one pixel a tile. */
@@ -915,8 +1035,15 @@ export class RealmMap {
       for (let cx = Math.max(0, Math.floor(x0 / 64)); cx <= Math.min(31, Math.floor(x1 / 64)); cx++) {
         const id = cy * EXPLORE_CN + cx;
         if (!isExplored(bits, id)) continue;
-        const c = this.tiles!.tile(id);
-        if (!c || c.width < 64) continue;
+        const t = this.tiles!.tile(id);
+        if (!t || t.width < 64) continue;
+        let c = this.printed.get(t);
+        if (!c) {
+          this.printed.set(t, (c = canvasOf(64)));
+          const x = c.getContext('2d')!;
+          x.drawImage(t, 0, 0, 64, 64);
+          print(x, 0, 0, 64, 64);
+        }
         const [sx, sy] = this.toScreen(cx * 64, cy * 64);
         // (a hair over, so no seam shows between two tiles)
         ctx.drawImage(c, sx, sy, 64 * this.scale + 0.5, 64 * this.scale + 0.5);
@@ -948,24 +1075,11 @@ export class RealmMap {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
-  /** Lines drawn in tile space, kept only where the fog is (its alpha: the unexplored parchment). */
-  private throughFog(fog: HTMLCanvasElement, fn: (ctx: CanvasRenderingContext2D, px: number) => void) {
-    const s = this.scratch ?? (this.scratch = document.createElement('canvas'));
-    if (s.width !== this.canvas.width || s.height !== this.canvas.height) ((s.width = this.canvas.width), (s.height = this.canvas.height));
-    const c = s.getContext('2d')!;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalCompositeOperation = 'source-over';
-    c.clearRect(0, 0, s.width, s.height);
+  /** A path of tile coordinates applied (clipped by) with the canvas's own state kept. */
+  private tileSpacePath(fn: (ctx: CanvasRenderingContext2D) => void) {
     const [x0, y0] = this.toScreen(0, 0);
-    c.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, x0 * this.dpr, y0 * this.dpr);
-    fn(c, 1 / this.scale);
-    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    c.globalCompositeOperation = 'destination-in';
-    c.imageSmoothingEnabled = true;
-    c.drawImage(fog, x0, y0, SIZE * this.scale, SIZE * this.scale);
-    c.globalCompositeOperation = 'source-over';
-    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.ctx.drawImage(s, 0, 0);
+    this.ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, x0 * this.dpr, y0 * this.dpr);
+    fn(this.ctx);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
@@ -979,31 +1093,28 @@ export class RealmMap {
     ctx.restore();
   }
 
-  /** Land borders, districts' edges and the ridges' peaks (rivers and coasts: throughFog). */
+  /** The closed lands' outlines, districts' edges and the ridges' peaks. */
   private drawLines(detail: number) {
     this.tileSpace((ctx, px) => {
       ctx.lineJoin = ctx.lineCap = 'round';
       if (detail > 0 && this.districtLines) {
-        ctx.strokeStyle = 'rgba(58,48,36,0.25)';
-        ctx.lineWidth = 1 * px;
-        ctx.setLineDash([2 * px, 3 * px]);
+        ctx.strokeStyle = SOOT;
+        ctx.lineWidth = 1.4 * px;
+        ctx.setLineDash([5 * px, 5 * px]);
         ctx.stroke(this.districtLines);
       }
-      if (this.borders) {
-        ctx.strokeStyle = 'rgba(92,40,30,0.55)';
-        ctx.lineWidth = 1.6 * px;
-        ctx.setLineDash([6 * px, 4 * px]);
-        ctx.stroke(this.borders);
+      if (this.closed) {
+        ctx.strokeStyle = STONE;
+        ctx.lineWidth = 2.2 * px;
         ctx.setLineDash([]);
+        ctx.stroke(this.closed);
       }
     });
     // ridges: a peak every so often along each range (smaller ones closer in)
     if (detail === 2) return;
     const ctx = this.ctx;
     ctx.save();
-    ctx.strokeStyle = 'rgba(60,46,34,0.7)';
-    ctx.fillStyle = 'rgba(244,234,208,0.55)';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = CHALK;
     const every = detail === 0 ? 34 : 18;
     for (const r of this.plan.ranges()) {
       let next = every / 2;
@@ -1017,12 +1128,9 @@ export class RealmMap {
           const [sx, sy] = this.toScreen(ax + (bx - ax) * t, ay + (by - ay) * t);
           if (sx < -10 || sy < -10 || sx > this.W + 10 || sy > this.H + 10) continue;
           const h = (detail === 0 ? 4 : 6) + r.height * (detail === 0 ? 6 : 10);
-          ctx.beginPath();
-          ctx.moveTo(sx - h * 0.8, sy + h * 0.35);
-          ctx.lineTo(sx, sy - h * 0.65);
-          ctx.lineTo(sx + h * 0.8, sy + h * 0.35);
-          ctx.fill();
-          ctx.stroke();
+          // a peak: black, its lit side one cut of chalk
+          shape(ctx, SOOT, [sx - h * 0.95, sy + h * 0.42, sx - h * 0.05, sy - h * 0.85, sx + h, sy + h * 0.42]);
+          shape(ctx, CHALK, [sx - h * 0.72, sy + h * 0.3, sx - h * 0.02, sy - h * 0.62, sx + h * 0.08, sy - h * 0.1, sx - h * 0.16, sy + h * 0.3]);
         }
         along += seg;
       }
@@ -1037,14 +1145,14 @@ export class RealmMap {
     const width = detail === 0 ? 1.6 : detail === 1 ? 2.6 : 3.6;
     this.tileSpace((ctx, px) => {
       ctx.lineJoin = ctx.lineCap = 'round';
-      // a dark casing first, so a road reads over the land's colours as well as on parchment
-      ctx.strokeStyle = 'rgba(30,22,14,0.55)';
-      ctx.lineWidth = (width + 1.6) * px;
+      // a black casing first, so a road reads on every ink
+      ctx.strokeStyle = SOOT;
+      ctx.lineWidth = (width + 4) * px;
       for (const e of edges) if (e.open) ctx.stroke(edgePath(e));
       for (const e of edges) {
         const p = edgePath(e);
         if (!e.open) {
-          ctx.strokeStyle = 'rgba(120,108,92,0.75)';
+          ctx.strokeStyle = STONE;
           ctx.lineWidth = Math.max(1, width - 0.8) * px;
           ctx.setLineDash([3 * px, 4 * px]);
           ctx.stroke(p);
@@ -1065,7 +1173,7 @@ export class RealmMap {
           const path = new Path2D();
           path.moveTo(this.g.p.x, this.g.p.y);
           for (const [x, y] of pts) path.lineTo(x + 0.5, y + 0.5);
-          ctx.strokeStyle = 'rgba(30,22,14,0.8)';
+          ctx.strokeStyle = SOOT;
           ctx.lineWidth = (width + 3.2) * px;
           ctx.setLineDash([0.1 * px, (width + 5) * px]);
           ctx.stroke(path);
@@ -1091,18 +1199,18 @@ export class RealmMap {
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
       if (l.state === 'linked') {
-        ctx.strokeStyle = 'rgba(255,190,70,0.35)';
+        ctx.strokeStyle = SOOT;
         ctx.lineWidth = 9;
         ctx.stroke();
-        ctx.strokeStyle = '#ffd36a';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = GOLD;
+        ctx.lineWidth = 4;
         ctx.stroke();
       } else {
-        ctx.strokeStyle = 'rgba(30,22,14,0.55)';
-        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = SOOT;
+        ctx.lineWidth = 5;
         ctx.setLineDash(l.state === 'lit' ? [7, 5] : [1, 6]);
         ctx.stroke();
-        ctx.strokeStyle = l.state === 'lit' ? '#ffb060' : 'rgba(236,226,206,0.95)';
+        ctx.strokeStyle = l.state === 'lit' ? EMBER : CHALK;
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.setLineDash([]);
@@ -1143,20 +1251,12 @@ export class RealmMap {
     for (const c of this.w.awakeCamps?.() ?? []) {
       const [x, y] = this.toScreen(c.x + 0.5, c.y + 0.5);
       if (!vis(x, y)) continue;
-      ctx.fillStyle = '#b8402a';
-      ctx.strokeStyle = 'rgba(20,14,10,0.9)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 6);
-      ctx.lineTo(x + 6, y + 4);
-      ctx.lineTo(x - 6, y + 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      shape(ctx, SOOT, [x - 1, y - 10, x + 10, y + 7, x - 10, y + 6]);
+      shape(ctx, EMBER, [x - 1, y - 6, x + 6, y + 4, x - 6, y + 4]);
     }
     for (const p of this.seenPlaces.values()) {
       const [x, y] = this.toScreen(p.x + 0.5, p.y + 0.5);
-      if (vis(x, y)) diamond(ctx, x, y, 5, '#ffd47a');
+      if (vis(x, y)) diamond(ctx, x, y, 5, GOLD);
     }
     for (const e of this.elites()) {
       const [x, y] = this.toScreen(e.x, e.y);
@@ -1178,11 +1278,9 @@ export class RealmMap {
       if (x < -30 || y < -30 || x > this.W + 30 || y > this.H + 30) continue;
       const r = this.hubRadius(h, detail);
       if (sel === h.id) {
-        ctx.strokeStyle = '#fff6d0';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(x, y, r + 7, 0, Math.PI * 2);
-        ctx.stroke();
+        blot(ctx, SOOT, x, y, r + 11);
+        blot(ctx, CHALK, x, y, r + 7);
+        blot(ctx, SOOT, x, y, r + 3);
       }
       hubGlyph(ctx, x, y, h.kind, r, h.woven, h.start);
       if (pin?.hub === h.id && !pin.arrived) flag(ctx, x + r * 0.6, y - r * 0.4);
@@ -1214,30 +1312,30 @@ export class RealmMap {
       if (x < -80 || y < -30 || x > this.W + 80 || y > this.H + 30) return;
       const r = this.hubRadius(h, detail);
       const known = isExplored(bits, (h.y >> 6) * EXPLORE_CN + (h.x >> 6));
-      const size = h.kind === 'capital' ? 14 : detail === 0 ? 11 : 12;
+      const size = h.kind === 'capital' ? 16 : detail === 0 ? 13 : 14;
       ctx.globalAlpha = h.woven ? 1 : 0.65;
       const at = [[0, -r - 10], [0, r + 11], [r + 6, 0, 'left'], [-r - 6, 0, 'right'], [r + 4, -r - 8, 'left'], [-r - 4, -r - 8, 'right'], [r + 4, r + 9, 'left'], [-r - 4, r + 9, 'right']];
       // (the capital is always named: over a neighbour's mark if it must)
-      const ok = L.put(h.name, x, y, size, '#20160c', known || h.kind === 'capital' ? 'bold' : '', 0.3, 'Georgia, serif', at, h.kind === 'capital');
+      const ok = L.put(h.name, x, y, size, CHALK, known || h.kind === 'capital' ? 'bold' : '', 0, LETTERS, at, h.kind === 'capital');
       ctx.globalAlpha = 1;
-      if (ok && detail > 0) L.put(bandText(h.band), x, y, 10, DANGER[dangerFor(h.band, lvl)].ink, 'bold', 0, 'sans-serif', [[0, r + 10], [0, r + 22]]);
+      if (ok && detail > 0) L.put(bandText(h.band), x, y, 13, DANGER[dangerFor(h.band, lvl)].color, 'bold', 0, LETTERS, [[0, r + 12], [0, r + 26]]);
     };
     for (const h of hubs) if (h.woven) hubName(h);
-    L.put('You', yx, yy, 11, '#0c2a4a', 'bold', 0, 'sans-serif', [[0, 18], [0, -18], [12, 0, 'left'], [-12, 0, 'right']]);
+    L.put('You', yx, yy, 14, GOLD, 'bold', 0, LETTERS, [[0, 21], [0, -21], [14, 0, 'left'], [-14, 0, 'right']]);
     const line = this.plan.line();
     if (detail === 0) {
       // the line's name by its front
       const at = lineFront(line)[0] ?? line.find((b) => b.root);
       if (at) {
         const [x, y] = this.toScreen(at.x, at.y);
-        L.put('The Beacon Line', x, y, 11, '#6a3a10', 'italic bold', 0, 'Georgia, serif', [[0, -16], [0, 16], [40, -14], [-40, -14], [0, -30]]);
+        L.put('The Beacon Line', x, y, 14, GOLD, 'bold', 0, LETTERS, [[0, -16], [0, 16], [40, -14], [-40, -14], [0, -30]]);
       }
     }
     // the lands
     const regions = this.plan.regions();
     const unwoven = new Map<number, UnwovenLand>(unwovenLands(this.plan, this.progress).map((u) => [u.region, u]));
-    const size = detail === 0 ? 12 : detail === 1 ? 17 : 20;
-    const spacing = detail === 0 ? 1.2 : 2.4;
+    const size = detail === 0 ? 17 : detail === 1 ? 26 : 34;
+    const spacing = 0;
     for (const r of regions) {
       const a = this.anchors[r.index];
       if (!a) continue;
@@ -1246,20 +1344,22 @@ export class RealmMap {
       const u = unwoven.get(r.index);
       const sub = u ? (u.sealed ? 'Sealed' : detail === 0 ? u.turn : `${u.turn} · ${u.band}`) : `${bandText(r.band)}${r.role === 'frontier' && detail > 0 ? ' · past the line' : ''}`;
       const bar = u?.work && !u.sealed ? u.work : null;
-      const subColor = u ? '#5e564a' : DANGER[dangerFor(r.band, lvl)].ink;
-      const nameW = L.width(r.name.toUpperCase(), size, 'bold', spacing, 'Georgia, serif');
-      const subW = L.width(sub, 11, u ? 'italic' : 'bold', 0, 'Georgia, serif');
+      const subColor = u ? HAZE : DANGER[dangerFor(r.band, lvl)].color;
+      const nameW = L.width(r.name.toUpperCase(), size, '', spacing, BLOCK);
+      const subW = L.width(sub, 13, u ? '' : 'bold', 0, LETTERS);
       const w = Math.max(nameW, subW, bar ? 110 : 0) + 6;
-      const h = size + 15 + (bar ? 13 : 0);
+      const h = size + 21 + (bar ? 15 : 0);
       for (const [dx, dy] of [[0, 0], [0, -24], [0, 24], [-50, 0], [50, 0], [0, -48], [0, 48]]) {
         const bx = x + dx;
         const by = y + dy;
         if (!L.free(bx - w / 2, by - size / 2 - 3, w, h)) continue;
         L.reserve(bx - w / 2, by - size / 2 - 3, w, h);
         ctx.globalAlpha = detail === 2 ? 0.6 : 1;
-        label(ctx, r.name.toUpperCase(), bx, by, size, u ? '#5e564a' : '#3a2a1a', 'bold', spacing);
-        label(ctx, sub, bx, by + size / 2 + 8, 11, subColor, u ? 'italic' : 'bold');
-        if (bar) progressBar(ctx, bx - 14, by + size / 2 + 21, 76, bar.progress, bar.available);
+        const land = landInk(r.band[1]);
+        label(ctx, r.name.toUpperCase(), bx, by, size, u ? HAZE : land.name, '', spacing, BLOCK, u ? SOOT : land.ink);
+        if (u) label(ctx, sub, bx, by + size / 2 + 9, 13, subColor, '');
+        else chip(ctx, sub, bx, by + size / 2 + 11, subW + 14, subColor);
+        if (bar) progressBar(ctx, bx - 14, by + size / 2 + 24, 76, bar.progress, bar.available);
         ctx.globalAlpha = 1;
         break;
       }
@@ -1271,13 +1371,13 @@ export class RealmMap {
       if (x < -60 || y < -20 || x > this.W + 60 || y > this.H + 20) continue;
       L.reserve(x - 8, y - 8, 16, 16);
       ctx.globalAlpha = n.open ? 1 : 0.75;
-      L.put(crossingText(n.id, n.open, 0).name, x, y, 11, n.open ? INK : '#5e564a', '', 0, 'Georgia, serif', [[0, 17], [0, -17], [12, 0, 'left'], [-12, 0, 'right']]);
+      L.put(crossingText(n.id, n.open, 0).name, x, y, 13, n.open ? CHALK : HAZE, '', 0, LETTERS, [[0, 17], [0, -17], [12, 0, 'left'], [-12, 0, 'right']]);
       ctx.globalAlpha = 1;
     }
     for (const b of line) {
       const [x, y] = this.toScreen(b.x + 0.5, b.y + 0.5);
       if (x < -60 || y < -20 || x > this.W + 60 || y > this.H + 20) continue;
-      L.put(cap(b.name), x, y, 11, b.linked ? '#5a3a08' : INK, 'italic', 0, 'Georgia, serif', [[0, 16], [0, -20], [14, 0, 'left'], [-14, 0, 'right']]);
+      L.put(cap(b.name), x, y, 13, b.linked ? GOLD : CHALK, '', 0, LETTERS, [[0, 16], [0, -20], [14, 0, 'left'], [-14, 0, 'right']]);
     }
     for (const d of this.plan.districts()) {
       if (!regions[d.region]?.woven) continue;
@@ -1285,10 +1385,10 @@ export class RealmMap {
       if (x < -40 || y < -20 || x > this.W + 40 || y > this.H + 20) continue;
       const dz = DANGER[dangerFor(d.band, lvl)];
       const text = bandText(d.band);
-      const w = L.width(text, 11, 'bold', 0, 'sans-serif') + 12;
-      if (!L.free(x - w / 2, y - 8, w, 16)) continue;
-      L.reserve(x - w / 2, y - 8, w, 16);
-      chip(ctx, text, x, y, w, dz.ink);
+      const w = L.width(text, 13, 'bold', 0, LETTERS) + 14;
+      if (!L.free(x - w / 2, y - 10, w, 20)) continue;
+      L.reserve(x - w / 2, y - 10, w, 20);
+      chip(ctx, text, x, y, w, dz.color);
     }
     // (the first town's hunting grounds, each with its own levels)
     if (detail === 2)
@@ -1296,43 +1396,31 @@ export class RealmMap {
         const [x, y] = this.toScreen(b.x, b.y);
         if (x < -40 || y < -20 || x > this.W + 40 || y > this.H + 20) continue;
         const text = bandText(b.band);
-        const w = L.width(text, 11, 'bold', 0, 'sans-serif') + 12;
-        if (!L.free(x - w / 2, y - 8, w, 16)) continue;
-        L.reserve(x - w / 2, y - 8, w, 16);
-        chip(ctx, text, x, y, w, DANGER[dangerFor(b.band, lvl)].ink);
+        const w = L.width(text, 13, 'bold', 0, LETTERS) + 14;
+        if (!L.free(x - w / 2, y - 10, w, 20)) continue;
+        L.reserve(x - w / 2, y - 10, w, 20);
+        chip(ctx, text, x, y, w, DANGER[dangerFor(b.band, lvl)].color);
       }
     for (const e of this.elites()) {
       if (!e.regional) continue;
       const [x, y] = this.toScreen(e.x, e.y);
-      L.put(e.name, x, y, 11, '#5a1a10', 'bold', 0, 'Georgia, serif', [[0, -13], [0, 13]]);
+      L.put(e.name, x, y, 13, EMBER, 'bold', 0, LETTERS, [[0, -13], [0, 13]]);
     }
     if (detail === 2)
       for (const p of this.seenPlaces.values()) {
         const [x, y] = this.toScreen(p.x + 0.5, p.y + 0.5);
-        L.put(p.name, x, y, 11, INK, 'italic', 0, 'Georgia, serif', [[0, -12], [0, 12]]);
+        L.put(p.name, x, y, 13, CHALK, '', 0, LETTERS, [[0, -12], [0, 12]]);
       }
   }
 
   private drawYou() {
     const ctx = this.ctx;
     const [x, y] = this.toScreen(this.g.p.x, this.g.p.y);
-    const t = performance.now() / 1000;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3) ** 2;
-    ctx.beginPath();
-    ctx.arc(x, y, 11 + 3 * Math.sin(t * 3) ** 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#5aa8ff';
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    // a needle standing on where you are: black, chalk, then the one yellow
+    blot(ctx, SOOT, x, y, 13);
+    blot(ctx, CHALK, x, y, 9.5);
+    blot(ctx, SOOT, x, y, 6.5);
+    blot(ctx, GOLD, x, y, 4.5);
   }
 
   /** A scale bar: a round number of tiles, and the minutes of walking it is. */
@@ -1345,21 +1433,15 @@ export class RealmMap {
     const x = 14;
     const y = this.H - 16;
     ctx.save();
-    ctx.fillStyle = 'rgba(244,234,208,0.85)';
-    ctx.fillRect(x - 6, y - 16, len + 12, 24);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y - 4);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x + len, y);
-    ctx.lineTo(x + len, y - 4);
-    ctx.stroke();
-    ctx.fillStyle = INK;
-    ctx.font = '10px sans-serif';
-    ctx.textAlign = 'center';
     const secs = tiles / 4.4;
-    ctx.fillText(`${tiles} tiles · ${secs >= 60 ? `${Math.round(secs / 60)} min` : `${Math.round(secs)} s`} on foot`, x + len / 2, y - 6);
+    const text = `${tiles} tiles · ${secs >= 60 ? `${Math.round(secs / 60)} min` : `${Math.round(secs)} s`} on foot`;
+    ctx.font = `13px ${LETTERS}`;
+    const room = Math.max(len, ctx.measureText(text).width);
+    shape(ctx, SOOT, [x - 9, y - 21, x + room + 9, y - 23, x + room + 11, y + 8, x - 8, y + 9]);
+    shape(ctx, CHALK, [x, y - 4, x + len, y - 4, x + len, y + 1, x, y + 2]);
+    ctx.fillStyle = CHALK;
+    ctx.textAlign = 'left';
+    ctx.fillText(text, x, y - 9);
     ctx.restore();
   }
 }
@@ -1423,23 +1505,21 @@ function hatchCanvas(gap: number, color: string, dir: 1 | -1): HTMLCanvasElement
   return c;
 }
 
-/** Paper grain: a soft, deterministic noise tile (multiplied over the map). */
-function grainCanvas(): HTMLCanvasElement {
-  const n = 96;
-  const c = canvasOf(n);
-  const im = c.getContext('2d')!.createImageData(n, n);
-  for (let k = 0; k < n * n; k++) {
-    const v = 236 + ((Math.imul(k ^ 0x5bd1e995, 2654435761) >>> 26) & 15) + (k % 7 === 0 ? -6 : 0);
-    im.data[k * 4] = v;
-    im.data[k * 4 + 1] = v - 3;
-    im.data[k * 4 + 2] = v - 10;
-    im.data[k * 4 + 3] = 255;
-  }
-  c.getContext('2d')!.putImageData(im, 0, 0);
-  return c;
+/** A flat shape of straight strokes. */
+function shape(ctx: CanvasRenderingContext2D, color: string, pts: readonly number[]) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i += 2) if (i) ctx.lineTo(pts[i], pts[i + 1]); else ctx.moveTo(pts[i], pts[i + 1]);
+  ctx.closePath();
+  ctx.fill();
+}
+/** A round thing as the knife cuts it: seven strokes, none the same. */
+const ROUND = [1, 0.94, 1.05, 0.97, 1.03, 0.93, 1.02].flatMap((k, i) => [Math.cos((i / 7) * Math.PI * 2 + 0.3) * k, Math.sin((i / 7) * Math.PI * 2 + 0.3) * k]);
+function blot(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number) {
+  shape(ctx, color, ROUND.map((v, i) => (i % 2 ? y : x) + v * r));
 }
 
-function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, style: string, spacing = 0, family = 'Georgia, serif') {
+function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, style: string, spacing = 0, family = LETTERS, ground = SOOT) {
   if (!text) return;
   ctx.save();
   ctx.font = `${style} ${size}px ${family}`.trim();
@@ -1447,8 +1527,8 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.textBaseline = 'middle';
   if (spacing) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${spacing}px`;
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = HALO;
-  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = ground;
+  ctx.lineWidth = 5;
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
@@ -1508,18 +1588,12 @@ class Labels {
   }
 }
 
-/** A band's chip: a pale pill ringed and written in its danger's ink. */
-function chip(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, ink: string) {
+/** A band's chip: a small black slab, its levels in the danger's colour. */
+function chip(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, color: string) {
   ctx.save();
-  ctx.font = 'bold 11px sans-serif';
-  ctx.fillStyle = 'rgba(244,234,208,0.88)';
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2, y - 8, w, 16, 8);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = ink;
+  shape(ctx, SOOT, [x - w / 2, y - 9, x + w / 2 - 1, y - 10, x + w / 2 + 1, y + 9, x - w / 2 + 2, y + 10]);
+  ctx.font = `bold 13px ${LETTERS}`;
+  ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y + 0.5);
@@ -1527,25 +1601,18 @@ function chip(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
 }
 
 function diamond(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.strokeStyle = 'rgba(20,14,10,0.9)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(x, y - r);
-  ctx.lineTo(x + r, y);
-  ctx.lineTo(x, y + r);
-  ctx.lineTo(x - r, y);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  const k = r + 3;
+  shape(ctx, SOOT, [x + 0.5, y - k, x + k, y - 0.5, x - 0.5, y + k, x - k, y]);
+  shape(ctx, color, [x, y - r, x + r, y, x, y + r, x - r, y]);
 }
 
 function hubGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, kind: HubInfo['kind'], r: number, woven: boolean, start: boolean) {
+  if (start && kind !== 'capital') blot(ctx, SOOT, x, y, r + 8), blot(ctx, GOLD, x, y, r + 5);
   ctx.save();
-  ctx.globalAlpha = woven ? 1 : 0.55;
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = '#20160c';
-  ctx.fillStyle = woven ? (kind === 'capital' ? '#ffd75a' : '#f4ead0') : '#cfc6b0';
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'miter';
+  ctx.strokeStyle = SOOT;
+  ctx.fillStyle = woven ? (kind === 'capital' ? GOLD : CHALK) : STONE;
   ctx.beginPath();
   if (kind === 'capital') {
     // a keep: a square with three merlons
@@ -1575,31 +1642,19 @@ function hubGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Hub
     ctx.lineTo(x, y + r * 1.1);
     ctx.lineTo(x - r, y);
     ctx.closePath();
-  } else ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
+  } else ROUND.forEach((v, i) => i % 2 || (i ? ctx.lineTo(x + v * r, y + ROUND[i + 1] * r) : ctx.moveTo(x + v * r, y + ROUND[1] * r)));
+  ctx.closePath();
   ctx.stroke();
-  if (start && kind !== 'capital') {
-    ctx.strokeStyle = '#c08a1a';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(x, y, r + 3, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  ctx.fill();
   ctx.restore();
 }
 
 function crossingGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, kind: string, open: boolean, k: number) {
   const r = 7 * k;
   ctx.save();
-  ctx.fillStyle = open ? 'rgba(40,30,20,0.88)' : 'rgba(120,110,96,0.85)';
-  ctx.strokeStyle = open ? '#e8d8a8' : '#d8d0c0';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.strokeStyle = open ? '#f4ead0' : '#ece4d4';
-  ctx.lineWidth = 1.5 * k;
+  shape(ctx, SOOT, [x - r - 2, y - r - 1, x + r + 1, y - r - 2, x + r + 2, y + r + 1, x - r - 1, y + r + 2]);
+  ctx.strokeStyle = open ? CHALK : STONE;
+  ctx.lineWidth = 2 * k;
   ctx.lineCap = 'round';
   ctx.beginPath();
   const s = r * 0.55;
@@ -1633,7 +1688,7 @@ function crossingGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, kind
   }
   ctx.stroke();
   if (!open) {
-    ctx.strokeStyle = '#a03020';
+    ctx.strokeStyle = EMBER;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(x - r * 0.75, y - r * 0.75);
@@ -1646,19 +1701,16 @@ function crossingGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, kind
 /** A beacon site: 0 cold (a grey brazier), 1 lit (a flame), 2 linked (a flame with a glow). */
 function beaconGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, state: 0 | 1 | 2, k: number) {
   ctx.save();
-  if (state === 2) {
-    const gr = ctx.createRadialGradient(x, y, 0, x, y, 16 * k);
-    gr.addColorStop(0, 'rgba(255,200,90,0.75)');
-    gr.addColorStop(1, 'rgba(255,200,90,0)');
-    ctx.fillStyle = gr;
-    ctx.beginPath();
-    ctx.arc(x, y, 16 * k, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // (linked: chalk rays cut round the fire)
+  if (state === 2)
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI + ((i + 0.5) / 7) * Math.PI, c = Math.cos(a), n = Math.sin(a);
+      shape(ctx, GOLD, [x + c * 11 * k - n * 1.8, y + n * 11 * k + c * 1.8, x + c * 19 * k, y + n * 19 * k, x + c * 11 * k + n * 1.8, y + n * 11 * k - c * 1.8]);
+    }
   // the brazier's bowl
-  ctx.fillStyle = state ? '#5a3a1a' : '#6a6052';
-  ctx.strokeStyle = '#20160c';
-  ctx.lineWidth = 1.2;
+  ctx.fillStyle = state ? CHALK : STONE;
+  ctx.strokeStyle = SOOT;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(x - 6 * k, y);
   ctx.lineTo(x + 6 * k, y);
@@ -1668,16 +1720,19 @@ function beaconGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, state:
   ctx.fill();
   ctx.stroke();
   if (state) {
-    ctx.fillStyle = state === 2 ? '#ffd36a' : '#ff9a40';
+    ctx.fillStyle = state === 2 ? GOLD : EMBER;
     ctx.beginPath();
     ctx.moveTo(x - 4 * k, y);
-    ctx.quadraticCurveTo(x - 5 * k, y - 6 * k, x, y - 11 * k);
-    ctx.quadraticCurveTo(x + 5 * k, y - 6 * k, x + 4 * k, y);
+    ctx.lineTo(x - 5 * k, y - 5 * k);
+    ctx.lineTo(x - 1.5 * k, y - 12 * k);
+    ctx.lineTo(x + 0.5 * k, y - 7 * k);
+    ctx.lineTo(x + 3 * k, y - 9 * k);
+    ctx.lineTo(x + 4.5 * k, y);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   } else {
-    ctx.strokeStyle = 'rgba(244,234,208,0.9)';
+    ctx.strokeStyle = CHALK;
     ctx.beginPath();
     ctx.moveTo(x - 3 * k, y - 2 * k);
     ctx.lineTo(x + 3 * k, y - 2 * k);
@@ -1689,8 +1744,8 @@ function beaconGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, state:
 function flag(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
   ctx.fillStyle = GOLD;
-  ctx.strokeStyle = 'rgba(20,14,10,0.95)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = SOOT;
+  ctx.lineWidth = 3;
   ctx.fillRect(x, y - 18, 2, 18);
   ctx.strokeRect(x, y - 18, 2, 18);
   ctx.beginPath();
@@ -1705,21 +1760,12 @@ function flag(ctx: CanvasRenderingContext2D, x: number, y: number) {
 
 function progressBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, p: number, active: boolean) {
   ctx.save();
-  ctx.fillStyle = 'rgba(244,234,208,0.9)';
-  ctx.strokeStyle = 'rgba(58,48,36,0.8)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2, y - 4, w, 8, 4);
-  ctx.fill();
-  ctx.stroke();
-  if (p > 0) {
-    ctx.fillStyle = active ? '#c88418' : '#8a7c66';
-    ctx.beginPath();
-    ctx.roundRect(x - w / 2 + 1, y - 3, Math.max(4, (w - 2) * p), 6, 3);
-    ctx.fill();
-  }
+  // the thick mark: one long cut, filling
+  shape(ctx, SOOT, [x - w / 2 - 3, y - 6, x + w / 2 + 3, y - 7, x + w / 2 + 4, y + 6, x - w / 2 - 2, y + 7]);
+  shape(ctx, STONE, [x - w / 2, y - 1, x + w / 2, y - 1, x + w / 2, y + 1, x - w / 2, y + 1]);
+  if (p > 0) shape(ctx, active ? GOLD : HAZE, [x - w / 2, y - 3, x - w / 2 + Math.max(5, w * p), y - 4, x - w / 2 + Math.max(3, w * p - 3), y + 4, x - w / 2, y + 3]);
   ctx.restore();
-  label(ctx, `${Math.round(p * 100)}%`, x + w / 2 + 16, y, 10, '#5e564a', 'bold', 0, 'sans-serif');
+  label(ctx, `${Math.round(p * 100)}%`, x + w / 2 + 20, y, 13, HAZE, 'bold');
 }
 
 function workHtml(u: UnwovenLand): string {
@@ -1735,7 +1781,7 @@ function workHtml(u: UnwovenLand): string {
 
 function legendHtml(): string {
   const sw = (c: string, dash = false) => `<i class="rm-sw" style="--c:${c}${dash ? ';--d:dashed' : ''}"></i>`;
-  return `<span>${sw(DANGER[0].color)}Calm road</span><span>${sw(DANGER[1].color)}Fair</span><span>${sw(DANGER[2].color)}Hard</span><span>${sw('#8a7c66', true)}Closed</span>
+  return `<span>${sw(DANGER[0].color)}Calm road</span><span>${sw(DANGER[1].color)}Fair</span><span>${sw(DANGER[2].color)}Hard</span><span>${sw(STONE, true)}Closed</span>
     <span><i class="rm-ic rm-hub"></i>Hub</span><span><i class="rm-ic rm-cross"></i>Crossing</span><span><i class="rm-ic rm-fire"></i>Beacon</span>
-    <span><i class="rm-ic rm-haze"></i>In the haze</span><span><i class="rm-ic rm-past"></i>Past the line</span><span><i class="rm-ic rm-parch"></i>Unexplored</span>`;
+    <span><i class="rm-ic rm-haze"></i>In the haze</span><span><i class="rm-ic rm-past"></i>Past the line</span><span><i class="rm-ic rm-parch"></i>Explored</span>`;
 }

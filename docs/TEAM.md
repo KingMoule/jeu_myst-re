@@ -35,7 +35,7 @@ to three problems with their smallest fix, and one must-have.
 | `critic-arpg` | combat feel, loot excitement, builds, monsters and bosses, power curve |
 | `critic-skiller` | progression pacing, skills, gathering and crafting loops, offline progress, the player's time |
 | `critic-sim` | simulated adventurers, social life, economy and market, a world that changes |
-| `critic-newcomer` | the first minutes, clarity, readability, clicks, feedback, phone |
+| `critic-newcomer` | the first minutes, clarity, readability, clicks, feedback |
 
 **When it sits**
 - Greenlight: every new spec, and any feature bigger than one session (you write a ten-line pitch if there is no spec).

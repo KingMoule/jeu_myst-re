@@ -74,8 +74,8 @@ export interface Col {
   title: string;
   /** Right-aligned, sorted as a number, best first. */
   num?: boolean;
-  /** 1: at every width; 2: from 420 px of the page column; 3: from 560 px. None: 1. */
-  p?: 1 | 2 | 3;
+  /** 1: at every width; 2: from 420 px of the page column; 3: from 560 px; 4: from 860 px (its good's own page has it as well). None: 1. */
+  p?: 1 | 2 | 3 | 4;
   /** What a dash (null) means in it: "no price just now". None: not noted yet. */
   none?: string;
 }

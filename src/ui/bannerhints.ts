@@ -1,3 +1,4 @@
+import './panels/banners.css';
 import type { Game } from '../game/game';
 import { activeWorldBoss } from '../game/worldboss';
 

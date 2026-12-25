@@ -1,7 +1,7 @@
 // Chat box idle state: when nothing new arrives for a while and the player is not using the chat, the box fades to a
 // light state (no frame, no tabs, a few lines over the world) so it stops covering the view; a new line, a hover, a
-// tap or focusing the input brings it back. Unread party lines and incoming whispers keep it awake until the player
-// looks at the chat (hover, tap, focus), and on phones they show as a count on the folded Chat button.
+// click or focusing the input brings it back. Unread party lines and incoming whispers keep it awake until the player
+// looks at the chat (hover, click, focus).
 
 /** Seconds without a new line or any use of the chat before it fades. */
 export const CHAT_IDLE_S = 14;
@@ -53,9 +53,4 @@ export function tickChatIdle(s: ChatIdle, dt: number) {
 /** Whether the chat box should be in its light state. */
 export function chatIsIdle(s: ChatIdle): boolean {
   return !s.hover && !s.focus && s.unread === 0 && s.quiet >= CHAT_IDLE_S;
-}
-
-/** The unread badge for the folded Chat button: null when none, "9+" past nine. */
-export function unreadBadge(s: ChatIdle): string | null {
-  return s.unread <= 0 ? null : s.unread > 9 ? '9+' : String(s.unread);
 }

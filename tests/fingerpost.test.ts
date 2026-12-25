@@ -207,7 +207,6 @@ describe('the fingerpost: where it is', () => {
     const toasts: string[] = [];
     const post = new Fingerpost({ toast: (t: string) => toasts.push(t) } as unknown as UI, g);
     post.key();
-    post.places();
     expect(post.tap(g.p.x, g.p.y)).toBe(false);
     expect(toasts).toEqual([]);
   });

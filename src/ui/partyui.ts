@@ -1,14 +1,16 @@
 import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
+import './panels/mates.css';
 import type { UI } from './ui';
 import { COMP_TUNE, PARTY_CHAT_COLOR, ROLE_INFO } from '../game/parties';
 import { tagHtml } from './kit/kit';
 import { PARTY_EVENTS, PartyApi, PendingConfirm, ToastDedupe, countdown, type PartyResult, type PartyView, type PendingKind } from './partyapi';
 import { signIcon } from './kit/signs';
+import { dress } from './cut/sheets';
+import { asks, faceOf } from './cut/sheets/ask';
+import { nameMenu } from './kit/menus';
 
-/** Same breakpoint as the phone HUD in style.css: the frame folds into one chip there. */
-const PHONE_Q = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
-const BAD = '#ff8a70';
+const BAD = 'var(--bad)';
 
 /** One API and one toast filter per game, shared by the frame, the invite card and the profile card. */
 interface Kit {
@@ -18,7 +20,7 @@ interface Kit {
   report: (r: PartyResult, okText?: string) => void;
   say: (t: string, c: string) => void;
   redraw: (() => void)[];
-  /** `◆` with its tooltip (hover, or a long press on a phone). */
+  /** `◆` with its tooltip (hover). */
   dia: (color: string) => string;
   ui?: UI;
 }
@@ -58,7 +60,7 @@ function kit(g: Game) {
   return k;
 }
 
-const hpColor = (f: number) => (f > 0.5 ? '#4fc45a' : f > 0.25 ? '#e0b43c' : '#e04848');
+const hpColor = (f: number) => (f > 0.5 ? 'var(--green)' : f > 0.25 ? 'var(--gold)' : 'var(--red)');
 const roleBadge = (role: keyof typeof ROLE_INFO | null) => {
   const ri = role ? ROLE_INFO[role] : null;
   return ri ? `<span class="pty-role" style="color:${ri.color}" title="${ri.name}: ${escapeHtml(ri.desc)}">${signIcon(ri.icon)}</span>` : '<span class="pty-role"></span>';
@@ -71,74 +73,19 @@ export function mountPartyUI(g: Game, ui?: UI) {
   const { api, pending, report, say, redraw, dia } = k;
   const css = document.createElement('style');
   css.textContent = `
-#partyinv { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 380px; max-width: calc(100% - 16px); padding: var(--sp-4) var(--sp-5); display: none; font-size: var(--fs-md); line-height: 1.35; border-color: ${PARTY_CHAT_COLOR}; z-index: 6; }
-#partyinv.on { display: block; }
-.pty-dia { cursor: help; }
-#partyinv .pty-inv-h { font-size: var(--fs-lg); }
-#partyinv .pty-goal { margin-top: var(--sp-2); }
-#partyinv .pty-goal b { color: #fff3d0; }
-#partyinv .pty-btns { margin-top: var(--sp-4); gap: var(--sp-4); }
-#partyinv .pty-btns button { flex: 1; min-height: 44px; font-size: var(--fs-lg); }
-#partyinv .pty-cd { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--dim); }
-#partyinv .pty-cdbar { flex: 1; height: 4px; background: #2a1e14; border-radius: 2px; overflow: hidden; }
-#partyinv .pty-cdbar i { display: block; height: 100%; background: ${PARTY_CHAT_COLOR}; transition: width 0.25s linear; }
-#partyinv .pty-cdbar i.low { background: #e0b43c; }
-#partyframe { position: absolute; left: 10px; top: 104px; width: 220px; padding: var(--sp-2) var(--sp-3) var(--sp-3); font-size: var(--fs-sm); display: none; }
-#partyframe .pty-chip { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 0; padding: var(--sp-1) var(--sp-2); background: none; border: 0; font-family: Georgia, serif; font-size: var(--fs-md); color: var(--gold); text-align: left; }
-#partyframe .pty-chip:hover { background: rgba(255,255,255,0.05); }
-#partyframe .pty-chip .pty-dia { padding: 0 2px; }
-#partyframe .pty-chip .caret { margin-left: auto; color: var(--dim); font-size: var(--fs-sm); }
-#partyframe .pty-chip .low { display: none; width: 7px; height: 7px; border-radius: 50%; background: #e04848; box-shadow: 0 0 4px #e04848; }
-#partyframe.folded .pty-chip .low.on { display: inline-block; }
-#partyframe.folded .pty-body { display: none; }
-#partyframe.folded { width: auto; }
-#partyframe.folded .pty-chip { gap: var(--sp-4); padding-right: var(--sp-4); }
-#partyframe .pty-goal { padding: 0 var(--sp-2) var(--sp-2); font-size: var(--fs-xs); color: #d9cba8; line-height: 1.3; }
-#partyframe .pty-m { display: flex; align-items: center; gap: var(--sp-2); min-height: 22px; padding: 0 var(--sp-1); border-radius: 3px; }
-#partyframe .pty-m.you { background: rgba(255,215,90,0.06); }
-#partyframe .pty-m.far .pty-nm, #partyframe .pty-m.far .pty-bar { opacity: 0.55; }
-#partyframe .pty-soon { flex: none; color: #e0b43c; font-size: var(--fs-xs); cursor: help; }
-#partyframe .pty-role { width: 16px; flex: none; text-align: center; font-size: var(--fs-xs); cursor: help; }
-#partyframe .pty-nm { flex: 0 1 auto; width: 84px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-#partyframe .pty-nm .lead { color: var(--gold); margin-right: 2px; cursor: help; }
-#partyframe .pty-bar { flex: 1; height: 6px; background: #2a1e14; border: 1px solid #000; border-radius: 2px; overflow: hidden; min-width: 40px; }
-#partyframe .pty-bar i { display: block; height: 100%; transition: width 0.3s; }
-#partyframe .pty-more { flex: none; width: 24px; min-height: 22px; height: 22px; padding: 0; font-size: var(--fs-md); line-height: 1; }
-#partyframe .pty-more.on { border-color: var(--gold); color: var(--gold); }
-#partyframe .pty-menu { display: flex; gap: var(--sp-2); margin: var(--sp-1) 0 var(--sp-2) 22px; }
-#partyframe .pty-me { margin: var(--sp-2) var(--sp-1) 0; font-size: var(--fs-xs); line-height: 1.25; }
-#partyframe .pty-leave { margin-top: var(--sp-3); width: 100%; }
 #chat .log .party .n { color: inherit; font-weight: bold; }
-@media ${PHONE_Q} {
-  #partyinv { left: 8px; right: 8px; width: auto; max-width: none; transform: none; bottom: 152px; }
-  /* a sheet is open (a profile card, the bags...): the invite becomes one strip above it, still answerable */
-  #partyinv.on.over { top: max(6px, env(safe-area-inset-top)); bottom: auto; z-index: 22; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-3) var(--sp-4); box-shadow: 0 0 0 1px #000, 0 6px 22px rgba(0,0,0,0.8); }
-  #partyinv.over .pty-inv-h { flex: 1 1 0; min-width: 0; font-size: var(--fs-md); line-height: 1.25; }
-  #partyinv.over .pty-goal, #partyinv.over .pty-note { display: none; }
-  #partyinv.over .pty-btns { margin: 0; flex: none; }
-  #partyinv.over .pty-btns button { flex: none; min-width: 84px; font-size: var(--fs-md); }
-  #partyinv.over .pty-cd { flex-basis: 100%; margin: 0; }
-  #partyframe { left: 8px; width: min(240px, calc(calc(100 * var(--vw)) - 150px)); z-index: 6; }
-  #partyframe .pty-chip { min-height: 40px; }
-  #partyframe .pty-m { min-height: 42px; }
-  #partyframe .pty-more { width: 44px; height: 40px; min-height: 40px; font-size: var(--fs-lg); }
-  #partyframe .pty-menu { margin-left: 0; }
-  #partyframe .pty-menu button { flex: 1; min-height: 40px; }
-  /* toasts ("... joined your party") read over the chip: style.css lifts #toasts above every sheet on a phone */
-  /* an open sheet hides the frame instead of letting its text show through */
-  #ui:has(> .panel.open) #partyframe { visibility: hidden; }
-}`;
+`;
   document.head.appendChild(css);
 
-  // inside #ui (scaled with the interface size), before the panels so an open panel or sheet covers them
+  // inside #ui (scaled with the interface size), before the panels so an open panel covers them
   const root = document.getElementById('ui') ?? document.body;
   const before = root.querySelector('#inv');
   const add = (el: HTMLElement) => (before ? root.insertBefore(el, before) : root.appendChild(el));
-  const phone = window.matchMedia?.(PHONE_Q);
 
   // ---------------------------------------------------------------- incoming invite
   const inv = document.createElement('div');
   inv.id = 'partyinv';
+  nameMenu(inv, 'party-invite');
   inv.className = 'frame';
   inv.setAttribute('role', 'dialog');
   inv.setAttribute('aria-label', 'Party invite');
@@ -151,7 +98,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
   const showInvite = () => {
     const v = api.invite();
     if (!v) {
-      if (invKey && !invAnswered && invSecs <= 1) say(`${invFrom}'s invite expired.`, '#cccccc');
+      if (invKey && !invAnswered && invSecs <= 1) say(`${invFrom}'s invite expired.`, 'var(--soft)');
       if (invKey) inv.classList.remove('on');
       invKey = '';
       return;
@@ -164,11 +111,11 @@ export function mountPartyUI(g: Game, ui?: UI) {
       invTotal = Math.max(1, v.expires - g.now);
       const ri = v.role ? ROLE_INFO[v.role] : null;
       const ask = v.size > 1 ? `invites you to their party <span class="dim">(${v.size}/${v.cap})</span>` : 'asks you to team up';
-      inv.innerHTML = `<div class="pty-inv-h">${dia(PARTY_CHAT_COLOR)} <b>${escapeHtml(v.from)}</b> ${ask}</div>
+      inv.innerHTML = `<div class="k-title pty-inv-h"><b class="ask-who">${escapeHtml(v.from)}</b><span class="ask-what">${ask}</span> ${dia(PARTY_CHAT_COLOR)}</div>
         <div class="pty-goal"><span class="dim">Goal:</span> <b>${escapeHtml(v.goal)}</b></div>
         ${ri ? `<div class="fs-xs pty-note">They need a <b style="color:${ri.color}">${signIcon(ri.icon)} ${ri.name}</b>, and you fit.</div>` : ''}
         <div class="dim fs-xs pty-note">Partymates share kill XP nearby and fight at your side.</div>
-        <div class="row pty-btns"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>
+        <div class="ask-btns"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>
         <div class="pty-cd" aria-hidden="true"><span class="pty-cdbar"><i></i></span><span data-s></span></div>`;
       (inv.querySelector('[data-a]') as HTMLElement).onclick = () => {
         invAnswered = true;
@@ -179,6 +126,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
         report(api.decline());
       };
       inv.classList.add('on');
+      dress(inv, asks, faceOf(v.from));
     }
     placeInvite();
     const cd = countdown(g.now, v.expires, invTotal);
@@ -188,15 +136,14 @@ export function mountPartyUI(g: Game, ui?: UI) {
     bar.classList.toggle('low', cd.secs <= 8);
     (inv.querySelector('[data-s]') as HTMLElement).textContent = `${cd.secs} s`;
   };
-  // never under an open panel or sheet, never over the profile card: answerable while the 30 s run
+  // never under an open panel, never over the profile card: answerable while the 30 s run
   const placeInvite = () => {
-    const sheet = !!phone?.matches && !!root.querySelector(':scope > .panel.open');
-    inv.classList.toggle('over', sheet);
     const prof = document.getElementById('profile');
     let left = '';
-    if (!phone?.matches && prof?.classList.contains('open')) {
-      // desktop: slide left of the profile card when they would overlap
-      const half = inv.offsetWidth / 2;
+    const half = inv.offsetWidth / 2;
+    // (it stands at the left when the realm is open: then it is in nobody's way)
+    if (prof?.classList.contains('open') && prof.offsetLeft + prof.offsetWidth > root.clientWidth / 2 - half) {
+      // slide left of the profile card when they would overlap
       const room = prof.offsetLeft - 12 - half;
       if (room < root.clientWidth / 2) left = Math.max(half + 8, room) + 'px';
     }
@@ -207,6 +154,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
   // ---------------------------------------------------------------- party frame
   const frame = document.createElement('div');
   frame.id = 'partyframe';
+  nameMenu(frame, 'party');
   frame.className = 'frame';
   frame.setAttribute('role', 'group');
   frame.setAttribute('aria-label', 'Party');
@@ -219,7 +167,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
   const rowsEl = frame.querySelector('[data-rows]') as HTMLElement;
   const meEl = frame.querySelector('[data-me]') as HTMLElement;
   (frame.querySelector('[data-leave]') as HTMLElement).onclick = () => report(api.leave());
-  let folded = !!phone?.matches;
+  let folded = false;
   chip.onclick = () => {
     folded = !folded;
     refresh();
@@ -239,7 +187,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
     bars.clear();
     rowsEl.innerHTML = v.members
       .map((m) => {
-        const nmColor = m.you ? '#ffd75a' : v.color;
+        const nmColor = m.you ? 'var(--gold)' : v.color;
         const lead = m.leader ? '<span class="lead" title="Party leader">★</span>' : '';
         const nm = `<span class="pty-nm" ${m.you ? '' : `data-agent="${m.ref}"`} style="color:${nmColor}" title="${escapeHtml(m.name)}${m.leader ? ' (leader)' : ''}">${lead}${escapeHtml(m.name)}</span>`;
         const more = menus && !m.you ? `<button class="pty-more${menuFor === m.ref ? ' on' : ''}" data-more="${m.ref}" aria-label="Options for ${escapeHtml(m.name)}" aria-expanded="${menuFor === m.ref}">⋯</button>` : '';
@@ -249,7 +197,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
             : '';
         // out of sharing range: dimmed; about to log off: a small mark
         const soon = m.leaving ? `<span class="pty-soon" title="Has to go after this fight">${signIcon('⏳')}</span>` : '';
-        const cls = `pty-m${m.you ? ' you' : ''}${m.near ? '' : ' far'}`;
+        const cls = `k-mate pty-m${m.you ? ' you' : ''}${m.near ? '' : ' far'}`;
         return `<div class="${cls}" data-ref="${m.ref}" ${m.near ? '' : 'title="Too far away to share kills"'}>${roleBadge(m.role)}${nm}${soon}<span class="pty-bar"><i></i></span>${more}</div>${menu}`;
       })
       .join('');
@@ -286,8 +234,8 @@ export function mountPartyUI(g: Game, ui?: UI) {
   };
 
   const place = () => {
-    // under the player frame (desktop) or under the menu buttons (phone), whatever their height
-    const a = document.getElementById(phone?.matches ? 'menubar' : 'pframe');
+    // under the player frame, whatever its height
+    const a = document.getElementById('pframe');
     if (a && a.offsetHeight) frame.style.top = a.offsetTop + a.offsetHeight + 8 + 'px';
   };
 
@@ -302,8 +250,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
       return;
     }
     frame.style.display = 'block';
-    // a new party starts as the chip on a phone (the player opens it when they want the rows)
-    if (v.id !== partyId) ((partyId = v.id), (folded = !!phone?.matches));
+    if (v.id !== partyId) ((partyId = v.id), (folded = false));
     place();
     frame.classList.toggle('folded', folded);
     chip.setAttribute('aria-expanded', String(!folded));
@@ -318,7 +265,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
       if (f < 0.35) low = true;
       const bar = bars.get(m.ref);
       if (!bar) continue;
-      bar.style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(0) + '%';
+      bar.style.transform = `scaleX(${Math.max(0, Math.min(1, f)).toFixed(2)})`;
       bar.style.background = hpColor(f);
       bar.parentElement!.title = `${Math.ceil(m.hp)} / ${Math.round(m.maxHp)} health`;
     }
@@ -328,7 +275,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
     const p = api.comp();
     const nr = p.need ? ROLE_INFO[p.need] : null;
     const comp = p.balanced
-      ? ` · <span style="color:#ffe08a" title="A true Warden, a true Mender and a Striker: +${Math.round((COMP_TUNE.balancedFocusDmg - 1) * 100)}% damage on the elite you hunt.">Balanced</span>`
+      ? ` · <span style="color:var(--gold)" title="A true Warden, a true Mender and a Striker: +${Math.round((COMP_TUNE.balancedFocusDmg - 1) * 100)}% damage on the elite you hunt.">Balanced</span>`
       : nr && v.size < v.max
         ? ` · <span title="The group is looking for one.">seeking a <span style="color:${nr.color}">${nr.name}</span></span>`
         : '';
@@ -369,7 +316,7 @@ export function renderProfileParty(g: Game, el: HTMLElement, agentId: string) {
   const grp = api.groupOf(agentId);
   const mine = api.view();
   const inv = api.invite();
-  // the card of whoever invites the player answers that invite too (a phone sheet would hide the invite card)
+  // the card of whoever invites the player answers that invite too
   const inviting = !!inv && (inv.fromRef === agentId || (grp !== null && inv.partyId === grp.id));
   const s = JSON.stringify([agentId, grp && [grp.id, grp.size, grp.leader, grp.goal, grp.yours], !!mine, mine?.youLead, inviting]);
   if (el.dataset.sig === s) return;

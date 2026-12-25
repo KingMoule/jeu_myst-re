@@ -1,9 +1,12 @@
 // A card beside the play that stays until its reader closes it: the welcome, and what the lookout shows. Both were chat
-// lines, which scroll away, or come behind the folded chat of a phone. It lies in the lane of the quests' news (lane.ts
-// sends those to the toasts meanwhile), and on a phone in the open chat's place, by the thumb.
+// lines, which scroll away. It lies in the lane of the quests' news (lane.ts sends those to the toasts meanwhile).
 import { escapeHtml } from '../core/util';
 import { LOOKOUT_VIEW } from '../data/places';
 import { signs } from './kit/signs';
+import { nameMenu } from './kit/menus';
+import { closeHtml } from './kit/kit';
+import { onLeaf } from './leafcard';
+import './leafcard.css';
 
 export type SideId = 'welcome' | 'view';
 export interface SideCard {
@@ -35,7 +38,7 @@ export class ViewLines {
 }
 
 export const sideHtml = (c: SideCard): string =>
-  `<button type="button" class="sc-x" aria-label="Close">✕</button><div class="g-title">${c.icon} ${escapeHtml(c.title)}</div>${c.lines.map((l) => `<div class="sc-l">${escapeHtml(l)}</div>`).join('')}${c.foot ? `<div class="dim fs-xs">${escapeHtml(c.foot)}</div>` : ''}`;
+  `<h2 class="g-title"><span class="k-title">${c.icon} ${escapeHtml(c.title)}</span>${closeHtml({ cls: 'sc-x' })}</h2><div class="cut-scroll">${c.lines.map((l) => `<div class="sc-l">${escapeHtml(l)}</div>`).join('')}${c.foot ? `<div class="dim fs-xs">${escapeHtml(c.foot)}</div>` : ''}</div>`;
 
 export class SideCards {
   up: SideId | null = null;
@@ -46,13 +49,15 @@ export class SideCards {
     if (!this.el) {
       this.el = document.createElement('div');
       this.el.id = 'sidecard';
-      this.el.className = 'frame';
+      nameMenu(this.el, 'sidecard');
+      this.el.className = 'panel frame';
       this.el.setAttribute('role', 'status');
       this.root.insertBefore(this.el, this.root.querySelector(this.before));
     }
     this.up = c.id;
     this.el.innerHTML = signs(sideHtml(c));
-    this.el.style.display = 'block';
+    this.el.style.display = 'flex';
+    onLeaf(this.el);
     this.el.querySelector<HTMLElement>('.sc-x')!.onclick = () => this.close();
   }
   close(id?: SideId) {

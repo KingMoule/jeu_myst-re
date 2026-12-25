@@ -122,7 +122,7 @@ export class BookDoor {
         this.kit = kit;
         const { news } = this;
         this.book = new kit.Marchbook(
-          kit.bookOf(this.g, { known: () => this.known(), fresh: news.fresh, read: news.read, newly: news.newly, brought: () => this.brought(), ...this.more }),
+          kit.bookOf(this.g, { known: () => this.known(), fresh: news.fresh, read: news.read, last: news.last, newly: news.newly, brought: () => this.brought(), ...this.more }),
           this.host,
         );
       },

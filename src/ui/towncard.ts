@@ -13,8 +13,12 @@ import { setTownReads, type ReadHit, type TownReads } from '../game/townpick';
 import type { PlannedTown } from '../game/worldlike';
 import { townAt } from './fingerpost';
 import type { UI } from './ui';
+import { onLeaf } from './leafcard';
+import './leafcard.css';
 import './towncard.css';
 import { signs } from './kit/signs';
+import { winHead } from './kit/kit';
+import { nameMenu } from './kit/menus';
 
 /** Standing still this long (seconds) this near a thing (tiles, from its box), its word shows. */
 export const NEAR_STILL = 0.6;
@@ -104,7 +108,7 @@ export function pageHtml(page: CardPage, me: string): string {
   const lines = page.lines.map((l) => (typeof l === 'string' ? `<p class="tc-cut">${escapeHtml(l)}</p>` : `<p class="tc-seen">${escapeHtml(l.seen)}</p>`));
   if (page.names?.length) {
     const names = page.names.map((n) => `<li${n === me ? ' class="gold"' : ''}>${escapeHtml(n)}</li>`).join('');
-    lines.splice(1, 0, `<ul class="tc-names">${names}</ul>`);
+    lines.splice(1, 0, `<ul class="tc-names${page.names.length < 3 ? ' few' : ''}">${names}</ul>`);
   }
   if (page.more && page.more > 0) lines.push(`<p class="tc-seen">And ${page.more} before them.</p>`);
   return lines.join('');
@@ -127,8 +131,8 @@ function footHtml(id: CardId, pages: readonly CardPage[], at: PageKey | undefine
 export function townCardHtml(id: CardId, pages: readonly CardPage[], at: PageKey, me: string, home = ''): string {
   const { title, place } = TOWN_CARDS[id];
   const page = pageAt(pages, at);
-  return `<h2 class="title"><span class="tc-title">${escapeHtml(title)}</span><span class="sub">${escapeHtml(place)}</span><button class="x" data-close aria-label="Close">✕</button></h2>
-    <div class="tc-page" aria-live="polite">${page ? pageHtml(page, me) : ''}</div><div class="tc-foot row">${footHtml(id, pages, page?.key, home)}</div>`;
+  return `${winHead({ title: escapeHtml(title), sub: escapeHtml(place) })}
+    <div class="cut-scroll"><div class="tc-page" aria-live="polite">${page ? pageHtml(page, me) : ''}</div><div class="tc-foot row">${footHtml(id, pages, page?.key, home)}</div></div>`;
 }
 
 /** x0, y0, x1, y1, in tiles from the hub's middle (a tile's corner): where a click is on the thing. */
@@ -263,6 +267,7 @@ export class TownCard implements TownReads {
   ) {
     const el = (this.el = document.createElement('div'));
     el.id = 'towncard';
+    nameMenu(el, 'town');
     el.className = 'panel frame';
     el.tabIndex = -1;
     el.setAttribute('role', 'dialog');
@@ -319,6 +324,7 @@ export class TownCard implements TownReads {
     this.el.setAttribute('aria-label', TOWN_CARDS[card].title);
     this.el.classList.add('open');
     this.timer = 1;
+    onLeaf(this.el);
     this.ui.underFrame(this.el);
     this.ui.clearOf(this.el);
     // (not out of the chat box, where one may be writing)
@@ -340,7 +346,7 @@ export class TownCard implements TownReads {
    * page is written again if its html changed (a names page that is gone: the first page). The button pressed was replaced:
    * the focus goes to the foot's first button. Closed, four times a second: the word beside the player who has stood still
    * NEAR_STILL, with nothing open (`#station`, a modal, `ui.resident`, `ui.profile`); null as soon as they move.
-   * The word: `{title} · click to read`, on a coarse pointer `tap to read`, at the thing's foot (as `at`).
+   * The word: `{title} · click to read`, at the thing's foot (as `at`).
    */
   update(dt: number): void {
     if (!this.id) return this.watch(dt);
@@ -403,9 +409,8 @@ export class TownCard implements TownReads {
     const at = TOWN_CARDS[card].at!;
     const box = boxOf(t.plan, at) ?? doorTile(t.plan, 'plot' in at ? at.plot : '')!;
     this.said = card;
-    const how = matchMedia('(pointer: coarse)').matches ? 'tap' : 'click';
     // (0.4 under its foot, where the hover says it)
-    this.say({ text: `${TOWN_CARDS[card].title} · ${how} to read`, x: t.x + (box[0] + box[2]) / 2, y: t.y + box[3] + 0.4 });
+    this.say({ text: `${TOWN_CARDS[card].title} · click to read`, x: t.x + (box[0] + box[2]) / 2, y: t.y + box[3] + 0.4 });
   }
 
   /** Is something open over the street? */

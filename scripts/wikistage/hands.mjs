@@ -1,4 +1,4 @@
-// The Marchbook under mouse, keyboard and finger, on its fixtures (stage.ts), and how long opening and typing take with 900 pages.
+// The Marchbook under mouse and keyboard, on its fixtures (stage.ts), and how long opening and typing take with 900 pages.
 // Usage: bash scripts/slot.sh --browser node scripts/wikistage/hands.mjs [--port 5232]      exit 1 when something does not answer
 import { createServer } from 'vite';
 import { launch } from '../browser.mjs';
@@ -11,8 +11,8 @@ const browser = await launch();
 let bad = 0;
 const ok = (what, is, more = '') => (is || bad++, console.log(`${is ? 'ok  ' : 'FAIL'} ${what}${is ? '' : ` ${JSON.stringify(more)}`}`));
 
-async function stage(query, phone = false) {
-  const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 720 }, isMobile: phone, hasTouch: phone });
+async function stage(query) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => ok(`no page error (${query})`, false, String(e)));
   await page.goto(`${base}?${query}`);
@@ -77,9 +77,9 @@ try {
     ok('focus goes to the title', (await focus()).includes('Forge'), await focus());
     await page.keyboard.press('Alt+ArrowLeft');
     ok('Alt+Left goes back', (await at()) === 'beast.wolf', await at());
-    await page.focus('.wp-fold');
+    await page.focus('.wp-nh');
     await page.keyboard.press('Enter');
-    ok('a fold keeps the focus', (await focus()).startsWith('wp-fold'), await focus());
+    ok('a fold keeps the focus', (await focus()).startsWith('wp-nh'), await focus());
     await page.focus('.mb-page [data-go="land.1"]');
     await page.evaluate(() => { const b = window.book; b.asked = 0; b.render(); });
     ok('a redraw keeps the focus', (await page.evaluate(() => document.activeElement.dataset.go)) === 'land.1', await focus());
@@ -91,32 +91,6 @@ try {
     ok('Escape empties the search first', (await page.inputValue('.wk-in')) === '' && (await see('#marchbook')));
     await page.keyboard.press('Escape');
     ok('then closes the window', !(await see('#marchbook')));
-    await end();
-  }
-  { // finger
-    const { page, at, see, focus, end } = await stage('', true);
-    await page.waitForTimeout(250);
-    await page.tap('[data-menu]');
-    ok('the menu opens the drawer, with the focus in it', (await see('.mb-nav')) && (await focus()).startsWith('wk-nl'), await focus());
-    await page.waitForTimeout(250);
-    await page.touchscreen.tap(370, 500);
-    await page.waitForTimeout(250);
-    ok('a tap beside it closes it', !(await see('.mb-nav')));
-    await page.tap('[data-menu]');
-    await page.waitForTimeout(250);
-    await page.tap('.mb-nav [data-go="list.beasts"]');
-    await page.waitForTimeout(250);
-    ok('a tap in it opens the list and closes it', (await at()) === 'list.beasts' && !(await see('.mb-nav')), await at());
-    await page.tap('.wk-open-find');
-    ok('the search is a sheet with something on it', await see('.wk-hits .wk-hit'));
-    await page.tap('[data-close]');
-    ok('its cross closes the sheet, not the book', (await see('#marchbook')) && !(await see('.wk-in')));
-    await page.goBack().catch(() => {});
-    await page.waitForTimeout(250);
-    ok('the phone goes one page back', (await see('#marchbook')) && (await at()) === '', await at());
-    await page.goBack().catch(() => {});
-    await page.waitForTimeout(250);
-    ok('and from the main page out of the book', !(await see('#marchbook')));
     await end();
   }
   { // how long

@@ -2,20 +2,23 @@
 // the gathering's cards, the realm's needs (needsboard.ts), the patrons, and last what the board is (words folded away).
 // contracts.css is layout only.
 import './contracts.css';
+import './soot.css';
 import { act } from '../../game/ops';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../../core/util';
 import { MAT, RARITY_COLORS } from '../../data/items';
 import { SKILL_BY_ID } from '../../data/skills';
-import { plural, urgentSummary } from '../text';
+import { coinHtml, plural, urgentSummary } from '../text';
 import type { BoardTab, Slates } from '../slates';
-import { emptyHtml, gearIcon, goodCell, goodIcon, headHtml, needsHtml, plainCell, rowHtml, sectHtml, tagHtml } from '../kit/kit';
+import { emptyHtml, gearIcon, goodCell, goodIcon, headHtml, plainCell, rowHtml, sectHtml, tagHtml } from '../kit/kit';
 import { countMat } from '../../game/inventory';
 import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, sponsorBlock, sponsorName, sponsorWait } from '../../game/gatherings';
-import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, contractTitle, gearTitle, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearReward, playerReward, repOf, repTier, type Contract, type GearContract } from '../../game/contracts';
-import { NEEDS_ABOUT, bindNeedsBoard, needsBoardHtml, readyNeeds } from '../needsboard';
+import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, gearTitle, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearReward, playerReward, repOf, repTier, type Contract, type GearContract } from '../../game/contracts';
+import { NEEDS_ABOUT, bindNeedsBoard, haveHtml, needsBoardHtml, readyNeeds, whoWhen } from '../needsboard';
 import { $ } from './shared';
 import type { UI } from '../ui';
 import { signs } from '../kit/signs';
+import { dress } from '../cut/sheets';
+import { contracts } from '../cut/sheets/contracts';
 
 const GEAR_ABOUT = 'Patrons want equipment, crafted or found. Hand in a piece from your bags; it earns more standing than a delivery of goods. Rings and amulets cannot be forged: find them, or buy one on the market.';
 
@@ -34,8 +37,8 @@ export function grandHtml(ui: UI): string {
       const full = l.got >= l.qty;
       return rowHtml({
         pic: goodCell(l.mat),
-        name: escapeHtml(MAT[l.mat].name),
-        small: `<div class="fs-xs"><span class="${full ? 'good' : 'dim'}">${fmtNum(l.got)} / ${fmtNum(l.qty)}</span> <span class="k-n">(in bags: ${fmtNum(have)})</span></div>`,
+        name: `${escapeHtml(MAT[l.mat].name)} ${haveHtml(l.got, l.qty)}${full || !have ? '' : ` <span class="k-n">${fmtNum(have)} in your bags</span>`}`,
+        small: `<div class="bar thin ct-standing"><i style="width:${Math.round(Math.min(1, l.got / l.qty) * 100)}%"></i></div>`,
         acts: gc.done || full || have <= 0 ? '' : `<button data-gd="${l.mat}" class="primary">Deliver</button>`,
         tip: ui.regTip(() => ui.matTip(l.mat)),
       });
@@ -108,7 +111,7 @@ export function sponsorHtml(ui: UI): string {
 }
 
 /** What a delivery pays: gold over experience. */
-const payHtml = (gold: number, under: string): string => `<div class="ct-pay"><div class="gold">${fmtGold(gold)}</div><div class="dim fs-xs">${under}</div></div>`;
+const payHtml = (gold: number, under: string): string => `<div class="ct-pay"><div class="gold ct-gold">${coinHtml(gold)}</div><div class="dim fs-xs">${under}</div></div>`;
 
 /** The orders for gear, by time left: those a piece in the bags answers, and the rest. */
 function gearOrders(ui: UI): { ready: string[]; rest: string[] } {
@@ -123,8 +126,7 @@ function gearOrders(ui: UI): { ready: string[]; rest: string[] } {
     (cand ? out.ready : out.rest).push(rowHtml({
       pic: plainCell(gearIcon(gc.base), gearTitle(gc)),
       name: `<span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span>`,
-      small: `<div class="fs-xs">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : `<span class="bad">Nothing suitable in your bags</span>${marketHint(ui, gc)}`}</div>
-        <div class="k-n">for ${escapeHtml(gc.patron)} <span style="color:${pt.color}">${pt.name}</span> · expires in ${fmtDuration(left)}${rivalHtml(ui, gc.patron, REP_GEAR)}</div>`,
+      small: `${cand ? `<div class="fs-xs good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></div>` : ''}${whoWhen(`for <span title="You are ${pt.name} to them">${escapeHtml(gc.patron)}</span>`, `${fmtDuration(left)} left${rivalHtml(ui, gc.patron, REP_GEAR)}${cand ? '' : marketHint(ui, gc)}`)}`,
       right: payHtml(playerGearReward(g.s, gc), `+${fmtNum(playerXp(g.s, gc.patron, gc.xp))} ${SKILL_BY_ID[gc.skill].name} xp`),
       acts: cand ? `<button data-gco="${gc.id}" class="primary">Hand in</button>` : '',
       tip,
@@ -162,22 +164,23 @@ export function patronsHtml(ui: UI): string {
     const worn = g.s.contracts.title === p.id && t >= TITLE_TIER;
     // (R2-live: the host's perk is about gatherings, which a realm's page does not have)
     const perk = TITLE_PERKS[p.id] && !(g.sim.mirrored && TITLE_PERKS[p.id] === 'host') ? perkText(p.id) : '';
-    const ptip = perk
-      ? ui.regTip(() => `<div class="nm gold">${escapeHtml(p.title)}</div><div>Title perk: ${escapeHtml(perk)}.</div><div class="dim">${t >= TITLE_TIER ? 'Yours: it applies whether or not you wear the title.' : `Earned at ${REP_TIERS[TITLE_TIER].name} with ${escapeHtml(p.name)}.`}</div>`)
-      : '';
+    // (the row names their rival, and what their regard grants, each a word; its tooltip tells it)
+    const grants = (at: number, what: string) => `<div${t >= at ? ' class="gold"' : ''}>${t >= at ? '✦' : '🔒'} ${what}${t >= at ? '' : ` <span class="dim">(at ${REP_TIERS[at].name})</span>`}</div>`;
+    const tip = ui.regTip(() => `<div class="nm">${escapeHtml(p.name)}</div>${grants(TITLE_TIER, `Title: ${escapeHtml(p.title)}`)}${perk ? `<div>Title perk: ${escapeHtml(perk)}.${t >= TITLE_TIER ? ' <span class="dim">It applies whether or not you wear the title.</span>' : ''}</div>` : ''}${sec ? grants(SECRET_TIER, `Secret: ${escapeHtml(sec.name)}`) : ''}`);
     const extra = [
       `Rival: ${escapeHtml(PATRON_BY_ID[p.rival]?.name ?? '?')}`,
-      t >= TITLE_TIER ? `<span class="gold">✦ Title: ${escapeHtml(p.title)}</span>` : `🔒 Title: ${escapeHtml(p.title)} (${REP_TIERS[TITLE_TIER].name})`,
-      perk ? `<span data-tip="${ptip}" class="ct-perk${t >= TITLE_TIER ? ' gold' : ''}">${t >= TITLE_TIER ? '✦' : '🔒'} Perk</span>` : '',
-      sec ? `${t >= SECRET_TIER ? '✦' : '🔒'} Secret: ${escapeHtml(sec.name)}${t >= SECRET_TIER ? '' : ` (${REP_TIERS[SECRET_TIER].name})`}` : '',
-      fav ? `Favourite: ${escapeHtml(fav.a.name)} <span style="color:${REP_TIERS[fav.tier].color}">(${REP_TIERS[fav.tier].name})</span>` : '',
+      t >= TITLE_TIER ? `<span class="gold">✦ ${escapeHtml(p.title)}</span>` : '<span>🔒 Title</span>',
+      perk ? `<span${t >= TITLE_TIER ? ' class="gold"' : ''}>${t >= TITLE_TIER ? '✦' : '🔒'} Perk</span>` : '',
+      sec ? `<span${t >= SECRET_TIER ? ' class="gold"' : ''}>${t >= SECRET_TIER ? '✦' : '🔒'} Secret</span>` : '',
+      fav ? `Favourite: ${escapeHtml(fav.a.name)}` : '',
     ].filter(Boolean).join(' · ');
     return rowHtml({
       pic: GATHER_KINDS[p.id]?.icon ?? '📜',
       name: escapeHtml(p.name),
       small: `<div class="bar thin ct-standing" style="--fill:${T.color}"><i style="width:${Math.round(toNext * 100)}%"></i></div><div class="k-n">${extra}</div>`,
-      right: `<div class="ct-pay fs-xs"><div style="color:${T.color}">${T.name}</div><div class="dim">${prog}</div>${T.bonus ? `<div class="dim">+${Math.round(T.bonus * 100)}%</div>` : ''}</div>`,
+      right: `<div class="ct-pay fs-xs"><div><span style="color:${T.color}">${T.name}</span> <span class="dim">${prog}</span></div>${T.bonus ? `<div class="dim">+${Math.round(T.bonus * 100)}%</div>` : ''}</div>`,
       acts: t >= TITLE_TIER ? `<button class="small" data-title="${worn ? '' : p.id}">${worn ? 'Take off' : 'Wear'}</button>` : '',
+      tip,
     });
   }).join('');
   const ttl = playerTitle(g.s);
@@ -211,6 +214,8 @@ export function renderSlate(ui: UI, slates: Slates, sub: string, tabs: string) {
     return;
   }
   const el = ui.stationShell(boardHead(sub), body);
+  el.classList.add('soot');
+  dress(el, contracts);
   ui.slateDrawn = body;
   bindBoardTabs(ui, el);
   slates.bind(el, tab, () => ((ui.slateDrawn = ''), ui.renderContracts()));
@@ -221,13 +226,13 @@ function contractRowHtml(ui: UI, c: Contract): string {
   const g = ui.g;
   const have = countMat(g.p.inv, c.mat);
   const left = Math.max(0, c.expiresAt - g.now);
-  const tip = ui.regTip(() => ui.matTip(c.mat));
   const pt = REP_TIERS[patronTier(g.s, c.patron)];
+  const tip = ui.regTip(() => ui.matTip(c.mat, `<div class="k-part">For ${escapeHtml(c.patron)}, to whom you are <span style="color:${pt.color}">${pt.name}</span>${c.why ? `, ${c.from ? 'to ' : ''}${escapeHtml(c.why)}` : ''}.</div>`));
   const tag = c.forYou ? ` ${tagHtml('Commission', 'gold')}` : c.from ? ` ${tagHtml('<span class="warn">Urgent</span>', '', `To ${c.why ?? 'help'}`)}` : '';
   return rowHtml({
     pic: goodCell(c.mat),
-    name: `${escapeHtml(contractTitle(c))}${tag}`,
-    small: `${needsHtml([{ id: c.mat, need: c.qty, have, tip }])}<div class="k-n">for ${escapeHtml(c.patron)} <span style="color:${pt.color}">${pt.name}</span> · ${left < 300 ? `<span class="warn">expires in ${fmtDuration(left)}</span>` : `expires in ${fmtDuration(left)}`}${c.why ? ` · <span class="warn">${c.from ? 'to ' : ''}${escapeHtml(c.why)}</span>` : ''}${rivalHtml(ui, c.patron, contractRep(c))}</div>`,
+    name: `${escapeHtml(MAT[c.mat].name)} ${haveHtml(have, c.qty)}${tag}`,
+    small: whoWhen(`for ${escapeHtml(c.patron)}`, `${left < 300 ? `<span class="warn">${fmtDuration(left)} left</span>` : `${fmtDuration(left)} left`}${rivalHtml(ui, c.patron, contractRep(c))}`),
     right: payHtml(playerReward(g.s, c), `+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp`),
     acts: have >= c.qty ? `<button data-ct="${c.id}" class="primary">Deliver</button>` : '',
     tip,
@@ -242,7 +247,7 @@ export function renderContracts(ui: UI) {
   const slates = theirs ? ui.slates : null;
   const C = g.s.contracts;
   const urg = urgentSummary(C.open, g.now);
-  const sub = `${C.byPlayer} delivered by you · ${C.fulfilled} in all${urg ? ` · <span class="warn">${urg}</span>` : ''}`;
+  const sub = `<span>${C.byPlayer} delivered by you</span> · <span>${C.fulfilled} in all</span>${urg ? ` · <span class="warn">${urg}</span>` : ''}`;
   // (slates.ts draws the tabs, so none before it is here)
   const tabs = slates?.tabsHtml(ui.boardTab) ?? '';
   if (slates && ui.boardTab !== 'notices') return renderSlate(ui, slates, sub, tabs);
@@ -252,10 +257,11 @@ export function renderContracts(ui: UI) {
   const rest = open.filter((c) => !ready.includes(c));
   const gear = gearOrders(ui);
   const rows = (cs: Contract[]) => cs.map((c) => contractRowHtml(ui, c));
+  const can = [...rows(ready), ...gear.ready, ...readyNeeds(g)];
   const list = (title: string, rs: string[]) => (rs.length ? sectHtml(title, rs.length) + rs.join('') : '');
   const el = ui.stationShell(
     boardHead(sub),
-    `${tabs}${list('Ready', [...rows(ready), ...gear.ready, ...readyNeeds(g)])}${list('Contracts', rows(rest))}${open.length || gear.ready.length ? '' : emptyHtml('📜', 'The board is bare. New contracts go up every few minutes.')}
+    `${tabs}${can.length ? `<div class="card on-chalk ct-ready">${list('You can fill now', can)}</div>` : ''}${list('Contracts', rows(rest))}${open.length || gear.ready.length ? '' : emptyHtml('📜', 'The board is bare. New contracts go up every few minutes.')}
      ${list('Gear orders', gear.rest)}
      ${grandHtml(ui)}
      ${gatheringHtml(ui)}
@@ -266,6 +272,8 @@ export function renderContracts(ui: UI) {
        ${C.gear?.length ? `<p class="dim">${GEAR_ABOUT}</p>` : ''}
        <p class="dim">${NEEDS_ABOUT}</p></details>`,
   );
+  el.classList.add('soot');
+  dress(el, contracts);
   if (slates) bindBoardTabs(ui, el);
   const det = el.querySelector<HTMLDetailsElement>('#cpat');
   if (det) det.ontoggle = () => (ui.patronsOpen = det.open);
@@ -286,7 +294,7 @@ export function renderContracts(ui: UI) {
     (b) =>
       (b.onclick = () => {
         const r = act(g, 'sponsorGathering', b.dataset.gsp!);
-        if (!r.ok) g.toast(r.msg, '#ff8080');
+        if (!r.ok) g.toast(r.msg, 'var(--bad)');
         ui.hideTip();
         ui.dirty.station = true;
       }),
@@ -295,7 +303,7 @@ export function renderContracts(ui: UI) {
     (b) =>
       (b.onclick = () => {
         const r = act(g, 'playerGive', b.dataset.gg!);
-        if (!r.ok) g.toast(r.msg, '#ff8080');
+        if (!r.ok) g.toast(r.msg, 'var(--bad)');
         ui.hideTip();
         ui.dirty.station = true;
       }),
@@ -304,8 +312,8 @@ export function renderContracts(ui: UI) {
     (b) =>
       (b.onclick = () => {
         const r = act(g, 'grandDeliver', b.dataset.gd!);
-        if (r === 'missing') g.toast('You carry none of that.', '#ff8080');
-        else if (r === 'none') g.toast('That part of the order is closed.', '#cccccc');
+        if (r === 'missing') g.toast('You carry none of that.', 'var(--bad)');
+        else if (r === 'none') g.toast('That part of the order is closed.', 'var(--soft)');
         ui.hideTip();
         ui.dirty.station = true;
       }),
@@ -314,8 +322,8 @@ export function renderContracts(ui: UI) {
     (b) =>
       (b.onclick = () => {
         const r = act(g, 'playerGearHandIn', +b.dataset.gco!);
-        if (r === 'missing') g.toast('Nothing in your bags meets that order.', '#ff8080');
-        else if (r === 'gone') g.toast('That order has already been filled.', '#cccccc');
+        if (r === 'missing') g.toast('Nothing in your bags meets that order.', 'var(--bad)');
+        else if (r === 'gone') g.toast('That order has already been filled.', 'var(--soft)');
         ui.hideTip();
         ui.dirty.station = true;
       }),
@@ -324,8 +332,8 @@ export function renderContracts(ui: UI) {
     (b) =>
       (b.onclick = () => {
         const r = act(g, 'playerHandIn', +b.dataset.ct!);
-        if (r === 'missing') g.toast('You do not carry enough.', '#ff8080');
-        else if (r === 'gone') g.toast('That contract has already come down.', '#cccccc');
+        if (r === 'missing') g.toast('You do not carry enough.', 'var(--bad)');
+        else if (r === 'gone') g.toast('That contract has already come down.', 'var(--soft)');
         ui.hideTip();
         ui.dirty.station = true;
       }),

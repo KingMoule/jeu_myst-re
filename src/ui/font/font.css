@@ -1,0 +1,5 @@
+/* Written by scripts/font.ts: change the drawings in this folder, not this file. */
+:root { font-synthesis: none; }
+@font-face { font-family: 'Cut Line'; src: url('./line.ttf') format('truetype'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'Cut Line'; src: url('./line-bold.ttf') format('truetype'); font-weight: 700; font-display: block; }
+@font-face { font-family: 'Cut Block'; src: url('./block.ttf') format('truetype'); font-weight: 1 1000; font-display: block; }

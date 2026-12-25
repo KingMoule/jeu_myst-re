@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAT_IDLE_S, chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from '../src/ui/chatidle';
+import { CHAT_IDLE_S, chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle } from '../src/ui/chatidle';
 
 describe('chat idle state', () => {
   it('fades after a quiet spell and wakes on a new line', () => {
@@ -29,20 +29,20 @@ describe('chat idle state', () => {
     noteChatLine(s, 'important');
     tickChatIdle(s, 1000);
     expect(chatIsIdle(s)).toBe(false);
-    expect(unreadBadge(s)).toBe('2');
+    expect(s.unread).toBe(2);
     engageChat(s);
-    expect(unreadBadge(s)).toBe(null);
+    expect(s.unread).toBe(0);
     tickChatIdle(s, CHAT_IDLE_S);
     expect(chatIsIdle(s)).toBe(true);
   });
-  it('does not count lines seen while hovering; caps the badge', () => {
+  it('does not count lines seen while hovering', () => {
     const s = newChatIdle();
     s.hover = true;
     noteChatLine(s, 'important');
     expect(s.unread).toBe(0);
     s.hover = false;
-    for (let i = 0; i < 12; i++) noteChatLine(s, 'important');
-    expect(unreadBadge(s)).toBe('9+');
+    noteChatLine(s, 'important');
+    expect(s.unread).toBe(1);
   });
   it('weighs lines by kind', () => {
     expect(chatLineWeight('world', false)).toBe('chatter');

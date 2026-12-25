@@ -24,6 +24,9 @@ import { DONE_MS, ResidentCard, WAIT_MS, answerHtml, deskOf } from '../src/ui/to
 import { UI } from '../src/ui/ui';
 import { peopled } from './r2live-kit';
 
+// (what is drawn under a card needs a real page: looked at in pictures)
+vi.mock('../src/ui/leafcard', () => ({ onLeaf: () => {}, overChat: () => {} }));
+
 /** An element as far as the board's window uses one: its html, and a stand-in for each thing looked up in it. */
 class El {
   style = {} as Record<string, string>;
@@ -51,7 +54,12 @@ class El {
   classList = { add: (c: string) => void this.classes.add(c), remove: (c: string) => void this.classes.delete(c), contains: (c: string) => this.classes.has(c), toggle: () => {} };
 
   constructor(private readonly root?: El) {}
-
+  offsetWidth = 0;
+  offsetHeight = 0;
+  prepend() {}
+  get firstChild(): object | null {
+    return this.innerHTML ? {} : null;
+  }
   get innerHTML(): string {
     return this.root ? this.own || this.root.innerHTML : this.own;
   }
@@ -85,6 +93,9 @@ class El {
     return list;
   }
   setAttribute() {}
+  replaceChildren() {
+    this.innerHTML = '';
+  }
   appendChild() {}
   contains = () => false;
   focus() {}
@@ -96,9 +107,11 @@ class El {
 let win: El;
 beforeEach(() => {
   win = new El();
-  vi.stubGlobal('document', { createElement: () => new El(), querySelector: () => win, getElementById: () => null, activeElement: null, addEventListener: () => {} });
+  vi.stubGlobal('document', { createElement: () => new El(), createElementNS: () => new El(), querySelector: () => win, getElementById: () => null, activeElement: null, addEventListener: () => {} });
   vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  // (the drawn sheet under a window is laid when the window has a size, which it never has here)
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} });
 });
 afterEach(() => void vi.unstubAllGlobals());
 
@@ -160,6 +173,7 @@ function uiOn(g: Game, loaded = true): Ui {
     introShown: null,
     introSub: null,
     scrollKey: '',
+    leftAt: [],
     patronsOpen: false,
     toggle() {},
     regTip: () => 't0',
@@ -220,7 +234,6 @@ describe('the board: its tabs', () => {
     expect(win.innerHTML).toBe(today.replace('<div class="body">', `<div class="body">${tabs}`).replace(/<div class="intro-sub">.*?<\/div>/, ''));
     expect([...tabs.matchAll(/data-bt="([a-z]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([['notices', 'Contracts'], ['where', 'Where to find it'], ['beasts', 'Beasts']]);
     expect(tabs).toContain('data-bt="notices" class="on"');
-    expect(tabs).toContain('flex-wrap:nowrap');
   });
 
   it('the slates come when the board is first opened', async () => {
@@ -268,6 +281,8 @@ describe('the board: its tabs', () => {
     ui.openStation(k.board);
     tab('where');
     expect([ui.boardTab, win.innerHTML.includes('As Kit tells it')]).toEqual(['where', true]);
+    // (the lit good's grounds are there at once: nothing was picked)
+    expect(rowIds(win.innerHTML)).toEqual(['ground:ore_copper:0']);
     const writes = win.writes;
     win.querySelector('.body')!.scrollTop = 30;
     ui.renderStation();
@@ -285,6 +300,7 @@ describe('the board: its tabs', () => {
     // closed with the finger still down: the next opening draws all the same
     win.querySelector('.sl')!.onpointerdown!();
     ui.openStation(null);
+    expect(win.innerHTML).toBe('');
     ui.openStation(k.board);
     expect(win.innerHTML).toContain('Contracts pinned by the townsfolk');
     tab('where');
@@ -336,6 +352,7 @@ describe('Where to find it', () => {
     expect(none).not.toContain('Nowhere');
     wire(k.g);
     expect(whereHtml(k.g, ['log_pine'], 'log_pine')).not.toContain('Nowhere');
+    expect(whereHtml(k.g, ['log_pine'], 'log_pine')).toContain('Kit is still chalking the roads.');
   });
 
   it("the aims' goods are offered under their skill and found at their node", () => {
@@ -414,7 +431,7 @@ describe('Where to find it', () => {
 
 describe('Beasts', () => {
   const beast = (i: number) => `beast:${BEASTS[i]}`;
-  const words = (html: string) => [...html.matchAll(/border-radius:3px;padding:0 var\(--sp-2\)">([^<]+)</g)].map((m) => m[1]);
+  const words = (html: string) => [...html.matchAll(/flex:none;font-weight:700">([^<]+)</g)].map((m) => m[1]);
 
   it('every one, in order, each with its word; a fallen one has no button and no time', () => {
     const k = town();

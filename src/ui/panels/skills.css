@@ -1,41 +1,54 @@
-/* The Skills panel (skills.ts): layout only, the look is kit/kit.css. */
+/* The Skills panel (skills.ts): a trunk sawn through (cut/sheets/skills.ts), its rings around the total. */
+#skills { --print: var(--i-moss); --print2: var(--chalk); }
+#skills.cut { right: 404px; bottom: var(--safe-b); width: 440px; padding: 12px 10px 12px 18px; max-height: calc(100 * var(--vh) - var(--safe-b) - 50px); }
+/* (at 125 % the slab and the menu stand over it: it begins under both, beside the slab, or left of the open bags, and over a station's window, which would hide it whole) */
+#ui[data-tight] #skills.cut { z-index: 1; left: 340px; right: auto; max-height: calc(100 * var(--vh) - var(--safe-b) - 118px); }
+#ui[data-tight] #inv.open ~ #skills.cut { left: auto; right: 404px; }
+#skills.cut.open { display: flex; flex-direction: column; }
+#skills.cut h2 { font: 400 68px/0.72 var(--block); height: 96px; flex: none; align-items: flex-start; padding-top: 6px; color: var(--soot) !important; }
+.sk-total { position: absolute; right: 72px; top: 10px; width: 100px; text-align: center; color: var(--chalk); font: 400 54px/0.76 var(--block); }
+.sk-total small { display: block; font: 700 var(--fs-xs)/1 var(--cut); margin-top: 8px; color: var(--print); }
+/* the two doors under the title: where each kind of skill is trained, and the Marchbook */
+.sk-doors { position: absolute; left: 0; top: 56px; display: flex; gap: 4px; }
+#skills .sk-doors button { padding: 0 9px; white-space: nowrap; }
+#skills .sk-doors button.on, #skills .sk-doors button.on:hover:not(:disabled) { background: var(--chalk); color: var(--soot); }
+/* (the room under the last row is its print's, which lies 4 px low) */
+#skills .cut-scroll { --pb: 5px; margin-right: -4px; padding: 0 4px 5px 0; }
+#skills .sect { font-size: var(--fs-2xl); padding: var(--sp-1) 0 0; margin: 0; }
+#skills .sect .k-n { display: none; }
 
-/* (each title is the first in its own part, so the part keeps its distance) */
-#skills :is(.sk-combat, .sk-gathering, .sk-crafting) { margin-top: var(--sp-4); }
-/* a section's bars in its own colour */
-#skills .sk-combat { --fill: var(--red); }
-#skills .sk-gathering { --fill: var(--green); }
-#skills .sk-crafting { --fill: var(--amber); }
+/* a row is one button: picture, name, tally of the level, how far to the next, the level itself */
+.sk-line { position: relative; isolation: isolate; display: flex; align-items: stretch; }
+.sk-line::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pick, var(--print)); opacity: 0; translate: -6px 4px; clip-path: var(--e-row); transition: translate var(--snap); }
+.sk-line:is(:hover, :focus-within)::before { opacity: 1; translate: 0 0; }
+#skills .sk-row, #skills .sk-row:hover:not(:disabled) { flex: 1; min-width: 0; clip-path: none; background: none; color: inherit; display: grid; grid-template-columns: 24px 92px 1fr 42px; gap: 8px; align-items: center; min-height: 25px; height: 25px; padding: 0 12px 0 4px; text-align: left; font: 400 var(--fs-sm)/1 var(--cut); }
+#skills .sk-line:is(:hover, :focus-within) :is(.sk-row, .sk-row:hover:not(:disabled), .sk-name) { color: var(--pick-on, var(--soot)); }
+.sk-ic { display: grid; place-items: center; width: 24px; height: 24px; font-size: var(--fs-xl); line-height: 1; }
+.sk-ic :is(.mat-ic, i, span) { filter: drop-shadow(1px 0 0 var(--soot)) drop-shadow(-1px 0 0 var(--soot)) drop-shadow(0 1px 0 var(--soot)) drop-shadow(0 -1px 0 var(--soot)); }
+/* the name is a door of its own, laid over the row's second column */
+#skills .sk-name, #skills .sk-name:hover:not(:disabled) { position: absolute; left: 36px; top: 0; bottom: 0; min-height: 0; padding: 0; clip-path: none; background: none; color: inherit; font: 700 var(--fs-md)/1 var(--cut); white-space: nowrap; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+#skills .sk-name:hover:not(:disabled) { text-decoration-thickness: 3px; }
+.sk-xp { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sk-lvl { font: 400 27px/0.76 var(--block); text-align: right; }
+.sk-row .k-way { font-weight: 400; }
+.sk-row .k-way > .bar { height: 14px; }
+.sk-row .k-way > span { min-width: 124px; text-align: right; }
+.sk-line:is(:hover, :focus-within) .k-way > .bar { --fill: var(--soot); background: color-mix(in srgb, var(--soot) 30%, var(--print)); }
+.sk-line .pin + .sk-name::after { content: ' \25be'; }
+/* (the one you train: taller, its level the large figure) */
+#skills .sk-row.sk-on, #skills .sk-row.sk-on:hover:not(:disabled) { height: 42px; }
+#skills .sk-on + .sk-name, #skills .sk-on + .sk-name:hover:not(:disabled) { font: 400 24px/1 var(--block); }
+#skills .sk-on .sk-lvl { font: 400 46px/0.76 var(--block); }
+.sk-on .k-way > .bar { height: 18px; }
 
-/* a row is one button: an icon's plate, then name, percent and level over its bar */
-#skills .sk-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: 32px; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; text-align: left; line-height: 1.25; }
-#skills .sk-row:hover:not(:disabled) { background: var(--lit); color: inherit; }
-#skills .sk-row:focus-visible { outline-offset: -2px; }
-#skills .sk-row.sk-on { background: var(--lit); }
-#skills .sk-row.sk-on .sk-name { color: var(--gold); }
-#skills .sk-row.pin { box-shadow: inset 3px 0 0 var(--gold); }
-.sk-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; font-size: var(--fs-xl); line-height: 1; border: 1px solid var(--well-edge); border-radius: 3px; background: var(--well); }
-.sk-row .row { display: flex; }
-/* (two pixels more than a bar of figures: these words have a p) */
-.sk-row .bar { display: block; height: 16px; margin-top: var(--sp-1); }
-.sk-lvl { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+/* where to train: on limewash, over the rows, until it is put away */
+#skills .sk-how { margin: 4px 0 6px; padding: 9px 14px 10px; border: 0; color: var(--soot); background: var(--chalk); font: 400 var(--fs-sm)/1.35 var(--cut); clip-path: polygon(0 3%, 45% 0, 100% 2%, 99% 97%, 52% 100%, 0.8% 98%); }
+#skills .sk-how b { color: var(--soot); font-weight: 700; }
 
-/* the doors to the Marchbook: the whole of it on top, and at the end of a row its own article (a quiet mark, not a sixteenth box) */
-.sk-march { width: 100%; }
-.sk-line { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
-.sk-line > .sk-row { flex: 1; min-width: 0; }
-.sk-book { flex: none; width: 32px; }
-#skills button.sk-book { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: var(--fs-md); opacity: 0.6; }
-#skills button.sk-book:is(:hover, :focus-visible) { background: var(--lit); opacity: 1; }
-#skills button.sk-book:focus-visible { outline-offset: -2px; }
-
-/* the how-to, folded away once the player knows the way */
-.sk-fold { margin-top: var(--sp-5); border-top: 1px solid var(--line); }
-.sk-fold > summary { min-height: var(--hit); line-height: var(--hit); cursor: pointer; }
-.sk-fold > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-#skills .sk-fold > .sk-how { margin-top: 0; padding-top: 0; border-top: 0; }
-
-@media (pointer: coarse) {
-  #skills .sk-row, .sk-march { min-height: 44px; }
-  .sk-book { width: 44px; }
+@media (max-height: 800px) {
+  #skills.cut { padding-bottom: 6px; }
+  #skills.cut h2 { height: 90px; }
+  #skills .sect { font: 400 20px/1 var(--block); padding: 2px 0 0; min-height: 0; }
+  #skills .cut-scroll > :first-child > .sect { padding-top: 7px; }
+  #skills .sk-row:not(.sk-on), #skills .sk-row:not(.sk-on):hover:not(:disabled) { height: 22px; min-height: 22px; }
 }

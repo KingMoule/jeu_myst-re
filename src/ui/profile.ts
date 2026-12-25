@@ -1,4 +1,5 @@
 // An adventurer's profile card, dressed from the interface kit (docs/design/look2-ui.md). Its css is layout only.
+import './panels/soot.css';
 import './panels/profile.css';
 import { escapeHtml } from '../core/util';
 import { PERSONALITIES } from '../data/names';
@@ -12,12 +13,19 @@ import type { UI } from './ui';
 import { guildTagHtml } from './guildui';
 import { renderProfileParty } from './partyui';
 import { plural } from './text';
-import { gearCell, plainCell, sectHtml } from './kit/kit';
+import { gearCell, plainCell, sectHtml, winHead } from './kit/kit';
+import { endAbove } from './panels/shared';
 import { attuneIcon, skillIcon } from './kit/signs';
+import { nameMenu } from './kit/menus';
+import { dress } from './cut/sheets';
+import { profile } from './cut/sheets/profile';
 
 /** What an adventurer is at, in a word (the Realm list's "Doing", and a sighted adventurer's card). */
 export const TASK_LABEL: Record<string, string> = { idle: 'In town', gather: 'Gathering', fight: 'Hunting', craft: 'Crafting', trade: 'Trading', rift: 'At the Rift', return: 'Travelling' };
 
+/** Who it is in a word (html), what stands under it, and their Combat level large beside it. */
+const whoHtml = (who: string, more: string, combat: number, total: number): string =>
+  `<div class="pf-who"><div><div>${who}</div>${more}</div><div class="pf-lv"><b>${combat}</b><span>Combat</span><span class="dim">Total ${total}</span></div></div>`;
 /** The same of this one: the errands that have a name of their own first. */
 export const doingLabel = (g: Game, a: AgentState): string =>
   a.task.ref === 'worldboss' ? 'World boss' : a.task.ref === 'gathering' ? 'At a gathering' : onCrew(g, a) ? 'At the raising' : (TASK_LABEL[a.task.kind] ?? '');
@@ -34,7 +42,8 @@ export class ProfilePanel {
   ) {
     this.el = document.createElement('div');
     this.el.id = 'profile';
-    this.el.className = 'panel frame';
+    nameMenu(this.el, 'profile');
+    this.el.className = 'panel frame soot';
     ui.root.appendChild(this.el);
     // delegated: any [data-agent] element, or a speaker name in chat
     ui.root.addEventListener('click', (e) => {
@@ -58,9 +67,12 @@ export class ProfilePanel {
     if (!a) return;
     this.agentId = id;
     this.el.classList.add('open');
-    this.el.innerHTML = `<h2 class="title"><span data-pname></span><button class="x" data-close>✕</button></h2>
+    this.el.innerHTML = `${winHead({ title: '<span data-pname></span>' })}
       <div class="row pty-card card" data-pparty></div>
-      <div data-pbody></div>${this.g.sim.mirrored ? '' : `\n      <div class="row pf-whisper"><input data-win maxlength="120" placeholder="Whisper ${escapeHtml(a.name)}…" /><button data-wsend>Whisper</button></div>`}`;
+      <div class="cut-scroll" data-pbody></div>${this.g.sim.mirrored ? '' : `\n      <div class="row pf-whisper"><input data-win maxlength="120" placeholder="Whisper ${escapeHtml(a.name)}…" /><button data-wsend>Whisper</button></div>`}`;
+    this.el.style.setProperty('--len', String(Math.max(6, a.name.length)));
+    // (the head on the sheet is dressed as this one's, always the same)
+    dress(this.el, profile, [...id].reduce((n, c) => n + c.charCodeAt(0), 0));
     (this.el.querySelector('[data-close]') as HTMLElement).onclick = () => this.close();
     // (R2-live: the adventurers of a realm's page are not talked to)
     if (this.g.sim.mirrored) return this.render();
@@ -119,11 +131,6 @@ export class ProfilePanel {
     if (p.owes) loans.push(`owes ${link(p.owes)} <span class="gold">${p.owes.gold}g</span>`);
     for (const x of p.owedBy.slice(0, 3)) loans.push(`${link(x)} owes them <span class="gold">${x.gold}g</span>`);
     if (loans.length) out += `<div class="row pf-head"><span class="dim">Loans:</span> <span>${loans.join('; ')}</span></div>`;
-    if (p.duels.length)
-      out += `${sectHtml('Challenges')}<ul class="pf-deeds">${p.duels
-        .slice(0, 3)
-        .map((d) => `<li><span class="t">${d.ago}</span> <span class="${d.res > 0 ? 'good' : d.res < 0 ? 'bad' : 'dim'}">${escapeHtml(d.text)}</span></li>`)
-        .join('')}</ul>`;
     return out;
   }
 
@@ -132,7 +139,7 @@ export class ProfilePanel {
     const guild = this.g.sim.guilds.guildOf(a.id);
     const role = PERSONALITIES.find((p) => p.id === a.personality)?.label ?? a.personality;
     (this.el.querySelector('[data-pname]') as HTMLElement).textContent = a.name;
-    (this.el.querySelector('[data-pbody]') as HTMLElement).innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name, a.id)}${role}${guild ? ` <span class="dim">of ${escapeHtml(guild.name)}</span>` : ''}</span><span class="spacer"></span><span>Combat <b>${levelForXp(a.xp.combat)}</b> · Total <b>${totalLevel(a.xp)}</b></span></div>
+    (this.el.querySelector('[data-pbody]') as HTMLElement).innerHTML = `${whoHtml(`${guildTagHtml(this.g, a.name, a.id)}${role}${guild ? ` <span class="dim">of ${escapeHtml(guild.name)}</span>` : ''}`, '', levelForXp(a.xp.combat), totalLevel(a.xp))}
       <div class="row pf-head"><span class="dim">Doing:</span> <span>${a.online ? doingLabel(this.g, a) : 'Offline'}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${wealthBracket(a.gold)}</span></div>
       <div class="dim fs-xs">${plural(a.kills, 'kill')}</div>
       <p class="dim">${CLOSED_PROFILE}</p>`;
@@ -164,24 +171,30 @@ export class ProfilePanel {
     const deeds = p.deeds.length
       ? p.deeds.map((d) => `<li><span class="t">${d.ago}</span><span>${escapeHtml(d.text).replace(/\[([^\]]+)\]/g, '<b>[$1]</b>')}</span></li>`).join('')
       : `<li class="dim">Nothing worth telling yet.</li>`;
-    const who = (l: { id: string; name: string }[]) => (l.length ? l.map((x) => `<a class="pf-link" data-agent="${x.id}">${escapeHtml(x.name)}</a>`).join(', ') : '<span class="dim">none</span>');
+    // (nobody: no line for it)
+    const who = (word: string, l: { id: string; name: string }[]) => (l.length ? `<div class="row pf-head"><span class="dim">${word}:</span> <span>${l.map((x) => `<a class="pf-link" data-agent="${x.id}">${escapeHtml(x.name)}</a>`).join(', ')}</span></div>` : '');
     const opCls = p.opinion.value >= 25 ? 'good' : p.opinion.value <= -20 ? 'bad' : 'dim';
     const goal = p.goal
-      ? `<div class="row pf-head"><span class="dim">Goal:</span> <span>${escapeHtml(p.goal.text)}</span><span class="spacer"></span><span>${p.goal.pct}%</span></div><div class="bar thin pf-goalbar"><i style="width:${p.goal.pct}%"></i></div>`
+      ? `<div class="row pf-head pf-goal"><span class="dim">Goal:</span> <span title="${escapeHtml(p.goal.text)}">${escapeHtml(p.goal.text)}</span><span class="spacer"></span><span>${p.goal.pct}%</span></div><div class="bar thin pf-goalbar"><i style="width:${p.goal.pct}%"></i></div>`
       : '';
-    const bonds = `<div class="row pf-head"><span class="dim">Friends:</span> <span>${who(p.friends)}</span></div>
-      <div class="row pf-head"><span class="dim">Grudges:</span> <span>${who(p.rivals)}</span><span class="spacer"></span><span class="dim">Thinks of you:</span> <span class="${opCls}">${p.opinion.label}</span></div>${goal}${this.tiesHtml(p)}`;
+    const bonds = `${who('Friends', p.friends)}${who('Grudges', p.rivals)}`;
+    const duels = p.duels.length
+      ? `${sectHtml('Challenges')}<ul class="pf-deeds">${p.duels
+        .slice(0, 3)
+        .map((d) => `<li><span class="t">${d.ago}</span> <span class="${d.res > 0 ? 'good' : d.res < 0 ? 'bad' : 'dim'}">${escapeHtml(d.text)}</span></li>`)
+        .join('')}</ul>`
+      : '';
     const body = this.el.querySelector('[data-pbody]') as HTMLElement;
-    body.innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name, a.id)}${p.role}${this.g.sim.guilds.guildOf(a.id) ? ` <span class="dim">of ${escapeHtml(this.g.sim.guilds.guildOf(a.id)!.name)}</span>` : ''}</span><span class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}</span><span class="spacer"></span><span>Combat <b>${p.combat}</b> · Total <b>${p.total}</b></span></div>
-${p.calling ? `<div class="row pf-head dim"><i>${escapeHtml(p.calling)}</i></div>` : ''}
+    body.innerHTML = `${whoHtml(`${guildTagHtml(this.g, a.name, a.id)}${p.role}${this.g.sim.guilds.guildOf(a.id) ? ` <span class="dim">of ${escapeHtml(this.g.sim.guilds.guildOf(a.id)!.name)}</span>` : ''}`, `<div class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}<span class="dim"> · Purse:</span> <span class="gold">${p.wealth}</span></div><div><span class="dim">Thinks of you:</span> <span class="${opCls}">${p.opinion.label}</span></div>${p.calling ? `<div class="dim">${escapeHtml(p.calling)}</div>` : ''}`, p.combat, p.total)}
 ${p.standing ? `<div class="row pf-head"><span class="dim">Patrons:</span> <span>${escapeHtml(p.standing)}</span>${p.title ? `<span class="spacer"></span><span class="gold">✦ ${escapeHtml(p.title)}</span>` : ''}</div>` : ''}
-      <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${p.wealth}</span></div>
+      <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span></div>
+      ${goal}
       <div class="k-chips pf-skills">${skills}</div>
-      ${p.attune.length ? `<div class="row pf-head pf-attune"><span class="dim">Attuned:</span> ${p.attune.map((n) => `<span data-tip="${this.ui.regTip(() => `<div class="nm">${attuneIcon(n)} ${escapeHtml(n.name)}</div><div>${escapeHtml(n.desc)}</div>`)}">${attuneIcon(n)} ${escapeHtml(n.name)}</span>`).join(' · ')}</div>` : ''}
-      ${sectHtml('Equipped')}<div class="pf-gear">${gear}</div>
-      <div class="dim fs-xs">${plural(p.kills, 'kill')} · ${plural(p.deaths, 'death')}</div>
-      ${bonds}
-      ${sectHtml('Recent deeds')}<ul class="pf-deeds">${deeds}</ul>`;
+      ${p.attune.length ? `<div class="row pf-head pf-attune"><span class="dim">Attuned:</span> ${p.attune.map((n) => `<span data-tip="${this.ui.regTip(() => `<div class="nm">${attuneIcon(n)} ${escapeHtml(n.name)}</div><div>${escapeHtml(n.desc)}</div>`)}">${attuneIcon(n)}${p.attune.length > 2 ? '' : ` ${escapeHtml(n.name)}`}</span>`).join('')}</div>` : ''}
+      ${sectHtml(`Equipped<span class="k-n">${plural(p.kills, 'kill')} · ${plural(p.deaths, 'death')}</span>`)}<div class="pf-gear">${gear}</div>
+      ${this.tiesHtml(p)}
+      ${sectHtml('Recent deeds')}<ul class="pf-deeds">${deeds}</ul>${bonds}${duels}`;
+    endAbove(body, '.sect');
     const acc = body.querySelector<HTMLElement>('[data-ch-accept]');
     const dec = body.querySelector<HTMLElement>('[data-ch-decline]');
     if (acc) acc.onclick = () => (this.g.sim.ties.acceptChallenge(), this.render());

@@ -6,7 +6,6 @@ import { makeItem } from '../src/game/loot';
 import { loadGame, migrate, newGame, saveGame, saveJson, setSaveStorage } from '../src/game/save';
 import { KIT_IDS, agentRepair, applyKit, durability, kitValue, maxDurability, repairCost } from '../src/game/repair';
 import { realm2Kinds, realm2Level, spawnRealm2 } from '../src/game/regionals';
-import { rollUpBadges } from '../src/ui/menusheet';
 
 const SEED = 777;
 const game = (name = 'QA') => new Game(newGame(name, SEED), SEED);
@@ -102,16 +101,5 @@ describe('qa 0734: regionals', () => {
     }
     expect(realm2Kinds('nowhere')).toEqual([]);
     expect(() => spawnRealm2(g, 'slime', 0, 0)).toThrow();
-  });
-});
-
-describe('qa 0734: menu badge roll-up edges', () => {
-  it('odd badge strings', () => {
-    expect(rollUpBadges(['9+'])).toBe('9');
-    expect(rollUpBadges(['-1'])).toBe('');
-    expect(rollUpBadges(['abc', null])).toBe('');
-    expect(rollUpBadges(['0', '0'])).toBeNull();
-    expect(rollUpBadges(['5', '5'])).toBe('9+');
-    expect(rollUpBadges(['9', '0'])).toBe('9');
   });
 });

@@ -21,16 +21,15 @@ import { page as leaf } from '../src/game/wikipages';
 import { articleNamed, thingAtElement, thingAtWorld, type What } from '../src/ui/wikiways';
 import { openDoor } from './fixtures/bookdoor';
 
+// (what is drawn under a window needs a page: not here)
+vi.mock('../src/ui/cut/sheets', async (whole) => ({ ...(await whole<object>()), dress: () => {} }));
+
 type Proto = Record<string, (...a: unknown[]) => unknown>;
 const proto = UI.prototype as unknown as Proto;
 const fresh = () => new Game(newGame('Wick', 3), 3);
 const wolfOf = (g: Game) => g.monsters.find((o) => !o.dead && o.def.id === 'wolf' && !o.boss && !o.elite && !o.leader)!;
 /** An element as the finder reads one: what it, or what holds it, says in `data-*`. */
 const el = (data: Record<string, string>) => ({ closest: (sel: string) => (sel.slice(6, -1) in data ? { dataset: data } : null) }) as unknown as Element;
-const touchless = () => {
-  vi.stubGlobal('window', {});
-  vi.stubGlobal('matchMedia', () => ({ matches: false }));
-};
 afterEach(() => void vi.unstubAllGlobals());
 
 describe('the Marchbook: the ways in', () => {
@@ -54,7 +53,6 @@ describe('the Marchbook: the ways in', () => {
         return found;
       },
     };
-    touchless();
     vi.stubGlobal('document', { querySelector: () => panel, activeElement: null, createElement: () => ({}) });
     const readAbout = vi.fn();
     proto.renderSkills.call({ g, dirty: {}, hudSkillId: 'logging', pinnedSkill: null, regTip: () => 't0', xpRate: {}, readAbout });
@@ -70,7 +68,6 @@ describe('the Marchbook: the ways in', () => {
   it('a good\'s tip says what it is from once it has fallen from it, whatever the rank, and that L looks it up; a curio says where from once found', async () => {
     const g = fresh();
     const id = MONSTER.wolf.drops[0].id;
-    touchless();
     const { door } = await openDoor(g);
     const tip = () => (door.touch(), door.find({ mat: id }, true), proto.matTip.call({ g, marchbook: door }, id)) as string;
     expect(tip()).not.toContain('From:');
@@ -87,9 +84,6 @@ describe('the Marchbook: the ways in', () => {
     expect(about()).not.toContain(LORE_BY_CURIO[curio].from);
     g.p.lore = { n: { tree_pine: 3 }, dry: {}, found: [curio] };
     expect(about()).toContain(LORE_BY_CURIO[curio].from);
-    // no L on a touch screen: its long press has the line in its menu
-    vi.stubGlobal('window', { ontouchstart: null });
-    expect(tip()).not.toContain('look it up');
   });
 
   it('a thing in a window is named by what it is: a good, a piece of gear, a recipe at its row, a trade, a page', () => {
@@ -99,7 +93,6 @@ describe('the Marchbook: the ways in', () => {
     ui.tipCache.set('t1', () => proto.matTip.call(ui, 'hide') as string);
     ui.tipCache.set('t2', () => ((ui.tipThing = { gear: 'sword' }), ''));
     ui.tipCache.set('t3', () => '<div>a rate</div>');
-    touchless();
     const recipe = Object.values(RECIPE).find((r) => r.outMat && r.outMat.id !== 'hide' && r.skill !== 'mining')!;
     ui.tipCache.set('made', () => proto.matTip.call(ui, recipe.outMat!.id) as string);
     expect([at({ tip: 't1' }), at({ mat: 'hide' }), at({ good: 'hide' }), at({ tip: 't2' })]).toEqual([{ mat: 'hide' }, { mat: 'hide' }, { mat: 'hide' }, { gear: 'sword' }]);

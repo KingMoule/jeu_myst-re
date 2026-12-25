@@ -57,14 +57,14 @@ describe('quest news', () => {
   };
   /** A station's window, in the middle, or beside the bags where they are open (style.css). */
   const station = (w: number, bags = 0) => {
-    const mid = bags ? Math.max(390, (w - 10 - bags) / 2) : w / 2;
-    const half = px(blocks('#station')[0], 'width') / 2;
+    const half = px(blocks('#station')[0], '--w') / 2;
+    const mid = bags ? Math.max(half + 10, (w - 10 - bags) / 2) : w / 2;
     return el('station', [mid - half, 90, mid + half, 630]);
   };
   afterEach(() => vi.unstubAllGlobals());
 
   it('has a lane of its own at the left of the play, and goes to the toasts when anything stands there', () => {
-    expect(css).toContain('left: max(390px, calc((100% - 10px - var(--bags-w)) / 2))');
+    expect(css).toContain('left: max(calc(var(--w) / 2 + 10px), calc((100% - 10px - var(--bags-w)) / 2))');
     expect(page(1280, 720, 2)).toEqual([2, 0]);
     expect(page(1920, 1080, 2, station(1920))).toEqual([2, 0]);
     // the bags open with a station and push its window to the left
@@ -82,8 +82,7 @@ describe('quest news', () => {
     expect(page(1280, 720, 2, el('low', [10, 200, 230, 300]))).toEqual([2, 0]);
     expect(page(1280, 720, 3, el('low', [10, 200, 230, 300]))).toEqual([0, 3]);
   });
-  it('has no lane on a phone, and leaves it for a window opened over the news', () => {
-    expect(css).toMatch(/\(pointer: coarse\) and \(max-height: 500px\) \{ #notes \{ display: none; \} \}/);
+  it('leaves the lane for a window opened over the news', () => {
     expect(css).not.toMatch(/:has\([^)]*\)\) #notes/); // (no list of windows)
     expect(ui.match(/clearLane\(/g)?.length).toBe(2); // (with each news, and while one is up)
   });
@@ -115,31 +114,5 @@ describe('toasts over an open window', () => {
   });
   it('news from the lane, a new toast and those already up all follow it', () => {
     expect(ui.match(/fitToasts\(/g)?.length).toBe(2);
-  });
-});
-
-describe('phone toasts', () => {
-  it('keep to the lane left of the goal card while it is up and no sheet is open', () => {
-    const rule = css.split('\n').find((l) => l.includes('#goals[style*="block"]) ~ #toasts {')) ?? '';
-    expect(rule).toContain('#ui:not(:has(.panel.open))');
-    // the lane ends 8px before the right column: its width and right margin, plus 8px between and 8px on the left
-    const col = blocks('#hudright').find((b) => /right: 8px/.test(b) && /width: 124px/.test(b));
-    expect(col).toBeTruthy();
-    expect(rule).toContain(`100 * var(--vw) - ${124 + 8 + 8 + 8}px`);
-    // what the rule leans on: the card is shown by an inline display, and the toasts follow the column in the page
-    expect(ui).toContain("el.style.display = 'block'");
-    expect(ui.indexOf('<div id="toasts"')).toBeGreaterThan(ui.indexOf('<div id="hudright">'));
-  });
-});
-
-describe('phone on its side', () => {
-  it('keeps the event banners in the lane left of the goal card, as the toasts', () => {
-    const side = css.slice(css.indexOf('@media (min-width: 540px) and (pointer: coarse) and (max-height: 500px)'));
-    const rule = side.split('\n').find((l) => l.includes('#rift, #wboss, #cvhud {')) ?? '';
-    expect(rule).toContain('left: 8px');
-    expect(rule).toContain('transform: none');
-    // the column's own width (--gw), 8px on its right, 8px between, 8px on the left
-    expect(rule).toContain('width: calc(100 * var(--vw) - 24px - var(--gw))');
-    expect(side).toContain('#hudright { width: var(--gw);');
   });
 });

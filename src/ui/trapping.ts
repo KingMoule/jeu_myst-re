@@ -12,7 +12,7 @@ export function snareTipHtml(g: Game, nowMs = Date.now()): string {
   const next = SNARE_UNLOCKS.slice(slots).find(() => true);
   const head = `<hr><div>Snares set: <b>${views.length}</b> / ${slots}${slots < SNARE_MAX && next ? ` <span class="dim">(another at level ${next})</span>` : ''}</div>`;
   const rows = views
-    .map((v) => `<div>• ${v.tier.name}${v.s.k ? ` <span class="dim">(${MAT[v.s.k].name}, ${v.s.u} left)</span>` : ''}: <b>${v.catches}</b>/${v.cap} ${MAT[v.tier.good].name}${v.s.b ? ` <span class="dim">· baited ×${v.s.bn}</span>` : ''}${v.full ? ' <span style="color:#ffd47a">full</span>' : ` <span class="dim">· next ${mins(v.next)}</span>`}</div>`)
+    .map((v) => `<div>• ${v.tier.name}${v.s.k ? ` <span class="dim">(${MAT[v.s.k].name}, ${v.s.u} left)</span>` : ''}: <b>${v.catches}</b>/${v.cap} ${MAT[v.tier.good].name}${v.s.b ? ` <span class="dim">· baited ×${v.s.bn}</span>` : ''}${v.full ? ' <span style="color:var(--gilt)">full</span>' : ` <span class="dim">· next ${mins(v.next)}</span>`}</div>`)
     .join('');
   const lvl = g.level('trapping');
   const tiers = TRAP_TIERS.map((t) => `<div class="${lvl >= t.level ? '' : 'dim'}">Lv ${t.level} ${t.name} → ${MAT[t.good].name} (every ${mins(t.every)})</div>`).join('');

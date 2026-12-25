@@ -8,10 +8,15 @@ import { SKILL_BY_ID } from '../../data/skills';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, type AttuneNode, type GatherGroup } from '../../game/attune';
 import { shownTitle } from '../../game/quests';
 import type { Game } from '../../game/game';
-import { bindCells, gearCell, gearIcon, headHtml, keepFocus, plainCell, sectHtml, tagHtml } from '../kit/kit';
-import { $, keyHints } from './shared';
+import { bindCells, gearCell, gearIcon, keepFocus, plainCell, sectHtml, tagHtml, winHead } from '../kit/kit';
+import { $, endAbove } from './shared';
 import type { UI } from '../ui';
 import { attuneIcon, signs } from '../kit/signs';
+import { dress } from '../cut/sheets';
+import { character } from '../cut/sheets/character';
+
+/** How many usual letters wide a name is in the cut face, where M and W stand half as wide again and an I is a stick. */
+export const nameLen = (name: string): number => [...name.toUpperCase()].reduce((n, c) => n + (c === 'M' || c === 'W' ? 1.5 : c === 'I' || c === '1' ? 0.7 : 1), 0);
 
 // ---- what is shown
 export interface StatCard {
@@ -59,13 +64,14 @@ export function statCards(g: Game): StatCard[] {
   return cards.filter((c) => c.rows.length);
 }
 
-/** The worn pieces, three to a line. */
+/** The worn pieces, from the head down (character.css lays each where the figure wears it). */
 const ORDER: readonly Slot[] = ['head', 'amulet', 'ring', 'weapon', 'chest', 'offhand', 'hands', 'legs', 'feet'];
 /** An empty slot shows the shape of what goes there: the first base of that slot. */
 const SHAPE = Object.fromEntries(ORDER.map((s) => [s, Object.values(BASE).find((b) => b.slot === s)!.id])) as Record<Slot, string>;
 
 /** What the sheet remembers of its view. */
 const view = { deeds: false };
+const HEADS = '.title, .sect';
 
 // ---- its html
 const rarityClass = (it: Item) => `r${it.rarity}${it.uniqueId ? ' uq' : it.setId ? ' st' : ''}`;
@@ -74,15 +80,15 @@ function wornHtml(ui: UI, s: Slot): string {
   const g = ui.g;
   const it = g.p.equip[s];
   if (!it) {
-    return `<div class="ch-slot">${plainCell(`<span class="ch-shape">${gearIcon(SHAPE[s])}</span>`, SLOT_NAMES[s], { state: 'empty' })}<span class="ch-nm fs-xs dim">${SLOT_NAMES[s]}</span></div>`;
+    return `<div class="ch-slot" data-at="${s}">${plainCell(`<span class="ch-shape">${gearIcon(SHAPE[s])}</span>`, SLOT_NAMES[s], { state: 'empty' })}<span class="ch-nm fs-xs dim">${SLOT_NAMES[s]}</span></div>`;
   }
   const tip = ui.regTip(() => ui.itemTip(it, '<div class="dim">Click: unequip</div>'));
   // worn gear reads at a glance: its name (in its rarity's colour) under the icon; empty slots keep the slot's name
-  return `<div class="ch-slot">${gearCell(it, { tip, press: true, data: { s } })}<span class="ch-nm fs-xs ${rarityClass(it)}">${escapeHtml(it.name)}</span></div>`;
+  return `<div class="ch-slot" data-at="${s}">${gearCell(it, { tip, press: true, data: { s } })}<span class="ch-nm fs-xs ${rarityClass(it)}">${escapeHtml(it.name)}</span></div>`;
 }
 
 const cardHtml = (c: StatCard): string =>
-  `<div class="card ch-card fs-sm"><div class="title">${c.title}</div>${c.big ? `<div class="ch-big"><b>${c.big[1]}</b><span class="fs-xs">${c.big[0]}</span></div>` : ''}${c.rows.map(([k, v]) => `<div class="ch-stat"><span>${k}</span><span>${v}</span></div>`).join('')}</div>`;
+  `${c.big ? `<div class="ch-big"><b>${c.big[1]}</b><span>${c.big[0]}</span></div>` : ''}<div class="card ch-card"><div class="title">${c.title}</div>${c.rows.map(([k, v]) => `<div class="ch-stat"><span>${k}</span><span>${v}</span></div>`).join('')}</div>`;
 
 /** Rows of a tier tree (shared by combat and gathering attunements): each tier a line of two choices. */
 export function treeRows(ui: UI, tiers: [AttuneNode, AttuneNode][], levels: number[], pts: number, picks: string[], attr: (n: AttuneNode) => string): string {
@@ -92,7 +98,7 @@ export function treeRows(ui: UI, tiers: [AttuneNode, AttuneNode][], levels: numb
       const nodes = pair
         .map((n) => {
           const chosen = picks[t] === n.id;
-          const tip = ui.regTip(() => `<div class="nm">${attuneIcon(n)} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? `<div class="dim">${keyHints('Click to attune')}</div>` : ''}`);
+          const tip = ui.regTip(() => `<div class="nm">${attuneIcon(n)} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? `<div class="dim">Click to attune</div>` : ''}`);
           return `<button class="small${chosen ? ' on' : ''}" aria-pressed="${chosen}" data-tip="${tip}" ${open ? attr(n) : 'disabled'}>${attuneIcon(n)} ${n.name}</button>`;
         })
         .join('');
@@ -161,15 +167,19 @@ export function renderChar(ui: UI) {
   const g = ui.g;
   const el = $('#char');
   const ttl = shownTitle(g.s);
-  const head = headHtml({ crest: '🛡', title: escapeHtml(g.p.name), sub: ttl ? `<span class="gold">✦ ${escapeHtml(ttl)}</span>` : undefined });
+  const head = winHead({ crest: '🛡', title: escapeHtml(g.p.name), sub: ttl ? `<span class="gold">✦ ${escapeHtml(ttl)}</span>` : undefined });
+  const top = el.querySelector('.ch-side')?.scrollTop ?? 0;
+  // (a long name is set smaller: character.css)
+  el.style.setProperty('--len', String(Math.max(4, nameLen(g.p.name))));
   keepFocus(el, () => {
-    el.innerHTML = signs(`<h2 class="title">${head}<button class="x" data-close>✕</button></h2>
-      <div class="ch-worn">${ORDER.map((s) => wornHtml(ui, s)).join('')}</div>
-      <div class="ch-cards">${statCards(g).map(cardHtml).join('')}</div>
-      ${attuneHtml(ui)}
-      ${deedsHtml(g)}`);
+    el.innerHTML = signs(`<div class="ch-worn">${ORDER.map((s) => wornHtml(ui, s)).join('')}</div>${head}
+      <div class="ch-side cut-scroll"><div class="ch-cards">${statCards(g).map(cardHtml).join('')}${deedsHtml(g)}</div>
+      <div class="ch-paths">${attuneHtml(ui)}</div></div>`);
     bind(ui, el);
   });
+  dress(el, character);
+  endAbove($('.ch-side', el), HEADS);
+  $('.ch-side', el).scrollTop = top;
 }
 
 // ---- what its buttons do
@@ -182,7 +192,7 @@ function bind(ui: UI, el: HTMLElement) {
   el.querySelectorAll<HTMLElement>('[data-attune]').forEach(
     (b) =>
       (b.onclick = () => {
-        if (act(g, 'pickAttunement', fam, b.dataset.attune!) === 'ok') g.toast('Attunement chosen.', '#c9a0ff');
+        if (act(g, 'pickAttunement', fam, b.dataset.attune!) === 'ok') g.toast('Attunement chosen.', 'var(--violet)');
         ui.hideTip();
         ui.renderChar();
       }),
@@ -190,15 +200,15 @@ function bind(ui: UI, el: HTMLElement) {
   const rb = el.querySelector<HTMLElement>('[data-attune-reset]');
   if (rb)
     rb.onclick = () => {
-      if (!act(g, 'resetAttunements', fam)) g.toast('Not enough gold.', '#ff8080');
-      else g.toast('Attunements cleared.', '#c9a0ff');
+      if (!act(g, 'resetAttunements', fam)) g.toast('Not enough gold.', 'var(--bad)');
+      else g.toast('Attunements cleared.', 'var(--violet)');
       ui.renderChar();
     };
   el.querySelectorAll<HTMLElement>('[data-gattune]').forEach(
     (b) =>
       (b.onclick = () => {
         const [grp, id] = b.dataset.gattune!.split(':');
-        if (act(g, 'pickGatherAttunement', grp as GatherGroup, id) === 'ok') g.toast('Attunement chosen.', '#9fe0a0');
+        if (act(g, 'pickGatherAttunement', grp as GatherGroup, id) === 'ok') g.toast('Attunement chosen.', 'var(--good)');
         ui.hideTip();
         ui.renderChar();
       }),
@@ -206,13 +216,13 @@ function bind(ui: UI, el: HTMLElement) {
   el.querySelectorAll<HTMLElement>('[data-gattune-reset]').forEach(
     (b) =>
       (b.onclick = () => {
-        if (!act(g, 'resetGatherAttunements', b.dataset.gattuneReset as GatherGroup)) g.toast('Not enough gold.', '#ff8080');
-        else g.toast('Attunements cleared.', '#9fe0a0');
+        if (!act(g, 'resetGatherAttunements', b.dataset.gattuneReset as GatherGroup)) g.toast('Not enough gold.', 'var(--bad)');
+        else g.toast('Attunements cleared.', 'var(--good)');
         ui.renderChar();
       }),
   );
   const deeds = el.querySelector<HTMLDetailsElement>('.ch-deeds')!;
-  deeds.ontoggle = () => (view.deeds = deeds.open);
+  deeds.ontoggle = () => ((view.deeds = deeds.open), endAbove($('.ch-side', el), HEADS));
   // (Enter opens the chat and Space strikes unless the fold keeps them; Escape still closes)
   $('summary', deeds).onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
 }

@@ -21,4 +21,6 @@ The goal is a polished, modern 3D look that keeps the game's own character: refi
   `npm run prof -- --scene busy --cpu 4 --secs 6 --warm 4 --top 20`. FPS is never paid for with the look, nor the reverse.
 - The starting town: read `docs/ART_DIRECTION.md` first (native cuts, shared shop painter, inlay contrast, light ramp).
 - Judge on pictures: `npm run look` before and after (`docs/LOOKBENCH.md`), `npm run shot` for whole scenes. Check 3D, classic
-  2D and the phone; a page error is a defect. What a still cannot prove, say so in your report.
+  2D, at desktop sizes (no phone: `docs/OWNER.md`); a page error is a defect. What a still cannot prove, say so in your report.
+- Menus, HUD and any letters: `docs/design/menus-cut.md` is the law ("The Cut"), `tests/cutlaws.test.ts` holds it. A new window is laid from the kit
+  (`src/ui/kit/`, `src/ui/cut/`), with a silhouette of its own if it is opened every day.

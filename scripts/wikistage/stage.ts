@@ -11,6 +11,7 @@
  */
 import '../../src/ui/kit/kit.css';
 import '../../src/ui/style.css';
+import '../../src/ui/font/font.css';
 import { FIXTURE_KNOWN, FIXTURE_LISTS, FIXTURES } from '../../tests/fixtures/wikipages';
 
 const q = new URLSearchParams(location.search);

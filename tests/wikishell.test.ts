@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { HOME, NO_PAGE, SEARCH } from '../src/data/wiki/site';
 import type { Known } from '../src/game/wikiknown';
 import type { Entry } from '../src/game/wikitypes';
-import { bandLine, featuredOf, homeHtml, opening, tilesOf, type HomeOpts } from '../src/ui/wiki/home';
-import { beforeHtml, find, forms, indexOf, lit, look, plain, resultsHtml, suggestHtml } from '../src/ui/wiki/search';
+import { bandLine, featuredOf, homeHtml, mainLists, opening, type HomeOpts } from '../src/ui/wiki/home';
+import { find, forms, indexOf, lit, look, pagesHtml, plain, resultsHtml, suggestHtml } from '../src/ui/wiki/search';
 import { navGroups, navHtml, readNow, RECENT, stopKey, Track } from '../src/ui/wiki/shell';
 import { slips, slipsTo } from '../src/ui/wiki/typo';
 import { FIXTURE_KNOWN } from './fixtures/wikipages';
@@ -134,15 +134,6 @@ describe('column', () => {
   });
 });
 
-describe('before a letter is typed', () => {
-  it('has rows to pages, or nothing', () => {
-    expect(beforeHtml('Recent', [], pic)).toBe('');
-    const html = beforeHtml('Recent', [entry('beast.a', 'A <b>')], pic);
-    expect(html).toContain('data-go="beast.a"');
-    expect(html).toContain('A &lt;b&gt;');
-  });
-});
-
 describe('back and forward', () => {
   it('goes back the way it came, results and chips too', () => {
     const t = new Track();
@@ -210,18 +201,29 @@ describe('main page', () => {
     expect(bandLine(40, 0)).toBe('<b>40 pages</b>, none of them from your own work');
     expect(bandLine(0, 0)).toBe('<b>No pages yet</b>');
   });
-  it('has tiles only for what is there, each to a page that is', () => {
-    expect(tilesOf(NOBODY)).toEqual([]);
-    for (const t of tilesOf(FIXTURE_KNOWN)) expect(FIXTURE_KNOWN.entries.has(t.to), t.id).toBe(true);
+  it('opens on a page, large, with a way to it, and says why; with none, that there is none', () => {
+    const lead = { entry: entry('beast.1', 'A <b>'), why: 'read' as const, picture: '<i class="p"></i>', text: '1 < 2.', facts: [['Health', '30']] as const };
+    const html = home(FIXTURE_KNOWN, { lead, also: { entry: entry('item.x', 'Xx'), why: 'got' } });
+    expect(html).toMatch(/<h1[^>]*>A &lt;b&gt;<\/h1>/);
+    for (const s of [HOME.read, '1 &lt; 2.', 'data-go="beast.1"', `${HOME.got}: `, 'data-go="item.x"', 'class="p"', '<dd>30</dd>']) expect(html).toContain(s);
+    expect(home(FIXTURE_KNOWN, { lead, featured: lead })).not.toContain('wk-feat');
+    expect(home(NOBODY)).toContain(HOME.empty);
+  });
+  it('has an index only of what is there, each line to a page that is, a number where pages stand in it', () => {
+    expect(mainLists(NOBODY)).toEqual([]);
+    for (const e of mainLists(FIXTURE_KNOWN)) expect(FIXTURE_KNOWN.entries.has(e.id), e.id).toBe(true);
+    const k = known(entry('list.food', 'Food'), entry('item.a', 'A', { cats: ['list.food#raw', 'list.food#all'] }), entry('item.b', 'B', { door: 'named' }), entry('skill.smithing', 'Smithing'));
+    expect(home(k)).toMatch(/data-go="list\.food"><span>[^<]+<\/span><b>1<\/b>/);
+    expect(home(k, { trades: [{ id: 'smithing', name: 'Smithing', icon: '', level: 12 }] })).toMatch(/data-go="skill\.smithing" aria-label="Smithing, level 12"><span>Smithing<\/span><b>12<\/b>/);
     const html = home(FIXTURE_KNOWN);
     for (const [, id] of html.matchAll(/data-go="([^"]+)"/g)) expect(FIXTURE_KNOWN.entries.has(id), id).toBe(true);
   });
-  it('has what can be made now first, and where to begin above the tiles for a newcomer', () => {
+  it('has what can be made now first, and where to begin above the index for a newcomer', () => {
     const k = known(entry('list.food', 'Food'), entry('list.ready', 'What can I make?'));
-    expect(tilesOf(k)[0].id).toBe('ready');
+    expect(mainLists(k)[0].id).toBe('list.ready');
     const html = home(k);
     expect(html).toContain(HOME.start);
-    expect(html.indexOf(HOME.start)).toBeLessThan(html.indexOf('wk-tiles'));
+    expect(html.indexOf(HOME.start)).toBeLessThan(html.indexOf('wk-index'));
   });
   it('gives what a level brought one line, and a page one line for all its news', () => {
     const k = known(entry('skill.smithing', 'Smithing'), entry('beast.wolf', 'Grey Wolf'));
@@ -233,5 +235,14 @@ describe('main page', () => {
   it('says so when the thing asked for has no page', () => {
     expect(home(FIXTURE_KNOWN, { missing: true })).toContain(NO_PAGE);
     expect(home(FIXTURE_KNOWN)).not.toContain(NO_PAGE);
+  });
+});
+
+describe('a search that found nothing', () => {
+  it('has rows to pages, or none', () => {
+    expect(pagesHtml([], pic)).toBe('');
+    const html = pagesHtml([entry('beast.a', 'A <b>')], pic);
+    expect(html).toContain('data-go="beast.a"');
+    expect(html).toContain('A &lt;b&gt;');
   });
 });

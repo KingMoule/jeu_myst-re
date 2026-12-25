@@ -4,6 +4,7 @@ import { WB_COLOR, WORLD_BOSS } from '../data/worldbosses';
 import type { Game } from '../game/game';
 import { WB_REF, WB_WARN, activeWorldBoss, ensureWorldBoss, nextWorldBoss } from '../game/worldboss';
 import { rowHtml } from './kit/kit';
+import { foldAttr } from './panels/shared';
 
 const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const dirTo = (fx: number, fy: number, tx: number, ty: number) => DIRS[Math.round((Math.atan2(ty - fy, tx - fx) / (Math.PI * 2)) * 8 + 8) % 8];
@@ -33,24 +34,24 @@ export function updateWorldBossHud(g: Game, el: HTMLElement, rift: HTMLElement) 
   }
 }
 
-/** Card for the Realm panel: the live boss or the next one, plus the last few kills. */
+/** Card for the Realm panel: the live boss or the next one; unfolded, its place and the last few kills. */
 export function worldBossRealmHtml(g: Game): string {
   // R2-live: no world bosses on a realm's page
   if (g.sim.mirrored) return '';
   const wb = activeWorldBoss(g);
   const boss = (name: string) => `<b style="color:${WB_COLOR}">${escapeHtml(name)}</b>`;
-  let head: { name: string; small: string; when: string };
+  let head: { name: string; when: string; more: string };
   if (wb) {
     const health = Math.round((Math.max(0, wb.boss.hp) / wb.boss.maxHp) * 100);
-    head = { name: boss(wb.def.name), small: `${escapeHtml(wb.def.epithet)}, is awake in ${ZONES[wb.def.zone].name} — ${health}% health`, when: `leaves in ${fmtDuration(wb.leavesAt - g.now)}` };
+    head = { name: boss(wb.def.name), when: `Awake · ${ZONES[wb.def.zone].name} · ${health}% health`, more: `${escapeHtml(wb.def.epithet)}, leaves in ${fmtDuration(wb.leavesAt - g.now)}.` };
   } else {
     const nx = nextWorldBoss(g);
-    head = { name: `Next world boss: ${boss(nx.def.name)}`, small: `in ${ZONES[nx.def.zone].name}. <span class="dim">${escapeHtml(nx.def.flavor)}</span>`, when: `in about ${fmtDuration(nx.at - g.now)}` };
+    head = { name: boss(nx.def.name), when: `World boss in about ${fmtDuration(nx.at - g.now)}`, more: `In ${ZONES[nx.def.zone].name}. <span class="dim">${escapeHtml(nx.def.flavor)}</span>` };
   }
   const kills = ensureWorldBoss(g.s).kills.slice(0, 3);
   const log = kills
-    .map((k) => `<div class="dim fs-xs">${fmtDuration(g.now - k.t)} ago — ${escapeHtml(WORLD_BOSS[k.boss]?.name ?? '?')} fell in ${ZONES[k.zone]?.name ?? '?'}${k.top.length ? `; top: ${k.top.map(escapeHtml).join(', ')}` : ''}</div>`)
+    .map((k) => `<div class="dim fs-xs" title="In ${ZONES[k.zone]?.name ?? '?'}${k.top.length ? `. Hardest hits: ${k.top.map(escapeHtml).join(', ')}` : ''}">${escapeHtml(WORLD_BOSS[k.boss]?.name ?? '?')} fell ${fmtDuration(g.now - k.t)} ago</div>`)
     .join('');
-  const row = rowHtml({ pic: '🐉', name: head.name, small: `<div class="fs-xs">${head.small}</div>`, right: `<span class="k-n rl-when">${head.when}</span>` });
-  return `<div class="wb-realm" style="margin:4px 0 8px"><div class="card rl-card" style="--tc:${WB_COLOR}">${row}${log ? `<div class="k-part">${log}</div>` : ''}</div></div>`;
+  const row = rowHtml({ pic: '🐉', name: head.name, small: `<div class="rl-when">${head.when}</div>` });
+  return `<div class="wb-realm"><details class="card rl-card"${foldAttr('boss')} style="--tc:${WB_COLOR}"><summary>${row}</summary><div class="fs-xs">${head.more}</div>${log ? `<div class="k-part">${log}</div>` : ''}</details></div>`;
 }

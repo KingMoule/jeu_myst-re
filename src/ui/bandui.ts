@@ -1,5 +1,5 @@
 // Company on the realm's page (docs/design/realm-parties.md §1, §2.6, §3.4): the frame of who is with you, and the card that sums
-// an outing up. Its styles are its own, put in the page as partyui.ts does. Drawn from `bandOf(g)`, again on the game's `band`
+// an outing up. Its styles: panels/mates.css. Drawn from `bandOf(g)`, again on the game's `band`
 // event; null (the switch is off): nothing.
 import { escapeHtml, fmtDuration, fmtNum } from '../core/util';
 import { plural } from '../data/caravans';
@@ -7,11 +7,11 @@ import { MONSTER } from '../data/monsters';
 import type { Game } from '../game/game';
 import { act } from '../game/ops';
 import { bandOf, type BandMirror, type EndCard, type EndMate, type MateRow } from '../game/realm/bandkit';
+import './panels/mates.css';
 import type { UI } from './ui';
 import { signs } from './kit/signs';
+import { type MenuId, nameMenu } from './kit/menus';
 
-/** Same breakpoint as the phone HUD in style.css: the frame is one chip there until it is opened. */
-const PHONE_Q = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
 /** Health under which a mate's name asks for a look (0-100). */
 const LOW = 35;
 /** From this far on, the tiles are told whatever they do. */
@@ -39,7 +39,7 @@ function quarry(key: string, mob: string): string {
   const def = MONSTER[mob];
   return def ? escapeHtml(key === 'tally' ? plural(def.name) : (def.regional?.title ?? def.name)) : '';
 }
-const hpColor = (hp: number) => (hp > 50 ? '#4fc45a' : hp > 25 ? '#e0b43c' : '#e04848');
+const hpColor = (hp: number) => (hp > 50 ? 'var(--green)' : hp > 25 ? 'var(--gold)' : 'var(--red)');
 
 /** What the fold button says: open, the frame's title; folded, all of it in one line. */
 export function chipHtml(run: Run, folded: boolean): string {
@@ -52,7 +52,7 @@ export function mateHtml(m: MateRow): string {
   const hp = Math.max(0, Math.min(100, Math.round(m.hp)));
   const far = Math.round(m.far);
   const tiles = m.doing === 'coming' || m.doing === 'waiting' || far >= FAR ? `, ${count(far, 'tile')}` : '';
-  return `<div class="bnd-m"><div class="bnd-l"><span class="bnd-nm" title="${escapeHtml(m.name)}, level ${m.lv}">${escapeHtml(m.name)}</span><span class="bnd-do">${DOING[m.doing] ?? ''}${tiles}</span></div>
+  return `<div class="k-mate bnd-m"><div class="bnd-l"><span class="bnd-nm" title="${escapeHtml(m.name)}, level ${m.lv}">${escapeHtml(m.name)}</span><span class="bnd-do">${DOING[m.doing] ?? ''}${tiles}</span></div>
     <div class="bnd-bar" role="img" aria-label="Health ${hp} of 100" title="Health ${hp} of 100"><i style="width:${hp}%;background:${hpColor(hp)}"></i></div></div>`;
 }
 
@@ -78,66 +78,21 @@ export function endHtml(e: EndCard): string {
   // (a promise only of those it was written down for)
   const kept = e.mates.filter((m) => m.kept).map((m) => m.name);
   const cell = (n: string, word: string) => `<div><b>${n}</b><span>${word}</span></div>`;
-  return `<div class="bnd-h">${names.length ? `An outing with <b>${both(names)}</b>` : 'Your outing'}</div>${what ? `<div class="dim">${what}</div>` : ''}
+  return `<div class="k-title bnd-h">${names.length ? `An outing with <b>${both(names)}</b>` : 'Your outing'}</div>${what ? `<div class="dim">${what}</div>` : ''}
     <div class="bnd-sum">${cell(fmtNum(e.kills), e.kills === 1 ? 'beast' : 'beasts')}${cell(fmtDuration(e.secs), 'time')}${cell(fmtNum(e.xp), 'xp')}${cell(fmtNum(e.gold), 'gold')}${cell(fmtNum(e.gear), 'gear')}</div>
     ${e.mates.map(endMateHtml).join('')}
     ${kept.length ? `<div class="bnd-rem">${kept.length > 1 && kept.length === names.length ? 'They' : both(kept)} will remember this.</div>` : ''}`;
 }
 
-const CSS = `
-#bandframe { position: absolute; left: 10px; top: 104px; width: 230px; box-sizing: border-box; padding: var(--sp-2) var(--sp-3) var(--sp-3); font-size: var(--fs-sm); display: none; }
-#bandframe.on { display: block; }
-#bandframe .bnd-chip { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 28px; padding: var(--sp-1) var(--sp-2); background: none; border: 0; font-family: Georgia, serif; font-size: var(--fs-md); color: var(--gold); text-align: left; }
-#bandframe .bnd-chip:hover { background: rgba(255,255,255,0.05); }
-#bandframe .bnd-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#bandframe .bnd-t b { color: #fff3d0; }
-#bandframe .caret { margin-left: auto; color: var(--dim); font-size: var(--fs-sm); }
-#bandframe .bnd-low { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #e04848; box-shadow: 0 0 4px #e04848; }
-#bandframe .bnd-done { color: #9fe08a; }
-#bandframe.folded { width: auto; max-width: 230px; }
-#bandframe.folded .bnd-body { display: none; }
-#bandframe .bnd-goal { padding: 0 var(--sp-2) var(--sp-2); color: #d9cba8; line-height: 1.3; }
-#bandframe .bnd-m { padding: var(--sp-2); }
-.bnd-l { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
-#bandframe .bnd-nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff3d0; }
-#bandframe .bnd-do { flex: none; font-size: var(--fs-xs); color: #c6b798; }
-#bandframe .bnd-bar { height: 6px; margin-top: var(--sp-1); background: #2a1e14; border: 1px solid #000; border-radius: 2px; overflow: hidden; }
-#bandframe .bnd-bar i { display: block; height: 100%; }
-#bandframe .bnd-part { width: 100%; min-height: 44px; margin-top: var(--sp-3); }
-#bandend { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 380px; max-width: calc(100% - 16px); max-height: calc(70 * var(--vh)); overflow-y: auto; box-sizing: border-box; padding: var(--sp-4) var(--sp-5); display: none; font-size: var(--fs-md); line-height: 1.35; z-index: 6; }
-#bandend.on { display: block; }
-#bandend .bnd-h { font-family: Georgia, serif; font-size: var(--fs-lg); color: var(--gold); overflow-wrap: anywhere; }
-#bandend .bnd-sum { display: flex; gap: var(--sp-2); margin: var(--sp-4) 0; padding: var(--sp-3) 0; border: solid var(--border); border-width: 1px 0; text-align: center; }
-#bandend .bnd-sum > div { flex: 1 1 auto; }
-#bandend .bnd-sum b { display: block; font-size: var(--fs-lg); color: #fff3d0; white-space: nowrap; }
-#bandend .bnd-sum span { font-size: var(--fs-xs); color: var(--dim); }
-#bandend .bnd-em { margin-top: var(--sp-4); }
-#bandend .bnd-em b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #fff3d0; }
-#bandend .bnd-l span { flex: none; }
-#bandend .bnd-rem { margin-top: var(--sp-4); font-weight: bold; color: var(--gold); }
-#bandend .bnd-close { width: 100%; min-height: 44px; margin-top: var(--sp-4); font-size: var(--fs-lg); }
-@media ${PHONE_Q} {
-  #bandframe { left: 8px; width: min(240px, calc(calc(100 * var(--vw)) - 150px)); z-index: 6; }
-  #bandframe.folded { max-width: calc(calc(100 * var(--vw)) - 150px); }
-  #bandframe .bnd-chip { min-height: 44px; }
-  #bandframe.folded { padding-top: 0; padding-bottom: 0; }
-  #bandend { left: 8px; right: 8px; width: auto; max-width: none; transform: none; bottom: 76px; }
-  /* an open sheet hides them instead of letting their text show through; the card is still there after it */
-  #ui:has(> .panel.open) #bandframe, #ui:has(> .panel.open) #bandend { visibility: hidden; }
-}`;
-
 /** Called once, on a page of the realm (main.ts). `nextStep`'s names become words here ("to a friendship"). */
 export function mountBandUI(g: Game, ui: UI): void {
-  const css = document.createElement('style');
-  css.textContent = CSS;
-  document.head.appendChild(css);
   // inside #ui (scaled with the interface size), before the panels so that an open one covers them
   const root = document.getElementById('ui') ?? document.body;
   const before = root.querySelector('#inv');
-  const phone = window.matchMedia?.(PHONE_Q);
-  const add = (id: string, role: string, label: string, html: string) => {
+  const add = (id: string, menu: MenuId, role: string, label: string, html: string) => {
     const el = document.createElement('div');
     el.id = id;
+    nameMenu(el, menu);
     el.className = 'frame';
     el.setAttribute('role', role);
     el.setAttribute('aria-label', label);
@@ -152,7 +107,7 @@ export function mountBandUI(g: Game, ui: UI): void {
   };
 
   // ---------------------------------------------------------------- who is with you
-  const frame = add('bandframe', 'group', 'With you', `<button class="bnd-chip" data-chip></button>
+  const frame = add('bandframe', 'company', 'group', 'With you', `<button class="bnd-chip" data-chip></button>
     <div class="bnd-body"><div class="bnd-goal" data-goal></div><div data-rows></div><button class="bnd-part" data-part>Part ways</button></div>`);
   const [chip, goal, rows, part] = ['chip', 'goal', 'rows', 'part'].map((k) => frame.querySelector(`[data-${k}]`) as HTMLButtonElement);
   let out = false;
@@ -175,9 +130,9 @@ export function mountBandUI(g: Game, ui: UI): void {
     act(g, 'bandPart');
   };
   const place = () => {
-    // under the player's frame (desktop) or the menu's buttons (phone), and under a party's
+    // under the player's frame, and under a party's
     let top = 0;
-    for (const id of [phone?.matches ? 'menubar' : 'pframe', 'partyframe']) {
+    for (const id of ['pframe', 'partyframe']) {
       const a = document.getElementById(id);
       if (a?.offsetHeight) top = Math.max(top, a.offsetTop + a.offsetHeight + 8);
     }
@@ -185,7 +140,7 @@ export function mountBandUI(g: Game, ui: UI): void {
   };
 
   // ---------------------------------------------------------------- what came of it
-  const card = add('bandend', 'dialog', 'Your outing', '<div data-sum></div><button class="primary bnd-close" data-close>Close</button>');
+  const card = add('bandend', 'outing', 'dialog', 'Your outing', '<div data-sum></div><button class="primary bnd-close" data-close>Close</button>');
   const sum = card.querySelector('[data-sum]') as HTMLElement;
   let open: number | null = null;
   /** The last one closed: the realm tells it until it has heard so. */
@@ -204,8 +159,7 @@ export function mountBandUI(g: Game, ui: UI): void {
   const draw = () => {
     const m = bandOf(g);
     const run = m?.run?.mates.length ? m.run : null;
-    // a new outing: on a phone it starts as the chip
-    if (run && !out) folded = !!phone?.matches;
+    if (run && !out) folded = false;
     if (!run && out) mayPart();
     out = !!run;
     frame.classList.toggle('on', out);
@@ -223,9 +177,5 @@ export function mountBandUI(g: Game, ui: UI): void {
     if (end) put(sum, endHtml(end));
   };
   g.on('band', draw);
-  phone?.addEventListener?.('change', () => {
-    folded = phone.matches;
-    draw();
-  });
   draw();
 }

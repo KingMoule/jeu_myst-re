@@ -27,8 +27,6 @@ export const SITE = {
   name: 'The Marchbook',
   search: 'Search the Marchbook',
   contents: 'Contents',
-  sortBy: 'Sort by',
-  sortTurn: 'The other way round',
   hide: 'hide',
   show: 'show',
   back: 'Back',
@@ -60,14 +58,18 @@ export const NAV_GROUPS = {
 export const NAV_HOME = 'Main page';
 
 export const HOME = {
-  welcome: 'Welcome to the Marchbook',
-  /** Under it: what the copy holds and, of that, what the reader's own work put there. It never says of how many. */
+  /** By the index: what the copy holds and, of that, what the reader's own work put there. It never says of how many. */
   pages: (n: number, own: number): string => (n ? `**${fmtNum(n)} ${n === 1 ? 'page' : 'pages'}**, ${own === n ? (n === 1 ? 'from your own work' : 'all from your own work') : `${own ? fmtNum(own) : 'none'} of them from your own work`}` : '**No pages yet**'),
-  sub: 'Look up what you hold, what you fight and what you mean to make.',
-  portals: 'Browse',
-  trades: 'Trades',
+  /** Over the page it opens on: the last one read, the thing last come by, the page of the day, the best trade. */
+  read: 'Where you left off',
+  got: 'Last thing you came by',
+  best: 'Your best trade so far',
+  /** With no page to open on. */
+  empty: 'Nothing written yet',
+  sub: 'Fight, gather and make: each thing gets its page here.',
+  index: 'Index',
   fresh: 'New in your copy',
-  featured: 'Featured page',
+  featured: 'Page of the day',
   readOn: 'Read on',
   start: 'Good places to start',
   near: 'Close to opening',
@@ -77,19 +79,6 @@ export const HOME = {
   sections: (n: number): string => `${n} new sections`,
   /** The last entry: the profile and its patterns. */
   ferry: 'The ferryman’s box',
-} as const;
-
-/** The main page's tiles, one line each. The three last lead straight to a list. */
-export const PORTALS = {
-  creatures: { name: 'Creatures', line: 'What you have fought, and what it left.' },
-  goods: { name: 'Goods', line: 'What it is, where from, what for.' },
-  gear: { name: 'Arms and armour', line: 'What to wear, and who makes it.' },
-  trades: { name: 'Trades', line: 'What each level opens.' },
-  making: { name: 'Making', line: 'Every bench and its recipes.' },
-  land: { name: 'The land', line: 'Where things grow, lie and live.' },
-  guides: { name: 'Guides', line: 'How things work, in one page each.' },
-  food: { name: 'Food', line: 'What heals, and how much.' },
-  ready: { name: 'What can I make?', line: 'Recipes you have all the parts for.' },
 } as const;
 
 /** A newcomer's box on the main page. */
@@ -241,7 +230,7 @@ export const LEAD = {
     `${bold(p.title)} ${goodFrom(p.from)}${p.uses > 0 ? ` It is used in ${count(p.uses, 'thing')} you know of.` : ''}`,
   /** `what`: SLOT_IS. */
   gear: (p: { title: string; what: string; station: string; trade: string; level: number }): string =>
-    `${bold(p.title)} is ${p.what}, made at ${p.station} from ${p.trade} level ${p.level}.`,
+    `${bold(p.title)} ${isAre(p.title)} ${p.what}, made at ${p.station} from ${p.trade} level ${p.level}.`,
   /** `at`: TRADE_AT, or a linked station with its article. */
   trade: (p: { title: string; at: string; level: number }): string => `${bold(p.title)} is ${p.at}. You stand at level ${p.level}.`,
   land: (p: { title: string; from: number; to: number }): string => `${bold(p.title)} is a land that suits levels ${p.from} to ${p.to}.`,
@@ -249,6 +238,9 @@ export const LEAD = {
   /** `where`: STATION_WHERE. */
   station: (p: { title: string; trade: string; where: string }): string => `${bold(p.title)} is where ${p.trade} is done. It stands ${p.where}.`,
 } as const;
+
+/** Gloves are, a Cuirass is. */
+export const isAre = (title: string): string => (/[^s]s$/.test(title) ? 'are' : 'is');
 
 /** What a piece of gear is, by its slot (items.ts `Slot`). */
 export const SLOT_IS = {
@@ -740,4 +732,4 @@ export const EVERYDAY: readonly { words: readonly string[]; to: string; or?: str
 
 // ------------------------------------------------------------------ the ways in (§5; wired in ui.ts, bags.ts, keyhints.ts)
 
-export { BOOK_CARD, HELP_DESK, HELP_TOUCH, LOOK_IT_UP } from '../wikidefs';
+export { BOOK_CARD, HELP_DESK, LOOK_IT_UP } from '../wikidefs';

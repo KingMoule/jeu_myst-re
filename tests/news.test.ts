@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NEWS, type NewsEntry } from '../src/data/news';
-import { NEWS_KEY, NEWS_SHOW_MAX, cmpVersion, latestNews, markNewsSeen, newsSince, pendingNews, type NewsStore } from '../src/ui/news';
+import { NEWS_KEY, NEWS_SHOW_MAX, cmpVersion, latestNews, markNewsSeen, NEWS_LATEST_MAX, newsSince, pendingNews, type NewsStore } from '../src/ui/news';
 
 const pkg = JSON.parse(Object.values(import.meta.glob('../package.json', { query: '?raw', import: 'default', eager: true }))[0] as string) as { version: string };
 
@@ -41,8 +41,9 @@ describe('news: what a player sees on load', () => {
 
   it('an update shows the lines since the last seen version, newest first, each once', () => {
     const p = pendingNews(fakeStore('1.0.0'), '1.3.0', '1.3.0', false, SAMPLE)!;
-    expect(p.lines).toEqual(['Thirteen a.', 'Thirteen b.', 'Twelve.', 'Eleven.', 'Shared.']);
-    expect(p.more).toBe(0);
+    expect(p.lines).toEqual(['Thirteen a.', 'Thirteen b.', 'Twelve.', 'Eleven.', 'Shared.'].slice(0, NEWS_SHOW_MAX));
+    expect(p.more).toBe(5 - NEWS_SHOW_MAX);
+    expect(newsSince('1.0.0', '1.3.0', SAMPLE, 9).lines).toEqual(['Thirteen a.', 'Thirteen b.', 'Twelve.', 'Eleven.', 'Shared.']);
     expect(pendingNews(fakeStore('1.2.0'), '1.3.0', undefined, false, SAMPLE)!.lines).toEqual(['Thirteen a.', 'Thirteen b.']);
   });
 
@@ -97,7 +98,7 @@ describe('news: what a player sees on load', () => {
     expect(p.lines.length).toBe(NEWS_SHOW_MAX);
     expect(p.lines[0]).toBe('Line 9.');
     expect(p.more).toBe(9 - NEWS_SHOW_MAX);
-    expect(latestNews('2.9.0', many).length).toBe(NEWS_SHOW_MAX);
+    expect(latestNews('2.9.0', many).length).toBe(NEWS_LATEST_MAX);
     expect(latestNews('2.5.0', many)[0]).toBe('Line 5.');
   });
 });

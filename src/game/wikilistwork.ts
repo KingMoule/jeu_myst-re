@@ -74,7 +74,7 @@ const MAKE_COLS: Col[] = [
   { key: 'cost', title: COLS.cost, num: true, p: 3, none: NONE.cost },
   { key: 'profit', title: COLS.profit, num: true, p: 3, none: NONE.profit },
   { key: 'gain', title: COLS.gain, num: true, p: 3, none: NONE.gain },
-  { key: 'sold', title: MARKET.hour, num: true, p: 3 },
+  { key: 'sold', title: MARKET.hour, num: true, p: 4 },
 ];
 
 /** What a batch costs, leaves, leaves a minute (`sec`: none for what is out of reach, or not made at a stroke) and how many were sold, and which of them come of an old price or of what nobody sells now. Gear is not sold by the count: a blank. */

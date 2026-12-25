@@ -234,15 +234,15 @@ describe('TownSpeech', () => {
     const { g, residents, host, at, beside } = page();
     beside('smith');
     at(start);
-    let backing: number[] = [];
+    let corners: number[] = [];
     /** The lowest row drawn on, with those boxes taken before it. */
     const drawn = (taken: number) => {
       const rows: number[] = [];
-      backing = [];
+      corners = [];
       const ctx = {
         canvas: { width: 1000, height: 700 }, save() {}, restore() {}, strokeText() {},
         measureText: (t: string) => ({ width: t.length * 6 }), fillText: (_: string, _x: number, y: number) => void rows.push(y),
-        beginPath() {}, fill() {}, roundRect: (...box: number[]) => void (backing = box),
+        beginPath() {}, closePath() {}, fill() {}, moveTo: (_x: number, y: number) => void corners.push(y), lineTo: (_x: number, y: number) => void corners.push(y),
       };
       const placed = new LabelSpace();
       if (taken) placed.reserve(0, 350 - taken, 1000, 350);
@@ -251,9 +251,9 @@ describe('TownSpeech', () => {
     };
     const free = drawn(0)!;
     // the dark ground lies under every line
-    const [, top, , tall] = backing;
+    const top = Math.max(corners[0], corners[1]), foot = Math.min(corners[2], corners[3]);
     expect(top).toBeLessThan(free);
-    expect(top + tall).toBeGreaterThan(free);
+    expect(foot).toBeGreaterThan(free);
     // (a name just where its foot would be)
     const up = drawn(350 - free)!;
     expect(up).toBeLessThan(free);

@@ -1,183 +1,170 @@
-/* The Marchbook's frame (ui/wiki.ts, ui/wiki/{shell,search,home}.ts; docs/design/wiki2.md §2): header with the search, column of lists, main page,
-   results. A page's own look is in wiki/page.css. The frame, header and buttons are the kit's. */
+/* The Marchbook (ui/wiki.ts, ui/wiki/{shell,search,home}.ts): a broadsheet in The Cut (docs/design/menus-cut.md; its sheet: ui/cut/sheets/marchbook.ts).
+   The turned leaf (soot) holds the lists, the wide one (chalk) the page; the masthead is a black board. A page's own look is in wiki/page.css.
+   Every colour goes through --fg --link --quiet --rule, so that what is pointed at turns black by setting them anew (`.dark` below). */
 #marchbook {
-  /* in the middle, but clear of the side menu and the map; where that brings it under the player's own frame, below that: one may walk and read */
+  --print: var(--i-heather); --print2: var(--chalk); --on: var(--soot); --off: var(--spent); --deep: var(--i-heather-lo); --lift: var(--i-heather-hi);
+  --fg: var(--soot); --link: var(--deep); --quiet: var(--grit); --rule: color-mix(in srgb, var(--chalk) 71%, var(--grit)); --pale: color-mix(in srgb, var(--chalk) 91%, var(--grit)); --spent: color-mix(in srgb, var(--grit) 78%, var(--chalk));
+  --crook: polygon(0 5%, 31% 0, 68% 4%, 100% 0, 99.3% 93%, 64% 100%, 27% 95%, .7% 100%);
+  --cutline: polygon(0 30%, 22% 0, 61% 24%, 100% 6%, 99.6% 78%, 70% 100%, 34% 74%, .3% 100%);
+  /* in the middle, but clear of the chat, the side menu and the map; where that brings it under the player's own slab, below that: one may walk and read */
   --wide: calc(100 * var(--vw));
-  --w: max(min(1160px, calc(var(--wide) - 274px)), min(760px, calc(var(--wide) - 20px)));
-  --top: clamp(46px, calc((1690px - var(--wide)) * 99), 102px);
-  left: max(10px, min(calc((var(--wide) - var(--w)) / 2), calc(var(--wide) - 264px - var(--w)))); top: var(--top); z-index: 30;
-  width: var(--w); height: min(860px, calc(100 * var(--vh) - var(--top) - 50px));
-  padding: 0; overflow: hidden; line-height: 1.45;
+  --w: max(min(1160px, calc(var(--wide) - 288px)), min(760px, calc(var(--wide) - 30px)));
+  --top: clamp(58px, calc((1720px - var(--wide)) * 99), 128px);
+  left: max(16px, min(max(436px, calc((var(--wide) - var(--w)) / 2)), calc(var(--wide) - 272px - var(--w)))); top: var(--top); z-index: 30;
+  width: var(--w); height: min(880px, calc(100 * var(--vh) - var(--top) - var(--safe-b) - 16px)); max-height: none;
+  padding: 0; line-height: 1.45;
 }
+/* (at night the page is lit by a lamp: the menus' law 1) */
 #marchbook.open { display: flex; flex-direction: column; }
-#marchbook button { font-family: inherit; }
-#marchbook button:focus-visible, #marchbook [role='link']:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+#marchbook :is(button, [role='link'], input):focus-visible { outline: 3px solid var(--print); outline-offset: -1px; }
 #marchbook :is(h1, h2, h3, h4):focus { outline: none; }
-/* what lies flat on the page: links and rows, no box */
-#marchbook :is(.wk-nl, .wk-a, .wk-tb, .wk-row, .wk-trade, .wk-res, .wk-hit, .wk-brand, .wk-hb) { background: none; border: 0; box-shadow: none; color: inherit; text-align: left; border-radius: 3px; }
+/* on black: the leaf, a row that is pointed at, the box of facts */
+#marchbook :is(.mb-nav, .wp-info, .wp-nh, .wp-ih, .wp-box h4, .wp-t thead, .wp-lit, .wk-hit.on), #marchbook .wp-t tbody tr:hover, #marchbook :is(.wk-row, .wk-res, .wk-hit, .wk-nl.off):hover { --fg: var(--chalk); --link: var(--lift); --quiet: var(--mist); --rule: var(--grit); }
+/* what lies flat on the page: words, no slab */
+#marchbook :is(.wk-nl, .wk-a, .wk-ix, .wk-row, .wk-res, .wk-hit, .wk-brand, .wk-hb) { background: none; color: var(--fg); text-align: left; clip-path: none; font: 400 14px/1.35 var(--cut); }
+/* a block that snaps under what is pointed at */
+#marchbook :is(.wk-row, .wk-res, .wk-hit) { position: relative; isolation: isolate; }
+#marchbook :is(.wk-row, .wk-res, .wk-hit)::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--soot); opacity: 0; translate: -5px 4px; clip-path: var(--crook); transition: translate var(--snap); }
+#marchbook :is(.wk-row, .wk-res, .wk-hit):hover::before, #marchbook .wk-hit.on::before { opacity: 1; translate: 0 0; }
+#marchbook button:active:not(:disabled) { translate: -1px 1px; }
 
-/* ---- the header */
-#marchbook .wk-head { position: relative; top: 0; z-index: 3; flex: none; display: flex; align-items: center; gap: var(--sp-2); margin: 0; border-radius: 0; }
-.wk-ways { flex: 1 1 0; display: flex; align-items: center; gap: 2px; min-width: 0; }
-#marchbook .wk-brand { display: flex; align-items: center; gap: 7px; min-height: var(--hit); padding: 0 8px 0 2px; font: inherit; letter-spacing: inherit; white-space: nowrap; }
-#marchbook .wk-brand:hover { color: #fff0b8; }
-.wk-book { font-size: 16px; }
-#marchbook .wk-hb { display: grid; place-items: center; width: var(--hit); height: var(--hit); min-height: 0; padding: 0; color: var(--soft); font: 22px/1 Georgia, serif; }
-#marchbook .wk-hb:hover:not(:disabled) { background: #ffd75a18; color: var(--text); }
-#marchbook .wk-hb:disabled { opacity: 0.3; }
-#marchbook .wk-hb.x { font: 15px/1 'Segoe UI', Tahoma, sans-serif; }
-#marchbook :is(.wk-menu, .wk-open-find) { display: none; }
-.wk-bars { width: 18px; height: 12px; border-block: 2px solid; background: linear-gradient(currentColor, currentColor) 50% / 100% 2px no-repeat; }
-.wk-lens { position: relative; flex: none; display: inline-block; width: 15px; height: 15px; }
-.wk-lens::before { content: ''; position: absolute; left: 0; top: 0; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 50%; }
-.wk-lens::after { content: ''; position: absolute; left: 8px; top: 10px; width: 7px; height: 2px; background: currentColor; transform: rotate(45deg); }
-.wk-find { position: relative; flex: 0 1 440px; min-width: 0; font: 14px/1.4 'Segoe UI', Tahoma, sans-serif; letter-spacing: 0; text-shadow: none; }
-#marchbook .wk-in { width: 100%; height: 30px; box-sizing: border-box; margin: 0; padding: 0 34px 0 11px; font: 14px 'Segoe UI', Tahoma, sans-serif; color: var(--text); background: var(--well); border: 1px solid var(--line); border-radius: 4px; }
-#marchbook .wk-in:focus { outline: none; border-color: var(--brass-hi); box-shadow: 0 0 0 1px var(--brass-hi); }
-.wk-in::-webkit-search-cancel-button { filter: sepia(1) hue-rotate(-15deg) brightness(1.3); }
-.wk-find kbd, .wk-big kbd { min-width: 18px; box-sizing: border-box; padding: 0 5px; font: 12px/18px 'Segoe UI', Tahoma, sans-serif; text-align: center; color: var(--dim); border: 1px solid var(--line); border-radius: 3px; }
-.wk-find kbd { position: absolute; right: 8px; top: 5px; pointer-events: none; }
+/* ---- the masthead */
+#marchbook.cut .wk-head { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 14px; box-sizing: border-box; height: 64px; padding: 0 22px 8px 10px; color: var(--chalk) !important; }
+.wk-ways { flex: none; display: flex; align-items: center; gap: 4px; margin-right: auto; }
+#marchbook .wk-brand { padding: 2px 12px 0 2px; font: 400 54px/0.76 var(--block); color: var(--chalk); text-shadow: -4px 4px 0 var(--print); white-space: nowrap; }
+#marchbook .wk-brand:hover { text-shadow: 0 0 0 var(--print); }
+#marchbook .wk-hb { flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; font-size: 0; color: var(--chalk); }
+#marchbook :is(.wk-back, .wk-fwd)::before { content: ''; display: block; width: 16px; height: 20px; margin: auto; background: currentColor; clip-path: polygon(0 48%, 84% 0, 100% 16%, 48% 50%, 100% 82%, 86% 100%); }
+#marchbook .wk-fwd::before { scale: -1 1; }
+#marchbook .wk-hb:hover:not(:disabled) { color: var(--lift); }
+#ui #marchbook .wk-hb:disabled { color: var(--spent); }
+#marchbook .wk-hb.x { position: absolute; right: -16px; top: -26px; width: 30px; height: 30px; font: 400 19px/1 var(--block); justify-content: center; color: var(--soot); background: var(--chalk); clip-path: var(--e-x); } /* (black on the black board would not show) */
+#marchbook .wk-hb.x:hover { color: var(--soot); background: var(--print); }
+.wk-find { position: relative; flex: 0 1 400px; min-width: 160px; font: 400 14px/1.4 var(--cut); }
+#marchbook .wk-in { width: 100%; height: 32px; box-sizing: border-box; margin: 0; padding: 0 34px 0 12px; font: 400 14px/1 var(--cut); color: var(--soot); background: var(--chalk); border: 0; clip-path: polygon(0 6%, 40% 0, 100% 8%, 99.4% 92%, 55% 100%, .6% 94%); }
+#marchbook .wk-in::placeholder { color: var(--grit); opacity: 1; }
+#marchbook .wk-in:focus { outline: none; box-shadow: inset 0 -4px 0 var(--print); }
+.wk-in::-webkit-search-cancel-button { filter: grayscale(1) brightness(0.2); }
+.wk-find kbd { position: absolute; right: 9px; top: 6px; min-width: 20px; box-sizing: border-box; font: 700 13px/20px var(--cut); text-align: center; color: var(--chalk); background: var(--soot); pointer-events: none; }
 .wk-in:focus ~ kbd, .wk-in:not(:placeholder-shown) ~ kbd { display: none; }
 
-/* the rows under it */
-.wk-hits { position: absolute; left: 0; right: 0; top: calc(100% + 5px); z-index: 5; overflow: hidden auto; max-height: min(440px, calc(100 * var(--vh) - 220px)); padding: 4px; background: var(--ground); border: 1px solid var(--brass); border-radius: 4px; box-shadow: 0 10px 26px #000b; }
+/* the rows under it: a slip of the same paper */
+.wk-hits { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5; overflow: hidden auto; max-height: min(440px, calc(100 * var(--vh) - 240px)); padding: 5px; color: var(--soot); background: var(--chalk); border: 3px solid var(--soot); box-shadow: 6px 6px 0 var(--print); scrollbar-width: thin; scrollbar-color: var(--soot) transparent; }
 .wk-hits[hidden], .wk-card[hidden] { display: none; }
-#marchbook .wk-hit { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 3px 9px 3px 5px; font-size: 14px; }
-#marchbook .wk-hit:hover { background: #ffd75a12; }
-#marchbook .wk-hit.on { background: #ffd75a24; box-shadow: inset 3px 0 0 var(--brass-hi); }
-.wk-hn { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--soft); }
-.wk-hn b { color: var(--text); }
-.wk-hu { font-size: 12px; color: var(--dim); text-align: right; }
-#marchbook .wk-hit.all { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 3px 3px; padding-left: 10px; }
-.wk-hit.all .wk-hn { color: var(--brass-hi); }
-.wk-hits .k-n { font-size: 13px; }
-.wk-hh { margin: 6px 8px 2px; font: 14px/1.4 Georgia, 'Times New Roman', serif; color: var(--dim); }
-.wk-nohit { margin: 0; padding: 10px; white-space: normal; font-size: 14px; color: var(--soft); }
-.wk-pic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; font-size: 17px; line-height: 1; color: var(--text); }
+#marchbook .wk-hit { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 2px 9px 2px 5px; }
+.wk-hn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wk-hu { font-size: 13px; color: var(--quiet); text-align: right; }
+#marchbook .wk-hit.all { margin-top: 5px; padding-left: 10px; font-weight: 700; }
+#marchbook .wk-hit.all:not(.on, :hover) { box-shadow: inset 0 3px 0 var(--soot); }
+.wk-nohit { margin: 0; padding: 10px; white-space: normal; }
+.wk-pic { flex: none; display: grid; place-items: center; width: 28px; height: 26px; font-size: 18px; line-height: 1; }
 .wk-pic > span { display: contents; }
 .wk-pic :is(img, svg, canvas, .mat-ic) { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }
+/* a thing's picture has its black round it, as everywhere */
+#marchbook :is(.wk-pic, .wp-i, .wp-thing) :is(img, .mat-ic) { filter: drop-shadow(1px 0 0 var(--soot)) drop-shadow(-1px 0 0 var(--soot)) drop-shadow(0 1px 0 var(--soot)) drop-shadow(0 -1px 0 var(--soot)); }
 
-/* ---- the column */
+/* ---- the turned leaf: every list there is */
 .mb-body { position: relative; flex: 1; min-height: 0; display: flex; container: marchbook / inline-size; }
-.mb-nav { flex: none; width: 190px; box-sizing: border-box; overflow: hidden auto; overscroll-behavior: contain; padding: 8px 6px 20px; background: var(--well); border-right: 1px solid var(--well-edge); }
-.mb-nav ul, .mb-page :is(.wk-tiles, .wk-trades, .wk-box) ul, .wk-ress { list-style: none; margin: 0; padding: 0; }
-#marchbook .mb-nav h3 { margin: 11px 8px 2px; padding-bottom: 2px; font: 13px/1.4 Georgia, 'Times New Roman', serif; color: var(--dim); border-bottom: 1px solid var(--line); }
-#marchbook .wk-nl { display: block; width: 100%; min-height: 24px; padding: 3px 8px; font-size: 13px; line-height: 1.35; color: var(--brass-hi); }
-#marchbook .wk-nl:hover { background: #ffd75a12; color: #fff0c4; }
-#marchbook .wk-nl.in { color: var(--text); box-shadow: inset 2px 0 0 var(--brass); }
-#marchbook .wk-nl.on { color: var(--text); background: #ffd75a1c; box-shadow: inset 3px 0 0 var(--brass-hi); }
-.wk-shade { display: none; }
+.mb-nav { flex: none; width: 186px; box-sizing: border-box; overflow: hidden auto; overscroll-behavior: contain; margin: 2px 0 10px; --pb: 20px; padding: 6px 10px 20px 6px; color: var(--fg); scrollbar-width: thin; scrollbar-color: var(--spent) transparent; }
+.mb-nav ul, .mb-page :is(.wk-index, .wk-box) ul, .wk-ress { list-style: none; margin: 0; padding: 0; }
+#marchbook .mb-nav h3 { margin: 15px 8px 3px; padding: 0; border: 0; font: 400 20px/1 var(--block); color: var(--print); }
+#marchbook .wk-nl { display: block; width: 100%; min-height: 24px; padding: 3px 8px; }
+#marchbook .wk-nl:hover { color: var(--lift); }
+/* (the page that is read, or the list it stands in) */
+#marchbook :is(.wk-nl.on, .wk-nl.in) { font-weight: 700; color: var(--soot); background: var(--chalk); clip-path: polygon(0 7%, 46% 0, 100% 4%, 98.6% 92%, 58% 100%, 1% 95%); }
 
 /* ---- the page */
-.mb-page { position: relative; flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; box-sizing: border-box; --wp-top: -18px; padding: 18px 22px 30px; font-size: 14px; line-height: 1.55; color: var(--text); background: var(--ground); user-select: text; }
-#marchbook .wk-name { margin: 0; font: normal var(--fs-2xl)/1.2 Georgia, 'Times New Roman', serif; color: var(--gold); overflow-wrap: anywhere; }
-#marchbook .mb-page :is(.wk-tiles, .wk-trades, .wk-box, .wk-feat, section:has(> .wk-ress)) > h3 { margin: 0 0 7px; padding-bottom: 3px; font: normal var(--fs-xl)/1.3 Georgia, 'Times New Roman', serif; color: var(--gold); border-bottom: 1px solid var(--line); }
-#marchbook .wk-a { display: inline; min-height: 0; padding: 0; font-size: 13px; line-height: 1.5; color: var(--brass-hi); }
-#marchbook :is(.wk-a, .wk-row, .wk-res):hover :is(.wk-rn, .wk-hn), #marchbook .wk-a:hover, #marchbook .wk-tb:hover b { text-decoration: underline; text-underline-offset: 2px; }
+.mb-page { position: relative; flex: 1; min-width: 0; margin: 0 4px 8px 6px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; box-sizing: border-box; --wp-top: -16px; --pb: 40px; padding: 16px 20px 40px; font: 400 14px/1.45 var(--cut); color: var(--fg); user-select: text; scrollbar-width: thin; scrollbar-color: var(--soot) transparent; }
+.mb-page[data-below]::after { box-shadow: none; } /* (the turned corner stays in sight) */
+#marchbook .wk-name { margin: 0; font: 400 46px/0.9 var(--block); overflow-wrap: anywhere; }
+/* a heading under the title is read, not shouted: a thick cut over it, as between two pieces in a paper */
+#marchbook .mb-page :is(.wk-index, .wk-box, .wk-feat, .wk-found) > h3 { margin: 0 0 7px; padding: 0; border: 0; font: 700 18px/1.3 var(--cut); color: var(--fg); }
+#marchbook .mb-page :is(.wk-index, .wk-box, .wk-feat, .wk-found) > h3::before { content: ''; display: block; height: 6px; margin-bottom: 5px; background: var(--soot); clip-path: var(--cutline); }
+#marchbook .wk-a { display: inline; min-height: 0; padding: 0; font: inherit; color: var(--link); }
+#marchbook .wk-a:hover { color: var(--chalk); background: var(--soot); box-shadow: 0 0 0 2px var(--soot); translate: none; }
 /* a section that opened since the page was last read */
-.mb-page [data-new] > :is(h2, h3, h4)::after { content: 'new'; margin-left: 9px; padding: 0 6px; font: 12px/16px 'Segoe UI', Tahoma, sans-serif; vertical-align: 3px; color: #1a120a; background: var(--gold); border-radius: 3px; }
-.wk-card { position: absolute; z-index: 6; width: max-content; max-width: 340px; padding: 8px; pointer-events: none; background: var(--ground); border: 1px solid var(--brass); border-radius: 4px; box-shadow: 0 8px 22px #000b; }
+.mb-page [data-new] > :is(h2, h3, h4)::after { content: 'new'; display: inline-block; margin-left: 9px; padding: 0 8px; font: 700 13px/18px var(--cut); vertical-align: 2px; color: var(--soot); background: var(--print); clip-path: polygon(0 10%, 100% 0, 95% 100%, 5% 92%); }
+.wk-card { position: absolute; z-index: 6; width: max-content; max-width: 330px; pointer-events: none; filter: drop-shadow(5px 6px 0 var(--soot)); }
+/* (a good is shown by the very slip its cell shows elsewhere: that one is #tip's, so its rules are said again here) */
+.wk-card.slip { --text: var(--soot); --soft: var(--grit); --dim: var(--grit); min-width: 210px; max-width: 284px; padding: 0 12px 11px; font: 400 var(--fs-sm)/1.38 var(--cut); color: var(--soot); }
+.wk-card.slip::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--chalk); clip-path: polygon(0 0, 100% .6%, 99.2% 99%, 45% 100%, .8% 98.4%); }
+#marchbook .wk-card.slip :is([style*='color'], [class]):not(.k-th, .k-th *, .aff, .virtue, .grain, .tip-cmp, .tip-cmp *) { color: var(--soot) !important; }
+#marchbook .wk-card.slip .nm { font: 400 25px/0.92 var(--block); color: var(--soot) !important; }
+#marchbook .wk-card.slip > .nm { position: relative; isolation: isolate; padding: 9px 0 10px; margin-bottom: 4px; }
+.wk-card.slip .tip-sub { padding-top: 5px; }
+.wk-card.slip .aff { position: relative; padding-left: 14px; font-weight: 700; color: var(--navy); }
+.wk-card.slip .aff::before { content: ''; position: absolute; left: 0; top: 4px; width: 9px; height: 9px; background: currentColor; clip-path: polygon(0 0, 100% 45%, 10% 100%); }
+.wk-card.slip .virtue { color: var(--blood); }
+.wk-card.slip .grain { color: var(--moss); }
+.wk-card.slip .tip-cmp { --text: var(--chalk); --dim: var(--mist); position: relative; isolation: isolate; margin: 9px 0 2px; padding: 9px 0; color: var(--chalk); }
+.wk-card.slip .tip-cmp::before { content: ''; position: absolute; inset: 0 -14px; z-index: -1; background: var(--soot); clip-path: polygon(0 5%, 46% 0, 100% 4%, 98.8% 96%, 40% 100%, 1% 95%); }
+#marchbook .wk-card.slip .tip-cmp :is(.dim, .tip-hint) { color: var(--mist) !important; }
+#marchbook .wk-card.slip .tip-cmp :is(.cl, .tip-vs) { color: var(--chalk) !important; }
+#marchbook .wk-card.slip .tip-cmp .good { color: var(--i-moss) !important; }
+#marchbook .wk-card.slip .tip-cmp .bad { color: var(--bad) !important; }
+.wk-card.slip .tip-rar { margin-right: 6px; padding: 0; border: 0; font: 700 var(--fs-sm)/1 var(--cut); letter-spacing: 0; }
+.wk-card.slip .k-th :is(.tip-sub, .tip-rar) { color: var(--soot); }
+.wk-card.slip .base { margin-bottom: 4px; font: 400 25px/1 var(--block); }
+.wk-card.slip hr { height: 3px; margin: 7px 0; border: 0; background: var(--soot); clip-path: polygon(0 50%, 40% 0, 100% 50%, 40% 100%); }
+.wk-card.slip .k-th > .cell > .mat-ic { width: 48px; height: 48px; filter: none; }
 
-/* ---- the main page */
-.wk-missing { margin: 0 0 12px; padding: 8px 12px; color: var(--text); background: var(--well); border-left: 3px solid var(--amber); }
-.wk-band { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 20px; margin-bottom: 16px; padding: 14px 18px; background: linear-gradient(var(--wood-hi), var(--wood)); border: 1px solid var(--well-edge); box-shadow: inset 0 1px 0 var(--lit); border-radius: 4px; }
-#marchbook .wk-band .wk-name { font-size: 25px; }
-.wk-band p { margin: 0; color: var(--soft); }
-.wk-count { grid-row: 2; }
-.wk-count b { color: var(--text); }
-#marchbook .wk-big { grid-area: 1 / 2 / 3 / 3; display: flex; align-items: center; gap: 10px; width: 330px; min-height: 40px; padding: 0 10px 0 13px; font-size: 14px; text-align: left; color: var(--soft); background: var(--well); border: 1px solid var(--brass); border-radius: 4px; box-shadow: none; }
-#marchbook .wk-big:hover { border-color: var(--brass-hi); color: var(--text); }
-.wk-big span { flex: 1; }
-.wk-sub { grid-column: 1 / -1; font-size: 13px; }
-.wk-tiles, .wk-trades, .wk-boxes { margin-bottom: 18px; }
-.wk-tiles ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 8px; }
-.wk-tile { padding: 7px 9px 9px; background: var(--well); border: 1px solid var(--well-edge); border-radius: 4px; }
-#marchbook .wk-tb { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 0; }
-.wk-tb .wk-pic { width: 34px; height: 34px; font-size: 24px; }
-.wk-tb .wk-pic :is(img, svg, canvas, .mat-ic) { width: 32px; height: 32px; }
-.wk-tb > span:last-child { min-width: 0; }
-.wk-tb b { display: block; font: 16px/1.25 Georgia, 'Times New Roman', serif; color: var(--brass-hi); }
-.wk-tb small { display: block; font-size: 12px; line-height: 1.35; color: var(--soft); white-space: normal; }
-.wk-tl { display: flex; flex-wrap: wrap; gap: 0 11px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
-.wk-trades ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
-#marchbook .wk-trade { display: flex; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 34px; padding: 2px 4px; background: var(--well); border: 1px solid var(--well-edge); }
-#marchbook .wk-trade:hover { border-color: var(--brass-hi); }
-.wk-trade b { font-variant-numeric: tabular-nums; color: var(--text); }
-.wk-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px 22px; align-items: start; }
-#marchbook .wk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; width: 100%; min-height: 32px; padding: 2px 6px 2px 2px; font-size: 14px; }
-#marchbook :is(.wk-row, .wk-res):hover { background: #ffd75a0e; }
-.wk-rn { flex: 1; min-width: 0; color: var(--brass-hi); white-space: normal; }
-.wk-rr { font-size: 13px; color: var(--soft); }
-.wk-ink { flex: 0 0 100%; height: 3px; margin: 1px 0 3px; background: var(--well); border-radius: 2px; overflow: hidden; }
-.wk-ink i { display: block; height: 100%; background: var(--brass-hi); }
-.wk-feat { margin-bottom: 18px; }
-.wk-feat > div { display: flex; align-items: flex-start; gap: 14px; }
-.wk-feat p { margin: 2px 0 0; }
-#marchbook .wk-ft { font: 16px/1.3 Georgia, 'Times New Roman', serif; }
-.wk-feat .wp-pic { flex: none; width: 192px; height: 108px; border: 1px solid var(--well-edge); border-radius: 4px; }
+/* ---- the front page */
+.wk-missing { margin: 0 0 14px; padding: 7px 14px 8px; background: var(--pale); clip-path: var(--crook); }
+/* the page it opens on: a print across the head of the sheet, its words beside it */
+.wk-lead { display: flex; align-items: flex-start; gap: 22px; margin-bottom: 24px; }
+.wk-lead.bare { display: block; }
+.wk-lead .wp-pic { flex: 0 0 45%; height: 252px; }
+.wk-lead .wp-pic img { width: 1024px; height: 288px; margin-left: -512px; top: -18px; }
+.wk-lead .wp-thing .mat-ic { width: 128px; height: 128px; }
+.wk-lt { flex: 1; min-width: 0; }
+.wk-lead p { margin: 0; max-width: 66ch; text-wrap: pretty; }
+.wk-lead .wk-why { font-weight: 700; color: var(--link); }
+#marchbook .wk-lead .wk-name { margin: 4px 0 10px; font-size: 64px; line-height: 0.84; text-shadow: -4px 4px 0 var(--print); }
+.wk-lead dl { margin: 10px 0 0; }
+.wk-lead dl > div { display: grid; grid-template-columns: 134px minmax(0, 1fr); gap: 12px; padding: 3px 0; border-top: 1px solid var(--rule); }
+.wk-lead dt { color: var(--quiet); }
+.wk-lead dd { margin: 0; }
+.wk-lead .wk-on { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 12px; color: var(--quiet); }
+#marchbook .wk-go { min-height: 34px; padding: 4px 22px 6px; font: 400 22px/1 var(--block); color: var(--chalk); background: var(--soot); clip-path: var(--e-btn); }
+#marchbook .wk-go:hover { color: var(--soot); background: var(--print); }
+.wk-index, .wk-boxes { margin-bottom: 22px; }
+/* the index: plain lines in columns, a figure at the end of each */
+.wk-index { position: relative; }
+.wk-index .wk-count { margin: -4px 0 8px; color: var(--quiet); }
+.wk-index > div { columns: 4 180px; column-gap: 26px; }
+.wk-index section { break-inside: avoid; margin-bottom: 14px; }
+#marchbook .wk-index h4 { margin: 0 0 2px; padding: 0; font: 400 22px/1.1 var(--block); color: var(--link); }
+#marchbook .wk-index h4 .wk-a { font: inherit; }
+#marchbook .wk-ix { display: flex; justify-content: space-between; gap: 10px; width: 100%; min-height: 24px; padding: 2px 6px 2px 0; border-bottom: 1px solid var(--rule); color: var(--fg); }
+.wk-ix b { font-weight: 400; color: var(--quiet); }
+#marchbook .wk-ix:hover { color: var(--chalk); background: var(--soot); box-shadow: -6px 0 0 var(--soot); translate: none; }
+.wk-ix:hover b { color: inherit; }
+.wk-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px 24px; align-items: start; }
+#marchbook .wk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; width: 100%; min-height: 32px; padding: 2px 8px 2px 4px; }
+.wk-rn { flex: 1; min-width: 0; white-space: normal; font-weight: 700; }
+.wk-rr { font-size: 13px; color: var(--quiet); }
+/* how far a page is from its next piece: one long cut */
+.wk-ink { flex: 0 0 100%; height: 9px; margin: 0 0 4px; background: var(--rule); clip-path: polygon(0 48%, 20% 14%, 78% 0, 100% 40%, 82% 86%, 24% 100%); }
+.wk-ink i { display: block; height: 100%; background: var(--print); }
+.wk-feat { margin-bottom: 20px; }
+.wk-feat > div { display: flex; align-items: flex-start; gap: 16px; }
+.wk-feat p { margin: 3px 0 0; max-width: 66ch; }
+#marchbook .wk-ft { font: 700 18px/1.3 var(--cut); }
+.wk-feat .wp-pic { flex: none; width: 192px; height: 108px; }
 .wk-feat .wp-pic img { width: 384px; height: 108px; margin-left: -192px; }
-.wk-last { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.wk-last { margin: 0; }
 
 /* ---- the results */
-.mb-page section:has(> .wk-ress) { margin-top: 18px; }
-#marchbook .wk-res { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 3px 8px 3px 2px; font-size: 14px; }
+.mb-page .wk-found { margin-top: 18px; }
+#marchbook .wk-res { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 3px 8px 3px 4px; }
 .wk-hx { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
-.wk-res .wk-hn { flex: 0 1 auto; color: var(--brass-hi); }
-.wk-res .wk-hn b { color: #ffe9b0; }
-.wk-res .wk-hu { font-size: 13px; }
-.wk-line { flex: 0 0 100%; font-size: 13px; line-height: 1.45; color: var(--soft); white-space: normal; }
-.wk-line b { color: var(--text); }
+.wk-res .wk-hn { flex: 0 1 auto; font-weight: 700; }
+.wk-res .wk-hn b { color: var(--link); }
+.wk-line { flex: 0 0 100%; max-width: 70ch; color: var(--quiet); white-space: normal; }
+.wk-line b { color: var(--fg); }
 
 /* ---- a narrower window (a small screen, a big interface size) */
 @container marchbook (max-width: 860px) {
-  .mb-nav { width: 164px; }
-  .mb-page { --wp-top: -14px; padding: 14px 16px 26px; }
-  #marchbook .wk-big { width: 250px; }
+  .mb-page { padding-inline: 14px; }
 }
-
-/* ---- fingers */
-@media (pointer: coarse) {
-  #marchbook :is(.wk-nl, .wk-row, .wk-res, .wk-hit, .wk-tb, .wk-trade, .wk-big, .wk-a) { min-height: 44px; }
-  #marchbook .wk-nl { padding-block: 10px; font-size: 15px; }
-  #marchbook .wk-in { height: 40px; font-size: 16px; }
-  .wk-find kbd, .wk-big kbd { display: none; }
-  .wk-tl { display: none; }
-}
-
-/* ---- a phone: the whole screen; the column is a drawer, the search a sheet of its own */
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #marchbook { left: 0; right: 0; top: 0; bottom: 0; width: auto; height: auto; max-height: none; border-radius: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-  #marchbook .wk-hb { width: 44px; height: 44px; font-size: 28px; }
-  #marchbook .wk-hb.x { font-size: 19px; }
-  #marchbook :is(.wk-menu, .wk-open-find) { display: grid; }
-  #marchbook :is(.wk-brand, .wk-fwd) { display: none; }
-  .wk-lens { transform: scale(1.25); }
-  .wk-find { display: none; }
-  #marchbook.finding .wk-find { display: block; flex: 1 1 auto; }
-  #marchbook.finding :is(.wk-ways, .wk-open-find) { display: none; }
-  #marchbook .wk-in { height: 44px; font-size: 16px; padding-right: 11px; }
-  #marchbook.finding .mb-body { visibility: hidden; }
-  .wk-hits { position: fixed; inset: calc(57px + env(safe-area-inset-top)) 0 0; max-height: none; padding: 6px 8px; border: 0; border-radius: 0; box-shadow: none; }
-  #marchbook .wk-hit { min-height: 48px; font-size: 16px; }
-  .wk-hu { font-size: 13px; }
-  .mb-nav { position: absolute; inset: 0 auto 0 0; z-index: 2; width: min(290px, 84%); visibility: hidden; transform: translateX(-100%); transition: transform 0.16s ease-out, visibility 0.16s; box-shadow: 6px 0 20px #000a; }
-  #marchbook.drawer .mb-nav { visibility: visible; transform: none; transition: transform 0.16s ease-out; } /* (seen at once: the focus goes into it) */
-  #marchbook.drawer .wk-shade { display: block; position: absolute; inset: 0; z-index: 1; background: #000a; }
-  #marchbook .mb-nav h3 { font-size: 14px; }
-  .mb-page { --wp-top: -14px; padding: 14px 14px 36px; font-size: 16px; scrollbar-gutter: auto; }
-  .wk-band { display: block; padding: 12px 14px; }
-  #marchbook .wk-band .wk-name { font-size: 23px; }
-  #marchbook .wk-big { width: 100%; margin: 9px 0 7px; font-size: 16px; }
-  .wk-tiles ul { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .wk-tile { padding: 5px 8px; }
-  .wk-tb small { font-size: 13px; }
-  .wk-boxes { grid-template-columns: minmax(0, 1fr); }
-  .wk-feat > div { gap: 10px; }
-  .wk-feat .wp-pic { width: 104px; }
-  #marchbook :is(.wk-row, .wk-res) { font-size: 16px; }
-  .wk-rr, .wk-res .wk-hu, .wk-line { font-size: 14px; }
-  #marchbook .wk-a { font-size: 15px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mb-nav { transition: none !important; }
-}
+@media (prefers-reduced-motion: reduce) { #marchbook *, #marchbook *::before { transition: none !important; } }

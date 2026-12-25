@@ -84,7 +84,7 @@ export function drawStairwell(g: Game, ctx: CanvasRenderingContext2D, x0: number
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, sx: number, sy: number, s: number, color = '#d9c2ff') {
-  ctx.font = `bold ${Math.round(8 + s * 0.28)}px Georgia, serif`;
+  ctx.font = `700 ${Math.round(8 + s * 0.28)}px 'Cut Line', sans-serif`;
   ctx.textAlign = 'center';
   ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(0,0,0,0.85)';

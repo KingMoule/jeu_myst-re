@@ -14,7 +14,9 @@
 //   the clue and the rest. Buttons are 44 px there.
 // Dressed with the interface kit (docs/design/look2-ui.md); panels/quests.css is layout only.
 import './panels/quests.css';
-import { emptyHtml, headHtml, keepFocus, needsHtml, plainCell, rowHtml, sectHtml, tagHtml, type Need } from './kit/kit';
+import { dress } from './cut/sheets';
+import { quests as questsSheet } from './cut/sheets/quests';
+import { emptyHtml, keepFocus, type Need, needsHtml, plainCell, rowHtml, sectHtml, tabsHtml, tagHtml, winHead } from './kit/kit';
 import { countMat } from '../game/inventory';
 import { MAT } from '../data/items';
 import type { Game } from '../game/game';
@@ -528,7 +530,7 @@ export function cardHtml(c: QuestCard, folded: boolean | null): string {
     <div class="q-sub dim fs-xs">${kind}${progress}${where ? ` · ${where}` : ''}</div>${headLines(c, folded !== null)}`;
   // the buttons, the main one last
   const btns: string[] = [];
-  if (c.status === 'active' || c.status === 'ready') btns.push(`<button data-qa="pin" data-q="${c.id}" class="${c.pinned ? 'on' : ''}" title="${c.pinned ? 'Stop following it on screen' : 'Follow it on screen, under your goal'}">${c.pinned ? 'Unpin' : 'Pin'}</button>`);
+  if (c.status === 'active' || c.status === 'ready') btns.push(`<button data-qa="pin" data-q="${c.id}" class="q-pin${c.pinned ? ' on' : ''}" title="${c.pinned ? 'Stop following it on screen' : 'Follow it on screen, under your goal'}">${c.pinned ? 'Unpin' : 'Pin'}</button>`);
   if (c.handOver) btns.push(`<button class="primary" data-qa="handover" data-q="${c.id}">${esc(c.handOver)}</button>`);
   if (c.status === 'ready') btns.push(`<button class="primary q-claim" data-qa="claim" data-q="${c.id}">Claim reward</button>`);
   if (c.status === 'available') btns.push(`<button class="primary" data-qa="accept" data-q="${c.id}">${c.resumes !== undefined && c.resumes > 0 ? `Resume (step ${c.resumes + 1})` : 'Take quest'}</button>`);
@@ -658,20 +660,19 @@ function noticesHtml(m: QuestbookModel, isFolded: (id: string) => boolean | null
   return `<div class="q-sub dim fs-xs">What the board posts for a while. When one goes, another takes its place.</div>${part('Bounties', m.notices.filter((n) => !far.includes(n)).map(noticeHtml).join('') + farLine, m.notices.length)}${part('This week', week.map(slot).join(''), week.length)}${part('This season', rites.map(slot).join(''), rites.length)}`;
 }
 
-export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string) => boolean | null): string {
-  const close = '<button class="x" data-close aria-label="Close">✕</button>';
-  const head = (sub: string) => `<h2 class="title">${headHtml({ crest: BOOK_ICON, title: 'Questbook', sub })}${close}</h2>`;
+export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string) => boolean | null = () => null): string {
+  const head = (sub: string) => winHead({ crest: BOOK_ICON, title: 'Questbook', sub });
   if (m.welcome) return `${head('')}${welcomeHtml()}`;
   const count = (t: BookTab) => (t === 'active' ? m.active.length : t === 'available' ? m.available.length : t === 'done' ? m.done.length : 0);
   const tabs = BOOK_TABS.map(([t, label]) => {
     const n = count(t);
     const dot = t === 'available' && m.available.some((c) => c.fresh) ? '<span class="q-dot" aria-label="new">!</span>' : t === 'active' && m.active.some((c) => c.status === 'ready') ? '<span class="q-dot ok" aria-label="reward waiting">✓</span>' : '';
-    return `<button role="tab" aria-selected="${tab === t}" data-qt="${t}" class="${tab === t ? 'on' : ''}">${label}${n ? ` <span class="k-n">${n}</span>` : ''}${dot}</button>`;
-  }).join('');
+    return { id: t, name: label, n: n || undefined, mark: dot };
+  });
   const list = tab === 'journal' || tab === 'notices' ? null : m[tab];
   const body = tab === 'notices' ? noticesHtml(m, isFolded) : list ? (list.length ? list.map((c) => cardHtml(c, isFolded(c.id))).join('') : emptyHtml(BOOK_ICON, EMPTY[tab])) : journalHtml(m);
   const gated = tab === 'available' && m.gates.length ? `${sectHtml('Not yet', m.gates.length)}<div class="card q-card">${m.gates.map((t) => `<div class="q-next dim fs-xs">${esc(t)}</div>`).join('')}</div>` : '';
-  return `${head(bookTally(m.active))}<div class="tabs2" role="tablist">${tabs}</div><div class="q-body">${body}${gated}</div>`;
+  return `${head(bookTally(m.active))}${tabsHtml('qt', tabs, tab)}<div class="q-body cut-scroll">${body}${gated}</div>`;
 }
 
 // ------------------------------------------------------------------ the riddle card
@@ -683,8 +684,8 @@ export function freshRiddle(g: Game): QuestDef | null {
 }
 
 export function riddleCardHtml(d: QuestDef): string {
-  return `<h2 class="title">${headHtml({ crest: BOOK_ICON, title: `A riddle: ${esc(d.title)}` })}</h2>
-    <div class="dim fs-xs">${esc(d.found ?? '')}${d.found ? ' · ' : ''}Level ${d.band[0]}-${d.band[1]}</div>
+  return `${winHead({ crest: BOOK_ICON, title: esc(d.title), close: false })}
+    <div class="dim fs-xs">A riddle · ${esc(d.found ?? '')}${d.found ? ' · ' : ''}Level ${d.band[0]}-${d.band[1]}</div>
     <div class="q-clue">${esc(d.clue ?? '')}</div>
     <p class="dim fs-xs">It waits in the Questbook under Available. Take it when you like.</p>
     <div class="row"><span class="spacer"></span><button data-later>Later</button><button class="primary" data-open-book>Open Questbook</button></div>`;
@@ -709,8 +710,6 @@ export class Questbook {
   private el: HTMLElement;
   private dirty = true;
   private timer = 0;
-  /** Phone cards unfolded by a tap (desktop cards never fold). */
-  private unfolded = new Set<string>();
   /** Offers shown on the Available tab: marked seen when the book closes or the tab changes. */
   private shownFresh = new Set<string>();
   /** The HUD line flashes on its next draw (a quest event). */
@@ -721,7 +720,6 @@ export class Questbook {
     private g: Game,
     private host: BookHost,
     el: HTMLElement,
-    private phone: () => boolean,
   ) {
     this.el = el;
     g.on('quests', () => ((this.dirty = true), host.goalsDirty()));
@@ -742,15 +740,14 @@ export class Questbook {
       return;
     }
     // (its key, before it is theirs: a key that does nothing reads as broken)
-    if (!bookOpen(this.g)) return void this.host.toast(BOOK_SHUT, '#e8d8a8', 5000);
+    if (!bookOpen(this.g)) return void this.host.toast(BOOK_SHUT, 'var(--lore)', 5000);
     // (a tap on a quest's line asks for that quest: how the book works waits for the next time it is opened for itself)
     this.direct = !!focus && !!questView(this.g, focus);
     if (!this.isOpen) {
       this.host.beforeOpen();
       this.tab = this.pickTab(focus);
-      this.el.scrollTop = 0;
+      this.toTop();
     } else if (focus) this.tab = this.pickTab(focus);
-    if (focus) this.unfolded.add(focus);
     this.el.classList.add('open');
     this.render();
     if (focus) this.el.querySelector(`[data-qcard="${focus}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -799,20 +796,34 @@ export class Questbook {
     if (!bookOpen(g)) return void this.el.classList.remove('open');
     const m = questbookModel(g);
     if (this.direct) m.welcome = false;
-    const phone = this.phone();
-    const html = bookHtml(m, this.tab, (id) => (phone ? !this.unfolded.has(id) : null));
+    const html = bookHtml(m, this.tab);
     if (html === this.lastHtml) return;
-    const scroll = this.el.scrollTop;
+    const scroll = this.body()?.scrollTop ?? 0;
     const draw = () => void (this.el.innerHTML = signs(html));
     // (the headless tests have a book and no page)
     if (typeof document === 'undefined') draw();
-    else keepFocus(this.el, draw);
+    else {
+      keepFocus(this.el, draw);
+      dress(this.el, questsSheet, m.active.length + m.available.length);
+      const body = this.body();
+      if (body && this.tab === this.shownTab) body.scrollTop = scroll;
+      this.shownTab = this.tab;
+    }
     this.lastHtml = html;
-    this.el.scrollTop = scroll;
     if (this.tab === 'available') for (const c of m.available) if (c.fresh) this.shownFresh.add(c.id);
     if (this.tab === 'notices') for (const s of m.board) if (s.card?.fresh) this.shownFresh.add(s.id);
   }
   private lastHtml = '';
+  private shownTab: BookTab | null = null;
+  /** What scrolls: the list under the tabs (the sheet itself never does). */
+  private body() {
+    return this.el.querySelector?.('.q-body') ?? null;
+  }
+  private toTop() {
+    this.shownTab = null;
+    const b = this.body();
+    if (b) b.scrollTop = 0;
+  }
   private direct = false;
 
   private click(e: MouseEvent) {
@@ -823,7 +834,7 @@ export class Questbook {
     if (tab) {
       this.flushSeen();
       this.tab = tab.dataset.qt as BookTab;
-      this.el.scrollTop = 0;
+      this.toTop();
       return this.render();
     }
     const btn = t.closest<HTMLElement>('[data-qa]');
@@ -837,16 +848,15 @@ export class Questbook {
           break;
         case 'accept': {
           const r = questOp(g, 'questAccept', id);
-          if (typeof r === 'string') this.host.toast(r, '#ff9a7a');
+          if (typeof r === 'string') this.host.toast(r, 'var(--bad)');
           else if (r === true) {
             this.shownFresh.delete(id);
             this.tab = 'active';
-            this.unfolded.add(id);
           }
           break;
         }
         case 'abandon':
-          if (questOp(g, 'questAbandon', id) === true) this.host.toast(`Set aside: ${defOf(g, id)?.title ?? ''}. Your progress is kept.`, '#cfc0a0');
+          if (questOp(g, 'questAbandon', id) === true) this.host.toast(`Set aside: ${defOf(g, id)?.title ?? ''}. Your progress is kept.`, 'var(--soft)');
           break;
         case 'pin': {
           const was = g.p.quests?.pin === id;
@@ -859,7 +869,7 @@ export class Questbook {
           break;
         case 'handover': {
           const r = questOp(g, 'questHandOver', id);
-          if (typeof r === 'string') this.host.toast(r, '#ff9a7a');
+          if (typeof r === 'string') this.host.toast(r, 'var(--bad)');
           break;
         }
         case 'title':
@@ -869,13 +879,6 @@ export class Questbook {
       this.dirty = true;
       this.host.goalsDirty();
       return this.render();
-    }
-    const fold = t.closest<HTMLElement>('[data-qfold]');
-    if (fold && this.phone()) {
-      const id = fold.dataset.qfold!;
-      if (this.unfolded.has(id)) this.unfolded.delete(id);
-      else this.unfolded.add(id);
-      this.render();
     }
   }
 
@@ -898,7 +901,7 @@ export class Questbook {
         const cur = v?.steps.findIndex((s) => s.state === 'current') ?? -1;
         this.host.note(`✓ ${def.title}: step ${cur} of ${def.steps.length} done`, BOOK_COLOR);
         const next = cur >= 0 ? v!.steps[cur] : null;
-        if (next?.text) this.host.note(`Next: ${next.text.replace(/\{(\w+)\}/g, (_, k: string) => `a ${k}`)}`, '#e8dcc4', 4200);
+        if (next?.text) this.host.note(`Next: ${next.text.replace(/\{(\w+)\}/g, (_, k: string) => `a ${k}`)}`, 'var(--text)', 4200);
         break;
       }
       case 'ready':
@@ -907,7 +910,7 @@ export class Questbook {
       case 'claim': {
         // what was paid comes with the event: once claimed, a notice's def is the one posted now, maybe another week's
         const bits = paid ? rewardBits(paid).filter((b) => !b.includes('reward chest')) : [];
-        if (bits.length) this.host.note(`Reward: ${bits.join(' · ')}`, '#ffd75a', 4000);
+        if (bits.length) this.host.note(`Reward: ${bits.join(' · ')}`, 'var(--gold)', 4000);
         break;
       }
       case 'nudge':

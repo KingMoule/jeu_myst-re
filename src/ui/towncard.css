@@ -1,28 +1,16 @@
-/* The town's reading cards (towncard.ts; docs/design/town/ui.md §6): a resident's frame, place and sizes (townsfolk.css), and
-   inside it nothing but the words, set as they are cut. No picture, no texture, no movement. */
-#towncard { background: var(--bg2-solid); outline: none; left: 10px; top: 100px; width: 360px; max-height: calc(80 * var(--vh)); overflow-y: auto; overscroll-behavior: contain; }
-/* a long title wraps beside its place; neither goes under the close button */
-#towncard h2 .tc-title { white-space: normal; min-width: 0; }
-#towncard h2 .sub { min-width: min-content; }
-#towncard .tc-page { padding: var(--sp-5) var(--sp-4); text-align: center; text-wrap: balance; line-height: 1.5; overflow-wrap: anywhere; }
-#towncard p { margin: 0 0 var(--sp-2); }
-#towncard .tc-cut { font-family: Georgia, serif; font-size: var(--fs-lg); letter-spacing: 0.5px; }
-#towncard .tc-seen { font-style: italic; color: var(--dim); }
-#towncard .tc-names { list-style: none; margin: var(--sp-3) 0; padding: 0; columns: 2; column-gap: var(--sp-4); font-family: Georgia, serif; }
+/* The town's reading cards (towncard.ts; docs/design/town/ui.md §6): a resident's place and leaf (leafcard.css), and on it
+   nothing but the words, set as they are cut. No picture, no texture, no movement. */
+#towncard .tc-page { padding: 14px 10px 12px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+#towncard p { margin: 0 0 6px; }
+#towncard .tc-cut { font-weight: 700; font-size: 16px; }
+#towncard .tc-seen { color: var(--quiet); }
+#towncard .tc-names { list-style: none; margin: 9px 0; padding: 0; columns: 2; column-gap: 12px; }
 #towncard .tc-names li { break-inside: avoid; }
+#towncard .tc-names .gold { display: inline-block; padding: 0 8px; font-weight: 700; color: var(--soot); background: var(--print); }
 /* one or two names stand in the middle, not in a column */
-#towncard .tc-names:not(:has(li:nth-child(3))) { columns: 1; }
-#towncard .tc-foot { flex-wrap: wrap; justify-content: center; }
+#towncard .tc-names.few { columns: 1; }
+#towncard .tc-foot { flex-wrap: wrap; justify-content: center; margin: 0; }
 #towncard .tc-foot:empty { display: none; }
-#towncard .tc-home { flex-basis: 100%; margin-top: var(--sp-3); text-align: center; font-size: var(--fs-xs); color: var(--dim); }
+#towncard .tc-home { flex-basis: 100%; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--rule); text-align: center; font-size: 13px; color: var(--quiet); }
 /* the line in a service's window: a button for each card of the door */
-#station .tc-door { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-3); }
-
-@media (pointer: coarse) {
-  #towncard .tc-foot button, #station .tc-door button { min-height: 44px; }
-}
-
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #towncard { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: calc(86 * var(--vh)); z-index: 20; }
-  #towncard h2 .tc-title { flex: 1 1 0; }
-}
+#station .tc-door { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }

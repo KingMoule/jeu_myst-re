@@ -1,0 +1,17 @@
+/* The cards of The Cut (leafcard.ts; docs/design/menus-cut.md, nos. 12 and 13): chalk, a black board with the name, one ink.
+   A row of an answer reads --fg --quiet --rule, and turns black under the pointer by setting them anew. */
+:is(#resident, #towncard, #wayside, #sidecard) { --print: var(--i-reed); --print2: var(--chalk); --on: var(--soot); --off: color-mix(in srgb, var(--grit) 78%, var(--chalk)); --fg: var(--soot); --quiet: var(--grit); --rule: color-mix(in srgb, var(--chalk) 71%, var(--grit)); }
+:is(#resident, #towncard, #wayside, #sidecard).cut { left: 20px; top: 124px; width: 352px; box-sizing: border-box; max-height: calc(80 * var(--vh)); padding: 0; outline: none; color: var(--fg); font: 400 14px/1.45 var(--cut); }
+:is(#resident, #towncard, #wayside).cut.open, #sidecard.cut { flex-direction: column; }
+:is(#resident, #towncard, #wayside).cut.open { display: flex; }
+:is(#resident, #towncard, #wayside, #sidecard).cut h2 { flex: none; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; min-height: 0; box-sizing: border-box; padding: 9px 26px 9px 10px; color: var(--chalk) !important; font: 400 30px/0.9 var(--block); }
+:is(#resident, #towncard, #wayside, #sidecard).cut h2 .k-title { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; font: inherit; color: inherit; text-shadow: none; }
+:is(#resident, #towncard, #wayside, #sidecard).cut h2 .sub { margin: 0; color: var(--mist); }
+:is(#resident, #towncard, #wayside, #sidecard).cut h2 .x { position: absolute; right: -14px; top: -20px; z-index: 2; background: var(--chalk); color: var(--soot); } /* (black on the black board would not show) */
+:is(#resident, #towncard, #wayside, #sidecard).cut h2 .x:hover { background: var(--print); color: var(--soot); }
+:is(#resident, #towncard, #wayside, #sidecard).cut > .cut-scroll { --pb: 14px; padding: 11px 14px 14px 12px; overscroll-behavior: contain; scrollbar-color: var(--soot) transparent; }
+:is(#resident, #towncard, #wayside, #sidecard).cut .dim { color: var(--quiet); }
+/* the chat under one of them goes as a whole; its line can still be reached by its key, and brings it back */
+#ui #chat.under:not(:focus-within) { opacity: 0; pointer-events: none; }
+/* the card beside the play steps aside while a window is open, and is there again after */
+#ui[data-on~='panel'] #sidecard { visibility: hidden; }

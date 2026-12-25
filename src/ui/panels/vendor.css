@@ -1,14 +1,8 @@
-/* The General Goods window (vendor.ts): layout only, the look is kit/kit.css. */
-/* prices in one column, and the two buttons in theirs (a lone "Sell 1" leaves its neighbour's place) */
-.vd-price { flex: none; width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
-#station .vd-goods .k-acts { display: grid; grid-template-columns: 72px 72px; gap: var(--sp-2); flex: none; }
-#station .vd-goods .k-acts button { padding-left: 0; padding-right: 0; }
+/* The General Goods window (vendor.ts): a cart under its painted board. */
+#station[data-kind='vendor'] { --print: color-mix(in srgb, var(--i-moss) 60%, var(--i-reed)); }
+/* (the title is painted on the board, in soot) */
+#station[data-kind='vendor'].cut > h2 { padding: 24px 60px 0 34px; height: 108px; box-sizing: border-box; align-items: flex-start; }
+#station .vd-goods .k-side { min-width: 136px; }
+#station .vd-goods .k-acts { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+#station .vd-short { flex: none; font-size: var(--fs-sm); color: var(--soft); }
 #station .vd-gear .k-acts { display: grid; flex: none; width: 176px; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  /* one line still, so that the list shows more than two goods over the bags */
-  #station .vd-goods .recipe { gap: var(--sp-3); }
-  .vd-price { width: 38px; }
-  #station .vd-goods .k-acts { grid-template-columns: 54px 54px; }
-  #station .vd-gear .k-acts { width: 128px; }
-  #station .vd-gear .k-acts button { white-space: normal; }
-}

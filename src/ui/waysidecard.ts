@@ -16,8 +16,12 @@ import type { CardLine, CardModel, CardRow } from '../game/townkit';
 import type { Memory } from '../game/townvoice';
 import { DOUBLE_MS, SHOW_MS, WAIT_MS, answerHtml, cardHtml, lineHtml, type AnswerState } from './townsfolk';
 import type { UI } from './ui';
+import { onLeaf } from './leafcard';
+import './leafcard.css';
 import './waysidecard.css';
 import { signs } from './kit/signs';
+import { winHead } from './kit/kit';
+import { nameMenu } from './kit/menus';
 
 /** The op of Marten's swap; until ops.ts has it, the row stands without its button. */
 export const SWAP_OP = 'waysideSwap';
@@ -42,7 +46,7 @@ export function waysideAnswerHtml(model: WaysideModel | LandCard, state: AnswerS
 /** The frame: a waysider's as a resident's; a place's its name, its line and its acts. */
 export function waysideCardHtml(model: WaysideModel | LandCard): string {
   if ('facts' in model) return cardHtml(model as unknown as CardModel);
-  return `<h2 class="title">${escapeHtml(model.name)}<button class="x" data-close aria-label="Close">✕</button></h2><div class="tf-line" role="status"></div><div class="tf-answer"></div>`;
+  return `${winHead({ title: escapeHtml(model.name) })}<div class="cut-scroll"><div class="tf-line" role="status"></div><div class="tf-answer"></div></div>`;
 }
 
 type Open = { who: WaysideId } | { land: string };
@@ -81,6 +85,7 @@ export class WaysideCard {
   ) {
     const el = (this.el = document.createElement('div'));
     el.id = 'wayside';
+    nameMenu(el, 'wayside');
     el.className = 'panel frame';
     el.tabIndex = -1;
     el.setAttribute('role', 'dialog');
@@ -192,6 +197,7 @@ export class WaysideCard {
     this.html = { line: '', answer: '' };
     this.timer = this.age = 0;
     this.render(model);
+    onLeaf(this.el);
     this.ui.underFrame(this.el);
     this.ui.clearOf(this.el);
     if (!this.ui.chatFocused) this.el.focus({ preventScroll: true });

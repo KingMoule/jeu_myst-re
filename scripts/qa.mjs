@@ -12,7 +12,7 @@ const base = args.indexOf('--baseline');
 const prior = base < 0 ? null : JSON.parse(readFileSync(args[base + 1], 'utf8'));
 const quick = args.includes('--quick');
 const stress = args.includes('--stress');
-if (quick && stress) throw Error('Phone stress checks need the full browser run. Omit --quick.');
+if (quick && stress) throw Error('Stress checks need the full browser run. Omit --quick.');
 const report = { version: JSON.parse(readFileSync('package.json', 'utf8')).version, cases: [], errors: [] };
 mkdirSync('reports', { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 5196 }, logLevel: 'error' });
@@ -21,13 +21,12 @@ let browser;
 try {
   browser = await launch();
   report.chromium = browser.version();
-  for (const [name, width, height, mobile, flat] of [
-    ['desktop', 1280, 720, false, false],
-    ['phone', 360, 800, true, false],
-    ['fallback', 1024, 768, false, true],
+  for (const [name, width, height, flat] of [
+    ['desktop', 1280, 720, false],
+    ['fallback', 1024, 768, true],
   ]) {
     if (quick && !flat) continue;
-    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+    const ctx = await browser.newContext({ viewport: { width, height } });
     const page = await ctx.newPage();
     const errors = report.errors;
     page.setDefaultTimeout(30000);
@@ -78,10 +77,10 @@ try {
       const old = prior?.cases.find(x => x.name === name && x.width === width && x.height === height);
       if (old) row.deltaPct = Object.fromEntries(['bootMs', 'frameMs'].map(k => [k, Math.round(100 * (row[k] / old[k] - 1))]));
       report.cases.push(row);
-      await testHud(page, mobile);
-      await testProfiles(page, mobile);
-      if (!quick) await testBox(page, mobile);
-      if (mobile && stress) row.stress = await phoneStress(page);
+      await testHud(page);
+      await testProfiles(page);
+      if (!quick) await testBox(page);
+      if (stress) row.stress = await stressRun(page);
       await page.evaluate(() => window.__ui.settings());
       await page.click('#exp');
       await page.waitForFunction(() => !!window.qaCode);
@@ -118,7 +117,7 @@ try {
 // Opt-in. CDP slows the emulated page, never the host or the user's browser.
 // Heap and listener counts include unrelated live activity, so report trends
 // and assert only the invariants we can attribute to these interactions.
-async function phoneStress(page) {
+async function stressRun(page) {
   const session = await page.context().newCDPSession(page);
   const samples = [];
   const cpuRate = 4;
@@ -163,7 +162,7 @@ async function phoneStress(page) {
   }
 }
 
-async function testHud(page, mobile) {
+async function testHud(page) {
   const control = page.locator('#hotbar [data-ab="0"]');
   await control.focus();
   const stable = await page.evaluate(() => {
@@ -184,7 +183,7 @@ async function testHud(page, mobile) {
     return mutations === 0 && document.activeElement === btn && before === ui.tipId;
   });
   assert(stable, 'unchanged HUD refresh replaced controls, rewrote attributes or registered tips');
-  // Exercise real keyboard and touch events while intercepting the game action itself.
+  // Exercise real keyboard events while intercepting the game action itself.
   await page.evaluate(() => {
     window.qaUses = 0;
     window.qaAbility = window.__game.useAbility;
@@ -192,50 +191,10 @@ async function testHud(page, mobile) {
   });
   await control.press('Enter');
   await control.press('Space');
-  if (mobile) {
-    const session = await page.context().newCDPSession(page);
-    const box = await control.boundingBox();
-    const touch = (type, dx = 0) => session.send('Input.dispatchTouchEvent', {
-      type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }],
-    });
-    await touch('touchStart');
-    await page.locator('#tip').waitFor({ state: 'visible', timeout: 3000 });
-    await touch('touchEnd');
-    await touch('touchStart');
-    await touch('touchMove', 32);
-    await touch('touchEnd');
-    await session.detach();
-    assert.equal(await page.evaluate(() => window.qaUses), 2, 'hold or swipe triggered the action');
-    await control.tap();
-  }
   assert.equal(await page.evaluate(() => {
     window.__game.useAbility = window.qaAbility;
     return window.qaUses;
-  }), mobile ? 3 : 2, 'one activation per gesture');
-  if (!mobile) return;
-  const fits = await page.evaluate(() => {
-    const ui = window.__ui;
-    const frame = document.querySelector('#pframe');
-    const name = document.querySelector('#pf-name');
-    const saved = name.textContent;
-    name.textContent = 'W'.repeat(16);
-    const ok = frame.scrollWidth <= frame.clientWidth + 1 &&
-      frame.getBoundingClientRect().bottom <= document.querySelector('#menubar').getBoundingClientRect().top;
-    name.textContent = saved;
-    ui.toggle('inv', true);
-    ui.renderInv();
-    ui.toast('Check short feedback above a sheet.');
-    const gap = document.querySelector('#inv').getBoundingClientRect().top - document.querySelector('#toasts').getBoundingClientRect().bottom;
-    document.querySelector('#toasts').replaceChildren();
-    ui.closeAll();
-    // with the card up, a toast keeps to the lane beside it
-    const card = document.querySelector('#goals');
-    ui.toast('Check a longer toast that wraps beside the goal card on a phone.');
-    const beside = card.offsetParent === null || document.querySelector('#toasts').getBoundingClientRect().right <= card.getBoundingClientRect().left;
-    document.querySelector('#toasts').replaceChildren();
-    return ok && gap >= 0 && beside;
-  });
-  assert(fits, 'phone HUD overflow or message obscures the sheet or the goal card');
+  }), 2, 'one activation per gesture');
 }
 
 async function testRestore(page, ok) {
