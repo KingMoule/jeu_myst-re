@@ -134,6 +134,8 @@ export interface StepCard {
   state: 'done' | 'current' | 'ahead';
   /** The objective line (empty for steps ahead: only their icon shows). */
   text: string;
+  /** Under a done step: what it showed (StepView.said). */
+  said?: string;
 }
 
 export interface QuestCard {
@@ -221,7 +223,7 @@ export function questCard(g: Game, v: QuestView): QuestCard {
     clue: v.clue,
     nudges: v.nudges,
     gloss: def.gloss ?? [],
-    steps: v.steps.map((s) => ({ icon: s.icon, sys: sysName(s.sys as SysIcon), state: s.state, text: s.text ? roleText(s.text, s.state === 'current' ? run?.who : undefined) : '' })),
+    steps: v.steps.map((s) => ({ icon: s.icon, sys: sysName(s.sys as SysIcon), state: s.state, text: s.text ? roleText(s.text, s.state === 'current' ? run?.who : undefined) : '', said: s.said })),
     stepNo: cur < 0 ? v.steps.length : cur,
     stepCount: v.steps.length,
     have: v.have,
@@ -500,7 +502,7 @@ function stepsHtml(c: QuestCard): string {
   const ahead: StepCard[] = [];
   c.steps.forEach((s) => {
     if (s.state === 'ahead') return void ahead.push(s);
-    if (s.state === 'done') return void rows.push(`<li class="qs done"><span class="qs-ic">✓</span><span class="qs-t">${esc(s.text)}</span></li>`);
+    if (s.state === 'done') return void rows.push(`<li class="qs done"><span class="qs-ic">✓</span><span class="qs-t">${esc(s.text)}${s.said ? `<span class="qs-said">${esc(s.said)}</span>` : ''}</span></li>`);
     const wait = c.wait ? `<span class="qs-wait">${esc(c.wait)}</span>` : '';
     rows.push(`<li class="qs cur"><span class="qs-ic" title="${esc(s.sys)}">${s.icon}</span><div class="qs-t">${esc(s.text)}${needsLine(c)}</div>${countHtml(c)}${wait}</li>`);
   });

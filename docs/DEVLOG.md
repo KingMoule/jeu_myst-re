@@ -3963,3 +3963,14 @@
 - Reference hashes unchanged. Tests: `questvale2-road`, `-wardens`, `-solo`. QA: the role quest played by two on the realm, a restart in the middle, saves of
   release A carried on.
 - Left: the last chain's card shows a chip for one of the three goods it asks for (`questbook.ts`); two shared role lines speak of honey and stickiness whatever is given.
+
+## vNEXT — Quests 5C: the late thread
+- Four quests that follow one another (`src/data/questfar.ts`), Combat 60 to 76: two riddles and two chains. The two chains also ask a trade at 60, and each
+  teaches a recipe (The Third Dose, Far Pour). The last gives a keepsake (Card of Signs) and a title.
+- Only the player who finished sees a further light on the horizon from the lookout, from Dusk to Dawn (`thirdLight`, `src/game/places.ts`).
+- After QA: a step row may set `seen` (`src/data/quests.ts`): what it `said` stays under the done step on the card, and is told again when the next step is
+  tried at its hour and missed. The goal marker skips nodes nobody can walk up to (`canReach`, `src/game/goalmarker.ts`), and shows nothing when none
+  is left. The third light is a blue bead off the left post, across from the lamp.
+- Scenarios in both worlds: `tests/questfar.test.ts`, `questfar-solo.test.ts`, `thirdlight.test.ts`.
+- Left: Rimebell is fetched but Dorcas takes none; "Far Pour" is the weakest name; `Hand.gather` (`tests/landkit.ts`) crashes on a node with no tile
+  beside it.

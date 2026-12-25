@@ -4,6 +4,7 @@ import { GOAL_ORDER, REALM_CLOSED_GOALS, goalOpen, goalText, type Goal } from '.
 import { KILN_OPEN } from '../data/kilnopen';
 import { ZONES } from '../data/monsters';
 import type { Station } from './world';
+import type { GameWorld } from './worldlike';
 
 /**
  * What a goal points at in the world: a spot is one of MarkerWorld.spots by kind (a place, a warren, the Stair); a
@@ -120,7 +121,12 @@ export interface MarkerWorld {
   /** Map size in tiles, for the 'zone' search (default 200 x 200). */
   mapW?: number;
   mapH?: number;
+  /** Can the node on this tile be walked up to (`canReach`)? Without it every node counts. */
+  reach?: (x: number, y: number) => boolean;
 }
+
+/** A node on this tile can be walked up to: it stands in an open land (a realm has closed ones), beside a tile to stand on. */
+export const canReach = (w: Pick<GameWorld, 'approachTile' | 'hazeAt'>, x: number, y: number): boolean => !w.hazeAt?.(x, y) && !!w.approachTile(x, y, x, y + 1);
 
 /** Grid step (tiles) of the 'zone' search, and how far inside the land the arrow aims (so it reads "into"). */
 const ZONE_STEP = 3;
@@ -173,7 +179,8 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
       const dd = d(x, y);
       // a depleted node still counts, but a ready one a bit further away wins
       const score = dd + (n.charges > 0 ? 0 : 12);
-      if (score < bestScore) (bestScore = score), (best = { x, y, kind: 'node', label: nodeName(n.def.id), ref: n.def.id, dist: dd });
+      // (asked last, of the few that would win)
+      if (score < bestScore && (!w.reach || w.reach(n.x, n.y))) (bestScore = score), (best = { x, y, kind: 'node', label: nodeName(n.def.id), ref: n.def.id, dist: dd });
     }
     return best;
   }

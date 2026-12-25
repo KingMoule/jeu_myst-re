@@ -391,4 +391,6 @@ export const WEB_THREADS: readonly (readonly string[])[] = [
   ['q_three_clean', 'q_second_sack'],
   ['q_what_weir_keeps', 'q_mended_twice'],
   ['q_slow_to_let_go', 'q_next_boots'],
+  ['q_light_past_the_wall', 'q_far_hand', 'q_enough_for_three'],
+  ['q_far_hand', 'q_longer_wick', 'q_three_lights'],
 ];

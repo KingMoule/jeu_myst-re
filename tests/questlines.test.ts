@@ -6,6 +6,7 @@ import { hash2 } from '../src/core/rng';
 import { QUEST, QUESTS, REALM_QUEST, type QuestDef } from '../src/data/quests';
 import { VALE_QUESTS } from '../src/data/questvale';
 import { VALE2_QUESTS } from '../src/data/questvale2';
+import { FAR_QUESTS } from '../src/data/questfar';
 import { WEB_QUESTS } from '../src/data/questweb';
 import { LINES, type Bank } from '../src/data/townlines';
 import { PERSON, type SeatId } from '../src/data/townsfolk';
@@ -47,7 +48,7 @@ beforeAll(() => {
   // (without the threads' quests and those round the walls, which the same people offer: tests/questweb.test.ts, questvale.test.ts)
   const all = [...MADE, PLAIN];
   // (first in the list: a resident offers theirs before any other of their own)
-  QUESTS.splice(0, QUESTS.length, ...all, ...before.list.filter((d) => ![...all, ...WEB_QUESTS, ...VALE_QUESTS, ...VALE2_QUESTS].some((x) => x.id === d.id)));
+  QUESTS.splice(0, QUESTS.length, ...all, ...before.list.filter((d) => ![...all, ...WEB_QUESTS, ...VALE_QUESTS, ...VALE2_QUESTS, ...FAR_QUESTS].some((x) => x.id === d.id)));
   for (const d of all) {
     before.one.set(d.id, [QUEST[d.id], REALM_QUEST[d.id]]);
     QUEST[d.id] = REALM_QUEST[d.id] = d;

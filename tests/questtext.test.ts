@@ -17,6 +17,7 @@ import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
 import { PERSON, type PersonId } from '../src/data/townsfolk';
 import { TOWN_QUESTS } from '../src/data/questtown';
 import { VALE2_QUESTS } from '../src/data/questvale2';
+import { FAR_QUESTS } from '../src/data/questfar';
 import { FIRST_LAND } from '../src/data/firstlands';
 import { WAYSIDERS } from '../src/data/waysiders';
 import { QUESTS, ROLE_LINES, STAND_INS, type ActKind, type Cond, type Fact, type QuestDef, type StepDef } from '../src/data/quests';
@@ -63,8 +64,8 @@ const JARGON: [string, RegExp][] = [
   ['Need', /\bNeed\b/],
 ];
 /** Every quest there is text for: the town's too, before they are offered (data/questtown.ts). */
-// (and the rows written ahead of their release: data/questvale2.ts)
-const ALL = [...QUESTS, ...[...TOWN_QUESTS, ...VALE2_QUESTS].filter((d) => !QUESTS.includes(d))];
+// (and the rows written ahead of their release: data/questvale2.ts, data/questfar.ts)
+const ALL = [...QUESTS, ...[...TOWN_QUESTS, ...VALE2_QUESTS, ...FAR_QUESTS].filter((d) => !QUESTS.includes(d))];
 const MAX = { title: 32, step: 100, miss: 130, clue: 280, nudge: 230, journal: 220, gloss: 100, found: 60, title2: 24 };
 
 const g0 = new Game(newGame('T', 4242), 4242);
@@ -136,6 +137,7 @@ describe('quest text: every card', () => {
       // (quests5.md, round the walls: data/questvale.ts)
       'q_clean_enough', 'q_listen_first', 'q_priced_to_go', 'q_nobodys_supper', 'q_shoulder_high', 'q_one_too_many',
       'q_second_sack', 'q_slow_to_let_go', 'q_mended_twice', 'q_next_boots',
+      'q_far_hand', 'q_enough_for_three', 'q_longer_wick', 'q_three_lights',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
@@ -300,8 +302,8 @@ function factShown(f: Fact): boolean {
 
 /** A riddle with a step that waits for the world (the flagstone, the ring hook, Q9 part 2): its exact-conditions and headless solve are checked when the flag goes. */
 const hooked = (d: QuestDef) => d.steps.some((s) => s.hook?.length);
-/** The step that carries the facts: the first with a time or goods, else the first. */
-const factStep = (d: QuestDef) => d.steps.find((s) => s.holding?.length || s.when) ?? d.steps[0];
+/** The step that carries the facts: the one that answers a guess, else the first with a time or goods, else the first. */
+const factStep = (d: QuestDef) => d.steps.find((s) => s.guess) ?? d.steps.find((s) => s.holding?.length || s.when) ?? d.steps[0];
 
 describe('riddle fairness lint', () => {
   const riddles = ALL.filter((q) => q.kind === 'riddle');
@@ -359,7 +361,11 @@ describe('riddle fairness lint', () => {
           if ('act' in st.goal && st.goal.act === 'use' && st.goal.id === RUIN_ACT) {
             asked.add(RUIN_ACT);
             expect(st.where, 'any ruins: no one place').toBeUndefined();
-          } else if ('act' in st.goal && st.goal.act === 'use') expect(st.goal.id).toBe(st.where?.site ?? 'ring');
+          } else if ('act' in st.goal && st.goal.act === 'use') {
+            // (or the step's own words name the place: it is given, so it is no fact and needs no `where`)
+            const told = !st.where && !!PLACE[st.goal.id!] && norm(st.text).includes(bare(PLACE[st.goal.id!].name));
+            if (!told) expect(st.goal.id).toBe(st.where?.site ?? 'ring');
+          }
         }
         expect(factPlaces.every(Boolean), 'every place fact is a place or a station').toBe(true);
         for (const p of asked) expect(factPlaces, `${p} is asked for but is no fact`).toContain(p);

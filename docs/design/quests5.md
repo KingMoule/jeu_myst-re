@@ -243,7 +243,7 @@ bottles for. Short is what burns: the wood with bark as hard as plate. As many a
 **L2. Enough for Three** (Dorcas). *Cares*: she reads "long, long" as a dose for two, and the wardens saw it change to three.
 | Step | Counts |
 |---|---|
-| Pick 12 Rimebell | `gather herb_rimebell` 12 |
+| Have 12 Rimebell | `have herb_rimebell` 12 (picked, bought or owned: the quest opens to a cook who cannot pick it) |
 | Have 3 Clearsight Philters: brewed, bought or already yours | `have pot_sage` 3 |
 | Give Dorcas the 3 philters, with 2 Glazed Flasks | `give pot_sage` 3 to `apothecary`, holding 2 `ware_flask_glazed`, take |
 
@@ -374,7 +374,7 @@ without the second); how many ever reach a skill of 60; the realm price of Mendi
 **Out of scope**: other towns, new places, items, beasts or step kinds; adventurers learning taught recipes; any answer to the town's open questions; a sequel to L5.
 
 ## Build plan
-Releases A and B. Every decision is taken here; a ticket that finds one missing stops and says so. Swarm agents share the worktree, touch only the files
+Releases A and B, then C. Every decision is taken here; a ticket that finds one missing stops and says so. Swarm agents share the worktree, touch only the files
 of their ticket and do not commit: the lead commits a wave once it is checked.
 
 ### What stands already (the skeleton)
@@ -516,3 +516,107 @@ No em or en dash, no symbol, no emoji, no double space in any of them; plain Eng
 
 ### Acceptance
 Section 10, points 1 to 5, 7 (the sack) and 8, and: `npm run typecheck` and `npm run build` green; `scripts/simhash.ts` full and `--core` equal to main; no `it.todo` left in the files of a release when it ships.
+
+### Release C: what stands already (the skeleton)
+| Piece | Where |
+|---|---|
+| The four rows whole, words drafted, not yet in `QUESTS` | `src/data/questfar.ts` (`FAR_QUESTS`) |
+| E3 whole: `needs.oneOf`, the closest one named while none is met, cleared by `gates()` | `src/data/quests.ts`, `src/game/quests.ts` (`shortOf`) |
+| `fit` gives the first skill of `oneOf`; the item audit knows the table | `tests/landkit.ts`, `scripts/lib/itemgraph.ts` |
+| The lint reads the four rows | `tests/questtext.test.ts` |
+| Worked example: the gate of L2 and L3, and L1 played whole; the rest is `it.todo` | `tests/questfar-solo.test.ts` |
+
+**`guess` against the chain check**: only riddles guess (L1 and L5 are riddles, L2 and L3 chains without it), so both checks stand as they are; the lint takes the `guess` step for the one that carries the
+facts, and lets a `use` go without `where` only when the step's own words name the place. The place is then given, not guessed: four facts stay the ceiling, and `miss.place` answers a player who tries elsewhere.
+
+**Threads against `questweb.test.ts`**: a new thread begins at the quest it branches from, which already stands in another. The test sorts a thread by its last quest, not its first, and asks that no quest *follows* in two threads.
+
+Interfaces, final:
+```ts
+needs?: { ...; oneOf?: [SkillId, number][] }            // data/quests.ts: any one of these levels will do
+export function thirdLight(g: Game): boolean;            // game/places.ts: q_three_lights in `d`, or run with s >= its steps
+LOOKOUT_VIEW.third: string;                              // data/places.ts: said in place of `north`
+lookoutSprite(lamp: 0 | 1 | 2 | 3)                       // render/places.ts: 3 = lit, and the third light's bead
+export const lookoutBead: () => HTMLCanvasElement;       // render/places.ts: the bead alone, for 3D
+```
+
+### Release C, wave 1 (all at once: no file in common)
+**C1 · data-clerk · the rows in.** In this order:
+1. `src/data/quests.ts`: import `FAR_QUESTS`; after `...whenKiln(VALE2_QUESTS),` add `...whenKiln(FAR_QUESTS),` (Glazed Flasks come from the Kiln). Last in `REALM_WORDS`, under the comment
+   `// (no Whitewold there yet: Rimebell and star ore lie in the Kilnback Ridges, and the Banked Forge out of Scorchwell)`:
+   `q_enough_for_three: { steps: { 0: 'Have 12 Rimebell, from the coldest ground of the Kilnback Ridges: pick it (Herbalism 45) or buy it.' } },` and `q_longer_wick: { steps: {
+   0: 'Have 5 Starmetal Bars. The ore is in the Kilnback Ridges, or on the Trading Post.', 2: 'Warm the 5 Starmetal Bars at the Banked Forge, out of Scorchwell Redoubt. You keep them.' } },`.
+   Then delete the line of `tests/questfar-solo.test.ts` that says so, with its comment and import (C4 leaves the head of that file alone), and the "Not in QUESTS yet" sentence at the head of `questfar.ts`.
+2. `src/data/recipes.ts`, last in `QUEST_RECIPES`, in one `...whenKiln([...])`:
+   `{ id: 'quest_third_dose', station: 'alembic', skill: 'alchemy', level: 60, xp: 390, time: 3.0, inputs: [{ id: 'herb_rimebell', qty: 3 }], outMat: { id: 'pot_heal_4', qty: 2 }, name: 'The Third Dose', quest: 'q_enough_for_three' }`,
+   `{ id: 'quest_far_pour', station: 'forge', skill: 'smithing', level: 60, xp: 340, time: 3.0, inputs: [{ id: 'ore_star', qty: 3 }], outMat: { id: 'bar_star', qty: 2 }, name: 'Far Pour', quest: 'q_longer_wick' }`.
+3. `src/data/homestead.ts`, last in `KEEPSAKES`: `{ id: 'ks_card_of_signs', name: 'Card of Signs', icon: '🗂️', quest: 'q_three_lights', how: 'Finish the quest "Three Lights".' }`.
+4. `src/data/questweb.ts`, last in `WEB_THREADS`: `['q_light_past_the_wall', 'q_far_hand', 'q_enough_for_three']`, `['q_far_hand', 'q_longer_wick', 'q_three_lights']`. In `tests/questweb.test.ts`, first test of "the rows":
+   both filters ask `web.has(ids.at(-1)!)`, and the uniqueness line becomes `const after = WEB_THREADS.flatMap((ids) => ids.slice(1)); expect(new Set(after).size).toBe(after.length);`, with the reason in its comment. Nothing else there moves.
+5. The words of "Release C: the words" below into `townlines.ts` (each `_done` after the seat's last rung 2 `_done`), `chatlately.ts`, `questchat.ts`.
+6. Lists in tests: the four ids after `q_next_boots` in `questtext`; `['q_far_hand', 'gate_wardens'], ['q_enough_for_three', 'apothecary'], ['q_longer_wick', 'smith'], ['q_three_lights', 'gate_wardens']` in `townlines`;
+   18 → 22 in `chatlately`; `FAR_QUESTS` beside `VALE2_QUESTS` in `questlines` and `server-s35b-open`; `q_far_hand`, `q_enough_for_three`, `q_longer_wick` in the list of `questch1` that pays no chest. In the solo book test of `quests.test.ts`:
+   combat 63, alchemy 60, smithing 60. Its 2,048 bytes do not move: over it, stop and say by how much. `TOWN_BOOK` (839) counts only givers without a station, so it should not move: measure it and say so. Any other list that names all quests,
+   keepsakes or recipes: add the new ids in order, change no other value.
+
+Done when these are green: `questtext questwrong questlines questrewards questweb qa_questweb chatlately townlines questteach questvale questvale2 quests questch1 questbook qa_q11a realmfar server-s35b-open weigh itembook itemrules` and `npm run typecheck`.
+
+**C2 · builder · E5, the third light.** Files: `src/data/places.ts`, `src/game/places.ts`, `src/render/places.ts`, `src/render/renderer.ts`, new `tests/thirdlight.test.ts`.
+- `data/places.ts`, after `north`: `third: 'Far north, a small light answers yours. Past it a smaller one answers that, and never looks your way.',`.
+- `game/places.ts`, under `secondSack`, in its shape: `thirdLight(g)` with `q_three_lights`, in `d` or run with `s >= QUEST[id]?.steps.length`. In the lookout's view: `out.push(thirdLight(g) ? LOOKOUT_VIEW.third : LOOKOUT_VIEW.north)`.
+- `render/places.ts`: `export const LOOKOUT_BEAD = ['s', 'g'];` and `lookoutBead = () => fromMatrix('place:lookoutbead', LOOKOUT_BEAD, LAMP_PAL[1])`. `lookoutLampRows(bead = false)`: with it, column 3 of rows 6 and 7 (inside the left post, under the
+  eaves) is `s` and `g`. `lookoutSprite(lamp)`: key as now, `lookoutLampRows(lamp === 3)`, palette `LAMP_PAL[Math.min(lamp, 2) - 1]`. `placeSprite`: `lampHung(g) ? (lampLit(g) ? (thirdLight(g) ? 3 : 2) : 1) : 0`. By day there is no bead.
+- `renderer.ts`: in `lookoutLight`, after the glow, when `thirdLight(this.g)`: a second glow and **no** second real light (`three.lamp`): `x + 0.5 - 0.375`, the same `by`, height `(LOOKOUT_LIFT.deck + 4.5) / 16`, radius
+  `this.scale * (0.5 + 0.35 * this.night) * dim`, `dim = 0.9 + Math.sin(this.t * 1.7 + x) * 0.08` (slower than the lamp: it answers another), the lamp's colour, `k: 0.3 + 0.4 * this.night`. Where the 3D lamp is hung, when `thirdLight(this.g) && lampLit(this.g)`:
+  `three.turned(lookoutBead(), cx - 6 * PX, by + D, (LOOKOUT_LIFT.deck + 4) * PX, 0, 1, 1, tint, LOOKOUT_FACE)`.
+- Test, in the manner of the second sack's in `fl-looks.test.ts` (same stub of `document`, fake `g`): `thirdLight` false without a book, at step 1, true at step 2 and once done; the sprite at Night and at Day, with the lamp alone and with both; 3 has the size of 2 and other pixels.
+  With a real solo `Game`: the view at Night says `north` before, `third` after, never both, and neither by Day.
+
+**C3 · builder · the realm.** File: new `tests/questfar.test.ts` (head and `vi.mock` as `questvale2-wardens.test.ts`, `realm('hm-qfr-')`; two players each time; `begin`, `fit`, `claims` of `landkit.ts`). It is green once C1 is in. Quote no word of a row: read it from `QUEST`.
+- *L1*: Wick answers by Night. Bryn's errors, each with its own line, nothing taken: at Day `miss.time`; 1 philter `miss.items`; 1 philter and 2 logs `miss.some`; all goods at another named place `miss.place`. One's answer moves nothing in the other's book.
+- *L2*: step 1's text names the Kilnback Ridges. 12 `herb_rimebell` in the bags, picked or given. 3 `pot_sage`, one brewed, two given. `press('apothecary', id)` without the flasks: `miss.items`, nothing taken; with 2 `ware_flask_glazed`: all go.
+  `quest_third_dose` is refused before the claim with the line that names the quest, makes 2 `pot_heal_4` from 3 `herb_rimebell` after it, and after `restart()`.
+- *L3*: 5 `bar_star`, 3 `plank_iron`. Reading the embers first, then the forge again for the quest: it counts, and the 5 bars stay. With 4 bars: `miss.items`. `press('smith', id)`: 4 bars and 3 planks go, one bar stays. `quest_far_pour` as above, 3 `ore_star` to 2 `bar_star`.
+- *L5*: the watch, then each sign misread in turn (2 bars and no philter; 1 philter; 2 logs): refused with `items` or `some`, nothing taken. Then 1 `bar_star`, 2 `pot_sage`, 3 `log_iron`. `claims`: owed chest, title, keepsake. `thirdLight` is true for Wick and false for Bryn.
+- *Nobody else learns it*: no adventurer's recipe list holds either taught id (as `questvale.test.ts` checks it).
+
+**C4 · builder · solo.** File: `tests/questfar-solo.test.ts`: its four `it.todo`, as worded, with its own `ready` and `claims`; `goTo` and `make` as in `questvale2-solo.test.ts`. Goods are put in the bags; the 12 Rimebell are put in the bags. The "Not yet" one: `gates(g)` with
+Herbalism 40 and Cooking 55 names Cooking 60 alone; with Cooking 60 the quest is on offer and has no gate. If the forge's second click on a day already read does not count, stop and say so: that is a finding, not a test to bend.
+
+### Release C, wave 2
+**C5 · narrative-designer**: every word of C, in place (`questfar.ts`, and the slots listed below); ids, numbers, goals, `via` and counts do not change. **C6 · shot-checker**: the lookout at Night with the lamp alone and with both lights, and by Day, in 3D, 2D and phone;
+the cards of the four; the Alembic's and the Forge's lists before and after. **C7 · qa-tester**: the branch, with weight on the `use` steps at the lookout (watch and answer are two acts), the goods taken once, and a save between the steps of each.
+
+### Release C: the words
+Limits as in the table of release A. Drafted, checked against the limits, open to the writer. In `questfar.ts`, for each of the four: `title`, `clue`, `gloss`, both `nudges` (L1, L5), each step's `text`, `miss`, `said`, `journal`; the title "Third Light". In C1: three
+`REALM_WORDS`, two recipe names, the keepsake. In C2: `LOOKOUT_VIEW.third`. L2's journal must keep "Flicker: a Clearsight Philter" and L3's "Slow: a Starmetal Bar", L1's both of its signs: the second nudge of L5 aside, they are all a player has. Nobody but the player ever says they saw the third light.
+```ts
+// townlines.ts, gate_wardens
+    q_far_hand_ask: r(1, '', "W: That light's blinking. T: It's not blinking. It's talking.", true),
+    q_far_hand_end: r(1, '', "W: You left it on the rail? T: He's been up. The rail's been wiped."),
+    q_three_lights_ask: r(1, '', "W: The card's full now. T: And the lamp's trimmed. I'm not climbing.", true),
+    q_three_lights_end: r(1, '', "W: Three. I counted. T: He did. He's gone very quiet."),
+    q_far_hand_done: r(2, '', "W: Somebody up there is tidy. T: He's wiped our rail twice since. In case. / W: I'd shake that hand. T: You'd salute it first."),
+    q_three_lights_done: r(2, '', "W: Two for us to wave at. T: And one that isn't looking. We wave anyway. / W: Those tracks stopped. T: They didn't turn, though. We looked."),
+// townlines.ts, apothecary
+    q_enough_for_three_ask: r(1, '', "Count with me, {player}. Long, long. And now one more long. I don't like the third.", true),
+    q_enough_for_three_end: r(1, '', "Packed for three, once a day, with food. I had to leave the name blank."),
+    q_enough_for_three_done: r(2, '', "My step faces north, {player}. I chose it for the morning light. I say so, anyway. / No flasks back yet. Patients never return the flasks. I find that a comfort.*"),
+// townlines.ts, smith
+    q_longer_wick_ask: r(1, '', "Watch that far light with me, {player}. There. It stumbles. That's a poor bracket.", true),
+    q_longer_wick_end: r(1, '', "Level. That card hung crooked for a week, and nobody else could hear it."),
+    q_longer_wick_done: r(2, '', "It doesn't stumble now, that light. I sleep on the other side again. / Good bracket, that. I'll never see it up close, and I still know it's level.*"),
+// chatlately.ts, QUEST
+  q_far_hand: quest(["{p} left something out for whoever is up north. it was gone by morning", 'whoever is out there has manners. they tidied up after {p}'], ['A somebody took what {p} left out|B a fox?|A foxes do not wipe the rail', 'A did {p} see who came for it?|B nobody did|A that is worse, somehow']),
+  q_enough_for_three: quest(['the apothecary made up three doses for somebody she has never met. {p} did the running', "{p} brought her the flowers and she counted out three. she would not say three of whom"], ['A who is ill up north?|B nobody knows. {p} helped pack for them|A and if they are not ill?|B then they have three spare', 'A {p} has been up in the cold, picking flowers|B how sweet|A for medicine|B still sweet']),
+  q_longer_wick: quest(['{p} and the smith mended a lamp that is not even ours', 'the smith was cross with a light. an actual light. {p} sorted it out'], ['A the smith is humming again|B {p} brought her what she wanted|A what was it?|B something very far away, done properly', 'A can you fix a lamp from here?|B {p} and the smith did|A how?|B she glared at it, mostly']),
+  q_three_lights: quest(['the wardens say it is three lights now. {p} says so too. I only ever count two', 'I asked {p} how many lights there are. {p} said three, and then went indoors'], ['A {p} says there is a third one|B a third what?|A I did not like to ask', 'A is three better than two?|B ask {p}|A I did. {p} said it depends who they are looking at']),
+// questchat.ts, beside q_clean_enough
+  q_far_hand: {
+    accept: ['the wardens found some old card, and now {p} is learning to read it', '{p} is off to watch a light blink. somebody has to'],
+    claim: ['gz {p}. somebody out there said thank you, more or less', '{p} left something for the light, and the light came and got it'],
+  },
+```
+
+### Release C: acceptance
+Section 10, points 1, 4, 6, 7 (the third light) and 8, and as above: `npm run typecheck` and `npm run build` green, `scripts/simhash.ts` full and `--core` equal to main, no `it.todo` left in `questfar-solo.test.ts`.

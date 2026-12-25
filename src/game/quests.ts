@@ -229,8 +229,12 @@ function siteExists(g: Game, id: string): boolean {
   return w.stations.some((s) => s.id === id) || (w.places ?? []).some((p) => p.id === id);
 }
 
-/** The skill levels a quest waits for that the player has not reached. */
-const shortOf = (g: Game, { needs: n }: QuestDef): [SkillId, number][] => [...(n?.skill ? [n.skill] : []), ...(n?.skills ?? [])].filter(([s, l]) => g.level(s) < l);
+/** The skill levels a quest waits for that the player has not reached; of `oneOf`, the closest one, while none is. */
+function shortOf(g: Game, { needs: n }: QuestDef): [SkillId, number][] {
+  const gap = ([s, l]: [SkillId, number]) => l - g.level(s);
+  const any = [...(n?.oneOf ?? [])].sort((a, b) => gap(a) - gap(b)).slice(0, 1);
+  return [...(n?.skill ? [n.skill] : []), ...(n?.skills ?? []), ...any].filter((x) => gap(x) > 0);
+}
 
 function needsMet(g: Game, def: QuestDef): boolean {
   const n = def.needs;
@@ -287,7 +291,7 @@ export function gates(g: Game): Gate[] {
     if (!def || !('person' in def.giver) || questStatus(g, def.id) !== 'locked') continue;
     const skill = def.needs?.skill;
     if (i === 0 && !(skill && (g.p.xp[skill[0]] ?? 0) > 0)) continue;
-    if (!needsMet(g, { ...def, offerAt: 0, needs: { ...def.needs, skill: undefined, skills: undefined } })) continue;
+    if (!needsMet(g, { ...def, offerAt: 0, needs: { ...def.needs, skill: undefined, skills: undefined, oneOf: undefined } })) continue;
     const at = def.offerAt ?? def.band[0] - 3;
     const needs: Gate['needs'] = shortOf(g, def);
     if (g.level('combat') < at) needs.push(['combat', at]);
@@ -543,6 +547,9 @@ function takeGoods(g: Game, st: StepDef) {
   g.emit('inv');
 }
 
+/** What step `i` showed, if it stays readable (StepDef.seen). */
+const seenAt = (def: QuestDef, i: number): string | undefined => (def.steps[i]?.seen ? def.steps[i].said : undefined);
+
 /** The current step is done: take its goods, move on, and settle the next one (it may already hold). */
 function finishStep(g: Game, id: string, def: QuestDef, run: QuestRun) {
   const st = def.steps[run.s];
@@ -615,6 +622,9 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
     asked = true;
     const why = missWhy(g, st);
     if (why) {
+      // (the clue this step rests on shows again to who looks at the right hour)
+      const clue = kind === 'use' ? seenAt(def, run.s - 1) : undefined;
+      if (clue && (!st.when?.part || st.when.part.includes(dayPart(g)))) g.system(clue, QUEST_COLOR);
       const who = kind === 'talk' ? id : kind === 'give' ? extra : undefined;
       if (who && Object.hasOwn(PERSON, who) && residentsTown(g)) missBy(g, who as PersonId, qid, st, why);
       else g.toast(st.miss?.[why] ?? MISS_DEFAULT[why], '#cfc0a0');
@@ -1174,6 +1184,8 @@ export const shownTitle = (s: GameState): string | null => s.player.quests?.titl
 
 export interface StepView {
   text: string;
+  /** What a done step showed, when it is the next one's clue (StepDef.seen). */
+  said?: string;
   sys: string;
   icon: string;
   state: 'done' | 'current' | 'ahead';
@@ -1234,6 +1246,7 @@ export function questView(g: Game, id: string): QuestView | null {
     sys: st.sys,
     icon: SYS_ICON[st.sys],
     state: i < s ? 'done' : i === s ? 'current' : 'ahead',
+    said: i < s ? seenAt(def, i) : undefined,
   }));
   const v: QuestView = {
     id,
