@@ -4151,7 +4151,7 @@
 - Tests: `wikifolk`, `wikinav`, `wikishell`, `wikilistwork`, `wikirender` and `spoils`; thresholds in both worlds.
 - Left: comparing two pieces, affix pages, price history, pinned notes.
 
-## vNEXT — Polish: the first half hour, after a newcomer's review
+## v0.261.1 — Polish: the first half hour, after a newcomer's review
 - Goal arrow: a long dart, true at every heading; it stays until the thing is done and prefers a live node up to 40 tiles farther than an emptied
   one (`goalmarker.ts`); the chevron stands clear of the hero; the goal has a pin on the map.
 - The first firing (`kiln.ts`): the card counts logs and clay, the arrow goes pines, clay, kiln (and back when logs run short), the fire refuses to
