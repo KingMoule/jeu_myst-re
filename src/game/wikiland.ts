@@ -1,5 +1,5 @@
 import { BEHAVIOR_HINTS, MONSTER, ZONES } from '../data/monsters';
-import { PLACE, PLACE_LORE, placeZone } from '../data/places';
+import { PLACE_LORE, zoneOfPlaceId } from '../data/places';
 import { COLS, FACTS, LEAD, LISTS, midway, NONE, TITLES, UNDER } from '../data/wiki/site';
 import { HEADINGS, type SectionId } from '../data/wikidefs';
 import type { Game } from './game';
@@ -89,7 +89,7 @@ const byLevel = (rows: Row[], cell: number): Row[] => {
 
 // ------------------------------------------------------------------ a place
 
-const zoneOfPlace = (key: string): number => placeZone(PLACE[key]);
+const zoneOfPlace = (key: string): number => zoneOfPlaceId(key);
 
 function ofPlace(g: Game, k: Known, e: Entry): Page {
   const zone = zoneOfPlace(e.key);

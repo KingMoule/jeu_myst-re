@@ -12,6 +12,8 @@ export interface LandDef {
   id: string;
   kind: LandKind;
   name: string;
+  /** The kind of country it stands in, as a zone (the Marchbook files it there). Default 1. */
+  zone?: number;
   /** The plate's second line, and what it says once there is nothing more to do today. */
   hint: string;
   spent?: string;

@@ -1,6 +1,6 @@
 import { BOSSES } from '../data/wikidefs';
 import { ZONES } from '../data/monsters';
-import { PLACE, placeZone } from '../data/places';
+import { zoneOfPlaceId } from '../data/places';
 import { PLAYER_RECIPES } from '../data/recipes';
 import type { SkillId } from '../data/skills';
 import { NAV_ROWS } from '../data/wiki/folk';
@@ -29,7 +29,7 @@ function boxOf(g: Game, k: Known, e: Entry): Navbox | null {
   switch (e.kind) {
     case 'land': return landBox(k, ZONES[Number(e.key)].name);
     case 'beast': return landBox(k, landOf(e.key));
-    case 'place': return landBox(k, ZONES[placeZone(PLACE[e.key])].name);
+    case 'place': return landBox(k, ZONES[zoneOfPlaceId(e.key)].name);
     case 'boss': return landBox(k, greatLand(e.key));
     case 'res': {
       const r = RESOURCE[e.key];
@@ -76,7 +76,7 @@ function landBox(k: Known, name: string | undefined): Navbox | null {
       row(LISTS.beasts.name, 'beast', landOf),
       row(LISTS.greats.name, 'boss', greatLand),
       row(NAV_ROWS.work, 'res', (key) => ZONES[RESOURCE[key].zone ?? -1]?.name),
-      row(LISTS.places.name, 'place', (key) => ZONES[placeZone(PLACE[key])].name),
+      row(LISTS.places.name, 'place', (key) => ZONES[zoneOfPlaceId(key)].name),
     ].filter((r) => r.refs.length),
   };
 }

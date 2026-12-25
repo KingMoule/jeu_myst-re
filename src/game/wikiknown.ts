@@ -6,7 +6,7 @@ import { KILN_OPEN } from '../data/kilnopen';
 import { ALL_LORES, LORE_BY_KIND, type FieldLoreDef } from '../data/lore';
 import { MARKET_GROUPS } from '../data/marketgroups';
 import { MONSTER, ZONES } from '../data/monsters';
-import { PLACE, placeZone } from '../data/places';
+import { zoneOfPlaceId } from '../data/places';
 import { REALM2_REGIONS } from '../data/realm2';
 import { PLAYER_RECIPES, type Recipe, type StationId } from '../data/recipes';
 import { SKILL_BY_ID, SKILLS, type SkillId } from '../data/skills';
@@ -393,7 +393,7 @@ export function known(g: Game, seen: readonly string[] = []): Known {
   for (const s of SKILLS) add('skill', s.id, s.name, UNDER.trade, ['list.trades']);
   for (const h of heads) {
     if (h.kind === 'land') add('land', h.key, h.name, UNDER.land, ['list.lands']);
-    else if (h.kind === 'place') add('place', h.key, h.name, UNDER.place(ZONES[placeZone(PLACE[h.key]) ?? 1].name), ['list.places']);
+    else if (h.kind === 'place') add('place', h.key, h.name, UNDER.place(ZONES[zoneOfPlaceId(h.key) ?? 1].name), ['list.places']);
   }
 
   for (const id of quests.keys()) add('quest', id, defOf(g, id)!.title, QUEST_KIND[defOf(g, id)!.kind], ['list.quests']);

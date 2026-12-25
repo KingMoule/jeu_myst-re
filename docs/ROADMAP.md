@@ -10,7 +10,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] The Marchbook (`docs/design/wiki2.md`; release 1 shipped in v0.258.0, release 2 in v0.261.0). Release 3: "What can I make?" with a
   shopping list down to raw goods; price history (the Trading Post keeps two whole hours: a day needs a saved figure); a goal pinned from a trade's level
   table; comparing two pieces, affix pages, pinned notes. Never tried: a long realm session, a real phone, a pass with the keyboard alone.
-- [ ] The wild lot's two places (`wl_reeds`, `wl_lamp`) have no page: `PLACE_LORE` (`src/data/places.ts`) has no row for them, nor for the older `fl_*` lands.
 - [ ] The capstone (`pt_capstone`, the wild lot): sells at 71-74 against a worth of 130 and 77 % / 1 % go to the shop (realm, seeds 1 / 2) even at a rate of 0.0015:
   accepted for release 1. Give it a second use before raising its rate; about 23 goods a seed are over the 40 % line, so look at the glut as a whole.
 - [ ] The wild, release 2 (docs/design/wild2.md, last chapter; stubs on `feat/n-world-r2`, local, 28ed5496, never pushed: do not delete). Comes after the
@@ -27,9 +26,13 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   gear, a second navigation box, cost and margin of a recipe, XP and worth of a kill as recorded, forgiving search, sorting on the phone, a page
   of the day, kiln wares in "What can I make?". Release 3: comparing two pieces, affix pages, price history, pinned notes. Never tried: a long
   realm session, a real phone.
-- [ ] Goods a build does not know (after v0.253): the mailbox (`save.ts` sanitizeMarket, `server/realmdocs.ts` soundMailbox) and the player's own
   orders still drop them on load: send them to `aside` too; `owedUniques` (`questrewards.ts`) does not look there; tell the player goods wait.
-- [ ] A click on a drop within 2 s of "bags are full" gets no answer (`game.ts`); a drop behind an ownerless home may be picked through the house.
+- [ ] A drop behind an ownerless home (hubs other than the capital) can be picked through the house: `townHover` (`render/hover.ts`) gives such a home neither kind, label nor `obj`, and
+  `aim` (`renderer.ts`) reads that as nothing there. Traced by reading only. Likely mend: hand back the house as `obj`, and let `aim` ask `!hit.obj` too (mind `roofaim.ts` and the glow, which read `obj`).
+- [ ] The season's work at its turn (`seasonwork.ts` `raiseAtTurn`): with no stage ready, players who had put their name down get no marks and no word (game-designer). A server crash between a
+  player's document and the realm's might pay owed marks twice (engine).
+- [ ] The pages of the realm's small places (`fl_*`, `wl_*`) may have no picture (`ui/wiki/pictures.ts`, the place painter): look, then paint. The wild's quest was never played in a page.
+- [ ] Tests near their limit on a loaded machine: `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
 - [ ] Items 2: bring the solo processor cost down before waves 3-4 go in.
 - [ ] Items 2: measure the adventurers' craft xp over a longer run (lower in short ones since wave 2).
 - [ ] Items 2, waves 3-4 (`feat/j-items3`, quests and texts joined), after a panel has seen wave 2 played. Still open there: realm coin x1.042 on one seed (limit 1.05: run more), processor not

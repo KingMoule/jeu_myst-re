@@ -75,6 +75,8 @@ export const PLACES: PlaceDef[] = [
 
 /** The wild zone a place stands in. */
 export const placeZone = (def: PlaceDef | undefined) => def?.zone ?? 1;
+/** The same by id, for the realm's small places too (lands.ts). */
+export const zoneOfPlaceId = (id: string) => PLACE[id]?.zone ?? LAND[id]?.zone ?? 1;
 
 export const PLACE: Record<string, PlaceDef> = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 
