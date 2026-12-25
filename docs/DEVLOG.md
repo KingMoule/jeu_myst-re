@@ -4001,7 +4001,7 @@
 - Left: quests, people, shops and one-of-a-kind pieces have no page yet; search wants the exact spelling; tables do not sort on a phone;
   kiln wares are missing from "What can I make?".
 
-## vNEXT — Items 2, wave 2
+## v0.259.0 — Items 2, wave 2
 - Levels 30 to 60 gain a wave of parts and finds from beasts, elites and gathering, each with a use; new tonics, foods, baits, snares, tiles and tools,
   several made by two crafts; new patterns for gear and talismans at the top of the band. Adventurers find, make, ask for and trade most of them, solo and realm.
 - Fixed: people stepping aside from a crowded counter no longer end at the same counter (`src/game/realm/folk.ts`); adventurers no longer bid again for
@@ -4018,7 +4018,7 @@
   open with the first row that uses them.
 - Left: the board can ask a player of the realm for warren finds, which they can only buy there; the processor was not measured again after the merge.
 
-## vNEXT — The realm opens faster
+## v0.259.0 — The realm opens faster
 - Same bytes, less work: opening a realm (a server start, a test's `open`) spent most of its time naming the district of every tile. The river segments
   lie flat in one array (`segs`, `geo.ts`), a border tile reads height and water in one walk (`wayAt`), the last tile's landness is kept, and the
   chunk's river pass allocates nothing.
