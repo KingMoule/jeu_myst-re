@@ -3953,3 +3953,13 @@
   and greener, so grass stays green. Light stays at 3 on the bench until it is judged again.
 - Frame times level in both views, measured before the touches (they change values and one uniform's size, no pass or draw).
 - Left: the fen at dusk is still dark in 3D (brightness 26 against 36 by day); small drops on the fen in 2D; copper rock at dawn.
+
+## v0.256.0 — Longer chains round the walls
+- Priority served: content for the first evenings. Quests 5 release B (`src/data/questvale2.ts`): four chains for levels 8 to 17, two of them in the solo game too.
+  One teaches a recipe, one leaves a new thing standing out of town (`secondSack`), one ends with a stranger at the gate (the role step, the cook when
+  nobody is there).
+- Plurals in -y read "-ies" (`qtyName`); jerky is not counted. `taughtLine` speaks of the wardens in the plural.
+- `migrate` drops goods an adventurer's bag holds that the build does not know: a newer save in an older page priced them and threw (`tests/aside.test.ts`).
+- Reference hashes unchanged. Tests: `questvale2-road`, `-wardens`, `-solo`. QA: the role quest played by two on the realm, a restart in the middle, saves of
+  release A carried on.
+- Left: the last chain's card shows a chip for one of the three goods it asks for (`questbook.ts`); two shared role lines speak of honey and stickiness whatever is given.

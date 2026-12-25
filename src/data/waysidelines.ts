@@ -91,6 +91,8 @@ export const WAYSIDE_LINES = {
     shoal: r(1, 'dir n', "Quiet water to the {dir}, with {n} fish in it. They aren't clever. Sit. / {n} fish to the {dir}, if the water's in a mood to give.* / Try {dir} along the bank. There's a shoal dozing in the shallows."),
     /** No shoal near holds a fish. */
     still: r(1, '', "All fished out just now. They drift back in once you stop staring. / Nobody home under there. It fills up again by itself, like a good pot."),
+    q_mended_twice_ask: r(1, '', "Hold this end, {player}. Good. Now tell me that hole isn't...", true),
+    q_mended_twice_end: r(1, '', "Said it, didn't I? All the way to the end. I'll not make a habit of..."),
     /** Goal `cook` done, said once. */
     cooked: r(2, '', "You smell of Ressa's Hearth, {player}. That's the best thing a fish can come to.", true),
     /** Fishing 10 or more, said once. */
@@ -99,6 +101,7 @@ export const WAYSIDE_LINES = {
     q_button_short_done: r(2, '', "Somebody scratched that button small and tidy. I weave. I know a patient hand. / Buttons, stones. The water brings me things, and I've stopped calling it luck."),
     /** Done. */
     q_what_weir_keeps_done: r(2, '', "Water can carry a stone off. It can't set one down tidy. I think about that. / Wilf and Tib ate them standing, you say. Well. The fish never knew."),
+    q_mended_twice_done: r(2, '', "Holds all night now, that net. The water's had a good look at it, and thinks...* / Finished a sentence for you once, {player}. I've been resting since."),
     /** Always: the pipe. */
     pipe: r(2, '', "The pipe? It's never been lit. I like to have something to put down when a fish comes."),
     /** The gap is shut, and its Dawn not yet come. */
@@ -128,6 +131,8 @@ export const WAYSIDE_LINES = {
     run: r(1, 'n', "{n} clean so far. Don't let me talk you out of it. / You're on {n}, {player}. I've stopped breathing, but you carry on."),
     /** Always: the answer to his question. */
     how: r(1, '', "First the ring, then the blow. Out for the one, back in for the other. / See a ring, leave the ring. My ribs worked that out before I did.* / It lands where you were. So be somewhere else, and then come back and hit it. / Whatever drops on an empty ring is slow to get up. That's your turn."),
+    q_second_sack_ask: r(1, '', "Do you sew, {player}? My thumbs have started to. Nobody asked them.", true),
+    q_second_sack_end: r(1, '', "Left one, right one, me. My ribs learned something there."),
     /** You are in the chalk and a clean swing just made the run longer (count: COUNT_WORDS, from the second on). */
     count: b(2, 'count', '{count}.'),
     /** The sack just caught you. */
@@ -142,6 +147,7 @@ export const WAYSIDE_LINES = {
     fell: r(2, '', "Everybody goes down once, {player}. You got up, and that's the half they don't teach.", true),
     /** Done. */
     q_three_clean_done: r(2, '', "I'm sewing a second sack. This one's started to flinch when it sees you. / Three clean, and then a real one with feathers. I tell people. I leave out my part."),
+    q_second_sack_done: r(2, '', "Two can be hit at once now, {player}. Nobody waits. I call that a kindness. / Which sack is yours? The one that hits harder. My shoulder can tell them apart.*"),
     /** Always: the boots. */
     boots: r(2, '', "Once I was a boot. It didn't take. The boots were good, though, so I kept those."),
     /** The sack's boon runs. */

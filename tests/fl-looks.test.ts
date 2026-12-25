@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FIRST_LANDS, SACK } from '../src/data/firstlands';
 import { WAYSIDERS, WAYSIDE_IDS, type WaysidePose } from '../src/data/waysiders';
 import type { Game } from '../src/game/game';
+import { secondSack } from '../src/game/places';
 import { dawnsAt } from '../src/game/firstlands/weir';
 import { waysideAt, type WaysideAt } from '../src/game/realm/waysiders';
 import { LAND_HEIGHT, LAND_LOOKS, landPicture, landSprite, sackSwing } from '../src/render/firstlands';
@@ -36,7 +37,7 @@ describe('the seven places', () => {
   });
   it('shows what this player did there', () => {
     const wall = 1e9 * 1000, places = { d: {} as Record<string, number>, n: {} as Record<string, number>, seen: [], found: [] };
-    const g = { mine: { places }, now: 0, wallClock: () => wall } as unknown as Game, see = (id: string) => landSprite(g, site(id));
+    const g = { p: {}, mine: { places }, now: 0, wallClock: () => wall } as unknown as Game, see = (id: string) => landSprite(g, site(id));
     expect(see('fl_weir')).toBe(landPicture('weir', 'open0'));
     places.n.fl_weir = dawnsAt(wall) + 1;
     expect(see('fl_weir')).toBe(landPicture('weir', 'shut'));
@@ -51,6 +52,30 @@ describe('the seven places', () => {
       expect(see(id), id).not.toBe(before);
       expect(see(id)).toBe(see(id));
     }
+  });
+  it('a second sack hangs for the player who is past the third step of its quest', () => {
+    let wall = 0;
+    const p: { quests?: { a: Record<string, { s: number }>; d: string[] } } = {};
+    const g = { p, wallClock: () => wall } as unknown as Game, every = SACK.every * 1000;
+    const hung = (two: boolean) => {
+      expect(secondSack(g)).toBe(two);
+      for (const [at, k] of [[-600, '1'], [200, '-2'], [450, '-1'], [2500, '0']] as const) {
+        wall = 7 * every + at;
+        expect(landSprite(g, site('fl_sack'))).toBe(landPicture('sack', two ? `${k}b` : k));
+      }
+    };
+    hung(false); // no quest book
+    p.quests = { a: {}, d: [] };
+    hung(false);
+    p.quests.a.q_second_sack = { s: 2 };
+    hung(false);
+    p.quests.a.q_second_sack.s = 3;
+    hung(true);
+    p.quests.a.q_second_sack.s = 5; // to be claimed
+    hung(true);
+    p.quests = { a: {}, d: ['q_second_sack'] };
+    hung(true);
+    for (const k of ['-2', '-1', '0', '1']) expect(LAND_LOOKS.sack[`${k}b`]()).not.toEqual(LAND_LOOKS.sack[k]());
   });
   it('the sack strikes at the whole five seconds, drawn back while the ring shows', () => {
     const every = SACK.every * 1000;

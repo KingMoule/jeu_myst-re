@@ -241,7 +241,8 @@ export function migrate(raw: any): GameState {
     a.bag ??= {};
     // damaged bag counts (negative, NaN, strings) would be sold, spent or carved: drop them
     // (empty stacks too: a 0 left in the bag is offered, picked and decremented below zero by some paths)
-    for (const k of Object.keys(a.bag)) if (!(typeof a.bag[k] === 'number' && a.bag[k] > 0 && Number.isFinite(a.bag[k]))) delete a.bag[k];
+    // and a good this build does not know (a newer build's save in an older page): it has no worth here, and pricing it throws
+    for (const k of Object.keys(a.bag)) if (!(Object.hasOwn(MAT, k) && typeof a.bag[k] === 'number' && a.bag[k] > 0 && Number.isFinite(a.bag[k]))) delete a.bag[k];
     // counters that only ever go up (damaged: NaN would spread into profiles and the Chronicle)
     for (const k of ['kills', 'deaths', 'bestDrop'] as const) if (!(typeof a[k] === 'number' && Number.isFinite(a[k]) && a[k] >= 0)) a[k] = 0;
     if (!(typeof a.hp === 'number' && Number.isFinite(a.hp))) a.hp = 1;

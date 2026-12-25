@@ -423,7 +423,8 @@ export function contractTitle(c: Contract): string {
 
 export function qtyName(mat: string, qty: number): string {
   const nm = MAT[mat].name;
-  return `${qty} ${nm}${qty > 1 && !nm.endsWith('s') ? (/(ch|sh|x)$/.test(nm) ? 'es' : 's') : ''}`;
+  if (qty <= 1 || /(s|Jerky)$/.test(nm)) return `${qty} ${nm}`;
+  return `${qty} ${/[^aeiou]y$/.test(nm) ? `${nm.slice(0, -1)}ies` : `${nm}${/(ch|sh|x)$/.test(nm) ? 'es' : 's'}`}`;
 }
 
 /** Expire old requests and post new ones, for the players in the game (`g.roster`). Returns expired contracts. */

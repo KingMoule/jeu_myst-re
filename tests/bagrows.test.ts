@@ -80,7 +80,8 @@ describe('bag and snapshot rows', () => {
     for (const odd of [{ [A]: 2, gone_good: 4 }, { [B]: 1.5, [A]: 2 }, { [A]: 2 ** 60 }]) {
       expect(row(state([odd]))).toMatchObject({ bag: odd });
       expect(row(state([odd]))).not.toHaveProperty('bagRow');
-      expect(bags(same(state([odd, fits])))).toEqual([odd, fits]);
+      const { gone_good: _, ...known } = odd as Record<string, number>; // (written as it is; a good this build does not know is dropped on opening: tests/aside.test.ts)
+      expect(bags(same(state([odd, fits])))).toEqual([known, fits]);
     }
     // (broken in memory already: as from the plain save)
     for (const bad of [{ [A]: 0, [B]: 2 }, { [A]: -1, [B]: 2 }, { [A]: NaN }, { [A]: 'x', [B]: 2 }, { [A]: null }, { [A]: undefined, [B]: 1 }, null, undefined]) same(state([bad, fits]));

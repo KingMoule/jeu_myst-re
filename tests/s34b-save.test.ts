@@ -232,7 +232,9 @@ describe('S3.4b the solo Contract Board keeps its bytes', () => {
     expect({ in: round(g.s.ledger.goldIn), out: round(g.s.ledger.goldOut), gin: L.gin, gout: L.gout, supply: moneySupply(g.s) }).toEqual(LEDGER);
     const p = g.p;
     const state = [g.s.contracts, p.gold, p.inv, p.xp, p.stats, p.quests, g.s.agents.map((x) => [x.patronRep, x.bonds, x.deeds, x.gold]), log.map(oldWords)];
-    expect(sha1(JSON.stringify(state))).toBe(SCRIPT);
+    // (quests5.md: "2 Sharing Pasties" was "2 Sharing Pastys", and jerky is not counted)
+    const oldPlurals = (t: string) => t.replace(/Sharing Pasties/g, 'Sharing Pastys').replace(/\b((?:[2-9]|\d\d+) Fenland Jerky)(?!s)/g, '$1s');
+    expect(sha1(oldPlurals(JSON.stringify(state)))).toBe(SCRIPT);
     if (!process.env.S34B_LIVE) return;
     live(g, log);
     expect(log.some((l) => /Long-Table Feast ends/.test(l))).toBe(true);

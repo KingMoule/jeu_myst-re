@@ -10,6 +10,7 @@ import { LAND_QUESTS } from './questlands';
 import { WEB_QUESTS } from './questweb';
 import { QUEST_ITEMS } from './questitems';
 import { VALE_QUESTS } from './questvale';
+import { VALE2_QUESTS } from './questvale2';
 import { whenKiln } from './kilnopen';
 import { REALM_OPEN } from './realmclosed';
 
@@ -216,7 +217,8 @@ export const STAND_INS: Record<string, StandIn> = {
 /** Who teaches a quest's recipe, and by which quest: "Dorcas teaches this: Clean Enough to Drink." */
 export const taughtLine = (quest: string): string => {
   const { giver, title } = QUEST[quest];
-  return `${('person' in giver && STAND_INS[giver.person]?.name) || 'A quest'} teaches this: ${title}.`;
+  const who = ('person' in giver && STAND_INS[giver.person]?.name) || 'a quest';
+  return `${who[0].toUpperCase()}${who.slice(1)} ${who === 'the wardens' ? 'teach' : 'teaches'} this: ${title}.`;
 };
 /** A role holder away this long (world seconds: offline, or in a rift) gives the role up to another. */
 export const ROLE_AWAY = 600;
@@ -1086,6 +1088,7 @@ export const QUESTS: QuestDef[] = [
   ...whenKiln(QUEST_ITEMS),
   // round the walls (data/questvale.ts, quests5.md): last
   ...VALE_QUESTS,
+  ...whenKiln(VALE2_QUESTS),
 ];
 
 /**
