@@ -4197,7 +4197,7 @@
 - Reference hashes move on purpose: `--old` 602acca7, `--core` d3217ce7, full b106540c. With the switch off they are the tree's before it (5f2b6aed, a834fa56).
 - Left: purses still inflate (helped, not closed); the gate was not run again after the last change, the turn's.
 
-## vNEXT — Polish: every menu redrawn in one voice, "The Cut"
+## v0.263.0 — Polish: every menu redrawn in one voice, "The Cut"
 - The owner's order (2026-12-25): the menus looked generic; find an artistic voice, redo them all; computers only from now on. Three directions were
   drawn on real windows and judged by a panel of four; the law of the chosen one is `docs/design/menus-cut.md`.
 - Relief prints: one black, chalk, one or two flat inks per window laid slightly out of register, which snap in when pointed at. A window's outline is the
