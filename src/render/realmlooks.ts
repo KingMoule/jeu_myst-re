@@ -42,12 +42,14 @@ interface LookShades {
 }
 
 const SHADES: Partial<Record<LookName, LookShades>> = {
-  meadow: { grass: '#55803c', dark: '#4b743a' },
+  woods: { dark: '#4a6339' },
+  meadow: { grass: '#5a7a41', dark: '#4e6c3c' },
   steppe: { grass: '#6c7a44', dark: '#61703f' },
   scrub: { grass: '#66703f', dark: '#5a663a' },
-  forest: { grass: '#46713a', dark: '#3d6534' },
-  thicket: { grass: '#3e6432', dark: '#34572c' },
-  pinewood: { grass: '#4a6c42', dark: '#40603b' },
+  // under the trees: moss and old leaves, a step duller than any crown, so that the wood stands out from its floor
+  forest: { grass: '#566e40', dark: '#4b603a' },
+  thicket: { grass: '#4c6138', dark: '#415331' },
+  pinewood: { grass: '#566849', dark: '#4b5c40' },
   // heather: a dusky mauve-brown
   heath: { grass: '#6a5c54', dark: '#5c4c4e' },
   moor: { grass: '#636646', dark: '#575a3e' },

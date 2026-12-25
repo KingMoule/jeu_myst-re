@@ -73,9 +73,13 @@ export function glintLevel(night: number, d: number, marked: boolean): number {
 /** What can be gathered this near the player (tiles) comes out of the dark. */
 export const FOUND_NEAR = 7;
 
+/** How much brighter it is there, at most; what is darker than the night's ground by its own colour needs more. */
+export const FOUND = 0.35;
+export const FOUND_DARK = 0.7;
+
 /** What a thing found in the dark is lit by, a tint over its picture: 1 by day and from FOUND_NEAR tiles, `night` 0..1. */
-export function foundLight(night: number, d: number): number {
-  return 1 + 0.35 * night * Math.max(0, Math.min(1, FOUND_NEAR - d));
+export function foundLight(night: number, d: number, most = FOUND): number {
+  return 1 + most * night * Math.max(0, Math.min(1, FOUND_NEAR - d));
 }
 
 /** The strength (0..1) at `t` seconds of the small glint on tile (x, y): a short one every 3 s, each tile in its own moment. */

@@ -4025,3 +4025,33 @@
 - Measured on the owner's PC: first opening in a process 6.8-7.9 s -> 4.5-4.8 s, the next one 2.4 -> 1.8-2.0 s (two alternating runs of each). All 1,024
   chunks, their nodes and spawners, and 400,000 points of height, water and district hash the same as before.
 - Next heaviest there: the noise (four readings a tile, asked by the labels and again by the fields), then `placeContent`.
+
+## vNEXT — Polish: boulders and reeds that look like a place
+- A plain boulder has one of three shapes, in 3D and 2D: a tall split stone, a low tipped slab, a few small stones (`boulderOf`, `BOULDERS`,
+  `src/render/plants.ts`). A slow noise picks, so neighbours form families; one in seven strays. The round loaf is an ore vein's alone now.
+- Within three tiles of a mountain (`mountainAt`, `footOf`) they are 12 to 35 % larger, and at its very foot never small stones. No tile, node
+  or blocker moved; the solo map has no mountain, so nothing grows there. Each land keeps its stone; snowy lands' boulders wear a cap.
+- The editor's touches: a slab's top goes in three broad treads (`treads`; small steps were ribs in 3D) of plain stone, so it no longer
+  outshines the ore at dusk; one that falls to the east takes another shape when a boulder lies there (`rockAt`), so no bow ties.
+- Reeds the same way (`reedOf`): the brown-headed reed, tall plumed cane, low sedge, in beds. Plumes are kept dull so that the pale heads of a
+  herb to pick still stand out.
+- `npm run look -- --only lands` has sheets where boulders and reeds stand thick, near and from afar, with frame time, draw calls and triangles.
+- Two alternating runs: frame times level in both views. Boulder fields from afar: 4 to 6 draw calls fewer, triangles up 5 to 47 % (worst
+  192k to 282k); reeds from afar: up to 12 calls more, triangles up 1 to 3 %.
+- Left: where the world lays boulders side by side they still stand in short rows; a group of small stones is near a spent vein in shape.
+
+## vNEXT — Polish: a wood one can read
+- Crowns are two or three broad masses (`crown`, `Mass`, `src/render/plants.ts`): a flat lit top, a dark underside, a seam where one lies over
+  another, in place of balls whose every step was a rib in 3D. Trunks show under all of them.
+- Each kind has its own outline: round oak, tiered pine, birch in small balls up a pale stem, curtained willow; ash (a flat roof on a forked stem)
+  and ironbark (thin plates on a bare trunk) no longer borrow the oak's and the pine's. A test holds them apart. The wiki's pictures follow.
+- The ground of woods, meadow, forest, thicket and pinewood on the realm is a step duller (`SHADES`, `realmlooks.ts`), wild pines darker and bluer,
+  bushes a yellower green with sprigs. Towns and the solo map keep their ground. No node, tile or blocker moved.
+- Outline lost by day in 3D: wild oak 62 to 32 %, wild pine 38 to 29 %, pine to fell 50 to 43 %, ash 49 to 26 %, bush 46 to 20 %. In 2D the wild
+  oak 16 to 1 %, the bush 33 to 19 %. Snowy pine 6 to 13 % (more snow on it).
+- The bench has a sheet of woods, near and from afar, by day, dusk and night, and in frost. Four pairs of runs, old and new: woods
+  near 2.5 to 2.7 ms in 3D and 8.5 to 8.4 in 2D, from afar 3.8 to 4.1 and 11.7 to 11.7. That is within the spread between runs (up to 1.5 ms), but
+  3D leans slower in three pairs of four. Draw calls the same, triangles 1 to 4 % fewer in every wood.
+- A pine to fell near the player takes twice the found light at night (`FOUND_DARK`, `nightglint.ts`): its new leaf is darker, and it had sunk to the
+  ground's own brightness.
+- Left: pines at night stay dark on dark (75 to 82 % lost); the pine to fell is still the weakest by day; dead trees are as they were.

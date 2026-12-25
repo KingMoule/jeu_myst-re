@@ -6,11 +6,16 @@
  * letters being shades of the plant's own paints (`plantPalette`). Pure and seeded: variant `v` is the same tree for
  * everyone, for ever. Few variants (VARIANTS): each is one more instanced mesh of the 3D view.
  */
+import { valueNoise } from '../core/rng';
 import { roll } from './icons/accents';
 import { ramp, rgb, type Rgb } from './icons/materials';
 import type { LookName } from './realmlooks';
 
-export type PlantKind = 'oak' | 'pine' | 'snowpine' | 'dead' | 'bush' | 'rock' | 'birch' | 'willow' | 'stump' | 'rubble' | 'reed' | 'fern' | 'flower' | 'crystal' | 'crag';
+export type PlantKind = 'oak' | 'pine' | 'snowpine' | 'dead' | 'bush' | 'rock' | 'birch' | 'willow' | 'ash' | 'iron' | 'stump' | 'rubble' | 'reed' | 'fern' | 'flower' | 'crystal' | 'crag' | BoulderKind | ReedKind;
+/** The shapes of a plain boulder: a tall stone split in two, a low slab, a few small ones together. The round `rock` is an ore vein's alone. */
+export type BoulderKind = 'split' | 'slab' | 'stones';
+/** What stands in the wet: brown-headed reeds, tall plumed cane, low mounds of sedge. */
+export type ReedKind = 'reed' | 'cane' | 'sedge';
 export const VARIANTS = 3;
 /** Which of its variants stands on a tile. */
 export const variantAt = (x: number, y: number) => Math.floor(roll(x, y, 77) * VARIANTS);
@@ -18,7 +23,7 @@ export const variantAt = (x: number, y: number) => Math.floor(roll(x, y, 77) * V
 /** How tall a tree stands beside the others of its kind (its sprite's scale): a wood has old trees and young ones. The mean is TREE_SCALE. */
 export const TREE_SCALE = 1.45;
 export const treeScaleAt = (x: number, y: number) => TREE_SCALE * (0.8 + 0.4 * roll(x, y, 78));
-/** The same for a boulder. */
+/** The same for a crystal or a tuft of reeds. */
 export const rockScaleAt = (x: number, y: number) => 0.8 + 0.45 * roll(x, y, 79);
 /** How far off the middle of its tile a thing of the wild stands, in tiles (so that no wood or field of stones runs in rows): `axis` 0 across, 1 along (less: it must stay before what is behind it). */
 export const offTile = (x: number, y: number, axis: 0 | 1) => (roll(x, y, 80 + axis) - 0.5) * (axis ? 0.3 : 0.5);
@@ -43,12 +48,12 @@ export function woodAt(look: LookName, x: number, y: number): Wood {
   for (const t of trees) if ((left -= t[3]) < 0) return t;
   return trees[0];
 }
-/** A bush takes its land's leaf: green, heather, fen olive, or dry. */
+/** A bush takes its land's leaf: a yellower green than any crown under the trees, heather, fen olive. */
 const BUSH_LEAF: Partial<Record<LookName, string>> = {
-  woods: '#3f7a35', meadow: '#4f8a3a', heath: '#75596a', marsh: '#5b6b3a', bog: '#5b6b3a', saltflat: '#8f9470', dunes: '#8a8a4a',
+  meadow: '#83993f', heath: '#75596a', marsh: '#5b6b3a', bog: '#5b6b3a', saltflat: '#8f9470', dunes: '#8a8a4a',
   ash: '#6a5a48', cinder: '#6a5a48', tundra: '#6b7a5c',
 };
-export const bushLeaf = (look: LookName) => BUSH_LEAF[look] ?? '#3f7a35';
+export const bushLeaf = (look: LookName) => BUSH_LEAF[look] ?? '#748f38';
 
 /** A boulder is of its land's stone: pale and cold on snow, dark on ash, sandy by the sea. */
 const STONE: Partial<Record<LookName, string>> = {
@@ -57,7 +62,37 @@ const STONE: Partial<Record<LookName, string>> = {
 };
 export const stoneOf = (look: LookName) => STONE[look] ?? '#6a625c';
 
-type Ball = readonly [x: number, y: number, rx: number, ry: number];
+/** Lands whose boulders wear a cap of snow. */
+const CAPPED: ReadonlySet<LookName> = new Set<LookName>(['snow', 'frost', 'tundra']);
+export const cappedIn = (look: LookName) => CAPPED.has(look);
+
+/** How many tiles across a family of one shape is, near enough: boulders, reeds. */
+const FAMILY = 4.5, BED = 6;
+/** 0..1, slow over the land so that neighbours are alike (`wide` tiles, near enough), but one tile in seven strays. */
+const kin = (x: number, y: number, wide: number, seed: number) => (roll(x, y, seed) < 1 / 7 ? roll(x, y, seed + 1) : valueNoise(x / wide, y / wide, 8228 + seed));
+/** How big each shape is drawn, at the least and at the most, away from any mountain. */
+const BOULDER_SIZE: Readonly<Record<BoulderKind, readonly [number, number]>> = { split: [0.85, 1.15], slab: [0.85, 1.15], stones: [0.85, 1.1] };
+/** How much bigger by the tiles to the nearest mountain (0: none near). Never so wide that it covers the way beside it. */
+const FALLEN = [1, 1.35, 1.25, 1.12];
+/** The boulder of a tile: neighbours are of one family (a slow noise), but one in seven strays; at a mountain's foot (`near`: tiles to it, 0 none within 3) lie the large ones. */
+export function boulderOf(x: number, y: number, near = 0): { kind: BoulderKind; size: number } {
+  const n = kin(x, y, FAMILY, 83);
+  let kind: BoulderKind = n < 0.4 ? 'stones' : n < 0.6 ? 'split' : 'slab';
+  if (near && near < 3 && kind === 'stones') kind = roll(x, y, 85) < 0.5 ? 'split' : 'slab';
+  const [a, b] = BOULDER_SIZE[kind];
+  return { kind, size: (a + (b - a) * roll(x, y, 79)) * FALLEN[near] };
+}
+/** What stands on a tile of reeds: beds of one kind, the brown-headed ones where the low meet the tall. */
+export function reedOf(x: number, y: number): ReedKind {
+  const n = kin(x, y, BED, 87);
+  return n < 0.42 ? 'sedge' : n < 0.58 ? 'reed' : 'cane';
+}
+/** Tiles to the nearest rock (1..3) along the eight ways, 0 when there is none. */
+export function footOf(rock: (x: number, y: number) => boolean, x: number, y: number): number {
+  for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy += r) for (let dx = -r; dx <= r; dx += r) if ((dx || dy) && rock(x + dx, y + dy)) return r;
+  return 0;
+}
+
 interface Grid { w: number; h: number; at: string[] }
 const blank = (w: number, h: number): Grid => ({ w, h, at: new Array<string>(w * h).fill('.') });
 const put = (g: Grid, x: number, y: number, c: string) => { if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.at[y * g.w + x] = c; };
@@ -65,14 +100,32 @@ const rowsOf = (g: Grid) => Array.from({ length: g.h }, (_, y) => g.at.slice(y *
 
 /** The shades of a leaf, from under the crown to where the sun lands. */
 const LEAF = 'kdgGL';
-/** Leafy balls, the first ones behind: each pixel takes the light of the ball in front, and a ragged edge. */
-function crown(g: Grid, balls: readonly Ball[], seed: number) {
-  for (const [cx, cy, rx, ry] of balls) for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d = Math.hypot(dx, dy), r = roll(x, y, seed);
-    if (d > 1 || (d > 0.86 && r < 0.3)) continue;
-    const light = 2.1 - dx * 1.1 - dy * 1.7 - (d > 0.8 && dx + dy > 0 ? 0.7 : 0) + (r > 0.93 ? 0.8 : 0);
-    put(g, x, y, LEAF[Math.max(0, Math.min(4, Math.round(light)))]);
-  }
+/** A mass of leaves: its first and last column, its first and last row. */
+type Mass = readonly [x0: number, x1: number, y0: number, y1: number];
+/** How far down from its top (or up from its foot) a mass starts, by the columns in from its side: one corner off, then flat. */
+const SHOULDER = [2], HEM = [2, 1];
+/**
+ * Broad masses of leaves, the first ones behind. Each has a flat lit top, a middle and a dark underside, and a dark seam
+ * where it lies over another. (The top is the first pixel of its column, all one sees of it from above in 3D: a crown that
+ * climbs a pixel every column or two is a sliced loaf there, and each speck of light is a face more to draw.)
+ */
+function crown(g: Grid, masses: readonly Mass[], seed: number) {
+  masses.forEach(([x0, x1, y0, y1], n) => {
+    const mine = (x: number, y: number) => { const e = Math.min(x - x0, x1 - x); return e >= 0 && y >= y0 + (SHOULDER[e] ?? 0) && y <= y1 - (HEM[e] ?? 0); };
+    for (let y = y0 - 1; y <= y1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+      if (!mine(x, y)) {
+        if (g.at[y * g.w + x] !== '.' && x >= 0 && x < g.w && y >= 0 && (mine(x - 1, y) || mine(x + 1, y) || mine(x, y + 1))) put(g, x, y, 'k');
+        continue;
+      }
+      const top = !mine(x, y - 1), over = top || !mine(x, y - 2), left = (x - x0) / (x1 - x0), deep = (y - y0) / (y1 - y0);
+      const tuft = roll(((x - x0) / 3) | 0, (y - y0) >> 1, seed + n * 7);
+      let light = over ? (left < 0.5 ? 4 : 3) : deep < 0.55 ? (left < 0.72 ? 3 : 2) : 2;
+      if (!mine(x, y + 1)) light = 0;
+      else if (!mine(x, y + 2) || (left > 0.86 && !over)) light = 1;
+      else if (!over) light += tuft > 0.86 ? 1 : tuft < 0.14 ? -1 : 0;
+      put(g, x, y, LEAF[light]);
+    }
+  });
 }
 /** A trunk `w` wide from `y0` down to the ground, lit on its left, its foot spread. */
 function trunk(g: Grid, cx: number, y0: number, w: number, foot = 1) {
@@ -82,46 +135,89 @@ function trunk(g: Grid, cx: number, y0: number, w: number, foot = 1) {
   }
 }
 
-function conifer(v: number, snow: boolean): string[] {
-  const tall = [21, 19, 23][v], half = [7, 7.6, 6.6][v], g = blank(17, tall), tiers = [4, 4, 5][v], foot = tall - 3, sd = 40 + v;
-  trunk(g, 8.5, foot - 1, 3);
-  for (let t = tiers - 1; t >= 0; t--) {
-    // a skirt: from its peak, hidden under the one above, out to a ragged hem
-    const y0 = Math.round((t * foot) / (tiers + 0.6)), y1 = Math.round(((t + 1.75) * foot) / (tiers + 0.75)), wide = half * (0.42 + (0.58 * (t + 1)) / tiers);
-    for (let y = y0; y <= y1; y++) for (let x = 0; x < g.w; x++) {
-      const k = (y - y0 + 0.6) / (y1 - y0 + 0.6), dx = (x + 0.5 - 8.5) / Math.max(0.6, wide * k), r = roll(x, t * 9 + (y === y1 ? 1 : 0), sd);
-      if (Math.abs(dx) > 1 || (y === y1 && r < 0.42)) continue;
-      const hem = y >= y1 - 1, light = 2.2 - dx * 1.1 - (k - 0.5) * 1.6 + (roll(x, y, sd) > 0.86 ? 0.8 : 0);
-      put(g, x, y, snow && !hem && dx < 0.45 && roll(x, y, sd + 5) < 0.75 - k * 0.5 ? 'W' : LEAF[Math.max(0, Math.min(4, Math.round(light - (hem ? 0.6 : 0))))]);
+/** A conifer's skirts, the lowest last: the row of its ledge, the row of its hem, half its width at each. */
+type Skirt = readonly [y0: number, y1: number, top: number, hem: number];
+const PINES: readonly (readonly Skirt[])[] = [
+  [[0, 6, 0, 2], [5, 11, 1, 5], [10, 17, 3, 8]],
+  [[0, 5, 0, 2], [4, 10, 1, 5], [9, 15, 3, 7]],
+  [[0, 5, 0, 2], [5, 10, 1, 4], [9, 14, 2, 6], [13, 19, 4, 8]],
+];
+/** Ironbark's plates: thin, far apart, the bare trunk between them. */
+const IRONS: readonly (readonly Skirt[])[] = [
+  [[0, 5, 0, 2], [7, 9, 3, 4], [12, 14, 4, 5], [17, 19, 5, 6]],
+  [[0, 4, 0, 2], [6, 8, 3, 4], [11, 13, 4, 6]],
+  [[0, 6, 0, 2], [8, 10, 3, 4], [13, 15, 3, 5], [18, 20, 5, 6]],
+];
+/** Skirts on a straight trunk, each over the one below: a lit ledge, a broad face, a dark hem cut in teeth. */
+function conifer(v: number, of: readonly Skirt[], tall: number, w: number, thick: number, snow: boolean, toothed: boolean): string[] {
+  const g = blank(w, tall), mid = (w - 1) / 2;
+  trunk(g, w / 2, 3, thick);
+  for (const [y0, y1, top, hem] of [...of].reverse()) for (let y = y0, above = -1; y <= y1; y++) {
+    const half = Math.round(top + ((hem - top) * Math.min(1, Math.ceil(((y - y0) * 2) / (y1 - y0)) / 2)));
+    for (let dx = -half; dx <= half; dx++) {
+      const x = mid + dx, last = y === y1;
+      if (last && toothed && (x + v) % 5 === 0) continue;
+      const step = Math.abs(dx) > above, lit = y < y0 + 2, side = dx > half * 0.5;
+      const light = last ? 0 : y === y1 - 1 ? 1 : lit ? (side ? 2 : 3) : side ? 1 : 2;
+      put(g, x, y, snow && (y < y0 + (side ? 1 : 2) || (step && dx < 1)) ? 'W' : LEAF[light]);
     }
+    above = half;
   }
   return rowsOf(g);
 }
 
-const CROWNS: Readonly<Record<'oak' | 'birch' | 'willow', readonly (readonly Ball[])[]>> = {
+const CROWNS: Readonly<Record<'oak' | 'birch' | 'ash', readonly (readonly Mass[])[]>> = {
+  // broad and low: a great top over two shoulders
   oak: [
-    [[9.5, 10, 7, 4], [4.8, 8.5, 4.3, 3.8], [14.2, 8.8, 4.3, 3.8], [9.8, 5.2, 5.8, 4.6], [6.6, 9.6, 3.6, 3], [12.4, 10.2, 3.6, 2.8]],
-    [[9, 9.8, 6.6, 3.8], [13.8, 9.6, 4.6, 3.6], [6, 6.4, 5, 4.6], [12, 5.4, 4.8, 4.4], [8.6, 10.2, 3.8, 2.8]],
-    [[9.5, 9, 7, 5], [5, 10.4, 4.2, 3.2], [14.4, 7.4, 4, 4], [8.6, 4.8, 5.2, 4.6], [11.4, 9.8, 4, 3]],
+    [[10, 18, 5, 12], [0, 9, 6, 13], [4, 14, 0, 8]],
+    [[0, 8, 5, 12], [8, 18, 7, 14], [4, 13, 0, 9]],
+    [[9, 18, 4, 11], [0, 10, 7, 13], [4, 14, 0, 8]],
   ],
+  // tall and thin: small ones up a pale stem, now left, now right
   birch: [
-    [[8.5, 12, 5, 3.6], [8.6, 4.4, 3.6, 4.2], [6, 8.8, 3.6, 3.6], [11, 8.4, 3.6, 3.8]],
-    [[8, 11.6, 5, 3.6], [9.4, 4.6, 3.8, 4.4], [5.8, 8, 3.4, 3.8], [11, 9.8, 3.4, 3.2]],
-    [[9, 11.8, 5, 3.8], [7.6, 4.8, 3.8, 4.4], [11.2, 7.6, 3.4, 3.8], [6, 10, 3.4, 3.2]],
+    [[4, 10, 0, 6], [1, 7, 6, 11], [8, 14, 9, 14]],
+    [[5, 11, 0, 6], [8, 14, 6, 11], [1, 7, 9, 15]],
+    [[4, 11, 0, 7], [1, 7, 9, 14], [8, 13, 7, 12]],
   ],
-  willow: [
-    [[9.5, 6.2, 8, 5], [5, 9.6, 3.8, 5.4], [14, 9.8, 3.8, 5.6], [9.5, 8.6, 4.4, 5]],
-    [[9.5, 6, 7.8, 4.8], [4.6, 9, 3.6, 5.8], [14.4, 9, 3.6, 5], [8.2, 9, 4, 5.4]],
-    [[9.5, 6.4, 8.2, 5], [5.4, 10, 3.8, 5], [14, 9.4, 3.8, 6], [10.6, 8.4, 4, 5.2]],
+  // a flat roof held high
+  ash: [
+    [[0, 18, 3, 7], [4, 12, 0, 4]],
+    [[0, 18, 2, 6], [8, 16, 0, 4]],
+    [[0, 11, 1, 6], [8, 18, 3, 8]],
   ],
 };
-function leafy(kind: 'oak' | 'birch' | 'willow', v: number): string[] {
-  const g = blank(kind === 'birch' ? 17 : 19, [18, 20, 19][kind === 'birch' ? 1 : kind === 'oak' ? 0 : 2] + (v === 1 ? 1 : 0)), mid = g.w / 2;
-  trunk(g, mid, 9, kind === 'birch' ? 2 : 3);
+function leafy(kind: 'oak' | 'birch', v: number): string[] {
+  const g = kind === 'birch' ? blank(16, [20, 21, 20][v]) : blank(19, [18, 19, 18][v]), mid = g.w / 2;
+  trunk(g, mid, 5, kind === 'birch' ? 2 : 4);
+  // a birch's bark is banded
+  if (kind === 'birch') for (let y = 6 + v; y < g.h - 1; y += 3) put(g, 7 + (y % 2), y, 'k');
   crown(g, CROWNS[kind][v], 60 + v);
-  // a birch's bark is banded; a willow lets its hem hang in strands
-  if (kind === 'birch') for (let y = 13; y < g.h; y++) if (roll(1, y, v) < 0.4) put(g, Math.floor(mid - 1) + (y % 2), y, 'k');
-  if (kind === 'willow') for (let x = 1; x < g.w - 1; x++) for (let y = 13, n = Math.floor(roll(x, 2, v) * 4); n > 0; y++, n--) if (Math.abs(x - 9) > 2) put(g, x, y, n === 1 ? 'g' : 'd');
+  return rowsOf(g);
+}
+/** Ash: a long bare stem that forks under a flat roof of leaves. */
+function ash(v: number): string[] {
+  const g = blank(19, [21, 20, 22][v]), fork = [13, 12, 14][v];
+  trunk(g, 9.5, fork, 3);
+  for (let y = 5; y <= fork; y++) {
+    const out = Math.round(((fork - y) * 5) / (fork - 5));
+    for (const [x, c, d] of [[9 - out, 'T', 't'], [9 + out, 't', 's']] as const) put(g, x, y, c), put(g, x + 1, y, d);
+  }
+  crown(g, CROWNS.ash[v], 60 + v);
+  return rowsOf(g);
+}
+/** How far down each of a willow's curtains hangs (0: none there, the stem is seen). */
+const CURTAINS: readonly (readonly number[])[] = [[14, 17, 11, 12, 16], [16, 13, 10, 17, 14], [13, 16, 12, 11, 17]];
+function willow(v: number): string[] {
+  const g = blank(19, 19);
+  trunk(g, 9.5, 5, 3);
+  crown(g, [[0, 18, 1, 8], [4, 14, 0, 5]], 60 + v);
+  // curtains three wide, the light between them
+  CURTAINS[v].forEach((foot, i) => {
+    for (let y = 6; y <= foot; y++) for (let k = 0; k < 4; k++) {
+      const x = i * 4 + k;
+      if (x < g.w) put(g, x, y, k === 3 ? (y > 8 ? '.' : 'k') : y >= foot - 1 ? 'd' : k === 0 ? 'G' : k === 1 ? 'g' : 'd');
+    }
+  });
   return rowsOf(g);
 }
 
@@ -142,20 +238,24 @@ function bare(v: number): string[] {
   return rowsOf(g);
 }
 
-const BUSHES: readonly (readonly Ball[])[] = [
-  [[7, 6, 6, 2.8], [4.4, 4.8, 3.6, 3.2], [9.4, 5, 3.8, 3.4]],
-  [[7, 6.2, 6.2, 2.6], [8.4, 4.2, 4, 3.6], [3.6, 6, 3, 2.6]],
-  [[7, 5.8, 5.2, 3], [6, 4, 3.8, 3.4], [10.4, 6.2, 3, 2.4]],
+/** Two or three heads side by side with a notch between: a bush stands up from the ground, a crown spreads over it. */
+const BUSHES: readonly (readonly Mass[])[] = [
+  [[8, 13, 4, 8], [0, 7, 1, 8]],
+  [[0, 5, 4, 8], [5, 13, 2, 8]],
+  [[0, 5, 3, 8], [9, 13, 5, 8], [4, 10, 1, 8]],
 ];
+/** Sprigs that stand out of them, column and row: without them a bush is a mossy stone. */
+const SPRIGS: readonly (readonly (readonly [x: number, y: number])[])[] = [[[2, 0], [3, 0], [6, 0], [10, 3]], [[1, 3], [6, 1], [9, 1], [10, 1]], [[1, 2], [5, 0], [8, 0], [12, 4]]];
 function bush(v: number): string[] {
   const g = blank(14, 9);
   crown(g, BUSHES[v], 20 + v);
+  for (const [x, y] of SPRIGS[v]) put(g, x, y, 'L');
   return rowsOf(g);
 }
 
-/** Where a vein shows on a boulder's face: nuggets of three or four pixels. */
+/** Where a vein shows on a rock's face: nuggets of three or four pixels. */
 const VEINS: readonly (readonly [number, number])[][] = [[[4, 3], [9, 5], [5, 7], [12, 7]], [[6, 3], [11, 4], [3, 6], [8, 7]], [[4, 5], [9, 3], [12, 6], [7, 7]]];
-/** A boulder: faces of one stone, each flat and of one light, the seams between them dark. `vein`: ore shows in it. */
+/** A vein's rock, round: faces of one stone, each flat and of one light, the seams between them dark. `vein`: ore shows in it. */
 function rock(v: number, vein: boolean): string[] {
   const g = blank(16, 10), faces = [[[5, 3], [10, 3.4], [3, 7], [8.4, 7], [13, 7]], [[6, 2.6], [11, 4.4], [3.4, 6.6], [9, 8], [13.4, 8]], [[4, 4], [9, 2.8], [12.6, 6], [6.6, 7.6], [2.6, 8.4]]][v];
   const top = [[2, 5.6], [1.4, 4.6], [2.4, 6.4]][v];
@@ -168,6 +268,59 @@ function rock(v: number, vein: boolean): string[] {
     put(g, x, y, db - da < 0.55 ? 'k' : 'kdrRH'[Math.max(1, Math.min(4, Math.round(light + (roll(x, y, v) > 0.92 ? 0.7 : 0))))]);
   }
   if (vein) for (const [x, y] of VEINS[v]) for (const [dx, dy, c] of [[0, 0, 'O'], [1, 0, 'o'], [0, 1, 'o'], [1, 1, 'q'], [2, 1, 'q']] as const) if (g.at[(y + dy) * g.w + x + dx] !== '.') put(g, x + dx, y + dy, c);
+  return rowsOf(g);
+}
+
+/**
+ * A hewn block: its outline's corners, clockwise from the top left, the edge between its lit face and its shaded one
+ * (across at the top row and at the foot), and how many rows of its top the sky lights. `treads`: its top goes in broad flat
+ * steps instead, each from a column on, at a row (a step every few columns is a rib in 3D, and the stone a sliced loaf).
+ */
+interface Block { at: readonly (readonly [x: number, y: number])[]; edge: readonly [top: number, foot: number]; lit: number; treads?: readonly (readonly [x: number, y: number])[] }
+const BOULDERS: Readonly<Record<BoulderKind, { w: number; h: number; of: readonly (readonly Block[])[] }>> = {
+  // two shards of one stone, leaning apart, daylight between their heads
+  split: { w: 15, h: 17, of: [
+    [{ at: [[9.4, 6], [12.4, 7.4], [14.4, 17], [7.4, 17]], edge: [10.8, 11.4], lit: 2 }, { at: [[2.6, 2.4], [5.4, 0], [7.6, 3.4], [8.6, 17], [0.4, 17]], edge: [5.2, 5.6], lit: 3 }],
+    [{ at: [[2, 8.6], [4.4, 7], [6.6, 17], [0.4, 17]], edge: [3.6, 3.8], lit: 2 }, { at: [[6.4, 3], [10, 0.2], [12.4, 4.6], [14.6, 17], [5.8, 17]], edge: [9.4, 10.6], lit: 3 }],
+    [{ at: [[8.8, 3.6], [11.6, 1.8], [13.4, 6], [14.4, 17], [7.4, 17]], edge: [11, 11.4], lit: 2 }, { at: [[1.4, 6.4], [4.6, 4], [7.2, 6.6], [8.2, 17], [0.4, 17]], edge: [4.6, 5], lit: 2 }],
+  ] },
+  // a table of stone, tipped: one end up, the other sunk (never a vein's even dome)
+  slab: { w: 19, h: 8, of: [
+    [{ at: [[0.4, 0], [18.2, 0], [18.4, 8], [0.4, 8]], edge: [13, 13.8], lit: 2, treads: [[0, 4], [6, 2], [12, 0]] }],
+    [{ at: [[1.2, 0], [18.4, 0], [18.4, 8], [0.6, 8]], edge: [15, 13], lit: 2, treads: [[0, 0], [7, 2], [13, 4]] }],
+    [{ at: [[0.4, 0], [18.2, 0], [18.4, 8], [0.4, 8]], edge: [13.6, 14.2], lit: 2, treads: [[0, 2], [5, 0], [13, 1]] }],
+  ] },
+  // small ones that came to rest together, ground between them
+  stones: { w: 18, h: 9, of: [
+    [{ at: [[11, 2.6], [14, 2], [16, 5], [15.6, 7], [10, 7]], edge: [13.4, 13.6], lit: 2 }, { at: [[2.4, 1.6], [6, 0], [9, 2.6], [9.4, 8], [1, 8]], edge: [6, 6.4], lit: 2 }, { at: [[11, 6], [13.6, 6], [14.4, 9], [10.4, 9]], edge: [13, 13], lit: 1 }],
+    [{ at: [[1.4, 3.6], [4, 3], [6, 5], [6, 7], [0.4, 7]], edge: [4, 4], lit: 1 }, { at: [[8.6, 1], [12.4, 0], [15.4, 3], [16, 8], [7.4, 8]], edge: [12, 12.6], lit: 2 }, { at: [[3, 6], [5.4, 6], [6.4, 9], [2, 9]], edge: [5, 5], lit: 1 }],
+    [{ at: [[7, 1.4], [10, 0.6], [12.4, 3], [12.4, 6], [6, 6]], edge: [10, 10], lit: 2 }, { at: [[1.6, 4], [4.4, 3], [7, 5], [7.4, 9], [0.6, 9]], edge: [4.6, 5], lit: 2 }, { at: [[12.4, 4.6], [15.4, 4], [17.4, 6.6], [17.4, 9], [11, 9]], edge: [15, 15], lit: 2 }],
+  ] },
+};
+const within = (at: Block['at'], x: number, y: number): boolean => at.every(([ax, ay], i) => { const [bx, by] = at[(i + 1) % at.length]; return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0; });
+/** A plain boulder, hewn and not beaten round as a vein's rock is: two flat faces and a lit head. `capped`: snow lies on it. */
+function boulder(kind: BoulderKind, v: number, capped: boolean): string[] {
+  const { w, h, of } = BOULDERS[kind], g = blank(w, h);
+  of[v].forEach(({ at, edge, lit, treads }, n) => {
+    const y0 = Math.min(...at.map((p) => p[1])), y1 = Math.max(...at.map((p) => p[1])), top = (x: number) => treads?.reduce((t, [from, row]) => (x >= from ? row : t), h) ?? 0;
+    const mine = (x: number, y: number) => y >= top(x) && within(at, x + 0.5, y + 0.5);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!mine(x, y)) {
+        // a dark join where it lies against the one behind
+        if (g.at[y * w + x] !== '.' && (mine(x - 1, y) || mine(x + 1, y) || mine(x, y + 1))) put(g, x, y, 'k');
+        continue;
+      }
+      let over = 1;
+      while (over <= lit && mine(x, y - over)) over++;
+      const shade = x + 0.5 > edge[0] + ((edge[1] - edge[0]) * (y - y0)) / (y1 - y0), low = y >= y1 - 2;
+      // (its marks are chips of a few pixels, not grains: calmer to look at, and a third fewer triangles)
+      const chip = roll((x + (y >> 1)) >> 2, y >> 1, 100 + v * 3 + n);
+      // (a tread's first row is all one sees of it from above in 3D: plain stone, or a slab outshines the ore; the lit lip is under it)
+      put(g, x, y, over <= lit ? (shade || (treads && over === 1) ? 'r' : chip < 0.4 && !treads ? 'H' : 'R') : shade ? (low ? 'k' : 'd') : low || (chip > 0.8 && !treads) ? 'r' : 'R');
+    }
+  });
+  // snow where it can lie: the uppermost of each column, two deep away from the wind
+  if (capped) for (let x = 0; x < w; x++) for (let y = 0, n = roll(x, 4, v) < 0.45 ? 2 : 1; y < h - 3 && n; y++) if (g.at[y * w + x] !== '.') (put(g, x, y, 'W'), n--);
   return rowsOf(g);
 }
 
@@ -213,12 +366,51 @@ const REEDS: readonly (readonly (readonly [root: number, tip: number, top: numbe
   [[3, 0, 6], [6, 9, 3], [3, 2, 1, 1], [5, 6, 0, 1], [5, 5, 7], [6, 8, 8], [4, 1, 9]],
 ];
 /** Where a blade stands at row `y`: it leans more the higher it goes. */
-const lean = (root: number, tip: number, top: number, y: number) => Math.round(root + (tip - root) * ((11 - y) / (11 - top)) ** 2);
+const lean = (root: number, tip: number, top: number, y: number, foot = 11) => Math.round(root + (tip - root) * ((foot - y) / (foot - top)) ** 2);
 function reed(v: number): string[] {
   const g = blank(10, 12);
   REEDS[v].forEach(([root, tip, top, head], n) => {
     for (let y = 11; y >= top; y--) put(g, lean(root, tip, top, y), y, y > 9 ? 'd' : tip < root ? 'G' : n % 2 ? 'g' : 'd');
     if (head) for (let y = top + 1; y < top + 5; y++) put(g, lean(root, tip, top, y), y, 'T'), put(g, lean(root, tip, top, y) + 1, y, 's');
+  });
+  return rowsOf(g);
+}
+
+/** Stalks of cane, the ones behind first: root and tip across, the row of the tip, the row of a leaf (its side by its sign). */
+const CANES: readonly (readonly (readonly [root: number, tip: number, top: number, leaf: number])[])[] = [
+  [[3, 1, 4, -10], [7, 8, 2, 9], [5, 4, 0, -7]],
+  [[4, 2, 2, -8], [6, 7, 0, 7], [7, 9, 6, 11]],
+  [[3, 2, 1, -9], [5, 5, 5, 10], [7, 7, 0, 8]],
+];
+function cane(v: number): string[] {
+  const g = blank(12, 16), foot = 15;
+  CANES[v].forEach(([root, tip, top, leaf], n) => {
+    const at = (y: number) => lean(root, tip, top, y, foot), side = Math.sign(leaf), l = Math.abs(leaf);
+    for (let y = foot; y >= top; y--) put(g, at(y), y, y > 12 ? 'd' : n % 2 ? 'g' : 'G');
+    for (const [dx, dy, c] of [[1, 0, 'g'], [2, -1, 'G'], [3, -1, 'G']] as const) put(g, at(l) + side * dx, l + dy, c);
+    // the plume, blown over to one side
+    for (const [dx, dy, c] of [[0, 0, 't'], [0, 1, 'T'], [1, 1, 't'], [0, 2, 'T'], [1, 2, 't'], [1, 3, 'T'], [2, 3, 's'], [2, 4, 's']] as const) put(g, at(top) + dx, top + dy, c);
+  });
+  return rowsOf(g);
+}
+
+/** Blades of sedge, short and spread wide, the ones behind first: root and tip across, the row of the tip. */
+const SEDGES: readonly (readonly (readonly [root: number, tip: number, top: number])[])[] = [
+  [[5, 0, 3], [7, 12, 2], [6, 3, 0], [6, 9, 1], [5, 1, 5], [7, 11, 5]],
+  [[5, 1, 2], [7, 12, 4], [6, 5, 0], [7, 10, 1], [5, 0, 5], [6, 8, 3]],
+  [[5, 0, 4], [7, 11, 1], [5, 2, 1], [6, 7, 0], [7, 12, 5], [6, 4, 3]],
+];
+function sedge(v: number): string[] {
+  const g = blank(13, 8);
+  SEDGES[v].forEach(([root, tip, top], n) => {
+    for (let y = 7; y >= top; y--) {
+      // (a blade that lies over runs along its row, up to where the row below left it)
+      const x = lean(root, tip, top, y, 7), from = y < 7 ? lean(root, tip, top, y + 1, 7) : x, step = Math.sign(from - x);
+      for (let i = x; ; i += step) {
+        put(g, i, y, y > 5 ? 'd' : tip < root ? 'G' : n % 2 ? 'g' : 'd');
+        if (!step || i + step === from) break;
+      }
+    }
   });
   return rowsOf(g);
 }
@@ -285,16 +477,22 @@ function crag(v: number): string[] {
   return rowsOf(g);
 }
 
-/** The rows of a plant's variant. */
-export function grow(kind: PlantKind, v: number, vein = false): string[] {
+/** The rows of a plant's variant. `more`: a rock's vein shows, a boulder is capped with snow. */
+export function grow(kind: PlantKind, v: number, more = false): string[] {
   switch (kind) {
-    case 'pine': case 'snowpine': return conifer(v, kind === 'snowpine');
+    case 'pine': case 'snowpine': return conifer(v, PINES[v], [21, 19, 23][v], 17, 3, kind === 'snowpine', true);
+    case 'iron': return conifer(v, IRONS[v], [23, 20, 24][v], 13, 3, false, false);
+    case 'ash': return ash(v);
+    case 'willow': return willow(v);
     case 'dead': return bare(v);
     case 'bush': return bush(v);
-    case 'rock': return rock(v, vein);
+    case 'rock': return rock(v, more);
+    case 'split': case 'slab': case 'stones': return boulder(kind, v, more);
     case 'stump': return stump(v);
     case 'rubble': return rubble(v);
     case 'reed': return reed(v);
+    case 'cane': return cane(v);
+    case 'sedge': return sedge(v);
     case 'fern': return [...FERNS[v]];
     case 'flower': return flower(v);
     case 'crystal': return crystal(v);

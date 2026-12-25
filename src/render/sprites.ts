@@ -8,7 +8,7 @@ import { type Coat, putOn } from './coat';
 import { BOSS_LOOKS, GUARDIANS } from './bossrows';
 import { HURT, STEPPERS, from, moved } from './strides';
 import { MARK, coatOf } from './coats';
-import { grow, plantPalette, type PlantKind } from './plants';
+import { grow, plantPalette, type BoulderKind, type PlantKind } from './plants';
 
 export type Palette = Record<string, string>;
 
@@ -1607,10 +1607,15 @@ function treeSpriteRaw(kind: string, leaf: string, trunk: string, v = 0): HTMLCa
   return fromMatrix(`tree:${kind}:${leaf}:${trunk}:${v}`, () => grow(kind as PlantKind, v), () => plantPalette(leaf, bark));
 }
 
-/** A boulder, grown (plants.ts); `ore` '' for plain stone. */
+/** A vein's rock, grown (plants.ts); `ore` '' for plain stone. */
 function rockSpriteRaw(rock: string, ore: string, depleted: boolean, v = 0): HTMLCanvasElement {
   if (depleted) return fromMatrix(`rock:${rock}:out:${v}`, () => grow('rubble', v), () => plantPalette(rock, rock));
   return fromMatrix(`rock:${rock}:${ore}:${v}`, () => grow('rock', v, !!ore), () => plantPalette(rock, ore || rock));
+}
+
+/** A plain boulder of the wild, in one of its shapes; `capped`: snow lies on it. */
+function wildStoneRaw(kind: BoulderKind, rock: string, capped: boolean, v = 0): HTMLCanvasElement {
+  return fromMatrix(`${kind}:${rock}:${capped ? 1 : 0}:${v}`, () => grow(kind, v, capped), () => plantPalette(rock, rock));
 }
 
 function cragSpriteRaw(rock: string, moss: string, cut: boolean, v = 0): HTMLCanvasElement {
@@ -1621,9 +1626,9 @@ function cragSpriteRaw(rock: string, moss: string, cut: boolean, v = 0): HTMLCan
 
 /** The blooms of the three flower tufts. */
 const BLOOM = ['#e0607a', '#e8c046', '#d8584c'];
-/** A bush, reed, flower tuft or crystal, grown: `color` is its leaf (or its stone); a reed's heads are brown. */
+/** A bush, reed (cane, sedge), flower tuft or crystal, grown: `color` is its leaf (or its stone); a reed's heads are brown, a cane's plumes straw. */
 function smallSpriteRaw(kind: string, color: string, v = 0): HTMLCanvasElement {
-  const second = kind === 'reed' ? '#7a4a28' : kind === 'flower' ? BLOOM[v] : color;
+  const second = kind === 'reed' ? '#7a4a28' : kind === 'cane' ? '#8a7a50' : kind === 'flower' ? BLOOM[v] : color;
   return fromMatrix(`small:${kind}:${color}:${v}`, () => grow(kind as PlantKind, v), () => plantPalette(color, second), kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
 }
 
@@ -1746,6 +1751,7 @@ export function snareSprite(fur: string, caught: boolean): HTMLCanvasElement {
 export const humanSprite = memoArgs(humanSpriteRaw);
 export const treeSprite = memoArgs(treeSpriteRaw);
 export const rockSprite = memoArgs(rockSpriteRaw);
+export const wildStone = memoArgs(wildStoneRaw);
 export const cragSprite = memoArgs(cragSpriteRaw);
 export const smallSprite = memoArgs(smallSpriteRaw);
 export const monsterSprite = memoArgs(monsterSpriteRaw);

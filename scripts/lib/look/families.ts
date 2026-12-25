@@ -390,25 +390,46 @@ export async function lands(): Promise<FamilyOut> {
   stageOff();
   plates(false);
   people(false);
-  const day: Cell[] = [], night: Cell[] = [], water: Cell[] = [];
-  const view = async (id: string, label: string, x: number, y: number, into: Cell[], l: Light) => {
-    light(l);
-    await lookAt(x, y, 2.5);
+  const day: Cell[] = [], night: Cell[] = [], water: Cell[] = [], stones: Cell[] = [], reeds: Cell[] = [], woods: Cell[] = [], afar: Cell[] = [];
+  const view = async (id: string, label: string, x: number, y: number, into: Cell[], l: Light, zoom = 2.5, timed = false, season = 0) => {
+    light(l, season);
+    await lookAt(x, y, zoom);
+    if (season) await weatherIn();
     G().monsters = [];
     rewind();
     run(4);
-    const p = whole(grab());
-    into.push({ id: `${id}.${l}`, label: `${label} · ${l}`, pic: p, read: { flat: flatShare(p, null) } });
+    const p = whole(grab()), c: Record<string, number> = timed ? cost() : {};
+    into.push({ id: `${id}.${l}${season ? `.${SEASONS[season]}` : ''}`, label: `${label} · ${l}${season ? `, ${SEASONS[season]}` : ''}${timed ? ` · ${c.ms.toFixed(1)} ms${c.calls ? ` · ${c.calls} calls · ${Math.round(c.triangles / 1000)}k triangles` : ''}` : ''}`, pic: p, read: { flat: flatShare(p, null), ...c } });
   };
   for (const r of REALM2_REGIONS) {
     // (off the clearing, where the land has its trees and stones)
     const [x, y] = clearing(r.id), s = SPOTS[r.id].shore;
     await view(r.id, `${r.id} ${r.name}`, x + 14, y + 6, day, 'day');
     if (is3d()) await view(r.id, `${r.id} ${r.name}`, x + 14, y + 6, night, 'night');
+    // (where boulders lie thick: as near as one plays, then from afar for what they cost)
+    if ('GHJK'.includes(r.id)) {
+      const at = x + (r.id === 'H' ? 20 : r.id === 'J' ? 6 : 14);
+      for (const l of ['day', 'dusk'] as const) await view(`${r.id}.stones`, `${r.id} ${r.name}`, at, y + 8, stones, l, 4, true);
+      await view(`${r.id}.stones.afar`, `${r.id} from afar`, at, y + 8, afar, 'day', 1.25, true);
+    }
+    // (and reeds, the same)
+    if ('BD'.includes(r.id)) {
+      for (const l of ['day', 'dusk'] as const) await view(`${r.id}.reeds`, `${r.id} ${r.name}`, x + 14, y + 6, reeds, l, 4, true);
+      await view(`${r.id}.reeds.afar`, `${r.id} from afar`, x + 14, y + 6, afar, 'day', 1.25, true);
+    }
+    // (and a wood)
+    if ('AE'.includes(r.id)) {
+      for (const season of r.id === 'A' ? [0, 3] : [0]) for (const l of ['day', 'dusk', 'night'] as const) await view(`${r.id}.wood`, `${r.id} ${r.name}`, x + 20, y + 8, woods, l, 4, true, season);
+      // (the snow gone again: it would be in the next one's frame time)
+      light('day');
+      await weatherIn();
+      await view(`${r.id}.wood.afar`, `${r.id} from afar`, x + 14, y + 6, afar, 'day', 1.25, true);
+    }
     if (s) await view(`${r.id}.water`, `${r.id} water`, s[0], s[1], water, 'day');
   }
   const v = is3d() ? '3d' : '2d', sheets = [...sheet(`lands-${v}-day`, 'Every land, as one walks it · day', day, 3, 0.45)];
   if (night.length) sheets.push(...sheet(`lands-${v}-night`, 'Every land · night', night, 3, 0.45));
+  sheets.push(...sheet(`stones-${v}`, 'Where boulders lie thick', stones, 2, 0.7), ...sheet(`reeds-${v}`, 'Where reeds stand thick', reeds, 2, 0.7), ...sheet(`woods-${v}`, 'Where trees stand thick', woods, 3, 0.7), ...sheet(`crowds-afar-${v}`, 'Where trees, reeds and boulders are many, from afar', afar, 2, 0.7));
   sheets.push(...sheet(`water-${v}`, 'Water and its edge', water, 3, 0.45));
   return { sheets, findings: [] };
 }

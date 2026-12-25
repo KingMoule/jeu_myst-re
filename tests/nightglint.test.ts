@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOUND_NEAR, foundLight, foundSpark, GLINT_FAR, GLINT_NEAR, glintInk, glintLevel, glintsFrom } from '../src/render/nightglint';
+import { FOUND_NEAR, FOUND_DARK, foundLight, foundSpark, GLINT_FAR, GLINT_NEAR, glintInk, glintLevel, glintsFrom } from '../src/render/nightglint';
 
 /** RGBA pixels of a drawing: `e` an eye, `o` the see-through outline, any other mark the hide. */
 function pixels(rows: string[]) {
@@ -45,6 +45,10 @@ describe('found in the dark', () => {
     expect(foundLight(0, 1)).toBe(1);
     expect(foundLight(1, 1)).toBeCloseTo(1.35);
     expect(foundLight(0.5, 1)).toBeCloseTo(1.175);
+    // (a dark thing takes more of it, none by day)
+    expect(foundLight(1, 1, FOUND_DARK)).toBeGreaterThan(foundLight(1, 1));
+    expect(foundLight(0, 1, FOUND_DARK)).toBe(1);
+    expect(foundLight(1, FOUND_NEAR, FOUND_DARK)).toBe(1);
     expect(foundLight(1, FOUND_NEAR)).toBe(1);
     expect(foundLight(1, 30)).toBe(1);
   });

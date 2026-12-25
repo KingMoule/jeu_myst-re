@@ -93,8 +93,9 @@ in triangles, view and shadow together), `scripts/kitpreview.ts` (town houses).
 
 ### 2.1 Plants
 `grow(kind, v)` gives a sprite's rows; `plantPalette(leaf, bark)` its paints; `variantAt(x, y)` which of the 3 variants
-stands on a tile. A crown is a list of `Ball`s `[x, y, rx, ry]`, the ones behind first. Worked example: `CROWNS.oak` with
-`leafy`. Callers go through `treeSprite(kind, leaf, trunk, v)`, `rockSprite(rock, ore, depleted, v)`,
+stands on a tile. A crown is two or three `Mass`es `[x0, x1, y0, y1]`, the ones behind first: a broad flat lit top and a dark
+underside, since in 3D every small step of an outline is a rib. Worked example: `CROWNS.oak` with `leafy`; `conifer` for
+tiers. `tests/plants.test.ts` holds each kind of tree to an outline of its own. Callers go through `treeSprite(kind, leaf, trunk, v)`, `rockSprite(rock, ore, depleted, v)`,
 `smallSprite('bush', color, v)`. Letters: `k d g G L` leaf from dark to light, `s t T` wood, `k d r R H` stone, `q o O` a
 vein, `W` snow.
 
