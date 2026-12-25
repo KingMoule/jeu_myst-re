@@ -34,6 +34,7 @@ const cls = (...c: (string | false | undefined)[]): string => {
 
 const isRef = (c: Cell): c is Ref => !!c && typeof c === 'object' && 'id' in c;
 const isChips = (c: Cell): c is { chips: Need[] } => !!c && typeof c === 'object' && 'chips' in c;
+const isLine = (c: Cell): c is { line: string } => !!c && typeof c === 'object' && 'line' in c;
 const isAct = (c: Cell): c is Act => !!c && typeof c === 'object' && 'act' in c;
 /** Nothing in it: neither a value nor a word. */
 export const isBlank = (c: Cell | undefined): boolean => c === null || c === undefined || c === '' || (Array.isArray(c) && !c.length) || (isChips(c) && !c.chips.length);
@@ -50,7 +51,8 @@ export function numberIn(text: string): number | null {
   const m = LEADS.exec(text);
   return m && +m[1].replace(/,/g, '');
 }
-const wordsOf = (c: Cell): string => (Array.isArray(c) ? (c[0]?.text ?? '') : isRef(c) ? c.text : typeof c === 'string' ? c : typeof c === 'number' ? String(c) : '');
+const plainOf = (line: string): string => line.replace(/\*\*|\[\[[^\]|]*\||\]\]/g, '');
+const wordsOf = (c: Cell): string => (Array.isArray(c) ? (c[0]?.text ?? '') : isRef(c) ? c.text : isLine(c) ? plainOf(c.line) : typeof c === 'string' ? c : typeof c === 'number' ? String(c) : '');
 
 /** Is it a column of numbers, though some are written out? Names never are, whatever stands in them. */
 function counts(col: Col, i: number, rows: readonly Row[]): boolean {
@@ -60,7 +62,7 @@ function counts(col: Col, i: number, rows: readonly Row[]): boolean {
 }
 const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
-/** The rows by one heading (`key`, or `-key` from the most down). What is not noted, or no number among numbers, stays last either way; equals keep their order. */
+/** The rows by one heading (`key`, or `-key` from the most down). What is not noted, or no number among numbers, stays last either way, and what is marked (old, short) just over it; equals keep their order. */
 export function sortRows(cols: readonly Col[], rows: readonly Row[], sort: string): Row[] {
   const down = sort.startsWith('-'), i = cols.findIndex((c) => c.key === (down ? sort.slice(1) : sort));
   if (i < 0) return [...rows];
@@ -71,9 +73,10 @@ export function sortRows(cols: readonly Col[], rows: readonly Row[], sort: strin
     return !num ? wordsOf(c) : typeof c === 'number' ? c : numberIn(wordsOf(c));
   };
   return rows
-    .map((r) => [r, value(r)] as const)
-    .sort(([, a], [, b]) => {
+    .map((r) => [r, value(r), Number(!!markOf(r, cols[i].key))] as const)
+    .sort(([, a, x], [, b, y]) => {
       if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+      if (x !== y) return x - y;
       const d = typeof a === 'number' ? (a === b ? 0 : a - (b as number)) : byName.compare(a, b as string);
       return down ? -d : d;
     })
@@ -107,6 +110,18 @@ export function refHtml(r: Ref, here = ''): string {
   const at = (k: string, v?: string) => (v ? ` data-${k}="${escapeHtml(v)}"` : '');
   return `<a class="wp-a" role="link" tabindex="0"${at('go', id)}${at('row', r.row)}${at('chip', chip)}>${text}</a>`;
 }
+/** One line of text: `**bold**` and `[[id|text]]`, all else as it is. */
+export function lineHtml(text: string, here = ''): string {
+  return text
+    .split(/(\*\*.+?\*\*|\[\[[^\]|]*\|[^\]]*\]\])/)
+    .map((part) => {
+      const link = /^\[\[([^\]|]*)\|([^\]]*)\]\]$/.exec(part);
+      if (link) return refHtml({ id: link[1], text: link[2] }, here);
+      const bold = /^\*\*(.+?)\*\*$/.exec(part);
+      return bold ? `<b>${escapeHtml(bold[1])}</b>` : escapeHtml(part);
+    })
+    .join('');
+}
 export const actHtml = (a: Act): string => `<button type="button" class="small wp-act" data-act="${a.act}" data-arg="${escapeHtml(a.arg)}">${escapeHtml(a.text)}</button>`;
 const dashHtml = (none: string = EMPTY.cell): string => {
   const said = escapeHtml(none[0].toUpperCase() + none.slice(1));
@@ -128,14 +143,23 @@ const chipHtml = (n: Need, here: string): string =>
 export function cellHtml(c: Cell, o: { here?: string; dec?: number; none?: string } = {}): string {
   if (c === null || c === undefined) return dashHtml(o.none);
   if (typeof c === 'number') return numHtml(c, o.dec);
-  if (typeof c === 'string') return escapeHtml(c);
+  // (a figure and its unit never part: "1.6 s")
+  if (typeof c === 'string') return escapeHtml(c.replace(/(\d) (?=(?:s|g|min|h)\b)/g, '$1\u00a0'));
   if (Array.isArray(c)) return c.map((r) => refHtml(r, o.here)).join(', ');
   if (isChips(c)) return `<div class="k-chips">${c.chips.map((n) => chipHtml(n, o.here ?? '')).join('')}</div>`;
   if (isAct(c)) return actHtml(c);
+  if (isLine(c)) return lineHtml(c.line, o.here);
   return refHtml(c, o.here);
 }
 
+/** The words beside a number that is not to be taken at its face. */
+const MARKS = [['short', NOTES.shortMark, NOTES.short], ['old', NOTES.oldMark, NOTES.old]] as const;
+const markOf = (r: Row, key: string): string => MARKS.flatMap(([is, word]) => (r[is]?.includes(key) ? [word] : [])).join(', ');
+
 // ------------------------------------------------------------------ the table
+
+/** A heading over figures breaks where it reads well: a short word stays with the next ("XP a minute", "at the bench"). */
+const held = (title: string): string => title.replace(/(?<=(?:^| )\S{1,3}) /g, '\u00a0');
 
 /** Name and picture; several of them one after the other. */
 function namedHtml(c: Cell, r: Row, s: TableState, slot = '', none?: string): string {
@@ -165,12 +189,14 @@ export function tableHtml(t: Table, s: TableState = {}): string {
   const from = past && !s.whole && !rows.slice(0, past).some((r) => r.id !== undefined && r.id === s.at) ? past : 0;
   const cut = !s.whole && t.first && rows.length > t.first + 1 && !rows.slice(t.first).some((r) => r.id !== undefined && r.id === s.at) ? t.first : rows.length;
 
+  const sorts = !!t.sort && kept.filter((r) => !r.lit).length >= SORTS_FROM;
+  const barred = new Set(cols.filter(({ c, i }) => !c.title || kept.some((r) => isChips(r.cells[i]) || isAct(r.cells[i]))).map(({ i }) => i));
   const head = cols
     .map(({ c, i }) => {
       const p = `p${c.p ?? 1}`;
       if (!c.title) return `<td${cls(p)}></td>`;
-      const title = escapeHtml(c.title);
-      if (!t.sort || kept.filter((r) => !r.lit).length < SORTS_FROM || kept.some((r) => isChips(r.cells[i]) || isAct(r.cells[i]))) return `<th scope="col"${cls(p, c.num && 'num')}>${title}</th>`;
+      const title = escapeHtml(c.num ? held(c.title) : c.title);
+      if (!sorts || barred.has(i)) return `<th scope="col"${cls(p, c.num && 'num')}>${title}</th>`;
       const way = sort === c.key ? 'ascending' : sort === `-${c.key}` ? 'descending' : 'none';
       return `<th scope="col"${cls(p, c.num && 'num', way !== 'none' && 'by')} aria-sort="${way}"><button type="button" class="wp-sort" data-sort="${escapeHtml(t.id)}" data-key="${escapeHtml(c.key)}">${title}<i aria-hidden="true">${way === 'ascending' ? '▲' : '▼'}</i></button></th>`;
     })
@@ -178,7 +204,10 @@ export function tableHtml(t: Table, s: TableState = {}): string {
 
   // what a phone has no column for but a maker needs: what it takes, under the name
   const takes = cols.filter(({ c, i }) => (c.p ?? 1) > 1 && kept.some((r) => isChips(r.cells[i])));
+  // (and what the rows go by, when that is a column it has no room for)
+  const by = cols.find(({ c, i }) => sort && sort !== start && (c.p ?? 1) > 1 && !barred.has(i) && (sort === c.key || sort === `-${c.key}`));
   const under = (r: Row): string =>
+    (by && !isBlank(r.cells[by.i]) ? `<span class="wp-under u${by.c.p}">${escapeHtml(by.c.title)} ${cellHtml(r.cells[by.i], { dec: dec.get(by.i) })}${markOf(r, by.c.key) && ` (${markOf(r, by.c.key)})`}</span>` : '') +
     takes.map(({ c, i }) => {
       const x = r.cells[i];
       return isChips(x) && x.chips.length ? `<span class="wp-under u${c.p}">${x.chips.map((n) => `<span${cls(n.have < n.need && 'no')}>${fmtNum(n.have)}/${fmtNum(n.need)} ${escapeHtml(needName(n))}</span>`).join(', ')}</span>` : '';
@@ -195,7 +224,7 @@ export function tableHtml(t: Table, s: TableState = {}): string {
       const cells = cols
         .map(({ c, i }, at) => {
           const x = r.cells[i] ?? null, tag = at ? 'td' : 'th scope="row"';
-          const inner = i === named ? namedHtml(x, r, s, slot, c.none) + under(r) : cellHtml(x, { here: s.here, dec: dec.get(i), none: c.none });
+          const inner = i === named ? namedHtml(x, r, s, slot, c.none) + under(r) : cellHtml(x, { here: s.here, dec: dec.get(i), none: c.none }) + (markOf(r, c.key) && `<small class="wp-old">${markOf(r, c.key)}</small>`);
           return `<${tag}${cls(`p${c.p ?? 1}`, c.num && 'num', i === named && 'wp-name', isAct(x) && 'wp-do')}>${inner}</${at ? 'td' : 'th'}>`;
         })
         .join('');
@@ -207,11 +236,21 @@ export function tableHtml(t: Table, s: TableState = {}): string {
   const more = !folds ? '' : `<button type="button" class="wp-more" data-whole="${escapeHtml(t.id)}" aria-expanded="${cut === rows.length}">${cut < rows.length ? SITE.showAll : SITE.showLess}</button>`;
   const over = !past || (!from && !s.whole) ? '' : `<button type="button" class="wp-more over" data-whole="${escapeHtml(t.id)}" aria-expanded="${!from}">${from ? SITE.showBehind(past) : SITE.showLess}</button>`;
   // (the line on dashes goes with the columns that have some)
-  const dashes = /\bdash\b/i.test(t.note ?? '') ? [] : cols.filter(({ i }) => rows.slice(from, cut).some((r) => !r.lit && r.cells[i] === null)).map(({ c }) => `<span class="p${c.p ?? 1}">${escapeHtml(NOTES.dash(c.title, c.none ?? EMPTY.cell))}</span>`);
+  const lines = [t.note ?? []].flat();
+  const dashes = lines.some((x) => /\bdash\b/i.test(x)) ? [] : cols.filter(({ i }) => rows.slice(from, cut).some((r) => !r.lit && r.cells[i] === null)).map(({ c }) => `<span class="p${c.p ?? 1}">${escapeHtml(NOTES.dash(c.title, c.none ?? EMPTY.cell))}</span>`);
   // (a line that explains one column, "XP a minute: ...", goes with it)
-  const told = t.cols.findIndex((c) => c.title && t.note?.startsWith(`${c.title}:`));
-  const of = cols.find(({ i }) => i === told);
-  const note = !t.note || (told >= 0 && !of) ? '' : of && (of.c.p ?? 1) > 1 ? `<span class="p${of.c.p}">${escapeHtml(t.note)}</span>` : escapeHtml(t.note);
-  const notes = [note, ...dashes].filter(Boolean);
-  return `<div class="wp-tw${cols.length < 4 ? ' few' : ''}">${over}<table class="wp-t"${s.by ? ` aria-labelledby="${escapeHtml(s.by)}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}${notes.length ? `<p class="wp-note">${notes.join(' ')}</p>` : ''}</div>`;
+  const noteOf = (line: string): string => {
+    const told = t.cols.findIndex((c) => c.title && line.startsWith(`${c.title}:`));
+    const of = cols.find(({ i }) => i === told);
+    return told >= 0 && !of ? '' : of && (of.c.p ?? 1) > 1 ? `<span class="p${of.c.p}">${escapeHtml(line)}</span>` : escapeHtml(line);
+  };
+  const marks = MARKS.map(([is, , line]) => {
+    const on = cols.filter(({ c }) => rows.slice(from, cut).some((r) => r[is]?.includes(c.key)));
+    return on.length ? `<span class="p${Math.min(...on.map(({ c }) => c.p ?? 1))}">${escapeHtml(line)}</span>` : '';
+  });
+  const notes = [...lines.map(noteOf), ...marks, ...dashes].filter(Boolean);
+  // under the width at which some columns go, a list of all of them to sort by takes the place of the headings that are gone
+  const open = cols.filter(({ i }) => !barred.has(i)), now = sort.replace(/^-/, '');
+  const picks = !sorts || open.every(({ c }) => (c.p ?? 1) === 1) ? '' : `<div class="wp-by p${Math.max(...open.map(({ c }) => c.p ?? 1))}"><label>${SITE.sortBy} <select data-by="${escapeHtml(t.id)}">${open.some(({ c }) => c.key === now) ? '' : '<option value="" selected></option>'}${open.map(({ c }) => `<option value="${escapeHtml(c.key)}"${c.key === now ? ' selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}</select></label>${now ? `<button type="button" class="wp-turn" data-sort="${escapeHtml(t.id)}" data-key="${escapeHtml(now)}" aria-label="${SITE.sortTurn}" title="${SITE.sortTurn}">${sort.startsWith('-') ? '▼' : '▲'}</button>` : ''}</div>`;
+  return `<div class="wp-tw${cols.length < 4 ? ' few' : ''}">${picks}${over}<table class="wp-t"${s.by ? ` aria-labelledby="${escapeHtml(s.by)}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}${notes.length ? `<p class="wp-note">${notes.join(' ')}</p>` : ''}</div>`;
 }

@@ -1,12 +1,14 @@
-import { KILN_BATCH } from '../data/kiln';
+import { BANK_SECS, KILN_BATCH, type Ware } from '../data/kiln';
 import { MAT } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { PLAYER_RECIPES, type Recipe, type StationId } from '../data/recipes';
-import { CHIPS, COLS, FACTS, LEAD, linked, LISTS, NONE, SAY, STATION_WHERE, STATION_WHERE_REALM } from '../data/wiki/site';
+import { CHIPS, COLS, FACTS, LEAD, linked, LISTS, MARKET, NONE, SAY, STATION_WHERE, STATION_WHERE_REALM } from '../data/wiki/site';
 import type { Game } from './game';
+import { countMat } from './inventory';
 import { AHEAD, craftKind, recipesAt, recipeState } from './recipebook';
 import { openArticles } from './wiki';
-import { batchOf, craftSecs, harvestXp, HOME, needs, outRef, perMinute, plain, stationRef, tradeRef, wayTo, workSecs } from './wikikit';
+import { costOf, counterOf, marginOf, type Counter } from './wikicost';
+import { bankedParts, batchOf, craftSecs, harvestXp, HOME, lasting, needs, outRef, perMinute, plain, secs, soldOf, stationRef, tradeRef, wayTo, workSecs } from './wikikit';
 import { GROUP_OF, ref, RESOURCE, stationList, WARE_ROWS, type Known } from './wikiknown';
 import type { Chip, Col, Entry, ListPage, Row } from './wikitypes';
 
@@ -62,36 +64,53 @@ function resList(g: Game, k: Known, e: Entry): ListPage {
 
 // ------------------------------------------------------------------ what a station makes
 
+type Part = { id: string; qty: number };
 const MAKE_COLS: Col[] = [
   { key: 'makes', title: COLS.makes },
   { key: 'level', title: COLS.level, num: true },
   { key: 'takes', title: COLS.takes, p: 2 },
   { key: 'rate', title: SAY.atBench, num: true, p: 2, none: NONE.above },
   { key: 'xp', title: COLS.xp, num: true, p: 3 },
+  { key: 'cost', title: COLS.cost, num: true, p: 3, none: NONE.cost },
+  { key: 'profit', title: COLS.profit, num: true, p: 3, none: NONE.profit },
+  { key: 'gain', title: COLS.gain, num: true, p: 3, none: NONE.gain },
+  { key: 'sold', title: MARKET.hour, num: true, p: 3 },
 ];
+
+/** What a batch costs, leaves, leaves a minute (`sec`: none for what is out of reach, or not made at a stroke) and how many were sold, and which of them come of an old price or of what nobody sells now. Gear is not sold by the count: a blank. */
+function worth(g: Game, counter: Counter, takes: readonly Part[], out?: Part, sec: number | null = null): { cost: number | null; profit: number | null; gain: number | null; sold: number | ''; marks: Pick<Row, 'old' | 'short'> } {
+  const cost = costOf(g, counter, takes), left = marginOf(g, cost, out);
+  const of = (is: 'old' | 'short') => [...(cost[is] ? ['cost'] : []), ...(left[is] ? ['profit', ...(sec ? ['gain'] : [])] : [])];
+  const old = of('old'), short = of('short');
+  return { cost: cost.gold, profit: left.gold, gain: left.gold !== null && sec ? Math.round((left.gold * 60) / sec) : null, sold: out ? soldOf(g, out.id) : '', marks: { ...(old.length && { old }), ...(short.length && { short }) } };
+}
 
 const isReady = (g: Game, r: Recipe): boolean => recipeState(g, r) === 'open' && g.maxCraftable(r) > 0;
 
 /** The crafting window's rows, and at the Kiln the wares within reach, by level. The first tag of a row is its group. */
 function makingRows(g: Game, k: Known, st: StationId): Row[] {
-  const rows: Row[] = [];
+  const rows: Row[] = [], counter = counterOf(g);
   for (const r of recipesAt(g, st)) {
     const makes = outRef(k, r);
     if (!makes) continue;
     const ready = isReady(g, r);
     // (a secret not told yet has no pace: the cell says why)
     const shut = recipeState(g, r) === 'secret' && (r.quest ? SAY.taught : SAY.secret);
+    const w = worth(g, counter, r.inputs, r.outMat, !shut && g.level(r.skill) >= r.level ? craftSecs(g, r) : null);
     rows.push({
       id: r.id,
-      cells: [makes, r.level, needs(g, r.inputs), shut || perMinute(g, r.skill, r.level, r.xp, craftSecs(g, r)), r.xp],
+      cells: [makes, r.level, needs(g, r.inputs), shut || perMinute(g, r.skill, r.level, r.xp, craftSecs(g, r)), r.xp, w.cost, w.profit, w.gain, w.sold],
       tags: ready ? [craftKind(r), 'ready'] : [craftKind(r)],
+      ...w.marks,
     });
   }
   if (st !== 'kiln') return rows;
   for (const w of WARE_ROWS) {
     const makes = w.level <= g.level('kilncraft') + AHEAD ? ref(k, `item.${w.id}`, { text: batchOf(MAT[w.id].name, KILN_BATCH) }) : null;
     // (a ware is fired, not made at a stroke: no rate, and never "Ready")
-    if (makes) rows.push({ id: w.id, cells: [makes, w.level, needs(g, w.clay), null, w.xp * KILN_BATCH], tags: [GROUP_OF.get(w.id)!] });
+    if (!makes) continue;
+    const at = worth(g, counter, bankedParts(w), { id: w.id, qty: KILN_BATCH });
+    rows.push({ id: w.id, cells: [makes, w.level, needs(g, bankedParts(w)), null, w.xp * KILN_BATCH, at.cost, at.profit, at.gain, at.sold], tags: [GROUP_OF.get(w.id)!], ...at.marks });
   }
   return rows.sort((a, b) => (a.cells[1] as number) - (b.cells[1] as number));
 }
@@ -114,7 +133,7 @@ function makingList(g: Game, k: Known, e: Entry, st: StationId): ListPage {
       { label: '', value: wayTo({ station: st }) },
     ],
     chips: chipsOf(rows, [['ready', CHIPS.ready], ...groups.map((id) => [id, id] as const)]),
-    table: { id: e.key, cols: MAKE_COLS, rows, sort: 'level', note: SAY.makeNote },
+    table: { id: e.key, cols: MAKE_COLS, rows, sort: 'level', note: [SAY.makeNote, ...(st === 'kiln' ? [SAY.wareNote] : []), SAY.costNote, SAY.profitNote, SAY.gainNote] },
   };
 }
 
@@ -125,32 +144,51 @@ const READY_COLS: Col[] = [
   { key: 'where', title: COLS.where },
   { key: 'takes', title: COLS.takes, p: 2 },
   { key: 'enough', title: COLS.enough, num: true, p: 3, none: NONE.parts },
-  { key: 'rate', title: SAY.atBench, num: true, p: 2, none: NONE.above },
+  { key: 'time', title: SAY.time, p: 3 },
+  { key: 'rate', title: SAY.atBench, num: true, p: 2, none: NONE.unwatched },
+  { key: 'profit', title: COLS.profit, num: true, p: 3, none: NONE.profit },
   { key: 'level', title: COLS.level, num: true, p: 3 },
 ];
 /** So many of the closest, when nothing can be made. */
 const CLOSEST = 10;
 
-/** The share of a recipe's parts at hand, 0 to 1. */
-const shareOf = (g: Game, r: Recipe): number => r.inputs.reduce((n, i) => n + Math.min(1, g.craftHave(i.id) / i.qty), 0) / r.inputs.length;
+/** The share of the parts at hand, 0 to 1. */
+const shareOf = (parts: readonly Part[], have: (id: string) => number): number => parts.reduce((n, i) => n + Math.min(1, have(i.id) / i.qty), 0) / parts.length;
 
 /** Every recipe that is ready, the most XP a minute first; when none is, those that lack the least, of equals the ones nearest to the reader's level. A bench's name leads to its whole list. */
 function readyList(g: Game, k: Known, e: Entry): ListPage {
   const open = k.lists.flatMap((l) => (l.key.startsWith('making.') ? recipesAt(g, l.key.slice('making.'.length) as StationId) : [])).filter((r) => recipeState(g, r) === 'open');
   const ready = open.filter((r) => isReady(g, r));
+  const wares = k.entries.has(stationList('kiln')) ? WARE_ROWS.filter((w) => w.level <= g.level('kilncraft')) : [];
+  const counter = counterOf(g);
+  // (the cost has no column here)
+  const left = (takes: readonly Part[], out?: Part) => {
+    const { profit, marks } = worth(g, counter, takes, out);
+    return { profit, marks };
+  };
+  const batches = (w: Ware) => Math.min(...bankedParts(w).map((i) => Math.floor(countMat(g.p.inv, i.id) / i.qty)));
+  // (a batch is banked and left alone: its time is said, and no pace)
+  const wareRow = (w: Ware): Row[] => {
+    const makes = ref(k, `item.${w.id}`, { text: batchOf(MAT[w.id].name, KILN_BATCH) });
+    const at = left(bankedParts(w), { id: w.id, qty: KILN_BATCH });
+    return makes ? [{ id: w.id, cells: [makes, { ...stationRef(k, 'kiln'), row: w.id }, needs(g, bankedParts(w)), batches(w) || null, SAY.batch(lasting(BANK_SECS)), null, at.profit, w.level], ...at.marks }] : [];
+  };
   const rate = (r: Recipe) => perMinute(g, r.skill, r.level, r.xp, craftSecs(g, r));
   const row = (r: Recipe): Row[] => {
     const makes = outRef(k, r);
     if (!makes) return [];
-    const at = stationRef(k, r.station);
-    return [{ id: r.id, cells: [makes, at.id === stationList(r.station) ? { ...at, row: r.id } : at, needs(g, r.inputs), g.maxCraftable(r) || null, rate(r), r.level] }];
+    const at = stationRef(k, r.station), w = left(r.inputs, r.outMat);
+    return [{ id: r.id, cells: [makes, at.id === stationList(r.station) ? { ...at, row: r.id } : at, needs(g, r.inputs), g.maxCraftable(r) || null, secs(craftSecs(g, r)), rate(r), w.profit, r.level], ...w.marks }];
   };
   const page = { entry: e, crumbs: [HOME], picture: { kind: 'none', key: '' } as const, facts: [], chips: [] };
-  if (ready.length) {
+  const fired = wares.filter((w) => batches(w) > 0).reverse();
+  const note = [SAY.readyNote, SAY.leftNote, ...(wares.length ? [SAY.bankNote] : [])];
+  if (ready.length || fired.length) {
     ready.sort((a, b) => (rate(b) ?? 0) - (rate(a) ?? 0) || b.level - a.level);
-    return { ...page, lead: LISTS.ready.lead, table: { id: e.key, cols: READY_COLS, rows: ready.flatMap(row), sort: '-rate', note: SAY.readyNote } };
+    return { ...page, lead: LISTS.ready.lead, table: { id: e.key, cols: READY_COLS, rows: [...ready.flatMap(row), ...fired.flatMap(wareRow)], sort: '-rate', note } };
   }
-  const share = new Map(open.map((r) => [r, shareOf(g, r)]));
-  const near = open.sort((a, b) => share.get(b)! - share.get(a)! || b.level - a.level).slice(0, CLOSEST);
-  return { ...page, lead: SAY.readyNone, table: { id: e.key, cols: READY_COLS, rows: near.flatMap(row), note: SAY.readyNote } };
+  const near = [...open.map((r) => ({ share: shareOf(r.inputs, (id) => g.craftHave(id)), level: r.level, row: () => row(r) })), ...wares.map((w) => ({ share: shareOf(bankedParts(w), (id) => countMat(g.p.inv, id)), level: w.level, row: () => wareRow(w) }))]
+    .sort((a, b) => b.share - a.share || b.level - a.level)
+    .slice(0, CLOSEST);
+  return { ...page, lead: SAY.readyNone, table: { id: e.key, cols: READY_COLS, rows: near.flatMap((x) => x.row()), note } };
 }

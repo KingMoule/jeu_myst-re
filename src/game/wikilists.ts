@@ -5,7 +5,7 @@ import { workList } from './wikilistwork';
 import { worldList } from './wikilistworld';
 import type { Entry, ListPage } from './wikitypes';
 
-const WORLD: readonly string[] = ['beasts', 'greats', 'trades', 'lands', 'places', 'guides'];
+const WORLD: readonly string[] = ['beasts', 'greats', 'trades', 'lands', 'places', 'guides', 'named', 'quests', 'people'];
 /** The builder of a list, by its key: they stand together by what their rows are. */
 const builderOf = (key: string): ((g: Game, k: Known, e: Entry) => ListPage | null) => (WORLD.includes(key) ? worldList : /^(ready$|res\.|making\.)/.test(key) ? workList : goodsList);
 

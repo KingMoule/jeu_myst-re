@@ -3,6 +3,7 @@ import { escapeHtml } from '../../core/util';
 import { HOME, NO_PAGE, PORTALS, SITE, START } from '../../data/wiki/site';
 import type { Known } from '../../game/wikiknown';
 import type { Entry } from '../../game/wikitypes';
+import type { Words } from '../../data/wikidefs';
 import type { Pic } from './search';
 import { navGroups, type NavGroup } from './shell';
 
@@ -24,6 +25,12 @@ export interface Near {
   /** 0 to 1. */
   done: number;
 }
+/** The page of the day: its picture (html) and the first of Pell's words. */
+export interface Featured {
+  entry: Entry;
+  picture: string;
+  text: string;
+}
 export interface HomeOpts {
   reader: string;
   known: Known;
@@ -33,6 +40,7 @@ export interface HomeOpts {
   /** Pages a level brought, one line for each level: "Smithing 12: 3 new pages". */
   brought: readonly { skill: string; level: number; n: number }[];
   near: readonly Near[];
+  featured?: Featured | null;
   pic: Pic;
   /** The reader asked for a thing that has no page. */
   missing?: boolean;
@@ -41,6 +49,37 @@ export interface HomeOpts {
 
 /** What the band counts. */
 export const bandLine = (n: number, own: number): string => HOME.pages(n, own).replace(/\*\*(.*)\*\*/, '<b>$1</b>');
+
+/**
+ * The page of the day, of those with words of Pell's that this reader's own record has opened: none for a new character. Each page draws a number for the day
+ * and the highest is shown: a page that opens at noon changes the choice only when it is the choice.
+ */
+export function featuredOf(k: Known, words: Words, day: number): Entry | null {
+  let best: Entry | null = null, top = -1;
+  for (const e of k.listed) {
+    if (e.door !== 'yours' || !words[e.id]?.look) continue;
+    let h = 2166136261;
+    for (const c of `${day}/${e.id}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    if (h > top) [best, top] = [e, h];
+  }
+  return best;
+}
+/** The first sentences that fit, whole ones; one at least. */
+export function opening(text: string, max = 240): string {
+  const said = text.replace(/\*\*/g, '').trim();
+  const all = said.match(/[^]*?[.!?]+(?=\s|$)\s*/g) ?? [said];
+  let out = all[0];
+  for (const s of all.slice(1)) {
+    if ((out + s).trimEnd().length > max) break;
+    out += s;
+  }
+  return out.trimEnd();
+}
+function featuredHtml(f: Featured): string {
+  const name = escapeHtml(f.entry.title);
+  return `<section class="wk-feat"><h3>${HOME.featured}</h3><div>${f.picture}<div><button type="button" class="wk-a wk-ft" ${go(f.entry.id)}>${name}</button><p>${escapeHtml(f.text)} <button type="button" class="wk-a" ${go(f.entry.id)} aria-label="${HOME.readOn}: ${name}">${HOME.readOn}</button></p></div></div></section>`;
+}
 
 /** So few pages of one's own, and the left box tells where to begin instead of what is new. */
 const NEWCOMER = 8;
@@ -56,7 +95,7 @@ interface Tile {
   pic: string;
   links: NavGroup['links'];
 }
-/** The tiles there are: a group of the column with a page in it, then Food and what can be made now. */
+/** The tiles there are: what can be made now, a group of the column with a page in it, Food. */
 export function tilesOf(k: Known): Tile[] {
   const groups = new Map(navGroups(k).map((g) => [g.id, g.links]));
   const has = (id: string) => k.lists.some((e) => e.id === id);
@@ -67,8 +106,8 @@ export function tilesOf(k: Known): Tile[] {
     const to = has(own) ? own : links[0]?.id;
     return to ? [{ id, to, pic: FIRST[id], links: id === 'trades' ? [] : links }] : [];
   });
-  const quick: Tile[] = [{ id: 'food', to: 'list.food', pic: 'food', links: [] }, { id: 'ready', to: 'list.ready', pic: 'ready', links: [] }];
-  return [...out, ...quick.filter((t) => has(t.to))];
+  const quick = (id: 'ready' | 'food'): Tile[] => (has(`list.${id}`) ? [{ id, to: `list.${id}`, pic: id, links: [] }] : []);
+  return [...quick('ready'), ...out, ...quick('food')];
 }
 
 /** Where to look when a search found nothing: where the tiles lead. */
@@ -110,13 +149,13 @@ export function homeHtml(o: HomeOpts): string {
     .filter((n) => k.entries.has(n.id))
     .map((n) => rowHtml(n.id, pic(k.entries.get(n.id)!), n.title, n.left, `<span class="wk-ink" aria-hidden="true"><i style="width:${Math.round(Math.min(1, n.done) * 1000) / 10}%"></i></span>`));
   const start = own < NEWCOMER ? startHtml(o) : '';
-  // (release 2 puts the featured page here, over `near`)
   const boxes = start + box(HOME.fresh, fresh.slice(0, start ? 4 : NEW_ROWS).join('')) + box(HOME.near, near.join(''));
 
   const doors = `${tiles ? `<section class="wk-tiles"><h3>${HOME.portals}</h3><ul>${tiles}</ul></section>` : ''}${trades ? `<section class="wk-trades"><h3>${HOME.trades}</h3><ul>${trades}</ul></section>` : ''}`;
+  const featured = o.featured ? featuredHtml(o.featured) : '';
   const news = boxes ? `<div class="wk-boxes">${boxes}</div>` : '';
-  // (what is new and what is close stand first, once there is any)
-  return `${o.missing ? `<p class="wk-missing" role="status">${NO_PAGE}</p>` : ''}${band}${fresh.length || near.length ? news + doors : doors + news}${o.ferry ? `<p class="wk-last"><button type="button" class="wk-a" data-ferry>${HOME.ferry}</button></p>` : ''}`;
+  // (where to begin, what is new and what is close stand first, once there is any)
+  return `${o.missing ? `<p class="wk-missing" role="status">${NO_PAGE}</p>` : ''}${band}${news}${doors}${featured}${o.ferry ? `<p class="wk-last"><button type="button" class="wk-a" data-ferry>${HOME.ferry}</button></p>` : ''}`;
 }
 
 /** A newcomer's box: the best trade, food, the forge, how the book works; each only when it has a page. */

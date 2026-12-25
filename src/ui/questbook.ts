@@ -27,10 +27,10 @@ import { PLACE } from '../data/places';
 import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
 import { escapeHtml } from '../core/util';
-import { taughtName } from '../data/recipes';
-import { KEEPSAKE, KEEPSAKES } from '../data/homestead';
+import { KEEPSAKES } from '../data/homestead';
 import { keepsakeEarned, mountedTrophies } from '../game/homestead';
-import { chaseOdds, chestSpec, claimedUniques, owedUniques, pityBonus } from '../game/questrewards';
+import { claimedUniques, pityBonus } from '../game/questrewards';
+import { OWED_SAY, owedLines, rewardBits, rewardOf, rewardParts, type OwedLine } from '../game/questgives';
 import { ROUND_GOAL, ROUND_ID, longRound } from '../game/longround';
 import { lastOnRoad } from '../game/roundseen';
 import { WEEK_ID, WEEK_LEN, noticeCycle, noticePosted, weekIndex } from '../game/notices';
@@ -95,30 +95,6 @@ const SYS_NAME: Partial<Record<SysIcon, string>> = {
 };
 export const sysName = (s: SysIcon) => SYS_NAME[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
-/**
- * A reward as short parts ("150g", "400 Cooking xp", "the title Good Company", "a reward chest"). A chest that may
- * hold a unique says that it may, never which or how likely; one that pays what is owed, while any unique is (`owed`: how many).
- */
-export function rewardBits(r: Reward, owed = 0): string[] {
-  return rewardParts(r, owed).map(([, words]) => words);
-}
-
-/** The same, each with the picture of its cell. */
-function rewardParts(r: Reward, owed = 0): [pic: string, words: string][] {
-  const out: [string, string][] = [];
-  if (r.gold) out.push(['💰', `${r.gold}g`]);
-  for (const x of r.xp ?? []) out.push([SKILL_BY_ID[x.skill]?.icon ?? '✦', `${x.n} ${SKILL_BY_ID[x.skill]?.name ?? x.skill} xp`]);
-  const chest = chestSpec(r.chest);
-  if (chest) {
-    const unique = chaseOdds(chest, 0, owed) > 0;
-    out.push(['🎁', chest.small ? 'a small reward chest' : unique ? `a reward chest (it may hold a unique${chest.owed ? ' owed to you' : ''})` : 'a reward chest']);
-  }
-  if (r.keepsake) out.push([KEEPSAKE[r.keepsake]?.icon ?? '🎁', `the keepsake ${KEEPSAKE[r.keepsake]?.name ?? r.keepsake}`]);
-  if (r.teaches) out.push(['📜', `Teaches: ${taughtName(r.teaches)}`]);
-  if (r.title) out.push(['✦', `the title ${r.title}`]);
-  return out;
-}
-
 /** "Dusk in 12 min" / "Dusk now" for a timed step (null: no window). */
 export function waitLine(v: Pick<QuestView, 'waitMs' | 'waitPart'>): string | null {
   if (!v.waitPart) return null;
@@ -179,12 +155,6 @@ export interface QuestCard {
   /** On the Notices tab: the time it has left, and the phone's shorter words. */
   notice?: { line: string; short: string };
 }
-/** A unique owed to the player: its name, and its lore line under it. */
-export interface OwedLine {
-  name: string;
-  lore: string;
-}
-
 /** Every keepsake earned, hung or not (the Journal). */
 function keepsakeList(g: Game): { name: string; icon: string; hung: boolean; wall: boolean }[] {
   const hung = new Set(mountedTrophies(g.s).map((t) => t.id));
@@ -253,7 +223,7 @@ export function questCard(g: Game, v: QuestView): QuestCard {
     fresh: v.fresh,
     resumes: v.resumes,
     reward: rewardBits(v.reward),
-    pics: rewardParts(v.reward).map(([pic]) => pic),
+    pics: rewardParts(v.reward).map((p) => p.pic),
     journal: def.journal,
   };
   if (v.status === 'active' && run && cur >= 0) {
@@ -275,10 +245,10 @@ export function questCard(g: Game, v: QuestView): QuestCard {
  * Round's own lines. Any other card comes back as it is. Not in `questCard`: the HUD never needs them.
  */
 function withBook(g: Game, c: QuestCard, owed: OwedLine[]): QuestCard {
-  const reward = defOf(g, c.id)!.reward;
-  if (c.status !== 'done' && chestSpec(reward.chest)?.owed) {
-    c.owed = owed;
-    c.reward = rewardBits(reward, owed.length);
+  const gives = rewardOf(g, c.id, c.status === 'done', () => owed);
+  if (gives.owed) {
+    c.owed = gives.owed;
+    c.reward = gives.parts.map((p) => p.words);
   }
   if (c.id !== ROUND_ID) return c;
   const run = g.p.quests?.a[c.id];
@@ -382,7 +352,7 @@ export const bookBadge = (g: Game): string | null => (bookOpen(g) && (welcomeDue
 /** Everything the book shows (pure; the panel draws it). */
 export function questbookModel(g: Game) {
   const L = questbookLists(g);
-  const owed = owedUniques(g).map((u): OwedLine => ({ name: u.name, lore: u.lore }));
+  const owed = owedLines(g);
   const card = (v: QuestView) => withBook(g, questCard(g, v), owed);
   const q = g.p.quests;
   const done = L.done.map(card);
@@ -586,7 +556,7 @@ export function cardHtml(c: QuestCard, folded: boolean | null): string {
   const steps = c.status === 'available' ? aheadOnly(c) : c.status === 'done' ? '' : stepsHtml(c);
   const pays = c.reward.map((r, i) => `<span class="q-pay">${plainCell(c.pics[i], r)}<span>${esc(r)}</span></span>`).join('');
   const reward = pays ? `<div class="q-reward"><span class="dim">Reward:</span>${pays}</div>` : '';
-  const owed = !c.owed ? '' : c.owed.length ? `<div class="q-gloss">The chest may hold one of these:</div>${owedHtml(c.owed)}` : '<div class="q-gloss">Nothing is owed to you now, so the chest holds a piece of gear rolled for your level.</div>';
+  const owed = !c.owed ? '' : c.owed.length ? `<div class="q-gloss">${OWED_SAY.some}</div>${owedHtml(c.owed)}` : `<div class="q-gloss">${OWED_SAY.none}</div>`;
   const journal = c.status === 'done' ? `<div class="q-journal">${esc(c.journal)}</div>` : '';
   const set = c.status === 'active' ? `<button class="small q-aside" data-qa="abandon" data-q="${c.id}" title="Back to Available. Your progress is kept.">Set aside</button>` : '';
   const acts = btns.length || set ? `<div class="q-acts">${set}<span class="spacer"></span>${btns.join('')}</div>` : '';

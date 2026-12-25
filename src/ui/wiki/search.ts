@@ -7,6 +7,7 @@ import { escapeHtml } from '../../core/util';
 import { EVERYDAY, NAV_GROUPS, SEARCH } from '../../data/wiki/site';
 import type { Known } from '../../game/wikiknown';
 import type { Entry } from '../../game/wikitypes';
+import { near } from './typo';
 
 /** Lower case, no accent, no apostrophe, single spaces: how names and what is typed are compared. */
 export const plain = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -53,13 +54,15 @@ export interface Hit {
   /** The name it was found by, when that is the name of a line on its page ("Iron Sword" on the Sword's). */
   as?: string;
   row?: string;
+  /** Nothing goes by what was typed; this is a slip or two from it. */
+  near?: true;
 }
 
 /** The first page an everyday word leads to: `whole` typed out, or its first three letters and more. */
 function everyday(ix: Index, words: readonly string[]): { entry: Entry; whole: boolean } | null {
   for (const whole of [true, false])
     for (const d of EVERYDAY) {
-      const entry = ix.by.get(d.to);
+      const entry = ix.by.get(d.to) ?? ix.by.get(d.or ?? '');
       if (!entry) continue;
       const is = (w: string, x: string) => (whole ? forms(w).includes(x) : w.length >= 3 && x.startsWith(w));
       if (whole ? words.some((w) => d.words.some((x) => is(w, x))) : words.length === 1 && d.words.some((x) => is(words[0], x))) return { entry, whole };
@@ -99,11 +102,34 @@ export function find(ix: Index, typed: string): Hit[] {
   return hits.sort((a, b) => a.rank - b.rank || +(a.hit.entry.door === 'named') - +(b.hit.entry.door === 'named') || a.at - b.at).map((h) => h.hit);
 }
 
+/** So many of the closest, when nothing goes by what was typed. */
+const CLOSE = 6;
+/** What the box shows: what is found, or else the names closest to what was typed, the fewest slips first. */
+export function look(ix: Index, typed: string): Hit[] {
+  const hits = find(ix, typed);
+  const words = plain(typed).split(' ').filter(Boolean);
+  if (hits.length || !words.length) return hits;
+  const close = ix.items.flatMap((it, at) => {
+    const own = near(words, it.title.words);
+    let best = own ?? Infinity, by: Name | undefined;
+    for (const a of it.alias) {
+      const n = near(words, a.words);
+      if (n !== null && n < best) [best, by] = [n, a];
+    }
+    return best === Infinity ? [] : [{ hit: { entry: it.e, ...(by?.row && { as: by.said, row: by.row }), near: true as const }, best, at }];
+  });
+  for (const d of EVERYDAY) {
+    const entry = ix.by.get(d.to) ?? ix.by.get(d.or ?? ''), n = near(words, d.words);
+    if (entry && n !== null && !close.some((c) => c.hit.entry.id === entry.id)) close.push({ hit: { entry, near: true }, best: n + 0.5, at: -1 });
+  }
+  return close.sort((a, b) => a.best - b.best || a.at - b.at).slice(0, CLOSE).map((c) => c.hit);
+}
+
 // ------------------------------------------------------------------ the group of a page: on the results page and in the navigation column
 
 export type GroupId = Exclude<keyof typeof NAV_GROUPS, 'recent'>;
-const KIND_GROUP: Partial<Record<Entry['kind'], GroupId>> = { beast: 'creatures', boss: 'creatures', item: 'goods', gear: 'gear', skill: 'trades', res: 'land', land: 'land', place: 'land', guide: 'guides' };
-const LIST_GROUP: Readonly<Record<string, GroupId>> = { ready: 'making', beasts: 'creatures', greats: 'creatures', trades: 'trades', lands: 'land', places: 'land', guides: 'guides' };
+const KIND_GROUP: Partial<Record<Entry['kind'], GroupId>> = { beast: 'creatures', boss: 'creatures', item: 'goods', gear: 'gear', skill: 'trades', res: 'land', land: 'land', place: 'land', guide: 'guides', quest: 'people', person: 'people', shop: 'people', unique: 'gear', set: 'gear' };
+const LIST_GROUP: Readonly<Record<string, GroupId>> = { ready: 'making', beasts: 'creatures', greats: 'creatures', trades: 'trades', lands: 'land', places: 'land', guides: 'guides', named: 'gear', quests: 'people', people: 'people' };
 export function groupOf(e: Pick<Entry, 'kind' | 'key'>): GroupId {
   if (e.kind !== 'list') return KIND_GROUP[e.kind] ?? 'goods';
   const head = e.key.split('.')[0];
@@ -155,7 +181,8 @@ export function suggestHtml(hits: readonly Hit[], typed: string, o: { at: number
   const row = (i: number, attrs: string, inner: string, cls = '') =>
     `<button type="button" class="wk-hit${cls}${i === o.at ? ' on' : ''}" role="option" id="wk-hit-${i}" tabindex="-1" aria-selected="${i === o.at}" ${attrs}>${inner}</button>`;
   const some = hits.slice(0, o.max);
-  return some.map((h, i) => row(i, href(h), `${o.pic(h.entry)}${names(h, typed)}`)).join('') + row(some.length, 'data-all', `<span class="wk-hn">${escapeHtml(SEARCH.all(typed.trim()))}</span><span class="k-n">${hits.length}</span>`, ' all');
+  const line = hits[0].near ? `<p class="wk-nohit" role="status">${SEARCH.near}</p>` : '';
+  return line + some.map((h, i) => row(i, href(h), `${o.pic(h.entry)}${names(h, typed)}`)).join('') + row(some.length, 'data-all', `<span class="wk-hn">${escapeHtml(SEARCH.all(typed.trim()))}</span><span class="k-n">${hits.length}</span>`, ' all');
 }
 
 /** Before a letter is typed, on a phone, where the search is a sheet of its own: pages to go straight to, under their heading. */
@@ -169,5 +196,6 @@ export function resultsHtml(hits: readonly Hit[], said: readonly (Said & { entry
   const row = (h: Hit, line = '') => `<li><button type="button" class="wk-res" ${href(h)}>${pic(h.entry)}<span class="wk-hx">${names(h, typed)}${line ? `<span class="wk-line">${lit(line, typed)}</span>` : ''}</span></button></li>`;
   const sect = (title: string, rows: string) => `<section><h3>${title}</h3><ul class="wk-ress">${rows}</ul></section>`;
   const body = grouped(hits).map((g) => sect(NAV_GROUPS[g.id], g.hits.map((h) => row(h)).join(''))).join('') + (said.length ? sect(SEARCH.said, said.map((s) => row({ entry: s.entry }, s.line)).join('')) : '');
-  return `<h1 class="wk-name" tabindex="-1">${escapeHtml(SEARCH.results(typed.trim()))}</h1>${body || `<p class="wk-lead" role="status">${SEARCH.none} ${SEARCH.noneNext}</p>${lists.length ? `<ul class="wk-ress">${lists.map((entry) => row({ entry })).join('')}</ul>` : ''}`}`;
+  const line = hits[0]?.near ? `<p class="wk-lead" role="status">${SEARCH.near}</p>` : '';
+  return `<h1 class="wk-name" tabindex="-1">${escapeHtml(SEARCH.results(typed.trim()))}</h1>${line}${body || `<p class="wk-lead" role="status">${SEARCH.none} ${SEARCH.noneNext}</p>${lists.length ? `<ul class="wk-ress">${lists.map((entry) => row({ entry })).join('')}</ul>` : ''}`}`;
 }

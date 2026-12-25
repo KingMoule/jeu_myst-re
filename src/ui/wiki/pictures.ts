@@ -12,6 +12,7 @@ import { ROOTGRUBBER } from '../../data/places';
 import { RECIPE } from '../../data/recipes';
 import { SKILL_BY_ID } from '../../data/skills';
 import { TRAP_TIERS } from '../../data/trapping';
+import { PERSON, type PersonId } from '../../data/townsfolk';
 import { SETS, UNIQUE } from '../../data/uniques';
 import { WORLD_BOSS } from '../../data/worldbosses';
 import type { Picture } from '../../game/wikitypes';
@@ -114,6 +115,10 @@ function signOf(kind: Picture['kind'], key: string, tier?: number, name?: string
   if (kind === 'gear') return BASE[key] ? gearIcon(key, tier, name) : '';
   if (kind === 'skill') return SKILL_BY_ID[key as keyof typeof SKILL_BY_ID] ? skillIcon(key) : '';
   if (kind === 'station') return SIGNS[key] ?? '';
+  if (kind === 'unique') return UNIQUE[key] ? gearIcon(UNIQUE[key].base, UNIQUE[key].tier, UNIQUE[key].name) : '';
+  if (kind === 'set') return '✨';
+  if (kind === 'shop') return SIGNS[key] ?? '';
+  if (kind === 'person') return SIGNS[PERSON[key as PersonId]?.station ?? ''] ?? '👤';
   if (kind === 'list') return key.startsWith('making.') ? (SIGNS[key.slice(7)] ?? '') : '';
   return '';
 }

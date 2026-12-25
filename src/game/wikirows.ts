@@ -12,7 +12,7 @@ import { baseNumbers } from './loot';
 import { haulOf, type Find, type Thing } from './spoils';
 import { talismanOf } from './talismanry';
 import { levelFloor } from './wiki';
-import { gold, own, plain, priceOf, times } from './wikikit';
+import { gold, own, priceOf, times } from './wikikit';
 import type { Known } from './wikiknown';
 import type { Cell, Col, Row, Table } from './wikitypes';
 
@@ -35,8 +35,8 @@ export const FOUND_COLS: Col[] = [
   { key: 'price', title: COLS.price, num: true, none: NONE.price, p: 2 },
 ];
 
-/** A named piece or a set's has no page: its name alone, on a gilt row. */
-const thingCell = (k: Known, t: Thing): Cell => (t.what === 'good' ? own(k, `item.${t.id}`, t.name) : t.what === 'gear' ? own(k, `gear.${t.id}`, t.name) : plain(t.name));
+/** A named piece's line or a set's is gilt. */
+const thingCell = (k: Known, t: Thing): Cell => (t.what === 'good' ? own(k, `item.${t.id}`, t.name) : t.what === 'gear' ? own(k, `gear.${t.id}`, t.name) : own(k, `${t.what}.${t.id}`, t.name));
 const gilt = (t: Thing) => t.what === 'unique' || t.what === 'set';
 
 function foundRow(g: Game, k: Known, t: Thing, f: Find | null, kills: number): Row {
@@ -51,7 +51,7 @@ function foundRow(g: Game, k: Known, t: Thing, f: Find | null, kills: number): R
 export interface Left {
   /** Kills or harvests on the record. */
   kills: number;
-  /** "312 felled, about 7 g each."; '' when none was counted. */
+  /** "312 felled, about 7 g in coin each."; '' when none was counted. */
   line: string;
   /** Named pieces first, then goods, the most frequent first; without a row when there was neither. */
   table: Table;

@@ -1,6 +1,6 @@
 import { fmtNum } from '../core/util';
 import { MAT, NODE_DEF, SLOT_NAMES, type Slot } from '../data/items';
-import type { ClayId } from '../data/kiln';
+import { BANK_LOG, type ClayId, type Ware } from '../data/kiln';
 import { CAMP_KIND, MONSTER, ZONES } from '../data/monsters';
 import type { Recipe, StationId } from '../data/recipes';
 import { levelProgress, SKILL_BY_ID, type SkillId } from '../data/skills';
@@ -25,6 +25,9 @@ import type { Act, Entry, Fact, Need, Ref } from './wikitypes';
  * A name of the game's tables goes through `ref` (null: leave the row out); a name of the player's own record through `own`,
  * which never loses it. DOM-free; reads only.
  */
+
+/** What the Kiln takes for a banked batch (kilnBank): the clay, and the logs that keep the fire. */
+export const bankedParts = (w: Ware): { id: string; qty: number }[] => [...w.clay, { id: BANK_LOG, qty: w.bank }];
 
 // ------------------------------------------------------------------ links
 
@@ -77,6 +80,9 @@ export function catsOf(k: Known, e: Entry): Ref[] {
   });
   return all.filter((r) => !r.chip || !all.some((x) => !x.chip && x.text === r.text));
 }
+/** How many the reader has, bags and vault. */
+export const stockOf = (g: Game, id: string): number => countMat(g.p.inv, id) + countMat(g.p.stash, id);
+
 /** Main page, the list, and with `chip` its part. */
 export const crumbs = (k: Known, list: string, chip?: string): Ref[] => [HOME, ...refs(ref(k, list), chip ? ref(k, list, { chip, text: chipName(chip) }) : null)];
 
@@ -125,6 +131,8 @@ export const needs = (g: Game, inputs: readonly { id: string; qty: number }[]): 
   }),
 });
 
+/** So many were sold at the Trading Post in the last hour (it keeps no longer count that is whole). */
+export const soldOf = (g: Game, id: string): number => (g.s.market.history[id] ?? []).reduce((n, t) => n + (t.t > g.now - 3600 ? t.q : 0), 0);
 /** Seconds a craft takes this player (Game's own formula). */
 export const craftSecs = (g: Game, r: Recipe): number => r.time * Math.max(0.5, 1 - (g.level(r.skill) - r.level) * 0.01);
 /** Seconds a harvest takes this player; `what`: a catch chosen there (its own time and level). null for what grows or fills by itself. */

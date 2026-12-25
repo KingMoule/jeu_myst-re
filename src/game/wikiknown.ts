@@ -1,6 +1,6 @@
 import { NODE_AIMS } from '../data/aims';
 import { CROP } from '../data/crops';
-import { BASE, BASES, BUFF_LABELS, MAT, NODE_DEF, NODE_DEFS, SLOT_NAMES, type InvEntry, type Slot } from '../data/items';
+import { BASE, BASES, BUFF_LABELS, MAT, NODE_DEF, NODE_DEFS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { CLAYS, WARES } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
 import { ALL_LORES, LORE_BY_KIND, type FieldLoreDef } from '../data/lore';
@@ -10,7 +10,10 @@ import { PLACE, placeZone } from '../data/places';
 import { REALM2_REGIONS } from '../data/realm2';
 import { PLAYER_RECIPES, type Recipe, type StationId } from '../data/recipes';
 import { SKILL_BY_ID, SKILLS, type SkillId } from '../data/skills';
+import { PERSON, type PersonId } from '../data/townsfolk';
 import { TRAP_TIERS } from '../data/trapping';
+import { SET, UNIQUE } from '../data/uniques';
+import { QUEST_KIND, SHOP } from '../data/wiki/folk';
 import { GUIDES } from '../data/wiki/guides';
 import { EVERYDAY, LISTS, UNDER, type ResWord } from '../data/wiki/site';
 import { BOSSES, isRare } from '../data/wikidefs';
@@ -18,6 +21,8 @@ import { shutHere } from './bookfolk';
 import type { Game } from './game';
 import { GOALS, goalOpen, goalText } from './goals';
 import { AHEAD, hasRiddle, recipeLabel, recipeState } from './recipebook';
+import { isNotice } from './notices';
+import { activeRuns, defOf, offer } from './quests';
 import { openArticles } from './wiki';
 import type { Alias, Door, Entry, PageKind, Ref } from './wikitypes';
 
@@ -35,6 +40,8 @@ export interface Known {
   listed: readonly Entry[];
   /** The lists with a page in them, in the order of the navigation column. */
   lists: readonly Entry[];
+  /** The pieces of sets the reader has had: `<set>.<base>`. A set's page names no other. */
+  had: ReadonlySet<string>;
 }
 
 // ------------------------------------------------------------------ the tables
@@ -102,10 +109,11 @@ export const stationList = (station: StationId): string => `list.making.${statio
 
 /** Every list, in the order of the navigation column. */
 export const LIST_ORDER: readonly string[] = [
-  ...['beasts', 'greats', 'food', 'draughts', 'materials', 'finds', 'goods', 'gear.weapon', 'gear.offhand', 'gear.armour', 'gear.jewel', 'trades'],
+  ...['beasts', 'greats', 'food', 'draughts', 'materials', 'finds', 'goods', 'gear.weapon', 'gear.offhand', 'gear.armour', 'gear.jewel', 'named', 'trades'],
   'ready',
   ...['forge', 'hearth', 'workbench', 'alembic', 'lodge', 'tannery', 'yard', 'kiln'].map((s) => `making.${s}`),
   ...['lands', 'places', 'res.logging', 'res.mining', 'res.fishing', 'res.herbalism', 'res.cultivation', 'res.trapping', 'res.stone'],
+  ...['quests', 'people'],
   'guides',
 ].map((id) => `list.${id}`);
 
@@ -212,6 +220,51 @@ function doors(g: Game, seen: readonly string[], cut?: { skill: SkillId; level: 
   return { door, rows, taken, stations };
 }
 
+/** Named gear the reader holds, has a record of, or was seen with: pieces, sets, and of these the pieces had. */
+function namedOf(g: Game, seen: readonly string[]): { uniques: Set<string>; sets: Set<string>; had: Set<string> } {
+  const uniques = new Set<string>(), sets = new Set<string>(), had = new Set<string>();
+  const piece = (set: string, base: string) => {
+    if (Object.hasOwn(SET, set) && SET[set].pieces.some((p) => p.base === base)) (sets.add(set), had.add(`${set}.${base}`));
+  };
+  const item = (it: Item) => {
+    if (it.uniqueId && Object.hasOwn(UNIQUE, it.uniqueId)) uniques.add(it.uniqueId);
+    if (it.setId) piece(it.setId, it.base);
+  };
+  for (const e of [...g.p.inv, ...g.p.stash]) if (e && e.kind !== 'mat') item(e.item);
+  for (const it of Object.values(g.p.equip)) if (it) item(it);
+  for (const from of Object.values(g.p.spoils ?? {})) {
+    for (const id of Object.keys(from)) Object.hasOwn(UNIQUE, id) ? uniques.add(id) : Object.hasOwn(SET, id) && sets.add(id);
+  }
+  for (const id of seen) {
+    const [kind, key] = split(id);
+    if (kind === 'unique' && Object.hasOwn(UNIQUE, key)) uniques.add(key);
+    else if (kind === 'set') piece(...split(key));
+  }
+  return { uniques, sets, had };
+}
+
+/** The quests the reader has a page of: running, done and on offer, in the order of the Questbook. What the board posts for a while has none. */
+function questsOf(g: Game): Map<string, Door> {
+  const out = new Map<string, Door>();
+  for (const [d] of activeRuns(g)) out.set(d.id, 'yours');
+  for (const d of offer(g)) if (!out.has(d.id)) out.set(d.id, 'shown');
+  for (const id of g.p.quests?.d ?? []) if (defOf(g, id)) out.set(id, 'yours');
+  for (const id of out.keys()) if (isNotice(id)) out.delete(id);
+  return out;
+}
+
+/** Who the reader has met: spoken with, or served. The townsfolk live in the shared realm alone. */
+function peopleOf(g: Game, seen: readonly string[], quests: ReadonlyMap<string, Door>): Set<string> {
+  const met = new Set<string>();
+  if (!g.chunked) return met;
+  for (const id of seen) if (id.startsWith('person.') && Object.hasOwn(PERSON, split(id)[1])) met.add(split(id)[1]);
+  for (const [id, d] of quests) {
+    const { giver } = defOf(g, id)!;
+    if (d === 'yours' && 'person' in giver) met.add(giver.person);
+  }
+  return met;
+}
+
 // ------------------------------------------------------------------ other words for it
 
 const ODD: Readonly<Record<string, string>> = { wolf: 'wolves', staff: 'staves', leaf: 'leaves' };
@@ -225,6 +278,7 @@ export function otherNumber(title: string): string {
   return rest + (ODD[last] ?? (/[^aeiou]y$/.test(last) ? `${last.slice(0, -1)}ies` : `${last}s`));
 }
 
+const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 const texts = (...list: string[]): Alias[] => list.filter(Boolean).map((text) => ({ text }));
 /** What a good does, without its numbers: "attack speed". */
 const effectWord = (id: string): string => {
@@ -237,6 +291,8 @@ const other = (name: string | undefined, title: string): string => (name && name
 const ALIAS = new Map<string, Alias[]>([
   ...GOODS.map((id): [string, Alias[]] => [`item.${id}`, texts(otherNumber(MAT[id].name), effectWord(id))]),
   ...RESOURCES.map((r): [string, Alias[]] => [`res.${r.key}`, texts(otherNumber(r.name), other(MAT[r.yields].name, r.name))]),
+  ...(Object.keys(PERSON) as PersonId[]).map((id): [string, Alias[]] => [`person.${id}`, texts(PERSON[id].trade, ...PERSON[id].bodies.map((b) => other(b.name, PERSON[id].name)))]),
+  ['shop.counter', texts('shop', 'vendor', 'counter')],
   ...[...LIST_ORDER, ...GUIDES.map((x) => `guide.${x.id}`)].map((id): [string, Alias[]] => [id, texts(...EVERYDAY.filter((e) => e.to === id).flatMap((e) => e.words))]),
 ]);
 /** A good answers to its resource's name too, once that is known. */
@@ -245,7 +301,8 @@ const BY_SOURCE = new Map<string, Alias[]>(
 );
 function aliasOf(id: string, title: string): Alias[] {
   let a = ALIAS.get(id);
-  if (!a) ALIAS.set(id, (a = texts(otherNumber(title))));
+  // (a name of one's own has no other number)
+  if (!a) ALIAS.set(id, (a = /^(?:quest|person|shop|unique|set)\./.test(id) ? [] : texts(otherNumber(title))));
   return a;
 }
 
@@ -275,12 +332,26 @@ export function known(g: Game, seen: readonly string[] = []): Known {
   for (const h of heads) door.set(h.id, 'yours');
   for (const from of Object.values(g.p.spoils ?? {})) for (const id of Object.keys(from)) if (Object.hasOwn(BASE, id)) door.set(`gear.${id}`, 'yours');
 
+  const named = namedOf(g, seen);
+  for (const id of named.uniques) door.set(`unique.${id}`, 'yours');
+  for (const id of named.sets) door.set(`set.${id}`, 'yours');
+  for (const base of [...[...named.uniques].map((id) => UNIQUE[id].base), ...[...named.had].map((id) => split(id)[1])]) if (!door.has(`gear.${base}`)) door.set(`gear.${base}`, 'shown');
+  const quests = questsOf(g);
+  for (const [id, d] of quests) door.set(`quest.${id}`, d);
+  const people = peopleOf(g, seen, quests);
+  for (const id of people) door.set(`person.${id}`, 'yours');
+
   // the names of the rows that make it: "Iron Sword" leads to its line of the Sword's page
   const rowNames = new Map<string, Alias[]>();
   const say = (id: string, a: Alias) => void (rowNames.get(id)?.push(a) ?? rowNames.set(id, [a]));
   for (const r of rows) {
     if (r.outGear) say(`gear.${r.outGear.base}`, { text: recipeLabel(r), row: r.id });
     else if (r.outMat && r.name !== MAT[r.outMat.id].name && !r.name.includes('_')) say(`item.${r.outMat.id}`, { text: r.name });
+  }
+
+  for (const id of named.had) {
+    const [set, base] = split(id);
+    say(`set.${set}`, { text: SET[set].pieces.find((p) => p.base === base)!.name, row: base });
   }
 
   const entries = new Map<string, Entry>();
@@ -317,10 +388,19 @@ export function known(g: Game, seen: readonly string[] = []): Known {
     const list = gearList(b.slot);
     add('gear', b.id, b.name, SLOT_NAMES[b.slot], list === 'list.gear.armour' || list === 'list.gear.jewel' ? [list, `${list}#${b.slot}`] : [list]);
   }
+  for (const id of Object.keys(UNIQUE)) if (named.uniques.has(id)) add('unique', id, UNIQUE[id].name, UNDER.unique, ['list.named']);
+  for (const id of Object.keys(SET)) if (named.sets.has(id)) add('set', id, SET[id].name, UNDER.set, ['list.named']);
   for (const s of SKILLS) add('skill', s.id, s.name, UNDER.trade, ['list.trades']);
   for (const h of heads) {
     if (h.kind === 'land') add('land', h.key, h.name, UNDER.land, ['list.lands']);
     else if (h.kind === 'place') add('place', h.key, h.name, UNDER.place(ZONES[placeZone(PLACE[h.key]) ?? 1].name), ['list.places']);
+  }
+
+  for (const id of quests.keys()) add('quest', id, defOf(g, id)!.title, QUEST_KIND[defOf(g, id)!.kind], ['list.quests']);
+  for (const id of Object.keys(PERSON) as PersonId[]) if (people.has(id)) add('person', id, PERSON[id].name, capital(PERSON[id].trade), ['list.people']);
+  if (seen.includes('shop.counter')) {
+    door.set('shop.counter', 'yours');
+    add('shop', 'counter', SHOP.title, UNDER.shop, ['list.people']);
   }
 
   // (open from the first day; what a guide says of a thing not yet met, it keeps to itself: wikiguide.ts)
@@ -334,14 +414,14 @@ export function known(g: Game, seen: readonly string[] = []): Known {
   for (const e of listed) for (const c of e.cats) full.add(c);
   const lists = LIST_ORDER.filter((id) => full.has(id)).map((id) => LIST_ENTRY.get(id)!);
   for (const e of lists) entries.set(e.id, e);
-  return { entries, listed, lists };
+  return { entries, listed, lists, had: named.had };
 }
 
 /** The recipes in sight, in PLAYER_RECIPES order: what the tables of a page and a list are made of. */
 export const visibleRows = (g: Game): Recipe[] => PLAYER_RECIPES.filter((r) => recipeState(g, r) !== 'hidden');
 
 /** The page of a thing in the world or in a window; null when it has none. */
-export function pageOf(k: Known, what: { mob?: string; boss?: string; node?: string; mat?: string; gear?: string; place?: string; skill?: string; station?: string }): string | null {
+export function pageOf(k: Known, what: { mob?: string; boss?: string; node?: string; mat?: string; gear?: string; place?: string; skill?: string; station?: string; quest?: string; person?: string }): string | null {
   const boss = what.boss && BOSSES.find((b) => b.key === what.boss || b.record === what.boss)?.key;
   const ids = [
     boss && `boss.${boss}`,
@@ -352,6 +432,8 @@ export function pageOf(k: Known, what: { mob?: string; boss?: string; node?: str
     what.gear && `gear.${what.gear}`,
     what.skill && `skill.${what.skill}`,
     what.station && `list.making.${what.station}`,
+    what.quest && `quest.${what.quest}`,
+    what.person && `person.${what.person}`,
   ];
   return ids.find((id) => !!id && k.entries.has(id)) || null;
 }

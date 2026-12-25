@@ -37,8 +37,8 @@ import type { PlayerState } from './state';
  * A view asks `haulOf`, `haulKeys`, `fellFrom`, `bestOf` and `gotCount`, and nothing else: they hold no word of what has not been found, nor that there is any.
  */
 
-/** Kills (or harvests) since the record began, and the coin they left in all. */
-export type Felled = [kills: number, coin: number];
+/** Kills (or harvests) since the record began, and the coin they left in all; then the XP some of those kills gave, and how many they were (none of a kill older than that count). */
+export type Felled = [kills: number, coin: number, xp?: number, paid?: number];
 /** In how many of those kills it fell, how many in all, and which kill gave the first (1 on; 0: it was found before the record began). */
 export type Spoil = [times: number, qty: number, first: number];
 
@@ -107,6 +107,14 @@ export function noteFelled(g: Game, f: Fall, coin: number): void {
   if (fresh(f, g.actor.ref)) row[0]++;
   if (coin > 0) row[1] += coin;
   g.emit('spoils', f.key);
+}
+
+/** The XP the acting player had of it, their bonuses in it; call it after `noteFelled`. */
+export function noteXp(g: Game, f: Fall, xp: number): void {
+  const row = g.p.felled?.[f.key];
+  if (!row || !(xp > 0)) return;
+  row[2] = (row[2] ?? 0) + Math.round(xp);
+  row[3] = (row[3] ?? 0) + (fresh(f, `xp ${g.actor.ref}`) ? 1 : 0);
 }
 
 /** `entry` falls from it for the acting player (game.ts `dropLoot`, while `g.fallen` is set). */
@@ -231,6 +239,12 @@ function beforeAt(p: PlayerState, key: string): string[] {
   return ids.filter((id) => foundBefore(p, key, id));
 }
 
+/** A kill's mean XP, by the kills it was counted for; null while there is none. */
+export function xpEach(p: PlayerState, key: string): number | null {
+  const [, , xp, paid] = p.felled?.[key] ?? [];
+  return xp && paid ? xp / paid : null;
+}
+
 /** What this player has had at a record key; null when they have had nothing to do with it. A fresh object. */
 export function haulOf(p: PlayerState, key: string): Haul | null {
   const felled = p.felled?.[key];
@@ -317,7 +331,11 @@ export function sanitizeSpoils(p: { felled?: unknown; spoils?: unknown; got?: un
     else delete p.got;
   }
   const felled: Record<string, Felled> = {};
-  if (plain(p.felled)) for (const [key, v] of Object.entries(p.felled)) if (isKey(key) && Array.isArray(v) && whole(v[0])) felled[key] = [whole(v[0]), whole(v[1])];
+  if (plain(p.felled)) for (const [key, v] of Object.entries(p.felled)) if (isKey(key) && Array.isArray(v) && whole(v[0])) {
+    felled[key] = [whole(v[0]), whole(v[1])];
+    // (from before XP was counted, or a broken pair: none)
+    if (whole(v[2]) && whole(v[3], whole(v[0]))) felled[key].push(whole(v[2]), whole(v[3], whole(v[0])));
+  }
   if (p.felled !== undefined) {
     if (plain(p.felled)) p.felled = felled;
     else delete p.felled;

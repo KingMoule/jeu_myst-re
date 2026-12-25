@@ -248,7 +248,7 @@ describe('what is owed', () => {
     g.p.quests!.d = ['q_bread_bristles'];
     expect(journal(g)).not.toContain('Owed to you');
     g.p.quests!.d.push('q_palisade', 'q_drowned_asks');
-    expect(questbookModel(g).journal.owed).toEqual(due.map((u) => ({ name: u.name, lore: u.lore })));
+    expect(questbookModel(g).journal.owed).toEqual(due.map((u) => ({ id: u.id, name: u.name, lore: u.lore })));
     const owing = journal(g);
     expect(owing).toContain('<div class="title sect">Owed to you');
     expect(owing).toContain('Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.');

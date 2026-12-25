@@ -4130,3 +4130,23 @@
 - Found on the way: a live adventurer's chase, and the last try of a stuck body, looked for paths outside the realm's few per tick; both count now
   (`ask`, `folk.ts`).
 - Left: release 2 (roadmap); the heap by 3D night is faint; an adventurer re-paths late, so it seldom cuts a pilferer off.
+
+## v0.261.0 — The Marchbook, a page for nearly everything
+- Priority served: the owner's own direction for the wiki, release 2 of `docs/design/wiki2.md`. A thing gets its page by the same door as before
+  (`src/game/wikiknown.ts`).
+- New pages: quests (the clue, the steps done and the running one, the reward as the Questbook's card
+  has it: `src/game/questgives.ts` writes both), the townsfolk once met (in a realm only), General
+  Goods, and named one-of-a-kind gear once seen (`wikiquest.ts`, `wikifolk.ts`, `wikiunique.ts`, words in `src/data/wiki/folk.ts`).
+- A second navigation box at the foot (`wikinav.ts`). Recipes have a cost, a profit and a profit a minute (`wikicost.ts`): the
+  cost is what buying the quantity now would take, ask by ask, and a row says when a part is not for sale ("short") or its price is old. Marked
+  rows never stand over the others. The lists of a station tell how many were sold in the last hour (the history is not whole for longer).
+- Creatures: XP and worth of a kill, from the player's own record. "At least" stands before it when something that fell has no price.
+- Search forgives a typing mistake (`src/ui/wiki/typo.ts`); long tables have "Sort by" on a phone; the main page has a featured page, picked by the
+  day among those the reader's own record has opened (a new character has none). Pell's words stand on those pages alone (`wordsFor`): not on one only shown.
+- "What can I make?" has kiln wares and the time of each craft. A ware is counted as `kilnBank` takes it, with the pine logs that bank its fire
+  (`bankedParts`), and a note says that a fire tended by hand burns more.
+- Save: a row of `felled` gains two optional numbers, the XP and the kills it was counted for. An older row loads as it is, and its XP counts from the
+  next kill on. `tests/before-xpnote.ts` takes the note out again for the pinned server sessions; no pin was recorded anew. Simhash unchanged.
+- The main chunk grows by 1.1 kB, the wiki's own lazy chunk by 30 kB.
+- Tests: `wikifolk`, `wikinav`, `wikishell`, `wikilistwork`, `wikirender` and `spoils`; thresholds in both worlds.
+- Left: comparing two pieces, affix pages, price history, pinned notes.

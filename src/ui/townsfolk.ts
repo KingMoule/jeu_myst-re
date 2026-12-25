@@ -893,6 +893,7 @@ export class ResidentCard {
     this.ui.openStation(null);
     this.ui.hideTip();
     this.seat = seat;
+    this.ui.marchbook?.met(`person.${seat}`);
     const desk = deskOf(this.g, seat);
     // (what left before the card was last closed is settled quietly)
     desk.tick(now);

@@ -18,9 +18,19 @@ export async function stageBook(page) {
     const p = window.__game.p;
     const { x, y, name, inv, stash, equip, gold } = p;
     Object.assign(p, structuredClone(veteran(30).p), { x, y, name, inv, stash, equip, gold });
+    const { xpEach } = await import('/src/game/spoils.ts');
+    for (const [id, row] of Object.entries(p.felled)) if (xpEach(p, id) === null) row.push(row[0] * 38, row[0]);
     p.felled = { ...p.felled, ...Object.fromEntries(BOSSES.map((b, i) => [b.record, [i + 1, 40 * (i + 1)]])) };
     const { found } = ensurePlaces(mine(window.__game));
     found.push(...PLACES.map((l) => l.id).filter((id) => PLACE_LORE[id] && !found.includes(id)));
+    // quests done and one running, a unique that fell, a piece of a set that was held, the counter in town
+    const { QUESTS } = await import('/src/data/quests.ts');
+    const { newQuestSave } = await import('/src/game/quests.ts');
+    const { SETS, UNIQUES } = await import('/src/data/uniques.ts');
+    const long = QUESTS.filter((q) => q.steps.length > 2).map((q) => q.id);
+    p.quests = { ...newQuestSave(), d: long.slice(0, 4), a: { [long[4]]: { s: 1, c: 0, t: window.__game.now } } };
+    p.spoils = { ...p.spoils, wolf: { ...p.spoils?.wolf, [UNIQUES[0].id]: [1, 1, 12] } };
+    for (const id of ['shop.counter', `set.${SETS[0].id}.${SETS[0].pieces[0].base}`]) window.__ui.marchbook.met(id);
     window.__game.recalc?.();
     window.__game.emit('inv');
   });

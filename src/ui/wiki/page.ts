@@ -18,7 +18,7 @@ import type { ArticleWords } from '../../data/wikidefs';
 import type { Box, Fact, ListPage, Navbox, Page, Section } from '../../game/wikitypes';
 import { emptyHtml, filterHtml } from '../kit/kit';
 import { pictureHtml, type PlacePainter } from './pictures';
-import { cellHtml, refHtml, tableHtml, type TableState } from './table';
+import { cellHtml, lineHtml, refHtml, tableHtml, type TableState } from './table';
 import './page.css';
 
 export interface PageState {
@@ -41,18 +41,6 @@ export interface PageState {
 
 // ------------------------------------------------------------------ prose
 
-/** One line of text: `**bold**` and `[[id|text]]`, all else as it is. */
-export function lineHtml(text: string, here = ''): string {
-  return text
-    .split(/(\*\*.+?\*\*|\[\[[^\]|]*\|[^\]]*\]\])/)
-    .map((part) => {
-      const link = /^\[\[([^\]|]*)\|([^\]]*)\]\]$/.exec(part);
-      if (link) return refHtml({ id: link[1], text: link[2] }, here);
-      const bold = /^\*\*(.+?)\*\*$/.exec(part);
-      return bold ? `<b>${escapeHtml(bold[1])}</b>` : escapeHtml(part);
-    })
-    .join('');
-}
 const proseHtml = (text: string, here: string): string => text.split(/\n+/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${lineHtml(p, here)}</p>`).join('');
 
 // ------------------------------------------------------------------ the parts

@@ -72,7 +72,7 @@ import type { Watched } from './wild/wary';
 import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { adoptBeasts, noteBeast } from './beastlore';
-import { adoptGoods, fallOf, noteFell, noteFelled, noteGot, noteHarvest, noteHaul, type Fall } from './spoils';
+import { adoptGoods, fallOf, noteFell, noteFelled, noteGot, noteHarvest, noteHaul, noteXp, type Fall } from './spoils';
 import { playerFinds, playerPart, playerSpoils, tellReach, tiePouch } from './bookdrops';
 import { makePattern, patternPiece } from './bookgear';
 import { BOOK_SHOP, pouched, type BookRow } from '../data/itembook';
@@ -1382,9 +1382,11 @@ export class Game {
    */
   rewardPlayerKill(m: Monster, bonus = 0, w = 1) {
     this.p.stats.kills++;
+    const had = this.p.xp.combat;
     this.addXp('combat', w === 1 ? m.xp : m.xp * w);
+    const xp = this.p.xp.combat - had;
     const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus) * this.sim.guilds.goldMult(refOf(this)) * w);
-    if (this.fallen) noteFelled(this, this.fallen, gold);
+    if (this.fallen) noteFelled(this, this.fallen, gold), noteXp(this, this.fallen, xp);
     this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
     for (const d of m.def.drops)
       if (d.late) {

@@ -4,6 +4,7 @@
 // must not show. A pin that moves is a defect of the edit, or a decision named beside it.
 import './before-kiln'; // the pins are older than Kilncraft
 import './before-beasts'; // the pins are older than the beasts' revised tables
+import './before-xpnote'; // and older than the XP in the record of a kind
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -5,6 +5,7 @@
  */
 import { SKILLS, type SkillId } from '../data/skills';
 import { BOSSES, headingOf, SECTIONS, type Opened, type SectionId } from '../data/wikidefs';
+import type { Item } from '../data/items';
 import type { Game } from '../game/game';
 import { haulOf, type Haul } from '../game/spoils';
 import { openArticles, type ArticleHead } from '../game/wiki';
@@ -34,6 +35,9 @@ export interface NewsSource {
   levels?(): Readonly<Partial<Record<SkillId, number>>>;
 }
 
+/** A piece's pages: its base's, and its own when it has a name (a set's with the piece). */
+const gearIds = (it: Item): string[] => [`gear.${it.base}`, ...(it.uniqueId ? [`unique.${it.uniqueId}`] : it.setId ? [`set.${it.setId}.${it.base}`] : [])];
+
 export const newsSource = (g: Game): NewsSource => ({
   reader: () => g.p.name,
   world: () => (g.chunked ? `@${g.world.seed}` : ''),
@@ -44,8 +48,8 @@ export const newsSource = (g: Game): NewsSource => ({
     return key ? [haulOf(g.p, key)] : [];
   },
   held: () => [
-    ...[...g.p.inv, ...g.p.stash].flatMap((e) => (!e ? [] : e.kind === 'mat' ? `item.${e.id}` : `gear.${e.item.base}`)),
-    ...Object.values(g.p.equip).flatMap((it) => (it ? `gear.${it.base}` : [])),
+    ...[...g.p.inv, ...g.p.stash].flatMap((e) => (!e ? [] : e.kind === 'mat' ? `item.${e.id}` : gearIds(e.item))),
+    ...Object.values(g.p.equip).flatMap((it) => (it ? gearIds(it) : [])),
   ],
   levels: () => Object.fromEntries(TRADES.map((s) => [s, g.level(s)])),
 });

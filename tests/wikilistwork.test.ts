@@ -1,5 +1,6 @@
 // The lists of work (docs/design/wiki2.md §2.5): what a trade gathers, and what a station makes.
 import { describe, expect, it } from 'vitest';
+import { BANK_LOG, WARE } from '../src/data/kiln';
 import { PACK } from '../src/data/leather';
 import { PLAYER_RECIPES, type StationId } from '../src/data/recipes';
 import { SAY, STATION_WHERE, STATION_WHERE_REALM } from '../src/data/wiki/site';
@@ -82,7 +83,7 @@ describe('a station', () => {
     const l = list(field(), 'making.forge');
     const shape = (p: ListPage) => p.table.cols.map((c) => [c.key, c.title, c.p ?? 1, !!c.num]);
     expect(shape(l)).toEqual(shape(FIXTURE_LISTS['list.making.forge']));
-    expect(l.table).toMatchObject({ id: 'making.forge', sort: 'level', note: SAY.makeNote });
+    expect(l.table).toMatchObject({ id: 'making.forge', sort: 'level', note: [SAY.makeNote, SAY.costNote, SAY.profitNote, SAY.gainNote] });
     expect(l.picture).toEqual({ kind: 'station', key: 'forge' });
     expect(l.crumbs.map((r) => r.id)).toEqual(['home']);
     expect(l.lead).toBe('**Forge** is where [[skill.smithing|Smithing]] is done. It stands in town.');
@@ -139,13 +140,15 @@ describe('a station', () => {
     expect(open).toBeGreaterThan(0);
     expect(locked).toBeGreaterThan(0);
   });
-  it('has the Kiln’s wares, of their clay and without a rate', () => {
+  it('has the Kiln’s wares, of their clay and the logs that bank them, without a rate', () => {
     const g = field();
     const l = list(g, 'making.kiln');
     expect(l.table.rows.map((r) => r.id)).toContain('ware_flask');
     const flask = l.table.rows.find((r) => r.id === 'ware_flask')!;
     expect(cell(l, flask, 'makes')).toMatchObject({ id: 'item.ware_flask' });
-    expect(cell(l, flask, 'takes')).toMatchObject({ chips: [{ id: 'clay_red' }] });
+    expect(cell(l, flask, 'takes')).toMatchObject({ chips: [{ id: 'clay_red', need: WARE.ware_flask.clay[0].qty }, { id: BANK_LOG, need: WARE.ware_flask.bank }] });
+    expect(l.table.note).toContain(SAY.wareNote);
+    expect(list(g, 'making.forge').table.note).not.toContain(SAY.wareNote);
     expect(cell(l, flask, 'rate')).toBeNull();
     expect(fact(l, 'Trade')).toMatchObject({ id: 'skill.kilncraft' });
   });
@@ -256,5 +259,37 @@ describe('what a trade gathers', () => {
     const trades = new Set(l.table.rows.map((r) => RESOURCE[r.id!.slice(4)].skill));
     expect([...trades].sort()).toEqual(['kilncraft', 'stonewright']);
     for (const r of l.table.rows) expect(typeof cell(l, r, 'rate'), r.id).toBe('number');
+  });
+});
+
+describe.each([['alone', (g: Game) => g], ['in a realm', inRealm]] as const)('wares among what can be made, %s', (_, world) => {
+  const flask = WARE.ware_flask;
+  const stocked = (level = 1) => {
+    const g = world(strip(levels(field(), level)));
+    for (const c of flask.clay) addMat(g.p.inv, c.id, c.qty * 2);
+    addMat(g.p.inv, BANK_LOG, flask.bank * 2);
+    return g;
+  };
+  it('has a batch when its clay and its logs are in the bags, with its time and no pace', () => {
+    const g = stocked(), l = list(g, 'ready'), row = l.table.rows.find((r) => r.id === flask.id)!;
+    expect(cell(l, row, 'enough')).toBe(2);
+    expect(cell(l, row, 'time')).toBe(SAY.batch('4 min'));
+    expect(cell(l, row, 'rate')).toBeNull();
+    expect(cell(l, row, 'where')).toMatchObject({ id: 'list.making.kiln', row: flask.id });
+    expect(l.table.note).toContain(SAY.bankNote);
+    expect(faultsOf(known(g), asPage(l))).toEqual([]);
+    expect(strangersIn(g, known(g), asPage(l))).toEqual([]);
+  });
+  it('has none out of reach, by level or by what the Vault holds', () => {
+    const g = stocked();
+    for (const r of rows(g, 'ready')) if (WARE[r.id!]) expect(WARE[r.id!].level).toBeLessThanOrEqual(g.level('kilncraft'));
+    g.p.stash = g.p.inv.splice(0).concat(g.p.stash);
+    g.p.inv = Array.from({ length: 40 }, () => null);
+    const l = list(g, 'ready'), row = l.table.rows.find((r) => r.id === flask.id);
+    if (row) expect(cell(l, row, 'enough')).toBeNull();
+  });
+  it('says the time of every craft', () => {
+    const g = world(levels(field(), 45)), l = list(g, 'ready');
+    for (const r of l.table.rows) expect(cell(l, r, 'time'), r.id).toBeTypeOf('string');
   });
 });

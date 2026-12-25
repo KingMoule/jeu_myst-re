@@ -79,7 +79,7 @@ describe('the words of the site', () => {
     const src = Object.entries(S).flatMap(([k, v]) => (typeof v === 'object' ? Object.entries(v).filter(([, f]) => typeof f === 'function').map(([n]) => `${k}.${n}`) : []));
     expect(src.sort()).toEqual(
       ['EACH_LEVEL.combat', 'EACH_LEVEL.enchant', 'EACH_LEVEL.gather', 'EACH_LEVEL.gear', 'EACH_LEVEL.grow', 'EACH_LEVEL.make', 'EACH_LEVEL.snare', 'HOME.brought', 'HOME.pages', 'HOME.sections', 'HOW.asked', 'HOW.sold',
-        'LEAD.beast', 'LEAD.gear', 'LEAD.good', 'LEAD.great', 'LEAD.land', 'LEAD.place', 'LEAD.res', 'LEAD.station', 'LEAD.trade', 'NOTES.dash', 'NOTES.you', 'SAY.bidAt', 'SAY.edge', 'SAY.health', 'SAY.inVault', 'SAY.listed', 'SAY.next', 'SAY.notNoted', 'SAY.onward', 'SAY.plots', 'SAY.snares', 'SAY.trust', 'SAY.withA', 'SAY.withSome', 'SAY.xpTo', 'SEARCH.all', 'SEARCH.results', 'SITE.showBehind', 'START.trade',
+        'LEAD.beast', 'LEAD.gear', 'LEAD.good', 'LEAD.great', 'LEAD.land', 'LEAD.place', 'LEAD.res', 'LEAD.station', 'LEAD.trade', 'NOTES.dash', 'NOTES.you', 'SAY.batch', 'SAY.bidAt', 'SAY.edge', 'SAY.health', 'SAY.inVault', 'SAY.listed', 'SAY.next', 'SAY.notNoted', 'SAY.oldPrice', 'SAY.onward', 'SAY.plots', 'SAY.snares', 'SAY.trust', 'SAY.unsold', 'SAY.withA', 'SAY.withSome', 'SAY.worth', 'SAY.xpTo', 'SEARCH.all', 'SEARCH.results', 'SITE.showBehind', 'START.trade',
         'STUB.gear', 'STUB.good', 'STUB.res', 'STUB.trade', 'UNDER.beast', 'UNDER.place'],
     );
   });
