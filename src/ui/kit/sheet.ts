@@ -40,7 +40,7 @@ export function sheetHtml(): string {
       <div class="row" style="flex-wrap:wrap"><button>Plain</button><button class="primary">Main</button><button class="danger">Destroy</button><button class="on">On</button><button class="small">Small</button><button disabled>At rest</button><button class="primary" disabled>Main at rest</button></div>
       <div class="row" style="margin-top:8px"><input value="Words" style="width:110px"><select><option>A choice</option></select><label><input type="checkbox" checked> Tick</label></div>
       <div class="card" style="margin-top:8px"><b>A card</b><div class="dim fs-xs">A group in a box.</div></div>
-      ${emptyHtml('📭', 'Nothing here yet.', '<button>Show all</button>')}</div>
+      ${emptyHtml('📬', 'Nothing here yet.', '<button>Show all</button>')}</div>
     <div class="ks-tips"><div id="tip" class="frame" ${col.replace('width:auto', 'width:270px')}>${tip}</div><div id="tip" class="frame" ${col.replace('width:auto', 'width:270px')}>${good}</div></div>`;
 }
 

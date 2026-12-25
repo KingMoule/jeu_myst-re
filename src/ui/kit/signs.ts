@@ -3,12 +3,16 @@
  * its lines keep their emoji, which plain text needs; where they become html, the drawing takes their place:
  *   signIcon('🎒')        one sign: a menu button, a crest
  *   signs(html)           every known emoji that html shows; its attributes, options and text fields stay as they are
+ *   lineSigns(html)       the same for one line of chat or a toast: a good it names shows its own picture
  *   attuneIcon(node)      an attunement, by its id
  *   skillIcon('mining')   a skill, by its id
- * A new sign is one line of SIGNS: a look of the icon kit with its colour at the end. One that is not there stays an emoji.
+ * A new sign is one line of SIGNS: a look of the icon kit with its colour at the end. An emoji that is not there shows the
+ * first good or gear that carries it; one that nothing carries stays an emoji, and tests/emoji.test.ts refuses it.
+ * On the canvas (floaters, name tags): render/signart.ts, which asks `signOf` too.
  */
+import { BASES, MATERIALS } from '../../data/items';
 import { SKILL_BY_ID, type SkillId } from '../../data/skills';
-import { signPicture } from '../maticon';
+import { gearIcon, matIcon, signPicture } from '../maticon';
 
 /** By emoji, without the "draw it in colour" that may follow it. */
 export const SIGNS: Readonly<Record<string, string>> = {
@@ -16,7 +20,7 @@ export const SIGNS: Readonly<Record<string, string>> = {
   '☰': 'bars#e0b45c', '🎒': 'pack#b9783f', '🛡': 'shield#8fa6bf', '📜': 'scroll#ecd9a8', '🌍': 'world#4a8fc4', '📔': 'book~#e8c060#a8503c',
   '📖': 'openbook#7a4c8c', '⚙': 'cogwheel#a9adb8', '❔': 'question#f0c050', '🐞': 'ladybird#d8483c', '🗺': 'mapsheet#e6d3a0', '📍': 'mappin#dc4a3e',
   // skills and their tools
-  '⚔': 'crossed#c4ccd8', '🪓': 'axe#b4bcc8', '⛏': 'pick#aab2c0', '🎣': 'fishrod#a8743c', '🌿': 'sprig#6fae5a', '🌱': 'seedling#7cc24e',
+  '⚔': 'crossed#c4ccd8', '✚': 'plus#58c884', '🪓': 'axe#b4bcc8', '⛏': 'pick#aab2c0', '🎣': 'fishrod#a8743c', '🌿': 'sprig#6fae5a', '🌱': 'seedling#7cc24e',
   '🕸': 'cobweb#d8d6e0', '🔨': 'hammer#a4a9b6', '🛠': 'hammer#c8a064', '🍳': 'pan#5d6070', '🏹': 'bow#b07a44', '⚗': 'flask#6fd0c0',
   '🧿': 'amulet#58a0e0', '🧵': 'spool#c8584c', '🧱': 'bricks#b8604a', '🏺': 'jar#c07a4c', '🔧': 'wrench#a9b4c2', '✂': 'shears#b4bcc8',
   '🔍': 'lens#d0a050', '🔎': 'lens#d0a050', '🔭': 'spyglass#c89a48', '🧭': 'compass#d0a050', '⏳': 'hourglass#a87444', '⚖': 'scales#d8a848',
@@ -36,12 +40,14 @@ export const SIGNS: Readonly<Record<string, string>> = {
   '🟫': 'block:crust#8a5c3a', '🚩': 'pennant#d04c40', '⚑': 'pennant#d04c40', '🏁': 'pennant#e0b04a', '🏳': 'pennant#e6e2d6', '🎯': 'target#d04c40',
   // weather, light, force
   '🔥': 'blaze#ec6a2c', '💥': 'burst#ec6a2c', '✨': 'twinkle#ffe27a', '⚡': 'lightning#ffd84a', '🌀': 'swirl#6cb8e8', '❄': 'snowflake#bfe6fa', '💧': 'droplet#4a9ce0',
-  '🩸': 'droplet#c8303c', '🌫': 'mist#c0c8d4', '🌕': 'coin:stone#efe6cc', '🔆': 'blaze#f0b040', '♾': 'loop#e0b45c', '🔁': 'cycle#a9c0a0', '⚠': 'warning#f0b83c',
+  '🩸': 'droplet#c8303c', '🌫': 'mist#c0c8d4', '🌕': 'coin:stone#efe6cc', '🔆': 'blaze#f0b040', '♾': 'loop#e0b45c', '🔁': 'cycle#a9c0a0', '↩': 'cycle#c4ccd8', '⚠': 'warning#f0b83c',
   // living things
   '💀': 'deathhead#e4dcc8', '🦴': 'bone#e6dcc0', '❤': 'heart#d8404c', '💚': 'heart#5cb85c', '👁': 'eye#6cb070', '💪': 'gauntlets#b08a60', '🤝': 'mitts~#8a5c36#c89a6a',
   '👤': 'person#5c80b0', '🧑': 'person#8a9a5c', '👣': 'footprints#c8a070', '🐾': 'pawprint#b08058', '🕊': 'dove#eceaf0', '🐦': 'dove#6ca4d8', '🐔': 'hen#f0e8dc',
   '🐓': 'hen#c87840', '🐝': 'bee#f0b83c', '🐗': 'boarhead~#c88a80#7a5a48', '🐺': 'wolfhead#8a90a0', '🐉': 'drakehead#5ca86c', '🦌': 'antlers#d8b88c',
   '🌼': 'flower#f0c84a', '🍃': 'leafblade#7cb84c',
+  // keepsakes, and what is done to a piece
+  '🗂': 'sheet#d8cfae', '🟢': 'orb:glass#58b878', '🥄': 'spoon#b8c0cc', '🎗': 'strap#a8683c', '⬆': 'raise#f0c04c', '🔻': 'mappin#d04c40',
 };
 
 /** By the node's id (game/attune.ts): the family's own weapon or tool wherever the node changes how it is used. */
@@ -67,15 +73,50 @@ function picture(id: string, look: string): string {
   if (h === undefined) html.set(id, (h = signPicture(id, look)));
   return h;
 }
-/** The sign of an emoji, or the emoji itself when it has none. */
-export function signIcon(emoji: string): string {
-  const e = plain(emoji), look = SIGNS[e];
-  return look ? picture(`e${e.codePointAt(0)!.toString(16)}`, look) : emoji;
+
+/** The goods, and the gear, that carry an emoji in their data. */
+const goods = new Map<string, { id: string; name: string }[]>();
+for (const m of MATERIALS) {
+  const e = plain(m.icon), at = goods.get(e);
+  if (at) at.push({ id: m.id, name: m.name.toLowerCase() });
+  else goods.set(e, [{ id: m.id, name: m.name.toLowerCase() }]);
+}
+const gear = new Map<string, string>();
+for (const b of BASES) if (!gear.has(plain(b.icon))) gear.set(plain(b.icon), b.id);
+
+/** What stands for an emoji: a good's picture, a sign's look, or a gear's; undefined when nothing does. */
+export type Sign = { mat: string } | { look: string; id: string } | { base: string };
+/** `line`: the words round it, for a good that carries this emoji and is named there (the longest name) to show its own picture. */
+export function signOf(emoji: string, line = ''): Sign | undefined {
+  const e = plain(emoji), of = goods.get(e);
+  if (line && of) {
+    const said = line.toLowerCase();
+    let best: { id: string; name: string } | undefined;
+    for (const m of of) if (said.includes(m.name) && !(best && best.name.length >= m.name.length)) best = m;
+    if (best) return { mat: best.id };
+  }
+  const look = SIGNS[e];
+  if (look) return { look, id: `e${e.codePointAt(0)!.toString(16)}` };
+  if (of) return { mat: of[0].id };
+  const base = gear.get(e);
+  return base ? { base } : undefined;
+}
+/** The sign of an emoji (in a line, `signOf`), or the emoji itself when it has none. */
+export function signIcon(emoji: string, line = ''): string {
+  const s = signOf(emoji, line);
+  return !s ? emoji : 'mat' in s ? matIcon(s.mat) : 'look' in s ? picture(s.id, s.look) : gearIcon(s.base);
 }
 export const attuneIcon = (n: { id: string; icon: string }): string => (ATTUNE[n.id] ? picture(n.id, ATTUNE[n.id]) : signIcon(n.icon));
 export const skillIcon = (id: string): string => (SKILLS[id] ? picture(`sk-${id}`, SKILLS[id]) : signIcon(SKILL_BY_ID[id as SkillId].icon));
 
+/** Every emoji that has a sign, each one code point, for a character class of a regular expression. */
+export const SIGNED = [...new Set([...Object.keys(SIGNS), ...goods.keys(), ...gear.keys()])].join('');
 /** What `signs` must step over (tags with their attributes, and what can only hold text), or a sign. */
-const PARTS = new RegExp(`<(option|textarea|title|svg)\\b[\\s\\S]*?</\\1>|<(?:"[^"]*"|'[^']*'|[^>"'])*>|(?:${Object.keys(SIGNS).join('|')})\\uFE0F?`, 'gu');
+const PARTS = new RegExp(`<(option|textarea|title|svg)\\b[\\s\\S]*?</\\1>|<(?:"[^"]*"|'[^']*'|[^>"'])*>|[${SIGNED}]\\uFE0F?`, 'gu');
 /** Html with the drawing in place of every emoji that has one. */
 export const signs = (text: string): string => text.replace(PARTS, (m) => (m[0] === '<' ? m : signIcon(m)));
+/** The same for html that is one line of words. */
+export const lineSigns = (text: string): string => {
+  let said: string | undefined;
+  return text.replace(PARTS, (m) => (m[0] === '<' ? m : signIcon(m, (said ??= text.replace(/<[^>]*>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&')))));
+};

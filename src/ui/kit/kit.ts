@@ -87,11 +87,13 @@ export interface Need {
   have: number;
   /** How many of them are not in the bags but in the Vault. */
   vault?: number;
+  /** It will do in place of the one before it. */
+  or?: boolean;
   tip?: string;
 }
 /** What something asks for: "✓ 12/2 Copper Ore". */
 export function needsHtml(list: readonly Need[]): string {
-  return `<div class="k-chips">${list.map((n) => `<span class="${cls('k-chip', n.have >= n.need ? 'ok' : 'no')}"${tipAttr(n.tip)}><span class="k-i">${goodIcon(n.id)}</span><b>${fmtNum(n.have)}/${fmtNum(n.need)}</b> ${escapeHtml(MAT[n.id].name)}${n.vault ? `<span class="k-far">${fmtNum(n.vault)} in vault</span>` : ''}</span>`).join('')}</div>`;
+  return `<div class="k-chips">${list.map((n) => `${n.or ? '<span class="k-or">or</span>' : ''}<span class="${cls('k-chip', n.have >= n.need ? 'ok' : 'no')}"${tipAttr(n.tip)}><span class="k-i">${goodIcon(n.id)}</span><b>${fmtNum(n.have)}/${fmtNum(n.need)}</b> ${escapeHtml(MAT[n.id].name)}${n.vault ? `<span class="k-far">${fmtNum(n.vault)} in vault</span>` : ''}</span>`).join('')}</div>`;
 }
 
 // ---- header, sections, filters, bars, nothing

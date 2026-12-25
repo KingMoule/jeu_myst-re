@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PATTERNS } from '../src/data/itembook';
-import { BASE, BASES, MATERIALS } from '../src/data/items';
+import { BASE, BASES, MAT, MATERIALS } from '../src/data/items';
 import { SKILLS } from '../src/data/skills';
 import { TALISMANS } from '../src/data/talismans';
 import { SETS, UNIQUES } from '../src/data/uniques';
@@ -12,7 +12,8 @@ import { MARKS } from '../src/render/icons/marks';
 import { LOOKS, NAMED, namedPiece } from '../src/render/icons/namedlooks';
 import { pngUrl } from '../src/render/icons/png';
 import { SHAPES, type ShapeName } from '../src/render/icons/shapes';
-import { ATTUNE, SIGNS, attuneIcon, signIcon, signs, skillIcon } from '../src/ui/kit/signs';
+import { ATTUNE, SIGNS, attuneIcon, lineSigns, signIcon, signs, skillIcon } from '../src/ui/kit/signs';
+import { matIcon } from '../src/ui/maticon';
 
 const goods = [...MATERIALS, ...BASES];
 const color = (d: (typeof goods)[number]) => ('color' in d ? d.color : '#a4a8b4');
@@ -126,7 +127,12 @@ describe('the signs of the interface', () => {
     expect(cog).toContain('mat-ic');
     expect(signIcon('⚙')).toBe(cog); // (with or without the "in colour" mark)
     expect(signs('<b>⚙️ Set</b> ⚙')).toBe(`<b>${cog} Set</b> ${cog}`);
-    for (const html of ['<i title="⚙ a > b" data-x=\'⚙\'>x</i>', '<select><option value="1">⚙ One</option></select>', '<textarea>⚙</textarea>', '✕ ★ → 3 < 4', '🧸 plain']) expect(signs(html)).toBe(html);
+    for (const html of ['<i title="⚙ a > b" data-x=\'⚙\'>x</i>', '<select><option value="1">⚙ One</option></select>', '<textarea>⚙</textarea>', '✕ ★ → 3 < 4', '↗ plain']) expect(signs(html)).toBe(html);
     expect(signs(signs('⚙ and 🎒'))).toBe(signs('⚙ and 🎒'));
+    // a good's own emoji shows the good: the first that carries it, or in one line of words the one that is named
+    expect(signs('🧸')).toContain('mat-ic');
+    const [a, b] = Object.values(MAT).filter((m) => m.icon === '🌰');
+    expect(signs(`🌰 ${b.name}`)).toBe(`${matIcon(a.id)} ${b.name}`);
+    expect(lineSigns(`<b>🌰 ${b.name}</b>`)).toBe(`<b>${matIcon(b.id)} ${b.name}</b>`);
   });
 });

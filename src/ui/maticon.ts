@@ -151,6 +151,20 @@ function draw(picture: readonly string[], paint: Readonly<Record<string, string>
 }
 const DRAWN: ReadonlyMap<string, string> = new Map(Object.keys(DRAWINGS).map((id) => [id, draw(...DRAWINGS[id])]));
 
+/** The same pictures as pixels (16 x 16 colours, -1 for nothing), for the canvas (render/signart.ts); undefined for what only has an emoji. */
+export function matPixels(id: string): Int32Array | undefined {
+  const own = DRAWINGS[id];
+  if (own) return Int32Array.from([...own[0].join('')], (c) => (c === '.' ? -1 : parseInt(own[1][c].slice(1), 16)));
+  const text = lookOf(MAT[id]), look = text ? readLook(text) : undefined;
+  return look && paintIcon(look, MAT[id].color, id);
+}
+/** A piece of gear, in the plain tier the interface shows it in. */
+export function gearPixels(base: string): Int32Array | undefined {
+  const b = BASE[base], text = lookOf(b), look = text ? readLook(text) : undefined;
+  return look && paintIcon(look, GEAR_TINT[b.leather ? 'leather' : b.wood ? 'wood' : 'metal'][2], `${base}-2`);
+}
+export const signPixels = (id: string, look: string): Int32Array => paintIcon(readLook(look)!, '#c8c0b0', id);
+
 /** The page's own sheet of pictures: one rule an item, added the first time it is shown, so that a full bag stays a few short words of html. */
 let sheet: HTMLStyleElement | undefined;
 function pictureHtml(cls: string, look: Look, color: string, seed: string): string {

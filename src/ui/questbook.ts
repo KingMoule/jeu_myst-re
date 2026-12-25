@@ -195,17 +195,33 @@ function keepsakeList(g: Game): { name: string; icon: string; hung: boolean; wal
 /** A role step's `{key}`: the adventurer playing it, else a plain word. */
 const roleText = (text: string, who: string | undefined) => text.replace(/\{(\w+)\}/g, (_, k: string) => who ?? `a ${k}`);
 
+/** Where `words` name a good (lower case; -1: they do not): by its whole name, or by its last word (`short`: "the 3 tonics"). */
+function saidAt(words: string, name: string, short: boolean): number {
+  const n = short ? name.slice(name.lastIndexOf(' ') + 1) : name;
+  const at = [n, n.replace(/y$/, 'ies')].map((x) => words.search(new RegExp(`(?<![a-z-])${x.replace(/[^a-z ]/g, '\\$&')}(?:s|es)?(?![a-z-])`)));
+  return Math.max(...at);
+}
+
 /**
- * The current step's goods as chips: what it holds, gathers or gives. Only a good the step's own words name: what a
- * step leaves to be found out (a riddle's, a shrine's request) is never told by a chip.
+ * The current step's goods as chips, in the order its words name them: what it holds, gathers or gives; goods of which
+ * one will do have an "or" between them. Only what the words name: what a step leaves to be found out (a riddle's, a
+ * shrine's request) is never told by a chip. A good may go by its last word beside one that is named in full.
  */
-function stepNeeds(g: Game, st: StepDef, words: string, given: number): Need[] {
-  const goods = [...(st.holding ?? [])];
-  const c = st.goal;
-  if ('have' in c) goods.push({ id: c.have, qty: c.n });
-  if ('act' in c && c.act === 'give' && c.id) goods.push({ id: c.id, qty: c.n - given });
+export function stepNeeds(g: Game, st: StepDef, words: string, given: number): Need[] {
+  const goods = (st.holding ?? []).map((x) => ({ ...x, alt: false }));
+  const add = (c: StepDef['goal'], alt: boolean): void => {
+    if ('any' in c) return c.any.forEach((x) => add(x, true));
+    const x = 'have' in c ? { id: c.have, qty: c.n } : 'act' in c && c.act === 'give' && c.id ? { id: c.id, qty: c.n - given } : null;
+    if (x && !goods.some((o) => o.id === x.id)) goods.push({ ...x, alt });
+  };
+  add(st.goal, false);
   const said = words.toLowerCase();
-  return goods.filter((x) => x.qty > 0 && MAT[x.id] && said.includes(MAT[x.id].name.toLowerCase())).map((x) => ({ id: x.id, need: x.qty, have: countMat(g.p.inv, x.id) }));
+  const asked = goods.filter((x) => x.qty > 0 && MAT[x.id]).map((x) => ({ ...x, name: MAT[x.id].name.toLowerCase(), at: -1 }));
+  for (const x of asked) x.at = saidAt(said, x.name, false);
+  if (asked.some((x) => x.at >= 0)) for (const x of asked) if (x.at < 0) x.at = saidAt(said, x.name, true);
+  const told = asked.filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
+  const first = told.find((x) => x.alt);
+  return told.map((x) => ({ id: x.id, need: x.qty, have: countMat(g.p.inv, x.id), ...(x.alt && x !== first ? { or: true } : {}) }));
 }
 
 export function questCard(g: Game, v: QuestView): QuestCard {
@@ -334,7 +350,7 @@ export function hudQuest(g: Game): HudQuest {
     return {
       place: guided ? 'second' : 'slot',
       id: v.id,
-      icon: v.status === 'ready' ? '✔' : cur?.icon ?? BOOK_ICON,
+      icon: v.status === 'ready' ? '✓' : cur?.icon ?? BOOK_ICON,
       title: v.title,
       step: v.status === 'ready' ? 'Done! Claim your reward in the Questbook.' : cur?.text,
       count: v.status === 'active' && c.need && c.need > 1 ? `${c.have}/${c.need}` : undefined,
@@ -348,7 +364,7 @@ export function hudQuest(g: Game): HudQuest {
   if (welcomeDue(g)) return { place: guided ? 'second' : 'slot', icon: BOOK_ICON, title: 'The Questbook is open', hint: true };
   const L = questbookLists(g);
   const ready = L.active.find((v) => v.status === 'ready');
-  if (ready) return { place: guided ? 'second' : 'slot', id: ready.id, icon: '✔', title: `Reward waiting: ${ready.title}`, hint: true, ready: true };
+  if (ready) return { place: guided ? 'second' : 'slot', id: ready.id, icon: '✓', title: `Reward waiting: ${ready.title}`, hint: true, ready: true };
   if (guided) return none;
   if (L.active.length) return { place: 'slot', icon: BOOK_ICON, title: 'No quest pinned', step: 'Pin one in the Questbook to follow it here.', hint: true };
   if (L.available.length) return { place: 'slot', icon: BOOK_ICON, title: `${L.available.length} quest${L.available.length > 1 ? 's' : ''} on offer`, step: 'Take one from the Questbook.', hint: true };
@@ -672,7 +688,7 @@ export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string)
   const count = (t: BookTab) => (t === 'active' ? m.active.length : t === 'available' ? m.available.length : t === 'done' ? m.done.length : 0);
   const tabs = BOOK_TABS.map(([t, label]) => {
     const n = count(t);
-    const dot = t === 'available' && m.available.some((c) => c.fresh) ? '<span class="q-dot" aria-label="new">!</span>' : t === 'active' && m.active.some((c) => c.status === 'ready') ? '<span class="q-dot ok" aria-label="reward waiting">✔</span>' : '';
+    const dot = t === 'available' && m.available.some((c) => c.fresh) ? '<span class="q-dot" aria-label="new">!</span>' : t === 'active' && m.active.some((c) => c.status === 'ready') ? '<span class="q-dot ok" aria-label="reward waiting">✓</span>' : '';
     return `<button role="tab" aria-selected="${tab === t}" data-qt="${t}" class="${tab === t ? 'on' : ''}">${label}${n ? ` <span class="k-n">${n}</span>` : ''}${dot}</button>`;
   }).join('');
   const list = tab === 'journal' || tab === 'notices' ? null : m[tab];
@@ -906,7 +922,7 @@ export class Questbook {
         break;
       }
       case 'ready':
-        this.host.toast(`✔ ${def.title}: every step done. Claim your reward in the Questbook.`, BOOK_COLOR, 4500);
+        this.host.toast(`✓ ${def.title}: every step done. Claim your reward in the Questbook.`, BOOK_COLOR, 4500);
         break;
       case 'claim': {
         // what was paid comes with the event: once claimed, a notice's def is the one posted now, maybe another week's

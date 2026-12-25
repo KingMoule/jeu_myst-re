@@ -20,6 +20,12 @@ export const UI_SCENES = [
   ['tip-gear', `__ui.toggle('inv', true); __stage.tip('.cell.r3')`],
   ['tip-good', `__ui.toggle('inv', true); __stage.tip('.cell[aria-label^="Copper Ore"]')`],
   ['list', `__stage.station('market'); __ui.listDialog(__stage.item())`],
+  ['bags-pouch', `__stage.pouch(); __ui.toggle('inv', true); __ui.renderInv(); document.querySelector('#inv .bg-pouch').scrollIntoView()`],
+  ['marchbook', `__ui.readAbout()`],
+  ['marchbook-page', `__ui.readAbout(__stage.article({ mat: 'ore_copper' }))`],
+  ['goal-tip', `__stage.goalTip('key:bags')`],
+  ['questbook', `__stage.quests(); __ui.book.toggle(true)`],
+  ['questbook-goods', `__stage.quests(true); __ui.book.toggle(true)`, true],
 ];
 
 export async function stageUi(page, rich = false) {
@@ -45,6 +51,12 @@ export async function stageUi(page, rich = false) {
       g.emit('inv');
     }
     const home = { x: g.p.x, y: g.p.y };
+    const { pouched } = await import('/src/data/itembook.ts');
+    const { MATERIALS } = await import('/src/data/items.ts');
+    const { QUESTS } = await import('/src/data/quests.ts');
+    const { articleOf } = await import('/src/game/wiki.ts');
+    const POUCH = MATERIALS.map((m) => m.id).filter(pouched).filter((_, i) => i % 2 === 0);
+    const GOODS_STEPS = [['q_next_boots', 3], ['q_tibs_list', 5], ['q_smoke_first', 5]];
     window.__stage = {
       // a tooltip, where the pointer would bring it up
       tip(sel) {
@@ -53,6 +65,23 @@ export async function stageUi(page, rich = false) {
         window.__ui.showTip(c.dataset.tip, b.left, b.top);
       },
       item: () => g.p.inv.findIndex((e) => e && e.kind === 'item'),
+      article: (what) => articleOf(g, what) ?? '',
+      // a pouch with parts, finds and spoils of every kind in it
+      pouch: () => POUCH.forEach((id, i) => g.giveMat('player', id, 1 + ((i * 7) % 23))),
+      // the questbook under way: a road's step, a riddle, an errand (`goods`: steps that ask for several goods instead)
+      quests(goods = false) {
+        const a = {};
+        for (const [id, s] of goods ? GOODS_STEPS : [['q_palisade', 1], ['q_drowned_asks', 0], ['q_fair_day', 2]]) a[id] = { s, c: 0, t: g.now, p: goods ? 1e6 : 0 };
+        g.p.quests = { v: 1, a, d: [], j: [], titles: [], seen: QUESTS.map((q) => q.id), rc: {}, pity: 0, w: 1 };
+        for (const id of ['gear', 'forge']) if (!g.p.goalsDone.includes(id)) g.p.goalsDone.push(id);
+        g.emit('quests');
+      },
+      // a tip where the goal's card stands, kept up for the picture
+      goalTip(id) {
+        window.__ui.introTick = () => {};
+        window.__ui.introShown = id;
+        window.__ui.renderGoals();
+      },
       // stand next to a station (nearest walkable tile) and open its window
       station(id) {
         const st = g.world.station(id);
@@ -68,6 +97,9 @@ export async function stageUi(page, rich = false) {
       reset() {
         g.stopAction?.();
         window.__ui.closeAll();
+        window.__ui.marchbook.close();
+        window.__ui.book.toggle(false);
+        if (window.__ui.introShown) ((window.__ui.introShown = null), delete window.__ui.introTick, window.__ui.renderGoals());
         document.querySelectorAll('.modal-back').forEach((m) => m.remove());
         ((g.p.x = home.x), (g.p.y = home.y), (g.path = []));
       },

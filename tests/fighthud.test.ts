@@ -1,7 +1,7 @@
 // The phone's corner in a fight (src/ui/fighthud.ts): when the goal card and the map make room, when they come back; and when a desktop's
 // side menu lies along the top (uiscale.ts).
 import { describe, expect, it } from 'vitest';
-import { CALM, foldNext, goalLine, GREAT_FAR, GREAT_NEAR, wantFold, type Fold, type FoldState, type Foe } from '../src/ui/fighthud';
+import { CALM, foldNext, goalKept, goalLine, GREAT_FAR, GREAT_NEAR, wantFold, type Fold, type FoldState, type Foe } from '../src/ui/fighthud';
 import { tightDesktop } from '../src/ui/uiscale';
 
 const foe = (dist: number, more: Partial<Foe> = {}): Foe => ({ dist, great: false, onMe: false, ...more });
@@ -63,4 +63,9 @@ it('the side menu lies along the top only where windows would run over it', () =
   expect(tightDesktop(1366, 1.5, true)).toBe(false);
   // (no room between the player's frame and the map for it)
   expect(tightDesktop(800, 1, false)).toBe(false);
+});
+
+it("a tip leaves the goal's title and count above it", () => {
+  expect(goalKept('🎯', 'First Timber', '2/6')).toBe('<div class="g-title g-kept">🎯 First Timber <span class="g-n">2/6</span></div>');
+  expect(goalKept('📜', "A <b> thing")).not.toMatch(/<b>|g-n/);
 });

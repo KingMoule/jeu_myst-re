@@ -58,6 +58,10 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #mapbox { position: relative; padding: 6px; }
 #mapbox canvas { width: 184px; height: 184px; display: block; border: 1px solid #000; image-rendering: pixelated; cursor: pointer; }
 #mapbox .zone { text-align: center; margin-top: var(--sp-2); font-size: var(--fs-md); }
+/* a short window with the bags open: the map gives way, so that the goal (or a tip) is read whole above them */
+@media (min-width: 701px) and (max-height: 800px) and (pointer: fine) {
+  #ui:has(#inv.open) #minimap { display: block; width: 108px; height: 108px; margin: 0 auto; }
+}
 #mapbox #daysky { position: absolute; left: 10px; top: 10px; width: 22px; height: 22px; border: 0; image-rendering: auto; pointer-events: auto; cursor: help; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
 #menubar { position: absolute; right: 214px; top: 10px; display: flex; flex-direction: column; gap: 4px; }
 #menubar button { width: 40px; height: 36px; padding: 0; font-size: 18px; position: relative; }
@@ -92,6 +96,7 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 #goals .g-title { color: var(--gold); font-weight: bold; margin-bottom: 3px; }
 /* a first-visit intro (game/intros.ts) takes the goal card's slot for a few seconds: warmer rim, a soft arrival */
 #goals.intro { border-color: #e8c27a; box-shadow: 0 0 0 1px #e8c27a40, 0 0 14px #e8c27a30; cursor: pointer; animation: intro-in 0.35s ease-out; }
+#goals .g-kept { margin: 0 0 var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 1px solid #6b533299; }
 #goals .intro-new { white-space: nowrap; font-size: var(--fs-xs); font-weight: normal; color: #1d1408; background: #e8c27a; border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
 @keyframes intro-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 /* a station window's first-open line, under its title */
@@ -427,6 +432,11 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   /* Phone layout 2 (360px): a header's sub line drops under the title instead of squeezing into two tiny lines */
   .panel h2:has(.sub) { flex-wrap: wrap; row-gap: 0; }
   .panel h2 .sub { order: 2; flex: 1 0 100%; font-size: var(--fs-xs); line-height: 1.3; }
+  /* (beside the window's sign, the two lines stand as one block) */
+  .panel h2:has(> .k-crest):has(> .sub) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--sp-4); align-content: center; }
+  .panel h2:has(> .k-crest) > :is(.k-crest, .x) { grid-row: 1 / span 2; }
+  .panel h2:has(> .k-crest) > .x { grid-column: 3; }
+  .panel h2:has(> .k-crest) > .sub { grid-area: 2 / 2; }
   .panel h2 .x { order: 1; }
   /* crafting rows: the level / xp note shrinks to its text, so the name keeps its width */
   .recipe { gap: var(--sp-3); }
@@ -588,7 +598,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 @media (min-width: 540px) and (pointer: coarse) and (max-height: 500px) {
   #inv.open ~ #station.open:not(:has(.kiln.lit)) { right: 42%; bottom: 0; max-height: none; }
   #ui:has(#station.open) #inv.open { left: 58%; top: var(--notice-space); max-height: none; border-left: 1px solid var(--border); }
-  .panel h2:has(.sub) { flex-wrap: nowrap; }
+  .panel h2:has(.sub), .panel h2:has(> .k-crest):has(> .sub) { display: flex; flex-wrap: nowrap; }
   .panel h2 .sub { order: 0; flex: 0 1 auto; }
 }
 

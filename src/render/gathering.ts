@@ -1,4 +1,5 @@
 import type { Game } from '../game/game';
+import { drawSign } from './signart';
 import { GATHER_KINDS, currentGathering } from '../game/gatherings';
 
 /** A warm ring on the ground (and the host's sign) where a patron gathering is held. Drawn under the entities. */
@@ -24,8 +25,7 @@ export function drawGatheringGround(g: Game, ctx: CanvasRenderingContext2D, toSc
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
-  ctx.font = `${Math.round(s * 0.8)}px sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillText(k.icon, sx, sy - s * 1.6);
+  drawSign(ctx, k.icon, sx, sy - s * 1.9, s * 0.8);
   ctx.restore();
 }

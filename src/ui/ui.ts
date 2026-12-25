@@ -47,7 +47,7 @@ import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { playerLineHtml } from './playerline';
 import { currentGoal, goalCount } from '../game/goalmarker';
 import { goalTally } from '../game/goals';
-import { FightHud, goalLine } from './fighthud';
+import { FightHud, goalKept, goalLine } from './fighthud';
 import { countMat, freeSlots } from '../game/inventory';
 import { totalLevel } from '../game/state';
 import { affinity, opinionLabel } from '../game/bonds';
@@ -81,7 +81,7 @@ import { renderContracts } from './panels/contracts';
 import { renderMarket, pickGood } from './panels/market';
 import { keyHints } from './panels/shared';
 import { goodIcon, keepFocus } from './kit/kit';
-import { signIcon, signs, skillIcon } from './kit/signs';
+import { lineSigns, signIcon, signs, skillIcon } from './kit/signs';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 // Keep the old button out of renderSkills' closure scope. Otherwise each
 // replacement's handlers can retain the previous generation of controls.
@@ -588,7 +588,7 @@ export class UI {
     d.className = 'toast';
     d.style.color = color;
     d.style.animationDuration = ms + 'ms';
-    d.innerHTML = signs(escapeHtml(text));
+    d.innerHTML = lineSigns(escapeHtml(text));
     // (the toasts let the pointer through to the world; one that leads somewhere takes it)
     if (press) {
       d.style.pointerEvents = 'auto';
@@ -796,7 +796,7 @@ export class UI {
     if (!this.passes(m)) return;
     const log = $('#chatlog');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
-    log.insertAdjacentHTML('beforeend', signs(this.chatLine(m)));
+    log.insertAdjacentHTML('beforeend', lineSigns(this.chatLine(m)));
     while (log.children.length > 150) log.firstChild!.remove();
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
@@ -813,7 +813,7 @@ export class UI {
   }
   rebuildChat() {
     const log = $('#chatlog');
-    log.innerHTML = signs(this.g.chat.filter((m) => this.passes(m)).map((m) => this.chatLine(m)).join(''));
+    log.innerHTML = this.g.chat.filter((m) => this.passes(m)).map((m) => lineSigns(this.chatLine(m))).join('');
     log.scrollTop = log.scrollHeight;
   }
 
@@ -1073,16 +1073,18 @@ export class UI {
     const el = $('#goals');
     const key = this.introShown ? KEY_HINT[this.introShown] : null;
     const intro = this.introShown ? INTRO[this.introShown] ?? key : null;
+    const hq = hudQuest(g);
     el.classList.toggle('intro', !!intro);
     if (intro) {
       el.style.display = 'block';
       this.goalsHtml = '';
-      el.innerHTML = `<div class="g-title">${signIcon(intro.icon)} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${key ? escapeHtml(hintWords(key, matchMedia('(pointer: coarse)').matches, phoneLayout())) : keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
+      // (what the player is on stays readable above the tip)
+      const kept = next ? goalKept('🎯', next.title, goalTally(g, next)) : hq.place === 'slot' ? goalKept(hq.icon, hq.title, hq.count) : '';
+      el.innerHTML = `${signs(kept)}<div class="g-title">${signIcon(intro.icon)} ${escapeHtml(intro.name)} <span class="intro-new">${intro.tag ?? 'New place'}</span></div><div>${key ? escapeHtml(hintWords(key, matchMedia('(pointer: coarse)').matches, phoneLayout())) : keyHints(escapeHtml(intro.card))}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
       el.onclick = () => (this.introQ.dismiss(), this.introTick(0));
       return;
     }
     // the guided goal keeps the slot; a pinned quest is a second line under it, or takes the slot once the path is done
-    const hq = hudQuest(g);
     const keyHint = isTouchDevice() ? '' : ' (J)';
     const quest = hudQuestHtml(hq, keyHint);
     el.classList.toggle('quest', !next && hq.place === 'slot');
