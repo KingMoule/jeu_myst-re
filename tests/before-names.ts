@@ -12,3 +12,12 @@ export const oldWords = (line: string): string =>
     .replace(/my Need for (.+) is still up\. fine/, 'board notice for $1 is still up. fine')
     .replace(/^Coming, (.+), right on your heels\.$/, 'Right behind you, $1.')
     .replace(/(\d+ .+) in there after all\. I never doubted it\. I doubted it/, 'there were $1 in there after all. I never doubted it. I doubted it');
+
+/** Sums of gold as the Chronicle wrote them before every digit was said ("26,012g" was "26.0Kg", "1.25M gold" was "1.25Mg"). */
+export const oldGold = (text: string): string =>
+  text
+    .replace(/(\d{1,3}(?:,\d{3})+)g\b/g, (all, sum: string) => {
+      const n = Number(sum.replaceAll(',', ''));
+      return n >= 1e4 ? (n / 1e3).toFixed(1) + 'Kg' : all;
+    })
+    .replace(/(\d+\.\d\d[MB]) gold\b/g, '$1g');

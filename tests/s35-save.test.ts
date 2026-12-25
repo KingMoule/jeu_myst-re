@@ -17,6 +17,7 @@ import './before-beasts'; // and older than the beasts' revised tables
 import './before-walks'; // and older than the first walks (haunts that changed places, a goal)
 import './before-bossfix'; // the pins are older than the bosses that no longer hide
 import './before-talk'; // and older than the talk's third round
+import { oldGold } from './before-names'; // and than sums of gold said in every digit
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -348,7 +349,7 @@ describe('S3.5a solo works, contests, loans and festivals keep their bytes', () 
       g.s.agents.map((x) => [x.gold, x.bag, x.bonds, x.duels, x.duelAt, x.deeds]), log,
     ];
     const parts = {
-      player: [p.gold, p.inv, p.xp, p.stats, p.goalsDone, p.tonics], mail: g.s.market.mailbox, works: g.s.works, ties: [g.s.rivalry, g.s.favor], season: g.s.season, chronicle: g.s.chronicle,
+      player: [p.gold, p.inv, p.xp, p.stats, p.goalsDone, p.tonics], mail: g.s.market.mailbox, works: g.s.works, ties: [g.s.rivalry, g.s.favor], season: g.s.season, chronicle: JSON.parse(oldGold(JSON.stringify(g.s.chronicle))),
       agents: g.s.agents.map((x) => [x.gold, x.bag, x.bonds, x.duels, x.duelAt, x.deeds]), log,
     };
     const got = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, sha1(asPinned(coarse(v))).slice(0, 12)]));
