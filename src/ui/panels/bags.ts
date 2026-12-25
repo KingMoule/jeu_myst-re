@@ -2,7 +2,7 @@
 // Its css (bags.css) is layout only; the look is the kit's (docs/design/look2-ui.md).
 import './bags.css';
 import { act } from '../../game/ops';
-import { escapeHtml, fmtGold, fmtNum } from '../../core/util';
+import { escapeHtml, fmtGold } from '../../core/util';
 import { MAT, type InvEntry } from '../../data/items';
 import { noteStore } from '../deeds';
 import { isCurio } from '../../data/lore';
@@ -85,7 +85,7 @@ export function renderInv(ui: UI) {
     el.innerHTML = signs(`${winHead({ crest: '🎒', title: 'Bags', sub: `<b>${g.freeSlots()}</b>free` })}
     ${f.choices.length ? filterHtml('bk', f.choices, view.pick) : ''}
     <div class="cut-scroll"><div class="grid" id="bgrid">${cells.slice(0, size).join('')}${pouch}</div></div>
-    <div class="row bg-foot"><span class="gold">${fmtNum(Math.floor(g.p.gold))} <small>gold</small></span><span class="spacer"></span>${find ? findHtml(find) : ''}<button id="sortinv">Sort</button></div>`);
+    <div class="row bg-foot"><span class="gold">${fmtGold(Math.floor(g.p.gold)).replace(/ ?g(old)?$/, "")} <small>gold</small></span><span class="spacer"></span>${find ? findHtml(find) : ''}<button id="sortinv">Sort</button></div>`);
     bindCells($('#bgrid', el));
   });
   dress(el, bags);

@@ -90,7 +90,7 @@ describe('S3.3 the solo save keeps its bytes', () => {
     const g = play();
     expect(g.s.ruins?.n).toBe(2);
     expect(g.s.outpost?.found).toContain(g.world.outpost!.id);
-    expect(sha1(oldGold(bytes(g)))).toBe(GOLD_PLAY);
+    expect(sha1(bytes(g))).toBe(GOLD_PLAY);
   });
 
   it('the save has no new top-level key and no actor field', () => {

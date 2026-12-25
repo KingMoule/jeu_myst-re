@@ -4229,3 +4229,4 @@
 - No sheet stops on a heading alone above "More"; the older `endAbove` helper, which left a blank band there, is gone.
 - Not checked: 125 %, 1920x1080, a home server's realm; one point of a person's card's close button at 1100x720 beside the realm.
 - Pinned sessions that hold the Chronicle (`s33`, `s35`) read its sums through `oldGold` (`tests/before-names.ts`); the pins are as recorded.
+- The bags do not answer to a station that waits unseen (a click would have sold or stored there); on a large screen a card and a station stay side by side (`data-roomy`). Left: sums of 100M and more are cut in one narrow column.

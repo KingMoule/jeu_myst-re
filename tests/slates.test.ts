@@ -179,7 +179,6 @@ function uiOn(g: Game, loaded = true): Ui {
     leftAt: [],
     patronsOpen: false,
     toggle() {},
-    book: { toggle() {} }, // (a station closes the questbook)
     regTip: () => 't0',
     hideTip() {},
     markAsked() {},
