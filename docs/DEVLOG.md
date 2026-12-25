@@ -4094,7 +4094,7 @@
 - A mended live fault: a boon under way (the Cairn's, the bell's, any of `BOONS`) threw in `renderHotbar`, since `goodIcon` knows goods only: the rest of the
   HUD's pass stopped until it wore off. `tonicIcon` (`src/ui/hotbar.ts`) gives a boon its sign; `tests/boonicons.test.ts` holds every boon.
 
-## vNEXT — Polish: what one can use, told from the rest, after dark
+## v0.259.4 — Polish: what one can use, told from the rest, after dark
 - `VoxelOpts.edge` (`voxel.ts`): how much of the moon's and the low sun's lit edge a model takes, carried in the length of its normals, so
   no material or draw call more. All of it for ores, creatures and people, 0.8 for herbs, 0.5 for trees to fell and boulders, 0.1 for wild trees
   (`EDGE_*`, `plants.ts`). Models that sway had none of it before.
