@@ -1304,6 +1304,7 @@ export class UI {
     this.introQ.drop(st.id);
     if (this.introShown === st.id) (this.introQ.dismiss(), this.introTick(0));
     this.soleSheet('station');
+    if (!this.root.hasAttribute('data-roomy')) this.profile.close(); // (the station would wait unseen under the card)
     el.classList.add('open');
     const came = this.bagsCame || !$('#inv').classList.contains('open');
     this.toggle('inv', true);

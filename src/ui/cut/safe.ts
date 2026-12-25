@@ -42,3 +42,6 @@ export function mountSafe(root: HTMLElement): void {
     chat.querySelector('input')?.focus();
   });
 }
+
+/** Whether an open station waits unseen under a sheet or a person's card (style.css `#station`): the bags do not answer to it then. */
+export const stationWaits = (on: string, roomy: boolean): boolean => on.split(' ').some((id) => ['char', 'skills', 'realm', 'quests'].includes(id) || (id === 'profile' && !roomy));

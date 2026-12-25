@@ -65,7 +65,7 @@ function play(): Game {
 function bytes(g: Game): string {
   expect(g.s.player.got).toEqual({ food_minnow: 1 });
   delete g.s.player.got;
-  return saveJson(g.s);
+  return oldGold(saveJson(g.s));
 }
 
 let rnd = 12345;
