@@ -2,6 +2,7 @@
  * What is done about the player, read from the game a few times a second (sounds: fieldsound.ts). Nothing sounds that is
  * not there:
  *  - adventurers and other players who fight near by: each blow is heard as it is seen (their own attack timer);
+ *  - the player's own tool, on the beat it swings to;
  *  - those at work on a trunk, a vein, a patch or the water: strokes on the beat the picture swings to;
  *  - the creatures that stand about and are in nobody's fight call now and then, each in its kind's voice, and each that
  *    falls is heard to; one that lies in wait gives nothing away;
@@ -95,6 +96,15 @@ export const blowGap = (n: number): number => (n <= 3 ? 0.06 : Math.min(0.2, 0.0
 export const callRate = (n: number, night: number): number => (n > 0 ? Math.min(0.2, 0.045 + 0.025 * n) * (1 - 0.4 * night) : 0);
 /** The stroke an adventurer at `x` is on, by the renderer's clock (renderer.ts agentChips: the tool lands as it turns). */
 export const strokeOf = (t: number, x: number): number => Math.floor((t * 8 + x * 3 - Math.PI / 2) / (Math.PI * 2));
+
+/** The same for the player's own tool (renderer.ts `workSwing`), whose rod sways four times slower. */
+export const ownStrokeOf = (t: number, rod = false): number => Math.floor((t * (rod ? 2.25 : 9) - Math.PI / 2) / (Math.PI * 2));
+/** What the player's own hands are at, once they stand at it: null while walking there, or at anything else. */
+export function ownWork(g: Game): Work | null {
+  const a = g.action;
+  if (!a || (a.type !== 'gather' && a.type !== 'dig') || g.path.length) return null;
+  return a.type === 'dig' ? 'mining' : workOf(a.node.def.skill);
+}
 
 export const weaponOf = (a: AgentState): Weapon => {
   const k = weaponKind(a.gear?.weapon?.base);

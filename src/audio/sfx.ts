@@ -131,6 +131,8 @@ export class Sfx {
   private throttle = new Throttle();
   /** The context's time of the last cue of the player's own fight. */
   own = -9;
+  /** And of their last harvest: the strokes of their tool leave it room. */
+  reaped = -9;
   private last = 1;
 
   /**
@@ -217,6 +219,7 @@ export class Sfx {
     const t = this.ctx.currentTime;
     if (!this.throttle.allow(kind, t)) return false;
     if (OWN.has(kind)) this.own = t;
+    if (kind === 'gather') this.reaped = t;
     try {
       this.synth(kind, arg, t);
       return true;
@@ -339,14 +342,17 @@ export class Sfx {
           this.noise(t, 0.18 * long, 0.12 * k, 'lowpass', 900);
           this.tone('sine', 380 * j, 640, t, 0.12, 0.08);
         } else {
-          this.noise(t, 0.09 * long, 0.22 * k, 'bandpass', 600 * j, 2);
-          this.tone('triangle', 140 * j, 90, t, 0.08 * long, 0.12 * k);
+          // a trunk gives: the blade's crack, then the wood's low answer
+          this.noise(t, 0.05 * long, 0.2 * k, 'bandpass', 1300 * j, 1.4);
+          this.noise(t, 0.1 * long, 0.34 * k, 'bandpass', 600 * j, 2);
+          this.tone('triangle', 230 * j, 120 * j, t, 0.12 * long, 0.17 * k);
         }
         break;
       case 'craft':
-        this.tone('square', 880, 880, t, 0.05, 0.08);
-        this.tone('triangle', 660, 660, t + 0.06, 0.12, 0.1);
-        this.tone('triangle', 990, 990, t + 0.12, 0.2, 0.08);
+        // (made by the dozen: the three notes keep their steps, all the rest moves a little)
+        this.tone('square', 880 * j, 880 * j, t, 0.05, 0.065 * k);
+        this.tone('triangle', 660 * j, 660 * j, t + 0.06, 0.12 * long, 0.1 * k);
+        this.tone('triangle', 990 * j, 990 * j, t + 0.12, 0.2 * long, 0.08 * k);
         break;
       case 'coin':
         this.tone('square', 1318.5 * jit, 1318.5 * jit, t, 0.05, 0.05);

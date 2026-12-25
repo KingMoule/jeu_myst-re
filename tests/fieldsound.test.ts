@@ -3,8 +3,8 @@
 // off or the tab is hidden. Levels and masking are measured by scripts/soundcheck.mjs.
 import { describe, expect, it } from 'vitest';
 import { CRY_SECS, KIND_CRY, SHAPE_CRY, cry, cryOf, type Throat } from '../src/audio/beasts';
-import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, crowdShare, newFieldEar, scanField, strokeOf } from '../src/audio/field';
-import { FIELD_CAPS, FieldSound, HOLD } from '../src/audio/fieldsound';
+import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, crowdShare, newFieldEar, ownStrokeOf, ownWork, scanField, strokeOf } from '../src/audio/field';
+import { CLEAR, FIELD_CAPS, FieldSound, HOLD, OWN_WORK } from '../src/audio/fieldsound';
 import { newHearing, scanRealm } from '../src/audio/hearing';
 import { IDLE_STOP } from '../src/audio/scene';
 import { APART, turn } from '../src/audio/sfx';
@@ -31,14 +31,14 @@ function stage(o: { men?: Man[]; beasts?: any[]; places?: any[]; delve?: boolean
   const s = new FieldSound();
   const { ctx, out } = fake();
   let clock = 0;
-  const run = (secs: number, how: { out?: typeof out | null; each?: (t: number) => void; own?: () => number; back?: boolean } = {}) => {
+  const run = (secs: number, how: { out?: typeof out | null; each?: (t: number) => void; own?: () => number; back?: boolean; reaped?: () => number } = {}) => {
     for (let i = Math.round(secs / 0.05); i > 0; i--) {
       clock += 0.05;
       ctx.currentTime += 0.05;
       for (const r of rt.values()) if ((r.timer -= 0.05) <= 0) r.timer = 1;
       how.each?.(clock);
       if (i % 5 === 0) scanField(g as unknown as Game, ear);
-      s.update(0.05, g as unknown as Game, ear, clock, 0, how.out === undefined ? out : how.out, how.own?.() ?? -9, how.back);
+      s.update(0.05, g as unknown as Game, ear, clock, 0, how.out === undefined ? out : how.out, how.own?.() ?? -9, how.back, how.reaped?.());
     }
   };
   return { g, ear, s, ctx, run, rt, count: () => Object.values(s.played).reduce((a, b) => a + b, 0), scan: () => scanField(g as unknown as Game, ear) };
@@ -241,4 +241,90 @@ it('the crowd: closeness and side as before', () => {
   const fight = stage({ men: Array.from({ length: 20 }, () => ({ x: 52, y: 50, target: beast() })) });
   scanRealm(fight.g as unknown as Game, h, 0);
   expect(h.crowd).toBeCloseTo(4);
+});
+
+describe("the player's own work", () => {
+  const TAU = Math.PI * 2;
+  /** The player at a node: a harvest every `need` seconds, told as the page tells it. */
+  const toil = (skill: string, o: { type?: string; path?: number[][]; men?: Man[]; need?: number } = {}) => {
+    const s = stage({ men: o.men });
+    const need = o.need ?? 1e9;
+    const a = { type: o.type ?? 'gather', node: { x: 51, y: 50, def: { skill } }, timer: 0 };
+    Object.assign(s.g, { action: a, path: o.path ?? [], playerGatherTime: () => need });
+    let reaped = -9;
+    const at: number[] = [];
+    const reaps: number[] = [];
+    const most = { busy: 0 };
+    let was = 0;
+    const own = () => Object.entries(s.s.played).reduce((n, [k, v]) => n + (k.startsWith('own ') ? v : 0), 0);
+    const work = (secs: number, how: Parameters<typeof s.run>[1] = {}) =>
+      s.run(secs, {
+        ...how,
+        reaped: () => reaped,
+        each: (t) => {
+          // (called before each update: what sounded, sounded a frame ago)
+          if (own() > was) (was = own()), at.push(t - 0.05);
+          most.busy = Math.max(most.busy, s.s.busy(s.ctx.currentTime));
+          if ((a.timer += 0.05) >= need) (a.timer = 0), (reaped = s.ctx.currentTime), reaps.push(t);
+        },
+      });
+    return { ...s, at, reaps, most, own, work };
+  };
+
+  it('sounds at each stroke, as the tool lands, and never on the way there', () => {
+    const s = toil('mining');
+    s.work(30);
+    expect(Math.abs(s.own() - ownStrokeOf(30) + ownStrokeOf(0))).toBeLessThanOrEqual(1);
+    // (the swing is at its end at a quarter of its turn: heard within a frame of it)
+    for (const t of s.at) expect((((t * 9 - Math.PI / 2) % TAU) + TAU) % TAU).toBeLessThan(0.05 * 9 + 1e-6);
+    const walking = toil('mining', { path: [[51, 50]] });
+    walking.work(10);
+    expect(walking.own()).toBe(0);
+  });
+  it('has a sound for each trade, clay dug as ore is, and none for what is no work of the hands', () => {
+    for (const k of ['logging', 'mining', 'herbalism']) {
+      const s = toil(k);
+      s.work(5);
+      expect(Object.keys(s.s.played)).toEqual([`own ${k}`]);
+    }
+    const dig = toil('mining', { type: 'dig' });
+    dig.work(5);
+    expect(dig.s.played['own mining']).toBeGreaterThan(4);
+    const craft = toil('mining', { type: 'craft' });
+    craft.work(5);
+    expect(craft.count()).toBe(0);
+    expect(ownWork({ action: null, path: [] } as unknown as Game)).toBeNull();
+  });
+  it('a line on the water is heard now and then only', () => {
+    const s = toil('fishing');
+    s.work(300);
+    const sways = 300 / (TAU / 2.25);
+    expect(s.own()).toBeGreaterThan(sways * OWN_WORK.rod * 0.5);
+    expect(s.own()).toBeLessThan(sways * OWN_WORK.rod * 1.5);
+  });
+  it('leaves the harvest its room, before and after', () => {
+    const s = toil('logging', { need: 2.8 });
+    s.work(120);
+    expect(s.own()).toBeGreaterThan(100);
+    expect(s.reaps.length).toBeGreaterThan(40);
+    for (const t of s.at)
+      for (const r of s.reaps) expect(t < r ? r - t : t - r).toBeGreaterThan(t < r ? CLEAR.before - 0.051 : CLEAR.after - 1e-6);
+  });
+  it('is silent under a warning and with the sound off, and makes up for nothing after', () => {
+    for (const how of [{ back: true }, { out: null }]) {
+      const s = toil('mining');
+      s.work(5, how);
+      expect(s.own()).toBe(0);
+      s.work(1);
+      expect(s.own()).toBeLessThanOrEqual(2);
+    }
+  });
+  it('is always heard among others at work, within the same two channels', () => {
+    const men = Array.from({ length: 5 }, (_, i) => ({ x: 51 + i * 0.7, y: 51, node: { def: { skill: 'mining' } } }));
+    const s = toil('mining', { men });
+    s.work(20);
+    expect(Math.abs(s.own() - ownStrokeOf(20) + ownStrokeOf(0))).toBeLessThanOrEqual(1);
+    expect(s.s.played.mining).toBeGreaterThan(0);
+    expect(s.most.busy).toBe(FIELD_CAPS.work);
+  });
 });

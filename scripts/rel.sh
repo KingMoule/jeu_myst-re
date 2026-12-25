@@ -6,6 +6,8 @@
 # remove the worktree while it runs.
 cd "$1" || exit 9; mkdir -p reports; log="reports/rel.log"
 git fetch -q origin
+export HM_LOCAL_TESTS="${HM_LOCAL_TESTS:-0}" # the pull request runs every test: no second run on the PC
+export HM_IN_SLOT=1; renice -n 15 $$ >/dev/null 2>&1 # its typecheck and build (a minute, one release at a time) do not wait behind long runs
 fail() { tail -15 "$log" | cut -c1-250; echo "$1 FAILED, exit $2"; exit "$2"; }
 if [ "$4" != landonly ]; then node scripts/release.mjs prepare "$2" "$3" > "$log" 2>&1 || fail PREPARE $?; tail -2 "$log"; fi
 step() { # 5 = pending: again; a network error: again, 8 times at most

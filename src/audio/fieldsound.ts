@@ -1,7 +1,7 @@
 /**
  * The sounds of what is done about the player (procedural WebAudio, no files), from what field.ts says is there: others'
  * blows by their weapon and by what they strike, the strokes of those at work, creatures that call and fall (beasts.ts),
- * the sack, the weir and the woodcutter of the first lands.
+ * the strokes of the player's own tool between two harvests, the sack, the weir and the woodcutter of the first lands.
  * All of it stands under the player's own feedback: softer than a blow of theirs, thinned as the crowd grows
  * (`crowdShare`, `blowGap`), silent for a moment after each cue of their own (`HOLD`) and while a creature gives warning.
  * Eight channels and one long layer at most (placed.ts, `FIELD_CAPS`). Follows "Ambient sounds of the land".
@@ -10,8 +10,9 @@ import { SACK } from '../data/firstlands';
 import type { Game, Monster } from '../game/game';
 import { lookAt } from '../render/waysiders';
 import { cry, cryOf, CRY_SECS } from './beasts';
-import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, crowdShare, free, hardHide, hear, strokeOf, weaponOf, workOf, type Doer, type FieldEar, type Weapon, type Work } from './field';
+import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, crowdShare, free, hardHide, hear, ownStrokeOf, ownWork, strokeOf, weaponOf, workOf, type Doer, type FieldEar, type Weapon, type Work } from './field';
 import { Pace, PlacedSound, spot, type Spot } from './placed';
+import { turn } from './sfx';
 import { burst, filter, rnd, tone, type Out } from './synth';
 
 /** Loudness of each sound where it stands (the master volume, 0.6 at first, comes on top). */
@@ -20,6 +21,12 @@ export const FIELD_LEVEL = { blow: 0.075, work: 0.05, call: 0.04, fall: 0.055, c
 export const FIELD_CAPS = { blow: 3, work: 2, beast: 2, thing: 1 };
 /** Seconds after a cue of the player's own in which no blow of another's begins. */
 export const HOLD = 0.12;
+/** The player's own tool: its first strokes at a place, what they settle to over `settle` strokes, and the share of a rod's sways heard. */
+export const OWN_WORK = { first: 1, later: 0.5, settle: 40, rod: 0.45 };
+/** Against others' work at arm's length: what is soft by nature is lifted over the land's own bed (-54 dBA by day). */
+export const OWN_LIFT: Record<Work, number> = { logging: 1.4, mining: 1, stonewright: 1, herbalism: 1.5, fishing: 1.2 };
+/** Seconds kept free round the cue of a harvest: after it, and before the next one is due. */
+export const CLEAR = { after: 0.2, before: 0.15 };
 /** What is left of it all while a creature gives warning. */
 const STEP_BACK = 0.4;
 /** A run of strokes at work, then a rest (in strokes): never a machine's beat. */
@@ -47,6 +54,10 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
   private last = -1;
   private struck = false;
   private sackWas = -1;
+  /** The player's own tool: the stroke it is on (NaN: not at work), strokes since they stood there, the last turn of pitch. */
+  private beat = NaN;
+  private stood = 0;
+  private turned = 1;
   private spare = spot();
 
   constructor() {
@@ -58,9 +69,9 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
 
   /**
    * Each frame: `ear` from scanField, `clock` the renderer's (it says when a tool lands), `own` the context's time of the
-   * player's last cue (sfx.ts), `back`: a warning sounds.
+   * player's last cue in a fight, `reaped` that of their last harvest (sfx.ts), `back`: a warning sounds.
    */
-  update(dt: number, g: Game, ear: FieldEar, clock: number, night: number, out: Out | null, own = -9, back = false) {
+  update(dt: number, g: Game, ear: FieldEar, clock: number, night: number, out: Out | null, own = -9, back = false, reaped = -9) {
     if (!this.gr && !ear.on) return;
     const on = this.begin(out, ear.on, back ? STEP_BACK : 1, back ? 0.12 : 0.3);
     // (looked at though nothing may sound: what is not heard now is not heard late)
@@ -70,6 +81,7 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
     const { ctx } = this.gr;
     const t = ctx.currentTime;
     this.blows(g, ear, clock, on && !back && t - own > HOLD, t);
+    this.ownStrokes(g, clock, on && !back && t - reaped > CLEAR.after);
     this.strokes(g, ear, clock, on && !back);
     this.things(g, ear, on && !back);
     if (!on) return this.rest();
@@ -101,6 +113,27 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
     }
   }
 
+  /** The player's own tool, as it lands: at every stroke, softer once they have stood there a while. */
+  private ownStrokes(g: Game, clock: number, may: boolean) {
+    const kind = ownWork(g);
+    if (!kind) return void ((this.beat = NaN), (this.stood = 0));
+    const rod = kind === 'fishing';
+    const k = ownStrokeOf(clock, rod);
+    const fresh = k > this.beat;
+    this.beat = k;
+    if (!fresh) return;
+    const { first, later, settle } = OWN_WORK;
+    const v = OWN_LIFT[kind] * (later + (first - later) * Math.max(0, 1 - this.stood++ / settle));
+    if (!may || (rod && Math.random() > OWN_WORK.rod)) return;
+    const a = g.action!;
+    if (a.type !== 'gather' && a.type !== 'dig') return;
+    // (the harvest is about to be told: one sound, not two)
+    if (a.type === 'gather' && g.playerGatherTime(a.node) - a.timer < CLEAR.before) return;
+    const s = hear(a.node.x + 0.5 - g.p.x, a.node.y + 0.5 - g.p.y, FIELD_REACH.work, this.spare);
+    if (rod) return this.dip(s, v);
+    this.work(kind, s, v, (this.turned = turn(this.turned)), `own ${kind}`);
+  }
+
   private strokes(g: Game, ear: FieldEar, clock: number, may: boolean) {
     const { workers } = ear;
     for (let i = 0; i < workers.n; i++) {
@@ -118,7 +151,8 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
         continue;
       }
       s.left--;
-      if (may) this.work(kind, hear(a!.x - g.p.x, a!.y - g.p.y, FIELD_REACH.work, this.spare), 1 / Math.sqrt(workers.n));
+      // (while the player works, one of the two channels is theirs)
+      if (may && (this.beat !== this.beat || !this.sounding('work'))) this.work(kind, hear(a!.x - g.p.x, a!.y - g.p.y, FIELD_REACH.work, this.spare), 1 / Math.sqrt(workers.n));
     }
   }
 
@@ -222,16 +256,15 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
     }
   }
 
-  private work(kind: Work, s: Spot, share: number) {
-    if (kind === 'logging') return this.chop(s, 0.7 * share);
+  private work(kind: Work, s: Spot, share: number, j = rnd(0.92, 1.09), as: string = kind) {
+    if (kind === 'logging') return as === kind ? this.chop(s, 0.7 * share) : this.chop(s, 0.7 * share, j, as);
     // (a line is only cast now and then)
     if (kind === 'fishing' && Math.random() < 0.8) return;
-    const c = this.at('work', s, 0.3, kind);
+    const c = this.at('work', s, 0.3, as);
     if (!c) return;
     const { ctx } = this.gr!;
     const w = this.white!;
     const v = FIELD_LEVEL.work * s.v * share * rnd(0.55, 1);
-    const j = rnd(0.92, 1.09);
     if (kind === 'mining') {
       tone(ctx, c.to, 'sine', 1560 * j, 1540 * j, c.t, 0.16, v * 0.3, 0.002);
       tone(ctx, c.to, 'triangle', 470 * j, 330 * j, c.t, 0.05, v * 0.7, 0.002);
@@ -249,15 +282,25 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
   }
 
   /** A blade into wood. */
-  private chop(s: Spot, k: number) {
-    const c = this.at('work', s, 0.25, 'chop');
+  private chop(s: Spot, k: number, j = rnd(0.9, 1.1), as = 'chop') {
+    const c = this.at('work', s, 0.25, as);
     if (!c) return;
     const { ctx } = this.gr!;
     const v = FIELD_LEVEL.chop * s.v * k * rnd(0.7, 1);
-    const j = rnd(0.9, 1.1);
     burst(ctx, this.white!, c.to, c.t, 0.05, v, 'bandpass', 830 * j, 0.002, 1.6);
     tone(ctx, c.to, 'triangle', 215 * j, 120 * j, c.t, 0.09, v * 0.9, 0.003);
     if (Math.random() < 0.25) burst(ctx, this.white!, c.to, c.t + rnd(0.07, 0.12), 0.05, v * 0.4, 'bandpass', 1500 * j, 0.004);
+  }
+
+  /** The player's own line on the water: a slow ripple, and the float that dips (falling, where a catch rises). */
+  private dip(s: Spot, k: number) {
+    const c = this.at('work', s, 0.35, 'own fishing');
+    if (!c) return;
+    const { ctx } = this.gr!;
+    const v = FIELD_LEVEL.work * s.v * k * rnd(0.5, 1);
+    const j = (this.turned = turn(this.turned));
+    burst(ctx, this.white!, c.to, c.t, 0.3, v * 0.7, 'bandpass', 760 * j, 0.09, 0.8);
+    if (Math.random() < 0.5) tone(ctx, c.to, 'sine', 430 * j, 290 * j, c.t + 0.05, 0.1, v * 0.6, 0.012);
   }
 
   /** The sack: the rope takes the weight as it is drawn back; let go, it comes through the air and pulls up short. */

@@ -4,7 +4,7 @@
 import { Ambience, ambienceFor } from '../../src/audio/ambience';
 import { CRY_SECS, KIND_CRY, SHAPE_CRY, cry } from '../../src/audio/beasts';
 import { newFieldEar, scanField } from '../../src/audio/field';
-import { FIELD_LEVEL, FieldSound } from '../../src/audio/fieldsound';
+import { FIELD_LEVEL, FieldSound, OWN_LIFT } from '../../src/audio/fieldsound';
 import { newHearing, scanRealm } from '../../src/audio/hearing';
 import { RealmSound } from '../../src/audio/realm';
 import { newRoadEar, scanRoad } from '../../src/audio/roadear';
@@ -53,6 +53,8 @@ export interface Scene {
   melee?: number;
   /** Adventurers at work on trees and veins round the player. */
   gang?: number;
+  /** The player at work on a node beside them: strokes, and a harvest every 2.8 s. */
+  toil?: 'logging' | 'mining' | 'herbalism' | 'fishing';
   /** Creatures standing about, by id. */
   herd?: string[];
   /** A wagon that rolls from one spot to another over the scene, or stands (tiles from where the player starts). */
@@ -155,7 +157,7 @@ async function render(s: Scene) {
   const g = fakeGame(s);
   const own = cues(ctx, mine);
   const sounded: [number, string][] = [];
-  const fight = s.melee || s.gang || s.herd ? new Melee(g, s, (kind, arg) => !s.without?.includes('cues') && own.play(kind, arg) && sounded.push([ctx.currentTime, kind])) : null;
+  const fight = s.melee || s.gang || s.herd || s.toil ? new Melee(g, s, (kind, arg) => !s.without?.includes('cues') && own.play(kind, arg) && sounded.push([ctx.currentTime, kind])) : null;
   const marks = s.marks;
   if (marks !== undefined) setTownWire(g, { beasts: [], pot: [0, []], marks: [['gate', 0, marks, []], ['lamps', 0, marks, []]], heads: 0, news: [], fair: {} });
   const folk = new Residents();
@@ -233,7 +235,7 @@ async function render(s: Scene) {
     warn.update(FRAME, g, skip('warn'));
     town.update(FRAME, ear, h.wind, skip('town'));
     wild.update(FRAME, wildEar, h.wind, skip('wild'), warn.telling);
-    field.update(FRAME, g, fieldEar, t, night, skip('field'), own.own, warn.telling);
+    field.update(FRAME, g, fieldEar, t, night, skip('field'), own.own, warn.telling, own.reaped);
     road.update(FRAME, roadEar, skip('road'), warn.telling);
     costFrame += performance.now() - a;
     frames++;
@@ -304,6 +306,13 @@ class Melee {
     this.was = t;
     for (const f of g.fx) f.t += dt;
     g.fx = g.fx.filter((f) => f.t < 0.8);
+    const { toil } = this.s;
+    if (toil) {
+      const a = ((g as any).action ??= { type: 'gather', node: { x: Math.floor(g.p.x) + 1, y: Math.floor(g.p.y), def: { id: 'n', skill: toil } }, timer: 0 });
+      g.path = [];
+      g.playerGatherTime = () => 2.8;
+      if ((a.timer += dt) >= 2.8) (a.timer = 0), this.cue('gather', toil as never);
+    }
     if (!this.s.melee) return;
     for (const man of this.men) {
       man.rt.target = this.foes[man.foe];
@@ -426,6 +435,8 @@ async function solo(kind: string) {
       if (name === 'chop') field.chop(s, 1);
       else if (name === 'rope' || name === 'sack') field.sack(s, name === 'rope');
       else if (name.startsWith('hit-')) field.hit(name.split('-')[1], name.endsWith('hard'), field.at('blow', s, 0.3, 'x'), FIELD_LEVEL.blow);
+      else if (name === 'own-fishing') field.dip(s, OWN_LIFT.fishing);
+      else if (name.startsWith('own-')) field.work(name.slice(4), s, OWN_LIFT[name.slice(4) as 'mining'], 0.92 + 0.16 * Math.random(), name);
       else field.work(name, s, 1);
       return;
     }
@@ -650,7 +661,7 @@ const CUES = ['hit', 'crit', 'hurt', 'kill', 'death', 'levelup', 'loot.0', 'loot
   'questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'questSolve', 'questSolveFar', 'questBell', 'bounty', 'bountyFar', 'pickup', 'rare', 'page', 'ring', 'ring.full', 'wash', 'pull',
   'kilnlog', 'kilnring', 'kilnset', 'kilnset.bank', 'kilnclear', 'kilnfall', 'kilndone', 'kilndone.true', 'fire.low', 'fire.steady', 'fire.sinking', 'fire.climbing', 'fire.high'];
 const ROAD = ['wheels', 'hoof', 'harness', 'snort', 'bell', 'crackle', 'flutter', 'settle', 'laying', 'fitting'];
-const FIELD = ['hit-sword', 'hit-axe', 'hit-bow', 'hit-staff', 'hit-fist', 'hit-sword-hard', 'chop', 'mining', 'stonewright', 'herbalism', 'rope', 'sack'];
+const FIELD = ['hit-sword', 'hit-axe', 'hit-bow', 'hit-staff', 'hit-fist', 'hit-sword-hard', 'chop', 'mining', 'stonewright', 'herbalism', 'rope', 'sack', 'own-logging', 'own-mining', 'own-herbalism', 'own-fishing'];
 (window as any).soundkinds = [...CUES.map((k) => `sfx:${k}`), ...FIELD.map((k) => `field:${k}`), ...ROAD.map((k) => `road:${k}`), ...Object.keys(CRY_SECS).flatMap((k) => [`cry:${k}`, `fall:${k}`]), ...WILD_ALONE.map((k) => `wild:${k}`), ...MOVES.map((_, i) => `warn:${i}`)];
 (window as any).soundmoves = MOVES.map((m) => m.voice);
 /** The same chances every run, so two runs can be compared. */

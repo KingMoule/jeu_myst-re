@@ -546,7 +546,7 @@ async function boot() {
     realm.update(dt, hearing, out);
     townSound.update(dt, townEar, hearing.wind, out);
     wildSound.update(dt, wildEar, hearing.wind, out, warnings.telling);
-    fieldSound.update(dt, g, fieldEar, windT, hearing.night, out, sfx.own, warnings.telling);
+    fieldSound.update(dt, g, fieldEar, windT, hearing.night, out, sfx.own, warnings.telling, sfx.reaped);
     roadSound.update(dt, roadEar, out, warnings.telling);
   };
   document.addEventListener('visibilitychange', () => {
