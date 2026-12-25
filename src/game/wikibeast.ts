@@ -1,6 +1,6 @@
 import { beastAt } from '../data/beastlore';
 import { BEHAVIOR_HINTS, CAMP_KINDS, MONSTER, monsterStats, ZONES } from '../data/monsters';
-import { PLACE, placeZone } from '../data/places';
+import { zoneOfPlaceId } from '../data/places';
 import { ACTS, COLS, EMPTY, FACTS, LEAD, LISTS, midway, SAY, TITLES } from '../data/wiki/site';
 import { BOSSES, HEADINGS, type SectionId } from '../data/wikidefs';
 import { DELVE_NAME } from './dungeon';
@@ -98,7 +98,7 @@ function kindPage(g: Game, k: Known, e: Entry, head: ArticleHead): Page {
 
   const at = family.findIndex((x) => x.id === e.id);
   const near = [at - 1, at + 1, at - 2, at + 2].flatMap((i) => (family[i] ? [linkTo(family[i])] : [])).slice(0, 2);
-  const place = zoned ? k.listed.find((x) => x.kind === 'place' && placeZone(PLACE[x.key]) === def.zone) : undefined;
+  const place = zoned ? k.listed.find((x) => x.kind === 'place' && zoneOfPlaceId(x.key) === def.zone) : undefined;
 
   return {
     entry: e,

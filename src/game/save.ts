@@ -37,6 +37,7 @@ import { mendParcels } from './parcels';
 import { mendCompany, mendCompanyDay } from './realm/bandmemory';
 import { NAMES_KEPT, NAMES_WHILE, newTown } from './townwork';
 import { mendThanks } from './townthanks';
+import { sponsorOf } from './caravans';
 import { sanitizeBounties } from './questboard';
 import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
@@ -166,7 +167,12 @@ export function migrate(raw: any): GameState {
   // the outpost (optional): repaired here, created when the player first sees it
   if (raw.outpost !== undefined) ensureOutpost(raw);
   // the homestead (optional): repaired here, created when the player buys the claim
-  if (raw.homestead !== undefined) ensureHomestead(raw);
+  if (raw.homestead !== undefined) {
+    // (goods there that this build does not know wait with the player: the repair lets them go)
+    const { store, ready, stall, rack } = raw.homestead ?? {};
+    setAside(raw.player, [...boxed(store, []), ...boxed(ready, []), { kind: 'mat', id: stall?.id, qty: stall?.n }, { kind: 'mat', id: rack?.raw, qty: rack?.n }]);
+    ensureHomestead(raw);
+  }
   // Stonewright works (optional): repaired here, created by the first block laid
   if (raw.works !== undefined) ensureWorks(raw);
   if (raw.intros !== undefined) ensureIntros(raw);
@@ -440,9 +446,12 @@ export function sanitizeMarket(raw: any): void {
     }
   };
   for (const o of list(m.orders)) {
-    if (!record(o) || !isPlayerRef(o.owner) || typeof o.mat !== 'string' || Object.hasOwn(MAT, o.mat) || !count(o.qty)) continue;
-    if (o.side === 'sell') back(o.owner, 0, { id: o.mat, qty: o.qty });
-    else if (o.side === 'buy' && count(o.price)) back(o.owner, o.price * o.qty);
+    if (!record(o) || typeof o.owner !== 'string' || typeof o.mat !== 'string' || Object.hasOwn(MAT, o.mat) || !count(o.qty)) continue;
+    // (the crates of a wagon they sent are theirs too)
+    const ref = isPlayerRef(o.owner) ? o.owner : sponsorOf(o.owner);
+    if (ref === null) continue;
+    if (o.side === 'sell') back(ref, 0, { id: o.mat, qty: o.qty });
+    else if (o.side === 'buy' && count(o.price)) back(ref, o.price * o.qty);
   }
   for (const l of list(m.listings)) if (record(l) && isPlayerRef(l.seller) && record(l.item) && typeof l.item.base === 'string' && !Object.hasOwn(BASE, l.item.base)) back(l.seller, 0, { item: l.item });
   m.orders = list(m.orders).filter((o) => record(o) && typeof o.owner === 'string' && (o.side === 'buy' || o.side === 'sell') && typeof o.mat === 'string' && Object.hasOwn(MAT, o.mat) && count(o.price) && count(o.qty));

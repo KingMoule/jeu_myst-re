@@ -44,6 +44,11 @@ export function forgetPlayer(g: Game, ref: Ref) {
   // what lies on the ground for them, and the blows they struck
   for (let i = g.loot.length - 1; i >= 0; i--) if (g.loot[i].owner === ref) g.loot.splice(i, 1);
   for (const x of g.monsters) x.contrib.delete(ref);
+  // the marks a season's work owes them: the whole row (`strike` would leave its numbers behind)
+  if (s.works?.owed) {
+    s.works.owed = s.works.owed.filter((row) => row[0] !== ref);
+    if (!s.works.owed.length) delete s.works.owed;
+  }
   // everything else that is saved (the book was done above, and is long)
   for (const [k, v] of Object.entries(s)) if (k !== 'market' && k !== 'player') strike(v, ref);
 }

@@ -137,11 +137,11 @@ export class Hand {
     expect(this.op('craftStart', rcp.id, times).err).toBeNull();
     for (let i = 0; i < 3000 && this.me((g) => g.action?.type === 'craft'); i++) tick();
   }
-  /** One unit cut from a node near the weir's bank, or anywhere the realm holds one awake. */
-  gather(mat: string) {
+  /** One unit cut from a node near the weir's bank, or anywhere the realm holds one awake; `from`: the good its node is known by. */
+  gather(mat: string, from = mat) {
     const had = this.has(mat);
     const n = this.me((g) => {
-      const list = g.world.nodes.filter((x) => x.def.yields === mat && x.charges > 0 && x.respawnAt <= g.now);
+      const list = g.world.nodes.filter((x) => x.def.yields === from && x.charges > 0 && x.respawnAt <= g.now);
       return list.sort((a, b) => Math.hypot(a.x - g.p.x, a.y - g.p.y) - Math.hypot(b.x - g.p.x, b.y - g.p.y))[0];
     });
     expect(n, `${mat} grows near`).toBeTruthy();
@@ -168,11 +168,11 @@ export class Hand {
       tick();
     }
   }
-  /** `n` of a kind killed at their lairs, looked for round a place. */
-  hunt(kind: string, n: number, round = 'fl_sack') {
+  /** `n` of a kind killed at their lairs, looked for round a place, as far as `reach` tiles off. */
+  hunt(kind: string, n: number, round = 'fl_sack', reach = 120) {
     const { x, y } = this.me((g) => g.world.placeSpot!(round, true)!);
     const big = (o.host.game.world as unknown as { big: { spawnersIn(a: number, b: number, c: number, d: number): { def: { id: string }; x: number; y: number }[] } }).big;
-    const lairs = big.spawnersIn(x - 120, y - 120, x + 120, y + 120).filter((s) => s.def.id === kind);
+    const lairs = big.spawnersIn(x - reach, y - reach, x + reach, y + reach).filter((s) => s.def.id === kind);
     let killed = 0;
     for (const s of lairs) {
       if (killed >= n) break;

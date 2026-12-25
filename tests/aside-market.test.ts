@@ -5,6 +5,7 @@ import { openPlayer, type PlayerDoc } from '../server/realmdocs';
 import { MAT, type Item } from '../src/data/items';
 import { QUEST } from '../src/data/quests';
 import { asideLine } from '../src/game/aside';
+import { caravanTick, sponsorOwner } from '../src/game/caravans';
 import { Game } from '../src/game/game';
 import { claimedUniques, owedUniques } from '../src/game/questrewards';
 import { countMat } from '../src/game/inventory';
@@ -60,6 +61,51 @@ describe('goods this build does not know, elsewhere than in the bags', () => {
     expect((ch as typeof got.character).aside).toHaveLength(4);
     expect(said.filter((x) => x === asideLine(ch as typeof got.character))).toHaveLength(1);
     expect(g.s.market.away).toBeUndefined();
+  });
+
+  it('a sponsored wagon that was on the road as the game closed: its cargo waits with who sent it, here or not', () => {
+    const s = newGame('Wick', SEED);
+    s.sponsorCargo = { mat: 'zz_later', qty: 12 };
+    const g = new Game(again(s), SEED);
+    const said: string[] = [];
+    g.on('chat', (m: { text?: string }) => said.push(m.text ?? ''));
+    caravanTick(g, 0.25);
+    expect([g.s.sponsorCargo, g.p.aside]).toEqual([undefined, [{ kind: 'mat', id: 'zz_later', qty: 12 }]]);
+    expect(said).toContain(asideLine(g.p));
+
+    const ref = 'p:1';
+    s.sponsorCargo = { mat: 'zz_later', qty: 12, by: ref };
+    const h = new Game(again(s), SEED);
+    caravanTick(h, 0.25);
+    expect([h.s.sponsorCargo, h.p.aside, h.s.market.away?.[ref]?.mats]).toEqual([undefined, undefined, { zz_later: 12 }]);
+    const pl = newGame('Bryn', SEED).player;
+    h.addActor('p-one', ref, pl, {} as never);
+    expect(pl.aside).toEqual([{ kind: 'mat', id: 'zz_later', qty: 12 }]);
+  });
+
+  it('the crates of a wagon they sent, up on the book, wait with them too; those of the road folk are let go', () => {
+    const s = newGame('Wick', SEED);
+    s.market.orders = [order(1, sponsorOwner('player'), 'sell', 'zz_later', 4, 9), order(2, sponsorOwner('p:1'), 'sell', 'zz_later', 4, 5), order(3, 'caravan', 'sell', 'zz_later', 4, 2), order(4, sponsorOwner('player'), 'sell', 'ore_copper', 4, 2)];
+    const t = again(s);
+    expect([t.player.aside, t.market.away?.['p:1']?.mats, t.market.orders.map((o) => o.id)]).toEqual([[{ kind: 'mat', id: 'zz_later', qty: 9 }], { zz_later: 5 }, [4]]);
+  });
+
+  it("the homestead's storehouse, day's yield, stall and rack: what is not known waits, what is stays where it was", () => {
+    const s = newGame('Wick', SEED);
+    const h = { at: 0, lv: { storehouse: 1 }, visits: 0, store: { zz_later: 7, ore_copper: 3 }, ready: { zz_soon: 2 }, stall: { id: 'zz_later', n: 4, price: 9 }, rack: { raw: 'zz_fish', n: 5, at: 0 } };
+    s.homestead = h as never;
+    let t = again(s);
+    const left = [['zz_later', 7], ['zz_soon', 2], ['zz_later', 4], ['zz_fish', 5]];
+    expect(t.player.aside?.map((e) => e.kind === 'mat' && [e.id, e.qty])).toEqual(left);
+    expect(t.homestead).toMatchObject({ store: { ore_copper: 3 }, ready: {} });
+    expect([t.homestead!.stall, t.homestead!.rack]).toEqual([undefined, undefined]);
+    t = again(t);
+    expect(t.player.aside).toHaveLength(4);
+    // a character of a realm, whose home comes with them
+    const got = openPlayer(doc(newGame('Wick', SEED).player, { homestead: h }), { time: 0, agents: [] });
+    expect(got.character.aside).toHaveLength(4);
+    // damaged ones: nothing kept, nothing thrown
+    for (const bad of [null, 7, [], { store: 3, ready: null, stall: 'x', rack: [] }]) expect(again(Object.assign(newGame('Wick', SEED), { homestead: bad })).player.aside).toBeUndefined();
   });
 
   it('says how many wait, and nothing when none do', () => {

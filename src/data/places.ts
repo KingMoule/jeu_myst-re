@@ -75,6 +75,8 @@ export const PLACES: PlaceDef[] = [
 
 /** The wild zone a place stands in. */
 export const placeZone = (def: PlaceDef | undefined) => def?.zone ?? 1;
+/** The same by id, for the realm's small places too (lands.ts). */
+export const zoneOfPlaceId = (id: string) => PLACE[id]?.zone ?? LAND[id]?.zone ?? 1;
 
 export const PLACE: Record<string, PlaceDef> = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 
@@ -124,6 +126,25 @@ export const PLACE_LORE: Record<string, string> = {
     'The Keeping Pool: a round eye of peat water, black as a kettle, with a hauling frame leaning over it. Nothing rots down there. The fen folk sank what they could not eat, tan or sell in time, and hauled it up better than it went in.',
   mf_lantern:
     "The Stilt Lantern: a tin lantern hung from a crooked pole, the pole sunk on three stilts into the far mud of the fen. The reed-cutters' lampwright set it here so that anyone caught out in the fog could find the dry path home. Its panes are green with moss, its well long dry.",
+  // the lands' own places: said by their handlers in their own words on the first find (game/firstlands.ts), read here on the page
+  fl_gauge:
+    'The Back-Load Gauge: two posts outside Kindling Gate with a notch cut at ten logs. Whoever goes out empty-handed can bring a load back this far, and the town pays for the walk.',
+  fl_weir:
+    'The Withy Weir: two rows of woven rods across the stream below Brindlehollow, older than the road beside it. With its gap stopped it fills by itself, and first light is when to look.',
+  fl_sack:
+    'The Swinging Sack: a flour sack on a rope outside Bridge Gate, heavy enough to put a grown warden on the grass. It swings by the same rule as most things with teeth: be elsewhere when it lands.',
+  fl_bowl:
+    'The Button Bowl: a hollow stone outside Fell Gate, slime-smooth and full of silt. Slimes carry off anything small that shines, and this is where they tire of it.',
+  fl_knock:
+    'The Knocking Stone: strike it and the ground answers, near or far, full or hollow. The miners of Brindlehollow ask it where to dig. Nobody has asked it why it knows.',
+  fl_rub:
+    'The Boar Rub: a post outside Kindling Gate, worn smooth to the height of a boar and hung with bristle. Trappers read it the way others read a signboard.',
+  fl_rows:
+    "The Runaway Rows: hearthroot outside Croft Gate, in lines too straight to be wild, on land that is nobody's field. It seeded itself over a wall one summer and has kept its rows ever since.",
+  wl_reeds:
+    "The Answering Reeds: three reeds on the shore north-east of Sallowmere, cut to three lengths. Something out in the mere calls, and it knows its own tune when it hears it. What it pushes up on the bank is mostly fish.",
+  wl_lamp:
+    "The Wreckers' Lamp: a lamp on the shore north-east of Gullwick, hung high to look like a harbour. The wreckers are gone and no ship has believed it for years. The sea is slower to learn.",
 };
 
 /**

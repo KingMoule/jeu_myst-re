@@ -6,9 +6,12 @@ import { REED_CALLS, REED_FINDS, REED_NOTES } from '../../data/wildlands';
 import type { LandActRow, LandHandler } from '../firstlands';
 import { dayRoll, doneToday, give, goods, landNum, markFound, markToday, setLandNum } from '../firstlands/common';
 import type { Game } from '../game';
+import { actCounts } from '../quests';
 
 const ID = 'wl_reeds';
 const HEARD_MAX = 63;
+/** It has sung today (a quest that asks for its song is never held back by the day). */
+const quiet = (g: Game) => doneToday(g, ID) && !actCounts(g, 'use', ID, 'sung');
 
 /** What hangs in the air: notes right so far, calls answered, calls heard. Null: nothing. */
 export function reedCall(g: Game): { right: number; round: number; heard: number } | null {
@@ -30,13 +33,13 @@ function call(g: Game, round: number, heard: number, after = ''): void {
 
 export const reeds: LandHandler = {
   line(g, def) {
-    if (doneToday(g, ID)) return { text: def.spent!, spent: true };
+    if (quiet(g)) return { text: def.spent!, spent: true };
     const c = reedCall(g);
     if (!c) return { text: def.hint, spent: false };
     return { text: `Call ${c.round + 1} of ${REED_CALLS.length}: ${c.right} of ${REED_CALLS[c.round]} notes answered`, spent: false };
   },
   acts(g) {
-    const over = doneToday(g, ID) ? 'It has sung enough for today.' : undefined;
+    const over = quiet(g) ? 'It has sung enough for today.' : undefined;
     const c = reedCall(g);
     const rows: LandActRow[] = [{ act: 'listen', label: 'Listen', cost: '', gain: c ? 'Another call, from its first note' : `A call of ${REED_CALLS[0]} notes. Keep it in your head`, ...(over && { why: over }) }];
     REED_NOTES.forEach((note) => rows.push({ act: note, label: `Blow ${note}`, cost: '', gain: `The ${note} reed`, ...((over || !c) && { why: over ?? 'Listen first. Nothing has called yet.' }) }));

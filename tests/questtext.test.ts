@@ -18,7 +18,7 @@ import { PERSON, type PersonId } from '../src/data/townsfolk';
 import { TOWN_QUESTS } from '../src/data/questtown';
 import { VALE2_QUESTS } from '../src/data/questvale2';
 import { FAR_QUESTS } from '../src/data/questfar';
-import { FIRST_LAND } from '../src/data/firstlands';
+import { LAND } from '../src/data/lands';
 import { WAYSIDERS } from '../src/data/waysiders';
 import { QUESTS, ROLE_LINES, STAND_INS, type ActKind, type Cond, type Fact, type QuestDef, type StepDef } from '../src/data/quests';
 import { accept, claim, questStatus, questView, tickQuests } from '../src/game/quests';
@@ -43,7 +43,7 @@ function idKnown(kind: ActKind, id: string): boolean {
   switch (kind) {
     case 'kill': return !!MONSTER[id];
     case 'boss': return !!WORLD_BOSS[id];
-    case 'use': return !!PLACE[id] || !!FIRST_LAND[id] || stationIds.has(id) || id === 'roadcamp' || id === 'ring' || id === RUIN_ACT;
+    case 'use': return !!PLACE[id] || !!LAND[id] || stationIds.has(id) || id === 'roadcamp' || id === 'ring' || id === RUIN_ACT;
     case 'camp': return /^camp_\d+$/.test(id);
     case 'search': return id === 'ruin' || !!HIDDEN_DEF[id];
     case 'party': return ['join', 'mate', 'roadcamp'].includes(id);
@@ -76,7 +76,7 @@ const RUINS = 'Old-realm ruins';
 const bare = (n: string) => n.replace(/^The /, '').toLowerCase();
 const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").toLowerCase();
 
-const placeNames = new Set([...Object.values(PLACE).map((p) => p.name), ...Object.values(FIRST_LAND).map((l) => l.name), ...OUTPOSTS.flatMap((o) => [o.name, o.short]), ...stationNames, ...CHAT_PLACES.map((p) => p.name), RUINS]);
+const placeNames = new Set([...Object.values(PLACE).map((p) => p.name), ...Object.values(LAND).map((l) => l.name), ...OUTPOSTS.flatMap((o) => [o.name, o.short]), ...stationNames, ...CHAT_PLACES.map((p) => p.name), RUINS]);
 /** Everybody a card can name: the town's residents and the waysiders outside the walls (data/waysiders.ts). */
 const peopleNames = new Set([...Object.values(PERSON).map((p) => p.name), ...Object.values(WAYSIDERS).map((w) => w.name)]);
 const itemNames = new Set(Object.values(MAT).map((m) => m.name));
@@ -140,6 +140,8 @@ describe('quest text: every card', () => {
       'q_far_hand', 'q_enough_for_three', 'q_longer_wick', 'q_three_lights',
       // (items2.md §3.6, the item book's second wave: data/questitems2.ts)
       'q_fire_that_keeps', 'q_breath_let_go',
+      // (wild2.md §4, the wild between two towns: data/questwild.ts)
+      'q_crate_off_gullwick',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
@@ -196,7 +198,7 @@ describe('quest text: every card', () => {
       });
 
       it('names ids the game has (live goals) and stays within its sites', () => {
-        for (const s of d.sites ?? []) expect(stationIds.has(s) || !!PLACE[s] || !!FIRST_LAND[s], `site ${s}`).toBe(true);
+        for (const s of d.sites ?? []) expect(stationIds.has(s) || !!PLACE[s] || !!LAND[s], `site ${s}`).toBe(true);
         for (const [i, st] of d.steps.entries()) {
           for (const c of leaves(st.goal)) {
             const at = `step ${i + 1}`;
@@ -206,7 +208,7 @@ describe('quest text: every card', () => {
             if ('lore' in c) expect([!!MONSTER[c.lore[0]], c.lore[1] >= 1 && c.lore[1] <= 4], `${at} lore ${c.lore}`).toEqual([true, true]);
           }
           for (const h of st.holding ?? []) expect(MAT[h.id], `holding ${h.id}`).toBeTruthy();
-          if (st.where?.site) expect(PLACE[st.where.site] || FIRST_LAND[st.where.site] || stationIds.has(st.where.site), `where ${st.where.site}`).toBeTruthy();
+          if (st.where?.site) expect(PLACE[st.where.site] || LAND[st.where.site] || stationIds.has(st.where.site), `where ${st.where.site}`).toBeTruthy();
         }
       });
 

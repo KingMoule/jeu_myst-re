@@ -10,6 +10,7 @@ import { xpForLevel } from '../src/data/skills';
 import { MONSTER } from '../src/data/monsters';
 import { GOAL_ORDER } from '../src/game/goals';
 import { FIRST_LAND } from '../src/data/firstlands';
+import { WILD_LANDS } from '../src/data/wildlands';
 import { tendWarren } from '../src/game/trapping';
 import { harvest, plant } from '../src/game/farming';
 import { DAY_CYCLE_MS } from '../src/render/daylight';
@@ -431,7 +432,8 @@ describe('quests: saves', () => {
     const g = peopled(0);
     g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
     for (const [skill, n] of [['combat', 60], ['alchemy', 8], ['cooking', 10]] as const) g.p.xp[skill] = xpForLevel(n);
-    const town = QUESTS.filter((d) => 'person' in d.giver && !d.giver.station);
+    // (not the wild's: its places lie between other towns, never in this world; tests/questwild.test.ts plays it)
+    const town = QUESTS.filter((d) => 'person' in d.giver && !d.giver.station && !d.sites?.some((x) => WILD_LANDS.some((l) => l.id === x)));
     for (const d of town) {
       expect(accept(g, d.id), d.id).toBe(true);
       g.p.quests!.a[d.id].s = d.steps.length;

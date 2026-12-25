@@ -15,6 +15,7 @@ import { FAR_QUESTS } from './questfar';
 import { whenKiln } from './kilnopen';
 import { REALM_OPEN } from './realmclosed';
 import { QUEST_ITEMS_2 } from './questitems2';
+import { WILD_QUESTS } from './questwild';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
@@ -33,7 +34,8 @@ export type ActKind =
  *   made (n = how many; a kiln's batch of ten: extra 'true'; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
  * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed (extra 'pot': sown in a seedpot); harvest: the crop's material (n = how many).
  * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it;
- *   'ring': standing within a ring of standing stones wearing a talisman, only while a step asks for it: ruins.ts).
+ *   'ring': standing within a ring of standing stones wearing a talisman, only while a step asks for it: ruins.ts); a land's
+ *   act has its own extra (what its handler's `run` returns: firstlands.ts `landAct`), as 'sung' at the Answering Reeds.
  * - search: 'ruin' (old-realm ruins; extra the site's key) or a hidden thing's id (Q4: the Sunk Chest; Q9: the loose
  *   flagstone on its Hollow Stair floor).
  * - lay: the block laid on a work (n = blocks; extra the work id). delve: the floor's biome def id (each floor of the
@@ -1100,8 +1102,10 @@ export const QUESTS: QuestDef[] = [
   ...VALE_QUESTS,
   ...whenKiln(VALE2_QUESTS),
   ...whenKiln(FAR_QUESTS),
-  // the item book's second wave (data/questitems2.ts, items2.md §3.6): last, so no quest changes its place
+  // the item book's second wave (data/questitems2.ts, items2.md §3.6)
   ...whenKiln(QUEST_ITEMS_2),
+  // the wild between two towns (data/questwild.ts): last, so no quest changes its place
+  ...whenKiln(WILD_QUESTS),
 ];
 
 /**

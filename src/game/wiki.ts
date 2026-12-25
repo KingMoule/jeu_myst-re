@@ -9,7 +9,7 @@ import { KILN_OPEN } from '../data/kilnopen';
 import { ALL_LORES, LORE_BY_KIND, LORE_RANK_NAMES, SET_NAMES, type FieldLoreDef } from '../data/lore';
 import { MARKET_GROUPS } from '../data/marketgroups';
 import { BEHAVIOR_HINTS, CAMP_KINDS, MONSTER, NESTS, RIFT_BOSSES, ZONES, type MonsterDef } from '../data/monsters';
-import { PLACE, PLACE_LORE, PLACES, placeZone, ROOTGRUBBER } from '../data/places';
+import { PLACE, PLACE_LORE, PLACES, ROOTGRUBBER, zoneOfPlaceId } from '../data/places';
 import { REALM2_REGIONS } from '../data/realm2';
 import { PLAYER_RECIPES } from '../data/recipes';
 import { levelForXp, levelProgress, SKILL_BY_ID, type SkillId } from '../data/skills';
@@ -138,7 +138,7 @@ const metIn = (zone: number) => [
   ...BOSSES.filter((b) => b.land === zone).map((b) => ['boss', b.key] as const),
 ];
 const gatheredIn = (zone: number) => RES_KEYS.filter((k) => resZone(k) === zone).map((k) => ['res', k] as const);
-const foundIn = (zone: number) => PLACE_KEYS.filter((k) => placeZone(PLACE[k]) === zone).map((k) => ['place', k] as const);
+const foundIn = (zone: number) => PLACE_KEYS.filter((k) => zoneOfPlaceId(k) === zone).map((k) => ['place', k] as const);
 
 /** The head of one article; null when there is no such thing or it is not open for this player. */
 function headOf(g: Game, kind: string, key: string): ArticleHead | null {
@@ -436,7 +436,7 @@ function landPage(b: Book, h: ArticleHead): Page {
 }
 
 function placePage(b: Book, h: ArticleHead): Page {
-  const zone = placeZone(PLACE[h.key]);
+  const zone = zoneOfPlaceId(h.key);
   return {
     under: `In ${inText(ZONES[zone].name)}.`,
     unit: '',

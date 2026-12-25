@@ -4207,3 +4207,15 @@
 - `tests/cutlaws.test.ts` holds the laws (corners, blur, gradients, faces, sizes, colours outside the kit, one silhouette per daily window);
   `scripts/menucost.mjs` measures what a window costs to open.
 - Reference hashes unchanged.
+
+## v0.264.0 — A reason to walk the shore
+- Priority served: content for the middle levels, on the realm. One quest, `q_crate_off_gullwick` (`src/data/questwild.ts`), five steps from Sabeth over both small
+  places of the wild lot, a hunt and a woodcutter's good. Realm only: solo has neither its giver nor its places. It is no posted hunt (that is the wild's release 2).
+- The reeds and the lamp let through an act that a running quest asks for, though it was done that day already (the weir's rule): a realm's day is 24 h.
+- The Marchbook has a page for each small place of the realm (`fl_*`, `wl_*`), opened by the first act there. `LandDef.zone` and `zoneOfPlaceId` file it under its own country.
+- A bug hunt in v0.262.0 (dying, leaving, closing the page, the turn of a season, several absences, a thousand gifts; solo and realm): no gold, goods or marks lost
+  or doubled. One fault: a deleted character who was owed marks left half a row in the save (`forget.ts`).
+- Goods a build does not know: the mailbox, own orders and `owedUniques` were covered since v0.259.2; a sent wagon, its crates on the book and the homestead's store, ready goods, stall and rack now are too.
+- Every new click on a drop that does not fit is answered; the dice fall as before.
+- Simhash unchanged (full 36b188e3, core 1d2f35c2). Tests: `questwild`, `seasonwork-hunt`, `bagsfull`, `aside-market`, `seasonwork-realm`.
+- Not seen in a page: the quest and the new pages.

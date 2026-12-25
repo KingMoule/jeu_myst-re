@@ -1,6 +1,6 @@
 import { BASE, SLOT_NAMES } from '../data/items';
 import { MONSTER, ZONES } from '../data/monsters';
-import { PLACE, placeZone } from '../data/places';
+import { zoneOfPlaceId } from '../data/places';
 import type { SkillId } from '../data/skills';
 import { PERSON, type PersonId } from '../data/townsfolk';
 import { UNIQUE } from '../data/uniques';
@@ -106,7 +106,7 @@ function lands(_g: Game, _k: Known, members: readonly Entry[]): Built {
 }
 
 function places(_g: Game, k: Known, members: readonly Entry[]): Built {
-  const rows = members.map((e): Row => ({ id: e.id, cells: [nameCell(e), landCell(k, placeZone(PLACE[e.key]))] }));
+  const rows = members.map((e): Row => ({ id: e.id, cells: [nameCell(e), landCell(k, zoneOfPlaceId(e.key))] }));
   const land = (r: Row) => (r.cells[1] as Ref).text;
   return { cols: [col('name', COLS.name), col('land', COLS.land)], rows: rows.sort((a, b) => land(a).localeCompare(land(b), 'en')), sort: 'land' };
 }
