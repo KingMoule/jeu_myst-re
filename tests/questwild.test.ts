@@ -156,7 +156,7 @@ describe('the pages of the lands', () => {
     wick.visit(REEDS);
     expect(page(REEDS), 'only looked at').toBeNull();
     expect(wick.land(REEDS, 'listen').err).toBeNull();
-    expect(page(REEDS)).toMatchObject({ opening: PLACE_LORE[REEDS], under: 'In the Mirefen.' });
+    expect(page(REEDS)).toMatchObject({ opening: PLACE_LORE[REEDS], under: 'In Mirefen.' });
     for (const l of LANDS) if (l.id !== REEDS) expect(page(l.id), l.id).toBeNull();
   });
 
