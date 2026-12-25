@@ -707,8 +707,8 @@ function rowHtml(row: CardRow, state: AnswerState, rid: string, mark: boolean): 
 const doneHtml = (d: NonNullable<AnswerState['done']>, mark: boolean): string =>
   `<div class="recipe${mark ? ' tf-mark' : ''}"><span class="ic">${escapeHtml(d.icon)}</span><div class="k-main tf-main good">${escapeHtml(d.text)}</div></div>`;
 
-/** The quest row, the answer's rows (ROWS_MAX at most) and the keeper's thin one. `pre` keeps the ids of card and slate apart. */
-export function answerHtml(model: CardModel, state: AnswerState = {}, pre = 'tf'): string {
+/** The quest row, the answer's rows (`most` of them) and the keeper's thin one. `pre` keeps the ids of card and slate apart. */
+export function answerHtml(model: CardModel, state: AnswerState = {}, pre = 'tf', most = ROWS_MAX): string {
   const { done, note, sent, next } = state;
   const mark = model.mark;
   const list = model.rows.map((row, i) => rowHtml(row, state, `${pre}-why-${model.seat}-${i}`, false));
@@ -726,7 +726,7 @@ export function answerHtml(model: CardModel, state: AnswerState = {}, pre = 'tf'
   const thin = !mark ? '' : done?.id === mark.id ? doneHtml(done, true) : rowHtml(mark, state, `${pre}-why-${model.seat}-mark`, true);
   // (the same quest's own row says the step already, or that it is done)
   const same = !!next && model.quest?.id === next.id && (next.text === `Next: ${model.quest.text}` || next.text === model.quest.text);
-  return (next && !same ? nextHtml(next) : '') + (quest ?? '') + list.slice(0, ROWS_MAX).join('') + thin;
+  return (next && !same ? nextHtml(next) : '') + (quest ?? '') + list.slice(0, most).join('') + thin;
 }
 
 /** A name was chosen: the riddle's button and its reason say what is true now, the lists untouched. */

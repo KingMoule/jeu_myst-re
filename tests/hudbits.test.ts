@@ -70,5 +70,7 @@ it("a tip leaves the goal's title, count and instruction above it", () => {
 it('the goal folds to its title only while the bags share the page with a station, and its words are kept for the pointer', () => {
   expect(goalFolded('panel inv station wide')).toBe(true);
   expect(['panel inv', 'panel station wide', '', undefined].map((on) => goalFolded(on))).toEqual([false, false, false, false]);
+  // (a large screen has the room; a goal keeps its instruction)
+  expect([goalFolded('panel inv station', true), goalFolded('panel inv station', false, true)]).toEqual([false, false]);
   expect(goalWords([[true, ' Pest Control 0/3 '], [false, 'Eat & <rest>'], [false, ' ']])).toBe('<div class="nm gold">Pest Control 0/3</div><div>Eat &amp; &lt;rest&gt;</div>');
 });

@@ -11,6 +11,8 @@ import { mine } from '../src/game/actor';
 import { landCard } from '../src/game/firstlands';
 import { Game } from '../src/game/game';
 import { offer, questStatus } from '../src/game/quests';
+import { type GoalTargetSpec, findTarget } from '../src/game/goalmarker';
+import { markerSpots } from '../src/game/places';
 import { newGame } from '../src/game/save';
 import { article } from '../src/game/wiki';
 import { reedCall, reedNotes } from '../src/game/wildplaces/reeds';
@@ -142,6 +144,21 @@ it('a lamp already lit, or searched today, holds no step back', () => {
   hour('Dawn', 2);
   expect(bryn.land(LAMP, 'gather').err).toBeNull();
   for (const h of both) h.me((g) => delete g.p.quests!.a[ID]);
+});
+
+describe('the way there', () => {
+  it('a step at a place points at that place, from the far side of the realm too', () => {
+    for (const st of QUEST[ID].steps) {
+      const site = st.where?.site;
+      if (!site) continue;
+      expect(st.mark).toEqual({ spot: site });
+      wick.me((g) => {
+        const at = g.world.placeSpot!(site)!;
+        const t = findTarget(st.mark as GoalTargetSpec, { px: at.x + 900, py: at.y, nodes: [], stations: [], monsters: [], spots: markerSpots(g.world) })!;
+        expect([t.ref, t.label, Math.hypot(t.x - at.x, t.y - at.y) < 16]).toEqual([site, LAND[site].name, true]);
+      });
+    }
+  });
 });
 
 describe('the pages of the lands', () => {

@@ -1202,7 +1202,7 @@ export class UI {
     const el = $('#goals');
     this.hudTips.set('hud:goal', () => goalWords([...el.querySelectorAll('.g-title, .g-say, .g-how, .q-step')].map((e) => [e.classList.contains('g-title'), e.textContent ?? ''])));
     el.addEventListener('pointerenter', () => {
-      if (goalFolded(this.root.dataset.on)) el.dataset.tip = 'hud:goal';
+      if (goalFolded(this.root.dataset.on, this.root.hasAttribute('data-roomy'), !el.matches('.intro, .quest'))) el.dataset.tip = 'hud:goal';
       else delete el.dataset.tip;
     });
   }

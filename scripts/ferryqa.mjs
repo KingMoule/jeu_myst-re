@@ -44,8 +44,20 @@ export async function testBox(page, mobile) {
   const recall = dialog.getByRole('button', { name: 'Recall' });
   await press(recall);
   assert.equal(await dialog.locator('.fb-lamp.lit').count(), 8);
-  assert(await dialog.evaluate(m => m.scrollWidth <= m.clientWidth + 1 &&
-    [...m.querySelectorAll('button')].every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44)), 'box overflow or small control');
+  // The cut outline and the close button overhang the box by design: what lies in it must not, and every button is on screen.
+  assert.deepEqual(await dialog.evaluate(m => {
+    const box = m.getBoundingClientRect();
+    return [...m.querySelectorAll('*')].filter(e => {
+      const r = e.getBoundingClientRect();
+      if (!r.width || e.closest('svg')) return false;
+      const over = e.matches('button.x') ? { left: 0, right: innerWidth } : box;
+      return r.left < over.left - 1 || r.right > over.right + 1 || (e.matches('button') && (r.top < 0 || r.bottom > innerHeight));
+    }).map(e => `${e.tagName} ${e.className}`);
+  }), [], 'box overflow');
+  // Desktop only since 2026-12-25: a pointer's floor (24 px), no longer a finger's (44 px).
+  assert.deepEqual(await dialog.evaluate(m => [...m.querySelectorAll('button')]
+    .filter(b => b.offsetWidth < 24 || b.offsetHeight < 24)
+    .map(b => `${b.textContent.trim()} ${b.offsetWidth}x${b.offsetHeight}`)), [], 'small control');
   await press(home);
   assert.equal(await dialog.locator('.fb-tune span').count(), 8);
   assert(!/undefined/.test(await dialog.locator('.fb-tune').textContent()));

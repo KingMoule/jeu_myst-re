@@ -210,7 +210,8 @@ function plate(g: Game, el: HTMLElement, st: StationId, rows: readonly CraftRow[
     mark();
   };
   mark();
-  list.addEventListener('pointerover', point);
+  // (a real move: `pointerover` also comes when the list is drawn under a mouse at rest)
+  list.addEventListener('pointermove', point);
   list.addEventListener('focusin', point);
 }
 

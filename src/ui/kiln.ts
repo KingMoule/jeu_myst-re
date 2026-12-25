@@ -171,15 +171,15 @@ export function kilnHtml(g: Game): string {
     // (short of logs alone, the button answers: it says how many to bring)
     const logs = short || firing ? 0 : logsNeeded(g, w, cold);
     return `<div class="recipe kiln-ware${locked ? ' locked' : ''}${no ? ' kn-no' : ''}" data-ware="${w.id}"><span class="ic" style="color:${m.color}">${matIcon(w.id)}</span>
-      <div class="k-main kiln-what"><div>${m.name} <span class="dim">×${KILN_BATCH}</span> <span class="fs-xs ${locked ? 'bad' : 'dim'}">Lv ${w.level}</span> <span class="fs-xs dim">· wants ${w.colour} · true ${Math.min(TRUE_HANDS, k?.t?.[w.id] ?? 0)} of ${TRUE_HANDS}</span></div>
+      <div class="k-main kiln-what"><div>${m.name} <span class="dim">×${KILN_BATCH}</span> <span class="fs-xs ${locked ? 'bad' : 'dim'}">Lv ${w.level}</span> <span class="fs-xs dim">· wants ${w.colour} ${k?.t?.[w.id] ? ` · true ${Math.min(TRUE_HANDS, k.t[w.id])} of ${TRUE_HANDS}` : ''}</span></div>
         ${needsHtml(w.clay.map((c) => ({ id: c.id, need: c.qty, have: have(c.id) })))}
         ${wants ? `<div class="kn-wants">${wants}</div>` : ''}</div>
-      ${no ? `<span class="k-why">${no}</span>` : ''}<div class="kiln-acts"><button data-kset="${w.id}" ${short || firing ? 'disabled' : ''}>Tend it${logs ? ` <span class="fs-xs ${logsCarried(g) >= logs ? 'dim' : 'bad'}">${logs}× ${MAT[BANK_LOG].name}</span>` : ''}</button><button data-kbank="${w.id}" ${short || banked.length >= bankSlots(lvl) || have(BANK_LOG) < w.bank ? 'disabled' : ''}>Bank it <span class="fs-xs ${have(BANK_LOG) >= w.bank ? 'dim' : 'bad'}">${w.bank}× ${MAT[BANK_LOG].name}</span></button></div></div>`;
+      ${no ? `<span class="k-why">${no}</span>` : ''}<div class="kiln-acts"><button data-kset="${w.id}" ${short || firing ? 'disabled' : 'class="primary"'}>Tend it${logs ? ` <span class="fs-xs ${logsCarried(g) >= logs ? 'dim' : 'bad'}">${logs}× ${MAT[BANK_LOG].name}</span>` : ''}</button><button data-kbank="${w.id}" ${short || banked.length >= bankSlots(lvl) || have(BANK_LOG) < w.bank ? 'disabled' : ''}>Bank it <span class="fs-xs ${have(BANK_LOG) >= w.bank ? 'dim' : 'bad'}">${w.bank}× ${MAT[BANK_LOG].name}</span></button></div></div>`;
   }).join('');
 
   // (`lit`: a ware is on the fire; `full`: it has rung, and the bags must be seen to first)
   const state = !on ? 'cold' : on.fire.done && !g.p.inv.includes(null) ? 'full' : 'lit';
-  return `<div class="kiln ${state}" tabindex="-1"><div class="kn-fire">${top}</div><div class="kn-shelf">${shelf}<h3>Wares</h3>${wares}${howHtml(lvl)}</div></div>`;
+  return `<div class="kiln ${state}" tabindex="-1"><div class="kn-fire">${top}</div><div class="kn-shelf">${shelf}${k?.n ? '' : howHtml(lvl)}<h3>Wares</h3>${wares}${k?.n ? howHtml(lvl) : ''}</div></div>`;
 }
 
 const cues = new KilnCues();

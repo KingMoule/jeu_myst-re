@@ -305,7 +305,7 @@ export function hudArea(g: Game, id: string): HudArea | undefined {
   const zones = stepZones(g, def, st);
   if (!zones.length) return undefined;
   const at = g.world.zoneAt(g.p.x, g.p.y);
-  if (zones.includes(at)) return { icon: '📍', text: `Somewhere here, in ${zoneLabel(at)}`, here: true };
+  if (zones.includes(at)) return { icon: '📍', text: `Somewhere here, in ${g.chunked ? g.zoneName() : zoneLabel(at)}`, here: true };
   return { icon: '🧭', text: `Head to ${zones.map(zoneLabel).join(' or ')}`, here: false };
 }
 

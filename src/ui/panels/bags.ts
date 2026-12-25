@@ -73,7 +73,7 @@ export function renderInv(ui: UI) {
         const tip = ui.regTip(() => ui.matTip(e.id, `<div class="dim">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].edge ? 'Click: hone your weapon · ' : MAT[e.id].mend ? 'Click: mend your worn gear · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
         return goodCell(e.id, e.qty, { tip, data: { i }, press: true, drag: true, state });
       }
-      const tip = ui.regTip(() => ui.itemTip(e.item, `<div class="dim">Click: equip · Right-click: options</div>`));
+      const tip = ui.regTip(() => ui.itemTip(e.item, `<div class="dim">${g.level('combat') < g.equipReq(e.item) ? '' : 'Click: equip · '}Right-click: options</div>`));
       return gearCell(e.item, { tip, data: { i }, press: true, drag: true, state });
     });
   // (the pouch's goods stand behind the last bag slot)

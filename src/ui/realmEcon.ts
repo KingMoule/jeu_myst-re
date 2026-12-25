@@ -44,7 +44,7 @@ export function econHtml(g: Game, ledgerTable: string): string {
   const plate = (label: string, value: string) => `<div class="card ec-plate"><b>${value}</b><span class="k-n">${label}</span></div>`;
   const chart = (id: string, size: string) => `<canvas id="${id}" class="ec-chart ${size}"></canvas>`;
   return `<div class="ec-plates">${plate('Coin in circulation', `<span class="gold">${coinHtml(Math.round(moneySupply(g.s)))}</span>`)}${plate('Price index', `${last ? last.index.toFixed(2) : '—'}× base`)}${plate('Adventurers', String(g.s.agents.length + 1))}${plate('Open orders', String(g.s.market.orders.length))}${plate('Gear listings', String(g.s.market.listings.length))}</div>
-    <div class="dim fs-xs">${h.snaps.length} snapshots${span ? ` over ${span}` : ''}: one every 10 minutes lately, sparser further back.</div>
+    <div class="dim fs-xs">${h.snaps.length} counts${span ? ` over ${span}` : ''}: one every 10 minutes lately, sparser further back.</div>
     ${chart('ch-supply', 'ec-tall')}
     ${chart('ch-flow', 'ec-mid')}
     ${chart('ch-index', 'ec-low')}
@@ -79,7 +79,7 @@ export function bindEcon(el: HTMLElement, g: Game, rerender: () => void) {
         { label: 'Created', color: '#9ccb6a', values: snaps.map((s, i) => per10(s.faucet, i)), bars: true },
         { label: 'Destroyed', color: '#ee5532', values: snaps.map((s, i) => per10(s.sink, i)), bars: true },
       ],
-      { times, now, yFmt: short, title: 'Faucets vs sinks (per 10 min)', zero: true, even: true },
+      { times, now, yFmt: short, title: 'Coin made and coin spent (per 10 min)', zero: true, even: true },
     );
   const s3 = cv('ch-index');
   if (s3) lineChart(s3, [{ label: 'Index', color: '#2fa394', values: snaps.map((s) => s.index) }], { times, now, yFmt: (v) => v.toFixed(2), title: 'Price index (median price ÷ base value)', ref: { v: 1, label: 'base' }, even: true });

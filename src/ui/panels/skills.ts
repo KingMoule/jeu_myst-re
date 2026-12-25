@@ -21,10 +21,12 @@ const view: { howto?: boolean } = {};
 const SKILL_HOWTO: readonly [string, string][] = [
   ['Gathering', 'click trees, ore veins and fishing spots.'],
   ['Trapping', 'click a warren mound in the wilds.'],
-  ['Crafting', 'visit the Forge, Hearth and Workbench in town.'],
-  ['Talismanry', 'carve monster trophies into rings and amulets at the Trophy Lodge outside the west gate.'],
-  ['Leatherwork', 'cure hides and stitch them at the Tannery outside the north wall.'],
-  ['Stonewright', "cut stone at the crags, dress it at the Mason's Yard east of town, and lay blocks on the realm's works."],
+  ['Cultivation', 'plant seeds on the Tilled Field outside town.'],
+  ['Crafting', 'in town: Forge, Hearth, Workbench, Alembic (alchemy), Runestone Circle (enchanting).'],
+  ['Kilncraft', "fire clay at the Kiln in the Mason's Yard."],
+  ['Talismanry', 'carve trophies at the Trophy Lodge outside the west gate.'],
+  ['Leatherwork', 'stitch hides at the Tannery outside the north wall.'],
+  ['Stonewright', "dress stone from the crags at the Mason's Yard east of town."],
 ];
 
 function skillFocusSelector(panel: HTMLElement): string | undefined {

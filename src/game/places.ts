@@ -1,5 +1,6 @@
 import type { GameWorld } from './worldlike';
 import { LAND } from '../data/lands';
+import { WILD_LANDS } from '../data/wildlands';
 import { landPlate, useFirstLand } from './firstlands';
 import { sackTick } from './firstlands/sack';
 import { RNG } from '../core/rng';
@@ -1066,7 +1067,7 @@ export function markerSpots(w: GameWorld): MarkerSpot[] {
   for (const p of w.places ?? []) spots.push({ kind: p.id, x: p.x + 0.5, y: p.y + 0.5, label: placeDef(p)?.name ?? p.name ?? p.id });
   // a chunked realm's places whose chunk sleeps: about where they stand
   if (w.placeSpot)
-    for (const d of PLACES) {
+    for (const d of [...PLACES, ...WILD_LANDS]) {
       const at = (w.places ?? []).some((p) => p.id === d.id) ? null : w.placeSpot(d.id);
       if (at) spots.push({ kind: d.id, x: at.x + 0.5, y: at.y + 0.5, label: d.name });
     }

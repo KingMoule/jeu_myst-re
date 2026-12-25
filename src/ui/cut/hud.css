@@ -54,9 +54,11 @@
 #ui #goals .q-line:hover .q-t { color: var(--soot); }
 #ui #goals .intro-new { flex: none; white-space: nowrap; display: inline-block; background: var(--soot); color: var(--chalk); border-radius: 0; font: 700 13px/1 var(--cut); padding: 4px 6px 2px; vertical-align: 3px; }
 
-/* (the bags beside a station want the height: the card is its titles, its words come under the pointer, goalcard.ts `goalFolded`) */
-#ui#ui[data-on~='inv'][data-on~='station'] #goals :is(.g-say, .g-how, .dim, .q-step, .q-area, .q-foot, .q-line:not(.slot)) { display: none; }
-#ui#ui[data-on~='inv'][data-on~='station'] #goals .g-kept { margin: 0 0 4px; padding: 0; border: 0; }
+/* (the bags beside a station want the height, except on a large screen: a place's card or a quest is its titles, its words come under
+   the pointer, goalcard.ts `goalFolded`; a goal keeps what to do, and lets go its reward and the quest under it) */
+#ui#ui:not([data-roomy])[data-on~='inv'][data-on~='station'] #goals:is(.intro, .quest) .g-say,
+#ui#ui:not([data-roomy])[data-on~='inv'][data-on~='station'] #goals :is(.g-how, .dim, .q-step, .q-area, .q-foot, .q-line:not(.slot)) { display: none; }
+#ui#ui:not([data-roomy])[data-on~='inv'][data-on~='station'] #goals .g-kept { margin: 0 0 4px; padding: 0; border: 0; }
 
 /* the way into each menu: one black strip; the one that stands open is printed in its own ink */
 #ui #menubar { right: 214px; gap: 0; padding: 4px 0; isolation: isolate; }

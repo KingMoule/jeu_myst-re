@@ -37,11 +37,11 @@ export function landRows(card: LandCard): CardRow[] {
 const personRows = (rows: readonly WaysideRow[]): CardRow[] =>
   rows.map(({ act, ...row }) => ({ ...row, ...(act && (act.do !== 'swap' || Object.hasOwn(OPS, SWAP_OP)) && { act: { label: act.label, op: 'pin' as const, args: [] } }) }));
 
-/** The quest row and the rows, of either card. */
+/** The quest row and the rows, of either card. A place shows every act it has: the Answering Reeds have four. */
 export function waysideAnswerHtml(model: WaysideModel | LandCard, state: AnswerState = {}): string {
   const person = 'facts' in model;
   const rows = person ? personRows(model.rows) : landRows(model);
-  return answerHtml({ seat: model.id, rows, quest: person ? model.quest : undefined } as unknown as CardModel, state, 'wc');
+  return answerHtml({ seat: model.id, rows, quest: person ? model.quest : undefined } as unknown as CardModel, state, 'wc', person ? undefined : Infinity);
 }
 /** The frame: a waysider's as a resident's; a place's its name, its line and its acts. */
 export function waysideCardHtml(model: WaysideModel | LandCard): string {

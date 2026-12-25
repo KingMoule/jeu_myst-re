@@ -177,7 +177,7 @@ describe('kilnui', () => {
 
   it('Tend it says the logs it takes, in red while short, and can be pressed to hear why', () => {
     const g = game(1, { clay_red: 8 });
-    const cost = () => /data-kset="ware_flask" >Tend it <span class="fs-xs (dim|bad)">(\d+)× Pine Log/.exec(kilnHtml(g))!.slice(1);
+    const cost = () => /data-kset="ware_flask" class="primary">Tend it <span class="fs-xs (dim|bad)">(\d+)× Pine Log/.exec(kilnHtml(g))!.slice(1);
     expect(cost()).toEqual(['bad', '5']);
     addMat(g.p.inv, 'log_pine', 5);
     expect(cost()).toEqual(['dim', '5']);

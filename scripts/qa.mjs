@@ -1,5 +1,6 @@
 // Smoke-test the production build. Fresh contexts, fake clipboard, loopback preview only.
-// node scripts/qa.mjs [--baseline reports/previous.json] [--quick | --stress]
+// node scripts/qa.mjs [--baseline reports/previous.json] [--quick | --stress] [--case desktop | fallback]
+// One case at a time has its own port and report, so the two can run side by side.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch } from './browser.mjs';
@@ -13,9 +14,12 @@ const prior = base < 0 ? null : JSON.parse(readFileSync(args[base + 1], 'utf8'))
 const quick = args.includes('--quick');
 const stress = args.includes('--stress');
 if (quick && stress) throw Error('Stress checks need the full browser run. Omit --quick.');
+const one = args.includes('--case') ? args[args.indexOf('--case') + 1] : '';
+if (args.includes('--case') && !['desktop', 'fallback'].includes(one)) throw Error('--case is desktop or fallback.');
+if (quick && one === 'desktop') throw Error('--quick runs the fallback case only.');
 const report = { version: JSON.parse(readFileSync('package.json', 'utf8')).version, cases: [], errors: [] };
 mkdirSync('reports', { recursive: true });
-const server = await preview({ preview: { host: '127.0.0.1', port: 5196 }, logLevel: 'error' });
+const server = await preview({ preview: { host: '127.0.0.1', port: one === 'desktop' ? 5197 : one ? 5198 : 5196 }, logLevel: 'error' });
 const url = server.resolvedUrls.local[0];
 let browser;
 try {
@@ -25,7 +29,7 @@ try {
     ['desktop', 1280, 720, false],
     ['fallback', 1024, 768, true],
   ]) {
-    if (quick && !flat) continue;
+    if ((quick && !flat) || (one && one !== name)) continue;
     const ctx = await browser.newContext({ viewport: { width, height } });
     const page = await ctx.newPage();
     const errors = report.errors;
@@ -109,7 +113,7 @@ try {
   report.errors.push(err.message);
   throw err;
 } finally {
-  writeFileSync('reports/quality.json', JSON.stringify(report, null, 2) + '\n');
+  writeFileSync(`reports/quality${one && '-' + one}.json`, JSON.stringify(report, null, 2) + '\n');
   await browser?.close();
   await server.close();
 }

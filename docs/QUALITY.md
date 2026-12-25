@@ -12,8 +12,8 @@ contexts and a fake clipboard. They do not rebuild or open the owner's browser p
 | Command | Scope |
 | --- | --- |
 | `node scripts/qa.mjs --quick` | Production smoke test, fallback view, keyboard routes, dialog cancellation and restore failure/retry. Runs in the build job before publishing. |
-| `node scripts/qa.mjs` | Also WebGL desktop, touch emulation at 360 px and rotation between 320×568 and 812×375. See PLAYTEST_P6.md. |
-| `node scripts/qa.mjs --stress` | Also 100 open/close cycles on the phone, with Chromium CPU throttled 4×. |
+| `node scripts/qa.mjs` | Also WebGL desktop and the full ferryman's box. `--case desktop` and `--case fallback` run one half each, side by side if wanted (own port, own report). |
+| `node scripts/qa.mjs --stress` | Also 100 open/close cycles, with Chromium CPU throttled 4×. |
 | `node scripts/qa.mjs --baseline reports/before.json` | As above, also shows percentage change in startup and mean frame interval by configuration. |
 | `npm run shot` | Dev-server views and staging for manual review. A page or console error exits nonzero. |
 
@@ -28,9 +28,8 @@ The gate checks for startup failures, uncaught errors, a stalled clock, an under
 wrong renderer, overflow and an obstructed restore button. The fallback test rejects an unrelated code, injects
 one storage refusal, verifies the error and continued auto-save, then retries and checks the restored name after
 reload. It suppresses only the one expected console error. The HUD test checks stable controls across repeated
-updates, icon bounds and keyboard activation. Touch emulation also checks tap, hold and swipe, a long player name
-and a notification above an open sheet. Inspect individual screenshots for clipping, other
-overlaps, style and readability. Phone emulation does not measure real phone performance.
+updates, icon bounds and keyboard activation. Inspect individual screenshots for clipping, other
+overlaps, style and readability.
 
 The full browser run also opens the ferryman’s box in each configuration. `scripts/ferryqa.mjs` follows the
 visible hints with Enter or taps, checks the three restorations, minimum control size, recall and silent mode,
