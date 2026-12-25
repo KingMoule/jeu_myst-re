@@ -4,7 +4,7 @@ For the technical artist, world builder and UI reviewer. Keep this guide and all
 
 ## Read the scene in three passes
 
-1. At phone width the person, path and interaction point should read before decoration. Reserve the
+1. The person, path and interaction point should read before decoration. Reserve the
    roof centre above the eave for the label. Leave the centre of the road quiet under feet.
 2. At ordinary zoom the roof colour and a distinct cut in brass identify each trade. Use shape as well
    as hue. No text or font icons in the art. Retain the palette of each settlement.
@@ -48,8 +48,8 @@ tests/nightlights.test.ts. Repeat the production checks in QUALITY.md. For art r
 commands from the worktree in PowerShell. Keep output under reports/.
 
 ```
-npm run shot -- --views town,night,wild,classic,mobile --phone 360 --out reports/art-wide
-npm run shot -- --views town,night,classic,mobile --phone 320 --eval 'window.__renderer.dayOverride=0.24' --out reports/art-small
+npm run shot -- --views town,night,wild,classic --out reports/art-wide
+npm run shot -- --views town,night,classic --eval 'window.__renderer.dayOverride=0.24' --out reports/art-small
 npm run prof -- --scene busy --cpu 4 --secs 6 --warm 4 --top 20
 ```
 

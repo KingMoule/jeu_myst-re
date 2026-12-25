@@ -1,0 +1,44 @@
+/* Two windows at once where they cannot stand side by side (`data-near`, uiscale.ts: 1280x720 to 1366x768; the law 8 of docs/design/menus-cut.md).
+   The one opened last lies on top (`data-lie`, cut/safe.ts). Each pair has its places, so that the other's X shows whichever came last, and
+   its name too when it was there first: the window under is higher, or to the left. One window alone never moves. */
+#ui[data-near] > .panel[data-lie='top'] { z-index: 1; }
+#ui[data-near] > .panel[data-lie='over'] { z-index: 31; }
+#ui[data-near] > #marchbook[data-lie='under'] { z-index: 0; }
+/* (the vault is short: on top in either order, it leaves both names whole) */
+#ui[data-near]:not([data-on~='marchbook']) > #station[data-kind='vault']:is([data-lie='top'], [data-lie='under']) { z-index: 2; }
+
+/* beside the bags */
+#ui[data-near] #inv.open ~ #realm.cut { left: calc(100% - 968px); width: 584px; }
+#ui[data-near] #inv.open ~ #quests.cut { left: calc(100% - 684px); }
+#ui[data-near][data-on~='inv'] #marchbook { --w: calc(var(--wide) - 416px); left: 16px; }
+/* a station has its X at 790 or more: what is opened with it stays left of that */
+#ui[data-near][data-on~='station'] #char.cut { right: 506px; }
+#ui[data-near][data-on~='station'] #skills.cut { right: 500px; }
+#ui[data-near][data-on~='station'] #inv.open ~ #realm.cut { left: calc(100% - 1094px); width: 584px; }
+#ui[data-near][data-on~='station'] #inv.open ~ #quests.cut { left: calc(100% - 810px); }
+#ui[data-near]:is([data-on~='char'], [data-on~='skills'], [data-on~='realm'], [data-on~='quests']) #station[data-kind='vault'].open { left: calc(100% - 700px); }
+#ui[data-near] #inv.open ~ #skills.open ~ #station.craft.cut.open { --w: 830px; }
+#ui[data-near]:is([data-on~='char'], [data-on~='skills'], [data-on~='realm'], [data-on~='quests']) #inv.open ~ #station:is([data-kind='market'], [data-kind='vendor']).open { left: calc(100% - 821px); }
+#ui[data-near]:is([data-on~='char'], [data-on~='skills'], [data-on~='realm'], [data-on~='quests']) #inv.open ~ #station.craft.cut.open { left: calc(100% - 851px); }
+/* (the skills hang from the top then: they stand on the action bar when they are alone) */
+#ui[data-near]:is([data-on~='station'], [data-on~='marchbook']) #skills.cut { top: calc(var(--strip) + 22px); bottom: auto; }
+/* the character and the Marchbook leave the X of the other at their right */
+#ui[data-near]:is([data-on~='realm'], [data-on~='quests'], [data-on~='marchbook']):not([data-on~='station']) #char.cut { right: 392px; }
+#ui[data-near][data-on~='marchbook']:not([data-on~='station']) #realm.cut { left: calc(100% - 968px); width: 584px; }
+/* the skills fit whole at the left of the realm, and of the questbook */
+#ui[data-near]:is([data-on~='realm'], [data-on~='quests']):not([data-on~='inv']) #skills.cut { left: 2px; right: auto; max-height: calc(100 * var(--vh) - var(--safe-b) - 118px); }
+#ui[data-near]:not([data-on~='inv']) #skills.open ~ #realm.cut { width: 576px; }
+#ui[data-near]:not([data-on~='inv']) #skills.open ~ #quests.cut { --w: 580px; left: calc(100% - 566px); }
+
+/* how far down the later one begins: under the name of the other */
+#ui[data-near]:is([data-on~='char'], [data-on~='skills']) #station { --under: 62px; }
+#ui[data-near][data-on~='realm'] #station { --under: 86px; }
+#ui[data-near][data-on~='quests'] #station { --under: 100px; }
+#ui[data-near] #char.open ~ #realm.cut { --under: 98px; }
+#ui[data-near] #char.open ~ #quests.cut { --under: 52px; }
+#ui[data-near]:not([data-on~='inv']) #char.open ~ #quests.cut { left: calc(100% - 640px); }
+/* (the vault is short and stands low: beside the Marchbook it goes up instead) */
+#ui[data-near][data-on~='marchbook'] #station[data-kind='vault'] { top: 157px; transform: translate(-50%, 0); }
+#ui[data-near][data-on~='skills'] #marchbook { --top: 176px; }
+#ui[data-near]:is([data-on~='char'], [data-on~='station']) #marchbook { --top: 210px; }
+#ui[data-near]:is([data-on~='realm'], [data-on~='quests']) #marchbook { --top: 230px; }

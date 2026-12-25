@@ -59,13 +59,13 @@ Loud when three windows are open: the ink stays under a third of each. Coloured 
 Silhouettes take 20 to 60 px around a window.
 
 ## Open after the first release
-- A heading can stand alone just above the "More" tab (profile, skills, the Marchbook's front page, questbook).
 - At 125 %: the profile's gear and the vault's three buttons are under the fold.
 - The solo map: the goal's slip can cover part of a land's name. A long word in a narrow row ends in "…".
 - The yard: the season's work, unfolded, pushes the crafts a screen down at 1280x720.
 - Chronicle amounts read "26.0Kg". A greataxe's tooltip says "Weapon · sword" (the item's class, older than this work).
-- Never proven by a still: movement (the sack opens, a row snaps, the made piece lands), and a long evening of play.
+- Never proven by a still: movement (the sack opens, a row snaps, the made piece lands), a heading above "More" in the profile, and a long evening of play.
 - The ARPG critic, after the second look: the soot plate under the nicks eats the legendary's and the epic's colour; at 125 % the gear market shows only
   three listings at 1280x720.
-- At 1280x720 with two windows open, one can lie on the other's title (the realm on the bags', the market on the skills'). At 125 %, ten long recipes
-  scroll their plate in the forge. The Marchbook's "Where from" can show its head alone above "More".
+- At 125 %, ten long recipes scroll their plate in the forge.
+- Two windows at 1280x720 (`src/ui/panels/pairs.css`): with no room for both, the later one lies on top and covers part of the earlier title, never its X.
+  The map, opened last, covers all. At 125 %, 1440x900 and 1920x1080 two windows lie as before.

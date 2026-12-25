@@ -1,7 +1,7 @@
 /* The realm (realm.ts, seasons.ts, worldboss.ts): a banner over a crowd (cut/sheets/realm.ts), the tables in the black under it. */
 #realm { --print: color-mix(in srgb, var(--i-reed) 58%, color-mix(in srgb, var(--moss), var(--navy))); --print2: var(--i-gold); }
 /* (between the chat and the menu's buttons on a small screen, in the middle of a large one) */
-#realm.cut { top: calc(var(--strip) + 46px); left: max(428px, calc(50% - 390px)); transform: none; width: min(780px, calc(100% - 696px)); height: min(calc(100 * var(--vh) - var(--strip) - 130px), 800px); max-height: none; overflow: visible; }
+#realm.cut { top: calc(var(--strip) + 46px + var(--under, 0px)); left: max(428px, calc(50% - 390px)); transform: none; width: min(780px, calc(100% - 696px)); height: min(calc(100 * var(--vh) - var(--strip) - 130px - var(--under, 0px)), 800px); max-height: none; overflow: visible; }
 /* (the menu along the top: the lane between the chat and the map) */
 #ui[data-tight] #realm.cut { left: 340px; width: calc(100% - 554px); }
 #ui[data-tight] #inv.open ~ #realm.cut { top: calc(var(--strip) + 54px); left: 130px; }

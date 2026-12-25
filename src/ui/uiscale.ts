@@ -28,6 +28,9 @@ export function uiScaleFor(setting: number | undefined, w: number, h: number): n
  */
 export const tightDesktop = (w: number, scale: number): boolean => w / scale < 1268 && w / scale >= 850;
 
+/** A small screen (1280x720, 1366x768) at its own size: the menu's column has its place, two large windows have not. They step aside for each other then (panels/pairs.css `data-near`). */
+export const nearDesktop = (w: number, h: number, scale: number): boolean => w / scale >= 1268 && w / scale < 1400 && h / scale < 780;
+
 let current = 1;
 
 /** The size in use (for code that places UI elements at pointer positions: divide window pixels by it). */
@@ -39,6 +42,7 @@ export function applyUiScale(root: HTMLElement, setting: number | undefined) {
   root.style.setProperty('zoom', String(current));
   document.documentElement.style.setProperty('--uiz', String(current));
   root.toggleAttribute('data-tight', tightDesktop(window.innerWidth, current));
+  root.toggleAttribute('data-near', nearDesktop(window.innerWidth, window.innerHeight, current));
 }
 
 /** A label for a choice in the settings. */

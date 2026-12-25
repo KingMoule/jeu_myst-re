@@ -11,6 +11,8 @@ const WINDOWS = '.panel, .modal-back, .cut, [data-menu]';
 /** The strip under the last row (tear and tab), and the tallest row that is kept whole: px of the interface. */
 export const STRIP = 30;
 const ROW = 72;
+/** What names the lines under it. */
+const HEADS = 'h3, h4, thead, .sect';
 
 export interface Span { top: number; bottom: number }
 
@@ -35,6 +37,12 @@ export function stopAt(line: number, rows: readonly Span[], least: number): numb
   }
 }
 
+/** A heading is not left alone over the stop: when nothing of its own shows under it, the sheet stops above it. */
+export function overHead(at: number, heads: readonly Span[], near: number, least: number): number {
+  const head = heads.find((h) => h.bottom <= at + 1 && at - h.bottom < near && h.top < at - 1 && h.top >= least);
+  return head ? overHead(head.top, heads, near, least) : at;
+}
+
 /** The rows and lines of text of `el` between two heights: what is low enough is a row, what is taller is looked into. */
 function rowsIn(el: Element, from: number, to: number, tall: number, out: Span[]) {
   for (let n = el.firstChild; n; n = n.nextSibling) {
@@ -57,9 +65,11 @@ function stripOf(el: HTMLElement): number {
   if (!slides(el)) return 0;
   const box = el.getBoundingClientRect(), k = box.height / el.offsetHeight || 1; // (the interface's own scale)
   const foot = box.top + (el.clientTop + el.clientHeight) * k, line = foot - STRIP * k;
-  const least = line - Math.min(ROW, el.clientHeight / 4) * k, rows: Span[] = [];
-  rowsIn(el, least, line, ROW * k, rows);
-  return Math.ceil((foot - stopAt(line, rows, least)) / k);
+  const least = line - Math.min(ROW, el.clientHeight / 4) * k, far = line - Math.min(2 * ROW, el.clientHeight / 3) * k, rows: Span[] = [];
+  rowsIn(el, far, line, ROW * k, rows);
+  const heads = Array.from(el.querySelectorAll(HEADS), (h) => h.getBoundingClientRect()).filter((r) => r.height);
+  const at = stopAt(line, rows, least), over = overHead(at, heads, 16 * k, far);
+  return Math.ceil((foot - (over < at ? stopAt(over, rows, far) : at)) / k);
 }
 const heights = new WeakMap<HTMLElement, number>();
 function lay(el: HTMLElement, strip: number) {
