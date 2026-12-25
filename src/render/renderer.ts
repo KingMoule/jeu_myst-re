@@ -354,6 +354,8 @@ import { ROLE_INFO } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
 import { roadCampMarks, roadCampDrawables } from './roadcamps';
+import { drawSeasonWork } from './seasonlooks';
+import { drawRaising, hidesHands } from './raisinglooks';
 import { campPose, campSleepers, roadCampDoing, roadCamps, type CampPose, type RoadCamp } from '../game/roadcamps';
 import { talePin } from '../game/camptales';
 import { TALE_COLOR, TALE_PIN_PREFIX } from '../data/camptales';
@@ -2706,6 +2708,7 @@ export class Renderer implements Host3D {
     for (const d of fieldDrawables(g, (spr, x, y) => this.drawSprite(spr, x, y))) list.push(d);
     for (const d of croftDrawables(g, this.croftHost, inView)) list.push(d);
     for (const d of roadCampDrawables(g, this.croftHost, inView, (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
+    for (const draw of [drawSeasonWork, drawRaising]) for (const d of draw(g, this.croftHost, inView, (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawWarrenPart(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     if (!g.delve)
       for (const site of workSites(g.world)) {
@@ -3208,11 +3211,12 @@ export class Renderer implements Host3D {
     }
   }
 
-  /** One picture of a town: see-through, as trees are, while it hides the feet of the player or their target. */
+  /** One picture of a town: see-through, as trees are, while it hides the feet of the player or their target, or of those who haul beside the player. */
   private drawTownPicture(key: number, t: PlannedTown, p: TownPicture<HTMLCanvasElement>) {
     const x = t.x + p.x, y = t.y + p.y, back = t.y + p.base;
-    let hid = false;
-    for (let i = 0; i < this.feetN && !hid; i++) hid = hidesFeet(p.data, p.w, p.h, x + p.w / TS / 2, y + p.h / TS, 1, back, this.feet[i * 2], this.feet[i * 2 + 1]);
+    const over = (fx: number, fy: number) => hidesFeet(p.data, p.w, p.h, x + p.w / TS / 2, y + p.h / TS, 1, back, fx, fy);
+    let hid = hidesHands(over);
+    for (let i = 0; i < this.feetN && !hid; i++) hid = over(this.feet[i * 2], this.feet[i * 2 + 1]);
     const cur = this.seeA.get(key);
     let a = 1;
     if (hid || cur !== undefined) {

@@ -182,24 +182,28 @@ describe('QA recent 2: catch-ups', () => {
   }
 
   it('saved with a caravan rolling and camps lit, back two days later: a sane realm, gold accounted for', () => {
-    const seed = 4243; // (a world where someone signs on as escort: with 4242 nobody does since ML3 slice 2 moved the rolls)
-    pin(seed);
-    const g = new Game(newGame('Away', seed), seed);
-    g.sim.catchUp(2 * 3600, { step: 1200 });
-    // the clock just before a stockade-bound caravan
-    let slot = Math.floor(g.now / 1800) + 2;
-    while (!toStockade(g.world, slot)) slot++;
-    g.s.time = slotStart(g.s.seed, slot) - 10;
-    caravanRuntime(g).done = slot - 1;
-    g.invuln = 1e9;
+    // nine wagons in ten find an escort (256 of 280 worlds), so one of three worlds has one whatever moved the rolls
+    let seed = 4242;
+    let g!: Game;
     let rolled = false;
-    for (let i = 0; i < 1600 && !rolled; i++) {
-      g.update(0.25);
-      const cv = activeCaravan(g);
-      if (cv) {
-        g.p.x = cv.x;
-        g.p.y = cv.y + 1;
-        rolled = g.s.agents.some((a) => a.task.ref === CARAVAN_REF);
+    while (!rolled && seed < 4245) {
+      pin(++seed);
+      g = new Game(newGame('Away', seed), seed);
+      g.sim.catchUp(2 * 3600, { step: 1200 });
+      // the clock just before a stockade-bound caravan
+      let slot = Math.floor(g.now / 1800) + 2;
+      while (!toStockade(g.world, slot)) slot++;
+      g.s.time = slotStart(g.s.seed, slot) - 10;
+      caravanRuntime(g).done = slot - 1;
+      g.invuln = 1e9;
+      for (let i = 0; i < 1600 && !rolled; i++) {
+        g.update(0.25);
+        const cv = activeCaravan(g);
+        if (cv) {
+          g.p.x = cv.x;
+          g.p.y = cv.y + 1;
+          rolled = g.s.agents.some((a) => a.task.ref === CARAVAN_REF);
+        }
       }
     }
     expect(rolled, 'a caravan under way with escorts').toBe(true);

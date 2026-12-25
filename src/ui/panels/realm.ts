@@ -1,7 +1,7 @@
 // The Realm's window: who is about, the leaderboards, and the tabs other modules draw (guildui.ts, realmEcon.ts). The
 // season's card is seasons.ts's, the world boss's worldboss.ts's. realm.css is layout only.
 import './realm.css';
-import { TASK_LABEL } from '../profile';
+import { doingLabel } from '../profile';
 import { bindEcon, chronicleHtml, econHtml } from '../realmEcon';
 import { worldBossRealmHtml } from '../worldboss';
 import { bindSeason, seasonRealmHtml } from '../seasons';
@@ -28,7 +28,7 @@ export function renderRealm(ui: UI) {
     const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
     body = `<div class="rl-now">${seasonRealmHtml(g)}${worldBossRealmHtml(g)}</div><table class="rl-online"><thead><tr><th>Name</th><th>Combat</th><th>Total</th><th class="nx">Style</th><th>Doing</th><th>Where</th></tr>
       <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td class="nx">—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr></thead><tbody>
-      ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${!g.sim.mirrored && g.sim.parties.colorOf(a.id) ? ` <span class="alink" data-agent="${a.id}" title="Group: tap to ask to join" style="color:${g.sim.parties.colorOf(a.id)};text-decoration:none">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim nx">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : a.task.ref === 'gathering' ? 'At a gathering' : TASK_LABEL[a.task.kind] ?? ''}</td><td class="dim">${g.sim.mirrored ? escapeHtml(folkWhere(g, a.id)) : ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</tbody></table>`;
+      ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${!g.sim.mirrored && g.sim.parties.colorOf(a.id) ? ` <span class="alink" data-agent="${a.id}" title="Group: tap to ask to join" style="color:${g.sim.parties.colorOf(a.id)};text-decoration:none">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim nx">${label[a.personality]}</td><td>${doingLabel(g, a)}</td><td class="dim">${g.sim.mirrored ? escapeHtml(folkWhere(g, a.id)) : ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</tbody></table>`;
   } else if (ui.realmTab === 'top') {
     const all = [
       ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, deep: a.deepest ?? 0, me: false, online: a.online })),

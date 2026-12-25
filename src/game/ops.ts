@@ -71,6 +71,10 @@ import { isNotice } from './notices';
 import { playerRepairAll, playerRepairCost, playerRepairables, repairEverything } from './repair';
 import { playerOffer, wearFlourish, weaveFlourish } from './seasons';
 import { deliverBlocks, deliverFittings } from './works';
+import { callCrew, takeRope } from './raising';
+import { giveSeason, giveSeasonGood } from './seasonwork';
+import { atSeasonSite, nearSeasonWork } from './worksite';
+import { SEASON_REFUSED } from '../data/seasonworktext';
 import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, listGear, lookPrice, marketBuy, marketSell, sawPrice, sellCommonGear, sortBags } from './playerops';
 import { BOONS } from '../data/items';
 import { MARK_IDS, MARKS, PERSON, POT_BOON, type MarkId, type PersonId } from '../data/townsfolk';
@@ -295,6 +299,10 @@ export const OPS = {
   sellToCollector: { args: ['id', 'all'], run: (g: Game, id: string, n: number) => sellToCollector(g, id, n), at: VENDOR, ok: truthy, sent: 0 },
   deliverBlocks: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => deliverBlocks(g, id, n), ok: truthy, sent: 0 },
   deliverFittings: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => deliverFittings(g, id, n), ok: truthy, sent: 0 },
+  giveSeason: { args: [], run: (g: Game) => giveSeason(g), near: nearSeasonWork, ok: truthy, sent: 0 },
+  giveSeasonGood: { args: ['mat', 'qty'], run: (g: Game, mat: string, n: number) => giveSeasonGood(g, mat, n), near: nearSeasonWork, ok: truthy, sent: 0 },
+  callCrew: { args: [], run: (g: Game) => callCrew(g), near: nearSeasonWork, ok: okWord, sent: 'ok' },
+  takeRope: { args: [], run: (g: Game) => takeRope(g), near: atSeasonSite, ok: okWord, sent: 'ok' },
   pickAttunement: { args: ['enum:sword|bow|staff', 'id'], run: (g: Game, f: WeaponFamily, id: string) => pickAttunement(g, f, id), ok: okWord, sent: 'ok' },
   resetAttunements: { args: ['enum:sword|bow|staff'], run: (g: Game, f: WeaponFamily) => resetAttunements(g, f), ok: (r: boolean) => (r ? null : 'gold'), sent: true },
   pickGatherAttunement: { args: ['enum:hew|wild', 'id'], run: (g: Game, k: GatherGroup, id: string) => pickGatherAttunement(g, k, id), ok: okWord, sent: 'ok' },
@@ -577,6 +585,7 @@ function ownWords(g: Game, op: string, code: string): string | undefined {
   if (op === 'bandAsk') return code === 'gone' || code === 'none' ? 'They have just left.' : code === 'full' ? 'Nobody else can come along now.' : undefined;
   if (op === 'kilnSet' && code === 'logs') return `Too few logs: the fire would go out before the ware is done. Bring ${Math.max(FIRST_LOGS, logsCarried(g) + 1)} Pine Logs.`;
   if (op === 'bandPart') return code === 'none' ? 'Nobody is with you.' : undefined;
+  if (SEASON_REFUSED[op]) return SEASON_REFUSED[op][code];
   if (op !== 'parcelTake') return undefined;
   if (code === 'gone') return 'Somebody was first.';
   if (code === 'had') return `Three today. The next in ${fmtDuration(untilNextDay(g.now))}.`;

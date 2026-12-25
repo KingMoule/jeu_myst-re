@@ -32,6 +32,9 @@ import { markExplored } from './realm/explored';
 import { arrivalSpot } from './realm/arrival';
 import { Sim } from './sim';
 import { regrowMul, roadMul } from './works';
+import { ropeOnArrival } from './raising';
+import { seasonXp } from './seasonwork';
+import { atSeasonSite, seasonSiteUnder } from './worksite';
 import { History } from './history';
 import { GOALS, goalOpen } from './goals';
 import { onAct, tickQuests } from './quests';
@@ -528,7 +531,7 @@ export type PlayerAction =
   /** Clay dug at the node's cut (kiln.ts `clayCut`): the player stands on the cut's tile. */
   | { type: 'dig'; node: GatherNode; timer: number }
   | { type: 'attack'; monster: Monster }
-  | { type: 'station'; station: Station }
+  | { type: 'station'; station: Station; to?: { x: number; y: number } } // to: the season's work, away from the Yard's door (worksite.ts)
   /** `at`: when the way to them was last looked for (game time). `met`: their card is open, one walks along with them. */
   | { type: 'resident'; seat: SeatId; key: string; at?: number; met?: true }
   | { type: 'craft'; recipe: Recipe; left: number; timer: number }
@@ -1090,7 +1093,7 @@ export class Game {
   // ---------- skills ----------
   addXp(skill: SkillId, amount: number) {
     const before = this.level(skill);
-    const gained = amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost(refOf(this), skill, amount) ?? 1);
+    const gained = amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost(refOf(this), skill, amount) ?? 1) * seasonXp(this, skill);
     this.p.xp[skill] += gained;
     if (gained > 0) (this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained), teleXp(this, skill, gained);
     const after = this.level(skill);
@@ -1707,6 +1710,14 @@ export class Game {
       this.path = [];
       return true;
     }
+    // the season's work? (it is the Yard's: its window opens there, or a rope is taken)
+    const work = seasonSiteUnder(this, tx, ty);
+    const yard = work && this.world.stations.find((s) => s.id === 'yard');
+    if (yard) {
+      this.action = { type: 'station', station: yard, to: work };
+      this.walkTo(work.x, work.y);
+      return true;
+    }
     // a clay cut beside a shoal? (Kilncraft; null while it is closed)
     const cut = cutUnder(this, tx, ty);
     if (cut) {
@@ -1979,7 +1990,8 @@ export class Game {
     // any station of that kind counts: the town's, or the outpost's (its Factor's Post, sutler and cookhouse)
     // (delve floors have no stations)
     for (const st of this.world.stations) if (st.id === id && dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= range) return true;
-    return false;
+    // (the season's work is the Yard's: its window opens there too, and all of it works from there)
+    return id === 'yard' && !!this.s.works?.season && atSeasonSite(this);
   }
 
   // ---------- the residents of a drawn town (docs/design/town/people.md; nothing where no town has them) ----------
@@ -2633,7 +2645,7 @@ export class Game {
           if (a.station.site === 'scorchwell' && a.station.id !== 'scorch_factor') {
             if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2)
               this.toast(a.station.id === 'scorch_well' ? SCORCH_WELL_TIP : SCORCH_SHUT[a.station.id as keyof typeof SCORCH_SHUT] ?? '', '#e8c890');
-          } else if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2) {
+          } else if (dist(p.x, p.y, (a.to ?? a.station).x + 0.5, (a.to ?? a.station).y + 0.5) < 2 && !(a.to && ropeOnArrival(this))) {
             this.openStation = a.station;
             this.emit('station', a.station);
             this.act('use', a.station.id);

@@ -4181,3 +4181,18 @@
 - Pinned sessions that hold every spoken line (`s34b`, `s34c`, `s35`, `s35b`) import `tests/before-talk.ts`, LAST of the `before-*` files: it takes
   the added lines (`tests/fixtures/talk3-lines.json`) out of the pools. The pins are as recorded. A line reworded later belongs in `before-names.ts`.
 - Left: lines to the player on a recent deed; adventurers' own kiln firings; talks of a beaten rival; small pools (croft guests, curios, feast lines).
+
+## vNEXT — A common work that never runs out
+- Priority served: the critics' "the works run out" and "adventurers do things together" (spec, rulings and figures: `docs/design/works2.md`). Each season a new
+  work is staked out beside the Mason's Yard, solo and realm: four lines of goods, three stages, a small xp boon in the season's gathering skill that
+  follows the goods. Adventurers give, buy and pay for it but stop at 60 % of a line: only a player's goods bring the crown. One ribbon a season, gilded for 100 marks.
+- Rules in `game/seasonwork.ts`, the crew in `game/raising.ts`, the realm's Dusk in `game/realm/duskcrew.ts`, the save in `game/seasonsave.ts`, looks in
+  `render/seasonlooks.ts` and `raisinglooks.ts`, the window in `ui/seasonwork.ts`. Switch: `SEASON_WORK` (`data/seasonwork.ts`), one side each for solo and realm.
+- A raising: a crew walks over and hauls for four minutes, the player may take a rope. Solo every 4 h or when called; on the realm at Dusk, with residents and up to
+  six adventurers of the town. One stage each time; what still waits at the season's turn goes up with the turn, so no goods are lost to the clock.
+- Classic 2D: the work's badge is drawn over roofs and clear of the player's own name, and a roof before the ropes turns see-through.
+- `scripts/seasongate.ts` (on against off, five seeds, 72 h; realm 48 h): gold out x1.19 to 1.24, all purses x0.75 to 0.78, gold in x1.01 to 1.03. Two rows
+  are FAIL and accepted (wood on sale with the Green Arch, the median purse at 6 h with the Slipway Hull): roadmap.
+- Tests: `seasonwork`, `-save`, `-ui`, `-realm`, `raising`, `seasonlooks`. Pins from before it import `tests/before-works2.ts`, which turns it off.
+- Reference hashes move on purpose: `--old` 602acca7, `--core` d3217ce7, full b106540c. With the switch off they are the tree's before it (5f2b6aed, a834fa56).
+- Left: purses still inflate (helped, not closed); the gate was not run again after the last change, the turn's.

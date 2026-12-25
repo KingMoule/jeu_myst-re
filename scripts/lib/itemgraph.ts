@@ -104,6 +104,7 @@ const WALKED: Record<string, string> = {
   'data/questtown TOWN_QUESTS': '-', 'data/questweb WEB_QUESTS': '-', 'data/questitems QUEST_ITEMS': '-','data/questlands LAND_QUESTS': '-', 'data/questvale VALE_QUESTS': '-', 'data/questvale2 VALE2_QUESTS': '-', 'data/questfar FAR_QUESTS': '-',
   'data/questrites RITES': 'u:quest:a season\'s rite', 'data/questrites RITE': '-', 'data/questrites RITE_BY_SEASON': '-',
   'data/questrites RIDDLE_SITES': 'u:quest:the week\'s riddle', 'data/questround ROUND_ROADS': 'u:quest:the Long Round', 'data/questround ROUND_HANDS': 'u:quest:the Long Round',
+  'data/seasonwork SEASON_GOODS': 'u:contract:a season\'s work', 'data/seasonwork SEASON_WORKS': '-', 'data/seasonwork LINE_GOODS': '-', 'data/seasonworktext LINE_HINT': '-',
   'data/aftermath AFTERMATH': 'u:contract:aftermath call',
   'data/homestead HIVE_COST': 'u:upgrade:croft hive', 'data/homestead COOP_COST': 'u:upgrade:croft coop',
   'data/homestead STRUCTS': 'u:upgrade:croft building', 'data/homestead STRUCT': '-', 'data/homestead UPGRADES': 'u:upgrade:croft upgrade', 'data/homestead UPGRADE': '-',

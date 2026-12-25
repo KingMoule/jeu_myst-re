@@ -13,6 +13,7 @@ import type { Game, Monster, Ref } from './game';
 import type { Runtime, Sim } from './sim';
 import { armorReduction, type AgentState } from './state';
 import { ZONES } from '../data/monsters';
+import { RAISE_REF } from './raising';
 import { ROADCAMP_REF } from './roadcamps';
 import { PARTY_LINES, REFUSE_REASONS } from '../data/chatbank';
 import { mateKillGold, newTally, recapLine, type PartyTally } from './partyshare';
@@ -825,6 +826,7 @@ export class Parties {
         // someone already helping (rescue, aid, escort) finishes that first; campers stay by their fire for the night
         !(a.task.kind === 'fight' && HELP_REFS.has(a.task.ref as string)) &&
         a.task.ref !== ROADCAMP_REF &&
+        a.task.ref !== RAISE_REF &&
         Math.abs(levelForXp(a.xp.combat) - cl) <= 8 &&
         dist(a.x, a.y, leader.x, leader.y) < RECRUIT_RANGE,
     );

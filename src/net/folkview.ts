@@ -9,6 +9,7 @@ import { KILN_OPEN } from '../data/kilnopen';
 import { SKILLS, levelForXp, xpForLevel } from '../data/skills';
 import type { Game, Monster } from '../game/game';
 import { makeItem } from '../game/loot';
+import { hauled, raising, tug } from '../game/raising';
 import type { Runtime } from '../game/sim';
 import type { Act, Doing, FolkMsg, RosterRow } from '../game/realm/folkkit';
 import { Q, VIEW_LEAVE } from '../game/realm/wire';
@@ -22,6 +23,10 @@ const others = new WeakMap<Game, AgentState[]>();
 const NOBODY: readonly AgentState[] = [];
 /** The other players in view on a realm's page, as figures to draw (ids `p:<n>`; their walk and target in `sim.rt`). */
 export const othersOf = (g: Game): readonly AgentState[] => others.get(g) ?? NOBODY;
+
+const ropers = new WeakMap<Game, AgentState[]>();
+/** Those of them who hold a rope of the season's work now. */
+export const ropersOf = (g: Game): readonly AgentState[] => ropers.get(g) ?? NOBODY;
 
 /** The cloth every player has under their plates (render/figures.ts `PLAYER_CLOTH`). */
 const CLOTH = '#2e5a8b';
@@ -215,6 +220,10 @@ export class FolkView {
     this.gone.length = 0;
     let mates = others.get(g);
     if (mates) mates.length = 0;
+    let hold = ropers.get(g);
+    if (hold) hold.length = 0;
+    const raise = raising(g);
+    const pull = raise ? tug(raise, g.now) : 0;
     for (const [n, s] of this.seen) {
       let a = n < 0 ? (s.ghost ?? ghost(s.id, s.name, s.level)) : sim.byId(s.id);
       if (n < 0) {
@@ -255,12 +264,26 @@ export class FolkView {
         a.x = s.ax + (s.bx - s.ax) * k;
         a.y = s.ay + (s.by - s.ay) * k;
       }
+      // (one of the crew at their rope: the beat is worked out here, and they look at the work as they haul)
+      const spot = raise && n >= 0 && s.doing === 0 ? hauled(g, raise, s.id, a.x, a.y) : null;
+      if (spot) {
+        a.x += spot.dx * pull;
+        a.y += spot.dy * pull;
+      }
       if (n >= 0) sim.grid.move(a);
+      else if (s.doing === 5 && raise) {
+        if (!hold) ropers.set(g, (hold = []));
+        hold.push(a);
+      }
       const r = sim.runtimeOf(a);
       a.hp = (s.hp / 100) * r.stats.maxHp;
       if (s.doing === 1) {
         const tx = Math.floor(s.bx);
         const ty = Math.floor(s.by);
+        if (r.path.length !== 1 || r.path[0][0] !== tx || r.path[0][1] !== ty) r.path = [[tx, ty]];
+      } else if (spot) {
+        const tx = Math.floor(spot.x - spot.dx * 2);
+        const ty = Math.floor(spot.y - spot.dy * 2);
         if (r.path.length !== 1 || r.path[0][0] !== tx || r.path[0][1] !== ty) r.path = [[tx, ty]];
       } else if (r.path.length) r.path = [];
       let target: typeof r.target = null;

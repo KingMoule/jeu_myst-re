@@ -8,6 +8,9 @@ import { skyLift } from '../game/behaviors';
 import { lootAt, namedLoot } from '../game/shares';
 import { pickTown, readLabel, residentName, townUnder, type TownHit, type TownPickOpts } from '../game/townpick';
 import type { Station } from '../game/world';
+import { seasonSiteUnder } from '../game/worksite';
+import { seasonWorkDef } from '../data/seasonwork';
+import { seasonSiteLabel } from '../data/seasonworktext';
 import type { TownPlan } from '../data/towns/types';
 import { TOWNSFOLK, TOWN_BODIES } from '../data/townsfolk';
 import { plotSpec } from './three/kit/dress';
@@ -239,6 +242,9 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit, three 
   if (pl) return set(out, 'gather', pl);
   const fire = campFireAt(g, wx, wy);
   if (fire) return set(out, 'gather', fire);
+  // (the season's work: its name over it)
+  const work = seasonSiteUnder(g, tx, ty);
+  if (work) return (out.label = seasonSiteLabel(seasonWorkDef(g.s.works!.season!.idx))), (out.lx = work.x + 0.5), (out.ly = work.y - 1), set(out, 'friend', null);
   // (the croft's yard is walked on: only its fence and structures open its window, as clickWorld)
   // (in a drawn town this is the field's ground and the front rows: they say what they open too)
   for (const s of g.world.stations)

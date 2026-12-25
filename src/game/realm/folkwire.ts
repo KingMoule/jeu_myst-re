@@ -4,6 +4,8 @@
 import { levelForXp } from '../../data/skills';
 import { charOf, type Actor } from '../actor';
 import type { Game } from '../game';
+import { holdsRope, raising } from '../raising';
+import type { SeasonRaise } from '../seasonsave';
 import type { AgentState } from '../state';
 import type { Doing, FolkAdd, FolkMsg, FolkUpd } from './folkkit';
 import { NEAR_R, Q, VIEW_LEAVE, VIEW_R } from './wire';
@@ -36,6 +38,8 @@ export class FolkEncoder {
   private readonly sent = new Map<number, Sent>();
   private readonly near: AgentState[] = [];
   private calls = 0;
+  /** The raising that is on (raising.ts), as of this `diff`. */
+  private raise: SeasonRaise | null = null;
 
   constructor(readonly g: Game) {}
 
@@ -51,6 +55,7 @@ export class FolkEncoder {
     const u: FolkUpd[] = [];
     const d: number[] = [];
     this.near.length = 0;
+    this.raise = raising(this.g);
     if (folk) sim.grid.near(p.x, p.y, VIEW_LEAVE * Math.SQRT2, this.near);
     for (const ag of this.near) {
       if (!ag.online || !folk!.live(ag)) continue;
@@ -139,6 +144,7 @@ export class FolkEncoder {
       doing = 3;
       to = act.node.y * g.world.mapW + act.node.x;
     } else if (act?.type === 'craft') doing = 4;
+    else if (this.raise && !act && holdsRope(g, this.raise, o.ref, c.x, c.y)) doing = 5;
     const { weapon, head, chest } = c.equip;
     const level = levelForXp(c.xp.combat);
     const arm = weapon ? weapon.base : 0;

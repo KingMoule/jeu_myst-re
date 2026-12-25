@@ -25,6 +25,7 @@ import type { PlannedTown } from '../worldlike';
 import type { BigWorld } from './bigworld';
 import { CHUNK } from './chunk';
 import { CN } from './chunkstore';
+import { duskRaising, raisingSpot } from './duskcrew';
 import type { RealmGameWorld } from './harness';
 import { huntsFrom, postsFrom, type Lair } from './townreach';
 import { DUSK_AT, NIGHT_AT } from './townsfolk';
@@ -247,6 +248,8 @@ function gatherAt(g: Game, st: State, { n, at }: { n: number; at: number }): XY 
   if ((at - seasonAt(at).start) * 1000 < DAY_CYCLE_MS) return st.town.plan.meet.well;
   const day = realmDay(at);
   if (st.courseDay === day) return placeOf(st, 'waystone');
+  const raised = raisingSpot(g, at);
+  if (raised) return raised;
   const mended = MARK_IDS.find((id) => {
     const m = g.s.town?.marks[id];
     return m?.first === day && (m.dusk ?? n) < n;
@@ -352,6 +355,7 @@ function supperTick(g: Game, st: State): void {
     const { town } = g.s;
     eve.wire = (town && holdSupper(g, n, began)) ?? { at: began, look: supperLook(bowlsIn(town?.pot.pts ?? 0)), names: [] };
     eve.held = true;
+    duskRaising(g, began); // (after the supper: its guests are sat)
   }
   if (g.now < eve.readAt) return;
   eve.readAt = Infinity;

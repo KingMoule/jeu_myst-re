@@ -4,6 +4,7 @@
 // Types and constants only: the solo bundle carries no code of it. DOM-free.
 import type { AgentState } from '../state';
 import type { SupperFolk } from '../supper';
+import type { XY } from '../../data/towns/types';
 import type { NewsKind, NewsRow, Owed, OwedKind } from '../townkit';
 import type { Station } from '../world';
 
@@ -83,10 +84,12 @@ export interface FolkLink extends SupperFolk {
   fell(a: AgentState, kind: string, at?: { x: number; y: number }): void;
   /** Write a row of news, unless its kind had its turn lately (people.md §3's caps). True when it was written. */
   tell(kind: NewsKind, at: string, what: string, who: string[], n?: number): boolean;
+  /** The season's work (duskcrew.ts): up to `n` free adventurers of the town, none of the supper's guests, walk to `tiles` (world tiles) and stay until `until`. Their ids. */
+  raise?(n: number, until: number, tiles: readonly XY[]): string[];
 }
 
-/** What a body shows on a page: 0 stands, 1 walks, 2 fights (`to`: the monster's id), 3 gathers (`to`: y * mapW + x), 4 busy at a bench or stall. */
-export type Doing = 0 | 1 | 2 | 3 | 4;
+/** What a body shows on a page: 0 stands, 1 walks, 2 fights (`to`: the monster's id), 3 gathers (`to`: y * mapW + x), 4 busy at a bench or stall, 5 (players only) stands holding a rope of the season's work (an older page takes it for 0). */
+export type Doing = 0 | 1 | 2 | 3 | 4 | 5;
 /** A body that comes into view: [n, name, X, Y, hp %, level, doing, to, tunic, hair, skin, weapon base | 0, its rarity, helm 0|1, what they wear]. n: the number in 'a<n>' (below 0 is kept for players). X, Y in 1/Q tiles. The last (worn.ts `wornCode`) is missing from an older server; an older page does not read it. Sent again for a body in view when its gear changes. */
 export type FolkAdd = [number, string, number, number, number, number, Doing, number, string, string, string, string | 0, number, 0 | 1, number?];
 /** One that changed: [n, X, Y, hp %, doing, to]. */
