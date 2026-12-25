@@ -1,0 +1,72 @@
+/* The season's work in the Yard's window (ui/seasonwork.ts). Every rule under .sw. */
+.sw { margin: var(--sp-5) 0; }
+/* its head line: the Yard's crafts stand below, one press away */
+.sw summary { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--hit); cursor: pointer; list-style: none; }
+.sw summary::-webkit-details-marker { display: none; }
+.sw summary::after { content: 'Show \25be'; flex: none; font-size: var(--fs-sm); color: var(--soft); }
+.sw details[open] > summary::after { content: 'Fold \25b4'; }
+.sw summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+@media (hover: hover) { .sw summary:hover::after { color: var(--text); } }
+.sw summary > .sect { flex: 1; min-width: 0; margin: 0; }
+.sw .sw-short { font: var(--fs-sm) 'Segoe UI', Tahoma, sans-serif; letter-spacing: 0; color: var(--soft); }
+.sw details[open] .sw-short { display: none; }
+.sw .sw-what { line-height: 1.4; }
+.sw .sw-what .k-tag { margin-left: 2px; }
+.sw .sw-plus { font-size: var(--fs-xs); color: var(--gold); white-space: nowrap; }
+
+/* how far the whole is: three notches, one a stage */
+.sw .sw-state { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--sp-5); margin: var(--sp-4) 0 var(--sp-2); }
+.sw .sw-last { color: var(--soft); overflow-wrap: anywhere; }
+.sw .sw-whole { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.sw .sw-whole .bar { flex: 1; height: 10px; --fill: linear-gradient(#e8b85a, #8a5f1e); }
+.sw .sw-whole u { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #cbb891; box-shadow: 0 0 0 1px #000; }
+.sw .sw-whole u.on { background: #fff3c8; }
+.sw .sw-whole .k-n { min-width: 34px; text-align: right; }
+
+/* my marks, and the ribbons kept */
+.sw .sw-mine { display: flex; align-items: center; gap: var(--sp-4); }
+.sw .sw-marks { color: var(--gold); font-size: var(--fs-lg); }
+.sw .sw-ribbon { flex: none; width: 14px; height: 26px; background: linear-gradient(90deg, #0003, transparent 30% 70%, #0003), var(--rib); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
+.sw .sw-ribbon.gilt { background: linear-gradient(90deg, #ffe08a 0 20%, transparent 20% 80%, #c9973e 80%), var(--rib); }
+.sw .sw-ribbon.none { background: #4a3f30; }
+.sw .sw-ribbons { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); margin-top: var(--sp-1); color: var(--soft); }
+.sw .sw-kept { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.sw .sw-kept .sw-ribbon { width: 8px; height: 14px; }
+.sw .sw-gain { display: inline-block; margin-left: var(--sp-3); font-weight: 700; color: var(--green); animation: sw-gain 2.6s ease-out both; }
+@keyframes sw-gain {
+  0% { opacity: 0; transform: translateY(8px); }
+  12%, 75% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
+/* the four lines; what my bags would add stands beyond the fill, hatched */
+.sw .sw-bars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-5); margin-bottom: var(--sp-4); }
+.sw .sw-lh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px; }
+.sw .sw-line .bar > b { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #ffe08a 0 3px, #ffe08a55 3px 6px); }
+.sw .sw-wood { --fill: linear-gradient(#b9834a, #6e4720); }
+.sw .sw-stone { --fill: linear-gradient(#a9a79f, #64625c); }
+.sw .sw-metal { --fill: linear-gradient(#8fb0c8, #456478); }
+.sw .sw-hide { --fill: linear-gradient(#cda77a, #7d5a38); }
+.sw .sw-herb { --fill: linear-gradient(#7fbf62, #3c7430); }
+.sw .sw-food { --fill: linear-gradient(#dc8a4c, #8a4420); }
+
+.sw .sw-boon { line-height: 1.4; margin-bottom: var(--sp-4); }
+.sw .sw-give { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-4); }
+.sw .sw-give > div { flex: 1 1 220px; }
+.sw .sw-none { color: var(--soft); }
+.sw .sw-crew { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
+.sw .sw-crew .k-main { flex: 1 1 260px; }
+.sw .sw-goods button { min-width: var(--hit); }
+
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  .sw .sw-give > button,
+  .sw .sw-crew > button { flex: 1 1 100%; }
+}
+@media (max-width: 700px) {
+  .sw .sw-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sw .sw-goods .recipe { flex-wrap: wrap; }
+  .sw .sw-goods .k-acts { margin-left: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw .sw-gain { animation: none; }
+}

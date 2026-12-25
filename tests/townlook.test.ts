@@ -16,7 +16,7 @@ const STAGES = [0, 1, 2] as const;
 // a canvas that keeps the size it is given and forgets the rest
 vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: (_, k) => (w: number, h: number) => (k === 'createImageData' ? { data: new Uint8ClampedArray(w * h * 4) } : { addColorStop() {} }), set: () => true }) }) });
 const DAY = 36 * 60_000, noon = 1000 * DAY + 0.3 * DAY, night = 1000 * DAY + 0.85 * DAY;
-const game = (towns: unknown, delve: unknown = null) => ({ delve, now: 0, wallClock: () => noon, world: { towns } }) as unknown as Game;
+const game = (towns: unknown, delve: unknown = null) => ({ delve, s: {}, now: 0, wallClock: () => noon, world: { towns } }) as unknown as Game;
 const town = [{ plan, x: 500, y: 700 }];
 
 describe('the residents drawn', () => {

@@ -12,6 +12,7 @@ import { recipeMakes } from '../text';
 import { noteCraft } from '../deeds';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, virtueText, type HeldTalisman } from '../lodge';
 import { bindWorks, worksHtml } from '../works';
+import { bindSeasonWork, seasonWorkHtml } from '../seasonwork';
 import { KILN_OPEN } from '../../data/kilnopen';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from '../tannery';
 import { leatherOf, packOf } from '../../game/leatherwork';
@@ -160,7 +161,7 @@ export function renderCrafting(ui: UI, st: StationId) {
   const lp = levelProgress(g.p.xp[skill]);
   const el = ui.stationShell(
     headHtml({ crest: CREST[st], title: ui.outpostStation()?.name ?? STATION_NAMES[st], sub: `${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%`, pct: lp.pct }),
-    `${KILN_OPEN ? ui.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, bagSize(g.p.inv)) : ''}${busyHtml(g)}
+    `${KILN_OPEN ? ui.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, bagSize(g.p.inv)) : ''}${busyHtml(g)}${st === 'yard' ? seasonWorkHtml(g) : ''}
     ${rows.length >= CHOICES_AT ? filterHtml('ck', choices, view.pick, find) : ''}
     <div class="cr-list">${groups.join('') || emptyHtml(CREST[st] ?? '🔍', view.find ? 'Nothing by that name.' : 'Nothing can be made from what you carry.', '<button data-ck="">Show all</button>')}</div>
     ${st === 'lodge' ? recarveHtml(heldTalismans(ui), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}${st === 'yard' ? worksHtml(g) : ''}
@@ -179,7 +180,7 @@ export function renderCrafting(ui: UI, st: StationId) {
     // (the page's own keys walk and open the chat; Escape still closes)
     box.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
   });
-  if (st === 'yard') bindWorks(el, (id, n, fit) => (act(g, fit ? 'deliverFittings' : 'deliverBlocks', id, n), again()));
+  if (st === 'yard') bindWorks(el, (id, n, fit) => (act(g, fit ? 'deliverFittings' : 'deliverBlocks', id, n), again())), bindSeasonWork(el, g, again);
   if (KILN_OPEN) ui.bindYardTabs(el);
   el.querySelectorAll<HTMLElement>('[data-rc]').forEach((b) => {
     const w = b.dataset.rc!;

@@ -33,6 +33,7 @@ import { cutUnder } from '../game/kiln';
 import { CUT_HOLDS, CUT_REFILL } from '../data/kiln';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
+import { seasonSiteUnder } from '../game/worksite';
 import { tellCroftVisits, type CroftVisits } from '../game/croftvisit';
 import { mirrorHazards, skyLift } from '../game/behaviors';
 
@@ -490,7 +491,8 @@ export function clickIntent(g: Game, view: RealmView, wx: number, wy: number, na
     !!placeAt(g, tx, ty) ||
     !!campFireAt(g, wx, wy) ||
     // (a resident in the open or on a service's front row: the server asks in the same order, a door tile first)
-    !!g.residentUnder(wx, wy);
+    !!g.residentUnder(wx, wy) ||
+    !!seasonSiteUnder(g, tx, ty);
   if (site) return { t: 'use', x: wx, y: wy };
   if (cutUnder(g, tx, ty)) return { t: 'dig', x: tx, y: ty };
   if (w.stations.some((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !w.walkable(tx, ty)))) return { t: 'use', x: wx, y: wy };
@@ -700,6 +702,7 @@ export function bindGame(
     if (what === 'sites' || what === 'snap') {
       const s = g.s as unknown as Record<string, unknown>;
       for (const k of ['camps', 'ruins', 'places', 'works']) if (k in view.sites) s[k] = view.sites[k] ?? undefined;
+      if (what === 'sites' && g.s.works?.season) g.emit('works', 'season'); // (the Yard's window, when it is open)
       plan();
     }
     if (what === 'gs' || what === 'snap') mirror();

@@ -10,8 +10,10 @@
 import { TOWN_BODIES, TOWNSFOLK_HUB, type SeatId, type TownBody } from '../data/townsfolk';
 import type { Seat } from '../data/towns/types';
 import type { Game } from '../game/game';
+import { raising, tug } from '../game/raising';
 import { townOf } from '../game/realm/town';
 import { whereIs, type Whereabouts } from '../game/realm/townsfolk';
+import { handSpot } from '../game/ropes';
 import { seasonAt } from '../game/seasons';
 import { scrollsOf } from '../game/townanswers/quests';
 import { residentsTown, townWire, type TownWire } from '../game/townkit';
@@ -350,25 +352,30 @@ export class Residents {
     }
     if (wire !== this.told) (this.told = wire), (this.heard = Object.fromEntries(wire.marks.map(([id, , stage]) => [id, stage])));
     this.marks = this.stages ?? this.heard;
+    // (the hands at the ropes of the season's work haul on the beat all keep: raising.ts)
+    const raise = raising(g), pull = raise ? tug(raise, g.now) : 0;
     for (let i = 0; i < this.list.length; i++) {
       const r = this.list[i], w = whereIs(drawn, r.body.key, wall, season, gather, this.at), l = LOOKS[r.body.key];
       r.out = !w.home && !!l;
       if (!r.out) continue;
       r.x = town.x + w.x + 0.5;
       r.y = town.y + w.y + 0.5;
+      const rope = raise && !w.moving ? handSpot(drawn, r.body.key, gather) : null;
+      if (rope) (r.x += rope.dx * pull), (r.y += rope.dy * pull);
       r.moving = w.moving;
       // (walking up or down the screen they keep the side they had)
-      if (!w.moving) r.face = l.side;
+      if (rope) r.face = rope.dx > 0 ? -1 : 1;
+      else if (!w.moving) r.face = l.side;
       else if (Math.abs(w.fx) > 0.2) r.face = w.fx < 0 ? -1 : 1;
       const s = Math.sin(t * l.beat + i * 1.9), rest = l.tap && !w.moving ? Math.max(0, s) ** 3 : 0.5 + 0.5 * s;
       r.post = !w.moving && atWork(town.plan.seats[r.body.key], w.x, w.y);
       // (walking the hand is as it was)
-      workAt(w.moving ? '' : r.body.key, i, t, r.post && l.tap ? 0.1 : rest, was, r.post, calm || w.moving, r.work);
+      workAt(w.moving || rope ? '' : r.body.key, i, t, r.post && l.tap ? 0.1 : rest, was, r.post, calm || w.moving || !!rope, r.work);
       if (w.moving && !calm) r.work.swing = rest;
       if (r.work.turned) r.face = r.face < 0 ? 1 : -1;
       // (the forge is heard by it, whatever is seen)
       r.swing = calm && r.post && l.tap ? hammer(t) : r.work.swing;
-      r.spr = residentSprite(r.body, w.moving ? Math.floor(t * 5 + i * 0.37) & 1 : 0, r.face < 0);
+      r.spr = residentSprite(r.body, w.moving || (rope && pull > 0.02) ? Math.floor(t * 5 + i * 0.37) & 1 : 0, r.face < 0);
     }
   }
 }

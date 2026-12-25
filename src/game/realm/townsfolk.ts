@@ -4,6 +4,7 @@
 import { TOWN_BODIES, type SeatId } from '../../data/townsfolk';
 import type { XY } from '../../data/towns/types';
 import { DAY_CYCLE_MS, dayPhase } from '../../render/daylight';
+import { TOWN_SITE, handSpot } from '../ropes';
 import { cellBlocks, insideTown, type Town } from './town';
 import { townWays } from './townways';
 
@@ -78,7 +79,8 @@ function around(town: Town, at: XY, i: number): XY {
 /** The way from one tile to the next by the town's own ways (none where they are the same). */
 function walk(town: Town, from: XY, to: XY, fromHome: boolean, toHome: boolean): Leg {
   const points: [number, number][] = [];
-  if (from[0] !== to[0] || from[1] !== to[1]) townWays(town).lead(from[0], from[1], to[0], to[1], 0, 0, points);
+  // (a place on a rope is no whole tile: the ways are asked between the tiles, and the last step is to the place itself)
+  if (from[0] !== to[0] || from[1] !== to[1]) townWays(town).lead(Math.round(from[0]), Math.round(from[1]), Math.round(to[0]), Math.round(to[1]), 0, 0, points);
   points.push([to[0], to[1]]);
   const pts = [from[0], from[1]];
   const far = [0];
@@ -102,7 +104,10 @@ function workOut(town: Town, key: string, wet: boolean, gather: XY | undefined):
   const home = !seat.night;
   const night = home ? plan.plots.find((p) => p.key === seat.home)!.door! : wet ? seat.rain : seat.night!;
   const day = wet ? [seat.rain] : seat.work;
-  const dusk = gather && i >= 0 ? [around(town, gather, i)] : seat.dusk;
+  // (at the season's work the hands have their places on its ropes, and the others keep their shops)
+  const rope = handSpot(town, key, gather);
+  const work = !!gather && gather[0] === TOWN_SITE[0] && gather[1] === TOWN_SITE[1];
+  const dusk: readonly XY[] = rope ? [[rope.x - 0.5, rope.y - 0.5]] : gather && i >= 0 && !work ? [around(town, gather, i)] : seat.dusk;
   const spots = [day, dusk, [night]];
   const stretches = spots.map((list, k) => {
     const before = spots[(k + 2) % 3];
@@ -137,7 +142,8 @@ function daysOf(town: Town, key: string, wet: boolean, gather: XY | undefined): 
  * - **day** (DAWN_AT to DUSK_AT): `seat.work`, in the 'greyrun' `[seat.rain]` alone.
  * - **dusk** (DUSK_AT to NIGHT_AT): `seat.dusk`; with a `gather`, that point alone: body i of TOWN_BODIES stands on the i-th
  *   tile round it that is open, inside the outline, no door and no stand, looked for ring by ring from the first (never the
- *   point itself), each ring row by row.
+ *   point itself), each ring row by row. At the season's work (`TOWN_SITE`): the hands of ropes.ts at their places on the
+ *   ropes (not whole tiles), everybody else at `seat.dusk` as on any evening.
  * - **night** (NIGHT_AT to DAWN_AT): `seat.night` (in the 'greyrun' `seat.rain`), else home: the `door` of the plot whose
  *   **key** is `seat.home`, then `home: true`.
  * A stretch of `n` spots and `T` seconds (DAY_CYCLE_MS) starts `late = hash(seat) % (LATE_MOST + 1)` seconds late, and is

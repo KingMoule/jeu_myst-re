@@ -27,8 +27,8 @@ export const SOLO_REF = 'player';
  * (`g.s.market.mailbox`): always go through mail.ts `mailboxOf`. S3.4b: `contracts`, whose standing, titles, counts and
  * deliveries to the Moot are the player's; the board itself (`open`, `gear`, `needs`, the gatherings) is the realm's, on
  * `g.s`. Write through contracts.ts `contractsOf(mine(g))`, which makes a joiner's. S3.5a: `rivalry` (a rival's contest) and
- * `favor` (a friend's loan), whole; and two that are only a part of their key: `works` is `{ mine }`, their own blocks
- * (works.ts `myBlocks`), `season` their keepsakes and flourishes (seasons.ts `ownSeason`). The rest of those two keys (blocks
+ * `favor` (a friend's loan), whole; and two that are only a part of their key: `works` is `{ mine, own }`, their own blocks
+ * (works.ts `myBlocks`) and their part in the season's work, `season` their keepsakes and flourishes (seasons.ts `ownSeason`). The rest of those two keys (blocks
  * laid, the plaque, the season, the festival) is the realm's: never `ensureWorks` / `ensureSeason` on a joiner's. S3.5b:
  * `homestead`, whole: a croft each on the one plot of ground (homestead.ts). `clay`, whole: what they dug of the clay cuts
  * (kiln.ts).
@@ -36,7 +36,7 @@ export const SOLO_REF = 'player';
 export type PlayerWorldKey = 'ruins' | 'outpost' | 'realm2' | 'places' | 'tele' | 'contracts' | 'rivalry' | 'favor' | 'homestead' | 'clay';
 export type PlayerWorld = Partial<Pick<GameState, PlayerWorldKey>> & {
   mailbox?: Mailbox;
-  works?: Pick<WorksSave, 'mine'>;
+  works?: Pick<WorksSave, 'mine' | 'own'>;
   season?: Pick<SeasonSave, 'keepsakes' | 'flair'>;
 };
 

@@ -14,8 +14,9 @@ import { avgPrice, bestAsk, placeOrder } from '../market';
 import { dropBroke } from '../needs';
 import { lowestDurFrac } from '../repair';
 import { sendParcel } from '../parcels';
+import { RAISE_REF } from '../raising';
 import { GATHER_SKILLS, MASON_SKILLS, MEND_AT, isMason, type Runtime } from '../sim';
-import type { AgentState } from '../state';
+import type { AgentState, AgentTask } from '../state';
 import { noteGiver } from '../supper';
 import { yardSeats, yardTiles, type Look } from '../supperyard';
 import { NEWS_KEEP, NEWS_LIFE, OWED_MAX, SUPPER_SEATS, townWire, type NewsKind, type NewsRow, type OwedKind, type TownSave } from '../townkit';
@@ -24,6 +25,7 @@ import { FOLK_GIFT, newTown } from '../townwork';
 import type { GatherNode, Station } from '../world';
 import { REALM_OPEN } from '../../data/realmclosed';
 import { MARKS, MARK_IDS, POT_TAKES, TOWNSFOLK, type MarkId } from '../../data/townsfolk';
+import type { XY } from '../../data/towns/types';
 import { Band } from './band';
 import type { BandBodies, Drawn, Order } from './bandkit';
 import { CHUNK } from './chunk';
@@ -97,6 +99,9 @@ const SUPPER_LEAVE: readonly [number, number] = [4, 10];
 const SUPPER_LEAST = 30;
 const SUPPER_RISE = 15;
 const SUPPER_MOST = 600;
+/** Seconds one of the crew still looks at the work once it is up (past the 5 s the end may wait for its tick: who is there then is counted), and tiles a second on the last step to a rope. */
+const ROPE_RISE: readonly [number, number] = [6, 13];
+const ROPE_STEP = 1.6;
 const LOOKS: readonly Look[] = [0, 1, 2];
 /** News of one kind no oftener than this (s); falls: by each kind of beast. */
 const NEWS_REST: Readonly<Record<NewsKind, number>> = { craft: 60, gave: 60, beast: 0, fall: 600, mark: 0 };
@@ -156,9 +161,11 @@ interface Call {
   look: Look;
 }
 
-/** One at the supper, or on their way to it: when they rise, and what they go back to (`left`: the seconds of work still to do there). */
+/** One at the supper or on a rope of the season's work, or on their way there: when they rise, and what they go back to (`left`: the seconds of work still to do there). */
 interface Guest {
   until: number;
+  /** On a rope (`raise`): the task they had. */
+  was?: AgentTask;
   back?: { at: [number, number]; counter: Counter | undefined; left: number; apart: boolean };
 }
 
@@ -785,11 +792,32 @@ export class Folk implements FolkLink, BandBodies {
     // (out for a hunt or a ground: only if they are back in time; at a counter: they end what they do)
     if (working(b.act) || !this.inside(a.x, a.y) || !this.inside(b.x, b.y) || (b.at && now < c.from)) return;
     this.calls.delete(a.id);
-    this.seat(a, b, c.until + this.r.range(0, SUPPER_RISE), c.look);
+    // (each on a tile of their own, beside a table while there is a place)
+    this.seat(a, b, { until: c.until + this.r.range(0, SUPPER_RISE) }, () => {
+      const places = this.vacant(a, this.places[c.look]);
+      return places.length ? this.r.pick(places) : this.untaken(a, this.table);
+    });
   }
 
-  /** To the Hearth, each on a tile of their own, beside a table while there is a place; what they were about waits, unless it was as good as done. */
-  private seat(a: AgentState, b: Body, until: number, look: Look) {
+  raise(n: number, until: number, tiles: readonly XY[]): string[] {
+    if (!tiles.length) return [];
+    const [x, y] = tiles[0];
+    const free = this.g.sim
+      .online()
+      .filter((a) => a.hp > 0 && this.idle(a) && !this.g.sim.rt.get(a.id)?.target && this.g.now >= (this.stays.get(a) ?? 0))
+      .map((a) => ({ a, d: dist(a.x, a.y, x, y), id: Number(a.id.slice(1)) }))
+      .sort((p, q) => p.d - q.d || p.id - q.id)
+      .slice(0, Math.min(n, tiles.length));
+    return free.map(({ a }, i) => {
+      const was = a.task;
+      this.seat(a, this.bodies.get(a.id)!, { until: until + this.r.range(...ROPE_RISE), was }, () => [tiles[i][0], tiles[i][1]]);
+      a.task = { kind: 'idle', ref: RAISE_REF, until: until + ROPE_RISE[1] };
+      return a.id;
+    });
+  }
+
+  /** To the Hearth, or to a rope; what they were about waits, unless it was as good as done. */
+  private seat(a: AgentState, b: Body, guest: Omit<Guest, 'back'>, at: () => [number, number]) {
     const now = this.g.now;
     const s = this.stop.get(b);
     const c = this.bound.get(b);
@@ -802,15 +830,15 @@ export class Folk implements FolkLink, BandBodies {
     this.stop.delete(b);
     this.quit(b);
     b.apart = true;
-    this.guest.set(b, { until, back });
-    const places = this.vacant(a, this.places[look]);
-    this.walkTo(a, b, places.length ? this.r.pick(places) : this.untaken(a, this.table));
+    this.guest.set(b, { ...guest, back });
+    this.walkTo(a, b, at());
   }
 
-  /** The supper is over for them: back to what they did, or out on a new errand. */
-  private rise(a: AgentState, b: Body, { back }: Guest) {
+  /** It is over for them: back to what they did, or out on a new errand. */
+  private rise(a: AgentState, b: Body, { back, was }: Guest) {
     this.guest.delete(b);
     if (!back) return void this.errand(a);
+    if (was) a.task = { ...was, until: this.g.now + 600 };
     this.quit(b);
     b.apart = back.apart || undefined;
     b.until = back.left && this.g.now + back.left;
@@ -1542,7 +1570,15 @@ export class Folk implements FolkLink, BandBodies {
   }
 
   private work(a: AgentState, b: Body, rt: Runtime, dt: number) {
-    if (this.guest.has(b) || this.bides(a, b)) return;
+    const seat = this.guest.get(b);
+    // (on a rope: the last step from the tile to the place itself)
+    if (seat?.was && this.g.now < seat.until) {
+      const d = dist(a.x, a.y, b.x, b.y);
+      const k = d > 0 ? Math.min(1, (ROPE_STEP * dt) / d) : 0;
+      a.x += (b.x - a.x) * k;
+      a.y += (b.y - a.y) * k;
+    }
+    if (seat || this.bides(a, b)) return;
     if (!b.stops && this.g.now >= b.until - STOPS_LEAD && !this.stop.has(b)) b.stops = this.round(a, b);
     // (a little early when there is somewhere to pass by)
     if (this.g.now >= b.until || (b.stops?.length && !this.stop.has(b))) {

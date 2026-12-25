@@ -13,6 +13,7 @@ import { granaryCounts, granaryStories } from './granary';
 import { gatheringStories } from './gatherings';
 import { caravanStories } from './caravans';
 import { placeStories } from './places';
+import { seasonWorkStories } from './seasonwork';
 
 /**
  * The Realm Chronicle: a small news feed printed every "realm day" from real tracked data
@@ -378,6 +379,9 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
 
   // --- the far landmarks: adventurers' visits (their deeds) and the omens seen (places.ts)
   stories.push(...placeStories(g, b.t));
+
+  // --- the season's work before this one (seasonwork.ts)
+  stories.push(...seasonWorkStories(g, b.t));
 
   // --- treasury (snapshots inside the period)
   let fa = 0;

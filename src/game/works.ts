@@ -8,6 +8,7 @@ import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type P
 import type { Game, Ref } from './game';
 import type { GameWorld } from './worldlike';
 import type { Guild } from './guilds';
+import { mendCrowns, mendOwed, mendOwnSeason, mendSeason, type SeasonOwed, type SeasonOwnWork, type SeasonWorkSave } from './seasonsave';
 
 /**
  * Stonewright works (docs/design/stonewright.md, data/works.ts): blocks laid on a work are destroyed (the skill's main
@@ -32,6 +33,15 @@ export interface WorksSave {
   benef?: [number, number];
   /** ML4: fittings (planks, bars) delivered to each work that takes them (optional: older saves have none). */
   fit?: Record<string, number>;
+  // ---- the season's work (docs/design/works2.md; seasonsave.ts mends and sends them; optional: older saves have none)
+  /** The work that stands now. */
+  season?: SeasonWorkSave;
+  /** The indexes of the works crowned, the last CROWNS_KEPT: ribbons are gilded by it for those who were away. */
+  crowns?: number[];
+  /** The solo player's own marks and ribbons (another player's: in their own world, beside `mine`). */
+  own?: SeasonOwnWork;
+  /** Realm: marks for players who were gone as a raising ended. Never sent to a page. */
+  owed?: SeasonOwed[];
 }
 
 /** Plaque rows kept per work (the player's count is kept apart and always shown). */
@@ -70,6 +80,9 @@ export function ensureWorks(s: GameState): WorksSave {
         }
       const b = raw.benef;
       if (k === 'benef' && Array.isArray(b) && Number.isFinite(b[0]) && Number.isFinite(b[1]) && b[1] > 0) w.benef = [Math.floor(b[0]), Math.min(Math.floor(b[1]), BENEFACTOR_DAILY)];
+      // (the season's work, in the place it was saved in; a part that cannot be mended is left out)
+      const v = k === 'season' ? mendSeason(raw.season, Number(s.time) || 0) : k === 'crowns' ? mendCrowns(raw.crowns) : k === 'own' ? mendOwnSeason(raw.own) : k === 'owed' ? mendOwed(raw.owed) : undefined;
+      if (v !== undefined) Object.assign(w, { [k]: v });
     }
     for (const def of known(raw.mine)) {
       // (a work full of blocks still takes the player's stone for their mark: their count may then pass what is laid)
@@ -115,7 +128,8 @@ export function ensureOwnWorks(w: PlayerWorld) {
     const n = Math.min(workTotal(def) + fitTotal(def), Math.floor(Number((raw as Record<string, unknown>)[id])));
     if (n > 0) own[id] = n;
   }
-  if (w.works !== undefined) w.works = { mine: own };
+  const season = mendOwnSeason(w.works?.own);
+  if (w.works !== undefined) w.works = season ? { mine: own, own: season } : { mine: own };
 }
 
 /** Most first (by name at a tie), the best MARKS_KEPT. */

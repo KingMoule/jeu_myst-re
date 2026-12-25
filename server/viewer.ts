@@ -11,6 +11,7 @@ import type { Game, Ref } from '../src/game/game';
 import { newMailbox } from '../src/game/mail';
 import type { RosterRow } from '../src/game/realm/folkkit';
 import { seasonIndex, type SeasonSave } from '../src/game/seasons';
+import { seasonWire } from '../src/game/seasonsave';
 import { croftVisitsFor } from '../src/game/croftvisit';
 import { socialView } from '../src/game/socialview';
 import { totalLevel } from '../src/game/state';
@@ -55,7 +56,10 @@ function worksFor(w: WorksSave, own: PlayerWorld, me: Ref) {
     const others = rows.filter((r) => r[2] !== me).map(([name, n]): [string, number] => [name, n]);
     if (others.length) marks[id] = others;
   }
-  return { ...w, marks, mine: own.works?.mine ?? {} };
+  // (the season's work without any other player's ref; what is owed to players who left stays here)
+  const { season } = w;
+  const theirs = own.works?.own;
+  return { ...without(w, 'season', 'own', 'owed'), marks, mine: own.works?.mine ?? {}, ...(season && { season: seasonWire(season, me) }), ...(theirs && { own: theirs }) };
 }
 
 /** The board and their own record in one, as the solo game keeps them. */

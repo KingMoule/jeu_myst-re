@@ -21,6 +21,7 @@ import { newMailbox } from '../src/game/mail';
 import { newMarket } from '../src/game/market';
 import { migrate, newGame } from '../src/game/save';
 import { ensureOwnSeason } from '../src/game/seasons';
+import type { SeasonOwnWork } from '../src/game/seasonsave';
 import { SAVE_VERSION, type GameState, type Mailbox, type PlayerState } from '../src/game/state';
 import { newTele } from '../src/game/telemetry';
 import { ensureOwnWorks } from '../src/game/works';
@@ -355,8 +356,10 @@ export function splitV1(world: Rec, heir: PlayerDoc | null) {
   if (record(world.works)) {
     const w = world.works;
     const laid = record(w.mine) ? w.mine : {};
-    own.works = { mine: laid };
+    own.works = { mine: laid, ...(record(w.own) && { own: w.own as unknown as SeasonOwnWork }) };
     w.mine = {};
+    // (the season's work: their marks and ribbons go with them; the solo world's own work and crowns are not the realm's)
+    for (const k of ['own', 'season', 'crowns', 'owed']) delete w[k];
     const marks = (w.marks = record(w.marks) ? w.marks : {});
     if (heir) for (const [id, n] of Object.entries(laid)) if (count(n)) marks[id] = [...(Array.isArray(marks[id]) ? marks[id] : []), [name, n, me]];
   }

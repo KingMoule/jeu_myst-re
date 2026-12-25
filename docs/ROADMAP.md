@@ -44,7 +44,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Eight realm rows of the item book's wave 1 are never made.
 - [ ] (spec: docs/design/hands2.md, measured, not greenlit: read its Producer's note first; it covers the next two lines too) (critics 2026-12-23, must-have; game-designer then gameplay-programmer) Scarcity draws hands in solo too: 39-49 of 152 goods sit above 2.7x base and as many under 0.45x after 3 days; the big realm's rule (work goes where goods are dear, `sim.ts` `gatherSkill` and the hunt's pick) only runs with `folk`. Several seeds, economy gate; moves the simhash.
 - [ ] (critics 2026-12-23; game-designer) Purses inflate: 13.7M gold in against 6.5M out over 72 h (seed 7), the median purse 1.1k at 6 h, 18.4k at 72 h. Try a steeper upkeep above about 10k.
-- [ ] (critics 2026-12-23; game-designer) The works run out: all four stood finished after 3 days on two seeds. A small seasonal repair that keeps their effect, so there is always something to build.
 - [ ] Monster lore (docs/design/monster-lore.md): release A (the hunter's notes) shipped in v0.226.0; release B (drop tables, favoured gear, carried uniques, hearsay) after A is live, through its gate (§4.5).
 - [ ] **Owner request (2026-12-19): quests and a questbook after the intro goals** (spec: docs/design/quests.md;
   panel REWORK x4, must-haves answered in its "Critics" section; Producer to decide). Some quests complicated with
@@ -304,6 +303,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Low-tier demand: new agents keep arriving and buy starter goods; tune T1 prices.
 
 ## Economy health
+- [ ] Season's work (docs/design/works2.md §5): two gate rows are FAIL, accepted for this release. Re-measure Green Arch wood on sale and the Slipway Hull's median purse at 6 h on ten seeds or more; then try `AGENT_LINE` .50 (Arch) and `BUY_CAP` 1.0 (Hull) on all four works.
 - [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
 - [ ] Tools: `release.mjs land` after a hand rebase of an already pushed release branch pushes without a lease (PUSH FAILED) and keeps the old PR title; detect a stale remote release commit and replace it with a lease, then retitle.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1). (v0.183.0: Economy 9 vendor glut for adventurers' dumps,

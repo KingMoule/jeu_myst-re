@@ -87,6 +87,8 @@ import { Merchants } from './merchants';
 import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './ruinwalks';
 import { seenOnRoad } from './roundseen';
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
+import { RAISE_REF, raisingAct, raisingCall, raisingTick } from './raising';
+import { seasonGive, seasonWorkTick, seasonXp } from './seasonwork';
 import { GLUT_GEAR, vendorTake } from './vendorglut';
 import { teleAgentCraft, teleAgentDeath, teleAgentKill, teleAgentXp, teleCaughtUp } from './telemetry';
 import { AgentGrid } from './agentgrid';
@@ -1705,7 +1707,7 @@ export class Sim {
 
   addXp(a: AgentState, s: SkillId, amount: number) {
     const before = lv(a, s);
-    const gain = amount * (this.guilds?.xpBoost(a.id, s, amount) ?? 1);
+    const gain = amount * (this.guilds?.xpBoost(a.id, s, amount) ?? 1) * seasonXp(this.g, s);
     a.xp[s] += gain;
     teleAgentXp(this.g.s, s, gain);
     // perf 3f: xp still inside the old level's band is the same level (most gains are), without a second search
@@ -2098,6 +2100,7 @@ export class Sim {
     if (tickContracts(g.s, g.roster, notAsked(g)).length || posted !== g.s.contracts.nextId) g.emit('contracts');
     agentsTakeContracts(g, this.r, 0.006, true);
     needsTick(g, 5, true); // adventurers' needs: post, raise, fill (needs.ts)
+    seasonWorkTick(g, false), raisingTick(g, false); // the season's work and its crew
   }
 
   private idleChatter(dt: number) {
@@ -2453,6 +2456,7 @@ export class Sim {
     if (raidCall(g, a)) return;
     if (campCall(g, a)) return;
     if (gatheringCall(g, a)) return;
+    if (raisingCall(g, a)) return;
     if (ruinWalkCall(g, a)) return;
     // rift?
     if (R.active && cl >= R.level - 10 && (p === 'grinder' || p === 'hunter' || this.r.chance(0.35))) {
@@ -2702,6 +2706,10 @@ export class Sim {
     }
     switch (a.task.kind) {
       case 'idle':
+        if (a.task.ref === RAISE_REF) {
+          raisingAct(g, a);
+          break;
+        }
         if (a.task.ref === GATHER_REF) {
           gatheringAct(g, a);
           break;
@@ -3513,6 +3521,7 @@ export class Sim {
       }
     }
     this.benefactor(a);
+    seasonGive(g, a, a.online && !this.quiet ? (text) => this.masonSay(a, text) : null);
     this.agentEnchantTick(a);
     // clean up old agent listings that never sold: reprice or vendor
     const stale = staleListings(m, now, a.id);
@@ -3931,6 +3940,7 @@ export class Sim {
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s, g.roster, notAsked(g));
+      seasonWorkTick(g, true), raisingTick(g, true);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
       needsTick(g, step, false);
       if (!g.chunked) {

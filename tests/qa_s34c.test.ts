@@ -4,6 +4,7 @@
 // every order of leaving, joining, saving and ending round one wagon; odd refs and damaged mail; scripted attacks on
 // coin and goods; three players at random; a keeper over ten minutes, twice; the S2 realm host over a restart.
 // Staging: tests/s33b-kit.ts, tests/s34-kit.ts, tests/s34c-kit.ts.
+import './before-works2'; // the pins are older than the season's work
 import './before-ml3'; // the pins are older than ML3 slice 2
 import './before-t4'; // and older than Bounties 4 and Chat 8
 import './before-beasts'; // and older than the beasts' revised tables

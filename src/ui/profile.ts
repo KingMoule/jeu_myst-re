@@ -6,6 +6,7 @@ import { CLOSED_PROFILE } from '../data/realmclosed';
 import { levelForXp } from '../data/skills';
 import type { Game } from '../game/game';
 import { agentProfile, wealthBracket } from '../game/profile';
+import { onCrew } from '../game/raising';
 import { totalLevel, type AgentState } from '../game/state';
 import type { UI } from './ui';
 import { guildTagHtml } from './guildui';
@@ -16,6 +17,10 @@ import { attuneIcon, skillIcon } from './kit/signs';
 
 /** What an adventurer is at, in a word (the Realm list's "Doing", and a sighted adventurer's card). */
 export const TASK_LABEL: Record<string, string> = { idle: 'In town', gather: 'Gathering', fight: 'Hunting', craft: 'Crafting', trade: 'Trading', rift: 'At the Rift', return: 'Travelling' };
+
+/** The same of this one: the errands that have a name of their own first. */
+export const doingLabel = (g: Game, a: AgentState): string =>
+  a.task.ref === 'worldboss' ? 'World boss' : a.task.ref === 'gathering' ? 'At a gathering' : onCrew(g, a) ? 'At the raising' : (TASK_LABEL[a.task.kind] ?? '');
 
 /** Adventurer profile panel: opened by clicking an adventurer in the world, the Realm list or chat. */
 export class ProfilePanel {
@@ -128,7 +133,7 @@ export class ProfilePanel {
     const role = PERSONALITIES.find((p) => p.id === a.personality)?.label ?? a.personality;
     (this.el.querySelector('[data-pname]') as HTMLElement).textContent = a.name;
     (this.el.querySelector('[data-pbody]') as HTMLElement).innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name, a.id)}${role}${guild ? ` <span class="dim">of ${escapeHtml(guild.name)}</span>` : ''}</span><span class="spacer"></span><span>Combat <b>${levelForXp(a.xp.combat)}</b> · Total <b>${totalLevel(a.xp)}</b></span></div>
-      <div class="row pf-head"><span class="dim">Doing:</span> <span>${a.online ? (TASK_LABEL[a.task.kind] ?? '') : 'Offline'}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${wealthBracket(a.gold)}</span></div>
+      <div class="row pf-head"><span class="dim">Doing:</span> <span>${a.online ? doingLabel(this.g, a) : 'Offline'}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${wealthBracket(a.gold)}</span></div>
       <div class="dim fs-xs">${plural(a.kills, 'kill')}</div>
       <p class="dim">${CLOSED_PROFILE}</p>`;
   }
