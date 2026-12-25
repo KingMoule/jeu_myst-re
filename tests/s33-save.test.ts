@@ -9,6 +9,7 @@ import './before-t4'; // and older than Bounties 4 and Chat 8
 import './before-beasts'; // and older than the beasts' revised tables
 import './before-walks'; // the pins are older than the first walks (haunts that changed places, a goal)
 import './before-bossfix'; // the pins are older than the bosses that no longer hide
+import { oldGold } from './before-names'; // and than sums of gold said in every digit
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -89,7 +90,7 @@ describe('S3.3 the solo save keeps its bytes', () => {
     const g = play();
     expect(g.s.ruins?.n).toBe(2);
     expect(g.s.outpost?.found).toContain(g.world.outpost!.id);
-    expect(sha1(bytes(g))).toBe(GOLD_PLAY);
+    expect(sha1(oldGold(bytes(g)))).toBe(GOLD_PLAY);
   });
 
   it('the save has no new top-level key and no actor field', () => {

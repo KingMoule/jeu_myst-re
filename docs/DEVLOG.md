@@ -4228,3 +4228,4 @@
 - `fmtGold` writes "26,012g" below a million, "1.25M gold" above ("26.0Kg" read as a weight). A greataxe is called one in its tooltip.
 - No sheet stops on a heading alone above "More"; the older `endAbove` helper, which left a blank band there, is gone.
 - Not checked: 125 %, 1920x1080, a home server's realm; one point of a person's card's close button at 1100x720 beside the realm.
+- Pinned sessions that hold the Chronicle (`s33`, `s35`) read its sums through `oldGold` (`tests/before-names.ts`); the pins are as recorded.
