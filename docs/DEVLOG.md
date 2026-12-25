@@ -3934,7 +3934,7 @@
   restart, an old save.
 - Left: the goal of three new offers at Combat 5 is not met (1 or 2); the hand-over toast appears even when the second good is missing.
 
-## vNEXT — Polish: a purse, a blow and a bench of their own
+## v0.255.1 — Polish: a purse, a blow and a bench of their own
 - `coin` is ours: a breath of cloth and three dull clinks, falling and out of step, instead of two rising square notes. Also in `questClaim`
   and `bounty`.
 - `levelup` has three weights: a small honour (two soft notes, 7 dB under), a level (as before), every tenth level (a swell and a held chord).
@@ -3943,7 +3943,7 @@
 - Between two crafted items each bench has its stroke (`BENCH` in `fieldsound.ts`), softer as a batch goes on, silent round each piece's cue.
 - `soundcheck.mjs`: scenes `craft-*` and `melee-of-20-<weapon>`. Figures: `docs/design/sound.md`. Nobody has listened. Tests: `sfx`, `fieldsound`.
 
-## vNEXT — Polish: the edges of the day in the wild
+## v0.255.1 — Polish: the edges of the day in the wild
 - Low sun in the wild has its own light (`WILD_LOW`, `src/render/daylight.ts`): cool sky on level ground, warm sun and a warm rim on what
   stands, longer shadows; the way into and out of it is slower. The 2D view tints the ground alone, then warms everything. Towns, noon
   and night are unchanged.

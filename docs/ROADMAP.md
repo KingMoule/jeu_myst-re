@@ -19,7 +19,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   potter's hourly wage unmeasured, a realm of 200 with bodies not run.
 - [ ] Willows and heath birches never grow on the realm (`src/game/realm/chunk.ts`, `decorOf`).
 - [ ] Nobody has listened to the sounds of v0.231, v0.241 and v0.244 (local session, or the owner's word).
-- [ ] Own work, blows, purse and honours heard (vNEXT, two slices): a listen (does a long dig or batch tire? is the purse pleasant?); a try on a real phone.
+- [ ] Own work, blows, purse and honours heard (v0.255.1, two slices): a listen (does a long dig or batch tire? is the purse pleasant?); a try on a real phone.
 - [ ] Sound, next in worth: `levelup` cannot tell a tenth level passed within one gain (the event names only the level reached); `kill`, `coin` and `loot` fall on the same instant, so the purse, about 5 dB softer than the kill, may be lost under it (not measured).
 - [ ] `feat/e-restart` (local, eef6db98): the restart bench compares by the stop's own state; test-only, never released.
 - [ ] Look 3 (docs/design/look3.md): S1, N1, S2, P1, G1, G2 shipped with their judgement. Dusk and dawn in the wild done; what still melts there: the 3D fen at dusk is dark brown on brown (the herb, not the husk any more), small drops and ore on the fen in 2D, copper rock at 3D dawn, pale rock on the high rock and snow. Left: the veil's edge is square on a mountain; boulders in three shapes, larger near a mountain's foot (docs/look/weakest.md 6), drawing only.
