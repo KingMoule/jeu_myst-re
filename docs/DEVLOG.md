@@ -3988,7 +3988,7 @@
 - Standard shots: `bags-pouch`, `marchbook`, `marchbook-page`, `goal-tip`, `questbook`; `questbook-goods` with `--only`.
 - Left: the filter chips on a phone run off the right edge with no hint that they scroll; two quest steps keep a good without a chip (a short name, an optional one).
 
-## vNEXT — The Marchbook, second edition
+## v0.258.0 — The Marchbook, second edition
 - Priority served: the owner's own direction for the wiki. Spec: `docs/design/wiki2.md`. The book is now built like a wiki: a main page, a
   navigation column, search with suggestions, "Recent", hover previews, infoboxes, sortable tables, a navigation box at the foot.
 - Pages for beasts, resources, goods, gear bases, trades (a table of every level), lands, places and eight guides; long lists by trade, by

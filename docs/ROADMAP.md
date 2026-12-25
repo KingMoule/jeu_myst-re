@@ -5,7 +5,7 @@ the bottom of the right section. An item that ships is deleted here (the DEVLOG 
 open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are old: measure again before you plan on one.
 
 ## Next up (high value)
-- [ ] The Marchbook (`docs/design/wiki2.md`; release 1 shipped in vNEXT). Release 2, on `feat/n-wiki2`: pages for quests, people, shops and named
+- [ ] The Marchbook (`docs/design/wiki2.md`; release 1 shipped in v0.258.0). Release 2, on `feat/n-wiki2`: pages for quests, people, shops and named
   gear, a second navigation box, cost and margin of a recipe, XP and worth of a kill as recorded, forgiving search, sorting on the phone, a page
   of the day, kiln wares in "What can I make?". Release 3: comparing two pieces, affix pages, price history, pinned notes. Never tried: a long
   realm session, a real phone.
