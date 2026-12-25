@@ -5,6 +5,7 @@
 import type { Game } from './game';
 import { REGIONAL_COLOR } from './regionals';
 import { ELITE_COLOR } from '../data/elites';
+import { unstirred } from './wild/cairn';
 
 /** Tiles from which elites and signposts show. */
 export const FAR_SIGHT = 40;
@@ -32,7 +33,7 @@ export function farMarks(g: Game, out: FarMark[] = []): FarMark[] {
   const py = g.p.y;
   const r2 = FAR_SIGHT * FAR_SIGHT;
   for (const m of g.monsters) {
-    if (!m.elite || m.dead) continue;
+    if (!m.elite || m.dead || unstirred(m)) continue;
     const dx = m.x - px;
     const dy = m.y - py;
     const q = dx * dx + dy * dy;

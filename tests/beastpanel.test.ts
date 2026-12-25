@@ -115,6 +115,10 @@ describe('the Marchbook: the ways in', () => {
     const find = (what: What | null) => (door.touch(), what && door.find(what, true));
     const m = wolfOf(g);
     const foe = () => find(thingAtWorld(g, m.x, m.y - 0.3 * m.size, false));
+    // (a foe that lies as a heap of stones is nothing to look up until it stirs)
+    m.heaped = true;
+    expect(thingAtWorld(g, m.x, m.y - 0.3 * m.size, false)).toBeNull();
+    m.heaped = undefined;
     expect(foe()).toBeNull();
     g.p.beasts = { wolf: 1 };
     expect(foe()).toEqual({ id: 'beast.wolf' });

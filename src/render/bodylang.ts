@@ -97,6 +97,10 @@ const MOVES: Record<string, Move> = {
   wolf: { stride: 1.6, rise: 0.07, lean: 0.07, rock: 0, breath: 0.026 },
   boar: { stride: 1.15, rise: 0.035, lean: 0.05, rock: 0.02, breath: 0.03 },
   whelp: { stride: 1, rise: 0.09, lean: 0.07, rock: 0, breath: 0.035 },
+  hare: { stride: 1.5, rise: 0.22, lean: 0.06, rock: 0, breath: 0.03, hops: true },
+  brock: { stride: 1.05, rise: 0.03, lean: 0.05, rock: 0.05, breath: 0.03 },
+  // (heaped by day it draws the same breath, all there is to tell it from a cairn beside the lichen on its slab)
+  cairn: { stride: 1.25, rise: 0.05, lean: 0.02, rock: 0.06, breath: 0.012 },
   skulk: { stride: 1.2, rise: 0.04, lean: 0.14, rock: 0.03, breath: 0.035, shift: 0.04 },
   hound: { stride: 1.5, rise: 0.055, lean: 0.05, rock: 0.02, breath: 0.032 },
   stalker: { stride: 1.9, rise: 0.04, lean: 0.06, rock: 0, breath: 0.022 },
@@ -354,9 +358,9 @@ export function stung(b: Gait, hp: number, maxHp: number, t: number): number {
 /** How far a body slides along as the last blow fells it (tiles, at size 1), `u` (0..1) of its fall gone by. */
 export const thrown = (u: number): number => 0.34 * (1 - (1 - Math.min(1, Math.max(0, u))) ** 2);
 
-/** How a body goes down: on its side (what stands tall), over on its back with its legs up (a beast), or in a heap (what has no bones). */
+/** How a body goes down: on its side (what stands tall), over on its back with its legs up (a beast), or in a heap (what has no bones, or is one). */
 export type Fall = 'side' | 'over' | 'heap';
-const HEAPS = new Set(['slime', 'wraith', 'wisp']);
+const HEAPS = new Set(['slime', 'wraith', 'wisp', 'cairn']);
 const UPRIGHT = new Set(['humanoid', 'captain', 'warlord', 'treeling', 'golem', 'brute', 'imp', 'troll', 'colossus', 'boss', 'horror']);
 export const fallOf = (shape: string): Fall => (HEAPS.has(shape) ? 'heap' : UPRIGHT.has(shape) ? 'side' : 'over');
 

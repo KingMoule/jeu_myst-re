@@ -425,6 +425,9 @@ export const REALM2_PLACES: readonly RealmPlaceDef[] = [
   { id: 'ww_page_b', land: 'J', from: { place: 'ww_sleeper', ring: [8, 16] } },
   { id: 'ww_page_c', land: 'J', from: { place: 'ww_sleeper', ring: [8, 16] } },
   { id: 'ww_harp', land: 'J', from: { hub: 'rimegarth', ring: [80, 260] } },
+  // the wild between the towns (wildlands.ts WILD_LANDS): last, so that none before them moves
+  { id: 'wl_reeds', land: 'B', from: { hub: 'sallowmere', ring: [90, 260] }, shore: true },
+  { id: 'wl_lamp', land: 'C', from: { hub: 'gullwick', ring: [70, 240] }, shore: true },
 ];
 
 /** The world bosses' lairs (map2 §4.3): where each wakes on the big map, in its land's deepest district. */

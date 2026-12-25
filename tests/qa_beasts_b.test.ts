@@ -192,6 +192,8 @@ describe('monster lore, QA of release B', () => {
       const late = def.drops.find((r) => r.late) as BookRow | undefined;
       const odds = late ? Math.min(1, 3 * late.chance) : 0;
       if (late && part / n > (1.5 * MAT[late.id].baseValue * odds) / (1 - (1 - odds) ** Math.ceil(late.dry / 5))) eager.push(`${late.id} ${(part / n).toFixed(1)}`);
+      // (a kind made since has no rows of before)
+      if (!ROWS_BEFORE[def.id]) continue;
       // before: the plain roll of every row, then every row sure at twice its most
       const before = ROWS_BEFORE[def.id].reduce((s, r) => s + (r.chance * ((r.min + r.max) / 2) + r.max * ELITE_LOOT.matMul) * MAT[r.id].baseValue, 0);
       sum += worth;

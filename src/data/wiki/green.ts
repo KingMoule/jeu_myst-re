@@ -80,6 +80,13 @@ export const WORDS: Words = {
     tale: 'Two neighbours who will not speak are said to be keeping snapper. The cure is to set a bowl outside the door and walk off whistling. It works on the turtles too, says Marten Withy, "only you want a longer whistle". He would not be drawn on how he came to know.',
     truth: 'Those reeds are taken for a disguise. They are lodgers. Their roots drink through a crack in the shell, and in a dry month the turtle walks all night to [[land.2|deeper water]] that it does not need itself. I have seen it called stupid. It has never lost a reed.',
   },
+  'beast.whinhare': {
+    look: 'It cannot see you. It can see you move, which it says is worse.',
+    signs: 'The tops of the whins are nibbled flat, all to one height, as if by a gardener with strong views. Look for three brown stones in the grass that were not there on your way out. If two black tips rise over one of them, stop where you are, with whichever foot you have got.',
+    life: 'They feed together and look up together, on a count that I have never heard anybody call. While the heads are down you may walk. While the ears are up, whatever moves is a fox, and all of them leave at once. Each can bolt like that twice. Then it has no more run in it, and turns round, and people are always surprised by the [[skill.leatherwork|kick]].',
+    tale: 'Shepherd children on [[land.1|the heath]] are taught to walk by them. The one who gets nearest the hares by supper has the crust. An aunt of Marten Withy won it nine years together, and was so quiet at the end of it that she was twice locked in the chapel.',
+    truth: 'Old books call it a timid beast. I sat a whole day in the furze to see what it is afraid of, and it is not much. It knows every bush on its ground, how many, and where. It does not ask whether you are dangerous. It asks whether you were there this morning.',
+  },
   'beast.wat_coppersmile': {
     look: 'Two calls for help a fight, and that is his lot. After those, the smile is all he has left.',
     signs: 'The birds stop, which might be anything, and then somebody is whistling, which could only be him. He likes a bend in the road and a low sun at his back. The hat comes round the hedge first, then the teeth, and by then the path behind is not empty.',

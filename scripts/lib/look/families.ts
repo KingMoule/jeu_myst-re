@@ -299,7 +299,7 @@ const DECOR: Record<string, string[]> = {
 };
 /** The places one may come upon (data/places.ts, data/firstlands.ts), by the land whose ground they are on. */
 const PLACES: Record<string, string[]> = {
-  A: ['gw_lookout', 'gw_cairn', 'gw_cache', 'gw_den', 'gw_beetree', 'fl_gauge', 'fl_sack', 'fl_bowl', 'fl_knock', 'fl_rub', 'fl_rows'],
+  A: ['gw_lookout', 'gw_cairn', 'gw_cache', 'gw_den', 'gw_beetree', 'fl_gauge', 'fl_sack', 'fl_bowl', 'fl_knock', 'fl_rub', 'fl_rows', 'wl_reeds', 'wl_lamp'],
   D: ['mf_shrine', 'mf_skiff', 'mf_lantern'],
   G: ['ar_forge', 'ar_beacon'],
   J: ['ww_sleeper', 'ww_page_a', 'ww_harp'],

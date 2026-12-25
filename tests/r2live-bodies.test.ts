@@ -549,6 +549,23 @@ describe('R2-live: bodies', () => {
     expect(atHome(g, a)).toBe(true);
     expect(f.bodies.size).toBe(g.s.agents.length - 1);
   });
+  it('W3.1: a chase asks for its path out of the tick\'s few: refused, it looks for none and keeps its foe', () => {
+    const { g, f, a, rt } = hunt();
+    for (let i = 0; i < 100 && !rt.target; i++) run(g, 1);
+    const m = rt.target!;
+    // (out of a bow's reach too)
+    a.x = m.x + rt.stats.range + 4;
+    a.y = m.y;
+    const paths = vi.spyOn(f.w.big, 'findPath');
+    let asked = 0;
+    for (let i = 0; i < 40; i++) {
+      rt.path = [];
+      g.sim.liveFight(a, rt, m, DT, () => (asked++, false));
+    }
+    expect(asked).toBe(40);
+    expect(paths).not.toHaveBeenCalled();
+    expect(rt.target).toBe(m);
+  });
   it('W3.1: a live fighter strikes a real monster, its death pays them once (kills +1, xp, gold in the ledger), and the coarse step pays nothing meanwhile', () => {
     const { g, f, a, rt } = hunt();
     for (let i = 0; i < 100 && !rt.target; i++) run(g, 1);

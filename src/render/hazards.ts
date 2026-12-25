@@ -75,8 +75,11 @@ import {
   webLive,
   webWindup,
 } from '../game/behaviors';
+import { STOMP_R, stompWindup } from '../game/wild/cairn';
 import type { FireRing, Game, Lane, Monster, Pulse, Smoke, WarBanner, Wave, Web } from '../game/game';
 import { lerpHex } from './daylight';
+import { roll } from './icons/accents';
+import { fromMatrix } from './sprites';
 
 /** A leap's mark: the same warm warning on every ground (reads on grass, mud, ash and snow alike). */
 export const MARK_RIM = '#ffb36a';
@@ -181,6 +184,11 @@ export function posed(m: Monster, now: number, t: number, frozen = false): numbe
   // land G: a salamander alight, legs flying, round its ring; a warlord driving her banner in
   if (m.def.shape === 'salamander' && m.ring) return frozen || now < m.ring.off ? 2 : 2 + (Math.floor(t * 14 + m.id) % 2);
   if (m.def.shape === 'warlord' && m.banner && now < m.banner.up) return 2;
+  // the wild between the towns: a hare flat out, or bolt upright with its ears up
+  if (m.def.shape === 'hare') return m.fleeUntil !== undefined && now < m.fleeUntil ? 3 : m.earsAt !== undefined ? 2 : -1;
+  // a pilferer cornered, its back up, or with its find in its jaws; a cairn on its way up or its foot in the air, or a heap
+  if (m.def.shape === 'brock') return m.target ? 3 : m.carrying ? 2 : -1;
+  if (m.def.shape === 'cairn') return m.upAt !== undefined || (m.stompOff !== undefined && now < m.stompOff) ? 3 : m.heaped ? 2 : -1;
   return -1;
 }
 
@@ -484,6 +492,8 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
     }
     // land B: a shut shell's glint ring (its time left), and a snapping shell's ring
     if (shellShut(now, m) && host.inView(m.x, m.y)) drawShell(ctx, s, t, m, shellLeft(now, m), snapWindup(now, m), host);
+    // the wild between the towns: the ring of a cairn's foot
+    if (m.stompOff !== undefined && now < m.stompOff && host.inView(m.x, m.y)) drawStrikeRing(ctx, s, t, m, STOMP_R, stompWindup(now, m), host);
     // land B: a lunger's ripples round the spot it will burst at
     if (m.lungeOff !== undefined && now < m.lungeOff && host.inView(m.lungeX!, m.lungeY!)) drawRipples(ctx, s, t, m, lungeWindup(now, m), host);
     // land D: a duster's ring with the lamplight in its middle, the dust clinging to whoever it caught; a pulse
@@ -1386,6 +1396,31 @@ function drawBannerGround(ctx: CanvasRenderingContext2D, s: number, t: number, B
   ctx.stroke();
 }
 
+/** The ring round `m` in which a blow is about to land: faint and dashed at first, then filling warm from the middle (`fill` 0..1). */
+function drawStrikeRing(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, R: number, fill: number, host: GroundHost) {
+  const [sx, sy] = host.toScreen(m.x, m.y);
+  const rx = R * s;
+  const ry = host.ry(m.x, m.y, sy, R);
+  const pulse = markPulse(t, fill);
+  ctx.fillStyle = rgba(MARK_FILL, 0.07 + 0.06 * pulse);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (fill > 0) {
+    ctx.fillStyle = rgba(MARK_FILL, 0.22 + 0.18 * fill);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx * fill, ry * fill, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = rgba(MARK_RIM, (fill > 0 ? 0.75 : 0.5) + 0.25 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  if (fill <= 0) ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 /**
  * A shut shell (land B): a tight pale ring at its feet with the shell's time left as an arc (blows glance off until it
  * empties). A shell that will snap also shows its SNAP_R ring: faint and dashed from the shutting, filling warm from the
@@ -1393,29 +1428,7 @@ function drawBannerGround(ctx: CanvasRenderingContext2D, s: number, t: number, B
  */
 function drawShell(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, left: number, snap: number, host: GroundHost) {
   const [sx, sy] = host.toScreen(m.x, m.y);
-  if (snap >= 0) {
-    const R = SNAP_R;
-    const rx = R * s;
-    const ry = host.ry(m.x, m.y, sy, R);
-    const pulse = markPulse(t, snap);
-    ctx.fillStyle = rgba(MARK_FILL, 0.07 + 0.06 * pulse);
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (snap > 0) {
-      ctx.fillStyle = rgba(MARK_FILL, 0.22 + 0.18 * snap);
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, rx * snap, ry * snap, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.strokeStyle = rgba(MARK_RIM, (snap > 0 ? 0.75 : 0.5) + 0.25 * pulse);
-    ctx.lineWidth = Math.max(2, s * 0.08);
-    if (snap <= 0) ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+  if (snap >= 0) drawStrikeRing(ctx, s, t, m, SNAP_R, snap, host);
   const r = 0.55 * m.size;
   const rx = r * s;
   const ry = host.ry(m.x, m.y, sy, r);
@@ -1519,4 +1532,43 @@ function drawBurst(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monst
     ctx.lineTo(sx + c * rx * (1 + 0.12 * fill), sy + d * ry * (1 + 0.12 * fill));
   }
   ctx.stroke();
+}
+
+/**
+ * A pilferer's hole, seen from above: a dark mouth under a bank of thrown-up earth, the ground before it swept and scored
+ * by its claws, a bright scrap or two dropped on the way in. Letters: n the mouth, m its lip; M H the bank and its light;
+ * s S L the swept earth; k r the scraps. DEN_SPAN: its side, in the ground's own pixels.
+ */
+const DEN_SPAN = 36;
+function denRows(): string[] {
+  const c = (DEN_SPAN - 1) / 2, rows: string[] = [];
+  for (let y = 0; y < DEN_SPAN; y++) {
+    let row = '';
+    for (let x = 0; x < DEN_SPAN; x++) {
+      const dx = x - c, dy = y - c, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy), n = roll(x, y, 5);
+      const mouth = Math.hypot(dx / 6.6, (dy + 3) / 5.4), bank = Math.hypot(dx / 10.8, (dy + 3.6) / 9);
+      // (scored: a dozen strokes running out from the mouth)
+      const stroke = Math.abs(((a * 11) / Math.PI + 40) % 2 - 1) < 0.28 && d > 8 && d < 15.5;
+      if (mouth < 0.86) row += dy < -5.6 ? 'm' : 'n';
+      else if (mouth < 1.06) row += dy > -1 ? 'L' : 'm';
+      else if (bank < 0.94 + n * 0.12 && dy < 1.5 - Math.abs(dx) * 0.12) row += dy + 3.6 < -5.2 - n * 1.5 ? 'H' : n > 0.8 ? 'H' : n < 0.18 ? 'm' : 'M';
+      else if (d < 14 + 3 * roll((a * 9) | 0, 3, 8)) row += stroke ? 'S' : n > 0.86 ? 'L' : n < 0.1 ? 'S' : 's';
+      else if (d < 17.6 && n > 0.72) row += 's';
+      else row += '.';
+    }
+    rows.push(row);
+  }
+  for (const [x, y, ch] of [[24, 22, 'r'], [25, 22, 'k'], [12, 25, 'k'], [20, 27, 'r']] as const) rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1);
+  return rows;
+}
+const DEN_PAINT = { n: '#120b08', m: '#38261a', M: '#6e5337', H: '#a3825a', s: '#8d714d', S: '#6a5136', L: '#b89a6c', k: '#f4ecd0', r: '#ff8a4a' };
+
+/** Lays the hole on the ground at (x, y): one picture, painted once. */
+export function drawDen(ctx: CanvasRenderingContext2D, s: number, x: number, y: number, host: GroundHost) {
+  const [sx, sy] = host.toScreen(x, y);
+  const r = DEN_SPAN / 32;
+  const rx = r * s;
+  const ry = host.ry(x, y, sy, r);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(fromMatrix('den', denRows, DEN_PAINT, ''), sx - rx, sy - ry, rx * 2, ry * 2);
 }

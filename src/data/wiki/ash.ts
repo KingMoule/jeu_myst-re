@@ -65,6 +65,13 @@ export const WORDS: Words = {
     tale: 'Couples in [[land.3|the Reach]] used to be married inside a cold ring, on the principle that nothing burns there twice. Selah Orme and her husband were married in one that was only resting. Nobody was hurt. The veil, what is left of it, went to a niece, and the vows were found to be a good deal shorter than usual.',
     truth: 'Leave one alone, and it goes on drawing circles with nobody in them. A second runs the same circle the other way, and where they meet, both look pleased. It is courtship. Unlike [[beast.kindlehound|the hounds]], it never came for you. You were standing in the middle of somebody\'s evening.',
   },
+  'beast.cairnback': {
+    look: 'By day it marks the way. By night it is the reason you need the way marked.',
+    signs: 'A cairn with no moss on it. A real one is green on its north side, and nobody up here has built a new one in my lifetime. Look for a heap that stands a step off the path, on ground pressed flat in two places. Count the ones you pass. Then count them again on the way down.',
+    life: 'By day it sits with its back to the wind and is, for all purposes, a heap of stones. Strike it and you will be sorry for the sword, then for yourself: it can be woken. It stamps as it stands, all round it. At dusk it shakes the grit off and gets up unasked, and until dawn it goes about the ridge on slow, heavy feet. It hits like a landslip. It is no relation of [[beast.golem|the golems]], who burn, and shout.',
+    tale: 'Carriers on [[land.3|the ridge]] put a stone on every cairn they pass, for the next one\'s luck. They do not do it once the sun is off the path. A boy on his first crossing did, out of politeness, and heard a deep voice say something. The others told him it was the wind. He maintains that it was thank you.',
+    truth: 'They sit where the path is worst. I have plotted it: each has a cliff beside it, or a false turning. I do not say that they mean it. Three times in fog I have steered by a cairn that is on no map, and come down whole, and been chased that night by, I think, the same cairn.',
+  },
   'beast.ashbanner_vell': {
     look: 'She has lost every fight she had without the banner. Both of them.',
     signs: 'Red on a ridge where nothing red grows. [[beast.raider|The raiders]] under it stand straighter than usual, and somebody has laid their fires in a row. When she drives the pole in, listen to your own blows: they start to land as if there were a mattress in the way.',

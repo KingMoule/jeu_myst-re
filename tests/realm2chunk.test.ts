@@ -6,7 +6,7 @@
 import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { REALM2_REGIONS, REALM2_SEED, type RegionId } from '../src/data/realm2';
-import { BORDER_RING, CHUNK, DECOR_KINDS, chunkHash, chunkLabels, chunkWalkable, clearChunkLabels, labelsCached, realm2Chunk, realm2TileAt, type RealmChunk } from '../src/game/realm/chunk';
+import { BORDER_RING, CHUNK, DECOR_KINDS, LOOKS, chunkHash, chunkLabels, chunkWalkable, clearChunkLabels, labelsCached, realm2Chunk, realm2TileAt, type RealmChunk } from '../src/game/realm/chunk';
 import { RealmChunkWorld } from '../src/game/realm/chunkworld';
 import { GEO_BIOMES } from '../src/game/realm/geo';
 import { RealmPlan, realm2Plan } from '../src/game/realm/plan';
@@ -25,18 +25,18 @@ const ALL: RegionId[] = REALM2_REGIONS.map((r) => r.id);
 // The capital's chunk (8,15) again with town ticket 5: its houses and wall are plain ground with a solid `prop`, not T.WALL.
 const GOLDEN: [number, number, string][] = [
   [8, 15, '158bc708'],
-  [8, 23, '40bbc5a7'],
-  [26, 15, '8d15f51a'],
-  [11, 15, '585473fb'],
-  [12, 21, '0df4546e'],
-  [15, 11, 'd1c9d43e'],
-  [18, 12, '90748bc0'],
-  [26, 11, '1d819e8e'],
-  [19, 12, 'd248fd37'],
+  [8, 23, '76b191d3'],
+  [26, 15, '6efc4f1a'],
+  [11, 15, '3150a1fa'],
+  [12, 21, 'a037619d'],
+  [15, 11, 'dae5e11f'],
+  [18, 12, 'af5142f0'],
+  [26, 11, '42d8f1fb'],
+  [19, 12, '50ba0981'],
   [7, 6, 'f93808cb'],
   [19, 2, '67c0d886'],
-  [22, 10, '9ab2fadc'],
-  [18, 23, 'acdf63f1'],
+  [22, 10, 'ff13d49e'],
+  [18, 23, 'a8fab726'],
   [1, 1, '98916dc5'],
   [24, 24, '4615e332'],
   [4, 18, '02266af6'],
@@ -48,6 +48,17 @@ const GOLDEN: [number, number, string][] = [
 // list's 8,15 once more: no station piece blocks a tile and the Croft Gate starters stand. TERRAIN's 8,15 is pinned again
 // too, for the plan's revision merged after ticket 3's pin (narrower lanes, taller fronts); ticket 4 moves no terrain.
 // Its first list's 8,15 again for the plan's carts and oaks (solid) and the beginners' nodes round its gates.
+// The trees of the heath, the moor, the marsh, the bog and the reeds (decorOf) re-pinned ten of the first list: a tree
+// stands only where a stone or a dead tree stood, so STANDS (what blocks a tile, and the nodes) was pinned before them.
+/** What blocks a tile and the nodes of the same chunks, from before the trees. */
+const STANDS = ['e5783895', 'f127d8da', '4832e44c', '27df7b04', 'd4e0421d', '1c04aa45', '54294109', 'e525dd06', '3c7e4269', 'fa438264', 'b7cdf678', '387c4f34', '6d643334', '743b78a5', '9ff607b0', 'd1704a36'];
+const standsHash = (c: RealmChunk) => {
+  let h = 0x811c9dc5;
+  const nodes = JSON.stringify(c.nodes);
+  for (let k = 0; k < c.solid.length; k++) h = Math.imul(h ^ c.solid[k], 16777619) >>> 0;
+  for (let k = 0; k < nodes.length; k++) h = Math.imul(h ^ nodes.charCodeAt(k), 16777619) >>> 0;
+  return h.toString(16).padStart(8, '0');
+};
 /** R1.2's terrain bytes of the same chunks (tiles, look, district), unchanged by R1.3's content. */
 const TERRAIN = ['8ef57cd1', 'bee246f7', '882a563f', '2b03987e', 'f7f95b0f', 'bf46d709', 'cc93b9ec', 'c956f0d6', '506f1f55', 'f7995cd0', '986f5b8d', 'a286c8bb', '0dcb3b47', 'f4eaedc5', '38e51bd5', '604bef43'];
 const terrainHash = (c: RealmChunk) => {
@@ -93,6 +104,16 @@ describe('realm2 chunks: the chunk pass (R1.2)', () => {
     const want = GOLDEN.map(([cx, cy, h]) => `${cx},${cy}:${h}`);
     expect(got).toEqual(want);
     expect(GOLDEN.map(([cx, cy]) => terrainHash(realm2Chunk(plan, cx, cy)))).toEqual(TERRAIN);
+    expect(GOLDEN.map(([cx, cy]) => standsHash(realm2Chunk(plan, cx, cy)))).toEqual(STANDS);
+  });
+
+  it('every open ground that has a tree of its own grows it', () => {
+    const grown = new Map<string, number>();
+    for (const [cx, cy] of GOLDEN) {
+      const c = realm2Chunk(plan, cx, cy);
+      for (let k = 0; k < CHUNK * CHUNK; k++) if (DECOR_KINDS[c.decor[k]] === 'tree') grown.set(LOOKS[c.look[k]], (grown.get(LOOKS[c.look[k]]) ?? 0) + 1);
+    }
+    for (const look of ['heath', 'moor', 'marsh', 'bog', 'reeds']) expect(grown.get(look) ?? 0, look).toBeGreaterThan(0);
   });
 
   it('the border rule: the 2-tile ring of a chunk is the per-tile steps 1-4, so shared edges agree', () => {

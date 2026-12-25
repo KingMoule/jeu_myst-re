@@ -5,6 +5,7 @@
 // solo systems run on them: a ruin's search keyed by its id, a land's cairn sharing the Wayfarer's Cairn's day, the
 // beacon and work props showing their state, the Hollow Stair entered from its pocket and left back to its mouth.
 import { describe, expect, it } from 'vitest';
+import { LAND } from '../src/data/lands';
 import { PLACE } from '../src/data/places';
 import { REALM2_CROSSINGS, REALM2_GUARDS, REALM2_LAIRS, REALM2_PLACES, REALM2_POCKETS, REALM2_REGIONS, REALM2_SEED, type RegionId } from '../src/data/realm2';
 import { xpForLevel } from '../src/data/skills';
@@ -42,7 +43,8 @@ describe('Realm 2.0 places, pockets, lairs and guards (R1.9)', () => {
     for (const def of REALM2_PLACES) {
       const s = byId.get(def.id);
       expect(s, def.id).toBeTruthy();
-      expect(PLACE[def.id], def.id).toBeTruthy();
+      // (the wild's places are not in PLACES, the solo generator's list: data/lands.ts)
+      expect(PLACE[def.id] ?? LAND[def.id], def.id).toBeTruthy();
       expect(s!.kind).toBe('place');
       expect(REALM2_REGIONS[s!.region].id, def.id).toBe(def.land);
       expect(plan.regionAt(s!.x, s!.y), def.id).toBe(regionIndex(def.land));

@@ -6,7 +6,7 @@
 import { RNG } from '../../core/rng';
 import { dist } from '../../core/util';
 import { MAT, type GatherNodeDef } from '../../data/items';
-import { MONSTER } from '../../data/monsters';
+import { MONSTER, type MonsterDef } from '../../data/monsters';
 import { levelForXp, type SkillId } from '../../data/skills';
 import { charOf } from '../actor';
 import type { Game, Monster } from '../game';
@@ -35,6 +35,7 @@ import type { RealmGameWorld } from './harness';
 import type { DistrictInfo, HubInfo, RealmPlan, RouteEdge } from './plan';
 import { GROUNDS, insideTown, townOf, type Town } from './town';
 import { townWays, type TownWays } from './townways';
+import { wildAbed, wildLeave } from '../wildbeasts';
 
 /** Each body is looked after once in this many ticks (a second at the realm's 20 Hz). */
 const SLOTS = 20;
@@ -165,8 +166,8 @@ interface Guest {
 interface Holding {
   nodes: { x: number; y: number; def: GatherNodeDef }[];
   /** Spawners, the elites left out. */
-  haunts: { x: number; y: number; level: number }[];
-  /** The lowest node level of each skill there, and the highest haunt's level (0: none). */
+  haunts: { x: number; y: number; level: number; def: MonsterDef }[];
+  /** The lowest node level of each skill there, and the highest haunt's level (0: none; wildAbed's kinds left out). */
   low: Partial<Record<SkillId, number>>;
   top: number;
 }
@@ -551,7 +552,7 @@ export class Folk implements FolkLink, BandBodies {
           rt.path = [];
         }
         this.tread(a, rt, usual * dt);
-        this.g.sim.liveFight(a, rt, m, dt);
+        this.g.sim.liveFight(a, rt, m, dt, this.ask);
         if (!rt.target) b.wait = LOOK_S;
         return;
       }
@@ -1000,7 +1001,7 @@ export class Folk implements FolkLink, BandBodies {
     const big = this.w.big;
     const R = BESIDE_R;
     if (!skill) {
-      const s = this.pickSpot(big.spawnersIn(x - R, y - R, x + R, y + R).filter((s) => s.kind !== 'elite' && suits(s.level, cl)));
+      const s = this.pickSpot(big.spawnersIn(x - R, y - R, x + R, y + R).filter((s) => s.kind !== 'elite' && suits(s.level, cl) && !wildAbed(this.g, s.def)));
       return s && { at: s.at, yields: '' };
     }
     const level = levelForXp(a.xp[skill]);
@@ -1034,8 +1035,9 @@ export class Folk implements FolkLink, BandBodies {
       }
       for (const s of big.spawnersIn(x, y, x + CHUNK, y + CHUNK)) {
         if (s.kind === 'elite' || plan.districtAt(s.x, s.y) !== d.index) continue;
-        h.haunts.push({ x: s.x, y: s.y, level: s.level });
-        h.top = Math.max(h.top, s.level);
+        h.haunts.push({ x: s.x, y: s.y, level: s.level, def: s.def });
+        // (one with hours of its own is never what a district is known for)
+        if (s.def.behavior !== 'cairn') h.top = Math.max(h.top, s.level);
       }
     }
     held.read.set(d.index, h);
@@ -1067,7 +1069,8 @@ export class Folk implements FolkLink, BandBodies {
   /** A spawner of their level; none anywhere: the district whose highest is the nearest under them. */
   private fightGround(a: AgentState, cl: number): Spot | null {
     const open = this.open();
-    let has = open.filter((d) => this.holding(d).haunts.some((s) => suits(s.level, cl)));
+    const fit = (s: Holding['haunts'][number]) => suits(s.level, cl) && !wildAbed(this.g, s.def);
+    let has = open.filter((d) => this.holding(d).haunts.some(fit));
     let top = 0;
     if (!has.length) {
       for (const d of open) if (this.holding(d).top <= cl) top = Math.max(top, this.holding(d).top);
@@ -1075,7 +1078,7 @@ export class Folk implements FolkLink, BandBodies {
       has = open.filter((d) => this.holding(d).top === top);
     }
     const d = this.nearOf(a, has);
-    const s = this.pickSpot(this.holding(d).haunts.filter((s) => (top ? s.level === top : suits(s.level, cl))));
+    const s = this.pickSpot(this.holding(d).haunts.filter((s) => (top ? s.level === top && !wildAbed(this.g, s.def) : fit(s))));
     return s && { at: s.at, yields: '' };
   }
 
@@ -1481,7 +1484,8 @@ export class Folk implements FolkLink, BandBodies {
     let path = s && this.straight(a, s);
     if (!path) {
       if (this.plans >= PLANS_PER_TICK) return 'on';
-      path = (s && this.plan(a, s)) ?? (b.stuck === 2 ? this.around(a, b.way[0]) : null);
+      // (the last try asks the map alone: its way begins with a plan of its own, and a tick has only so many)
+      path = b.stuck === 2 ? this.around(a, b.way[0]) : s && this.plan(a, s);
     }
     if (!path) {
       b.wait = 2;
@@ -1493,6 +1497,9 @@ export class Folk implements FolkLink, BandBodies {
     else b.way.shift();
     return 'on';
   }
+
+  /** One more of the tick's paths, for a chase (sim.ts attack): counted when there is one left. */
+  private readonly ask = () => this.plans < PLANS_PER_TICK && ++this.plans > 0;
 
   /** A path to a tile near by, one of the tick's (ask only with one left). */
   private plan(a: AgentState, to: [number, number]): [number, number][] | null {
@@ -1568,7 +1575,7 @@ export class Folk implements FolkLink, BandBodies {
     }
     if (m) {
       this.foeAt.set(b, g.now);
-      g.sim.liveFight(a, rt, m, dt);
+      g.sim.liveFight(a, rt, m, dt, this.ask);
       return;
     }
     if (b.wait > 0) return;
@@ -1612,7 +1619,7 @@ export class Folk implements FolkLink, BandBodies {
     let best: Monster | null = null;
     let bd = FOE_R;
     for (const m of this.g.monsters) {
-      if (m.dead || m.boss || m.elite || m.level > most) continue;
+      if (m.dead || m.boss || m.elite || m.level > most || (m.def.wild && wildLeave(this.g, m))) continue;
       const d = dist(a.x, a.y, m.x, m.y);
       if (d > bd || !this.unclaimed(a, m) || this.byPlayer(m)) continue;
       best = m;
@@ -1702,7 +1709,7 @@ export class Folk implements FolkLink, BandBodies {
       const d = dist(px, py, s.x, s.y);
       return d >= COMPANY_NEAR && d <= BESIDE_R;
     };
-    const haunts = big.spawnersIn(px - BESIDE_R, py - BESIDE_R, px + BESIDE_R, py + BESIDE_R).filter((s) => s.kind !== 'elite' && ring(s));
+    const haunts = big.spawnersIn(px - BESIDE_R, py - BESIDE_R, px + BESIDE_R, py + BESIDE_R).filter((s) => s.kind !== 'elite' && ring(s) && !wildAbed(this.g, s.def));
     const nodes = big.nodesIn(px - BESIDE_R, py - BESIDE_R, px + BESIDE_R, py + BESIDE_R).filter(ring);
     let best: AgentState | null = null;
     let bd = Infinity;

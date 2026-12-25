@@ -109,6 +109,8 @@ const WALKED: Record<string, string> = {
   'data/homestead STRUCTS': 'u:upgrade:croft building', 'data/homestead STRUCT': '-', 'data/homestead UPGRADES': 'u:upgrade:croft upgrade', 'data/homestead UPGRADE': '-',
   'data/homestead DECORS': 'u:upgrade:croft decoration', 'data/homestead DECOR': '-', 'data/homestead STALL_EXTRA': '-', 'data/homestead SMOKE_BY_RAW': '-', 'data/homestead SMOKE_BY_OUT': '-',
   'data/firstlands GAUGE_TAKES': 'u:quest:the gauge', 'data/firstlands WEIR_TAKES': 'u:quest:the weir', 'data/firstlands WEIR_GIVES': 's:find:the weir', 'data/firstlands BOWL_FINDS': 's:find:the knocking stone\'s bowl', 'data/firstlands ROWS': 's:find:the first rows',
+  'game/wild/wary STALK_FIND': 's:find:a Whinhare struck grazing',
+  'data/wildlands REED_FINDS': 's:find:the Answering Reeds', 'data/wildlands PILFER_FINDS': 's:find:a Filchbrock\'s jaws', 'data/wildlands LAMP_BURNS': 'u:quest:the Wreckers\' Lamp', 'data/wildlands LAMP_FINDS': 's:find:the Wreckers\' Lamp',
   'data/keepingpool POOL_KNOT_GOODS': 's:find:the Keeping Pool',
   'data/places LANTERN_OIL': 'u:quest:the Stilt Lantern', 'data/places LANTERN_GOODS': 's:find:the Stilt Lantern', 'data/places BEE_SMOKE': 'u:quest:the Bee Tree', 'data/places BEE_SMOKED': 's:find:the Bee Tree', 'data/places BEE_BARE': 's:find:the Bee Tree',
   'data/places BEE_FIRST_GOODS': 's:find:the Bee Tree', 'data/places SKIFF_GOODS': 's:find:the ferryman\'s skiff', 'data/places SHRINE_HERBS': 's:find:the Drowned Shrine', 'data/places SHRINE_GOODS': 's:find:the Drowned Shrine',

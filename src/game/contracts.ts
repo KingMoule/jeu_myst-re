@@ -422,7 +422,7 @@ export function contractTitle(c: Contract): string {
 
 export function qtyName(mat: string, qty: number): string {
   const nm = MAT[mat].name;
-  if (qty <= 1 || /(s|Jerky)$/.test(nm)) return `${qty} ${nm}`;
+  if (qty <= 1 || /(s|Jerky|Pitchwood)$/.test(nm)) return `${qty} ${nm}`;
   return `${qty} ${/[^aeiou]y$/.test(nm) ? `${nm.slice(0, -1)}ies` : `${nm}${/(ch|sh|x)$/.test(nm) ? 'es' : 's'}`}`;
 }
 

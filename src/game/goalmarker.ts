@@ -3,6 +3,7 @@
 import { GOAL_ORDER, REALM_CLOSED_GOALS, goalOpen, goalText, type Goal } from './goals';
 import { KILN_OPEN } from '../data/kilnopen';
 import { ZONES } from '../data/monsters';
+import { unstirred } from './wild/cairn';
 import type { Station } from './world';
 import type { GameWorld } from './worldlike';
 
@@ -121,7 +122,7 @@ export interface MarkerWorld {
   stations: readonly { id: string; name: string; x: number; y: number }[];
   /** A chunked realm: the station `id` to point at, its hub met or not (GameWorld.stationNear); asked instead of `stations`. */
   stationAt?: (id: string) => { id: string; name: string; x: number; y: number } | null;
-  monsters: readonly { x: number; y: number; dead: boolean; boss: boolean; elite?: unknown; level: number; name: string }[];
+  monsters: readonly { x: number; y: number; dead: boolean; boss: boolean; elite?: unknown; level: number; name: string; heaped?: boolean; upAt?: number }[];
   /** Places, warrens, the Hollow Stair's mouth... (centre of their tile). Optional. */
   spots?: readonly MarkerSpot[];
   /** The zone of a tile (for 'zone' specs; without it they find nothing). */
@@ -196,7 +197,7 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
   let best: GoalTarget | null = null;
   let bestScore = Infinity;
   for (const m of w.monsters) {
-    if (m.dead || m.boss || m.elite || (spec.near && !m.name.includes('Slime'))) continue; // (a goal that says slimes: never the wolf beside them)
+    if (m.dead || m.boss || m.elite || unstirred(m) || (spec.near && !m.name.includes('Slime'))) continue; // (a goal that says slimes: never the wolf beside them)
     const dd = d(m.x, m.y);
     const score = dd + m.level * 1.5;
     if (score < bestScore) (bestScore = score), (best = { x: m.x, y: m.y, kind: 'monster', label: m.name, ref: '', dist: dd });

@@ -397,6 +397,28 @@ const KILN_TALK: Record<string, Talk> = {
   },
 };
 
+// ---------------------------------------------------------------- the small places of the wild between the towns (data/wildlands.ts)
+const WILD_TALK: Record<string, Talk> = {
+  /** A player near them has just answered the last call of the reeds. */
+  sung: {
+    slots: 'p',
+    one: ['the water sang and {p} sang back. I am walking home the long way', '{p} blew the reeds right to the end. something out there went quiet. PLEASED quiet', 'I have blown those reeds for years. {p} got an answer. I got wet'],
+    many: [
+      'A did you hear the reeds?|B {p} answered them|A all three calls?|B and then it stopped. as if it had what it came for',
+      'A who taught {p} that tune?|B nobody. it is never the same tune|A then who is out there making them up?|B yes. that',
+    ],
+  },
+  /** ...has just lit the wreckers' lamp. */
+  lit: {
+    slots: 'p',
+    one: ['{p} has lit the old lamp. nobody tell the boats', 'a light on the shore tonight, and {p} under it whistling', 'so THAT is what the pitchwood was for, {p}'],
+    many: [
+      'A who lit that lamp?|B {p}|A does {p} know what it is for?|B I think {p} knows exactly what it is for',
+      'A there is a light on the shore|B {p} put it there|A for the ships?|B in a way',
+    ],
+  },
+};
+
 // ---------------------------------------------------------------- beasts' tricks: said at the beast (BEHAVIOR_HINTS)
 const lore = (one: string[], many: string[]): Talk => ({ slots: 'mob', here: true, one, many });
 const LORE: Record<string, Talk> = {
@@ -420,6 +442,9 @@ const LORE: Record<string, Talk> = {
   volley: lore(['when a {mob} curls up, find a gap between the lit lines and stay in it', 'spines go out like spokes. be where the wheel is empty'], ['A it curled up. is it shy?|B stand between the lines|A what lin-|B those']),
   surge: lore(['get behind the wave, not in front of it. the dry side is the good side', 'a {mob} drums and then the water comes. count, then move'], ['A which way do I run?|B towards the dry|A it is all wet!|B not behind it, it is not']),
   sweep: lore(['stand behind a {mob}. the front is all antlers', 'when a {mob} puts its head down it is not bowing'], ['A it lowered its head at me|B and you?|A bowed back|B {A}...']),
+  wary: lore(['when the ears of a {mob} go up, be a bush. a bush does not wave', 'walk while a {mob} eats. stand while it looks. that is all I know and it took a year'], ['A it ran before I got near!|B were its ears up?|A they were lovely|B {A}. they were looking at you', 'A how do you creep up on a {mob}?|B stop when it looks|A and when it does not?|B then you are not stopping']),
+  pilfer: lore(['do not chase a {mob}. stand where it wants to go', 'a {mob} always knows the way home. so learn the way home'], ['A it had something in its mouth!|B did you run after it?|A of course|B {A}. go and stand on the hole', 'A where does a {mob} go?|B down|A and then?|B then you wait. it is in no hurry down there']),
+  cairn: lore(['never lean on a cairn at dusk', 'when a {mob} gets up, get back. it puts its foot down first and looks afterwards'], ['A I sat on a {mob}|B when?|A before supper|B and after supper?|A I was running after supper', 'A which of these is a {mob}?|B wait until dark|A and then?|B then it will be the one behind you']),
   thorns: lore(['when the thorns are up, put your hands down. wait', 'hitting a bristling {mob} is hitting yourself with extra steps'], ['A it hurts when I hit it|B are the thorns up?|A yes|B then stop hitting it, {A}|A oh']),
   lunge: lore(['ripples round your boots mean leave. now. not after this sentence', 'a {mob} comes up where you were. so be where you were not'], ['A pretty ripples|B MOVE|A they come with a {mob}?|B they are the front of one']),
   shellup: lore(['once a {mob} shuts, you are only knocking. have a sip, wait', 'patience beats a shell. and stand clear when it snaps'], ['A it closed|B wait|A I am hitting it anyway|B is anybody home?']),
@@ -466,6 +491,7 @@ export const LATELY: TalkBank = {
   ...under('aim', AIM),
   ...under('ware', WARE_TALK),
   ...under('kiln', KILN_TALK),
+  ...under('wild', WILD_TALK),
   ...under('lore', LORE),
   ...under('quest', QUEST),
   ...under('book', BOOKSAID),

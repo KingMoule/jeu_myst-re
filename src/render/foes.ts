@@ -264,3 +264,95 @@ export const HEAVER_ROWS: string[][] = [
   [...HEAVER_TOP, 'aaacccHccHccCaaa', 'aaa.ccc..ccC.aaa', '...cccc..cccC...'],
   [...HEAVER_TOP, 'aaacccHccHccCaaa', '.aaaccc...ccCaa.', '..cccc....cccC..'],
 ];
+
+// the wild between the towns (docs/design/wild2.md): a hare of the whins, black tips to its ears. 0-1 ambling, ears
+// half back, and a hop; 2 bolt upright, ears up (it looks); 3 flat out
+export const HARE_ROWS: string[][] = [
+  ['................', '................', '................', '........n..n....', '........ca.ca...', '.........ca.ca..', '....ccc...caca..', '...cHHHHc.cccc..', '..cHHcccccccccc.', '..cHccccccccHecc', '.acccccccccccccn', '.aacCCccCccCaa..', '...lll...l.l....', '..llll...ll.ll..'],
+  ['................', '................', '.......n..n.....', '.......ca.ca....', '........ca.ca...', '....ccc..caca...', '...cHHHHccccc...', '..cHHcccccccccc.', '..cHccccccccHecc', '.acccccccccccccn', '.aacCCccCccCaa..', '....ll....ll....', '...lll....lll...', '................'],
+  ['........n..n....', '........ca.ca...', '........ca.ca...', '........ca.ca...', '........cHccc...', '.......cHcecc...', '.......ccccccn..', '......cHccaa....', '....ccHcccaa....', '...cHccccaa.....', '..cHcccccca.....', '..cccCccccc.....', '.aacCCccl.l.....', '.aallll.ll.ll...'],
+  ['................', '................', '................', '................', '................', '................', '.....nnaac......', '...ccccccaaccc..', '.acHHHHcccccHecc', '.aacccccccccccn.', '..cCCccccccaa...', '.llC.....CC.ll..', 'll...........ll.', '................'],
+];
+// a filcher of the brakes: low and broad, a pale stripe from its nose down its whole back, a skirt of fur to its claws.
+// 0-1 walking; 2 walking with something bright in its jaws; 3 cornered: its back up, teeth shown
+const BROCK_TOP = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '....aaaa........',
+  '..aaaaaaaaa.c...',
+  '.aHHcccccHaaac..',
+  'aHcccccccCaeaaa.',
+  '.ccccccccCCCnaan',
+];
+export const BROCK_ROWS: string[][] = [
+  [...BROCK_TOP, 'CcccCcCccCCaaa..', 'wcCwcCwccCwC....', '.CnnC.CCCnnC....', '..kkk....kkk....'],
+  [...BROCK_TOP, 'CcccCcCccCCaaa..', 'wcCwcCwccCwC....', 'Cnn.C.CC.CnnC...', 'kkk.......kkk...'],
+  [...BROCK_TOP.slice(0, 9), '.ccccccccCCCnaan', 'CcccCcCccCCaakrr', 'wcCwcCwccCwC.rkr', '.CnnC.CCCnnC..r.', '..kkk....kkk....'],
+  [
+    '................',
+    '.....a..a.......',
+    '..a.aa.aa.a.....',
+    '..aaaaaaaaa.....',
+    '..aaHHHHaaa.....',
+    '..aHcccccHaa....',
+    '.aHccccccccaac..',
+    '.aHcccccccHaaa..',
+    '.accccccccHeaaan',
+    'aacccccccccnkskk',
+    'a.cCccccccCCss..',
+    '..CwcCwCcwCCkkk.',
+    '..Cnn..C.CnnC...',
+    '..kkk....kkk....',
+  ],
+];
+// a walker of the ridges: a heap of stones under one flat slab, up on bent knees. 0-1 walking; 2 heaped, round and
+// dull as the stones about it (no eyes: a seam under the slab and its lichen tell); 3 getting up: the slab tips, a foot
+// raised, grit falling
+const CAIRN_TOP = [
+  '....HHHHH.......',
+  '..aaHHHHHHHa....',
+  '.aHcccccccccc...',
+  '..CCCCCCCCCCC...',
+  '....nnnnknnk....',
+  '...HHHcCHcCn....',
+  '..HcccCHcccCC...',
+];
+export const CAIRN_ROWS: string[][] = [
+  [...CAIRN_TOP, 'HHcCCCCcCCCCHHc.', 'HccCHHcCHHcCHccC', 'cC..cccCccC..cCC', 'HcC.CCC.CC..HcC.', 'cCC..........cCC', 'HHc.........HHcC', 'ccCC........cccC'],
+  [...CAIRN_TOP, '.HHcCCCcCCCHHc..', 'HccCHHcCHHcHccC.', 'cCC.cccCccCcCC..', '.HcCCCC.CC.HcC..', '..cCC.......cCC.', '..HHc.......HHcC', '..ccCC......cccC'],
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '.....cccC.......',
+    '...wccccCCCCa...',
+    '...CccccccccCC..',
+    '....CnCCnCCCn...',
+    '..cccCCccCCcCC..',
+    '.ccccCCcCCCcCCC.',
+    '.CccccnCcCncCCC.',
+    '.CCccCnCCCnCCCC.',
+  ],
+  [
+    '................',
+    '.......HHHHH....',
+    '....HHHHHHHHHa..',
+    '.aaHHccccccccc..',
+    '.aHcccccCCCCC...',
+    '..CCCCCnnknkHHc.',
+    '....HHHcHHcHccC.',
+    '...HcccCccccCcC.',
+    '.HHcCCCCcCCCHHc.',
+    'HccCHHcCHHC.ccCC',
+    'cCC.cccCCC......',
+    'cCC.CCC.k..c....',
+    'HHc.CC.......k..',
+    'ccCC....k..c....',
+  ],
+];

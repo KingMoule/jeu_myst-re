@@ -1,6 +1,6 @@
 // What the first lands' handlers share. A handler never touches another place's fields.
-import type { FirstLand } from '../../data/firstlands';
 import { MAT } from '../../data/items';
+import type { LandDef } from '../../data/lands';
 import { qtyName } from '../contracts';
 import { countMat, removeMat } from '../inventory';
 import { refOf } from '../actor';
@@ -15,9 +15,9 @@ export function setLandNum(g: Game, id: string, v: number): void {
   (ensurePlaces(mine(g)).n ??= {})[id] = v;
 }
 /** Is the quest of the place's `after` done? */
-export const afterQuest = (g: Game, def: FirstLand): boolean => !!def.after && !!g.p.quests?.d.includes(def.after.quest);
+export const afterQuest = (g: Game, def: LandDef): boolean => !!def.after && !!g.p.quests?.d.includes(def.after.quest);
 /** The plate's second line while there is something to do: the hint, or what stands there since its quest. */
-export const plateLine = (g: Game, def: FirstLand): string => (afterQuest(g, def) ? def.after!.line : def.hint);
+export const plateLine = (g: Game, def: LandDef): string => (afterQuest(g, def) ? def.after!.line : def.hint);
 /** The daily act: done today? Mark it done. */
 export const doneToday = (g: Game, id: string): boolean => mine(g).places?.d[id] === realmDay(g.now);
 export function markToday(g: Game, id: string): void {

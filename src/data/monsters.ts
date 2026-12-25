@@ -1,6 +1,6 @@
 import { beastRows } from './itembook';
 
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab' | 'stag' | 'bear' | 'snapper' | 'pike' | 'moth' | 'newt' | 'salamander' | 'warlord';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab' | 'stag' | 'bear' | 'snapper' | 'pike' | 'moth' | 'newt' | 'salamander' | 'warlord' | 'hare' | 'brock' | 'cairn';
 
 /**
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
@@ -40,8 +40,11 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * Land G: `ringfire` ones run a circle round their quarry and the ground inside burns when they close it: stand in their
  * way to trip them, or get out of it; `banner` ones plant a banner under which blows on them and their kin land for
  * half: stand at its foot to pull it down, or draw them out from under it.
+ * The wild between the towns (docs/design/wild2.md): `wary` ones put their ears up in turn and bolt, herd and all, from
+ * whoever moves meanwhile; `pilfer` ones run for their hole with what they carry: cut them off; `cairn` ones are a heap of
+ * stones by day, and hunt by night.
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup' | 'lunge' | 'dust' | 'thrum' | 'ringfire' | 'banner';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup' | 'lunge' | 'dust' | 'thrum' | 'ringfire' | 'banner' | 'wary' | 'pilfer' | 'cairn';
 
 /** A good a beast may leave. `own`: only players get the row (what gatherers bring; monster-lore.md §3.1). */
 export interface DropRow {
@@ -93,6 +96,8 @@ export interface MonsterDef {
   /** Realm 2.0: the land it belongs to (the map2 sketch letter, e.g. 'A' the Brindle Vale) and its level band there. */
   region?: string;
   band?: readonly [lo: number, hi: number];
+  /** Of the wild between the towns (docs/design/wild2.md): haunts by realm/wildhaunts.ts, a trick from src/game/wild/. */
+  wild?: true;
   /** Realm 2.0: a regional elite, unique and named (`title`; `name` is what it is, e.g. a hedge captain). */
   regional?: { title: string };
   /** `rally`: the kind its call brings in; `banner`: the kin its banner shields too (an id in MONSTER). */
@@ -190,6 +195,11 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   // Land G, the Ashen Reach (band 27-44, ash hills): its signature salamander, and the warlord of the raiders
   { id: 'ashrunner', name: 'Ashrunner', shape: 'salamander', color: '#3b3436', accent: '#ff8a3d', zone: 3, levelOffset: 8, hpMul: 1.15, dmgMul: 1.2, speed: 3.0, aggro: 5, behavior: 'ringfire', realm: 'realm2', region: 'G', band: [30, 44], lore: 'It never bites first. It draws a line round you and lets the hill do it.', drops: [{ id: 'cinder', chance: 0.42, min: 1, max: 2 }, { id: 'hide', chance: 0.38, min: 1, max: 2 }, { id: 'herb_emberthistle', chance: 0.06, min: 1, max: 2, own: true }], lean: ['boots', 'gauntlets'], size: 1.2 },
   { id: 'ashbanner_vell', name: 'Raider Warlord', shape: 'warlord', color: '#4a3a38', accent: '#d8482e', zone: 3, levelOffset: 19, hpMul: 3.8, dmgMul: 1.3, speed: 2.5, aggro: 6, behavior: 'banner', rally: 'raider', realm: 'realm2', region: 'G', band: [46, 46], regional: { title: 'Ashbanner Vell' }, lore: 'She has lost every fight she had without the banner. Both of them.', drops: [{ id: 'cinder', chance: 0.9, min: 2, max: 4 }, { id: 'ore_cobalt', chance: 0.6, min: 1, max: 3 }], carry: 'u_whisperwillow', size: 1.35 },
+  // The wild between the towns (docs/design/wild2.md). Land C, the heath over the cliffs: the hares of the whins
+  { id: 'whinhare', name: 'Whinhare', shape: 'hare', color: '#a58a5c', accent: '#f0e6cf', zone: 1, levelOffset: 5, hpMul: 0.7, dmgMul: 0.75, speed: 2.5, aggro: 0, behavior: 'wary', wild: true, realm: 'realm2', region: 'C', band: [4, 12], lore: 'It cannot see you. It can see you move, which it says is worse.', drops: [{ id: 'hide', chance: 0.42, min: 1, max: 1 }, { id: 'herb_dawnpetal', chance: 0.12, min: 1, max: 1, own: true }], lean: ['boots'], size: 0.8 },
+  // land E, the deep wood: the badger with something in its jaws. Land H: the odd cairn
+  { id: 'filchbrock', name: 'Filchbrock', shape: 'brock', color: '#6d675c', accent: '#ece4d0', zone: 2, levelOffset: 4, hpMul: 1.0, dmgMul: 1.15, speed: 2.2, aggro: 0, behavior: 'pilfer', wild: true, realm: 'realm2', region: 'E', band: [16, 28], lore: 'It is carrying something home. It has been carrying something home all its life.', drops: [{ id: 'hide', chance: 0.5, min: 1, max: 2 }, { id: 'herb_mirewort', chance: 0.1, min: 1, max: 1, own: true }], lean: ['gauntlets'], size: 0.95 },
+  { id: 'cairnback', name: 'Cairnback', shape: 'cairn', color: '#7c7c79', accent: '#b9c4a0', zone: 3, levelOffset: 13, hpMul: 1.9, dmgMul: 1.35, speed: 1.7, aggro: 0, behavior: 'cairn', wild: true, realm: 'realm2', region: 'H', band: [40, 52], lore: 'By day it marks the way. By night it is the reason you need the way marked.', drops: [{ id: 'cinder', chance: 0.44, min: 1, max: 2 }, { id: 'st_fieldstone', chance: 0.3, min: 1, max: 2, own: true }, { id: 'ore_cobalt', chance: 0.08, min: 1, max: 1, own: true }], lean: ['shield'], carry: 'u_cairnward', size: 1.3 },
 ];
 
 /**
@@ -200,7 +210,7 @@ const wholeKind = (d: MonsterDef): MonsterDef => {
   const w: { [K in keyof Required<MonsterDef>]: MonsterDef[K] } = {
     behavior: d.behavior, aggro: d.aggro, speed: d.speed, ranged: d.ranged, id: d.id, name: d.name, shape: d.shape, color: d.color, accent: d.accent,
     zone: d.zone, levelOffset: d.levelOffset, hpMul: d.hpMul, dmgMul: d.dmgMul, drops: d.drops, lean: d.lean, carry: d.carry, size: d.size,
-    campOnly: d.campOnly, stair: d.stair, nests: d.nests, realm: d.realm, region: d.region, band: d.band, regional: d.regional, rally: d.rally, lore: d.lore,
+    campOnly: d.campOnly, stair: d.stair, nests: d.nests, realm: d.realm, region: d.region, band: d.band, regional: d.regional, rally: d.rally, wild: d.wild, lore: d.lore,
   };
   return w as MonsterDef;
 };
@@ -280,6 +290,9 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   thrum: 'Swells its throat, then booms: put a trunk or a rock between you, or run clear of the pulse',
   ringfire: 'Runs a ring of fire round you: stand in its way to trip it, or get out before the ring closes',
   banner: 'Blows land for half under its banner: stand at the pole to pull it down, or draw it away',
+  wary: 'Bolts from whatever moves while its ears are up: stand still until they drop. Struck grazing, it leaves more',
+  pilfer: 'Runs for its hole with what it carries: get between the two, and it has to stand and fight',
+  cairn: 'A heap of stones by day: blows half glance off, and enough of them get it up. Up, it stamps: step out of the ring',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 

@@ -79,6 +79,7 @@ export const MOVES: readonly { of: (m: Monster, now: number) => number | undefin
   { of: (m) => m.thrum?.off, voice: 'gurgle', hz: 125 }, // a throat that swells
   { of: (m) => m.ring?.end, voice: 'rattle', hz: 1150 }, // claws round the circle, faster until it closes
   { of: (m) => m.banner?.up, voice: 'horn', hz: 175 },
+  { of: (m, now) => last(m.stompOff, now), voice: 'grind', hz: 120 }, // a foot like a landslip, lifted
 ];
 
 /** How each shape turns on one: a shorter word in its own voice. */
@@ -87,6 +88,7 @@ export const TURNS: Partial<Record<MonsterShape, readonly [Voice, number]>> = {
   humanoid: ['growl', 165], captain: ['growl', 150], imp: ['keen', 1150], crawler: ['rattle', 2500], urchin: ['rattle', 2000], crab: ['rattle', 1500],
   serpent: ['breath', 2100], snapper: ['creak', 100], shell: ['creak', 80], treeling: ['creak', 62], golem: ['grind', 260], brute: ['growl', 84],
   pike: ['gurgle', 230], wraith: ['breath', 430], wisp: ['keen', 1800], moth: ['breath', 900], newt: ['gurgle', 120], salamander: ['breath', 1700], warlord: ['growl', 158],
+  hare: ['breath', 1500], brock: ['growl', 190], cairn: ['grind', 170],
 };
 
 /** The blow a creature gathers itself for: its place in MOVES, -1 for none. */

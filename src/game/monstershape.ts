@@ -48,6 +48,10 @@ class Body implements Whole {
   dustUntil: Whole['dustUntil']; thrumAt: Whole['thrumAt']; thrum: Whole['thrum']; thrums: Whole['thrums'];
   ringAt: Whole['ringAt']; ring: Whole['ring']; rings: Whole['rings']; bannerAt: Whole['bannerAt'];
   banner: Whole['banner'];
+  earsAt: Whole['earsAt']; watch: Whole['watch']; boltX: Whole['boltX']; boltY: Whole['boltY']; bolts: Whole['bolts'];
+  breathAt: Whole['breathAt']; stalkedBy: Whole['stalkedBy']; den: Whole['den']; carrying: Whole['carrying'];
+  dennedUntil: Whole['dennedUntil']; findAt: Whole['findAt']; heaped: Whole['heaped']; upAt: Whole['upAt'];
+  stompOff: Whole['stompOff']; roseHp: Whole['roseHp']; stomps: Whole['stomps'];
   constructor(m: Monster) {
     this.x = m.x; this.y = m.y; this.hp = m.hp; this.maxHp = m.maxHp; this.def = m.def; this.target = m.target;
     this.atkTimer = m.atkTimer; this.flash = m.flash; this.wanderAt = m.wanderAt; this.wx = m.wx; this.wy = m.wy;
@@ -84,6 +88,10 @@ class Body implements Whole {
     this.dustAt = m.dustAt; this.dustOff = m.dustOff; this.dusted = m.dusted; this.dustUntil = m.dustUntil;
     this.thrumAt = m.thrumAt; this.thrum = m.thrum; this.thrums = m.thrums; this.ringAt = m.ringAt; this.ring = m.ring;
     this.rings = m.rings; this.bannerAt = m.bannerAt; this.banner = m.banner;
+    this.earsAt = m.earsAt; this.watch = m.watch; this.boltX = m.boltX; this.boltY = m.boltY; this.bolts = m.bolts;
+    this.breathAt = m.breathAt; this.stalkedBy = m.stalkedBy; this.den = m.den; this.carrying = m.carrying;
+    this.dennedUntil = m.dennedUntil; this.findAt = m.findAt; this.heaped = m.heaped; this.upAt = m.upAt;
+    this.stompOff = m.stompOff; this.roseHp = m.roseHp; this.stomps = m.stomps;
   }
 }
 

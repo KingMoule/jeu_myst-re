@@ -125,8 +125,10 @@ describe('the revised tables (B1)', () => {
     // (the worst pay of their lands; and pennies, in a newcomer's first minutes)
     const more: Record<string, number> = { bandit: 0.3, raider: 0.12, moss_slime: 0.16, thicket_whelp: 0.08 };
     const land: Record<string, [number, number]> = {};
-    expect(Object.keys(BEFORE).sort()).toEqual(KINDS.map((d) => d.id).sort());
-    for (const d of KINDS) {
+    // (the wild ones, docs/design/wild2.md, were made after the revision: they have no rows of before)
+    const then = KINDS.filter((d) => !d.wild);
+    expect(Object.keys(BEFORE).sort()).toEqual(then.map((d) => d.id).sort());
+    for (const d of then) {
       const [was, now] = [hour(d.id, BEFORE[d.id], 0), hour(d.id, d.drops.filter((r) => !r.late), BEAST_TUNING.eliteRow)];
       expect(now / was, d.id).toBeGreaterThan(0.9);
       expect(now / was, d.id).toBeLessThan(1 + (more[d.id] ?? 0.06));
