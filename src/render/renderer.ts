@@ -19,12 +19,12 @@ import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, u
 import { bareAt } from './crag';
 import { paintDebris } from './debris2d';
 import { paintLitter, soloLook } from './litter';
-import { bushLeaf, offTile, rockScaleAt, stoneOf, treeScaleAt, variantAt, woodAt } from './plants';
-import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { boulderOf, bushLeaf, cappedIn, footOf, reedOf, offTile, rockScaleAt, stoneOf, treeScaleAt, variantAt, woodAt, type BoulderKind } from './plants';
+import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, herbSprite, humanSprite, lookOfMonster, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite, wildStone } from './sprites';
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
-import { foundLight, foundSpark, glintInk, glintLevel, glintOf, type Ink } from './nightglint';
+import { FOUND, FOUND_DARK, foundLight, foundSpark, glintInk, glintLevel, glintOf, type Ink } from './nightglint';
 import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
@@ -206,6 +206,8 @@ const SWAY_TREE: VoxelOpts = { sway: 0.03 };
 const SWAY_PINE: VoxelOpts = { sway: 0.015 };
 /** A dead tree's boughs are thin: as deep as wide they were a clump. */
 const DEAD_VOX: VoxelOpts = { maxHalf: 2, sway: 0.005 };
+/** How deep a boulder is: the depths where its model has the fewest triangles for its bulk (hundreds stand in a far view). */
+const STONE_VOX: Readonly<Record<BoulderKind, VoxelOpts>> = { split: { maxHalf: 4 }, slab: { maxHalf: 4 }, stones: { maxHalf: 2 } };
 const SWAY_BUSH: VoxelOpts = { sway: 0.1 };
 const SWAY_REED: VoxelOpts = { sway: 0.2 };
 /** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
@@ -500,10 +502,10 @@ const TILE_COLORS: Record<number, string> = {
 };
 
 const TREE_LOOK: Record<string, [string, string, string]> = {
-  tree_pine: ['pine', '#2f6b35', '#5a3a22'],
+  tree_pine: ['pine', '#285a3c', '#5a3a22'],
   tree_oak: ['oak', '#3f7f2f', '#6b4423'],
-  tree_ash: ['oak', '#c9c3a4', '#4f463e'],
-  tree_iron: ['pine', '#3e4a52', '#2a2a30'],
+  tree_ash: ['ash', '#c9c3a4', '#4f463e'],
+  tree_iron: ['iron', '#3e4a52', '#2a2a30'],
 };
 /** Stonewright crags: stone, and the moss at its foot. */
 const CRAG_LOOK: Record<string, [string, string]> = {
@@ -2301,6 +2303,11 @@ export class Renderer implements Host3D {
     }
   }
 
+  /** Whether a plain boulder lies on a tile. */
+  private rockAt(x: number, y: number): boolean {
+    return !!this.decorBins.get(Math.floor(y / CHUNK) * 1000 + Math.floor(x / CHUNK))?.some((d) => d.x === x && d.y === y && d.kind === 'rock');
+  }
+
   /** Kilncraft: the tiles the clay cuts keep bare; the solo map's grass tufts are taken off them too. */
   private cutGround(): Set<string> {
     const w = this.g.world;
@@ -3774,17 +3781,21 @@ export class Renderer implements Host3D {
         return tree(of, leaf, bark, SWAY_TREE);
       }
       case 'pine':
-        return tree('pine', '#2a5e30', '#4a3020', SWAY_PINE);
+        return tree('pine', '#1f4a36', '#4a3020', SWAY_PINE);
       case 'snowpine':
-        return tree('snowpine', '#3a6a5a', '#4a3020', SWAY_PINE);
+        return tree('snowpine', '#427468', '#4a3020', SWAY_PINE);
       case 'deadtree':
         return tree('dead', '#5c4a3a', '#5c4a3a', DEAD_VOX);
-      case 'rock':
-        return small(rockSprite(stoneOf(this.landAt(x, y)), '', false, v), undefined, rockScaleAt(x, y));
+      case 'rock': {
+        const look = this.landAt(x, y), w = this.g.world, { kind: of, size } = boulderOf(x, y, this.g.delve ? 0 : footOf((i, j) => mountainAt(w, i, j), x, y));
+        // (a slab that falls to the east against a rock there would make a bow tie with it: another slab)
+        const lie = of === 'slab' && v === 1 && this.rockAt(x + 1, y) ? 2 : v;
+        return { spr: wildStone(of, stoneOf(look), cappedIn(look), lie), cx, by, size, vox: STONE_VOX[of], shadow: of === 'split' ? 0.9 * size : 0 };
+      }
       case 'bush':
         return small(smallSprite('bush', bushLeaf(this.landAt(x, y)), v), SWAY_BUSH);
       case 'reed':
-        return small(smallSprite('reed', '#7a8a3a', v), SWAY_REED, rockScaleAt(x, y), offTile(x, y, 0) * 0.4, offTile(x, y, 1) * 0.6);
+        return small(smallSprite(reedOf(x, y), '#7a8a3a', v), SWAY_REED, rockScaleAt(x, y), offTile(x, y, 0) * 0.4, offTile(x, y, 1) * 0.6);
       case 'flower':
         return small(smallSprite('flower', '#3f7a35', v), SWAY_REED, 1, 0, -0.2);
       case 'crystal':
@@ -4220,7 +4231,8 @@ export class Renderer implements Host3D {
     this.hl = n.charges > 0 ? this.hlFor(n) : 0;
     // (after dark, what can be gathered now near the player is found: nightglint.ts)
     const found = this.night > 0 && n.charges > 0 && this.g.level(n.def.skill) >= n.def.level;
-    this.lit = found ? foundLight(this.night, Math.hypot(n.x + 0.5 - this.g.p.x, n.y + 0.5 - this.g.p.y)) : 1;
+    const most = n.def.id === 'tree_pine' ? FOUND_DARK : FOUND;
+    this.lit = found ? foundLight(this.night, Math.hypot(n.x + 0.5 - this.g.p.x, n.y + 0.5 - this.g.p.y), most) : 1;
     try {
       this.drawNodeModel(n);
       if (this.lit > 1 && !this.calm) this.foundGlint(n);
@@ -4255,7 +4267,7 @@ export class Renderer implements Host3D {
       else {
         // 3D: the crown keeps the sky off the ground around the trunk (felled trees take their shade with them)
         this.groundShade(cx, by - 0.05, TREE_SHADE);
-        this.drawTall(treeSprite(kind, leaf, trunk, variantAt(n.x, n.y)), n.x, n.y, cx, by, treeScaleAt(n.x, n.y), kind === 'oak' ? SWAY_TREE : SWAY_PINE);
+        this.drawTall(treeSprite(kind, leaf, trunk, variantAt(n.x, n.y)), n.x, n.y, cx, by, treeScaleAt(n.x, n.y), kind === 'pine' || kind === 'iron' ? SWAY_PINE : SWAY_TREE);
       }
     } else if (n.def.skill === 'herbalism') {
       const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;

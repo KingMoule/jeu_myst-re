@@ -52,7 +52,7 @@ export const TUFT_BOG = 6;
 export const TUFT_COLD = 7;
 export const TUFT_STRAW = 8;
 /** The tip colour of each kind of tuft (index: its code); the blades darken toward the root. */
-export const TUFT_TIPS: readonly string[] = ['#000000', '#86b550', '#72a147', '#8c9a4f', '#ada360', '#8f7a92', '#7c8050', '#9aa88c', '#c2b268'];
+export const TUFT_TIPS: readonly string[] = ['#000000', '#86b550', '#70894a', '#8c9a4f', '#ada360', '#8f7a92', '#7c8050', '#9aa88c', '#c2b268'];
 /** A height by kind, on top of each tuft's own. */
 export const TUFT_TALL: readonly number[] = [1, 1, 1, 1, 1, 0.7, 1.1, 0.7, 1.35];
 
