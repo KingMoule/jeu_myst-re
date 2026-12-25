@@ -5,7 +5,7 @@ the bottom of the right section. An item that ships is deleted here (the DEVLOG 
 open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are old: measure again before you plan on one.
 
 ## Next up (high value)
-- [ ] The Marchbook (`docs/design/wiki2.md`; release 1 shipped in v0.258.0, release 2 in vNEXT). Release 3: "What can I make?" with a
+- [ ] The Marchbook (`docs/design/wiki2.md`; release 1 shipped in v0.258.0, release 2 in v0.261.0). Release 3: "What can I make?" with a
   shopping list down to raw goods; price history (the Trading Post keeps two whole hours: a day needs a saved figure); a goal pinned from a trade's level
   table; comparing two pieces, affix pages, pinned notes. Never tried: a long realm session, a real phone, a pass with the keyboard alone.
 - [ ] The wild lot's two places (`wl_reeds`, `wl_lamp`) have no page: `PLACE_LORE` (`src/data/places.ts`) has no row for them, nor for the older `fl_*` lands.

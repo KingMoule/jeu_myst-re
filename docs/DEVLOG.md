@@ -4131,7 +4131,7 @@
   (`ask`, `folk.ts`).
 - Left: release 2 (roadmap); the heap by 3D night is faint; an adventurer re-paths late, so it seldom cuts a pilferer off.
 
-## vNEXT — The Marchbook, a page for nearly everything
+## v0.261.0 — The Marchbook, a page for nearly everything
 - Priority served: the owner's own direction for the wiki, release 2 of `docs/design/wiki2.md`. A thing gets its page by the same door as before
   (`src/game/wikiknown.ts`).
 - New pages: quests (the clue, the steps done and the running one, the reward as the Questbook's card
