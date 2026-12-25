@@ -4208,7 +4208,7 @@
   `scripts/menucost.mjs` measures what a window costs to open.
 - Reference hashes unchanged.
 
-## vNEXT — A reason to walk the shore
+## v0.264.0 — A reason to walk the shore
 - Priority served: content for the middle levels, on the realm. One quest, `q_crate_off_gullwick` (`src/data/questwild.ts`), five steps from Sabeth over both small
   places of the wild lot, a hunt and a woodcutter's good. Realm only: solo has neither its giver nor its places. It is no posted hunt (that is the wild's release 2).
 - The reeds and the lamp let through an act that a running quest asks for, though it was done that day already (the weir's rule): a realm's day is 24 h.
