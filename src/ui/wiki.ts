@@ -3,6 +3,7 @@
  * they are only laid out here (ui/wiki/*), so this file cannot give a thing away. Loaded apart from the page, by its door (ui/book.ts): the
  * only one to import it, and what it needs of the core comes with it.
  */
+import { LAND } from '../data/lands';
 import { BASE, MAT } from '../data/items';
 import { levelForXp, SKILLS } from '../data/skills';
 import { headingOf, SECTIONS, type ArticleKind, type ArticleWords, type Opened, type SectionId, type Step, type Words } from '../data/wikidefs';
@@ -90,7 +91,8 @@ export function bookOf(g: Game, more: Partial<BookSource> = {}): BookSource {
     closest: (words) => closest(openArticles(g), words).map((c) => ({ id: c.head.id, title: c.head.name, what: headingOf(c.head, c.what), left: leftLine(c.head, c.left), done: c.done })),
     said: (typed, words) => search(openArticles(g), words, typed, 400).flatMap((h) => (h.said ? [{ id: h.head.id, line: h.said }] : [])),
     place: (key) => {
-      const site = placeSite(g, key);
+      // (a place of the lands whose chunk sleeps still has its picture: the painter asks for its id alone)
+      const site = placeSite(g, key) ?? (LAND[key] ? { id: key, x: 0, y: 0 } : undefined);
       return site ? placeSprite(g, site) : null;
     },
     ...more,

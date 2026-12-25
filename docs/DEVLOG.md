@@ -4234,3 +4234,17 @@
 ## v0.264.2 — Polish: a card beside a bench
 - On a large screen (`data-roomy`, now 1910 px and wider: under that the market touched the card) a person's card no longer covers the left of the crafting
   windows: they stand clear of it and of the bags.
+
+## vNEXT — Polish: what the night's playtest found
+- Last session of the night: the editor and the newcomer played v0.253.0 to v0.264.2, QA played the wild's quest on a trial home server in a page.
+- The blocker, found by both: a place's card was cut to a resident's three rows, so the Answering Reeds never showed their fourth button and most calls
+  could not be answered. A place now shows every act (`waysideAnswerHtml`), and `wildplaces` holds each act of the wild's two cards to its button.
+- The quest's steps at the reeds and the lamp point at the place itself (`mark: { spot }`; `markerSpots` knows both, their chunk asleep or not); they pointed at a
+  solo land's name, 1200 tiles wide on the realm. Both pages have their picture from afar.
+- Beside a station the goal keeps its instruction (only its reward and the quest under it fold); on a large screen it does not fold at all.
+- The kiln: "Tend it" is the main action, its two ways are explained above the wares until the first firing, no "true 0 of 10".
+- A bench's plate answers a mouse that moves, not one at rest when the window opened. "Where to train" names every trade's place, in fewer words. Gear
+  one cannot wear yet no longer says "Click: equip". The barter's "More" stays between its tent poles.
+- `scripts/qa.mjs` (the full one) passes again: it held the ferryman's box to a finger's 44 px and called its cut outline an overflow. `--case desktop | fallback` runs one half.
+  A stray counting script at the root is gone.
+- Not checked: 125 %, sound, movement, the three wild beasts and a raising in a page.

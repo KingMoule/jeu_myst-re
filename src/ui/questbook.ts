@@ -302,8 +302,6 @@ export function hudArea(g: Game, id: string): HudArea | undefined {
   const st = def.steps[run.s];
   if (st.role && run.who && run.who !== STAND_IN && roleNeed(g.s, id)) return { icon: '📜', text: 'Their Need is on the Contract Board', here: false };
   if (st.mark !== 'zone') return undefined;
-  // (the realm's countries have their own names, and a step at one of its places says the way in its own words)
-  if (g.chunked && st.where?.site) return undefined;
   const zones = stepZones(g, def, st);
   if (!zones.length) return undefined;
   const at = g.world.zoneAt(g.p.x, g.p.y);
