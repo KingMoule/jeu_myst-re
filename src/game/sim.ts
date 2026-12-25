@@ -2200,7 +2200,8 @@ export class Sim {
       if (due.length > 1) due.sort((x, y) => this.orderOf(x) - this.orderOf(y));
       for (const a of due) this.session(a, now, target, onlineNow);
     } else
-      for (const a of [...this.agents]) {
+      // (a copy, as a session may take one off the list; on most ticks nobody's turn has come)
+      for (const a of this.agents.some((x) => !(now < x.toggleAt)) ? [...this.agents] : NO_ONE) {
         if (now < a.toggleAt) continue;
         this.session(a, now, target, onlineNow);
       }

@@ -30,6 +30,7 @@ import { ROAD_DEPTH, SIGIL_ROAD, seenOnRoad } from './roundseen';
 import { MAP_H, MAP_W, TOWN_R, TOWN_X, TOWN_Y, World } from './world';
 import { DELVE_HIDDEN } from '../data/places';
 import { alliesJoin, alliesLeave, alliesOnWarden, alliesTick, inviteCandidates, invitedAllies, placeAllies, type DelveAlly } from './delveallies';
+import { wholeMonster } from './monstershape';
 
 export const DELVE_NAME = 'the Hollow Stair';
 /** Tile ids used only on delve floors (overworld tiles stop at 13). */
@@ -423,7 +424,7 @@ export function stairGuests(depth: number): MonsterDef[] {
 export function makeDelveMonster(def: MonsterDef, level: number, x: number, y: number, warden = false): Monster {
   const mul = warden ? { hpMul: def.hpMul * 4.5, dmgMul: def.dmgMul * 1.35 } : def;
   const st = monsterStats(level, mul);
-  return {
+  return wholeMonster({
     id: nextId++,
     // every delve creature hunts; clone so shared defs are never mutated
     def: { ...def, aggro: Math.max(def.aggro, warden ? 6 : 5) },
@@ -453,7 +454,7 @@ export function makeDelveMonster(def: MonsterDef, level: number, x: number, y: n
     size: (def.size ?? 1) * (warden ? 1.5 : 1),
     color: def.color,
     accent: warden ? '#c9a0ff' : def.accent,
-  };
+  });
 }
 
 /** Populate a floor. Returns the monsters and the warden id. */

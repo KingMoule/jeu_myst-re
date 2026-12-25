@@ -192,6 +192,20 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   { id: 'ashbanner_vell', name: 'Raider Warlord', shape: 'warlord', color: '#4a3a38', accent: '#d8482e', zone: 3, levelOffset: 19, hpMul: 3.8, dmgMul: 1.3, speed: 2.5, aggro: 6, behavior: 'banner', rally: 'raider', realm: 'realm2', region: 'G', band: [46, 46], regional: { title: 'Ashbanner Vell' }, lore: 'She has lost every fight she had without the banner. Both of them.', drops: [{ id: 'cinder', chance: 0.9, min: 2, max: 4 }, { id: 'ore_cobalt', chance: 0.6, min: 1, max: 3 }], carry: 'u_whisperwillow', size: 1.35 },
 ];
 
+/**
+ * One object shape for every kind (optional fields there, `undefined`): the monsters' tick reads a few fields of the kind
+ * of each of thousands of monsters, and with a shape per set of fields every such read had to look for its place anew.
+ */
+const wholeKind = (d: MonsterDef): MonsterDef => {
+  const w: { [K in keyof Required<MonsterDef>]: MonsterDef[K] } = {
+    behavior: d.behavior, aggro: d.aggro, speed: d.speed, ranged: d.ranged, id: d.id, name: d.name, shape: d.shape, color: d.color, accent: d.accent,
+    zone: d.zone, levelOffset: d.levelOffset, hpMul: d.hpMul, dmgMul: d.dmgMul, drops: d.drops, lean: d.lean, carry: d.carry, size: d.size,
+    campOnly: d.campOnly, stair: d.stair, nests: d.nests, realm: d.realm, region: d.region, band: d.band, regional: d.regional, rally: d.rally, lore: d.lore,
+  };
+  return w as MonsterDef;
+};
+for (const list of [MONSTERS, REALM2_MONSTERS]) list.forEach((d, i) => (list[i] = wholeKind(d)));
+
 // the item book's parts, after every older row of their beast
 for (const d of [...MONSTERS, ...REALM2_MONSTERS]) if (beastRows(d.id).length) d.drops = [...d.drops, ...beastRows(d.id)];
 

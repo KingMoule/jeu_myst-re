@@ -75,7 +75,10 @@ import { makePattern, patternPiece } from './bookgear';
 import { BOOK_SHOP, pouched, type BookRow } from '../data/itembook';
 import { campRestMul } from './roadcamps';
 import { awayFill, awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
+import { wholeMonster } from './monstershape';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
+
+const isDead = (m: Monster) => m.dead;
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -1088,7 +1091,7 @@ export class Game {
     const sp = this.world.spawners[spIdx];
     const st = monsterStats(sp.level, sp.def);
     const tile = this.world.randomTileInZone(this.r, this.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 }) ?? [sp.x, sp.y];
-    const m: Monster = {
+    const m = wholeMonster({
       id: this.nextMonsterId++,
       def: sp.def,
       name: sp.def.name,
@@ -1117,7 +1120,7 @@ export class Game {
       size: sp.def.size ?? 1,
       color: sp.def.color,
       accent: sp.def.accent,
-    };
+    });
     // (a Realm 2.0 regional elite is what it is, named, never a rolled one: chunked realms only, solo has none)
     if (sp.def.regional) makeRegional(m);
     else maybeElite(this.r, m, this.chunked ? REALM2_ELITE_CHANCE : undefined, this.world.calmAt?.(sp.x, sp.y));
@@ -1131,7 +1134,7 @@ export class Game {
   /** A camp-less monster at (x, y) that wanders around that spot (warren raiders). Never an elite. */
   spawnLoose(def: MonsterDef, level: number, x: number, y: number): Monster {
     const st = monsterStats(level, def);
-    const m: Monster = {
+    const m = wholeMonster({
       id: this.nextMonsterId++,
       def,
       name: def.name,
@@ -1160,14 +1163,14 @@ export class Game {
       size: def.size ?? 1,
       color: def.color,
       accent: def.accent,
-    };
+    });
     this.monsters.push(m);
     return m;
   }
 
   spawnBoss(x: number, y: number, level: number, name: string, color: string, accent: string): Monster {
     const st = monsterStats(level, { hpMul: 16, dmgMul: 1.5 });
-    const m: Monster = {
+    const m = wholeMonster({
       id: this.nextMonsterId++,
       // (a great one never lies hidden: the ambusher's ways of the golem it is made from stay behind)
       def: { ...MONSTER['golem'], behavior: undefined, id: 'rift_boss', name, shape: 'boss', aggro: 7, speed: 2.2, ranged: false, drops: [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }, HORN_DROP] },
@@ -1197,7 +1200,7 @@ export class Game {
       size: 2,
       color,
       accent,
-    };
+    });
     this.monsters.push(m);
     return m;
   }
@@ -2362,8 +2365,10 @@ export class Game {
   /** R2 (realm). */
   private realmSweep(_dt: number) {
     const now = this.now;
-    this.monsters = this.monsters.filter((m) => !m.dead);
-    this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
+    // (a new list only when something leaves it)
+    if (this.monsters.some(isDead)) this.monsters = this.monsters.filter((m) => !m.dead);
+    const lies = (l: GroundLoot) => (l.entry || l.gold > 0) && l.expires > now;
+    if (!this.loot.every(lies)) this.loot = this.loot.filter(lies);
   }
 
   /** A3 (per actor): regen, then the XP drops' floaters. */

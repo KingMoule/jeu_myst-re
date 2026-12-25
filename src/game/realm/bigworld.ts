@@ -225,8 +225,13 @@ export class BigWorld implements WorldLike {
 
   /** Walkable ground of a woven land (an unwoven land's haze turns walkers back). */
   walkable(x: number, y: number): boolean {
-    const a = this.at(x, y);
-    return !!a && recWalk(a[0], a[1]);
+    // (as `at`, without its pair: every step of every beast asks twice)
+    x = Math.floor(x);
+    y = Math.floor(y);
+    if (x < 0 || y < 0 || x >= this.mapW || y >= this.mapH) return false;
+    const cx = x >> 6;
+    const cy = y >> 6;
+    return recWalk(this.store.rec(cy * CN + cx), (y - cy * CHUNK) * CHUNK + x - cx * CHUNK);
   }
 
   private district(x: number, y: number): number {

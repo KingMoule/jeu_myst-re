@@ -254,6 +254,9 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   agent list every step), `priceView` 132, `agentMendKit` ~127 (check the bag for a kit before `lowestDurFrac`: pure, ~1.5%).
   No pure-bookkeeping cut of 5%+ was found: the lead is a typed-array mirror of beliefs (written all over the code) or
   a designed cut of visit volume. Pins on v0.199.0: full c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b, `--core` 06770a2e22d093051b9fa6d1e389ca756e89f31f.
+- [ ] Perf 5 (2026-12-24): the tick is cheaper (solo x0.64, realm x0.92), the catch-up is not (up to x1.08 of v0.256.0). Its profile is
+  flat: `tradeAtPost` with all it calls is 56 %, its own lines 8 %, nothing else over 4 %. The typed-array beliefs of Perf 4e were built and left out (`feat/n-speed`, 2 to 5 % for 420 lines). What is
+  left is fewer offline visits to the post, which alters the dice and needs a balance check. Realm: profile the tick again.
 - [ ] Gathering 4 / Perf 4b: catch-up is still ~4 s in simhash (goal ≤3.7 s): the cost is the volume of trading and
   crafting, not per-material loops: profile the offline trade/craft steps themselves. Three of the new curios had no
   trades in a diag run (rich adventurers' wanted-curio bids on rare ones may sit forever: cap their age).
