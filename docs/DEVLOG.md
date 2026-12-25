@@ -4208,7 +4208,7 @@
   `scripts/menucost.mjs` measures what a window costs to open.
 - Reference hashes unchanged.
 
-## vNEXT — Two windows at once on a small screen
+## v0.263.1 — Two windows at once on a small screen
 - From 1280x720 to 1366x768 at 100 %, two open windows step aside for each other: the one opened later lies on top (the short vault always does), and starts
   under the earlier one's name where they would meet, so every X can be reached (but under the map, a full page, opened last). `ui/cut/safe.ts` writes the
   opening order (`stacked`, `lieOf`) as `data-lie`, `nearDesktop` (`ui/uiscale.ts`) says when, `ui/panels/pairs.css` holds the places. Windows alone and
