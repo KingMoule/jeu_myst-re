@@ -3987,3 +3987,16 @@
   say when they are empty.
 - Standard shots: `bags-pouch`, `marchbook`, `marchbook-page`, `goal-tip`, `questbook`; `questbook-goods` with `--only`.
 - Left: the filter chips on a phone run off the right edge with no hint that they scroll; two quest steps keep a good without a chip (a short name, an optional one).
+
+## vNEXT — The Marchbook, second edition
+- Priority served: the owner's own direction for the wiki. Spec: `docs/design/wiki2.md`. The book is now built like a wiki: a main page, a
+  navigation column, search with suggestions, "Recent", hover previews, infoboxes, sortable tables, a navigation box at the foot.
+- Pages for beasts, resources, goods, gear bases, trades (a table of every level), lands, places and eight guides; long lists by trade, by
+  land and by kind; "What can I make?" from the bags and the vault, with the time of a batch and the nearest recipes at the reader's level.
+- One door in code: `src/game/wikiknown.ts` decides what a reader has met; pages, lists, search, links and counts read nothing else. The
+  player's own record (kills, finds) prints as it was kept. A recipe taught by a quest stays hidden until the quest runs.
+- Ways in: L over a thing, right click or long press "Look it up", the skills window. The book reopens where it was left.
+- Everything but the door is a lazy chunk: the main chunk is 15 kB smaller than before. No save change, no hash change, nothing for the sim.
+- Tests: `tests/wiki*.test.ts` build every page and list for five characters, in both worlds, and look for names the reader has not met.
+- Left: quests, people, shops and one-of-a-kind pieces have no page yet; search wants the exact spelling; tables do not sort on a phone;
+  kiln wares are missing from "What can I make?".

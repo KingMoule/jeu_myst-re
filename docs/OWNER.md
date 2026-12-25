@@ -54,6 +54,8 @@ the old line instead of adding a second one. Server and map directions in full: 
    fast as 4 and the economy allow.
 6. **The in-game wiki** (2026-12-23): articles open at thresholds as the player progresses in a skill or kills monsters
    and bosses. A drop table is built only from what the player has really obtained, never from the coded table.
+   2026-12-24: it must look and work like the fan wiki of a big MMO (they named the Old School RuneScape Wiki): a reference
+   site one searches and clicks through, not a book one reads. Its shape is the model; its texts, pictures and brand are not.
 7. **The home server** (`docs/SERVER.md`): tested on the owner's current PC, later moved to a dedicated computer.
 8. **Linked systems**: every new feature feeds and draws on other loops. New content is data-driven and can be placed in
    any region.

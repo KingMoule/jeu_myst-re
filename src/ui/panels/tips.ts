@@ -1,12 +1,10 @@
 import { escapeHtml, fmtDuration, fmtGold } from '../../core/util';
 import { BASE, BUFF_LABELS, MAT, SLOT_NAMES, type Item } from '../../data/items';
 import { SKILL_BY_ID } from '../../data/skills';
-import { sourcesLine } from '../wiki';
-import { articleOf } from '../../game/wiki';
 import { LORE_BY_CURIO, LORE_COLOR } from '../../data/lore';
 import { collectorPrice, curioSkill } from '../../game/lore';
 import { gearTipHead, goodCell, tipHtml } from '../kit/kit';
-import { askedLine, linksHtml, linksOf } from '../kit/links';
+import { askedLine, linksHtml, linksOf, sourcesLine } from '../kit/links';
 import { compareGear, deltaParts, pickCompareTarget } from '../tooltipcompare';
 import { isTouchDevice } from '../touch';
 import { itemPower, itemValue } from '../../game/loot';
@@ -17,6 +15,7 @@ import { affixText, keyHints } from './shared';
 import type { UI } from '../ui';
 
 export function itemTip(ui: UI, it: Item, extra = ''): string {
+  ui.tipThing = { gear: it.base };
   const b = BASE[it.base];
   const pick = pickCompareTarget(it, [ui.g.p.equip[b.slot]]);
   const req = ui.g.equipReq(it);
@@ -83,9 +82,9 @@ export function specialTip(ui: UI, it: Item): string {
 }
 
 export function matTip(ui: UI, id: string, extra = ''): string {
-  ui.tipGood = id;
+  ui.tipThing = { mat: id };
   const m = MAT[id];
-  const read = !isTouchDevice() && articleOf(ui.g, { mat: id }) ? '<div class="dim">L: read about it</div>' : '';
+  const read = !isTouchDevice() && ui.marchbook?.find({ mat: id }) ? '<div class="dim">L: look it up</div>' : '';
   const mk = ui.g.s.market;
   const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '') + (m.edge ? `<div class="good">Edge: +${m.edge.value}% Damage for ${fmtDuration(m.edge.dur)} (+${m.edge.value * 2}% against elites and bosses)</div>` : '');
   const lore = LORE_BY_CURIO[id];

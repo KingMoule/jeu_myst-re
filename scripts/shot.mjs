@@ -1,8 +1,10 @@
 // Screenshots of the running game, for visual QA (a cloud session has no screen: take shots, then Read the PNGs).
-// Usage: npm run shot -- [--views town,night,wild,panels,mobile,classic,ui,kit] [--eval "<js run in the page>"] [--out shots]
+// Usage: npm run shot -- [--views town,night,wild,panels,book,mobile,classic,ui,kit] [--eval "<js run in the page>"] [--out shots]
 //   [--query "?realm=big"] (a query every page opens with; the classic view adds `2d` to it: the R1.5 dev realm)
 //   [--size 1366x640] (the desktop's window; that one is a short laptop)
 //   [--phone 360] or 844x390, on its side (phone viewport width for the mobile / ui-m views; default 390, 360 = the narrowest common phone)
+//   book: the Marchbook's main page as a newcomer has it, then five of its pages with a hunter's record, on desktop (`book-*.png`) and
+//     phone (`book-m-*.png`); --pages beast.wolf,list.places: these pages instead
 //   ui (not in the default set): every panel, station window and modal, on desktop (`ui-*.png`) and phone
 //   (`ui-m-*.png`), with a few items in the bags. Use it for UI/UX polish (compare before/after).
 //   kit (not in the default set): every piece of the interface kit in every state, on one sheet, desktop and phone
@@ -19,6 +21,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createServer } from 'vite';
 import { launch } from './browser.mjs';
+import { BOOK_PAGES, faults, openPage, stageBook } from './lib/bookscenes.mjs';
 import { stageUi, UI_SCENES } from './lib/uiscenes.mjs';
 
 const args = process.argv.slice(2);
@@ -26,11 +29,12 @@ const opt = (k, d) => {
   const i = args.indexOf('--' + k);
   return i >= 0 ? args[i + 1] : d;
 };
-const views = opt('views', 'town,night,wild,panels,mobile,classic').split(',');
+const views = opt('views', 'town,night,wild,panels,book,mobile,classic').split(',');
 const out = resolve(opt('out', 'shots'));
 const evalArg = opt('eval', '');
 const evalJs = evalArg.startsWith('@') ? readFileSync(evalArg.slice(1), 'utf8') : evalArg;
 const rich = args.includes('--rich');
+const pages = opt('pages', '').split(',').filter(Boolean).map((id) => [id, id === 'home' ? '' : id]);
 const only = opt('only', '').split(',').filter(Boolean);
 const [phoneW, phoneH] = opt('phone', '390x844').split('x').map(Number).map((n, i) => n || [390, 844][i]);
 // (a short laptop: --size 1366x640)
@@ -104,6 +108,21 @@ async function shootUi(page, prefix) {
   }
 }
 
+async function shootBook(page, prefix, phone) {
+  if (!pages.length) {
+    await openPage(page, '');
+    await shot(page, `${prefix}-newcomer`);
+  }
+  await stageBook(page);
+  for (const [name, id] of pages.length ? pages : BOOK_PAGES) {
+    await openPage(page, id);
+    if (id && (await page.evaluate(() => window.__ui.marchbook.at)) !== id) errors.push(`[book ${name}] no such page`);
+    await shot(page, `${prefix}-${name}`);
+    for (const f of await faults(page, phone)) errors.push(`[${prefix}-${name}] ${f}`);
+  }
+  await page.evaluate(() => window.__ui.closeAll());
+}
+
 try {
   const { page } = await openGame();
   if (views.includes('town')) await shot(page, 'town');
@@ -158,6 +177,15 @@ try {
       await m.page.waitForTimeout(2500);
       await shot(m.page, 'custom-mobile');
     }
+  }
+  if (views.includes('book')) {
+    // (a character of its own: the record it is given would show in the other views)
+    const d = await openGame();
+    await shootBook(d.page, 'book', false);
+    await d.ctx.close();
+    const m = await openGame({ width: phoneW, height: phoneH ?? 844, mobile: true });
+    await shootBook(m.page, 'book-m', true);
+    await m.ctx.close();
   }
   if (views.includes('kit')) {
     const sheet = async (p, name) => {

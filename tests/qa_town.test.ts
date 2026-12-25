@@ -15,6 +15,7 @@ import { buildHarnessWorld, harnessRealm, harnessState, type RealmGameWorld } fr
 import { insideTown, townOf } from '../src/game/realm/town';
 import { clickAt, pickTown } from '../src/game/townpick';
 import { townOpts } from '../src/render/hover';
+import { thingAtWorld } from '../src/ui/wikiways';
 
 const cfg = harnessRealm();
 const town = townOf(plan.hub)!;
@@ -118,6 +119,20 @@ describe('every service, from every side', () => {
     expect([...people]).toEqual(['alembic 13,-13']);
     expect(opened).toBeGreaterThan(500);
   }, 120_000);
+});
+
+describe('the building of a bench', () => {
+  it('is looked up as the bench wherever a click would open it', () => {
+    const { g } = visit();
+    let n = 0;
+    for (const s of g.world.stations.filter((x) => ['forge', 'hearth', 'alembic'].includes(x.id)))
+      for (let y = s.by; y < s.by + s.h; y++) for (let x = s.bx; x < s.bx + s.w; x++) {
+        if (pickTown(g, x + 0.5, y + 0.5, townOpts(g, true))[0]?.station !== s) continue;
+        n++;
+        expect(thingAtWorld(g, x + 0.5, y + 0.5, true), `${s.id} ${x - s.bx},${y - s.by}`).toEqual({ station: s.id });
+      }
+    expect(n).toBeGreaterThan(30);
+  });
 });
 
 describe('the page and the server', () => {

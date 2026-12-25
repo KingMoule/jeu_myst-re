@@ -76,11 +76,19 @@ export interface Way {
   y: number;
 }
 
+/** What a page of the Marchbook shows the way to (game/look.ts): `key` the button's own, `name` as it is told. */
+export interface Look {
+  key: string;
+  name: string;
+  spec: GoalTargetSpec;
+}
+
 /**
  * What the page plays on, for the goals panel (it asks with no realm in hand): set by the realm world it builds. And the
- * way the fingerpost is showing, which the marker follows before any goal (page only: never saved, never sent).
+ * way the fingerpost or the Marchbook is showing (one at a time), which the marker follows before any goal (page only:
+ * never saved, never sent).
  */
-export const pageGoals: { realm: boolean; way: Way | null } = { realm: false, way: null };
+export const pageGoals: { realm: boolean; way: Way | null; look: Look | null } = { realm: false, way: null, look: null };
 
 /**
  * The goal the goals panel shows: the first one along the guided path not done whose prerequisite is done. On the

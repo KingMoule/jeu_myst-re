@@ -1324,13 +1324,15 @@ export function questHud(g: Game): QuestHud {
 }
 
 /**
- * The one world marker, cheap enough for every frame (the renderer): the way the fingerpost is showing, else the guided
+ * The one world marker, cheap enough for every frame (the renderer): the way the fingerpost or the Marchbook is showing, else the guided
  * goal's target while one remains, else the pinned quest's current step mark (a 'none' mark shows no marker; a 'zone'
  * one points at its land from outside). `key` changes when the target does.
  */
 export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | null {
   const way = pageGoals.way;
   if (way) return { key: `way:${way.station}`, spec: { station: way.station } };
+  const { look } = pageGoals;
+  if (look) return { key: `look:${look.key}`, spec: look.spec };
   const own = ownMarker(g);
   if (!own) return null;
   // the goods for it are used up (and none is being worked): where they grow, not the bench they are for

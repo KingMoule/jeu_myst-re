@@ -6,7 +6,6 @@ import { SKILL_BY_ID, levelProgress } from '../../data/skills';
 import { howtoOpen, skillSections, skillXpLine, togglePin, xpRateLine, type SkillSection } from '../skillrow';
 import { snareTipHtml } from '../trapping';
 import { pinHunt } from '../../game/beastlore';
-import { articleOf } from '../../game/wiki';
 import { totalLevel } from '../../game/state';
 import { headHtml, sectHtml } from '../kit/kit';
 import { $, keyHints } from './shared';
@@ -51,9 +50,8 @@ function sectionHtml(ui: UI, sect: SkillSection): string {
       const rate = xpRateLine(ui.xpRate.perHour(s.id, g.now), lq.need - lq.cur, fmtNum);
       return `<div class="nm gold">${skillIcon(s.id)} ${s.name} ${lq.level}</div><div>${s.desc}</div><hr><div>${skillXpLine(lq, fmtNum)}</div>${rate ? `<div class="good">${rate}</div>` : ''}<div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div><div class="dim">${pin ? 'Pinned to your health frame. Click or tap to unpin.' : on ? 'Shown on your health frame (the last skill you trained). Click or tap to pin it there.' : 'Click or tap to pin it to your health frame.'}</div>${s.id === 'trapping' ? snareTipHtml(g) : ''}`;
     });
-    // (its article, once the skill has been used at all)
-    const read = articleOf(g, { skill: s.id });
-    const book = read ? `<button type="button" class="sk-book" data-read="${read}" title="Read about ${s.name}" aria-label="Read about ${s.name}">📔</button>` : '<span class="sk-book"></span>';
+    // (its page, at the line of the player's own level)
+    const book = `<button type="button" class="sk-book" data-read="skill.${s.id}" data-row="you" title="Look up ${s.name}" aria-label="Look up ${s.name}">📔</button>`;
     return `<div class="sk-line"><button type="button" aria-pressed="${pin}" class="sk-row${on ? ' sk-on' : ''}${pin ? ' pin' : ''}" data-pin="${s.id}" data-tip="${tip}"><span class="sk-ic">${skillIcon(s.id)}</span><span class="k-main"><span class="row"><span class="sk-name">${s.name}</span><span class="spacer"></span>${pin ? '<span class="fs-xs" aria-label="Pinned">📌</span>' : ''}${label ? `<span class="k-n">${label}</span>` : ''}<b class="sk-lvl fs-lg">${level}</b></span><span class="bar thin"><i style="width:${pct * 100}%"></i></span></span></button>${book}</div>`;
   });
   return `<div class="sk-${sect.kind}">${sectHtml(sect.title, sect.rows.length)}${rows.join('')}</div>`;
@@ -76,7 +74,7 @@ export function renderSkills(ui: UI) {
   el.innerHTML = signs(`<h2 class="title">${headHtml({ crest: '📜', title: 'Skills', sub: `Total level ${totalLevel(g.p.xp)}` })}<button class="x" data-close>✕</button></h2>${body}`);
   el.scrollTop = top;
   ($('[data-close]', el) as HTMLElement).onclick = () => ui.toggle('skills', false);
-  el.querySelectorAll<HTMLElement>('[data-read]').forEach((b) => (b.onclick = () => ui.readAbout(b.dataset.read!)));
+  el.querySelectorAll<HTMLElement>('[data-read]').forEach((b) => (b.onclick = () => ui.readAbout(b.dataset.read!, false, b.dataset.row)));
   if (focus) el.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
   const fold = el.querySelector<HTMLElement>('[data-howto]');
   if (fold) {

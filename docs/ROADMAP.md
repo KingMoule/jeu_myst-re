@@ -5,6 +5,10 @@ the bottom of the right section. An item that ships is deleted here (the DEVLOG 
 open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are old: measure again before you plan on one.
 
 ## Next up (high value)
+- [ ] The Marchbook (`docs/design/wiki2.md`; release 1 shipped in vNEXT). Release 2, on `feat/n-wiki2`: pages for quests, people, shops and named
+  gear, a second navigation box, cost and margin of a recipe, XP and worth of a kill as recorded, forgiving search, sorting on the phone, a page
+  of the day, kiln wares in "What can I make?". Release 3: comparing two pieces, affix pages, price history, pinned notes. Never tried: a long
+  realm session, a real phone.
 - [ ] Goods a build does not know (after v0.253): the mailbox (`save.ts` sanitizeMarket, `server/realmdocs.ts` soundMailbox) and the player's own
   orders still drop them on load: send them to `aside` too; `owedUniques` (`questrewards.ts`) does not look there; tell the player goods wait.
 - [ ] A click on a drop within 2 s of "bags are full" gets no answer (`game.ts`); a drop behind an ownerless home may be picked through the house.
