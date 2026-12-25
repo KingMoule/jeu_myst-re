@@ -4220,7 +4220,7 @@
 - Simhash unchanged (full 36b188e3, core 1d2f35c2). Tests: `questwild`, `seasonwork-hunt`, `bagsfull`, `aside-market`, `seasonwork-realm`.
 - Not seen in a page: the quest and the new pages.
 
-## vNEXT — Polish: the menus' last tenth
+## v0.264.1 — Polish: the menus' last tenth
 - Closes five lines of "Open after the first release" (`docs/design/menus-cut.md`), at 1280x720, pictures before and after of each.
 - Windows no longer lie on each other's titles: profile, skills, realm and questbook show one at a time (`soleSheet`, `ui.ts`), the wide ones stand left of
   the bags, a station waits under a sheet opened over it. About 50 pairs opened and tested by a throwaway script.
