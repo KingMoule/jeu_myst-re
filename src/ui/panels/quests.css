@@ -2,6 +2,8 @@
    the ink is the band the name stands on, the side of the errand that is followed, and what can be claimed. */
 #quests { --print: var(--i-ember); --print2: var(--i-gold); --w: 600px; --over: 44px; left: min(50%, calc(100% - var(--side) - var(--w) / 2)); top: calc(var(--safe-t) + var(--over)); transform: translateX(-50%); width: var(--w); max-height: calc(100 * var(--vh) - var(--safe-t) - var(--over) - var(--safe-b) - 12px); }
 #quests.cut { padding: 0 0 14px; }
+/* (beside the bags: clear of their title) */
+#inv.open ~ #quests.cut { left: min(50%, calc(100% - 412px - var(--w) / 2)); }
 #quests.cut.open { display: flex; flex-direction: column; }
 #quests.cut h2.k-head { flex: none; height: 62px; margin-top: -8px; padding: 0 0 0 20px; align-items: flex-start; gap: 14px; font: 400 var(--fs-2xl)/0.76 var(--block); --big: 74px; font-size: var(--big); }
 #quests.cut h2 .sub { position: absolute; right: 18px; bottom: 5px; font: 700 var(--fs-lg)/1 var(--cut); }

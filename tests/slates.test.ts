@@ -161,6 +161,9 @@ interface Ui {
 function uiOn(g: Game, loaded = true): Ui {
   const ui = Object.assign(Object.create(UI.prototype) as object, {
     g,
+    book: { toggle() {} },
+    profile: { isOpen: false, close() {} },
+    root: { hasAttribute: () => false },
     dirty: { station: false },
     slates: loaded ? new Slates(g) : null,
     boardTab: 'notices',
@@ -490,7 +493,7 @@ describe("a resident's foot button", () => {
   function staged() {
     const k = town();
     const ui = uiOn(k.g);
-    Object.assign(ui, { profile: { isOpen: false, close() {} }, root: { appendChild() {} }, chatFocused: false, clearOf() {} });
+    Object.assign(ui, { profile: { isOpen: false, close() {} }, root: { appendChild() {}, hasAttribute: () => false }, chatFocused: false, clearOf() {} });
     const card = new ResidentCard(ui as unknown as UI, k.g, () => 100_000);
     const foot = () => (card.el as unknown as El).handlers.click({ target: { closest: () => ({ hasAttribute: (a: string) => a === 'data-foot' }) } });
     return { ...k, ui, card, foot };

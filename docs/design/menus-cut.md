@@ -52,20 +52,17 @@ Letters: *Cut Block* and *Cut Line* go through `scripts/font.ts` (`src/ui/font/`
    a dense list is quiet Cut Line, its chosen row runs into the plate beside it; ink under small words is darkened.
 6. *Check* 1280x720, 1920x1080, scale 125 %, day and night, and every text's contrast (4.5:1, 13 px; counts on cells: by eye).
 7. *Speed*: no `:has()` on what changes often, `content-visibility` on long lists, only `transform` and `opacity` move in the player's frame.
-8. *More below*: `kit/more.ts` stops a scrolling sheet on a whole row and puts the "More" tab on its foot; nothing to do but use the kit's sheets.
+8. *More below*: `kit/more.ts` stops a scrolling sheet on a whole row, never on a heading alone, and puts the "More" tab on its foot; nothing to do but use the kit's sheets.
 
 ## What it is bad at
 Loud when three windows are open: the ink stays under a third of each. Coloured words are lost on ink: meaning goes to weight, place or a mark.
-Silhouettes take 20 to 60 px around a window.
+Silhouettes take 20 to 60 px around a window. So one sheet stands in the middle at a time (character, skills, realm, questbook): opening one closes the other,
+and a station, or the bags beside a person's card, wait hidden until it goes. No window covers another's title at 1280x720.
 
 ## Open after the first release
-- A heading can stand alone just above the "More" tab (profile, skills, the Marchbook's front page, questbook).
 - At 125 %: the profile's gear and the vault's three buttons are under the fold.
 - The solo map: the goal's slip can cover part of a land's name. A long word in a narrow row ends in "…".
 - The yard: the season's work, unfolded, pushes the crafts a screen down at 1280x720.
-- Chronicle amounts read "26.0Kg". A greataxe's tooltip says "Weapon · sword" (the item's class, older than this work).
 - Never proven by a still: movement (the sack opens, a row snaps, the made piece lands), and a long evening of play.
-- The ARPG critic, after the second look: the soot plate under the nicks eats the legendary's and the epic's colour; at 125 % the gear market shows only
-  three listings at 1280x720.
-- At 1280x720 with two windows open, one can lie on the other's title (the realm on the bags', the market on the skills'). At 125 %, ten long recipes
-  scroll their plate in the forge. The Marchbook's "Where from" can show its head alone above "More".
+- The ARPG critic, after the second look: at 125 % the gear market shows only three listings at 1280x720.
+- At 125 %, ten long recipes scroll their plate in the forge.

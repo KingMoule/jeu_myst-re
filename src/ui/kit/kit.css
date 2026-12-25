@@ -375,8 +375,9 @@ tr.click:hover td { background: var(--btn); color: var(--btn-on); cursor: pointe
 .cell.r1::before { clip-path: polygon(0 48%, 26% 70%, 54% 100%, 0 98%); }
 .cell.r2::before { clip-path: polygon(0 3%, 52% 52%, 98% 100%, 34% 98%, 0 100%); }
 .cell:is(.r4, .r5, .uq, .st)::before { background: linear-gradient(var(--rc), var(--rc)) 50% / calc(100% - 6px) calc(100% - 6px) no-repeat, var(--chalk); clip-path: polygon(0 5%, 47% 0, 100% 3%, 97% 52%, 100% 98%, 38% 100%, 2% 96%, 4% 48%); }
-/* (rarity without colour: how much of the cell is printed, a cut edge of chalk from r4 on, and one knife stroke for each step above Common; the tooltip names it) */
-.cell::after { position: absolute; left: 0; bottom: 0; padding: 0 1px; font: 700 var(--fs-xs)/11px var(--cut); letter-spacing: -1.5px; color: var(--chalk); background: var(--soot); pointer-events: none; }
+/* (rarity without colour: how much of the cell is printed, a cut edge of chalk from r4 on, and one knife stroke for each step above Common, cut out of the ink itself: a black plate there ate the colour; the tooltip names it) */
+.cell::after { position: absolute; left: 0; bottom: 0; padding: 0 1px; font: 700 var(--fs-xs)/11px var(--cut); letter-spacing: -1.5px; color: var(--soot); background: var(--rc); pointer-events: none; }
+.cell:is(.r4, .r5)::after { left: 3px; bottom: 3px; }
 .cell.r1::after { content: '/'; }
 .cell.r2::after { content: '//'; }
 .cell.r3::after { content: '///'; }

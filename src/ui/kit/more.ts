@@ -12,7 +12,10 @@ const WINDOWS = '.panel, .modal-back, .cut, [data-menu]';
 export const STRIP = 30;
 const ROW = 72;
 
-export interface Span { top: number; bottom: number }
+/** What names the rows under it: never the last thing over the tab. */
+const HEADS = '.sect, .card > .title, h2, h3, h4, thead, .q-head:not(:last-child)';
+/** `head`: it names what follows; `left` and `right`, where known, tell the columns apart. */
+export interface Span { top: number; bottom: number; left?: number; right?: number; head?: boolean }
 
 /** Does more lie below? `at` of `full` pixels are slid past, `room` show; `bare`: the padding under the last line. */
 export const goesOn = (at: number, room: number, full: number, bare = 0): boolean => room > 0 && at + room < full - Math.max(12, bare);
@@ -24,16 +27,24 @@ const slides = (el: HTMLElement) => {
 
 /**
  * Where a sheet stops: at `line`, or higher, over the rows that would be cut there. Rows side by side may be of unequal
- * heights: a stop above `least` would hide too much, so the last one within it is kept.
+ * heights: a stop above `least` would hide too much, so the last one within it is kept. A heading with none of its rows
+ * over the stop goes below with them, for which the stop may go up by half as much again.
  */
 export function stopAt(line: number, rows: readonly Span[], least: number): number {
+  const beside = (a: Span, b: Span) => a.left !== undefined && b.left !== undefined && (a.left >= b.right! || b.left >= a.right!);
   for (let at = line; ; ) {
     let to = at;
     for (const r of rows) if (r.top < at - 1 && r.bottom > at + 1) to = Math.min(to, r.top);
-    if (to === at || to < least) return at;
+    if (to < least) to = at;
+    if (to === at) {
+      const alone = (h: Span) => h.head && h.top < at - 1 && h.bottom <= at + 1 && h.top >= headLeast(line, least) && !rows.some((r) => r !== h && r.top >= h.bottom - 2 && r.bottom <= at + 1 && !beside(r, h));
+      for (const r of rows) if (alone(r)) to = Math.min(to, r.top);
+    }
+    if (to === at) return at;
     at = to;
   }
 }
+const headLeast = (line: number, least: number) => least - (line - least) / 2;
 
 /** The rows and lines of text of `el` between two heights: what is low enough is a row, what is taller is looked into. */
 function rowsIn(el: Element, from: number, to: number, tall: number, out: Span[]) {
@@ -43,11 +54,11 @@ function rowsIn(el: Element, from: number, to: number, tall: number, out: Span[]
       const none = !r.height && !r.width; // (`display: contents`, or not shown)
       if (!none && (r.bottom <= from || r.top >= to)) continue;
       if (none || r.height > tall) rowsIn(n, from, to, tall, out);
-      else out.push(r);
+      else out.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right, head: n.matches(HEADS) });
     } else if (n.nodeType === Node.TEXT_NODE && n.nodeValue!.trim()) {
       const range = document.createRange();
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) if (r.bottom > from && r.top < to) out.push(r);
+      for (const r of range.getClientRects()) if (r.bottom > from && r.top < to) out.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
     }
   }
 }
@@ -58,7 +69,7 @@ function stripOf(el: HTMLElement): number {
   const box = el.getBoundingClientRect(), k = box.height / el.offsetHeight || 1; // (the interface's own scale)
   const foot = box.top + (el.clientTop + el.clientHeight) * k, line = foot - STRIP * k;
   const least = line - Math.min(ROW, el.clientHeight / 4) * k, rows: Span[] = [];
-  rowsIn(el, least, line, ROW * k, rows);
+  rowsIn(el, headLeast(line, least), line, ROW * k, rows);
   return Math.ceil((foot - stopAt(line, rows, least)) / k);
 }
 const heights = new WeakMap<HTMLElement, number>();

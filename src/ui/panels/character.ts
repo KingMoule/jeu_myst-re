@@ -9,7 +9,7 @@ import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, att
 import { shownTitle } from '../../game/quests';
 import type { Game } from '../../game/game';
 import { bindCells, gearCell, gearIcon, keepFocus, plainCell, sectHtml, tagHtml, winHead } from '../kit/kit';
-import { $, endAbove } from './shared';
+import { $ } from './shared';
 import type { UI } from '../ui';
 import { attuneIcon, signs } from '../kit/signs';
 import { dress } from '../cut/sheets';
@@ -38,7 +38,7 @@ export function statCards(g: Game): StatCard[] {
         ['Combat level', String(g.level('combat'))],
         ['Damage per hit', st.dmg.toFixed(1)],
         ['Attack interval', st.atkInterval.toFixed(2) + 's'],
-        ['Weapon', st.weapon],
+        ['Weapon', g.p.equip.weapon ? BASE[g.p.equip.weapon.base].name.toLowerCase() : st.weapon],
         ['Range', String(st.range)],
         ['Critical chance', st.crit.toFixed(1) + '%'],
         ['Critical damage', '+' + st.critDmg.toFixed(0) + '%'],
@@ -71,7 +71,6 @@ const SHAPE = Object.fromEntries(ORDER.map((s) => [s, Object.values(BASE).find((
 
 /** What the sheet remembers of its view. */
 const view = { deeds: false };
-const HEADS = '.title, .sect';
 
 // ---- its html
 const rarityClass = (it: Item) => `r${it.rarity}${it.uniqueId ? ' uq' : it.setId ? ' st' : ''}`;
@@ -178,7 +177,6 @@ export function renderChar(ui: UI) {
     bind(ui, el);
   });
   dress(el, character);
-  endAbove($('.ch-side', el), HEADS);
   $('.ch-side', el).scrollTop = top;
 }
 
@@ -222,7 +220,7 @@ function bind(ui: UI, el: HTMLElement) {
       }),
   );
   const deeds = el.querySelector<HTMLDetailsElement>('.ch-deeds')!;
-  deeds.ontoggle = () => ((view.deeds = deeds.open), endAbove($('.ch-side', el), HEADS));
+  deeds.ontoggle = () => void (view.deeds = deeds.open);
   // (Enter opens the chat and Space strikes unless the fold keeps them; Escape still closes)
   $('summary', deeds).onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); };
 }

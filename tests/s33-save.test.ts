@@ -9,6 +9,7 @@ import './before-t4'; // and older than Bounties 4 and Chat 8
 import './before-beasts'; // and older than the beasts' revised tables
 import './before-walks'; // the pins are older than the first walks (haunts that changed places, a goal)
 import './before-bossfix'; // the pins are older than the bosses that no longer hide
+import { oldGold } from './before-names'; // and than sums of gold said in every digit
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -64,7 +65,7 @@ function play(): Game {
 function bytes(g: Game): string {
   expect(g.s.player.got).toEqual({ food_minnow: 1 });
   delete g.s.player.got;
-  return saveJson(g.s);
+  return oldGold(saveJson(g.s));
 }
 
 let rnd = 12345;

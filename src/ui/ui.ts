@@ -13,7 +13,7 @@ import { updateCaravanHud } from './caravan';
 import { updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase, timeOfDay } from '../render/daylight';
-import { escapeHtml, fmtDuration, fmtNum } from '../core/util';
+import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { BASE, MAT, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
@@ -252,7 +252,7 @@ export class UI {
         note: (t, c, ms) => this.note(t, c, ms),
         modal: (h, b, c) => this.modal(h, b, c, 'riddle'),
         goalsDirty: () => (this.dirty.goals = true),
-        beforeOpen: () => $('#realm').classList.remove('open'),
+        beforeOpen: () => this.soleSheet('quests'),
       },
       $('#quests'),
     );
@@ -320,7 +320,7 @@ export class UI {
       <div class="row"><span class="name title" id="pf-name"></span><span class="spacer"></span><span id="pf-lvl" class="dim"></span></div>
       <div class="bar hp" style="margin-top:5px"><i id="pf-hpc" class="chip"></i><i id="pf-hp"></i><span id="pf-hpt"></span><b class="pf-low">Low</b></div>
       <div class="bar xp" data-tip="hud:xp"><i id="pf-xp"></i></div>
-      <div class="row" style="margin-top:5px"><span class="gold pf-purse">${signIcon('💰')} <span id="pf-gold"></span><i class="k-g">g</i></span><span class="spacer"></span><span class="dim fs-xs pf-skill" data-tip="hud:xp"><span id="pf-xpi"></span> <span id="pf-xpt"></span></span></div>
+      <div class="row" style="margin-top:5px"><span class="gold pf-purse">${signIcon('💰')} <span id="pf-gold"></span><i class="k-g" id="pf-unit">g</i></span><span class="spacer"></span><span class="dim fs-xs pf-skill" data-tip="hud:xp"><span id="pf-xpi"></span> <span id="pf-xpt"></span></span></div>
     </div>
     <div id="rift" class="frame" ${bannerAttrs('rift')} style="display:none"></div>
     <div id="wboss" class="frame" ${bannerAttrs('wboss')} style="display:none"></div>
@@ -460,16 +460,23 @@ export class UI {
   /** The bags came with a station's window: they go with it. (Opened, or closed and opened, by the player: they stay.) */
   bagsCame = false;
 
+  /** One sheet at a time in the middle of the page (a second would lie on the first one's title): the others close. */
+  private soleSheet(id: string) {
+    for (const other of ['char', 'skills', 'realm']) if (other !== id) $('#' + other).classList.remove('open');
+    if (id !== 'quests') this.book.toggle(false);
+  }
+
   toggle(id: string, force?: boolean) {
     if (force === undefined && (id === 'inv' || id === 'skills')) this.learnt(id === 'inv' ? 'bags' : 'skills'); // (by their own hand)
     if (id === 'inv') this.bagsCame = false;
     if (id === 'quests') return void (this.book.toggle(force), this.hideTip());
     if (id === 'marchbook') return (force ?? !this.marchbook.isOpen) ? this.readAbout() : this.marchbook.close();
     const el = $('#' + id);
-    if (id === 'realm' && (force ?? !el.classList.contains('open'))) this.book.toggle(false);
-    const open = force ?? !el.classList.contains('open');
-    if (id === 'char' && open) $('#skills').classList.remove('open');
-    if (id === 'skills' && open) $('#char').classList.remove('open');
+    // (the bags wait unseen while a person's card and a wide sheet fill the width: asked for by hand, they come and the card goes)
+    const waits = id === 'inv' && force === undefined && this.profile.isOpen && getComputedStyle(el).visibility === 'hidden';
+    if (waits) this.profile.close();
+    const open = force ?? (waits || !el.classList.contains('open'));
+    if (open && (id === 'char' || id === 'skills' || id === 'realm')) this.soleSheet(id);
     el.classList.toggle('open', open);
     if (open) requestAnimationFrame(() => el.classList.toggle('scrolled', el.scrollTop > 0)); // (read once the page is laid out, not to have it laid out)
     (this.dirty as any)[id] = true;
@@ -1047,7 +1054,9 @@ export class UI {
     const sk = SKILL_BY_ID[hs as keyof typeof SKILL_BY_ID];
     if (hs !== this.hudXpIcon) $('#pf-xpi').innerHTML = skillIcon((this.hudXpIcon = hs));
     hudText('#pf-xpt', `${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`);
-    hudText('#pf-gold', fmtNum(Math.floor(p.gold)));
+    const [, sum, unit] = /^(.+?) ?(g|gold)$/.exec(fmtGold(Math.floor(p.gold)))!;
+    hudText('#pf-gold', sum);
+    hudText('#pf-unit', unit);
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
     // (a chunked realm, R1.5: the hub or land and its district's band)
     const band = g.world.placeName ? g.world.bandAt(p.x, p.y) : null;
@@ -1294,6 +1303,8 @@ export class UI {
     this.introSub = takePanelIntro(this.g.s, st.id) ? st.id : null;
     this.introQ.drop(st.id);
     if (this.introShown === st.id) (this.introQ.dismiss(), this.introTick(0));
+    this.soleSheet('station');
+    if (!this.root.hasAttribute('data-roomy')) this.profile.close(); // (the station would wait unseen under the card)
     el.classList.add('open');
     const came = this.bagsCame || !$('#inv').classList.contains('open');
     this.toggle('inv', true);

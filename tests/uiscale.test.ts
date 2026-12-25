@@ -39,3 +39,14 @@ describe('rarity without colour', () => {
     }
   });
 });
+
+describe('a station that waits under a sheet', () => {
+  it('is no longer what the bags answer to', async () => {
+    const { stationWaits } = await import('../src/ui/cut/safe');
+    expect(stationWaits('panel inv station wide', false)).toBe(false);
+    for (const id of ['char', 'skills', 'realm', 'quests']) expect(stationWaits(`panel inv station ${id} wide`, true), id).toBe(true);
+    // (a person's card stands beside it where there is room)
+    expect(stationWaits('panel inv station profile', false)).toBe(true);
+    expect(stationWaits('panel inv station profile', true)).toBe(false);
+  });
+});

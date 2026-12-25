@@ -29,8 +29,9 @@ export function fmtNum(n: number): string {
   return Math.round(n).toLocaleString('en-US');
 }
 
+/** A sum of gold: every digit below a million ("26,012g"), then short with its unit in full ("1.25M gold"): "26.0Kg" read as a weight. */
 export function fmtGold(n: number): string {
-  return fmtNum(n) + 'g';
+  return Math.abs(n) < 999_999.5 ? Math.round(n).toLocaleString('en-US') + 'g' : fmtNum(n) + ' gold';
 }
 
 export function fmtDuration(sec: number): string {

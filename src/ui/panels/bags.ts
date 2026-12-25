@@ -2,7 +2,7 @@
 // Its css (bags.css) is layout only; the look is the kit's (docs/design/look2-ui.md).
 import './bags.css';
 import { act } from '../../game/ops';
-import { escapeHtml, fmtGold, fmtNum } from '../../core/util';
+import { escapeHtml, fmtGold } from '../../core/util';
 import { MAT, type InvEntry } from '../../data/items';
 import { noteStore } from '../deeds';
 import { isCurio } from '../../data/lore';
@@ -17,6 +17,7 @@ import { bindCells, type Choice, emptyCell, filterHtml, findHtml, gearCell, good
 import { $ } from './shared';
 import type { UI } from '../ui';
 import { signs } from '../kit/signs';
+import { stationWaits } from '../cut/safe';
 import { dress, gridBlock } from '../cut/sheets';
 import { bags } from '../cut/sheets/bags';
 
@@ -84,7 +85,7 @@ export function renderInv(ui: UI) {
     el.innerHTML = signs(`${winHead({ crest: '🎒', title: 'Bags', sub: `<b>${g.freeSlots()}</b>free` })}
     ${f.choices.length ? filterHtml('bk', f.choices, view.pick) : ''}
     <div class="cut-scroll"><div class="grid" id="bgrid">${cells.slice(0, size).join('')}${pouch}</div></div>
-    <div class="row bg-foot"><span class="gold">${fmtNum(Math.floor(g.p.gold))} <small>gold</small></span><span class="spacer"></span>${find ? findHtml(find) : ''}<button id="sortinv">Sort</button></div>`);
+    <div class="row bg-foot"><span class="gold">${fmtGold(Math.floor(g.p.gold)).replace(/ ?g(old)?$/, "")} <small>gold</small></span><span class="spacer"></span>${find ? findHtml(find) : ''}<button id="sortinv">Sort</button></div>`);
     bindCells($('#bgrid', el));
   });
   dress(el, bags);
@@ -105,31 +106,33 @@ export function renderInv(ui: UI) {
     act(g, 'sortBags');
     ui.dirty.inv = true;
   };
+  /** The window the bags answer to: none while it waits unseen, or a click would store or sell with nothing on screen to say so. */
+  const counter = () => (stationWaits(ui.root?.dataset?.on ?? '', ui.root?.hasAttribute?.('data-roomy') ?? false) ? null : ui.stationKind);
   const bg = $('#bgrid', el) as HTMLElement;
-  bg.ondragover = (ev) => ui.stationKind === 'vault' && ev.dataTransfer?.types.includes('text/hm-vault') && ev.preventDefault();
+  bg.ondragover = (ev) => counter() === 'vault' && ev.dataTransfer?.types.includes('text/hm-vault') && ev.preventDefault();
   bg.ondrop = (ev) => {
     const s = ev.dataTransfer?.getData('text/hm-vault');
-    if (!s || ui.stationKind !== 'vault') return;
+    if (!s || counter() !== 'vault') return;
     ev.preventDefault();
     g.stashWithdraw(+s);
   };
   el.querySelectorAll<HTMLElement>('.cell[data-i]').forEach((c) => {
     const i = +c.dataset.i!;
     c.ondragstart = (ev) => {
-      if (ui.stationKind !== 'vault' || !g.p.inv[i]) return ev.preventDefault();
+      if (counter() !== 'vault' || !g.p.inv[i]) return ev.preventDefault();
       ui.hideTip();
       ev.dataTransfer?.setData('text/hm-bag', String(i));
     };
     c.onclick = (ev) => {
       const e = g.p.inv[i];
       if (!e) return;
-      if (ev.shiftKey && ui.stationKind === 'vendor') return g.sellToVendor(i);
+      if (ev.shiftKey && counter() === 'vendor') return g.sellToVendor(i);
       // at a counter a click asks what to do with it (sell it, first of all); a log used to do nothing, and food was eaten
-      if (ui.stationKind === 'vendor' || ui.stationKind === 'market') return c.oncontextmenu!(ev);
-      if (ui.stationKind === 'vault') return (noteStore(g, i), g.stashDeposit(i), ui.hideTip());
-      if (ui.stationKind === 'homestead' && e.kind === 'mat' && isCurio(e.id) && !shelfBlock(g, e.id)) return (act(g, 'setOnShelf', e.id), ui.hideTip());
-      if (ui.stationKind === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (act(g, 'storeMat', e.id), ui.hideTip());
-      if (ui.stationKind === 'runestone' && e.kind === 'item') return (ui.enchant.select(i), ui.hideTip());
+      if (counter() === 'vendor' || counter() === 'market') return c.oncontextmenu!(ev);
+      if (counter() === 'vault') return (noteStore(g, i), g.stashDeposit(i), ui.hideTip());
+      if (counter() === 'homestead' && e.kind === 'mat' && isCurio(e.id) && !shelfBlock(g, e.id)) return (act(g, 'setOnShelf', e.id), ui.hideTip());
+      if (counter() === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (act(g, 'storeMat', e.id), ui.hideTip());
+      if (counter() === 'runestone' && e.kind === 'item') return (ui.enchant.select(i), ui.hideTip());
       if (e.kind === 'item') g.equip(i);
       else if (MAT[e.id].heal || MAT[e.id].buff || MAT[e.id].edge || MAT[e.id].mend) g.useConsumable(i);
       ui.hideTip();

@@ -178,6 +178,8 @@ canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: b
 /* with the bags open beside it, the station window centres in the space left of them */
 #ui[data-tight] #inv.open ~ #station.open:not([data-kind='vault'], .craft) { --w: min(760px, calc(100% - 44px - var(--bags-w))); }
 #inv.open ~ #station.open { left: max(calc(var(--w) / 2 + 10px), calc((100% - 10px - var(--bags-w)) / 2)); }
+/* (a sheet opened from a station's side lies where the station stands: the station waits under it, whole, and is there again after) */
+#ui:is([data-on~='char'], [data-on~='skills'], [data-on~='realm'], [data-on~='quests']) #station, #ui:not([data-roomy])[data-on~='profile'] #station { visibility: hidden; }
 #station > h2 { flex: none; }
 #station .body { overflow-y: auto; flex: 1; }
 .mk { display: grid; grid-template-columns: 300px 1fr; gap: 10px; min-height: 420px; }

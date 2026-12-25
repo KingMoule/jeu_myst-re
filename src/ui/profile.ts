@@ -14,7 +14,6 @@ import { guildTagHtml } from './guildui';
 import { renderProfileParty } from './partyui';
 import { plural } from './text';
 import { gearCell, plainCell, sectHtml, winHead } from './kit/kit';
-import { endAbove } from './panels/shared';
 import { attuneIcon, skillIcon } from './kit/signs';
 import { nameMenu } from './kit/menus';
 import { dress } from './cut/sheets';
@@ -194,7 +193,6 @@ ${p.standing ? `<div class="row pf-head"><span class="dim">Patrons:</span> <span
       ${sectHtml(`Equipped<span class="k-n">${plural(p.kills, 'kill')} · ${plural(p.deaths, 'death')}</span>`)}<div class="pf-gear">${gear}</div>
       ${this.tiesHtml(p)}
       ${sectHtml('Recent deeds')}<ul class="pf-deeds">${deeds}</ul>${bonds}${duels}`;
-    endAbove(body, '.sect');
     const acc = body.querySelector<HTMLElement>('[data-ch-accept]');
     const dec = body.querySelector<HTMLElement>('[data-ch-decline]');
     if (acc) acc.onclick = () => (this.g.sim.ties.acceptChallenge(), this.render());

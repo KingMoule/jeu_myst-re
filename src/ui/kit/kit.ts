@@ -79,7 +79,7 @@ export interface Row {
   state?: string;
 }
 /** A sum in the big letters, which are all capitals: its unit small beside it, in the line face ("19g", not "19G"). */
-export const unitHtml = (sum: string): string => sum.replace(/^([\d.,]+[KMB]?)g(?=<|$)/, '$1<i class="k-g">g</i>');
+export const unitHtml = (sum: string): string => sum.replace(/^([\d.,]+[KMB]?) ?(g|gold)(?=<|$)/, '$1<i class="k-g">$2</i>');
 export function rowHtml(r: Row): string {
   const pic = r.pic.startsWith('<div class="cell') ? r.pic : `<span class="ic">${r.pic}</span>`;
   const fig = r.why ? `<span class="k-why">${r.why}</span>` : r.fig === undefined ? '' : `<span class="k-fig">${typeof r.fig === 'number' ? fmtNum(r.fig) : unitHtml(r.fig)}</span>`;

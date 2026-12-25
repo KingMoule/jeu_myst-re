@@ -28,6 +28,9 @@ export function uiScaleFor(setting: number | undefined, w: number, h: number): n
  */
 export const tightDesktop = (w: number, scale: number): boolean => w / scale < 1268 && w / scale >= 850;
 
+/** A large screen: a person's card stands beside a station, or beside a wide sheet and the bags (`data-roomy`). On a smaller one, one waits for the other. */
+export const roomyDesktop = (w: number, scale: number): boolean => w / scale >= 1800;
+
 let current = 1;
 
 /** The size in use (for code that places UI elements at pointer positions: divide window pixels by it). */
@@ -39,6 +42,7 @@ export function applyUiScale(root: HTMLElement, setting: number | undefined) {
   root.style.setProperty('zoom', String(current));
   document.documentElement.style.setProperty('--uiz', String(current));
   root.toggleAttribute('data-tight', tightDesktop(window.innerWidth, current));
+  root.toggleAttribute('data-roomy', roomyDesktop(window.innerWidth, current));
 }
 
 /** A label for a choice in the settings. */
