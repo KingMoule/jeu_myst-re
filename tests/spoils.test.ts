@@ -24,7 +24,7 @@ import { spawnRealm2 } from '../src/game/regionals';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { migrate, newGame, saveJson } from '../src/game/save';
 import { makeUnique } from '../src/game/sets';
-import { fellFrom, gotCount, haulKeys, haulOf, noteHarvest, sanitizeSpoils } from '../src/game/spoils';
+import { fellFrom, gotCount, haulKeys, haulOf, noteHarvest, sanitizeSpoils, xpEach } from '../src/game/spoils';
 import { tendWarren } from '../src/game/trapping';
 import { WB_STAY, spawnWorldBoss } from '../src/game/worldboss';
 import { RealmView, bindGame } from '../src/net/realmview';
@@ -116,6 +116,24 @@ describe('the record of what fell', () => {
     // a kill nobody is paid for is nobody's
     g.killMonster(beast(g, 'moss_slime', { by: [] }), 'a1');
     expect(haulOf(g.p, 'moss_slime')!.kills).toBe(61);
+  });
+
+  it('counts the XP a kill gave, from the first kill after it was counted', () => {
+    const g = field();
+    // (a record from before XP was counted)
+    g.p.felled = { moss_slime: [40, 90] };
+    expect(xpEach(g.p, 'moss_slime')).toBeNull();
+    const had = g.p.xp.combat;
+    for (let i = 0; i < 5; i++) g.killMonster(beast(g, 'moss_slime'), SOLO_REF);
+    const won = g.p.xp.combat - had;
+    expect(won).toBeGreaterThan(0);
+    const [kills, , xp, paid] = g.p.felled.moss_slime;
+    expect([kills, paid]).toEqual([45, 5]);
+    expect(Math.abs(xp! - won)).toBeLessThanOrEqual(3);
+    expect(xpEach(g.p, 'moss_slime')).toBe(xp! / 5);
+    // the save keeps it
+    const again = migrate(JSON.parse(saveJson(g.s)))!;
+    expect(again.player.felled!.moss_slime).toEqual(g.p.felled.moss_slime);
   });
 
   it('over a long run the observed rates come near the true ones, for the ordinary and for the elites', () => {
@@ -375,12 +393,12 @@ describe('the record of what fell', () => {
     sanitizeSpoils(p);
     expect(p).toEqual({});
     const q = {
-      felled: { wolf: [10.7, 'x'], 'wolf*': [0, 5], nobody: [3, 3], 'hackthorn*': [2, 2], camp2: [1, 40], golem: 'x' },
+      felled: { wolf: [10.7, 'x'], 'wolf*': [0, 5], nobody: [3, 3], 'hackthorn*': [2, 2], camp2: [1, 40], golem: 'x', boar: [6, 9, 60.5, 4], bandit: [6, 9, 60, 9], moss_slime: [6, 9, 'x', 2] },
       spoils: { wolf: { hide: [40, 2, 99], nothing: [1, 1, 1], ring: 'x', essence: [2, 5, -1] }, 'wolf*': { hide: [1, 1, 1] }, golem: { hide: [1, 1, 1] } },
       got: { hide: 3.5, nothing: 2, essence: -1 },
     };
     sanitizeSpoils(q);
-    expect(q).toEqual({ felled: { wolf: [10, 0], camp2: [1, 40] }, spoils: { wolf: { hide: [10, 10, 10], essence: [2, 5, 0] } }, got: { hide: 3 } });
+    expect(q).toEqual({ felled: { wolf: [10, 0], camp2: [1, 40], boar: [6, 9, 60, 4], bandit: [6, 9, 60, 6], moss_slime: [6, 9] }, spoils: { wolf: { hide: [10, 10, 10], essence: [2, 5, 0] } }, got: { hide: 3 } });
     for (const bad of [[], 'x', 5, null]) {
       const r = { felled: bad, spoils: bad, got: bad } as Record<string, unknown>;
       sanitizeSpoils(r);

@@ -2,7 +2,9 @@ import { RNG } from '../../src/core/rng';
 import { MAT } from '../../src/data/items';
 import { MONSTER, type MonsterDef } from '../../src/data/monsters';
 import { SKILLS, xpForLevel } from '../../src/data/skills';
-import { UNIQUES } from '../../src/data/uniques';
+import { QUEST } from '../../src/data/quests';
+import { PERSON } from '../../src/data/townsfolk';
+import { SETS, UNIQUES } from '../../src/data/uniques';
 import { SOLO_REF } from '../../src/game/actor';
 import { applyElite } from '../../src/game/elites';
 import { Game } from '../../src/game/game';
@@ -59,13 +61,13 @@ export const asPage = (l: ListPage): Page => ({
 });
 
 const refsIn = (c: Cell): Ref[] => (Array.isArray(c) ? c : c && typeof c === 'object' && 'id' in c ? [c] : []);
-const cellText = (c: Cell): string => (c === null ? '' : typeof c !== 'object' ? String(c) : Array.isArray(c) ? c.map((r) => r.text).join(', ') : 'chips' in c ? c.chips.map((n) => MAT[n.id].name).join(', ') : c.text);
+const cellText = (c: Cell): string => (c === null ? '' : typeof c !== 'object' ? String(c) : Array.isArray(c) ? c.map((r) => r.text).join(', ') : 'chips' in c ? c.chips.map((n) => MAT[n.id].name).join(', ') : 'line' in c ? c.line : c.text);
 const tablesOf = (p: Page): Table[] => p.sections.flatMap((s) => (s.table ? [s.table] : []));
 
 /** Every link of a page. */
 export function linksOf(p: Page): Ref[] {
   const cells = [...p.facts.map((f) => f.value), ...tablesOf(p).flatMap((t) => t.rows.flatMap((r) => r.cells)), ...p.sections.flatMap((s) => (s.boxes ?? []).flatMap((b) => b.facts.map((f) => f.value)))];
-  const said = [p.lead, ...p.sections.map((s) => s.text ?? '')].flatMap((t) => [...t.matchAll(/\[\[([^|\]]+)\|([^\]]+)\]\]/g)].map(([, id, text]) => ({ id, text })));
+  const said = [p.lead, ...p.sections.map((s) => s.text ?? ''), ...cells.flatMap((c) => (c && typeof c === 'object' && 'line' in c ? [c.line] : []))].flatMap((t) => [...t.matchAll(/\[\[([^|\]]+)\|([^\]]+)\]\]/g)].map(([, id, text]) => ({ id, text })));
   return [...p.crumbs, ...p.see, ...p.cats, ...p.nav.flatMap((n) => n.rows.flatMap((r) => r.refs)), ...cells.flatMap(refsIn), ...said].filter((r) => r.id);
 }
 /** All a page says, a line for each cell, but for the game's own description (`desc`). */
@@ -73,7 +75,7 @@ export function textOf(p: Page): string {
   return [
     p.entry.title, p.entry.under, p.lead, p.stub, ...p.crumbs.map((r) => r.text), ...p.see.map((r) => r.text), ...p.cats.map((r) => r.text),
     ...p.facts.flatMap((f) => [f.label, cellText(f.value)]),
-    ...p.sections.flatMap((s) => [s.title, s.text, s.stub, ...(s.boxes ?? []).flatMap((b) => [b.title, ...b.facts.flatMap((f) => [f.label, cellText(f.value)])]), s.table?.note, ...(s.table?.cols ?? []).map((c) => c.title), ...(s.table?.rows ?? []).flatMap((r) => r.cells.map(cellText))]),
+    ...p.sections.flatMap((s) => [s.title, s.text, s.stub, ...(s.boxes ?? []).flatMap((b) => [b.title, ...b.facts.flatMap((f) => [f.label, cellText(f.value)])]), ...[s.table?.note ?? []].flat(), ...(s.table?.cols ?? []).map((c) => c.title), ...(s.table?.rows ?? []).flatMap((r) => r.cells.map(cellText))]),
     ...p.nav.flatMap((n) => [n.title, ...n.rows.flatMap((r) => [r.label, ...r.refs.map((x) => x.text)])]),
   ].filter(Boolean).join('\n').replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1').replace(/\*\*/g, '');
 }
@@ -94,14 +96,18 @@ export function faultsOf(k: Known, p: Page): string[] {
   }
   return out;
 }
-/** Names a page must not hold: of goods, beasts, great ones and uniques that are neither known nor in the player's own record. */
+/** Names a page must not hold: of goods, beasts, great ones, uniques, sets and their pieces, people and quests that are neither known nor in the player's own record. */
 export function strangersIn(g: Game, k: Known, p: Page): string[] {
   const p0 = g.p;
   const had = new Set(Object.values(p0.spoils ?? {}).flatMap((s) => Object.keys(s)));
   const names = [
     ...Object.values(MAT).filter((m) => !k.entries.has(`item.${m.id}`) && !had.has(m.id)).map((m) => m.name),
     ...Object.values(MONSTER).filter((m) => !k.entries.has(`beast.${m.id}`)).map((m) => m.name),
-    ...UNIQUES.filter((u) => !had.has(u.id)).map((u) => u.name),
+    ...UNIQUES.filter((u) => !had.has(u.id) && !k.entries.has(`unique.${u.id}`)).map((u) => u.name),
+    ...SETS.flatMap((s) => [...(k.entries.has(`set.${s.id}`) || had.has(s.id) ? [] : [s.name]), ...s.pieces.filter((x) => !k.had.has(`${s.id}.${x.base}`)).map((x) => x.name)]),
+    // (the archivist signs the notes: every reader has his name from the first page)
+    ...Object.entries(PERSON).filter(([id]) => id !== 'registrar' && !k.entries.has(`person.${id}`)).map(([, x]) => x.name),
+    ...Object.values(QUEST).filter((q) => !k.entries.has(`quest.${q.id}`)).map((q) => q.title),
   ];
   // (a known name may hold a strange one: "Wolf" in "Wolf Pelt")
   let text = textOf(p);

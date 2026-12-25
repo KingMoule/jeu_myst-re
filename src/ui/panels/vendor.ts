@@ -32,6 +32,7 @@ export function renderVendor(ui: UI) {
   const rItems = playerRepairables(g);
   const rcost = playerRepairCost(g, rItems);
   const sutler = ui.outpostStation();
+  if (!sutler) ui.marchbook?.met('shop.counter');
   const gear =
     rowHtml({
       pic: '🗑',

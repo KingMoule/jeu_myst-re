@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EMPTY, NO_WORDS, SITE } from '../src/data/wiki/site';
+import { EMPTY, NO_WORDS, NOTES, SITE } from '../src/data/wiki/site';
 import type { Page, Table } from '../src/game/wikitypes';
-import { lineHtml, pageHtml } from '../src/ui/wiki/page';
+import { pageHtml } from '../src/ui/wiki/page';
 import { iconHtml, pictureHtml } from '../src/ui/wiki/pictures';
 import { firstSentence, previewHtml } from '../src/ui/wiki/preview';
-import { cellHtml, nextSort, numberIn, numHtml, sortAtFirst, sortRows, SORTS_FROM, tableHtml } from '../src/ui/wiki/table';
+import { cellHtml, lineHtml, nextSort, numberIn, numHtml, sortAtFirst, sortRows, SORTS_FROM, tableHtml } from '../src/ui/wiki/table';
 import { FIXTURE_LISTS, FIXTURES } from './fixtures/wikipages';
 
 const PAGES = Object.entries({ ...FIXTURES, ...FIXTURE_LISTS });
@@ -44,6 +44,24 @@ describe('every fixture page', () => {
     const t = performance.now();
     for (let i = 0; i < 20; i++) pageHtml(FIXTURES['beast.wolf']);
     expect((performance.now() - t) / 20).toBeLessThan(5);
+  });
+});
+
+describe('a number that is not to be taken at its face', () => {
+  const marked = table({
+    cols: [{ key: 'name', title: 'Thing' }, { key: 'n', title: 'Profit', num: true }],
+    rows: [{ id: 'a', cells: ['A', 90], short: ['n'] }, { id: 'b', cells: ['B', 5] }, { id: 'c', cells: ['C', null] }, { id: 'd', cells: ['D', 50], old: ['n'] }, { id: 'e', cells: ['E', -3] }, { id: 'f', cells: ['F', 70], short: ['n'], old: ['n'] }],
+  });
+  it('never stands above one that is, whichever way the list goes', () => {
+    expect(names(marked, '-n')).toBe('beafdc');
+    expect(names(marked, 'n')).toBe('ebdfac');
+    expect(names(marked, 'name')).toBe('abcdef');
+  });
+  it('has its word beside it and a line under the table, each only when it is there', () => {
+    const html = tableHtml(marked);
+    expect(html).toContain('<small class="wp-old">short, old</small>');
+    for (const line of [NOTES.short, NOTES.old]) expect(html).toContain(line);
+    expect(tableHtml(table())).not.toContain(NOTES.short);
   });
 });
 
@@ -116,6 +134,17 @@ describe('a table', () => {
     expect(tableHtml(table({ rows, sort: undefined }))).not.toMatch(/aria-sort|<button/);
     // (a short one is read at a glance: nothing to press)
     expect(tableHtml(table({ rows: rows.slice(1) }), { sort: '-n' })).not.toMatch(/aria-sort|<button/);
+  });
+  it('offers every column to sort by where some of them do not fit, with the one in use picked', () => {
+    const cols = [{ key: 'name', title: 'Name' }, { key: 'n', title: 'Number', num: true, p: 3 as const }];
+    const lines = Array.from({ length: SORTS_FROM }, (_, i) => ({ id: `r${i}`, cells: [`Row ${i}`, i] }));
+    const html = tableHtml(table({ cols, rows: lines }), { sort: '-n' });
+    expect(html).toMatch(/<div class="wp-by p3">/);
+    expect(html.match(/<option value="[^"]+"/g)).toHaveLength(2);
+    expect(html).toMatch(/<option value="n" selected>/);
+    expect(html).toMatch(/class="wp-turn"[^>]*data-key="n"/);
+    // (all of them fit at every width: the headings do)
+    expect(tableHtml(table({ cols: cols.map((c) => ({ ...c, p: 1 as const })), rows: lines }), { sort: '-n' })).not.toContain('wp-by');
   });
   it('keeps a note on one column with that column', () => {
     const rate = (rows: Table['rows'], p?: 2) => tableHtml(table({ cols: [{ key: 'n', title: 'Name' }, { key: 'r', title: 'Rate', num: true, ...(p && { p }) }], rows, note: 'Rate: at your level.' }));
@@ -213,4 +242,10 @@ describe('pictures', () => {
 it('page.css keeps to the tokens', () => {
   const css = readFileSync('src/ui/wiki/page.css', 'utf8');
   expect(css.match(/#[0-9a-f]{3,8}\b(?=[;\s,)])|rgba?\(|font-family|font-size:\s*\d/g)).toBeNull();
+});
+
+it('keeps a figure and its unit on one line', () => {
+  expect(cellHtml('1.6 s')).toBe('1.6\u00a0s');
+  expect(cellHtml('4 min a batch')).toBe('4\u00a0min a batch');
+  expect(cellHtml('12 of 27 sheets')).toBe('12 of 27 sheets');
 });

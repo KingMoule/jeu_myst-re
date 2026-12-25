@@ -22,17 +22,18 @@ const words: Words = {
 const wolf = (have: number): ArticleHead => ({ id: 'beast.wolf', kind: 'beast', key: 'wolf', name: 'Grey Wolf', group: 'The Greenwood', have, steps: STEPS.common });
 const good = { id: 'item.hide', kind: 'item', key: 'hide', name: 'Hide', group: 'Hides', have: 21, steps: STEPS.item, opening: 'Rough hide.' } as ArticleHead & { opening: string };
 const smith: ArticleHead = { id: 'skill.smithing', kind: 'skill', key: 'smithing', name: 'Smithing', group: 'Crafts', have: 12, steps: STEPS.skill };
-const only = (...ids: string[]): Pick<Known, 'entries'> => ({ entries: new Map(ids.map((id) => [id, {} as Entry])) });
+const only = (...ids: string[]): Pick<Known, 'entries'> => ({ entries: new Map(ids.map((id) => [id, { door: 'yours' } as Entry])) });
 
 describe('the words', () => {
   it('a link that is not open is plain text, with no trace that it is one', () => {
     const page = { entry: { id: 'beast.wolf', title: 'Grey Wolf' }, crumbs: [], picture: { kind: 'beast', key: 'wolf' }, facts: [], lead: '', sections: [{ id: 'signs', title: 'Signs', words: 'signs' }], nav: [], see: [], cats: [] } as unknown as Page;
-    const html = pageHtml(page, { words: wordsFor(words['beast.wolf'], only('beast.boar')) });
+    const html = pageHtml(page, { words: wordsFor('beast.wolf', words['beast.wolf'], only('beast.wolf', 'beast.boar')) });
     expect(html).toMatch(/data-go="beast.boar"[^>]*>boars</);
     expect(html).toContain('and something older.');
     expect(html).not.toContain('mossback');
     expect(plainWords(words['beast.wolf'].signs!)).toContain('It follows boars and something older.');
-    expect(wordsFor(undefined, only())).toBeUndefined();
+    expect(wordsFor('beast.wolf', undefined, only('beast.wolf'))).toBeUndefined();
+    for (const door of ['shown', 'named']) expect(wordsFor('beast.wolf', words['beast.wolf'], { entries: new Map([['beast.wolf', { door } as Entry]]) }), door).toBeUndefined();
   });
 
   it('opens each section at its step, and leaves out what is not written', () => {

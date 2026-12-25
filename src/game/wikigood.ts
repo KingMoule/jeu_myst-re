@@ -13,7 +13,8 @@ import { bestAsk, bestBid } from './market';
 import { MADE, recipeState, USED } from './recipebook';
 import { fellFrom, gotCount } from './spoils';
 import { openArticles } from './wiki';
-import { atLevel, batchOf, catsOf, craftSecs, crumbs, fact, gold, goalLine, goTo, HOW_WORD, inLead, lasting, needs, nextFact, once, outRef, own, plain, priceOf, priceText, refs, secs, sourceOf, stationRef, times, tradeRef, wayTo, xpText } from './wikikit';
+import { costOf, counterOf, marginOf, type Worth } from './wikicost';
+import { atLevel, bankedParts, batchOf, catsOf, craftSecs, crumbs, fact, gold, goalLine, goTo, HOW_WORD, inLead, lasting, needs, nextFact, once, outRef, own, plain, priceOf, priceText, refs, secs, soldOf, sourceOf, stationRef, stockOf, times, tradeRef, wayTo, xpText } from './wikikit';
 import { AIM_ROWS, CATCH_AHEAD, GROUP_OF, isDraught, isFood, ref, RESOURCE, RESOURCES, WARE_ROWS, type Known, type Resource } from './wikiknown';
 import type { Box, Cell, Entry, Fact, Navbox, Page, Ref, Row, Section } from './wikitypes';
 
@@ -48,12 +49,12 @@ export function goodPage(g: Game, k: Known, e: Entry): Page {
   if (head && tale && head.have >= tale.at) sections.push({ id: 'tale', title: HEADINGS.item.tale!, words: 'tale' });
 
   const nav = navOf(k, e, group);
-  const stub = e.door === 'yours' ? undefined : e.door === 'named' ? STUB.named : held(g, id) > 0 ? SAY.bought : src.next ? STUB.good(src.next) : uses.length ? STUB.good({ how: 'none' }) : SAY.notHad;
+  const stub = e.door === 'yours' ? undefined : e.door === 'named' ? STUB.named : stockOf(g, id) > 0 ? SAY.bought : src.next ? STUB.good(src.next) : uses.length ? STUB.good({ how: 'none' }) : SAY.notHad;
   return {
     entry: e,
     crumbs: isFood(id) && e.door !== 'named' ? crumbs(k, 'list.food') : isDraught(id) && e.door !== 'named' ? crumbs(k, 'list.draughts') : crumbs(k, 'list.goods', e.door === 'named' ? undefined : group),
     picture: { kind: 'item', key: id },
-    facts: [...infobox(g, k, e, group), ...(head ? nextFact(head) : [])],
+    facts: [...infobox(g, e), ...(head ? nextFact(head) : [])],
     lead: src.from.how === 'unknown' && e.door !== 'named' && !uses.length ? SAY.listed(m.name, group) : LEAD.good({ title: m.name, from: src.from, uses: uses.length }),
     desc: m.desc,
     ...(stub && { stub }),
@@ -64,7 +65,6 @@ export function goodPage(g: Game, k: Known, e: Entry): Page {
   };
 }
 
-const held = (g: Game, id: string): number => countMat(g.p.inv, id) + countMat(g.p.stash, id);
 /** It does something by itself, or its use is no recipe's: the silence about recipes would mislead. */
 const hasOwnUse = (id: string): boolean => {
   const m = MAT[id];
@@ -73,7 +73,7 @@ const hasOwnUse = (id: string): boolean => {
 
 // ------------------------------------------------------------------ the infobox
 
-function infobox(g: Game, k: Known, e: Entry, group: string): Fact[] {
+function infobox(g: Game, e: Entry): Fact[] {
   const id = e.key;
   const m = MAT[id];
   const vault = countMat(g.p.stash, id);
@@ -82,9 +82,7 @@ function infobox(g: Game, k: Known, e: Entry, group: string): Fact[] {
   const steps = isRare(id) ? STEPS.rare : STEPS.item;
   // (an older character was credited no further than the last step: at that count it may have been more)
   const last = steps[steps.length - 1].at;
-  const kind = e.door === 'named' ? null : isFood(id) ? ref(k, 'list.food') : ref(k, 'list.goods', { chip: group, text: group });
   return [
-    { label: FACTS.kind, value: kind ?? group },
     { label: FACTS.tier, value: m.tier },
     ...(m.heal ? fact(FACTS.heals, m.heal) : []),
     ...(m.buff ? [...fact(FACTS.effect, BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))), ...fact(FACTS.lasts, lasting(m.buff.dur))] : []),
@@ -164,7 +162,7 @@ export function sourcesOfGood(g: Game, k: Known, id: string): Sources {
 
   const sold = g.vendorStock().find((s) => s.id === id);
   if (sold) {
-    row('counter', [plain(SAY.counter), HOW.sold(gold(sold.price)), '', null]);
+    row('counter', [own(k, 'shop.counter', SAY.counter), HOW.sold(gold(sold.price)), '', null]);
     from.push({ how: 'sold', by: SAY.counter });
     next.push({ how: 'buy', from: SAY.counter });
   }
@@ -196,6 +194,12 @@ export function sourcesOfGood(g: Game, k: Known, id: string): Sources {
 
 /** The boxes of How it is made: every way in sight, by level. */
 function waysToMake(g: Game, k: Known, id: string): Box[] {
+  const counter = counterOf(g);
+  const money = (takes: readonly { id: string; qty: number }[], qty: number): Fact[] => {
+    const cost = costOf(g, counter, takes), left = marginOf(g, cost, { id, qty });
+    const said = (w: Worth) => (w.short ? SAY.unsold(gold(w.gold!)) : w.old ? SAY.oldPrice(gold(w.gold!)) : gold(w.gold!));
+    return [...(cost.gold === null ? [] : fact(COLS.cost, said(cost))), ...(left.gold === null ? [] : fact(COLS.profit, said(left)))];
+  };
   const boxes = (MADE.get(id) ?? []).flatMap((r): (Box & { level: number })[] => {
     const state = recipeState(g, r);
     if (state === 'hidden') return [];
@@ -209,6 +213,7 @@ function waysToMake(g: Game, k: Known, id: string): Box[] {
         ...(state !== 'secret' ? [] : r.quest ? fact(SAY.taught, taughtLine(r.quest)) : fact(SAY.secret, SAY.trust(REP_TIERS[SECRET_TIER].name, PATRON_BY_ID[r.patron!].name))),
         { label: FACTS.xp, value: xpText(g, r.skill, r.level, r.xp) },
         { label: SAY.time, value: secs(craftSecs(g, r)) },
+        ...money(r.inputs, r.outMat!.qty),
         { label: '', value: goTo(r) },
       ],
     }];
@@ -218,11 +223,13 @@ function waysToMake(g: Game, k: Known, id: string): Box[] {
     boxes.push({
       id: `ware.${id}`, level: w.level, title: MAT[id].name,
       facts: [
-        { label: COLS.takes, value: needs(g, w.clay) },
+        { label: COLS.takes, value: needs(g, bankedParts(w)) },
         { label: SAY.gives, value: KILN_BATCH },
         { label: FACTS.madeAt, value: stationRef(k, 'kiln') },
         { label: FACTS.level, value: atLevel('kilncraft', w.level) },
         { label: FACTS.xp, value: xpText(g, 'kilncraft', w.level, w.xp * KILN_BATCH) },
+        ...money(bankedParts(w), KILN_BATCH),
+        { label: '', value: SAY.wareNote },
         { label: '', value: wayTo({ station: 'kiln' }) },
       ],
     });
@@ -251,8 +258,9 @@ export function usesOf(g: Game, k: Known, id: string): Use[] {
     if (out) uses.push({ row: r.id, out, skill: r.skill, level: r.level, where: stationRef(k, r.station), inputs: r.inputs, xp: r.xp });
   }
   for (const w of WARE_ROWS) {
-    const out = w.clay.some((c) => c.id === id) ? ref(k, `item.${w.id}`, { text: batchOf(MAT[w.id].name, KILN_BATCH) }) : null;
-    if (out && k.entries.has('list.making.kiln')) uses.push({ row: `ware.${w.id}`, out, skill: 'kilncraft', level: w.level, where: stationRef(k, 'kiln'), inputs: w.clay, xp: w.xp * KILN_BATCH });
+    const takes = bankedParts(w);
+    const out = takes.some((c) => c.id === id) ? ref(k, `item.${w.id}`, { text: batchOf(MAT[w.id].name, KILN_BATCH) }) : null;
+    if (out && k.entries.has('list.making.kiln')) uses.push({ row: `ware.${w.id}`, out, skill: 'kilncraft', level: w.level, where: stationRef(k, 'kiln'), inputs: takes, xp: w.xp * KILN_BATCH });
   }
   const crop = CROP_BY_SEED[id];
   const grown = crop && ref(k, `item.${crop.id}`);
@@ -267,7 +275,7 @@ function tradeSection(g: Game, id: string): Section {
   const m = g.s.market;
   const ask = bestAsk(m, id)?.price ?? null;
   const bid = bestBid(m, id)?.price ?? null;
-  const sold = (m.history[id] ?? []).reduce((n, t) => n + (t.t > g.now - 3600 ? t.q : 0), 0);
+  const sold = soldOf(g, id);
   if (ask === null && bid === null && !sold) return { id: 'trade', title: TITLES.trade, stub: EMPTY.trade };
   const col = (key: string, title: string, none?: string) => ({ key, title, num: true, ...(none && { none }) });
   return { id: 'trade', title: TITLES.trade, table: { id: 'trade', cols: [col('now', MARKET.price, NONE.price), col('ask', MARKET.ask, NONE.ask), col('bid', MARKET.bid, NONE.bid), col('sold', MARKET.hour)], rows: [{ id: 'now', cells: [priceOf(g, id), ask, bid, sold] }] } };

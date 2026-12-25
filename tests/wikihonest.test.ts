@@ -68,7 +68,7 @@ function views(g: Game, words: Words = WORDS, k = known(g)): Map<string, string>
   const out = new Map<string, string>();
   for (const p of leaves(g, k)) {
     const whole = Object.fromEntries(tables(p).map((t) => [t.id, { whole: true }]));
-    out.set(p.entry.id, pageHtml(p, { words: wordsFor(words[p.entry.id], k), tables: whole }) + previewHtml(p));
+    out.set(p.entry.id, pageHtml(p, { words: wordsFor(p.entry.id, words[p.entry.id], k), tables: whole }) + previewHtml(p));
   }
   const near = closest(openArticles(g), words, 99).map((c) => ({ id: c.head.id, title: c.head.name, what: headingOf(c.head, c.what), left: leftLine(c.head, c.left), done: c.done }));
   out.set('', navHtml(navGroups(k, k.listed.map((e) => e.id)), null) + homeHtml({ reader: 'Wick', known: k, trades: [], newly: [...k.entries.keys()].map((id) => ({ id, say: '' })), brought: [], near, pic, ferry: true }));
@@ -76,7 +76,7 @@ function views(g: Game, words: Words = WORDS, k = known(g)): Map<string, string>
 }
 const pageOf = (g: Game, id: string, words: Words = WORDS): string => {
   const k = known(g), p = leaf(g, id, k)!;
-  return pageHtml(p, { words: wordsFor(words[id], k), tables: Object.fromEntries(tables(p).map((t) => [t.id, { whole: true }])) });
+  return pageHtml(p, { words: wordsFor(id, words[id], k), tables: Object.fromEntries(tables(p).map((t) => [t.id, { whole: true }])) });
 };
 
 describe('nothing that has not fallen', () => {

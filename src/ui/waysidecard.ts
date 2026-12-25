@@ -107,6 +107,7 @@ export class WaysideCard {
   /** A waysider's card (a tap on them). */
   openPerson(who: WaysideId) {
     this.open({ who });
+    this.ui.marchbook?.met(`person.${who}`);
   }
 
   /** A `card` place's, once the player stands by it. */

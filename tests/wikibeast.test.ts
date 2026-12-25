@@ -205,7 +205,8 @@ describe('a beast well known', () => {
     const refs = beast(g, 'wolf').nav[0].rows[0].refs;
     expect(beast(g, 'wolf').nav[0].title).toBe('Beasts of the Greenwood');
     expect(refs.map((r) => r.id)).toEqual(['beast.moss_slime', 'beast.boar', 'beast.wolf']);
-    expect(beast(g, 'toad').nav).toEqual([]);
+    // (alone of its land; what else is of it has a box of its own, wikinav.ts)
+    expect(beast(g, 'toad').nav.some((n) => n.title.startsWith('Beasts of'))).toBe(false);
   });
   it('says nothing of the chances it falls by', () => {
     const g = hunted();

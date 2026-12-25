@@ -144,6 +144,12 @@ export class BookDoor {
     return k;
   }
 
+  /** Someone spoken with, a counter stood at (`person.smith`, `shop.counter`): they have a page from then on. */
+  met(id: string): void {
+    this.news.note([id]);
+    this.stale = true;
+  }
+
   private brought() {
     const { ups } = this.news;
     const k = this.known();

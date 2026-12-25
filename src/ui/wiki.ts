@@ -18,13 +18,15 @@ import type { Act, Entry, ListPage, Page, Table } from '../game/wikitypes';
 import { placeSprite } from '../render/places';
 import { gearIcon, goodIcon, focusKey } from './kit/kit';
 import { signs } from './kit/signs';
-import { homeHtml as mainHtml, mainLists, type Near, type Trade } from './wiki/home';
-import { beforeHtml, find, indexOf, plain, resultsHtml, suggestHtml, type Hit as Found, type Index, type Said } from './wiki/search';
+import { featuredOf, homeHtml as mainHtml, mainLists, opening, type Featured, type Near, type Trade } from './wiki/home';
+import { beforeHtml, look, indexOf, plain, resultsHtml, suggestHtml, type Hit as Found, type Index, type Said } from './wiki/search';
 import { pageHtml as leafHtml } from './wiki/page';
 import { iconHtml } from './wiki/pictures';
 import { previewHtml } from './wiki/preview';
 import { nextSort, type TableState } from './wiki/table';
 import { frameHtml, listPic, navGroups, navHtml, readNow, stopKey, Track, waysHtml, type Stop } from './wiki/shell';
+import { pictureHtml } from './wiki/pictures';
+import { DAY_CYCLE_MS } from '../render/daylight';
 import './wiki.css';
 
 export { levelNews, pageOf } from '../game/wikiknown';
@@ -41,6 +43,8 @@ export interface BookSource {
   page(id: string, k: Known): Page | null;
   list(id: string, k: Known): ListPage | null;
   words(): Promise<Words>;
+  /** The game's day, by its number: the page of the day goes by it. */
+  day?(): number;
   /** Every trade with the reader's level. */
   trades(): readonly Trade[];
   /** What is near to opening, for the main page. */
@@ -74,6 +78,7 @@ export function bookOf(g: Game, more: Partial<BookSource> = {}): BookSource {
     page: (id, k) => page(g, id, k),
     list: (id, k) => listPage(g, id, k),
     words: () => import('../data/wiki').then((m) => m.WORDS),
+    day: () => Math.floor(g.wallClock() / DAY_CYCLE_MS),
     trades: () => SKILLS.map((s) => ({ id: s.id, name: s.name, icon: s.icon, level: levelForXp(g.p.xp[s.id]) })),
     closest: (words) => closest(openArticles(g), words).map((c) => ({ id: c.head.id, title: c.head.name, what: headingOf(c.head, c.what), left: leftLine(c.head, c.left), done: c.done })),
     said: (typed, words) => search(openArticles(g), words, typed, 400).flatMap((h) => (h.said ? [{ id: h.head.id, line: h.said }] : [])),
@@ -90,9 +95,9 @@ export function bookOf(g: Game, more: Partial<BookSource> = {}): BookSource {
 const LINK = /\[\[([^|\]]+)\|([^\]]+)\]\]/g;
 /** The words as they are read, without their links. */
 export const plainWords = (text: string): string => text.replace(LINK, '$2');
-/** Pell's words for one page, as this reader may have them: what they name without a page of the reader's is plain text, with no trace of a link. */
-export const wordsFor = (words: ArticleWords | undefined, k: Pick<Known, 'entries'>): ArticleWords | undefined =>
-  words && (Object.fromEntries(Object.entries(words).map(([sec, text]) => [sec, text.replace(LINK, (link, id: string, name: string) => (k.entries.has(id) ? link : name))])) as ArticleWords);
+/** Pell's words for one page, as this reader may have them: none for a thing they have only been shown (§3.1); what they name without a page of the reader's is plain text, with no trace of a link. */
+export const wordsFor = (id: string, words: ArticleWords | undefined, k: Pick<Known, 'entries'>): ArticleWords | undefined =>
+  words && k.entries.get(id)?.door === 'yours' ? (Object.fromEntries(Object.entries(words).map(([sec, text]) => [sec, text.replace(LINK, (link, id: string, name: string) => (k.entries.has(id) ? link : name))])) as ArticleWords) : undefined;
 /** The words of a section, '' when none are written. A good's own text and a place's come with the view. */
 function textOf(a: { id: string; opening?: string }, what: SectionId, words: Words): string {
   return words[a.id]?.[what] ?? (what === 'look' ? (a.opening ?? '') : '');
@@ -149,7 +154,7 @@ export function search(heads: readonly ArticleHead[], words: Words, typed: strin
 }
 
 export function thumbHtml(e: Pick<Entry, 'kind' | 'key'>, place?: (key: string) => HTMLCanvasElement | null): string {
-  const p = e.kind === 'list' ? listPic(e.key) : e.kind === 'guide' ? { sign: '📖' } : null;
+  const p = e.kind === 'list' ? listPic(e.key) : e.kind === 'guide' ? { sign: '📖' } : e.kind === 'quest' ? { sign: '📜' } : null;
   const inner = !p ? iconHtml(`${e.kind}.${e.key}`, '', '', place) : p.good && MAT[p.good] ? goodIcon(p.good) : p.gear && BASE[p.gear] ? gearIcon(p.gear) : (p.sign ?? '📖');
   return `<span class="wk-pic" aria-hidden="true">${inner}</span>`;
 }
@@ -173,7 +178,7 @@ export class Marchbook {
   private track = new Track();
   private words: Words = {};
   private state: 'none' | 'loading' | 'here' | 'failed' = 'none';
-  private known: Known = { entries: new Map(), listed: [], lists: [] };
+  private known: Known = { entries: new Map(), listed: [], lists: [], had: new Set() };
   private index: Index = { items: [], by: new Map() };
   /** The page or list open now, as the core gave it. */
   private leaf: Page | ListPage | null = null;
@@ -212,6 +217,7 @@ export class Marchbook {
     el.addEventListener('click', (e) => this.click(e));
     el.addEventListener('keydown', (e) => this.key(e));
     this.box.addEventListener('input', () => this.type());
+    this.part('.mb-page').addEventListener('change', (e) => this.sortBy(e.target as HTMLSelectElement));
     this.box.addEventListener('focus', () => this.seek(true));
     // (a press on a row must not take the caret first: the rows would be gone before the click)
     this.part('.wk-hits').addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && e.preventDefault());
@@ -352,6 +358,18 @@ export class Marchbook {
     return read.length ? beforeHtml(NAV_GROUPS.recent, read, this.pic) : beforeHtml(HOME.portals, this.known.lists, this.pic);
   }
 
+  /** The page of the day, painted once for each choice. */
+  private featured(): Featured | null {
+    const e = this.src.day ? featuredOf(this.known, this.words, this.src.day()) : null;
+    const text = e && wordsFor(e.id, this.words[e.id], this.known)?.look;
+    if (!e || !text) return null;
+    if (this.shownDay?.id !== e.id) {
+      const page = this.src.page(e.id, this.known);
+      this.shownDay = { id: e.id, picture: page ? pictureHtml(page.picture, this.src.place) : '' };
+    }
+    return { entry: e, picture: this.shownDay.picture, text: opening(plainWords(text)) };
+  }
+  private shownDay: { id: string; picture: string } | null = null;
   private homeHtml(): string {
     const newly = (this.src.newly?.() ?? []).flatMap((n) => {
       const e = this.known.entries.get(n.id);
@@ -359,11 +377,11 @@ export class Marchbook {
     });
     return mainHtml({
       reader: this.src.reader(), known: this.known, trades: this.src.trades(), newly, brought: this.src.brought?.() ?? [], near: this.src.closest?.(this.words) ?? [],
-      pic: this.pic, missing: this.missing, ferry: !!this.src.ferry,
+      featured: this.featured(), pic: this.pic, missing: this.missing, ferry: !!this.src.ferry,
     });
   }
   private resultsHtml(typed: string): string {
-    const hits = find(this.index, typed);
+    const hits = look(this.index, typed);
     const had = new Set(hits.map((h) => h.entry.id));
     const said = plain(typed).length < 3 ? [] : (this.src.said?.(typed, this.words) ?? []).flatMap((s) => (this.known.entries.has(s.id) && !had.has(s.id) ? [{ ...s, entry: this.known.entries.get(s.id)! }] : []));
     return resultsHtml(hits, said, typed, this.pic, mainLists(this.known));
@@ -372,7 +390,7 @@ export class Marchbook {
     const { at } = this.track, phone = this.phone;
     const had = this.tables.get(at.id);
     const tables = Object.fromEntries(tablesOf(leaf).map((t) => [t.id, { ...had?.[t.id], at: at.row }]));
-    return leafHtml(leaf, { words: wordsFor(this.words[at.id], this.known), failed: this.state === 'failed', tables, folds: this.folds, low: innerHeight < 800, phone, chip: at.chip, place: this.src.place });
+    return leafHtml(leaf, { words: wordsFor(at.id, this.words[at.id], this.known), failed: this.state === 'failed', tables, folds: this.folds, low: innerHeight < 800, phone, chip: at.chip, place: this.src.place });
   }
 
   private async load(): Promise<void> {
@@ -436,7 +454,7 @@ export class Marchbook {
   // ---- the search
 
   private type(): void {
-    this.hits = find(this.index, this.box.value);
+    this.hits = look(this.index, this.box.value);
     this.on = 0;
     this.seeking = true;
     this.drawHits();
@@ -445,7 +463,7 @@ export class Marchbook {
   private seek(on: boolean): void {
     if (on === this.seeking) return;
     this.seeking = on;
-    if (on) ((this.drawer = false), (this.hits = find(this.index, this.box.value)), (this.on = 0));
+    if (on) ((this.drawer = false), (this.hits = look(this.index, this.box.value)), (this.on = 0));
     else if (document.activeElement === this.box) this.box.blur();
     if (this.isOpen) this.draw();
   }
@@ -500,6 +518,11 @@ export class Marchbook {
     const page = this.track.at.id, all = this.tables.get(page) ?? {};
     this.tables.set(page, { ...all, [id]: { ...all[id], ...change(all[id] ?? {}) } });
     this.draw();
+  }
+  /** The list of headings on a phone: the way each heading would sort at a first click. */
+  private sortBy(pick: HTMLSelectElement): void {
+    const id = pick.dataset.by, table = id && this.leaf && tablesOf(this.leaf).find((x) => x.id === id);
+    if (table && pick.value) this.table(id, () => ({ sort: nextSort(table, '', pick.value) }));
   }
   private act(act: Act['act'], arg: string): void {
     if (act === 'mark' && this.src.mark) this.src.mark(arg);

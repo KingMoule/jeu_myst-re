@@ -105,7 +105,9 @@ describe('a sword', () => {
     expect(fact(p, 'Made at')).toMatchObject({ id: 'list.making.forge' });
     expect(p.crumbs.map((r) => r.id)).toEqual(['home', 'list.gear.weapon']);
     expect(p.nav[0].rows[0].refs.map((r) => r.text)).toEqual(['Bow', 'Greataxe', 'Staff', 'Sword']);
-    expect(p.see.map((r) => r.id)).toEqual(['skill.smithing', 'item.bar_copper', 'list.making.forge']);
+    // (the bar is in the box of the trade, wikinav.ts, and so not said twice)
+    expect(p.see.map((r) => r.id)).toEqual(['skill.smithing', 'list.making.forge']);
+    expect(p.nav[1].rows[0].refs.map((r) => r.id)).toContain('item.bar_copper');
   });
   it('has the damage of a Common piece made at your level', () => {
     for (const level of [1, 20, 45]) {

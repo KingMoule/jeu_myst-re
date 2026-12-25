@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { NO_PAGE, SEARCH } from '../src/data/wiki/site';
+import { HOME, NO_PAGE, SEARCH } from '../src/data/wiki/site';
 import type { Known } from '../src/game/wikiknown';
 import type { Entry } from '../src/game/wikitypes';
-import { bandLine, homeHtml, tilesOf, type HomeOpts } from '../src/ui/wiki/home';
-import { beforeHtml, find, forms, indexOf, lit, plain, resultsHtml, suggestHtml } from '../src/ui/wiki/search';
+import { bandLine, featuredOf, homeHtml, opening, tilesOf, type HomeOpts } from '../src/ui/wiki/home';
+import { beforeHtml, find, forms, indexOf, lit, look, plain, resultsHtml, suggestHtml } from '../src/ui/wiki/search';
 import { navGroups, navHtml, readNow, RECENT, stopKey, Track } from '../src/ui/wiki/shell';
+import { slips, slipsTo } from '../src/ui/wiki/typo';
 import { FIXTURE_KNOWN } from './fixtures/wikipages';
 
 /** The frame of the Marchbook: search, column, main page, back and forward. Pages: tests/fixtures/wikipages.ts. */
 const pic = () => '';
 const ix = indexOf(FIXTURE_KNOWN);
 const ids = (typed: string) => find(ix, typed).map((h) => h.entry.id);
-const NOBODY: Known = { entries: new Map(), listed: [], lists: [] };
-const known = (...e: Entry[]): Known => ({ entries: new Map(e.map((x) => [x.id, x])), listed: e.filter((x) => x.door !== 'named'), lists: e.filter((x) => x.kind === 'list') });
+const NOBODY: Known = { entries: new Map(), listed: [], lists: [], had: new Set() };
+const known = (...e: Entry[]): Known => ({ entries: new Map(e.map((x) => [x.id, x])), listed: e.filter((x) => x.door !== 'named'), lists: e.filter((x) => x.kind === 'list'), had: new Set() });
 const entry = (id: string, title: string, more: Partial<Entry> = {}): Entry => ({ id, kind: id.split('.')[0] as Entry['kind'], key: id.slice(id.indexOf('.') + 1), title, under: '', door: 'yours', cats: [], alias: [], ...more });
 const home = (k: Known, more: Partial<HomeOpts> = {}) => homeHtml({ reader: 'Aldwin', known: k, trades: [], newly: [], brought: [], near: [], pic, ...more });
 
@@ -68,6 +69,45 @@ describe('search', () => {
     find(many, 'th');
     const t = performance.now();
     for (let i = 0; i < 10; i++) find(many, 'thing 9');
+    expect((performance.now() - t) / 10).toBeLessThan(50);
+  });
+});
+
+describe('a slip of the finger', () => {
+  const k = known(entry('item.bar', 'Copper Bar'), entry('item.ore', 'Copper Ore'), entry('beast.wolf', 'Grey Wolf', { alias: [{ text: 'grey wolves' }] }), entry('gear.sword', 'Sword', { alias: [{ text: 'Iron Sword', row: 'iron' }] }));
+  const at = indexOf(k), found = (typed: string) => look(at, typed).map((h) => h.entry.id);
+  it('is a letter wrong, left out, one too many, or two the wrong way round', () => {
+    for (const typed of ['coppar', 'coper', 'coppper', 'copepr']) expect(slipsTo(typed, 'copper', 2), typed).toBe(1);
+    expect(slipsTo('copper', 'copper', 2)).toBe(0);
+    expect(slipsTo('stone', 'copper', 2)).toBe(3);
+    // (the beginning of a word is enough, as in the search itself)
+    expect(slipsTo('grenw', 'greenwood', 1)).toBe(1);
+    expect([3, 4, 7, 8].map(slips)).toEqual([0, 1, 1, 2]);
+  });
+  it('still finds the page, and says that it is only close', () => {
+    for (const typed of ['coppar bar', 'Coper Bar', 'copepr bar']) expect(found(typed)[0], typed).toBe('item.bar');
+    expect(found('wofl')).toEqual(['beast.wolf']);
+    expect(look(at, 'irom sword')[0]).toMatchObject({ as: 'Iron Sword', row: 'iron', near: true });
+    const hits = look(at, 'coppar');
+    expect(suggestHtml(hits, 'coppar', { at: 0, max: 8, pic })).toContain(SEARCH.near);
+    expect(resultsHtml(hits, [], 'coppar', pic)).toContain(SEARCH.near);
+  });
+  it('is looked for only when nothing goes by what was typed', () => {
+    expect(look(at, 'copper')).toEqual(find(at, 'copper'));
+    expect(resultsHtml(look(at, 'copper'), [], 'copper', pic)).not.toContain(SEARCH.near);
+    expect(look(at, '')).toEqual([]);
+  });
+  it('guesses at no short word, and tells an unknown thing from nothing at all in no way', () => {
+    expect(found('bax')).toEqual([]);
+    const without = indexOf(known(entry('item.bar', 'Copper Bar')));
+    expect(look(without, 'wofl')).toEqual([]);
+    expect(suggestHtml(look(without, 'wolf'), 'wolf', { at: 0, max: 8, pic })).toBe(suggestHtml(look(without, 'xyzz'), 'xyzz', { at: 0, max: 8, pic }));
+  });
+  it('answers at once too, over a thousand pages', () => {
+    const many = indexOf(known(...Array.from({ length: 1000 }, (_, i) => entry(`item.${i}`, `Thing ${i} of the march`, { alias: [{ text: `things ${i}` }] }))));
+    look(many, 'thimg');
+    const t = performance.now();
+    for (let i = 0; i < 10; i++) look(many, 'thimg marhc');
     expect((performance.now() - t) / 10).toBeLessThan(50);
   });
 });
@@ -132,6 +172,36 @@ describe('back and forward', () => {
   });
 });
 
+describe('the page of the day', () => {
+  const some = Array.from({ length: 12 }, (_, i) => entry(`beast.${i}`, `Beast ${i}`));
+  const words = Object.fromEntries([...some.map((e) => [e.id, { look: `About ${e.title}.` }]), ['item.unseen', { look: 'A secret.' }], ['item.named', { look: 'Hearsay.' }]]);
+  const k = known(...some, entry('item.mute', 'Mute'), entry('item.named', 'Named', { door: 'named' }));
+  const days = Array.from({ length: 200 }, (_, d) => featuredOf(k, words, d)!.id);
+  it('is one that is listed and has words, the same all day', () => {
+    expect(new Set(days).size).toBe(some.length);
+    for (const id of days) expect(some.map((e) => e.id)).toContain(id);
+    expect(featuredOf(k, words, 7)!.id).toBe(days[7]);
+    expect(featuredOf(NOBODY, words, 7)).toBeNull();
+    expect(featuredOf(k, {}, 7)).toBeNull();
+  });
+  it('gives way to none but the new page itself when one opens', () => {
+    const more = known(...some, entry('land.new', 'New'));
+    for (const [d, id] of days.entries()) expect([id, 'land.new']).toContain(featuredOf(more, { ...words, 'land.new': { look: 'New.' } }, d)!.id);
+  });
+  it('opens with whole sentences, one at least', () => {
+    expect(opening('One. Two! Three?', 9)).toBe('One. Two!');
+    expect(opening('A long first sentence. Two.', 5)).toBe('A long first sentence.');
+    expect(opening('**Bold** and no stop')).toBe('Bold and no stop');
+  });
+  it('stands on the main page with a way to it, escaped', () => {
+    const html = home(k, { featured: { entry: entry('beast.1', 'A <b>'), picture: '', text: '1 < 2.' } });
+    expect(html).toContain(HOME.featured);
+    expect(html).toContain('A &lt;b&gt;');
+    expect(html).toContain('1 &lt; 2.');
+    expect(home(k)).not.toContain(HOME.featured);
+  });
+});
+
 describe('main page', () => {
   it('counts what is listed, and of it the reader’s own', () => {
     const k = known(entry('beast.a', 'A'), entry('item.b', 'B', { door: 'shown' }), entry('item.c', 'C', { door: 'named' }));
@@ -145,6 +215,13 @@ describe('main page', () => {
     for (const t of tilesOf(FIXTURE_KNOWN)) expect(FIXTURE_KNOWN.entries.has(t.to), t.id).toBe(true);
     const html = home(FIXTURE_KNOWN);
     for (const [, id] of html.matchAll(/data-go="([^"]+)"/g)) expect(FIXTURE_KNOWN.entries.has(id), id).toBe(true);
+  });
+  it('has what can be made now first, and where to begin above the tiles for a newcomer', () => {
+    const k = known(entry('list.food', 'Food'), entry('list.ready', 'What can I make?'));
+    expect(tilesOf(k)[0].id).toBe('ready');
+    const html = home(k);
+    expect(html).toContain(HOME.start);
+    expect(html.indexOf(HOME.start)).toBeLessThan(html.indexOf('wk-tiles'));
   });
   it('gives what a level brought one line, and a page one line for all its news', () => {
     const k = known(entry('skill.smithing', 'Smithing'), entry('beast.wolf', 'Grey Wolf'));

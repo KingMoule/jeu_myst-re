@@ -62,13 +62,15 @@ has a page in it; so does a group. No numbers beside them.
 
 ### 2.3 The main page
 1. A welcome band: name of the site, "**N pages**, M of them from your own work" (M: the door `yours`), and the search box again, large. (N counts what is there; never "of".)
-2. **Portals**: a grid of tiles, icon and word, one per group above, plus Food, Guides and "What can I make?" (`list.ready`: every recipe ready now, over all benches, with where; when none is, that is said and the ten closest follow). No Weapons tile: at 1280x720 nothing sits alone under the fold.
+2. **Portals**: a grid of tiles, icon and word, "What can I make?" first, then one per group above, plus Food and Guides ("What can I make?" is `list.ready`: every recipe ready now, over all benches, with where; when none is, that is said and the ten closest follow). Kiln wares are among them, with the time of a banked batch and no pace: they are
+   counted from the bags alone, as the Kiln takes them. No Weapons tile: at 1280x720 nothing sits alone under the fold.
 3. **Trades**: the row of skill icons with your level, each a link.
-4. Two columns, moved up under the tiles once they have content: **New in your copy** (the 5 newest openings, as today's `newly`; what a level brought is one grouped line, "Smithing 12: 3 new pages", from
-   `levelNews(g, ups)`, and no toast) and **Close to opening** (today's `closest`, kept; its lines in the words of `leftLine`). R2 adds the **Featured page** (one a game day, picked by the
-   day's number from pages with a `look`; picture, first sentences, "Read on"). An empty box is not drawn; for a newcomer the
+4. Two columns, over the tiles: **New in your copy** (the 5 newest openings, as today's `newly`; what a level brought is one grouped line, "Smithing 12: 3 new pages", from
+   `levelNews(g, ups)`, and no toast) and **Close to opening** (today's `closest`, kept; its lines in the words of `leftLine`). An empty box is not drawn; for a newcomer the
    left one is replaced by **Good places to start**: your best trade, Food, the Forge (R2: the first quest).
-5. The ferry entry of today, last, as a plain link.
+5. **Page of the day** (`featuredOf`, home.ts), under the tiles and trades, so that these stay over the fold: picture, first sentences, "Read on". One a game day, of the pages behind the door `yours` with a `look` (3.1): a new character has none, and then there is no block.
+   Each page draws a number for the day and the highest is shown, so a page that opens at noon changes the choice only when it is the choice.
+6. The ferry entry of today, last, as a plain link.
 
 ### 2.4 Search
 - Suggestions from the first letter, under the box: up to 8 (6 on a phone), each with picture, title and kind ("Food", "Beast of the Greenwood"). Arrows
@@ -78,21 +80,28 @@ has a page in it; so does a group. No numbers beside them.
   stat words ("heal", "armour") for goods that give them; tier names ("Iron Sword" goes to the Sword page at its Iron row). Beside them one typed table of about 15 **everyday words**
   that lead to a list (`EVERYDAY` in site.ts: boss, potion, monster, bank...); a row is left out while its list is empty.
 - Nothing found: "Nothing by that name in your copy." The same words for a thing that exists and is not known. It never confirms.
+- **A slip of the finger** (`typo.ts`): when nothing goes by what was typed, names at one slip (two from 8 letters, none under 4) are shown under "Close to it:". Slips: a letter wrong, left out, one too many,
+  two the wrong way round. Only over pages this copy has: a thing that exists and is not known answers as one that does not.
 
 ### 2.5 List pages
 One component for all: a sentence, filter chips (`filterHtml`), the table, headings that sort (a second click reverses; default in bold below). The first column
 is always picture and link. A cell the player has not earned is an en dash, and one line under a table that has one says what it stands for (`dashNote`): no tip, a finger has none.
 **XP a minute** is worked out at your own level and speed by the game's own time formulas (`perMinute`); above your level it is a dash. Where width is short, plain XP goes first.
+**Cost and Profit** (`wikicost.ts`): what the whole quantity would cost bought now, ask by ask from the lowest, the counter in town filling in where it is lower; what the goods sell for after the tax, less that. What
+nobody sells is counted at the last hour's price (never under the last ask taken) and its row is marked "short"; "old" where that sale is more than a day gone. Marked rows stand after the others however the list is sorted by
+that column. One part without any price: a dash. Gear has a cost and no profit: no two pieces sell alike. A ware of the Kiln is counted as `kilnBank` takes it, pine logs and all. **Profit a minute** is at the bench, at the reader's level. **Sold in the last hour** and not the last day: the Trading Post's
+history is whole for two hours only (`HISTORY_KEEP`, market.ts).
+**On a phone** a list with columns it has no room for has "Sort by" over it, with every column that sorts; the number the rows go by is then printed under each name.
 | Id | Columns (default sort) | Chips |
 |---|---|---|
-| `list.beasts` | Creature, **Level**, Land, Habit, Felled. By Felled, most first, until two levels are known | by land |
+| `list.beasts` | Creature, **Level**, Land, Felled, XP a kill, Worth a kill. By Felled, most first, until two levels are known | by land |
 | `list.greats` | Name, Where, **Felled** | |
 | `list.food` | Food, **Heals**, Gives, Level to make, Price | Can make, Carried |
 | `list.draughts` | Draught, Does, Lasts, **Level to make**, Price | Can make, Carried |
 | `list.goods`, `list.materials`, `list.finds` | Good, **Kind**, Comes from, Used for (n known uses), Price, Had | the Trading Post's groups |
 | `list.gear.<weapon,offhand,armour,jewel>` | Piece, Slot, **Level to make**, Made at, Damage or Armour, Health | by slot, Can make |
 | `list.res.<skill>` | Name, **Level**, Gives, XP, XP a minute, Land, Taken | Can work |
-| `list.making.<station>` | Makes, **Level**, Takes, XP, XP a minute | Ready, then its groups (`craftKind`) |
+| `list.making.<station>` | Makes, **Level**, Takes, XP a minute, XP, Cost, Profit, Profit a minute, Sold in the last hour | Ready, then its groups (`craftKind`) |
 | `list.trades`, `list.lands`, `list.places` | Name, your level / levels / land | |
 Categories at the foot of a page are links to a list with its chip already set. There are no other category pages.
 
@@ -102,7 +111,8 @@ Categories at the foot of a page are links to a list with its chip already set. 
 - **Preview**: 250 ms over a link shows a card: picture, title, kind, the infobox's first three facts, the first sentence. For a good, `ui.matTip` as it is.
   Mouse only; a finger follows the link.
 - **Navbox**: a foldable band at the foot, a family laid out by rows (Bars: Copper, Iron...; Beasts of the Greenwood), this page in bold, not a link. Known
-  names only. Open on a desktop, folded on a phone. One in R1: the thing's own family; R2 adds its trade or land.
+  names only. Open on a desktop, folded on a phone. The first is the thing's own family; the second (`wikinav.ts`) its trade or its land, and is
+  left out when it would only say the first again.
 
 ## 3. What is shown when
 ### 3.1 Three doors
@@ -176,6 +186,8 @@ Lead: "**Wolf** is a beast of the Greenwood." Sections: What it has left you, Fr
 - **What it has left you**: "97 felled, about 7 g each." then Thing (P1), Came (P1: "41 of 97", under the sample "3 times"), How often (P2: "about 2 in 5", else a dash), In all (P3), Price (P2).
   Most often first; sortable from 8 rows. Uniques and sets first, gilt. Finds from before the count are ordinary rows, Came: "before you counted".
 - **Arms and armour**: Base, Pieces. **Where it is**: Land, Levels, Haunts, [Mark on map].
+- **XP a kill, Worth a kill** (infobox, and columns of the list): the player's own means. XP is what their kills gave, bonuses in it, counted from the day the record holds it (`felled`, two optional numbers;
+  spoils.ts `noteXp`). Worth is the coin and the goods that fell at Trading Post prices, from `RATE.kills` kills on; "At least" when something that fell has no price, gear among it.
 - Navbox: beasts of that land. Great ones: no Where table, "How it comes" first.
 
 ### 4.2 Resource (R1)
@@ -208,19 +220,22 @@ Land: Creatures (as `list.beasts`), What grows and lies there (as `list.res`), P
 ### 4.7 Station (R1, as a list page)
 `list.making.<station>` with a head: the trade, where it stands ("Forge, in town"), [Show me the way].
 
-### 4.8 Quest (R2)
-Source: `questbookLists`, nothing else. Quests offered, active or done have a page; others do not exist. Infobox: giver, land, level, state, time left. Sections: Details (start, needs, things to bring: current step only), Steps (done ones struck, the current
-one, never the next), Hints already opened, Rewards (`rewardBits`; what was really paid, once done), The story (`journal`, when done). Rotating notices have no page.
+### 4.8 Quest (R2, built)
+`src/game/wikiquest.ts`. Quests offered, active or done have a page; others do not exist, and what the board posts for a while has none. Facts: level, land, who gave it (a link once met) or where it was found, how it stands. Sections: the clue, words to
+know, Steps (the done ones and the running one: those ahead are neither written nor counted), Hints as far as opened, The reward in every state, from the function the Questbook's card reads (`rewardOf`, `questgives.ts`), and the story once done only.
+The goods named in the clue, the steps and the hints are links once they have a page. Its picture is the first of those goods, or else its land. The list `quests` has a Level column and a chip for each state.
 
-### 4.9 Person (R2)
-The townsfolk and waysiders met. Infobox: picture, trade, where, hours. Sections: what they answer to, what they sell or teach, quests known from them, standing. On the solo game, those who exist there.
-### 4.10 Shop (R2)
-Stock: Thing, Price, You hold. Then what they buy. The counter first; then each selling townsperson.
+### 4.9 Person (R2, built)
+`src/game/wikifolk.ts`. The townsfolk and waysiders, in the shared realm alone (nobody stands in the solo town). Met: their window was opened, or a quest of theirs was taken. That is kept with the reading marks (`person.<id>`), as is the counter's.
+Facts: trade, where, bench, standing with their patron. Sections: what to ask, what they fetch or take (goods with a page only), what they mend, quests known from them.
+### 4.10 Shop (R2, built)
+The counter in town, once stood at, in both worlds. Its stock: Thing, Price, Trading Post, You hold. Then what it pays for what the reader holds, dearest pile first.
 ### 4.11 Guide (R2)
 How a system works, 80 to 150 words and one table, opened when the window or event it explains has been met. **R1 has eight** (`src/data/wiki/guides.ts`): the six below, the goals and the vault; a line about what the reader has not met is left out (the door rule). They are linked from the main page, from Where-from and from everyday words in the search. First six, open from the start: The Trading Post, Item quality and item level, Mending, Resting and offline time, Levels
 and trades, The Marchbook itself. Later: rifts, contracts, camps, great ones, seasons, the croft, the Stair, parties, guilds, realm events. No coded odds.
-### 4.12 Unique and set (R2)
-Only those had. From the record, worn, bags, vault. Power text, lore, "Left by". A set page names its had pieces only and says nothing of a count.
+### 4.12 Unique and set (R2, built)
+`src/game/wikiunique.ts`. Only those had: from the record, worn, bags, vault, and once seen there for good (`unique.<id>`, `set.<id>.<base>` in the reading marks). Power, what it carries (as the best copy held has it), lore, "Who left it". A set page names its had
+pieces only and says nothing of a count.
 
 **By value**: goods, resources, trades, gear and lists answer the five questions many times an hour: R1. Quests, people and shops answer "where now", which the questbook and the fingerpost half do: R2.
 
@@ -246,7 +261,7 @@ Only those had. From the record, worn, bags, vault. Power text, lore, "Left by".
 - **Speed**: `known` once per dirty flag (today's `bookDirty` events, plus `inv` and level-ups, only while the window is open or for a lookup), under 3 ms at level 45; a page under 5 ms; a redraw at most once a second, scroll, focus,
   sort and folds kept. Closed, the window costs nothing. Words, pages and lists stay out of the main chunk, whose budget is 15 KB more: nothing in it may import `wikiknown`, `wikikit`, `wikirows`, `wikipages`,
   `wikilists` or `src/data/wiki/*` but through `import()`. (Measured after C's frame: main +41 KB, from the static imports in `src/ui/ui.ts`, `src/ui/wikinews.ts` and `src/ui/panels/tips.ts`. To be cut in F.)
-- **Saves**: none touched, no version bump, both simulation hashes unchanged. Browser storage: `seen` (§3.1).
+- **Saves**: one row grew (`felled`, §4.1), optional, no version bump, both simulation hashes unchanged. Browser storage: `seen` (§3.1).
 - **Solo and realm**: everything is read from what the client already has. Prices: `avgPrice` and the orders the market window uses. Rows refused by `rowListed` or `shutHere` do not exist here either. A field the realm client lacks gives a dash, never a zero.
 - **Phone** (under 700 px): full sheet. Header: menu, back, search, close; no title. The menu opens the nav column as a drawer; search is a full sheet with its suggestions. Infobox full width under the title, facts in two
   columns; contents box folded; P1 columns (P2 from 420 px); no table scrolls the page sideways; navboxes folded; targets 44 px; back is the header's arrow, and the phone's own.

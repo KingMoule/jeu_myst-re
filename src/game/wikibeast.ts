@@ -5,10 +5,11 @@ import { ACTS, COLS, EMPTY, FACTS, LEAD, LISTS, midway, SAY, TITLES } from '../d
 import { BOSSES, HEADINGS, type SectionId } from '../data/wikidefs';
 import { DELVE_NAME } from './dungeon';
 import type { Game } from './game';
-import { bestOf, STAIR_WARDEN } from './spoils';
+import { bestOf, STAIR_WARDEN, xpEach } from './spoils';
 import { townWire } from './townkit';
 import { levelFloor, levelsOf, openArticles, type ArticleHead } from './wiki';
-import { catsOf, crumbs, fact, inLead, leftLine, nextFact, once, own, plain, refs } from './wikikit';
+import { killWorth } from './wikicost';
+import { catsOf, crumbs, fact, gold, inLead, leftLine, nextFact, once, own, plain, refs } from './wikikit';
 import { landChip, landOf, ref, type Known } from './wikiknown';
 import { beastRank, leftBy, type Left } from './wikirows';
 import type { Entry, Fact, Navbox, Page, Ref, Row, Section } from './wikitypes';
@@ -133,8 +134,16 @@ function infobox(g: Game, id: string, rank: number, land: Ref, levels: string | 
         ]
       : []),
     { label: FACTS.felled, value: g.p.felled?.[id]?.[0] ?? null },
+    ...gainFacts(g, id),
     ...(elites > 0 ? [{ label: FACTS.elites, value: elites }] : []),
   ];
+}
+
+/** What a kill gives, by the player's own record: its XP and its worth, each once there is something to go by. */
+function gainFacts(g: Game, key: string): Fact[] {
+  const xp = xpEach(g.p, key), w = killWorth(g, key);
+  const worth = w && SAY.worth(gold(w.gold), w.least);
+  return [...(xp === null ? [] : [{ label: FACTS.xpEach, value: Math.round(xp) }]), ...(worth ? [{ label: FACTS.worth, value: w.old ? SAY.oldPrice(worth) : worth }] : [])];
 }
 
 /** The camps that muster it; with none, where the nearest hunt of it is told ('' when none is). */
@@ -172,6 +181,7 @@ function greatPage(g: Game, k: Known, e: Entry, head: ArticleHead): Page {
     facts: [
       { label: FACTS.land, value: landRef ?? (stair ? DELVE_NAME : FACTS.anyRift) },
       { label: FACTS.felled, value: g.p.felled?.[b.record]?.[0] ?? null },
+      ...gainFacts(g, b.record),
       ...nextFact(head),
     ],
     lead: LEAD.great({ title: e.title, land: landRef ? inLead(landRef) : stair ? DELVE_NAME : undefined, rift: !landRef && !stair }),

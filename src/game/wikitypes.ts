@@ -7,7 +7,7 @@ import type { ArticleKind, SectionId } from '../data/wikidefs';
 
 /** `yours`: open by the player's own record. `shown`: a window of the game names it. `named`: only a recipe's row does (§3.1): in no list, navbox, box or count. */
 export type Door = 'yours' | 'shown' | 'named';
-export type PageKind = ArticleKind | 'gear' | 'list' | 'guide';
+export type PageKind = ArticleKind | 'gear' | 'list' | 'guide' | 'quest' | 'person' | 'shop' | 'unique' | 'set';
 
 /** Another word the search takes for a page; `row`: the line of its table it means ("Iron Sword" on the Sword's page). */
 export interface Alias {
@@ -61,7 +61,8 @@ export interface Act {
 }
 
 /** null: not noted yet, or not known here. An en dash, never a zero. */
-export type Cell = string | number | null | Ref | Ref[] | { chips: Need[] } | Act;
+/** `line`: a sentence, with the markup of a lead (`**bold**`, `[[id|text]]`). */
+export type Cell = string | number | null | Ref | Ref[] | { chips: Need[] } | { line: string } | Act;
 
 export interface Fact {
   label: string;
@@ -89,6 +90,10 @@ export interface Row {
   lit?: boolean;
   /** The chips it answers to (`Chip.id`). */
   tags?: string[];
+  /** Columns (`Col.key`) whose number comes of an old price: the word stands beside it. */
+  old?: string[];
+  /** Columns whose number counts on something that is not for sale now: marked too, and never above one that is not. */
+  short?: string[];
 }
 
 export interface Table {
@@ -102,8 +107,8 @@ export interface Table {
   first?: number;
   /** The first so many are behind the reader: folded away, with "Show all" over the table. */
   behind?: number;
-  /** One line under it: what a dash stands for, what the last column counts. */
-  note?: string;
+  /** The lines under it: what a dash stands for, what a column counts ("XP a minute: ..." goes with that column). */
+  note?: string | string[];
 }
 
 /** A framed box in a section: one way to make a thing. */

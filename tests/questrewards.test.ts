@@ -15,7 +15,8 @@ import { accept, claim, shownTitle, wearTitle } from '../src/game/quests';
 import { PITY_CAP, PITY_STEP, chaseOdds, chestIlvl, chestSpec, rollChest } from '../src/game/questrewards';
 import { aTrophy, build, buildBlock, claimCroft, keepsakeEarned, mountedTrophies, swapMount } from '../src/game/homestead';
 import { setPlayerTitle, PATRONS } from '../src/game/contracts';
-import { questbookModel, rewardBits } from '../src/ui/questbook';
+import { questbookModel } from '../src/ui/questbook';
+import { rewardBits } from '../src/game/questgives';
 
 const SEED = 4242;
 const C1 = 'q_palisade';

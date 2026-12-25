@@ -27,6 +27,8 @@ export const SITE = {
   name: 'The Marchbook',
   search: 'Search the Marchbook',
   contents: 'Contents',
+  sortBy: 'Sort by',
+  sortTurn: 'The other way round',
   hide: 'hide',
   show: 'show',
   back: 'Back',
@@ -51,6 +53,7 @@ export const NAV_GROUPS = {
   trades: 'Trades',
   making: 'Making',
   land: 'The land',
+  people: 'People and quests',
   guides: 'Guides',
   recent: 'Recent',
 } as const;
@@ -101,6 +104,8 @@ export const SEARCH = {
   all: (typed: string): string => `All results for "${typed}"`,
   results: (typed: string): string => `Results for "${typed}"`,
   none: 'Nothing by that name in your copy.',
+  /** Over names a slip or two from what was typed. */
+  near: 'Nothing by that name in your copy. Close to it:',
   /** Under `none`: what to do next. The same for a thing that exists and one that does not. */
   noneNext: 'Try a shorter word, or browse here:',
   /** The heading over pages found by Pell's text and not by their name. */
@@ -122,6 +127,9 @@ export const UNDER = {
   list: 'List',
   guide: 'Guide',
   station: 'Station',
+  shop: 'Shop',
+  unique: 'Named piece',
+  set: 'Set',
 } as const;
 
 // ------------------------------------------------------------------ the lists
@@ -146,6 +154,9 @@ export const LISTS: Readonly<Record<string, ListWords>> = {
   'gear.offhand': { name: 'Off hand', lead: 'What goes in the other hand.' },
   'gear.armour': { name: 'Armour', lead: 'What is worn from head to foot. The chips narrow it to one part of you.' },
   'gear.jewel': { name: 'Rings and amulets', lead: 'Small pieces, worn for what they add and not for their armour.' },
+  named: { name: 'Named gear', lead: 'The named pieces and the sets that have passed through your hands.' },
+  quests: { name: 'Quests', lead: 'What you have under way, what is on offer to you, and what you have done.' },
+  people: { name: 'People and shops', lead: 'Those you have spoken with, and the counters you have stood at.' },
   trades: { name: 'Trades', lead: 'Every trade there is, each raised by doing it, and where you stand in it.' },
   lands: { name: 'Lands', lead: 'The lands of the realm by the levels that suit them.' },
   places: { name: 'Places', lead: 'The places you have found on foot.' },
@@ -389,7 +400,13 @@ export const NONE = {
   from: 'you have not found where it comes from',
   yet: 'none yet',
   parts: 'a part is missing',
+  unwatched: 'fired with nobody by',
   land: 'not one land alone',
+  cost: 'something it takes has no price',
+  xpEach: 'not counted yet',
+  worth: 'too few yet to say',
+  profit: 'no price to sell it at',
+  gain: 'above your level, or no price to sell it at',
 } as const;
 
 // ------------------------------------------------------------------ infobox labels
@@ -399,6 +416,8 @@ export const FACTS = {
   anyRift: 'Any rift',
   habit: 'Habit',
   felled: 'Felled',
+  xpEach: 'XP a kill',
+  worth: 'Worth a kill',
   elites: 'Elites felled',
   levels: 'Levels',
   haunts: 'Haunts',
@@ -412,7 +431,6 @@ export const FACTS = {
   taken: 'Taken',
   perk: 'Learned',
   nextPerk: 'Next to learn',
-  kind: 'Kind',
   tier: 'Tier',
   heals: 'Heals',
   effect: 'Effect',
@@ -469,6 +487,9 @@ export const TITLES = {
 } as const;
 
 export const COLS = {
+  cost: 'Cost',
+  profit: 'Profit',
+  gain: 'Profit a minute',
   thing: 'Thing',
   came: 'Came',
   often: 'How often',
@@ -501,6 +522,8 @@ export const COLS = {
   creature: 'Creature',
   habit: 'Habit',
   felled: 'Felled',
+  xpEach: 'XP a kill',
+  worth: 'Worth a kill',
   name: 'Name',
   food: 'Food',
   heals: 'Heals',
@@ -543,11 +566,16 @@ export const HOW = {
 export const MARKET = { price: 'Price now', ask: 'Lowest ask', bid: 'Highest bid', hour: 'Sold in the last hour' } as const;
 
 /** The line over what a beast has left. */
-export const FELLED_LINE = (n: number, gold?: string): string => `${n} felled${gold ? `, about ${gold} each` : ''}.`;
+export const FELLED_LINE = (n: number, gold?: string): string => `${n} felled${gold ? `, about ${gold} in coin each` : ''}.`;
 /** Came, for a find older than the count. */
 export const BEFORE_COUNT = 'before you counted';
 
 export const NOTES = {
+  /** Beside a number that comes of an old price, and its line under the table. */
+  oldMark: 'old',
+  shortMark: 'short',
+  old: 'Old: the last sale of something in it was more than a day ago.',
+  short: 'Short: a part is not for sale now, or not enough of it.',
   /** Under a table with dashes in it, for each column that has some. */
   dash: (column: string, none: string): string => `A dash under ${column}: ${none}.`,
   /** Under a beast's finds. */
@@ -594,13 +622,27 @@ export const SAY = {
   atBench: 'XP a minute at the bench',
   rateNote: 'XP a minute: at your level, with your speed and your XP bonuses.',
   /** The same under a bench's list, whose goods run out. */
+  /** What a kill was worth; `least` when some of what fell has no price. */
+  worth: (gold: string, least: boolean): string => `${least ? 'At least ' : ''}${gold} in coin and goods`,
+  xpNote: 'XP a kill: what yours gave on average, your bonuses in it.',
+  worthNote: 'Worth a kill: the coin and the goods yours left on average, at Trading Post prices. Gear is not counted.',
+  oldPrice: (gold: string): string => `${gold}, by an old price`,
+  unsold: (gold: string): string => `${gold}, but a part is not for sale now`,
+  costNote: 'Cost: what it takes, bought now from the Trading Post and the counter in town, the lowest first. What nobody sells is at the last hour’s prices.',
+  profitNote: 'Profit: what it sells for at the last hour’s prices, after the Trading Post’s tax, less the cost.',
   makeNote: 'XP a minute at the bench: at your level, with your XP bonuses. The time to gather what it takes is not counted.',
+  wareNote: 'A batch is counted with the pine logs that bank its fire. A fire you tend by hand burns more.',
+  gainNote: 'Profit a minute: at the bench, at your level.',
+  /** The same where the cost has no column. */
+  leftNote: 'Profit: what it sells for at the last hour’s prices, after the Trading Post’s tax, less what its parts would cost you now.',
   gear: 'Gear',
   /** Two ways to make one good, told apart by what the other does without: "Copper Bar ×6, with a crucible". */
   withA: (thing: string): string => `with ${/^[aeiou]/i.test(thing) ? 'an' : 'a'} ${thing.toLowerCase()}`,
   withSome: (thing: string): string => `with ${thing}`,
   /** Under what can be made now. */
   readyNote: 'XP a minute at the bench: at your level, with your XP bonuses. The time to gather what it takes is not counted.',
+  batch: (time: string): string => `${time} a batch`,
+  bankNote: 'The time of a ware is that of a banked batch, which fires with nobody by. The Kiln takes from your bags only.',
   /** The same page when nothing can. */
   readyNone: 'You lack a part for every recipe within your level just now. These come closest.',
   /** Under a trade's level table. */
@@ -666,8 +708,8 @@ export const EACH_LEVEL_OF: Readonly<Record<SkillId, readonly EachLevel[]>> = {
 
 // ------------------------------------------------------------------ everyday words
 
-/** Words a player types that name no page: the search offers `to` for them, first. Lower case; a prefix of three letters is enough. */
-export const EVERYDAY: readonly { words: readonly string[]; to: string }[] = [
+/** Words a player types that name no page: the search offers `to` for them, first; `or` while that has no page yet. Lower case; a prefix of three letters is enough. */
+export const EVERYDAY: readonly { words: readonly string[]; to: string; or?: string }[] = [
   { words: ['heal', 'healing', 'eat', 'meal', 'hungry'], to: 'list.food' },
   { words: ['potion', 'drink', 'buff', 'flask'], to: 'list.draughts' },
   { words: ['weapon', 'damage', 'attack'], to: 'list.gear.weapon' },
@@ -687,7 +729,10 @@ export const EVERYDAY: readonly { words: readonly string[]; to: string }[] = [
   { words: ['rarity', 'quality', 'affix', 'epic'], to: 'guide.quality' },
   { words: ['repair', 'broken', 'durability', 'mend'], to: 'guide.mending' },
   { words: ['death', 'die', 'rest', 'offline', 'away', 'regen'], to: 'guide.rest' },
-  { words: ['quest', 'goal', 'task', 'mission', 'contract', 'notice', 'reward'], to: 'guide.goals' },
+  { words: ['goal', 'task', 'contract', 'notice', 'reward'], to: 'guide.goals' },
+  { words: ['quest', 'mission', 'errand', 'riddle'], to: 'list.quests', or: 'guide.goals' },
+  { words: ['npc', 'person', 'townsfolk', 'vendor', 'merchant'], to: 'list.people', or: 'guide.trading' },
+  { words: ['unique', 'legendary', 'set'], to: 'list.named', or: 'guide.quality' },
   { words: ['level', 'levelling', 'leveling', 'experience', 'xp', 'technique'], to: 'guide.levels' },
   { words: ['craft', 'crafting', 'recipe', 'recipes'], to: 'list.ready' },
   { words: ['help', 'wiki', 'guide', 'how'], to: 'guide.book' },

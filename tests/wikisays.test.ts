@@ -19,9 +19,10 @@ import { listPage } from '../src/game/wikilists';
 import { page } from '../src/game/wikipages';
 import { sourcesLine } from '../src/ui/kit/links';
 import { search, wordsFor } from '../src/ui/wiki';
-import { homeHtml } from '../src/ui/wiki/home';
+import { featuredOf, homeHtml } from '../src/ui/wiki/home';
 import { pageHtml } from '../src/ui/wiki/page';
 import { navGroups, navHtml } from '../src/ui/wiki/shell';
+import { inRealm } from './fixtures/wikifield';
 
 const added: string[] = [];
 afterEach(() => {
@@ -36,8 +37,31 @@ const nameOf = (id: string): string => (UNIQUE[id] ?? BASE[id] ?? MAT[id]).name;
 const listed = (d: MonsterDef): string[] => [...d.drops.map((r) => r.id), ...(d.lean ?? []), ...(d.carry ? [d.carry] : [])];
 const pageOf = (g: Game, id: string): string => {
   const k = known(g), p = page(g, id, k)!;
-  return pageHtml(p, { words: wordsFor(WORDS[id], k), tables: Object.fromEntries(p.sections.flatMap((s) => (s.table ? [[s.table.id, { whole: true }]] : []))) });
+  return pageHtml(p, { words: wordsFor(id, WORDS[id], k), tables: Object.fromEntries(p.sections.flatMap((s) => (s.table ? [[s.table.id, { whole: true }]] : []))) });
 };
+
+describe.each([['alone', (g: Game) => g], ['in a realm', inRealm]] as const)('what Pell says of a thing only shown, %s', (_, world) => {
+  const fresh = () => world(new Game(newGame('Wick', 4102), 4102));
+  const YEAR = Array.from({ length: 365 }, (_, d) => d);
+  it('is nothing: a new character has pages, none with his words, and no page of the day in a year', () => {
+    const g = fresh(), k = known(g);
+    const written = k.listed.filter((e) => WORDS[e.id]);
+    expect(written.length).toBeGreaterThan(10);
+    for (const e of written) {
+      expect(e.door, e.id).toBe('shown');
+      expect(wordsFor(e.id, WORDS[e.id], k), e.id).toBeUndefined();
+    }
+    for (const day of YEAR) expect(featuredOf(k, WORDS, day)).toBeNull();
+    expect(homeHtml({ reader: 'Wick', known: k, trades: [], newly: [], brought: [], near: [], pic: () => '', featured: null })).not.toContain('wk-feat');
+  });
+  it('opens with the first of it met or worked, and the day picks among those alone', () => {
+    const g = fresh();
+    g.p.beasts = { wolf: 1 };
+    const k = known(g);
+    expect(wordsFor('beast.wolf', WORDS['beast.wolf'], k)?.look).toBeTruthy();
+    for (const day of YEAR) expect(k.entries.get(featuredOf(k, WORDS, day)!.id)!.door).toBe('yours');
+  });
+});
 
 describe('the Marchbook: what a page may say', () => {
   it('300 kills of every kind: no page and no search gives a thing that has not fallen, told of or not', () => {

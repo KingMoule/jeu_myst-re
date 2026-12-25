@@ -17,7 +17,8 @@ const rows = (p: Page, id: string): Row[] => part(p, id)?.table?.rows ?? [];
 const fact = (p: Page, label: string) => p.facts.find((f) => f.label === label)?.value;
 const strip = (g: Game): Game => (g.p.inv.fill(null), g.p.stash.fill(null), g);
 const find = (g: Game, ...ids: string[]): Game => (ensurePlaces(mine(g)).found.push(...ids), g);
-const names = (p: Page): string[] => p.nav.flatMap((n) => n.rows.flatMap((r) => r.refs.map((x) => x.id)));
+/** Its own family: the first box (the second is wikinav.ts's). */
+const names = (p: Page): string[] => p.nav.slice(0, 1).flatMap((n) => n.rows.flatMap((r) => r.refs.map((x) => x.id)));
 const isHere = (kind: string) => kind === 'land' || kind === 'place';
 const allPlaces = PLACES.map((p) => p.id).filter((id) => PLACE_LORE[id]);
 
@@ -126,7 +127,7 @@ describe('a land', () => {
     const g = opened();
     let p = page(g, 'land.1')!;
     expect(p.sections.filter((s) => s.words).map((s) => s.words)).toEqual(['signs']);
-    expect(p.nav).toEqual([]);
+    expect(p.nav.map((n) => n.title)).toEqual(['The Greenwood']);
     // (a sixth page of the Greenwood, and one of the Mirefen)
     Object.assign(g.p.beasts!, { bandit: 1, toad: 1 });
     p = page(g, 'land.1')!;
@@ -151,6 +152,6 @@ describe('a place', () => {
     expect(p.crumbs.map((r) => r.id)).toEqual(['home', 'list.places']);
   });
   it('alone in its land has no navbox', () => {
-    expect(page(find(field(), 'gw_lookout'), 'place.gw_lookout')!.nav).toEqual([]);
+    expect(page(find(field(), 'gw_lookout'), 'place.gw_lookout')!.nav.some((n) => n.title.startsWith('Places of'))).toBe(false);
   });
 });

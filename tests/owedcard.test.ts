@@ -39,7 +39,7 @@ describe('The Door Below the Door', () => {
   it('on offer with one unique owed: its reward line says so and no odds, then the name and its lore line', () => {
     const g = reader('q_palisade');
     const u = UNIQUE.u_bramblecoat;
-    expect(card(g, DOOR).owed).toEqual([{ name: u.name, lore: u.lore }]);
+    expect(card(g, DOOR).owed).toEqual([{ id: u.id, name: u.name, lore: u.lore }]);
     expect(card(g, DOOR).reward).toContain('a reward chest (it may hold a unique owed to you)');
     const html = bookHtml(questbookModel(g), 'available', desk);
     expect(html).toContain(HOLDS);

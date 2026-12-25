@@ -12,7 +12,8 @@ import { MAT } from '../src/data/items';
 import { accept, claim, defOf, markSeen, markerSpec, newQuestSave, pinQuest, questView, readWelcome } from '../src/game/quests';
 import { WEEK_ID, WEEK_LEN, weekRiddle } from '../src/game/notices';
 import { ROUND_ID, longRound } from '../src/game/longround';
-import { Questbook, bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questCard, questbookModel, questOp, rewardBits, stepNeeds, waitLine } from '../src/ui/questbook';
+import { Questbook, bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questCard, questbookModel, questOp, stepNeeds, waitLine } from '../src/ui/questbook';
+import { rewardBits } from '../src/game/questgives';
 
 const SEED = 4242;
 const T0 = 1_800_000_000_000;

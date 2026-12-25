@@ -243,7 +243,7 @@ const tusk: Page = {
   entry: entry('item', 'pt_boartusk', 'Boar Tusk', 'Monster parts', 'named'),
   crumbs: [HOME, list('goods', 'All goods')],
   picture: { kind: 'item', key: 'pt_boartusk' },
-  facts: [{ label: 'Kind', value: 'Monster parts' }, { label: 'Tier', value: 1 }, { label: 'Price now', value: '12 g' }, { label: 'General Goods pays', value: '4 g' }, { label: 'You hold', value: 0 }],
+  facts: [{ label: 'Tier', value: 1 }, { label: 'Price now', value: '12 g' }, { label: 'General Goods pays', value: '4 g' }, { label: 'You hold', value: 0 }],
   lead: '**Boar Tusk** is used in 2 things you know of.',
   stub: 'This page is a stub. It will grow as you gather, make or find the thing.',
   sections: [
@@ -353,7 +353,7 @@ const forge: ListPage = {
   chips: [{ id: 'ready', name: 'Ready', n: 6 }, { id: 'Bars', name: 'Bars', n: 3 }, { id: 'Arms', name: 'Arms', n: 5 }, { id: 'Armour', name: 'Armour', n: 6 }, { id: 'Tools', name: 'Tools', n: 1 }],
   table: {
     id: 'making.forge', sort: 'level', note: 'XP a minute: at your level, while the goods last.',
-    cols: [col('makes', 'Makes'), col('level', 'Level', 1, true), col('takes', 'Takes', 2), col('rate', 'XP a minute at the bench', 2, true), col('xp', 'XP', 3, true)],
+    cols: [col('makes', 'Makes'), col('level', 'Level', 1, true), col('takes', 'Takes', 2), col('rate', 'XP a minute at the bench', 2, true), col('xp', 'XP', 3, true), col('cost', 'Cost', 3, true), col('profit', 'Profit', 3, true), col('gain', 'Profit a minute', 3, true), col('sold', 'Sold in the last hour', 3, true)],
     rows: (
       [
         ['smelt_1', COPPER_BAR, 1, [need('ore_copper', 2, 31)], 420, 14, 'Bars', true], ['smith_sword_1', r('gear.sword', 'Copper Sword', 'smith_sword_1'), 2, [need('bar_copper', 2, 14)], 1200, 60, 'Arms', true], ['smith_helm_1', r('gear.helm', 'Copper Helm', 'smith_helm_1'), 3, [need('bar_copper', 2, 14)], 1200, 60, 'Armour', true],
@@ -364,7 +364,7 @@ const forge: ListPage = {
         ['smelt_2', mat('bar_iron', 'Iron Bar'), 15, [need('ore_iron', 2, 0)], null, 36, 'Bars', false], ['smith_sword_2', r('gear.sword', 'Iron Sword', 'smith_sword_2'), 16, [need('bar_iron', 2, 0)], null, 156, 'Arms', false], ['smith_helm_2', r('gear.helm', 'Iron Helm', 'smith_helm_2'), 17, [need('bar_iron', 2, 0)], null, 156, 'Armour', false],
         ['smith_axe_2', r('gear.axe', 'Iron Greataxe', 'smith_axe_2'), 19, [need('bar_iron', 3, 0)], null, 234, 'Arms', false],
       ] as [string, Ref, number, Need[], number | null, number, string, boolean][]
-    ).map(([id, makes, level, chips, rate, xp, kind, ready]) => row(id, [makes, level, { chips }, rate, xp], { tags: ready ? [kind, 'ready'] : [kind] })),
+    ).map(([id, makes, level, chips, rate, xp, kind, ready]) => row(id, [makes, level, { chips }, rate, xp, null, null, null, ''], { tags: ready ? [kind, 'ready'] : [kind] })),
   },
 };
 const beasts: ListPage = {
@@ -376,15 +376,15 @@ const beasts: ListPage = {
   chips: [{ id: 'land.1', name: 'The Greenwood', n: 6 }, { id: 'land.2', name: 'The Mirefen', n: 1 }],
   table: {
     id: 'beasts', sort: 'level', note: 'A dash: not noted yet.',
-    cols: [col('name', 'Creature'), col('level', 'Level', 1, true), col('land', 'Land', 2), col('habit', 'Habit', 3), col('felled', 'Felled', 1, true)],
+    cols: [col('name', 'Creature'), col('level', 'Level', 1, true), col('land', 'Land', 2), col('felled', 'Felled', 1, true)],
     rows: [
-      row('beast.moss_slime', [beast('moss_slime', 'Moss Slime'), 1, GREENWOOD, 'Leaves a burning trail.', 88], { tags: ['land.1'] }),
-      row('beast.thicket_whelp', [beast('thicket_whelp', 'Thicket Whelp'), 4, GREENWOOD, 'Hunts in packs.', 26], { tags: ['land.1'] }),
-      row('beast.stonebrow_ram', [beast('stonebrow_ram', 'Stonebrow Ram'), 6, GREENWOOD, 'Lowers its head and charges.', 19], { tags: ['land.1'] }),
-      row('beast.wolf', [beast('wolf', 'Grey Wolf'), 7, GREENWOOD, 'Hunts in packs.', 312], { tags: ['land.1'], gilt: true }),
-      row('beast.bandit', [beast('bandit', 'Hedge Bandit'), 9, GREENWOOD, 'Raises a shield.', 41], { tags: ['land.1'] }),
-      row('beast.boar', [beast('boar', 'Thornback Boar'), null, GREENWOOD, 'Charges when it is hurt.', 1], { tags: ['land.1'] }),
-      row('beast.siltcoil', [beast('siltcoil', 'Siltcoil'), null, r('land.2', 'The Mirefen'), 'Burrows.', 2], { tags: ['land.2'] }),
+      row('beast.moss_slime', [beast('moss_slime', 'Moss Slime'), 1, GREENWOOD, 88], { tags: ['land.1'] }),
+      row('beast.thicket_whelp', [beast('thicket_whelp', 'Thicket Whelp'), 4, GREENWOOD, 26], { tags: ['land.1'] }),
+      row('beast.stonebrow_ram', [beast('stonebrow_ram', 'Stonebrow Ram'), 6, GREENWOOD, 19], { tags: ['land.1'] }),
+      row('beast.wolf', [beast('wolf', 'Grey Wolf'), 7, GREENWOOD, 312], { tags: ['land.1'], gilt: true }),
+      row('beast.bandit', [beast('bandit', 'Hedge Bandit'), 9, GREENWOOD, 41], { tags: ['land.1'] }),
+      row('beast.boar', [beast('boar', 'Thornback Boar'), null, GREENWOOD, 1], { tags: ['land.1'] }),
+      row('beast.siltcoil', [beast('siltcoil', 'Siltcoil'), null, r('land.2', 'The Mirefen'), 2], { tags: ['land.2'] }),
     ],
   },
 };
@@ -424,8 +424,9 @@ export const FIXTURE_LISTS: Readonly<Record<string, ListPage>> = Object.fromEntr
 
 const pages = Object.values(FIXTURES).map((p) => p.entry);
 /** As `known` gives it. Links of the pages above may lead to things that are not here: treat them as dead only in tests of your own. */
-export const FIXTURE_KNOWN: { entries: ReadonlyMap<string, Entry>; listed: readonly Entry[]; lists: readonly Entry[] } = {
+export const FIXTURE_KNOWN: { entries: ReadonlyMap<string, Entry>; listed: readonly Entry[]; lists: readonly Entry[]; had: ReadonlySet<string> } = {
   entries: new Map([...pages, ...Object.values(FIXTURE_LISTS).map((l) => l.entry)].map((e) => [e.id, e])),
   listed: pages.filter((e) => e.door !== 'named'),
   lists: Object.values(FIXTURE_LISTS).map((l) => l.entry),
+  had: new Set(),
 };
