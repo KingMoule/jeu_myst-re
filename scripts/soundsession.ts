@@ -6,7 +6,7 @@
 // (how loud each one is: scripts/soundcheck.mjs)
 import { newFieldEar, ownStrokeOf, scanField } from '../src/audio/field';
 import { FieldSound } from '../src/audio/fieldsound';
-import { Throttle } from '../src/audio/sfx';
+import { honourOf, Throttle } from '../src/audio/sfx';
 import type { Out } from '../src/audio/synth';
 import { Game } from '../src/game/game';
 import { GOAL_TARGETS, findTarget } from '../src/game/goalmarker';
@@ -61,11 +61,12 @@ const add = (r: Record<string, number>, k: string, n = 1) => (r[k] = (r[k] ?? 0)
 
 const cue = (k: string, arg?: unknown) => {
   if (!gaps.allow(k, now)) return;
-  if (k === 'gather') reaped = now;
+  if (k === 'gather' || k === 'craft') reaped = now;
   heard.push({ t: now, k: arg === undefined ? k : `${k}.${arg}`, s: stage });
 };
 g.on('sfx', (k: string, arg?: unknown) => cue(k, arg));
-for (const [event, k] of [['hurt', 'hurt'], ['death', 'death'], ['levelup', 'levelup'], ['gold', 'coin']]) g.on(event as never, (() => cue(k)) as never);
+for (const [event, k] of [['hurt', 'hurt'], ['death', 'death'], ['gold', 'coin']]) g.on(event as never, (() => cue(k)) as never);
+g.on('levelup', (_: string, level: number) => cue('levelup', honourOf(level)));
 
 function doing(): string {
   const a = g.action;

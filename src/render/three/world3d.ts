@@ -310,16 +310,22 @@ export function withSway<M extends THREE.Material>(
  * lit colour. Works for instanced and batched meshes.
  *
  * With `uMoon` the moon catches the model's tops and left sides (by its own normals), so what stands in the dark has a
- * lit edge. Not for what sways: trees and tufts stay the dark the lit figures stand before.
+ * lit edge. Not for what sways: trees and tufts stay the dark the lit figures stand before. A low sun in the wild lights
+ * the same edge in its own colour: `uRim.x` is the side it comes from, 1 the left (moon, dusk) to -1 the right (dawn),
+ * `uRim.y` the share of it on tops: more at dusk, whose blue sky would have every back to itself.
  */
 export const MOON_RIM = 0.36;
+export const SUN_RIM = 0.3;
+const RIM_TOP = 0.55, DUSK_TOP = 2;
 const NO_MOON = { value: new THREE.Vector3() };
-export function withTintGlow<M extends THREE.Material>(mat: M, u: { uGlowK: { value: number }; uMoon?: { value: THREE.Vector3 } }): M {
+const LEFT = { value: new THREE.Vector2(1, RIM_TOP) };
+export function withTintGlow<M extends THREE.Material>(mat: M, u: { uGlowK: { value: number }; uMoon?: { value: THREE.Vector3 }; uRim?: { value: THREE.Vector2 } }): M {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGlowK = u.uGlowK;
     sh.uniforms.uMoon = u.uMoon ?? NO_MOON;
+    sh.uniforms.uRim = u.uRim ?? LEFT;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTintGlow;\nvarying vec3 vMoon;\nuniform vec3 uMoon;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTintGlow;\nvarying vec3 vMoon;\nuniform vec3 uMoon;\nuniform vec2 uRim;')
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
@@ -335,7 +341,7 @@ export function withTintGlow<M extends THREE.Material>(mat: M, u: { uGlowK: { va
           tintK = getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb;
         #endif
         vTintGlow = tintBase * max(tintK - 1.0, vec3(0.0));
-        vMoon = uMoon * (0.35 + 0.65 * tintBase) * (0.55 * max(normal.y, 0.0) + max(-normal.x, 0.0));`,
+        vMoon = uMoon * (0.35 + 0.65 * tintBase) * (uRim.y * max(normal.y, 0.0) + max(-normal.x * uRim.x, 0.0));`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTintGlow;\nvarying vec3 vMoon;\nuniform float uGlowK;')
@@ -846,7 +852,7 @@ export class World3D {
   /** How much of a model's tint above white glows on its own (hover, hit flash, lantern glass): more after dark. */
   private glowU = { uGlowK: { value: 0.3 } };
   /** The same with the moon's rim (MOON_RIM), for what stands or walks: not for what the wind moves. */
-  private moonU = { uGlowK: this.glowU.uGlowK, uMoon: { value: new THREE.Vector3() } };
+  private moonU = { uGlowK: this.glowU.uGlowK, uMoon: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector2(1, RIM_TOP) } };
   private spriteMat = withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.moonU);
   /** The wind's clock and strength (x: time, y: strength 0..1), shared by every swaying material. */
   private windU = { uWind: { value: new THREE.Vector2(0, 1) } };
@@ -1324,7 +1330,10 @@ export class World3D {
     (this.water.material as THREE.MeshStandardMaterial).envMapIntensity = 0.5 * (1 - 0.7 * night);
     this.lavaU.uLava.value.set(this.time, 0.7 + 0.8 * night);
     this.glowU.uGlowK.value = this.delve ? 0.6 : 0.3 + 0.4 * night;
-    this.moonU.uMoon.value.set(0.55, 0.72, 1).multiplyScalar(delve ? 0 : MOON_RIM * night);
+    const moon = delve ? 0 : MOON_RIM * night, low = SUN_RIM * (day?.rim ?? 0), c = this.sun.color;
+    this.moonU.uMoon.value.set(0.55 * moon + c.r * low, 0.72 * moon + c.g * low, moon + c.b * low);
+    const dawn = low > 0 && day!.sunX > 0;
+    this.moonU.uRim.value.set(dawn ? (moon - low) / (moon + low) : 1, low && !dawn ? (RIM_TOP * moon + DUSK_TOP * low) / (moon + low) : RIM_TOP);
     this.windU.uWind.value.set(this.time, this.wind);
     // the Stillwhite's frost on the grass comes and goes over a few seconds when the season turns
     if (this.season !== null) this.frost = frostStep(this.frost, frostTarget(this.season, this.quality), dt);

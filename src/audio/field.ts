@@ -106,10 +106,32 @@ export function ownWork(g: Game): Work | null {
   return a.type === 'dig' ? 'mining' : workOf(a.node.def.skill);
 }
 
-export const weaponOf = (a: AgentState): Weapon => {
-  const k = weaponKind(a.gear?.weapon?.base);
+/** What the player makes at a bench, as it sounds; ore on the forge's fire is not struck. */
+export type Bench = 'forge' | 'bellows' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery' | 'yard';
+export function ownBench(g: Game): Bench | null {
+  const a = g.action;
+  if (a?.type !== 'craft' || g.path.length) return null;
+  const { station, outMat } = a.recipe;
+  if (station === 'kiln') return null;
+  return station === 'forge' && outMat?.id.startsWith('bar_') ? 'bellows' : station;
+}
+/** Seconds until the piece in the player's hands is done (game.ts, the `craft` action). */
+export function craftLeft(g: Game): number {
+  const a = g.action;
+  if (a?.type !== 'craft') return 0;
+  const r = a.recipe;
+  return r.time * Math.max(0.5, 1 - (g.level(r.skill) - r.level) * 0.01) - a.timer;
+}
+
+/** How much there is about to drown the player's own blows, 0 to 1: the rain most (its hiss covers a slap), a crowd that fights. */
+export const dinOf = (crowd: number, rain: boolean): number => (rain ? 0.6 : 0) + 0.4 * Math.min(1, Math.max(0, crowd - 4) / 12);
+
+/** The family of a weapon by its base: bare hands when there is none. */
+export const familyOf = (base: string | undefined): Weapon => {
+  const k = weaponKind(base);
   return k === 'sword' || k === 'axe' || k === 'bow' || k === 'staff' ? k : 'fist';
 };
+export const weaponOf = (a: AgentState): Weapon => familyOf(a.gear?.weapon?.base);
 export const workOf = (skill: string): Work | null => WORKS[skill] ?? null;
 /** What rings instead of thudding when struck. */
 export const hardHide = (d: MonsterDef): boolean => d.shape === 'golem' || d.shape === 'shell' || d.shape === 'crab' || d.shape === 'snapper' || d.shape === 'urchin' || d.shape === 'colossus' || d.shape === 'treeling';

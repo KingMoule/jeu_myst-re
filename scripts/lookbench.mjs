@@ -1,7 +1,7 @@
 // The look bench: contact sheets of everything the game draws, the same on every run, and what a machine can measure
 // on them (docs/LOOKBENCH.md says how to read and judge them).
 //   npm run look                                    everything, into shots/look/now
-//   npm run look -- --only creatures,icons          some families: creatures characters nature buildings lands scenes motion icons panels map
+//   npm run look -- --only creatures,icons          some families: creatures characters nature buildings lands scenes hours motion icons panels map
 //   npm run look -- --out before                    another name for the run
 //   npm run look -- --out after --against before    and sheets of what changed since that run (a name, or a folder)
 //   npm run look -- --view 3d                       one view only (3d or 2d)
@@ -19,7 +19,7 @@ const opt = (k, d) => {
   const i = args.indexOf('--' + k);
   return i >= 0 ? args[i + 1] : d;
 };
-const DRAWN = ['creatures', 'characters', 'nature', 'buildings', 'lands', 'scenes', 'motion'];
+const DRAWN = ['creatures', 'characters', 'nature', 'buildings', 'lands', 'scenes', 'hours', 'motion'];
 const SCENES = ['scenes'];
 const ALL = [...DRAWN, 'icons', 'panels', 'map'];
 const only = opt('only', ALL.join(',')).split(',');
@@ -254,6 +254,19 @@ worst('Melt into the ground by day (share of the outline lost)', 'lost', false, 
 worst('Melt into the ground by night', 'nightLost', false, 10, pct);
 worst('Flat (blocks with nothing in them)', 'flat', false, 10, pct);
 for (const c of cells) if (c.read.ms) say(`  ${c.sheet} ${c.id}: ${c.read.ms.toFixed(1)} ms${c.read.calls ? `, ${c.read.calls} calls, ${Math.round(c.read.triangles / 1000)}k triangles` : ''}`);
+// each hour's middle edge and mean share lost, beside the same before (hours family)
+const hourTable = (list) => {
+  const t = new Map();
+  for (const c of list) {
+    if (!('hourEdge' in c.read)) continue;
+    const [, land, hour] = c.id.match(/@(\w)\.(.*)$/), k = `${c.sheet.endsWith('2d') || c.sheet.includes('2d-') ? '2d' : '3d'} ${hour}`;
+    for (const key of [`${k}|${land}`, `${k}|all`]) t.set(key, [...(t.get(key) ?? []), c.read]);
+  }
+  return new Map([...t].map(([k, l]) => [k, `e${mid(l.map((r) => r.hourEdge)).toFixed(1)} l${(100 * mean(l.map((r) => r.hourLost))).toFixed(0)}`]));
+};
+const now = hourTable(cells), was = opt('against', '') ? hourTable(JSON.parse(readFileSync(join(dirOf(opt('against', '')), 'look.json'), 'utf8')).sheets.flatMap((s) => s.cells.map((c) => ({ ...c, sheet: s.name })))) : new Map();
+if (now.size) say('Hour by hour (middle edge, % of the outline lost):');
+for (const k of new Set([...now.keys()].map((k) => k.split('|')[0]))) say(`  ${k.padEnd(24)} ${['all', 'A', 'D', 'G', 'J'].filter((l) => now.has(`${k}|${l}`)).map((l) => `${l} ${was.has(`${k}|${l}`) ? `${was.get(`${k}|${l}`)} > ` : ''}${now.get(`${k}|${l}`)}`).join(' | ')}`);
 const kinds = new Map();
 for (const f of findings) kinds.set(`${f.kind}${f.view ? ` (${f.view})` : ''}`, [...(kinds.get(`${f.kind}${f.view ? ` (${f.view})` : ''}`) ?? []), f]);
 for (const [k, l] of kinds) say(`${k}: ${l.sort((a, b) => b.value - a.value).slice(0, 14).map((f) => `${f.what}${f.value <= 1 && f.value > 0 ? ` ${pct(f.value)}` : ''}`).join(', ')}${l.length > 14 ? `, and ${l.length - 14} more (look.json)` : ''}`);

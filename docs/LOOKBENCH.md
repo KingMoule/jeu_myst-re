@@ -5,7 +5,8 @@ where a machine can tell; a judge's marks for the rest. Dev only, never in the p
 
 ## Use
 1. Before you touch anything: `npm run look -- --out before` (everything, about a minute and a half) or one family,
-   `--only creatures` (under a minute). Families: creatures, characters, nature, buildings, lands, scenes, motion, icons, panels, map.
+   `--only creatures` (under a minute). Families: creatures, characters, nature, buildings, lands, scenes, hours,
+   motion, icons, panels, map.
 2. Make the change.
 3. `npm run look -- --out after --against before` (the same `--only`). **Read `shots/look/after/changed-*.png` first**: only
    what changed, before on the left, after on the right, with the measures that moved. Then the whole sheets around it.
@@ -22,6 +23,13 @@ The page's clock and dice are pinned, the game's loop is held, and the bench dra
 wind and season set by hand. Two runs of one build change nothing: every cell on a
 `changed-*` sheet is the change's own work. Figures stand on their own land's real ground, without names, bars, vignette or lantern.
 
+## The hours
+`--only hours` is the family for light: nine hours from night to the last light (`HOURS`, stage.ts), and at each the things a
+player looks for (beasts, people, two drops, two nodes) on the ground of a green, a fen, an ash and a snow land, then dawn
+and dusk through the seasons and the lands as wholes. The run prints an "Hour by hour" table: the middle `edge` and the share
+of outline `lost`, by view, hour and land, `before > after` with `--against`. An hour that lost where another gained is
+there at once: a change of light is judged on all of it, never on the hour one had in mind.
+
 ## What is measured, and how far to trust it
 On the sheets: `e` and `l` under each figure. All of it, by cell, in `look.json`. Colour differences are in OKLab x 100.
 
@@ -36,6 +44,7 @@ On the sheets: `e` and `l` under each figure. All of it, by cell, in `look.json`
 | colours of its own | share of a figure in colours no other of its family wears | a hint only: a thing may be meant to stand out |
 | `wound`, `thrown` (motion) | share of the outline that moved from rest to drawn back, and from there to the blow landed | under 20% the strike looks like standing. each moment is staged on the same spot, so a body that does not move reads 0 (checked in both views) |
 | `bright` (light) | a scene's mean lightness, and hours darker than the night | agrees with the eye |
+| `warm`, `hues` (hours) | a picture's mean from blue (below 0) to yellow, and how far its colours stand from their own mean | `hues` falls under a veil of one colour; compare one land with itself, not two lands |
 | ms, calls, triangles | the middle of 20 frames, the card waited for, alone on the PC | calls and triangles exact; compare ms only between runs on one PC |
 
 Dropped, for disagreeing with the eye: twins among buildings (a green roof and a brown one were "the same"). The machine does

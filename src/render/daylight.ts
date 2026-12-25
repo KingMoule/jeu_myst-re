@@ -23,6 +23,9 @@ export interface Daylight {
   ground: string;
   fog: string;
   night: number;
+  /** How much of the wild's low sun is in it, 0 .. 1, and of its light on edges (`overWild`); absent: none. */
+  low?: number;
+  rim?: number;
 }
 
 type Key = [number, Daylight];
@@ -88,6 +91,47 @@ export function overSnow(d: Daylight, k: number): Daylight {
   d.sunColor = lerpHex(d.sunColor, SNOW_LOW.sunColor, w);
   d.sky = lerpHex(d.sky, SNOW_LOW.sky, w);
   d.fog = lerpHex(d.fog, SNOW_LOW.fog, w);
+  return d;
+}
+
+/**
+ * The low sun outside the towns. What lies flat takes the sky's cool fill, what stands takes the sun and the bounce off
+ * the ground (a hemisphere light gives its sky to level faces and half its ground to upright ones): warm figures on a
+ * cool ground, where one warm light over all of it made them the same brown. The sun is lower too, for longer shadows
+ * and less of it on the level. Dawn is a pale gold over blue, dusk an amber over blue.
+ * `flat` (as strong as `haze`) and `up` are the classic view's: a tint for the ground alone, then one for everything.
+ */
+export const WILD_LOW = {
+  dawn: { sun: 2.5, sunColor: '#ffd8a8', sunY: 12, hemi: 1.35, sky: '#9cace4', ground: '#b8a08c', fog: '#b4c0d8', flat: '#94b4f2', haze: 0.24, up: '#ffe0c0' },
+  dusk: { sun: 2.3, sunColor: '#ffb066', sunY: 12, hemi: 2, sky: '#7ea8d8', ground: '#b88a68', fog: '#ab9ab8', flat: '#84b4cc', haze: 0.18, up: '#ffc48c' },
+};
+/**
+ * How far into dawn or dusk the light is, 0 .. 1. Wider than `lowSun`, which is spent halfway into the night while the
+ * brown of the evening is still in the sky; `night` is what tells a warm evening from a warm noon.
+ */
+export function edgeOfDay(d: Daylight): number {
+  const c = parseInt(d.sunColor.slice(1), 16);
+  return Math.min(1, Math.max(0, ((c >> 16) - (c & 255) + 40) / 140)) * Math.min(1, d.night / 0.15);
+}
+/**
+ * Turns dawn and dusk into the wild's, in place. `k` 0..1: how far from a town's light one is (a town keeps its own);
+ * `low` the day's `edgeOfDay`, read before `overSnow`; `snow` the share of snow in view: its sun stays pale; `pale` the
+ * share of any pale ground (snow, bare rock): what stands on it shows by being dark, so it is not lit up, and dawn, when
+ * both would be pale, keeps most of its plain light.
+ */
+export function overWild(d: Daylight, k: number, low: number, snow = 0, pale = snow): Daylight {
+  const w = Math.min(1, Math.max(0, k)) * low * (d.sunX > 0 ? 1 - 0.7 * pale : 1);
+  if (w <= 0.01) return d;
+  const to = d.sunX > 0 ? WILD_LOW.dawn : WILD_LOW.dusk, n = (a: number, b: number) => a + (b - a) * w;
+  d.sun = n(d.sun, to.sun);
+  d.sunY = n(d.sunY, to.sunY);
+  d.hemi = n(d.hemi, to.hemi);
+  d.sunColor = lerpHex(d.sunColor, to.sunColor, w * (1 - snow));
+  d.sky = lerpHex(d.sky, to.sky, w);
+  d.ground = lerpHex(d.ground, to.ground, w * (1 - 0.7 * pale));
+  d.fog = lerpHex(d.fog, to.fog, w);
+  d.low = w;
+  d.rim = w * (1 - 0.85 * pale);
   return d;
 }
 

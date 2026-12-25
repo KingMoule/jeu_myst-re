@@ -9,7 +9,7 @@ const shader = () => ({
 });
 const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
 const compile = (mat: THREE.Material, sh = shader()) => (mat.onBeforeCompile(sh as never, {} as never), sh);
-const RIM = 'vMoon = uMoon * (0.35 + 0.65 * tintBase) * (0.55 * max(normal.y, 0.0) + max(-normal.x, 0.0));';
+const RIM = 'vMoon = uMoon * (0.35 + 0.65 * tintBase) * (uRim.y * max(normal.y, 0.0) + max(-normal.x * uRim.x, 0.0));';
 
 describe('the moon on what stands', () => {
   it('lights the tops and the left sides: declared, worked out at the end of the colour block, added to the light', () => {
@@ -17,6 +17,8 @@ describe('the moon on what stands', () => {
     const sh = compile(withTintGlow(lambert(), { uGlowK: { value: 0.3 }, uMoon }));
     expect(sh.uniforms.uMoon).toBe(uMoon);
     expect(sh.vertexShader).toContain('uniform vec3 uMoon;');
+    expect(sh.vertexShader).toContain('uniform vec2 uRim;');
+    expect((sh.uniforms.uRim.value as THREE.Vector2).toArray()).toEqual([1, 0.55]); // from the left, about half on tops, unless told otherwise
     expect(sh.vertexShader).toContain('varying vec3 vMoon;');
     // after the tint's glow (it needs tintBase), before what follows the colour block
     const at = sh.vertexShader.indexOf(RIM);

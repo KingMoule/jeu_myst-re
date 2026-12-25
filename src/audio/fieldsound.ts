@@ -1,7 +1,7 @@
 /**
  * The sounds of what is done about the player (procedural WebAudio, no files), from what field.ts says is there: others'
  * blows by their weapon and by what they strike, the strokes of those at work, creatures that call and fall (beasts.ts),
- * the strokes of the player's own tool between two harvests, the sack, the weir and the woodcutter of the first lands.
+ * the strokes of the player's own tool between two harvests or two pieces made, the sack, the weir and the woodcutter of the first lands.
  * All of it stands under the player's own feedback: softer than a blow of theirs, thinned as the crowd grows
  * (`crowdShare`, `blowGap`), silent for a moment after each cue of their own (`HOLD`) and while a creature gives warning.
  * Eight channels and one long layer at most (placed.ts, `FIELD_CAPS`). Follows "Ambient sounds of the land".
@@ -10,7 +10,7 @@ import { SACK } from '../data/firstlands';
 import type { Game, Monster } from '../game/game';
 import { lookAt } from '../render/waysiders';
 import { cry, cryOf, CRY_SECS } from './beasts';
-import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, crowdShare, free, hardHide, hear, ownStrokeOf, ownWork, strokeOf, weaponOf, workOf, type Doer, type FieldEar, type Weapon, type Work } from './field';
+import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, craftLeft, crowdShare, free, hardHide, hear, ownBench, ownStrokeOf, ownWork, strokeOf, weaponOf, workOf, type Bench, type Doer, type FieldEar, type Weapon, type Work } from './field';
 import { Pace, PlacedSound, spot, type Spot } from './placed';
 import { turn } from './sfx';
 import { burst, filter, rnd, tone, type Out } from './synth';
@@ -27,6 +27,13 @@ export const OWN_WORK = { first: 1, later: 0.5, settle: 40, rod: 0.45 };
 export const OWN_LIFT: Record<Work, number> = { logging: 1.4, mining: 1, stonewright: 1, herbalism: 1.5, fishing: 1.2 };
 /** Seconds kept free round the cue of a harvest: after it, and before the next one is due. */
 export const CLEAR = { after: 0.2, before: 0.15 };
+/** The player at a bench: seconds from one stroke to the next, how long one lasts, its loudness against `FIELD_LEVEL.work`. */
+export const BENCH: Record<Bench, readonly [gap: number, secs: number, level: number]> = {
+  forge: [0.62, 0.2, 1], bellows: [0.8, 0.42, 1.5], hearth: [0.55, 0.26, 0.85], workbench: [0.46, 0.26, 1.3],
+  alembic: [0.5, 0.2, 0.9], lodge: [0.42, 0.12, 1.2], tannery: [0.75, 0.4, 1.4], yard: [0.5, 0.1, 1.1],
+};
+/** The bench is under the player's hands. */
+const HERE: Spot = { v: 1, hz: 9000, pan: 0 };
 /** What is left of it all while a creature gives warning. */
 const STEP_BACK = 0.4;
 /** A run of strokes at work, then a rest (in strokes): never a machine's beat. */
@@ -58,6 +65,10 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
   private beat = NaN;
   private stood = 0;
   private turned = 1;
+  /** The bench they stand at, the renderer's time of the next stroke there, strokes since they came. */
+  private bench: Bench | null = null;
+  private nextStroke = 0;
+  private pieces = 0;
   private spare = spot();
 
   constructor() {
@@ -81,7 +92,9 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
     const { ctx } = this.gr;
     const t = ctx.currentTime;
     this.blows(g, ear, clock, on && !back && t - own > HOLD, t);
-    this.ownStrokes(g, clock, on && !back && t - reaped > CLEAR.after);
+    const clear = on && !back && t - reaped > CLEAR.after;
+    this.ownStrokes(g, clock, clear);
+    this.benchStrokes(g, clock, clear);
     this.strokes(g, ear, clock, on && !back);
     this.things(g, ear, on && !back);
     if (!on) return this.rest();
@@ -134,6 +147,23 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
     this.work(kind, s, v, (this.turned = turn(this.turned)), `own ${kind}`);
   }
 
+  /** What the player makes, stroke by stroke by what is done at that bench: softer as a long batch goes on, silent round each piece's cue. */
+  private benchStrokes(g: Game, clock: number, may: boolean) {
+    const kind = ownBench(g);
+    if (kind !== this.bench) {
+      this.nextStroke = clock + rnd(0.15, 0.35);
+      this.pieces = 0;
+      this.bench = kind;
+    }
+    if (!kind || clock < this.nextStroke) return;
+    const [gap, secs, level] = BENCH[kind];
+    this.nextStroke = clock + gap * rnd(0.85, 1.25);
+    // (a stroke is over before its piece is told)
+    if (!may || craftLeft(g) < secs + 0.05) return;
+    const { first, later, settle } = OWN_WORK;
+    this.atBench(kind, secs, FIELD_LEVEL.work * level * (later + (first - later) * Math.max(0, 1 - this.pieces++ / settle)) * rnd(0.6, 1));
+  }
+
   private strokes(g: Game, ear: FieldEar, clock: number, may: boolean) {
     const { workers } = ear;
     for (let i = 0; i < workers.n; i++) {
@@ -152,7 +182,7 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
       }
       s.left--;
       // (while the player works, one of the two channels is theirs)
-      if (may && (this.beat !== this.beat || !this.sounding('work'))) this.work(kind, hear(a!.x - g.p.x, a!.y - g.p.y, FIELD_REACH.work, this.spare), 1 / Math.sqrt(workers.n));
+      if (may && ((this.beat !== this.beat && !this.bench) || !this.sounding('work'))) this.work(kind, hear(a!.x - g.p.x, a!.y - g.p.y, FIELD_REACH.work, this.spare), 1 / Math.sqrt(workers.n));
     }
   }
 
@@ -278,6 +308,46 @@ export class FieldSound extends PlacedSound<'weir', keyof typeof FIELD_CAPS> {
     } else {
       tone(ctx, c.to, 'sine', 340 * j, 610 * j, c.t, 0.1, v * 0.8, 0.008);
       burst(ctx, w, c.to, c.t + 0.02, 0.18, v * 0.6, 'lowpass', 800, 0.02);
+    }
+  }
+
+  /** One stroke at the player's bench. */
+  private atBench(kind: Bench, secs: number, v: number) {
+    const c = this.at('work', HERE, secs, `own ${kind}`);
+    if (!c) return;
+    const { ctx } = this.gr!;
+    const w = this.white!;
+    const { to, t } = c;
+    const j = (this.turned = turn(this.turned));
+    if (kind === 'forge') {
+      // hot iron: a dull clank that does not ring as the smith's cold anvil does
+      tone(ctx, to, 'triangle', 250 * j, 130 * j, t, 0.08, v, 0.002);
+      tone(ctx, to, 'sine', 690 * j, 680 * j, t, 0.16, v * 0.4, 0.002);
+      burst(ctx, w, to, t, 0.04, v * 0.8, 'bandpass', 1500 * j, 0.002);
+    } else if (kind === 'bellows') {
+      burst(ctx, w, to, t, 0.4, v, 'bandpass', 430 * j, 0.16, 0.8);
+      if (Math.random() < 0.3) burst(ctx, w, to, t + rnd(0.1, 0.3), 0.025, v * 0.4, 'highpass', 2400 * j, 0.002);
+    } else if (kind === 'hearth') {
+      // turned in the pan; now and then the spoon on its rim
+      burst(ctx, w, to, t, 0.24, v * 0.7, 'bandpass', 2300 * j, 0.07, 0.8);
+      if (Math.random() < 0.3) tone(ctx, to, 'triangle', 830 * j, 800 * j, t + 0.06, 0.07, v * 0.6, 0.003);
+    } else if (kind === 'workbench') {
+      // a plane along the grain
+      burst(ctx, w, to, t, 0.24, v, 'bandpass', 1250 * j, 0.08, 1.3);
+    } else if (kind === 'alembic') {
+      const f = 360 * j;
+      tone(ctx, to, 'sine', f, f * 1.5, t, 0.07, v, 0.012);
+      if (Math.random() < 0.6) tone(ctx, to, 'sine', f * 1.2, f * 1.7, t + rnd(0.07, 0.12), 0.06, v * 0.7, 0.012);
+    } else if (kind === 'lodge') {
+      // a small knife in horn
+      burst(ctx, w, to, t, 0.1, v * 0.8, 'bandpass', 1850 * j, 0.025, 2);
+      tone(ctx, to, 'triangle', 540 * j, 470 * j, t, 0.05, v * 0.35, 0.004);
+    } else if (kind === 'tannery') {
+      burst(ctx, w, to, t, 0.38, v, 'bandpass', 640 * j, 0.15, 0.9);
+    } else {
+      // a chisel on stone
+      burst(ctx, w, to, t, 0.03, v, 'bandpass', 2000 * j, 0.002, 2);
+      tone(ctx, to, 'triangle', 720 * j, 690 * j, t, 0.06, v * 0.6, 0.002);
     }
   }
 

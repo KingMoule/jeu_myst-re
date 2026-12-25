@@ -67,7 +67,7 @@ import { tuftMask } from './three/grass';
 import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
-import { dayPhase, daylight, lerpHex, overSnow, windowGlow, type Daylight } from './daylight';
+import { dayPhase, daylight, edgeOfDay, lerpHex, overSnow, overWild, WILD_LOW, windowGlow, type Daylight } from './daylight';
 import { townGround } from './townground';
 import { townGroundSteps } from './townsurface';
 import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
@@ -160,6 +160,8 @@ interface Fallen {
 const DUSTS = [['#a89a80', '#8d806a'], ['#8f8a5c', '#a59a70'], ['#5f6144', '#77775a'], ['#7d736c', '#5c534e'], ['#f2f7fc', '#d6e2ee']];
 const STEP_DUST: BurstOpts = { n: 2, speed: 0.35, up: 0.55, life: 0.4, size: 0.045, grav: 0.5 };
 const FALL_DUST: BurstOpts = { n: 10, speed: 1.1, up: 0.9, life: 0.55, size: 0.065, grav: 0.6 };
+/** The grounds, beside snow and ice, too pale for a lit figure to show on (`overWild`), by the look's index. */
+const PALE_LOOK: readonly boolean[] = LOOK_NAMES.map((l) => l === 'rock' || l === 'snow' || l === 'frost' || l === 'saltflat');
 /** The player as drawn, whatever they wear over it. */
 const PLAYER_LOOK = { tunic: PLAYER_CLOTH, hair: PLAYER_HAIR, skin: PLAYER_SKIN };
 /** Where a shield is worn: tiles behind the middle, up (as on screen) and in front. */
@@ -2394,7 +2396,11 @@ export class Renderer implements Host3D {
     const s = this.scale;
     const three = this.three;
     const day = g.delve ? null : daylight(this.dayOverride ?? dayPhase(g.wallClock()));
-    if (three && day) overSnow(day, this.snowShare(dt));
+    if (day) {
+      const low = edgeOfDay(day), wild = this.wildShare(dt), snow = this.snowShare(dt);
+      if (three) overSnow(day, snow);
+      overWild(day, wild, low, snow, this.paleK);
+    }
     this.night = day?.night ?? 0;
     this.fullMoon = !g.delve && (this.moonOverride ?? isFullMoon(g.wallClock()));
     this.residents.update(g, this.t, this.calm);
@@ -2451,6 +2457,8 @@ export class Renderer implements Host3D {
           ctx.fillRect(sx, sy, s * 0.25 * (1 - phase / 0.6) + 2, 2);
         }
       }
+
+    if (!three && day?.low) this.lowTint(day, cw, ch);
 
     // ground marks (3D: painted on the ground, under feet and behind walls)
     // rift glow on the ground
@@ -2918,8 +2926,11 @@ export class Renderer implements Host3D {
 
   /** The share of snow and ice on the ground in view, eased (a few seconds) as the view moves; -1 until first looked at. */
   private snowK = -1;
+  /** The same for all pale ground: the snow, the bare rock about it, the salt flats. */
+  private paleK = 0;
   private snowShare(dt: number): number {
     let n = 0;
+    let pale = 0;
     const w = this.g.world;
     const x0 = Math.floor(this.camX);
     const y0 = Math.floor(this.camY);
@@ -2927,10 +2938,36 @@ export class Renderer implements Host3D {
       for (let x = -10; x <= 10; x += 5) {
         const t = w.tile(x0 + x, y0 + y);
         if (t === T.SNOW || t === T.ICE) n++;
+        else if (w.lookAt && PALE_LOOK[w.lookAt(x0 + x, y0 + y)]) pale++;
       }
     const k = Math.min(1, n / 18); // (a wood or a pond on the snow does not bring the orange back)
-    this.snowK = this.snowK < 0 ? k : this.snowK + (k - this.snowK) * Math.min(1, dt * 1.2);
+    const p = Math.min(1, (n + pale) / 18);
+    const ease = this.snowK < 0 ? 1 : Math.min(1, dt * 1.2);
+    this.paleK += (p - this.paleK) * ease;
+    this.snowK = this.snowK < 0 ? k : this.snowK + (k - this.snowK) * ease;
     return this.snowK;
+  }
+
+  /** 1 outside the towns, 0 in one (they keep their own evening), eased as one walks through the gate; -1 until first looked at. */
+  private wildK = -1;
+  private wildShare(dt: number): number {
+    const w = this.g.world, x = this.camX, y = this.camY;
+    const k = (w.towns ? townUnder(w.towns, x, y) : w.inTown(x, y)) ? 0 : 1;
+    this.wildK = this.wildK < 0 ? k : this.wildK + (k - this.wildK) * Math.min(1, dt * 0.9);
+    return this.wildK;
+  }
+
+  /**
+   * Classic 2D, the low sun in the wild: a cool haze on the ground alone, before anything stands on it. It lifts dark
+   * ground as it cools it: a figure's outline is dark, and a ground made darker swallowed it.
+   */
+  private lowTint(day: Daylight, cw: number, ch: number) {
+    const ctx = this.ctx;
+    const to = day.sunX > 0 ? WILD_LOW.dawn : WILD_LOW.dusk;
+    ctx.globalAlpha = to.haze * day.low!;
+    ctx.fillStyle = to.flat;
+    ctx.fillRect(-20, -20, cw + 40, ch + 40);
+    ctx.globalAlpha = 1;
   }
 
   /** Classic 2D has no lights: dusk and night tint the world instead (warm, then moonlit blue). */
@@ -2940,6 +2977,11 @@ export class Renderer implements Host3D {
     ctx.globalAlpha = Math.min(1, 0.5 * day.night);
     ctx.fillStyle = lerpHex('#ffb07a', '#4a5596', Math.min(1, Math.max(0, (day.night - 0.2) / 0.6)));
     ctx.fillRect(-20, -20, cw + 40, ch + 40);
+    if (day.low) {
+      ctx.globalAlpha = 0.4 * day.low;
+      ctx.fillStyle = (day.sunX > 0 ? WILD_LOW.dawn : WILD_LOW.dusk).up;
+      ctx.fillRect(-20, -20, cw + 40, ch + 40);
+    }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }

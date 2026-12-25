@@ -3933,3 +3933,23 @@
 - Reference hashes unchanged. Tests: `questvale`, `questvale-solo`, `questteach`. QA: PASS, six quests played in both worlds, two players, a
   restart, an old save.
 - Left: the goal of three new offers at Combat 5 is not met (1 or 2); the hand-over toast appears even when the second good is missing.
+
+## v0.255.1 — Polish: a purse, a blow and a bench of their own
+- `coin` is ours: a breath of cloth and three dull clinks, falling and out of step, instead of two rising square notes. Also in `questClaim`
+  and `bounty`.
+- `levelup` has three weights: a small honour (two soft notes, 7 dB under), a level (as before), every tenth level (a swell and a held chord).
+- The player's `hit` and `crit` sound by the weapon in hand, and are lifted over the rain and a crowd (up to 4 dB), not in a quiet fight. In the
+  busiest field the hit stands 12 dB over the rest (was 5 to 6), least 5 (was -2).
+- Between two crafted items each bench has its stroke (`BENCH` in `fieldsound.ts`), softer as a batch goes on, silent round each piece's cue.
+- `soundcheck.mjs`: scenes `craft-*` and `melee-of-20-<weapon>`. Figures: `docs/design/sound.md`. Nobody has listened. Tests: `sfx`, `fieldsound`.
+
+## v0.255.1 — Polish: the edges of the day in the wild
+- Low sun in the wild has its own light (`WILD_LOW`, `src/render/daylight.ts`): cool sky on level ground, warm sun and a warm rim on what
+  stands, longer shadows; the way into and out of it is slower. The 2D view tints the ground alone, then warms everything. Towns, noon
+  and night are unchanged.
+- The bench has a family `hours`: nine lights, four lands, the seasons, both views, with the edge of each figure against its ground.
+- 3D dusk, mean of the lands: edge 13.3 to 20.8, lost 32 % to 22 %. Dawn: 14.2 to 17.9, lost 30 % to 26 %.
+- The editor's touches: at dusk the rim's share on tops is larger (`DUSK_TOP`), so backs are warm and not lavender; the 2D haze is thinner
+  and greener, so grass stays green. Light stays at 3 on the bench until it is judged again.
+- Frame times level in both views, measured before the touches (they change values and one uniform's size, no pass or draw).
+- Left: the fen at dusk is still dark in 3D (brightness 26 against 36 by day); small drops on the fen in 2D; copper rock at dawn.

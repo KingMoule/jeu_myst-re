@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { changed, coloursOf, flatShare, likeness, maskOf, readability, signOf, strayShare, toLab, type Pic } from '../scripts/lib/look/measure';
+import { changed, coloursOf, flatShare, likeness, maskOf, moodOf, readability, signOf, strayShare, toLab, type Pic } from '../scripts/lib/look/measure';
 
 type RGB = [number, number, number];
 const paint = (w: number, h: number, at: (x: number, y: number) => RGB): Pic => {
@@ -18,6 +18,14 @@ const box = (x: number, y: number) => x >= 16 && x < 48 && y >= 24 && y < 56;
 const tall = (x: number, y: number) => x >= 28 && x < 36 && y >= 8 && y < 56;
 
 describe('look bench measures', () => {
+  it('tells a veil of one colour from warm light beside cool shade', () => {
+    const veil = moodOf(toLab(paint(8, 8, () => [120, 80, 50])));
+    const both = moodOf(toLab(paint(8, 8, (x) => (x < 4 ? [170, 120, 70] : [60, 70, 110]))));
+    expect(veil.warm).toBeGreaterThan(3);
+    expect(veil.hues).toBeLessThan(0.1);
+    expect(both.hues).toBeGreaterThan(3);
+  });
+
   it('lightness runs from black to white, greys have no colour', () => {
     const lab = toLab(paint(3, 1, (x) => [[0, 0, 0], [255, 255, 255], [128, 128, 128]][x] as RGB));
     expect(lab[0]).toBeCloseTo(0, 1);

@@ -23,8 +23,8 @@ import { FIRST_LAND } from './data/firstlands';
 import type { WaysideId } from './data/waysiders';
 import { PLACE_REACH, placeAt } from './game/places';
 import type { PlaceSite } from './game/world';
-import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
-import { newFieldEar, scanField } from './audio/field';
+import { APP_VERSION, honourOf, sfx, versionNotice, type SfxKind } from './audio/sfx';
+import { dinOf, familyOf, newFieldEar, scanField } from './audio/field';
 import { fieldSound } from './audio/fieldsound';
 import { hookQuestCues } from './audio/questcues';
 import { hookRiddleNews, riddleNewsHeard } from './ui/riddlenews';
@@ -474,7 +474,10 @@ async function boot() {
     const b = (e.target as HTMLElement)?.closest?.('button');
     if (b) play(b.hasAttribute('data-qt') ? 'page' : 'click');
   });
-  g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg));
+  // (a blow sounds by the weapon in the player's hand, while they fight: a realm tells of the last one when the foe is gone)
+  let fought = -9;
+  const inHand = () => (g.action?.type === 'attack' || performance.now() / 1000 - fought < 1.5 ? familyOf(g.p.equip.weapon?.base) : undefined);
+  g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg ?? (kind === 'hit' || kind === 'crit' ? inHand() : undefined)));
   hookQuestCues(g, play, () => riddleNewsHeard(g));
   hookRiddleNews(g, (text, color, ms) => ui.toast(text, color, ms));
   // ---- ambience: what reaches the ears is read from the game four times a second: the realm around (audio/realm.ts:
@@ -506,6 +509,8 @@ async function boot() {
     scanWild(g, hearing, townEar, wildEar, { phase, night });
     scanField(g, fieldEar);
     scanRoad(g, roadEar);
+    if (g.action?.type === 'attack') fought = performance.now() / 1000;
+    sfx.din = dinOf(fieldEar.crowd, hearing.rain);
     // (the season's place in the year: seasonAt's idx counts every season since the realm began)
     const spec = ambienceFor(hearing.zone, night, hearing.delve, seasonAt(g.now).idx % SEASONS.length);
     ambSpec = wildBed(townBed(spec, townEar), wildEar);
@@ -521,6 +526,7 @@ async function boot() {
     // nothing to hear (sound off, both settings off, a hidden tab): skip the looks at the world, catch up at once after
     const hear = listening(!!out, ambience.enabled, realm.music, document.hidden);
     if (!hear) {
+      sfx.din = 0;
       realmT = 0;
       crossing.forget();
       hearing.taxSeen = -1;
@@ -561,7 +567,7 @@ async function boot() {
   });
   g.on('hurt', () => play('hurt'));
   g.on('death', () => play('death'));
-  g.on('levelup', () => play('levelup'));
+  g.on('levelup', (_skill: string, level: number) => play('levelup', honourOf(level)));
   g.on('gold', () => play('coin'));
 
   // ---- after an update: the teaser notes since the version this browser last saw, once the welcome back is read

@@ -14,7 +14,7 @@ export interface Moved {
 /** Under this share of pixels two runs count as the same picture (LOOKBENCH.md: what two runs of one build differ by). */
 export const SAME = 0.004;
 /** What a measure must move by to be told of. */
-const STEP: Record<string, number> = { edge: 2, nightEdge: 2, lost: 0.06, nightLost: 0.06, value: 3, flat: 0.04, nightFlat: 0.04, stray: 0.05, bright: 3, calls: 12, triangles: 20000 };
+const STEP: Record<string, number> = { edge: 2, nightEdge: 2, lost: 0.06, nightLost: 0.06, value: 3, flat: 0.04, nightFlat: 0.04, stray: 0.05, bright: 3, hourEdge: 2, hourLost: 0.06, warm: 1.5, hues: 0.7, calls: 12, triangles: 20000 };
 
 const load = (png: string) =>
   new Promise<HTMLCanvasElement>((ok, no) => {

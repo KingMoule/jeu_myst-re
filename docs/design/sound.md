@@ -190,3 +190,41 @@ sounded. And `craft` was the same to the sample each time, 11 to 25 times a minu
 
 "Before" in the second table is the same build without the strokes. Highest peak in these scenes -15.2 dBFS (at night). A quiet wood makes as many nodes as
 before (73 in 30 s). No human ear has judged it.
+
+## The purse, honours, blows and benches (2026-12-24)
+- **`coin`** (`purse`): noise, bandpass 900 to 1150 Hz, 0.09 s; then three clinks 35 to 80 ms apart, each a triangle (first 2150 to 2450 Hz,
+  every next one 10 to 22% lower) and a sine at 1.57 times it, 45 and 30 ms, each 27% softer. No interval stays, nothing rises. `questClaim` and
+  `bounty` have it at 0.65 under their chord. Never bring back a pair of rising square notes: that is a known game's coin.
+- **`levelup`** (`honourOf`): no argument = a small honour (triangles C5, G5). `level` = the four steps as before. `great`, every tenth level =
+  the same steps over C3 and C4 that swell for 1.5 s, their chord held 1.7 s, a last E6 at 0.8 s. A heavier one passes the throttle over a
+  lighter one; a lighter one just after is dropped.
+- **`hit`, `crit`** (`blow`), always a falling thud, and over it: sword, an edge (bandpass 2700 Hz) and a short sine at 1370 Hz; axe, lower and longer
+  (1050 Hz, triangle 165 to 72 Hz); bow, a tap (2100 Hz) and a shaft that trembles (196 Hz, 0.17 s); staff, a hollow gust (820 Hz) with a sine
+  sinking 610 to 350 Hz; bare hands, dull (760 Hz). A critical hit is its old self over the weapon's blow at 0.6. `main.ts` names the weapon only in
+  a fight.
+- **Over the din** (`dinOf`): rain counts 0.6, a crowd that fights up to 0.4 (from 5 to 16 fighters). `hit` gains up to 4 dB, `crit` and `hurt` about half.
+  Taking each layer out in turn showed the realm layer, which holds the rain, to be what covered the hit (without it: 5.6 -> 10.7 dBA); others' blows
+  were not.
+- **Benches** (`ownBench`, `benchStrokes`): forge, a dull clank (triangle 250 to 130 Hz, noise 1500 Hz); ore, the bellows (noise 430 Hz, 0.4 s, a rare
+  spark); hearth, a turn in the pan (2300 Hz) and at times the spoon; workbench, a plane (1250 Hz); alembic, one or two rising bubbles (360 Hz); lodge, a
+  knife (1850 Hz); tannery, a scraper (640 Hz); yard, a chisel (2000 Hz, triangle 720 Hz). Every 0.42 to 0.8 s, uneven; over before the piece is told
+  (`craftLeft` follows the game's own time), none for 0.2 s after. Half as loud after 40. In the two channels of `work`.
+
+| Alone (master 0.6): dBA, peak | Before | Now |
+|---|---|---|
+| `coin` | -37.4, -30.6 | -38.5, -23.6 |
+| `questClaim`, `bounty` | -36.4, -24.8; -35.8, -23.3 | the same |
+| `levelup`: small, level, great | -29, -20.2 for all | -36, -26.6; -29, -20.2; -28.8, -16.6 |
+| `hit`: sword, axe, bow, staff, hands | -37.5, -19.3 for all | -36.4, -18.7; -35.7, -16.4; -38.2, -18.1; -36.1, -22.5; -36.2, -18.5 |
+| `crit`: the same five | -31.8, -18.1 for all | -31.7, -15.4; -31.3, -14.7; -32.2, -18.8; -31.9, -18.8; -31.4, -17.1 |
+| Stroke at a bench | silent | -45.7 (forge) to -51.6 (lodge) |
+
+| Over all the rest, mean (least), dBA | Before | Now |
+|---|---|---|
+| Hit, six fighters / twenty | 12.8 (8.4) / 10.7 (4.2) | 16.2 (11) / 16.1 (8.4) |
+| Hit, busiest field with the road / on a phone | 5.6 (-2.4) / 5.1 (-1.9) | 12.4 (5.1) / 12 (5.2) |
+| Crit, same two | 12.6 (7.6) / 13.5 (8.7) | 16 (11.7) / 16.1 (11.3) |
+| Hurt, same two | 8.5 (1.1) / 8.2 (0.5) | 11.2 (3.5) / 11.2 (3.4) |
+| `craft` over the strokes, eight benches | nothing between | 11.9 to 12.6 (7.5 to 8.6) |
+
+Highest peak -10.8 dBFS (busiest field, phone; it was -13.5). A quiet wood is unchanged: 73 nodes in 30 s, -54.3 dBA. No human ear has judged it.

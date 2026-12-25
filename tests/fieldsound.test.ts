@@ -3,11 +3,12 @@
 // off or the tab is hidden. Levels and masking are measured by scripts/soundcheck.mjs.
 import { describe, expect, it } from 'vitest';
 import { CRY_SECS, KIND_CRY, SHAPE_CRY, cry, cryOf, type Throat } from '../src/audio/beasts';
-import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, crowdShare, newFieldEar, ownStrokeOf, ownWork, scanField, strokeOf } from '../src/audio/field';
-import { CLEAR, FIELD_CAPS, FieldSound, HOLD, OWN_WORK } from '../src/audio/fieldsound';
+import { FIELD_KEEP, FIELD_REACH, blowGap, callRate, craftLeft, crowdShare, dinOf, familyOf, newFieldEar, ownBench, ownStrokeOf, ownWork, scanField, strokeOf } from '../src/audio/field';
+import { BENCH, CLEAR, FIELD_CAPS, FieldSound, HOLD, OWN_WORK } from '../src/audio/fieldsound';
 import { newHearing, scanRealm } from '../src/audio/hearing';
 import { IDLE_STOP } from '../src/audio/scene';
 import { APART, turn } from '../src/audio/sfx';
+import { RECIPES } from '../src/data/recipes';
 import { MONSTER, MONSTERS, REALM2_MONSTERS } from '../src/data/monsters';
 import type { Game } from '../src/game/game';
 import { fake } from './fakeaudio';
@@ -290,10 +291,59 @@ describe("the player's own work", () => {
     const dig = toil('mining', { type: 'dig' });
     dig.work(5);
     expect(dig.s.played['own mining']).toBeGreaterThan(4);
-    const craft = toil('mining', { type: 'craft' });
-    craft.work(5);
-    expect(craft.count()).toBe(0);
     expect(ownWork({ action: null, path: [] } as unknown as Game)).toBeNull();
+  });
+  /** The player at a bench: a piece every `need` seconds, told as the page tells it. */
+  const make = (recipe: { station: string; outMat?: { id: string } }, need = 3, how: { path?: number[][]; back?: boolean; out?: null } = {}) => {
+    const s = stage();
+    const a = { type: 'craft', recipe: { skill: 'x', level: 0, time: need, ...recipe }, left: 9, timer: 0 };
+    Object.assign(s.g, { action: a, path: how.path ?? [], level: () => 0 });
+    let reaped = -9;
+    const at: number[] = [];
+    const told: number[] = [];
+    let was = 0;
+    const work = (secs: number) =>
+      s.run(secs, {
+        ...how,
+        reaped: () => reaped,
+        each: (t) => {
+          if (s.count() > was) (was = s.count()), at.push(t - 0.05);
+          if ((a.timer += 0.05) >= need) (a.timer = 0), (reaped = s.ctx.currentTime), told.push(t);
+        },
+      });
+    return { ...s, a, at, told, work };
+  };
+  it('every bench a recipe is made at has its own stroke; ore on the fire is blown, not struck', () => {
+    const benches = new Set(RECIPES.map((r) => ownBench({ action: { type: 'craft', recipe: r }, path: [] } as unknown as Game)));
+    benches.delete(null);
+    expect([...benches].sort()).toEqual(Object.keys(BENCH).sort());
+    for (const k of Object.keys(BENCH)) {
+      const s = make(k === 'bellows' ? { station: 'forge', outMat: { id: 'bar_iron' } } : { station: k });
+      s.work(12);
+      expect(Object.keys(s.s.played)).toEqual([`own ${k}`]);
+      expect(s.count()).toBeGreaterThan(5);
+    }
+  });
+  it('the strokes at a bench are over before the piece is told and wait after it; none on the way, under a warning or muted', () => {
+    for (const [station, need] of [['forge', 3], ['hearth', 1.6], ['workbench', 1.8]] as const) {
+      const s = make({ station }, need);
+      s.work(60);
+      expect(s.told.length).toBeGreaterThan(15);
+      for (const t of s.at) for (const c of s.told) if (Math.abs(t - c) < 1) expect(t < c ? c - t >= BENCH[station][1] - 0.01 : t - c >= CLEAR.after - 0.06, `${station} ${t} ${c}`).toBe(true);
+    }
+    for (const how of [{ path: [[51, 50]] }, { back: true }, { out: null }]) {
+      const s = make({ station: 'forge' }, 3, how);
+      s.work(12);
+      expect(s.count()).toBe(0);
+    }
+  });
+  it('counts a piece as the game does: a skilled hand is faster, never past half the time', () => {
+    const g = (level: number) => ({ action: { type: 'craft', recipe: { time: 4, level: 10, skill: 'x' }, timer: 1 }, level: () => level }) as unknown as Game;
+    expect([10, 30, 90].map((l) => craftLeft(g(l)))).toEqual([3, 4 * 0.8 - 1, 1]);
+  });
+  it('the din is a crowd that fights or the rain, and nothing in a quiet fight', () => {
+    expect([dinOf(0, false), dinOf(4, false), dinOf(16, false), dinOf(40, true), dinOf(0, true)]).toEqual([0, 0, 0.4, 1, 0.6]);
+    expect([familyOf(undefined), familyOf('sword')]).toEqual(['fist', 'sword']);
   });
   it('a line on the water is heard now and then only', () => {
     const s = toil('fishing');
