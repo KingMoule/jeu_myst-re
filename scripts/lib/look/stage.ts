@@ -12,8 +12,10 @@ export const is3d = () => !!R().three;
 
 /** The picture's second every shot starts from. */
 const T0 = 1000;
-export const LIGHTS = { dawn: 0.02, day: 0.3, dusk: 0.64, night: 0.8 } as const;
+export const LIGHTS = { dawn: 0.02, day: 0.3, dusk: 0.64, night: 0.8, 'first light': 0.97, sunrise: 0, 'low sun': 0.59, sunset: 0.62, 'last light': 0.67 } as const;
 export type Light = keyof typeof LIGHTS;
+/** The edges of the day in their order, between a noon and a night to hold them to. */
+export const HOURS = ['night', 'first light', 'sunrise', 'dawn', 'day', 'low sun', 'sunset', 'dusk', 'last light'] as const satisfies readonly Light[];
 
 /** The dice again from the start (the page's Math.random is seeded, lookbench.mjs). */
 const reseed = () => (window as any).__lookSeed(7);
@@ -138,6 +140,7 @@ export async function lookAt(x: number, y: number, zoom: number) {
   g.action = null;
   r.zoom = zoom;
   g.world.follow?.(x, y, Infinity);
+  r.snowK = r.wildK = -1; // (what eases as one walks starts from where one is: a picture must not depend on the one before)
   let calm = 0;
   for (let i = 0; i < 400 && calm < 3; i++) {
     rewind();

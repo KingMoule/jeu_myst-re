@@ -90,6 +90,12 @@ const GAP: Record<SfxKind, number> = {
   pull: 0.2,
 };
 
+/** What `levelup` is told for: a small honour (nothing said), a level, a great one. The heavier is never lost behind the lighter. */
+export type Honour = 'level' | 'great';
+const honourRank = (arg: unknown): number => (arg === 'great' ? 2 : arg === 'level' ? 1 : 0);
+/** A level reached: every tenth is a great one. */
+export const honourOf = (level: number): Honour => (level > 0 && level % 10 === 0 ? 'great' : 'level');
+
 /** Is `k` a sound of the engine's (the game asks for them by name: `Game.emit('sfx', kind)`)? */
 export const isSfxKind = (k: string): k is SfxKind => Object.hasOwn(GAP, k);
 export const SFX_KINDS = Object.keys(GAP) as SfxKind[];
@@ -114,6 +120,8 @@ const KILN_NOTE = 0.035;
 
 /** What tells the player of their own fight: others' blows wait a moment for it (`Sfx.own`, fieldsound.ts). */
 const OWN: ReadonlySet<SfxKind> = new Set(['hit', 'crit', 'hurt', 'kill', 'death']);
+/** The player's own blow in the thickest din, over what it is in the quiet: up to 4 dB. */
+const DIN_LIFT = 0.6;
 /** Two plays of one cue in a row differ by this share of their pitch at least. */
 export const APART = 0.03;
 /** The next play's turn of pitch, 0.92 to 1.08, never within APART of the last. */
@@ -131,9 +139,13 @@ export class Sfx {
   private throttle = new Throttle();
   /** The context's time of the last cue of the player's own fight. */
   own = -9;
-  /** And of their last harvest: the strokes of their tool leave it room. */
+  /** And of their last harvest or finished piece: the strokes of their tool leave it room. */
   reaped = -9;
   private last = 1;
+  /** The weight of the last `levelup`. */
+  private honour = 0;
+  /** How much there is about the player to drown their own blows, 0 to 1 (field.ts `dinOf`): they are lifted over it. */
+  din = 0;
 
   /**
    * The Sound toggle. Off silences the master gain too, so the voices that keep playing (the ambience's bed, the
@@ -211,15 +223,17 @@ export class Sfx {
     this.applyGain();
   }
 
-  /** Play a sound. `arg` = rarity for loot, gathering skill for gather. Returns true if it was scheduled. */
+  /** Play a sound. `arg` = rarity for loot, gathering skill for gather, the weapon for hit and crit, `Honour` for levelup. Returns true if it was scheduled. */
   play(kind: SfxKind, arg?: string | number | boolean): boolean {
     if (!this.enabled || this.volume <= 0 || !this.ctx || !this.master || this.ctx.state !== 'running') return false;
     // (a server of a later version may ask for a sound this page does not have yet)
     if (!isSfxKind(kind)) return false;
     const t = this.ctx.currentTime;
-    if (!this.throttle.allow(kind, t)) return false;
+    const honour = kind === 'levelup' ? honourRank(arg) : 0;
+    if (!this.throttle.allow(kind, t, honour > this.honour ? 0 : undefined)) return false;
+    if (kind === 'levelup') this.honour = honour;
     if (OWN.has(kind)) this.own = t;
-    if (kind === 'gather') this.reaped = t;
+    if (kind === 'gather' || kind === 'craft') this.reaped = t;
     try {
       this.synth(kind, arg, t);
       return true;
@@ -285,6 +299,59 @@ export class Sfx {
     src.start(at);
   }
 
+  /**
+   * The player's own blow, by the weapon in their hand: always a thud that falls, and over it what the weapon is made of.
+   * No weapon said: the thud and a slap. `u`: how hard.
+   */
+  private blow(weapon: unknown, t: number, j: number, k: number, long: number, u: number) {
+    const n = j * j;
+    if (weapon === 'sword') {
+      // a keen edge, and the steel a moment after
+      this.noise(t, 0.055 * long, 0.27 * k * u, 'bandpass', 2700 * n, 1.4);
+      this.tone('triangle', 240 * j, 120 * j, t, 0.075 * long, 0.15 * u);
+      this.tone('sine', 1370 * j, 1350 * j, t + 0.008, 0.14 * long, 0.035 * k * u, 0.003);
+    } else if (weapon === 'axe') {
+      // weight: lower, longer
+      this.noise(t, 0.09 * long, 0.4 * k * u, 'bandpass', 1050 * n, 1);
+      this.tone('triangle', 165 * j, 72 * j, t, 0.13 * long, 0.22 * u);
+    } else if (weapon === 'bow') {
+      // the head strikes, the shaft trembles
+      this.noise(t, 0.035 * long, 0.33 * k * u, 'bandpass', 2100 * n, 1.6);
+      this.tone('triangle', 330 * j, 250 * j, t, 0.05, 0.14 * u, 0.002);
+      this.tone('triangle', 196 * j, 188 * j, t + 0.02, 0.17 * long, 0.08 * k * u);
+    } else if (weapon === 'staff') {
+      // a hollow gust, and a note that sinks in it
+      this.noise(t, 0.12 * long, 0.32 * k * u, 'bandpass', 820 * n, 2);
+      this.tone('sine', 610 * j, 350 * j, t, 0.14 * long, 0.075 * u, 0.01);
+      this.tone('triangle', 200 * j, 110 * j, t, 0.08, 0.1 * u);
+    } else if (weapon === 'fist') {
+      // knuckles: dull and short
+      this.noise(t, 0.055 * long, 0.48 * k * u, 'bandpass', 760 * n, 0.8);
+      this.tone('triangle', 185 * j, 95 * j, t, 0.09 * long, 0.2 * u);
+    } else {
+      this.noise(t, 0.07 * long, 0.25 * k * u, 'bandpass', 1800 * n, 1.2);
+      this.tone('triangle', 220 * j, 110 * j, t, 0.08 * long, (0.19 - 0.05 * k) * u);
+    }
+  }
+
+  /**
+   * Money: a few small worn pieces settle in a cloth purse. A breath of cloth, then three dull clinks, each lower and
+   * softer than the one before, never evenly spaced; each is two tones that do not agree, gone in a twentieth of a second,
+   * so no note and no tune is left.
+   */
+  private purse(t: number, u: number) {
+    this.noise(t, 0.09, 0.12 * u, 'bandpass', 900 + 250 * Math.random(), 0.8);
+    let at = t + 0.012;
+    let f = 2150 + 300 * Math.random();
+    for (let i = 0; i < 3; i++) {
+      const v = u * (1 - 0.27 * i) * (0.8 + 0.2 * Math.random());
+      this.tone('triangle', f, f * 0.985, at, 0.045, 0.078 * v, 0.002);
+      this.tone('sine', f * 1.57, f * 1.55, at, 0.03, 0.047 * v, 0.002);
+      at += 0.035 + 0.045 * Math.random();
+      f *= 0.78 + 0.12 * Math.random();
+    }
+  }
+
   private synth(kind: SfxKind, arg: unknown, t: number) {
     const jit = 1 + (Math.random() - 0.5) * 0.08;
     // (what is heard hundreds of times an hour never comes twice alike: its pitch, its weight, its length)
@@ -293,15 +360,15 @@ export class Sfx {
     const long = 0.85 + 0.35 * Math.random();
     switch (kind) {
       case 'hit':
-        this.noise(t, 0.07 * long, 0.25 * k, 'bandpass', 1800 * j * j, 1.2);
-        this.tone('triangle', 220 * j, 110 * j, t, 0.08 * long, 0.19 - 0.05 * k);
+        this.blow(arg, t, j, k, long, 1 + DIN_LIFT * this.din);
         break;
       case 'crit':
-        this.noise(t, 0.1 * long, 0.3 * k, 'bandpass', 2600 * j, 1.5);
-        this.tone('square', 440 * j, 160 * j, t, 0.12, 0.12);
+        if (arg) this.blow(arg, t, j, k, long, 0.6 * (1 + 0.5 * DIN_LIFT * this.din));
+        this.noise(t, 0.1 * long, 0.3 * k * (1 + 0.5 * DIN_LIFT * this.din), 'bandpass', 2600 * j, 1.5);
+        this.tone('square', 440 * j, 160 * j, t, 0.12, 0.12 * (1 + 0.5 * DIN_LIFT * this.din));
         break;
       case 'hurt':
-        this.tone('sawtooth', 180 * j, 70 * j, t, 0.16 * long, 0.18 * k);
+        this.tone('sawtooth', 180 * j, 70 * j, t, 0.16 * long, 0.18 * k * (1 + 0.6 * DIN_LIFT * this.din));
         this.noise(t, 0.08, 0.15, 'lowpass', 700);
         break;
       case 'kill':
@@ -313,9 +380,21 @@ export class Sfx {
         this.tone('sine', 110, 30, t + 0.1, 1.2, 0.2, 0.05);
         break;
       case 'levelup': {
+        if (!honourRank(arg)) {
+          // a small honour: the first step and the third of what a level sounds, half as loud, and it is said
+          this.tone('triangle', 523.25, 523.25, t, 0.2, 0.08);
+          this.tone('triangle', 783.99, 783.99, t + 0.1, 0.32, 0.075);
+          break;
+        }
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((f, i) => this.tone('triangle', f, f, t + i * 0.08, 0.28, 0.16));
         this.tone('sine', 1567.98, 1567.98, t + 0.32, 0.5, 0.08);
+        if (arg !== 'great') break;
+        // a great one: the ground swells under the same four steps, their chord stays, and a last high note is let fall
+        this.tone('triangle', 130.81, 130.81, t, 1.5, 0.09, 0.12);
+        this.tone('triangle', 261.63, 261.63, t + 0.08, 1.5, 0.06, 0.1);
+        for (const [f, v] of [[523.25, 0.045], [783.99, 0.045], [1046.5, 0.05]]) this.tone('sine', f, f, t + 0.36, 1.7, v, 0.05);
+        this.tone('sine', 1318.51, 1318.51, t + 0.8, 1.2, 0.045, 0.02);
         break;
       }
       case 'loot': {
@@ -355,8 +434,7 @@ export class Sfx {
         this.tone('triangle', 990 * j, 990 * j, t + 0.12, 0.2 * long, 0.08 * k);
         break;
       case 'coin':
-        this.tone('square', 1318.5 * jit, 1318.5 * jit, t, 0.05, 0.05);
-        this.tone('square', 1975.5 * jit, 1975.5 * jit, t + 0.05, 0.12, 0.05);
+        this.purse(t, 1);
         break;
       case 'rift':
         this.tone('sawtooth', 48, 70, t, 2.2, 0.16, 0.9);
@@ -422,15 +500,14 @@ export class Sfx {
         this.tone('sine', 1174.66 * jit, 1174.66 * jit, t + 0.05, 0.25, 0.04);
         break;
       case 'questReady':
-        // a slow C major arpeggio, half the levelup's level: done, come and claim
+        // a slow C major arpeggio, half a level's loudness: done, come and claim
         [523.25, 659.25, 783.99].forEach((f, i) => this.tone('sine', f, f, t + i * 0.09, 0.36, 0.075, 0.01));
         break;
       case 'questClaim':
-        // a warm open fifth (G4 + D5) under two quiet coin pings
+        // a warm open fifth (G4 + D5) and the purse, softly
         this.tone('triangle', 392, 392, t, 0.55, 0.065, 0.012);
         this.tone('triangle', 587.33, 587.33, t, 0.55, 0.055, 0.012);
-        this.tone('square', 1318.5 * jit, 1318.5 * jit, t + 0.08, 0.05, 0.03);
-        this.tone('square', 1975.5 * jit, 1975.5 * jit, t + 0.13, 0.12, 0.03);
+        this.purse(t + 0.1, 0.65);
         break;
       case 'questHint':
         // a questioning lift (E5 bending up to F5, then A5), very soft
@@ -467,11 +544,10 @@ export class Sfx {
         break;
       }
       case 'bounty':
-        // the board's bell: D4 with an inharmonic partial (x2.76, bell-like), and the coin
+        // the board's bell: D4 with an inharmonic partial (x2.76, bell-like), and the purse
         this.tone('sine', 293.66 * jit, 293.66 * jit, t, 1.0, 0.09);
         this.tone('sine', 810.5 * jit, 810.5 * jit, t, 0.45, 0.025);
-        this.tone('square', 1318.5, 1318.5, t + 0.12, 0.05, 0.03);
-        this.tone('square', 1975.5, 1975.5, t + 0.17, 0.12, 0.03);
+        this.purse(t + 0.14, 0.65);
         break;
       case 'pickup':
         // a soft pluck: a short triangle blip that lifts a fifth, with a breath of cloth

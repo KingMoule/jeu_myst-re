@@ -3,8 +3,8 @@
 // rendered faster than it plays by an OfflineAudioContext, so it can be measured, and heard as a file, with no speaker.
 import { Ambience, ambienceFor } from '../../src/audio/ambience';
 import { CRY_SECS, KIND_CRY, SHAPE_CRY, cry } from '../../src/audio/beasts';
-import { newFieldEar, scanField } from '../../src/audio/field';
-import { FIELD_LEVEL, FieldSound, OWN_LIFT } from '../../src/audio/fieldsound';
+import { dinOf, newFieldEar, scanField, type Bench, type Weapon } from '../../src/audio/field';
+import { BENCH, FIELD_LEVEL, FieldSound, OWN_LIFT } from '../../src/audio/fieldsound';
 import { newHearing, scanRealm } from '../../src/audio/hearing';
 import { RealmSound } from '../../src/audio/realm';
 import { newRoadEar, scanRoad } from '../../src/audio/roadear';
@@ -55,6 +55,10 @@ export interface Scene {
   gang?: number;
   /** The player at work on a node beside them: strokes, and a harvest every 2.8 s. */
   toil?: 'logging' | 'mining' | 'herbalism' | 'fishing';
+  /** The player at a bench: strokes, and a piece done every `secs`. */
+  bench?: { at: Bench; secs: number };
+  /** The weapon in the player's hand in a melee (a sword). */
+  arm?: Weapon;
   /** Creatures standing about, by id. */
   herd?: string[];
   /** A wagon that rolls from one spot to another over the scene, or stands (tiles from where the player starts). */
@@ -157,7 +161,7 @@ async function render(s: Scene) {
   const g = fakeGame(s);
   const own = cues(ctx, mine);
   const sounded: [number, string][] = [];
-  const fight = s.melee || s.gang || s.herd || s.toil ? new Melee(g, s, (kind, arg) => !s.without?.includes('cues') && own.play(kind, arg) && sounded.push([ctx.currentTime, kind])) : null;
+  const fight = s.melee || s.gang || s.herd || s.toil || s.bench ? new Melee(g, s, (kind, arg) => !s.without?.includes('cues') && own.play(kind, arg) && sounded.push([ctx.currentTime, kind])) : null;
   const marks = s.marks;
   if (marks !== undefined) setTownWire(g, { beasts: [], pot: [0, []], marks: [['gate', 0, marks, []], ['lamps', 0, marks, []]], heads: 0, news: [], fair: {} });
   const folk = new Residents();
@@ -224,6 +228,7 @@ async function render(s: Scene) {
       scanTown(g, h, ear, { phase, night, residents: folk });
       scanWild(g, h, ear, wildEar, { phase, night });
       scanField(g, fieldEar);
+      own.din = dinOf(fieldEar.crowd, h.rain);
       scanRoad(g, roadEar);
       costScan += performance.now() - a;
       scans++;
@@ -313,6 +318,14 @@ class Melee {
       g.playerGatherTime = () => 2.8;
       if ((a.timer += dt) >= 2.8) (a.timer = 0), this.cue('gather', toil as never);
     }
+    const { bench } = this.s;
+    if (bench) {
+      const recipe = { skill: 'x', level: 0, time: bench.secs, station: bench.at === 'bellows' ? 'forge' : bench.at, outMat: bench.at === 'bellows' ? { id: 'bar_copper', qty: 1 } : undefined };
+      const a = ((g as any).action ??= { type: 'craft', recipe, left: 99, timer: 0 });
+      g.path = [];
+      g.level = () => 0;
+      if ((a.timer += dt) >= bench.secs) (a.timer = 0), this.cue('craft');
+    }
     if (!this.s.melee) return;
     for (const man of this.men) {
       man.rt.target = this.foes[man.foe];
@@ -322,7 +335,7 @@ class Melee {
     }
     if ((this.own -= dt) <= 0) {
       this.own = 1.1;
-      this.cue(this.roll() < 0.2 ? 'crit' : 'hit');
+      this.cue(this.roll() < 0.2 ? 'crit' : 'hit', (this.s.arm ?? 'sword') as never);
       this.strike(0, 12, true);
     }
     if ((this.hurt -= dt) <= 0) (this.hurt = 2.3), this.cue('hurt');
@@ -436,6 +449,7 @@ async function solo(kind: string) {
       else if (name === 'rope' || name === 'sack') field.sack(s, name === 'rope');
       else if (name.startsWith('hit-')) field.hit(name.split('-')[1], name.endsWith('hard'), field.at('blow', s, 0.3, 'x'), FIELD_LEVEL.blow);
       else if (name === 'own-fishing') field.dip(s, OWN_LIFT.fishing);
+      else if (name.slice(4) in BENCH) field.atBench(name.slice(4), BENCH[name.slice(4) as Bench][1], FIELD_LEVEL.work * BENCH[name.slice(4) as Bench][2]);
       else if (name.startsWith('own-')) field.work(name.slice(4), s, OWN_LIFT[name.slice(4) as 'mining'], 0.92 + 0.16 * Math.random(), name);
       else field.work(name, s, 1);
       return;
@@ -656,12 +670,13 @@ function wav(buf: AudioBuffer): string {
 }
 
 (window as any).soundsolo = solo;
+const ARMS: Weapon[] = ['sword', 'axe', 'bow', 'staff', 'fist'];
 /** Every cue of the player's own, with the arguments that change it. */
-const CUES = ['hit', 'crit', 'hurt', 'kill', 'death', 'levelup', 'loot.0', 'loot.1', 'loot.3', 'loot.5', 'gather.mining', 'gather.herbalism', 'gather.fishing', 'gather.woodcraft', 'craft', 'coin', 'rift', 'click', 'drink',
+const CUES = ['hit', ...ARMS.map((k) => `hit.${k}`), 'crit', ...ARMS.map((k) => `crit.${k}`), 'hurt', 'kill', 'death', 'levelup', 'levelup.level', 'levelup.great', 'loot.0', 'loot.1', 'loot.3', 'loot.5', 'gather.mining', 'gather.herbalism', 'gather.fishing', 'gather.woodcraft', 'craft', 'coin', 'rift', 'click', 'drink',
   'questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'questSolve', 'questSolveFar', 'questBell', 'bounty', 'bountyFar', 'pickup', 'rare', 'page', 'ring', 'ring.full', 'wash', 'pull',
   'kilnlog', 'kilnring', 'kilnset', 'kilnset.bank', 'kilnclear', 'kilnfall', 'kilndone', 'kilndone.true', 'fire.low', 'fire.steady', 'fire.sinking', 'fire.climbing', 'fire.high'];
 const ROAD = ['wheels', 'hoof', 'harness', 'snort', 'bell', 'crackle', 'flutter', 'settle', 'laying', 'fitting'];
-const FIELD = ['hit-sword', 'hit-axe', 'hit-bow', 'hit-staff', 'hit-fist', 'hit-sword-hard', 'chop', 'mining', 'stonewright', 'herbalism', 'rope', 'sack', 'own-logging', 'own-mining', 'own-herbalism', 'own-fishing'];
+const FIELD = ['hit-sword', 'hit-axe', 'hit-bow', 'hit-staff', 'hit-fist', 'hit-sword-hard', 'chop', 'mining', 'stonewright', 'herbalism', 'rope', 'sack', 'own-logging', 'own-mining', 'own-herbalism', 'own-fishing', ...Object.keys(BENCH).map((k) => `own-${k}`)];
 (window as any).soundkinds = [...CUES.map((k) => `sfx:${k}`), ...FIELD.map((k) => `field:${k}`), ...ROAD.map((k) => `road:${k}`), ...Object.keys(CRY_SECS).flatMap((k) => [`cry:${k}`, `fall:${k}`]), ...WILD_ALONE.map((k) => `wild:${k}`), ...MOVES.map((_, i) => `warn:${i}`)];
 (window as any).soundmoves = MOVES.map((m) => m.voice);
 /** The same chances every run, so two runs can be compared. */

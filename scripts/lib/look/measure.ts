@@ -124,6 +124,19 @@ export function flatShare(p: Pic, m: Mask | null, size = 12, lab = toLab(p)): nu
   return blocks < 4 ? 0 : flat / blocks;
 }
 
+/**
+ * A whole picture's light: `bright` its mean lightness, `warm` its mean on the blue to yellow axis, and `hues` how far its
+ * colours stand from their own mean. Under one veil, whatever its colour, `hues` falls.
+ */
+export function moodOf(lab: Float32Array): { bright: number; warm: number; hues: number } {
+  const n = lab.length / 3;
+  let l = 0, a = 0, b = 0, off = 0;
+  for (let i = 0; i < lab.length; i += 3) (l += lab[i]), (a += lab[i + 1]), (b += lab[i + 2]);
+  (l /= n), (a /= n), (b /= n);
+  for (let i = 0; i < lab.length; i += 3) off += Math.hypot(lab[i + 1] - a, lab[i + 2] - b);
+  return { bright: l, warm: b, hues: off / n };
+}
+
 // ------------------------------------------------------------- likeness
 
 const N = 24;

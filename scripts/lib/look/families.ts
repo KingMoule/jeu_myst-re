@@ -14,9 +14,9 @@ import { residentSprite } from '../../../src/render/townsfolk';
 import { newWork } from '../../../src/render/trades';
 import { matIcon } from '../../../src/ui/maticon';
 import spots from './spots.json';
-import { coloursOf, flatShare, likeness, maskOf, readability, signOf, strayShare, toLab, type Mask, type Pic, type Sign } from './measure';
+import { coloursOf, flatShare, likeness, maskOf, moodOf, readability, signOf, strayShare, toLab, type Mask, type Pic, type Sign } from './measure';
 import { motion } from './motion';
-import { bare, cut, G, grab, is3d, light, lookAt, people, pic, plates, put, putDecor, R, rewind, run, sheet, stageOff, stageOn, thrown, weatherIn, type Cell, type Light, type SheetOut } from './stage';
+import { bare, cut, G, grab, HOURS, is3d, light, lookAt, people, pic, plates, put, putDecor, R, rewind, run, sheet, stageOff, stageOn, thrown, weatherIn, type Cell, type Light, type SheetOut } from './stage';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface Finding {
@@ -62,16 +62,23 @@ const ZOOM = 4;
 export const FRAMES = 14;
 /** How far under a figure's feet its picture goes on, in tiles. */
 const FOOT = 0.35;
-/** Stands the subjects in rows on a land's clear ground and reads each, by day and by night, against that ground. */
-export async function figures(region: string, subjects: readonly Subject[], zoom = ZOOM): Promise<Shown[]> {
-  const r = R(), px = 16 * zoom, out: Shown[] = [];
+interface Stood {
+  s: Subject;
+  /** One picture for each hour asked for, in their order. */
+  pics: Shot[];
+  mask: Mask;
+}
+/** Stands the subjects in rows on a land's clear ground and takes each at the hours asked for, with its outline. */
+async function stand(region: string, subjects: readonly Subject[], hours: readonly Light[], zoom = ZOOM, season = 0): Promise<Stood[]> {
+  const r = R(), px = 16 * zoom, out: Stood[] = [];
   const [cx, cy] = clearing(region);
   const W = r.canvas.width, H = r.canvas.height, wide = W / px - 0.4, high = H / px - 0.3;
   stageOn();
   for (let k = 0; k < subjects.length; ) {
     bare();
-    light('day');
+    light('day', season);
     await lookAt(cx, cy, zoom);
+    if (season) await weatherIn();
     // as many rows as the view holds, laid out on the screen and stood on the ground under it
     const placed: { s: Subject; sx: number; sy: number }[] = [];
     let y = 0;
@@ -95,22 +102,24 @@ export async function figures(region: string, subjects: readonly Subject[], zoom
       const from = grab();
       return placed.map(({ s, sx, sy }) => pic(cut(from, sx - (s.w * px) / 2, sy + (FOOT - s.h) * px, Math.round(s.w * px), Math.round(s.h * px))));
     };
-    const day = boxes();
-    light('night');
-    const night = boxes();
-    light('day');
+    const at = hours.map((l) => (light(l, season), boxes()));
+    light('day', season);
     thrown(false);
     const plain = boxes();
     bare();
     const ground = boxes();
     thrown(true);
-    placed.forEach(({ s }, i) => {
-      const mask = maskOf(plain[i], ground[i]), lab = toLab(day[i]), d = readability(day[i], mask, lab), n = readability(night[i], mask);
-      const read = { edge: d.edge, lost: d.lost, value: d.value, flat: flatShare(day[i], mask, 12, lab), nightEdge: n.edge, nightLost: n.lost };
-      out.push({ id: s.id, label: s.label, day: day[i], night: night[i], mask, read, sign: signOf(day[i], mask, lab) });
-    });
+    placed.forEach(({ s }, i) => out.push({ s, pics: at.map((b) => b[i]), mask: maskOf(plain[i], ground[i]) }));
   }
   return out;
+}
+/** The subjects on a land's ground, read against it by day and by night. */
+export async function figures(region: string, subjects: readonly Subject[], zoom = ZOOM): Promise<Shown[]> {
+  return (await stand(region, subjects, ['day', 'night'], zoom)).map(({ s, pics: [day, night], mask }) => {
+    const lab = toLab(day), d = readability(day, mask, lab), n = readability(night, mask);
+    const read = { edge: d.edge, lost: d.lost, value: d.value, flat: flatShare(day, mask, 12, lab), nightEdge: n.edge, nightLost: n.lost };
+    return { id: s.id, label: s.label, day, night, mask, read, sign: signOf(day, mask, lab) };
+  });
 }
 
 /** The sheets of a list of figures: by day, then by night. */
@@ -432,6 +441,69 @@ export async function scenes(): Promise<FamilyOut> {
   });
   return { sheets: sheet(`scenes-${v}`, 'The town and a wood: hours and weathers', cells, 3, 0.45), findings };
 }
+// ------------------------------------------------------------- the edges of the day
+
+const drop = (id: string, entry: Record<string, unknown> | null, gold = 0): Subject => ({ id, label: id, w: 1.5, h: 2.1, put: (x, y) => void G().loot.push({ id: 1, x, y: y - 0.2, entry, gold, expires: Infinity }) });
+/** What one must find at a glance in a land: its beasts, people, drops and what is gathered there. */
+function sought(land: string): Subject[] {
+  const tier = LAND_OF_ZONE.lastIndexOf(land), at = (id: string) => OUTFITS.findIndex((o) => o.name === id);
+  const beasts = [...MONSTERS, ...REALM2_MONSTERS].filter((m) => (m.region ?? LAND_OF_ZONE[m.zone]) === land && (m.size ?? 1) <= 1.2).slice(0, 5);
+  const plants = NODE_DEFS.filter((d) => ['mining', 'herbalism', 'foraging'].includes(d.skill) && LAND_OF_ZONE[d.tier] === land).slice(0, 2);
+  return [
+    ...beasts.map((d, i): Subject => ({ id: d.id, label: d.id, w: 1.95, h: 2.1, put: putMonster(d, 'idle', 100 + i) })),
+    ...['newcomer', 'leather 2'].map((o): Subject => ({ id: o, label: o, w: 1.7, h: 2.1, put: putAdventurer(OUTFITS[at(o)], at(o), 'idle') })),
+    drop('ore', { kind: 'mat', id: MATERIALS.find((m) => m.id.startsWith('ore_') && m.tier === tier)!.id, qty: 1 }),
+    drop('boots', { kind: 'item', item: makeItem(new RNG(5), 'boots', 1, 10, 0) }),
+    ...plants.map((def, i): Subject => ({ id: def.id, label: def.id, w: 1.6, h: 2.1, put: (x, y) => put('nodes', { idx: 9500 + i, def, x: x - 0.5, y: y - 0.9, charges: 2, max: 3, respawnAt: 0 }) })),
+  ];
+}
+const LANDS4 = ['A', 'D', 'G', 'J'];
+const SEASONS = ['first season', 'second', 'rain', 'frost'];
+/** A row an hour: the same figures on the same spot, each read against the ground of that hour. */
+async function through(land: string, hours: readonly Light[], season = 0): Promise<Cell[]> {
+  const stood = await stand(land, sought(land), hours, ZOOM, season), tag = season ? `.${SEASONS[season]}` : '';
+  return hours.flatMap((l, h) =>
+    stood.map(({ s, pics, mask }, i): Cell => {
+      const d = readability(pics[h], mask);
+      return { id: `${s.id}@${land}.${l}${tag}`, label: `${i ? s.label : `${l}${tag}: ${s.label}`}  e${d.edge.toFixed(0)} l${(100 * d.lost).toFixed(0)}`, pic: pics[h], read: { hourEdge: d.edge, hourLost: d.lost } };
+    }),
+  );
+}
+/** Dawn and dusk step by step, between a noon and a night: who and what stands out, and what each hour looks like. */
+export async function hours(): Promise<FamilyOut> {
+  const v = is3d() ? '3d' : '2d', sheets: SheetOut[] = [], findings: Finding[] = [], wide: Cell[] = [];
+  stageOn();
+  const across = sought('A').length;
+  for (const land of LANDS4) {
+    const cells = await through(land, HOURS);
+    sheets.push(...sheet(`hours-${land}-${v}`, `Land ${land}, hour by hour (e: difference across the outline, l: % of it lost)`, cells, cells.length / HOURS.length));
+  }
+  const seasons: Cell[] = [];
+  for (const season of [1, 2, 3]) seasons.push(...(await through('A', ['dawn', 'dusk'], season)));
+  sheets.push(...sheet(`hours-seasons-${v}`, 'Dawn and dusk in the other seasons', seasons, across));
+  for (const c of [...sheets.flatMap((s) => s.cells)]) if (!/\.(day|night)$/.test(c.id) && c.read.hourLost > 0.4) findings.push({ kind: 'hours: melts into the ground', what: c.id, value: c.read.hourLost });
+  // the land itself, as one walks it
+  stageOff();
+  plates(false);
+  people(false);
+  const view = async (land: string, l: Light, season = 0) => {
+    const [x, y] = clearing(land);
+    light(l, season);
+    await lookAt(x + 14, y + 6, 2.5);
+    if (season) await weatherIn();
+    G().monsters = [];
+    rewind();
+    run(4);
+    const p = whole(grab()), m = moodOf(toLab(p)), id = `${land}.${l}${season ? `.${SEASONS[season]}` : ''}`;
+    wide.push({ id, label: `${id} · light ${m.bright.toFixed(0)} · warm ${m.warm.toFixed(1)} · hues ${m.hues.toFixed(1)}`, pic: p, read: { ...m } });
+  };
+  for (const land of LANDS4) for (const l of ['dawn', 'day', 'dusk', 'sunrise', 'sunset', 'last light'] as const) await view(land, l);
+  for (const season of [1, 2, 3]) for (const l of ['dawn', 'dusk'] as const) await view('A', l, season);
+  light('day');
+  sheets.push(...sheet(`hours-lands-${v}`, 'The lands at the edges of the day', wide, 3, 0.4));
+  return { sheets, findings };
+}
+
 /** What a frame costs here: the middle of twenty, the graphics card waited for each time. */
 function cost(): Record<string, number> {
   const r = R(), t = r.three, ms: number[] = [], px = new Uint8Array(4), gl = t?.gl.getContext();
@@ -447,7 +519,7 @@ function cost(): Record<string, number> {
   return s ? { ms: ms[10], calls: s.calls, triangles: s.triangles } : { ms: ms[10] };
 }
 
-export const FAMILIES: Record<string, () => Promise<FamilyOut>> = { creatures, characters, nature, buildings, lands, scenes, motion };
+export const FAMILIES: Record<string, () => Promise<FamilyOut>> = { creatures, characters, nature, buildings, lands, scenes, hours, motion };
 
 /** Every icon a bag can hold, as the page writes it. */
 export const icons = () => [...BASES.map((b) => ({ id: b.id, html: b.icon })), ...MATERIALS.map((m) => ({ id: m.id, html: matIcon(m.id) }))];

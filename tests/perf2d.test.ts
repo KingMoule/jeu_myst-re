@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ATLAS_PAD, cellUV, packAtlas } from '../src/render/three/atlas';
 import { MergedTown } from '../src/render/three/townmerge';
 import { groundHeight } from '../src/render/three/water';
-import { daylight } from '../src/render/daylight';
+import { daylight, edgeOfDay, overWild } from '../src/render/daylight';
 
 describe('terrain shadow casters', () => {
   it('leave out the ground: it always faces the sun, so its back faces never reach the shadow map', () => {
@@ -15,6 +15,9 @@ describe('terrain shadow casters', () => {
       // world3d puts the sun at (sunX, sunY, +12) from the view centre
       const elevation = Math.atan2(d.sunY, Math.hypot(d.sunX, 12));
       expect(elevation - slope).toBeGreaterThan(0.15);
+      // and the wild's own low sun
+      overWild(d, 1, edgeOfDay(d));
+      expect(Math.atan2(d.sunY, Math.hypot(d.sunX, 12)) - slope).toBeGreaterThan(0.15);
     }
   });
 });

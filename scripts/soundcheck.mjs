@@ -62,6 +62,8 @@ const SCENES = [
   { name: 'gang-of-8', lands: true, at: [628, 1000], phase: NOON, gang: 8 },
   // ---- the player's own work: one's strokes and harvests, by day, by night, in company, on a phone
   ...['logging', 'mining', 'herbalism', 'fishing'].map((toil) => ({ name: `toil-${toil}`, lands: true, at: [628, 1000], phase: NOON, toil, secs: 60, mask: true })),
+  ...[['forge', 3], ['bellows', 2], ['hearth', 1.6], ['workbench', 1.8], ['alembic', 2], ['lodge', 3], ['tannery', 3], ['yard', 2.2]].map(([at, secs]) => ({ name: `craft-${at}`, lands: true, at: [628, 1000], phase: NOON, bench: { at, secs }, secs: 60, mask: true })),
+  ...['axe', 'bow', 'staff', 'fist'].map((arm) => ({ name: `melee-of-20-${arm}`, lands: true, at: [628, 1000], phase: NOON, melee: 20, arm, mask: true })),
   { name: 'toil-night', lands: true, at: [528, 900], phase: NIGHT, toil: 'mining', secs: 60, mask: true },
   { name: 'toil-in-gang', lands: true, at: [628, 1000], phase: NOON, toil: 'mining', gang: 8, secs: 60, mask: true },
   { name: 'toil-in-gang-phone', lite: true, lands: true, at: [628, 1000], phase: NOON, toil: 'mining', gang: 8, secs: 60, mask: true },
