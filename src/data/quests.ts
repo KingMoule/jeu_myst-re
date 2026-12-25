@@ -129,6 +129,8 @@ export interface StepDef {
   /** Goods checked when the goal fires (and taken with `take`). */
   holding?: { id: string; qty: number }[];
   take?: true;
+  /** Goods the words advise and the goal does not ask for: the step is done without them. The card tells them apart from a need. */
+  advised?: { id: string; qty: number }[];
   /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. On a `craft` or `plant` step with an `extra`, `some` is for the thing made or sown without it, which also opens the first hint. */
   miss?: { time?: string; place?: string; items?: string; some?: string; answer?: string };
   /** A `talk` step's answers. */
@@ -849,6 +851,7 @@ export const QUESTS: QuestDef[] = [
         where: { site: 'gw_beetree', r: 4 },
         holding: [{ id: 'leather_barktan', qty: 1 }],
         take: true,
+        advised: [{ id: 'log_pine', qty: 3 }], // (places.ts BEE_SMOKE)
         miss: {
           items: 'The old pouch still gapes at the seam. It wants a patch: one piece of Barktan Leather.',
         },

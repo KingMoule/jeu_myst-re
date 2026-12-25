@@ -2779,7 +2779,7 @@ export class Renderer implements Host3D {
       ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2);
       const px = f.small ? Math.round(10 + this.zoom * 1.2) : Math.round((f.big ? 16 : 12) + this.zoom * 1.5);
       if (f.small) ctx.globalAlpha *= 0.85;
-      this.outlinedText(f.small ? `${px}px sans-serif` : `bold ${px}px sans-serif`, px, f.color, f.text, sx, sy, 'rgba(0,0,0,0.85)');
+      this.outlinedText(f.small ? `${px}px sans-serif` : `bold ${px}px sans-serif`, px, f.color, f.text, sx, sy, 'rgba(0,0,0,0.85)', undefined, true);
     }
     ctx.globalAlpha = 1;
     // (in a drawn town the pointer goes over the service names, below)
@@ -4832,7 +4832,7 @@ export class Renderer implements Host3D {
    * Outlined text centred on x with its baseline at y, as strokeText + fillText would draw it, but copied from the
    * atlas: a busy view redraws a hundred name tags every frame.
    */
-  private outlinedText(font: string, px: number, color: string, text: string, x: number, y: number, stroke = STROKE, t?: AtlasText) {
+  private outlinedText(font: string, px: number, color: string, text: string, x: number, y: number, stroke = STROKE, t?: AtlasText, inside = false) {
     t ??= level(level(level(this.textSprites, font), color), stroke).get(text);
     if (!t) {
       const pad = 3;
@@ -4851,6 +4851,12 @@ export class Renderer implements Host3D {
       t = this.atlasTake(w, Math.ceil(px * 1.45) + pad * 2, base, tw, 0);
       // a reset while making room dropped the maps: file it in the live ones
       level(level(level(this.textSprites, font), color), stroke).set(text, t);
+    }
+    if (inside) {
+      // (what it is said of is on the screen: so are all its words. What happens out of sight stays there)
+      const cw = this.canvas.width;
+      if (x >= 0 && x <= cw) x = Math.max(Math.min(x, cw - t.w / 2 - 2), t.w / 2 + 2);
+      if (y >= 0) y = Math.max(y, t.base + 2);
     }
     this.ctx.drawImage(this.atlas!, t.x, t.y, t.w, t.h, Math.round(x - t.w / 2), Math.round(y - t.base), t.w, t.h);
   }

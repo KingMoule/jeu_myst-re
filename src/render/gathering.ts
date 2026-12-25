@@ -26,6 +26,7 @@ export function drawGatheringGround(g: Game, ctx: CanvasRenderingContext2D, toSc
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
-  drawSign(ctx, k.icon, sx, sy - s * 1.9, s * 0.8);
+  // (one step larger than the ring's scale asks: it is read from across the square)
+  drawSign(ctx, k.icon, sx, sy - s * 1.9 - 8, s * 0.8 + 16);
   ctx.restore();
 }

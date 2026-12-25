@@ -205,7 +205,8 @@ function saidAt(words: string, name: string, short: boolean): number {
 /**
  * The current step's goods as chips, in the order its words name them: what it holds, gathers or gives; goods of which
  * one will do have an "or" between them. Only what the words name: what a step leaves to be found out (a riddle's, a
- * shrine's request) is never told by a chip. A good may go by its last word beside one that is named in full.
+ * shrine's request) is never told by a chip. A good may go by its last word beside one that is named in full. After them,
+ * what the step only advises.
  */
 export function stepNeeds(g: Game, st: StepDef, words: string, given: number): Need[] {
   const goods = (st.holding ?? []).map((x) => ({ ...x, alt: false }));
@@ -221,7 +222,11 @@ export function stepNeeds(g: Game, st: StepDef, words: string, given: number): N
   if (asked.some((x) => x.at >= 0)) for (const x of asked) if (x.at < 0) x.at = saidAt(said, x.name, true);
   const told = asked.filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
   const first = told.find((x) => x.alt);
-  return told.map((x) => ({ id: x.id, need: x.qty, have: countMat(g.p.inv, x.id), ...(x.alt && x !== first ? { or: true } : {}) }));
+  const wise = (st.advised ?? []).filter((x) => saidAt(said, MAT[x.id].name.toLowerCase(), false) >= 0);
+  return [
+    ...told.map((x) => ({ id: x.id, need: x.qty, have: countMat(g.p.inv, x.id), ...(x.alt && x !== first ? { or: true } : {}) })),
+    ...wise.map((x) => ({ id: x.id, need: x.qty, have: countMat(g.p.inv, x.id), advised: true })),
+  ];
 }
 
 export function questCard(g: Game, v: QuestView): QuestCard {
@@ -511,7 +516,7 @@ export function hudQuestHtml(h: HudQuest, keyHint: string): string {
 
 const needsLine = (c: QuestCard): string => (c.needs ? needsHtml(c.needs) : '');
 /** "1/2" of the current step, unless a chip already says it (a step that only asks for goods to be held). */
-const countHtml = (c: QuestCard): string => (c.need && c.need > 1 && !c.needs?.some((n) => n.need === c.need && Math.min(n.have, n.need) === c.have) ? `<span class="qs-n">${c.have}/${c.need}</span>` : '');
+const countHtml = (c: QuestCard): string => (c.need && c.need > 1 && !c.needs?.some((n) => !n.advised && n.need === c.need && Math.min(n.have, n.need) === c.have) ? `<span class="qs-n">${c.have}/${c.need}</span>` : '');
 
 function stepsHtml(c: QuestCard): string {
   const rows: string[] = [];
@@ -718,6 +723,8 @@ export function riddleCardHtml(d: QuestDef): string {
 /** What the panel needs from the UI. */
 export interface BookHost {
   toast(text: string, color?: string, ms?: number): void;
+  /** A quest's own news: shown beside the play where there is room, else as a toast. */
+  note(text: string, color?: string, ms?: number): void;
   modal(html: string, bind?: (el: HTMLElement, close: () => void) => void, onClose?: () => void): () => void;
   /** Re-draw the goal card (the HUD quest line lives there). */
   goalsDirty(): void;
@@ -912,26 +919,26 @@ export class Questbook {
     const v = questView(g, id);
     switch (kind) {
       case 'tick':
-        if (!onHud && v?.need) this.host.toast(`${v.steps.find((s) => s.state === 'current')?.icon ?? BOOK_ICON} ${def.title}: ${v.have}/${v.need}`, BOOK_COLOR, 2200);
+        if (!onHud && v?.need) this.host.note(`${v.steps.find((s) => s.state === 'current')?.icon ?? BOOK_ICON} ${def.title}: ${v.have}/${v.need}`, BOOK_COLOR, 2200);
         break;
       case 'step': {
         const cur = v?.steps.findIndex((s) => s.state === 'current') ?? -1;
-        this.host.toast(`✓ ${def.title}: step ${cur} of ${def.steps.length} done`, BOOK_COLOR);
+        this.host.note(`✓ ${def.title}: step ${cur} of ${def.steps.length} done`, BOOK_COLOR);
         const next = cur >= 0 ? v!.steps[cur] : null;
-        if (next?.text) this.host.toast(`Next: ${next.text.replace(/\{(\w+)\}/g, (_, k: string) => `a ${k}`)}`, '#e8dcc4', 4200);
+        if (next?.text) this.host.note(`Next: ${next.text.replace(/\{(\w+)\}/g, (_, k: string) => `a ${k}`)}`, '#e8dcc4', 4200);
         break;
       }
       case 'ready':
-        this.host.toast(`✓ ${def.title}: every step done. Claim your reward in the Questbook.`, BOOK_COLOR, 4500);
+        this.host.note(`✓ ${def.title}: every step done. Claim your reward in the Questbook.`, BOOK_COLOR, 4500);
         break;
       case 'claim': {
         // what was paid comes with the event: once claimed, a notice's def is the one posted now, maybe another week's
         const bits = paid ? rewardBits(paid).filter((b) => !b.includes('reward chest')) : [];
-        if (bits.length) this.host.toast(`Reward: ${bits.join(' · ')}`, '#ffd75a', 4000);
+        if (bits.length) this.host.note(`Reward: ${bits.join(' · ')}`, '#ffd75a', 4000);
         break;
       }
       case 'nudge':
-        this.host.toast(`${BOOK_ICON} A new hint for ${def.title} in the Questbook.`, BOOK_COLOR, 4000);
+        this.host.note(`${BOOK_ICON} A new hint for ${def.title} in the Questbook.`, BOOK_COLOR, 4000);
         break;
     }
   }

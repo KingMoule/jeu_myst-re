@@ -4055,3 +4055,30 @@
 - A pine to fell near the player takes twice the found light at night (`FOUND_DARK`, `nightglint.ts`): its new leaf is darker, and it had sunk to the
   ground's own brightness.
 - Left: pines at night stay dark on dark (75 to 82 % lost); the pine to fell is still the weakest by day; dead trees are as they were.
+
+## vNEXT — Polish: small faults players meet, lot 2
+- A page of the realm comes back by itself after a clean stop of the server (`closing` was a final word), and opens a newer build by itself, never
+  while a line is typed and never the same build twice (`src/net/newbuild.ts`, `docs/SERVER.md`). Tests: `comeback`. Pages already open with the
+  older code need one last reload by hand. A box typed in less than 30 s ago holds the reload with or without the focus; an unsent chat line and an
+  open report cross it (`src/net/typed.ts`). A page that was still loading when the server stopped keeps trying too, every 30 s after two minutes.
+- Goods a build does not know that sit in the mailbox or in market orders wait in `aside` too, `owedUniques` looks there, and one quiet line says that
+  things wait. Tests: `aside-market`.
+- The stand-in hint ("can take your ...") comes only when the hand-over would be accepted, in the right number.
+- A quest's own news (step done, next, reward) has a lane at the left, `#notes`, off the middle of the view; phones as before. While anything on
+  screen stands in its place, by its rectangle, the news goes to the ordinary toasts (`src/ui/lane.ts`). Tests: `hudlayout`.
+- The clay goal's marker takes the nearest cut with no aggressive spawner or camp more than 3 levels over the player within 14 tiles, else the
+  nearest (`kiln.ts calmFor`). On the realm it knows the dens of the chunks that are awake, so it may change once on the way.
+- Reference hashes unchanged, full and core.
+
+## vNEXT — Polish: nothing in the way, and more to the right
+- Centre toasts on a desktop stand at the top, in a strip of 60 px (`--strip`, `style.css`) that every window leaves free; with a window open
+  they are smaller, on solid ground, at most as many as fit. A rift, boss or caravan banner takes the right half of the strip and toasts the left.
+  Under 1200 px the menu bar is there: toasts pass over it and let the pointer through. The phone is as before.
+- A line of filters or tabs that slides fades out on the side where there is more (`src/ui/kit/slides.ts`, `data-more`): bags, crafting, Trading
+  Post, Vault, realm, croft, enchanting. A redraw used to throw a slid row of filters back to its start, under the finger: it keeps its place
+  while the window is open. With a mouse, filters that do not fit take a second line instead;
+  the bags' search box stands at the foot, beside Sort, so that their window is no taller.
+- Skills: each bar has an edge while it is empty, and says "0 / 110 xp to level 2" (`skillBarWords`). Every bar of the game got the edge.
+- A step's `advised` goods (`StepDef`) are a dashed chip, "Advised: ... you have 1", with no tick, no red and no count. One step has them.
+- The gathering ring's sign is a step larger; 2 px between a sign and the words beside it on the canvas; floaters keep their words on the screen;
+  small grey lines in windows are 12 px and lighter on a phone.

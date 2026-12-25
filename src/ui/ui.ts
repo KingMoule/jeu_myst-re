@@ -60,6 +60,7 @@ import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { guildTagHtml } from './guildui';
 import { mountMenuSheet, phoneLayout, setBadge } from './menusheet';
+import { clearLane, fitToasts } from './lane';
 import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from './chatidle';
 import { mountHotbar } from './hotbar';
 import { bindField, fieldHtml, fieldTitle } from './field';
@@ -84,6 +85,7 @@ import { renderMarket, pickGood } from './panels/market';
 import { keyHints } from './panels/shared';
 import { goodIcon, keepFocus } from './kit/kit';
 import { lineSigns, signIcon, signs, skillIcon } from './kit/signs';
+import { watchSlides } from './kit/slides';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 // Keep the old button out of renderSkills' closure scope. Otherwise each
 // replacement's handlers can retain the previous generation of controls.
@@ -223,6 +225,7 @@ export class UI {
       g,
       {
         toast: (t, c, ms) => this.toast(t, c, ms),
+        note: (t, c, ms) => this.note(t, c, ms),
         modal: (h, b, c) => this.modal(h, b, c),
         goalsDirty: () => (this.dirty.goals = true),
         beforeOpen: () => $('#realm').classList.remove('open'),
@@ -274,6 +277,7 @@ export class UI {
     settleHints(g);
     if (this.bookNews.known) knowBook(g.s);
     this.introQ.hold(0, 5);
+    watchSlides(this.root);
   }
 
   layout() {
@@ -318,6 +322,7 @@ export class UI {
     <div id="realm" class="panel frame"></div>
     <div id="quests" class="panel frame" role="dialog" aria-label="Questbook"></div>
     <div id="station" class="panel frame"></div>
+    <div id="notes" role="status" aria-live="polite" aria-relevant="additions"></div>
     <div id="toasts" role="status" aria-live="polite" aria-relevant="additions"></div>
     <div id="tip" class="frame"></div>
     <div id="ctx" class="frame"></div>
@@ -589,8 +594,19 @@ export class UI {
     if (el.classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
   }
 
-  toast(text: string, color = '#ffd47a', ms = 3000, press?: () => void) {
-    const box = $('#toasts');
+  /** The lane, while a quest's news is up in it. */
+  private newsUp: HTMLElement | null = null;
+  /** The toasts' box, once one has been shown. */
+  private toastsUp: HTMLElement | null = null;
+
+  /** A quest's news: beside the play and not over it, while nothing else stands there (lane.ts); else a toast. */
+  note(text: string, color?: string, ms?: number) {
+    const side = (this.newsUp = $('#notes'));
+    this.toast(text, color, ms, undefined, side);
+    clearLane(side, (this.toastsUp = $('#toasts')));
+  }
+
+  toast(text: string, color = '#ffd47a', ms = 3000, press?: () => void, box: HTMLElement = $('#toasts')) {
     const d = document.createElement('div');
     d.className = 'toast';
     d.style.color = color;
@@ -603,7 +619,8 @@ export class UI {
       d.onclick = () => (d.remove(), press());
     }
     box.appendChild(d);
-    while (box.children.length > 4) box.firstChild!.remove();
+    fitToasts(box);
+    if (box !== this.newsUp) this.toastsUp = box;
     setTimeout(() => d.remove(), ms);
   }
 
@@ -888,6 +905,11 @@ export class UI {
     this.introTick(dt);
     if (this.panelTimer <= 0) {
       this.panelTimer = 0.25;
+      if (this.newsUp) {
+        clearLane(this.newsUp, $('#toasts')); // (a window opened over the news)
+        if (!this.newsUp.children.length) this.newsUp = null;
+      }
+      if (this.toastsUp) fitToasts(this.toastsUp); // (nor over its title, those already up)
       // (news of the Marchbook looks every 2 s; what stands open there is written again when what it counts has moved)
       if (this.bookNews.tick(this.introClock).length) this.bookDirty = true;
       if (this.bookDirty) ((this.bookDirty = false), this.marchbook.render());
@@ -1069,7 +1091,7 @@ export class UI {
   introTick(dt: number) {
     this.introClock += dt;
     this.introScan -= dt;
-    const busy = $('#toasts').children.length > 0;
+    const busy = $('#toasts').children.length + $('#notes').children.length > 0;
     if (this.introScan <= 0) {
       this.introScan = 0.5;
       const done = this.g.p.goalsDone.length;

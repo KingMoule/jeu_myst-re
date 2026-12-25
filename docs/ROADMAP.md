@@ -14,7 +14,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] A click on a drop within 2 s of "bags are full" gets no answer (`game.ts`); a drop behind an ownerless home may be picked through the house.
 - [ ] Items 2: bring the solo processor cost down before waves 3-4 go in.
 - [ ] Items 2: measure the adventurers' craft xp over a longer run (lower in short ones since wave 2).
-- [ ] The first clay goal's marker (`withClay`, `src/game/kiln.ts`) can send a level 1 player into a den of level 5-11 bandits (handed to `feat/n-fixes2`).
 - [ ] Items 2, waves 3-4 (`feat/j-items3`, quests and texts joined), after a panel has seen wave 2 played. Still open there: realm coin x1.042 on one seed (limit 1.05: run more), processor not
   measured side by side, 53 of 169 realm rows never made; the tests named in `.claude/rules/simulation.md` "What breaks from afar" not run.
 - [ ] Potters (`feat/i-potters`, local, C:/dev/wt-i-potters, b5f52242): built, seed 7 fails a normal test, no QA. To settle: eel falls to a

@@ -7,7 +7,7 @@
 #skills .sk-gathering { --fill: var(--green); }
 #skills .sk-crafting { --fill: var(--amber); }
 
-/* a row is one button: an icon's plate, then name, percent and level over a thin bar */
+/* a row is one button: an icon's plate, then name, percent and level over its bar */
 #skills .sk-row { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: 32px; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; text-align: left; line-height: 1.25; }
 #skills .sk-row:hover:not(:disabled) { background: var(--lit); color: inherit; }
 #skills .sk-row:focus-visible { outline-offset: -2px; }
@@ -16,7 +16,8 @@
 #skills .sk-row.pin { box-shadow: inset 3px 0 0 var(--gold); }
 .sk-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; font-size: var(--fs-xl); line-height: 1; border: 1px solid var(--well-edge); border-radius: 3px; background: var(--well); }
 .sk-row .row { display: flex; }
-.sk-row .bar { display: block; margin-top: var(--sp-1); }
+/* (two pixels more than a bar of figures: these words have a p) */
+.sk-row .bar { display: block; height: 16px; margin-top: var(--sp-1); }
 .sk-lvl { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* the doors to the Marchbook: the whole of it on top, and at the end of a row its own article (a quiet mark, not a sixteenth box) */

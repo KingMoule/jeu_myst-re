@@ -153,13 +153,17 @@ describe('S3.6b: the page and the last word', () => {
     expect([w.asked(), told, w.waits]).toEqual([4, 1, [2000, 2000, 2000]]);
   });
 
-  it('a refusal that does not pass is told at once; a server that never wakes is given up on after three minutes', async () => {
+  it('a refusal that does not pass is told at once; a server that stays asleep is never given up on', async () => {
     const no = joining([() => new Response(JSON.stringify({ ok: false, error: 'key' }), { status: 401 })]);
     await expect(no.c.join()).rejects.toThrow('key');
     expect([no.asked(), no.waits]).toEqual([1, []]);
-    const never = joining([starting]);
-    await expect(never.c.join()).rejects.toThrow('starting');
-    expect(never.waits.reduce((a, b) => a + b, 0)).toBe(180_000);
+    const slow = joining([...Array.from({ length: 100 }, () => starting), ticket]);
+    slow.c.view.clock = () => slow.waits.reduce((a, b) => a + b, 0) / 1000;
+    const told: string[] = [];
+    await slow.c.join((why) => told.push(why));
+    expect(slow.asked()).toBe(101); // (every 2 s for two minutes, then every 30 s: 20 minutes more)
+    expect(slow.waits).toEqual([...Array(60).fill(2000), ...Array(40).fill(30_000)]);
+    expect(told).toEqual(['restart', 'long']);
     expect(BYE_TEXT.starting).toMatch(/waking up/);
   });
 });

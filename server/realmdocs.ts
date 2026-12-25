@@ -13,6 +13,7 @@
 import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS, type RegionId } from '../src/data/realm2';
 import { BASE, MAT } from '../src/data/items';
 import { SOLO_REF, type PlayerWorld } from '../src/game/actor';
+import { boxed, setAside } from '../src/game/aside';
 import { sponsorOwner } from '../src/game/caravans';
 import { newContracts, type ContractsState } from '../src/game/contracts';
 import type { Ref } from '../src/game/game';
@@ -253,7 +254,7 @@ export function openPlayer(d: PlayerDoc, at: RepairContext): { character: Player
     }
   }
   const w = out.world;
-  if (record(raw.mailbox)) w.mailbox = soundMailbox(raw.mailbox);
+  if (record(raw.mailbox)) (w.mailbox = soundMailbox(raw.mailbox)), setAside(out.character, boxed(raw.mailbox.mats, raw.mailbox.items));
   if (record(raw.works)) (w.works = copy(raw.works) as PlayerWorld['works']), ensureOwnWorks(w);
   if (record(raw.season)) w.season = ensureOwnSeason({ keepsakes: raw.season.keepsakes as number | undefined, flair: copy(raw.season.flair) as never });
   if (record(raw.tele)) w.tele = copy(raw.tele) as unknown as PlayerWorld['tele']; // (telemetry.ts repairs it on use)

@@ -2,7 +2,7 @@ import { applyEdge, edgeHitMul, tickEdge, useHone } from './hones';
 import { SCORCH_SHUT, SCORCH_WELL_TIP } from '../data/outpost';
 import { BARTER_RANGE, barterBook, barterCamp, campFireAt } from './campbarter';
 import { STALL_SITE, holdStallLooker, stallStand } from './croftguests';
-import { known } from './aside';
+import { asideLine, known } from './aside';
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
 import { BASE, EVASION_CAP, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
@@ -788,8 +788,14 @@ export class Game {
     this.players.set(id, a);
     this.byRef.set(ref, a);
     this.roster.push(a);
-    this.withActor(a, () => (this.recalc(), collectAway(this), this.sim.ties.onJoin(), crofterJoins(this), adoptBeasts(this), adoptGoods(this))); // (S3.4a: and what came for them while away; S3.5a: a contest it ended)
+    this.withActor(a, () => (this.recalc(), collectAway(this), this.sim.ties.onJoin(), crofterJoins(this), adoptBeasts(this), adoptGoods(this), this.tellAside())); // (S3.4a: and what came for them while away; S3.5a: a contest it ended)
     return a;
+  }
+
+  /** One quiet line as the acting player comes in, when things of theirs wait (aside.ts). */
+  tellAside() {
+    const line = asideLine(this.p);
+    if (line) this.system(line);
   }
 
   /** A player leaves (never the acting one, nor the last). Monsters set on its ref forget it. */

@@ -289,6 +289,25 @@ describe('what a player is told', () => {
   it('where the wardens take goods, for a world where they do not live', () => {
     for (const id of ['q_shell_side_out', 'q_light_past_the_wall']) expect(QUEST[id].gloss!.join(' '), id).toMatch(/wardens.*Contract Board/);
   });
+  it('a stand-in offers to take goods only when the hand-over would go through, one or several', () => {
+    const say = (rivets: number, pots: number, c = 0) => {
+      const g = hero(60);
+      g.p.inv.fill(null);
+      if (rivets) g.p.inv[0] = { kind: 'mat', id: 'kit_mend_1', qty: rivets };
+      if (pots) g.p.inv[1] = { kind: 'mat', id: 'ware_crucible_blue', qty: pots };
+      g.p.quests = { ...newQuestSave(), a: { q_held_to_straw: { s: QUEST.q_held_to_straw.steps.length - 1, c, t: 0 } } };
+      const st = g.world.stations.find((x) => x.id === 'forge')!;
+      [g.p.x, g.p.y] = [st.x + 0.5, st.y + 0.5];
+      const heard = hear(g);
+      g.act('use', st.id);
+      const told = heard.filter((t) => t.includes('can take your'));
+      return [told, handOverTo(g, 'q_held_to_straw') === true];
+    };
+    expect(say(3, 0)).toEqual([[], false]);
+    expect(say(3, 1)).toEqual([[], false]);
+    expect(say(3, 2)).toEqual([['Hilde can take your 3 Rivet Pouches: hand them over from the Questbook.'], true]);
+    expect(say(3, 2, 2)).toEqual([['Hilde can take your Rivet Pouch: hand it over from the Questbook.'], true]);
+  });
   it('two wardens wait, one smith waits', () => {
     const say = (qid: string, s: number) => {
       const g = hero(60);

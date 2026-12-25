@@ -89,11 +89,15 @@ export interface Need {
   vault?: number;
   /** It will do in place of the one before it. */
   or?: boolean;
+  /** Not asked for, only wise to carry: it is never short, and never ticked. */
+  advised?: boolean;
   tip?: string;
 }
+/** What it is wise to carry, in words and without a count that could be short: "Advised: 3 Pine Log · you have 1". */
+const adviceHtml = (n: Need): string => `<span class="k-chip advice"${tipAttr(n.tip)}><i>Advised:</i><span class="k-i">${goodIcon(n.id)}</span>${fmtNum(n.need)} ${escapeHtml(MAT[n.id].name)}<span class="k-far">you have ${fmtNum(n.have)}</span></span>`;
 /** What something asks for: "✓ 12/2 Copper Ore". */
 export function needsHtml(list: readonly Need[]): string {
-  return `<div class="k-chips">${list.map((n) => `${n.or ? '<span class="k-or">or</span>' : ''}<span class="${cls('k-chip', n.have >= n.need ? 'ok' : 'no')}"${tipAttr(n.tip)}><span class="k-i">${goodIcon(n.id)}</span><b>${fmtNum(n.have)}/${fmtNum(n.need)}</b> ${escapeHtml(MAT[n.id].name)}${n.vault ? `<span class="k-far">${fmtNum(n.vault)} in vault</span>` : ''}</span>`).join('')}</div>`;
+  return `<div class="k-chips">${list.map((n) => n.advised ? adviceHtml(n) : `${n.or ? '<span class="k-or">or</span>' : ''}<span class="${cls('k-chip', n.have >= n.need ? 'ok' : 'no')}"${tipAttr(n.tip)}><span class="k-i">${goodIcon(n.id)}</span><b>${fmtNum(n.have)}/${fmtNum(n.need)}</b> ${escapeHtml(MAT[n.id].name)}${n.vault ? `<span class="k-far">${fmtNum(n.vault)} in vault</span>` : ''}</span>`).join('')}</div>`;
 }
 
 // ---- header, sections, filters, bars, nothing
@@ -107,10 +111,13 @@ export interface Choice {
   name: string;
   n?: number;
 }
+/** A search box, with the words typed in it; `attr` is the data-* the panel binds. */
+export interface Find { attr: string; value: string; label: string }
+export const findHtml = (f: Find): string => `<input type="search" data-${f.attr} value="${escapeHtml(f.value)}" placeholder="${f.label}" aria-label="${f.label}">`;
 /** One line of choices over a list; `attr` is the data-* the panel binds. `find`: a search box after them, with its words. */
-export function filterHtml(attr: string, choices: readonly Choice[], on: string, find?: { attr: string; value: string; label: string }): string {
+export function filterHtml(attr: string, choices: readonly Choice[], on: string, find?: Find): string {
   const buttons = choices.map((c) => `<button data-${attr}="${escapeHtml(c.id)}" class="${c.id === on ? 'on' : ''}" aria-pressed="${c.id === on}">${c.name}${c.n === undefined ? '' : ` <span class="k-n">${fmtNum(c.n)}</span>`}</button>`).join('');
-  return `<div class="k-filter" role="group" aria-label="Show">${buttons}${find ? `<input type="search" data-${find.attr} value="${escapeHtml(find.value)}" placeholder="${find.label}" aria-label="${find.label}">` : ''}</div>`;
+  return `<div class="k-filter" role="group" aria-label="Show">${buttons}${find ? findHtml(find) : ''}</div>`;
 }
 /** Does `name` have every word that was typed? (nothing typed: yes) */
 export function found(name: string, typed: string): boolean {

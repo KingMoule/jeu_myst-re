@@ -1,5 +1,6 @@
 import { sanitizeDry } from './bookdrops';
-import { mendGoods } from './aside';
+import { boxed, mendGoods, setAside } from './aside';
+import { isPlayerRef, SOLO_REF } from './actor';
 import { sanitizeHome } from './homes';
 import { sanitizeTies } from './ties';
 import { sanitizeFavors } from './favors';
@@ -407,6 +408,8 @@ function mendPlayerTown(was: Record<string, any>, now: number): PlayerTown {
 /**
  * The Trading Post and the player's mailbox in it: an order, a listing, goods or gear that no reader could use (an unknown
  * id, a count or a price that is no number above zero) are dropped, every sound one is kept as it is and in its place.
+ * A player's goods and gear that this build does not know are not dropped but wait with them (aside.ts), and the gold of a
+ * bid on such a good goes back to them: solo at once, in a realm (nobody is in it yet) through what it holds for them.
  * What waits for absent players (`away`) is read with care where it is paid (mail.ts `sound`).
  */
 export function sanitizeMarket(raw: any): void {
@@ -416,6 +419,32 @@ export function sanitizeMarket(raw: any): void {
   if (!record(raw.market)) return void (raw.market = newMarket());
   const m = raw.market;
   const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+  if (!record(m.mailbox)) m.mailbox = newMarket().mailbox;
+  const box = m.mailbox;
+  if (!count(box.gold)) box.gold = 0;
+  setAside(raw.player, boxed(box.mats, box.items));
+  /** Gold, or a good or a piece of gear, back to the player `ref`. */
+  const back = (ref: string, gold: number, e?: { id: string; qty: number } | { item: unknown }) => {
+    if (ref === SOLO_REF) {
+      box.gold += gold;
+      if (e) setAside(raw.player, ['item' in e ? { kind: 'item', ...e } : { kind: 'mat', ...e }]);
+      return;
+    }
+    if (!record(m.away)) m.away = {};
+    const held = record(m.away[ref]) ? m.away[ref] : (m.away[ref] = { gold: 0, mats: {}, items: [], sales: 0 });
+    if (gold) held.gold = (count(held.gold) ? held.gold : 0) + gold;
+    if (e && 'item' in e) (Array.isArray(held.items) ? held.items : (held.items = [])).push(e.item);
+    else if (e) {
+      if (!record(held.mats)) held.mats = {};
+      held.mats[e.id] = (count(held.mats[e.id]) ? held.mats[e.id] : 0) + e.qty;
+    }
+  };
+  for (const o of list(m.orders)) {
+    if (!record(o) || !isPlayerRef(o.owner) || typeof o.mat !== 'string' || Object.hasOwn(MAT, o.mat) || !count(o.qty)) continue;
+    if (o.side === 'sell') back(o.owner, 0, { id: o.mat, qty: o.qty });
+    else if (o.side === 'buy' && count(o.price)) back(o.owner, o.price * o.qty);
+  }
+  for (const l of list(m.listings)) if (record(l) && isPlayerRef(l.seller) && record(l.item) && typeof l.item.base === 'string' && !Object.hasOwn(BASE, l.item.base)) back(l.seller, 0, { item: l.item });
   m.orders = list(m.orders).filter((o) => record(o) && typeof o.owner === 'string' && (o.side === 'buy' || o.side === 'sell') && typeof o.mat === 'string' && Object.hasOwn(MAT, o.mat) && count(o.price) && count(o.qty));
   m.listings = list(m.listings).filter((l) => record(l) && typeof l.seller === 'string' && gear(l.item) && count(l.price));
   for (const l of m.listings) if (typeof l.sellerName !== 'string') l.sellerName = 'Unknown';
@@ -431,9 +460,6 @@ export function sanitizeMarket(raw: any): void {
   }
   if (!record(m.history)) m.history = {};
   if (!count(m.taxCollected)) m.taxCollected = 0;
-  if (!record(m.mailbox)) m.mailbox = newMarket().mailbox;
-  const box = m.mailbox;
-  if (!count(box.gold)) box.gold = 0;
   if (!record(box.mats)) box.mats = {};
   for (const id of Object.keys(box.mats)) if (!Object.hasOwn(MAT, id) || !count(box.mats[id])) delete box.mats[id];
   box.items = list(box.items).filter(gear);

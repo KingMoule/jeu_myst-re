@@ -3,7 +3,7 @@
 import './skills.css';
 import { fmtNum } from '../../core/util';
 import { SKILL_BY_ID, levelProgress } from '../../data/skills';
-import { howtoOpen, skillSections, skillXpLine, togglePin, xpRateLine, type SkillSection } from '../skillrow';
+import { howtoOpen, skillBarWords, skillSections, skillXpLine, togglePin, xpRateLine, type SkillSection } from '../skillrow';
 import { snareTipHtml } from '../trapping';
 import { pinHunt } from '../../game/beastlore';
 import { totalLevel } from '../../game/state';
@@ -52,7 +52,7 @@ function sectionHtml(ui: UI, sect: SkillSection): string {
     });
     // (its page, at the line of the player's own level)
     const book = `<button type="button" class="sk-book" data-read="skill.${s.id}" data-row="you" title="Look up ${s.name}" aria-label="Look up ${s.name}">📔</button>`;
-    return `<div class="sk-line"><button type="button" aria-pressed="${pin}" class="sk-row${on ? ' sk-on' : ''}${pin ? ' pin' : ''}" data-pin="${s.id}" data-tip="${tip}"><span class="sk-ic">${skillIcon(s.id)}</span><span class="k-main"><span class="row"><span class="sk-name">${s.name}</span><span class="spacer"></span>${pin ? '<span class="fs-xs" aria-label="Pinned">📌</span>' : ''}${label ? `<span class="k-n">${label}</span>` : ''}<b class="sk-lvl fs-lg">${level}</b></span><span class="bar thin"><i style="width:${pct * 100}%"></i></span></span></button>${book}</div>`;
+    return `<div class="sk-line"><button type="button" aria-pressed="${pin}" class="sk-row${on ? ' sk-on' : ''}${pin ? ' pin' : ''}" data-pin="${s.id}" data-tip="${tip}"><span class="sk-ic">${skillIcon(s.id)}</span><span class="k-main"><span class="row"><span class="sk-name">${s.name}</span><span class="spacer"></span>${pin ? '<span class="fs-xs" aria-label="Pinned">📌</span>' : ''}${label ? `<span class="k-n">${label}</span>` : ''}<b class="sk-lvl fs-lg">${level}</b></span><span class="bar"><i style="width:${pct * 100}%"></i><span>${skillBarWords(levelProgress(g.p.xp[s.id]), fmtNum)}</span></span></span></button>${book}</div>`;
   });
   return `<div class="sk-${sect.kind}">${sectHtml(sect.title, sect.rows.length)}${rows.join('')}</div>`;
 }

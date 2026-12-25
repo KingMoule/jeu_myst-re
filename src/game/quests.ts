@@ -1091,8 +1091,10 @@ function standInWord(g: Game) {
     const why = handOverBlock(g, qid);
     if (why === 'none' || why === 'far') continue;
     const h = standInGive(g, qid)!;
+    // (its hour or its other goods are missing: `handOverTo` would refuse)
+    if (!why && missWhy(g, h.st)) continue;
     const who = `${h.name[0].toUpperCase()}${h.name.slice(1)}`;
-    g.toast(why === 'short' ? `${who} ${plural(h) ? 'are' : 'is'} waiting for ${qtyName(h.c.id!, h.want)}.` : `${who} can take your ${qtyName(h.c.id!, h.want)}: hand them over from the Questbook.`, '#cfc0a0');
+    g.toast(why === 'short' ? `${who} ${plural(h) ? 'are' : 'is'} waiting for ${qtyName(h.c.id!, h.want)}.` : `${who} can take your ${h.want > 1 ? qtyName(h.c.id!, h.want) : MAT[h.c.id!].name}: hand ${h.want > 1 ? 'them' : 'it'} over from the Questbook.`, '#cfc0a0');
     return;
   }
 }

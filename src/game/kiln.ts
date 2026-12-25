@@ -5,6 +5,7 @@
 import { MAT } from '../data/items';
 import { BANK_LOG, BANK_SECS, bankSlots, CLAYS, CUT_HOLDS, CUT_REFILL, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARES, type ClayId, type Ware } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
+import { levelForXp } from '../data/skills';
 import { mine } from './actor';
 import { noteHarvest } from './spoils';
 import { blueWater } from './aims';
@@ -56,19 +57,36 @@ export function cutUnder(g: Pick<Game, 'world' | 'delve'>, tx: number, ty: numbe
   return null;
 }
 
-/** The marker's spots for this goal: the list as it is, with the nearest red cut (kind `clay`) for a goal that asks for it. */
+/** Ground a digger is left in peace on: within CALM_R tiles nothing that attacks of itself is over CALM_OVER levels above them. */
+const CALM_R = 14;
+const CALM_OVER = 3;
+
+/** Is this ground calm for a fighter of level `lvl`: the haunts of what attacks, and the bandit camps, that this world holds awake. */
+function calmFor(w: GameWorld, x: number, y: number, lvl: number): boolean {
+  const bad = (s: { x: number; y: number; level: number }) => s.level > lvl + CALM_OVER && Math.hypot(s.x - x, s.y - y) <= CALM_R;
+  return !w.spawnersIn(x - CALM_R, y - CALM_R, x + CALM_R + 1, y + CALM_R + 1).some((s) => s.def.aggro > 0 && bad(s)) && !w.camps.some(bad);
+}
+
+/**
+ * The marker's spots for this goal: the list as it is, with a red cut (kind `clay`) for a goal that asks for it: the nearest
+ * on calm ground, else the nearest.
+ */
 export function withClay(g: Pick<Game, 'world' | 'p'>, spec: GoalTargetSpec, spots: readonly MarkerSpot[]): readonly MarkerSpot[] {
   if (!('spot' in spec) || spec.spot !== 'clay') return spots;
   // clay enough for a first ware in the bag, or a ware on the fire or on the shelf: the marker leaves the bank for the kiln
   if (countMat(g.p.inv, 'clay_red') >= 8 || g.p.kiln?.w || g.p.kiln?.b?.length) return spots;
+  const lvl = levelForXp(g.p.xp.combat);
   let best: ClayCut | null = null;
   let bd = Infinity;
+  let calm = false;
   for (const n of g.world.nodes) {
     if (n.def.id !== 'fish_minnow') continue;
     const d = Math.hypot(n.x + 0.5 - g.p.x, n.y + 0.5 - g.p.y);
-    if (d >= bd) continue;
+    if (calm && d >= bd) continue;
     const c = clayCut(g.world, n);
-    if (c?.clay === 'clay_red') (best = c), (bd = d);
+    if (c?.clay !== 'clay_red') continue;
+    const quiet = calmFor(g.world, c.x, c.y, lvl);
+    if (quiet > calm || (quiet === calm && d < bd)) (best = c), (bd = d), (calm = quiet);
   }
   return best ? [...spots, { kind: 'clay', x: best.x + 0.5, y: best.y + 0.5, label: 'Red Clay' }] : spots;
 }
