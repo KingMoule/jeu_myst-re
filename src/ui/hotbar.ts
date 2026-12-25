@@ -4,6 +4,7 @@ import { ABILITIES, POTION_CD, type Game } from '../game/game';
 import { abilityLockHint, draughtHint } from './hotbarhints';
 import { actionIcon } from './actionicons';
 import { goodIcon } from './kit/kit';
+import { signIcon } from './kit/signs';
 
 function text(el: HTMLElement, value: string) {
   if (el.textContent !== value) el.textContent = value;
@@ -32,6 +33,9 @@ function slot(parent: HTMLElement, key: string, icon: string, action: () => void
   }
   return { el, cooldown };
 }
+
+/** A tonic's drawing, or a boon's sign (a boon is no good: `goodIcon` does not know it). */
+export const tonicIcon = (id: string): string => (MAT[id] ? goodIcon(id) : signIcon(tonicDef(id)!.icon));
 
 export function mountHotbar(g: Game, root: HTMLElement, tips: Map<string, () => string>) {
   let level = -1, lastFood = -1, lastPots = -1;
@@ -114,7 +118,7 @@ export function mountHotbar(g: Game, root: HTMLElement, tips: Map<string, () => 
         el.className = 'slot-ab buff';
         el.style.borderColor = m.color;
         el.dataset.tip = key;
-        el.innerHTML = goodIcon(t.id);
+        el.innerHTML = tonicIcon(t.id);
         count = document.createElement('span');
         count.className = 'q';
         el.appendChild(count);

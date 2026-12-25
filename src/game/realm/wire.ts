@@ -31,6 +31,7 @@
 import { SOLO_REF } from '../actor';
 import type { Floater, Fx, Game, Monster, Projectile, Ref } from '../game';
 import { blowReach } from '../behaviors';
+import { MONSTER_FIELDS } from '../monstershape';
 import { canTake } from '../shares';
 import { FolkEncoder } from './folkwire';
 import { MONSTER, type MonsterDef } from '../../data/monsters';
@@ -191,17 +192,18 @@ const NOT_EXTRA = new Set([
   'bounty',
 ]);
 
+/** The rest of a monster's fields. */
+const EXTRA = MONSTER_FIELDS.filter((k) => !NOT_EXTRA.has(k));
+
 /** The behaviour fields that name who is held or dusted: `me`, the player whose view it is, reads `player` (as on their page). */
 const HOLDS = ['rootHeld', 'dusted'] as const;
 
 /** The behaviour state the renderer draws: every optional field set on the monster. */
 export function monsterExtra(m: Monster, me: Ref = SOLO_REF): Record<string, unknown> | null {
   let out: Record<string, unknown> | null = null;
-  for (const k in m) {
-    if (NOT_EXTRA.has(k)) continue;
-    const v = (m as unknown as Record<string, unknown>)[k];
-    if (v === undefined) continue;
-    (out ??= {})[k] = v;
+  for (const k of EXTRA) {
+    const v = m[k];
+    if (v !== undefined) (out ??= {})[k] = v;
   }
   if (out && me !== SOLO_REF) for (const k of HOLDS) if (m[k]?.includes(me)) out[k] = m[k]!.map((r) => (r === me ? SOLO_REF : r));
   return out;

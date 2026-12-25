@@ -4082,3 +4082,14 @@
 - A step's `advised` goods (`StepDef`) are a dashed chip, "Advised: ... you have 1", with no tick, no red and no count. One step has them.
 - The gathering ring's sign is a step larger; 2 px between a sign and the words beside it on the canvas; floaters keep their words on the screen;
   small grey lines in windows are 12 px and lighter on a phone.
+
+## vNEXT — Performance: the tick after items wave 2
+- Same dice and same saves (simhash full, core, old; realm hashes). Against the branch before it: **solo tick x0.64**, **realm tick x0.92**.
+  The goal was x0.85 each: only the solo tick reaches it.
+- Every beast is made by one class with every field set (`src/game/monstershape.ts`): V8 kept them as dictionaries. A new field of `Monster` goes there.
+- Left out on purpose: beliefs as number columns during a catch-up, with book depths and shopping lists kept once (branch `feat/n-speed`,
+  0acc81e0). It gave x0.97 on the catch-up and about x0.95 on the realm for 420 lines: too much code to keep right for that.
+- Measuring: whole runs in turn misled (the realm said x0.67, then x0.99 an hour later, with other work on the PC). Let the builds take turns every few
+  ticks, one running while the others wait, and divide the times of the same stretch.
+- A mended live fault: a boon under way (the Cairn's, the bell's, any of `BOONS`) threw in `renderHotbar`, since `goodIcon` knows goods only: the rest of the
+  HUD's pass stopped until it wore off. `tonicIcon` (`src/ui/hotbar.ts`) gives a boon its sign; `tests/boonicons.test.ts` holds every boon.

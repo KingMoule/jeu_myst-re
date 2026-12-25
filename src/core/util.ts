@@ -7,7 +7,19 @@ export function toEnd<R>(it: Generator<unknown, R>): R {
   }
 }
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
+/**
+ * `Math.hypot(ax - bx, ay - by)` to the last bit, as V8 works it out for two numbers (scaled by the greater one), without
+ * the call into the engine: the dice of a whole realm hang on it (tests/dist.test.ts compares the two).
+ */
+export const dist = (ax: number, ay: number, bx: number, by: number): number => {
+  const dx = Math.abs(ax - bx);
+  const dy = Math.abs(ay - by);
+  const far = dx > dy ? dx : dy;
+  if (far === 0) return dx + dy;
+  const q = (dx > dy ? dy : dx) / far;
+  // (infinite or not a number: the engine's own answer)
+  return q === q ? far * Math.sqrt(q * q + 1) : Math.hypot(dx, dy);
+};
 
 export function fmtNum(n: number): string {
   const a = Math.abs(n);

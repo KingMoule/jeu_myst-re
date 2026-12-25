@@ -710,6 +710,8 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
 export function behaviorTick(g: Game, m: Monster, dt: number): boolean {
   const b = m.def.behavior;
   if (m.summoned && summonTick(g, m)) return true;
+  // (what these two do comes with a blow, given or taken: nothing to tick, and most of a realm's beasts are of a pack)
+  if (b === 'pack' || b === 'shield') return false;
   if (b === 'charge') return chargeTick(g, m, dt);
   if (b === 'rally') return rallyTick(g, m, dt);
   if (b === 'volley') return volleyTick(g, m);
