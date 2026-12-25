@@ -63,6 +63,12 @@ export const FUELS: readonly Fuel[] = [
   { id: 'log_pitch', add: 5, secs: 18 },
 ];
 
+/** The logs carried, told in pine logs by the heat they hold (rounded down). `have`: how many of a log. */
+export const inPine = (have: (id: string) => number): number => Math.floor(FUELS.reduce((sum, f) => sum + have(f.id) * f.add * f.secs, 0) / (FUELS[0].add * FUELS[0].secs));
+/** What the first firing is asked to bring (goals.ts `fire`): a flask's clay, and logs for the coldest start with one to spare. */
+export const FIRST_CLAY = 8;
+export const FIRST_LOGS = 8;
+
 /** Pieces of a batch, and of one fired true. */
 export const KILN_BATCH = 8;
 export const KILN_TRUE = 10;

@@ -44,7 +44,7 @@ What it says:
 **Dig.** Beside a shoal the bank is cut open: a bare, wet step of clay. A click walks there and digs: red clay 2.4 s, blue 2.8 s a lump, same speed rules as other gathering.
 A cut holds **32 lumps** for *each* player and is full again **5 minutes** after the last one is dug. Nobody empties it for another.
 **Set.** At the Kiln choose a ware; a batch is 8. The clay goes in at once. Then **Tend it** or **Bank it**. The kiln does one or the other at a time.
-**Tend.** The fire is lit low, for nothing. The window is the kiln's mouth, wide, one line of words under it, and one button for each kind of log you carry. **No gauge, no number of heat, anywhere.**
+**Tend.** The fire is lit low, for nothing. The window is the kiln's mouth, wide, one line of words under it, and one button for each kind of log you carry. **No number of heat, anywhere**; under the line, the scale of the five colours with the ware's own marked and the fire's place on it. The fire is not lit with fewer logs in the bags than it will take, and the window warns when those left will not finish it.
 - Each ware wants one colour: dull, **cherry**, **orange**, **straw**, white. **One log burns at a time**: the buttons rest while the last one burns. So a throw is a decision, not a rhythm of clicks.
 - Seconds spent in the colour add up and are never lost. When there are enough the ware rings: draw it, now or tomorrow.
 - **True-fired**: at most **10 seconds** outside the colour, counted from the first second in it until the ring. Ten pieces for eight, and a quarter more xp. Else plain: eight.
@@ -55,6 +55,7 @@ A cut holds **32 lumps** for *each* player and is full again **5 minutes** after
 | Case | Line |
 |---|---|
 | below the colour | "Dull. It wants cherry." |
+| below it, a log burning | "Dull, but climbing. It wants cherry." |
 | in it | "Cherry. Hold it there." |
 | in it, no log burning, within 4 of the lower edge | "Cherry, and sinking." (embers fall in the picture, the note drops) |
 | in it, a log burning, within 3 of the upper edge | "Cherry, and climbing." |

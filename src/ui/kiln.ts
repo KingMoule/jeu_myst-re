@@ -1,7 +1,7 @@
 /**
  * The Kiln's window (docs/design/skills-next.md §3.1): the shelf of wares, the lines before a fire, the mouth, one button
- * for each kind of log carried, Draw, Clear, the banked batches. No gauge and no number of heat, anywhere: the html is
- * made of the fire's word and cue alone. ui.ts opens it (ticket 2.3) in the station window's shell and draws it again each
+ * for each kind of log carried, Draw, Clear, the banked batches. No number of heat, anywhere: the fire is told by its word,
+ * its cue and its place on the scale of colours. ui.ts opens it (ticket 2.3) in the station window's shell and draws it again each
  * second while it is open, in place (ui/patch.ts): a button stays the same element from one second to the next. Loaded by
  * the page only.
  */
@@ -13,8 +13,8 @@ import { KILN_RECIPES, RECIPES, STATION_NAMES } from '../data/recipes';
 import { matIcon } from './maticon';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
-import { startHeat } from '../game/kiln';
-import { fireAt, type Fire } from '../game/kilnfire';
+import { logsCarried, logsNeeded, logsShort, startHeat } from '../game/kiln';
+import { fireAt, wareEdges, type Fire } from '../game/kilnfire';
 import { act, refusalOf } from '../game/ops';
 import './kiln.css';
 
@@ -23,12 +23,13 @@ const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
 const SHORT: Readonly<Record<string, string>> = { ware_sinker: 'sinker', ware_seedpot: 'seedpot', ware_crock_stone: 'stone crock', ware_flask: 'flask', ware_crock: 'crock', ware_crucible: 'crucible', ware_flask_glazed: 'glazed flask', ware_crucible_blue: 'blue crucible' };
 
 /** The one line under the mouth: the colour's name, then what it means (§3.1, the table of words). */
-export function fireLine(f: Pick<Fire, 'word' | 'cue' | 'done' | 'trueFired'>, ware: string): string {
+export function fireLine(f: Pick<Fire, 'word' | 'cue' | 'done' | 'trueFired'> & { burning?: number }, ware: string): string {
   if (f.done) return f.trueFired ? 'It rings. True-fired.' : 'It rings. Plain, and sound.';
   const want: ColourId = WARE[ware].colour;
   switch (f.cue) {
     case 'low':
-      return `${cap(f.word)}. It wants ${want}.`;
+      // (every log is answered at once, long before the colour turns)
+      return `${cap(f.word)}${f.burning ? ', but climbing' : ''}. It wants ${want}.`;
     case 'high':
       return `${cap(f.word)}. Too hot for a ${SHORT[ware] ?? MAT[ware].name.toLowerCase()}: let it fall.`;
     case 'sinking':
@@ -103,6 +104,16 @@ function mouthHtml(paint: ColourId | null, sinking: boolean, warm: boolean): str
   </svg>`;
 }
 
+/**
+ * The scale of colours: the five paints, the ware's own marked, and where the fire stands among them, with the way it goes
+ * (up while a log burns, down after). kiln.css slides the mark from one second to the next.
+ */
+function scaleHtml(ware: Ware, level: number, fire: Fire): string {
+  const pc = (thirds: number) => `${Math.round(thirds / 3)}%`;
+  const [lo, hi] = wareEdges(ware, level);
+  return `<div class="kiln-scale p-${ware.colour}" aria-hidden="true"><i class="kiln-want" style="left:${pc(lo)};width:${pc(hi - lo)}"></i><i class="kiln-at ${fire.burning ? 'up' : 'down'}" style="left:${pc(fire.heat)}"></i></div>`;
+}
+
 /** The ware on the tended fire and its fire at `g.now`, or null. */
 function tended(g: Game): { ware: Ware; fire: Fire } | null {
   const k = g.p.kiln;
@@ -122,9 +133,11 @@ export function kilnHtml(g: Game): string {
   // (where a fire starts is said until its first log)
   const why = !on || (!k!.f && !on.fire.done) ? startHeat(g).why : [];
   let top = mouthHtml(on ? on.fire.word : null, on?.fire.cue === 'sinking' && !on.fire.done, why.includes('Still warm from your last fire.'));
-  if (on) top += `<p class="kiln-word" aria-live="polite">${fireLine(on.fire, on.ware.id)}</p><p class="kiln-on dim fs-xs">${matIcon(on.ware.id)} ${MAT[on.ware.id].name} in the fire</p>`;
+  if (on) top += `<p class="kiln-word" aria-live="polite">${fireLine(on.fire, on.ware.id)}</p>${on.fire.done ? '' : scaleHtml(on.ware, lvl, on.fire)}<p class="kiln-on dim fs-xs">${matIcon(on.ware.id)} ${MAT[on.ware.id].name} in the fire</p>`;
   top += why.map((line) => `<p class="kiln-why dim">${line}</p>`).join('');
   if (on && !on.fire.done) {
+    if (logsShort(g)) top += '<p class="kiln-short bad">Too few logs left to finish it. The ware will wait in the kiln while you fetch more.</p>';
+    else if (!k!.n) top += `<p class="kiln-first">Keep it ${on.ware.colour} until it rings, under a minute: a log when it sinks, none while it climbs.</p>`;
     // (they rest while a log burns, but are never `disabled`: that would drop the keyboard's focus at every throw. The last
     // log of a kind keeps its place until it has burnt, or Clear would slide under the finger that threw it)
     const logs = FUELS.filter((f, i) => have(f.id) > 0 || (on.fire.burning && k!.f === i + 1))
@@ -140,18 +153,21 @@ export function kilnHtml(g: Game): string {
     ? `<h3>Banked</h3>${banked.map(([id, done]) => `<div class="row kiln-banked"><span>${matIcon(id)} ${MAT[id].name}</span><span class="spacer"></span><span class="${done <= g.now ? 'gold' : 'dim'}">${done <= g.now ? 'ready' : `${Math.ceil((done - g.now) / 60)} min`}</span></div>`).join('')}`
     : '';
 
+  const cold = startHeat(g).heat;
   const wares = WARES.map((w) => {
     const m = MAT[w.id];
     const locked = lvl < w.level;
     const short = locked || !!on || w.clay.some((c) => have(c.id) < c.qty);
     const cost = w.clay.map((c) => `<span class="${have(c.id) >= c.qty ? '' : 'bad'}">${c.qty}× ${MAT[c.id].name} <span class="dim">(${have(c.id)})</span></span>`).join(', ');
     const wants = wantsLine(w.id);
+    // (short of logs alone, the button answers: it says how many to bring)
+    const logs = short || firing ? 0 : logsNeeded(g, w, cold);
     return `<div class="kiln-ware${locked ? ' locked' : ''}" data-ware="${w.id}"><span class="ic" style="color:${m.color}">${matIcon(w.id)}</span>
       <div class="kiln-what"><div>${m.name} <span class="dim">×${KILN_BATCH}</span> <span class="fs-xs ${locked ? 'bad' : 'dim'}">Lv ${w.level}</span></div>
         <div class="fs-xs">${cost}</div>
         <div class="fs-xs dim">wants ${w.colour} · true ${Math.min(TRUE_HANDS, k?.t?.[w.id] ?? 0)} of ${TRUE_HANDS}</div>
         ${wants ? `<div class="fs-xs dim">${wants}</div>` : ''}</div>
-      <div class="kiln-acts"><button data-kset="${w.id}" ${short || firing ? 'disabled' : ''}>Tend it</button><button data-kbank="${w.id}" ${short || banked.length >= bankSlots(lvl) || have(BANK_LOG) < w.bank ? 'disabled' : ''}>Bank it <span class="fs-xs ${have(BANK_LOG) >= w.bank ? 'dim' : 'bad'}">${w.bank}× ${MAT[BANK_LOG].name}</span></button></div></div>`;
+      <div class="kiln-acts"><button data-kset="${w.id}" ${short || firing ? 'disabled' : ''}>Tend it${logs ? ` <span class="fs-xs ${logsCarried(g) >= logs ? 'dim' : 'bad'}">${logs}× ${MAT[BANK_LOG].name}</span>` : ''}</button><button data-kbank="${w.id}" ${short || banked.length >= bankSlots(lvl) || have(BANK_LOG) < w.bank ? 'disabled' : ''}>Bank it <span class="fs-xs ${have(BANK_LOG) >= w.bank ? 'dim' : 'bad'}">${w.bank}× ${MAT[BANK_LOG].name}</span></button></div></div>`;
   }).join('');
 
   // (`lit`: a phone gives the fire the bags' room too, kiln.css; `full`: it has rung, and the bags must be seen to first)

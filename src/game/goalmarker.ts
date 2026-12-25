@@ -6,6 +6,7 @@ import { ZONES } from '../data/monsters';
 import { unstirred } from './wild/cairn';
 import type { Station } from './world';
 import type { GameWorld } from './worldlike';
+import type { PlayerAction } from './game';
 
 /**
  * What a goal points at in the world: a spot is one of MarkerWorld.spots by kind (a place, a warren, the Stair); a
@@ -137,6 +138,9 @@ export interface MarkerWorld {
 /** A node on this tile can be walked up to: it stands in an open land (a realm has closed ones), beside a tile to stand on. */
 export const canReach = (w: Pick<GameWorld, 'approachTile' | 'hazeAt'>, x: number, y: number): boolean => !w.hazeAt?.(x, y) && !!w.approachTile(x, y, x, y + 1);
 
+/** Tiles farther a ready node may be than a depleted one and still be the one pointed at. */
+const EMPTY_WALK = 40;
+
 /** Grid step (tiles) of the 'zone' search, and how far inside the land the arrow aims (so it reads "into"). */
 const ZONE_STEP = 3;
 const ZONE_DEPTH = 4;
@@ -150,6 +154,26 @@ export interface GoalTarget {
   ref: string;
   /** Distance from the player, in tiles. */
   dist: number;
+}
+
+/**
+ * May the marker rest: they are at the very thing it asks for. The blow at the beast, the work at a node that still gives, the dig at
+ * the bank, the place being opened with them beside it, the service's door reached. Else it stays, however near they stand.
+ */
+export function markerQuiet(t: Pick<GoalTarget, 'kind' | 'ref' | 'x' | 'y'>, action: PlayerAction | null, px: number, py: number): boolean {
+  const near = (r: number) => Math.hypot(t.x - px, t.y - py) < r;
+  switch (t.kind) {
+    case 'monster':
+      return action?.type === 'attack';
+    case 'node':
+      return action?.type === 'gather' && action.node.def.id === t.ref && action.node.charges > 0;
+    case 'station':
+      return near(2.6);
+    case 'spot':
+      return (action?.type === 'dig' && t.ref.startsWith('clay')) || ((action?.type === 'place' || action?.type === 'snare') && near(2.3));
+    default:
+      return false;
+  }
 }
 
 /** Nearest matching target for a goal, or null when the goal has none (or nothing matches right now). */
@@ -186,8 +210,8 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
       if (n.def.id !== spec.node) continue;
       const x = n.x + 0.5, y = n.y + 0.5;
       const dd = d(x, y);
-      // a depleted node still counts, but a ready one a bit further away wins
-      const score = dd + (n.charges > 0 ? 0 : 12);
+      // a depleted node still counts, but a ready one that is a short walk away wins (it takes about a minute to come back)
+      const score = dd + (n.charges > 0 ? 0 : EMPTY_WALK);
       // (asked last, of the few that would win)
       if (score < bestScore && (!w.reach || w.reach(n.x, n.y))) (bestScore = score), (best = { x, y, kind: 'node', label: nodeName(n.def.id), ref: n.def.id, dist: dd });
     }

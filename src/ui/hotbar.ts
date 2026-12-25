@@ -1,7 +1,7 @@
 import { fmtDuration } from '../core/util';
 import { BUFF_LABELS, MAT, tonicDef } from '../data/items';
 import { ABILITIES, POTION_CD, type Game } from '../game/game';
-import { abilityLockHint, draughtHint } from './hotbarhints';
+import { abilityLockHint, draughtHint, healCount } from './hotbarhints';
 import { actionIcon } from './actionicons';
 import { goodIcon } from './kit/kit';
 import { signIcon } from './kit/signs';
@@ -59,7 +59,7 @@ export function mountHotbar(g: Game, root: HTMLElement, tips: Map<string, () => 
   eat.el.dataset.eat = drink.el.dataset.pot = '1';
   eat.el.dataset.tip = 'hud:eat';
   drink.el.dataset.tip = 'hud:drink';
-  tips.set('hud:eat', () => '<div class="nm gold">Eat</div><div>Eat your best food.</div><div class="dim">Hotkey: Q</div>');
+  tips.set('hud:eat', () => '<div class="nm gold">Eat</div><div>Eat your best food. With none left, it drinks a draught.</div><div class="dim">Hotkey: Q</div>');
   tips.set('hud:drink', () => {
     const hint = draughtHint(lastPots);
     return `<div class="nm gold">Draught</div><div>Drink the healing draught that best fits your wounds.</div><div class="dim">Hotkey: E · Cooldown ${POTION_CD}s</div>${hint ? `<div class="tip-lock">${hint}</div>` : ''}`;
@@ -87,12 +87,7 @@ export function mountHotbar(g: Game, root: HTMLElement, tips: Map<string, () => 
       cooldown(locked ? 0 : (cds[ab.id] ?? 0) - g.now, ab.cd);
     }
     level = cl;
-    let food = 0, pots = 0;
-    for (const entry of g.p.inv) {
-      if (entry?.kind !== 'mat' || !MAT[entry.id]?.heal) continue;
-      food += entry.qty;
-      if (entry.id.startsWith('pot_')) pots += entry.qty;
-    }
+    const food = healCount(g.p.inv, false), pots = healCount(g.p.inv, true);
     if (food !== lastFood) {
       text(quantities[0], String(food));
       eat.el.setAttribute('aria-label', `Eat (${food} food)`);

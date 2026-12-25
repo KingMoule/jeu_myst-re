@@ -39,6 +39,8 @@ export interface TouchHooks {
   setZoom(z: number): void;
   showTip(id: string, x: number, y: number): void;
   hideTip(): void;
+  /** After a long press that opened a menu: the tooltip beside it, so that what is asked about can be read too. */
+  tipWithMenu?(id: string): void;
   toggleMap(): void;
   /** A realm's page only: the fingerpost's list of the town one stands in. */
   places?(): void;
@@ -46,7 +48,7 @@ export interface TouchHooks {
 
 /**
  * Action hints written for mouse + keyboard, reworded for touch screens: keyboard shortcuts are dropped in favour
- * of their on-screen button, Shift-click / right-click become long-press, click becomes tap, hover becomes tap.
+ * of their on-screen button, Shift-click / right-click and hover become a long press, click becomes tap.
  * Pure (pass `touch` explicitly in tests); returns the text unchanged on desktop.
  */
 export function touchWords(text: string, touch = isTouchDevice()): string {
@@ -60,20 +62,29 @@ export function touchWords(text: string, touch = isTouchDevice()): string {
     .replace(/\bClick or drag\b/g, 'Tap')
     .replace(/\bClick(?=[:\s])/g, 'Tap')
     .replace(/\bclick(?=[:\s])/g, 'tap')
-    .replace(/\bon hover\b/g, 'on tap');
+    .replace(/\bon hover\b/g, 'on a long press');
 }
 
 export function isTouchDevice() {
   return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
 }
 
+/** How long after a finger the page still sends its made-up mouse events. */
+const ECHO_MS = 1000;
+let touchedAt = -Infinity;
+/** Is this mouse event only the echo of a finger? A tap that left its tooltip behind covered what was tapped, and stayed. */
+export const echoOfTouch = (now = performance.now()): boolean => now - touchedAt < ECHO_MS;
+/** A finger went down or up. */
+export const noteTouch = (now = performance.now()): void => void (touchedAt = now);
+
 export function mountTouch(h: TouchHooks) {
   const { canvas, root } = h;
   let lastTouch = 0;
   const pt = (t: Touch) => ({ x: t.clientX, y: t.clientY });
 
-  // Any touch anywhere hides a tooltip that a previous tap opened ("tap elsewhere to hide").
-  document.addEventListener('touchstart', () => ((lastTouch = performance.now()), h.hideTip()), { capture: true, passive: true });
+  // Any touch anywhere hides the tooltip of the last long press.
+  document.addEventListener('touchstart', () => (noteTouch((lastTouch = performance.now())), h.hideTip()), { capture: true, passive: true });
+  document.addEventListener('touchend', () => noteTouch(), { capture: true, passive: true });
   // Android fires a native contextmenu on long-press; we synthesize our own, so swallow the native one.
   document.addEventListener(
     'contextmenu',
@@ -161,7 +172,7 @@ export function mountTouch(h: TouchHooks) {
   // Hotbar buttons persist across updates. Let a tap produce one native click,
   // a swipe scroll the row, and a long press show the tip without firing the action.
 
-  // ---------------------------------------------------------------- DOM: long-press = right click, tap = tooltip
+  // ---------------------------------------------------------------- DOM: long-press = tooltip + right click
   let press: { el: HTMLElement; x: number; y: number; t: number; timer: number; fired: boolean } | null = null;
   const cancelPress = () => {
     if (press) clearTimeout(press.timer);
@@ -183,6 +194,7 @@ export function mountTouch(h: TouchHooks) {
         while (ctxEl && ctxEl !== root && !ctxEl.oncontextmenu) ctxEl = ctxEl.parentElement;
         if (ctxEl && ctxEl !== root)
           ctxEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: pr.x, clientY: pr.y }));
+        if (tipEl) h.tipWithMenu?.(tipEl.dataset.tip!);
       }, LONG_PRESS_MS);
       press = pr;
     },
@@ -205,13 +217,6 @@ export function mountTouch(h: TouchHooks) {
       if (!pr) return;
       if (pr.fired) {
         e.preventDefault(); // long-press done: don't also "click"
-        return;
-      }
-      const tipEl = pr.el.closest('[data-tip]') as HTMLElement | null;
-      if (tipEl && !pr.el.closest('#hotbar')) {
-        const id = tipEl.dataset.tip!;
-        // after the click handlers (which usually hide tips) have run
-        setTimeout(() => h.showTip(id, pr.x, pr.y), 80);
       }
     },
     { passive: false },

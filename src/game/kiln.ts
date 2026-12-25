@@ -3,7 +3,7 @@
  * five ops at the Kiln (ops.ts `kiln*`). Numbers: data/kiln.ts. The fire: kilnfire.ts. Adventurers: kilnfolk.ts.
  */
 import { MAT } from '../data/items';
-import { BANK_LOG, BANK_SECS, bankSlots, CLAYS, CUT_HOLDS, CUT_REFILL, FUELS, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARES, type ClayId, type Ware } from '../data/kiln';
+import { BANK_LOG, BANK_SECS, bankSlots, CLAYS, CUT_HOLDS, CUT_REFILL, FIRST_CLAY, FIRST_LOGS, FUELS, inPine, KILN_BATCH, KILN_TRUE, TRUE_HANDS, WARE, WARES, type ClayId, type Ware } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
 import { levelForXp } from '../data/skills';
 import { mine } from './actor';
@@ -13,7 +13,7 @@ import { wareSaid } from './chatter';
 import type { Game } from './game';
 import type { GoalTargetSpec, MarkerSpot } from './goalmarker';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
-import { fireAt, kilnWind, type Fire } from './kilnfire';
+import { fireAt, kilnWind, logsToRing, type Fire } from './kilnfire';
 import { campNight } from './roadcamps';
 import { seasonAt } from './seasons';
 import type { GameState, KilnSave, PlayerState } from './state';
@@ -60,21 +60,28 @@ export function cutUnder(g: Pick<Game, 'world' | 'delve'>, tx: number, ty: numbe
 /** Ground a digger is left in peace on: within CALM_R tiles nothing that attacks of itself is over CALM_OVER levels above them. */
 const CALM_R = 14;
 const CALM_OVER = 3;
+/** With no calm cut at all (the small world), steps more they walk for each tile a cut lies farther from a haunt. */
+const CALM_WALK = 8;
 
-/** Is this ground calm for a fighter of level `lvl`: the haunts of what attacks, and the bandit camps, that this world holds awake. */
-function calmFor(w: GameWorld, x: number, y: number, lvl: number): boolean {
-  const bad = (s: { x: number; y: number; level: number }) => s.level > lvl + CALM_OVER && Math.hypot(s.x - x, s.y - y) <= CALM_R;
-  return !w.spawnersIn(x - CALM_R, y - CALM_R, x + CALM_R + 1, y + CALM_R + 1).some((s) => s.def.aggro > 0 && bad(s)) && !w.camps.some(bad);
+/** Tiles from here to the nearest haunt too strong for a fighter of level `lvl` (what attacks of itself, and the bandit camps, that this world holds awake); CALM_R at most: calm ground. */
+function roomFor(w: GameWorld, x: number, y: number, lvl: number): number {
+  let room = CALM_R;
+  const near = (s: { x: number; y: number; level: number }) => {
+    if (s.level > lvl + CALM_OVER) room = Math.min(room, Math.hypot(s.x - x, s.y - y));
+  };
+  for (const s of w.spawnersIn(x - CALM_R, y - CALM_R, x + CALM_R + 1, y + CALM_R + 1)) if (s.def.aggro > 0) near(s);
+  w.camps.forEach(near);
+  return room;
 }
 
 /**
  * The marker's spots for this goal: the list as it is, with a red cut (kind `clay`) for a goal that asks for it: the nearest
- * on calm ground, else the nearest.
+ * on calm ground; with none, the one whose nearest haunt is worth the walk away from (CALM_WALK).
  */
 export function withClay(g: Pick<Game, 'world' | 'p'>, spec: GoalTargetSpec, spots: readonly MarkerSpot[]): readonly MarkerSpot[] {
   if (!('spot' in spec) || spec.spot !== 'clay') return spots;
   // clay enough for a first ware in the bag, or a ware on the fire or on the shelf: the marker leaves the bank for the kiln
-  if (countMat(g.p.inv, 'clay_red') >= 8 || g.p.kiln?.w || g.p.kiln?.b?.length) return spots;
+  if (countMat(g.p.inv, 'clay_red') >= FIRST_CLAY || g.p.kiln?.w || g.p.kiln?.b?.length) return spots;
   const lvl = levelForXp(g.p.xp.combat);
   let best: ClayCut | null = null;
   let bd = Infinity;
@@ -85,8 +92,10 @@ export function withClay(g: Pick<Game, 'world' | 'p'>, spec: GoalTargetSpec, spo
     if (calm && d >= bd) continue;
     const c = clayCut(g.world, n);
     if (c?.clay !== 'clay_red') continue;
-    const quiet = calmFor(g.world, c.x, c.y, lvl);
-    if (quiet > calm || (quiet === calm && d < bd)) (best = c), (bd = d), (calm = quiet);
+    const room = roomFor(g.world, c.x, c.y, lvl);
+    const quiet = room >= CALM_R;
+    const way = d + (CALM_R - room) * CALM_WALK;
+    if (quiet > calm || (quiet === calm && way < bd)) (best = c), (bd = way), (calm = quiet);
   }
   return best ? [...spots, { kind: 'clay', x: best.x + 0.5, y: best.y + 0.5, label: 'Red Clay' }] : spots;
 }
@@ -212,10 +221,35 @@ function giveClay(g: Game, ware: Ware): boolean {
   return true;
 }
 
+/** The logs in the bags, in pine logs (data/kiln.ts `inPine`). */
+export const logsCarried = (g: Pick<Game, 'p'>): number => inPine((id) => countMat(g.p.inv, id));
+
+/** Pine logs a fire lit now would take to its ring (kilnfire.ts `logsToRing`); `heat`: where it would start, in degrees. */
+export const logsNeeded = (g: Game, ware: Ware, heat = startHeat(g).heat): number => logsToRing({ w: ware.id, at: 0, h: heat * 3 }, ware, g.level('kilncraft'), 0);
+
+/** The tended fire will go out before it rings, for want of logs in the bags. False with no fire, and once it has rung. */
+export function logsShort(g: Game): boolean {
+  const k = g.p.kiln;
+  const ware = k && wareOf(k.w);
+  return !!ware && logsCarried(g) < logsToRing(k, ware, g.level('kilncraft'), g.now);
+}
+
 /**
- * Sets a batch and lights the fire, for nothing. 'bad' (no such ware), 'locked' (level), 'lit' (a ware is on the fire,
+ * Must the first firing (goal `fire`) go for logs before anything else? For the FIRST_LOGS it is asked to bring; with the
+ * clay in the bags already, for what the fire takes; with the ware on the fire, when they will not last to the ring.
+ */
+export function fireWantsLogs(g: Game): boolean {
+  const k = g.p.kiln;
+  if (k?.w) return logsShort(g);
+  if (k?.b?.length) return false;
+  const logs = logsCarried(g);
+  return logs < FIRST_LOGS && (countMat(g.p.inv, 'clay_red') < FIRST_CLAY || logs < logsNeeded(g, WARE.ware_flask));
+}
+
+/**
+ * Sets a batch and lights the fire. 'bad' (no such ware), 'locked' (level), 'lit' (a ware is on the fire,
  * rung or not, or a banked batch is still firing: the kiln does one or the other), 'missing' (clay or resin; from the
- * bags only). Then: the inputs are taken; w, at = floor(now), h = startHeat * 3; q, o and f gone. `g.emit('sfx', 'kilnset')`
+ * bags only), 'logs' (fewer in the bags than the fire will take, `logsNeeded`; none is taken yet). Then: the inputs are taken; w, at = floor(now), h = startHeat * 3; q, o and f gone. `g.emit('sfx', 'kilnset')`
  * (banked: 'kilnset', 'bank'; cleared: 'kilnclear').
  */
 export function kilnSet(g: Game, ware: string): string {
@@ -226,6 +260,7 @@ export function kilnSet(g: Game, ware: string): string {
   if (g.p.kiln?.w || g.p.kiln?.b?.some(([, done]) => done > now)) return 'lit';
   if (!hasClay(g, w)) return 'missing';
   const { heat } = startHeat(g);
+  if (logsCarried(g) < logsNeeded(g, w, heat)) return 'logs';
   takeClay(g, w);
   const k = kilnOf(g);
   empty(k);

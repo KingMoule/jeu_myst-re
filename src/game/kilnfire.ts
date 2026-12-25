@@ -69,5 +69,26 @@ export function fireAt(k: KilnSave, ware: Ware, level: number, now: number): Fir
   return { heat, word: wordAt(ware, level, heat), cue, held, off, done, trueFired: done && off <= TRUE_OFF, burning };
 }
 
+/**
+ * Pine logs it still takes to bring this fire to its ring from `now` on, for a hand that goes by the words: one whenever the
+ * fire is under its colour or sinking, none while the last still burns. 0: it rings by itself. The seconds are `fireAt`'s;
+ * counted here in one pass, since the goal's marker asks at every frame.
+ */
+export function logsToRing(k: KilnSave, ware: Ware, level: number, now: number): number {
+  const [lo, hi] = wareEdges(ware, level);
+  const pine = FUELS[0];
+  let { heat, held, burning } = fireAt(k, ware, level, now);
+  let add = k.f ? FUELS[k.f - 1].add : 0;
+  let logs = 0;
+  // (no ware asks for a quarter of 99)
+  while (held < ware.hold && logs < 99) {
+    if (!burning && heat <= lo + 12) (logs++, (burning = pine.secs), (add = pine.add));
+    heat = Math.max(0, Math.min(TOP, heat + (burning ? add : 0) - LOSS));
+    if (burning) burning--;
+    if (heat >= lo && heat <= hi) held++;
+  }
+  return logs;
+}
+
 /** The pull of the wind on a fire's start (-3 to 3), and the lean of the kiln's smoke. `t`: `g.now`. */
 export const kilnWind = (t: number): number => Math.round(2 * Math.sin(t / 37) + Math.sin(t / 13)) || 0;

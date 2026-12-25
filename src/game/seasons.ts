@@ -194,6 +194,12 @@ export function seasonalGather(g: Game, who: 'player' | AgentState, skill: Skill
   return { extra, finds };
 }
 
+const RESTLESS = 'Restless ';
+/** Is this one of the season's restless family, by its name? (A champion has a name of its own.) */
+export const isRestless = (m: { name: string; elite?: unknown }): boolean => !m.elite && m.name.startsWith(RESTLESS);
+/** What the word means, under the name of the one pointed at or fought. */
+export const RESTLESS_WORD = `This season: +${Math.round((SEASON_HP_MUL - 1) * 100)}% health, +${Math.round((SEASON_REWARD_MUL - 1) * 100)}% xp`;
+
 /** Hook from Game.spawnMonster: the season's restless family is tougher and richer. */
 export function seasonalMonster(g: Game, m: Monster) {
   const def = currentSeason(g).def;
@@ -201,7 +207,7 @@ export function seasonalMonster(g: Game, m: Monster) {
   m.maxHp = m.hp = Math.round(m.maxHp * SEASON_HP_MUL);
   m.xp = Math.round(m.xp * SEASON_REWARD_MUL);
   m.gold = Math.round(m.gold * SEASON_GOLD_MUL);
-  if (!m.elite) m.name = `Restless ${m.name}`;
+  if (!m.elite) m.name = RESTLESS + m.name;
 }
 
 /** Offline kills of a restless family pay the same bonus (used by the coarse sim). */

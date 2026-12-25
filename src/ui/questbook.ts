@@ -568,6 +568,8 @@ function aheadOnly(c: QuestCard): string {
   return `<ol class="q-steps"><li class="qs ahead"><span class="qs-lbl">Steps:</span>${c.steps.map((s) => `<span class="qs-chip" title="${esc(s.sys)}" aria-label="${esc(s.sys)}">${s.icon}</span>`).join('')}</li></ol>`;
 }
 
+/** Said when the book is asked for before the goal that opens it (quests.ts BOOK_GOAL). */
+export const BOOK_SHUT = 'Your Questbook is still blank. It opens once you wear gear in five slots: keep following the goal at the top right.';
 const EMPTY: Record<BookTab, string> = {
   active: 'No quest taken yet. Pick one from Available.',
   available: 'Clues and errands turn up here as you explore.',
@@ -739,7 +741,8 @@ export class Questbook {
       this.el.classList.remove('open');
       return;
     }
-    if (!bookOpen(this.g)) return;
+    // (its key, before it is theirs: a key that does nothing reads as broken)
+    if (!bookOpen(this.g)) return void this.host.toast(BOOK_SHUT, '#e8d8a8', 5000);
     // (a tap on a quest's line asks for that quest: how the book works waits for the next time it is opened for itself)
     this.direct = !!focus && !!questView(this.g, focus);
     if (!this.isOpen) {

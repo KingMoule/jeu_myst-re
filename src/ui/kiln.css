@@ -23,6 +23,12 @@
   to { transform: translateY(18px); opacity: 0; }
 }
 
+/* the scale of colours: the ware's own stands out, the mark slides under it */
+.kiln .kiln-scale { position: relative; height: 10px; max-width: 300px; margin: var(--sp-3) auto 14px; border-radius: 3px; opacity: 0.95; background: linear-gradient(90deg, #5a2018 0 40%, #c83a28 40% 56%, #f07828 56% 72%, #ffd070 72% 88%, #fff6e0 88%); }
+.kiln .kiln-want { position: absolute; top: -3px; bottom: -3px; box-sizing: border-box; border: 2px solid var(--text, #f2e6cc); border-radius: 4px; background: var(--paint); }
+.kiln .kiln-at { position: absolute; top: 13px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top-width: 0; border-bottom: 8px solid var(--text, #f2e6cc); transition: left 1s linear; }
+.kiln .kiln-at.down { opacity: 0.6; }
+
 /* the words */
 .kiln .kiln-word {
   text-align: center;
@@ -31,6 +37,8 @@
 }
 .kiln .kiln-on,
 .kiln .kiln-why,
+.kiln .kiln-short,
+.kiln .kiln-first,
 .kiln .kiln-nologs { text-align: center; margin: var(--sp-2) 0; }
 .kiln .kiln-how { text-align: center; margin: var(--sp-5) 0 0; }
 .kiln .kiln-how p { margin: var(--sp-2) 0; }
@@ -66,4 +74,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .kiln .kiln-embers circle { animation: none; }
+  .kiln .kiln-at { transition: none; }
 }

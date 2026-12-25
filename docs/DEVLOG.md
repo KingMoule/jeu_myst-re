@@ -4150,3 +4150,16 @@
 - The main chunk grows by 1.1 kB, the wiki's own lazy chunk by 30 kB.
 - Tests: `wikifolk`, `wikinav`, `wikishell`, `wikilistwork`, `wikirender` and `spoils`; thresholds in both worlds.
 - Left: comparing two pieces, affix pages, price history, pinned notes.
+
+## v0.261.1 — Polish: the first half hour, after a newcomer's review
+- Goal arrow: a long dart, true at every heading; it stays until the thing is done and prefers a live node up to 40 tiles farther than an emptied
+  one (`goalmarker.ts`); the chevron stands clear of the hero; the goal has a pin on the map.
+- The first firing (`kiln.ts`): the card counts logs and clay, the arrow goes pines, clay, kiln (and back when logs run short), the fire refuses to
+  light on too few logs and says why, each log answers at once, and a scale shows where the fire stands. In solo the arrow takes a bank more than 9
+  tiles from any den too strong. A bot following the arrow took 165 s (solo) and 175 s (realm).
+- Q eats food first and counts food only; with none left it still drinks a tonic (`eatfirst`). Below Combat 5 the Hollow Stair gives one line of
+  advice, solo only.
+- A building's roof, sign and name count as the building under the pointer. A tip takes a second line of the goal card, it no longer hides the
+  instruction. A restless herd shows one label. The welcome and the lookout's view stay in a card until closed (`src/ui/sidecard.ts`).
+- Sell stands before Store; the book says why it is shut.
+- Reference hashes unchanged, full and core. Not seen in a page: the goal's end at the kiln (headless tests cover it).

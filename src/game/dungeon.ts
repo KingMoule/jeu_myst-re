@@ -737,8 +737,9 @@ export function delveTick(g: Game, dt: number) {
     if (dist(g.p.x, g.p.y, ax + 0.5, ay + 0.5) < 2) {
       pending.delete(g.actor);
       if (k === 'entrance') {
-        // with a checkpoint unlocked the UI asks where to begin; headless (no listener) starts at depth 1
-        if ((startDepths(g).length > 1 || ownedSigils(g).length || inviteCandidates(g).length || invitedAllies(g).length) && g.hasListener('delveChoice')) g.emit('delveChoice', startDepths(g));
+        // with a checkpoint unlocked the UI asks where to begin, and it warns whoever is under the first floor's level;
+        // headless (no listener) starts at depth 1
+        if ((delveAdvice(g) || startDepths(g).length > 1 || ownedSigils(g).length || inviteCandidates(g).length || invitedAllies(g).length) && g.hasListener('delveChoice')) g.emit('delveChoice', startDepths(g));
         else enterDelve(g);
       }
       else if (k === 'up') leaveDelve(g);
@@ -803,6 +804,16 @@ export function withOverworld<T>(g: Game, fn: () => T): T {
 
 export function delveZoneLabel(g: Game): string {
   return g.delve ? `${DELVE_NAME[0].toUpperCase()}${DELVE_NAME.slice(1)} — depth ${g.delve.depth} · ${biomeLabel(g.delve.floor.biome)}` : '';
+}
+
+/**
+ * Before they go down: what waits on the first floor (populateFloor's levels), for a player still under it; null from its level on.
+ * (Measured, clearing the floor alone in seven common pieces: Combat 3 falls ten times in twelve, Combat 5 twice.)
+ */
+export function delveAdvice(g: Game): string | null {
+  const beasts = depthLevel(1);
+  if (g.level('combat') >= beasts) return null;
+  return `On the first floor the beasts are about level ${beasts} and their warden level ${beasts + 2}; each floor below adds ${depthLevel(2) - beasts}. Below Combat ${beasts}, or without a full set of gear and some food, you will most likely fall. The stair back up stays open.`;
 }
 
 // ------------------------------------------------------------------ simulated delvers (abstract)

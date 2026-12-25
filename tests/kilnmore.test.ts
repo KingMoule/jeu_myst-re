@@ -258,6 +258,7 @@ describe('a save from the first helping', () => {
     [h.p.x, h.p.y] = [yard.x + 0.5, yard.y + 0.5];
     expect(act(h, 'kilnClear')).toBe('ok');
     addMat(h.p.inv, 'clay_red', WARE.ware_sinker.clay[0].qty);
+    addMat(h.p.inv, 'log_pine', 12);
     expect(act(h, 'kilnSet', 'ware_sinker')).toBe('ok');
     expect(migrate(JSON.parse(JSON.stringify(h.s))).player.kiln!.w).toBe('ware_sinker');
   }, 120_000);

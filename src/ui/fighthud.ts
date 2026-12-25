@@ -55,9 +55,14 @@ export function foldNext(s: FoldState, want: Fold, now: number, held: boolean): 
 export const goalLine = (icon: string, title: string, tally = ''): string =>
   `<button type="button" class="g-fold" data-unfold aria-label="${escapeHtml(title)}${tally ? `, ${escapeHtml(tally)}` : ''}. Show all of it"><span aria-hidden="true">${icon}</span><span class="g-fold-t">${escapeHtml(title)}</span>${tally ? `<b>${escapeHtml(tally)}</b>` : ''}</button>`;
 
-/** The goal's title and count, kept above a tip that has taken the rest of its card. */
-export const goalKept = (icon: string, title: string, tally?: string | null): string =>
-  `<div class="g-title g-kept">${icon} ${escapeHtml(title)}${tally ? ` <span class="g-n">${escapeHtml(tally)}</span>` : ''}</div>`;
+/**
+ * The goal above a tip that shares its card: its title and count, and `how`, its instruction (HTML). A tip never takes the
+ * place of what to do; it takes the place of the reward's line.
+ */
+export function goalKept(icon: string, title: string, tally?: string | null, how = ''): string {
+  const line = (cls: string) => `<div class="${cls}">${icon} ${escapeHtml(title)}${tally ? ` <span class="g-n">${escapeHtml(tally)}</span>` : ''}</div>`;
+  return how ? `<div class="g-kept">${line('g-title')}<div class="g-how">${how}</div></div>` : line('g-title g-kept');
+}
 
 /** A foe that fills the screen: a colossus, a rift's guardian, the beast of a place. */
 const GREAT_SIZE = 1.9;

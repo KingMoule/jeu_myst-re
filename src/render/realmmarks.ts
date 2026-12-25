@@ -3,6 +3,7 @@
 // hubs each way with their bands); an elite already wears its name tag. Off screen, a mark is a chip at the edge
 // toward it (every regional elite; the nearest rolled elite only, they are many; two signposts at most). The pin: a gold arrow round the player along the road, a chip naming the hub and the tiles left by road,
 // and a marker over the hub once it is in view. 2D overlay only (names and text stay flat in both views).
+import { dart } from './dart';
 import type { FarMark } from '../game/farmarks';
 import { avoidRects, edgePoint, type Rect } from '../game/goalmarker';
 import type { GuidePin } from '../game/worldlike';
@@ -173,12 +174,7 @@ export function drawGoalPin(v: MarkView, pin: GuidePin): { x: number; y: number;
     const r = 46 + Math.sin(t * 3) * 3;
     ctx.translate(ax + Math.cos(ang) * r, ay + Math.sin(ang) * r);
     ctx.rotate(ang);
-    ctx.beginPath();
-    ctx.moveTo(11, 0);
-    ctx.lineTo(-7, -9);
-    ctx.lineTo(-3, 0);
-    ctx.lineTo(-7, 9);
-    ctx.closePath();
+    dart(ctx, 14);
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(20,14,6,0.8)';
     ctx.stroke();

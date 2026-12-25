@@ -228,6 +228,8 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - The other towns: styles settled in `docs/design/town/towns.md`, waiting for the owner to try the starting town.
 
 ## Polish: graphics, UI/UX, general look (every session)
+- [ ] First half hour, left out: the Hollow Stair's advice looks at the Combat level only, not at the gear worn; the names of the lands reached (no save
+  field records them).
 - [ ] (critics) The factor lane as a market signal: offline hauls scale with eligible haulers and a lane cap; a
   Notice Board line when the drift passes 0.85 / 1.2; wounded adventurers near Scorchwell detour to the Steaming Well.
 - [ ] Phones: check 3D performance on a real phone (adaptive quality both ways) and pinch zoom.

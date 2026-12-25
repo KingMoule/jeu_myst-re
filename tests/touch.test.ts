@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyGesture, LONG_PRESS_MS, pinchZoom, stickDir, TAP_SLOP, touchWords } from '../src/ui/touch';
+import { classifyGesture, echoOfTouch, LONG_PRESS_MS, noteTouch, pinchZoom, stickDir, TAP_SLOP, touchWords } from '../src/ui/touch';
 
 describe('touch gestures', () => {
   it('classifies tap, long-press and drag', () => {
@@ -23,6 +23,13 @@ describe('touch gestures', () => {
   });
 });
 
+it("a mouse event right after a finger is the finger's echo; a real mouse later is not", () => {
+  expect(echoOfTouch(5000)).toBe(false);
+  noteTouch(5000);
+  expect(echoOfTouch(5300)).toBe(true);
+  expect(echoOfTouch(7000)).toBe(false);
+});
+
 describe('touch-aware action hints', () => {
   it('leaves desktop text unchanged', () => {
     const s = 'Shift-click or right-click items. Click: equip · Right-click: options';
@@ -33,6 +40,7 @@ describe('touch-aware action hints', () => {
     expect(touchWords('Click: equip · Right-click: options', true)).toBe('Tap: equip · Long-press: options');
     expect(touchWords('When hurt, press E (or click the 🧪 slot) to drink.', true)).toBe('When hurt, tap the 🧪 slot to drink.');
     expect(touchWords('Click a monster to attack it.', true)).toBe('Tap a monster to attack it.');
+    expect(touchWords('Its traits are shown on hover.', true)).toBe('Its traits are shown on a long press.');
     expect(touchWords('Gathering: click trees', true)).toBe('Gathering: tap trees');
     expect(touchWords('Click or drag items between your bags', true)).toBe('Tap items between your bags');
     expect(touchWords('Nothing listed. Right-click gear in your bags to list it.', true)).toBe('Nothing listed. Long-press gear in your bags to list it.');

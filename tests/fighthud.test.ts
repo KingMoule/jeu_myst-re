@@ -65,7 +65,9 @@ it('the side menu lies along the top only where windows would run over it', () =
   expect(tightDesktop(800, 1, false)).toBe(false);
 });
 
-it("a tip leaves the goal's title and count above it", () => {
+it("a tip leaves the goal's title, count and instruction above it", () => {
+  const both = goalKept('🎯', 'First Timber', '2/6', 'Tap a <b>pine</b>');
+  expect(both).toMatch(/^<div class="g-kept">.*First Timber.*2\/6.*Tap a <b>pine<\/b>.*<\/div>$/);
   expect(goalKept('🎯', 'First Timber', '2/6')).toBe('<div class="g-title g-kept">🎯 First Timber <span class="g-n">2/6</span></div>');
   expect(goalKept('📜', "A <b> thing")).not.toMatch(/<b>|g-n/);
 });

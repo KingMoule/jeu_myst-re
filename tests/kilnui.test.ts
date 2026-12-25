@@ -49,6 +49,8 @@ const line = (ware: string, heat: number, f?: 1) => fireLine(fireAt({ w: ware, a
 describe('kilnui', () => {
   it('the words under the mouth', () => {
     expect(line('ware_flask', 20)).toBe('Dull. It wants cherry.');
+    // (a log is answered at once, long before the colour turns)
+    expect(line('ware_flask', 20, 1)).toBe('Dull, but climbing. It wants cherry.');
     expect(line('ware_flask', 50)).toBe('Cherry. Hold it there.');
     expect(line('ware_flask', 44)).toBe('Cherry, and sinking.');
     expect(line('ware_flask', 60, 1)).toBe('Cherry, and climbing.');
@@ -61,15 +63,18 @@ describe('kilnui', () => {
   it("a sweep of heats 0 to 100 for three wares: the word in the html is fireAt's, and no digit of heat is there", () => {
     for (const id of ['ware_flask', 'ware_crucible', 'ware_flask_glazed']) {
       const ware = WARE[id];
-      const g = game(ware.level, { log_pine: 3 });
-      // two heats that say and do the same are the very same html
+      const g = game(ware.level, { log_pine: 40 });
+      // two heats that say and do the same are the very same html, but for the mark on the scale of colours
       const seen = new Map<string, string>();
       for (let heat = 0; heat <= 100; heat++) {
         for (const f of [undefined, 1] as const) {
           for (const q of [0, ware.hold]) {
             const k = light(g, id, heat, { f, q });
             const fire = fireAt(k, ware, ware.level, g.now);
-            const html = kilnHtml(g);
+            const shown = kilnHtml(g);
+            const mark = /(<i class="kiln-at (?:up|down)" style="left:)(\d+)%/.exec(shown);
+            expect(mark ? +mark[2] : null).toBe(fire.done ? null : Math.round(fire.heat / 3));
+            const html = shown.replace(/(<i class="kiln-at (?:up|down)" style="left:)\d+%/, '$1');
             expect(word(html)).toBe(fireLine(fire, id));
             expect(word(html)).not.toMatch(/\d/);
             const key = [fire.word, fire.cue, fire.burning > 0, fire.done, !!f].join();
@@ -148,6 +153,34 @@ describe('kilnui', () => {
     expect(kilnHtml(g)).toContain(said);
     addMat(g.p.inv, 'log_oak', 1);
     expect(kilnHtml(g)).not.toContain(said);
+  });
+
+  it('the first firing: how it is done, and a warning before the logs run out', () => {
+    const g = game(1, { log_pine: 8 });
+    const how = 'Keep it cherry until it rings, under a minute: a log when it sinks, none while it climbs.';
+    const warn = 'Too few logs left to finish it. The ware will wait in the kiln while you fetch more.';
+    light(g, 'ware_flask', 20);
+    expect(kilnHtml(g)).toContain(how);
+    expect(kilnHtml(g)).not.toContain(warn);
+    g.p.inv.fill(null);
+    addMat(g.p.inv, 'log_pine', 2);
+    expect(kilnHtml(g)).toContain(warn);
+    expect(kilnHtml(g)).not.toContain(how);
+    // (it rings by itself on what already burns)
+    light(g, 'ware_flask', 55, { q: 36 });
+    expect(kilnHtml(g)).not.toContain(warn);
+    // the second time they know
+    light(g, 'ware_flask', 20, { n: 1 });
+    addMat(g.p.inv, 'log_pine', 8);
+    expect(kilnHtml(g)).not.toContain(how);
+  });
+
+  it('Tend it says the logs it takes, in red while short, and can be pressed to hear why', () => {
+    const g = game(1, { clay_red: 8 });
+    const cost = () => /data-kset="ware_flask" >Tend it <span class="fs-xs (dim|bad)">(\d+)× Pine Log/.exec(kilnHtml(g))!.slice(1);
+    expect(cost()).toEqual(['bad', '5']);
+    addMat(g.p.inv, 'log_pine', 5);
+    expect(cost()).toEqual(['dim', '5']);
   });
 
   it('above Wares: tend against bank, and the next shelf place', () => {
