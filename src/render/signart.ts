@@ -73,6 +73,8 @@ function partsOf(text: string): Part[] | null {
   return p;
 }
 const sizeIn = (ctx: CanvasRenderingContext2D) => signSize(+(/([\d.]+)px/.exec(ctx.font)?.[1] ?? 12));
+/** The air between a sign and the words beside it (a space of theirs comes on top). */
+const AIR = 2;
 /** The side of a sign beside words of `px`: whole steps, so that its pixels stay square. */
 export const signSize = (px: number) => SIDE * Math.max(1, Math.round(px / 17));
 
@@ -80,24 +82,24 @@ export function signWidth(ctx: CanvasRenderingContext2D, text: string): number {
   const parts = partsOf(text);
   if (!parts) return ctx.measureText(text).width;
   const side = sizeIn(ctx);
-  let w = 0;
+  let w = (parts.length - 1) * AIR;
   for (const p of parts) w += typeof p === 'string' ? ctx.measureText(p).width : side;
   return w;
 }
 
 function write(ctx: CanvasRenderingContext2D, parts: Part[], x: number, y: number, outline: boolean) {
   const side = sizeIn(ctx), align = ctx.textAlign;
-  let at = x;
+  let at = x - ((parts.length - 1) * AIR) / 2;
   for (const p of parts) at -= (typeof p === 'string' ? ctx.measureText(p).width : side) / 2;
   ctx.textAlign = 'left';
   for (const p of parts) {
     if (typeof p === 'string') {
       if (outline) ctx.strokeText(p, at, y);
       else ctx.fillText(p, at, y);
-      at += ctx.measureText(p).width;
+      at += ctx.measureText(p).width + AIR;
     } else {
       if (!outline) blit(ctx, p.sign, Math.round(at), Math.round(y - side * 0.84), side);
-      at += side;
+      at += side + AIR;
     }
   }
   ctx.textAlign = align;

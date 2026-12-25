@@ -1,7 +1,7 @@
 /**
  * Goods this build does not know (a save from a newer one, or a damaged entry): taken out of the bags, the Vault and the gear
  * worn when a save is read, so nothing here meets them, and kept with the character (`PlayerState.aside`) in every save it
- * writes. The build that knows them puts them back into the bags, or into the Vault, as far as there is room. DOM-free.
+ * writes. So are those of their mailbox and what they had up at the Trading Post (save.ts `sanitizeMarket`, mail.ts `collectAway`). The build that knows them puts them back into the bags, or into the Vault, as far as there is room. DOM-free.
  */
 import { BASE, MAT, type InvEntry } from '../data/items';
 import { addItem, addMat, isPouched } from './inventory';
@@ -22,6 +22,28 @@ export function known(e: InvEntry | null | undefined): e is InvEntry {
 
 /** Worth keeping though not known: whatever says what it is. A stack of nothing, or of no number, is not. */
 const names = (e: unknown): boolean => record(e) && (e.kind === 'mat' ? typeof e.id === 'string' && count(e.qty) : e.kind === 'item' ? record(e.item) && typeof e.item.base === 'string' : typeof e.kind === 'string');
+
+/** Goods that lay elsewhere than in the bags (a mailbox, the Trading Post): those this build does not know wait aside with `p`. */
+export function setAside(p: PlayerState, goods: readonly unknown[]): void {
+  const left = goods.filter((e) => names(e) && !known(e as InvEntry)) as InvEntry[];
+  if (left.length) p.aside = [...(Array.isArray(p.aside) ? p.aside : []), ...left];
+}
+
+/** What a mailbox holds, as bag entries. */
+export const boxed = (mats: unknown, items: unknown): unknown[] => [
+  ...Object.entries(record(mats) ? mats : {}).map(([id, qty]) => ({ kind: 'mat', id, qty })),
+  ...(Array.isArray(items) ? items : []).map((item) => ({ kind: 'item', item })),
+];
+
+/** The uniques among what waits. */
+export const asideUniques = (p: PlayerState): string[] => (p.aside ?? []).flatMap((e) => (e.kind === 'item' && e.item?.uniqueId ? [e.item.uniqueId] : []));
+
+/** The line for a player who comes in while things of theirs wait; null when nothing does. */
+export function asideLine(p: PlayerState): string | null {
+  const n = p.aside?.length ?? 0;
+  if (!n) return null;
+  return n === 1 ? 'One of your things is put by for now. It is safe, and will come back to your bags.' : `${n} of your things are put by for now. They are safe, and will come back to your bags.`;
+}
 
 /** A character just read from a save: bags, Vault and gear with only what is `known`; the rest aside, and back from there what now is. */
 export function mendGoods(p: PlayerState): void {

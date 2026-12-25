@@ -9,7 +9,7 @@ import { xpForLevel } from '../src/data/skills';
 import { GOAL_ORDER } from '../src/game/goals';
 import { BOOK_GOAL, QUESTS } from '../src/data/quests';
 import { MAT } from '../src/data/items';
-import { accept, claim, defOf, markSeen, markerSpec, pinQuest, questView, readWelcome } from '../src/game/quests';
+import { accept, claim, defOf, markSeen, markerSpec, newQuestSave, pinQuest, questView, readWelcome } from '../src/game/quests';
 import { WEEK_ID, WEEK_LEN, weekRiddle } from '../src/game/notices';
 import { ROUND_ID, longRound } from '../src/game/longround';
 import { Questbook, bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questCard, questbookModel, questOp, rewardBits, stepNeeds, waitLine } from '../src/ui/questbook';
@@ -205,6 +205,29 @@ describe("questbook: a step's goods", () => {
     expect(c.needs!.map((n) => [MAT[n.id].name, !!n.or])).toEqual([['Thornveil Draught', false], ['Slate Hone', true]]);
     expect(cardHtml(c, null).match(/class="k-or"/g)).toHaveLength(1);
   });
+  it('what the words only advise is a chip of its own kind: no tick, no red, no count that could be short', () => {
+    const g = pastGear();
+    const words = 'Bring a Barktan Leather to the Bee Tree. Smoke first: carry 3 Pine Logs, or be stung.';
+    g.giveMat('player', 'log_pine', 1);
+    expect(at(g, words).needs).toEqual([{ id: 'leather_barktan', need: 1, have: 0 }, { id: 'log_pine', need: 3, have: 1, advised: true }]);
+    for (const more of [0, 2]) {
+      if (more) g.giveMat('player', 'log_pine', more);
+      const html = cardHtml(at(g, words), null);
+      expect(html.match(/class="k-chip (?:ok|no)"/g)).toHaveLength(1);
+      expect(html).toContain('Advised:');
+      expect(html).toContain(`you have ${1 + more}`);
+      expect(html).not.toContain(`${1 + more}/3`);
+    }
+  });
+  it('what a step advises is not what it asks for, and its words name it', () => {
+    for (const q of QUESTS)
+      for (const s of q.steps)
+        for (const x of s.advised ?? []) {
+          expect(MAT[x.id], `${q.id}: ${x.id}`).toBeTruthy();
+          expect(s.holding?.some((h) => h.id === x.id) ?? false, `${q.id}: ${x.id}`).toBe(false);
+          expect(stepNeeds(pastGear(), s, s.text, 0).some((n) => n.id === x.id && n.advised), `${q.id}: ${x.id}`).toBe(true);
+        }
+  });
   it('no step gives away by a chip a good its words do not name', () => {
     const g = pastGear();
     for (const q of QUESTS)
@@ -259,7 +282,7 @@ describe('questbook: the reward toast of a claim', () => {
   const listen = (g: Game) => {
     const said: string[] = [];
     const el = { addEventListener() {}, classList: { contains: () => false } } as unknown as HTMLElement;
-    new Questbook(g, { toast: (t) => said.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el, () => false);
+    new Questbook(g, { toast: () => {}, note: (t) => said.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el, () => false);
     return said;
   };
   /** Notice `id` taken in week `w`, done, and claimed in week `later`. */
@@ -273,6 +296,18 @@ describe('questbook: the reward toast of a claim', () => {
     expect(claim(g, id)).toBe(true);
     return said.filter((t) => t.startsWith('Reward: '));
   };
+
+  it('a step done and what comes next are news shown beside the play, never a toast over it', () => {
+    const g = pastGear('all');
+    const [notes, toasts]: [string[], string[]] = [[], []];
+    const el = { addEventListener() {}, classList: { contains: () => false } } as unknown as HTMLElement;
+    new Questbook(g, { toast: (t) => toasts.push(t), note: (t) => notes.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el, () => false);
+    g.p.quests = { ...newQuestSave(), a: { q_held_to_straw: { s: 1, c: 0, t: 0 } } };
+    g.emit('quest', 'step', 'q_held_to_straw');
+    expect(notes[0]).toMatch(/^✓ Held to Straw: step 1 of 5 done$/);
+    expect(notes[1]).toMatch(/^Next: /);
+    expect(toasts).toEqual([]);
+  });
 
   it("the week's riddle claimed in a later week tells the gold paid, not the new week's", () => {
     const g = pastGear('all');

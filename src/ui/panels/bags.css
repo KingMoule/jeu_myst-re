@@ -1,5 +1,6 @@
 /* The bags' window and its two dialogs (bags.ts): layout only, the look is kit/kit.css. */
 #inv > .bg-foot { margin-top: var(--sp-4); background: var(--ground); }
+.bg-foot input { width: 130px; }
 .modal > .bg-thing { margin-bottom: var(--sp-4); }
 .modal #lp { width: 120px; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {

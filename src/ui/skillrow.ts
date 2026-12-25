@@ -17,6 +17,12 @@ export function skillPctLabel(lp: LevelProgressLike): string {
   return `${Math.max(0, Math.min(99, Math.floor(lp.pct * 100)))}%`;
 }
 
+/** The words on a skill's bar: "0 / 83 xp to level 2" (an empty bar says what fills it), or the cap. */
+export function skillBarWords(lp: LevelProgressLike, fmt: (n: number) => string): string {
+  if (!lp.need) return 'Highest level';
+  return `${fmt(lp.cur > 0 ? lp.cur : 0)} / ${fmt(lp.need)} xp to level ${lp.level + 1}`;
+}
+
 /** The progress line of a skill's tooltip: exact xp and what is left, or the cap. */
 export function skillXpLine(lp: LevelProgressLike, fmt: (n: number) => string): string {
   if (!lp.need) return 'Highest level reached.';

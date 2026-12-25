@@ -53,7 +53,7 @@ export function issueUrl(title: string, body: string): string {
 
 type Modal = (html: string, bind?: (el: HTMLElement, close: () => void) => void) => () => void;
 
-export function reportModal(modal: Modal, g: Game, version: string, kind: ReportKind = 'bug') {
+export function reportModal(modal: Modal, g: Game, version: string, kind: ReportKind = 'bug', typed = '') {
   modal(
     `<h2 class="title">Report a bug or give feedback</h2>
     <p class="dim">Tell what happened (or what you would like). Your game data goes with it, so it can be fixed or tuned.</p>
@@ -66,6 +66,7 @@ export function reportModal(modal: Modal, g: Game, version: string, kind: Report
       const text = m.querySelector('#rtext') as HTMLTextAreaElement;
       const note = m.querySelector('#rnote') as HTMLElement;
       const pick = () => ((m.querySelector('input[name="rkind"]:checked') as HTMLInputElement | null)?.value ?? 'bug') as ReportKind;
+      text.value = typed;
       text.focus();
       (m.querySelector('[data-cancel]') as HTMLElement).onclick = close;
       const data = () => encodeReport(buildReport(g, version, { kind: pick(), screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, ua: navigator.userAgent.slice(0, 160), view: g.s.settings.classic2d ? '2d' : '3d' }));

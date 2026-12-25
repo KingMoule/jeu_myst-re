@@ -104,7 +104,7 @@ describe('elsewhere', () => {
     // the claim: what the book tells (no DOM: the panel stays shut)
     const said: string[] = [];
     const el = { addEventListener() {}, classList: { contains: () => false } } as unknown as HTMLElement;
-    new Questbook(g, { toast: (t) => said.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el, () => false);
+    new Questbook(g, { toast() {}, note: (t) => said.push(t), modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el, () => false);
     expect(accept(g, ID)).toBe(true);
     g.p.quests!.a[ID].s = QUEST[ID].steps.length;
     expect(cardHtml(card(), null)).toContain(TEACHES);

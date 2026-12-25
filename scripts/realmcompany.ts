@@ -5,7 +5,7 @@
 // (it ends, nothing else is lost), a parting. Never the owner's server.
 //   npm run server:build, then: npx vite-node scripts/realmcompany.ts [--port 8931] [--folk 800] [--minutes 9]
 import { execFileSync, fork, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { whyWords } from '../src/data/bandlines';
@@ -26,7 +26,8 @@ const arg = (k: string, d: number) => {
 const [port, folk, minutes] = [arg('port', 8931), arg('folk', 800), arg('minutes', 9)];
 if (port === 8787) throw new Error('8787 is the owner\'s');
 const home = mkdtempSync(join(tmpdir(), 'hm-company-'));
-const env = { ...process.env, HM_REALM: '1', HM_PORT: String(port), HM_HOST: '127.0.0.1', HM_DATA_DIR: join(home, 'data'), HM_BACKUP_DIR: join(home, 'backups'), HM_FOLK: String(folk), HM_CONFIG: undefined };
+writeFileSync(join(home, 'config.json'), '{}'); // (its own: without one the host reads the owner's)
+const env = { ...process.env, HM_REALM: '1', HM_PORT: String(port), HM_HOST: '127.0.0.1', HM_DATA_DIR: join(home, 'data'), HM_BACKUP_DIR: join(home, 'backups'), HM_FOLK: String(folk), HM_CONFIG: join(home, 'config.json') };
 const url = `http://127.0.0.1:${port}`;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const t0 = Date.now();

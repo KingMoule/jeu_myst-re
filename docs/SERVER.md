@@ -231,6 +231,13 @@ page's own game).
   `?realm=big`; monsters drawn 100 ms behind between two server positions; the player's walk predicted along the
   confirmed path and pulled to the server's spot, snapped beyond 1.5 tiles; clicks, keys, abilities and consumables
   sent as intents). Nothing saved in the browser.
+- **A server that stops and starts again**: the page says that the realm is restarting (`bye { closing }`) and asks every 5 s
+  at most, after two minutes every 30 s ("still away"), for as long as it is open. A server of another build answers `update`
+  (or `proto`): the page opens that build by itself (`src/net/newbuild.ts`), once no box with text in it, focused
+  or not, was typed in less than 30 s ago and `/api/health` answers; an unsent chat line and an open report cross the reload in session storage
+  (`src/net/typed.ts`, never an invite key). A page that has not joined yet waits the same way: every 2 s, after two minutes every 30 s; one whose own
+  code did not all arrive is opened again when the server answers. The page never leaves the same build twice before a page has joined (session storage `hollowmarch.server.left`): if the
+  server serves a page of another build than its own, the page stays and asks for a reload by hand. A tab told `elsewhere` stays.
 - **Numbers** (one player, warm: none, gate road at combat 30, ~1,200 monsters awake, 240-280 in view): 8.9 kB/s
   walking, 10.8 kB/s fighting; tick mean 0.8 ms, p95 1.1 ms; sending 0.2 ms a tick on average. Built server end to
   end in a headless browser: 2-8 kB/s, no page errors. `node scripts/realmshot.mjs --url ... --key ...`.

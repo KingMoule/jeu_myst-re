@@ -51,10 +51,12 @@ import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
 import { browserEnv, connectServer, wantsRealm, type ServerLink } from './net/server';
-import { BYE_OTHER, BYE_TEXT } from './net/bye';
+import { AWAY_TEXT, BYE_OTHER, BYE_TEXT, NEW_BUILD } from './net/bye';
+import { browserNewBuild, otherBuild } from './net/newbuild';
 import { echoAnswers } from './net/opecho';
 import { LINK_LOST, mountLinkNotice } from './ui/linknotice';
-import { sendReportsTo } from './ui/report';
+import { reportModal, sendReportsTo } from './ui/report';
+import { tabStore, takeTyped } from './net/typed';
 import { awayLines, awayMark } from './ui/awayreport';
 import { arrivalNews, newsStore, pendingNews } from './ui/news';
 
@@ -170,10 +172,13 @@ async function bootBigRealm(name: string): Promise<{ g: Game; done: () => void; 
   return { g, done: modal.done, stream, map, people };
 }
 
+/** The server stopped before all of the page's code had come: only the page opened again can get it. */
+const UNLOADED = 'unloaded';
+
 /** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
 async function bootServerRealm(
   net: ServerLink,
-): Promise<{ g: Game; first: boolean; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; release: () => void; onError: (e: unknown) => void; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
+): Promise<{ g: Game; first: boolean; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; release: () => void; onError: (e: unknown) => void; onLink: ((up: boolean) => void) | null; onAway: ((why: 'restart' | 'long') => void) | null; onStop: ((r: string) => void) | null } }> {
   let modal = loadingModal('Joining the realm');
   // (the world is on its way while the page joins: its plan is the same for everyone)
   const dawn = new RealmDawn();
@@ -181,7 +186,10 @@ async function bootServerRealm(
   try {
     await new Promise((r) => setTimeout(r, 30));
     Renderer.ahead();
-    const [h, rs, rv, rc, rm] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./net/realmview'), import('./net/realmclient'), import('./ui/realmmap')]);
+    const [h, rs, rv, rc, rm] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./net/realmview'), import('./net/realmclient'), import('./ui/realmmap')]).catch((e) => {
+      console.warn('realm', e);
+      throw new Error(UNLOADED);
+    });
     const client = new rc.RealmClient(
       {
         api: (path, init) => net.api(path, init),
@@ -195,7 +203,7 @@ async function bootServerRealm(
     for (let tries = 0; ; tries++) {
       try {
         // (a server that has just been started takes some seconds: the page waits for it)
-        await client.join(() => modal.say('The realm is waking up. This page opens it as soon as it is ready.'));
+        await client.join((why) => modal.say(why === 'long' ? AWAY_TEXT.long : 'The realm is waking up. This page opens it as soon as it is ready.'));
         break;
       } catch (e) {
         const why = String((e as Error)?.message ?? e);
@@ -289,15 +297,20 @@ async function boot() {
   const net = BIG_REALM ? null : connectServer(browserEnv());
   // S2.2: the server's realm, only on its page with a key (anything else is the game as always)
   let remote: Awaited<ReturnType<typeof bootServerRealm>> | null = null;
+  const newBuild = SERVER_REALM && net?.key ? browserNewBuild(APP_VERSION) : null;
   if (SERVER_REALM && net?.key) {
     try {
       remote = await bootServerRealm(net);
+      newBuild?.joined();
     } catch (e) {
       const why = String((e as Error)?.message ?? e);
+      // (the server was updated between this page and its realm)
+      const opens = otherBuild(why) && newBuild?.go();
+      if (why === UNLOADED) newBuild?.again();
       const back = document.createElement('div');
       back.className = 'modal-back';
       back.innerHTML = `<div class="modal frame" style="text-align:center;min-width:260px"><h2 class="title">The realm is out of reach</h2><p class="dim">${escapeHtml(
-        BYE_TEXT[why] ?? 'The server could not open its realm. Try again later.',
+        opens ? NEW_BUILD : why === UNLOADED ? AWAY_TEXT.long : (BYE_TEXT[why] ?? 'The server could not open its realm. Try again later.'),
       )}</p></div>`;
       document.body.appendChild(back);
       return;
@@ -387,13 +400,21 @@ async function boot() {
       say(up ? null : LINK_LOST);
       g.emit('link', up);
     };
+    client.onAway = (why) => say(AWAY_TEXT[why]);
     client.onStop = (r) => {
-      say(BYE_TEXT[r] ?? BYE_OTHER);
+      say(otherBuild(r) && newBuild?.go() ? NEW_BUILD : (BYE_TEXT[r] ?? BYE_OTHER));
       g.emit('link', false);
     };
     if (!client.live) say(LINK_LOST);
   }
   if (net?.key) sendReportsTo((data) => net.report(data));
+  if (newBuild) {
+    // what was typed on the page this one replaced by itself (net/typed.ts)
+    const { chat, report } = takeTyped(tabStore());
+    const line = document.querySelector<HTMLInputElement>('#chatin');
+    if (chat && line && !line.value) line.value = chat;
+    if (report) reportModal((h, b) => ui.modal(h, b), g, APP_VERSION, report.kind, report.text);
+  }
 
   ui.onAction('export', async () => {
     if (big || remote) return ui.toast('The dev realm keeps no save', '#ff8080');
@@ -446,6 +467,7 @@ async function boot() {
   if (fresh || remote?.first) {
     g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own. Every key and gesture is listed under Help.`, '#ffd47a');
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
+  if (!remote) g.tellAside(); // (the realm says it itself)
   g.checkGoals();
 
   // ---- sound (lazy AudioContext on first gesture; respects settings)

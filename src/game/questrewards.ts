@@ -20,6 +20,7 @@ import { BASE, BASES, DROP_BASES, SLOTS, type Item, type Rarity, type Slot, type
 import { LEATHER_PATTERNS } from '../data/leather';
 import { UNIQUE, type UniqueDef } from '../data/uniques';
 import { QUEST, type ChestSpec, type QuestDef } from '../data/quests';
+import { asideUniques } from './aside';
 import { depthIlvl } from './dungeon';
 import { itemName, itemValue, makeItem, rollRarity, tierForIlvl } from './loot';
 import { isSpecial, itemColor, itemRarityName, makeUnique } from './sets';
@@ -62,7 +63,7 @@ export const claimedUniques = (g: Game): Set<string> => new Set((g.p.quests?.d ?
 
 /**
  * Q11b: the uniques owed to the player: those of the quests they have claimed that they do not have now, worn, in the
- * bags, in the vault, in the mailbox or listed for sale at the Trading Post. In the order of the claims. Worked out on read, never saved: call it when a
+ * bags, in the vault, in the mailbox, listed for sale at the Trading Post or put aside (aside.ts). In the order of the claims. Worked out on read, never saved: call it when a
  * chest opens or the book is drawn, not from a tick.
  */
 export function owedUniques(g: Game): UniqueDef[] {
@@ -71,6 +72,7 @@ export function owedUniques(g: Game): UniqueDef[] {
   for (const it of Object.values(g.p.equip)) if (it?.uniqueId) due.delete(it.uniqueId);
   for (const bag of [g.p.inv, g.p.stash]) for (const e of bag) if (e?.kind === 'item' && e.item.uniqueId) due.delete(e.item.uniqueId);
   for (const it of mailboxOf(g).items) if (it.uniqueId) due.delete(it.uniqueId);
+  for (const id of asideUniques(g.p)) due.delete(id);
   const me = refOf(g);
   for (const l of g.s.market.listings) if (l.seller === me && l.item.uniqueId) due.delete(l.item.uniqueId);
   return [...due].map((id) => UNIQUE[id]);

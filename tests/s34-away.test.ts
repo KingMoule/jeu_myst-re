@@ -142,7 +142,7 @@ describe('S3.4a the owner is away', () => {
     expect(said).toEqual([{ ref: b.ref, text }]);
   });
 
-  it("a damaged entry (away[b.ref] = { gold: NaN, mats: { nope: 3, hide: -2, log_ash: 4 }, items: [null], sales: 1 }) pays 4 log_ash and nothing else: no throw, the purse is unchanged and finite, g.s.market.away is undefined", () => {
+  it("a damaged entry (away[b.ref] = { gold: NaN, mats: { nope: 3, hide: -2, log_ash: 4 }, items: [null], sales: 1 }) pays 4 log_ash, keeps the good this build does not know aside, and nothing else: no throw, the purse is unchanged and finite, g.s.market.away is undefined", () => {
     const g = fresh();
     const b = second(g);
     purse(g, b, 50);
@@ -161,7 +161,10 @@ describe('S3.4a the owner is away', () => {
     expect(c.inv.filter((e) => e)).toEqual([{ kind: 'mat', id: 'log_ash', qty: 4 }]);
     expect(back.mine.mailbox ?? newMailbox()).toEqual(newMailbox());
     expect(g.s.market.away).toBeUndefined();
-    expect(said).toEqual([{ ref: b.ref, text: `Your buy orders filled while you were away: 4 ${MAT.log_ash.name}` }]);
+    // (a sound count of an unknown good may be a newer build's: it waits instead of being dropped, aside.ts)
+    expect(c.aside).toEqual([{ kind: 'mat', id: 'nope', qty: 3 }]);
+    expect(said.map((x) => x.ref)).toEqual([b.ref, b.ref]);
+    expect(said.map((x) => x.text).sort()).toEqual([`Your buy orders filled while you were away: 4 ${MAT.log_ash.name}`, 'One of your things is put by for now. It is safe, and will come back to your bags.'].sort());
   });
 
   it("past AWAY_GEAR pieces a piece comes as coin: AWAY_GEAR + 1 calls of g.giveItem(b.ref, sword) keep AWAY_GEAR items and vendorPrice(sword) gold; g.s.ledger.goldIn.vendor rose by the same and drift(g) did not move", () => {

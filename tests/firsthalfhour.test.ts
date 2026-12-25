@@ -131,7 +131,7 @@ describe('the first errand', () => {
     // a tap on its line opens the book on it; opened for itself, the book still says first how it works
     const cls = new Set<string>();
     const el = { innerHTML: '', scrollTop: 0, addEventListener() {}, querySelector: () => null, classList: { contains: (c: string) => cls.has(c), add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c) } };
-    const book = new Questbook(g, { toast() {}, modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el as unknown as HTMLElement, () => false);
+    const book = new Questbook(g, { toast() {}, note() {}, modal: () => () => {}, goalsDirty() {}, beforeOpen() {} }, el as unknown as HTMLElement, () => false);
     book.toggle(true, Q);
     expect(el.innerHTML).toContain(`data-qcard="${Q}"`);
     book.toggle(false);

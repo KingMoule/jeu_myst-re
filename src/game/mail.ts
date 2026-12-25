@@ -4,6 +4,7 @@
 // Solo the player is always in the game: their mailbox is `g.s.market.mailbox` as ever, `away` never exists. DOM-free.
 import { BASE, MAT, type Item } from '../data/items';
 import { actorOf, charOf, mine } from './actor';
+import { boxed, setAside } from './aside';
 import { PATRON_BY_ID, playerRep } from './contracts';
 import type { Game, Ref } from './game';
 import { addItem } from './inventory';
@@ -148,6 +149,8 @@ export function collectAway(g: Game) {
   const m = sound(all[ref]);
   delete all[ref];
   if (!Object.keys(all).length) delete g.s.market.away;
+  // (what this build does not know waits with them)
+  setAside(g.p, boxed(m.mats, m.items));
   const goods: string[] = [];
   const gold = m.gold;
   if (gold) {

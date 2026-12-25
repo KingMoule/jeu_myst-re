@@ -13,7 +13,7 @@ import { LISTING_TAX } from '../../game/market';
 import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
 import { holdChoices, holdOff } from '../kit/holdings';
-import { bindCells, emptyCell, filterHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, sectHtml, type Choice } from '../kit/kit';
+import { bindCells, emptyCell, filterHtml, findHtml, gearCell, goodCell, headHtml, keepFocus, rowHtml, sectHtml, type Choice } from '../kit/kit';
 import { phoneLayout } from '../menusheet';
 import { $ } from './shared';
 import type { UI } from '../ui';
@@ -77,11 +77,13 @@ export function renderInv(ui: UI) {
   const size = bagSize(g.p.inv);
   const pouch = cells.length > size ? `<div class="bg-pouch">${sectHtml('Pouch', cells.length - size)}</div>${cells.slice(size).join('')}` : '';
   const find = f.find ? { attr: 'bfind', value: view.find, label: 'Find…' } : undefined;
+  // (a desktop's filters fill their line: the box stands at the foot, where there is room)
+  const foot = !phoneLayout();
   keepFocus(el, () => {
     el.innerHTML = signs(`<h2 class="title">${headHtml({ crest: '🎒', title: 'Bags', sub: `${g.freeSlots()} free` })}<button class="x" data-close>✕</button></h2>
-    ${f.choices.length ? filterHtml('bk', f.choices, view.pick, find) : ''}
+    ${f.choices.length ? filterHtml('bk', f.choices, view.pick, foot ? undefined : find) : ''}
     <div class="grid" id="bgrid">${cells.slice(0, size).join('')}${pouch}</div>
-    <div class="row bg-foot"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`);
+    <div class="row bg-foot"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span>${foot && find ? findHtml(find) : ''}<button id="sortinv">Sort</button></div>`);
     bindCells($('#bgrid', el));
   });
 

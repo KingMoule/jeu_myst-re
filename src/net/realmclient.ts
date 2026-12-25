@@ -1,8 +1,9 @@
 /**
  * S2.2: the socket to the server's realm (`/ws`, docs/SERVER.md "S2.2"). A one-use ticket from `POST /api/session` (the
  * invite key in its header, never in a URL), then `hello`; the server's messages go to a `RealmView`. A dropped socket
- * reconnects with backoff (1, 2, 4... 30 s) and gets a fresh snapshot; a `bye` for another build, protocol or a full
- * realm does not. Runs in the browser and in Node (the tests: Node's built-in WebSocket).
+ * reconnects with backoff (1, 2, 4, 5... and 30 s after the first minutes) and gets a fresh snapshot, and so does a server
+ * that stopped (`closing`: it updates and restarts itself); a `bye` for another build, protocol or a full realm does not
+ * (another build: the page opens it, newbuild.ts). Runs in the browser and in Node (the tests: Node's built-in WebSocket).
  * S2.3: a new character's name goes with the hello (`name`; a `bye { reason: 'name', why }` before the first snapshot
  * rejects `connect` with `name:<why>`: the page asks for one and connects again), and the panels' ops (`op`) travel with
  * a sequence number the view keeps pending until the server's ack.
@@ -20,23 +21,31 @@ export interface RealmClientEnv {
 }
 
 /** A `bye` the client does not reconnect after. */
-const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'closing', 'name', 'broken', 'idle', 'flood']);
+const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'name', 'broken', 'idle', 'flood']);
 
-/** How long a page that has not joined yet waits for a server that starts (s), and how often it asks. */
-const JOIN_WAIT_S = 180;
-const JOIN_EVERY_S = 2;
+/** How often (s) a page that has not joined yet asks for a server that starts, for the first LONG_S; then every RETRY_LONG_S. */
+export const JOIN_EVERY_S = 2;
 /** `beat`: seconds of silence before the page says so, before it opens another socket, and for one that never joins. */
 export const QUIET_S = 4;
 export const DEAD_S = 10;
 export const JOIN_DEAD_S = 20;
-/** Whether a first connection failed for something that passes: the realm still starts, the server restarts, no network. */
-const passes = (e: unknown) => /^(starting|closed|unavailable|session 50[0234])$/.test((e as Error)?.message ?? '') || ['TypeError', 'TimeoutError', 'AbortError'].includes((e as Error)?.name);
+/** A restart takes seconds: for the first minutes it is asked for every RETRY_S at most, then every RETRY_LONG_S, and the page says so. */
+export const RETRY_S = 5;
+export const RETRY_LONG_S = 30;
+export const LONG_S = 120;
+/** What a page that is not connected knows of the reason: the server said it stops (or that its realm still starts); it has been gone for long. */
+export type Away = 'restart' | 'long';
+/** Whether a first connection failed for something that passes: the realm still starts, the server restarts, no network, what stands before the server answers for it (a page of its own, no JSON). */
+const passes = (e: unknown) => /^(starting|closing|closed|unavailable|session 5\d\d)$/.test((e as Error)?.message ?? '') || ['TypeError', 'TimeoutError', 'AbortError', 'SyntaxError'].includes((e as Error)?.name);
 
 export class RealmClient {
   readonly view = new RealmView();
   ws: WebSocket | null = null;
   private seq = 0;
   private backoff = 1;
+  /** Seconds waited since the connection was lost, and what `onAway` was last told. */
+  private waited = 0;
+  private away: Away | null = null;
   private stopped = false;
   /** Bytes and messages received (the tests' bandwidth numbers). */
   bytesIn = 0;
@@ -47,6 +56,8 @@ export class RealmClient {
   live = false;
   /** L2: `live` changed, on a page that goes on trying (`onStop`: one that does not). */
   onLink: ((up: boolean) => void) | null = null;
+  /** More is known of why the page is not connected (after `onLink(false)`, each thing once until it is again). */
+  onAway: ((why: Away) => void) | null = null;
   /** `beat`: the clock then, the messages there had been, and the seconds without one since (or without a snapshot). */
   private beatAt = 0;
   private beatIn = 0;
@@ -108,6 +119,7 @@ export class RealmClient {
         this.ws = ws;
         this.connects++;
         let first = true;
+        let closing = false;
         ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', d: this.name ? { proto: PROTO, build: this.build, name: this.name } : { proto: PROTO, build: this.build } }));
         ws.onmessage = (e: MessageEvent) => {
           const text = String(e.data);
@@ -124,6 +136,7 @@ export class RealmClient {
           // (a name to choose is asked before the first snapshot: the page connects again with one)
           const final = FINAL.has(reason) && !(first && reason === 'name');
           if (final) this.stopped = true;
+          closing ||= reason === 'closing';
           if (this.held) this.held.push(() => hear(m, reason, final));
           else hear(m, reason, final);
         };
@@ -132,6 +145,8 @@ export class RealmClient {
           if (m.t === 'snap' && first) {
             first = false;
             this.backoff = 1;
+            this.waited = 0;
+            this.away = null;
             this.setLive(true);
             ok();
           }
@@ -150,7 +165,10 @@ export class RealmClient {
           if (this.held && !this.stopped) this.held.length = 0;
           // before the first snapshot the caller hears of it (and retries if it wants); after, the client reconnects
           if (first) fail(new Error('closed'));
-          else if (!this.stopped) this.retry();
+          else if (!this.stopped) {
+            if (closing) this.say('restart');
+            this.retry();
+          }
         };
         ws.onerror = () => {};
       })();
@@ -159,31 +177,53 @@ export class RealmClient {
 
   /**
    * The first connection of a page: like `connect`, but it waits for a server that is starting (a page opened in the
-   * seconds the realm takes to rise). Anything that does not pass by itself is thrown at once, the last reason after
-   * JOIN_WAIT_S. `onWait`: called once, when the wait begins.
+   * seconds the realm takes to rise, or before it stops for long), and like a connected page never gives up. Anything that
+   * does not pass by itself is thrown at once. `onWait`: called when the wait begins, and once more when it is a long one.
    */
-  async join(onWait?: () => void): Promise<void> {
-    for (let k = 0; ; k++) {
+  async join(onWait?: (why: Away) => void): Promise<void> {
+    const since = this.view.clock();
+    for (let told: Away | null = null; ; ) {
       try {
         return await this.connect();
       } catch (e) {
-        if (this.stopped || !passes(e) || k * JOIN_EVERY_S >= JOIN_WAIT_S) throw e;
-        if (!k) onWait?.();
-        await new Promise<void>((ok) => this.env.setTimeout(ok, JOIN_EVERY_S * 1000));
+        if (this.stopped || !passes(e)) throw e;
+        const why: Away = this.view.clock() - since >= LONG_S ? 'long' : 'restart';
+        if (told !== why) onWait?.((told = why));
+        await new Promise<void>((ok) => this.env.setTimeout(ok, (why === 'long' ? RETRY_LONG_S : JOIN_EVERY_S) * 1000));
       }
     }
   }
 
+  private say(why: Away) {
+    if (this.away === why || this.away === 'long') return;
+    this.away = why;
+    this.onAway?.(why);
+  }
+
   private retry() {
-    const wait = this.backoff;
-    this.backoff = Math.min(30, this.backoff * 2);
+    if (this.waited >= LONG_S) this.say('long');
+    const wait = Math.min(this.waited < LONG_S ? RETRY_S : RETRY_LONG_S, this.backoff);
+    this.backoff = Math.min(RETRY_LONG_S, this.backoff * 2);
+    this.waited += wait;
     this.env.setTimeout(() => {
       if (this.stopped) return;
       this.connect().catch((e) => {
-        if (this.stopped || this.ws !== null) return;
-        // (a key that is no longer any good does not get better)
-        if ((e as Error)?.message === 'unauthorized') this.stop('revoked');
-        else this.retry();
+        if (this.stopped) return;
+        // (refused before its first snapshot, the socket may still be closing: it is nobody's business any more)
+        const { ws } = this;
+        this.ws = null;
+        if (ws) {
+          ws.onmessage = null;
+          ws.close();
+        }
+        const why = String((e as Error)?.message ?? e);
+        // (a key that is no longer any good does not get better, nor does a character that is no longer there)
+        if (why === 'unauthorized') this.stop('revoked');
+        else if (why.startsWith('name:')) this.stop('name');
+        else {
+          if (why === 'starting' || why === 'closing') this.say('restart');
+          this.retry();
+        }
       });
     }, wait * 1000);
   }

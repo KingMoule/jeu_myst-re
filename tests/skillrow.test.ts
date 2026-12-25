@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelProgress, xpForLevel, MAX_LEVEL, SKILLS } from '../src/data/skills';
 import { migrate, newGame } from '../src/game/save';
-import { howtoOpen, hudSkill, savedPin, skillPctLabel, skillSections, skillXpLine, togglePin, XpRate, xpRateLine } from '../src/ui/skillrow';
+import { howtoOpen, hudSkill, savedPin, skillBarWords, skillPctLabel, skillSections, skillXpLine, togglePin, XpRate, xpRateLine } from '../src/ui/skillrow';
 
 const fmt = (n: number) => String(Math.floor(n));
 
@@ -24,6 +24,12 @@ describe('skills panel progress labels', () => {
     const lp = levelProgress(xpForLevel(MAX_LEVEL));
     expect(skillPctLabel(lp)).toBe('max');
     expect(skillXpLine(lp, fmt)).toBe('Highest level reached.');
+  });
+  it('the bar says what fills it, also while it is empty, and the cap', () => {
+    expect(skillBarWords(levelProgress(0), fmt)).toBe(`0 / ${xpForLevel(2)} xp to level 2`);
+    expect(skillBarWords(levelProgress(xpForLevel(2) + 10), fmt)).toBe(`10 / ${xpForLevel(3) - xpForLevel(2)} xp to level 3`);
+    expect(skillBarWords({ level: 1, cur: NaN, need: 10, pct: NaN }, fmt)).toBe('0 / 10 xp to level 2');
+    expect(skillBarWords(levelProgress(xpForLevel(MAX_LEVEL)), fmt)).toBe('Highest level');
   });
   it('tooltip line names what is left to the next level', () => {
     const base = xpForLevel(2);
