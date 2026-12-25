@@ -10,6 +10,7 @@ import { beastAt, BEAST_TUNING } from '../src/data/beastlore';
 import { ELITE_LOOT, ELITE_MIN_LEVEL } from '../src/data/elites';
 import { DROP_BASES, MAT } from '../src/data/items';
 import { MONSTER, type MonsterDef } from '../src/data/monsters';
+import type { BookRow } from '../src/data/itembook';
 import { RECIPE } from '../src/data/recipes';
 import { UNIQUE } from '../src/data/uniques';
 import { mine } from '../src/game/actor';
@@ -175,7 +176,8 @@ describe('monster lore, QA of release B', () => {
     const g = solo(25);
     const n = 300;
     const rich: string[] = [];
-    let [sum, sumBefore, parts] = [0, 0, 0];
+    let [sum, sumBefore] = [0, 0];
+    const eager: string[] = [];
     for (const def of WILD.filter((d) => d.behavior !== 'split')) {
       let [worth, part] = [0, 0];
       for (let i = 0; i < n; i++)
@@ -185,7 +187,11 @@ describe('monster lore, QA of release B', () => {
           else if (row) worth += q * MAT[id].baseValue;
         }
       worth /= n;
-      parts += part / n;
+      // (the item book's part comes on top, by its own rule: three times the odds from an elite, and sure when a fifth of its count of
+      // misses has gone by, items2.md §1.1; half as much again is luck enough for so many kills)
+      const late = def.drops.find((r) => r.late) as BookRow | undefined;
+      const odds = late ? Math.min(1, 3 * late.chance) : 0;
+      if (late && part / n > (1.5 * MAT[late.id].baseValue * odds) / (1 - (1 - odds) ** Math.ceil(late.dry / 5))) eager.push(`${late.id} ${(part / n).toFixed(1)}`);
       // before: the plain roll of every row, then every row sure at twice its most
       const before = ROWS_BEFORE[def.id].reduce((s, r) => s + (r.chance * ((r.min + r.max) / 2) + r.max * ELITE_LOOT.matMul) * MAT[r.id].baseValue, 0);
       sum += worth;
@@ -195,8 +201,7 @@ describe('monster lore, QA of release B', () => {
     }
     expect(rich).toEqual([]);
     expect(sum / sumBefore).toBeLessThan(1.05);
-    // (the item book's part comes on top, by its own rule: three times the odds from an elite, items2.md §1.1; a few coins on the whole)
-    expect(parts / sumBefore).toBeLessThan(0.05);
+    expect(eager).toEqual([]);
   }, 60_000);
 
   it('a player\'s own rows never reach an adventurer: last blows beside the player, elites, and a day offline', () => {

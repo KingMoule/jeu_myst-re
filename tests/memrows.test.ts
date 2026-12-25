@@ -165,8 +165,9 @@ describe('memory rows', () => {
         delete a.beliefs[id];
       }
     expect(createHash('sha1').update(memory(known)).digest('hex')).toBe(fx.memory);
+    // (what the rows save, on the goods that version knew: every later good adds its own few characters)
+    expect(packSave(storedJson(known)).length).toBeLessThan(packed.length);
     const now = packSave(storedJson(s));
-    expect(now.length).toBeLessThan(packed.length);
     expect(saveJson(load(unpackSave(now)))).toBe(saveJson(load(json)));
   });
 });

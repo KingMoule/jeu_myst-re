@@ -3,7 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { GEARED, NODE_AIMS } from '../src/data/aims';
 import { MATERIALS, MAT, NODE_DEF } from '../src/data/items';
-import { ITEM } from '../src/data/itembook';
+import { MONSTERS, ZONES, monsterStats, type MonsterDef } from '../src/data/monsters';
+import { BEAST_TUNING } from '../src/data/beastlore';
+import { ELITE_BASE, ELITE_LOOT } from '../src/data/elites';
+import { ITEM, beastRows } from '../src/data/itembook';
+import { STRONG } from '../src/game/bookdrops';
 import { SHELVES } from '../src/data/book/shelves';
 import { RECIPES } from '../src/data/recipes';
 import { MARKET_GROUPS } from '../src/ui/marketgroups';
@@ -60,6 +64,26 @@ describe('gold', () => {
   });
   it('comes of no row that breeds its own goods', () => {
     expect(breeders()).toEqual([]);
+  });
+  it('is not hidden in the camps: an elite met only there brings at most twice what the land\'s other elites do', () => {
+    // (coin, goods and the part; its gear, alike for all, is left out, which is the stricter way. The camp's elite is
+    // taken on the kill that does leave its part, the others on their average)
+    const brings = (d: MonsterDef, sure: boolean) => {
+      const coin = monsterStats(ZONES[d.zone].minLevel + d.levelOffset, d).gold * ELITE_BASE.goldMul;
+      // (elites.ts, onEliteDeath: beside the plain kill's rolls, the first good for certain and the others at better odds)
+      const goods = d.drops.filter((x) => !x.late).reduce((s, x, i) => {
+        const some = (MAT[x.id].baseValue * (x.min + x.max)) / 2;
+        return s + x.chance * some + (i === 0 ? MAT[x.id].baseValue * x.max * ELITE_LOOT.matMul : Math.min(1, x.chance * BEAST_TUNING.eliteRow) * some);
+      }, 0);
+      const part = beastRows(d.id).reduce((s, x) => s + MAT[x.id].baseValue * (sure ? 1 : Math.min(1, x.chance * STRONG.odds)), 0);
+      return coin + goods + part;
+    };
+    const over = MONSTERS.filter((d) => d.campOnly && !d.regional).flatMap((d) => {
+      const plain = MONSTERS.filter((x) => x.zone === d.zone && !x.campOnly && !x.regional).map((x) => brings(x, false));
+      const times = brings(d, true) / (plain.reduce((s, x) => s + x, 0) / plain.length);
+      return times > 2 ? [`${d.id} x${times.toFixed(2)}`] : [];
+    });
+    expect(over).toEqual([]);
   });
   it('is not lost at the bench: a row makes what it takes, at the least', () => {
     const worth = (r: (typeof RECIPES)[number]) => r.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0);

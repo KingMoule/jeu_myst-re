@@ -138,6 +138,8 @@ describe('quest text: every card', () => {
       'q_clean_enough', 'q_listen_first', 'q_priced_to_go', 'q_nobodys_supper', 'q_shoulder_high', 'q_one_too_many',
       'q_second_sack', 'q_slow_to_let_go', 'q_mended_twice', 'q_next_boots',
       'q_far_hand', 'q_enough_for_three', 'q_longer_wick', 'q_three_lights',
+      // (items2.md §3.6, the item book's second wave: data/questitems2.ts)
+      'q_fire_that_keeps', 'q_breath_let_go',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);

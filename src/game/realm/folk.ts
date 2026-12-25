@@ -1197,10 +1197,14 @@ export class Folk implements FolkLink, BandBodies {
 
   /** No place at the counter for them now: they do what they came for at one of the town's meeting spots instead. */
   private aside(a: AgentState, b: Body) {
-    this.wants.set(b, this.bound.get(b)!);
+    const c = this.bound.get(b)!;
+    this.wants.set(b, c);
     this.quit(b);
     b.apart = true;
-    this.walkTo(a, b, this.untaken(a, this.r.pick(this.meets).tiles));
+    // (a meeting spot may reach to the counter's own tiles: those are for who is served)
+    const { tiles } = this.r.pick(this.meets);
+    const clear = tiles.filter(([x, y]) => !c.tiles.some((t) => t[0] === x && t[1] === y));
+    this.walkTo(a, b, this.untaken(a, clear.length ? clear : tiles));
   }
 
   /** At work apart, and their bench has a place now with nobody in line: they go up to it, for what is left of their time. */

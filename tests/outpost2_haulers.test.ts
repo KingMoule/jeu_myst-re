@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAT } from '../src/data/items';
 import { HAUL_LINES, SCORCH_ASH_GOODS, SCORCH_ID, SCORCH_TOWN_GOODS } from '../src/data/outpost';
 import { xpForLevel } from '../src/data/skills';
 import { M_ASH, M_MAX, M_MIN, PURSE_CAP, PURSE_FLOOR, PURSE_ROOF, factorBuy, factorSell, mNow, portSave } from '../src/game/factor';
@@ -137,6 +138,7 @@ describe('Outpost 2: haulers trade at Scorchwell’s factor', () => {
     a.xp.combat = xpForLevel(HAUL_LEVEL + 5);
     a.gold = 100; // too little to buy: an outbound-only haul
     a.bag.pot_heal_2 = 20;
+    a.beliefs.pot_heal_2 = MAT.pot_heal_2.baseValue; // (what a potion is worth to them is chance otherwise: over it, no haul pays)
     const rt = haulRuntime(g);
     rt.nextAt = 0;
     haulSimTick(g);

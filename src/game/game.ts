@@ -16,6 +16,7 @@ import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
 import { HORN_DROP } from '../data/talismans';
 import { RECARVE_TROPHIES, makeTalisman, recarve, recarveBlock, recarveCost, talismanOf } from './talismanry';
 import { leatherOf, makeLeather, packBlock, packOf, sewPack } from './leatherwork';
+import { notAsked } from './bookfolk';
 import { knowsRecipe, tickContracts } from './contracts';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, bagSize, canAddMat, clearSlot, countMat, freeSlots, isPouched, removeMat } from './inventory';
@@ -2430,7 +2431,7 @@ export class Game {
   /** A chunked realm's Contract Board: old notices down, new ones up (the Sim's beat does it on the solo map). */
   private postContracts() {
     const posted = this.s.contracts.nextId;
-    if (tickContracts(this.s, this.roster, this.chunked).length || posted !== this.s.contracts.nextId) this.emit('contracts');
+    if (tickContracts(this.s, this.roster, notAsked(this)).length || posted !== this.s.contracts.nextId) this.emit('contracts');
   }
 
   /** S3.3 (per player, from `worldTick`): the acting character's explored mask, in their own `PlayerWorld`. */

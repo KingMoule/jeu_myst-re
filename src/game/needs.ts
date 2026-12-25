@@ -12,6 +12,7 @@ import { avgPrice, bestAsk } from './market';
 import { LATE_IDS } from '../data/aims';
 import { UNDERCROFT_IDS } from './cuttings';
 import { isBroken } from './repair';
+import { notAsked } from './bookfolk';
 import { absentGoods, craftInputWants, isMason } from './sim';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
@@ -229,11 +230,12 @@ function suppliesNeed(g: Game, a: AgentState): Need | null {
 function inputsNeed(g: Game, r: RNG, a: AgentState, open: Need[]): Need | null {
   const want: Record<string, number> = {};
   craftInputWants(a, g.s.market, g.now, undefined, want, {}, {}, absentGoods(g));
+  const shut = notAsked(g);
   let best: string | null = null;
   let bestV = 0;
   for (const id in want) {
     const have = a.bag[id] ?? 0;
-    if (!MAT[id] || UNDERCROFT_IDS.includes(id) || LATE_IDS.includes(id) || have * 2 >= want[id] || open.some((n) => n.by === a.id && n.mat === id)) continue;
+    if (!MAT[id] || shut.has(id) || UNDERCROFT_IDS.includes(id) || LATE_IDS.includes(id) || have * 2 >= want[id] || open.some((n) => n.by === a.id && n.mat === id)) continue;
     const unit = unitPrice(g, id);
     if (buyable(g, id, unit)) continue;
     const v = (want[id] - have) * unit * r.range(0.7, 1.3);

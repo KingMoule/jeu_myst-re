@@ -37,6 +37,8 @@ export const CHARMS = c({
   case: { mat: 'glow', rows: ['..bBBb..', '.bBAAbb.', 'bBAAaabb', 'BbAaaabb', 'bbaaaab1', '.bbaab1.', '..bb11..'] },
   // a bushy tail, its tip (d) another colour
   tail: { mat: 'fur', with: { d: 'ivory' }, rows: ['.bb.......', '.AAa......', 'AAaaa.....', 'AAaaaaa...', '.AaaaaadD.', '..aaaadddd', '....0dddd.', '......dd..'] },
+  // two thin tails, side by side, still curling
+  tails: { mat: 'scale', rows: ['.AAa..AAa.', '.AAa..AAa.', '..AAa..AAa', '...Aa...Aa', '..AAa..AAa', '.AA0..AA0.', 'AA0..AA0..', 'A....A....'] },
   // two crystals grown together
   shards: { mat: 'gem', turn: true, rows: ['.bBBbbbb.', '.AAa0Aab.', 'AAaa0Aaa.', 'AAaa0Aaa0', '.AAa0Aa0.', '.AAa.Aa..', '..Aa..a..', '..A......'] },
   // a wing of three long feathers

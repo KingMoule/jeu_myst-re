@@ -54,7 +54,7 @@ export const WORDS: Words = {
   'beast.cinder_mole': {
     look: 'Never stays under for two breaths together. Watch the ground beside you, not the hole it left.',
     signs: 'Ground that lies round a den like a badly fitted carpet, all humps. The fresh ones steam. Hold your palm over a hump, and if it is warm in a line, something went that way not long ago. If the line is getting longer, take your hand and go.',
-    life: 'A low velvet barrel of an animal with digging claws, a pale snout, and a glow in the cracks of its back. [[beast.raider|The dens]] put up with it because it keeps the cellars dug. Stand off, and it feels the snub, goes under, and comes up at your elbow, claws first. Half beaten, it goes down once more. [[beast.toad|A toad]] would do as much, but a toad would sulk.',
+    life: 'A low velvet barrel of an animal with spades for front feet, a pale snout, and a glow in the cracks of its back. [[beast.raider|The dens]] put up with it because it keeps the cellars dug. Stand off, and it feels the snub, goes under, and comes up at your elbow, claws first. Half beaten, it goes down once more. [[beast.toad|A toad]] would do as much, but a toad would sulk.',
     tale: 'Diggers in the Reach leave the heel of a loaf at the mouth of any new working, for the mole. It began with Enoch Straw, who left his whole dinner there by mistake. He went back out for it, and so was standing in the open air when the roof came in. The mole has been owed bread ever since.',
     truth: 'I supposed, since it is never under for two breaths together, that it had poor lungs. It has excellent lungs. But the glow on its back dims when it is covered, and it comes up in a panic to keep it alight. It is a mole that minds the dark.',
   },

@@ -2024,14 +2024,13 @@ export class RealmLands {
     if (a === dn[k + 1] && a === dn[k + GN] && a === dn[k + GN + 1]) return a;
     const wx = fx - i0;
     const wy = fy - j0;
-    const corners = [k, k + 1, k + GN, k + GN + 1];
-    const weights = [(1 - wx) * (1 - wy), wx * (1 - wy), (1 - wx) * wy, wx * wy];
-    const here = this.geo.elevationAt(x, y);
-    const wetHere = this.geo.riverAt(x, y) >= 0 || this.geo.lakeAt(x, y) >= 0;
+    const geo = this.geo;
+    const here = geo.wayAt(x, y);
+    const wetHere = geo.wayWet;
     const labels: number[] = [];
     const vals: number[] = [];
     for (let c = 0; c < 4; c++) {
-      const q = corners[c];
+      const q = k + (c & 1) + (c >> 1) * GN;
       const qx = nx(q) * G;
       const qy = ny(q) * G;
       const dx = qx - x;
@@ -2042,13 +2041,13 @@ export class RealmLands {
       for (let st = 1; st <= 3; st++) {
         const px = x + (dx * st) / 4;
         const py = y + (dy * st) / 4;
-        const e = this.geo.elevationAt(px, py);
+        const e = geo.wayAt(px, py);
         if (e > top) top = e;
-        if (!wetHere && !wet && (this.geo.riverAt(px, py) >= 0 || this.geo.lakeAt(px, py) >= 0)) wet = true;
+        if (!wetHere && geo.wayWet) wet = true;
       }
       const qe = this.el[q];
       const end = qe > here ? qe : here;
-      let v = weights[c];
+      let v = (c & 1 ? wx : 1 - wx) * (c >> 1 ? wy : 1 - wy);
       if (top > end) v -= 30 * (top - end);
       if (wet) v -= 3;
       const L = dn[q];
@@ -2164,7 +2163,9 @@ function jitter(x: number, y: number, s: number): number {
   const h = (a: number, b: number) => ((geoMix(geoMix(a * 374761393 + s, b * 668265263), 1442695041) >>> 0) / 4294967296) * 2 - 1;
   const ux = tx * tx * (3 - 2 * tx);
   const uy = ty * ty * (3 - 2 * ty);
-  const a = h(i, j) + (h(i + 1, j) - h(i, j)) * ux;
-  const b = h(i, j + 1) + (h(i + 1, j + 1) - h(i, j + 1)) * ux;
+  const p = h(i, j);
+  const q = h(i, j + 1);
+  const a = p + (h(i + 1, j) - p) * ux;
+  const b = q + (h(i + 1, j + 1) - q) * ux;
   return a + (b - a) * uy;
 }

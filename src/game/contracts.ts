@@ -356,13 +356,12 @@ const ASKED = ITEMS.filter((e) => e.ask);
  * An odd ask in the place of notice `id`: two or three of a strange good of the item book (more of a cheap one), of the
  * tier its players hunt in, at a plain ask's pay. On dice of its own: no older notice moves. Null: a plain notice.
  */
-export function oddAsk(s: GameState, id: number, now: number, players: readonly BoardPlayer[] = solo(s), realm = false): Contract | null {
+export function oddAsk(s: GameState, id: number, now: number, players: readonly BoardPlayer[] = solo(s), shut: ReadonlySet<string> = shutHere(false)): Contract | null {
   if (!ASKED.length || !players.length || s.contracts.open.some((c) => c.odd)) return null;
   const r = new RNG((s.seed * 1597334677 + id * 3812015801 + 0x0dd) >>> 0);
   if (r.int(1, ODD_ONE_IN) !== 1) return null;
   // (their level only: the acting player's `ch` may be a moment old, and that is near enough)
   const cl = levelForXp((players[id % players.length].ch ?? s.player).xp.combat);
-  const shut = shutHere(realm);
   for (let tier = cl < 15 ? 1 : cl < 30 ? 2 : cl < 45 ? 3 : 4; tier > 0; tier--) {
     const pool = ASKED.filter((e) => e.tier === tier && !shut.has(e.id));
     if (!pool.length) continue;
@@ -427,8 +426,8 @@ export function qtyName(mat: string, qty: number): string {
   return `${qty} ${/[^aeiou]y$/.test(nm) ? `${nm.slice(0, -1)}ies` : `${nm}${/(ch|sh|x)$/.test(nm) ? 'es' : 's'}`}`;
 }
 
-/** Expire old requests and post new ones, for the players in the game (`g.roster`). Returns expired contracts. */
-export function tickContracts(s: GameState, players: readonly BoardPlayer[] = solo(s), realm = false): Contract[] {
+/** Expire old requests and post new ones, for the players in the game (`g.roster`); none for what is `shut` to them (bookfolk.ts `notAsked`). Returns expired contracts. */
+export function tickContracts(s: GameState, players: readonly BoardPlayer[] = solo(s), shut: ReadonlySet<string> = shutHere(false)): Contract[] {
   const C = s.contracts;
   const now = s.time;
   const expired = C.open.filter((c) => c.expiresAt <= now);
@@ -440,7 +439,7 @@ export function tickContracts(s: GameState, players: readonly BoardPlayer[] = so
   let n = noticesSeen(C.open, players);
   while (n < MAX_CONTRACTS && (n < MIN_CONTRACTS || now >= C.nextAt) && guard++ < MAX_CONTRACTS) {
     const id = C.nextId++;
-    C.open.push(oddAsk(s, id, now, players, realm) ?? makeContract(s, id, now, players));
+    C.open.push(oddAsk(s, id, now, players, shut) ?? makeContract(s, id, now, players));
     n = noticesSeen(C.open, players);
     const r = new RNG((s.seed ^ (id * 7919)) >>> 0);
     C.nextAt = now + r.range(240, 600);

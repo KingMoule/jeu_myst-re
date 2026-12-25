@@ -4000,3 +4000,28 @@
 - Tests: `tests/wiki*.test.ts` build every page and list for five characters, in both worlds, and look for names the reader has not met.
 - Left: quests, people, shops and one-of-a-kind pieces have no page yet; search wants the exact spelling; tables do not sort on a phone;
   kiln wares are missing from "What can I make?".
+
+## v0.259.0 — Items 2, wave 2
+- Levels 30 to 60 gain a wave of parts and finds from beasts, elites and gathering, each with a use; new tonics, foods, baits, snares, tiles and tools,
+  several made by two crafts; new patterns for gear and talismans at the top of the band. Adventurers find, make, ask for and trade most of them, solo and realm.
+- Fixed: people stepping aside from a crowded counter no longer end at the same counter (`src/game/realm/folk.ts`); adventurers no longer bid again for
+  goods they already bid for (`bookWants`, `ownQty`).
+- Gates against v0.253.1 (solo, realm): coin in x0.989, x0.995; bars x1.00, x1.07; processor x1.08, x1.00; save x1.045, x1.048; rows made by adventurers
+  74 of 99, 88 of 110. Limits decided: exported save 1,000,000 characters, 6,250 per adventurer.
+- Doubts: the solo processor leaves almost no room for waves 3-4; adventurers' craft xp is lower in short runs (solo Talismanry x0.67, Enchanting x0.72;
+  realm Trapping x0.43), a longer run would tell; Gourd Ice trades thinly.
+- What only sealed lands have is no longer asked of a player on the realm (notices, wishes): read off the realm's plan, so it opens by itself when a
+  land is unsealed; adventurers still trade it (`notAsked`, `src/game/bookfolk.ts`).
+- Adventurers make no more of a book good made only of older goods while a batch of theirs is in the bag or on the book: rime salt sent to the shop
+  fell from about 1,600 a run to none.
+- A book good nobody bought lately is priced at its current offer (`src/game/sim.ts`); talisman names count with pattern names on the board. Three finds
+  open with the first row that uses them.
+- Left: the board can ask a player of the realm for warren finds, which they can only buy there; the processor was not measured again after the merge.
+
+## v0.259.0 — The realm opens faster
+- Same bytes, less work: opening a realm (a server start, a test's `open`) spent most of its time naming the district of every tile. The river segments
+  lie flat in one array (`segs`, `geo.ts`), a border tile reads height and water in one walk (`wayAt`), the last tile's landness is kept, and the
+  chunk's river pass allocates nothing.
+- Measured on the owner's PC: first opening in a process 6.8-7.9 s -> 4.5-4.8 s, the next one 2.4 -> 1.8-2.0 s (two alternating runs of each). All 1,024
+  chunks, their nodes and spawners, and 400,000 points of height, water and district hash the same as before.
+- Next heaviest there: the noise (four readings a tile, asked by the labels and again by the fields), then `placeContent`.

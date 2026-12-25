@@ -21,7 +21,10 @@ export const W1_MADE: Shelf = {
     { id: 'pot_restless', name: 'Restless Draught', tier: 1, worth: 44, icon: '🧪', look: 'flask/wave', color: '#b8c87a', group: 'Tonics',
       desc: 'Shavings of a knot that would rather be elsewhere. For ten minutes, so would you.',
       buff: { stat: 'moveSpeed', value: 8, dur: 600 },
-      made: [{ id: 'brew_restless', skill: 'alchemy', level: 13, in: { pt_walkingknot: 1, fd_latebud: 1, herb_dawnpetal: 1 }, xp: 74, time: 2.6, name: 'Brew a restless draught' }],
+      made: [
+        { id: 'brew_restless', skill: 'alchemy', level: 13, in: { pt_walkingknot: 1, fd_latebud: 1, herb_dawnpetal: 1 }, xp: 74, time: 2.6, name: 'Brew a restless draught' },
+        { id: 'brew_restless_bud', skill: 'alchemy', level: 11, in: { fd_latebud: 2, herb_dawnpetal: 2 }, xp: 58, time: 2.6, name: 'Steep late buds twice' },
+      ],
       wanted: { who: ['hunters', 'casuals'], skill: 'combat', from: 8, to: 24, purse: 300 },
     },
     { id: 'pot_sundew', name: 'Sundew Philter', tier: 2, worth: 84, icon: '🧪', look: 'flask/eye', color: '#e06a7a', group: 'Tonics',
