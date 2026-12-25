@@ -5,12 +5,10 @@ night replaces everything below the acknowledgements. Older boards: git history.
 
 ACK P5-e01077f | reviewed by the local and the cloud lead | accepted: town art v1 kept whole, FPS round two rebased on it | open: save stalls and the DIFFERENT restart at high --folk (server QA), 1440p, physical phones, a listening pass, two devices through an interrupted restore
 
-## Last night (Dec 23 -> 24)
-- Shipped (v0.245.0 to v0.252.0): the item book's first wave, the Marchbook, the interface kit on every panel, two waves of the look, the
-  stored save's diet, a quiet water for the middle levels.
-- Slipped: items waves 2 to 4 (the exported save's size), ground borders and crags.
-- Critics' playtest (editor 4, newcomer 3.5): good work, its last tenth missing. Still open: named gear's own pictures, the last
-  emoji of the menu, items wave 2. All on the roadmap.
+## Tonight (Dec 24 -> 25)
+- The local lead shipped v0.253.0 to v0.263.0 (DEVLOG): items wave 2, the Marchbook's two releases, the wild lot, the talk's third round, the season's work, the menus' new look.
+- The cloud session of 5:34 (Toronto): v0.264.0 (a quest over the wild's two places, their pages, a bug hunt in v0.262.0) and the release after it (five loose ends of the menus).
+- Not done: nobody has seen the new quest or the new pages in a page; the critics have not played the night.
 
 ## Next
-The top of the roadmap: a small fix lot, then the unfinished branches, #452 (items wave 2) first.
+The top of the roadmap. First the owner's impression of the menus, then the wild's release 2 (stubs local, `feat/n-world-r2`).
