@@ -4388,7 +4388,7 @@ Adventurers wish for what can be had:
 - Set aside: beasts that walk round small things (`feat/n30-stuck`). It works, but the solo walk to the quiet run kills 10 of 16 anglers of level 15 without armour (0 of 16 before): husks of 22 had stood behind a tile there.
 - Not checked: a beast at the water's edge, adventurers against a pair.
 
-## vNEXT — Polish: where it says it is
+## v0.270.1 — Polish: where it says it is
 - The Marchbook at 1280: a table of what a piece takes stands beside the infobox (454 px) instead of dropping under it: the gap of 150 to 180 px on `gear.sword`, `boots`, `ring` and their kin is gone. Item level is left out
   while the table is that narrow; the table under the box still has it.
 - Realm quests: hints and steps no longer send anyone to "the Greenwood", which the realm does not have (`REALM_WORDS`): the blue clay is in Briarholt, the lookout, the cairn and the Bee Tree in Brindle Vale. A test holds it for
