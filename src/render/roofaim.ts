@@ -65,6 +65,15 @@ export function stationUnder(w: { stations: readonly Station[]; houses?: readonl
   return named ?? (home ? null : st);
 }
 
+/**
+ * The townsfolk's house (no station, no drawn town's: that is townpick.ts's) whose roof or walls the pointer is on, nearer the
+ * viewer than the row `y`: what lies there is out of sight. Null while the house is see-through, the player behind it.
+ */
+export function homeOver(homes: readonly Station[] | undefined, y: number, at: readonly [number, number], sx: number, sy: number, to: ToScreen, three: boolean, me: { x: number; y: number }): Station | null {
+  for (const s of homes ?? []) if (y < frontOf(s) && Math.abs(s.bx - at[0]) < NEAR && Math.abs(s.by - at[1]) < NEAR && onStation(s, sx, sy, to, three) && !(three && hidesPlayer(s, me.x, me.y))) return s;
+  return null;
+}
+
 /** A point of the station's own ground that a click there takes for it, whoever stands close by; null when there is none. */
 export function pointOn(st: Station, takes: (x: number, y: number) => boolean): [number, number] | null {
   for (let y = st.by + st.h - 0.5; y > st.by; y--)

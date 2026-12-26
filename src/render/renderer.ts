@@ -78,7 +78,7 @@ import { FlatTowns, type TownPicture } from './kit2d';
 import type { GameWorld, PlannedTown } from '../game/worldlike';
 import { cutPlate, PLATE_INK } from './cutplate';
 import { dart } from './dart';
-import { pointOn, stationUnder } from './roofaim';
+import { homeOver, pointOn, stationUnder } from './roofaim';
 import { DROP_FORE, dropPicture, dropUnder } from './dropaim';
 import { BASELINE, layoutNames, nameAt, ROW_H, type DropSpot, type NameRow } from './lootnames';
 import { ARMS, bodyBlow, mixOf, newStage, stage, type Bent, type Blow } from './blows';
@@ -1306,6 +1306,11 @@ export class Renderer implements Host3D {
       const tree = treeOver(g.world, at[0], at[1], sx, sy, onScreen, this.treeSize), on = tree && tree.y >= st.by + st.h ? null : pointOn(st, (x, y) => pickHover(g, x, y, STAND, !!this.three).obj === st);
       if (on) return on;
     }
+    // (a house that is no station hides a drop behind it too: the click is on the house, which opens nothing)
+    const lies = drop ?? (hit.kind === 'loot' ? (hit.obj as GroundLoot) : null);
+    const home = lies && !g.delve ? homeOver(g.world.houses, lies.y, at, sx, sy, onScreen, !!this.three, g.p) : null;
+    const wall = home && pointOn(home, (x, y) => !pickHover(g, x, y, STAND, !!this.three).kind);
+    if (wall) return wall;
     if (drop) return (this.namedUnder = drop), [drop.x, drop.y];
     if (g.delve) return at;
     if (hit.kind && !(hit.kind === 'gather' && hit.obj === g.world.nodeOn(Math.floor(at[0]), Math.floor(at[1])))) return at;
