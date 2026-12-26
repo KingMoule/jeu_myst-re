@@ -21,7 +21,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   3. The Slagyoke, on the two roads that have nothing first. 4. The Three-Door Sett and the Miscounted Row: done. Left: a try by two pages on one live server; the site picker knows no side,
   so neither stands towards an empty road; a woken Cairnback pulled over 13 tiles away heals whole; a fit player idling by keeps a beast up and the act shut; another's card does not show that one is up;
   the tenant is easy for a 20 (24 of 24, 3-4.5 s); the row's card needs "More" at 1280 once its rows carry a reason.
-- [ ] Realm adventurers may wish for goods that are closed there (`absentGoods`: sigil parts, another season's goods): `pickGoal` does not ask. Not measured; mending it moves the realm's pins.
 - [ ] Low by 3D night still: the golem (edge 10; more light does not help, its outline only rises to the ash's tone: an edge drawn at night only). The snowheaver by DAY (edge 8.7, 52 % lost).
 - [ ] Realm quests: `q_bread_bristles` 4 and `q_held_to_straw` 0 still say "the Greenwood" in their text; "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
 - [ ] Menus, left of v0.266.1: the book's rule for a section that starts under the box leaves a gap of up to 69 px at 1920 (89 at 1280; soften with `LAST`, `wiki/page.ts`);
@@ -275,8 +274,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   flat: `tradeAtPost` with all it calls is 56 %, its own lines 8 %, nothing else over 4 %. The typed-array beliefs of Perf 4e were built and left out (`feat/n-speed`, 2 to 5 % for 420 lines). What is
   left is fewer offline visits to the post, which alters the dice and needs a balance check. Realm: profile the tick again.
 - [ ] Gathering 4 / Perf 4b: catch-up is still ~4 s in simhash (goal ≤3.7 s): the cost is the volume of trading and
-  crafting, not per-material loops: profile the offline trade/craft steps themselves. Three of the new curios had no
-  trades in a diag run (rich adventurers' wanted-curio bids on rare ones may sit forever: cap their age).
+  crafting, not per-material loops: profile the offline trade/craft steps themselves.
 - [ ] Leatherwork 2: tannages sit at the belief cap (~3× base) at T1–T3 and agents cure ~1,600 times a day: tune agent
   volume or hide supply; more hide sources (monster skins by zone); a quiver or belt line; the Tannery by water on
   seeds that allow it.

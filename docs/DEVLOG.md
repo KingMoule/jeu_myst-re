@@ -4330,4 +4330,6 @@ Adventurers wish for what can be had:
 - Bug hunt in v0.267.0. Mended: a tenant woken at the Three-Door Sett and led to the end of its leash dropped and retook its quarry every tick ("cornered!" 923 times in 25 s) and never went home (`holds`, `game/wild/pilfer.ts`).
 - Two pages on one trial host at both places: one press wakes one beast for both, the second player is refused in words and keeps the day, a leaver or a death hands the beast to the other. An adventurer strong
   enough joins in, never within 5 tiles of a player. 18 new tests (day's turn, restart, full bags, old saves). Solo's simhash unchanged.
+- Realm adventurers no longer save up for what the realm does not have (`notToBeHad`, `sim.ts`): a realm of 250 held up to 11 dead wishes on day 12.5 (one seed), none at any count up to day 9.5 now. A seasonal
+  good may be wished for in its season; the wish goes when the season turns. Pins and solo's hash unmoved.
 - Not checked: frame cost at the two places, a quest pin on a live page's map, the night light in motion.
