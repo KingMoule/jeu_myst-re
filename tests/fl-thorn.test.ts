@@ -5,7 +5,7 @@ import { sitesFor } from '../server/viewer';
 import { FIRST_LAND, THORN } from '../src/data/firstlands';
 import { MAT, MATERIALS } from '../src/data/items';
 import { landAct, landCard, landPlate } from '../src/game/firstlands';
-import { mendPegs, passerSwap, thornPass, thornPegs, thornTakes } from '../src/game/firstlands/thorn';
+import { mendPegs, passerSwap, thornOffer, thornPass, thornPegs, thornTakes } from '../src/game/firstlands/thorn';
 import type { Game } from '../src/game/game';
 import { addMat, countMat } from '../src/game/inventory';
 import { mailboxOf } from '../src/game/mail';
@@ -51,7 +51,7 @@ describe('a swap', () => {
     expect(acts.map((a) => a.act)).toEqual([...new Set(THORN.pegs)].map((id) => `swap:${id}`));
     expect(new Set(acts.map((a) => a.label)).size).toBe(acts.length);
     // (the least that is worth as much, and never the good itself)
-    expect(row(g, 'swap:log_pine')).toEqual({ act: 'swap:log_pine', label: `Take ${MAT.log_pine.name}`, cost: `1 ${MAT.hide.name}`, gain: 'Nobody remembers whose' });
+    expect(row(g, 'swap:log_pine')).toEqual({ act: 'swap:log_pine', label: `Take ${MAT.log_pine.name}`, cost: `1 ${MAT.hide.name}`, gain: MAT.log_pine.name });
     expect(row(g, 'swap:hide')!.cost).toBe(`1 ${MAT.log_oak.name}`);
     expect(landPlate(g, ID)).toMatchObject({ line: FIRST_LAND.fl_thorn.hint, spent: false });
   });
@@ -66,7 +66,7 @@ describe('a swap', () => {
     expect(thornPegs(g)).toHaveLength(6);
     expect(g.p.gold).toBe(gold);
     expect(g.s.ledger.matOut!.firstlands - g.s.ledger.matIn!.firstlands).toBe(MAT.hide.baseValue - MAT.log_pine.baseValue);
-    expect(row(g, 'swap:hide')!.gain).toBe(`Hung by ${g.p.name}`);
+    expect(row(g, 'swap:hide')!.gain).toBe(`${MAT.hide.name}, hung by ${g.p.name}`);
     expect(landAct(g, ID, 'swap:ore_copper')).toMatch(/had your swap today/);
     expect(bags(g)).toEqual({ hide: 2, log_pine: 1 });
     expect(landPlate(g, ID)).toMatchObject({ line: FIRST_LAND.fl_thorn.spent, spent: true });
@@ -85,6 +85,15 @@ describe('a swap', () => {
     for (const act of ['swap:hide', 'swap:', 'swap:nothing', 'swap:__proto__', 'swap:gift_taper', 'taper', 'x']) expect(landAct(g, ID, act)).not.toBe(true);
     expect(bags(g)).toEqual(had);
     expect(g.s.places?.pegs).toBeUndefined();
+  });
+
+  it('hangs their food only when they carry nothing else worth as much', () => {
+    const g = player();
+    const food = MATERIALS.find((m) => m.heal && thornTakes(m.id) && m.baseValue >= MAT.log_pine.baseValue)!;
+    addMat(g.p.inv, food.id, 1);
+    expect(thornOffer(g, 'log_pine')).toBe(food.id);
+    addMat(g.p.inv, 'leather_barktan', 1);
+    expect(thornOffer(g, 'log_pine')).toBe('leather_barktan');
   });
 
   it('hangs no gift, curio, keepsake, or good past the second tier', () => {
@@ -182,7 +191,7 @@ describe('the pegs are the realm\'s', () => {
       expect(landAct(g, ID, 'swap:hide')).toMatch(/Somebody took that one first/);
       expect(bags(g)).toEqual({ ore_iron: 1 });
       expect(landCard(g, ID)!.acts.every((a) => !/today/.test(a.why ?? ''))).toBe(true);
-      expect(row(g, 'swap:log_oak')).toMatchObject({ gain: `Hung by ${name}` });
+      expect(row(g, 'swap:log_oak')).toMatchObject({ gain: `${MAT.log_oak.name}, hung by ${name}` });
       expect(sitesFor(g)).toMatchObject({ places: { pegs: thornPegs(g), pegDay: realmDay(g.now) } });
       expect(landAct(g, ID, 'swap:log_oak')).toBe(true);
       expect(bags(g)).toEqual({ log_oak: 1 });

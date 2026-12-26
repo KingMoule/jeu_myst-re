@@ -87,13 +87,13 @@ function hang(g: Game, i: number, id: string, by: string): void {
   [s.pegs, s.pegDay] = [pegs, realmDay(g.now)];
 }
 
-/** What the player would hang for it: the least they carry that is worth as much. */
+/** What the player would hang for it: the least they carry that is worth as much, and their food only when nothing else is. */
 export function thornOffer(g: Game, want: string): string | null {
   const least = MAT[want].baseValue;
   let best: string | null = null;
   for (const e of g.p.inv) {
     if (e?.kind !== 'mat' || e.id === want || !thornTakes(e.id) || MAT[e.id].baseValue < least) continue;
-    const d = best === null ? -1 : MAT[e.id].baseValue - MAT[best].baseValue;
+    const d = best === null ? -1 : (MAT[e.id].heal ? 1 : 0) - (MAT[best].heal ? 1 : 0) || MAT[e.id].baseValue - MAT[best].baseValue;
     if (d < 0 || (d === 0 && e.id < best!)) best = e.id;
   }
   return best;
@@ -111,9 +111,9 @@ export const thorn: LandHandler = {
     for (const id of new Set(pegs.map((p) => p.id))) {
       const { by } = pegs[pegOf(pegs, id)];
       const offer = thornOffer(g, id);
-      const row: LandActRow = { act: SWAP + id, label: `Take ${MAT[id].name}`, cost: offer ? goods(offer, 1) : '', gain: by ? `Hung by ${by}` : 'Nobody remembers whose' };
+      const row: LandActRow = { act: SWAP + id, label: `Take ${MAT[id].name}`, cost: offer ? goods(offer, 1) : 'something worth as much', gain: by ? `${MAT[id].name}, hung by ${by}` : MAT[id].name };
       if (done) row.why = 'You have had your swap today. The thorn keeps till tomorrow.';
-      else if (!offer) row.why = 'Nothing you carry is worth as much.';
+      else if (!offer) row.why = 'Nothing you carry is worth as much and may hang here. It takes plain, early goods: logs, hides, ore.';
       rows.push(row);
     }
     // (set aside, the quest keeps its step but burns nothing and counts nothing)

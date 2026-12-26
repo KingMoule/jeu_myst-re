@@ -73,7 +73,7 @@ export const hut: LandHandler = {
     const { out, back } = hutBoard(g);
     const mark = hutMark(g);
     const own = mark.at === 'struck' ? 'There is a line through your mark. ' : mark.at === 'out' ? `Your mark is OUT: ${mark.kills} of ${HUT.kills} down. ` : '';
-    return { text: `OUT ${out}. BACK ${back}. ${own}${def.hint}`, spent: mark.at === 'none' && doneToday(g, ID) };
+    return { text: `${out} went OUT, ${back} came BACK. ${own}${def.hint}`, spent: mark.at === 'none' && doneToday(g, ID) };
   },
   acts(g) {
     const mark = hutMark(g);

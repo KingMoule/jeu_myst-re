@@ -13,7 +13,7 @@ import { contractsOf } from '../src/game/contracts';
 import type { Game, Monster } from '../src/game/game';
 import type { BigWorld } from '../src/game/realm/bigworld';
 import { collectHunt, huntKind, huntTick, openHunt, takeHunt } from '../src/game/realm/wildhunt';
-import { bindHuntBoard, repinFallen, repinHunt } from '../src/ui/huntboard';
+import { bindHuntBoard, huntBoardHtml, repinFallen, repinHunt } from '../src/ui/huntboard';
 import { peopled } from './r2live-kit';
 import { BRYN, WICK, as, layOut, open, v1, type Opened } from './s36-kit';
 
@@ -285,4 +285,17 @@ describe('two players on a host', () => {
     });
     expect(o.errors).toEqual([]);
   });
+});
+
+it('a posting far above its reader says so, and its button does not call; one in reach does', () => {
+  const g = peopled(0);
+  huntTick(g);
+  const h = openHunt(g)!;
+  const at = (lv: number) => ((g.p.xp.combat = xpForLevel(lv)), huntBoardHtml(g));
+  h.level = 30;
+  expect(at(24)).toContain('Far above you: you are Lv 24.');
+  expect(at(24)).toContain('<button data-hunt="take">');
+  expect(at(25)).not.toContain('Far above you');
+  expect(at(25)).toContain('<button data-hunt="take" class="primary">');
+  expect(at(25)).toMatch(/about [\d,]+ tiles from here/);
 });

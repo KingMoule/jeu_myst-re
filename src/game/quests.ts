@@ -1388,6 +1388,8 @@ function stepMark(g: Game, qid: string, def: QuestDef, run: QuestRun): GoalTarge
 }
 
 const PLACE_NAMES: readonly { id: string; name: string }[] = [...PLACES, ...WILD_LANDS, ...FIRST_LANDS];
+/** A place's name, by its id. */
+export const placeName = (id: string): string | undefined => PLACE_NAMES.find((p) => p.id === id)?.name;
 const says = (text: string, name: string) => text.toLowerCase().includes(name.toLowerCase().replace(/^the /, ''));
 /** The place a step's own words name openly, if any. */
 const saidPlace = (st: StepDef): string | undefined => PLACE_NAMES.find((p) => says(st.text, p.name))?.id;
