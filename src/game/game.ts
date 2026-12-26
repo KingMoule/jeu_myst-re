@@ -70,7 +70,7 @@ import { SPLIT_GEAR, aloft, ambushMul, behaviorOnAttack, blowReach, behaviorOnHi
 import { campTick, initCamps, onCampDeath, pruneCampTimers, sleepCamps } from './camps';
 import { HIDDEN_REACH, PLACE_REACH, hiddenAt, onPlaceFoeDeath, placeAt, placesTick, searchHidden, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
-import { wildDeath } from './wildbeasts';
+import { stillAt, wildDeath } from './wildbeasts';
 import type { Watched } from './wild/wary';
 import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
@@ -2817,11 +2817,13 @@ export class Game {
   private quietMask: Uint8Array | null = null;
   /**
    * New-player safety: the trodden ground around tier-1 gathering nodes and just outside the town gates is "quiet" —
-   * aggressive monsters never *start* a fight with the player there (they still fight back if attacked).
+   * aggressive monsters never *start* a fight with the player there (they still fight back if attacked). On a chunked
+   * realm: the clearing of a place whose act asks for all of one's attention (data/wildlands.ts `still`).
    */
   quietGround(x: number, y: number): boolean {
     const w = this.world;
-    if ((this.delve && w === this.delve.floor.world) || this.chunked) return false;
+    if (this.delve && w === this.delve.floor.world) return false;
+    if (this.chunked) return stillAt(w, x, y);
     if (!this.quietMask) {
       const mask = new Uint8Array(w.mapW * w.mapH);
       const mark = (cx: number, cy: number, r: number) => {

@@ -3,11 +3,23 @@
  * sim.ts. `wild` ones (MonsterDef.wild) are placed by realm/wildhaunts.ts, in the server realm only.
  */
 import type { MonsterDef } from '../data/monsters';
+import { WILD_LANDS } from '../data/wildlands';
 import type { Game, Monster, Ref } from './game';
+import type { GameWorld } from './worldlike';
 import type { Payee } from './shares';
 import { cairnHit, cairnHours, cairnTaken, cairnTick, heaped } from './wild/cairn';
 import { cutOff, denned, pilferDeath, pilferHit, pilferTaken, pilferTick } from './wild/pilfer';
 import { stalk, waryDeath, waryHit, waryTaken, waryTick } from './wild/wary';
+
+const STILL = new Map(WILD_LANDS.flatMap((d) => (d.still ? [[d.id, d.still] as const] : [])));
+/** Is (x, y) in the clearing of a place where no beast starts a fight (WildLand.still)? */
+export function stillAt(w: Pick<GameWorld, 'places'>, x: number, y: number): boolean {
+  for (const p of w.places ?? []) {
+    const r = STILL.get(p.id);
+    if (r && Math.hypot(p.x + 0.5 - x, p.y + 0.5 - y) <= r) return true;
+  }
+  return false;
+}
 
 /** Per frame, before the ordinary chase and wander. True: it owned the frame. */
 export function wildTick(g: Game, m: Monster, dt: number): boolean {

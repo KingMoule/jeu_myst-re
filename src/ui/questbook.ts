@@ -20,9 +20,9 @@ import { emptyHtml, keepFocus, type Need, needsHtml, plainCell, rowHtml, sectHtm
 import { countMat } from '../game/inventory';
 import { MAT } from '../data/items';
 import type { Game } from '../game/game';
-import { STAND_IN, activeRuns, bookOpen, defOf, gates, newOffers, offer, offerSeen, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
+import { STAND_IN, activeRuns, bookOpen, defOf, gates, newOffers, offer, offerSeen, questbookLists, questHud, questLands, questView, stepLands, stepZones, welcomeDue, type QuestView } from '../game/quests';
 import { roleNeed } from '../game/needs';
-import { zoneLabel } from '../game/goalmarker';
+import { landLabel, zoneLabel } from '../game/goalmarker';
 import { act } from '../game/ops';
 import { BOOK_GOAL, NUDGE_AT, QUEST, QUEST_WELCOME, type QuestDef, type Reward, type StepDef, type SysIcon } from '../data/quests';
 import { PLACE } from '../data/places';
@@ -212,7 +212,7 @@ export function questCard(g: Game, v: QuestView): QuestCard {
     status: v.status,
     level: v.level,
     found: def.found ?? '',
-    zones: (def.zones ?? []).map((z) => ZONES[z]?.name).filter((x): x is string => !!x),
+    zones: questLands(g, def) ?? (def.zones ?? []).map((z) => ZONES[z]?.name).filter((x): x is string => !!x),
     clue: v.clue,
     nudges: v.nudges,
     gloss: def.gloss ?? [],
@@ -293,7 +293,8 @@ export interface HudArea {
 
 /**
  * The pinned step's area (pure on the game): a give role held by an adventurer hangs a reserved notice on the Contract
- * Board; a 'zone' step plays somewhere in its lands (quests.ts stepZones), named the way the card names them.
+ * Board; a 'zone' step plays somewhere in its lands (quests.ts stepZones), named the way the card names them: a realm's by
+ * their own names, and none for a step whose place is to be found (stepLands).
  */
 export function hudArea(g: Game, id: string): HudArea | undefined {
   const run = g.p.quests?.a[id];
@@ -302,10 +303,17 @@ export function hudArea(g: Game, id: string): HudArea | undefined {
   const st = def.steps[run.s];
   if (st.role && run.who && run.who !== STAND_IN && roleNeed(g.s, id)) return { icon: '📜', text: 'Their Need is on the Contract Board', here: false };
   if (st.mark !== 'zone') return undefined;
+  const real = stepLands(g, def, st);
+  if (real) {
+    if (!real.lands.length) return undefined;
+    const land = g.world.landAt!(g.p.x, g.p.y);
+    if (real.lands.some((l) => l.name === land)) return { icon: '📍', text: `Somewhere here, in ${landLabel(land)}`, here: true };
+    return { icon: '🧭', text: `Head to ${real.lands.map((l) => landLabel(l.name)).join(' or ')}`, here: false };
+  }
   const zones = stepZones(g, def, st);
   if (!zones.length) return undefined;
   const at = g.world.zoneAt(g.p.x, g.p.y);
-  if (zones.includes(at)) return { icon: '📍', text: `Somewhere here, in ${g.chunked ? g.zoneName() : zoneLabel(at)}`, here: true };
+  if (zones.includes(at)) return { icon: '📍', text: `Somewhere here, in ${zoneLabel(at)}`, here: true };
   return { icon: '🧭', text: `Head to ${zones.map(zoneLabel).join(' or ')}`, here: false };
 }
 

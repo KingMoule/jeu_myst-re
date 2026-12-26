@@ -28,11 +28,13 @@ export type WildKind = 'reeds' | 'wrecklamp';
 
 export interface WildLand extends LandDef {
   kind: WildKind;
+  /** Tiles round it where no beast starts a fight (they strike back all the same): its act asks for all of one's attention. */
+  still?: number;
 }
 
 /** Where each stands: its row of REALM2_PLACES (realm2.ts), under the same id. */
 export const WILD_LANDS: readonly WildLand[] = [
-  { id: 'wl_reeds', kind: 'reeds', name: 'The Answering Reeds', zone: 2, opens: 'card', hint: 'Three cut reeds in the bank. Click to blow one', spent: 'Quiet. It has sung enough for today' },
+  { id: 'wl_reeds', kind: 'reeds', name: 'The Answering Reeds', zone: 2, still: 6, opens: 'card', hint: 'Three cut reeds in the bank. Click to blow one', spent: 'Quiet. It has sung enough for today' },
   { id: 'wl_lamp', kind: 'wrecklamp', name: "The Wreckers' Lamp", opens: 'card', hint: 'A lamp where no harbour ever was. Click to look at it', spent: 'Burning. Whatever sees it will be in by Dawn' },
 ];
 
