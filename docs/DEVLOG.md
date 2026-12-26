@@ -4369,7 +4369,7 @@ Adventurers wish for what can be had:
 - Economy, realm, seed 1, two days: 164 links a day, 36 to the shop (22 %), price at 0.53 of its worth, 36 greaves and 53 melts a day.
 - Not checked: the gait and the chain in motion, a ranged hero, adventurers' win rate against a pair.
 
-## vNEXT — Six pegs
+## v0.270.0 — Six pegs
 - Priority served: content between the first hour and the middle levels, on the realm. The first lands' ninth place (`docs/design/first-lands.md` §2 row 9): the Lost-and-Found Thorn (`fl_thorn`, `game/firstlands/thorn.ts`):
   six pegs, the realm's, each with a real good (tier 1-2, base value 3-20). Hang one worth as much, take one, once a day; the value on the pegs never falls. The card names who hung each.
 - Adventurers near a player swap too, with goods they carry: once each and six in all a realm day, then the tree rests 10 to 40 minutes. The caps are saved.

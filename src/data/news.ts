@@ -23,7 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
-  { v: 'vNEXT', lines: ['Out where people lose things, somebody has been keeping them.'] },
+  { v: '0.270.0', lines: ['Out where people lose things, somebody has been keeping them.'] },
   { v: '0.269.0', lines: ['Something heavy is up and about in the ash hills, and it does not go alone.'] },
   { v: '0.268.1', lines: ['What a place asks of you, and what it gives, now reads at a glance.', 'You will hear a word before the ground gets hard.'] },
   { v: '0.268.0', lines: ['Not far past the walls, someone used to keep count of who came back.'] },
