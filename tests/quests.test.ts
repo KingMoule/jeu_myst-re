@@ -42,10 +42,11 @@ const C4 = 'q_bread_bristles';
 /** Bytes of a book holding the residents' quests done and nothing else. */
 // (quests2.md: eight more residents' quests in it, and their titles: 548. first-lands.md §4: the first night's four, given
 // by the waysiders, and two titles more: 723. quests5.md: Hessa's second, its id in the two lists: 759, and
-// the two round the walls with a title: 839. first-lands.md §4: the second night's, its id in the two lists and its title: 887.
+// the two round the walls with a title: 839. first-lands.md §4: the second night's, its id in the two lists and its title: 887, and
+// the thorn's, its id in the two lists: 919.
 // Today's content measured, not a budget: that is the 2 kB of docs/design/quests.md,
 // for the whole book. Whoever adds a person's quest moves this number by what its id and title take, and no more.)
-const TOWN_BOOK = 887;
+const TOWN_BOOK = 919;
 
 /** A character just past goal `gear` (the book opens), standing in town. */
 function pastGear(goals: 'some' | 'all' = 'some'): Game {

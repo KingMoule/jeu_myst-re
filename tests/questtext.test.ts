@@ -128,7 +128,7 @@ describe('quest text: every card', () => {
       // (first-lands.md §4, the first night: data/questlands.ts)
       'q_cold_morning', 'q_what_weir_keeps', 'q_three_clean', 'q_button_short',
       // (the second night)
-      'q_one_gold_down',
+      'q_one_gold_down', 'q_other_glove',
       // (quests4.md, the three threads: data/questweb.ts)
       'q_feathers_opinion', 'q_pot_with_a_lid', 'q_not_even_the_smell', 'q_held_to_straw',
       'q_shell_side_out', 'q_cold_note', 'q_star_under_hammer', 'q_light_past_the_wall',

@@ -52,6 +52,9 @@ export const LINES = {
     /** Round the walls (data/questvale.ts): on offer, just claimed. */
     q_priced_to_go_ask: r(1, '', "One ball of twine every night, {player}. No coin, no note. I'd have named a price.", true),
     q_priced_to_go_end: r(1, '', "Sprung, and paid for. A fair price, too. Don't ask me whose head is on the coins."),
+    /** The first lands (data/questlands.ts): on offer, just claimed. */
+    q_other_glove_ask: r(1, '', "You've been out by the Levels road, {player}? No? Would you like to have been?", true),
+    q_other_glove_end: r(1, '', "A left. Mine was a left. I can price any glove, {player}. Not that one."),
     /** Row 2, r1 1: just sold here. */
     sold: r(1, 'gold', "{gold} gold, and nobody cried.* / Fair weight, fair coin. That's {gold}."),
     /** Row 4, r1 4: you just gave hides. */
@@ -81,6 +84,7 @@ export const LINES = {
     /** Quests2: done. */
     q_fair_day_done: r(2, '', 'Six hides, start to end, {player}. When the offers get silly, I think of those.* / I kept your page. Paid on the left, got on the right, and nothing in the margin.'),
     q_priced_to_go_done: r(2, '', "I leave a ball of twine out now, with a price on it. Some mornings it's paid.* / Your snare hangs on a nail now, {player}. People ask. No, it isn't for sale."),
+    q_other_glove_done: r(2, '', "The glove isn't for sale, {player}. I know. It surprised me too.* / I got as far as the gate last week. Next winter I may get as far as the thorn."),
     /** Row 7, r2 1: you wear a bow. */
     bow: r(2, '', "That bow is strung too tight. Don't ask me how I know, {player}."),
     /** Row 5, b2 1: the awnings turn whole. */

@@ -281,4 +281,72 @@ export const LAND_QUESTS: QuestDef[] = [
     reward: { gold: 260, xp: [{ skill: 'combat', n: 500 }], chest: {}, title: 'Came Back', keepsake: 'ks_struck_mark' },
     journal: '"One light," said Tib. "Two," said Wilf, and he did not say it as a joke. You lit one. He has the shutters closed on that side now. Your gold was not on the floor of the hut in the morning, and nobody has asked for it.',
   },
+  // The thorn (game/firstlands/thorn.ts) keeps one swap a day: only one made while the first step stands counts, and the
+  // taper is no swap. The place's code knows the taper by its place in `steps`: nothing goes in before it.
+  {
+    id: 'q_other_glove',
+    kind: 'chain',
+    title: 'The Other Glove',
+    giver: { person: 'trader' },
+    found: 'Found at the Cartmarket, with Sabeth Crane',
+    band: [9, 15],
+    needs: { quests: ['q_button_short'], goals: ['sell'] },
+    sites: ['fl_thorn'],
+    zones: LAND_ZONES,
+    gloss: [
+      'Swap: take one thing off a peg and hang one worth as much or more. The taper is not a swap.',
+      'Barktan Leather: cured from Rough Hide and a Pine Log at the Tannery, or bought.',
+      'Unsold leather: it waits on the Trading Post at your price, and counts when somebody buys.',
+      'Hollin Cross: a long walk, Lv 13 to 17 at the far end. Keep to the road, and bring food.',
+      CHEST_LINE,
+    ],
+    clue: '"One. One glove, on a thorn, the winter I had no shop. I told myself I\'d come back for it rich. See what hangs there now. And take something worth hanging."',
+    steps: [
+      {
+        text: 'Swap one thing for another at the Lost-and-Found Thorn, by the road out of Levels Gate.',
+        sys: 'place',
+        goal: { act: 'use', id: 'fl_thorn', n: 1, extra: 'swap' },
+        mark: 'zone',
+      },
+      {
+        text: 'Sell 4 Barktan Leather on the Trading Post, to whoever asks.',
+        sys: 'market',
+        goal: { act: 'sell', id: 'leather_barktan', n: 4, extra: 'book' },
+        mark: { station: 'market' },
+      },
+      {
+        text: 'Give Sabeth, at the Cartmarket, 2 Barktan Leather. She cuts a glove while you watch.',
+        sys: 'market',
+        goal: { act: 'give', id: 'leather_barktan', n: 2, extra: 'trader' },
+        mark: { station: 'market' },
+      },
+      {
+        text: "Carry one of Kit's parcels to Hollin Cross, by the road. Sabeth's thread comes that way.",
+        sys: 'caravans',
+        goal: { act: 'haul', id: 'hollin_cross', n: 1 },
+        mark: { station: 'contracts' },
+      },
+      {
+        text: 'Light a Tallow Taper at the Lost-and-Found Thorn, at Dusk, and see what hangs there.',
+        sys: 'place',
+        goal: { act: 'use', id: 'fl_thorn', n: 1, extra: 'taper' },
+        when: { part: ['Dusk'] },
+        holding: [{ id: 'gift_taper', qty: 1 }],
+        take: true,
+        miss: {
+          time: 'By this light it is six pegs and what is on them. Come back at Dusk, with the taper unlit.',
+          items: 'The light is going, and the pegs with it. A Tallow Taper would hold them a while longer.',
+        },
+        mark: 'zone',
+      },
+      {
+        text: 'Tell Sabeth which hand it was. At Night she is indoors: try the Cartmarket from Dawn.',
+        sys: 'adventurers',
+        goal: { act: 'talk', id: 'trader', n: 1 },
+        mark: { station: 'market' },
+      },
+    ],
+    reward: { gold: 150, xp: [{ skill: 'leatherwork', n: 250 }], chest: { small: true, slots: ['hands'] } },
+    journal: 'At Dusk a glove hung on the thorn. It was a left. So was hers. Sabeth asked twice which hand, and did not ask how it looked. The one she cut is on her stall. It is the only thing there without a price.',
+  },
 ];
