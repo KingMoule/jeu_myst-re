@@ -4311,7 +4311,7 @@ Adventurers wish for what can be had:
 - No defect found in the Filchbrock's two holes on a host (deaths, log-offs, sleep, restart in mid-run), the realm's quest pins, dead wishes in old saves. 40 awake: 38 us a tick against 16 with none, two adventurers online.
 - Not checked: a restart while the Filchbrock is down its hole, a quest pin on the map of a live page, the tick on a full realm.
 
-## vNEXT — Look before you knock
+## v0.267.0 — Look before you knock
 - Priority served: content at the middle and late levels, on the realm. The wild's release 2, two places (`docs/design/wild2.md`; `game/wildplaces/sett.ts`, `row.ts`), one try each a realm day, each player's own.
 - The Three-Door Sett (land E, off Hollin Cross): three holes, a sign at each; a tenant (a Filchbrock of 18-24, cornered at once), nothing, or a hoard of about 21-30 g with a claw 10 times in 100.
 - The Miscounted Row (land H, off Beaconhold): seven cairns, one that is none: a Cairnback of 46-50 gets up at 70 % life, by day too. The spec said 42-46; its ground is 47-52 on all three seeds.
