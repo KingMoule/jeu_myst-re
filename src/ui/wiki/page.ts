@@ -78,7 +78,7 @@ function sectionHtml(s: Section, o: PageState, here: string): string {
     s.table && tableHtml(s.table, { here, by: s.title ? `wp-s-${s.id}` : 'wp-title', place: o.place, ...o.tables?.[s.table.id] }),
   ].filter(Boolean).join('');
   if (!inner) return '';
-  return `<section class="wp-sec${s.table || s.boxes ? ' wide' : ''}${inner.includes(' full"') ? ' whole' : ''}" data-sec="${escapeHtml(s.id)}">${s.title ? `<h3 class="title" id="wp-s-${escapeHtml(s.id)}" tabindex="-1">${escapeHtml(s.title)}</h3>` : ''}${inner}</section>`;
+  return `<section class="wp-sec${s.table || s.boxes ? ' wide' : ''}" data-sec="${escapeHtml(s.id)}">${s.title ? `<h3 class="title" id="wp-s-${escapeHtml(s.id)}" tabindex="-1">${escapeHtml(s.title)}</h3>` : ''}${inner}</section>`;
 }
 
 function navHtml(n: Navbox, i: number, here: string, open: boolean): string {

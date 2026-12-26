@@ -1143,19 +1143,32 @@ const REALM_WORDS: Record<string, RealmWords> = {
     ],
     steps: { 4: 'Fill an adventurer\'s Need on the Contract Board.' },
   },
+  // (the realm has no land called the Greenwood: the places round Brindlehollow stand in Brindle Vale)
+  q_feathers_opinion: {
+    nudges: [
+      'Bramblekites drop the feather: brown birds of the woods round Brindlehollow that leave you be until you strike. A hen\'s never wanted the air. One old place in those woods can be climbed. The dial on your screen names the hour before Day.',
+      '1 Kite Pinion, up the Old Lookout, at Dawn. The lookout stands in Brindle Vale, a walk outside the walls of Brindlehollow.',
+    ],
+  },
+  q_holds_water: {
+    nudges: [
+      'Flasks, sinkers and seedpots are all fired from Red Clay, at the Kiln. A slow fish never meets a line without weight. With pots in your bags, the Tilled Field offers to sow in them. Carters lay their stones by a road of Brindle Vale.',
+      "At a Shallows choose the eel, a Clay Sinker in your bags. 4 Raw Bank Eels, 1 Hearthroot and 1 Hearth Crock make 5 dishes; an open pot makes 3. Leave 3 at the Wayfarer's Cairn in Brindle Vale, at Dusk or at Night.",
+    ],
+  },
   // (its nearest blue clay is not the fen's, but beside the trout east of the town)
   q_not_even_the_smell: {
     nudges: [
-      'The patient is a split oak in the Greenwood, and what hums in it can sting. Dorcas shuts her book when the sky goes red. One flask from the Kiln has a card that boasts about smells: read them all.',
-      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 4 Pine Resin and 8 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow. 3 Pine Logs carried keep the bees asleep.',
+      'The patient is a split oak in Brindle Vale, and what hums in it can sting. Dorcas shuts her book when the sky goes red. One flask from the Kiln has a card that boasts about smells: read them all.',
+      '1 Glazed Flask, to the Bee Tree, at Dusk or at Night. It is fired at Kilncraft 16 from 4 Pine Resin and 8 Blue Clay, dug beside a Trout Run in Briarholt, far east of Brindlehollow. 3 Pine Logs carried keep the bees asleep.',
     ],
   },
   q_held_to_straw: {
     nudges: [
-      'Blue Clay is dug beside a Trout Run in the Greenwood, far east of Brindlehollow. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
+      'Blue Clay is dug beside a Trout Run in Briarholt, far east of Brindlehollow. Once the fire is at straw, throw Pine or Pitchwood each time it starts to sink: Oak leaps past it. Bars and rivets come off the Forge.',
       'Hold straw to the ring: ten pieces is a true batch. A Blue Crucible pours 6 Iron Bars from 8 Iron Ore, so 3 pours do. A Rivet Pouch is 1 Iron Bar and 2 Rough Hide. Hand over 3, with 2 crucibles still in your bags.',
     ],
-    steps: { 0: 'Hold 16 Blue Clay, dug beside a Trout Run in the Greenwood, far east of Brindlehollow.' },
+    steps: { 0: 'Hold 16 Blue Clay, dug beside a Trout Run in Briarholt, far east of Brindlehollow.' },
   },
   // (no Whitewold there yet: its goods lie in the Kilnback Ridges; and the Ashen Reach is mildest by its own hub)
   q_shell_side_out: {

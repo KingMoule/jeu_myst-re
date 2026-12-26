@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { QUEST } from '../src/data/quests';
 import { landCard } from '../src/game/firstlands';
-import { hutBoard, hutMark } from '../src/game/firstlands/hut';
+import { hutBoard, hutLit, hutMark } from '../src/game/firstlands/hut';
 import { laidOn } from '../src/game/works';
 import { type Hand, begin, both, bryn, claims, hour, realm, restart, steps, tick, wick } from './landkit';
 
@@ -99,6 +99,10 @@ describe('played whole, by two', () => {
     wick.me((g) => void g.p.inv.fill(null));
     expect(hut(wick, 'taper')).toEqual(refused(/no Tallow Taper/));
     wick.give('gift_taper', 2);
+    // (set aside, the quest has no row on the card: it would burn the taper and count for nothing)
+    wick.me((g) => void (g.p.quests!.a[id].x = 1));
+    expect(wick.me((g) => landCard(g, 'fl_hut')!.acts.map((r) => r.act))).not.toContain('taper');
+    wick.me((g) => void delete g.p.quests!.a[id].x);
     expect([hut(wick, 'taper').err, wick.has('gift_taper')]).toEqual([null, 1]);
     steps(id, 6, 5);
     // (the light is there for whoever lit it, and is not lit twice)
@@ -117,6 +121,8 @@ describe('played whole, by two', () => {
     expect(bryn.press('gate_wardens', id)).toBeNull();
     claims(id);
     expect(wick.me((g) => landCard(g, 'fl_hut')!.acts.length)).toBe(2);
+    // (the light they set there stays, the quest done)
+    expect(both.map((h) => h.me(hutLit))).toEqual([true, true]);
   }, 120_000);
 
   it('a mark put out before the quest, or brought back too soon, shuts no door', () => {

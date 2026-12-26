@@ -64,9 +64,9 @@ export function hutWarn(g: Game, d: number): void {
 
 /** (what a quest asks for is never held back by the day) */
 const asked = (g: Game, extra: string) => actCounts(g, 'use', ID, extra);
-/** Is the quest at the empty window, whatever the hour? Past it, a light stands there. */
+/** Where the quest stands: at TAPER_STEP the window is empty. Past it, and ever after for whoever has done it, a light stands there. */
 const windowStep = (g: Game): number => g.p.quests?.a[QUEST]?.s ?? -1;
-export const hutLit = (g: Game): boolean => windowStep(g) > TAPER_STEP;
+export const hutLit = (g: Game): boolean => windowStep(g) > TAPER_STEP || !!g.p.quests?.d.includes(QUEST);
 
 export const hut: LandHandler = {
   line(g, def) {
@@ -88,7 +88,8 @@ export const hut: LandHandler = {
     else if (mark.at === 'struck') back.why = 'There is a line through your mark. Only a new one can come back.';
     else if (mark.kills < HUT.kills) back.why = `${mark.kills} of ${HUT.kills} down since your mark went OUT. Wolves, bandits and snagroots count.`;
     const rows = [out, back];
-    if (windowStep(g) === TAPER_STEP) {
+    // (set aside, the quest keeps its step but burns nothing and counts nothing)
+    if (windowStep(g) === TAPER_STEP && !g.p.quests?.a[QUEST]?.x) {
       const light: LandActRow = { act: 'taper', label: 'Light the window', cost: goods(TAPER, 1), gain: 'A light the wardens can see' };
       if (timeOfDay(dayPhase(g.wallClock())).part !== 'Night') light.why = `By daylight nobody would see it. Night is in ${Math.max(1, Math.ceil(msUntilPart(g.wallClock(), ['Night']) / 60_000))} min.`;
       else if (carried(g, TAPER) < 1) light.why = 'The window has a dish and no taper. You carry no Tallow Taper.';

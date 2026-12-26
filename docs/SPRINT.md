@@ -31,10 +31,12 @@ No player report open. Main green at v0.264.3. No new note from Codex (ID above 
 | First lands: the Lost-and-Found Thorn and its quest; the goal box's countdown | gameplay-programmer, narrative-designer, technical-artist | done (5:34), in the release after v0.269.0 |
 | QA: v0.269.0, the hut on a live page | qa-tester | done (5:34), in the release after v0.269.0 |
 | Beasts that stick behind one tile | engine-programmer | built (5:34), set aside: `feat/n30-stuck` b09a8661, a walk of solo got deadly (roadmap) |
+| QA: v0.270.0; a tree that climbed until it shut, tapers offered with the quest set aside | qa-tester | done (6:34), in the release after v0.270.0 |
+| Polish: the book's gap beside the box at 1280, realm hints that name the right land, the Thorn's pictures capped | lead | done (6:34), in the release after v0.270.0 |
 
 Lessons: a change to how every beast walks is judged by who dies on the roads, not by the adventurers' deaths alone. The affected tests of `prepare` do not show it: run the walks (`quietrun`, `firstwalks`, `firsthalfhour`) by name. what a card shows by a day's roll must be asked on a real page of a server too: the page's player and the server's have different refs. a quest is not done until its steps were pressed in a page once. A new row on a realm's board moves the two host pins (`server-s36-pins`, `server-s36b-pins`): run them early. Five agents on four cores: long tests time out and timings say nothing; keep speed work for a session with little beside it.
 
 ## Next
-From 6:30 on only what can be released by 7:30; the last session (7:30) has the critics play the night's releases. Good small work: cap the Thorn's pictures (roadmap), a decision on the beasts that stick. After tonight: the owner's impression of the menus,
+From 6:30 on only what can be released by 7:30; the last session (7:30) has the critics play the night's releases. A decision is owed on the beasts that stick, and on the Thorn's pegs that only climb (roadmap). After tonight: the owner's impression of the menus,
 performance (none released tonight), what is left of the first lands (the plank, the shingle, the bed, the rub's boar). Check a roadmap line against the code before ticketing it. A new good or a new table of goods: run `itembook` and `itemrules` before the
 pull request; a new beast behaviour: `chatlately` and `townwire` (v0.269.0 failed there).

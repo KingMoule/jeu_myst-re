@@ -307,7 +307,7 @@ import { BASE_TILE_COLORS, dangerOf, lookTileColor, type LookName, type RealmTil
 import { REGIONAL_COLOR } from '../game/regionals';
 import { drawPoolGround, poolRope } from './keepingpool';
 import { nightInk } from './nightink';
-import { thornNear } from './firstlands';
+import { sweepHung, thornNear } from './firstlands';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutBead, lookoutLamp, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
 import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lampHung, lampLit, lanternLit, placeOmen, placeSeen, placeSpent, thirdLight, usedToday } from '../game/places';
@@ -3007,6 +3007,7 @@ export class Renderer implements Host3D {
     this.flushGround();
     three?.end();
     for (const spr of sweepFigures()) three?.forget(spr);
+    for (let spr = sweepHung(); spr; spr = sweepHung()) three?.forget(spr);
     // low health: a slow red heartbeat creeping in from the screen edges (eased in, never a hard flash)
     const hpPct = Math.max(0, g.p.hp / g.stats.maxHp);
     this.lowHp += ((hpPct < 0.3 && g.p.hp > 0 ? 1 : 0) - this.lowHp) * Math.min(1, dt * 3);

@@ -10,7 +10,7 @@ import { secondSack } from '../src/game/places';
 import { thornPegs, thornTakes } from '../src/game/firstlands/thorn';
 import { dawnsAt } from '../src/game/firstlands/weir';
 import { waysideAt, type WaysideAt } from '../src/game/realm/waysiders';
-import { LAND_HEIGHT, LAND_LOOKS, landPicture, landSprite, sackSwing, thornNear } from '../src/render/firstlands';
+import { LAND_HEIGHT, LAND_LOOKS, landPicture, landSprite, HUNG_MOST, sackSwing, sweepHung, thornNear } from '../src/render/firstlands';
 import type { SupperHost } from '../src/render/supper';
 import { voxelFromPixels } from '../src/render/three/voxel';
 import { spritePixels } from '../src/render/sprites';
@@ -100,6 +100,28 @@ describe('the places', () => {
     expect(thornNear(g)).not.toBe(near);
     s.places.pegs[0] = { id: 'log_pine', by: '' };
     expect([see() === first, thornNear(g) === near]).toEqual([true, true]);
+  });
+  it('the thorn keeps its last few pictures only, and hands back each one it lets go of once', () => {
+    while (sweepHung());
+    const s: { places?: { pegs: { id: string; by: string }[] } } = {}, g = { s, p: {} } as unknown as Game;
+    s.places = { pegs: thornPegs(g).map((p) => ({ ...p })) };
+    const goods = ['log_pine', 'ore_copper', 'hide', 'st_fieldstone'], drawn = new Set<HTMLCanvasElement>(), back: HTMLCanvasElement[] = [];
+    for (let i = 0; i < 40; i++) {
+      s.places.pegs[i % 6] = { id: goods[(i + (i >> 2)) % 4], by: '' };
+      const now = [landSprite(g, site('fl_thorn')), thornNear(g)];
+      // (what is on the screen is kept: asked again it is the same one)
+      expect([landSprite(g, site('fl_thorn')), thornNear(g)]).toEqual(now);
+      for (const c of now) drawn.add(c);
+      for (let c = sweepHung(); c; c = sweepHung()) {
+        expect(now).not.toContain(c);
+        back.push(c);
+      }
+    }
+    expect(back.length).toBeGreaterThan(20);
+    expect(new Set(back).size).toBe(back.length);
+    // (the pictures LAND_LOOKS names are not among them: those stay)
+    for (const l of Object.keys(LAND_LOOKS.thorn)) drawn.delete(landPicture('thorn', l));
+    expect(drawn.size - back.filter((c) => drawn.has(c)).length).toBeLessThanOrEqual(2 * HUNG_MOST);
   });
   it('the thorn has six pegs, no two at a height, and every family looks another thing on each', () => {
     expect(new Set(THORN_PEGS.map(([, y]) => y)).size).toBe(6);
