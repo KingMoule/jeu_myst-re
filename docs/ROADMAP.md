@@ -23,8 +23,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   so neither stands towards an empty road; a woken Cairnback pulled over 13 tiles away heals whole; a fit player idling by keeps a beast up and the act shut; another's card does not show that one is up;
   the tenant is easy for a 20 (24 of 24, 3-4.5 s); the row's card needs "More" at 1280 once its rows carry a reason.
 - [ ] Low by 3D night still: the golem (edge 10; more light does not help, its outline only rises to the ash's tone: an edge drawn at night only). The snowheaver by DAY (edge 8.7, 52 % lost).
-- [ ] Realm words: the season rites' and the week's riddle's hints (`data/questrites.ts`) and `gw_lookout`'s toast and hint (`places.ts`) still say "the Greenwood", which the realm does not have (Brindle Vale there; quests are done, `REALM_WORDS`);
-  `q_bread_bristles` too, shut there for now. "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
+- [ ] Realm words: `q_bread_bristles` still says "the Greenwood", shut on the realm for now. "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
 - [ ] Menus, left of v0.266.1 (the book's gap beside the box is closed). At 1280 a table of makings beside the box leaves out Item level.
   Not tried: interface scale 125 %, a real screen reader, stations other than the forge, book pages other than goods.
 - [ ] Tests near their limit on a loaded machine: `wild-pilfer` (line 273, 30 s; timed out once in five agents' company), `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
@@ -353,8 +352,12 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   Decide first (game-designer): on the realm only, or a shorter chase round things, or haunts moved off the walks; then measure the walks of the first hours the same way on both worlds. Bosses are left out of it.
 - [ ] The Slagyoke on wooded ground: in about 8 of 22 fights at one haunt `planRun` (`game/wild/yoked.ts`) finds no room and the pair fights as two plain beasts: a shorter lane as a fallback? A bow or staff that keeps away loses nothing to it.
 - [ ] First lands, next: what is left of the plan (the plank, the shingle, the bed, the rub's boar; `q_other_glove` was meant to follow `q_row_walked` and now follows `q_button_short`); what its "Watch after release" list shows; the lake's far bank.
-- [ ] The Thorn only climbs: worth on a peg never falls. Adventurers now stop at 12, but players can still take all six past 16 in weeks, which shuts `q_other_glove`'s first step (Barktan Leather), and once most pegs are at 12 few
-  adventurers find a swap. Decide (game-designer): one peg back to its first good at the day's turn? Also: the card's `swap:<id>` picks what to hang when pressed, so a dearer good may go than the one shown if that was sold meanwhile.
+- [ ] The Thorn (two pegs a night go back to their first goods since the critics' night): watch how many adventurers still find a swap after a few weeks of a live realm. Also: the card's `swap:<id>` picks what to hang when pressed, so a dearer good may go than the one shown if that was sold meanwhile.
+- [ ] (critics) A posted hunt for 29-39: three `slagyoke` ways in `HUNT_WAYS` (Hollin Cross, Brindlehollow and Beaconhold, each with Scorchwell; tried on the live seed: levels 31-34, 825-1109 g). `raise` must bring a plain fellow or it never runs,
+  `putAway` remove both; the block of three slots becomes four (`tests/wildhunt.test.ts`); fight it at 31-34 first. First item of the next night.
+- [ ] (critics) The Slagyoke's chain shows once a fight and dodging pays little: `CHAIN_CD` 7 to 4 AND blows x1.5 on a pair winded by a miss (`yokedTaken`), both or neither: life lost 87 to 82 % for a dodger, 105 to 106 % for one who ignores it (24 fights). Try adventurers and the tree first.
+- [ ] (critics) No onlooker speaks when a player swaps at the Thorn or puts a mark at the hut, as they do at the sett and the row (`sim.chatter.saw`).
+- [ ] (critics) "Briarholt. everything has thorns, including the shade" (`data/chattown.ts`) was said by three or four people in one short run: more lines in that pool, or a longer rest.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
 - [ ] Beast drops: read a week of play data (hours by kind, essence price, Undertooth sales) before another change of the rows; the bench is a coarse sieve, use at least eight fresh seeds.
 - [ ] Company: open it. Before: the pay gate of §2.5 run again with the one-party rule; a look on screen at the named beast and the board slate, the wardens' card in 2D; a stranger's scratch cuts a pair from 1.30 to 0.60 each (decide); at level 8 only 0-2 of ten have a reason to come.
