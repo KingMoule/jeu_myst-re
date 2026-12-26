@@ -605,6 +605,20 @@ export function absentGoods(g: Game): ReadonlySet<string> | undefined {
   if (!s) ABSENT.set(now.id, (s = new Set([WB_TROPHY, 'pot_heartbrew', 'rift_ember', HORN_DROP.id, 'warden_shard', ...SIGILS.map((d) => d.id), ...GIFTS, ...SEASONS.flatMap((d) => (d === now ? [] : [d.mat, d.tonic]))])));
   return s;
 }
+const DEAD_WISHES = new Map<ReadonlySet<string>, ReadonlySet<string>>();
+/**
+ * What nobody saves up for (bonds.ts), as it cannot be had here: in the solo game what only the realm has (bookfolk.ts);
+ * on the realm what is closed there and the goods of the other seasons (`absentGoods`). A season's good comes round again
+ * after three seasons, nine days; a wish is given up after five, and nobody bids for the good meanwhile. So a wish that
+ * outlives its season could not be met, and goes as the season turns; the next time round it may be wished for again.
+ */
+export function notToBeHad(g: Game): ReadonlySet<string> {
+  const absent = absentGoods(g);
+  if (!absent) return shutHere(false);
+  let s = DEAD_WISHES.get(absent);
+  if (!s) DEAD_WISHES.set(absent, (s = new Set([...absent, ...shutHere(true)])));
+  return s;
+}
 const stockPlans = new WeakMap<Recipe[], StockPlan>();
 function stockPlan(sorted: Recipe[], sb: Recipe | undefined, brew: boolean, absent?: ReadonlySet<string>): StockPlan {
   let p = stockPlans.get(sorted);
@@ -817,7 +831,7 @@ export class Sim {
       this.index.set(a.id, a);
       this.enlist(a);
       rebuildBeliefs(a);
-      dropDeadGoal(g, a);
+      dropDeadGoal(a, this.notToBeHad());
     }
     // (a chunked realm has no adventurers until R2: the dev harness, R1.5)
     if (!g.s.agents.length && !g.chunked) this.seedPopulation();
@@ -826,6 +840,9 @@ export class Sim {
 
   get agents() {
     return this.g.s.agents;
+  }
+  notToBeHad(): ReadonlySet<string> {
+    return notToBeHad(this.g);
   }
   byId(id: string) {
     return this.index.get(id);

@@ -7,7 +7,6 @@ import { levelForXp } from '../data/skills';
 import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, tierForIlvl } from './loot';
 import { KEEPER_REF, SOLO_REF, isPlayerRef, refOf } from './actor';
-import { shutHere } from './bookfolk';
 import { fillLine } from './chatter';
 import type { Sim } from './sim';
 import type { AgentGoal, AgentState } from './state';
@@ -30,15 +29,9 @@ export const GIFT_MIN = 30;
 export const GIFT_COOLDOWN = 6 * 3600;
 /** Goals older than this are quietly given up. */
 const GOAL_GIVEUP = 5 * 86400;
-/**
- * What only the realm has (bookfolk.ts), such as the parts of its own beasts: nobody of the solo world saves up for it.
- * (Only the solo world asks here: the realm's adventurers choose as they always did.)
- */
-const NONE: ReadonlySet<string> = new Set();
-const notToBeHad = (g: Game): ReadonlySet<string> => (g.chunked ? NONE : shutHere(false));
-/** A goal nobody can reach here, as saves from before this rule may hold: dropped as they are loaded; a new one is chosen like any other. */
-export function dropDeadGoal(g: Game, a: AgentState): void {
-  if (a.goal?.mat && notToBeHad(g).has(a.goal.mat)) delete a.goal;
+/** A goal nobody can reach here (`shut`: sim.ts `notToBeHad`) is dropped without a word; a new one is chosen like any other. */
+export function dropDeadGoal(a: AgentState, shut: ReadonlySet<string>): void {
+  if (a.goal?.mat && shut.has(a.goal.mat)) delete a.goal;
 }
 
 export const BOND = {
@@ -399,6 +392,7 @@ export class Bonds {
       return;
     }
     if (goalProgress(a) >= 1) this.completeGoal(a);
+    else dropDeadGoal(a, this.sim.notToBeHad()); // (the realm: the season of what they saved for has turned)
   }
 
   /** Choose a goal from the adventurer's real situation (weakest gear slot, or a material their trade uses). */
@@ -429,7 +423,7 @@ export class Bonds {
     }
     let mat: string | undefined;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
-      const shut = notToBeHad(this.g);
+      const shut = this.sim.notToBeHad();
       const r = RECIPES.filter((x) => levelForXp(a.xp[x.skill]) >= x.level && !x.inputs.some((i) => GEARED.has(i.id) || shut.has(i.id))).sort((x, y) => y.level - x.level)[0];
       if (r) mat = this.r.pick(r.inputs).id;
     }
