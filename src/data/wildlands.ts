@@ -72,7 +72,7 @@ export const SETT_FINDS: readonly { upTo: number; id: string; qty: number }[] = 
 ];
 /** The levels of what is called up at each (`least` and how many above it), and how much of its life the odd cairn gets up without. */
 export const SETT_LEVELS = { least: 18, span: 7 };
-export const ROW_LEVELS = { least: 42, span: 5 };
+export const ROW_LEVELS = { least: 46, span: 5 };
 export const ROW_WORN = 0.3;
 /** How many cairns stand in the row. */
 export const ROW_COUNT = 7;

@@ -5,7 +5,7 @@ import { SETT_FINDS, SETT_LEVELS } from '../../data/wildlands';
 import type { LandHandler } from '../firstlands';
 import { dayRoll, doneToday, give, goods, markFound, markToday } from '../firstlands/common';
 import type { Game } from '../game';
-import { wakeWild, wokenAt } from '../wild/wake';
+import { tooStrong, wakeWild, wokenAt } from '../wild/wake';
 
 const ID = 'wl_sett';
 export type SettRoom = 'tenant' | 'empty' | 'hoard';
@@ -32,6 +32,7 @@ export const SETT_SIGNS: Readonly<Record<SettRoom, readonly string[]>> = {
 
 /** What is behind the three today, left to right, for this player. */
 export const settRooms = (g: Game): readonly SettRoom[] => ORDERS[dayRoll(g, ID, ORDERS.length)];
+const levelToday = (g: Game): number => SETT_LEVELS.least + dayRoll(g, `${ID}:level`, SETT_LEVELS.span);
 
 export const sett: LandHandler = {
   line(g, def) {
@@ -40,7 +41,7 @@ export const sett: LandHandler = {
   },
   acts(g) {
     const rooms = settRooms(g);
-    const why = doneToday(g, ID) ? 'Stopped up from inside. Tomorrow.' : wokenAt(g, ID) ? 'Somebody has the tenant out already. Let them settle it first.' : undefined;
+    const why = doneToday(g, ID) ? 'Stopped up from inside. Tomorrow.' : wokenAt(g, ID) ? 'Somebody has the tenant out already. Let them settle it first.' : tooStrong(g, levelToday(g));
     return DOORS.map((d, i) => ({ ...d, cost: '', gain: SETT_SIGNS[rooms[i]][dayRoll(g, `${ID}:say:${rooms[i]}`, 3)], ...(why && { why }) }));
   },
   run(g, _def, act, site) {
@@ -48,7 +49,7 @@ export const sett: LandHandler = {
     if (markFound(g, ID)) g.system("The Three-Door Sett: one door to live behind, one to be looked for behind, and one that is nobody's business.", '#e8d8a8');
     markToday(g, ID);
     if (room === 'tenant') {
-      wakeWild(g, 'filchbrock', site.x + 0.5, site.y + 1.5, ID, SETT_LEVELS.least + dayRoll(g, `${ID}:level`, SETT_LEVELS.span));
+      wakeWild(g, 'filchbrock', site.x + 0.5, site.y + 1.5, ID, levelToday(g));
       g.toast('Somebody was in.', '#ffb46a');
     } else if (room === 'empty') g.toast('Dust, and the spider is upset.', '#cccccc');
     else {

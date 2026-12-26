@@ -20,10 +20,10 @@ import { by, standing, tick } from './wild-kit';
 const ID = 'wl_row';
 const odd = (says: string) => (ROW_ODD as readonly string[]).includes(says);
 const DAY = () => 0.3 * DAY_CYCLE_MS;
-/** A player of 46 by the row, on a day not yet begun. */
+/** A player of 48 by the row, on a day not yet begun. */
 function stage() {
   const s = by(ID);
-  s.g.p.xp.combat = xpForLevel(46);
+  s.g.p.xp.combat = xpForLevel(48);
   s.g.p.hp = 1e6;
   s.g.quietGround = () => false;
   for (const a of s.g.s.agents) a.online = false;
@@ -92,7 +92,7 @@ describe('the Miscounted Row', () => {
     expect(system.mock.calls.filter((c) => c[0].startsWith('The Miscounted Row:')).length).toBe(1);
   });
 
-  it('the odd one, by day: up where it stood at 42 to 46, worn, and its ring comes before any blow', () => {
+  it('the odd one, by day: up where it stood at 46 to 50, worn, and its ring comes before any blow', () => {
     const { g, heard, site } = stage();
     g.wallClock = DAY;
     const levels = new Set<number>();
@@ -106,7 +106,7 @@ describe('the Miscounted Row', () => {
       expect(m.def.id).toBe('cairnback');
       expect(Math.hypot(m.x - site.x - 0.5 - (i - 3) * ROW_STEP, m.y - site.y - 1.4)).toBeLessThan(1.5);
     }
-    expect([...levels].sort()).toEqual([42, 43, 44, 45, 46]);
+    expect([...levels].sort()).toEqual([46, 47, 48, 49, 50]);
     expect(heard.at(-1)).toBe('The cairn says a short word and gets up.');
     const m = wokenAt(g, ID)!;
     expect(m.hp).toBe(Math.ceil(m.maxHp * (1 - ROW_WORN)));
@@ -170,7 +170,7 @@ describe('the Miscounted Row', () => {
     ch.x = g.p.x;
     ch.y = g.p.y;
     ch.hp = 1e6;
-    ch.xp.combat = xpForLevel(46);
+    ch.xp.combat = xpForLevel(48);
     const b = g.addActor('bryn', 'p:Bryn', ch);
     let differs = 0;
     for (let d = 0; d < 20; d++) {

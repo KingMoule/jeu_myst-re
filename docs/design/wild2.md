@@ -256,7 +256,7 @@ which of its three wordings, by `dayRoll(g, 'wl_sett:say:' + tenant, 3)`:
 
 - Tenant: `wakeWild(g, 'filchbrock', site.x + 0.5, site.y + 1.5, refOf(g), level)`, level 18-24 (`18 + dayRoll(…, 7)`); toast `Somebody was in.`
 - Empty: `Dust, and the spider is upset.` Hoard: `SETT_FINDS` by `dayRoll` with a **Pilferer's Claw at 10 in 100**, `Tidy rows of other people's things. You take what nobody will miss: <goods>.`
-- Any door marks the day. Why not, all three: `Stopped up from inside. Tomorrow.` `run` returns `door`.
+- Any door marks the day. Why not, all three: `Stopped up from inside. Tomorrow.`; under the tenant's level less 12, `What is up here today would not look at you below combat level <n>.` (no day spent; the row's likewise). `run` returns `door`.
 - First time: `The Three-Door Sett: one door to live behind, one to be looked for behind, and one that is nobody's business.`
 The clue is meant to be read, not guessed: whoever looks always has the hoard, or the fight if that is what they want.
 
@@ -264,7 +264,7 @@ The clue is meant to be read, not guessed: whoever looks always has the hoard, o
 Seven rows `cairn1..7`, "The first cairn" to "The seventh cairn". Which is odd: `dayRoll(g, 'wl_row', 7)`; how: `dayRoll(g, 'wl_row:how', 3)`.
 Odd: `Green on its south side` / `No moss at all. Dry, on a wet morning` / `The grass before it is pressed flat, in two places`.
 The six others share out, by place and day, `Green on its north side` / `Moss to the knee, all of it old` / `Lichen, and a snail` / `Somebody has added a pebble`.
-- Odd one: `wakeWild(g, 'cairnback', …, level, 0.3)`, level 42-46; toast `The cairn says a short word and gets up.` It is up by day too.
+- Odd one: `wakeWild(g, 'cairnback', …, level, 0.3)`, level 46-50 (its ground is 47-52 on all three seeds); toast `The cairn says a short word and gets up.` It is up by day too.
 - Any other: `A cairn. It was a cairn all along. Behind you, something settles.` Either way the day is marked; the look is `six`.
 - Why not: `Six. You counted twice.` `run` returns `count`. First time: `The Miscounted Row: the map-makers put down six. They were good map-makers.`
 

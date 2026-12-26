@@ -5,6 +5,7 @@
  */
 import { dist } from '../../core/util';
 import { MONSTER } from '../../data/monsters';
+import { levelForXp } from '../../data/skills';
 import { charOf } from '../actor';
 import type { Game, Monster } from '../game';
 import { rouse } from './cairn';
@@ -47,6 +48,12 @@ export function wakeWild(g: Game, kind: string, x: number, y: number, place: str
     rouse(g, m);
   }
   return m;
+}
+
+/** Why the acting player had better not: nothing more than 12 levels over them fights them (`fitToFight`), and the day would be spent. */
+export function tooStrong(g: Game, level: number): string | undefined {
+  const least = level - 12;
+  return levelForXp(g.p.xp.combat) < least ? `What is up here today would not look at you below combat level ${least}.` : undefined;
 }
 
 /** Is a player near who may fight it, or an adventurer whom it fights? */
