@@ -13,6 +13,20 @@ export const oldWords = (line: string): string =>
     .replace(/^Coming, (.+), right on your heels\.$/, 'Right behind you, $1.')
     .replace(/(\d+ .+) in there after all\. I never doubted it\. I doubted it/, 'there were $1 in there after all. I never doubted it. I doubted it');
 
+/**
+ * Before the places' words named no land the realm lacks (v0.270.2: "the woods" was "the Greenwood"): the lookout, the den and what is
+ * told from them, as they were worded in the solo world.
+ */
+export const oldLand = (line: string): string =>
+  line
+    .replace('you can see the woods for miles. Their hidden', 'you can see the Greenwood for miles. Its hidden')
+    .replace('and the woods feel a little bigger', 'and the Greenwood feels a little bigger')
+    .replace('adventurers are out in the woods.', 'adventurers are out in the Greenwood.')
+    .replace('The woods are quiet. Wind', 'The Greenwood is quiet. Wind')
+    .replace('the bee tree in the woods.', 'the bee tree in the Greenwood.')
+    .replace('Travellers on that road call you', 'Travellers on the Greenwood road call you')
+    .replace('Every crown in the woods is', 'Every crown in the Greenwood is');
+
 /** Sums of gold as the Chronicle wrote them before every digit was said ("26,012g" was "26.0Kg", "1.25M gold" was "1.25Mg"). */
 export const oldGold = (text: string): string =>
   text

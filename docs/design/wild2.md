@@ -305,5 +305,5 @@ or Cairnback, off the road between two hubs. Slay it, walk on, and the far town'
 **Saved** (all optional): `contracts.hunt` (the board's, whole, with its names), `contracts.wildHunt` (each player's own: `took`,
 `due[]`; in `OWN_CONTRACTS`). `sanitizeHunt` mends both.
 
-**What is left**: adventurers slay none on sleeping ground (they walk there and find nothing); the spot is no mark on the map
+**What is left**: adventurers have one try a posting on sleeping ground, 1 in 2 (`outOfSight`); the spot is no mark on the map
 beyond the pin; the pay is gold alone; no hunt has a story of its own; the Wreckers' Lamp and the Reeds are not on any way yet.

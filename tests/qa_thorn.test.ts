@@ -264,7 +264,7 @@ describe('a beast that drank itself whole', () => {
 });
 
 describe('passers-by and players on the same pegs', () => {
-  it('over ten days no good is made or lost, and nobody goes past the day\'s cap', () => {
+  it('over ten days no good is made or lost but what is claimed at the day\'s turn, and nobody goes past the day\'s cap', () => {
     const g = o.host.game;
     startFolk(g, 14);
     stand(wick);
@@ -280,11 +280,11 @@ describe('passers-by and players on the same pegs', () => {
       for (const a of who) for (const id in a.bag) n[id] = (n[id] ?? 0) + a.bag[id];
       return n;
     };
-    const was = all();
     let swaps = 0;
     // (no tick from here on: only the thorn's own hand is in their bags)
     for (let d = 0; d < 10; d++) {
       nextDay();
+      const was = all();
       let today = 0;
       for (let t = 0; t < 14_000; t += 1) {
         g.s.time += 1;
@@ -297,10 +297,10 @@ describe('passers-by and players on the same pegs', () => {
         }
       }
       expect(today).toBeLessThanOrEqual(THORN.folkADay);
+      expect(all()).toEqual(was);
       swaps += today;
     }
     expect(swaps).toBeGreaterThan(5);
-    expect(all()).toEqual(was);
     for (const a of who) for (const id in a.bag) expect(a.bag[id]).toBeGreaterThan(0);
     for (const p of pegs()) expect(MAT[p.id].baseValue).toBeLessThanOrEqual(THORN.value[1]);
   }, 60_000);

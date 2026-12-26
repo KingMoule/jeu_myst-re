@@ -20,7 +20,7 @@ import { emptyHtml, keepFocus, type Need, needsHtml, plainCell, rowHtml, sectHtm
 import { countMat } from '../game/inventory';
 import { MAT } from '../data/items';
 import type { Game } from '../game/game';
-import { STAND_IN, activeRuns, bookOpen, defOf, gates, newOffers, offer, offerSeen, questbookLists, questHud, questLands, questView, stepLands, stepZones, welcomeDue, type QuestView } from '../game/quests';
+import { STAND_IN, activeRuns, bookOpen, defOf, gates, newOffers, offer, offerSeen, placeName, questbookLists, questHud, questLands, questView, stepLands, stepZones, welcomeDue, type QuestView } from '../game/quests';
 import { roleNeed } from '../game/needs';
 import { landLabel, zoneLabel } from '../game/goalmarker';
 import { act } from '../game/ops';
@@ -307,6 +307,9 @@ export function hudArea(g: Game, id: string): HudArea | undefined {
   if (real) {
     if (!real.lands.length) return undefined;
     const land = g.world.landAt!(g.p.x, g.p.y);
+    // (a place the step names openly is said by its name)
+    const spot = real.spot && placeName(real.spot);
+    if (spot) return { icon: real.here.includes(land) ? '📍' : '🧭', text: `At ${spot.replace(/^The /, 'the ')}, in ${landLabel(real.lands[0].name)}`, here: real.here.includes(land) };
     if (real.here.includes(land)) return { icon: '📍', text: `Somewhere here, in ${landLabel(land)}`, here: true };
     return { icon: '🧭', text: `Head to ${real.lands.map((l) => landLabel(l.name)).join(' or ')}`, here: false };
   }
@@ -488,7 +491,7 @@ export function hudQuestHtml(h: HudQuest, keyHint: string): string {
   const area = h.area ? `<div class="q-area${h.area.here ? ' here' : ''}"><span aria-hidden="true">${h.area.icon}</span> ${esc(h.area.text)}</div>` : '';
   if (h.place === 'second') {
     const label = h.hint ? '' : '<span class="q-lbl">Quest:</span> ';
-    return `<div class="${cls}" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><span class="q-ic">${h.icon}</span><span class="q-t">${label}${esc(h.title)}${h.lead && h.step ? `<div class="q-step">${esc(h.step)}</div>` : ''}${area}</span>${count}${wait}</div>`;
+    return `<div class="${cls}" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><span class="q-ic">${h.icon}</span><span class="q-t">${label}${esc(h.title)}${(h.lead || h.wait) && h.step ? `<div class="q-step">${esc(h.step)}</div>` : ''}${area}</span>${count}${wait}</div>`;
   }
   const sub = h.step ? `<div class="q-step">${esc(h.step)}${count}${wait}</div>${area}` : '';
   return `<div class="${cls} slot" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><div class="g-title"><span class="q-ic">${h.icon}</span> ${h.hint ? '' : '<span class="q-lbl">Quest:</span> '}${esc(h.title)}</div>${sub}<div class="dim fs-xs q-foot">${h.hint ? 'Questbook' : 'Pinned quest'}${keyHint ? ` · ${keyHint.replace(/^ \(|\)$/g, '')} to open` : ''}</div></div>`;

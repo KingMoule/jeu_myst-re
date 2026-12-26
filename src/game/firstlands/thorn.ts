@@ -4,8 +4,9 @@
 import { RNG } from '../../core/rng';
 import { THORN } from '../../data/firstlands';
 import { MAT } from '../../data/items';
-import { THORN_LINES } from '../../data/places';
+import { THORN_FROM, THORN_LINES } from '../../data/places';
 import { dayPhase, timeOfDay } from '../../render/daylight';
+import { charOf } from '../actor';
 import type { Game } from '../game';
 import type { LandActRow, LandHandler } from '../firstlands';
 import { ensurePlaces, placeSay, placeSite } from '../places';
@@ -35,8 +36,35 @@ export function thornTakes(id: string): boolean {
 }
 
 const starters = (): Peg[] => THORN.pegs.map((id) => ({ id, by: '' }));
-/** What hangs there now: always six, in the order of the pegs. Not to be written to. */
-export const thornPegs = (g: Game): Peg[] => g.s.places?.pegs ?? starters();
+/** The pegs as the turns of the day left them, by the saved list they come from (the list a swap replaces, never edits). */
+const FALLEN = new WeakMap<Peg[], { days: number; pegs: Peg[] }>();
+/**
+ * What hangs there now: always six, in the order of the pegs. Not to be written to. At each turn of the realm's day the
+ * THORN.claimed dearest are gone, back to what hung there at first: a swap only ever makes a peg dearer, and six dear ones
+ * would shut the tree. Worked out from the day of the last swap, so nothing need run at midnight and the page agrees.
+ */
+export function thornPegs(g: Game): Peg[] {
+  const { pegs, pegDay } = g.s.places ?? {};
+  if (!pegs) return starters();
+  const days = pegDay === undefined ? 0 : Math.min(realmDay(g.now) - pegDay, THORN.pegs.length);
+  if (days <= 0) return pegs;
+  let was = FALLEN.get(pegs);
+  if (was?.days !== days) FALLEN.set(pegs, (was = { days, pegs: claim(pegs, days * THORN.claimed) }));
+  return was.pegs;
+}
+/** The `n` dearest go back to their first good, whichever stand above it. */
+function claim(pegs: readonly Peg[], n: number): Peg[] {
+  const out = [...pegs];
+  const first = starters();
+  for (; n > 0; n--) {
+    let top = -1;
+    for (let i = 0; i < out.length; i++)
+      if (MAT[out[i].id].baseValue > MAT[first[i].id].baseValue && (top < 0 || MAT[out[i].id].baseValue > MAT[out[top].id].baseValue)) top = i;
+    if (top < 0) break;
+    out[top] = first[top];
+  }
+  return out;
+}
 /** A save's pegs, mended one by one (places.ts `ensurePlaces`); undefined: nothing of them can be read. */
 export function mendPegs(v: unknown): Peg[] | undefined {
   if (!Array.isArray(v)) return undefined;
@@ -54,17 +82,19 @@ function pegOf(pegs: readonly Peg[], id: string): number {
 }
 /** The good on a peg changes. The only writer: what goes up is never worth less than what comes down. */
 function hang(g: Game, i: number, id: string, by: string): void {
+  const pegs = [...thornPegs(g)];
+  pegs[i] = { id, by };
   const s = ensurePlaces(g.s);
-  (s.pegs ??= starters())[i] = { id, by };
+  [s.pegs, s.pegDay] = [pegs, realmDay(g.now)];
 }
 
-/** What the player would hang for it: the least they carry that is worth as much. */
+/** What the player would hang for it: the least they carry that is worth as much, and their food only when nothing else is. */
 export function thornOffer(g: Game, want: string): string | null {
   const least = MAT[want].baseValue;
   let best: string | null = null;
   for (const e of g.p.inv) {
     if (e?.kind !== 'mat' || e.id === want || !thornTakes(e.id) || MAT[e.id].baseValue < least) continue;
-    const d = best === null ? -1 : MAT[e.id].baseValue - MAT[best].baseValue;
+    const d = best === null ? -1 : (MAT[e.id].heal ? 1 : 0) - (MAT[best].heal ? 1 : 0) || MAT[e.id].baseValue - MAT[best].baseValue;
     if (d < 0 || (d === 0 && e.id < best!)) best = e.id;
   }
   return best;
@@ -82,9 +112,9 @@ export const thorn: LandHandler = {
     for (const id of new Set(pegs.map((p) => p.id))) {
       const { by } = pegs[pegOf(pegs, id)];
       const offer = thornOffer(g, id);
-      const row: LandActRow = { act: SWAP + id, label: `Take ${MAT[id].name}`, cost: offer ? goods(offer, 1) : '', gain: by ? `Hung by ${by}` : 'Nobody remembers whose' };
+      const row: LandActRow = { act: SWAP + id, label: `Take ${MAT[id].name}`, cost: offer ? goods(offer, 1) : 'something worth as much', gain: by ? `${MAT[id].name}, hung by ${by}` : MAT[id].name };
       if (done) row.why = 'You have had your swap today. The thorn keeps till tomorrow.';
-      else if (!offer) row.why = 'Nothing you carry is worth as much.';
+      else if (!offer) row.why = 'Nothing you carry is worth as much and may hang here. It takes plain, early goods: logs, hides, ore.';
       rows.push(row);
     }
     // (set aside, the quest keeps its step but burns nothing and counts nothing)
@@ -139,6 +169,8 @@ export function passerSwap(g: Game, a: AgentState): { take: string; hang: string
   let most = -Infinity;
   for (const own in a.bag) {
     if (!(a.bag[own] >= 1) || own === after || !thornTakes(own) || MAT[own].baseValue > THORN.folkMost) continue;
+    // (no third of a kind: six pegs that are all alike are no choice to anybody)
+    if (pegs.filter((p) => p.id === own).length >= THORN.alike) continue;
     for (const { id } of pegs) {
       if (id === own || MAT[own].baseValue < MAT[id].baseValue) continue;
       const gain = worth(id) - worth(own) + (id === after ? 1000 : 0);
@@ -163,15 +195,22 @@ export function thornPass(g: Game, a: AgentState): boolean {
   const who = was?.d === day ? was.who : [];
   if (who.length >= THORN.folkADay) return ((rt.next = (day + 1) * RUIN_DAY), false);
   if (who.includes(a.id)) return false;
+  // (pegs from before the day was kept with them: counted from now, or a tree that had shut would stay so)
+  const p = g.s.places;
+  if (p?.pegs && p.pegDay === undefined) p.pegDay = day;
   const swap = passerSwap(g, a);
   if (!swap) return false;
-  hang(g, pegOf(thornPegs(g), swap.take), swap.hang, a.name);
+  const from = pegOf(thornPegs(g), swap.take);
+  const { by } = thornPegs(g)[from];
+  hang(g, from, swap.hang, a.name);
   if ((a.bag[swap.hang] -= 1) <= 0) delete a.bag[swap.hang];
   g.ledgerGoods('out', 'firstlands', swap.hang, 1);
   g.giveMat(a.id, swap.take, 1);
   g.ledgerGoods('in', 'firstlands', swap.take, 1);
   ensurePlaces(g.s).passers = { d: day, who: [...who, a.id] };
   rt.next = g.now + rt.r.range(...REST);
-  if (rt.r.chance(TELLS)) placeSay(g, a, rt.r.pick(THORN_LINES).replace('{hung}', MAT[swap.hang].name).replace('{took}', MAT[swap.take].name));
+  // (what a player hung is always spoken of, with their name; another adventurer's now and then)
+  const player = g.roster.some((p) => charOf(g, p).name === by);
+  if (player || rt.r.chance(TELLS)) placeSay(g, a, rt.r.pick(by && by !== a.name ? THORN_FROM : THORN_LINES).replaceAll('{by}', () => by).replace('{hung}', MAT[swap.hang].name).replace('{took}', MAT[swap.take].name));
   return true;
 }

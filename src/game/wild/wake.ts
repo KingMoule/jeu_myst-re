@@ -3,11 +3,16 @@
  * It stands there for whoever is at it, no haunt's and no hunt's: never saved, never back once it is gone, and nobody is
  * paid when it goes by itself. One at a time at a place.
  */
+import { RNG } from '../../core/rng';
 import { dist } from '../../core/util';
 import { MONSTER } from '../../data/monsters';
 import { levelForXp } from '../../data/skills';
 import { charOf } from '../actor';
-import type { Game, Monster } from '../game';
+import type { Game, Monster, Ref } from '../game';
+import { makeItem, randomDrop } from '../loot';
+import { geoMix } from '../realm/geo';
+import { realmDay } from '../ruins';
+import type { Payee } from '../shares';
 import { rouse } from './cairn';
 import { pickUp } from './pilfer';
 
@@ -48,6 +53,21 @@ export function wakeWild(g: Game, kind: string, x: number, y: number, place: str
     rouse(g, m);
   }
   return m;
+}
+
+/** Where whoever is woken always leaves a piece of gear, Uncommon at least: a long walk, one guess a day. */
+const SURE = 'wl_row';
+/** It has fallen: at the Miscounted Row it was lying on something, left for one of those paid (whoever felled it, if they are). */
+export function wokenDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]): void {
+  if (m.woken?.place !== SURE || !pay.length) return;
+  const { a } = pay.find((p) => p.a.ref === killer) ?? pay[0];
+  g.withActor(a, () => {
+    const r = new RNG(geoMix(geoMix(g.s.seed, realmDay(g.now)), m.level));
+    let item = randomDrop(r, m.level, 0, 0, m.def.lean);
+    if (item.rarity < 1) item = makeItem(r, item.base, item.tier, item.ilvl, 1);
+    g.float(m.x, m.y - 1, 'it lay on this', '#ffd27a');
+    g.dropLoot(m.x, m.y, { kind: 'item', item }, 0);
+  });
 }
 
 /** Why the acting player had better not: nothing more than 12 levels over them fights them (`fitToFight`), and the day would be spent. */

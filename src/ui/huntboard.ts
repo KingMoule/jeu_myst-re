@@ -12,6 +12,9 @@ import { coinHtml } from './text';
 
 const pay = (gold: number, under: string) => `<div class="ct-pay"><div class="gold ct-gold">${coinHtml(gold)}</div><div class="dim fs-xs">${under}</div></div>`;
 
+/** So many levels over the player's, a posting says so and its button no longer calls. */
+const FAR_ABOVE = 5;
+
 /** The board's section; '' where nothing is posted (solo). */
 export function huntBoardHtml(g: Game): string {
   const { hunt: h, wildHunt: own } = g.s.contracts;
@@ -28,11 +31,11 @@ export function huntBoardHtml(g: Game): string {
       }),
     );
   }
-  if (h && MONSTER[h.kind]) rows.push(postingHtml(h, own?.took === h.slot, Math.max(0, huntEnds(h) - g.now)));
+  if (h && MONSTER[h.kind]) rows.push(postingHtml(h, own?.took === h.slot, Math.max(0, huntEnds(h) - g.now), g));
   return rows.length ? sectHtml('Posted hunt', rows.length) + rows.join('') : '';
 }
 
-function postingHtml(h: HuntPosting, took: boolean, left: number): string {
+function postingHtml(h: HuntPosting, took: boolean, left: number, g: Game): string {
   const kind = `Level ${h.level} ${escapeHtml(MONSTER[h.kind].name)}`;
   const pic = plainCell('🐾', MONSTER[h.kind].name);
   if (h.by)
@@ -42,12 +45,16 @@ function postingHtml(h: HuntPosting, took: boolean, left: number): string {
       small: `<div class="k-n">${took ? 'Someone was there before you. ' : ''}Slain by <b>${escapeHtml(h.by)}</b>. This hunt is over; the next goes up in ${fmtDuration(left)}.</div>`,
       state: 'locked',
     });
+  // (the beast's own level, not the pay, says whether it is for them; and the road between the two towns is not their way)
+  const own = g.level('combat');
+  const above = h.level > own + FAR_ABOVE;
+  const away = Math.round(Math.hypot(h.x - g.p.x, h.y - g.p.y) / 10) * 10;
   return rowHtml({
     pic,
     name: `${escapeHtml(h.name)}${took ? ` ${tagHtml('Taken', 'gold')}` : ''}`,
-    small: `<div class="k-n">${kind}, tougher than its kin.</div><div class="k-n">Seen ${escapeHtml(h.spot)}.</div>${whoWhen(`${escapeHtml(h.fromName)} to <b>${escapeHtml(h.toName)}</b>, which pays`, `${fmtDuration(left)} left`)}`,
+    small: `<div class="k-n">${kind}, tougher than its kin.${above ? ` <span class="warn">Far above you: you are Lv ${own}.</span>` : ''}</div><div class="k-n">Seen ${escapeHtml(h.spot)}, about ${fmtNum(away)} tiles from here.</div>${whoWhen(`${escapeHtml(h.fromName)} to <b>${escapeHtml(h.toName)}</b>, which pays`, `${fmtDuration(left)} left`)}`,
     right: pay(h.gold, `${fmtNum(h.road)} tiles of road`),
-    acts: took ? '<button data-hunt="pin">Pin the way</button>' : '<button data-hunt="take" class="primary">Take the hunt</button>',
+    acts: took ? '<button data-hunt="pin">Pin the way</button>' : `<button data-hunt="take"${above ? '' : ' class="primary"'}>Take the hunt</button>`,
   });
 }
 

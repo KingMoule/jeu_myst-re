@@ -12,7 +12,7 @@ import './before-works2'; // the pins are older than the season's work
 import './before-book'; // the pins are older than the item book
 import './before-ml3'; // the pins are older than ML3 slice 2
 import './before-t4'; // and older than Bounties 4 and Chat 8
-import { oldWords } from './before-names'; // and than the naming pass
+import { oldLand, oldWords } from './before-names'; // and than the naming pass
 import './before-ml4'; // and older than ML4 (the works that take fittings)
 import './before-beasts'; // and older than the beasts' revised tables
 import './before-walks'; // and older than the first walks (haunts that changed places, a goal)
@@ -300,7 +300,7 @@ describe('S3.4c the solo caravans keep their bytes', () => {
     const p = g.p;
     const parts = {
       player: [p.gold, p.inv, p.xp, p.stats, p.goalsDone], mail: g.s.market.mailbox, orders: g.s.market.orders.filter((o) => OWNERS.includes(o.owner)), gear: g.s.contracts.gear,
-      agents: g.s.agents.map((x) => [x.gold, x.bag, x.deeds, x.gear]), log: log.map(oldWords),
+      agents: g.s.agents.map((x) => [x.gold, x.bag, x.deeds, x.gear]), log: log.map((l) => oldLand(oldWords(l))),
     };
     const state = [p.gold, p.inv, p.xp, p.stats, p.goalsDone, parts.mail, parts.orders, parts.gear, parts.agents, log];
     if (process.env.S34C_PARTS) console.log(JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, sha1(coarse(v)).slice(0, 12)]))), sha1(JSON.stringify(state)));

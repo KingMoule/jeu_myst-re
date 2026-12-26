@@ -74,6 +74,23 @@ describe('the Miscounted Row', () => {
     expect(said.size).toBe(ROW_ODD.length + ROW_PLAIN.length);
   });
 
+  it('felled, it always leaves one piece of gear, Uncommon at least; its own loot is as ever', () => {
+    const { g } = stage();
+    g.wallClock = DAY;
+    const drop = vi.spyOn(g, 'dropLoot');
+    for (let d = 0; d < 30; d++) {
+      g.monsters.length = 0;
+      g.s.time += RUIN_DAY;
+      expect(touch(g, true)).toBe(true);
+      const m = wokenAt(g, ID)!;
+      drop.mockClear();
+      m.contrib.set(g.actor.ref, m.maxHp);
+      g.killMonster(m, g.actor.ref);
+      const gear = drop.mock.calls.flatMap(([, , l]) => (l?.kind === 'item' ? [l.item] : []));
+      expect(gear.some((i) => i.rarity >= 1)).toBe(true);
+    }
+  });
+
   it('the wrong one: a cairn; nobody gets up, and the day is spent', () => {
     const { g, heard } = stage();
     const system = vi.spyOn(g, 'system');

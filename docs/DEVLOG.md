@@ -4399,3 +4399,14 @@ Adventurers wish for what can be had:
   not only by rest (`updateMonsters`). New scenarios (`qa_thorn`): the day's turn, full bags, a good sold meanwhile, a restart, ten days of adventurers' swaps with no good made or lost.
 - Adventurers hang nothing worth over 12 on the Thorn (`THORN.folkMost`): in a probe of 15 days every peg had climbed to 20, the most that may hang, which shut the tree and its quest. What is left of it: roadmap.
 - Not checked: the thorn's swaps on a live page since the cap, the Marchbook at other widths than 1280 (nothing in between was measured).
+
+## v0.270.2 — Polish: what the critics found in the night
+- The night's playtest (newcomer 3.5, arpg 4, sim 3.5, all IMPROVE; `docs/CRITICS.md`): both must-haves that fit the hour, and their small fixes.
+- The posted hunt has rivals: an adventurer sent to it on sleeping ground has one try a posting, 1 in 2, and is paid and named as for a kill in sight (`outOfSight`, `wildhunt.ts`). A player who has taken it keeps it; the two hours' head start stands.
+- The Miscounted Row's cairn always leaves one piece of gear, Uncommon at least (`wokenDeath`, `wild/wake.ts`): it paid what any beast beside it does.
+- The Thorn: at each turn of the realm's day the two dearest pegs go back to their first goods (`thornPegs`, worked out from the saved `pegDay`), so it neither shuts nor goes stale. Adventurers hang no third of a kind, and say whose good they took
+  when a player hung it. Its card states the rule, says why a dear good is refused (it said "nothing you carry is worth as much", which was false), and food is hung last.
+- The board says when a hunt is far above its reader (over 5 levels) and how far its beast is; its button does not call then. The goal box names the place, and gives a step's words beside its countdown.
+- Rites, riddles and the lookout no longer say "the Greenwood", which the realm does not have: the same words now serve both worlds.
+- Solo's simhash unmoved (d689842c).
+- Not checked: how often a posting goes to an adventurer on a live realm and the coin it brings in, the thorn over weeks with bags that refill.

@@ -278,6 +278,48 @@ describe('the adventurers', () => {
     expect(g.s.contracts).not.toHaveProperty('wildHunt.due');
   });
 
+  it('on sleeping ground one has a single try a posting: about half are slain, paid and told once; a player who took it keeps it', () => {
+    const g = peopled(2, { shared: true });
+    let won = 0;
+    let tried = 0;
+    const events: string[] = [];
+    const say = g.say.bind(g);
+    g.say = ((from: string, text: string, ...rest: [any]) => (events.push(`${from}|${text}`), say(from, text, ...rest))) as typeof g.say;
+    toHub(g, 'brindlehollow');
+    for (let slot = 0; slot < 60; slot++) {
+      g.s.time = slot * HUNT_SLOT + HUNT_HEAD_START + 10;
+      look(g);
+      const h = openHunt(g);
+      if (!h || Math.hypot(h.x - g.p.x, h.y - g.p.y) < 200) continue;
+      const a = hunter(g, h.level + 6);
+      if (!huntErrand(g, a.id, h.level + 6)) continue; // (a cairn, by day)
+      [a.x, a.y] = [h.x + 40, h.y];
+      look(g);
+      expect(h.by).toBeUndefined();
+      const mine = slot % 5 === 0;
+      if (mine) takeHunt(g);
+      [a.x, a.y] = [h.x + 5, h.y];
+      const purse = a.gold;
+      events.length = 0;
+      for (let i = 0; i < 5; i++) look(g);
+      expect(beastOf(g)).toBeUndefined();
+      if (mine) {
+        expect(h.by).toBeUndefined();
+        delete g.s.contracts.wildHunt;
+        continue;
+      }
+      tried++;
+      if (h.by) won++;
+      expect([undefined, a.name]).toContain(h.by);
+      expect(a.gold).toBe(purse + (h.by ? h.gold : 0));
+      expect(events.filter((l) => l.startsWith('|') && l.includes(h.name))).toHaveLength(h.by ? 1 : 0);
+      expect(huntErrand(g, g.s.agents[1].id, h.level + 6)).toBeNull();
+    }
+    expect(tried).toBeGreaterThan(20);
+    expect(won / tried).toBeGreaterThan(0.25);
+    expect(won / tried).toBeLessThan(0.75);
+  });
+
   it('sent by the choice of a fight, one finds it on ground a player keeps awake, slays it and says so once', () => {
     const g = peopled(1, { shared: true });
     // (a hare or a brock: a cairn lies in its stones at this hour, and nobody is sent)

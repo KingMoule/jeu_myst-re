@@ -221,6 +221,7 @@ export const LAND_QUESTS: QuestDef[] = [
     gloss: [
       'Struck through: you fell while OUT. Another gold buys a new mark, and your kills here still count.',
       'Under BACK: it wants 5 wolves, bandits or snagroots brought down since your last OUT.',
+      'Tallow Taper: rolled from 2 Pine Logs and a Rough Hide at the Workbench (Woodcraft 8), or bought.',
       "Keepsake: it hangs on your croft's wall.",
       CHEST_LINE,
     ],
@@ -296,6 +297,7 @@ export const LAND_QUESTS: QuestDef[] = [
     gloss: [
       'Swap: take one thing off a peg and hang one worth as much or more. The taper is not a swap.',
       'Barktan Leather: cured from Rough Hide and a Pine Log at the Tannery, or bought.',
+      'Tallow Taper: rolled from 2 Pine Logs and a Rough Hide at the Workbench (Woodcraft 8), or bought.',
       'Unsold leather: it waits on the Trading Post at your price, and counts when somebody buys.',
       'Hollin Cross: a long walk, Lv 13 to 17 at the far end. Keep to the road, and bring food.',
       CHEST_LINE,

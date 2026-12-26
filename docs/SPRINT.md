@@ -33,10 +33,12 @@ No player report open. Main green at v0.264.3. No new note from Codex (ID above 
 | Beasts that stick behind one tile | engine-programmer | built (5:34), set aside: `feat/n30-stuck` b09a8661, a walk of solo got deadly (roadmap) |
 | QA: v0.270.0; a tree that climbed until it shut, tapers offered with the quest set aside | qa-tester | done (6:34), in the release after v0.270.0 |
 | Polish: the book's gap beside the box at 1280, realm hints that name the right land, the Thorn's pictures capped | lead | done (6:34), in the release after v0.270.0 |
+| Playtest of the night by three critics; their must-haves, the Thorn that only climbed, the realm's words | lead, critics | done (7:34), in the release after v0.270.1 |
+| QA: the same release | qa-tester | done (7:34) |
 
 Lessons: a change to how every beast walks is judged by who dies on the roads, not by the adventurers' deaths alone. The affected tests of `prepare` do not show it: run the walks (`quietrun`, `firstwalks`, `firsthalfhour`) by name. what a card shows by a day's roll must be asked on a real page of a server too: the page's player and the server's have different refs. a quest is not done until its steps were pressed in a page once. A new row on a realm's board moves the two host pins (`server-s36-pins`, `server-s36b-pins`): run them early. Five agents on four cores: long tests time out and timings say nothing; keep speed work for a session with little beside it.
 
 ## Next
-From 6:30 on only what can be released by 7:30; the last session (7:30) has the critics play the night's releases. A decision is owed on the beasts that stick, and on the Thorn's pegs that only climb (roadmap). After tonight: the owner's impression of the menus,
-performance (none released tonight), what is left of the first lands (the plank, the shingle, the bed, the rub's boar). Check a roadmap line against the code before ticketing it. A new good or a new table of goods: run `itembook` and `itemrules` before the
-pull request; a new beast behaviour: `chatlately` and `townwire` (v0.269.0 failed there).
+The night is over. Shipped: v0.264.4 to the release after v0.270.1 (the wild's release 2, two first lands with their quests, polish). Slipped: the processor cost of the item book (`feat/n26-bookcpu`, wants a quiet machine) and the beasts that stick (`feat/n30-stuck`,
+wants a decision: roadmap). Main findings of the critics: the night's additions were mostly for the player, with adventurers as spectators; nothing is hunted between 29 and 39. For the next night: that hunt first, then performance (none released tonight), the owner's impression of the menus,
+what is left of the first lands. Check a roadmap line against the code before ticketing it. A new good or a new table of goods: run `itembook` and `itemrules` before the pull request; a new beast behaviour: `chatlately` and `townwire` (v0.269.0 failed there).

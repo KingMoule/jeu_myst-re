@@ -50,7 +50,7 @@ export interface PlaceDef {
 }
 
 export const PLACES: PlaceDef[] = [
-  { id: 'gw_lookout', kind: 'lookout', name: 'The Old Lookout', ring: [18, 25], hint: 'Click to climb and look out over the Greenwood' },
+  { id: 'gw_lookout', kind: 'lookout', name: 'The Old Lookout', ring: [18, 25], hint: 'Click to climb and look out over the woods' },
   { id: 'gw_cairn', kind: 'cairn', name: "Wayfarer's Cairn", ring: [15, 24], road: 3, hint: 'Click to lay a stone (once a day)', spent: 'Your stone is laid today' },
   { id: 'gw_cache', kind: 'stump', name: 'Hollow Stump', ring: [18, 25], hint: 'Something is wedged inside. Click to search', spent: 'Empty now' },
   { id: 'gw_den', kind: 'den', name: "Rootgrubber's Wallow", ring: [23, 31], hint: 'Something big is snoring in there. Click to wake it', spent: 'Flattened bracken and grey bristles: empty now' },
@@ -110,7 +110,7 @@ export const PLACE_LORE: Record<string, string> = {
   gw_cairn:
     "Wayfarer's Cairn: travellers leaving Brindlehollow add a stone for a safe road. The bottom stones are carved in a looping script nobody in town can read.",
   gw_cache: 'Someone stuffed a sack into this hollow stump and never came back for it. A poacher, by the look of the snare cord.',
-  gw_den: 'With a last grunt Old Rootgrubber sinks into the bracken. The wallow is quiet, and the Greenwood feels a little bigger.',
+  gw_den: 'With a last grunt Old Rootgrubber sinks into the bracken. The wallow is quiet, and the woods feel a little bigger.',
   mf_shrine: 'The Drowned Shrine: a squat stone niche the marsh has nearly swallowed. A bell hangs inside it, green with age, its tongue tied with rush.',
   mf_skiff:
     "Lashed under the thwart, wrapped in waxed cloth: a ferryman's satchel. Tucked in with his provisions, a note in a careful hand: \"Bell-stone choked again. If I'm not back by the thaw, somebody pull the reeds off her. She kept us all dry once.\"",
@@ -144,7 +144,7 @@ export const PLACE_LORE: Record<string, string> = {
   fl_hut:
     "The Toll-Keeper's Hut: three walls and a board, off Bridge Gate by the trail. The toll was one gold and the hut has had no keeper for years. People still pay it, and still chalk their marks. The two columns have never agreed.",
   fl_thorn:
-    'The Lost-and-Found Thorn: a blackthorn by the Levels road, trimmed back to six pegs. What turns up on the road is hung there for whoever dropped it. Whoever takes a thing hangs another as good, so the thorn has never been poorer than it was.',
+    'The Lost-and-Found Thorn: a blackthorn by the Levels road, trimmed back to six pegs. What turns up on the road is hung there for whoever dropped it. Whoever takes a thing hangs another as good. Overnight somebody always comes by for the best of it.',
   wl_reeds:
     "The Answering Reeds: three reeds on the shore north-east of Sallowmere, cut to three lengths. Something out in the mere calls, and it knows its own tune when it hears it. What it pushes up on the bank is mostly fish.",
   wl_lamp:
@@ -334,10 +334,10 @@ export const LOOKOUT_VIEW = {
   den: 'Something big has flattened the bracken to the {dir}.',
   cache: 'Down to the {dir}, a sack is wedged in a hollow stump.',
   cairn: 'By the road to the {dir}, a cairn of stones.',
-  crowd: '{n} adventurers are out in the Greenwood.',
+  crowd: '{n} adventurers are out in the woods.',
   north: 'Far north, past the edge of the map, a small light answers yours.',
   third: 'Far north, a small light answers yours. Past it a smaller one answers that, and never looks your way.',
-  calm: 'The Greenwood is quiet. Wind in the pines, and the town smoke behind you.',
+  calm: 'The woods are quiet. Wind in the pines, and the town smoke behind you.',
 };
 
 /** An adventurer who has just swapped a good at the Lost-and-Found Thorn (game/firstlands/thorn.ts): what went up, what came down. */
@@ -348,11 +348,17 @@ export const THORN_LINES: readonly string[] = [
   'One {hung} for one {took} at the thorn. No talk, no tax.',
   'The thorn had {took}. It has {hung} now. Do not tell Sabeth what I gave.',
 ];
+/** The same, of a good whose peg still says who hung it. */
+export const THORN_FROM: readonly string[] = [
+  '{took} off the thorn. {by} hung it. I owe {by} a nod.',
+  'Whoever {by} is, they left {took} on the thorn. It is mine now, and my {hung} is up.',
+  'Hung {hung} on the thorn, took what {by} left. {took}. Fair.',
+];
 
 /** Adventurers stopping at a place: each line follows a real visit. */
 export const PLACE_LINES: Record<string, string[]> = {
   gw_beetree: [
-    'Smoked out the bee tree in the Greenwood. Came back sticky and only stung twice.',
+    'Smoked out the bee tree in the woods. Came back sticky and only stung twice.',
     'Took a comb from the wild bees. Green pine, low smoke. They never woke up.',
     "Somebody went at the bee tree without smoke. You can hear the bees from the road.",
   ],
@@ -479,7 +485,7 @@ export const SEASON_LORE: Record<string, Record<string, string>> = {
     stillwhite: 'Frost picks out the carved script at the foot of the cairn in white. It is still no language anyone in town can read.',
   },
   gw_lookout: {
-    sapwake: 'Every crown in the Greenwood is in new leaf. The whole forest hums like a hive below you.',
+    sapwake: 'Every crown in the woods is in new leaf. The whole forest hums like a hive below you.',
     cinderwane: 'Far past the Mirefen, a brown haze sits over the Ashen Reach: the old fires breathing under the hills.',
     greyrun: 'A low mist fills the river valleys. Only the treetops and the town smoke stand above it.',
     stillwhite: 'Frost on every bough and no wind at all. You can hear an axe in the woods from a mile off.',

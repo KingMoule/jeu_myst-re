@@ -14,6 +14,7 @@ import { charOf, mine, refOf } from '../actor';
 import { contractsOf } from '../contracts';
 import { applyElite } from '../elites';
 import type { Game, Monster, Ref } from '../game';
+import type { AgentState } from '../state';
 import { fightGoesOn, type Payee } from '../shares';
 import { compass } from '../townkit';
 import { wildAbed } from '../wildbeasts';
@@ -68,6 +69,8 @@ const HUNT_GONE = 70;
 const HUNT_LATE = 600;
 /** An adventurer sent to it raises it from here. */
 const AGENT_NEAR = 12;
+/** Out of anybody's sight nothing is raised for them: once a posting, on this chance, they have slain it. */
+const AGENT_WINS = 0.5;
 /** ...is one this much above it (it has an elite's life), and is given this long. */
 const AGENT_OVER = [3, 12] as const;
 const AGENT_TIME = 1800;
@@ -84,6 +87,8 @@ interface Runtime {
   /** The slot nothing could be chosen for. */
   none?: number;
   hunter?: { id: string; until: number };
+  /** The slot an adventurer has had their one try at on sleeping ground. */
+  tried?: number;
 }
 const RUNTIME = new WeakMap<Game, Runtime>();
 function rtOf(g: Game): Runtime {
@@ -223,6 +228,22 @@ export function huntTick(g: Game): void {
     return;
   }
   if (about(g, h, HUNT_NEAR, rt)) rt.beast = raise(g, h);
+  else outOfSight(g, h, rt);
+}
+
+/** Has a player who is here taken this posting? */
+const takenBy = (g: Game, h: HuntPosting): boolean => g.roster.some((a) => a.mine.contracts?.wildHunt?.took === h.slot);
+
+/**
+ * The adventurer sent to it has come to its ground, which sleeps: no player is near and no beast is raised, as with every
+ * fight of the coarse step. They have their one try, by the slot's own dice; it stays the player's who has taken it meanwhile.
+ */
+function outOfSight(g: Game, h: HuntPosting, rt: Runtime): void {
+  const w = rt.hunter && rt.tried !== h.slot ? g.sim.byId(rt.hunter.id) : undefined;
+  if (!w?.online || dist(w.x, w.y, h.x, h.y) > AGENT_NEAR || isAwake(g, h.x, h.y) || takenBy(g, h)) return;
+  rt.tried = h.slot;
+  rt.hunter = undefined;
+  if (huntRng(g.s.seed ^ 0x2f6b, h.slot).chance(AGENT_WINS)) fallen(g, h, [], w);
 }
 
 /** Is anyone the beast is raised for this near its ground? */
@@ -295,7 +316,11 @@ export function huntDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[
       g.say('', `${h.name} is slain. The Contract Board at ${h.toName} owes you ${h.gold}g.`, 'loot', HUNT_COLOR);
       g.toast(`Hunt done: collect ${h.gold}g at ${h.toName}`, HUNT_COLOR);
     });
-  const w = names.length ? undefined : g.sim.byId(killer);
+  fallen(g, h, names, names.length ? undefined : g.sim.byId(killer));
+}
+
+/** The board's end of it: slain by these players, or by `w`, an adventurer, who is paid at once. */
+function fallen(g: Game, h: HuntPosting, names: string[], w: AgentState | undefined): void {
   if (w) {
     w.gold += h.gold;
     g.ledger('in', 'contracts', h.gold);
@@ -359,8 +384,8 @@ export function huntErrand(g: Game, id: string, cl: number): HuntPosting | null 
   const h = openHunt(g);
   if (!h || cl < h.level + AGENT_OVER[0] || cl > h.level + AGENT_OVER[1] || wildAbed(g, MONSTER[h.kind])) return null;
   const rt = rtOf(g);
-  if (rt.hunter || g.now < h.slot * HUNT_SLOT + HUNT_HEAD_START || rt.none === h.slot) return null;
-  for (const a of g.roster) if (a.mine.contracts?.wildHunt?.took === h.slot) return null;
+  if (rt.hunter || g.now < h.slot * HUNT_SLOT + HUNT_HEAD_START || rt.none === h.slot || rt.tried === h.slot) return null;
+  if (takenBy(g, h)) return null;
   rt.hunter = { id, until: g.now + AGENT_TIME };
   return h;
 }

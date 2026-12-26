@@ -39,7 +39,7 @@ const why = (g: Game, act: string) => landCard(g, 'fl_hut')!.acts.find((a) => a.
 describe('the board', () => {
   it('a gold goes under OUT, five of what hunts there go under BACK, and it pays once a day', () => {
     const { g } = player();
-    expect(landPlate(g, 'fl_hut')!.line).toContain(`OUT ${HUT.chalked.out}. BACK ${HUT.chalked.back}.`);
+    expect(landPlate(g, 'fl_hut')!.line).toContain(`${HUT.chalked.out} went OUT, ${HUT.chalked.back} came BACK.`);
     expect(why(g, 'back')).toMatch(/not under OUT/);
     g.p.gold = 0.5;
     expect(landAct(g, 'fl_hut', 'out')).toMatch(/toll is 1 gold/);

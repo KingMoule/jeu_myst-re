@@ -428,7 +428,7 @@ export const QUESTS: QuestDef[] = [
       },
     ],
     reward: { gold: 80, chest: { small: true }, title: 'Roadfriend' },
-    journal: 'You laid your stone as the sky went red, and the cairn took it like a name. Travellers on the Greenwood road call you Roadfriend now.',
+    journal: 'You laid your stone as the sky went red, and the cairn took it like a name. Travellers on that road call you Roadfriend now.',
   },
   {
     id: 'q_drowned_asks',

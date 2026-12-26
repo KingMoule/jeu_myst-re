@@ -5,7 +5,7 @@ import { sitesFor } from '../server/viewer';
 import { FIRST_LAND, THORN } from '../src/data/firstlands';
 import { MAT, MATERIALS } from '../src/data/items';
 import { landAct, landCard, landPlate } from '../src/game/firstlands';
-import { mendPegs, passerSwap, thornPass, thornPegs, thornTakes } from '../src/game/firstlands/thorn';
+import { mendPegs, passerSwap, thornOffer, thornPass, thornPegs, thornTakes } from '../src/game/firstlands/thorn';
 import type { Game } from '../src/game/game';
 import { addMat, countMat } from '../src/game/inventory';
 import { mailboxOf } from '../src/game/mail';
@@ -15,7 +15,7 @@ import { recSites } from '../src/game/realm/chunkstore';
 import { firstLandChunk } from '../src/game/realm/firstlands';
 import { realm2Plan } from '../src/game/realm/plan';
 import { townOf } from '../src/game/realm/town';
-import { untilNextDay } from '../src/game/ruins';
+import { realmDay, untilNextDay } from '../src/game/ruins';
 import { newGame } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
 import { peopled } from './r2live-kit';
@@ -51,7 +51,7 @@ describe('a swap', () => {
     expect(acts.map((a) => a.act)).toEqual([...new Set(THORN.pegs)].map((id) => `swap:${id}`));
     expect(new Set(acts.map((a) => a.label)).size).toBe(acts.length);
     // (the least that is worth as much, and never the good itself)
-    expect(row(g, 'swap:log_pine')).toEqual({ act: 'swap:log_pine', label: `Take ${MAT.log_pine.name}`, cost: `1 ${MAT.hide.name}`, gain: 'Nobody remembers whose' });
+    expect(row(g, 'swap:log_pine')).toEqual({ act: 'swap:log_pine', label: `Take ${MAT.log_pine.name}`, cost: `1 ${MAT.hide.name}`, gain: MAT.log_pine.name });
     expect(row(g, 'swap:hide')!.cost).toBe(`1 ${MAT.log_oak.name}`);
     expect(landPlate(g, ID)).toMatchObject({ line: FIRST_LAND.fl_thorn.hint, spent: false });
   });
@@ -66,7 +66,7 @@ describe('a swap', () => {
     expect(thornPegs(g)).toHaveLength(6);
     expect(g.p.gold).toBe(gold);
     expect(g.s.ledger.matOut!.firstlands - g.s.ledger.matIn!.firstlands).toBe(MAT.hide.baseValue - MAT.log_pine.baseValue);
-    expect(row(g, 'swap:hide')!.gain).toBe(`Hung by ${g.p.name}`);
+    expect(row(g, 'swap:hide')!.gain).toBe(`${MAT.hide.name}, hung by ${g.p.name}`);
     expect(landAct(g, ID, 'swap:ore_copper')).toMatch(/had your swap today/);
     expect(bags(g)).toEqual({ hide: 2, log_pine: 1 });
     expect(landPlate(g, ID)).toMatchObject({ line: FIRST_LAND.fl_thorn.spent, spent: true });
@@ -87,6 +87,15 @@ describe('a swap', () => {
     expect(g.s.places?.pegs).toBeUndefined();
   });
 
+  it('hangs their food only when they carry nothing else worth as much', () => {
+    const g = player();
+    const food = MATERIALS.find((m) => m.heal && thornTakes(m.id) && m.baseValue >= MAT.log_pine.baseValue)!;
+    addMat(g.p.inv, food.id, 1);
+    expect(thornOffer(g, 'log_pine')).toBe(food.id);
+    addMat(g.p.inv, 'leather_barktan', 1);
+    expect(thornOffer(g, 'log_pine')).toBe('leather_barktan');
+  });
+
   it('hangs no gift, curio, keepsake, or good past the second tier', () => {
     const all = MATERIALS.filter((m) => thornTakes(m.id));
     expect(all.length).toBeGreaterThan(30);
@@ -98,20 +107,32 @@ describe('a swap', () => {
     }
   });
 
-  it('is never worth less, whatever is hung for however long', () => {
+  it('is never worth less for a swap; the dearest are claimed at each turn of the day, so that it never shuts', () => {
     const g = player();
-    let was = value(g);
-    const first = was.reduce((s, v) => s + v, 0);
+    const first = value(g);
     for (let i = 0; i < 40; i++) {
+      const was = value(g);
       for (const m of MATERIALS) if (thornTakes(m.id)) g.p.inv[i % 5] = { kind: 'mat', id: MATERIALS.filter((x) => thornTakes(x.id))[(i * 7) % 60].id, qty: 1 };
       const open = landCard(g, ID)!.acts.filter((a) => !a.why);
       if (open.length) expect(landAct(g, ID, open[i % open.length].act)).toBe(true);
-      const now = value(g);
-      now.forEach((v, k) => expect(v).toBeGreaterThanOrEqual(was[k]));
-      was = now;
+      value(g).forEach((v, k) => expect(v).toBeGreaterThanOrEqual(was[k]));
+      tomorrow(g);
+      value(g).forEach((v, k) => expect(v).toBeGreaterThanOrEqual(first[k]));
+    }
+    // all six as dear as may hang: two a night go back to what hung there at first, and whose the others were is kept
+    const dear = MATERIALS.filter((m) => thornTakes(m.id)).sort((a, b) => b.baseValue - a.baseValue)[0].id;
+    const s = ensurePlaces(g.s);
+    [s.pegs, s.pegDay] = [THORN.pegs.map(() => ({ id: dear, by: 'Una' })), realmDay(g.now)];
+    const kept = JSON.stringify(s);
+    for (const left of [6, 4, 2, 0, 0]) {
+      expect(thornPegs(g).filter((p) => p.id === dear && p.by === 'Una')).toHaveLength(left);
+      expect(thornPegs(g).filter((p, i) => p.id === THORN.pegs[i] && !p.by)).toHaveLength(6 - left);
       tomorrow(g);
     }
-    expect(was.reduce((s, v) => s + v, 0)).toBeGreaterThan(first);
+    // (looking changes nothing that is saved; a list from before the day was kept stays as it is until a swap)
+    expect(JSON.stringify(s)).toBe(kept);
+    delete s.pegDay;
+    expect(thornPegs(g).every((p) => p.id === dear)).toBe(true);
   });
 
   it('with full bags, what does not fit waits in the mailbox', () => {
@@ -170,8 +191,8 @@ describe('the pegs are the realm\'s', () => {
       expect(landAct(g, ID, 'swap:hide')).toMatch(/Somebody took that one first/);
       expect(bags(g)).toEqual({ ore_iron: 1 });
       expect(landCard(g, ID)!.acts.every((a) => !/today/.test(a.why ?? ''))).toBe(true);
-      expect(row(g, 'swap:log_oak')).toMatchObject({ gain: `Hung by ${name}` });
-      expect(sitesFor(g)).toMatchObject({ places: { pegs: thornPegs(g) } });
+      expect(row(g, 'swap:log_oak')).toMatchObject({ gain: `${MAT.log_oak.name}, hung by ${name}` });
+      expect(sitesFor(g)).toMatchObject({ places: { pegs: thornPegs(g), pegDay: realmDay(g.now) } });
       expect(landAct(g, ID, 'swap:log_oak')).toBe(true);
       expect(bags(g)).toEqual({ log_oak: 1 });
     });
@@ -225,10 +246,13 @@ describe('passers-by', () => {
     const g = player(12);
     g.s.time += untilNextDay(g.now) + 1;
     const who = g.s.agents.slice(0, 12);
-    who.forEach((a, i) => ((a.bag = { [i % 2 ? 'log_oak' : 'leather_barktan']: 2, ore_cobalt: 1, gift_taper: 1 }), (a.beliefs = {}), delete a.goal));
+    // (dearer than anything there at first, and of several kinds: no more than two alike go up)
+    const EVEN = MATERIALS.filter((m) => thornTakes(m.id) && m.baseValue >= 10 && m.baseValue <= THORN.folkMost).slice(0, 4).map((m) => m.id);
+    expect(EVEN).toHaveLength(4);
+    who.forEach((a, i) => ((a.bag = { [EVEN[i % EVEN.length]]: 2, ore_cobalt: 1, gift_taper: 1 }), (a.beliefs = {}), delete a.goal));
     // (at the catalogue's prices none of them gains: nothing is swapped)
     expect(passBy(g, who, 600)).toBe(0);
-    for (const a of who) a.beliefs = { log_oak: 2, leather_barktan: 2 };
+    for (const a of who) a.beliefs = Object.fromEntries(EVEN.map((id) => [id, 0.5]));
     const before = held(g, who);
     const was = value(g);
     const n = passBy(g, who, 80_000);
@@ -251,6 +275,44 @@ describe('passers-by', () => {
     expect([dear.length > 0, plain.length > 0, THORN.folkMost < MAT.leather_barktan.baseValue]).toEqual([true, true, true]);
     for (const m of dear) expect(passerSwap(g, has(m.id)), m.id).toBeNull();
     for (const m of plain) expect(passerSwap(g, has(m.id))?.hang, m.id).toBe(m.id);
+  });
+  it('hangs no third of a kind, and always names the player whose good they take', () => {
+    const g = player(1);
+    const a = g.s.agents[0];
+    const s = ensurePlaces(g.s);
+    const at = g.world.placeSpot!(ID, true)!;
+    const said: string[] = [];
+    g.sim.queueLine = ((_who: string, text: string) => void said.push(text)) as typeof g.sim.queueLine;
+    a.online = true;
+    [a.bag, a.beliefs] = [{ log_oak: 9 }, { log_oak: 1 }];
+    s.pegs = THORN.pegs.map((id, i) => ({ id: i < 2 ? 'log_oak' : id, by: '' }));
+    expect(passerSwap(g, a)).toBeNull();
+    // (a tree shut before the day was kept with its pegs: whoever stops there starts the count, and it opens again)
+    s.pegs = THORN.pegs.map(() => ({ id: 'leather_barktan', by: '' }));
+    for (let t = 0; t < 600; t++) {
+      g.s.time += 1;
+      [a.x, a.y, a.hp] = [at.x + 2, at.y, 50];
+      expect(thornPass(g, a)).toBe(false);
+    }
+    expect(s.pegDay).toBe(realmDay(g.now));
+    tomorrow(g);
+    expect(passerSwap(g, a)).not.toBeNull();
+    for (let d = 0; d < 8; d++) {
+      tomorrow(g);
+      g.s.time += 3000;
+      s.pegs = THORN.pegs.map((id) => ({ id, by: g.p.name }));
+      delete s.pegDay;
+      said.length = 0;
+      for (let t = 0; t < 600; t++) {
+        g.s.time += 1;
+        [a.x, a.y, a.hp] = [at.x + 2, at.y, 50];
+        if (thornPass(g, a)) break;
+      }
+      expect(s.passers?.who).toEqual([a.id]);
+      expect(said).toHaveLength(1);
+      expect(said[0]).toContain(g.p.name);
+      expect(said[0]).not.toMatch(/[{}]/);
+    }
   });
   it('takes what they are after even at a loss, and never hangs it', () => {
     const g = player(1);

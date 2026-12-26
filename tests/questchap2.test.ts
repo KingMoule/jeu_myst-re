@@ -381,3 +381,7 @@ describe('Q9 R5 "The Sleeper\'s Count": the loose flagstone on Hollow Stair dept
     expect(toasts).toContain('Only the stone is left. You have read this page.');
   });
 });
+
+it('no rite and no riddle sends anyone to the Greenwood, a land the realm does not have: the same words serve both worlds', () => {
+  expect(JSON.stringify([RITES, RIDDLE_SITES])).not.toContain('Greenwood');
+});
