@@ -22,10 +22,6 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Solo adventurers save up for goods only the realm has (older rows of the item book, e.g. `pt_shellrim`): their wish never comes true. The
   obvious mend (`rowListed` where a wish is chosen) breaks three seeded solo tests: its own ticket, with new hashes.
 - [ ] The Cairnback is hard to make out by 3D night (edge 8, against 14 for the middle beast): a paler rim on its stones once it is up.
-- [ ] A drop behind an ownerless home (hubs other than the capital) can be picked through the house: `townHover` (`render/hover.ts`) gives such a home neither kind, label nor `obj`, and
-  `aim` (`renderer.ts`) reads that as nothing there. Traced by reading only. Likely mend: hand back the house as `obj`, and let `aim` ask `!hit.obj` too (mind `roofaim.ts` and the glow, which read `obj`).
-- [ ] The season's work at its turn (`seasonwork.ts` `raiseAtTurn`): with no stage ready, players who had put their name down get no marks and no word (game-designer). A server crash between a
-  player's document and the realm's might pay owed marks twice (engine).
 - [ ] (critics) The wild's quest on the realm: a hero of level 14 at rest beside the Answering Reeds was killed several times (Bloated Mire Toads, a Reedback Snapper): is that spot
   fit for a quest of 11-17 whose act takes attention? Its hunt has no marker (nearest lairs about 150 tiles west of the lamp). The realm map (M) shows no quest marker at all.
 - [ ] (critics) Other quests' 'zone' steps on the realm still say a solo land ("Head to the Mirefen", where the plate reads "Sallowmere Levels"): `hudArea` (`ui/questbook.ts`), `stepZones` (`quests.ts`).
