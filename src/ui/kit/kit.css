@@ -423,6 +423,7 @@ html.night { --tear-c: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2
   content: 'More' / ''; display: block; flex: none; grid-column: 1 / -1; box-sizing: border-box; position: sticky; bottom: calc(-1 * var(--pb, 0px)); z-index: 5; cursor: pointer;
   height: var(--below); margin: calc(-1 * var(--below)) 0 0; padding: calc(var(--below) - 20px) 22px 0 0; text-align: center; font: 700 14px/18px var(--cut); letter-spacing: 0; color: var(--tab-text);
   background: var(--tab) 50% 100% / 78px 24px no-repeat, var(--tear) 0 100% / 100% 9px no-repeat, var(--sheet, var(--ground)); box-shadow: -30px 0 0 var(--sheet, var(--ground)), 30px 0 0 var(--sheet, var(--ground));
+  clip-path: var(--below-cut, none); /* (columns whose rows end at unequal heights: a step between them) */
 }
 
 /* ---- tooltip: a slip of chalk; its head (picture, name, what it is) in the thing's own colour (--tc), then parts */
