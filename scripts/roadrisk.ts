@@ -1,0 +1,8 @@
+// How often a level 15 without armour dies on the walk to the quiet run (seed 1337), with the steering of game/skirt.ts and without: ON=1|0 npx vite-node scripts/roadrisk.ts
+import { Game } from '../src/game/game'; import { newGame } from '../src/game/save'; import { World } from '../src/game/world'; import { xpForLevel } from '../src/data/skills'; import { countMat } from '../src/game/inventory'; import { SKIRT } from '../src/game/skirt';
+const on=process.env.ON==='1'; SKIRT.on=on; let died=0,ok=0,hpmin=0,hurt=0; const N=16; const who:Record<string,number>={};
+for(let k=0;k<N;k++){const g=new Game({...newGame('Angler',7+k),seed:1337},7+k);const w=g.world as World;const run=w.nodes.filter(n=>n.def.id==='fish_trout'||n.def.yields?.includes?.('fish_trout')).sort((a,b)=>Math.hypot(a.x-g.p.x,a.y-g.p.y)-Math.hypot(b.x-g.p.x,b.y-g.p.y))[0];
+g.p.xp.fishing=xpForLevel(15);g.p.xp.combat=xpForLevel(15);g.recalc();g.p.hp=g.stats.maxHp;let d=0,mn=1;let last='';g.on('death',()=>{d++;who[last]=(who[last]??0)+1});const had=countMat(g.p.inv,'fish_trout');g.startGather(run);let px=g.p.hp;let i=0;
+for(;i<30*240&&!d&&countMat(g.p.inv,'fish_trout')<had+3;i++){const m=g.monsters.find(m=>m.target==='player');if(m)last=`${m.def.id} ${m.level}`;g.update(1/30);if(g.p.hp<px)hurt+=px-g.p.hp;px=g.p.hp;mn=Math.min(mn,g.p.hp/g.stats.maxHp);}
+if(d)died++;else if(countMat(g.p.inv,'fish_trout')>=had+3)ok++;hpmin+=mn;if(k===0)console.log('k0',on,'dead',d,'t',(i/30).toFixed(0),'last',last,'at',g.p.x.toFixed(0),g.p.y.toFixed(0),'maxhp',g.stats.maxHp);}
+console.log(JSON.stringify({on,N,died,ok,meanMin:+(hpmin/N).toFixed(2),hurt:Math.round(hurt/N),who}));
