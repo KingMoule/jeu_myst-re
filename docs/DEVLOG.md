@@ -4292,6 +4292,8 @@ Quests on the realm know where they are:
 - About one home in three has a second hole, 4 to 6.5 tiles off, on open ground with a clear run between the two. It takes whichever nobody is in the way of and is cornered only with both
   cut, or stuck. Adventurers can hold both. Posted ones too, so those are a little harder alone.
 - Someone who stands at its hole on quiet ground (the Answering Reeds) now cuts it off; it never turns on them there unless they struck it (`fitToFight`). It turns on nobody farther than 12 tiles.
+- A bot of its level that stands on the hole it went down, 120 realm homes: with one hole as before; with two it falls with its find in 11 % (23 % before), without it in 84 % (70 %), never in 5 %. Accepted:
+  two holes are meant for two hunters. A click with a bow never catches one with its find, before or now.
 - Solo's simhash does not move for it. The realm's page gets the gleam and both holes, never what the find is.
 - Not checked: a gleaming one in motion on a live server, the server's tick cost.
 
