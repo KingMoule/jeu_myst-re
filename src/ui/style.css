@@ -270,13 +270,14 @@ white-space: nowrap;
 #tip .tip-hint { margin-top: 2px; font-size: var(--fs-2xs); color: var(--dim); }
 /* the HUD's quest line: under the guided goal ("Quest: ..."), or the whole goal card once the path is done */
 #goals .g-n { margin-left: 4px; color: var(--bright); font-weight: 600; font-variant-numeric: tabular-nums; }
-#goals .q-line { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: pointer; display: flex; align-items: baseline; gap: var(--sp-2); }
+#goals .q-line { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: pointer; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--sp-2); }
 #goals .q-line:hover .q-t { color: var(--bright); }
 #goals .q-line .q-ic { flex: none; }
-#goals .q-line .q-t { flex: 1; min-width: 0; color: var(--text); }
+#goals .q-line .q-t { flex: 1 1 0; min-width: 0; color: var(--text); }
 #goals .q-lbl { color: var(--gilt); font-weight: 600; }
 #goals .q-n { color: var(--gilt); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #goals .q-wait { color: var(--amber); white-space: nowrap; font-size: var(--fs-xs); }
+#goals .q-line:not(.slot) > .q-wait { flex: 1 0 100%; } /* (a line of its own: beside the words it left them 70 px) */
 #goals .q-area { margin-top: 2px; font-size: var(--fs-xs); color: var(--silver); }
 #goals .q-area.here { color: var(--good); }
 #goals .q-line.hint .q-t { color: var(--gilt); }
