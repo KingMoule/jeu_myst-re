@@ -35,7 +35,9 @@ const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate', 'fd_
 // v0.224.0, four seeds each), none in the eighth
 // the rift ember: 1 to 141 on the books of fourteen realms before Kilncraft, 0 to 67 since (none in one): luck.
 // the stitcher's roll: NOT luck, it trades a third as much since the gathering aims (mean 38 -> 14, none in two of fourteen)
-const THIN = new Set(['leather_miretan', 'kit_mend_2', 'rift_ember']);
+// gourd ice: 0 to 21 trades in 30 days over twelve realms before the wishes for shut goods went, 1 to 12 since (67 and 64 in
+// all): luck, one realm in twelve had none before.
+const THIN = new Set(['leather_miretan', 'kit_mend_2', 'rift_ember', 'food_gourdice']);
 
 describe('economy balance', () => {
   it('stays bounded and consistent over ~30 simulated days', async () => {
