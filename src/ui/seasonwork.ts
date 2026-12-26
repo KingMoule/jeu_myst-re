@@ -17,7 +17,7 @@ import { keepTogether } from './text';
 
 /**
  * The season's work in the Yard's window (docs/design/works2.md section 7). From the top: what it is and how far it is,
- * what can be done now (a lit crew button, "Give what you can spare": both above the fold at 720 px), my marks and ribbons,
+ * what can be done now ("Give what you can spare", then a crew that waits to be called: both above the fold at 720 px), my marks and ribbons,
  * the four bars with what my bags would add, the boon, the crew and its chest, then one good at a time. Its buttons go through ops.ts `act`: 'giveSeason', 'giveSeasonGood', 'callCrew', 'takeRope'.
  * On a realm it says nothing of the season's turn (3.7): only solo has `SeasonWorkView.left`.
  */
@@ -136,8 +136,8 @@ function giveHtml(g: Game, v: SeasonWorkView, mine: readonly Held[], main: boole
   return `<p class="sw-none">${words}</p>`;
 }
 
-/** The crew: what brings it, its one button, and the chest. `lit`: that button is the window's main one now. */
-function crewHtml(g: Game, v: SeasonWorkView): { html: string; lit: boolean } {
+/** The crew: what brings it, its one button, and the chest. `lit`: that button is the window's main one now; it then stands by the gift, and the chest's words stay below. */
+function crewHtml(g: Game, v: SeasonWorkView): { now: string; html: string; lit: boolean } {
   const realm = onRealm(g);
   const button = (op: string, words: string, lit: boolean) => `<button class="${lit ? 'primary' : ''}" data-sw="${op}">${words}</button>`;
   const rest = (words: string) => `<button disabled>${words}</button>`;
@@ -165,7 +165,9 @@ function crewHtml(g: Game, v: SeasonWorkView): { html: string; lit: boolean } {
     else say = can.why === 'range' ? 'Call them from the Yard, or from the work itself.' : 'A crew comes by itself every few hours.';
   }
   const chest = v.chest >= 1 ? `<b class="gold">${num(v.chest)} gold</b> in the chest: a share from the heavy purses of the realm. It pays the crew.` : 'The chest is empty. The heavy purses of the realm fill it, and it pays the crew.';
-  return { lit, html: `<div class="sw-crew"><div class="k-main"><div>${say}</div><div class="fs-xs dim">${chest} You are asked for no gold.</div></div>${press}</div>` };
+  const gold = `<div class="fs-xs dim">${chest} You are asked for no gold.</div>`;
+  const box = (words: string) => `<div class="sw-crew"><div class="k-main"><div>${say}</div>${words}</div>${press}</div>`;
+  return lit ? { lit, now: box(''), html: gold } : { lit, now: '', html: box(gold) };
 }
 
 function singlesHtml(mine: readonly Held[]): string {
@@ -242,7 +244,7 @@ export function seasonWorkHtml(g: Game): string {
   return `<section class="sw" data-season="${v.def.season}" aria-label="The ${v.def.name}"><details${foldOpen(g, v) ? ' open' : ''}>
     <summary role="button" data-sw-fold="1"><span class="title sect">The ${v.def.name}<span class="sw-short">${short}</span></span></summary>
     <div class="sw-head">${seasonWorkSvg(v.def.id, v.raised, v.ready)}<div class="k-main"><div class="sw-what">${SEASON_WORK_DESC[v.def.id] ?? ''} <span class="dim">Everyone's goods go in together, and a crew raises it in three stages.</span> <span class="k-tag${v.raised >= 3 ? ' gold' : ''}">${tag}</span></div>
-    ${stateHtml(v)}</div></div>${crew.lit ? crew.html : ''}${giveHtml(g, v, mine, !crew.lit)}${marksHtml(g, v)}${barsHtml(v, mine)}${boonHtml(v)}${crew.lit ? '' : crew.html}${singlesHtml(mine)}
+    ${stateHtml(v)}</div></div>${giveHtml(g, v, mine, !crew.lit)}${crew.now}${marksHtml(g, v)}${barsHtml(v, mine)}${boonHtml(v)}${crew.html}${singlesHtml(mine)}
     ${left === undefined ? '' : `<div class="fs-xs dim">It stands ${waitWords(left)} more, then the next work is staked out. Ribbons are kept.</div>`}</details></section>`;
 }
 

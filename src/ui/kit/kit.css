@@ -364,9 +364,10 @@ tr.click:hover td { background: var(--btn); color: var(--btn-on); cursor: pointe
    .empty nothing in it, .sel chosen, .off not what is looked for (filters), .hint a reason to look. */
 .grid { display: grid; grid-template-columns: repeat(8, var(--cell)); gap: 3px; }
 .cell { position: relative; isolation: isolate; width: var(--cell); height: var(--cell); background: linear-gradient(var(--well), var(--well)) 50% / calc(100% - 2px) calc(100% - 2px) no-repeat; display: flex; align-items: center; justify-content: center; font-size: var(--fs-sign); line-height: 1; cursor: pointer; }
+.k-name > .k-slip:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) { margin-left: -5px; }
 /* (a piece's name: black on its rarity's own slip, wherever it stands) */
 .k-slip { display: inline-block; }
-.k-slip:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) { padding: 1px 8px 2px 5px; margin-left: -5px; color: var(--soot) !important; background: var(--rc); clip-path: polygon(0 6%, 60% 0, 100% 8%, 98.5% 94%, 40% 100%, 1% 92%); }
+.k-slip:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) { padding: 1px 8px 2px 5px; color: var(--soot) !important; background: var(--rc); clip-path: polygon(0 6%, 60% 0, 100% 8%, 98.5% 94%, 40% 100%, 1% 92%); }
 .cell::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--rc, var(--chalk)); opacity: 0; transition: translate var(--snap); clip-path: polygon(6% 6%, 48% 0, 97% 4%, 100% 60%, 94% 97%, 36% 100%, 0 94%); }
 :is(.cell, .k-slip).r1 { --rc: var(--r1); }
 :is(.cell, .k-slip).r2 { --rc: var(--r2); }
