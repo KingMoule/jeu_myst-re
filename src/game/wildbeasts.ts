@@ -10,6 +10,7 @@ import type { Payee } from './shares';
 import { cairnHit, cairnHours, cairnTaken, cairnTick, heaped } from './wild/cairn';
 import { cutOff, denned, pilferDeath, pilferHit, pilferTaken, pilferTick } from './wild/pilfer';
 import { wokenTick } from './wild/wake';
+import { yokedDeath, yokedHit, yokedTaken, yokedTick } from './wild/yoked';
 import { stalk, waryDeath, waryHit, waryTaken, waryTick } from './wild/wary';
 
 const STILL = new Map(WILD_LANDS.flatMap((d) => (d.still ? [[d.id, d.still] as const] : [])));
@@ -32,6 +33,8 @@ export function wildTick(g: Game, m: Monster, dt: number): boolean {
       return pilferTick(g, m, dt);
     case 'cairn':
       return cairnTick(g, m, dt);
+    case 'yoked':
+      return yokedTick(g, m, dt);
   }
   return false;
 }
@@ -45,6 +48,8 @@ export function wildTaken(g: Game, m: Monster): number {
       return pilferTaken(g, m);
     case 'cairn':
       return cairnTaken(g, m);
+    case 'yoked':
+      return yokedTaken(g, m);
   }
   return 1;
 }
@@ -58,6 +63,8 @@ export function wildHit(g: Game, m: Monster, src: Ref, fresh: boolean): void {
       return pilferHit(g, m, src);
     case 'cairn':
       return cairnHit(g, m, src);
+    case 'yoked':
+      return yokedHit(g, m, src);
   }
 }
 
@@ -65,6 +72,7 @@ export function wildHit(g: Game, m: Monster, src: Ref, fresh: boolean): void {
 export function wildDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]): void {
   if (m.def.behavior === 'pilfer') pilferDeath(g, m, killer, pay);
   else if (m.def.behavior === 'wary') waryDeath(g, m, pay);
+  else if (m.def.behavior === 'yoked') yokedDeath(g, m);
 }
 
 // What an adventurer makes of one (Sim.attack, Sim.doFight, Folk.look), asked only of `wild` beasts.

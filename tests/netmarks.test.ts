@@ -268,7 +268,8 @@ describe("the realm's page draws every mark the server judges by", () => {
   });
 
   it('covers every kind with a trick on the ground', () => {
-    const QUIET = new Set(['pack', 'skittish', 'ambush', 'shield', 'mend', 'burrow', 'split', 'wary', 'pilfer']);
+    // (a yoke's chain takes two: tests/wild-yoked.test.ts drives the pair over the wire)
+    const QUIET = new Set(['pack', 'skittish', 'ambush', 'shield', 'mend', 'burrow', 'split', 'wary', 'pilfer', 'yoked']);
     const left = Object.values(MONSTER).filter((d) => d.behavior && !QUIET.has(d.behavior) && !CASES.some((c) => (c.def ?? MONSTER[c.id]).behavior === d.behavior));
     expect(left.map((d) => d.id)).toEqual([]);
   });

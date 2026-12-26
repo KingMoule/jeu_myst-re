@@ -407,6 +407,12 @@ const KIND: Record<string, Talk> = {
     by: { hunter: ['a {mob} by day is half stone. you can wake it that way. bring a spare edge'], grinder: ['waited all afternoon for a {mob} to be a {mob}'], casual: ['I put a stone on top of a {mob} for luck. it put it back'], gatherer: ['nice heap of loose stone up there. it was not loose. it was a {mob}'], merchant: ['sold a man a map of the cairns. he is back. he says the {mob}s are not on it'] },
     many: ['A is that a {mob}?|B no, a cairn|A it was over there before|B then yes', 'A let us rest by that heap|B what time is it?|A nearly dark|B that is a {mob}. let us not', 'A:g hit it and hit it. nothing|B and then?|A:g then it got up|C ah|A:g yes. ah'],
   },
+  slagyoke: {
+    slots: 'mob',
+    one: ['two {mob}s, one chain. count both before you start', 'a {mob} by itself looks lost. I still ran', 'heard a chain go tight behind me. jumped. {mob}s', 'put a tree between you and the {mob}s. let the tree argue'],
+    by: { hunter: ['step out wide when the {mob}s part. wider than that'], grinder: ['dropped one {mob}. the other just slowed down. did not like that'], casual: ['I thought the {mob}s were making room for me. how polite. no'], gatherer: ['the stump I was saving has a chain round it now. and two {mob}s'], merchant: ['forty links of good chain on that hill. a {mob} at each end. no sale'] },
+    many: ['A why are the {mob}s walking apart?|B run|A which way?|B sideways', 'A who hitched the {mob}s?|B nobody living|C then who unhitches them?', 'A:h get a tree in the way of a {mob} chain|B and then?|A:h then take your time'],
+  },
   beastUp: {
     slots: 'beast',
     one: ['{beast} is up and about. tell the new ones', 'nobody has dealt with {beast} yet. looking at you, strong people', 'they say {beast} is out there again. I say: good, stay there'],

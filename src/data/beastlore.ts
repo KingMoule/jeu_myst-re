@@ -33,7 +33,7 @@ export const ELITE_MARKS = 5;
  */
 export const QUICK_STUDY: ReadonlySet<string> = new Set([
   'bramblekite', 'boar', 'mossweaver', 'wolf', 'toad',
-  'stonebrow_ram', 'reedback_snapper', 'shingle_urchin', 'lampmoth', 'hollin_stag', 'ashrunner', 'whinhare', 'filchbrock',
+  'stonebrow_ram', 'reedback_snapper', 'shingle_urchin', 'lampmoth', 'hollin_stag', 'ashrunner', 'whinhare', 'filchbrock', 'slagyoke',
 ]);
 
 export const beastAt = (def: MonsterDef): readonly number[] =>
@@ -86,6 +86,7 @@ export const HABITS: Record<string, string> = {
   ember_skulk: 'The quickest thing in its camp, and the only one to leave it when hurt. Give it a moment.',
   slagheaver: 'Out in the hills it lives alone, with open ground all round. It likes a clear throw.',
   cinder_mole: 'Never stays under for two breaths together. Watch the ground beside you, not the hole it left.',
+  slagyoke: 'Slow, until the chain is up. Fell one of the two, and there is no more running to be done.',
   sootshell: 'No walker in the Reach is slower. Its smoke thins the moment it falls, so there is no rush.',
   golem: 'Sits half buried and as still as a wall. Walk away, and it plods home and sits down again.',
   raider: 'Sees you from farther off than the golems do, and comes more than halfway to meet you.',

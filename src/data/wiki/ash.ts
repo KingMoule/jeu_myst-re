@@ -72,6 +72,13 @@ export const WORDS: Words = {
     tale: 'Carriers on [[land.3|the ridge]] put a stone on every cairn they pass, for the next one\'s luck. They do not do it once the sun is off the path. A boy on his first crossing did, out of politeness, and heard a deep voice say something. The others told him it was the wind. He maintains that it was thank you.',
     truth: 'They sit where the path is worst. I have plotted it: each has a cliff beside it, or a false turning. I do not say that they mean it. Three times in fog I have steered by a cairn that is on no map, and come down whole, and been chased that night by, I think, the same cairn.',
   },
+  'beast.slagyoke': {
+    look: 'They were hitched for a day of hauling. Nobody has come to say the day is over.',
+    signs: 'Two tracks side by side, always the same five strides apart, and a smooth groove swept into the ash between them. Stumps along the way are ringed with rust at the height of a knee. If you find one track and no groove, go gently: that one has had bad news.',
+    life: 'They graze like any old pair and quarrel like one. Trouble one, and both turn. Then they step apart, very politely, and the chain comes up off the ground between them: that is the moment to be somewhere else, and well to the side. They cannot steer once they run. Whatever the chain catches on, it catches on for both, and they go down in a heap and take their time about getting up.',
+    tale: 'The kilns on [[land.3|the Reach]] were hauled up in pieces, they say, by forty pairs in one long day. At dusk the drovers went in to supper, and the ash came down on the road behind them. Thirty-nine pairs were unhitched. Some nights the smiths leave a gate open and a trough full, in case somebody comes home for the evening.',
+    truth: 'I have watched one for a week after its fellow fell. It keeps to its own side of the path, and leaves room for the other. It could slip the yoke now: the pin is long gone, and I saw it lift the thing off to scratch, and then put its head back in.',
+  },
   'beast.ashbanner_vell': {
     look: 'She has lost every fight she had without the banner. Both of them.',
     signs: 'Red on a ridge where nothing red grows. [[beast.raider|The raiders]] under it stand straighter than usual, and somebody has laid their fires in a row. When she drives the pole in, listen to your own blows: they start to land as if there were a mattress in the way.',
