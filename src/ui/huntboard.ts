@@ -72,6 +72,12 @@ export function repinHunt(g: Game): void {
   if (h && g.s.contracts.wildHunt?.took === h.slot) leadToHunt(g, h);
 }
 
+/** Its player fell and woke far from its ground, whose pin ended on arrival: the way there again, unless they pinned elsewhere since. */
+export function repinFallen(g: Game): void {
+  const pin = g.world.guide?.pin;
+  if (pin && !pin.ground && pin.name === openHunt(g)?.toName) repinHunt(g);
+}
+
 export function bindHuntBoard(el: HTMLElement, g: Game, done: () => void): void {
   el.querySelectorAll<HTMLElement>('[data-hunt]').forEach(
     (b) =>

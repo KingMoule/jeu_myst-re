@@ -57,7 +57,7 @@ import { browserNewBuild, otherBuild } from './net/newbuild';
 import { echoAnswers } from './net/opecho';
 import { LINK_LOST, mountLinkNotice } from './ui/linknotice';
 import { reportModal, sendReportsTo } from './ui/report';
-import { repinHunt } from './ui/huntboard';
+import { repinFallen, repinHunt } from './ui/huntboard';
 import { tabStore, takeTyped } from './net/typed';
 import { awayLines, awayMark } from './ui/awayreport';
 import { arrivalNews, newsStore, pendingNews } from './ui/news';
@@ -240,6 +240,7 @@ async function bootServerRealm(
     world.guide.setTarget(null);
     const bound = rv.bindGame(g, v, client);
     repinHunt(g);
+    g.on('death', () => setTimeout(() => repinFallen(g), 3000)); // (once the place one wakes in has reached the page)
     echoAnswers(g, v);
     (window as any).__realmClient = client;
     (window as any).__realmBind = bound;

@@ -13,7 +13,7 @@ import { contractsOf } from '../src/game/contracts';
 import type { Game, Monster } from '../src/game/game';
 import type { BigWorld } from '../src/game/realm/bigworld';
 import { collectHunt, huntKind, huntTick, openHunt, takeHunt } from '../src/game/realm/wildhunt';
-import { bindHuntBoard, repinHunt } from '../src/ui/huntboard';
+import { bindHuntBoard, repinFallen, repinHunt } from '../src/ui/huntboard';
 import { peopled } from './r2live-kit';
 import { BRYN, WICK, as, layOut, open, v1, type Opened } from './s36-kit';
 
@@ -108,6 +108,16 @@ describe('a reload', () => {
     expect(takeHunt(g)).toBe('ok');
     goTo(g, h.x, h.y);
     expect(fresh()).toEqual([h.toName, false]);
+    // slain there, one wakes in a town: the way to it again, but not over another place pinned since
+    toHub(g, h.from);
+    guide.update(g.p.x, g.p.y, g.now);
+    expect([guide.pin!.name, !!guide.pin!.ground]).toEqual([h.toName, false]);
+    repinFallen(g);
+    expect([guide.pin!.name, !!guide.pin!.ground]).toEqual([h.name, true]);
+    guide.setGround!(null);
+    guide.setTarget(null);
+    repinFallen(g);
+    expect(guide.pin).toBeNull();
     g.hitMonster(m, 1e9, refOf(g));
     expect(m.dead).toBe(true);
     expect(fresh()).toBeNull();
