@@ -22,11 +22,11 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   so neither stands towards an empty road; a woken Cairnback pulled over 13 tiles away heals whole; a fit player idling by keeps a beast up and the act shut; another's card does not show that one is up;
   the tenant is easy for a 20 (24 of 24, 3-4.5 s); the row's card needs "More" at 1280 once its rows carry a reason.
 - [ ] Realm adventurers may wish for goods that are closed there (`absentGoods`: sigil parts, another season's goods): `pickGoal` does not ask. Not measured; mending it moves the realm's pins.
-- [ ] Low by 3D night still (idle, edge 9-10 against 15 for the middle beast): wraith, stalker, siltcoil, snowheaver, golem. `foeMost` (`nightglint.ts`) or `pale` in a coat, whichever leaves the day alone.
+- [ ] Low by 3D night still: the golem (edge 10; more light does not help, its outline only rises to the ash's tone: an edge drawn at night only). The snowheaver by DAY (edge 8.7, 52 % lost).
 - [ ] Realm quests: `q_bread_bristles` 4 and `q_held_to_straw` 0 still say "the Greenwood" in their text; "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
 - [ ] Menus, left of v0.266.1: the book's rule for a section that starts under the box leaves a gap of up to 69 px at 1920 (89 at 1280; soften with `LAST`, `wiki/page.ts`);
   not tried: interface scale 125 %, a real screen reader, stations other than the forge, book pages other than goods.
-- [ ] Tests near their limit on a loaded machine: `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
+- [ ] Tests near their limit on a loaded machine: `wild-pilfer` (line 273, 30 s; timed out once in five agents' company), `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
 - [ ] Items 2: bring the solo processor cost down before waves 3-4 go in. `feat/n26-bookcpu` (2d88e7ca, pushed, not released): exact (all three hashes equal), `wantWares` 10-15 % and `aimRow` 20 % cheaper a call,
   no gain shown on a whole catch-up (busy machine). No hot spot is left in the book. Measure it on a quiet machine, 3 seeds x 3 runs in turn, then release or drop; `driftBeliefs` (5 %) grows with the goods.
 - [ ] Items 2: measure the adventurers' craft xp over a longer run (lower in short ones since wave 2).
@@ -233,7 +233,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   Notice Board line when the drift passes 0.85 / 1.2; wounded adventurers near Scorchwell detour to the Steaming Well.
 - [ ] Phones: check 3D performance on a real phone (adaptive quality both ways) and pinch zoom.
 - [ ] Kilncraft follow-up: the walk to the realm's nearest blue clay (a Combat 12 dies on it: 2 of 2); thin goods; the next aims (skills-next.md §6); `placeOrder` lifting a bid under 0.1 without charging it (game/market.ts).
-- [ ] First half hour follow-up: key hints taught one at a time in place of the "How to play" wall (src/ui/ui.ts:2250); a Trading Post goal that asks for one real look at a price; place names and arrows cross buildings; slimes hard to see at night; a beast fight at level 2 that is less tight.
+- [ ] First half hour follow-up: place names and arrows cross buildings; a beast fight at level 2 that is less tight.
 - [ ] Sound 8-9 follow-up: a listen, creature calls first, then the ox bell and the kiln's rising and falling notes; a try on a real phone. (Done in Sound 9: caravans, roadside fires, building sites, a lighter set on phones.)
 - [ ] Sound 7 follow-up: listen to it in a local session (levels set by offline peak rendering); mirror the riddle's first solver to server clients.
 - [ ] Listen to `questBell`, `questSolve` and `questSolveFar` on speakers and a phone (G3 may be thin on small speakers).
