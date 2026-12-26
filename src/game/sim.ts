@@ -34,7 +34,7 @@ import { CLOSED_TALK } from '../data/realmclosed';
 import type { ChatMsg, Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
-import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder, takeOrders } from './market';
+import { avgPrice, placements, bestAsk, bestBid, bidsBeside, bookDepth, buyListing, expireOrders, hasOrder, listItem, ordersBy, placeOrder, priceView, takeOrder, takeOrders } from './market';
 import { restoreRiftBoss } from './shares';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
@@ -1523,7 +1523,7 @@ export class Sim {
   }
   /** Is a pattern's piece of theirs, of this name, still on the board, or a good of theirs, of this id, on the book? */
   private readonly unsold = (a: AgentState, name: string): boolean => {
-    if (MAT[name]) return ordersBy(this.g.s.market, a.id).some((o) => o.side === 'sell' && o.mat === name);
+    if (MAT[name]) return hasOrder(this.g.s.market, a.id, name, 'sell');
     const { seen, is } = this.lookOver();
     for (let i = 0; i < is.length; i++) if (is[i] & 2 && seen[i].seller === a.id && seen[i].item.name === name) return true;
     return false;
@@ -3155,9 +3155,13 @@ export class Sim {
     const m = this.g.s.market;
     const now = this.g.now;
     const own = ordersBy(m, a.id);
-    const ownQty = (mat: string) => own.reduce((s, o) => (o.side === 'buy' && o.mat === mat ? s + o.qty : s), 0);
+    const ownQty = (mat: string) => {
+      let q = 0;
+      for (const o of own) if (o.side === 'buy' && o.mat === mat) q += o.qty;
+      return q;
+    };
     const price = (mat: string) => avgPrice(m, mat, now, 7200);
-    const bidQty = (mat: string) => bookDepth(m, mat, 'buy') - ownQty(mat);
+    const bidQty = (mat: string) => bidsBeside(m, mat, a.id);
     if (rows) {
       aimBids(a, needs, priceCap, isMason(a), price, bidQty);
       wareWants(a, needs, priceCap, price, bidQty, ownQty);

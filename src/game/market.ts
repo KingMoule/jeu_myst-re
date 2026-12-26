@@ -328,6 +328,22 @@ export function bookDepth(m: MarketState, mat: string, side: 'buy' | 'sell'): nu
   return q;
 }
 
+/** Perf: what others than `owner` bid for a material (bookDepth of its bids less their own), in one look and nothing allocated. */
+export function bidsBeside(m: MarketState, mat: string, owner: string): number {
+  let q = 0;
+  for (const o of ordersOf(m, mat)) if (o.side === 'buy' && o.owner !== owner && o.mat === mat) q += o.qty;
+  return q;
+}
+
+/** Perf: has an owner an order of this side resting for a material? (ordersBy without its copy) */
+export function hasOrder(m: MarketState, owner: string, mat: string, side: 'buy' | 'sell'): boolean {
+  let b = books.get(m);
+  if (!fresh(m, b)) b = buildIndex(m);
+  const l = b.byOwner.get(owner);
+  if (l) for (const o of l) if (o.side === side && o.mat === mat) return true;
+  return false;
+}
+
 export function lastPrice(m: MarketState, mat: string): number {
   const h = m.history[mat];
   return h && h.length ? h[h.length - 1].p : MAT[mat]?.baseValue ?? 1;

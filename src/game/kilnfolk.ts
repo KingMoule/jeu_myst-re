@@ -7,7 +7,7 @@ import { SEEDPOT_CROPS, WARE_ROWS } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
 import { AIM_WEAR, GEARED, MORE_IDS, NODE_AIMS } from '../data/aims';
 import { AIM_RECIPES, RECIPE, type Recipe } from '../data/recipes';
-import { levelForXp } from '../data/skills';
+import { levelForXp, xpForLevel } from '../data/skills';
 import { dearness, gearAim } from './aims';
 import { AIM_FED, BOOK_ROWS, bookReady } from './bookfolk';
 import { lowestDurFrac } from './repair';
@@ -176,7 +176,7 @@ const AIM_GOODS: ReadonlySet<string> = new Set(NODE_AIMS.map((a) => a.id));
 /** Each with its aim's good, and the rest it takes. */
 const AIM_USES = [...OF_AIMS, ...AIM_FED].map((row) => {
   const aim = row.inputs.find((i) => AIM_GOODS.has(i.id))!;
-  return { row, aim, rest: row.inputs.filter((i) => i !== aim), out: row.outMat! };
+  return { row, aim, rest: row.inputs.filter((i) => i !== aim), out: row.outMat!, xp: xpForLevel(row.level) };
 });
 /** Batches of an aim's good a maker keeps at hand; of one that wants gear, pieces, and others' standing bids at which nobody adds one. */
 const AIM_BATCHES = 6;
@@ -209,7 +209,7 @@ export function aimRow(a: AgentState, r: Recipe | null, unsold?: (a: AgentState,
   let best = r;
   let most = NaN;
   for (const u of AIM_USES) {
-    if (!((a.bag[u.aim.id] ?? 0) >= u.aim.qty) || levelForXp(a.xp[u.row.skill]) < u.row.level) continue;
+    if (!((a.bag[u.aim.id] ?? 0) >= u.aim.qty) || !(a.xp[u.row.skill] >= u.xp)) continue;
     if (!u.rest.every((i) => (a.bag[i.id] ?? 0) >= i.qty)) continue;
     if (Number.isNaN(most)) most = r ? Math.max(0, gain(a, r)) : 0;
     const v = gain(a, u.row);
@@ -225,8 +225,8 @@ export function aimRow(a: AgentState, r: Recipe | null, unsold?: (a: AgentState,
  * `bidQty(mat)`: others' standing bids (asked only for the goods that want gear).
  */
 export function aimBids(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>, mason: boolean, price: (mat: string) => number, bidQty: (mat: string) => number): void {
-  for (const { row, aim, rest, out } of AIM_USES) {
-    if ((row.skill === 'stonewright' && !mason) || levelForXp(a.xp[row.skill]) < row.level) continue;
+  for (const { row, aim, rest, out, xp } of AIM_USES) {
+    if ((row.skill === 'stonewright' && !mason) || !(a.xp[row.skill] >= xp)) continue;
     let left = price(out.id) * out.qty;
     for (const i of rest) left -= price(i.id) * i.qty;
     const pay = (AIM_PAYS * left) / aim.qty;
