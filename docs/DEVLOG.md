@@ -4363,4 +4363,8 @@ Adventurers wish for what can be had:
 - Fights, 40 each, a 36 with a sword: in rare gear 98-100 % won, with 93 % of its life lost if the runs are ignored, 84 % dodged, 54 % when each is led into a tree; in uncommon gear 0, 8 and 63 %. Its neighbours in pairs: 0-3 % ignored.
 - Drawn in both views: walk, run, sprawl, lane, a chain of 16 links, slack or taut. Bench, idle: edge 19.6 by day and 25.7 by night in 3D (Cairnback 15.9 and 18.4). The lane is drawn once a pair.
 - Solo's full and core hashes move for the new book rows; without the rows the full one is the same, and `--old` did not move. Pins moved for new rows only (`townreach`, `realm2content`).
+- Rough ground: the gate found the run nearly always refused on natural ground. It now tries five headings from two distances (`planRun`): over the live realm's 31 haunts one try finds room 68 % of the time (29 % before),
+  and it tries again each second. The narrowest haunt still gives 13 %.
+- The gate, on the realm host and one page of a trial host: 277 runs, none past the leash, none ended in a wall, no pair left hanging. Adventurers of 36 win 7 of 32 against a pair on open ground (ashrunners 6), the rest retreat, none died.
+- Economy, realm, seed 1, two days: 164 links a day, 36 to the shop (22 %), price at 0.53 of its worth, 36 greaves and 53 melts a day.
 - Not checked: the gait and the chain in motion, a ranged hero, adventurers' win rate against a pair.

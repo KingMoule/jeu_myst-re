@@ -138,8 +138,12 @@ function sideOf(m: Monster, o: Monster, C: ChainRun): number {
   return s > 1e-6 ? 1 : s < -1e-6 ? -1 : m.id === C.lead ? 1 : -1;
 }
 
-/** The run at the quarry at (tx, ty), or null: no room for it. */
-function plan(g: Game, m: Monster, o: Monster, tx: number, ty: number): ChainRun | null {
+/** Rough ground: the headings tried in turn (radians off the straight one), each from both distances before the quarry. */
+const TURNS = [0, 0.45, -0.45, 0.9, -0.9];
+const BACKS = [CHAIN_BACK, CHAIN_BACK / 2];
+
+/** The run at the quarry at (tx, ty), as straight as the ground allows, or null: no room for any. */
+export function planRun(g: Game, m: Monster, o: Monster, tx: number, ty: number): ChainRun | null {
   const mx = (m.x + o.x) / 2;
   const my = (m.y + o.y) / 2;
   let d = dist(mx, my, tx, ty);
@@ -151,7 +155,20 @@ function plan(g: Game, m: Monster, o: Monster, tx: number, ty: number): ChainRun
     ux = d > 0.05 ? -(o.y - m.y) / d : 1;
     uy = d > 0.05 ? (o.x - m.x) / d : 0;
   }
-  const C: ChainRun = { lead: m.id, x0: tx - ux * CHAIN_BACK, y0: ty - uy * CHAIN_BACK, ux, uy, len: 0, off: g.now + CHAIN_WIND, wind: CHAIN_WIND, at: 0, hit: [] };
+  for (const turn of TURNS) {
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    for (const back of BACKS) {
+      const C = lay(g, m, o, tx, ty, ux * c - uy * s, ux * s + uy * c, back);
+      if (C) return C;
+    }
+  }
+  return null;
+}
+
+/** The run along (ux, uy) from `back` tiles before the quarry, or null: something stands where it begins, or it is too short. */
+export function lay(g: Game, m: Monster, o: Monster, tx: number, ty: number, ux: number, uy: number, back: number): ChainRun | null {
+  const C: ChainRun = { lead: m.id, x0: tx - ux * back, y0: ty - uy * back, ux, uy, len: 0, off: g.now + CHAIN_WIND, wind: CHAIN_WIND, at: 0, hit: [] };
   const side = sideOf(m, o, C) * HALF;
   const open = (a: number) =>
     footing(g, m, C.x0 + ux * a - uy * side, C.y0 + uy * a + ux * side) && footing(g, o, C.x0 + ux * a + uy * side, C.y0 + uy * a - ux * side);
@@ -273,7 +290,7 @@ export function yokedTick(g: Game, m: Monster, dt: number): boolean {
   if (now < m.chainAt || sprawling(now, o) || winded(g, o)) return false;
   const t = g.posOf(foe);
   if (!t || dist(m.x, m.y, t.x, t.y) > YOKE_REACH || dist(o.x, o.y, t.x, t.y) > YOKE_REACH) return false;
-  const run = dist(t.x, t.y, m.homeX, m.homeY) > YOKE_HOME || g.world.safeAt(t.x, t.y) ? null : plan(g, m, o, t.x, t.y);
+  const run = dist(t.x, t.y, m.homeX, m.homeY) > YOKE_HOME || g.world.safeAt(t.x, t.y) ? null : planRun(g, m, o, t.x, t.y);
   if (!run) {
     m.chainAt = now + 1;
     return false;

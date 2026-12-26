@@ -10,7 +10,7 @@ import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm
 import { spawnRealm2 } from '../src/game/regionals';
 import { newGame } from '../src/game/save';
 import { LEASH_R } from '../src/game/shares';
-import { CHAIN_CD, CHAIN_FIRST, CHAIN_LONG, CHAIN_MUL, CHAIN_SPEED, CHAIN_WIDE, CHAIN_WIND, MISS_DOWN, SNAG_DOWN, SNAG_MUL, WIDOW_SLOW, chainWindup, inChain, sprawling } from '../src/game/wild/yoked';
+import { CHAIN_CD, CHAIN_FIRST, CHAIN_LONG, CHAIN_MUL, CHAIN_SPEED, CHAIN_WIDE, CHAIN_WIND, MISS_DOWN, SNAG_DOWN, SNAG_MUL, WIDOW_SLOW, chainWindup, inChain, planRun, sprawling } from '../src/game/wild/yoked';
 import type { World } from '../src/game/world';
 import { RealmView, bindGame } from '../src/net/realmview';
 import { WICK, as, open, put, viewer } from './s36-kit';
@@ -65,6 +65,17 @@ describe('the yoked (src/game/wild/yoked.ts)', () => {
     late.spawner = 3;
     tick(lone.g, 1.1);
     expect([lone.m.mate, late.mate]).toEqual([late.id, lone.m.id]);
+  });
+
+  it('a rock where the straight run would begin turns it, and does not call it off', () => {
+    const { g, herd: [a, b], C } = warned();
+    const { x: tx, y: ty } = g.p;
+    trunk(g, C, 0);
+    trunk(g, C, 1.5);
+    const D = planRun(g, a, b, tx, ty)!;
+    expect(D).not.toBeNull();
+    expect(D.ux * C.ux + D.uy * C.uy).toBeLessThan(0.95);
+    expect(inChain(D, tx, ty)).toBe(true);
   });
 
   it('a blow on one is a quarry for both', () => {

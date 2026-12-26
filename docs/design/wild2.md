@@ -231,6 +231,7 @@ its first tick, a woken Cairnback up by day too, its ring first. **An onlooker s
 ### The yoked (Slagyoke)
 - **A pair**: two alive of one kind and `spawner`, nearest first, looked for once a second while `mate` is undefined. A blow on one is a
   target for both. The lower id leads, and alone works out the run; `chain` is one object that both hold.
+- **Rough ground** (as built): refused straight, it tries 0.45 and 0.9 rad to either side, each from 3 and 1.5 tiles before the quarry.
 - **The run**: `CHAIN_FIRST` s into a fight, then every `CHAIN_CD` s (an elite's sooner, x atkMul), both within `YOKE_REACH` of the
   quarry. `u` from the middle of the two to the quarry; `x0, y0` the quarry less 3 tiles of `u`; `len` `CHAIN_LONG`, shortened to
   where both ends can still walk (under 4: try again in 1 s; so too if the quarry is in a safe place or 12 tiles from home).
