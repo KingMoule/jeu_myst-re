@@ -848,6 +848,8 @@ export class Renderer implements Host3D {
   hover: { wx: number; wy: number; named?: GroundLoot | null } | null = null;
   /** What can be read beside the player (ui/towncard.ts): said on the hover's plate while the mouse is on nothing. */
   word: { text: string; x: number; y: number } | null = null;
+  /** The place whose card is open (ui/waysidecard.ts), which says its name and its line: no plate over it meanwhile. */
+  placeRead = '';
   /** This frame's queued name labels (objects reused from `labelPool`: no allocation per label per frame). */
   private labels: Label[] = [];
   private labelPool: Label[] = [];
@@ -2935,10 +2937,10 @@ export class Renderer implements Host3D {
     }
     // a Greenwood place: its name and what a click would do
     const under = this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.places ?? []).includes(this.hot as PlaceSite) ? (this.hot as PlaceSite) : null;
-    if (under) this.placePlate(under);
+    if (under && under.id !== this.placeRead) this.placePlate(under);
     // the nearest first land says its name and its line with no mouse on it, on every device
     const near = g.chunked ? landNear(g) : null;
-    if (near && near !== under) this.placePlate(near);
+    if (near && near !== under && near.id !== this.placeRead) this.placePlate(near);
     // a red rag on a stake says what lives past it, likewise
     const rag = g.delve ? null : ragNear(g);
     if (rag) {
