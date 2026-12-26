@@ -4334,7 +4334,7 @@ Adventurers wish for what can be had:
   good may be wished for in its season; the wish goes when the season turns. Pins and solo's hash unmoved.
 - Not checked: frame cost at the two places, a quest pin on a live page's map, the night light in motion.
 
-## vNEXT — One gold down
+## v0.268.0 — One gold down
 - Priority served: content between the first hour and the middle levels, on the realm. The first lands' second night begins (`docs/design/first-lands.md` §2 row 10, §4): the Toll-Keeper's Hut (`fl_hut`,
   `game/firstlands/hut.ts`): one gold puts a mark under OUT, five kills of what hunts there bring it BACK, paid once a day; a death strikes it through. The server counts, each player their own.
 - Quest `q_one_gold_down`, seven steps, with its keepsake. A death keeps the quest's kills.
