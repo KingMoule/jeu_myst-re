@@ -234,7 +234,8 @@ function sweep(g: Game, m: Monster, o: Monster, C: ChainRun): void {
 export function yokedTick(g: Game, m: Monster, dt: number): boolean {
   const now = g.now;
   if (m.mate === -1) {
-    if (now >= (m.slowUntil ?? 0)) drag(g, m); // (another's slow wore off: the chain has not)
+    // (another's slow wore off, or is weaker than the chain: the chain drags all the same)
+    if (now >= (m.slowUntil ?? 0) || (m.slowPct ?? 0) < WIDOW_SLOW) drag(g, m);
     return sprawling(now, m) || winded(g, m);
   }
   let o = yokeMate(g, m);

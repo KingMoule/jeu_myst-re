@@ -204,6 +204,17 @@ describe('the yoked (src/game/wild/yoked.ts)', () => {
     b.slowUntil = g.now + 0.5;
     tick(g, 0.6);
     expect([b.slowPct, b.slowUntil! > g.now + 1000]).toEqual([WIDOW_SLOW, true]);
+    // a weaker slow never makes it faster; a stronger one holds for its time
+    b.slowPct = 10;
+    b.slowUntil = g.now + 5;
+    tick(g, 0.1);
+    expect(b.slowPct).toBe(WIDOW_SLOW);
+    b.slowPct = 60;
+    b.slowUntil = g.now + 0.5;
+    tick(g, 0.2);
+    expect(b.slowPct).toBe(60);
+    tick(g, 0.6);
+    expect(b.slowPct).toBe(WIDOW_SLOW);
     // two newcomers do find each other, beside it
     const d = spawnRealm2(g, YOKE, b.x - 1, b.y);
     d.spawner = b.spawner;
