@@ -9,6 +9,7 @@ import { halfOf } from './spoils';
 import { T } from './world';
 import { wildHit, wildTaken, wildTick } from './wildbeasts';
 import { STOMP_R, stompWindup } from './wild/cairn';
+import { CHAIN_SPEED, chainWindup, inChain, sprawling } from './wild/yoked';
 import type { WorldLike } from './worldlike';
 
 /**
@@ -126,7 +127,7 @@ import type { WorldLike } from './worldlike';
  *   and on the bearer's kin (`rally`) within BANNER_R of it land for BANNER_GUARD. Whoever stands at its foot
  *   (BANNER_FOOT) pulls it down in BANNER_TEAR (a gauge; it does not slip back): its bearer reels for BANNER_REEL. Or
  *   draw them out from under it.
- * - wary, pilfer, cairn (the wild between the towns, docs/design/wild2.md): one file each in `wild/`, met through
+ * - wary, pilfer, cairn, yoked (the wild between the towns, docs/design/wild2.md): one file each in `wild/`, met through
  *   wildbeasts.ts.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
@@ -803,7 +804,7 @@ export function markHazard(g: Game, m: Monster) {
 
 const hasHazard = (m: Monster) =>
   !m.dead &&
-  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined || m.shellUntil !== undefined || m.lungeOff !== undefined || m.dustOff !== undefined || m.dusted !== undefined || m.thrum !== undefined || m.ring !== undefined || m.banner !== undefined || m.stompOff !== undefined);
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined || m.shellUntil !== undefined || m.lungeOff !== undefined || m.dustOff !== undefined || m.dusted !== undefined || m.thrum !== undefined || m.ring !== undefined || m.banner !== undefined || m.stompOff !== undefined || m.chain !== undefined);
 
 /**
  * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
@@ -832,6 +833,7 @@ function rollOn(now: number, m: Monster) {
     if (m.hurl.twin) lane(m.hurl.twin, HURL_SPEED);
   }
   if (m.charge) lane(m.charge, CHARGE_SPEED * (m.charge.fast ? CHARGE_FAST : 1));
+  if (m.chain) lane(m.chain, CHAIN_SPEED);
   if (m.volley) {
     for (const L of m.volley.spokes) lane(L, SPINE_SPEED);
     if (m.volley.echo) for (const L of m.volley.echo) lane(L, SPINE_SPEED);
@@ -887,7 +889,7 @@ export const leaping = (m: Monster) => m.leapOff !== undefined;
 export const winded = (g: Game, m: Monster) => g.now < (m.windedUntil ?? 0);
 /** Taken up by a move of its own after its wind-up (in the air, on its line, its wave rolling, its shell shut), or spent by it: it strikes no plain blow. */
 export const midMove = (g: Game, m: Monster): boolean =>
-  !!(m.leapOff ?? m.skyAt ?? m.dragOff ?? m.charge ?? m.volley ?? m.surge ?? m.sweep) || winded(g, m) || g.now < (m.shellUntil ?? 0) || g.now < (m.lungeOff ?? 0) || (!!m.hurl && g.now < m.hurl.off + HURL_REST);
+  !!(m.leapOff ?? m.skyAt ?? m.dragOff ?? m.charge ?? m.volley ?? m.surge ?? m.sweep ?? m.chain) || winded(g, m) || sprawling(g.now, m) || g.now < (m.shellUntil ?? 0) || g.now < (m.lungeOff ?? 0) || (!!m.hurl && g.now < m.hurl.off + HURL_REST);
 
 /** Is (x, y) inside a leap's mark right now? */
 export function inLeapMark(g: Game, x: number, y: number): boolean {
@@ -1908,7 +1910,7 @@ export function inChargeLine(g: Game, x: number, y: number, pad = 0): boolean {
 }
 
 /** Something solid at (x, y) a charger runs into (a rock, a trunk, a wall): not water, nor the edge of a hub. */
-function solidAt(g: Game, x: number, y: number): boolean {
+export function solidAt(g: Game, x: number, y: number): boolean {
   const w = g.world;
   const tx = Math.floor(x);
   const ty = Math.floor(y);
@@ -3113,6 +3115,8 @@ export function holdOff(g: Game, m: Monster, x: number, y: number): boolean {
   if (m.shellSnap && shellShut(g.now, m) && dist(x, y, m.x, m.y) > SNAP_R) return true;
   // (the wild: a cairn with its foot up, from out of its ring)
   if (m.stompOff !== undefined && dist(x, y, m.x, m.y) > STOMP_R) return true;
+  // (a yoked pair about to run or running, from out of its lane)
+  if (m.chain && !inChain(m.chain, x, y, 0.3)) return true;
   // (land D: a duster, from out of its ring; a thrummer, from out of its pulse or in shelter)
   if (m.dustOff !== undefined && dist(x, y, m.x, m.y) > DUST_R) return true;
   if (m.thrum && !inPulse(g.world, m.thrum, x, y)) return true;
@@ -3237,6 +3241,15 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
     };
     for (const L of hurlLanes(m)) out(L);
     if (m.charge) out(m.charge);
+    // the wild: a yoked pair's lane (as wide as their chain; once for the two of them), out by its nearer side
+    const C = m.chain;
+    if (C && m.id === C.lead && inChain(C, who.x, who.y, 0.3) && noticed(who.id, m.id, C.off, wits)) {
+      const s = (who.y - C.y0) * C.ux - (who.x - C.x0) * C.uy >= 0 ? 1 : -1;
+      ex -= C.uy * s;
+      ey += C.ux * s;
+      near = m;
+      lane = C;
+    }
     // Realm 2.0, land C: a volleyer's spokes still to loose (out to the side), a wave on its way (into its maker's lee)
     if (m.volley) for (const L of volleyLanes(m)) out(L);
     // land E: out of a sweeper's arc (round behind it), back off a thorn-coat that bristles
@@ -3340,4 +3353,4 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
 
 /** Is `m` gathering itself for any of these blows right now (its mark is on the ground)? */
 export const windingUp = (now: number, m: Monster): boolean =>
-  [leapWindup, heaveWindup, swoopWindup, webWindup, rootWindup, dragWindup, smokeWindup, chargeWindup, rallyWindup, volleyWindup, surgeWindup, sweepWindup, thornWindup, burstWindup, snapWindup, lungeWindup, dustWindup, thrumWindup, plantWindup, stompWindup].some((up) => up(now, m) >= 0);
+  [leapWindup, heaveWindup, swoopWindup, webWindup, rootWindup, dragWindup, smokeWindup, chargeWindup, rallyWindup, volleyWindup, surgeWindup, sweepWindup, thornWindup, burstWindup, snapWindup, lungeWindup, dustWindup, thrumWindup, plantWindup, stompWindup, chainWindup].some((up) => up(now, m) >= 0);

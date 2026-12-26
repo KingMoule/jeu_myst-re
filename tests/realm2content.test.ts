@@ -37,6 +37,7 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
  * Re-pinned for Kilncraft's opening: 8,15 alone, the house of plot axle_3 is the Kiln (tests/kilntown.test.ts lays both side by side).
  * Re-pinned for the wild beasts (docs/design/wild2.md §3): a share of land C's haunts are now the Whinhare's (18,12 19,12
  * 22,10), of H's the Cairnback's (26,11); nothing moved. The two small places stand in none of these chunks.
+ * Re-pinned for the Slagyoke (same page, Release 2): one haunt of land G's changes its kind (15,11); nothing moved.
  */
 const GOLDEN: [number, number, string][] = [
   [8, 15, '1f9ecc45'],
@@ -44,7 +45,7 @@ const GOLDEN: [number, number, string][] = [
   [26, 15, '1dad4b0d'],
   [11, 15, '595e5a35'],
   [12, 21, '302fd699'],
-  [15, 11, '3f466488'],
+  [15, 11, 'd4f58a73'],
   [18, 12, '9db4e07b'],
   [26, 11, '42cedb06'],
   [19, 12, 'b5dc8b91'],

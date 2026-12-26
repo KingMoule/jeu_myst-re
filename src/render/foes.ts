@@ -355,3 +355,52 @@ export const CAIRN_ROWS: string[][] = [
     'ccCC....k..c....',
   ],
 ];
+// a draught ox of the ash hills, always one of a pair: shoulders far above a low head, pale ash in its shag, an iron collar
+// (i) with a broken link hanging from it. 0-1 plodding; 2-3 its run, head at the ground and horns out before it; 4 down on
+// its chin, legs out from under it
+const YOKE_TOP = [
+  '.......aaa......',
+  '.....aaHHaa.....',
+  '..HHHHcHHHa....k',
+  '.HHccHccccHai..k',
+  'HHccccccccHai.kk',
+  'Hcccccccccccikk.',
+  'HcccCcccCccciHHc',
+  'wcCccCccCcCcicec',
+  'wCcCcCcCcCcCiccc',
+  '.wCwCcwCCwCCi.Cn',
+];
+const YOKE_RUN = [
+  '................',
+  '................',
+  '......aaaa......',
+  '.HHHHaHHHHa.....',
+  'HHccHccccHHa....',
+  'Hcccccccccai....',
+  'HccccCcccCcii..k',
+  'HcCcccCccCccikkk',
+  'wCcCcCccCcCciHH.',
+  '.wCwCwCCwCwCiccc',
+];
+export const YOKE_ROWS: string[][] = [
+  [...YOKE_TOP, '.CC.CCw.CC.CCi.n', '.CC.CC..CC.CC...', '.ll.ll..ll.ll...', '.nn.nn..nn.nn...'],
+  [...YOKE_TOP, '..CCCw...CCCCi.n', '..CCCC...CC.CC..', '..l.ll...ll.ll..', '..n.nn...nn.nn..'],
+  [...YOKE_RUN, 'CCC.CC..wCCC.cec', 'CC...C..CC.CCicn', 'll...ll.ll..ll..', 'nn...nn.nn..nn..'],
+  [...YOKE_RUN, '.CCCCC..CCCCCcec', '..CCC...CCC..icn', '..lll....lll....', '..nnn....nnn....'],
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '......aaa.......',
+    '....HHHHHa......',
+    '..HHccccHHa....k',
+    '.HHccCcccHai..kk',
+    '.HccCcccCcciikk.',
+    '.HCcCcCcCcCciHHc',
+    '..wCwCCwCCwCicec',
+    'nllCwC..wCClllnn',
+  ],
+];

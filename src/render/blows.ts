@@ -35,7 +35,7 @@ export const BODIES = {
 export type BodyBlow = keyof typeof BODIES;
 const OF: Record<string, BodyBlow> = {};
 const kinds: Partial<Record<BodyBlow, string>> = {
-  smash: 'urchin golem brute bear colossus treeling troll heaver bulwark boss mossback kilnheart maw gorrath bell',
+  smash: 'urchin golem brute bear yoke colossus treeling troll heaver bulwark boss mossback kilnheart maw gorrath bell',
   hop: 'slime toad gulper leaper',
   swoop: 'wraith wisp moth bird shepherd',
   whip: 'serpent bog murkmother tender hollowbone pike newt',

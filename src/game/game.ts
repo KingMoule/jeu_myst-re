@@ -334,8 +334,34 @@ export interface Monster {
   stompOff?: number;
   roseHp?: number;
   stomps?: number;
+  /**
+   * One of a yoked pair (wild/yoked.ts): its mate's id (undefined: not looked for yet; -1: widowed), when they next run, the
+   * run itself (one object both hold), and until when it lies sprawling.
+   */
+  mate?: number;
+  chainAt?: number;
+  chain?: ChainRun;
+  sprawlUntil?: number;
   /** Called up at a place (wild/wake.ts): which, and until when it stays with nobody at it. The server's own. */
   woken?: { place: string; until: number };
+}
+
+/**
+ * A yoked pair's run with the chain taut between them (wild/yoked.ts): from (x0, y0) along the unit (ux, uy) for `len` tiles. Until
+ * `off` they walk apart to its two ends (`wind`: for how long); then the chain's front is `at` tiles along. `hit`: who it swept already.
+ */
+export interface ChainRun {
+  /** The one of the two that works it out. */
+  lead: number;
+  x0: number;
+  y0: number;
+  ux: number;
+  uy: number;
+  len: number;
+  off: number;
+  wind: number;
+  at: number;
+  hit: Ref[];
 }
 
 /**

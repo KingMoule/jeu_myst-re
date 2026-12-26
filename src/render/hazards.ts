@@ -9,11 +9,13 @@
  * of briars (green while it bristles, a spiky ring while its coat is up, a pale gauge of the coat's time left round it;
  * a coat that will burst adds its wider warm ring, faint until it fills over the coat's last second); land D a duster's
  * ring (the pool under its lamp in green) and a thrummer's pulse (its reach cut short behind anything solid); land G a
- * ring-runner's circle and a banner's ground (its foot in green, a gauge as it is pulled down). All are ground marks (Renderer.onGround: painted on the 3D ground
+ * ring-runner's circle and a banner's ground (its foot in green, a gauge as it is pulled down); the wild's yoked pair the lane
+ * their chain will sweep (the chain itself: drawn between them by the renderer). All are ground marks (Renderer.onGround: painted on the 3D ground
  * layer under feet and walls, or straight on the classic 2D view before anything stands on it). Timing curves and
  * colours are pure and unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
+import { CHAIN_WIDE } from '../game/wild/yoked';
 import {
   BANNER_FOOT,
   BANNER_R,
@@ -189,6 +191,8 @@ export function posed(m: Monster, now: number, t: number, frozen = false): numbe
   // a pilferer cornered, its back up, or with its find in its jaws (4 and 5: the find gleams); a cairn on its way up or its foot in the air, or a heap
   if (m.def.shape === 'brock') return m.target ? (m.gleam ? 5 : 3) : m.gleam ? 4 : m.carrying ? 2 : -1;
   if (m.def.shape === 'cairn') return m.upAt !== undefined || (m.stompOff !== undefined && now < m.stompOff) ? 3 : m.heaped ? 2 : -1;
+  // one of a yoked pair: down on its chin with its legs out, or running with its head at the ground
+  if (m.def.shape === 'yoke') return m.sprawlUntil !== undefined && now < m.sprawlUntil ? 4 : m.chain && now >= m.chain.off ? (frozen ? 2 : 2 + (Math.floor(t * 10 + m.id) % 2)) : -1;
   return -1;
 }
 
@@ -839,6 +843,45 @@ function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: num
   ctx.lineTo(x2, y2);
   ctx.stroke();
   ctx.globalAlpha = 1;
+}
+
+/** How far through walking apart a yoked pair is (0..1); -1: they are not, or they run already. */
+export const chainWindup = (now: number, m: Monster): number => {
+  const C = m.chain;
+  return !C || now >= C.off ? -1 : Math.max(0, Math.min(1, 1 - (C.off - now) / Math.max(0.01, C.wind)));
+};
+/** The lane a pair's chain will sweep, while they walk apart to its two ends. */
+export function drawChainLane(ctx: CanvasRenderingContext2D, s: number, t: number, now: number, m: Monster, host: GroundHost) {
+  const k = chainWindup(now, m);
+  if (k < 0) return;
+  ctx.save();
+  drawLane(ctx, s, t, k, m.chain!, host, CHAIN_WIDE / 2);
+  ctx.restore();
+}
+/** The chain between two collars: this many links, end to end when the two are CHAIN_WIDE apart. */
+export const CHAIN_LINKS = 16;
+const LINK_PAL = { k: '#c6ceda', i: '#8791a0', d: '#4c5461' };
+let links: HTMLCanvasElement[] | undefined;
+/** A link seen from its broad side (even) or its narrow one (odd). */
+export const linkSprite = (i: number): HTMLCanvasElement =>
+  (links ??= [fromMatrix('fx:link0', ['.kkkk.', 'k....i', 'k....i', '.iddi.'], LINK_PAL), fromMatrix('fx:link1', ['......', 'kkkkki', 'iiiidd', '......'], LINK_PAL)])[i % 2];
+
+/** Where a link lies: how far to the side of the straight line and how high over the ground (tiles), and which way it points (x, y). */
+export interface LinkAt { x: number; y: number; h: number; yaw: number }
+/**
+ * Link `i` of a chain from (x0, y0) to (x1, y1), held `h0` and `h1` up at its ends, into `out`. The length to spare hangs down in the
+ * middle until it lies on the ground, and there it winds; none to spare, or pulled `taut`, it is a straight bar.
+ */
+export function linkAt(i: number, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number, taut: boolean, out: LinkAt): LinkAt {
+  const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 0.01, u = (i + 0.5) / CHAIN_LINKS;
+  const spare = taut ? 0 : Math.max(0, CHAIN_WIDE - d), sag = Math.sqrt(0.375 * d * spare) + spare * 0.12;
+  const w = 0.2 * Math.sqrt(spare), q = Math.PI * 3, bow = Math.sin(Math.PI * u);
+  const side = w * bow * Math.sin(q * u), turn = w * (Math.PI * Math.cos(Math.PI * u) * Math.sin(q * u) + q * bow * Math.cos(q * u));
+  out.x = x0 + dx * u - (dy / d) * side;
+  out.y = y0 + dy * u + (dx / d) * side;
+  out.h = Math.max(0.02, h0 + (h1 - h0) * u - sag * 4 * u * (1 - u));
+  out.yaw = Math.atan2(dy + (dx / d) * turn, dx - (dy / d) * turn);
+  return out;
 }
 
 /**

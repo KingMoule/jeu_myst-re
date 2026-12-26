@@ -231,6 +231,7 @@ its first tick, a woken Cairnback up by day too, its ring first. **An onlooker s
 ### The yoked (Slagyoke)
 - **A pair**: two alive of one kind and `spawner`, nearest first, looked for once a second while `mate` is undefined. A blow on one is a
   target for both. The lower id leads, and alone works out the run; `chain` is one object that both hold.
+- **Rough ground** (as built): refused straight, it tries 0.45 and 0.9 rad to either side, each from 3 and 1.5 tiles before the quarry.
 - **The run**: `CHAIN_FIRST` s into a fight, then every `CHAIN_CD` s (an elite's sooner, x atkMul), both within `YOKE_REACH` of the
   quarry. `u` from the middle of the two to the quarry; `x0, y0` the quarry less 3 tiles of `u`; `len` `CHAIN_LONG`, shortened to
   where both ends can still walk (under 4: try again in 1 s; so too if the quarry is in a safe place or 12 tiles from home).
@@ -238,7 +239,9 @@ its first tick, a woken Cairnback up by day too, its ring first. **An onlooker s
   is on the ground. Leader floats `they part…`. Then both run at `CHAIN_SPEED`, set by `at` as `run()` does for a charger.
 - **Struck**: whoever the front of the chain passes, `|side| <= CHAIN_WIDE / 2`, once: `CHAIN_MUL`, `Swept off your feet!`.
 - **Snagged**: something solid under the front, `|side| <= CHAIN_WIDE / 2 - 0.5` (samples every 0.5 tile): the run ends there.
-- **Snagged**: both down for **3.5 s**, no swing, no step, blows x **1.5**, `Sprawling!`. **Merely missed**: down for **1 s**, blows x 1. The tree is the reward.
+- **Snagged**: both down for **3.5 s**, no swing, no step, blows x **1.5**, `Sprawling!`. **Merely missed**: down for **2.5 s**, blows x 1. The tree is the reward.
+  (1 s was planned: measured, stepping aside then paid less than standing still, for a blade needs about 1.7 s to walk to them.)
+- As built: `CHAIN_WIDE` 5, `CHAIN_WIND` 1.3 s, `CHAIN_FIRST` 2.5 s, `CHAIN_CD` 7 s, `CHAIN_LONG` 10, `CHAIN_SPEED` 8, `CHAIN_MUL` 2.8, `YOKE_REACH` 7.
 - **One dead**: `mate = -1` (widowed), `chain`, `chainAt` cleared; the other is slowed for good (`slowPct = 40`, `slowUntil = now + 3600`), runs no more and
   **never pairs again**, not with the one that comes back in its mate's place.
   A beast with no mate from the start is an ordinary one, not slowed.

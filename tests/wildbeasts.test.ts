@@ -34,7 +34,7 @@ function toPhase(g: Game, m: Monster, phase: number, each?: () => void) {
 describe('the wild beasts: what they are', () => {
   it('kinds of the realm alone, each with a behaviour of its own, a hint and a line; no other pick of a land\'s kinds has them', () => {
     const wild = REALM2_MONSTERS.filter((d) => d.wild);
-    expect(wild.map((d) => d.id)).toEqual([HARE, 'filchbrock', 'cairnback']);
+    expect(wild.map((d) => d.id)).toEqual([HARE, 'filchbrock', 'cairnback', 'slagyoke']);
     for (const d of wild) {
       expect(MONSTERS.some((m) => m.id === d.id)).toBe(false);
       expect([...MONSTERS, ...REALM2_MONSTERS].filter((m) => m.behavior === d.behavior).map((m) => m.id)).toEqual([d.id]);

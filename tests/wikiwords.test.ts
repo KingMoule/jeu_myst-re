@@ -29,7 +29,7 @@ const LOTS: Record<string, string[]> = {
   'green.ts': ids('beast', 'moss_slime boar wolf bandit thicket_whelp bramblekite mossweaver snagroot stonebrow_ram shingle_urchin reedback_snapper whinhare wat_coppersmile old_clatterjack gristlejaw'),
   'fen.ts': ids('beast', 'toad lurker husk mud_gulper fen_leaper siltcoil fen_tender hollin_stag filchbrock lampmoth hackthorn thrumgill'),
   'bosses.ts': ids('boss', 'wb_mossback wb_murkmother wb_kilnheart wb_shepherd rb_maw rb_veyr rb_gorrath rb_hollowbone rb_bell gw_den mf_pool stair_warden'),
-  'ash.ts': ids('beast', 'imp golem raider ember_skulk kindlehound slagheaver sootshell cinder_mole ashrunner cairnback ashbanner_vell'),
+  'ash.ts': ids('beast', 'imp golem raider ember_skulk kindlehound slagheaver sootshell cinder_mole ashrunner cairnback slagyoke ashbanner_vell'),
   'snow.ts': ids('beast', 'wraith troll stalker drift_lurker snowheaver hoarwisp rime_bulwark'),
   'grown.ts': ids('res', 'fish_minnow fish_trout fish_pike fish_glow herb_dawnpetal herb_mirewort herb_emberthistle herb_rimebell crop_hearthroot crop_moonbarley crop_cinderpepper crop_frostgourd warren_thistlehog warren_mirevole warren_smoulderfox warren_rimeowl'),
   'dug.ts': ids('res', 'tree_pine tree_oak tree_ash tree_iron rock_copper rock_iron rock_cobalt rock_star crag_field crag_slate clay_red clay_blue'),

@@ -12,7 +12,7 @@ export interface WildHaunt {
   share: number;
   /** How many live there together. */
   max: number;
-  /** What its own hash is seeded with: never another row's, and never changed (its haunts would move). 0x3a19 is spoken for (wild2.md, release 2). */
+  /** What its own hash is seeded with: never another row's, and never changed (its haunts would move). */
   salt: number;
 }
 
@@ -21,6 +21,8 @@ export const WILD_HAUNTS: readonly WildHaunt[] = [
   { kind: 'whinhare', share: 24, max: 3, salt: 0x3a17 },
   { kind: 'filchbrock', share: 18, max: 2, salt: 0x3a18 },
   { kind: 'cairnback', share: 20, max: 2, salt: 0x3a1a },
+  // (always for two: they are a pair; until the second has come, the first is an ordinary beast)
+  { kind: 'slagyoke', share: 14, max: 2, salt: 0x3a19 },
 ];
 
 /** What stands at each (drawn by render/wildlands.ts, run by game/wildplaces/<kind>.ts). */
