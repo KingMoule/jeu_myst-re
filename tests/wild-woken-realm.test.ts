@@ -6,12 +6,13 @@ import { ROW_LEVELS, SETT_LEVELS } from '../src/data/wildlands';
 import type { Actor } from '../src/game/actor';
 import { landAct, landCard } from '../src/game/firstlands';
 import type { Game, Monster } from '../src/game/game';
-import { placeSpent } from '../src/game/places';
+import { placeAt, placeSpent } from '../src/game/places';
 import { RUIN_DAY } from '../src/game/ruins';
 import { newGame } from '../src/game/save';
 import { WAKE_STAY, wokenAt } from '../src/game/wild/wake';
 import { oddCairn } from '../src/game/wildplaces/row';
 import { settRooms } from '../src/game/wildplaces/sett';
+import { WILD_LOOKS } from '../src/render/wildlands';
 import { by, tick } from './wild-kit';
 
 const PLACES = [
@@ -173,5 +174,15 @@ describe.each(PLACES)('$id, with other players about', ({ id, cl, levels, wake }
     expect([...seen].sort()).toEqual(
       Array.from({ length: levels.span }, (_, i) => `What is up here today would not look at you below combat level ${levels.least + i - 12}.`).sort(),
     );
+  });
+
+  it('answers a click on all of its picture, end to end, and on no tile beside it', () => {
+    const { g } = by(id);
+    const { x, y } = g.world.places.find((p) => p.id === id)!;
+    const wide = WILD_LOOKS[id === 'wl_sett' ? 'sett' : 'cairnrow'][id === 'wl_sett' ? 'open' : 'seven']()[0].length / 16;
+    // (the middle of what stands at either end is half a tile in or more)
+    const ends = [x + 0.5 - wide / 2 + 0.5, x + 0.5 + wide / 2 - 0.5].map(Math.floor);
+    for (let tx = ends[0]; tx <= ends[1]; tx++) for (const ty of [y, y - 1]) expect(placeAt(g, tx, ty)?.id, `${tx - x},${ty - y}`).toBe(id);
+    for (const [tx, ty] of [[ends[0] - 1, y], [ends[1] + 1, y], [x, y + 1], [x, y - 2]]) expect(placeAt(g, tx, ty)?.id).not.toBe(id);
   });
 });
