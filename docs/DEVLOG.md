@@ -4302,7 +4302,7 @@ Adventurers wish for what can be had:
   days: 43 dead wishes before, none after. The realm is untouched (pins). Solo's hash moved on purpose, `--old` did not. Test: `deadgoals`.
 - `economy` counts gourd ice among the thin goods: 67 trades over twelve realms of 30 days before, 64 after, and one realm in twelve had none already.
 
-## vNEXT — Polish: nothing cut through, nothing out of reach
+## v0.266.1 — Polish: nothing cut through, nothing out of reach
 - Where a box stands beside a table, each column of a window stops on its own whole row above "More" (`stopsAt`, `kit/more.ts`). Of 242 goods pages, 91 had a cut row at 1280 and 5 at 1920; none now.
 - A wide section of the Marchbook that would begin beside the box's last 40 px starts under it, at the whole width (`underBox`, `wiki/page.ts`): the tall empty strip is gone.
 - Recipes one cannot make are in reach of the keyboard: one Tab stop, arrows, Home and End; the row says why, Enter does nothing there. `rowStep` and the rest have unit tests.

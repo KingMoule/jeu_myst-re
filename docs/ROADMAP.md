@@ -22,7 +22,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Realm adventurers may wish for goods that are closed there (`absentGoods`: sigil parts, another season's goods): `pickGoal` does not ask. Not measured; mending it moves the realm's pins.
 - [ ] Low by 3D night still (idle, edge 9-10 against 15 for the middle beast): wraith, stalker, siltcoil, snowheaver, golem. `foeMost` (`nightglint.ts`) or `pale` in a coat, whichever leaves the day alone.
 - [ ] Realm quests: `q_bread_bristles` 4 and `q_held_to_straw` 0 still say "the Greenwood" in their text; "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
-- [ ] Menus, left of vNEXT: the book's rule for a section that starts under the box leaves a gap of up to 69 px at 1920 (89 at 1280; soften with `LAST`, `wiki/page.ts`);
+- [ ] Menus, left of v0.266.1: the book's rule for a section that starts under the box leaves a gap of up to 69 px at 1920 (89 at 1280; soften with `LAST`, `wiki/page.ts`);
   not tried: interface scale 125 %, a real screen reader, stations other than the forge, book pages other than goods.
 - [ ] Tests near their limit on a loaded machine: `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
 - [ ] Items 2: bring the solo processor cost down before waves 3-4 go in. `feat/n26-bookcpu` (2d88e7ca, pushed, not released): exact (all three hashes equal), `wantWares` 10-15 % and `aimRow` 20 % cheaper a call,
