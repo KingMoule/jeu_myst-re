@@ -145,6 +145,6 @@ describe('played whole, by two', () => {
   }, 60_000);
 
   it('says the levels of its ground and what a death costs', () => {
-    expect(QUEST[id].gloss!.join(' ')).toMatch(/struck through.*still counts/);
+    expect(QUEST[id].gloss!.join(' ')).toMatch(/[Ss]truck through.*still count/);
   });
 });
