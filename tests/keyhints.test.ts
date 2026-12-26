@@ -6,7 +6,7 @@ import { Game } from '../src/game/game';
 import { GOALS, goalText } from '../src/game/goals';
 import { CARD_GAP, CARD_SECS, GOAL_CALM, IntroQueue, introSeen, loadIntros, keepIntros, markIntro, unmarkCard } from '../src/game/intros';
 import { addMat } from '../src/game/inventory';
-import { bookKnown, FIGHT_CALM, HINTS_END, KEY_HINT, KEY_HINTS, STAND_SECS, hintNow, knowBook, settleHints, type HintView } from '../src/game/keyhints';
+import { bookKnown, FIGHT_CALM, HINTS_END, KEY_HINT, KEY_HINTS, STAND_SECS, hintInTheWay, hintNow, knowBook, settleHints, type HintView } from '../src/game/keyhints';
 import { OPS, act, opArgs, opAt } from '../src/game/ops';
 import { marketBuy, marketSell } from '../src/game/playerops';
 import { migrate, newGame } from '../src/game/save';
@@ -212,6 +212,35 @@ describe('key hints: food takes the place of a tip that can wait', () => {
     unmarkCard(g.s, 'key:strike');
     expect(introSeen(g.s, 'card', 'key:strike')).toBe(false);
     expect(introSeen(g.s, 'card', 'key:walk')).toBe(true);
+  });
+});
+
+describe('key hints: a fight begins under a card', () => {
+  it('a card of another key is in the way; the keys of the fight and the cards of places are not', () => {
+    const g = fresh();
+    expect(hintInTheWay(g, 'key:bags', CALM)).toBe(false);
+    expect(hintInTheWay(g, 'key:bags', { ...CALM, sinceHurt: 0 })).toBe(true);
+    expect(hintInTheWay(g, 'key:bags', { ...CALM, marked: true })).toBe(true);
+    g.action = { type: 'attack', monster: g.monsters[0] } as never;
+    for (const h of KEY_HINTS) expect(hintInTheWay(g, h.id, CALM), h.id).toBe(!['key:eat', 'key:drink', 'key:strike'].includes(h.id));
+    expect(hintInTheWay(g, 'forge', CALM)).toBe(false);
+    expect(hintInTheWay(g, null, CALM)).toBe(false);
+  });
+
+  it('it leaves at once, and is told again only if there was no time to read it', () => {
+    const q = new IntroQueue();
+    expect(q.withdraw(0)).toBeNull();
+    q.near('key:bags');
+    q.tick(0, false);
+    expect(q.withdraw(1)).toBe('key:bags');
+    expect(q.tick(1, false)).toBeNull();
+    q.near('key:bags');
+    expect(q.tick(1 + GOAL_CALM, false)).toBe('key:bags');
+    const read = 1 + GOAL_CALM + CARD_SECS - 1;
+    expect(q.withdraw(read)).toBeNull();
+    q.near('key:map');
+    expect(q.tick(read + CARD_GAP - 1, false)).toBeNull();
+    expect(q.tick(read + CARD_GAP, false)).toBe('key:map');
   });
 });
 

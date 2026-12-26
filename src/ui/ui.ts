@@ -47,7 +47,7 @@ import { SideCards, ViewLines } from './sidecard';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
 import { FOLK_INTRO, INTRO, IntroQueue, introNear, introSeen, keepIntros, loadIntros, markIntro, settleKnownIntros, takePanelIntro, unmarkCard } from '../game/intros';
-import { KEY_HINT, hintNow, knowBook, settleHints } from '../game/keyhints';
+import { KEY_HINT, hintInTheWay, hintNow, knowBook, settleHints, type HintView } from '../game/keyhints';
 import { windingUp } from '../game/behaviors';
 import { telegraphs } from '../game/worldboss';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
@@ -1201,7 +1201,12 @@ export class UI {
       const d = done >= 2 ? introNear(this.g) : null;
       // (the third goal sends one into the town: its people are told of on the way in)
       const place = d && (done >= 3 || d === FOLK_INTRO) ? d.id : null;
-      const hint = this.hintScan();
+      const v = this.hintView();
+      const hint = this.windowOpen() ? null : hintNow(this.g, v);
+      if (hintInTheWay(this.g, this.introShown, v)) {
+        const unread = this.introQ.withdraw(this.introClock);
+        if (unread) unmarkCard(this.g.s, unread);
+      }
       if (hint?.urgent) {
         this.introQ.near(hint.id, true);
         // (a tip that can wait makes room at once, and comes back later if it was only just up; a place's card is let finish)
@@ -1221,17 +1226,19 @@ export class UI {
   hintHp = 0;
   hurtAt = -Infinity;
   zoom0 = 0;
-  /** What the player has been doing since the last look, and the key or gesture that would help them now (null: none). */
-  hintScan() {
+  windowOpen() {
+    return this.chatFocused || !!document.querySelector('.modal-back, #ui .panel.open, #bigmap.open, #realmmap.open');
+  }
+  /** What the player has been doing since the last look (what they did by themselves needs no hint). */
+  hintView(): HintView {
     const g = this.g;
     if (g.p.hp < this.hintHp - 0.5) this.hurtAt = this.introClock;
     this.hintHp = g.p.hp;
     if (g.path.length || g.keys.x || g.keys.y) this.learnt('walk');
     if (this.r.zoom !== (this.zoom0 ||= this.r.zoom)) this.learnt('zoom');
-    if (this.chatFocused || document.querySelector('.modal-back, #ui .panel.open, #bigmap.open, #realmmap.open')) return null;
     const near = (x: number, y: number) => Math.hypot(x - g.p.x, y - g.p.y) < 14;
     const marked = telegraphs(g).length > 0 || g.monsters.some((m) => !m.dead && near(m.x, m.y) && windingUp(g.now, m));
-    return hintNow(g, { open: this.introClock, sinceHurt: this.introClock - this.hurtAt, marked, page: this.benchSeen });
+    return { open: this.introClock, sinceHurt: this.introClock - this.hurtAt, marked, page: this.benchSeen };
   }
 
   /** The player just did what the key hint `id` teaches: it is not told any more, and leaves at once if it is up. */

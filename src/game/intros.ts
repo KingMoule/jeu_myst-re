@@ -231,6 +231,15 @@ export class IntroQueue {
     this.showing = null;
     return up.until - now > CARD_SECS / 2 ? up.id : null;
   }
+  /** The card that is up leaves before its time (a fight began). Its id if it was not up long enough to be read, else null. */
+  withdraw(now: number): string | null {
+    const up = this.showing;
+    if (!up) return null;
+    this.showing = null;
+    const read = up.until - now <= CARD_SECS / 2;
+    this.hold(now, read ? CARD_GAP : GOAL_CALM);
+    return read ? null : up.id;
+  }
   /** Advance: what to show now (a station id), or null when nothing should be on screen. */
   tick(now: number, busy: boolean): string | null {
     if (this.showing && now >= this.showing.until) (this.showing = null), this.hold(now, CARD_GAP);
