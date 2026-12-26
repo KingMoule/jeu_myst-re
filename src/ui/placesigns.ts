@@ -2,7 +2,7 @@
 // a place asks "which one?" (holes, reeds, cairns) the picture is the whole row of them with the act's own lit, so it says
 // where that one stands and nothing about what is there.
 import type { LandKind } from '../data/lands';
-import { MATERIALS } from '../data/items';
+import { MAT, MATERIALS } from '../data/items';
 import { draw, matIcon, signPicture } from './maticon';
 
 const SIZE = 16;
@@ -58,12 +58,28 @@ const NOTES = draw(
   { o: '#4a3410', b: '#e0ac40' },
 );
 
+/** A taper alight in the fork of a bare bough. */
+const taperLit = (): string =>
+  draw(
+    ['.......a........', '......aya.......', '......ywy...e...', '.....aywya..o...', '......yyy..eo...', '.......k...oo...', '......tss..o....', '......tss.eo....', '......tss.oo....', '......tssoo.....', '.eee..tsso......', '.oooeeebboeeeee.', '....oobbbboooooo', '......obbo......', '......obbo......', '......obbo......'],
+    { o: '#2a2032', b: '#6d5468', e: '#a3afcb', a: '#e8742c', y: '#ffc848', w: '#fff6d0', k: '#2c1c14', t: '#fff0cc', s: '#dcc088' },
+  );
+
+const PEG = ['eeeeeeeeeeeeeeee', 'bbbbbbhhhhbbbbbb', 'oooooohttoooooob', '.......cc....ooo', '.......cc.......'];
+/** What is taken down: the good itself, on its cord under a bough's peg. (What goes up in its place stands beside the button.) */
+function onPeg(id: string): string {
+  const bough = draw(PEG, { e: '#a3afcb', b: '#6d5468', o: '#2a2032', h: '#d8a868', t: '#a87844', c: '#e4d8c0' });
+  const at = 'grid-area:1/1;line-height:0';
+  return `<span style="display:grid;width:32px;height:32px"><span style="${at}">${bough}</span><span style="${at};transform:translateY(5px) scale(.72)">${matIcon(id)}</span></span>`;
+}
+
 type Drawn = () => string;
 const sign = (id: string, look: string): Drawn => () => signPicture(`pl-${id}`, look);
 const good = (id: string): Drawn => () => matIcon(id);
 /** By the kind of place, then its act. */
 const ACTS: Partial<Record<LandKind, Readonly<Record<string, Drawn>>>> = {
   hut: { out: sign('out', 'footprints#c8a070'), back: sign('back', 'house#a87848'), taper: good('gift_taper') },
+  thorn: { taper: taperLit },
   gauge: { load10: good('log_pine'), load20: logPile },
   weir: { stone: good('st_fieldstone'), lift: sign('lift', 'basket#b98d56') },
   rows: { pull: good('crop_hearthroot'), seed: good('seed_hearthroot') },
@@ -72,15 +88,21 @@ const ACTS: Partial<Record<LandKind, Readonly<Record<string, Drawn>>>> = {
   sett: { door1: () => holes(0), door2: () => holes(1), door3: () => holes(2) },
   cairnrow: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`cairn${i + 1}`, () => cairns(i)])),
 };
+/** The thorn has an act for each good that hangs there: `swap:` and the good's id. */
+const swapped = (kind: LandKind, act: string): string | undefined => (kind === 'thorn' && act.startsWith('swap:') && Object.hasOwn(MAT, act.slice(5)) ? act.slice(5) : undefined);
+const drawnFor = (kind: LandKind, act: string): Drawn | undefined => {
+  const id = swapped(kind, act);
+  return id ? () => onPeg(id) : ACTS[kind]?.[act];
+};
 const made = new Map<string, string>();
 /** The picture of an act; a plain mark for one that has none yet (tests/placecard.test.ts asks for each). */
 export function actSign(kind: LandKind, act: string): string {
   const key = `${kind}.${act}`;
   let html = made.get(key);
-  if (html === undefined) made.set(key, (html = (ACTS[kind]?.[act] ?? sign('any', 'mappin#d04c40'))()));
+  if (html === undefined) made.set(key, (html = (drawnFor(kind, act) ?? sign('any', 'mappin#d04c40'))()));
   return html;
 }
-export const hasSign = (kind: LandKind, act: string): boolean => !!ACTS[kind]?.[act];
+export const hasSign = (kind: LandKind, act: string): boolean => !!drawnFor(kind, act);
 
 const priced = new Map<string, string>();
 /** The good a cost names ("10 Pine Logs"), small; '' when it names none. */
