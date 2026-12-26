@@ -4302,3 +4302,11 @@ Adventurers wish for what can be had:
   days: 43 dead wishes before, none after. The realm is untouched (pins). Solo's hash moved on purpose, `--old` did not. Test: `deadgoals`.
 - `economy` counts gourd ice among the thin goods: 67 trades over twelve realms of 30 days before, 64 after, and one realm in twelve had none already.
 
+## vNEXT — Polish: nothing cut through, nothing out of reach
+- Where a box stands beside a table, each column of a window stops on its own whole row above "More" (`stopsAt`, `kit/more.ts`). Of 242 goods pages, 91 had a cut row at 1280 and 5 at 1920; none now.
+- A wide section of the Marchbook that would begin beside the box's last 40 px starts under it, at the whole width (`underBox`, `wiki/page.ts`): the tall empty strip is gone.
+- Recipes one cannot make are in reach of the keyboard: one Tab stop, arrows, Home and End; the row says why, Enter does nothing there. `rowStep` and the rest have unit tests.
+- Bug hunt in v0.264.4 to v0.266.0. Mended: on a server the open Contract Board kept its old rows after "Collect" and "Take the hunt" (`bindGame` now redraws on the mirrored contracts);
+  a sum owed at a town the map has no more is paid at any board (`paidHere`). "Collect" was pressed in a page on a trial host: gold, toast and card are right.
+- No defect found in the Filchbrock's two holes on a host (deaths, log-offs, sleep, restart in mid-run), the realm's quest pins, dead wishes in old saves. 40 awake: 38 us a tick against 16 with none, two adventurers online.
+- Not checked: a restart while the Filchbrock is down its hole, a quest pin on the map of a live page, the tick on a full realm.

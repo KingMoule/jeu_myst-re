@@ -120,3 +120,25 @@ function listHtml(page: ListPage, o: PageState): string {
   return `<div class="wp wp-list">${pathHtml(page)}<h1 class="title wp-h" id="wp-title" tabindex="-1">${escapeHtml(page.entry.title)}</h1><div class="wp-body"><div class="wp-lh">${pic}<div class="wp-lead"><p>${lineHtml(page.lead, here)}</p>${facts ? `<dl class="wp-lf">${facts}</dl>` : ''}</div></div>${chips}${table || (page.table.rows.length ? emptyHtml('🔍', escapeHtml(none), on ? `<button type="button" data-pick="">${SITE.showAll}</button>` : '') : '')}</div></div>`;
 }
 
+/** The most of the infobox (px) that a wide section may lose by starting under it. */
+const LAST = 40;
+/**
+ * A wide section stays as narrow as the room beside the infobox down to its last row. When it would begin beside no more
+ * than the box's last lines (or its margin), all the page under the box stays empty: such a one starts under the box, at
+ * the whole width. `page` is the width it would have there.
+ */
+export function underBox(page: number, box: { bottom: number }, sec: { top: number; bottom: number; width: number }): boolean {
+  const beside = box.bottom - sec.top;
+  return sec.width < page - 1 && beside <= LAST && sec.bottom - box.bottom > 2 * beside;
+}
+/** Laid on the page that stands there: once it is written, and when its width has changed. */
+export function settle(sheet: HTMLElement): void {
+  const box = sheet.querySelector('.wp-info');
+  const wide = [...sheet.querySelectorAll('.wp-sec.wide')];
+  for (const s of wide) s.classList.remove('under');
+  if (!box || !wide.length || getComputedStyle(box).float === 'none') return;
+  const at = box.getBoundingClientRect();
+  const page = wide[0].parentElement!.getBoundingClientRect().width;
+  // (one at most: those after it follow it down)
+  wide.find((s) => underBox(page, at, s.getBoundingClientRect()))?.classList.add('under');
+}

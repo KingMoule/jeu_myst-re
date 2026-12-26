@@ -64,6 +64,16 @@ describe('goals of solo adventurers', () => {
     expect(SHUT.has(of(a).goal!.mat ?? '')).toBe(false);
   });
 
+  it('nor does the catch-up of an old save bring one back', () => {
+    const g = new Game(newGame('T', 5), 5);
+    for (const a of g.s.agents) (a.goal = stock(RIM, g.now)), (a.xp.fishing = xpForLevel(50));
+    const g2 = new Game(migrate(JSON.parse(JSON.stringify(g.s))));
+    g2.sim.catchUp(4 * 3600);
+    const goals = g2.s.agents.flatMap((a) => (a.goal ? [a.goal] : []));
+    expect(goals.length).toBeGreaterThan(10);
+    expect(goals.filter((x) => x.mat && SHUT.has(x.mat))).toEqual([]);
+  });
+
   it('the realm has those goods: a goal for one stands there', () => {
     const a = { goal: stock(RIM, 0) } as AgentState;
     dropDeadGoal({ chunked: true } as Game, a);

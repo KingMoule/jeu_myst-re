@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { xpForLevel } from '../src/data/skills';
 import { MONSTER } from '../src/data/monsters';
 import { HUNT_HEAD_START, HUNT_SLOT } from '../src/data/wildlands';
-import { refOf } from '../src/game/actor';
+import { mine, refOf } from '../src/game/actor';
+import { contractsOf } from '../src/game/contracts';
 import { Game, type Monster } from '../src/game/game';
 import { geoMix } from '../src/game/realm/geo';
 import type { BigWorld } from '../src/game/realm/bigworld';
@@ -198,6 +199,19 @@ describe('the hunt, by the realm\'s own loop', () => {
     const due = g.s.contracts.wildHunt!.due!;
     expect(due.length).toBeLessThan(10);
     expect(due.reduce((n, d) => n + d.gold, 0)).toBe(owed);
+  });
+
+  it('a town the map no longer has: any board pays what it owed; one it has still pays its own alone', () => {
+    const g = peopled(0, { shared: true });
+    look(g);
+    const { from, to } = openHunt(g)!;
+    const kept = { slot: 2, name: 'B', to, toName: 'There', gold: 40 };
+    contractsOf(mine(g)).wildHunt = { due: [{ slot: 1, name: 'A', to: 'gone_town', toName: 'Gone', gold: 30 }, kept] };
+    const purse = g.p.gold;
+    toHub(g, from);
+    expect(collectHunt(g)).toBe('ok');
+    expect([g.p.gold - purse, g.s.contracts.wildHunt]).toEqual([30, { due: [kept] }]);
+    expect(collectHunt(g)).toBe('elsewhere');
   });
 
   it('take, slay, collect at the far end alone, once', () => {

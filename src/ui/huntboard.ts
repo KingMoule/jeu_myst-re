@@ -5,7 +5,7 @@ import { MONSTER } from '../data/monsters';
 import { HUNT_DUE_MAX } from '../data/wildlands';
 import type { Game } from '../game/game';
 import { act } from '../game/ops';
-import { huntEnds, huntHub, openHunt, type HuntPosting } from '../game/realm/wildhunt';
+import { huntEnds, openHunt, paidHere, type HuntPosting } from '../game/realm/wildhunt';
 import { plainCell, rowHtml, sectHtml, tagHtml } from './kit/kit';
 import { whoWhen } from './needsboard';
 import { coinHtml } from './text';
@@ -16,9 +16,8 @@ const pay = (gold: number, under: string) => `<div class="ct-pay"><div class="go
 export function huntBoardHtml(g: Game): string {
   const { hunt: h, wildHunt: own } = g.s.contracts;
   const rows: string[] = [];
-  const here = huntHub(g);
   for (const d of own?.due ?? []) {
-    const at = d.to === here;
+    const at = paidHere(g, d);
     rows.push(
       rowHtml({
         pic: plainCell('🐾', d.name),

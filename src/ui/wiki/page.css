@@ -63,6 +63,8 @@
 .wp-sec.wide { display: flow-root; min-width: min(100%, 440px); }
 /* (five columns with what a thing takes among them want the whole page: they start under the infobox) */
 .wp-sec.whole { min-width: min(100%, 560px); }
+/* (one that would begin beside the infobox's last lines starts under it: `settle` in page.ts) */
+.wp-sec.under { clear: right; }
 #marchbook .wp-sec h3 { display: flow-root; margin: 0 0 8px; padding: 0; border: 0; font: 700 18px/1.3 var(--cut); color: var(--fg); scroll-margin-top: 10px; }
 .wp-sec h3::before { content: ''; display: block; height: 6px; margin-bottom: 5px; background: var(--soot); clip-path: var(--cutline); }
 .wp-sec > p + p, .wp-sec > p + div { margin-top: 9px; }

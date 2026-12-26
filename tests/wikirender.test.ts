@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EMPTY, NO_WORDS, NOTES, SITE } from '../src/data/wiki/site';
 import type { Page, Table } from '../src/game/wikitypes';
-import { pageHtml } from '../src/ui/wiki/page';
+import { pageHtml, underBox } from '../src/ui/wiki/page';
 import { iconHtml, pictureHtml } from '../src/ui/wiki/pictures';
 import { firstSentence, previewHtml } from '../src/ui/wiki/preview';
 import { cellHtml, lineHtml, nextSort, numberIn, numHtml, sortAtFirst, sortRows, SORTS_FROM, tableHtml } from '../src/ui/wiki/table';
@@ -235,4 +235,16 @@ it('keeps a figure and its unit on one line', () => {
   expect(cellHtml('1.6 s')).toBe('1.6\u00a0s');
   expect(cellHtml('4 min a batch')).toBe('4\u00a0min a batch');
   expect(cellHtml('12 of 27 sheets')).toBe('12 of 27 sheets');
+});
+
+describe('a wide section and the infobox', () => {
+  const sec = (top: number, bottom: number, width = 620) => underBox(910, { bottom: 500 }, { top, bottom, width });
+  it('starts under the box when only its last lines are beside it, and leaves it alone otherwise', () => {
+    expect(sec(490, 800), 'the last lines').toBe(true);
+    expect(sec(460, 800), 'forty at most').toBe(true);
+    expect(sec(508, 590), 'held narrow by its margin alone').toBe(true);
+    expect(sec(455, 800), 'more of the box than that is worth its place').toBe(false);
+    expect(sec(517, 800, 910), 'under it already').toBe(false);
+    expect(sec(470, 540), 'a short one leaves little empty').toBe(false);
+  });
 });

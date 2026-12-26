@@ -16,14 +16,14 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   menus. A hunter's review of release 1 (3.5/5): "livelier, not a destination". Wild haunts within 14 tiles of the road: Scorchwell-Slagwatch
   13 of 64, Hollin Cross-Scorchwell 6 of 58, Brindlehollow-Hollin Cross 2 of 91, Gullwick-Beaconhold and Sallowmere-its Stockade none. In this order:
   1. The posted hunt: done. Left: whoever dealt over 30 % of a beast's health and lost is still paid when another kills it much later (`game.ts`, contributors kept after a full heal; mending it moves solo's hash);
-  a sum owed at a town that no longer exists stays for ever (`sanitizeHunt`); a hare's spot can be 30 tiles from a hub; what the critics say of it once played.
+  a hare's spot can be 30 tiles from a hub; what the critics say of it once played.
   2. The Filchbrock's find and its second hole: done. Left: a try on a live server; an archer alone never gets its find (0 %, since release 1), one with a sword 11 % against two holes.
   3. The Slagyoke. 4. The Three-Door Sett. 5. The Miscounted Row. For all three, the two roads that have nothing come first.
 - [ ] Realm adventurers may wish for goods that are closed there (`absentGoods`: sigil parts, another season's goods): `pickGoal` does not ask. Not measured; mending it moves the realm's pins.
 - [ ] Low by 3D night still (idle, edge 9-10 against 15 for the middle beast): wraith, stalker, siltcoil, snowheaver, golem. `foeMost` (`nightglint.ts`) or `pale` in a coat, whichever leaves the day alone.
 - [ ] Realm quests: `q_bread_bristles` 4 and `q_held_to_straw` 0 still say "the Greenwood" in their text; "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
-- [ ] Menus, left of v0.264's critics: a box beside a table can still show a cut row above "More" ("Held" on Webmend Salve at 1280); goods pages at 1920 not sampled, `blk_field` has a tall strip;
-  recipes one cannot make are out of the keyboard's reach; the keyboard's paths have no test.
+- [ ] Menus, left of vNEXT: the book's rule for a section that starts under the box leaves a gap of up to 69 px at 1920 (89 at 1280; soften with `LAST`, `wiki/page.ts`);
+  not tried: interface scale 125 %, a real screen reader, stations other than the forge, book pages other than goods.
 - [ ] Tests near their limit on a loaded machine: `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
 - [ ] Items 2: bring the solo processor cost down before waves 3-4 go in. `feat/n26-bookcpu` (2d88e7ca, pushed, not released): exact (all three hashes equal), `wantWares` 10-15 % and `aimRow` 20 % cheaper a call,
   no gain shown on a whole catch-up (busy machine). No hot spot is left in the book. Measure it on a quiet machine, 3 seeds x 3 runs in turn, then release or drop; `driftBeliefs` (5 %) grows with the goods.

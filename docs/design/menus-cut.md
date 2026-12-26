@@ -53,6 +53,8 @@ Letters: *Cut Block* and *Cut Line* go through `scripts/font.ts` (`src/ui/font/`
 6. *Check* 1280x720, 1920x1080, scale 125 %, day and night, and every text's contrast (4.5:1, 13 px; counts on cells: by eye).
 7. *Speed*: no `:has()` on what changes often, `content-visibility` on long lists, only `transform` and `opacity` move in the player's frame.
 8. *More below*: `kit/more.ts` stops a scrolling sheet on a whole row, never on a heading alone, and puts the "More" tab on its foot; nothing to do but use the kit's sheets.
+   What stands side by side (a box beside a table) stops each on its own row, by a step in the cut.
+9. *Rows out of reach* still take the keyboard (`Row.stop`): one stop for Tab, the arrows walk them all, Enter does nothing there and the reason is read out.
 
 ## What it is bad at
 Loud when three windows are open: the ink stays under a third of each. Coloured words are lost on ink: meaning goes to weight, place or a mark.

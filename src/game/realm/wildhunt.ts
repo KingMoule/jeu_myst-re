@@ -330,10 +330,9 @@ export function takeHunt(g: Game): HuntResult {
 export function collectHunt(g: Game): HuntResult {
   const own = contractsOf(mine(g)).wildHunt;
   if (!own?.due?.length) return 'gone';
-  const here = huntHub(g);
-  const got = own.due.filter((d) => d.to === here);
+  const got = own.due.filter((d) => paidHere(g, d));
   if (!got.length) return 'elsewhere';
-  own.due = own.due.filter((d) => d.to !== here);
+  own.due = own.due.filter((d) => !got.includes(d));
   if (!own.due.length) delete own.due;
   const gold = got.reduce((n, d) => n + d.gold, 0);
   g.credit(refOf(g), gold, 'contract');
@@ -345,7 +344,13 @@ export function collectHunt(g: Game): HuntResult {
 }
 
 /** The hub whose board the acting player stands at. */
-export const huntHub = (g: Game): string | undefined => bigOf(g)?.plan.nearestHub(g.p.x, g.p.y, true)?.id;
+const huntHub = (g: Game): string | undefined => bigOf(g)?.plan.nearestHub(g.p.x, g.p.y, true)?.id;
+
+/** Does the board the acting player stands at pay `d`: its own town's, or any board once the map has no such town? */
+export const paidHere = (g: Game, d: HuntDue): boolean => {
+  const here = huntHub(g);
+  return !!here && (d.to === here || !bigOf(g)!.plan.hub(d.to));
+};
 
 // ---- the adventurers (realm/folk.ts)
 

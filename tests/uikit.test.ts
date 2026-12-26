@@ -7,7 +7,7 @@ import { PLAYER_RECIPES, type StationId } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
-import { barHtml, filterHtml, focusKey, found, gearCell, goodCell, gridStep, headHtml, needsHtml, rowHtml, tabsHtml, tipHtml } from '../src/ui/kit/kit';
+import { barHtml, filterHtml, focusKey, found, gearCell, goodCell, gridStep, headHtml, needsHtml, rowHtml, rowStep, tabsHtml, tipHtml } from '../src/ui/kit/kit';
 import { MENUS } from '../src/ui/kit/menus';
 import { askedLine, linksHtml, linksOf, madeAt, recipeState } from '../src/ui/kit/links';
 import { sheetHtml } from '../src/ui/kit/sheet';
@@ -67,6 +67,23 @@ describe('the kit', () => {
   it('arrows stay on the grid', () => {
     expect([gridStep('ArrowRight', 7, 11, 8), gridStep('ArrowDown', 2, 11, 8), gridStep('ArrowDown', 5, 11, 8), gridStep('ArrowUp', 5, 11, 8), gridStep('End', 0, 11, 8)]).toEqual([8, 10, 5, 5, 10]);
     expect(gridStep('b', 0, 11, 8)).toBeUndefined();
+  });
+  it('arrows go from a recipe to the next, over those that cannot be made, and come back to the same button', () => {
+    const stops = [3, 1, 1, 3]; // (1, 5, All; two that lack something; 1, 5, All)
+    expect(rowStep('ArrowDown', stops, 0, 2)).toEqual([1, 0, 2]);
+    expect(rowStep('ArrowDown', stops, 1, 0, 2)).toEqual([2, 0, 2]);
+    expect(rowStep('ArrowDown', stops, 2, 0, 2), 'All again').toEqual([3, 2, 2]);
+    expect(rowStep('ArrowUp', stops, 3, 1, 2), 'the button stood on now is the one kept').toEqual([2, 0, 1]);
+    expect([rowStep('ArrowUp', stops, 0, 1), rowStep('ArrowDown', stops, 3, 1)], 'the ends hold').toEqual([[0, 1, 1], [3, 1, 1]]);
+    expect([rowStep('End', stops, 0, 0), rowStep('Home', stops, 3, 2)]).toEqual([[3, 0, 0], [0, 2, 2]]);
+    expect([rowStep('ArrowRight', stops, 0, 0), rowStep('ArrowRight', stops, 0, 2), rowStep('ArrowLeft', stops, 1, 0)]).toEqual([[0, 1, 1], [0, 2, 2], [1, 0, 0]]);
+    for (const key of ['Enter', ' ', 'Tab', 'Escape', 'w']) expect(rowStep(key, stops, 1, 0), key).toBeUndefined();
+  });
+  it('a row that cannot be done is a stop that says why, not a button', () => {
+    const h = rowHtml({ pic: goodCell('bar_copper'), name: 'Copper Bar', why: 'Need 3 Ore', stop: 'Copper Bar, cannot be made: Need 3 "Ore"' });
+    expect(h).toMatch(/^<div class="recipe" role="group" tabindex="-1" aria-label="Copper Bar, cannot be made: Need 3 &quot;Ore&quot;"/);
+    expect(h).not.toContain('role="button"');
+    expect(rowHtml({ pic: '', name: 'a' })).not.toContain('tabindex');
   });
   it('a control is found again by its data, never by its tooltip', () => {
     const el = { tagName: 'BUTTON', id: '', attributes: [{ name: 'class', value: 'on' }, { name: 'data-c', value: 'a"b' }, { name: 'data-tip', value: 't9' }] };
