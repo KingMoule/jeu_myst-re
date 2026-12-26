@@ -54,5 +54,10 @@ describe('a woken Filchbrock led off to its leash', () => {
     tick(g, 5);
     expect(m.target).toBeNull();
     expect(g.floaters.filter((f) => f.text === 'cornered!')).toEqual([]);
+    // (nor does that one keep it from another, farther from it, whom it can have)
+    Object.assign(g.p, { x: x - 8, y });
+    g.p.xp.combat = xpForLevel(30);
+    tick(g, 0.1);
+    expect(m.target).toBe(g.actor.ref);
   });
 });

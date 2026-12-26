@@ -139,9 +139,13 @@ function inTheWay(m: Monster, den: Hole, x: number, y: number): boolean {
 /** May it turn on this player? Not on one on quiet ground, unless they have struck it. */
 const foe = (g: Game, a: Actor, m: Monster): boolean => g.engageable(a, m) || (m.contrib.has(a.ref) && g.fitToFight(a, m));
 
+/** Would the leash (Game.updateMonsters) leave it a quarry at (x, y): both within reach of its home, and that not somewhere safe? */
+const holds = (g: Game, m: Monster, x: number, y: number): boolean =>
+  dist(x, y, m.homeX, m.homeY) <= LEASH_R && dist(m.x, m.y, m.homeX, m.homeY) <= LEASH_R && !g.world.safeAt(x, y);
+
 /**
  * The nearest to `m` of those in its way to `den` (null: anywhere within PILFER_TURN of it): a player it may turn on (`all`: one who only
- * stands there on quiet ground too), or an adventurer whose target it is. Null: nobody.
+ * stands there on quiet ground too), or an adventurer whose target it is. One called up at a place looks at nobody its leash would take from it. Null: nobody.
  */
 function inItsWay(g: Game, m: Monster, den: Hole | null, all = false): Ref | null {
   let best: Ref | null = null;
@@ -151,7 +155,7 @@ function inItsWay(g: Game, m: Monster, den: Hole | null, all = false): Ref | nul
   for (let i = 0; i < roster.length; i++) {
     const c = charOf(g, roster[i]);
     const d = dist(m.x, m.y, c.x, c.y);
-    if (d >= bd || (den && !inTheWay(m, den, c.x, c.y)) || !(all ? g.fitToFight(roster[i], m) : foe(g, roster[i], m))) continue;
+    if (d >= bd || (den && !inTheWay(m, den, c.x, c.y)) || !(all ? g.fitToFight(roster[i], m) : foe(g, roster[i], m)) || (m.woken && !holds(g, m, c.x, c.y))) continue;
     best = roster[i].ref;
     bd = d;
   }
@@ -160,7 +164,7 @@ function inItsWay(g: Game, m: Monster, den: Hole | null, all = false): Ref | nul
     const a = agents[i];
     if (!a.online || a.hp <= 0) continue;
     const d = dist(m.x, m.y, a.x, a.y);
-    if (d >= bd || (den && !inTheWay(m, den, a.x, a.y)) || g.sim.rt.get(a.id)?.target !== m) continue;
+    if (d >= bd || (den && !inTheWay(m, den, a.x, a.y)) || g.sim.rt.get(a.id)?.target !== m || (m.woken && !holds(g, m, a.x, a.y))) continue;
     best = a.id;
     bd = d;
   }
@@ -211,21 +215,14 @@ export function pilferHit(g: Game, m: Monster, _src: Ref): void {
   else if (!m.bolts) run(g, m);
 }
 
-/** Would the leash (Game.updateMonsters) leave it that quarry: both within reach of its home, and `ref` not somewhere safe? */
-function holds(g: Game, m: Monster, ref: Ref): boolean {
-  const p = g.posOf(ref);
-  return !!p && dist(p.x, p.y, m.homeX, m.homeY) <= LEASH_R && dist(m.x, m.y, m.homeX, m.homeY) <= LEASH_R && !g.world.safeAt(p.x, p.y);
-}
-
 /**
  * One called up at a place (wild/wake.ts) has no hole to run to: cornered from the first, it turns on whoever is nearest.
- * On nobody its leash would take from it the same tick: it would turn on them again the next, for as long as they stood there.
+ * (On nobody its leash would take from it the same tick, `inItsWay`: it would turn on them again the next, and so on.)
  */
 function standsItsGround(g: Game, m: Monster): boolean {
   m.bolts = 1;
   if (!m.target) {
-    const ref = inItsWay(g, m, null);
-    if (ref !== null && holds(g, m, ref)) m.target = ref;
+    m.target = inItsWay(g, m, null);
     if (m.target) g.floatSeen(m.x, m.y - 0.9 * m.size, 'cornered!', '#ff9a4a');
   }
   return false;
