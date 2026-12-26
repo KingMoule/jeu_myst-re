@@ -13,10 +13,11 @@ No player report open. Main green at v0.264.3. No new note from Codex (ID above 
 | Quests on the realm name and mark their place; the reeds are safe to answer | gameplay-programmer | done (23:34) |
 | Polish: what the critics left in the menus, the keyboard alone | ui-ux-designer | done, v0.264.4 |
 | QA: the season's turn, owed marks, picking through a house, a hunt since v0.259.0 | qa-tester | done, v0.264.4 |
-| Performance or adventurers: the processor cost of the item book in solo | engine-programmer | open: first pick of the next session |
-| Adventurers: solo wishes only for goods solo has (new hashes) | gameplay-programmer | open |
-| The Cairnback by 3D night | technical-artist | open, polish |
-| The posted hunt on a trial home server in a page; its fight with a player who can be hurt | qa-tester | open |
+| Performance or adventurers: the processor cost of the item book in solo | engine-programmer | in work (1:36 session), `feat/n26-bookcpu` |
+| Adventurers: solo wishes only for goods solo has (new hashes) | gameplay-programmer | in work (1:36), `feat/n26-wishes` |
+| The Cairnback by 3D night | technical-artist | in work (1:36), `feat/n26-cairn` |
+| The posted hunt on a trial home server in a page; its fight with a player who can be hurt | qa-tester | in work (1:36), `feat/n26-qa` |
+| The wild, release 2, item 2: the Filchbrock's find and its second hole | gameplay-programmer | in work (1:36), `feat/n26-pilfer` |
 
 Lessons: a quest is not done until its steps were pressed in a page once. A new row on a realm's board moves the two host pins (`server-s36-pins`, `server-s36b-pins`): run them early.
 
