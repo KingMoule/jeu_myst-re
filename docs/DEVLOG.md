@@ -4377,4 +4377,5 @@ Adventurers wish for what can be had:
 - The tree is drawn in two depths, and what hangs on it follows the goods. Two players who reach for one good: the second is refused in words and loses nothing (`gone`, `landAct`).
 - Goal box: a quest's countdown has a line of its own; beside the words it left them about 70 px.
 - Solo's simhash unmoved. Pins moved for new rows: `TOWN_BOOK` 887 to 919, `chatlately` 58 to 59, first lands 8 to 9.
+- The gate, two pages on a trial host: one swaps, both see the peg and the name change, the day's second is refused, 0 page errors. Hostile act ids are refused.
 - Not checked: the tree in motion, the haul step walked for real, how long four Barktan Leather take to sell on a live realm.
