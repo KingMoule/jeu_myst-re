@@ -4353,3 +4353,14 @@ Adventurers wish for what can be had:
 - Below Combat 10 a player is warned 24 tiles short of the hut, at most every 10 minutes (`hutWarn`): on a real walk the first bite came 5.8 s after it, and never to one who stopped. The ground itself is as hard as before.
 - Eleven scenarios on the two-player host (`qa_hut`): a mark out over a day's turn, a restart, a death, a leaver; the quest walked to its claim. Solo's simhash unmoved.
 - Not checked: a live server's page, 2D of the cards.
+
+## vNEXT — What was never unhitched
+- Priority served: content at the late middle levels, on the realm. The last beast of the wild's release 2 (`docs/design/wild2.md`, `game/wild/yoked.ts`): the Slagyoke, land G, 30-42, 14 of a hundred of its ordinary haunts.
+- Two of one haunt are a pair with a chain between them. They part for 1.3 s, the lane on the ground, then run: whoever the front passes is struck once. A trunk or a rock under the chain throws both down for 3.5 s, blows
+  x1.5. One dead, the other is slow for good and never pairs again. Adventurers step out of the lane.
+- A run that meets nobody leaves them winded 2.5 s, not the spec's 1 s: a hero with a sword needs 1.7 s to reach them, and dodging paid nothing.
+- Goods: Yoke Link (the bellfounders ask for it), Yokebearer Greaves (Smithing 37), a melt into cobalt (Smithing 35).
+- Fights, 40 each, a 36 with a sword: in rare gear 98-100 % won, with 93 % of its life lost if the runs are ignored, 84 % dodged, 54 % when each is led into a tree; in uncommon gear 0, 8 and 63 %. Its neighbours in pairs: 0-3 % ignored.
+- Drawn in both views: walk, run, sprawl, lane, a chain of 16 links, slack or taut. Bench, idle: edge 19.6 by day and 25.7 by night in 3D (Cairnback 15.9 and 18.4). The lane is drawn once a pair.
+- Solo's full and core hashes move for the new book rows; without the rows the full one is the same, and `--old` did not move. Pins moved for new rows only (`townreach`, `realm2content`).
+- Not checked: the gait and the chain in motion, a ranged hero, adventurers' win rate against a pair.

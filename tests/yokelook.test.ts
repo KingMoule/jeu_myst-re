@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ChainRun, Monster } from '../src/game/game';
 import { YOKE_ROWS } from '../src/render/foes';
-import { CHAIN_LINKS, CHAIN_WIDE, chainWindup, linkAt, posed, type LinkAt } from '../src/render/hazards';
+import { CHAIN_LINKS, chainWindup, linkAt, posed, type LinkAt } from '../src/render/hazards';
+import { CHAIN_WIDE } from '../src/game/wild/yoked';
 
 const run = (off: number, wind = 1): ChainRun => ({ lead: 1, x0: 0, y0: 0, ux: 1, uy: 0, len: 8, off, wind, at: 0, hit: [] });
 const beast = (o: Partial<Monster> = {}): Monster => ({ id: 1, def: { shape: 'yoke' }, ...o }) as Monster;

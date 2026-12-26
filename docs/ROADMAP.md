@@ -18,7 +18,8 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   1. The posted hunt: done. Left: whoever dealt over 30 % of a beast's health and lost is still paid when another kills it much later (`game.ts`, contributors kept after a full heal; mending it moves solo's hash);
   a hare's spot can be 30 tiles from a hub; what the critics say of it once played.
   2. The Filchbrock's find and its second hole: done. Left: a try on a live server; an archer alone never gets its find (0 %, since release 1), one with a sword 11 % against two holes.
-  3. The Slagyoke, on the two roads that have nothing first. 4. The Three-Door Sett and the Miscounted Row: done. Left: a try by two pages on one live server; the site picker knows no side,
+  3. The Slagyoke: done (what it was specced from, the local branch `feat/n-world-r2`, is no longer needed for it). Left: a posted hunt for it (a new row in `HUNT_WAYS` reshuffles the slots, so the postings already up);
+  dodging a run saves a swordsman only 9 points of life (`MISS_DOWN`), the tree is the reward; seen in motion on a live realm. 4. The Three-Door Sett and the Miscounted Row: done. Left: a try by two pages on one live server; the site picker knows no side,
   so neither stands towards an empty road; a woken Cairnback pulled over 13 tiles away heals whole; a fit player idling by keeps a beast up and the act shut; another's card does not show that one is up;
   the tenant is easy for a 20 (24 of 24, 3-4.5 s); the row's card needs "More" at 1280 once its rows carry a reason.
 - [ ] Low by 3D night still: the golem (edge 10; more light does not help, its outline only rises to the ash's tone: an edge drawn at night only). The snowheaver by DAY (edge 8.7, 52 % lost).

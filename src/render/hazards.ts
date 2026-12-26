@@ -15,6 +15,7 @@
  * colours are pure and unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
+import { CHAIN_WIDE } from '../game/wild/yoked';
 import {
   BANNER_FOOT,
   BANNER_R,
@@ -844,8 +845,6 @@ function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: num
   ctx.globalAlpha = 1;
 }
 
-/** How wide a yoked pair's chain sweeps, in tiles. */
-export const CHAIN_WIDE = 5;
 /** How far through walking apart a yoked pair is (0..1); -1: they are not, or they run already. */
 export const chainWindup = (now: number, m: Monster): number => {
   const C = m.chain;
