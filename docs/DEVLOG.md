@@ -4344,3 +4344,12 @@ Adventurers wish for what can be had:
 - Solo's simhash unmoved. Pins moved for the new rows: `TOWN_BOOK` 839 to 887, `chatlately` 57 to 58, first lands 7 to 8.
 - `l2-talk` waited 60 ms after the sender's ack for another player's line; it now waits for the line itself (failed once on GitHub, on a loaded runner).
 - Not checked: the haul step walked for real, the taper step and the claim on a live server, the next day's reset there, 2D of the card.
+
+## vNEXT — Polish: read at a glance
+- The cards of the places (first lands and the wild): a drawn picture for each act (`ui/placesigns.ts`), the gain in heavy type, the cost beside its button, a reason shared by several acts said once. The cairn card goes from
+  about 870 to 520 px high, the sett's from 460 to 330; there the whole row is drawn with the act's own one lit, which says where it stands and nothing more. An open card's place no longer has its plate over it.
+- `ks_struck_mark` and `ks_blank_label` have pictures of their own. A test fails if an act has no picture or two share one (`placecard`).
+- Bug hunt in v0.268.0. Mended: two steps of `q_one_gold_down` were marked at the vale only, now at the hut (`toldBefore`, `quests.ts`); goods that did not fit went to the mailbox without a word (`give`, every first land).
+- Below Combat 10 a player is warned 24 tiles short of the hut, at most every 10 minutes (`hutWarn`): on a real walk the first bite came 5.8 s after it, and never to one who stopped. The ground itself is as hard as before.
+- Eleven scenarios on the two-player host (`qa_hut`): a mark out over a day's turn, a restart, a death, a leaver; the quest walked to its claim. Solo's simhash unmoved.
+- Not checked: a live server's page, 2D of the cards.
