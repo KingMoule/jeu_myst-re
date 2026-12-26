@@ -14,7 +14,7 @@ import { noticed } from '../behaviors';
 import type { Game, Monster, Ref } from '../game';
 import { makeItem, randomDrop } from '../loot';
 import { geoMix } from '../realm/geo';
-import type { Payee } from '../shares';
+import { LEASH_R, type Payee } from '../shares';
 
 /** How near a player makes it run; how far from its hole it goes looking. */
 export const PILFER_WARY = 5;
@@ -211,11 +211,21 @@ export function pilferHit(g: Game, m: Monster, _src: Ref): void {
   else if (!m.bolts) run(g, m);
 }
 
-/** One called up at a place (wild/wake.ts) has no hole to run to: cornered from the first, it turns on whoever is nearest. */
+/** Would the leash (Game.updateMonsters) leave it that quarry: both within reach of its home, and `ref` not somewhere safe? */
+function holds(g: Game, m: Monster, ref: Ref): boolean {
+  const p = g.posOf(ref);
+  return !!p && dist(p.x, p.y, m.homeX, m.homeY) <= LEASH_R && dist(m.x, m.y, m.homeX, m.homeY) <= LEASH_R && !g.world.safeAt(p.x, p.y);
+}
+
+/**
+ * One called up at a place (wild/wake.ts) has no hole to run to: cornered from the first, it turns on whoever is nearest.
+ * On nobody its leash would take from it the same tick: it would turn on them again the next, for as long as they stood there.
+ */
 function standsItsGround(g: Game, m: Monster): boolean {
   m.bolts = 1;
   if (!m.target) {
-    m.target = inItsWay(g, m, null);
+    const ref = inItsWay(g, m, null);
+    if (ref !== null && holds(g, m, ref)) m.target = ref;
     if (m.target) g.floatSeen(m.x, m.y - 0.9 * m.size, 'cornered!', '#ff9a4a');
   }
   return false;
