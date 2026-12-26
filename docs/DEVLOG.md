@@ -4261,7 +4261,7 @@
 - The keyboard alone opens, moves, acts and closes in bags, crafting, market, questbook and Contract Board; focus stays in a window when the pressed control goes.
   No unit test holds it: it was pressed in a page only. Recipes one cannot make are still out of its reach.
 
-## vNEXT — A reason to set out
+## v0.265.0 — A reason to set out
 - Priority served: content at every stage, on the realm. The wild's release 2, first slice (`docs/design/wild2.md`; `game/realm/wildhunt.ts`, `ui/huntboard.ts`): every 8 hours the
   Contract Board posts one named, tougher wild beast at a spot between two towns; taken at any board, paid at the far one, once per posting per player. What is owed does not lapse.
 - Beaten to it: the card says by whom and when the next goes up, and the slot is free. Adventurers of the level go too, only on ground a player keeps awake, with one line from the real kill.
