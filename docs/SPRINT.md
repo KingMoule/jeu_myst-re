@@ -5,13 +5,20 @@ night replaces everything below the acknowledgements. Older boards: git history.
 
 ACK P5-e01077f | reviewed by the local and the cloud lead | accepted: town art v1 kept whole, FPS round two rebased on it | open: save stalls and the DIFFERENT restart at high --folk (server QA), 1440p, physical phones, a listening pass, two devices through an interrupted restore
 
-## Tonight (Dec 24 -> 25)
-- The local lead shipped v0.253.0 to v0.263.0 (DEVLOG): items wave 2, the Marchbook's two releases, the wild lot, the talk's third round, the season's work, the menus' new look.
-- The cloud session of 5:34 (Toronto): v0.264.0 (a quest over the wild's two places, their pages, a bug hunt in v0.262.0) and the release after it (five loose ends of the menus).
-- The last cloud session (7:34): critics and QA played the night. Newcomer 4/5, editor 3/5. Main finding: the new quest could not be got past its first step, for a button never
-  drawn: found by looking at the page, where the headless test had pressed the act directly. Fixed with a dozen small things in the release after v0.264.2.
-- Lesson: a quest is not done until its steps were pressed in a page once.
-- Slipped: the full playtest of the wild's beasts and of a raising; what the critics left is on the roadmap, marked (critics).
+## Tonight (Dec 25 -> 26)
+No player report open. Main green at v0.264.3. No new note from Codex (ID above still current).
+| Goal | Role | State |
+|---|---|---|
+| The wild, release 2, slice 1: the posted hunt | gameplay-programmer | done (23:34), with the row below in the release after v0.264.4 |
+| Quests on the realm name and mark their place; the reeds are safe to answer | gameplay-programmer | done (23:34) |
+| Polish: what the critics left in the menus, the keyboard alone | ui-ux-designer | done, v0.264.4 |
+| QA: the season's turn, owed marks, picking through a house, a hunt since v0.259.0 | qa-tester | done, v0.264.4 |
+| Performance or adventurers: the processor cost of the item book in solo | engine-programmer | open: first pick of the next session |
+| Adventurers: solo wishes only for goods solo has (new hashes) | gameplay-programmer | open |
+| The Cairnback by 3D night | technical-artist | open, polish |
+| The posted hunt on a trial home server in a page; its fight with a player who can be hurt | qa-tester | open |
+
+Lessons: a quest is not done until its steps were pressed in a page once. A new row on a realm's board moves the two host pins (`server-s36-pins`, `server-s36b-pins`): run them early.
 
 ## Next
-The top of the roadmap. First the owner's impression of the menus, then the wild's release 2 (stubs local, `feat/n-world-r2`).
+The top of the roadmap. First the owner's impression of the menus, then the rest of the wild's release 2 (stubs local, `feat/n-world-r2`).

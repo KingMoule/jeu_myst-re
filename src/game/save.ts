@@ -18,6 +18,7 @@ import { newMarket, trimSeries } from './market';
 import { newContracts, sanitizeAftermath, sanitizeContracts3, sanitizeContracts4 } from './contracts';
 import { sanitizeContracts5 } from './gatherings';
 import { sanitizeNeeds } from './needs';
+import { sanitizeHunt } from './realm/wildhunt';
 import { repairGranary } from './granary';
 import { ensureRuins, realmDay } from './ruins';
 import { ensurePlaces, ensureRealmOmens } from './places';
@@ -268,6 +269,7 @@ export function migrate(raw: any): GameState {
   sanitizeAftermath(raw);
   sanitizeContracts5(raw);
   sanitizeNeeds(raw);
+  sanitizeHunt(raw);
   sanitizeTown(raw);
   sanitizeDry(raw.player);
   return raw as GameState;

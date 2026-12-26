@@ -34,7 +34,11 @@ import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
 import { DAY_CYCLE_MS, dayPhase, timeOfDay, type DayPart } from '../render/daylight';
 import { MAT } from '../data/items';
-import { PLACE } from '../data/places';
+import { PLACE, PLACES } from '../data/places';
+import { ZONES } from '../data/monsters';
+import { FIRST_LANDS } from '../data/firstlands';
+import { WILD_LANDS } from '../data/wildlands';
+import type { GameWorld } from './worldlike';
 import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID, type SkillId } from '../data/skills';
 import { taughtName } from '../data/recipes';
@@ -1376,7 +1380,87 @@ function stepMark(g: Game, qid: string, def: QuestDef, run: QuestRun): GoalTarge
   if (!mark || mark === 'none') return undefined;
   if (mark !== 'zone') return mark;
   const zones = stepZones(g, def, st);
-  return zones.length ? { zone: zones } : undefined;
+  const real = stepLands(g, def, st);
+  if (!real) return zones.length ? { zone: zones } : undefined;
+  if (real.spot) return { spot: real.spot };
+  if (real.here.includes(g.world.landAt!(g.p.x, g.p.y))) return undefined;
+  return real.lands.length ? { zone: [...new Set(real.lands.map((l) => l.zone))], lands: real.lands.map((l) => l.name) } : undefined;
+}
+
+const PLACE_NAMES: readonly { id: string; name: string }[] = [...PLACES, ...WILD_LANDS, ...FIRST_LANDS];
+const says = (text: string, name: string) => text.toLowerCase().includes(name.toLowerCase().replace(/^the /, ''));
+/** The place a step's own words name openly, if any. */
+const saidPlace = (st: StepDef): string | undefined => PLACE_NAMES.find((p) => says(st.text, p.name))?.id;
+
+/**
+ * A 'zone' step whose place is for the player to find: its place goes unnamed in its words, or it is a riddle's that names
+ * none. On a chunked realm, whose lands are the size of a solo world, naming the land or marking it would answer it.
+ */
+export function stepHides(def: QuestDef, st: StepDef): boolean {
+  if (st.mark !== 'zone') return false;
+  const site = PLACE_NAMES.find((p) => p.id === st.where?.site);
+  return site ? !says(st.text, site.name) : def.kind === 'riddle' && !saidPlace(st);
+}
+
+export interface StepLands {
+  /** The realm's own lands to head for, by the plan. */
+  lands: { name: string; zone: number }[];
+  /** Every land it can be done in, by name: `lands`, and the easier and harder ones of the same families, whose beasts, camps and ruins are the same. */
+  here: string[];
+  /** The place its words name, where this realm has it. */
+  spot?: string;
+}
+/**
+ * On a chunked realm, where a 'zone' step plays: the land of the place it names, else those of the open lands of its
+ * families (stepZones) that suit the quest's levels, narrowed to what its words name. Empty: it says nothing (a step
+ * that hides its place, or no such land is open). Null in the solo world, whose zones are its lands.
+ */
+export function stepLands(g: Game, def: QuestDef, st: StepDef): StepLands | null {
+  const w = g.world;
+  if (!w.landsOf || !w.landAt) return null;
+  if (stepHides(def, st)) return { lands: [], here: [] };
+  const said = saidPlace(st);
+  const ids = [st.where?.site, said, ...leaves(st.goal).map((c) => ('id' in c ? c.id : undefined))];
+  for (const id of ids) {
+    const at = id && PLACE_NAMES.some((p) => p.id === id) ? w.placeSpot?.(id) : null;
+    const name = at && w.landAt(at.x, at.y);
+    if (at && name) return { lands: [{ name, zone: w.farZoneAt ? w.farZoneAt(at.x, at.y) : w.zoneAt(at.x, at.y) }], here: [name], ...(id === said ? { spot: id } : {}) };
+  }
+  return landsFor(w, stepZones(g, def, st), def.band, st.text);
+}
+
+/** Words that send one out of the first town's gates. */
+const BY_TOWN = /\bof town\b|\b[A-Z][a-z]+ Gate\b/;
+function landsFor(w: GameWorld, zones: readonly number[], band: readonly [number, number], text = ''): StepLands {
+  const said = zones.filter((z) => z > 0 && says(text, ZONES[z].name));
+  const all = (said.length ? said : zones).flatMap((zone) => w.landsOf!([zone]).map((l) => ({ name: l.name, zone, fit: Math.min(l.band[1], band[1]) - Math.max(l.band[0], band[0]) + 1 })));
+  const best = Math.max(0, ...all.map((l) => l.fit));
+  let to = all.filter((l) => says(text, l.name));
+  const named = to.length > 0;
+  const town = w.towns?.[0];
+  if (!named && town && BY_TOWN.test(text)) to = all.filter((l) => l.name === w.landAt!(town.x, town.y));
+  if (!to.length) to = all.filter((l) => l.fit > 0 && l.fit * 2 >= best);
+  return { lands: to.map(({ name, zone }) => ({ name, zone })), here: to.length ? (named ? to : all).map((l) => l.name) : [] };
+}
+
+/**
+ * The lands a quest's card names, by a realm's own names: those its steps are in, else those of its zones; none for a quest
+ * with a place to find. Null in the solo world.
+ */
+export function questLands(g: Game, def: QuestDef): string[] | null {
+  const w = g.world;
+  if (!w.landsOf || !w.landAt) return null;
+  if (def.steps.some((st) => stepHides(def, st))) return [];
+  const out = new Set<string>();
+  for (const st of def.steps) if (st.mark === 'zone') for (const l of stepLands(g, def, st)!.lands) out.add(l.name);
+  if (!out.size)
+    for (const id of def.steps.map((st) => st.where?.site)) {
+      const at = id && PLACE_NAMES.some((p) => p.id === id) ? w.placeSpot?.(id) : null;
+      const name = at && w.landAt(at.x, at.y);
+      if (name) out.add(name);
+    }
+  if (!out.size) for (const l of landsFor(w, (def.zones ?? []).filter((z) => z !== 0), def.band).lands) out.add(l.name);
+  return [...out];
 }
 
 /**

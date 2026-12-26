@@ -184,7 +184,7 @@ export function migratePlayerDoc(raw: unknown, pid?: string): PlayerDoc {
 
 // ------------------------------------------------------------------ a player's own world, repaired as they join
 /** What of a contracts record is a player's own (the rest is the board's, on the realm). */
-export const OWN_CONTRACTS = ['rep', 'title', 'rivalLost', 'byPlayer', 'gearDone', 'grandsDone', 'gatherGifts', 'sponsorAt', 'sponsored', 'grand'] as const satisfies readonly (keyof ContractsState)[];
+export const OWN_CONTRACTS = ['rep', 'title', 'rivalLost', 'byPlayer', 'gearDone', 'grandsDone', 'gatherGifts', 'sponsorAt', 'sponsored', 'wildHunt', 'grand'] as const satisfies readonly (keyof ContractsState)[];
 
 /** The player's part of a contracts record, alone in one (its board is empty). */
 export function ownContracts(c: Rec): ContractsState {

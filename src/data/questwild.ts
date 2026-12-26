@@ -32,7 +32,7 @@ export const WILD_QUESTS: QuestDef[] = [
         text: 'Bring down 5 Whinhares (Lv 4-12) on the heath north-west of Gullwick. Strike once their ears drop.',
         sys: 'combat',
         goal: { act: 'kill', id: 'whinhare', n: 5 },
-        mark: 'none',
+        mark: { haunt: 'whinhare' },
       },
       {
         text: 'Cut 2 Pitchwood for the lamp. While you cut a pine, choose Pitchwood (Logging 11).',

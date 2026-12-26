@@ -264,3 +264,40 @@ The six others share out, by place and day, `Green on its north side` / `Moss to
 - Odd one: `wakeWild(g, 'cairnback', …, level, 0.3)`, level 42-46; toast `The cairn says a short word and gets up.` It is up by day too.
 - Any other: `A cairn. It was a cairn all along. Behind you, something settles.` Either way the day is marked; the look is `six`.
 - Why not: `Six. You counted twice.` `run` returns `count`. First time: `The Miscounted Row: the map-makers put down six. They were good map-makers.`
+
+# Release 2, slice 1: the posted hunt
+
+Built 2026-12-26, realm only (`src/game/realm/wildhunt.ts`, numbers in `src/data/wildlands.ts`, card in `src/ui/huntboard.ts`).
+In one line: a reason to leave one town for another. Every Contract Board shows the same one hunt: a named hare, Filchbrock
+or Cairnback, off the road between two hubs. Slay it, walk on, and the far town's board pays.
+
+**Rules**
+- A posting lasts 8 h of the realm's clock (`floor(time / 28800)`). Every three postings hold each kind once, in an order of
+  their own. The choice has its own dice (seed and slot): nothing else in the realm draws from them.
+- `HUNT_WAYS` says which roads a kind may be hunted along. Hares: Gullwick and Beaconhold, round by the heath (by C2 or C3; C4 was taken out:
+  it led a hunter of 12 through ground of 28). Filchbrocks:
+  Hollin Cross, Scorchwell, Brindlehollow, Lampwright's Landing. Cairnbacks: Scorchwell and Beaconhold, by the ridge. Either end
+  may be the one that pays.
+- The spot is 9-16 tiles off that road, in the kind's own land, never within 45 tiles of a hub as measured on the road, and
+  reached on foot from it. The level is one the ground has, in the upper half.
+- The beast is an ordinary one of its kind with an elite's life and blows (`applyElite`, frenzied or vampiric, never swift)
+  and all its kind's ways: a hare must still be come upon, a Cairnback still lies in its stones by day. It is raised when a
+  player is within 38 tiles, put away with nobody within 70, quarry or not, and never saved: after a restart it is whole again.
+- A fight under way at the turn of the slot goes on while a player is at it, ten minutes at most; then the next goes up.
+- Pay: 22 gold a level (a bounty's), plus 40 % of that for each 1000 tiles of road, at most 50 %. Some 115-400 gold for a hare, 480-660 for a
+  Filchbrock, 1390-1690 for a Cairnback. Everyone who has a share in the kill is owed the whole, once a posting, taken or not;
+  it waits on their own record until they stand at the right board. At four unpaid they take no new one, and a kill made all the same
+  is added to the sum of its town.
+- Taking it is what pins the way (the spot first, then the far town) and keeps the adventurers off it. The card also says
+  the spot in words. A reload loses the pin; "Pin the way" at any board gives it back.
+- **Beaten to it**: the first kill closes the posting for all. The card says who, and when the next goes up. A taker is held by
+  nothing: `took` names a slot, and means nothing once that slot is over.
+- Adventurers 3-12 levels above it may be sent by their usual choice of a fighting ground, one at a time, from two hours in,
+  and only while no player who is on has taken it. The kill is a real one, so it takes a player near enough to keep the
+  ground awake. The slayer is paid at once and says one line, if the chat's director lets them.
+
+**Saved** (all optional): `contracts.hunt` (the board's, whole, with its names), `contracts.wildHunt` (each player's own: `took`,
+`due[]`; in `OWN_CONTRACTS`). `sanitizeHunt` mends both.
+
+**What is left**: adventurers slay none on sleeping ground (they walk there and find nothing); the spot is no mark on the map
+beyond the pin; the pay is gold alone; no hunt has a story of its own; the Wreckers' Lamp and the Reeds are not on any way yet.

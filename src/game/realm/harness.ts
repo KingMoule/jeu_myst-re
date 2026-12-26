@@ -21,6 +21,7 @@ import { LAND } from '../../data/lands';
 import { PLACE, REALM_PLACE_PREFIX, placeDef } from '../../data/places';
 import { firstLandChunk } from './firstlands';
 import { CROFT_NAME } from '../../data/homestead';
+import { MONSTER } from '../../data/monsters';
 import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS } from '../../data/realm2';
 import { pageGoals } from '../goalmarker';
 import { registerGameWorld, type RealmConfig } from '../realm';
@@ -31,7 +32,7 @@ import type { MarkerGate } from '../goalmarker';
 import type { Band, GameWorld, GuideSign, PlannedTown, RealmSiteInfo } from '../worldlike';
 import { BigWorld, realm2Realm } from './bigworld';
 import { CHUNK, DECOR_KINDS, warmChunks } from './chunk';
-import { realm2Anchors, tierOfBand, type RealmSite } from './content';
+import { realm2Anchors, signatureFits, tierOfBand, type RealmSite } from './content';
 import { geoMix } from './geo';
 import { CN, recSites, type PackedChunk } from './chunkstore';
 import { CROFT_HUB, realmCroft } from './croftsite';
@@ -112,6 +113,22 @@ export interface WakeChange {
   slept: number[];
   /** Camp indices (into `camps`) whose chunk fell asleep: their members leave (camps.ts sleepCamps). */
   campsSlept: number[];
+}
+
+/** The chunks a kind of one land may have lairs in: those that touch a district of its land within its band. */
+function hauntChunks(plan: RealmPlan, kind: string): { x0: number; y0: number; at: { x: number; y: number }[] | null }[] {
+  const def = MONSTER[kind];
+  const region = REALM2_REGIONS.findIndex((r) => r.id === def?.region);
+  if (region < 0 || !def.band) return [];
+  const suits = plan.districts().map((d) => d.region === region && signatureFits(d.band, def.band!));
+  const out: { x0: number; y0: number; at: { x: number; y: number }[] | null }[] = [];
+  for (let y0 = 0; y0 < plan.mapH; y0 += CHUNK)
+    for (let x0 = 0; x0 < plan.mapW; x0 += CHUNK) {
+      let touches = false;
+      for (let b = 8; b < CHUNK && !touches; b += 16) for (let a = 8; a < CHUNK && !touches; a += 16) touches = suits[plan.districtAt(x0 + a, y0 + b)] ?? false;
+      if (touches) out.push({ x0, y0, at: null });
+    }
+  return out;
 }
 
 export class RealmGameWorld implements GameWorld {
@@ -437,6 +454,45 @@ export class RealmGameWorld implements GameWorld {
     const plan = this.big.plan;
     const r = plan.regionAt(x, y);
     return r < 0 ? 0 : plan.isWoven(r) ? plan.regions()[r].family : -1;
+  }
+
+  landAt(x: number, y: number): string {
+    const r = this.big.regionAt(x, y);
+    return r < 0 ? '' : this.big.plan.regionName(r);
+  }
+
+  landsOf(zones: readonly number[]): { name: string; band: readonly [number, number] }[] {
+    return this.big.plan.regions().filter((r) => r.woven && zones.includes(r.family)).map((r) => ({ name: r.name, band: r.band }));
+  }
+
+  /** By kind: the chunks its lairs may be in, and the lairs of those read so far. */
+  private readonly haunts = new Map<string, { x0: number; y0: number; at: { x: number; y: number }[] | null }[]>();
+  hauntNear(kind: string, x: number, y: number): { x: number; y: number } | null {
+    let list = this.haunts.get(kind);
+    if (!list) this.haunts.set(kind, (list = hauntChunks(this.big.plan, kind)));
+    const far = (c: { x0: number; y0: number }) => Math.hypot(Math.max(c.x0 - x, 0, x - c.x0 - CHUNK), Math.max(c.y0 - y, 0, y - c.y0 - CHUNK));
+    let best: { x: number; y: number } | null = null;
+    let bd = Infinity;
+    for (const c of list)
+      for (const s of c.at ?? []) {
+        const d = Math.hypot(s.x - x, s.y - y);
+        if (d < bd) ((bd = d), (best = s));
+      }
+    // the nearest chunk not read yet, if it could hold a nearer one
+    let next: (typeof list)[number] | null = null;
+    let nd = bd;
+    for (const c of list) {
+      if (c.at) continue;
+      const d = far(c);
+      if (d < nd) ((nd = d), (next = c));
+    }
+    if (!next) return best;
+    next.at = this.big.spawnersIn(next.x0, next.y0, next.x0 + CHUNK, next.y0 + CHUNK).filter((s) => s.def.id === kind).map((s) => ({ x: s.x, y: s.y }));
+    for (const s of next.at) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < bd) ((bd = d), (best = s));
+    }
+    return best;
   }
 
   /**
