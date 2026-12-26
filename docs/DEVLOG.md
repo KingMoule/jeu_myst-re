@@ -4379,3 +4379,11 @@ Adventurers wish for what can be had:
 - Solo's simhash unmoved. Pins moved for new rows: `TOWN_BOOK` 887 to 919, `chatlately` 58 to 59, first lands 8 to 9.
 - The gate, two pages on a trial host: one swaps, both see the peg and the name change, the day's second is refused, 0 page errors. Hostile act ids are refused.
 - Not checked: the tree in motion, the haul step walked for real, how long four Barktan Leather take to sell on a live realm.
+
+## vNEXT — Bug hunt: who gets paid
+- On the realm, whoever wounded a beast and lost is no longer paid once it has healed whole (`updateMonsters`). Solo and bosses keep the old rule; solo's hash unmoved.
+- 11 scenarios for the Slagyoke on the realm host (`qa_yoked`): a death, a leaver, a restart or the leash's end in mid-run, both felled at once, two players with one each. None broken. 279 solo fights at 36 with three weapons: all won, no softlock.
+- The hut's taper, claim and next day pressed on a live page of a trial host: right.
+- `qa_chatparty_hunt` looked for "NaN" in any case and met a guild called Covenant; it now looks for it as it is spelled.
+- Set aside: beasts that walk round small things (`feat/n30-stuck`). It works, but the solo walk to the quiet run kills 10 of 16 anglers of level 15 without armour (0 of 16 before): husks of 22 had stood behind a tile there.
+- Not checked: a beast at the water's edge, adventurers against a pair.
