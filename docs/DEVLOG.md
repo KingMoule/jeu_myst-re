@@ -4249,7 +4249,7 @@
   A stray counting script at the root is gone.
 - Not checked: 125 %, sound, movement, the three wild beasts and a raising in a page.
 
-## vNEXT — Polish: what a promise was worth
+## v0.264.4 — Polish: what a promise was worth
 - Season's turn with no stage ready: players whose name was down for a raising now get their marks and a word (`raiseAtTurn`, `seasonwork.ts`).
 - A drop behind a house that is no station is no longer picked through it (`homeOver`, `render/roofaim.ts`); today that is one house on the realm. `townHover`'s
   ownerless branch, which the roadmap blamed, is not reached: it would matter only if a second hub is drawn.
