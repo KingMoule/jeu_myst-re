@@ -3,6 +3,7 @@
 // `places.d.fl_hut`: the day BACK last paid. The realm's own counts are `g.s.places.toll`, over what was chalked before.
 import { HUT } from '../../data/firstlands';
 import { dayPhase, timeOfDay } from '../../render/daylight';
+import type { Actor } from '../actor';
 import type { Game, Monster } from '../game';
 import type { LandActRow, LandHandler } from '../firstlands';
 import { ensurePlaces } from '../places';
@@ -46,6 +47,20 @@ export function hutFell(g: Game): void {
   g.system("At the Toll-Keeper's Hut there is a line through your mark. Another gold puts a new one under OUT.", '#e8d8a8');
 }
 const mineNow = (g: Game): number => landNum(g, ID);
+
+/** Below this Combat level the walk to the hut is warned of, this many tiles short of it: what hunts there hunts at the very
+ * board, and the ground before it is quiet. Said again only after so many seconds. */
+export const HUT_WARN = { below: 10, tiles: 24, again: 600 };
+const warned = new WeakMap<Actor, number>();
+/** The acting player is `d` tiles from the hut, above ground (places.ts `seePlaces`, four times a second). */
+export function hutWarn(g: Game, d: number): void {
+  if (d > HUT_WARN.tiles || g.p.hp <= 0 || g.level('combat') >= HUT_WARN.below) return;
+  const at = warned.get(g.actor);
+  if (at !== undefined && g.now >= at && g.now - at < HUT_WARN.again) return;
+  warned.set(g.actor, g.now);
+  g.toast(`Hard ground ahead: Lv ${HUT.levels.join('-')}, and you are Lv ${g.level('combat')}.`, '#ffb070');
+  g.system("Ahead is the Toll-Keeper's Hut, and the wolves come right up to its board. Eat first, or turn back and come stronger.", '#ffb070');
+}
 
 /** (what a quest asks for is never held back by the day) */
 const asked = (g: Game, extra: string) => actCounts(g, 'use', ID, extra);
