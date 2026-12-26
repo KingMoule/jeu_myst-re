@@ -17,10 +17,9 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   13 of 64, Hollin Cross-Scorchwell 6 of 58, Brindlehollow-Hollin Cross 2 of 91, Gullwick-Beaconhold and Sallowmere-its Stockade none. In this order:
   1. The posted hunt: done. Left: whoever dealt over 30 % of a beast's health and lost is still paid when another kills it much later (`game.ts`, contributors kept after a full heal; mending it moves solo's hash);
   a sum owed at a town that no longer exists stays for ever (`sanitizeHunt`); a hare's spot can be 30 tiles from a hub; what the critics say of it once played.
-  2. The Filchbrock's find shows before the chase (gear gleams in its jaws), and some have a second hole.
+  2. The Filchbrock's find and its second hole: done. Left: a try on a live server, alone against two holes.
   3. The Slagyoke. 4. The Three-Door Sett. 5. The Miscounted Row. For all three, the two roads that have nothing come first.
-- [ ] Solo adventurers save up for goods only the realm has (older rows of the item book, e.g. `pt_shellrim`): their wish never comes true. The
-  obvious mend (`rowListed` where a wish is chosen) breaks three seeded solo tests: its own ticket, with new hashes.
+- [ ] Realm adventurers may wish for goods that are closed there (`absentGoods`: sigil parts, another season's goods): `pickGoal` does not ask. Not measured; mending it moves the realm's pins.
 - [ ] Low by 3D night still (idle, edge 9-10 against 15 for the middle beast): wraith, stalker, siltcoil, snowheaver, golem. `foeMost` (`nightglint.ts`) or `pale` in a coat, whichever leaves the day alone.
 - [ ] Realm quests: `q_bread_bristles` 4 and `q_held_to_straw` 0 still say "the Greenwood" in their text; "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
 - [ ] Menus, left of v0.264's critics: a box beside a table can still show a cut row above "More" ("Held" on Webmend Salve at 1280); goods pages at 1920 not sampled, `blk_field` has a tall strip;

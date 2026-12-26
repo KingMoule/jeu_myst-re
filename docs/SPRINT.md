@@ -13,12 +13,13 @@ No player report open. Main green at v0.264.3. No new note from Codex (ID above 
 | Quests on the realm name and mark their place; the reeds are safe to answer | gameplay-programmer | done (23:34) |
 | Polish: what the critics left in the menus, the keyboard alone | ui-ux-designer | done, v0.264.4 |
 | QA: the season's turn, owed marks, picking through a house, a hunt since v0.259.0 | qa-tester | done, v0.264.4 |
-| Performance or adventurers: the processor cost of the item book in solo | engine-programmer | open: first pick of the next session |
-| Adventurers: solo wishes only for goods solo has (new hashes) | gameplay-programmer | open |
-| The Cairnback by 3D night | technical-artist | open, polish |
-| The posted hunt on a trial home server in a page; its fight with a player who can be hurt | qa-tester | open |
+| Performance or adventurers: the processor cost of the item book in solo | engine-programmer | built (1:36), no gain proven: `feat/n26-bookcpu` 2d88e7ca waits for a quiet machine |
+| Adventurers: solo wishes only for goods solo has (new hashes) | gameplay-programmer | done (1:36), in the release after v0.265.1 |
+| The Cairnback by 3D night | technical-artist | done (1:36), v0.265.1 |
+| The posted hunt on a trial home server in a page; its fight with a player who can be hurt | qa-tester | done (1:36), v0.265.1; "Collect" not yet pressed in a page |
+| The wild, release 2, second slice: the Filchbrock's find and second hole | gameplay-programmer | done (1:36), in the release after v0.265.1 |
 
-Lessons: a quest is not done until its steps were pressed in a page once. A new row on a realm's board moves the two host pins (`server-s36-pins`, `server-s36b-pins`): run them early.
+Lessons: a quest is not done until its steps were pressed in a page once. A new row on a realm's board moves the two host pins (`server-s36-pins`, `server-s36b-pins`): run them early. Five agents on four cores: long tests time out and timings say nothing; keep speed work for a session with little beside it.
 
 ## Next
 The top of the roadmap. First the owner's impression of the menus, then the rest of the wild's release 2 (stubs local, `feat/n-world-r2`).
