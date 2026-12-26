@@ -204,6 +204,8 @@ export interface PlacesSave {
   best?: { n: number; name: string };
   /** The realm's too: marks put under OUT and BACK at the Toll-Keeper's Hut (over those it was found with). */
   toll?: { out: number; back: number };
+  /** The realm's too: what hangs on the six pegs of the Lost-and-Found Thorn, and who hung it ('': nobody remembers). */
+  pegs?: { id: string; by: string }[];
 }
 
 /** An omen as saved (the Omen fields that matter after a reload). */
@@ -319,7 +321,7 @@ export const harpWhole = (g: Game): boolean => placeStage(g, 'ww_harp') >= HARP_
 export const lanternLit = (g: Game): boolean => placeStage(g, 'mf_lantern') >= LANTERN_STAGES;
 
 /** How many tiles above its own a place's piece stands (a click there picks it too). */
-const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1, pool: 1, sett: 1, cairnrow: 1, hut: 1 };
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1, pool: 1, sett: 1, cairnrow: 1, hut: 1, thorn: 1 };
 /** How many tiles to either side of its own a wide piece stands (render/wildlands.ts: 58 and 75 pixels). */
 const WIDE: Partial<Record<string, number>> = { sett: 1, cairnrow: 2, hut: 1 };
 

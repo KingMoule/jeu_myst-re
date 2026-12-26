@@ -143,6 +143,8 @@ export const PLACE_LORE: Record<string, string> = {
     "The Runaway Rows: hearthroot outside Croft Gate, in lines too straight to be wild, on land that is nobody's field. It seeded itself over a wall one summer and has kept its rows ever since.",
   fl_hut:
     "The Toll-Keeper's Hut: three walls and a board, off Bridge Gate by the trail. The toll was one gold and the hut has had no keeper for years. People still pay it, and still chalk their marks. The two columns have never agreed.",
+  fl_thorn:
+    'The Lost-and-Found Thorn: a blackthorn by the Levels road, trimmed back to six pegs. What turns up on the road is hung there for whoever dropped it. Whoever takes a thing hangs another as good, so the thorn has never been poorer than it was.',
   wl_reeds:
     "The Answering Reeds: three reeds on the shore north-east of Sallowmere, cut to three lengths. Something out in the mere calls, and it knows its own tune when it hears it. What it pushes up on the bank is mostly fish.",
   wl_lamp:

@@ -10,6 +10,7 @@ import { hut } from './firstlands/hut';
 import { knock } from './firstlands/knock';
 import { rub } from './firstlands/rub';
 import { sack } from './firstlands/sack';
+import { thorn } from './firstlands/thorn';
 import { weir } from './firstlands/weir';
 import { lamp } from './wildplaces/lamp';
 import { reeds } from './wildplaces/reeds';
@@ -54,6 +55,7 @@ export const LAND_HANDLERS: Readonly<Record<LandKind, LandHandler>> = {
   get rub() { return rub; },
   get rows() { return rows; },
   get hut() { return hut; },
+  get thorn() { return thorn; },
   // the wild between the towns (docs/design/wild2.md)
   get reeds() { return reeds; },
   get wrecklamp() { return lamp; },
