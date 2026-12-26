@@ -154,6 +154,8 @@ describe('realm2 chunk content (R1.3)', () => {
       // (a building's own tiles stand side by side: its ring is what must stay open)
       const own = new Map<number, string>();
       for (const s of c.sites) if (s.kind === 'station' && s.rect) for (let j = 0; j < s.rect[3]; j++) for (let i = 0; i < s.rect[2]; i++) if (c.solid[at(s.rect[0] + i, s.rect[1] + j)]) own.set(at(s.rect[0] + i, s.rect[1] + j), s.id);
+      // (so do the three tiles of the Toll-Keeper's Hut, realm/firstlands.ts)
+      for (const s of c.sites) if (s.id === 'fl_hut') for (const a of [-1, 0, 1]) own.set(at(s.x + a, s.y), s.id);
       // (S3.5b: so do the croft's fence and slots; its gate and yard: tests/server-s35b-homes.test.ts)
       if (croft) for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) if (croftSolid(croft, x0 + i, y0 + j)) own.set(at(x0 + i, y0 + j), 'croft');
       // every solid tile that is not decor (a node, a stone, a pillar, a cairn, a brazier) has all 8 neighbours open
