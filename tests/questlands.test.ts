@@ -8,6 +8,7 @@ import { MAT } from '../src/data/items';
 import { PLACE } from '../src/data/places';
 import { LAND_QUESTS } from '../src/data/questlands';
 import { QUEST } from '../src/data/quests';
+import { REALM2_HUBS } from '../src/data/realm2';
 import { PERSON, type PersonId } from '../src/data/townsfolk';
 import { WAYSIDERS } from '../src/data/waysiders';
 import { mine } from '../src/game/actor';
@@ -215,9 +216,8 @@ describe('played whole, by two', () => {
 
 it('no quest of these names a place, a good or a person that does not exist', () => {
   for (const d of LAND_QUESTS)
-    for (const st of d.steps) {
-      const c = st.goal as { act?: string; id?: string; have?: string; extra?: string };
+    for (const c of d.steps.flatMap((st) => ('any' in st.goal ? st.goal.any : [st.goal])) as { act?: string; id?: string; have?: string; extra?: string }[]) {
       const id = c.id ?? c.have!;
-      expect(c.act === 'use' ? FIRST_LAND[id] ?? PLACE[id] : c.act === 'talk' ? PERSON[id as PersonId] ?? WAYSIDERS[id as 'cutter'] : c.act === 'kill' ? true : MAT[id], `${d.id}: ${id}`).toBeTruthy();
+      expect(c.act === 'haul' ? REALM2_HUBS.some((h) => h.id === id) : c.act === 'use' ? FIRST_LAND[id] ?? PLACE[id] : c.act === 'talk' ? PERSON[id as PersonId] ?? WAYSIDERS[id as 'cutter'] : c.act === 'kill' ? true : MAT[id], `${d.id}: ${id}`).toBeTruthy();
     }
 });
