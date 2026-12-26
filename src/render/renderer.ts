@@ -11,7 +11,7 @@ import { othersOf, wornGuessed } from '../net/folkview';
 import type { Fx, Game, GroundLoot, Monster } from '../game/game';
 import { blowReach, burrowed, chargeWindup, dragRadius, dragWindup, dustWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, midMove, plantWindup, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, snapWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, thrumWindup, volleyWindup, webWindup, winded, SWOOP_WIND } from '../game/behaviors';
 import { stompWindup, unstirred } from '../game/wild/cairn';
-import { boulderAt, crouchGlow, crouchShiver, drawDen, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
+import { boulderAt, CHAIN_LINKS, chainWindup, crouchGlow, crouchShiver, drawChainLane, drawDen, drawHazards, emberColor, linkAt, linkSprite, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT, type GroundHost } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
@@ -1005,6 +1005,10 @@ export class Renderer implements Host3D {
   /** Howls whose echo ring has gone out (3D). */
   private fxEcho = new WeakSet<object>();
   private plateTint = new Color();
+  /** The yoked pairs whose lane, then whose chain, is drawn this frame (by the lower id of the two), and where the link in hand lies. */
+  private pairs = new Set<number>();
+  private link = { x: 0, y: 0, h: 0, yaw: 0 };
+  private linkTint = new Color();
   private crouchTint = new Color();
   /** A war banner's red holds after dark (it is what to go for). */
   private bannerTint = new Color();
@@ -2583,6 +2587,10 @@ export class Renderer implements Host3D {
     // Monsters 5.0: leap marks and embers (under feet, before anything stands on them)
     const hz = hazardMonsters(g);
     if (hz.length) this.hazardGround(hz, inView);
+    // a yoked pair walking apart: the lane its chain will sweep, once for the two of them
+    this.pairs.clear();
+    for (const m of g.monsters) if (m.chain && !m.dead && chainWindup(g.now, m) >= 0 && this.firstOfPair(m)) this.chainGround(m, inView);
+    this.pairs.clear();
     // the wild between the towns: a pilferer's hole or two, for as long as it lives (not a hazard: nothing in the game asks after it)
     for (const m of g.monsters) {
       if (!m.den || m.dead) continue;
@@ -5887,7 +5895,9 @@ export class Renderer implements Host3D {
                                           ? plantWindup(now, m)
                                           : m.stompOff !== undefined
                                             ? stompWindup(now, m)
-                                            : -1;
+                                            : m.chain
+                                              ? chainWindup(now, m)
+                                              : -1;
     const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump + (sky > 0 && !diving ? Math.sin(this.t * 5 + m.id) * 0.05 : 0);
     const bob = !this.three && HOVERING.has(m.def.shape) && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     // a hoarwisp's half still forming out of the shards: it grows into its size (Monsters 7)
@@ -5987,6 +5997,7 @@ export class Renderer implements Host3D {
     if (this.night > 0.35 && !m.boss && form >= 1) this.nightGlint(m, spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, lift, bent);
     this.seen(m, spr, kx);
     if (m.def.shape === 'moth' || m.def.shape === 'salamander') this.ownLight(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
+    if (m.mate !== undefined && m.mate >= 0) this.drawChain(m);
     if (m.gleam) this.findGleam(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
     if (crack > 0 && !this.three && m.flash <= 0) {
       // classic 2D: the cold flicker added over the sprite
@@ -6487,6 +6498,36 @@ export class Renderer implements Host3D {
    */
   private denGround(den: readonly [number, number], inView: (x: number, y: number) => boolean) {
     this.onGround((ctx, s) => drawDen(ctx, s, den[0], den[1], { toScreen: (x, y) => this.worldToScreen(x, y), ry: (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : s * r * 0.46), inView }));
+  }
+  private chainGround(m: Monster, inView: (x: number, y: number) => boolean) {
+    this.onGround((ctx, s) => drawChainLane(ctx, s, this.t, this.g.now, m, { toScreen: (x, y) => this.worldToScreen(x, y), ry: (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : s * r * 0.46), inView }));
+  }
+  /** Is it the first of its yoked pair to be asked about, since `pairs` was cleared? */
+  private firstOfPair(m: Monster): boolean {
+    const key = m.mate !== undefined && m.mate >= 0 ? Math.min(m.id, m.mate) : m.id;
+    if (this.pairs.has(key)) return false;
+    this.pairs.add(key);
+    return true;
+  }
+  /**
+   * The chain between a yoked pair, collar to collar (hazards.ts linkAt), drawn once with whichever of the two is drawn first:
+   * the farther one, so that in the classic view the nearer stands before it. In 3D its links are models, all in two draw calls.
+   */
+  private drawChain(m: Monster) {
+    let o: Monster | undefined;
+    for (const n of this.g.monsters) if (n.id === m.mate) o = n;
+    if (!o || o.dead || !this.firstOfPair(m)) return;
+    const { three, link } = this, now = this.g.now;
+    const x0 = m.x + m.face * 0.28 * m.size, x1 = o.x + o.face * 0.28 * o.size;
+    const h0 = m.size * (posed(m, now, 0) === 4 ? 0.16 : 0.32), h1 = o.size * (posed(o, now, 0) === 4 ? 0.16 : 0.32);
+    const taut = !!m.chain && now >= m.chain.off;
+    const tint = this.linkTint.setScalar(three ? foundLight(this.night, Math.hypot((x0 + x1) / 2 - this.g.p.x, (m.y + o.y) / 2 - this.g.p.y), foeMost(m.def.id, m.def.color)) : 1);
+    for (let i = 0; i < CHAIN_LINKS; i++) {
+      linkAt(i, x0, m.y + 0.1, x1, o.y + 0.1, h0, h1, taut, link);
+      const spr = linkSprite(i);
+      if (three) three.turned(spr, link.x, link.y, link.h, link.yaw, 1, 1, tint, THIN);
+      else this.inHand(spr, link.x, link.y, link.h, -link.yaw, 0, 0, spr.width / 2, spr.height / 2, 0);
+    }
   }
   private hazardGround(list: readonly Monster[], inView: (x: number, y: number) => boolean) {
     const g = this.g;

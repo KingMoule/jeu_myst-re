@@ -101,6 +101,7 @@ const MOVES: Record<string, Move> = {
   brock: { stride: 1.05, rise: 0.03, lean: 0.05, rock: 0.05, breath: 0.03 },
   // (heaped by day it draws the same breath, all there is to tell it from a cairn beside the lichen on its slab)
   cairn: { stride: 1.25, rise: 0.05, lean: 0.02, rock: 0.06, breath: 0.012 },
+  yoke: { stride: 1.3, rise: 0.035, lean: 0.03, rock: 0.045, breath: 0.03 },
   skulk: { stride: 1.2, rise: 0.04, lean: 0.14, rock: 0.03, breath: 0.035, shift: 0.04 },
   hound: { stride: 1.5, rise: 0.055, lean: 0.05, rock: 0.02, breath: 0.032 },
   stalker: { stride: 1.9, rise: 0.04, lean: 0.06, rock: 0, breath: 0.022 },

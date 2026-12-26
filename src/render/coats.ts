@@ -16,7 +16,7 @@ const onSnow = (coat: Coat): Coat => ({ ...coat, rim: -2.4 }), onMud = (coat: Co
 const AIR: Coat = { mats: { c: 'glow', C: 'glow', H: 'glow' } };
 
 const COATS: Readonly<Record<string, Coat>> = {
-  boar: of('fur', 'bone'), wolf: FUR, whelp: FUR, hare: FUR, brock: { ...FUR, rim: 1.6 }, cairn: { ...CAIRN, pale: 0.34 }, 'cairn:2': CAIRN, beast: FUR, hound: of('fur', 'glow'), skulk: of('fur', 'glow'), heaver: FUR, stalker: onSnow(FUR), ram: onSnow(of('fur', 'bone')), stag: of('fur', 'bone'), bear: FUR, mole: of('fur', 'glow'), brute: FUR,
+  boar: of('fur', 'bone'), wolf: FUR, whelp: FUR, hare: FUR, brock: { ...FUR, rim: 1.6 }, cairn: { ...CAIRN, pale: 0.34 }, 'cairn:2': CAIRN, yoke: { ...of('fur', 'fur', { k: 'bone', i: 'metal' }), rim: 1.7, pale: 0.3 }, beast: FUR, hound: of('fur', 'glow'), skulk: of('fur', 'glow'), heaver: FUR, stalker: onSnow(FUR), ram: onSnow(of('fur', 'bone')), stag: of('fur', 'bone'), bear: FUR, mole: of('fur', 'glow'), brute: FUR,
   golem: { ...STONE, rim: -2.4, depth: 1.4 }, bulwark: STONE, colossus: STONE, treeling: of('bark', 'leaf'), troll: of('bark', 'leaf'), tender: onMud(of('leaf', 'glow')),
   slime: of('liquid', 'liquid'), toad: onMud(HIDE), gulper: onMud(HIDE), leaper: onMud(HIDE), newt: onMud(HIDE), salamander: of('leather', 'glow'), serpent: of('scale', 'scale'), pike: of('scale', 'scale'), snapper: of('scale', 'leather'), shell: of('scale', 'leather'), crab: of('scale', 'bone'), urchin: of('scale', 'bone'), crawler: of('scale', 'fur'),
   bandit: CLOTH, raider: CLOTH, captain: CLOTH, warlord: CLOTH, husk: CLOTH, bog: { ...onMud(of('leaf', 'glow')), rim: 3 }, imp: of('leather', 'bone'), bird: of('fur', 'fur'), moth: of('cloth', 'cloth'),
