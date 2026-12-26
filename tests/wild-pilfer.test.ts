@@ -5,7 +5,7 @@ import { SIDESTEP_WITS, behaviorTakenMul, hazardMonsters } from '../src/game/beh
 import type { Game, GroundLoot, Monster } from '../src/game/game';
 import { geoMix } from '../src/game/realm/geo';
 import { monsterExtra } from '../src/game/realm/wire';
-import { DEN2_FAR, DEN2_NEAR, DEN2_ONE_IN, DEN_TIME, FIND_TIME, PILFER_CUT, PILFER_GEAR, PILFER_ROAM, PILFER_WARY, cutOff, denned, pickUp, pilferDeath, secondHole } from '../src/game/wild/pilfer';
+import { DEN2_FAR, DEN2_NEAR, DEN2_ONE_IN, DEN_TIME, FIND_TIME, PILFER_CUT, PILFER_GEAR, PILFER_ROAM, PILFER_TURN, PILFER_WARY, cutOff, denned, pickUp, pilferDeath, secondHole } from '../src/game/wild/pilfer';
 import { by, setup, tick } from './wild-kit';
 
 const BROCK = 'filchbrock';
@@ -380,6 +380,18 @@ describe('the pilferer (ticket W1-A: src/game/wild/pilfer.ts)', () => {
     g.quietGround = (qx, qy) => Math.hypot(qx - x, qy - y) < 9;
     tick(g, 5);
     expect([m.target, m.fleeUntil]).toEqual([null, undefined]);
+  });
+
+  it('it turns on nobody farther off than PILFER_TURN: cut off by one it may not fight, it only stops', () => {
+    for (const near of [true, false]) {
+      const { g, m, x, y } = abroad(6, 0);
+      g.quietGround = (qx, qy) => Math.hypot(qx - x, qy - y) < 3;
+      const far = adventurer(g, m.x - PILFER_TURN + (near ? 0.5 : -0.5), y, m);
+      g.hitMonster(m, 10, far.id);
+      tick(g, 0.1);
+      expect([m.fleeUntil, m.runTo, m.target]).toEqual([undefined, undefined, near ? far.id : null]);
+      expect(said(g, 'cornered!')).toBe(near);
+    }
   });
 
   it('no way to one hole, it tries the other; no way to either, it turns', () => {
