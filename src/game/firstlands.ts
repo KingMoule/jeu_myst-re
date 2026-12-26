@@ -12,6 +12,8 @@ import { sack } from './firstlands/sack';
 import { weir } from './firstlands/weir';
 import { lamp } from './wildplaces/lamp';
 import { reeds } from './wildplaces/reeds';
+import { cairnRow } from './wildplaces/row';
+import { sett } from './wildplaces/sett';
 import type { Game } from './game';
 import { PLACE_REACH } from './places';
 import { dist } from '../core/util';
@@ -53,6 +55,8 @@ export const LAND_HANDLERS: Readonly<Record<LandKind, LandHandler>> = {
   // the wild between the towns (docs/design/wild2.md)
   get reeds() { return reeds; },
   get wrecklamp() { return lamp; },
+  get sett() { return sett; },
+  get cairnrow() { return cairnRow; },
 };
 
 /** A place's card, as the page draws it (ui/waysidecard.ts). Null: no first land of that id. */

@@ -145,6 +145,10 @@ export const PLACE_LORE: Record<string, string> = {
     "The Answering Reeds: three reeds on the shore north-east of Sallowmere, cut to three lengths. Something out in the mere calls, and it knows its own tune when it hears it. What it pushes up on the bank is mostly fish.",
   wl_lamp:
     "The Wreckers' Lamp: a lamp on the shore north-east of Gullwick, hung high to look like a harbour. The wreckers are gone and no ship has believed it for years. The sea is slower to learn.",
+  wl_sett:
+    "The Three-Door Sett: three holes in one bank, north-east of Hollin Cross, and a single animal's work. It lives behind one, keeps its goods behind another, and dug the third for visitors. The doorsteps tell them apart, to anybody who reads doorsteps.",
+  wl_row:
+    'The Miscounted Row: cairns in a line on the high ground north of Beaconhold. The old maps have six, and so does anybody who counts them from far enough off. Travellers who count them close to have mostly made it seven.',
 };
 
 /**

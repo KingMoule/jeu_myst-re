@@ -26,7 +26,7 @@ import { nameMenu } from './kit/menus';
 /** The op of Marten's swap; until ops.ts has it, the row stands without its button. */
 export const SWAP_OP = 'waysideSwap';
 const CLICK_TO = /\s*\bClick to [^.!?]*[.!?]?/g;
-const ICONS: Readonly<Record<LandKind, string>> = { gauge: '🌲', weir: '🐟', sack: '🥾', bowl: '🥣', knock: '⛏️', rub: '🐗', rows: '🌱', reeds: '🌾', wrecklamp: '🏮' };
+const ICONS: Readonly<Record<LandKind, string>> = { gauge: '🌲', weir: '🐟', sack: '🥾', bowl: '🥣', knock: '⛏️', rub: '🐗', rows: '🌱', reeds: '🌾', wrecklamp: '🏮', sett: '🕳️', cairnrow: '⛰️' };
 
 /** A place's acts as rows: what it gives, what it takes, the button, and why not. */
 export function landRows(card: LandCard): CardRow[] {

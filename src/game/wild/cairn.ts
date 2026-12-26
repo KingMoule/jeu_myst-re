@@ -63,7 +63,7 @@ export function cairnTaken(g: Game, m: Monster): number {
 }
 
 /** It starts to shake itself out: the ring is on the ground from now, and the stamp lands as it gets up. */
-function rouse(g: Game, m: Monster): void {
+export function rouse(g: Game, m: Monster): void {
   m.upAt = m.stompOff = g.now + CAIRN_WAKE;
   markHazard(g, m);
   g.floatSeen(m.x, m.y - 1.1 * m.size, 'stirs...', STONE, false, true);
@@ -133,12 +133,12 @@ function nextStriker(g: Game, m: Monster): Ref | null {
 
 /**
  * Up, and its quarry dead, gone or somewhere safe (asked before the leash is, which would forget who struck it): by day it
- * turns on another who did, or lies down. One that has never risen lies down at any hour.
+ * turns on another who did, or lies down. One that has never risen lies down at any hour, one called up (wild/wake.ts) at none.
  */
 function quarryLost(g: Game, m: Monster): void {
   const t = m.target ? g.posOf(m.target) : null;
   if (t && !g.world.safeAt(t.x, t.y)) return;
-  const day = !cairnHours(g.wallClock());
+  const day = !m.woken && !cairnHours(g.wallClock());
   const next = day ? nextStriker(g, m) : null;
   if (next) m.target = next;
   else if (!m.target && (day || m.roseHp === undefined)) settle(g, m);

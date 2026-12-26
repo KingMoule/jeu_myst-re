@@ -24,7 +24,7 @@ export const WILD_HAUNTS: readonly WildHaunt[] = [
 ];
 
 /** What stands at each (drawn by render/wildlands.ts, run by game/wildplaces/<kind>.ts). */
-export type WildKind = 'reeds' | 'wrecklamp';
+export type WildKind = 'reeds' | 'wrecklamp' | 'sett' | 'cairnrow';
 
 export interface WildLand extends LandDef {
   kind: WildKind;
@@ -36,6 +36,8 @@ export interface WildLand extends LandDef {
 export const WILD_LANDS: readonly WildLand[] = [
   { id: 'wl_reeds', kind: 'reeds', name: 'The Answering Reeds', zone: 2, still: 6, opens: 'card', hint: 'Three cut reeds in the bank. Click to blow one', spent: 'Quiet. It has sung enough for today' },
   { id: 'wl_lamp', kind: 'wrecklamp', name: "The Wreckers' Lamp", opens: 'card', hint: 'A lamp where no harbour ever was. Click to look at it', spent: 'Burning. Whatever sees it will be in by Dawn' },
+  { id: 'wl_sett', kind: 'sett', name: 'The Three-Door Sett', zone: 2, opens: 'card', hint: 'Three holes in one bank. Click to look them over', spent: 'Stopped up from inside, all three' },
+  { id: 'wl_row', kind: 'cairnrow', name: 'The Miscounted Row', zone: 3, opens: 'card', hint: 'Seven cairns in a row. Click to count them again', spent: 'Six cairns in a row' },
 ];
 
 /** The reeds: how many notes each call has, and what is on the bank after the last (by a hash of the player and the day, out of 100). */
@@ -60,6 +62,20 @@ export const LAMP_FINDS: readonly { upTo: number; id: string; qty: number }[] = 
   { upTo: 80, id: 'fish_eel', qty: 4 },
   { upTo: 100, id: 'cur_coin', qty: 2 },
 ];
+
+/** What the Three-Door Sett's owner keeps behind its third door ("Release 2" there; by a hash of the player and the day). */
+export const SETT_FINDS: readonly { upTo: number; id: string; qty: number }[] = [
+  { upTo: 10, id: 'pt_pilferclaw', qty: 1 },
+  { upTo: 45, id: 'ware_crock', qty: 3 },
+  { upTo: 75, id: 'leather_miretan', qty: 1 },
+  { upTo: 100, id: 'hone_flint', qty: 1 },
+];
+/** The levels of what is called up at each (`least` and how many above it), and how much of its life the odd cairn gets up without. */
+export const SETT_LEVELS = { least: 18, span: 7 };
+export const ROW_LEVELS = { least: 42, span: 5 };
+export const ROW_WORN = 0.3;
+/** How many cairns stand in the row. */
+export const ROW_COUNT = 7;
 
 // ---- the posted hunt (docs/design/wild2.md, "Release 2, slice 1"): one named wild beast at a time, on the Contract Boards.
 
