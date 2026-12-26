@@ -4400,7 +4400,7 @@ Adventurers wish for what can be had:
 - Adventurers hang nothing worth over 12 on the Thorn (`THORN.folkMost`): in a probe of 15 days every peg had climbed to 20, the most that may hang, which shut the tree and its quest. What is left of it: roadmap.
 - Not checked: the thorn's swaps on a live page since the cap, the Marchbook at other widths than 1280 (nothing in between was measured).
 
-## vNEXT — Polish: what the critics found in the night
+## v0.270.2 — Polish: what the critics found in the night
 - The night's playtest (newcomer 3.5, arpg 4, sim 3.5, all IMPROVE; `docs/CRITICS.md`): both must-haves that fit the hour, and their small fixes.
 - The posted hunt has rivals: an adventurer sent to it on sleeping ground has one try a posting, 1 in 2, and is paid and named as for a kill in sight (`outOfSight`, `wildhunt.ts`). A player who has taken it keeps it; the two hours' head start stands.
 - The Miscounted Row's cairn always leaves one piece of gear, Uncommon at least (`wokenDeath`, `wild/wake.ts`): it paid what any beast beside it does.

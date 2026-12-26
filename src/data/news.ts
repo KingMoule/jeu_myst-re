@@ -23,7 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
-  { v: 'vNEXT', lines: ['You are not the only one who reads what is nailed to the boards.', 'Some places say more plainly what they ask of you.'] },
+  { v: '0.270.2', lines: ['You are not the only one who reads what is nailed to the boards.', 'Some places say more plainly what they ask of you.'] },
   { v: '0.270.1', lines: ['Directions you are given now fit the land you walk in.', 'The great book wastes less of its paper.'] },
   { v: '0.270.0', lines: ['Out where people lose things, somebody has been keeping them.'] },
   { v: '0.269.0', lines: ['Something heavy is up and about in the ash hills, and it does not go alone.'] },
