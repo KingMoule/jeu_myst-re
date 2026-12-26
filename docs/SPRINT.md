@@ -28,6 +28,7 @@ No player report open. Main green at v0.264.3. No new note from Codex (ID above 
 | QA: v0.268.0; a warning short of the hut, two lost marks | qa-tester | done (4:34), v0.268.1 |
 | Polish: the places' cards | ui-ux-designer | done (4:34), v0.268.1 |
 | The wild, release 2: the Slagyoke | gameplay-programmer, technical-artist | done (4:34), in the release after v0.268.1 |
+| Beasts that stick behind one tile; QA: v0.269.0 | engine-programmer, qa-tester | done (5:34), in the release after the Thorn |
 
 Lessons: what a card shows by a day's roll must be asked on a real page of a server too: the page's player and the server's have different refs. a quest is not done until its steps were pressed in a page once. A new row on a realm's board moves the two host pins (`server-s36-pins`, `server-s36b-pins`): run them early. Five agents on four cores: long tests time out and timings say nothing; keep speed work for a session with little beside it.
 

@@ -4368,3 +4368,14 @@ Adventurers wish for what can be had:
 - The gate, on the realm host and one page of a trial host: 277 runs, none past the leash, none ended in a wall, no pair left hanging. Adventurers of 36 win 7 of 32 against a pair on open ground (ashrunners 6), the rest retreat, none died.
 - Economy, realm, seed 1, two days: 164 links a day, 36 to the shop (22 %), price at 0.53 of its worth, 36 greaves and 53 melts a day.
 - Not checked: the gait and the chain in motion, a ranged hero, adventurers' win rate against a pair.
+
+## vNEXT — Polish: nothing hides behind a rock
+- A beast stopped by something small (a rock, a trunk, a hut, a short corner) walks round it, in a chase and on its way home (`game/skirt.ts`, `beastStep`): one hand on the wall, no path finding, no dice; at most 18 tiles or 10 s,
+  then it gives up without jitter. Bosses never do it, a delve's beast stays in its room, the leash holds. A beast with nothing in its way walks exactly as before.
+- Two wolves had stood behind the Toll-Keeper's Hut on a live page without a bite, and took the clicks meant for its card.
+- On the realm, whoever wounded a beast and lost is no longer paid once it has healed whole (`updateMonsters`). Solo and bosses keep the old rule.
+- Solo's hashes move, because fights do: full 668ec8b2, core e29880ce, `--old` 96e387b3. `s34c-save` runs without the steering (`tests/before-skirt.ts`), its pin unchanged.
+- Measured, solo, 28 worlds of 20 min: adventurers' deaths 97 to 96, combat xp -13 % (two worlds with another rift make the gap); realm of 320, one run: 13 to 12, xp -7 %. Tick +3 to 5 %, on a loaded machine.
+- Economy, six worlds, 6 h away and 25 min live: price level within 0.5 %, coin in -1.3 to +1.7 %, deaths' toll the same, the median purse lower in five of six (-8 % on average; watch it).
+- Bug hunt in v0.269.0: 11 scenarios on the realm host (`qa_yoked`), none broken; the hut's taper, claim and next day pressed on a live page of a trial host.
+- Not checked: how the walk looks in motion, two players in one fight, the tick on a quiet machine.
