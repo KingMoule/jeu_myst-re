@@ -140,6 +140,20 @@ describe('a swap', () => {
 });
 
 describe('the pegs are the realm\'s', () => {
+  it('an act nobody was shown changes nothing, whatever a page sends, nor does a press by the dead or from afar', () => {
+    const g = player();
+    addMat(g.p.inv, 'hide', 3);
+    const was = JSON.stringify([g.s.places, g.p.inv]);
+    for (const act of ['swap', 'swap:', 'swap:constructor', 'swap:__proto__', 'swap:gift_taper', 'swap:ore_iron', 'swap:hide ', `swap:${'x'.repeat(100_000)}`, 'taper']) expect(landAct(g, ID, act), act.slice(0, 30)).not.toBe(true);
+    const hp = g.p.hp;
+    g.p.hp = 0;
+    expect(landAct(g, ID, 'swap:log_pine')).toBe('Go closer first.');
+    g.p.hp = hp;
+    g.p.x += 9;
+    expect(landAct(g, ID, 'swap:log_pine')).toBe('Go closer first.');
+    expect(JSON.stringify([g.s.places, g.p.inv])).toBe(was);
+  });
+
   it('two players share them; the second to reach for one is told so, and keeps everything', () => {
     const g = player();
     addMat(g.p.inv, 'log_oak', 1);
