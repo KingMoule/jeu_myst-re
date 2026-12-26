@@ -54,6 +54,7 @@ class Body implements Whole {
   dennedUntil: Whole['dennedUntil']; findAt: Whole['findAt']; heaped: Whole['heaped']; upAt: Whole['upAt'];
   stompOff: Whole['stompOff']; roseHp: Whole['roseHp']; stomps: Whole['stomps']; woken: Whole['woken'];
   mate: Whole['mate']; chainAt: Whole['chainAt']; chain: Whole['chain']; sprawlUntil: Whole['sprawlUntil'];
+  skirt: Whole['skirt'];
   constructor(m: Monster) {
     this.x = m.x; this.y = m.y; this.hp = m.hp; this.maxHp = m.maxHp; this.def = m.def; this.target = m.target;
     this.atkTimer = m.atkTimer; this.flash = m.flash; this.wanderAt = m.wanderAt; this.wx = m.wx; this.wy = m.wy;
@@ -96,6 +97,7 @@ class Body implements Whole {
     this.dennedUntil = m.dennedUntil; this.findAt = m.findAt; this.heaped = m.heaped; this.upAt = m.upAt;
     this.stompOff = m.stompOff; this.roseHp = m.roseHp; this.stomps = m.stomps; this.woken = m.woken;
     this.mate = m.mate; this.chainAt = m.chainAt; this.chain = m.chain; this.sprawlUntil = m.sprawlUntil;
+    this.skirt = m.skirt;
   }
 }
 

@@ -24,6 +24,7 @@ import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
 import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
+import { type Skirt, alongWall, meetWall } from './skirt';
 import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, lootAt, namedLoot, rewardCounted, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
@@ -344,6 +345,8 @@ export interface Monster {
   sprawlUntil?: number;
   /** Called up at a place (wild/wake.ts): which, and until when it stays with nobody at it. The server's own. */
   woken?: { place: string; until: number };
+  /** The wall it is getting round (skirt.ts), once one has stopped it. Of the moment: never saved, never sent. */
+  skirt?: Skirt;
 }
 
 /**
@@ -2578,6 +2581,17 @@ export class Game {
     if (this.world.walkable(Math.floor(e.x), Math.floor(ny))) e.y = ny;
   }
 
+  /** A beast's step of `sp` tiles straight at (gx, gy), `d` tiles off; stopped by something small, it goes round it (skirt.ts). `ref`: whom it goes for ('': its home). */
+  private beastStep(m: Monster, gx: number, gy: number, d: number, sp: number, ref: string) {
+    if (m.skirt !== undefined && alongWall(this, m, m.skirt, gx, gy, sp, ref)) return;
+    const ox = m.x;
+    const oy = m.y;
+    const dx = ((gx - ox) / d) * sp;
+    const dy = ((gy - oy) / d) * sp;
+    this.moveEntity(m, dx, dy);
+    if (m.x !== ox + dx || m.y !== oy + dy) meetWall(this, m, gx, gy, ox, oy, sp, ref);
+  }
+
   private updatePlayer(dt: number) {
     const p = this.p;
     // (held fast by a snagroot's roots, or wading through a mossweaver's web: behaviors.ts moveMul)
@@ -2957,7 +2971,7 @@ export class Game {
         const reach = m.def.ranged ? 5 : blowReach(m);
         if (d > reach) {
           const sp = m.def.speed * monsterSlowMul(this, m) * dt;
-          this.moveEntity(m, ((tgt.x - m.x) / d) * sp, ((tgt.y - m.y) / d) * sp);
+          this.beastStep(m, tgt.x, tgt.y, d, sp, m.target);
           m.face = Math.sign(tgt.x - m.x) || m.face;
         } else if (m.atkTimer <= 0) {
           m.atkTimer = (m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1);
@@ -2989,7 +3003,7 @@ export class Game {
         const d = dist(m.x, m.y, m.wx, m.wy);
         if (d > 0.2) {
           const sp = m.def.speed * 0.35 * dt;
-          this.moveEntity(m, ((m.wx - m.x) / d) * sp, ((m.wy - m.y) / d) * sp);
+          this.beastStep(m, m.wx, m.wy, d, sp, '');
           m.face = Math.sign(m.wx - m.x) || m.face;
         }
         if (m.hp < m.maxHp && !m.boss) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
