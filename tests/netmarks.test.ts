@@ -14,7 +14,8 @@ import { makeRegional } from '../src/game/regionals';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { CAIRN_FLOOR } from '../src/game/wild/cairn';
 import { RealmView, bindGame } from '../src/net/realmview';
-import { drawHazards } from '../src/render/hazards';
+import { geoMix } from '../src/game/realm/geo';
+import { drawHazards, posed } from '../src/render/hazards';
 import { WICK, as, open, put, viewer, type Opened } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-netmarks-'));
@@ -223,6 +224,47 @@ describe("the realm's page draws every mark the server judges by", () => {
     expect(hazardMonsters(vell.page).length).toBe(1);
     up(vell, () => !vell.m.banner, () => vell.m.banner);
     expect(hazardMonsters(vell.page)).toEqual([]);
+  });
+
+  it("shows a pilferer's gleam and both its holes, never what the find is, and drops the gleam as it goes under", () => {
+    const s = stage({ id: 'filchbrock' });
+    s.m.target = null;
+    s.m.den = undefined;
+    while (geoMix(s.m.id, Math.floor((s.g.now + 0.1) / 60)) % 100 < 97) s.m.id++;
+    const away = { x: at[0] - 8, y: at[1] + 0.5 };
+    s.frame(away);
+    s.frame(away);
+    s.m.den2 = [s.m.den![0], s.m.den![1] + 5];
+    s.frame(away);
+    const seen = s.seen()!;
+    expect([seen.gleam, seen.carrying, seen.find, seen.runTo]).toEqual([true, true, undefined, undefined]);
+    expect([seen.den![1], seen.den2![1]].map((v) => v.toFixed(2))).toEqual([s.m.den![1], s.m.den2[1]].map((v) => v.toFixed(2)));
+    expect(posed(seen, s.page.now, 0)).toBe(4);
+    // near enough to be noticed: it is down its hole in a moment
+    const near = { x: s.m.den![0] - 4, y: s.m.den![1] };
+    for (let f = 0; f < 60 && s.m.dennedUntil === undefined; f++) s.frame(near);
+    s.frame(near);
+    expect(s.m.dennedUntil).toBeDefined();
+    expect([s.seen()!.gleam, !!s.seen()!.carrying, s.seen()!.dennedUntil !== undefined]).toEqual([undefined, false, true]);
+    // a page that opens now is told the same, and one that opens when it is out with another gleaming find sees that
+    const late = () => {
+      const v = new RealmView();
+      v.apply(JSON.parse(JSON.stringify({ t: 'snap', d: viewer(s.h, WICK).snap() })));
+      return v.monsters.get(s.m.id)!;
+    };
+    let l = late();
+    expect([l.gleam, !!l.carrying, l.dennedUntil !== undefined, l.den, l.den2]).toEqual([undefined, false, true, s.seen()!.den, s.seen()!.den2]);
+    s.m.dennedUntil = s.g.now;
+    s.m.findAt = undefined;
+    const far = { x: s.m.den![0] - 12, y: s.m.den![1] };
+    s.frame(far);
+    s.frame(far);
+    expect([s.m.dennedUntil, s.seen()!.dennedUntil, s.seen()!.gleam]).toEqual([undefined, undefined, undefined]);
+    s.m.carrying = s.m.gleam = true; // (what `pickUp` says of a find that is gear)
+    s.frame(far);
+    l = late();
+    expect([s.seen()!.gleam, posed(s.seen()!, s.page.now, 0)]).toEqual([true, 4]);
+    expect([l.gleam, l.carrying, l.find, l.den2]).toEqual([true, true, undefined, s.seen()!.den2]);
   });
 
   it('covers every kind with a trick on the ground', () => {

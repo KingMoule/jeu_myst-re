@@ -4285,3 +4285,20 @@ Quests on the realm know where they are:
 - The posted hunt, tried on a trial home server in a page (taken in 3D and 2D, a death, a kill, the pin on the 2D map). Mended: the pin comes back after a reload (`repinHunt`) and after a
   death at the beast (`repinFallen`); a hunt refused for what is owed is no longer pinned and says why. 17 scenario tests (`wildhunt-play`): deaths, sharing, the slot's turn, a restart, full bags.
 - Not checked: "Collect" pressed in a page, the hunt's fight in 3D, the way back after a death in a page (tests only), the night light in motion.
+
+## v0.266.0 — What it has in its jaws
+- Priority served: content at the middle levels, on the realm. The wild's release 2, second slice (`docs/design/wild2.md` §2.2, `game/wild/pilfer.ts`): the Filchbrock's find is settled when it
+  picks it up and shows in its jaws. Gear gleams, anything else is a dull bundle; what gleamed is what falls. Odds (3 in 100) and worth unchanged, by its own hash.
+- About one home in three has a second hole, 4 to 6.5 tiles off, on open ground with a clear run between the two. It takes whichever nobody is in the way of and is cornered only with both
+  cut, or stuck. Adventurers can hold both. Posted ones too, so those are a little harder alone.
+- Someone who stands at its hole on quiet ground (the Answering Reeds) now cuts it off; it never turns on them there unless they struck it (`fitToFight`). It turns on nobody farther than 12 tiles.
+- A bot of its level that stands on the hole it went down, 120 realm homes: with one hole as before; with two it falls with its find in 11 % (23 % before), without it in 84 % (70 %), never in 5 %. Accepted:
+  two holes are meant for two hunters. A click with a bow never catches one with its find, before or now.
+- Solo's simhash does not move for it. The realm's page gets the gleam and both holes, never what the find is.
+- Not checked: a gleaming one in motion on a live server, the server's tick cost.
+
+Adventurers wish for what can be had:
+- Solo adventurers no longer save up for goods only the realm has: `pickGoal` asks `shutHere(false)`. A dead wish in an old save goes quietly as the sim is built (`dropDeadGoal`). Twelve worlds of three
+  days: 43 dead wishes before, none after. The realm is untouched (pins). Solo's hash moved on purpose, `--old` did not. Test: `deadgoals`.
+- `economy` counts gourd ice among the thin goods: 67 trades over twelve realms of 30 days before, 64 after, and one realm in twelve had none already.
+

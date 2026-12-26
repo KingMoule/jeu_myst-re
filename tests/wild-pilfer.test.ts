@@ -5,15 +5,17 @@ import { SIDESTEP_WITS, behaviorTakenMul, hazardMonsters } from '../src/game/beh
 import type { Game, GroundLoot, Monster } from '../src/game/game';
 import { geoMix } from '../src/game/realm/geo';
 import { monsterExtra } from '../src/game/realm/wire';
-import { DEN_TIME, FIND_TIME, PILFER_CUT, PILFER_GEAR, PILFER_ROAM, PILFER_WARY, cutOff, denned, pilferDeath } from '../src/game/wild/pilfer';
-import { setup, tick } from './wild-kit';
+import { DEN2_FAR, DEN2_NEAR, DEN2_ONE_IN, DEN_TIME, FIND_TIME, PILFER_CUT, PILFER_GEAR, PILFER_ROAM, PILFER_TURN, PILFER_WARY, cutOff, denned, pickUp, pilferDeath, secondHole } from '../src/game/wild/pilfer';
+import { by, setup, tick } from './wild-kit';
 
 const BROCK = 'filchbrock';
 
-/** Out `out` tiles west of its hole (on cleared ground), and the player `px` tiles east of the hole (negative: west). */
-function abroad(out: number, px: number) {
+/** Out `out` tiles west of its hole (on cleared ground), and the player `px` tiles east of the hole (negative: west). It has the one hole, or a second at `two` from the first. */
+function abroad(out: number, px: number, two?: [dx: number, dy: number]) {
   const s = setup(BROCK, px);
   tick(s.g, 0.02); // (its hole is made where it lives)
+  s.m.den2 = two && [s.x + two[0], s.y + two[1]];
+  s.m.fleeUntil = s.m.bolts = s.m.runTo = undefined;
   s.m.x = s.x - out;
   s.m.wx = s.m.x;
   s.m.wy = s.m.y;
@@ -33,9 +35,11 @@ function adventurer(g: Game, x: number, y: number, m: Monster | null) {
   g.sim.rt.get(a.id)!.target = m;
   return a;
 }
-/** What pilferDeath leaves for the player, at a minute of the game's clock. */
+/** What pilferDeath leaves for the player of what it picked up at a minute of the game's clock, killed much later. */
 function find(g: Game, m: Monster, minute: number): GroundLoot[] {
   g.s.time = minute * 60 + 1;
+  pickUp(g, m);
+  g.s.time += 600;
   g.loot.length = 0;
   pilferDeath(g, m, 'player', [{ a: g.actor, w: 1 }]);
   return [...g.loot];
@@ -212,7 +216,7 @@ describe('the pilferer (ticket W1-A: src/game/wild/pilfer.ts)', () => {
     }
   });
 
-  it('PILFER_GEAR in 100 finds are one piece of gear of its own level, Rare or better, by a hash and no dice: the same beast in the same minute leaves the same piece', () => {
+  it('PILFER_GEAR in 100 finds are one piece of gear of its own level, Rare or better, by a hash and no dice: the same beast with a find of the same minute leaves the same piece', () => {
     const { g, m } = setup(BROCK, 5);
     const minute = minuteFor(m, (roll) => roll >= 100 - PILFER_GEAR);
     const piece = (game: Game) => {
@@ -228,12 +232,14 @@ describe('the pilferer (ticket W1-A: src/game/wild/pilfer.ts)', () => {
     g.r = new RNG(999);
     expect(piece(g)).toEqual(first);
 
+    // what gleams is what falls, whenever it is killed
     let gear = 0;
     let low = 9;
     const id = m.id;
     for (let k = 0; k < 3000; k++) {
       m.id = id + k;
       const [l] = find(g, m, minute);
+      expect(!!m.gleam).toBe(l.entry?.kind === 'item');
       if (l.entry?.kind !== 'item') continue;
       gear++;
       low = Math.min(low, l.entry.item.rarity);
@@ -241,6 +247,189 @@ describe('the pilferer (ticket W1-A: src/game/wild/pilfer.ts)', () => {
     expect(gear / 3000).toBeGreaterThan(0.02);
     expect(gear / 3000).toBeLessThan(0.04);
     expect(low).toBe(2);
+  });
+
+  it('its find is settled as it sets out and as it finds another, told to the page as a gleam and no more, and gone when it goes under', () => {
+    const { g, m, x } = abroad(6, -10);
+    const first = m.find;
+    expect(first).toBe(geoMix(m.id, Math.floor(g.now / 60)));
+    g.p.x = x + 30;
+    tick(g, 180, undefined, 0.1);
+    expect(m.find).toBe(first);
+    m.gleam = true;
+    expect(monsterExtra(m)).toMatchObject({ gleam: true, carrying: true });
+    expect(monsterExtra(m)).not.toHaveProperty('find');
+    [m.x, m.y] = [x - 6, m.den![1]];
+    g.p.x = x - 8;
+    tick(g, 3);
+    expect(denned(m)).toBe(true);
+    expect([m.carrying, m.find, m.gleam, m.runTo]).toEqual([false, undefined, undefined, undefined]);
+    expect(monsterExtra(m)).not.toHaveProperty('gleam');
+    g.p.x = x + 30;
+    tick(g, FIND_TIME + 1, undefined, 0.1);
+    expect([m.carrying, m.find]).toEqual([true, geoMix(m.id, Math.floor((g.now - 1) / 60))]);
+  });
+
+  it('about one home in DEN2_ONE_IN has a second hole: on open ground, near, a clear run from the first, the same each time', () => {
+    const solo = setup(BROCK, 30).g;
+    const live = by('wl_reeds').g;
+    for (const [name, g] of [['solo', solo], ['realm', live]] as const) {
+      const w = g.world;
+      const [ox, oy] = [Math.floor(g.p.x), Math.floor(g.p.y)];
+      let homes = 0;
+      let two = 0;
+      let left = 0;
+      for (let dy = -30; dy < 30; dy++)
+        for (let dx = -30; dx < 30; dx++) {
+          const [hx, hy] = [ox + dx + 0.5, oy + dy + 0.5];
+          if (!w.walkable(ox + dx, oy + dy) || w.safeAt(hx, hy)) continue;
+          homes++;
+          const den2 = secondHole(g, hx, hy);
+          expect(secondHole(g, hx, hy)).toEqual(den2);
+          if (!den2) continue;
+          two++;
+          const far = Math.hypot(den2[0] - hx, den2[1] - hy);
+          expect(far).toBeGreaterThanOrEqual(DEN2_NEAR);
+          expect(far).toBeLessThanOrEqual(DEN2_FAR);
+          expect(w.walkable(Math.floor(den2[0]), Math.floor(den2[1])) && !w.safeAt(den2[0], den2[1])).toBe(true);
+          // (it can be run, as a beast runs, from either to the other)
+          for (const [fx, fy, tx, ty] of [[hx, hy, ...den2], [...den2, hx, hy]]) {
+            const e = { x: fx, y: fy };
+            let d = far;
+            for (let k = 0; k < 120 && d > 0.45; k++) {
+              g.moveEntity(e, ((tx - e.x) / d) * 0.08, ((ty - e.y) / d) * 0.08);
+              d = Math.hypot(tx - e.x, ty - e.y);
+            }
+            left = Math.max(left, d);
+          }
+        }
+      expect(left, name).toBeLessThanOrEqual(0.5);
+      expect(homes, name).toBeGreaterThan(500);
+      expect(two / homes, name).toBeGreaterThan(0.2);
+      expect(two / homes, name).toBeLessThan(1 / DEN2_ONE_IN + 0.05);
+    }
+    // walled in, there is none
+    const { g, x, y } = setup(BROCK, 30);
+    const w = g.world as import('../src/game/world').World;
+    let at = 0;
+    while (at < 6 && !secondHole(g, x + at, y)) at++;
+    expect(at).toBeLessThan(6);
+    const h = [x + at, y];
+    for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) > 2) w.solid[w.idx(Math.floor(h[0]) + dx, Math.floor(h[1]) + dy)] = 1;
+    expect(secondHole(g, h[0], h[1])).toBeUndefined();
+  });
+
+  it('with two holes it takes the nearer, turns for the other when that is cut off, and is cornered only with both cut off', () => {
+    // nobody in the way: the nearer (the second, here), and it comes up where it went down
+    const near = abroad(6, -11, [-3, 4]);
+    expect(monsterExtra(near.m)).toMatchObject({ den: near.m.den, den2: near.m.den2 });
+    near.g.hitMonster(near.m, 10, 'player');
+    tick(near.g, 3);
+    expect(denned(near.m)).toBe(true);
+    expect(Math.hypot(near.m.x - near.m.den2![0], near.m.y - near.m.den2![1])).toBeLessThanOrEqual(0.5);
+    near.g.p.x = near.x; // (somebody at the first hole has not cut off the one it is down)
+    tick(near.g, DEN_TIME + 5, undefined, 0.1);
+    expect([denned(near.m), near.m.target]).toEqual([true, null]);
+    [near.g.p.x, near.g.p.y] = near.m.den2!;
+    tick(near.g, 0.2, undefined, 0.1);
+    expect([denned(near.m), near.m.target]).toEqual([false, 'player']);
+
+    // each cut off in turn, from the start or halfway: down the other
+    for (const [name, first] of [['the first', true], ['the second', false]] as const)
+      for (const wait of [0, 0.5]) {
+        const { g, m } = abroad(6, -20, [0, -5]);
+        g.hitMonster(m, 10, 'player');
+        tick(g, wait + 0.02);
+        const [cut, left] = first ? [m.den!, m.den2!] : [m.den2!, m.den!];
+        [g.p.x, g.p.y] = cut;
+        tick(g, 3.5);
+        expect([denned(m), m.target], name).toEqual([true, null]);
+        expect(Math.hypot(m.x - left[0], m.y - left[1]), name).toBeLessThanOrEqual(0.5);
+        expect(said(g, 'cornered!')).toBe(false);
+      }
+
+    // both: by one who stands close before it, or by two
+    const close = abroad(6, -5, [0, -5]);
+    close.g.p.y -= 0.5;
+    close.g.hitMonster(close.m, 10, 'player');
+    tick(close.g, 0.1);
+    expect([close.m.target, close.m.fleeUntil, close.m.runTo]).toEqual(['player', undefined, undefined]);
+    const { g, m, x, y } = abroad(6, 0, [0, -5]);
+    const a = adventurer(g, x, y - 5, m);
+    g.hitMonster(m, 10, 'player');
+    tick(g, 0.1);
+    expect(m.fleeUntil).toBeUndefined();
+    expect(['player', a.id]).toContain(m.target);
+    expect(said(g, 'cornered!')).toBe(true);
+    expect(behaviorTakenMul(g, m, 'player')).toBe(1.4);
+  });
+
+  it('one who stands at the hole on quiet ground cuts it off: it turns on them only if they have struck it, else on who has', () => {
+    for (const struck of [true, false]) {
+      const { g, m, x, y } = abroad(6, 0);
+      g.quietGround = (qx, qy) => Math.hypot(qx - x, qy - y) < 3;
+      expect(g.engageable(g.roster[0], m)).toBe(false);
+      const a = adventurer(g, x - 9, y, m);
+      g.hitMonster(m, 10, struck ? 'player' : a.id);
+      if (struck) g.sim.rt.get(a.id)!.target = null;
+      tick(g, 0.1);
+      expect([denned(m), m.fleeUntil, m.target]).toEqual([false, undefined, struck ? 'player' : a.id]);
+    }
+    // nobody has struck it, and nobody else is about: it is left in peace
+    const { g, m, x, y } = abroad(2, 0);
+    g.quietGround = (qx, qy) => Math.hypot(qx - x, qy - y) < 9;
+    tick(g, 5);
+    expect([m.target, m.fleeUntil]).toEqual([null, undefined]);
+  });
+
+  it('it turns on nobody farther off than PILFER_TURN: cut off by one it may not fight, it only stops', () => {
+    for (const near of [true, false]) {
+      const { g, m, x, y } = abroad(6, 0);
+      g.quietGround = (qx, qy) => Math.hypot(qx - x, qy - y) < 3;
+      const far = adventurer(g, m.x - PILFER_TURN + (near ? 0.5 : -0.5), y, m);
+      g.hitMonster(m, 10, far.id);
+      tick(g, 0.1);
+      expect([m.fleeUntil, m.runTo, m.target]).toEqual([undefined, undefined, near ? far.id : null]);
+      expect(said(g, 'cornered!')).toBe(near);
+    }
+  });
+
+  it('no way to one hole, it tries the other; no way to either, it turns', () => {
+    for (const both of [false, true]) {
+      const { g, m, x, y } = abroad(5, -9, [-5, -5]);
+      m.y = m.wy = y + 1;
+      const w = g.world as import('../src/game/world').World;
+      const wall = (wx: number, wy: number) => (w.solid[w.idx(Math.floor(wx), Math.floor(wy))] = 1);
+      // (the first hole behind a wall from top to bottom; the second open, or shut off as well)
+      for (let dy = -6; dy <= 6; dy++) wall(x - 2, y + dy);
+      if (both) for (let dx = -12; dx <= -2; dx++) wall(x + dx, y - 2);
+      m.runTo = undefined;
+      g.hitMonster(m, 10, 'player');
+      m.runTo = m.den; // (it had set out for the first)
+      let turned = false;
+      tick(g, 11, () => (turned ||= m.target === 'player'));
+      expect([denned(m), turned]).toEqual(both ? [false, true] : [true, false]);
+    }
+  });
+
+  it('adventurers after one with two holes make for the one it runs to, and one who holds the other stays by it', () => {
+    const { g, m, x, y } = abroad(6, -20, [0, -5]);
+    const who = { id: 'a1', x: m.x - 2, y };
+    expect(cutOff(g, who, m, 1)).toEqual({ x, y });
+    expect(cutOff(g, { id: 'a2', x: x + 1, y: y - 5 }, m, 1)).toEqual({ x, y: y - 5 });
+    // one at each, both after it: cornered
+    const a = adventurer(g, x, y, m);
+    tick(g, 0.1);
+    expect(m.runTo).toBe(m.den2);
+    expect(cutOff(g, who, m, 1)).toEqual({ x, y: y - 5 });
+    expect(cutOff(g, a, m, 1)).toEqual({ x, y });
+    const b = g.s.agents[1];
+    g.sim.stats(b);
+    Object.assign(b, { online: true, hp: 1e9, x, y: y - 5 });
+    g.sim.rt.get(b.id)!.target = m;
+    tick(g, 0.1);
+    expect([a.id, b.id]).toContain(m.target);
+    expect(m.fleeUntil).toBeUndefined();
   });
 
   it('nobody is ever robbed: loot on the ground by it stays where it is', () => {

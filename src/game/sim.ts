@@ -50,7 +50,7 @@ import { Parties } from './parties';
 import { Guilds } from './guilds';
 import { actorOf, charOf, isPlayerRef, refOf } from './actor';
 import { tellSeller } from './mail';
-import { affinity, Bonds, bondsEdited, FRIEND, GRUDGE, fadeBonds } from './bonds';
+import { affinity, Bonds, bondsEdited, dropDeadGoal, FRIEND, GRUDGE, fadeBonds } from './bonds';
 import { Ties } from './ties';
 import { SIGILS, agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
@@ -817,6 +817,7 @@ export class Sim {
       this.index.set(a.id, a);
       this.enlist(a);
       rebuildBeliefs(a);
+      dropDeadGoal(g, a);
     }
     // (a chunked realm has no adventurers until R2: the dev harness, R1.5)
     if (!g.s.agents.length && !g.chunked) this.seedPopulation();

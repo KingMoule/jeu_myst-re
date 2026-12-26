@@ -315,9 +315,16 @@ export interface Monster {
   breathAt?: number;
   /** ...and who struck it unaware before it had ever bolted. */
   stalkedBy?: Ref;
-  /** A pilferer: its hole, whether it has something in its jaws, until when it is down there, when it finds more. */
+  /**
+   * A pilferer: its hole and the second some have, whether it has something in its jaws, what (a hash: wild/pilfer.ts) and
+   * whether that is gear and gleams, the hole it runs to, until when it is down there, when it finds more.
+   */
   den?: [x: number, y: number];
+  den2?: [x: number, y: number];
   carrying?: boolean;
+  find?: number;
+  gleam?: boolean;
+  runTo?: readonly [x: number, y: number];
   dennedUntil?: number;
   findAt?: number;
   /** A cairn: a heap of stones (its hours are over); when it is up on its feet; when its foot comes down (the ring round it); the life it got up with, and how often it has stamped since. */
@@ -2852,7 +2859,13 @@ export class Game {
    */
   engageable(a: Actor, m: Monster): boolean {
     const c = charOf(this, a);
-    return a.rt.invuln <= 0 && !this.world.safeAt(c.x, c.y) && m.level <= levelForXp(c.xp.combat) + 12 && !this.quietGround(c.x, c.y);
+    return this.fitToFight(a, m) && !this.quietGround(c.x, c.y);
+  }
+
+  /** `engageable`, quiet ground or not: nobody starts a fight there, but one who does may be fought. */
+  fitToFight(a: Actor, m: Monster): boolean {
+    const c = charOf(this, a);
+    return a.rt.invuln <= 0 && !this.world.safeAt(c.x, c.y) && m.level <= levelForXp(c.xp.combat) + 12;
   }
 
   /**
