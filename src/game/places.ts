@@ -1,9 +1,11 @@
 import type { GameWorld } from './worldlike';
+import { THORN } from '../data/firstlands';
 import { LAND } from '../data/lands';
 import { WILD_LANDS } from '../data/wildlands';
 import { landPlate, useFirstLand } from './firstlands';
 import { hutWarn } from './firstlands/hut';
 import { sackTick } from './firstlands/sack';
+import { mendPegs } from './firstlands/thorn';
 import { RNG } from '../core/rng';
 import { dist, fmtGold } from '../core/util';
 import { BASE, BOONS, DROP_BASES, MAT, RARITY_NAMES, type Rarity } from '../data/items';
@@ -206,6 +208,8 @@ export interface PlacesSave {
   toll?: { out: number; back: number };
   /** The realm's too: what hangs on the six pegs of the Lost-and-Found Thorn, and who hung it ('': nobody remembers). */
   pegs?: { id: string; by: string }[];
+  /** The realm's: the adventurers (ids) who swapped at that thorn on realm day `d`, THORN.folkADay at most. */
+  passers?: { d: number; who: string[] };
 }
 
 /** An omen as saved (the Omen fields that matter after a reload). */
@@ -281,6 +285,13 @@ export function ensurePlaces(s: Pick<PlayerWorld, 'places'>): PlacesSave {
   if (b !== undefined && !(b && typeof b === 'object' && Number.isInteger(b.n) && b.n > 0 && typeof b.name === 'string' && b.name.length <= 40)) delete p.best;
   const t = p.toll;
   if (t !== undefined && !(t && typeof t === 'object' && [t.out, t.back].every((n) => Number.isSafeInteger(n) && n >= 0))) delete p.toll;
+  if (p.pegs !== undefined) {
+    const pegs = mendPegs(p.pegs);
+    if (pegs) p.pegs = pegs;
+    else delete p.pegs;
+  }
+  const w = p.passers;
+  if (w !== undefined && !(w && typeof w === 'object' && Number.isInteger(w.d) && Array.isArray(w.who) && w.who.length <= THORN.folkADay && w.who.every((id) => typeof id === 'string'))) delete p.passers;
   return p;
 }
 
@@ -1457,6 +1468,9 @@ function say(g: Game, rt: PlacesRuntime, a: AgentState, text: string) {
   a.lastChat = g.now;
   g.sim.queueLine(a.name, text, rt.r.range(0.5, 2));
 }
+
+/** One line of an adventurer's about a place they are at, under the same cap as the visitors'. */
+export const placeSay = (g: Game, a: AgentState, text: string): void => say(g, placesRuntime(g), a, text);
 
 /**
  * From sim.update (live only): now and then an adventurer idling in town walks out to the cairn or the lookout, and

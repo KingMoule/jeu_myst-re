@@ -1,7 +1,25 @@
 // The Lost-and-Found Thorn (docs/design/first-lands.md §2): six pegs, a real good on each, the same six for everybody.
+// Hang one good worth as much or more (base value), take one. `g.s.places.pegs` is what hangs there, once somebody has
+// swapped; `places.d.fl_thorn` a player's last day; `g.s.places.passers` who of the adventurers swapped today.
+import { RNG } from '../../core/rng';
 import { THORN } from '../../data/firstlands';
+import { MAT } from '../../data/items';
+import { THORN_LINES } from '../../data/places';
+import { dayPhase, timeOfDay } from '../../render/daylight';
 import type { Game } from '../game';
-import type { LandHandler } from '../firstlands';
+import type { LandActRow, LandHandler } from '../firstlands';
+import { ensurePlaces, placeSay, placeSite } from '../places';
+import { actCounts, msUntilPart } from '../quests';
+import { RUIN_DAY, realmDay } from '../ruins';
+import type { AgentState } from '../state';
+import { carried, doneToday, give, goods, markFound, markToday, take } from './common';
+
+const ID = 'fl_thorn';
+const SWAP = 'swap:';
+/** The quest's step that lights a taper here (its `take` is what burns it, as at the hut's window). */
+const QUEST = 'q_other_glove';
+const TAPER_STEP = 4;
+const TAPER = 'gift_taper';
 
 export interface Peg {
   id: string;
@@ -9,13 +27,149 @@ export interface Peg {
   by: string;
 }
 
-/** What hangs there now: always six, in the order of the pegs. Not to be written to. */
-export function thornPegs(g: Game): Peg[] {
-  return g.s.places?.pegs ?? THORN.pegs.map((id) => ({ id, by: '' }));
+/** May it hang there? A plain good of the first two tiers: never a gift, a curio or a keepsake. */
+export function thornTakes(id: string): boolean {
+  const m = Object.hasOwn(MAT, id) ? MAT[id] : undefined;
+  if (!m || !(THORN.tiers as readonly number[]).includes(m.tier) || m.baseValue < THORN.value[0] || m.baseValue > THORN.value[1]) return false;
+  return !/^(gift|cur|ks)_/.test(id);
 }
 
+const starters = (): Peg[] => THORN.pegs.map((id) => ({ id, by: '' }));
+/** What hangs there now: always six, in the order of the pegs. Not to be written to. */
+export const thornPegs = (g: Game): Peg[] => g.s.places?.pegs ?? starters();
+/** A save's pegs, mended one by one (places.ts `ensurePlaces`); undefined: nothing of them can be read. */
+export function mendPegs(v: unknown): Peg[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  return starters().map((was, i) => {
+    const p = v[i] as Partial<Peg> | null | undefined;
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !thornTakes(p.id)) return was;
+    return { id: p.id, by: typeof p.by === 'string' && p.by.length <= 40 ? p.by : '' };
+  });
+}
+
+/** The peg a good is taken from: one somebody is remembered for, if there is any. */
+function pegOf(pegs: readonly Peg[], id: string): number {
+  const named = pegs.findIndex((p) => p.id === id && p.by);
+  return named >= 0 ? named : pegs.findIndex((p) => p.id === id);
+}
+/** The good on a peg changes. The only writer: what goes up is never worth less than what comes down. */
+function hang(g: Game, i: number, id: string, by: string): void {
+  const s = ensurePlaces(g.s);
+  (s.pegs ??= starters())[i] = { id, by };
+}
+
+/** What the player would hang for it: the least they carry that is worth as much. */
+export function thornOffer(g: Game, want: string): string | null {
+  const least = MAT[want].baseValue;
+  let best: string | null = null;
+  for (const e of g.p.inv) {
+    if (e?.kind !== 'mat' || e.id === want || !thornTakes(e.id) || MAT[e.id].baseValue < least) continue;
+    const d = best === null ? -1 : MAT[e.id].baseValue - MAT[best].baseValue;
+    if (d < 0 || (d === 0 && e.id < best!)) best = e.id;
+  }
+  return best;
+}
+
+/** (what a quest asks for is never held back by the day) */
+const spent = (g: Game): boolean => doneToday(g, ID) && !actCounts(g, 'use', ID, 'swap');
+
 export const thorn: LandHandler = {
-  line: (_g, def) => ({ text: def.hint, spent: false }),
-  acts: () => [],
-  run: () => false,
+  line: (g, def) => (spent(g) ? { text: def.spent ?? def.hint, spent: true } : { text: def.hint, spent: false }),
+  acts(g) {
+    const pegs = thornPegs(g);
+    const done = spent(g);
+    const rows: LandActRow[] = [];
+    for (const id of new Set(pegs.map((p) => p.id))) {
+      const { by } = pegs[pegOf(pegs, id)];
+      const offer = thornOffer(g, id);
+      const row: LandActRow = { act: SWAP + id, label: `Take ${MAT[id].name}`, cost: offer ? goods(offer, 1) : '', gain: by ? `Hung by ${by}` : 'Nobody remembers whose' };
+      if (done) row.why = 'You have had your swap today. The thorn keeps till tomorrow.';
+      else if (!offer) row.why = 'Nothing you carry is worth as much.';
+      rows.push(row);
+    }
+    if (g.p.quests?.a[QUEST]?.s === TAPER_STEP) {
+      const light: LandActRow = { act: 'taper', label: 'Light a taper', cost: goods(TAPER, 1), gain: 'A little longer to look' };
+      if (timeOfDay(dayPhase(g.wallClock())).part !== 'Dusk') light.why = `Six pegs, and all of them what they seem. Dusk is in ${Math.max(1, Math.ceil(msUntilPart(g.wallClock(), ['Dusk']) / 60_000))} min.`;
+      else if (carried(g, TAPER) < 1) light.why = 'The light is going, and you carry no Tallow Taper.';
+      rows.unshift(light);
+    }
+    return rows;
+  },
+  gone: (_g, act) => (act.startsWith(SWAP) && thornTakes(act.slice(SWAP.length)) ? 'Somebody took that one first. You still have your own.' : undefined),
+  run(g, _def, act, site) {
+    const first = markFound(g, ID);
+    if (act === 'taper') g.toast('The taper catches. Behind the six pegs hangs a glove. It is a left.', '#e8d8a8');
+    else {
+      const id = act.slice(SWAP.length);
+      const offer = thornOffer(g, id)!;
+      hang(g, pegOf(thornPegs(g), id), offer, g.p.name);
+      markToday(g, ID);
+      take(g, offer, 1);
+      give(g, id, 1);
+      g.toast(`You hang ${goods(offer, 1)} and take ${goods(id, 1)}.`, '#e8d8a8');
+      if (first) g.system('The Lost-and-Found Thorn: six pegs, and what people left on them. Hang something worth as much, take something. Nobody watches. Everybody counts.', '#e8d8a8');
+    }
+    g.addFx('heal', site.x + 0.5, site.y + 0.5);
+    g.emit('sfx', 'pickup');
+    return act === 'taper' ? 'taper' : 'swap';
+  },
 };
+
+// ------------------------------------------------------------------ passers-by
+
+/** A second within reach of it: how often one stops. And how long the thorn is then left alone, seconds. */
+const STOPS = 1 / 15;
+const REST = [600, 2400] as const;
+/** One passer in so many says what they did, if they have the word (places.ts CHAT_GAP). */
+const TELLS = 0.5;
+interface Passing {
+  r: RNG;
+  next: number;
+}
+const PASSING = new WeakMap<Game, Passing>();
+
+/** What they would swap: the most gained by their own prices, or a good they are after. Null: nothing here for them. */
+export function passerSwap(g: Game, a: AgentState): { take: string; hang: string } | null {
+  const pegs = thornPegs(g);
+  const worth = (id: string) => a.beliefs[id] ?? MAT[id].baseValue;
+  const after = a.goal?.kind === 'mat' ? a.goal.mat : undefined;
+  let best: { take: string; hang: string } | null = null;
+  let most = -Infinity;
+  for (const own in a.bag) {
+    if (!(a.bag[own] >= 1) || own === after || !thornTakes(own)) continue;
+    for (const { id } of pegs) {
+      if (id === own || MAT[own].baseValue < MAT[id].baseValue) continue;
+      const gain = worth(id) - worth(own) + (id === after ? 1000 : 0);
+      if (gain >= 0 && gain > most) ((most = gain), (best = { take: id, hang: own }));
+    }
+  }
+  return best;
+}
+
+/**
+ * From a live body's turn of the second (realm/folk.ts `second`): an adventurer near a player who passes the thorn stops at
+ * it now and then, once a realm day each, THORN.folkADay in all. True: they swapped.
+ */
+export function thornPass(g: Game, a: AgentState): boolean {
+  let rt = PASSING.get(g);
+  if (!rt) PASSING.set(g, (rt = { r: new RNG((Math.floor(g.now) ^ 0x7404e5) >>> 0), next: g.now }));
+  if (g.now < rt.next || a.hp <= 0) return false;
+  const site = placeSite(g, ID);
+  if (!site || Math.abs(a.x - site.x - 0.5) > THORN.near || Math.abs(a.y - site.y - 0.5) > THORN.near || !rt.r.chance(STOPS)) return false;
+  const day = realmDay(g.now);
+  const was = g.s.places?.passers;
+  const who = was?.d === day ? was.who : [];
+  if (who.length >= THORN.folkADay) return ((rt.next = (day + 1) * RUIN_DAY), false);
+  if (who.includes(a.id)) return false;
+  const swap = passerSwap(g, a);
+  if (!swap) return false;
+  hang(g, pegOf(thornPegs(g), swap.take), swap.hang, a.name);
+  if ((a.bag[swap.hang] -= 1) <= 0) delete a.bag[swap.hang];
+  g.ledgerGoods('out', 'firstlands', swap.hang, 1);
+  g.giveMat(a.id, swap.take, 1);
+  g.ledgerGoods('in', 'firstlands', swap.take, 1);
+  ensurePlaces(g.s).passers = { d: day, who: [...who, a.id] };
+  rt.next = g.now + rt.r.range(...REST);
+  if (rt.r.chance(TELLS)) placeSay(g, a, rt.r.pick(THORN_LINES).replace('{hung}', MAT[swap.hang].name).replace('{took}', MAT[swap.take].name));
+  return true;
+}

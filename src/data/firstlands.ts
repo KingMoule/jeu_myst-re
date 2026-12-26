@@ -56,7 +56,7 @@ export const FIRST_LANDS: readonly FirstLand[] = [
   { id: 'fl_rub', kind: 'rub', name: 'The Boar Rub', gate: 'Kindling Gate', at: [-74, -6], clear: 2, opens: 'act', hint: 'Rubbed smooth to the height of a boar. Click to read it', after: { quest: 'q_shoulder_high', line: 'Somebody has been leaning here. Click to read it', read: 'Smooth to the height of a boar, then bark, then one more bare patch. Nothing in the wallow stands that tall.' } },
   { id: 'fl_rows', kind: 'rows', name: 'The Runaway Rows', gate: 'Croft Gate', at: [6, 60], clear: 2, opens: 'card', hint: "Hearthroot, and nobody's field. Click to pull some", spent: 'Leave it to grow', after: { quest: 'q_nobodys_supper', line: 'Somebody has left a spoon here. Click to pull some' } },
   { id: 'fl_hut', kind: 'hut', name: "The Toll-Keeper's Hut", gate: 'Bridge Gate', at: [124, 34], by: 'road', clear: 2, sure: true, opens: 'card', hint: 'Lv 5-14 past here. Bring food. Click to read the board' },
-  { id: 'fl_thorn', kind: 'thorn', name: 'The Lost-and-Found Thorn', gate: 'Levels Gate', at: [-66, 29], by: 'road', clear: 2, opens: 'card', hint: 'Six pegs, six things somebody lost. Click to look', spent: 'You have had your swap today. Click to look' },
+  { id: 'fl_thorn', kind: 'thorn', name: 'The Lost-and-Found Thorn', gate: 'Levels Gate', at: [-66, 29], by: 'road', clear: 2, sure: true, opens: 'card', hint: 'Six pegs, six things somebody lost. Click to look', spent: 'You have had your swap today. Click to look' },
 ];
 // (no prototype: ids come from players and saves, and 'constructor' is no land)
 export const FIRST_LAND: Readonly<Record<string, FirstLand>> = Object.assign(Object.create(null), Object.fromEntries(FIRST_LANDS.map((l) => [l.id, l])));

@@ -39,6 +39,7 @@ import type { DistrictInfo, HubInfo, RealmPlan, RouteEdge } from './plan';
 import { GROUNDS, insideTown, townOf, type Town } from './town';
 import { townWays, type TownWays } from './townways';
 import { wildAbed, wildLeave } from '../wildbeasts';
+import { thornPass } from '../firstlands/thorn';
 
 /** Each body is looked after once in this many ticks (a second at the realm's 20 Hz). */
 const SLOTS = 20;
@@ -868,8 +869,10 @@ export class Folk implements FolkLink, BandBodies {
     if (this.sight(a, b)) this.byWay(a, b);
     // (out of the gate, or out of sight)
     if (b.owed && !this.inTown(a, b)) this.payRest(a, b);
-    if (b.live) this.callUp(a, b);
-    else this.far(a, b, seconds);
+    if (b.live) {
+      this.callUp(a, b);
+      thornPass(this.g, a);
+    } else this.far(a, b, seconds);
     this.g.sim.grid.move(a);
     return this.bodies.get(a.id)!;
   }
