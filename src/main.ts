@@ -392,7 +392,7 @@ async function boot() {
   // what can be read in the town: its words and its card come by themselves, and never in the solo game
   if (g.chunked) void import('./ui/towncard').then((m) => (ui.reads = new m.TownCard(ui, g, (w) => (renderer.word = w)))).catch((e) => console.warn('town cards', e));
   // the waysiders' and the first lands' cards, the same way
-  if (g.chunked) void import('./ui/waysidecard').then((m) => (ui.wayside = new m.WaysideCard(ui, g))).catch((e) => console.warn('wayside cards', e));
+  if (g.chunked) void import('./ui/waysidecard').then((m) => (ui.wayside = new m.WaysideCard(ui, g, undefined, (land) => (renderer.placeRead = land)))).catch((e) => console.warn('wayside cards', e));
   if (big && renderer.realmTiles) ui.realmMap = big.map(g, renderer.realmTiles);
   if (remote && renderer.realmTiles) ui.realmMap = remote.map(g, renderer.realmTiles);
   if (big || remote) await breathe();

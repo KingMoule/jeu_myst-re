@@ -2,6 +2,7 @@ import type { GameWorld } from './worldlike';
 import { LAND } from '../data/lands';
 import { WILD_LANDS } from '../data/wildlands';
 import { landPlate, useFirstLand } from './firstlands';
+import { hutWarn } from './firstlands/hut';
 import { sackTick } from './firstlands/sack';
 import { RNG } from '../core/rng';
 import { dist, fmtGold } from '../core/util';
@@ -1235,7 +1236,9 @@ function seePlaces(g: Game, list: readonly PlaceSite[]) {
   if (g.delve) return;
   const p = g.p;
   for (const s of list) {
-    if (dist(p.x, p.y, s.x + 0.5, s.y + 0.5) > SEE_RANGE || placeSeen(g, s.id)) continue;
+    const d = dist(p.x, p.y, s.x + 0.5, s.y + 0.5);
+    if (s.id === 'fl_hut') hutWarn(g, d);
+    if (d > SEE_RANGE || placeSeen(g, s.id)) continue;
     mark(ensurePlaces(mine(g)), s.id, false);
     g.emit('places');
   }

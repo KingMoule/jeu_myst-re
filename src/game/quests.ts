@@ -1392,6 +1392,10 @@ const says = (text: string, name: string) => text.toLowerCase().includes(name.to
 /** The place a step's own words name openly, if any. */
 const saidPlace = (st: StepDef): string | undefined => PLACE_NAMES.find((p) => says(st.text, p.name))?.id;
 
+/** The place a step's deed is done at, where an earlier step has named it: "put your mark under BACK" is at the hut they went OUT from. */
+const toldBefore = (def: QuestDef, st: StepDef): string | undefined =>
+  leaves(st.goal).flatMap((c) => ('act' in c && c.act === 'use' && c.id ? [c.id] : [])).find((id) => def.steps.slice(0, def.steps.indexOf(st)).some((x) => saidPlace(x) === id));
+
 /**
  * A 'zone' step whose place is for the player to find: its place goes unnamed in its words, or it is a riddle's that names
  * none. On a chunked realm, whose lands are the size of a solo world, naming the land or marking it would answer it.
@@ -1419,7 +1423,7 @@ export function stepLands(g: Game, def: QuestDef, st: StepDef): StepLands | null
   const w = g.world;
   if (!w.landsOf || !w.landAt) return null;
   if (stepHides(def, st)) return { lands: [], here: [] };
-  const said = saidPlace(st);
+  const said = saidPlace(st) ?? toldBefore(def, st);
   const ids = [st.where?.site, said, ...leaves(st.goal).map((c) => ('id' in c ? c.id : undefined))];
   for (const id of ids) {
     const at = id && PLACE_NAMES.some((p) => p.id === id) ? w.placeSpot?.(id) : null;

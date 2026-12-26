@@ -41,9 +41,12 @@ export function take(g: Game, id: string, qty: number): void {
   L.firstlands = (L.firstlands ?? 0) + MAT[id].baseValue * qty;
   g.emit('inv');
 }
-/** Gives goods (ledger `matIn.firstlands`): what does not fit waits in the Trading Post's mailbox, so nothing is ever lost. */
+/** Gives goods (ledger `matIn.firstlands`): what does not fit waits in the Trading Post's mailbox, and the player is told. */
 export function give(g: Game, id: string, qty: number): void {
+  const had = carried(g, id);
   g.giveFound('firstlands', id, qty);
+  const left = qty - (carried(g, id) - had);
+  if (left > 0) g.system(`Your bags are full: ${goods(id, left)} went to your Trading Post mailbox.`);
 }
 /**
  * A number of the player's own for the day, 0 to n - 1: no rng, the same whenever it is asked. Not by their ref: a page

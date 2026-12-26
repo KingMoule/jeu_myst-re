@@ -142,7 +142,8 @@ const DRAWINGS: Readonly<Record<string, readonly [readonly string[], Readonly<Re
   fish_barbel: [BARBEL, { o: '#3a2c18', h: '#8a7040', b: '#b89860', l: '#e4d2a4', f: '#c0703c', d: '#1c140c', w: '#d8b878' }],
 };
 
-function draw(picture: readonly string[], paint: Readonly<Record<string, string>>): string {
+/** A drawing of 16 rows of 16 letters, each letter a paint, a dot nothing. */
+export function draw(picture: readonly string[], paint: Readonly<Record<string, string>>): string {
   const d: Record<string, string> = {};
   picture.forEach((row, y) => {
     for (const run of row.matchAll(/([a-z])\1*/g)) d[run[1]] = `${d[run[1]] ?? ''}M${run.index} ${y}h${run[0].length}v1h-${run[0].length}z`;

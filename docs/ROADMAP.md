@@ -23,8 +23,9 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   the tenant is easy for a 20 (24 of 24, 3-4.5 s); the row's card needs "More" at 1280 once its rows carry a reason.
 - [ ] Low by 3D night still: the golem (edge 10; more light does not help, its outline only rises to the ash's tone: an edge drawn at night only). The snowheaver by DAY (edge 8.7, 52 % lost).
 - [ ] Realm quests: `q_bread_bristles` 4 and `q_held_to_straw` 0 still say "the Greenwood" in their text; "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
-- [ ] Menus, left of v0.266.1: the book's rule for a section that starts under the box leaves a gap of up to 69 px at 1920 (89 at 1280; soften with `LAST`, `wiki/page.ts`);
-  not tried: interface scale 125 %, a real screen reader, stations other than the forge, book pages other than goods.
+- [ ] Menus, left of v0.266.1: the book's gap beside the box comes from `.wp-sec.whole { min-width: 560px }` (`ui/wiki/page.css`): at 1280 only about 454 px are free there, so the section drops and leaves 178 px on
+  `gear.sword`, `axe`, `bow`, `staff`, 153 on `boots` and `ring`. Let those tables fit in 450 px or put a short section first; softening `LAST` does not help.
+  Not tried: interface scale 125 %, a real screen reader, stations other than the forge, book pages other than goods.
 - [ ] Tests near their limit on a loaded machine: `wild-pilfer` (line 273, 30 s; timed out once in five agents' company), `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
 - [ ] Items 2: bring the solo processor cost down before waves 3-4 go in. `feat/n26-bookcpu` (2d88e7ca, pushed, not released): exact (all three hashes equal), `wantWares` 10-15 % and `aimRow` 20 % cheaper a call,
   no gain shown on a whole catch-up (busy machine). No hot spot is left in the book. Measure it on a quiet machine, 3 seeds x 3 runs in turn, then release or drop; `driftBeliefs` (5 %) grows with the goods.
@@ -343,8 +344,10 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   Rimebell she asks for; "Far Pour" is the weakest name of the set.
   Still open: Ash Golem, Rime Troll and the other late beasts by name (the realm has no Whitewold), a riddle round the four sides of the walls,
   `into: 'lamps'`, `lay` early, `rift`; the watch list of section 10.
-- [ ] First lands, the hut: wolves reach it, a Lv 3 dies there in about 5 s with the card open (a warning before one is in it?); both rows of its card show one icon (`waysidecard.ts:33`); its plate repeats the
-  card's line; `ks_struck_mark` and `ks_blank_label` look alike; the window is lit only on the quest's last steps; the card's levels are typed for the live seed.
+- [ ] First lands, the hut: the window goes dark once the quest is claimed (`hutLit`): wanted? The BACK toast says the tonics stood on the sill though full bags sent them to the mailbox; the card's levels are typed for the live
+  seed; the struck mark's picture is an upright cross (the kit has no slanted strike). Never pressed on a live page: the taper, the claim, the next day.
+- [ ] Beasts walk in a straight line and stick behind one solid tile (`updateMonsters`, `game.ts`): two wolves stood 30 s behind the hut without a bite, so the spot south of its board is safe, and a bow may kill for nothing there.
+  A step aside round one tile touches every beast and moves solo's hash: its own ticket, with the tick measured.
 - [ ] First lands, next: the other five quests of the plan (the plank, the thorn, the shingle, the bed, the rub's boar); what its "Watch after release" list shows; the lake's far bank.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
 - [ ] Beast drops: read a week of play data (hours by kind, essence price, Undertooth sales) before another change of the rows; the bench is a coarse sieve, use at least eight fresh seeds.

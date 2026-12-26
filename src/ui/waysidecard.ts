@@ -3,7 +3,7 @@
 // they say and which rows are true: game/townanswers/wayside.ts. Opening sends nothing: a button takes, never the tap.
 import { escapeHtml } from '../core/util';
 import { hash2 } from '../core/rng';
-import { LAND, type LandKind } from '../data/lands';
+import { LAND } from '../data/lands';
 import { WAYSIDE_IDS, type WaysideId } from '../data/waysiders';
 import { landCard, type LandCard } from '../game/firstlands';
 import type { Game } from '../game/game';
@@ -20,18 +20,45 @@ import { onLeaf } from './leafcard';
 import './leafcard.css';
 import './waysidecard.css';
 import { signs } from './kit/signs';
+import { actSign, costSign } from './placesigns';
 import { winHead } from './kit/kit';
 import { nameMenu } from './kit/menus';
 
 /** The op of Marten's swap; until ops.ts has it, the row stands without its button. */
 export const SWAP_OP = 'waysideSwap';
 const CLICK_TO = /\s*\bClick to [^.!?]*[.!?]?/g;
-const ICONS: Readonly<Record<LandKind, string>> = { gauge: '🌲', weir: '🐟', sack: '🥾', bowl: '🥣', knock: '⛏️', rub: '🐗', rows: '🌱', hut: '💰', reeds: '🌾', wrecklamp: '🏮', sett: '🕳️', cairnrow: '⛰️' };
 
-/** A place's acts as rows: what it gives, what it takes, the button, and why not. */
-export function landRows(card: LandCard): CardRow[] {
-  const icon = ICONS[LAND[card.id].kind];
-  return card.acts.map((a) => ({ id: a.act, icon, text: a.gain, sub: a.cost ? `Takes ${a.cost}` : 'Takes nothing.', act: { label: a.label, op: 'pin', args: [] }, ...(a.why && { why: a.why }) }));
+/** What a place says of itself on its card: its plate's line, less "Click to ...", which the buttons say. */
+export const placeLine = (card: LandCard): string => card.line.replace(CLICK_TO, '');
+
+/**
+ * A place's acts, a row each: its picture, what it gives, what it takes beside the button that takes it, and why not. A
+ * reason that several acts in a row share is said once, over them; so is "Takes nothing." where no act takes a thing.
+ */
+export function placeRowsHtml(card: LandCard, state: AnswerState = {}): string {
+  const { kind } = LAND[card.id], { acts } = card;
+  const free = acts.length > 1 && acts.every((a) => !a.cost);
+  // (the good a cost names is drawn beside it, unless a row's own picture is that good)
+  const shown = new Set(acts.map((a) => actSign(kind, a.act)));
+  const priced = (cost: string) => (shown.has(costSign(cost)) ? '' : costSign(cost));
+  let html = free ? '<div class="wp-all fs-xs dim">Takes nothing.</div>' : '';
+  let over = '';
+  acts.forEach((a, i) => {
+    const waiting = state.sent?.id === a.act;
+    const again = !!a.why && acts[i - 1]?.why === a.why;
+    if (!again) over = '';
+    if (a.why && !again && acts[i + 1]?.why === a.why) {
+      over = `wc-why-${card.id}-${i}-all`;
+      html += `<div class="wp-all bad" id="${over}">${escapeHtml(a.why)}</div>`;
+    }
+    // (while its op is away a row's own reason says nothing: the state under it is moving)
+    const why = over || waiting ? '' : (a.why ?? (state.note?.id === a.act ? state.note.text : ''));
+    const rid = `wc-why-${card.id}-${i}`;
+    const button = `<button data-do="go" aria-label="${escapeHtml(`${a.label}: ${a.gain}`)}"${a.why || waiting ? ' disabled' : ''}${over || why ? ` aria-describedby="${over || rid}"` : ''}>${escapeHtml(a.label)}</button>`;
+    const takes = free ? '' : `<span class="wp-cost dim">${a.cost ? `${priced(a.cost)}Takes ${escapeHtml(a.cost)}` : 'Takes nothing.'}</span>`;
+    html += `<div class="recipe${free ? ' wp-free' : ''}" data-row="${escapeHtml(a.act)}"><span class="ic">${actSign(kind, a.act)}</span><div class="k-main tf-main"><div class="wp-gain">${escapeHtml(a.gain)}</div><div class="wp-do">${takes}${button}</div>${why ? `<div class="fs-xs bad" id="${rid}">${escapeHtml(why)}</div>` : ''}</div></div>`;
+  });
+  return html;
 }
 /** A waysider's rows as the residents' markup draws them (the act's `op` is not read: the card binds its own). */
 const personRows = (rows: readonly WaysideRow[]): CardRow[] =>
@@ -39,9 +66,8 @@ const personRows = (rows: readonly WaysideRow[]): CardRow[] =>
 
 /** The quest row and the rows, of either card. A place shows every act it has: the Answering Reeds have four. */
 export function waysideAnswerHtml(model: WaysideModel | LandCard, state: AnswerState = {}): string {
-  const person = 'facts' in model;
-  const rows = person ? personRows(model.rows) : landRows(model);
-  return answerHtml({ seat: model.id, rows, quest: person ? model.quest : undefined } as unknown as CardModel, state, 'wc', person ? undefined : Infinity);
+  if (!('facts' in model)) return placeRowsHtml(model, state);
+  return answerHtml({ seat: model.id, rows: personRows(model.rows), quest: model.quest } as unknown as CardModel, state, 'wc');
 }
 /** The frame: a waysider's as a resident's; a place's its name, its line and its acts. */
 export function waysideCardHtml(model: WaysideModel | LandCard): string {
@@ -82,6 +108,8 @@ export class WaysideCard {
     private ui: UI,
     private g: Game,
     private now: () => number = () => performance.now(),
+    /** The place whose card is open ('' for none): the world does not say its name and its line a second time. */
+    private reads: (land: string) => void = () => {},
   ) {
     const el = (this.el = document.createElement('div'));
     el.id = 'wayside';
@@ -123,6 +151,7 @@ export class WaysideCard {
   close() {
     if (!this.at) return;
     this.at = null;
+    this.reads('');
     this.sent = this.note = undefined;
     this.down = this.soon = false;
     this.el.classList.remove('open');
@@ -190,6 +219,7 @@ export class WaysideCard {
     this.ui.openStation(null);
     this.ui.hideTip();
     this.at = at;
+    this.reads('land' in at ? at.land : '');
     this.line = 'facts' in model ? this.speak(model) : [];
     this.el.innerHTML = signs(waysideCardHtml(model));
     this.el.setAttribute('aria-label', model.name);
@@ -218,7 +248,7 @@ export class WaysideCard {
     if (!model) return this.close();
     this.age = 0;
     // (a place's line is its plate's, less "Click to ...": the buttons say it; a waysider's, what they said)
-    const line = 'facts' in model ? lineHtml(this.line) : escapeHtml(model.line.replace(CLICK_TO, ''));
+    const line = 'facts' in model ? lineHtml(this.line) : escapeHtml(placeLine(model));
     this.put('line', line);
     this.put('answer', waysideAnswerHtml(model, { note: this.note, sent: this.sent && { id: this.sent.row } }));
   }
