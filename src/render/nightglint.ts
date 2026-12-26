@@ -91,6 +91,11 @@ export function foundMost(color: string): number {
   return most;
 }
 
+/** Foes that melt into their ground by 3D night alone, by day plain: these take more of the light than their colour asks. */
+const FOUND_MORE: Readonly<Record<string, number>> = { mossweaver: 2, whinhare: 0.75 };
+/** The most a foe is lit by in 3D. */
+export const foeMost = (id: string, color: string): number => FOUND_MORE[id] ?? foundMost(color) * FOUND_FOE;
+
 /** What a thing found in the dark is lit by, a tint over its picture: 1 by day and from FOUND_FAR tiles, `night` 0..1. */
 export function foundLight(night: number, d: number, most = FOUND): number {
   return 1 + most * night * Math.max(0, Math.min(1, (FOUND_FAR - d) / (FOUND_FAR - FOUND_NEAR)));

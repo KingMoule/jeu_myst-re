@@ -1,7 +1,8 @@
 /**
  * What each creature is made of (coat.ts, docs/design/look2.md), by its look (sprites.ts `lookOfMonster`). The letters
  * are those of its matrix: c the body, C its shade, H its light, a and w the accent, l the legs, k r b s the own paints of
- * foes.ts. Eyes (e, n) stay flat. Those that melted into their own ground have an edge (`rim`).
+ * foes.ts. Eyes (e, n) stay flat. Those that melted into their own ground have an edge (`rim`, and `pale` for the dark).
+ * `look:frame` is the coat of that one frame: a cairnback has its pale edge once it is up, and none while it passes for stones.
  */
 import type { Coat } from './coat';
 import { ACCENT, roll, solidAt } from './icons/accents';
@@ -9,13 +10,13 @@ import type { AccentName } from './icons/marks';
 import { luma, type MatName } from './icons/materials';
 
 const of = (body: MatName, accent: MatName, more: Record<string, MatName> = {}): Coat => ({ mats: { c: body, C: body, H: body, l: body, a: accent, w: accent, ...more } });
-const FUR = of('fur', 'fur', { k: 'bone' }), STONE = of('stone', 'glow'), HIDE = of('leather', 'leather', { k: 'bone', b: 'cloth' }), CLOTH = of('cloth', 'leather', { k: 'bone', s: 'flesh', b: 'leather' });
+const FUR = of('fur', 'fur', { k: 'bone' }), STONE = of('stone', 'glow'), HIDE = of('leather', 'leather', { k: 'bone', b: 'cloth' }), CLOTH = of('cloth', 'leather', { k: 'bone', s: 'flesh', b: 'leather' }), CAIRN: Coat = { ...of('stone', 'leaf'), rim: 1.4 };
 // on snow a dark blue edge (air, and pale wool); on mud a pale one, and an accent that shines
 const onSnow = (coat: Coat): Coat => ({ ...coat, rim: -2.4 }), onMud = (coat: Coat): Coat => ({ mats: { ...coat.mats, a: 'glow' }, rim: 1.6 });
 const AIR: Coat = { mats: { c: 'glow', C: 'glow', H: 'glow' } };
 
 const COATS: Readonly<Record<string, Coat>> = {
-  boar: of('fur', 'bone'), wolf: FUR, whelp: FUR, hare: FUR, brock: { ...FUR, rim: 1.6 }, cairn: { ...of('stone', 'leaf'), rim: 1.4 }, beast: FUR, hound: of('fur', 'glow'), skulk: of('fur', 'glow'), heaver: FUR, stalker: onSnow(FUR), ram: onSnow(of('fur', 'bone')), stag: of('fur', 'bone'), bear: FUR, mole: of('fur', 'glow'), brute: FUR,
+  boar: of('fur', 'bone'), wolf: FUR, whelp: FUR, hare: FUR, brock: { ...FUR, rim: 1.6 }, cairn: { ...CAIRN, pale: 0.34 }, 'cairn:2': CAIRN, beast: FUR, hound: of('fur', 'glow'), skulk: of('fur', 'glow'), heaver: FUR, stalker: onSnow(FUR), ram: onSnow(of('fur', 'bone')), stag: of('fur', 'bone'), bear: FUR, mole: of('fur', 'glow'), brute: FUR,
   golem: { ...STONE, rim: -2.4, depth: 1.4 }, bulwark: STONE, colossus: STONE, treeling: of('bark', 'leaf'), troll: of('bark', 'leaf'), tender: onMud(of('leaf', 'glow')),
   slime: of('liquid', 'liquid'), toad: onMud(HIDE), gulper: onMud(HIDE), leaper: onMud(HIDE), newt: onMud(HIDE), salamander: of('leather', 'glow'), serpent: of('scale', 'scale'), pike: of('scale', 'scale'), snapper: of('scale', 'leather'), shell: of('scale', 'leather'), crab: of('scale', 'bone'), urchin: of('scale', 'bone'), crawler: of('scale', 'fur'),
   bandit: CLOTH, raider: CLOTH, captain: CLOTH, warlord: CLOTH, husk: CLOTH, bog: { ...onMud(of('leaf', 'glow')), rim: 3 }, imp: of('leather', 'bone'), bird: of('fur', 'fur'), moth: of('cloth', 'cloth'),
@@ -69,7 +70,7 @@ const own = (name: 'gore' | 'wake' | 'ward') => name as string as AccentName;
 /** What a champion's first nature (data/elites.ts ids) lays on its coat. */
 export const MARK: Readonly<Record<string, AccentName>> = { hardened: 'gilt', swift: own('wake'), vampiric: own('gore'), frenzied: 'soot', volatile: 'ember', warded: own('ward') };
 /** Its coat, if it has one; with a champion's `mark`, that accent over it (a look with no coat takes fur to carry it). */
-export function coatOf(look: string, mark = ''): Coat | undefined {
-  const coat = COATS[look], accent = MARK[mark];
+export function coatOf(look: string, mark = '', frame = 0): Coat | undefined {
+  const coat = COATS[`${look}:${frame}`] ?? COATS[look], accent = MARK[mark];
   return accent ? { ...(coat ?? FUR), accents: [accent] } : coat;
 }
