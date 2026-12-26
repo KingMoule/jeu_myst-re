@@ -4345,7 +4345,7 @@ Adventurers wish for what can be had:
 - `l2-talk` waited 60 ms after the sender's ack for another player's line; it now waits for the line itself (failed once on GitHub, on a loaded runner).
 - Not checked: the haul step walked for real, the taper step and the claim on a live server, the next day's reset there, 2D of the card.
 
-## vNEXT — Polish: read at a glance
+## v0.268.1 — Polish: read at a glance
 - The cards of the places (first lands and the wild): a drawn picture for each act (`ui/placesigns.ts`), the gain in heavy type, the cost beside its button, a reason shared by several acts said once. The cairn card goes from
   about 870 to 520 px high, the sett's from 460 to 330; there the whole row is drawn with the act's own one lit, which says where it stands and nothing more. An open card's place no longer has its plate over it.
 - `ks_struck_mark` and `ks_blank_label` have pictures of their own. A test fails if an act has no picture or two share one (`placecard`).
