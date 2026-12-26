@@ -4286,7 +4286,7 @@ Quests on the realm know where they are:
   death at the beast (`repinFallen`); a hunt refused for what is owed is no longer pinned and says why. 17 scenario tests (`wildhunt-play`): deaths, sharing, the slot's turn, a restart, full bags.
 - Not checked: "Collect" pressed in a page, the hunt's fight in 3D, the way back after a death in a page (tests only), the night light in motion.
 
-## vNEXT — What it has in its jaws
+## v0.266.0 — What it has in its jaws
 - Priority served: content at the middle levels, on the realm. The wild's release 2, second slice (`docs/design/wild2.md` §2.2, `game/wild/pilfer.ts`): the Filchbrock's find is settled when it
   picks it up and shows in its jaws. Gear gleams, anything else is a dull bundle; what gleamed is what falls. Odds (3 in 100) and worth unchanged, by its own hash.
 - About one home in three has a second hole, 4 to 6.5 tiles off, on open ground with a clear run between the two. It takes whichever nobody is in the way of and is cornered only with both
