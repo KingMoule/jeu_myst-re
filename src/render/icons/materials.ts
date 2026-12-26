@@ -70,7 +70,8 @@ export function mix(a: Rgb, b: Rgb, t: number): Rgb {
 }
 export const luma = (c: Rgb) => (((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11) / 255;
 
-const SHADE = rgb('#1f1530'), LIGHT = rgb('#fff3cf'), EDGE = rgb('#120b12');
+const SHADE = rgb('#1f1530'), EDGE = rgb('#120b12');
+export const LIGHT = rgb('#fff3cf');
 /** The paints of a colour: 0 the deepest join, 3 the colour itself, 5 the glint. */
 export function ramp(c: Rgb, depth: number): Rgb[] {
   const d = Math.min(1.3, depth);

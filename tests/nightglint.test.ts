@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FOUND, FOUND_DARK, FOUND_FAR, FOUND_NEAR, foundLight, foundMost, foundSpark, GLINT_FAR, GLINT_NEAR, glintInk, glintLevel, glintsFrom } from '../src/render/nightglint';
+import { coatOf } from '../src/render/coats';
+import { foeMost, FOUND, FOUND_DARK, FOUND_FAR, FOUND_FOE, FOUND_NEAR, foundLight, foundMost, foundSpark, GLINT_FAR, GLINT_NEAR, glintInk, glintLevel, glintsFrom } from '../src/render/nightglint';
 
 /** RGBA pixels of a drawing: `e` an eye, `o` the see-through outline, any other mark the hide. */
 function pixels(rows: string[]) {
@@ -62,6 +63,16 @@ describe('found in the dark', () => {
     const some = foundMost('#575757');
     expect(some).toBeGreaterThan(FOUND);
     expect(some).toBeLessThan(FOUND_DARK);
+  });
+
+  it('gives a foe that melts into its ground more than its colour asks, any other its share', () => {
+    expect(foeMost('wolf', '#8a8a90')).toBe(FOUND * FOUND_FOE);
+    for (const id of ['mossweaver', 'whinhare']) expect(foeMost(id, '#101418')).toBeGreaterThan(FOUND_DARK * FOUND_FOE);
+  });
+
+  it('gives a cairnback its pale edge once it is up, and none while it passes for stones', () => {
+    for (const f of [0, 1, 3]) expect(coatOf('cairn', '', f)?.pale).toBeGreaterThan(0);
+    expect(coatOf('cairn', '', 2)).toEqual({ ...coatOf('cairn', '', 0), pale: undefined });
   });
 
   it('glints once every three seconds, each tile in its own moment', () => {
