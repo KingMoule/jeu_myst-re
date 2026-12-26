@@ -428,7 +428,7 @@ export const REALM2_PLACES: readonly RealmPlaceDef[] = [
   // the wild between the towns (wildlands.ts WILD_LANDS): last, so that none before them moves
   { id: 'wl_reeds', land: 'B', from: { hub: 'sallowmere', ring: [90, 260] }, shore: true },
   { id: 'wl_lamp', land: 'C', from: { hub: 'gullwick', ring: [70, 240] }, shore: true },
-  { id: 'wl_sett', land: 'E', from: { hub: 'hollin_cross', ring: [80, 260] } },
+  { id: 'wl_sett', land: 'E', from: { hub: 'hollin_cross', ring: [80, 260] }, level: 21 },
   { id: 'wl_row', land: 'H', from: { hub: 'beaconhold', ring: [80, 220] } },
 ];
 

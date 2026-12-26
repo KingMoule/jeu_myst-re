@@ -1,6 +1,11 @@
 // The wild between the towns (docs/design/wild2.md): its tests' shared staging. No assertions here.
+import { REALM2_REGIONS } from '../src/data/realm2';
 import { xpForLevel } from '../src/data/skills';
 import { Game, type Monster } from '../src/game/game';
+import { BigWorld } from '../src/game/realm/bigworld';
+import { realm2Chunk } from '../src/game/realm/chunk';
+import { realm2Anchors } from '../src/game/realm/content';
+import { realm2Plan, type RealmPlan } from '../src/game/realm/plan';
 import { spawnRealm2 } from '../src/game/regionals';
 import { newGame } from '../src/game/save';
 import { T, World } from '../src/game/world';
@@ -64,4 +69,31 @@ export function by(id: string) {
   g.world.follow?.(g.p.x, g.p.y, 99);
   g.p.inv.fill(null);
   return { g, heard, site: g.world.places.find((p) => p.id === id)! };
+}
+
+const plans = new Map<number, { plan: RealmPlan; big: BigWorld }>();
+/** How a place of the wild stands on a seed: its spot, what is round it, and the walk to it from its hub's gate. */
+export function standing(seed: number, id: string, hub: string) {
+  let p = plans.get(seed);
+  if (!p) {
+    const plan = realm2Plan(seed);
+    plans.set(seed, (p = { plan, big: new BigWorld(plan) }));
+  }
+  const { plan, big } = p;
+  const anchor = realm2Anchors(plan).find((a) => a.id === id)!;
+  const h = plan.hub(hub as never)!;
+  const at = realm2Chunk(plan, anchor.x >> 6, anchor.y >> 6).sites.find((s) => s.id === id)!;
+  const foot = [[0, 1], [0, 2], [1, 1], [-1, 1], [1, 0], [-1, 0], [0, -1]].map(([dx, dy]) => [at.x + dx, at.y + dy]).find(([x, y]) => big.walkable(x, y))!;
+  const street = [0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((r) => [[r, 0], [-r, 0], [0, r], [0, -r]]).map(([dx, dy]) => [h.x + dx, h.y + dy]).find(([x, y]) => big.walkable(x, y))!;
+  let road = false;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) road ||= [T.ROAD, T.BRIDGE].includes(big.tile(at.x + dx, at.y + dy));
+  return {
+    x: at.x,
+    y: at.y,
+    land: REALM2_REGIONS[plan.regionAt(at.x, at.y)].id,
+    band: big.bandAt(at.x, at.y),
+    far: Math.hypot(at.x - h.x, at.y - h.y),
+    road,
+    walk: big.findPath(street[0], street[1], foot[0], foot[1], 2_000_000),
+  };
 }
