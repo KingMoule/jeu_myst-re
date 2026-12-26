@@ -4368,3 +4368,13 @@ Adventurers wish for what can be had:
 - The gate, on the realm host and one page of a trial host: 277 runs, none past the leash, none ended in a wall, no pair left hanging. Adventurers of 36 win 7 of 32 against a pair on open ground (ashrunners 6), the rest retreat, none died.
 - Economy, realm, seed 1, two days: 164 links a day, 36 to the shop (22 %), price at 0.53 of its worth, 36 greaves and 53 melts a day.
 - Not checked: the gait and the chain in motion, a ranged hero, adventurers' win rate against a pair.
+
+## vNEXT — Six pegs
+- Priority served: content between the first hour and the middle levels, on the realm. The first lands' ninth place (`docs/design/first-lands.md` §2 row 9): the Lost-and-Found Thorn (`fl_thorn`, `game/firstlands/thorn.ts`):
+  six pegs, the realm's, each with a real good (tier 1-2, base value 3-20). Hang one worth as much, take one, once a day; the value on the pegs never falls. The card names who hung each.
+- Adventurers near a player swap too, with goods they carry: once each and six in all a realm day, then the tree rests 10 to 40 minutes. The caps are saved.
+- Quest `q_other_glove` (Sabeth, 9-15), six steps. It opens on `q_button_short` and the goal `sell`: the plan's `q_row_walked` is not built.
+- The tree is drawn in two depths, and what hangs on it follows the goods. Two players who reach for one good: the second is refused in words and loses nothing (`gone`, `landAct`).
+- Goal box: a quest's countdown has a line of its own; beside the words it left them about 70 px.
+- Solo's simhash unmoved. Pins moved for new rows: `TOWN_BOOK` 887 to 919, `chatlately` 58 to 59, first lands 8 to 9.
+- Not checked: the tree in motion, the haul step walked for real, how long four Barktan Leather take to sell on a live realm.
