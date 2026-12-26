@@ -31,8 +31,8 @@ export const FIRST_HAUNTS: readonly FirstHaunt[] = [
 ];
 
 // ------------------------------------------------------------------------------------------------ the places (§2)
-/** What stands at a first land (drawn by render/firstlands.ts). The first night's seven. */
-export type FirstKind = 'gauge' | 'weir' | 'sack' | 'bowl' | 'knock' | 'rub' | 'rows';
+/** What stands at a first land (drawn by render/firstlands.ts). The first night's seven, and the second's. */
+export type FirstKind = 'gauge' | 'weir' | 'sack' | 'bowl' | 'knock' | 'rub' | 'rows' | 'hut';
 
 export interface FirstLand extends LandDef {
   kind: FirstKind;
@@ -43,6 +43,8 @@ export interface FirstLand extends LandDef {
   by?: 'road' | 'water';
   /** Tiles all round it that must be open. */
   clear: 1 | 2;
+  /** Always stands: it may stand in a pocket, and where its spot has no such ground, off the road or farther off. */
+  sure?: true;
 }
 
 export const FIRST_LANDS: readonly FirstLand[] = [
@@ -53,6 +55,7 @@ export const FIRST_LANDS: readonly FirstLand[] = [
   { id: 'fl_knock', kind: 'knock', name: 'The Knocking Stone', gate: 'Bridge Gate', at: [56, -45], clear: 2, opens: 'act', hint: 'Rap it, and listen' },
   { id: 'fl_rub', kind: 'rub', name: 'The Boar Rub', gate: 'Kindling Gate', at: [-74, -6], clear: 2, opens: 'act', hint: 'Rubbed smooth to the height of a boar. Click to read it', after: { quest: 'q_shoulder_high', line: 'Somebody has been leaning here. Click to read it', read: 'Smooth to the height of a boar, then bark, then one more bare patch. Nothing in the wallow stands that tall.' } },
   { id: 'fl_rows', kind: 'rows', name: 'The Runaway Rows', gate: 'Croft Gate', at: [6, 60], clear: 2, opens: 'card', hint: "Hearthroot, and nobody's field. Click to pull some", spent: 'Leave it to grow', after: { quest: 'q_nobodys_supper', line: 'Somebody has left a spoon here. Click to pull some' } },
+  { id: 'fl_hut', kind: 'hut', name: "The Toll-Keeper's Hut", gate: 'Bridge Gate', at: [124, 34], by: 'road', clear: 2, sure: true, opens: 'card', hint: 'Lv 5-14 past here. Bring food. Click to read the board' },
 ];
 // (no prototype: ids come from players and saves, and 'constructor' is no land)
 export const FIRST_LAND: Readonly<Record<string, FirstLand>> = Object.assign(Object.create(null), Object.fromEntries(FIRST_LANDS.map((l) => [l.id, l])));
@@ -86,3 +89,8 @@ export const KNOCK_RANGE = 40;
 export const ROWS = { crop: 'crop_hearthroot', seed: 'seed_hearthroot', least: 2, most: 5 } as const;
 /** Without a mouse: the nearest first land shows its name and hint from this near. */
 export const LAND_PLATE_NEAR = 4;
+/**
+ * The hut: the toll, what counts since OUT and how many of it, what comes with BACK. `chalked`: the marks that were there
+ * before anybody asked. `levels`: of what hunts within 45 tiles of it on the live realm (tests/fl-hut.test.ts holds it so).
+ */
+export const HUT = { toll: 1, kills: 5, hunters: ['wolf', 'bandit', 'snagroot'] as readonly string[], gives: { id: 'pot_heal_1', qty: 2 }, chalked: { out: 14, back: 11 }, levels: [5, 14] } as const;

@@ -40,11 +40,11 @@ function without<T extends object, K extends keyof T>(o: T, ...keys: K[]): Omit<
 export function sitesFor(g: Game): Record<string, unknown> {
   const s = g.s;
   const own = g.actor.mine;
-  const stones = s.places?.stones ?? 0;
+  const { stones = 0, best, toll } = s.places ?? {};
   return {
     camps: s.camps ?? null,
     ruins: own.ruins ?? null,
-    places: own.places || stones ? { ...(own.places ?? { found: [], seen: [], d: {} }), stones } : null,
+    places: own.places || stones || best || toll ? { ...(own.places ?? { found: [], seen: [], d: {} }), stones, ...(best && { best }), ...(toll && { toll }) } : null,
     works: s.works ? worksFor(s.works, own, g.actor.ref) : null,
   };
 }

@@ -307,6 +307,9 @@ export const LINES = {
     /** Round the walls (data/questvale2.ts): on offer, just claimed. */
     q_slow_to_let_go_ask: r(1, '', "W: There's a cart at the gate. T: There's most of a cart at the gate.", true),
     q_slow_to_let_go_end: r(1, '', "W: South road's clear. T: Clearer. He's never seen it clear."),
+    /** The first lands (data/questlands.ts): on offer, just claimed. */
+    q_one_gold_down_ask: r(1, '', "W: Hold a moment, {player}. T: He has been doing sums. They came out badly.", true),
+    q_one_gold_down_end: r(1, '', "W: That side is closed now. T: Barred, a chair too. The draught, he says."),
     q_next_boots_ask: r(1, '', "W: Lift that bag for me. T: One finger will do. That's the trouble.", true),
     q_next_boots_end: r(1, '', "W: That's a good bag. T: That's a heavy bag. It's better."),
     /** Quests2: step 1 is the last one done (the pike stews). */
@@ -357,6 +360,7 @@ export const LINES = {
     /** The three threads (data/questweb.ts): done. */
     q_light_past_the_wall_done: r(2, '', "W: I look north now, last thing. T: He waves. He thinks I can't see. / W: Still two lights. T: Good night to them both."),
     q_slow_to_let_go_done: r(2, '', "W: That cart came by again. T: In the very middle of the road. / W: Nothing has hold of the carts now. T: Only the carters."),
+    q_one_gold_down_done: r(2, '', "W: Both columns want watching. T: He asks all who come in by that road. By name. / W: One light last night. T: He said it twice. I think he was asking."),
     q_next_boots_done: r(2, '', "W: The bag's been out once. T: And come back. Flat. We were so proud. / W: Nobody signed for that bag. T: They buckled it up after. That'll do."),
     q_far_hand_done: r(2, '', "W: Somebody up there is tidy. T: He's wiped our rail twice since. In case. / W: I'd shake that hand. T: You'd salute it first."),
     q_three_lights_done: r(2, '', "W: I still count two. T: We wave at three. It's only polite. / W: Those tracks stopped. T: They didn't turn, though. We looked."),

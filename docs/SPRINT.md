@@ -21,8 +21,12 @@ No player report open. Main green at v0.264.3. No new note from Codex (ID above 
 | QA: v0.264.4 to v0.266.0, "Collect" pressed in a page | qa-tester | done (2:34), v0.266.1 |
 | Polish: whole rows above "More", the book's empty strip, the keyboard on every recipe | ui-ux-designer | done (2:34), v0.266.1 |
 | The wild, release 2: the Three-Door Sett and the Miscounted Row | world-builder | done (2:34), in the release after v0.266.1 |
+| QA: v0.267.0, two pages at the new places; a woken beast that never went home | qa-tester | done (3:34), v0.267.1 |
+| Adventurers: realm wishes only for goods the realm has | gameplay-programmer | done (3:34), v0.267.1 |
+| Polish: two pale beasts by 3D night, key tips that leave in a fight | technical-artist, ui-ux-designer | done (3:34), v0.267.1 |
+| First lands, second night: the Toll-Keeper's Hut and its quest | world-builder | done (3:34), in the release after v0.267.1 |
 
 Lessons: what a card shows by a day's roll must be asked on a real page of a server too: the page's player and the server's have different refs. a quest is not done until its steps were pressed in a page once. A new row on a realm's board moves the two host pins (`server-s36-pins`, `server-s36b-pins`): run them early. Five agents on four cores: long tests time out and timings say nothing; keep speed work for a session with little beside it.
 
 ## Next
-The top of the roadmap. First the owner's impression of the menus, then the Slagyoke (stubs local, `feat/n-world-r2`). Next session: performance or adventurers (this one had neither), and an item for the first hour.
+The top of the roadmap. First the owner's impression of the menus, then the Slagyoke (stubs local, `feat/n-world-r2`). Next session: the Slagyoke or another place of the first lands (the thorn, where adventurers swap too), and performance (none since 1:36). Check a roadmap line against the code before ticketing it: three were stale tonight.

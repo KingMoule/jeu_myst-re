@@ -201,6 +201,8 @@ export interface PlacesSave {
   om?: OmenSave[];
   /** The realm's (`g.s.places`, optional): the best run at the Swinging Sack, chalked on its post. */
   best?: { n: number; name: string };
+  /** The realm's too: marks put under OUT and BACK at the Toll-Keeper's Hut (over those it was found with). */
+  toll?: { out: number; back: number };
 }
 
 /** An omen as saved (the Omen fields that matter after a reload). */
@@ -274,6 +276,8 @@ export function ensurePlaces(s: Pick<PlayerWorld, 'places'>): PlacesSave {
   }
   const b = p.best;
   if (b !== undefined && !(b && typeof b === 'object' && Number.isInteger(b.n) && b.n > 0 && typeof b.name === 'string' && b.name.length <= 40)) delete p.best;
+  const t = p.toll;
+  if (t !== undefined && !(t && typeof t === 'object' && [t.out, t.back].every((n) => Number.isSafeInteger(n) && n >= 0))) delete p.toll;
   return p;
 }
 
@@ -314,9 +318,9 @@ export const harpWhole = (g: Game): boolean => placeStage(g, 'ww_harp') >= HARP_
 export const lanternLit = (g: Game): boolean => placeStage(g, 'mf_lantern') >= LANTERN_STAGES;
 
 /** How many tiles above its own a place's piece stands (a click there picks it too). */
-const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1, pool: 1, sett: 1, cairnrow: 1 };
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1, pool: 1, sett: 1, cairnrow: 1, hut: 1 };
 /** How many tiles to either side of its own a wide piece stands (render/wildlands.ts: 58 and 75 pixels). */
-const WIDE: Partial<Record<string, number>> = { sett: 1, cairnrow: 2 };
+const WIDE: Partial<Record<string, number>> = { sett: 1, cairnrow: 2, hut: 1 };
 
 /** The place whose piece stands at tile (tx, ty), if any (the lookout is tall, a row is wide: all their tiles count). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {

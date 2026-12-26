@@ -112,6 +112,8 @@ describe('the banks', () => {
       ['q_clean_enough', 'apothecary'], ['q_listen_first', 'smith'], ['q_priced_to_go', 'trader'], ['q_nobodys_supper', 'innkeeper'], ['q_one_too_many', 'vault_clerk'],
       ['q_slow_to_let_go', 'gate_wardens'], ['q_next_boots', 'gate_wardens'],
       ['q_far_hand', 'gate_wardens'], ['q_enough_for_three', 'apothecary'], ['q_longer_wick', 'smith'], ['q_three_lights', 'gate_wardens'],
+      // (data/questlands.ts)
+      ['q_one_gold_down', 'gate_wardens'],
     ];
     const extra: Record<string, string[]> = { q_twenty_three: ['yes'], q_tibs_list: ['1', '2', '3', '4', '5', '6', '7'] };
     const named: string[] = [];
