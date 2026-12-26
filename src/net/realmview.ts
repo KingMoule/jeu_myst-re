@@ -612,6 +612,7 @@ export function bindGame(
 
   // S2.3: the realm's GameState the panels read, as the server has it
   let croftSeen: [unknown, unknown] = [undefined, undefined];
+  let boardSeen: unknown = undefined;
   const mirror = () => {
     const s = g.s as unknown as Record<string, unknown>;
     for (const k of MIRRORED) {
@@ -644,6 +645,11 @@ export function bindGame(
       croftSeen = [view.gs.homestead, view.gs.crofts];
       g.recalc(); // (the trophy wall's xp: hanging another piece changes nothing of the character)
       g.emit('homestead');
+    }
+    // (a board's op is answered before what it changed is here: an open board is drawn again once it is)
+    if (view.gs.contracts !== boardSeen) {
+      boardSeen = view.gs.contracts;
+      g.emit('contracts');
     }
   };
   let planKey = '';
