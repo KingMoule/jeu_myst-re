@@ -91,8 +91,9 @@ export function foundMost(color: string): number {
   return most;
 }
 
-/** Foes that melt into their ground by 3D night alone, by day plain: these take more of the light than their colour asks. */
-const FOUND_MORE: Readonly<Record<string, number>> = { mossweaver: 1.2, whinhare: 0.75 };
+/** Foes that melt into their ground by 3D night alone, by day plain: these take more of the light than their colour asks. (The two
+ * of the snow are pale on pale there, and stand out only once they are lighter than it. Ash Golem: tried, no light helps it.) */
+const FOUND_MORE: Readonly<Record<string, number>> = { mossweaver: 1.2, whinhare: 0.75, wraith: 1.1, stalker: 1.2 };
 /** The most a foe is lit by in 3D. */
 export const foeMost = (id: string, color: string): number => FOUND_MORE[id] ?? foundMost(color) * FOUND_FOE;
 

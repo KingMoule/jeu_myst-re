@@ -67,7 +67,7 @@ describe('found in the dark', () => {
 
   it('gives a foe that melts into its ground more than its colour asks, any other its share', () => {
     expect(foeMost('wolf', '#8a8a90')).toBe(FOUND * FOUND_FOE);
-    for (const id of ['mossweaver', 'whinhare']) expect(foeMost(id, '#101418')).toBeGreaterThan(FOUND_DARK * FOUND_FOE);
+    for (const id of ['mossweaver', 'whinhare', 'wraith', 'stalker']) expect(foeMost(id, '#101418')).toBeGreaterThan(FOUND_DARK * FOUND_FOE);
   });
 
   it('gives a cairnback its pale edge once it is up, and none while it passes for stones', () => {
