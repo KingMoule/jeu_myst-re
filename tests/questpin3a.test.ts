@@ -5,13 +5,14 @@ import './before-kiln'; // the pins are older than Kilncraft
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { expect, it } from 'vitest';
+import { oldLand } from './before-names'; // and than the places' words
 import { said } from './pinwords';
 import { pinSession3a } from './questpin3a';
 import { oldOdds } from './before-odds';
 
 it('a scripted session of slice A, the shipped cards and the v1 save give the pinned lines, bytes, pay and HTML', () => {
   const want = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'questpin3a.json'), 'utf8'));
-  const got = oldOdds(pinSession3a(), want); // the reward chest's words moved, and no other
+  const got = oldOdds(JSON.parse(JSON.stringify(pinSession3a()), (_k, v) => (typeof v === 'string' ? oldLand(v) : v)), want); // the reward chest's words moved, and no other
   for (const [i, r] of got.runs.entries()) {
     expect(r.lines, `run ${i}`).toEqual(want.runs[i].lines);
     expect(r, `run ${i}`).toEqual(want.runs[i]);

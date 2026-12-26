@@ -17,6 +17,7 @@ import { RUIN_DAY } from '../src/game/ruins';
 import { migrate, saveJson, unpackSave } from '../src/game/save';
 import { spawnWorldBoss } from '../src/game/worldboss';
 import type { PlaceSite } from '../src/game/world';
+import { oldLand } from './before-names';
 
 // his weapon was uncommon or better when the pin was recorded (rare since): told with the old floor, the pin still holds
 vi.mock('../src/data/places', async (old) => ({ ...(await old<typeof import('../src/data/places')>()), ROOTGRUBBER_RARITY: 1 }));
@@ -164,7 +165,7 @@ describe('S3.3b solo places keep their bytes', () => {
     // (and the goal "Breaking It In", new since, is paid on the way to them)
     const steel = /Breaking It In/;
     expect(log.filter((l) => steel.test(l))).toHaveLength(2); // (its toast and its line)
-    const then = log.filter((l) => !steel.test(l)).map((l) => l.replace(now, '!Old Rootgrubber is down! It drops $1 gear.'));
+    const then = log.filter((l) => !steel.test(l)).map((l) => oldLand(l).replace(now, '!Old Rootgrubber is down! It drops $1 gear.'));
     expect(sha1(JSON.stringify([g.s.places, g.p.tonics, then]))).toBe(SCRIPT);
     if (!process.env.S33B_LIVE) return;
     live(g, log);
