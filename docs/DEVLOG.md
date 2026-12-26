@@ -4322,3 +4322,14 @@ Adventurers wish for what can be had:
 - Not checked: two pages on one live server (several players in tests only), whether adventurers join in, frame cost.
 - The deploy of v0.266.1 failed on a test, not on the game: `questwild` counted logs exactly, and a season's lucky second log depends on the dice, which shift when a slow machine makes its chunks later
   (`server/realm.ts`, the jobs' budget is in real time). `landkit`'s `gather` now puts the luck away, as its name says; the 13 seeds that failed pass.
+
+## v0.267.1 — Polish: pale things in the snow, and a word at the right time
+- The Frost Wraith and the Snow Stalker take more of the light foes have near the player at 3D night (`FOUND_MORE`, `render/nightglint.ts`). Close by, idle: edge 8.1 to 18.7 (stalker), 7.3 to about 18
+  (wraith, read between two measured values). No day picture changed; no work added to a frame. At the light's far end the stalker's strike reads a little worse (12.2 to 10.2).
+- The key tips of the first half hour: one that has no part in a fight leaves as a fight begins, and comes back if it was not read (`hintInTheWay`, `withdraw`). Seen in solo; on a realm by tests only.
+- Bug hunt in v0.267.0. Mended: a tenant woken at the Three-Door Sett and led to the end of its leash dropped and retook its quarry every tick ("cornered!" 923 times in 25 s) and never went home (`holds`, `game/wild/pilfer.ts`).
+- Two pages on one trial host at both places: one press wakes one beast for both, the second player is refused in words and keeps the day, a leaver or a death hands the beast to the other. An adventurer strong
+  enough joins in, never within 5 tiles of a player. 18 new tests (day's turn, restart, full bags, old saves). Solo's simhash unchanged.
+- Realm adventurers no longer save up for what the realm does not have (`notToBeHad`, `sim.ts`): a realm of 250 held up to 11 dead wishes on day 12.5 (one seed), none at any count up to day 9.5 now. A seasonal
+  good may be wished for in its season; the wish goes when the season turns. Pins and solo's hash unmoved.
+- Not checked: frame cost at the two places, a quest pin on a live page's map, the night light in motion.

@@ -40,6 +40,8 @@ const KNOWS_PLAYED = 3600;
 const done = (g: Game, id: string) => g.p.goalsDone.includes(id);
 const hurt = (g: Game) => g.p.hp > 0 && g.p.hp < g.stats.maxHp * HURT_SHARE;
 const carries = (g: Game, drink: boolean) => g.p.inv.some((e) => e?.kind === 'mat' && !!MAT[e.id]?.heal && e.id.startsWith('pot_') === drink);
+/** In the thick of it: at blows, or hurt a moment ago. */
+const fighting = (g: Game, v: HintView) => v.sinceHurt < FIGHT_CALM || g.action?.type === 'attack';
 const TAG = 'Tip';
 const BOOK_KEY = 'key:book';
 const hint = (id: string, icon: string, name: string, card: string, when: KeyHint['when'], urgent = false): KeyHint =>
@@ -81,6 +83,11 @@ export function knowBook(s: GameState) {
 /** The hint that would help now, not taught yet (null: none). */
 export function hintNow(g: Game, v: HintView): KeyHint | null {
   if (g.delve || v.marked || g.p.goalsDone.length >= HINTS_END) return null;
-  const calm = v.sinceHurt >= FIGHT_CALM && g.action?.type !== 'attack';
+  const calm = !fighting(g, v);
   return KEY_HINTS.find((h) => (h.urgent || calm) && !introSeen(g.s, 'card', h.id) && h.when(g, v)) ?? null;
 }
+
+/** The fight's own keys: their cards may stay up in one. */
+const FIGHT_KEYS = ['key:eat', 'key:drink', 'key:strike'];
+/** A fight began under the card `id` of a key that has no part in it: it leaves, and comes back after if it was not read. */
+export const hintInTheWay = (g: Game, id: string | null, v: HintView): boolean => !!id && id in KEY_HINT && !FIGHT_KEYS.includes(id) && (v.marked || fighting(g, v));
