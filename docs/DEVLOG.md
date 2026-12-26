@@ -4354,7 +4354,7 @@ Adventurers wish for what can be had:
 - Eleven scenarios on the two-player host (`qa_hut`): a mark out over a day's turn, a restart, a death, a leaver; the quest walked to its claim. Solo's simhash unmoved.
 - Not checked: a live server's page, 2D of the cards.
 
-## vNEXT — What was never unhitched
+## v0.269.0 — What was never unhitched
 - Priority served: content at the late middle levels, on the realm. The last beast of the wild's release 2 (`docs/design/wild2.md`, `game/wild/yoked.ts`): the Slagyoke, land G, 30-42, 14 of a hundred of its ordinary haunts.
 - Two of one haunt are a pair with a chain between them. They part for 1.3 s, the lane on the ground, then run: whoever the front passes is struck once. A trunk or a rock under the chain throws both down for 3.5 s, blows
   x1.5. One dead, the other is slow for good and never pairs again. Adventurers step out of the lane.
