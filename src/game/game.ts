@@ -3006,7 +3006,11 @@ export class Game {
           this.beastStep(m, m.wx, m.wy, d, sp, '');
           m.face = Math.sign(m.wx - m.x) || m.face;
         }
-        if (m.hp < m.maxHp && !m.boss) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
+        if (m.hp < m.maxHp && !m.boss) {
+          m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
+          // (whole again: whoever wounded it and lost has no part in its death later. The realm's rule; solo's clock hangs on the old one)
+          if (this.chunked && m.hp >= m.maxHp) m.contrib.clear();
+        }
       }
     }
   }
