@@ -50,6 +50,7 @@ class El {
   className = '';
   tabIndex = 0;
   dataset: Record<string, string> = {};
+  style: Record<string, string> = {};
   handlers: Record<string, (e: unknown) => void> = {};
   private own = '';
   private readonly kids = new Map<string, El>();

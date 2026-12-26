@@ -684,7 +684,7 @@ export function freshRiddle(g: Game): QuestDef | null {
 }
 
 export function riddleCardHtml(d: QuestDef): string {
-  return `${winHead({ crest: BOOK_ICON, title: esc(d.title), close: false })}
+  return `${winHead({ crest: BOOK_ICON, title: esc(d.title) })}
     <div class="dim fs-xs">A riddle · ${esc(d.found ?? '')}${d.found ? ' · ' : ''}Level ${d.band[0]}-${d.band[1]}</div>
     <div class="q-clue">${esc(d.clue ?? '')}</div>
     <p class="dim fs-xs">It waits in the Questbook under Available. Take it when you like.</p>

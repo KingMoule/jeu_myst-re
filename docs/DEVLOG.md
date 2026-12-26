@@ -4248,3 +4248,15 @@
 - `scripts/qa.mjs` (the full one) passes again: it held the ferryman's box to a finger's 44 px and called its cut outline an overflow. `--case desktop | fallback` runs one half.
   A stray counting script at the root is gone.
 - Not checked: 125 %, sound, movement, the three wild beasts and a raising in a page.
+
+## v0.264.4 — Polish: what a promise was worth
+- Season's turn with no stage ready: players whose name was down for a raising now get their marks and a word (`raiseAtTurn`, `seasonwork.ts`).
+- A drop behind a house that is no station is no longer picked through it (`homeOver`, `render/roofaim.ts`); today that is one house on the realm. `townHover`'s
+  ownerless branch, which the roadmap blamed, is not reached: it would matter only if a second hub is drawn.
+- Owed marks across a killed server: paid once at each of five steps of a save (`owed-crash.test.ts`). Left, by reading only: a state file restored from the
+  save before last may pay again; every sum split between the realm's document and a player's has that exposure.
+- A hunt in what was merged since v0.259.0: five seeds, about 9,800 random operations, 295 save and load round trips, absences to 5 days: nothing lost or doubled.
+- Menus: a table's title no longer stands alone above "More" (`more.ts`, seen on a sample of goods pages); the gift at the Yard is above the fold at 1280x720; rarity is one
+  slip everywhere (`slipHtml`, `gearName`, `kit.ts`); the riddle card has its X; level and count stand clear in a bag cell.
+- The keyboard alone opens, moves, acts and closes in bags, crafting, market, questbook and Contract Board; focus stays in a window when the pressed control goes.
+  No unit test holds it: it was pressed in a page only. Recipes one cannot make are still out of its reach.

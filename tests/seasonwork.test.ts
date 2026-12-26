@@ -411,6 +411,22 @@ describe("the season's work: over time", () => {
     expect([work(none).idx, none.s.works!.crowns, none.chat.length]).toEqual([2, undefined, 1]);
   }, 60_000);
 
+  it('at the turn with no stage ready: every name that was down has its marks and a word, one who left as they are back, once', () => {
+    for (const realm of [false, true]) {
+      const cfg = harnessRealm();
+      const g = staged({ chest: 900 }, realm ? new Game(harnessState('Probe', 7), 7, cfg, buildHarnessWorld(cfg)) : fresh());
+      const me = g.actor.ref;
+      work(g).called = realm ? [me, 'p:9'] : [me];
+      g.s.time = 2 * SEASON_LEN + FEST_LEN;
+      g.chat.length = 0;
+      for (let i = 0; i < 3; i++) seasonWorkTick(g, false);
+      expect(g.chat.filter((m) => m.text === SEASON_SAID.called(10))).toHaveLength(1);
+      expect([work(g).idx, work(g).called, g.s.works!.crowns, g.s.works!.own?.idx, g.s.works!.own?.marks]).toEqual([2, undefined, undefined, 1, 10]);
+      // (the old work's marks, for one who is not there)
+      expect(g.s.works!.owed).toEqual(realm ? [['p:9', 1, 10]] : undefined);
+    }
+  }, 60_000);
+
   it('save and load in the middle of a raising: the same work, and it ends the same way', () => {
     const g = staged({ pts: [200, 200, 200, 190], ready: 2, chest: 900 });
     bag(g, 'log_pine', 30);

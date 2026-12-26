@@ -411,20 +411,23 @@ function goUp(g: Game, w: SeasonWorkSave, to: number): boolean {
   return crowned;
 }
 
-/** The turn finds stages whose goods are all in (3.7): they go up with it, no crew needed, and a name that was down has its marks. */
+/**
+ * The turn (3.7): stages whose goods are all in go up with it, no crew needed. A name that was down has its marks either way: no
+ * Dusk is left on this work for it, and the window promised them.
+ */
 function raiseAtTurn(g: Game, w: SeasonWorkSave): void {
-  if (w.ready <= w.raised) return;
   const names = w.called ?? [];
   delete w.called;
-  goUp(g, w, w.ready);
-  payRopes(g, names, names.length - 1);
+  const up = w.ready > w.raised;
+  if (up) goUp(g, w, w.ready);
+  payRopes(g, names, up ? SEASON_SAID.rope(names.length - 1, ROPE_MARKS) : SEASON_SAID.called(ROPE_MARKS));
 }
 
-/** ROPE_MARKS and a word of it to each of `refs`, who hauled with `others`. */
-function payRopes(g: Game, refs: readonly Ref[], others: number): void {
+/** ROPE_MARKS to each of `refs`, and the word `said` of it to those in the game. */
+function payRopes(g: Game, refs: readonly Ref[], said: string): void {
   for (const ref of refs) {
     const pa = actorOf(g, ref);
-    if (pa) g.withActor(pa, () => g.system(SEASON_SAID.rope(others, ROPE_MARKS), SAID_COLOR));
+    if (pa) g.withActor(pa, () => g.system(said, SAID_COLOR));
     addMarks(g, ref, ROPE_MARKS);
   }
 }
@@ -446,7 +449,7 @@ export function endRaising(g: Game): void {
   const more = w.ready > w.raised;
   if (more) w.next = Math.min(w.next, g.chunked ? g.now : w.lastRaise + CALL_REST);
   for (let i = 0; i < 4; i++) if (w.pts[i] < RAISE_LIFT_MAX) w.pts[i] = Math.min(RAISE_LIFT_MAX, w.pts[i] + RAISE_LIFT);
-  payRopes(g, raise.ropes, raise.crew.length + raise.ropes.length - 1);
+  payRopes(g, raise.ropes, SEASON_SAID.rope(raise.crew.length + raise.ropes.length - 1, ROPE_MARKS));
   // (the lift may bring the whole to the next stage, where hands have filled it high)
   const had = w.ready;
   readyUp(g, w, w.last);

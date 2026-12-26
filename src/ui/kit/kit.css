@@ -200,6 +200,7 @@ html.night { --chalk: var(--chalk-night); --i-gold: #cf9626; }
 /* ---- header: one for every panel and station window: title, optional .sub line, close button on the right.
    It sticks to the top while the panel scrolls. */
 .panel { position: absolute; padding: var(--panel-pad); display: none; }
+.panel:focus { outline: 0; }
 .panel.open { display: block; }
 .panel h2, .modal h2.k-head {
   position: sticky; top: calc(-1 * var(--panel-pad)); z-index: 3; display: flex; align-items: flex-end; gap: var(--sp-4); isolation: isolate;
@@ -363,14 +364,18 @@ tr.click:hover td { background: var(--btn); color: var(--btn-on); cursor: pointe
    .empty nothing in it, .sel chosen, .off not what is looked for (filters), .hint a reason to look. */
 .grid { display: grid; grid-template-columns: repeat(8, var(--cell)); gap: 3px; }
 .cell { position: relative; isolation: isolate; width: var(--cell); height: var(--cell); background: linear-gradient(var(--well), var(--well)) 50% / calc(100% - 2px) calc(100% - 2px) no-repeat; display: flex; align-items: center; justify-content: center; font-size: var(--fs-sign); line-height: 1; cursor: pointer; }
+.k-name > .k-slip:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) { margin-left: -5px; }
+/* (a piece's name: black on its rarity's own slip, wherever it stands) */
+.k-slip { display: inline-block; }
+.k-slip:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) { padding: 1px 8px 2px 5px; color: var(--soot) !important; background: var(--rc); clip-path: polygon(0 6%, 60% 0, 100% 8%, 98.5% 94%, 40% 100%, 1% 92%); }
 .cell::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--rc, var(--chalk)); opacity: 0; transition: translate var(--snap); clip-path: polygon(6% 6%, 48% 0, 97% 4%, 100% 60%, 94% 97%, 36% 100%, 0 94%); }
-.cell.r1 { --rc: var(--r1); }
-.cell.r2 { --rc: var(--r2); }
-.cell.r3 { --rc: var(--r3); }
-.cell.r4 { --rc: var(--r4); }
-.cell.r5 { --rc: var(--r5); }
-.cell.uq { --rc: var(--r-uq); }
-.cell.st { --rc: var(--r-st); }
+:is(.cell, .k-slip).r1 { --rc: var(--r1); }
+:is(.cell, .k-slip).r2 { --rc: var(--r2); }
+:is(.cell, .k-slip).r3 { --rc: var(--r3); }
+:is(.cell, .k-slip).r4 { --rc: var(--r4); }
+:is(.cell, .k-slip).r5 { --rc: var(--r5); }
+:is(.cell, .k-slip).uq { --rc: var(--r-uq); }
+:is(.cell, .k-slip).st { --rc: var(--r-st); }
 .cell:is(.r1, .r2, .r3, .r4, .r5, .uq, .st)::before { opacity: 1; }
 .cell.r1::before { clip-path: polygon(0 48%, 26% 70%, 54% 100%, 0 98%); }
 .cell.r2::before { clip-path: polygon(0 3%, 52% 52%, 98% 100%, 34% 98%, 0 100%); }
@@ -383,8 +388,8 @@ tr.click:hover td { background: var(--btn); color: var(--btn-on); cursor: pointe
 .cell.r3::after { content: '///'; }
 .cell.r4::after { content: '////'; }
 .cell.r5::after { content: '/////'; }
-.cell .q { position: absolute; right: 0; bottom: 0; padding: 0 2px 0 3px; font: 700 var(--fs-xs)/13px var(--cut); font-variant-numeric: tabular-nums; color: var(--chalk); background: var(--soot); }
-.cell .tier { position: absolute; left: 0; top: 0; padding: 0 3px 0 2px; font: 700 var(--fs-xs)/12px var(--cut); font-variant-numeric: tabular-nums; color: var(--chalk); background: var(--soot); }
+.cell .q { position: absolute; right: 2px; bottom: 1px; padding: 0 2px 0 3px; font: 700 var(--fs-xs)/13px var(--cut); font-variant-numeric: tabular-nums; color: var(--chalk); background: var(--soot); }
+.cell .tier { position: absolute; left: 2px; top: 2px; padding: 0 3px 0 2px; font: 700 var(--fs-xs)/12px var(--cut); font-variant-numeric: tabular-nums; color: var(--chalk); background: var(--soot); }
 /* a drawn icon (.mat-ic) is 16 pixels square: twice that on a cell or a plate, once in a chip, never between */
 .cell > .mat-ic, .recipe > .ic > .mat-ic { width: 32px; height: 32px; image-rendering: pixelated; }
 .cell:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) > .mat-ic, .cut :is(.cell, .ic) > .mat-ic { filter: drop-shadow(1px 0 0 var(--soot)) drop-shadow(-1px 0 0 var(--soot)) drop-shadow(0 1px 0 var(--soot)) drop-shadow(0 -1px 0 var(--soot)); }
@@ -468,7 +473,7 @@ html.night { --tear-c: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2
 #ctx::before, #ctx::after { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--soot); clip-path: polygon(0 3%, 44% 0, 100% 2%, 98.6% 52%, 100% 100%, 52% 98%, 1% 100%, 1.6% 40%); }
 #ctx::after { inset: 5px 6px 6px 5px; z-index: -1; background: var(--chalk); }
 #ctx div { padding: var(--sp-2) 10px; min-height: var(--hit); display: flex; align-items: center; cursor: pointer; }
-#ctx div:hover { background: var(--print); color: var(--soot); clip-path: var(--e-row); }
+#ctx div:is(:hover, :focus-visible) { outline: 0; background: var(--print); color: var(--soot); clip-path: var(--e-row); }
 
 /* ---- nothing here: a picture, one line, and (where there is one) the way out of it */
 .k-empty { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: 22px var(--sp-6); text-align: center; color: var(--soft); }

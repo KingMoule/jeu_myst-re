@@ -124,6 +124,8 @@ export const SEASON_SAID = {
   gilded: (season: string) => `Your ${short(season)} ribbon is gilded, for good.`,
   /** To a player who held a rope or had put their name down. */
   rope: (others: number, marks: number) => `Held a rope${others > 0 ? ` with ${NUMBERS[others] ?? others} other${others === 1 ? '' : 's'}` : ''}: +${marks} marks.`,
+  /** To a player whose name was down when the season turned with no stage to raise. */
+  called: (marks: number) => `Your name was down as the season turned: +${marks} marks.`,
   /** The Chronicle's row on the work before. */
   story: (def: SeasonWorkDef, crowned: boolean, who?: string) => (crowned ? `The ${def.name} was crowned${who ? `; the last load was ${who}'s` : ''}.` : `The ${def.name} made way for the next work.`),
 };

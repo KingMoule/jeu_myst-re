@@ -40,10 +40,10 @@ describe('the thing a dialog is about', () => {
     expect(h).toContain('Copper Ore');
     expect(h).not.toContain('class="ic"');
   });
-  it('gear in its rarity, its name coloured and escaped', () => {
+  it('gear in its rarity, its name on the slip of its rarity and escaped', () => {
     const h = thingRow(sword);
     expect(h).toContain('class="cell r3"');
-    expect(h).toMatch(/<span style="color:#[0-9a-f]{6}">Old &lt;Blade&gt;<\/span>/i);
+    expect(h).toContain('<span class="k-slip r3">Old &lt;Blade&gt;</span>');
     expect(h).not.toContain('<Blade>');
   });
 });

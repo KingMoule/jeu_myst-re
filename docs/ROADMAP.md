@@ -22,17 +22,12 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Solo adventurers save up for goods only the realm has (older rows of the item book, e.g. `pt_shellrim`): their wish never comes true. The
   obvious mend (`rowListed` where a wish is chosen) breaks three seeded solo tests: its own ticket, with new hashes.
 - [ ] The Cairnback is hard to make out by 3D night (edge 8, against 14 for the middle beast): a paler rim on its stones once it is up.
-- [ ] A drop behind an ownerless home (hubs other than the capital) can be picked through the house: `townHover` (`render/hover.ts`) gives such a home neither kind, label nor `obj`, and
-  `aim` (`renderer.ts`) reads that as nothing there. Traced by reading only. Likely mend: hand back the house as `obj`, and let `aim` ask `!hit.obj` too (mind `roofaim.ts` and the glow, which read `obj`).
-- [ ] The season's work at its turn (`seasonwork.ts` `raiseAtTurn`): with no stage ready, players who had put their name down get no marks and no word (game-designer). A server crash between a
-  player's document and the realm's might pay owed marks twice (engine).
 - [ ] (critics) The wild's quest on the realm: a hero of level 14 at rest beside the Answering Reeds was killed several times (Bloated Mire Toads, a Reedback Snapper): is that spot
   fit for a quest of 11-17 whose act takes attention? Its hunt has no marker (nearest lairs about 150 tiles west of the lamp). The realm map (M) shows no quest marker at all.
 - [ ] (critics) Other quests' 'zone' steps on the realm still say a solo land ("Head to the Mirefen", where the plate reads "Sallowmere Levels"): `hudArea` (`ui/questbook.ts`), `stepZones` (`quests.ts`).
   Which may point at their place, and which are meant to be searched for, is the game designer's call.
-- [ ] (critics) Menus: a heading can still stand alone above "More" on a goods page of the Marchbook (fresh character; `ui/kit/more.ts` `headLeast`); "Give what you can spare" is under the
-  fold at the Yard at 1280x720 (`ui/seasonwork.ts`); rarity is coloured text on the Contract Board and in the List and Destroy dialogs, slips in the market; the quest offer has no X;
-  in the bags an item level nearly touches the count of the cell before it.
+- [ ] Menus, left of v0.264's critics: a box beside a table can still show a cut row above "More" ("Held" on Webmend Salve at 1280); goods pages at 1920 not sampled, `blk_field` has a tall strip;
+  recipes one cannot make are out of the keyboard's reach; the keyboard's paths have no test.
 - [ ] Tests near their limit on a loaded machine: `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
 - [ ] Items 2: bring the solo processor cost down before waves 3-4 go in.
 - [ ] Items 2: measure the adventurers' craft xp over a longer run (lower in short ones since wave 2).

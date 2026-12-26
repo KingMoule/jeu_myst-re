@@ -20,6 +20,11 @@ export const goodIcon = (id: string): string => matIcon(id);
 /** The picture of a piece of gear (its base's id), in what its tier is made of. With its name, a named piece has its own picture. */
 export const gearIcon = (base: string, tier?: number, name?: string): string => gearPicture(base, tier, name);
 
+/** A name in its rarity: black letters on its colour's own slip; plain below Uncommon. `name` is plain text; `r` a cell's class (`r2`, `uq`). */
+export const slipHtml = (name: string, r: string | number): string => `<span class="k-slip ${typeof r === 'number' ? `r${r}` : r}">${escapeHtml(name)}</span>`;
+/** A piece's name, on the slip its cell has the colour of. */
+export const gearName = (it: Item): string => slipHtml(it.name, it.uniqueId ? 'uq' : it.setId ? 'st' : it.rarity);
+
 // ---- cells
 export interface CellOpts {
   /** Its tooltip (`ui.regTip`). */
@@ -220,7 +225,8 @@ export function focusKey(el: { tagName: string; id?: string; attributes: ArrayLi
  */
 export function keepFocus(root: HTMLElement, draw: () => void): void {
   const had = document.activeElement as HTMLInputElement | null;
-  const key = had && root.contains(had) && had.matches(':focus-visible') ? focusKey(had) : '';
+  const keyed = !!had && root.contains(had) && had.matches(':focus-visible');
+  const key = keyed ? focusKey(had) : '';
   const caret = key && (had!.type === 'search' || had!.type === 'text') ? had!.selectionStart : null;
   const like = () => (key ? [...root.querySelectorAll<HTMLInputElement>(key)] : []);
   const at = like().indexOf(had!);
@@ -232,6 +238,8 @@ export function keepFocus(root: HTMLElement, draw: () => void): void {
   }
   const after = like();
   const now = after[at] ?? after.at(-1);
+  // (what was pressed is gone, a quest taken or a page turned: the focus stays in the window, not back at the page's start)
+  if (!now && keyed && had !== root && !root.contains(document.activeElement)) return root.focus({ preventScroll: true });
   if (!now || now === document.activeElement) return;
   now.focus({ preventScroll: true });
   if (caret !== null) now.setSelectionRange(caret, caret);
