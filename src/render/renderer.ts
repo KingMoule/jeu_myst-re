@@ -1035,7 +1035,7 @@ export class Renderer implements Host3D {
   private cursor = '';
   private readonly glowSprites = new Map<string, HTMLCanvasElement>();
   /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
-  private glows: { x: number; y: number; r: number; rgb: string; k: number; moth?: number }[] = [];
+  private glows: { x: number; y: number; r: number; rgb: string; k: number; moth?: number; star?: number }[] = [];
   /** How every body in view moves (bodylang.ts), the pose of the one being drawn, and whether to keep them still. */
   private gaits = new WeakMap<object, Gait>();
   private pose = newPose();
@@ -2581,8 +2581,12 @@ export class Renderer implements Host3D {
     // Monsters 5.0: leap marks and embers (under feet, before anything stands on them)
     const hz = hazardMonsters(g);
     if (hz.length) this.hazardGround(hz, inView);
-    // the wild between the towns: a pilferer's hole, for as long as it lives (not a hazard: nothing in the game asks after it)
-    for (const m of g.monsters) if (m.den && !m.dead && inView(m.den[0], m.den[1])) this.denGround(m.den, inView);
+    // the wild between the towns: a pilferer's hole or two, for as long as it lives (not a hazard: nothing in the game asks after it)
+    for (const m of g.monsters) {
+      if (!m.den || m.dead) continue;
+      if (inView(m.den[0], m.den[1])) this.denGround(m.den, inView);
+      if (m.den2 && inView(m.den2[0], m.den2[1])) this.denGround(m.den2, inView);
+    }
     // Caravans 2: an ambush telegraphed ahead of the trade caravan (the brush stirs where its raiders will rise)
     const cvt = g.delve ? null : caravanTelegraph(g);
     if (cvt)
@@ -3283,9 +3287,26 @@ export class Renderer implements Host3D {
       ctx.globalAlpha = 1;
       if (o.moth !== undefined && !(this.reducedMotion && this.reducedMotion.matches))
         lampMoth(ctx, o.x, o.y, this.scale, o.moth, this.t, this.night);
+      if (o.star) this.glowStar(o.x, o.y, o.star);
     }
     ctx.imageSmoothingEnabled = smooth;
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** A four-armed glint on a light, `k` 0..1 of its reach: whole game pixels, over a bright core. */
+  private glowStar(x: number, y: number, k: number) {
+    const ctx = this.ctx;
+    const px = Math.max(1, Math.round(this.zoom * 0.7));
+    const arm = Math.round(1 + 3 * k) * px;
+    const h = px >> 1;
+    x = Math.round(x);
+    y = Math.round(y);
+    ctx.fillStyle = '#ffe9a0';
+    ctx.globalAlpha = 0.35 + 0.65 * k;
+    ctx.fillRect(x - arm - h, y - h, 2 * arm + px, px);
+    ctx.fillRect(x - h, y - arm - h, px, 2 * arm + px);
+    ctx.fillRect(x - px - h, y - px - h, 3 * px, 3 * px);
+    ctx.globalAlpha = 1;
   }
 
   /** A light's halo at full strength, one picture a colour (a town at night draws some fifty a frame). */
@@ -5961,6 +5982,7 @@ export class Renderer implements Host3D {
     if (this.night > 0.35 && !m.boss && form >= 1) this.nightGlint(m, spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, lift, bent);
     this.seen(m, spr, kx);
     if (m.def.shape === 'moth' || m.def.shape === 'salamander') this.ownLight(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
+    if (m.gleam) this.findGleam(m, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
     if (crack > 0 && !this.three && m.flash <= 0) {
       // classic 2D: the cold flicker added over the sprite
       const z = this.zoom * size;
@@ -6073,6 +6095,15 @@ export class Renderer implements Host3D {
     // (after dark the lamp itself shines out of the dusk, not only the air round it)
     if (moth && this.night > 0) this.glows.push({ x: sx, y: sy, r: this.scale * m.size * (lit ? 0.5 : 0.38), rgb: '255,224,138', k: 1.7 * this.night });
     if (this.three && this.night > 0) this.three.lightPool(x, y, lit ? 3.2 : moth ? 2.6 : 1.7, lit ? 2.6 : moth ? 2.1 : 1.35, (moth || lit ? 0.8 : 0.45) * this.night, this.tintDisc(WHITE), m.accent);
+  }
+
+  /** What gleams in a pilferer's jaws: a glint by day, that swells and dies and swells again; a small light after dark. */
+  private findGleam(m: Monster, x: number, y: number, lift: number) {
+    const wink = this.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.t * 4.2 + m.id);
+    const fx = x + (m.face < 0 ? -0.42 : 0.42) * m.size;
+    const [sx, sy] = this.worldToScreen(fx, y, lift + 0.16 * m.size);
+    this.glows.push({ x: sx, y: sy, r: this.scale * m.size * (0.42 + 0.2 * wink + 0.15 * this.night), rgb: '255,214,102', k: 0.6 + 0.4 * wink + 0.3 * this.night, star: wink });
+    if (this.three && this.night > 0) this.three.lightPool(fx, y, 1.8, 1.4, 0.5 * this.night, this.tintDisc(WHITE), '#ffd666');
   }
 
   /**

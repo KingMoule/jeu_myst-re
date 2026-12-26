@@ -53,23 +53,26 @@ within 7 tiles sends the **whole herd** off for 3 s at 1.9 its speed. Standing s
 Adventurers who mark the ears stand still too; the others are seen.
 
 ### 2.2 The pilferer (Filchbrock). Ticket W1-A
-Its hole is where it lives: `m.den ??= [m.homeX, m.homeY]`.
-1. **Out.** `carrying` true from the start. No target: the ordinary wander, kept within `PILFER_ROAM` of the hole.
+Its hole is where it lives: `m.den ??= [m.homeX, m.homeY]`. About one in three (`DEN2_ONE_IN`, by a hash of its home) has a second,
+`m.den2`, 4 to 6.5 tiles off on open ground with a clear run between the two; no such ground, no second hole. Both are drawn.
+1. **Out.** `carrying` true from the start; what it has is settled as it picks it up (`pickUp`: `find`, server only; `gleam` when it is gear, which
+   the page sees: a dull bundle in its jaws, or a gleaming thing). No target: the ordinary wander, kept within `PILFER_ROAM` of the hole.
 2. **Runs** when struck, or when a player (`g.roster`, `engageable`) is within `PILFER_WARY`: `fleeUntil = now + 12`, target null,
-   floats `runs for it!`. Straight for the hole at `PILFER_RUN`, by `moveEntity`. Stuck for 1 s (moved < 0.2): cornered.
+   floats `runs for it!`. Straight for the nearer hole nobody is in the way of (`runTo`) at `PILFER_RUN`, by `moveEntity`. Stuck for 1 s (moved < 0.2): the other
+   hole, once, else cornered.
 3. **Cut off** when anybody who fights (a player, or an adventurer whose target it is) stands within `PILFER_CUT` of the hole, or
-   within `PILFER_CUT` of the line from it to the hole and nearer the hole than it is: `fleeUntil` cleared, its target is that one,
+   within `PILFER_CUT` of the line from it to the hole and nearer the hole than it is: it turns for the other hole if nobody is in the way of that one; else `fleeUntil` cleared, its target is that one,
    floats `cornered!`. From then on an ordinary fight. It does not run again until it has lost its target.
 4. **Under** when it reaches the hole (0.5 tile): `dennedUntil = now + DEN_TIME`. `burrowed()` does the rest: nothing reaches it,
    nothing points at it. `carrying` false, `findAt = now + FIND_TIME`. When the time is up: `dennedUntil` cleared, hp full. If
    someone stands within `PILFER_CUT` just then, it comes out cornered (so it can never be shut in, nor bob in and out).
 5. **Finds.** `carrying` true again at `findAt`. Its finds are its own: **it never touches loot on the ground, nor anybody's bags.**
 6. **Killed with its find** (`carrying`): `pilferDeath` leaves one find for one paid player: the killer if in `pay`, else `pay[0]`;
-   through `g.withActor(a, () => g.dropLoot(...))`. No paid player, no find. No draw of the game's dice: `h = geoMix(m.id, minute)`.
+   through `g.withActor(a, () => g.dropLoot(...))`. No paid player, no find. No draw of the game's dice: `h = geoMix(m.id, minute)`, the minute it picked it up.
    - `h % 100 >= 100 - PILFER_GEAR` (3 in 100): a piece of gear. `r = new RNG(geoMix(h, m.level))`; `it = randomDrop(r, m.level, 0, 0, m.def.lean)`; if
      `it.rarity < 2`, `makeItem(r, it.base, it.tier, it.ilvl, 2)`. Floats `it had THAT?`. Left as `{ kind: 'item', item }`.
    - else the row of `PILFER_FINDS` for `h % 100` (about 15 g). The last row's `upTo` stays 100: the gear is asked first.
-`pilferTaken`: 1, and 1.4 when cornered (`target` set and it ran before: `bolts`). Adventurers: `cutOff` gives the hole's mouth to those who
+`pilferTaken`: 1, and 1.4 when cornered (`target` set and it ran before: `bolts`). One who stands in its way on quiet ground cuts it off too; it turns on them only if they have struck it, else on the nearest it may fight. Adventurers: `cutOff` gives the mouth of the hole it runs to (of the other one to who stands there already) to those who
 `noticed(who.id, m.id, m.fleeUntil, wits)`, null to the rest; one who comes within `PILFER_WARY` of a quiet one makes it run (as `stalk`
 does). They leave a denned one be (`wildLeave`, wired).
 

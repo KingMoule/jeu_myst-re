@@ -1582,7 +1582,7 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, asked: n
         depthOf.set(c, great.half);
         return c;
       }
-      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}${id}${tag}`, moved(shape, own[frame % own.length], asked), () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a' }), 'rgba(10,5,5,0.95)', flip, coatOf(shape, mark));
+      if (own) return fromMatrix(`m:${shape}:${color}:${accent}:${frame % own.length}${id}${tag}`, moved(shape, own[frame % own.length], asked), () => ({ ...pal(), k: '#e6dfcb', b: '#4a3426', r: '#ff6a3a', y: '#ffc23a', Y: '#fff2a8' }), 'rgba(10,5,5,0.95)', flip, coatOf(shape, mark));
       // humanoid monsters reuse the human body
       const p = (): Palette => ({ h: accent, s: shade(color, 0.2), e: '#ff3030', t: color, T: shade(color, -0.3), c: accent, b: '#222', p: shade(color, -0.4), B: '#111' });
       return fromMatrix(`mh:${color}:${accent}:${frame}${id}`, moved(shape, HUMAN_ROWS[frame] ?? HUMAN_ROWS[0], asked), p, 'rgba(10,5,5,0.95)', flip);

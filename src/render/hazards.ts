@@ -186,8 +186,8 @@ export function posed(m: Monster, now: number, t: number, frozen = false): numbe
   if (m.def.shape === 'warlord' && m.banner && now < m.banner.up) return 2;
   // the wild between the towns: a hare flat out, or bolt upright with its ears up
   if (m.def.shape === 'hare') return m.fleeUntil !== undefined && now < m.fleeUntil ? 3 : m.earsAt !== undefined ? 2 : -1;
-  // a pilferer cornered, its back up, or with its find in its jaws; a cairn on its way up or its foot in the air, or a heap
-  if (m.def.shape === 'brock') return m.target ? 3 : m.carrying ? 2 : -1;
+  // a pilferer cornered, its back up, or with its find in its jaws (4 and 5: the find gleams); a cairn on its way up or its foot in the air, or a heap
+  if (m.def.shape === 'brock') return m.target ? (m.gleam ? 5 : 3) : m.gleam ? 4 : m.carrying ? 2 : -1;
   if (m.def.shape === 'cairn') return m.upAt !== undefined || (m.stompOff !== undefined && now < m.stompOff) ? 3 : m.heaped ? 2 : -1;
   return -1;
 }

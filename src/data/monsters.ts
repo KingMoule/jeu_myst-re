@@ -291,7 +291,7 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   ringfire: 'Runs a ring of fire round you: stand in its way to trip it, or get out before the ring closes',
   banner: 'Blows land for half under its banner: stand at the pole to pull it down, or draw it away',
   wary: 'Bolts from whatever moves while its ears are up: stand still until they drop. Struck grazing, it leaves more',
-  pilfer: 'Runs for its hole with what it carries: get between the two, and it has to stand and fight',
+  pilfer: 'Runs for its hole with what it carries: stand in its way and it has to fight, unless there is a second hole. A find that gleams is gear',
   cairn: 'A heap of stones by day: blows half glance off, and enough of them get it up. Up, it stamps: step out of the ring',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';

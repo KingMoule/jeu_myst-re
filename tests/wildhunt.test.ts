@@ -8,8 +8,10 @@ import { MONSTER } from '../src/data/monsters';
 import { HUNT_HEAD_START, HUNT_SLOT } from '../src/data/wildlands';
 import { refOf } from '../src/game/actor';
 import { Game, type Monster } from '../src/game/game';
+import { geoMix } from '../src/game/realm/geo';
 import type { BigWorld } from '../src/game/realm/bigworld';
 import { chooseHunt, collectHunt, huntErrand, huntKind, huntTick, openHunt, sanitizeHunt, takeHunt } from '../src/game/realm/wildhunt';
+import { PILFER_GEAR } from '../src/game/wild/pilfer';
 import type { AgentState } from '../src/game/state';
 import { newGame } from '../src/game/save';
 
@@ -100,6 +102,40 @@ describe('the hunt, by the realm\'s own loop', () => {
     expect(next.slot).toBe(h.slot + 1);
     expect(g.s.contracts.wildHunt?.took).not.toBe(next.slot);
     expect(takeHunt(g)).toBe('ok');
+  });
+
+  it('a posted pilferer with a second hole and gear in its jaws leaves what gleamed, and pays its reward', () => {
+    const g = peopled(0, { shared: true });
+    g.s.time = [0, 1, 2].find((i) => huntKind(g.s.seed, i) === 'filchbrock')! * HUNT_SLOT + 10;
+    look(g);
+    const h = openHunt(g)!;
+    expect(h.kind).toBe('filchbrock');
+    expect(takeHunt(g)).toBe('ok');
+    goTo(g, h.x + 6, h.y);
+    look(g);
+    const m = beastOf(g)!;
+    g.invuln = 1e9;
+    m.den = m.find = undefined;
+    while (geoMix(m.id, Math.floor((g.now + 0.05) / 60)) % 100 < 100 - PILFER_GEAR) m.id++;
+    g.update(0.05);
+    expect([m.carrying, m.gleam]).toEqual([true, true]);
+    m.den2 ??= [m.den![0], m.den![1] + 5];
+    // (struck away from both, it runs, and is killed on its way)
+    m.x = m.den![0] - 4;
+    g.p.x = m.x - 3;
+    g.hitMonster(m, 1, refOf(g));
+    g.update(0.05);
+    expect(m.runTo).toBeDefined();
+    g.loot.length = 0;
+    g.hitMonster(m, 1e9, refOf(g));
+    expect(m.dead).toBe(true);
+    expect(g.loot.some((l) => l.entry?.kind === 'item' && l.entry.item.ilvl === m.level && l.entry.item.rarity >= 2)).toBe(true);
+    look(g);
+    expect(g.s.contracts.wildHunt?.due).toBeTruthy();
+    toHub(g, h.to);
+    const gold = g.p.gold;
+    expect(collectHunt(g)).toBe('ok');
+    expect(g.p.gold).toBe(gold + h.gold);
   });
 
   it('one who walks away with it after them holds neither the beast nor the board', () => {
