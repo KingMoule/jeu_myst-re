@@ -15,7 +15,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] The wild, release 2 (docs/design/wild2.md, last chapter; stubs on `feat/n-world-r2`, local, 28ed5496, never pushed: do not delete). Comes after the
   menus. A hunter's review of release 1 (3.5/5): "livelier, not a destination". Wild haunts within 14 tiles of the road: Scorchwell-Slagwatch
   13 of 64, Hollin Cross-Scorchwell 6 of 58, Brindlehollow-Hollin Cross 2 of 91, Gullwick-Beaconhold and Sallowmere-its Stockade none. In this order:
-  1. The posted hunt: done. Left: whoever dealt over 30 % of a beast's health and lost is still paid when another kills it much later (`game.ts`, contributors kept after a full heal; mending it moves solo's hash);
+  1. The posted hunt: done. Left: in solo whoever wounded a beast and lost is still paid when another kills it later (mended on the realm; solo's hash would move);
   a hare's spot can be 30 tiles from a hub; what the critics say of it once played.
   2. The Filchbrock's find and its second hole: done. Left: a try on a live server; an archer alone never gets its find (0 %, since release 1), one with a sword 11 % against two holes.
   3. The Slagyoke: done (what it was specced from, the local branch `feat/n-world-r2`, is no longer needed for it). Left: a posted hunt for it (a new row in `HUNT_WAYS` reshuffles the slots, so the postings already up);
@@ -347,9 +347,13 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   `into: 'lamps'`, `lay` early, `rift`; the watch list of section 10.
 - [ ] First lands, the hut: the window goes dark once the quest is claimed (`hutLit`): wanted? The BACK toast says the tonics stood on the sill though full bags sent them to the mailbox; the card's levels are typed for the live
   seed; the struck mark's picture is an upright cross (the kit has no slanted strike). Never pressed on a live page: the taper, the claim, the next day.
-- [ ] Beasts walk in a straight line and stick behind one solid tile (`updateMonsters`, `game.ts`): two wolves stood 30 s behind the hut without a bite, so the spot south of its board is safe, and a bow may kill for nothing there.
-  A step aside round one tile touches every beast and moves solo's hash: its own ticket, with the tick measured.
-- [ ] First lands, next: the other five quests of the plan (the plank, the thorn, the shingle, the bed, the rub's boar); what its "Watch after release" list shows; the lake's far bank.
+- [ ] Beasts walk in a straight line and stick behind one solid tile (`updateMonsters`, `game.ts`): at the hut two wolves stand there without a bite, and take the clicks meant for its card.
+  Built and set aside: `feat/n30-stuck` (b09a8661, pushed; `game/skirt.ts`, `tests/stuck.test.ts`): one hand on the wall, tick +3 to 5 %, price level within 0.5 % over six worlds, median purse lower in five of six, combat xp a little lower.
+  What holds it: ground that was safe only because its beasts stuck. Solo seed 1337, level 15 without armour, town to the quiet run: 10 of 16 die to a husk of 22, none before (`scripts/roadrisk.ts` there; `quietrun` fails, rightly).
+  Decide first (game-designer): on the realm only, or a shorter chase round things, or haunts moved off the walks; then measure the walks of the first hours the same way on both worlds. Bosses are left out of it.
+- [ ] The Slagyoke on wooded ground: in about 8 of 22 fights at one haunt `planRun` (`game/wild/yoked.ts`) finds no room and the pair fights as two plain beasts: a shorter lane as a fallback? A bow or staff that keeps away loses nothing to it.
+- [ ] First lands, next: what is left of the plan (the plank, the shingle, the bed, the rub's boar; `q_other_glove` was meant to follow `q_row_walked` and now follows `q_button_short`); what its "Watch after release" list shows; the lake's far bank.
+  The Thorn: its pictures (`MADE`, `NEAR`, `render/firstlands.ts`) are kept for good, one more for each new set of goods: cap them.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
 - [ ] Beast drops: read a week of play data (hours by kind, essence price, Undertooth sales) before another change of the rows; the bench is a coarse sieve, use at least eight fresh seeds.
 - [ ] Company: open it. Before: the pay gate of §2.5 run again with the one-party rule; a look on screen at the named beast and the board slate, the wardens' card in 2D; a stranger's scratch cuts a pair from 1.30 to 0.60 each (decide); at level 8 only 0-2 of ten have a reason to come.

@@ -4,14 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { FIRST_LANDS, SACK } from '../src/data/firstlands';
 import { LAND } from '../src/data/lands';
 import { WAYSIDERS, WAYSIDE_IDS, type WaysidePose } from '../src/data/waysiders';
+import { MATERIALS } from '../src/data/items';
 import type { Game } from '../src/game/game';
 import { secondSack } from '../src/game/places';
+import { thornPegs, thornTakes } from '../src/game/firstlands/thorn';
 import { dawnsAt } from '../src/game/firstlands/weir';
 import { waysideAt, type WaysideAt } from '../src/game/realm/waysiders';
-import { LAND_HEIGHT, LAND_LOOKS, landPicture, landSprite, sackSwing } from '../src/render/firstlands';
+import { LAND_HEIGHT, LAND_LOOKS, landPicture, landSprite, sackSwing, thornNear } from '../src/render/firstlands';
 import type { SupperHost } from '../src/render/supper';
 import { voxelFromPixels } from '../src/render/three/voxel';
 import { spritePixels } from '../src/render/sprites';
+import { THORN_FAMILIES, THORN_PEGS, thornFamily, thornRows } from '../src/render/thorn';
 import { Waysiders, lookAt, stepping, waysiderSprite, waysiderTool, type WaysideLook } from '../src/render/waysiders';
 
 vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }) });
@@ -22,7 +25,7 @@ const POSES: WaysidePose[] = ['stand', 'chop', 'fish', 'sit', 'step'];
 const solid = (c: HTMLCanvasElement) => spritePixels(c)!.data.filter((v, i) => i % 4 === 3 && v >= 250).length;
 const site = (id: string) => ({ id, x: 0, y: 0 }) as never;
 
-describe('the seven places', () => {
+describe('the places', () => {
   it('each has a picture for every state, as high as its plate believes, no two of a size', () => {
     const sizes = new Set<string>();
     for (const { kind } of FIRST_LANDS) {
@@ -83,6 +86,30 @@ describe('the seven places', () => {
     p.quests = { a: {}, d: ['q_second_sack'] };
     hung(true);
     for (const k of ['-2', '-1', '0', '1']) expect(LAND_LOOKS.sack[`${k}b`]()).not.toEqual(LAND_LOOKS.sack[k]());
+  });
+  it('the thorn shows what hangs on it, and is made anew only by a swap', () => {
+    const s: { places?: { pegs: { id: string; by: string }[] } } = {}, g = { s, p: {} } as unknown as Game, see = () => landSprite(g, site('fl_thorn'));
+    const first = see(), near = thornNear(g);
+    expect(first).toBe(landPicture('thorn', 'log,log,hide,ore,stone,herb'));
+    s.places = { pegs: thornPegs(g).map((p) => ({ ...p })) };
+    expect([see() === first, thornNear(g) === near]).toEqual([true, true]);
+    s.places.pegs[0] = { id: 'log_oak', by: 'Somebody' }; // another good of the same family
+    expect(see()).toBe(first);
+    s.places.pegs[0] = { id: 'ore_copper', by: 'Somebody' };
+    expect(see()).toBe(landPicture('thorn', 'ore,log,hide,ore,stone,herb'));
+    expect(thornNear(g)).not.toBe(near);
+    s.places.pegs[0] = { id: 'log_pine', by: '' };
+    expect([see() === first, thornNear(g) === near]).toEqual([true, true]);
+  });
+  it('the thorn has six pegs, no two at a height, and every family looks another thing on each', () => {
+    expect(new Set(THORN_PEGS.map(([, y]) => y)).size).toBe(6);
+    const bare = Array<string>(6).fill('');
+    for (let i = 0; i < 6; i++) {
+      const drawn = ['', ...THORN_FAMILIES].map((f) => thornRows(bare.map((b, j) => (j === i ? f : b))).join());
+      expect(new Set(drawn).size, `peg ${i}`).toBe(7);
+    }
+    const hangs = MATERIALS.filter((m) => thornTakes(m.id));
+    expect(new Set(hangs.map((m) => thornFamily(m.id)))).toEqual(new Set(THORN_FAMILIES));
   });
   it('the sack strikes at the whole five seconds, drawn back while the ring shows', () => {
     const every = SACK.every * 1000;

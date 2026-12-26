@@ -35,7 +35,7 @@ export type ActKind =
  * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed (extra 'pot': sown in a seedpot); harvest: the crop's material (n = how many).
  * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it;
  *   'ring': standing within a ring of standing stones wearing a talisman, only while a step asks for it: ruins.ts); a land's
- *   act has its own extra (what its handler's `run` returns: firstlands.ts `landAct`), as 'sung' at the Answering Reeds, and 'out', 'back' and 'taper' at the Toll-Keeper's Hut.
+ *   act has its own extra (what its handler's `run` returns: firstlands.ts `landAct`), as 'sung' at the Answering Reeds, 'out', 'back' and 'taper' at the Toll-Keeper's Hut, and 'swap' and 'taper' at the Lost-and-Found Thorn.
  * - search: 'ruin' (old-realm ruins; extra the site's key) or a hidden thing's id (Q4: the Sunk Chest; Q9: the loose
  *   flagstone on its Hollow Stair floor).
  * - lay: the block laid on a work (n = blocks; extra the work id). delve: the floor's biome def id (each floor of the

@@ -143,6 +143,8 @@ export const PLACE_LORE: Record<string, string> = {
     "The Runaway Rows: hearthroot outside Croft Gate, in lines too straight to be wild, on land that is nobody's field. It seeded itself over a wall one summer and has kept its rows ever since.",
   fl_hut:
     "The Toll-Keeper's Hut: three walls and a board, off Bridge Gate by the trail. The toll was one gold and the hut has had no keeper for years. People still pay it, and still chalk their marks. The two columns have never agreed.",
+  fl_thorn:
+    'The Lost-and-Found Thorn: a blackthorn by the Levels road, trimmed back to six pegs. What turns up on the road is hung there for whoever dropped it. Whoever takes a thing hangs another as good, so the thorn has never been poorer than it was.',
   wl_reeds:
     "The Answering Reeds: three reeds on the shore north-east of Sallowmere, cut to three lengths. Something out in the mere calls, and it knows its own tune when it hears it. What it pushes up on the bank is mostly fish.",
   wl_lamp:
@@ -337,6 +339,15 @@ export const LOOKOUT_VIEW = {
   third: 'Far north, a small light answers yours. Past it a smaller one answers that, and never looks your way.',
   calm: 'The Greenwood is quiet. Wind in the pines, and the town smoke behind you.',
 };
+
+/** An adventurer who has just swapped a good at the Lost-and-Found Thorn (game/firstlands/thorn.ts): what went up, what came down. */
+export const THORN_LINES: readonly string[] = [
+  '{hung} up on the thorn by the Levels road, {took} down. Done before the rain.',
+  '{took} off the thorn, {hung} on it. I call that even.',
+  '{took}, lost by Levels Gate. Found now. They can have my {hung}.',
+  'One {hung} for one {took} at the thorn. No talk, no tax.',
+  'The thorn had {took}. It has {hung} now. Do not tell Sabeth what I gave.',
+];
 
 /** Adventurers stopping at a place: each line follows a real visit. */
 export const PLACE_LINES: Record<string, string[]> = {

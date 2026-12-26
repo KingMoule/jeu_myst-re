@@ -255,6 +255,6 @@ describe('in use', () => {
       g.p.x += 9;
       expect(g.nearSeat(id)).toBe(false);
     }
-    expect(Object.keys(FIRST_LAND).length).toBe(8);
+    expect(Object.keys(FIRST_LAND).length).toBe(9);
   });
 });

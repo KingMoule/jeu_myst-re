@@ -8,10 +8,12 @@ import { doneToday, landNum } from '../game/firstlands/common';
 import { rowsShown } from '../game/firstlands/daily';
 import { hutLit, hutMark } from '../game/firstlands/hut';
 import { dawnsAt } from '../game/firstlands/weir';
+import { thornPegs } from '../game/firstlands/thorn';
 import type { Game } from '../game/game';
 import { secondSack } from '../game/places';
 import type { PlaceSite } from '../game/world';
 import { fromMatrix, type Palette } from './sprites';
+import { thornFamily, thornRows } from './thorn';
 import { WILD_HEIGHT, WILD_LOOKS, wildLook } from './wildlands';
 
 const PAL: Palette = {
@@ -27,6 +29,8 @@ const PAL: Palette = {
   o: '#4a3222', O: '#76502f', // soil, silt
   g: '#6fbf4a', G: '#4e8634', h: '#c0503a', j: '#ec8a5e', // hearthroot
   n: '#8fd06a', // slime
+  d: '#2a2032', q: '#4b394c', Q: '#6d5468', E: '#a3afcb', // a hawthorn's bark, and the cold light along it
+  D: '#96603c', U: '#ee9350', y: '#f4d25c', Y: '#fff0a8', // hide, copper in the ore, dawnpetals
 };
 
 type Put = (x: number, y: number, w: number, h: number, c: string) => void;
@@ -273,6 +277,8 @@ export const LAND_LOOKS: Record<FirstKind, Record<string, () => string[]>> = {
   rub: { oak: rubRows },
   rows: Object.fromEntries([2, 3, 4, 5].flatMap((n) => [[`${n}`, () => rowsRows(n, false)], [`${n}p`, () => rowsRows(n, true)]])),
   hut: Object.fromEntries((['none', 'out', 'struck'] as const).flatMap((m) => [[m, () => hutRows(m)], [`${m}l`, () => hutRows(m, true)]])),
+  // (any six families joined by a comma name a picture: these are the first, a bare tree, and one of each)
+  thorn: Object.fromEntries(['log,log,hide,ore,stone,herb', ',,,,,', 'log,hide,ore,stone,herb,other'].map((l) => [l, () => thornRows(l.split(','))])),
 };
 const looksOf = (kind: LandKind) => LAND_LOOKS[kind as FirstKind] ?? WILD_LOOKS[kind as WildKind];
 const MADE = new Map<string, Map<string, HTMLCanvasElement>>();
@@ -280,12 +286,12 @@ export function landPicture(kind: LandKind, look: string): HTMLCanvasElement {
   let of = MADE.get(kind);
   if (!of) MADE.set(kind, (of = new Map()));
   let c = of.get(look);
-  if (!c) of.set(look, (c = fromMatrix(`land:${kind}:${look}`, looksOf(kind)[look], PAL)));
+  if (!c) of.set(look, (c = fromMatrix(`land:${kind}:${look}`, looksOf(kind)[look] ?? (() => thornRows(look.split(','))), PAL)));
   return c;
 }
 
 /** How high (tiles) each stands: the plate goes above it. */
-export const LAND_HEIGHT: Record<FirstKind, number> = { gauge: 1.9, weir: 1.65, sack: 2.4, bowl: 1.4, knock: 2.0, rub: 2.65, rows: 1.25, hut: 2.15 };
+export const LAND_HEIGHT: Record<FirstKind, number> = { gauge: 1.9, weir: 1.65, sack: 2.4, bowl: 1.4, knock: 2.0, rub: 2.65, rows: 1.25, hut: 2.15, thorn: 3.35 };
 
 const FULL = ['full0', 'full1'], OPEN = ['open0', 'open1'], PLAIN = ['2', '3', '4', '5'], PULLED = ['2p', '3p', '4p', '5p'];
 /** What a place shows this player now. */
@@ -310,8 +316,29 @@ function lookOf(g: Game, id: string, kind: FirstKind, t: number): string {
       return (doneToday(g, id) ? PULLED : PLAIN)[Math.max(ROWS.least, Math.min(ROWS.most, rowsShown(g))) - ROWS.least];
     case 'hut':
       return (hutLit(g) ? LIT : DARK)[hutMark(g).at];
+    case 'thorn':
+      return thornLook(thornPegs(g));
   }
 }
+const hung: string[] = [];
+let hungLook = '';
+/** The six on the pegs as the name of a picture; worked out again only once one of them is another good. */
+function thornLook(pegs: readonly { id: string }[]): string {
+  let same = hung.length === pegs.length;
+  for (let i = 0; same && i < pegs.length; i++) same = pegs[i].id === hung[i];
+  if (same) return hungLook;
+  hung.length = 0;
+  for (const p of pegs) hung.push(p.id);
+  return (hungLook = hung.map((id) => (id ? thornFamily(id) : '')).join());
+}
+/** 3D: the thorn's trunk and hanging things alone, laid over the tree at a depth of their own. */
+export function thornNear(g: Game): HTMLCanvasElement {
+  const look = thornLook(thornPegs(g));
+  let c = NEAR.get(look);
+  if (!c) NEAR.set(look, (c = fromMatrix(`land:thorn:${look}:near`, thornRows(look.split(','), true), PAL, 'rgba(0,0,0,0)')));
+  return c;
+}
+const NEAR = new Map<string, HTMLCanvasElement>();
 const DARK = { none: 'none', out: 'out', struck: 'struck' } as const, LIT = { none: 'nonel', out: 'outl', struck: 'struckl' } as const;
 const SWUNG = ['-2', '-1', '0', '1'], SWUNG_TWO = ['-2b', '-1b', '0b', '1b'];
 

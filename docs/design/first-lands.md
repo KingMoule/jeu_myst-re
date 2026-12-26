@@ -117,7 +117,7 @@ Data: `FIRST_LANDS` rows in a new `src/data/firstlands.ts`; ids are content ids.
 | bed | `herb_dawnpetal` 3; 4% `cur_twinbloom` instead of one | "Shut tight. Come at first light, and come softly" |
 
 **Purse**: everything done in one day is about 85 g of goods out at base value for 47 g in and an hour's walk; nobody will do all twelve. Level 20's tally alone pays 80. Track as `matOut.firstlands`, `goldOut.toll`.
-**The thorn cannot be milked**: base value never falls, one swap a day, no gear, no curio, nothing a quest names.
+**The thorn cannot be milked**: base value never falls, one swap a day, no gear, no curio, no gift, no keepsake (built so: ordinary goods a quest also asks for may hang, the starters among them).
 
 ### What is drawn
 | From pieces that exist | New sprite (becomes a voxel model by `drawSprite`; both views) |

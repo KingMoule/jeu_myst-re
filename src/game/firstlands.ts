@@ -10,6 +10,7 @@ import { hut } from './firstlands/hut';
 import { knock } from './firstlands/knock';
 import { rub } from './firstlands/rub';
 import { sack } from './firstlands/sack';
+import { thorn } from './firstlands/thorn';
 import { weir } from './firstlands/weir';
 import { lamp } from './wildplaces/lamp';
 import { reeds } from './wildplaces/reeds';
@@ -41,6 +42,8 @@ export interface LandHandler {
    * counts as (undefined: a plain `use`), or false: it counts for nothing yet (the sack counts its own swings).
    */
   run(g: Game, def: LandDef, act: string, site: PlaceSite): string | undefined | false;
+  /** Why an act the card may have shown a moment ago is no longer there, if there is a word for it (`act`: as it was sent). */
+  gone?(g: Game, act: string): string | undefined;
 }
 
 // (read when asked, not when this file loads: the handlers and places.ts import one another, so whichever of them is
@@ -54,6 +57,7 @@ export const LAND_HANDLERS: Readonly<Record<LandKind, LandHandler>> = {
   get rub() { return rub; },
   get rows() { return rows; },
   get hut() { return hut; },
+  get thorn() { return thorn; },
   // the wild between the towns (docs/design/wild2.md)
   get reeds() { return reeds; },
   get wrecklamp() { return lamp; },
@@ -116,7 +120,7 @@ export function landAct(g: Game, id: string, act: string): true | string {
   if (!site || g.p.hp <= 0 || dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > PLACE_REACH) return 'Go closer first.';
   const h = LAND_HANDLERS[def.kind];
   const row = h.acts(g, def).find((r) => r.act === act);
-  if (!row) return 'There is nothing like that to do here.';
+  if (!row) return h.gone?.(g, act) ?? 'There is nothing like that to do here.';
   if (row.why) return row.why;
   const extra = h.run(g, def, act, site);
   if (extra !== false) g.act('use', id, 1, extra);

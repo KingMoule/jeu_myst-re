@@ -4368,3 +4368,22 @@ Adventurers wish for what can be had:
 - The gate, on the realm host and one page of a trial host: 277 runs, none past the leash, none ended in a wall, no pair left hanging. Adventurers of 36 win 7 of 32 against a pair on open ground (ashrunners 6), the rest retreat, none died.
 - Economy, realm, seed 1, two days: 164 links a day, 36 to the shop (22 %), price at 0.53 of its worth, 36 greaves and 53 melts a day.
 - Not checked: the gait and the chain in motion, a ranged hero, adventurers' win rate against a pair.
+
+## v0.270.0 — Six pegs
+- Priority served: content between the first hour and the middle levels, on the realm. The first lands' ninth place (`docs/design/first-lands.md` §2 row 9): the Lost-and-Found Thorn (`fl_thorn`, `game/firstlands/thorn.ts`):
+  six pegs, the realm's, each with a real good (tier 1-2, base value 3-20). Hang one worth as much, take one, once a day; the value on the pegs never falls. The card names who hung each.
+- Adventurers near a player swap too, with goods they carry: once each and six in all a realm day, then the tree rests 10 to 40 minutes. The caps are saved.
+- Quest `q_other_glove` (Sabeth, 9-15), six steps. It opens on `q_button_short` and the goal `sell`: the plan's `q_row_walked` is not built.
+- The tree is drawn in two depths, and what hangs on it follows the goods. Two players who reach for one good: the second is refused in words and loses nothing (`gone`, `landAct`).
+- Goal box: a quest's countdown has a line of its own; beside the words it left them about 70 px.
+- Solo's simhash unmoved. Pins moved for new rows: `TOWN_BOOK` 887 to 919, `chatlately` 58 to 59, first lands 8 to 9.
+- The gate, two pages on a trial host: one swaps, both see the peg and the name change, the day's second is refused, 0 page errors. Hostile act ids are refused.
+- Not checked: the tree in motion, the haul step walked for real, how long four Barktan Leather take to sell on a live realm.
+- The page tells the server which quests were seen, 64 at most; this quest is the 65th, and a player who had seen all would have been refused (`LIST_MOST`, `ops.ts`: 256, as the save keeps).
+- Bug hunt in v0.269.0:
+- On the realm, whoever wounded a beast and lost is no longer paid once it has healed whole (`updateMonsters`). Solo and bosses keep the old rule; solo's hash unmoved.
+- 11 scenarios for the Slagyoke on the realm host (`qa_yoked`): a death, a leaver, a restart or the leash's end in mid-run, both felled at once, two players with one each. None broken. 279 solo fights at 36 with three weapons: all won, no softlock.
+- The hut's taper, claim and next day pressed on a live page of a trial host: right.
+- `qa_chatparty_hunt` looked for "NaN" in any case and met a guild called Covenant; it now looks for it as it is spelled.
+- Set aside: beasts that walk round small things (`feat/n30-stuck`). It works, but the solo walk to the quiet run kills 10 of 16 anglers of level 15 without armour (0 of 16 before): husks of 22 had stood behind a tile there.
+- Not checked: a beast at the water's edge, adventurers against a pair.

@@ -1,8 +1,10 @@
 // The rows of a place's card (ui/waysidecard.ts) and the pictures of its acts (ui/placesigns.ts).
 import { describe, expect, it, vi } from 'vitest';
 import { KEEPSAKE } from '../src/data/homestead';
+import { MATERIALS } from '../src/data/items';
 import { LANDS } from '../src/data/lands';
 import { landCard, type LandCard } from '../src/game/firstlands';
+import { thornTakes } from '../src/game/firstlands/thorn';
 import { signIcon } from '../src/ui/kit/signs';
 import { actSign, costSign, hasSign } from '../src/ui/placesigns';
 import { placeRowsHtml } from '../src/ui/waysidecard';
@@ -26,6 +28,18 @@ describe('a place card', () => {
     }
     expect(seen).toBeGreaterThan(15);
     expect(hasSign('hut', 'taper')).toBe(true);
+  });
+
+  it('whatever may hang on the thorn has a picture there, no two the same, and none hides what is given for it', () => {
+    const acts = ['taper', ...MATERIALS.filter((m) => thornTakes(m.id)).map((m) => `swap:${m.id}`)];
+    expect(acts.length).toBeGreaterThan(10);
+    expect(acts.filter((a) => !hasSign('thorn', a))).toEqual([]);
+    const pictures = new Map<string, string[]>();
+    for (const a of acts) pictures.set(actSign('thorn', a), [...(pictures.get(actSign('thorn', a)) ?? []), a]);
+    expect([...pictures.values()].filter((l) => l.length > 1)).toEqual([]);
+    expect(hasSign('thorn', 'swap:nothing')).toBe(false);
+    // (a row's cost picture is left out where some row shows the very same one: here the two are an exchange)
+    expect(placeRowsHtml(card('fl_thorn', [act('swap:log_pine', '1 Hide'), act('swap:hide', '1 Pine Log')]))).toContain(`${costSign('1 Pine Logs')}Takes 1 Pine Log`);
   });
 
   it('a reason shared by a run of acts is said once over them, and each button points to it', () => {
