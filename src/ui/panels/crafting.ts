@@ -213,6 +213,16 @@ function plate(g: Game, el: HTMLElement, st: StationId, rows: readonly CraftRow[
   // (a real move: `pointerover` also comes when the list is drawn under a mouse at rest)
   list.addEventListener('pointermove', point);
   list.addEventListener('focusin', point);
+  // (three buttons to a row: up and down go from a recipe to the next, so its hundred is not a hundred presses of Tab)
+  list.addEventListener('keydown', (e) => {
+    const from = (e.target as HTMLElement).closest<HTMLElement>('[data-c]'), way = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (!from || !way) return;
+    const rows = [...list.querySelectorAll<HTMLElement>('.recipe')].map((q) => [...q.querySelectorAll<HTMLElement>('[data-c]:not(:disabled)')]).filter((q) => q.length);
+    const mine = rows.findIndex((q) => q.includes(from)), next = rows[mine + way];
+    e.preventDefault();
+    e.stopPropagation(); // (the page's own arrows walk)
+    next?.[Math.min(rows[mine].indexOf(from), next.length - 1)].focus();
+  });
 }
 
 export function renderCrafting(ui: UI, st: StationId) {

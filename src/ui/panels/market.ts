@@ -7,7 +7,7 @@ import './market.css';
 import { act } from '../../game/ops';
 import { bindCaravanBoard, caravanBoardHtml, caravanBoardOpen } from '../caravan';
 import { escapeHtml, fmtDuration, fmtGold } from '../../core/util';
-import { BASE, MAT, SLOTS, SLOT_NAMES, type Item, type Slot } from '../../data/items';
+import { BASE, MAT, SLOTS, SLOT_NAMES, type Slot } from '../../data/items';
 import { shutHere } from '../../game/bookfolk';
 import { countMat } from '../../game/inventory';
 import { itemPower } from '../../game/loot';
@@ -16,7 +16,7 @@ import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, lastPrice } from '
 import { itemColor } from '../../game/sets';
 import type { Listing } from '../../game/state';
 import { MARKET_GROUPS } from '../marketgroups';
-import { bindCells, emptyHtml, filterHtml, found, gearCell, goodCell, goodIcon, headHtml, rowHtml, sectHtml, tabsHtml, tagHtml } from '../kit/kit';
+import { bindCells, emptyHtml, filterHtml, found, gearCell, gearName, goodCell, goodIcon, headHtml, rowHtml, sectHtml, tabsHtml, tagHtml } from '../kit/kit';
 import { compareGear } from '../tooltipcompare';
 import { $ } from './shared';
 import { stepHtml } from './tips';
@@ -306,9 +306,6 @@ export function drawChart(ui: UI, c: HTMLCanvasElement, data: number[]) {
   ctx.fillText(hi.toFixed(1), W, Math.max(17, y(hi) + 6));
   if (y(lo) - y(hi) > 20) ctx.fillText(lo.toFixed(1), W, y(lo) + 6);
 }
-
-/** A piece's name in its rarity's colour (the classes of its cell). */
-const gearName = (it: Item): string => `<span class="mk-nm r${it.rarity}${it.uniqueId ? ' uq' : it.setId ? ' st' : ''}">${escapeHtml(it.name)}</span>`;
 
 export function marketGear(ui: UI): string {
   const g = ui.g;

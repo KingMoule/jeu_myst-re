@@ -88,7 +88,7 @@ import { renderVendor } from './panels/vendor';
 import { renderVault } from './panels/vault';
 import { renderContracts } from './panels/contracts';
 import { renderMarket, pickGood } from './panels/market';
-import { barHtml, goodIcon, headHtml, keepFocus, sectHtml, tabsHtml, wayHtml, winHead } from './kit/kit';
+import { barHtml, goodIcon, gridStep, headHtml, keepFocus, sectHtml, tabsHtml, wayHtml, winHead } from './kit/kit';
 import './panels/plain.css';
 import { bigMapHtml, layBigMap } from './bigmap';
 import { unstirred } from '../game/wild/cairn';
@@ -371,6 +371,7 @@ export class UI {
           this.rebuildChat();
         }),
     );
+    $('#ctx').onkeydown = (e) => { this.ctxKey(e); };
     const input = $<HTMLInputElement>('#chatin');
     input.onfocus = () => (this.chatIdle.hover || this.chatDown(), this.learnt('chat'), (this.chatFocused = true), (this.chatIdle.focus = true), engageChat(this.chatIdle), this.syncChatIdle());
     input.onblur = () => ((this.chatFocused = false), (this.chatIdle.focus = false));
@@ -469,7 +470,11 @@ export class UI {
   toggle(id: string, force?: boolean) {
     if (force === undefined && (id === 'inv' || id === 'skills')) this.learnt(id === 'inv' ? 'bags' : 'skills'); // (by their own hand)
     if (id === 'inv') this.bagsCame = false;
-    if (id === 'quests') return void (this.book.toggle(force), this.hideTip());
+    if (id === 'quests') {
+      this.book.toggle(force);
+      if (force === undefined && this.book.isOpen) this.enter($('#quests'));
+      return void this.hideTip();
+    }
     if (id === 'marchbook') return (force ?? !this.marchbook.isOpen) ? this.readAbout() : this.marchbook.close();
     const el = $('#' + id);
     // (the bags wait unseen while a person's card and a wide sheet fill the width: asked for by hand, they come and the card goes)
@@ -479,6 +484,7 @@ export class UI {
     if (open && (id === 'char' || id === 'skills' || id === 'realm')) this.soleSheet(id);
     el.classList.toggle('open', open);
     if (open) requestAnimationFrame(() => el.classList.toggle('scrolled', el.scrollTop > 0)); // (read once the page is laid out, not to have it laid out)
+    if (open && force === undefined) this.enter(el);
     (this.dirty as any)[id] = true;
     this.hideTip();
     this.hideCtx(); // a stale right-click menu would keep tooltips suppressed
@@ -565,6 +571,8 @@ export class UI {
   }
 
   closeAll(): boolean {
+    // (a menu lies over its window: Escape puts the menu away first)
+    if ($('#ctx').style.display === 'block') return (this.hideCtx(), true);
     let any = false;
     if (this.reads?.isOpen) {
       any = true;
@@ -760,13 +768,25 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ context menu
+  /** What had the focus when a menu was opened with the keyboard: it gets it back. */
+  private ctxFrom: HTMLElement | null = null;
   ctxMenu(x: number, y: number, items: [string, () => void][]) {
     const el = $('#ctx');
+    this.hideCtx();
+    const had = document.activeElement;
+    this.ctxFrom = had instanceof HTMLElement && had !== document.body && had.matches(':focus-visible') ? had : null;
+    // (pressed with Enter, a cell has no place of its own to give: the menu comes at its middle)
+    if (this.ctxFrom && !x && !y) {
+      const at = this.ctxFrom.getBoundingClientRect();
+      [x, y] = [at.left + at.width / 2, at.top + at.height / 2];
+    }
     const since = performance.now();
     el.innerHTML = '';
     for (const [label, fn] of items) {
       const d = document.createElement('div');
       d.innerHTML = signs(escapeHtml(label));
+      d.setAttribute('role', 'menuitem');
+      d.tabIndex = -1;
       d.onclick = (e) => {
         e.stopPropagation();
         if (performance.now() - since < MENU_CALM) return; // (the second of a double-click, never meant for a line of it)
@@ -785,9 +805,35 @@ export class UI {
     const at = placeMenu(x / z, y / z, el.offsetWidth, el.offsetHeight, window.innerWidth / z, window.innerHeight / z);
     el.style.left = at.left + 'px';
     el.style.top = at.top + 'px';
+    if (this.ctxFrom) (el.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true });
   }
   hideCtx() {
-    $('#ctx').style.display = 'none';
+    const el = $('#ctx');
+    const back = this.ctxFrom && el.contains(document.activeElement) ? this.ctxFrom : null;
+    this.ctxFrom = null;
+    el.style.display = 'none';
+    if (back?.isConnected) back.focus({ preventScroll: true });
+  }
+  /** The keyboard in the menu: the arrows go about its lines, Enter or Space takes one, Escape or Tab puts it away. */
+  private ctxKey(e: KeyboardEvent) {
+    const lines = [...$('#ctx').children] as HTMLElement[];
+    const i = lines.indexOf(e.target as HTMLElement);
+    if (i < 0) return;
+    e.stopPropagation();
+    if (e.key === 'Escape' || e.key === 'Tab') this.hideCtx();
+    else if (e.key === 'Enter' || e.key === ' ') e.repeat || lines[i].click();
+    else {
+      const to = gridStep(e.key, i, lines.length, 1);
+      if (to === undefined) return;
+      lines[to].focus();
+    }
+    e.preventDefault();
+  }
+  /** A window opened by hand has the focus, so that Tab goes to its first control and not to the page's. */
+  private enter(el: HTMLElement) {
+    if (document.activeElement?.closest('input, textarea, select, .modal-back')) return;
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
   }
 
   // ------------------------------------------------------------------ the Marchbook (docs/design/wiki.md §3.4)
@@ -1311,6 +1357,7 @@ export class UI {
     this.bagsCame = came;
     this.dirty.station = true;
     this.renderStation();
+    this.enter(el);
     this.markAsked();
   }
 

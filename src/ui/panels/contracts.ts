@@ -5,11 +5,11 @@ import './contracts.css';
 import './soot.css';
 import { act } from '../../game/ops';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../../core/util';
-import { MAT, RARITY_COLORS } from '../../data/items';
+import { MAT } from '../../data/items';
 import { SKILL_BY_ID } from '../../data/skills';
 import { coinHtml, plural, urgentSummary } from '../text';
 import type { BoardTab, Slates } from '../slates';
-import { emptyHtml, gearIcon, goodCell, goodIcon, headHtml, plainCell, rowHtml, sectHtml, tagHtml } from '../kit/kit';
+import { emptyHtml, gearIcon, gearName, goodCell, goodIcon, headHtml, plainCell, rowHtml, sectHtml, slipHtml, tagHtml } from '../kit/kit';
 import { countMat } from '../../game/inventory';
 import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, sponsorBlock, sponsorName, sponsorWait } from '../../game/gatherings';
 import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, gearTitle, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearReward, playerReward, repOf, repTier, type Contract, type GearContract } from '../../game/contracts';
@@ -125,8 +125,8 @@ function gearOrders(ui: UI): { ready: string[]; rest: string[] } {
     const left = Math.max(0, gc.expiresAt - g.now);
     (cand ? out.ready : out.rest).push(rowHtml({
       pic: plainCell(gearIcon(gc.base), gearTitle(gc)),
-      name: `<span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span>`,
-      small: `${cand ? `<div class="fs-xs good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></div>` : ''}${whoWhen(`for <span title="You are ${pt.name} to them">${escapeHtml(gc.patron)}</span>`, `${fmtDuration(left)} left${rivalHtml(ui, gc.patron, REP_GEAR)}${cand ? '' : marketHint(ui, gc)}`)}`,
+      name: slipHtml(gearTitle(gc), gc.minRarity),
+      small: `${cand ? `<div class="fs-xs good">Will hand in: ${gearName(cand.item)}</div>` : ''}${whoWhen(`for <span title="You are ${pt.name} to them">${escapeHtml(gc.patron)}</span>`, `${fmtDuration(left)} left${rivalHtml(ui, gc.patron, REP_GEAR)}${cand ? '' : marketHint(ui, gc)}`)}`,
       right: payHtml(playerGearReward(g.s, gc), `+${fmtNum(playerXp(g.s, gc.patron, gc.xp))} ${SKILL_BY_ID[gc.skill].name} xp`),
       acts: cand ? `<button data-gco="${gc.id}" class="primary">Hand in</button>` : '',
       tip,

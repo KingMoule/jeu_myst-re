@@ -122,10 +122,6 @@
 #ui[data-tight] #station[data-kind='market'] .mk-trade button { min-height: 28px; padding: 2px 8px; }
 #station[data-kind='market'] .detail > p { flex: none; margin: 4px 0 0; color: var(--mist); font-size: var(--fs-sm); line-height: 1.25; }
 #station[data-kind='market'] .mk-gear .recipe .dim, #station[data-kind='market'] .mk-mine .recipe .dim { color: var(--grit); }
-/* (a piece's name: printed in black on its rarity's own slip) */
-#station[data-kind='market'] .mk-nm { display: inline-block; padding: 1px 8px 2px 5px; margin-left: -5px; color: var(--soot); clip-path: polygon(0 6%, 60% 0, 100% 8%, 98.5% 94%, 40% 100%, 1% 92%); }
-#station[data-kind='market'] .mk-nm:is(.r1, .r2, .r3, .r4, .r5, .uq, .st) { background: var(--nc); }
-.mk-nm.r1 { --nc: var(--r1); } .mk-nm.r2 { --nc: var(--r2); } .mk-nm.r3 { --nc: var(--r3); } .mk-nm.r4 { --nc: var(--r4); } .mk-nm.r5 { --nc: var(--r5); } .mk-nm.uq { --nc: var(--r-uq); } .mk-nm.st { --nc: var(--r-st); }
 #station[data-kind='market'] .k-tag { background: none; padding: 0; font: 400 20px/1 var(--block); color: var(--soot); }
 #station[data-kind='market'] .k-tag.lock { color: var(--blood); }
 #station[data-kind='market'] :is(.mk-gear, .mk-mine) .mk-price { font: 700 18px/1 var(--cut); color: var(--soot); }

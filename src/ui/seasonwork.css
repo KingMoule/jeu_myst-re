@@ -18,7 +18,7 @@
 .sw .sw-plus { white-space: nowrap; }
 
 /* the work itself, stage by stage, and how far the whole is: three cuts through the mark, one a stage */
-.sw .sw-head { display: flex; gap: 16px; align-items: flex-start; margin: 2px 0 12px; }
+.sw .sw-head { display: flex; gap: 16px; align-items: flex-start; margin: 2px 0 8px; }
 .sw .sw-work { flex: none; width: 136px; height: 112px; }
 .sw .sw-what { line-height: 1.4; }
 .sw .k-tag { font-weight: 700; color: var(--print); }
@@ -62,7 +62,7 @@
 
 .sw .sw-boon { line-height: 1.4; margin-bottom: 12px; }
 .sw .sw-boon .good { color: var(--print); }
-.sw .sw-give, .sw .sw-crew { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; margin-bottom: 12px; line-height: 1.4; }
+.sw .sw-give, .sw .sw-crew { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; margin-bottom: 10px; line-height: 1.35; }
 .sw .sw-give > button { grid-area: 1 / 2; }
 .sw .sw-none { margin: 0 0 12px; color: var(--soft); }
 .sw :is(.sw-give, .sw-crew) > button { min-height: 34px; padding-inline: 16px; }
