@@ -8,7 +8,7 @@ import { WILD_LANDS } from '../src/data/wildlands';
 import { Game } from '../src/game/game';
 import { GOALS } from '../src/game/goals';
 import { markerTarget, shownMarker } from '../src/game/goaltarget';
-import { questLands, pinQuest, stepHides, stepLands } from '../src/game/quests';
+import { abandon, claim, pinQuest, questLands, sanitizeQuests, stepHides, stepLands } from '../src/game/quests';
 import { BigWorld } from '../src/game/realm/bigworld';
 import { RealmGameWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { RealmPlan } from '../src/game/realm/plan';
@@ -91,6 +91,27 @@ describe('a step names the land it plays in', () => {
     expect(shownMarker(g)?.spec).toBeUndefined();
 
     for (const [id, i] of [['q_palisade', 3], ['q_red_hour', 0]] as const) expect(stepLands(solo, def(id), def(id).steps[i])).toBeNull();
+  });
+});
+
+describe('a pin whose quest is over', () => {
+  it('set aside or finished, it points nowhere; an old save with such a pin loads without it', () => {
+    for (const over of ['aside', 'claimed'] as const) {
+      run(g, CRATE, 0);
+      put(g.world.towns![0].x, g.world.towns![0].y);
+      expect(shownMarker(g)?.spec, over).toBeDefined();
+      if (over === 'aside') expect(abandon(g, CRATE)).toBe(true);
+      else {
+        g.p.quests!.a[CRATE].s = def(CRATE).steps.length;
+        expect(claim(g, CRATE)).toBe(true);
+      }
+      expect([g.p.quests!.pin, shownMarker(g)?.spec], over).toEqual([undefined, undefined]);
+      // as a version that let it stand would have saved it
+      const old = JSON.parse(JSON.stringify(g.p)) as Game['p'];
+      (old.quests as { pin?: string }).pin = CRATE;
+      expect(sanitizeQuests(old).pin, over).toBeUndefined();
+    }
+    g.p.quests!.d = []; // (still to be done, for what follows)
   });
 });
 

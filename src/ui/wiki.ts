@@ -20,7 +20,7 @@ import { gearIcon, goodIcon, focusKey } from './kit/kit';
 import { signs } from './kit/signs';
 import { bestTrade, featuredOf, homeHtml as mainHtml, mainLists, opening, type Featured, type Lead, type Near, type Trade } from './wiki/home';
 import { look, indexOf, plain, resultsHtml, suggestHtml, type Hit as Found, type Index, type Said } from './wiki/search';
-import { pageHtml as leafHtml } from './wiki/page';
+import { pageHtml as leafHtml, settle } from './wiki/page';
 import { iconHtml } from './wiki/pictures';
 import { briefFacts, previewHtml } from './wiki/preview';
 import { nextSort, type TableState } from './wiki/table';
@@ -233,6 +233,17 @@ export class Marchbook {
     // (a page that comes under a hand at rest shows no card: the first move does)
     el.addEventListener('pointermove', (e) => this.moved || ((this.moved = true), this.hover(e)));
     this.part('.mb-page').addEventListener('scroll', () => this.card(null), { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      let was = 0;
+      new ResizeObserver(([{ target }]) => {
+        const sheet = target as HTMLElement;
+        // (its whole width: a scroll bar that comes or goes with the page's height must not ask again)
+        if (sheet.offsetWidth === was || !(was = sheet.offsetWidth)) return;
+        settle(sheet);
+        // (kit/more.ts has measured the sheet before this: once more, as when something in it unfolds)
+        requestAnimationFrame(() => sheet.dispatchEvent(new Event('toggle')));
+      }).observe(this.part('.mb-page'));
+    }
     window.addEventListener('keydown', (e) => this.slash(e), true);
   }
 
@@ -424,6 +435,7 @@ export class Marchbook {
     const nth = key ? [...el.querySelectorAll(key)].indexOf(had!) : -1;
     const top = el.scrollTop;
     el.innerHTML = signs(html);
+    if (part === 'page') settle(el);
     el.scrollTop = top;
     if (!key) return;
     const like = el.querySelectorAll<HTMLElement>(key);

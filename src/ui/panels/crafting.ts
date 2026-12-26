@@ -23,7 +23,7 @@ import { patternPiece, patternRange } from '../../game/bookgear';
 import { PATRON_BY_ID, REP_TIERS, SECRET_TIER } from '../../game/contracts';
 import type { Game } from '../../game/game';
 import { MARKET_GROUPS } from '../marketgroups';
-import { emptyHtml, filterHtml, found, gearIcon, goodCell, goodIcon, headHtml, needsHtml, plainCell, rowHtml, runBar, sectHtml, tagHtml, wayHtml, type Choice } from '../kit/kit';
+import { emptyHtml, filterHtml, found, gearIcon, goodCell, goodIcon, headHtml, needsHtml, plainCell, rowHtml, rowStep, runBar, sectHtml, tagHtml, wayHtml, type Choice } from '../kit/kit';
 import { recipeState } from '../kit/links';
 import { $ } from './shared';
 import type { UI } from '../ui';
@@ -109,13 +109,15 @@ function craftRowHtml(ui: UI, x: CraftRow): string {
   const short = r.inputs.find((i) => g.craftHave(i.id) < i.qty);
   const btn = (n: number, words: string) => `<button data-c="${r.id}" data-n="${n}"${max < n ? ' disabled' : ''}>${words}</button>`;
   const acts = max < 1 ? '' : pack ? btn(1, 'Sew') : `${btn(1, '1')}${btn(5, '5')}${btn(max, `All ${max}`)}`;
+  const why = max > 0 ? '' : x.state === 'locked' ? `${SKILL_BY_ID[r.skill].name} ${r.level}` : short ? `Need ${short.qty - g.craftHave(short.id)} ${MAT[short.id].name}` : '';
   return rowHtml({
     pic: out ? goodCell(out.id) : plainCell(pack ? '🎒' : gearIcon(r.outGear!.base, r.outGear!.tier, r.name), name, { lvl: r.outGear?.tier }),
     name: `${(r.patron || r.quest) && out ? `${r.name} → ` : ''}${name}${out && r.outMat!.qty > 1 ? ` <span class="k-n">×${r.outMat!.qty}</span>` : ''}${secret}${x.state === 'open' && !tal ? ` <span class="k-n">${r.xp} xp</span>` : ''}${extra ? `<span class="k-aside">${extra}</span>` : ''}`,
     small: needs,
     fig: `<small>make</small>${fmtNum(max)}`, // (how many can be made: what the station is opened for)
-    why: max > 0 ? '' : x.state === 'locked' ? `${SKILL_BY_ID[r.skill].name} ${r.level}` : short ? `Need ${short.qty - g.craftHave(short.id)} ${escapeHtml(MAT[short.id].name)}` : '',
+    why: escapeHtml(why),
     acts,
+    stop: max < 1 ? `${name}, cannot be made: ${why || (r.quest ? QUEST[r.quest].title : `needs ${REP_TIERS[SECRET_TIER].name} with ${patron}`)}` : undefined,
     // (the plate says it, and its picture has the slip: none over the buttons)
     data: { recipe: r.id, ...(max < 1 && { short: 1 }) },
     state: `${x.state === 'open' ? '' : 'locked'}${g.action?.type === 'craft' && g.action.recipe === r ? ' cr-now' : ''}`.trim(),
@@ -213,15 +215,37 @@ function plate(g: Game, el: HTMLElement, st: StationId, rows: readonly CraftRow[
   // (a real move: `pointerover` also comes when the list is drawn under a mouse at rest)
   list.addEventListener('pointermove', point);
   list.addEventListener('focusin', point);
-  // (three buttons to a row: up and down go from a recipe to the next, so its hundred is not a hundred presses of Tab)
+  keys(list);
+}
+/**
+ * The keyboard in the list. Each row that can be made has its buttons for Tab; up and down go from a recipe to the next, so
+ * its hundred is not a hundred presses. What cannot be made is one stop, the whole row, and all of those are one for Tab.
+ */
+function keys(list: HTMLElement): void {
+  const short = [...list.querySelectorAll<HTMLElement>('.recipe[data-short]')];
+  const stop = (at?: HTMLElement) => short.forEach((q) => (q.tabIndex = q === at ? 0 : -1));
+  stop(short[0]);
+  let wish = 0;
+  list.addEventListener('focusin', (e) => { if (short.includes(e.target as HTMLElement)) stop(e.target as HTMLElement); });
+  // (a click on one does not give it the keys: Enter after it still opens the chat)
+  list.addEventListener('mousedown', (e) => {
+    if (!(e.target as HTMLElement).closest('[data-short]')) return;
+    e.preventDefault();
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
   list.addEventListener('keydown', (e) => {
-    const from = (e.target as HTMLElement).closest<HTMLElement>('[data-c]'), way = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (!from || !way) return;
-    const rows = [...list.querySelectorAll<HTMLElement>('.recipe')].map((q) => [...q.querySelectorAll<HTMLElement>('[data-c]:not(:disabled)')]).filter((q) => q.length);
-    const mine = rows.findIndex((q) => q.includes(from)), next = rows[mine + way];
+    const from = e.target as HTMLElement;
+    const rows = [...list.querySelectorAll<HTMLElement>('.recipe')].map((q) => (q.dataset.short ? [q] : [...q.querySelectorAll<HTMLElement>('[data-c]:not(:disabled)')])).filter((q) => q.length);
+    const mine = rows.findIndex((q) => q.includes(from));
+    if (mine < 0) return;
+    const to = rowStep(e.key, rows.map((q) => q.length), mine, rows[mine].indexOf(from), wish);
+    // (Enter on a button presses it; on a row that cannot be made it does nothing, nor does the page strike or open the chat)
+    if (!to && !(from.dataset.short && (e.key === 'Enter' || e.key === ' '))) return;
     e.preventDefault();
     e.stopPropagation(); // (the page's own arrows walk)
-    next?.[Math.min(rows[mine].indexOf(from), next.length - 1)].focus();
+    if (!to) return;
+    wish = to[2];
+    rows[to[0]][to[1]].focus();
   });
 }
 
@@ -241,6 +265,8 @@ export function renderCrafting(ui: UI, st: StationId) {
     .map((list) => (choices.length > 2 ? sectHtml(list[0].kind, list.length) : '') + list.map((x) => craftRowHtml(ui, x)).join(''));
   const find = rows.length >= FIND_AT ? { attr: 'cfind', value: view.find, label: 'Find…' } : undefined;
   const lp = levelProgress(g.p.xp[skill]);
+  const had = globalThis.document?.activeElement;
+  const keyed = had?.matches(':focus-visible') ? had.closest<HTMLElement>('.cr-list .recipe')?.dataset.recipe : undefined;
   const el = ui.stationShell(
     headHtml({ crest: CREST[st], title: ui.outpostStation()?.name ?? STATION_NAMES[st], sub: `${SKILL_BY_ID[skill].name} ${lvl}`, pct: lp.pct, way: lvl < MAX_LEVEL ? wayHtml(lp.cur, lp.need, lvl + 1) : undefined }),
     `${KILN_OPEN ? ui.yardTabs() : ''}${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, bagSize(g.p.inv)) : ''}${st === 'yard' ? seasonWorkHtml(g) : ''}<div class="fg-plate">${plateHtml(g, shown.length ? shown : rows)}</div>
@@ -251,6 +277,8 @@ export function renderCrafting(ui: UI, st: StationId) {
   );
 
   plate(g, el, st, shown.length ? shown : rows);
+  // (the last one that could be made was made, or its goods came in: the keys stay on the recipe)
+  if (keyed) $(`.cr-list [data-recipe="${keyed}"][data-short], .cr-list [data-recipe="${keyed}"] [data-c]`, el)?.focus({ preventScroll: true });
   const now = craftNow(g);
   drawn = { st, recipe: now?.recipe, left: now?.left, at: now?.timer ?? 0 };
 

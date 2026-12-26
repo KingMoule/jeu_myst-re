@@ -36,6 +36,23 @@ async function joined(folk: number) {
   return { o, socket, view, g };
 }
 
+describe('the notice board', () => {
+  it('is drawn again when what an op changed arrives, and by nothing else', async () => {
+    const { view, g } = await joined(0);
+    let drawn = 0;
+    let due: unknown;
+    g.on('contracts', () => ((drawn += 1), (due = g.s.contracts.wildHunt?.due)));
+    const hear = (gs: object) => view.apply({ t: 'd', d: { k: view.seq + 1, time: view.time + 0.1, gs } });
+    const row = { slot: 1, name: 'A', to: 'gullwick', toName: 'Gullwick', gold: 5 };
+    hear({ contracts: { ...wire(g.s.contracts), wildHunt: { due: [row] } } });
+    expect([drawn, due]).toEqual([1, [row]]);
+    hear({ rivalry: wire(g.s.rivalry ?? null) });
+    expect(drawn).toBe(1);
+    hear({ contracts: { ...wire(g.s.contracts), wildHunt: {} } });
+    expect([drawn, due]).toEqual([2, undefined]);
+  });
+});
+
 describe('the snapshot a page joins with', () => {
   it('is in its Game as soon as it is bound: the sites, every mirrored key, the mailbox', async () => {
     const { o, view, g } = await joined(0);

@@ -80,6 +80,8 @@ export interface Row {
   data?: Data;
   /** The whole row can be pressed (then `bindCells` its list: the keyboard goes about in it). */
   press?: boolean;
+  /** It cannot be done, but the keyboard comes to it to hear why, in these words: a stop, not a button. */
+  stop?: string;
   /** `k-on` the chosen one, `locked` out of reach for now, `nd-reserved` what a goal or a card points at, or the panel's own. */
   state?: string;
 }
@@ -89,7 +91,7 @@ export function rowHtml(r: Row): string {
   const pic = r.pic.startsWith('<div class="cell') ? r.pic : `<span class="ic">${r.pic}</span>`;
   const fig = r.why ? `<span class="k-why">${r.why}</span>` : r.fig === undefined ? '' : `<span class="k-fig">${typeof r.fig === 'number' ? fmtNum(r.fig) : unitHtml(r.fig)}</span>`;
   const side = r.acts ? `<div class="k-acts">${r.acts}</div>` : '';
-  return `<div class="${cls('recipe', side && 'k-does', r.state)}"${r.press ? ' role="button" tabindex="0"' : ''}${dataHtml(r.data)}${tipAttr(r.tip)}>${pic}<div class="k-main"><div class="k-name">${r.name}</div>${r.small ?? ''}</div>${r.right ?? ''}${fig && side ? `<div class="k-side">${fig}${side}</div>` : fig + side}</div>`;
+  return `<div class="${cls('recipe', side && 'k-does', r.state)}"${r.press ? ' role="button" tabindex="0"' : r.stop ? ` role="group" tabindex="-1" aria-label="${escapeHtml(r.stop)}"` : ''}${dataHtml(r.data)}${tipAttr(r.tip)}>${pic}<div class="k-main"><div class="k-name">${r.name}</div>${r.small ?? ''}</div>${r.right ?? ''}${fig && side ? `<div class="k-side">${fig}${side}</div>` : fig + side}</div>`;
 }
 /** The way to the next level: one thick cut filling, its words beside it ("39.1K / 46.6K to 45"). */
 export const wayHtml = (have: number, need: number, next: number | string): string =>
@@ -248,6 +250,18 @@ export function keepFocus(root: HTMLElement, draw: () => void): void {
 export function gridStep(key: string, i: number, n: number, cols: number): number | undefined {
   const to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + cols, ArrowUp: i - cols, Home: 0, End: n - 1 }[key];
   return to === undefined ? undefined : to < 0 || to >= n ? i : to;
+}
+/**
+ * The same in a list whose rows hold one stop or more (the buttons 1, 5, All; or the row itself where it cannot be done):
+ * from stop `i` of row `row`, up and down go to the next row, left and right along it. `stops`: how many each row has;
+ * `wish`: the place along the row to keep, over rows that have fewer. The row, the stop, and the wish to come back with.
+ */
+export function rowStep(key: string, stops: readonly number[], row: number, i: number, wish = i): [number, number, number] | undefined {
+  const along = { ArrowRight: 1, ArrowLeft: -1 }[key];
+  if (along) { const to = Math.max(0, Math.min(stops[row] - 1, i + along)); return [row, to, to]; }
+  const to = gridStep(key, row, stops.length, 1);
+  if (stops[row] > 1) wish = i;
+  return to === undefined ? undefined : to === row ? [row, i, wish] : [to, Math.min(wish, stops[to] - 1), wish];
 }
 /** The keyboard in a grid of cells (or a list of rows) that can be pressed: one stop for Tab, the arrows go about, Enter or Space presses. */
 export function bindCells(grid: HTMLElement): void {

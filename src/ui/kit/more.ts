@@ -53,6 +53,25 @@ function settle(line: number, rows: readonly Span[], least: number): number {
     at = to;
   }
 }
+/** A column of a sheet, and where it stops. */
+export interface Stop { left: number; right: number; at: number }
+/**
+ * Where each column of a sheet stops, from left to right; one stop for all wherever that cuts nothing. A table beside a box
+ * of facts, or two boxes, whose rows never end at one height: each then stops on its own last whole row.
+ */
+export function stopsAt(line: number, rows: readonly Span[], least: number): Stop[] {
+  const at = stopAt(line, rows, least), all = [{ left: -Infinity, right: Infinity, at }];
+  if (!rows.some((r) => r.top < at - 1 && r.bottom > at + 1)) return all;
+  const cols: Stop[] = [];
+  // (what ends higher than any stop only spans them: a title over two boxes)
+  for (const r of rows.filter((q) => q.bottom > least).sort((a, b) => (a.left ?? -Infinity) - (b.left ?? -Infinity))) {
+    const last = cols.at(-1), { left = -Infinity, right = Infinity } = r;
+    if (last && left < last.right) last.right = Math.max(last.right, right);
+    else cols.push({ left, right, at });
+  }
+  if (cols.length < 2) return all;
+  return cols.map((c) => ({ ...c, at: stopAt(line, rows.filter((r) => !beside(r, { top: 0, bottom: 0, ...c })), least) }));
+}
 const headLeast = (line: number, least: number) => least - (line - least) * 0.75;
 
 /** What only holds rows: a short table is not one row (cut at its second, it took its head and its title below with it). */
@@ -74,21 +93,37 @@ function rowsIn(el: Element, from: number, to: number, tall: number, out: Span[]
   }
 }
 
-/** How high the strip of a sheet is to be; 0: nothing below. Reads only. */
-function stripOf(el: HTMLElement): number {
-  if (!slides(el)) return 0;
+/** The strip of a sheet: how high it is (0: nothing below), and its outline where the columns stop at unequal heights. */
+interface Strip { high: number; cut?: string }
+const NONE: Strip = { high: 0 };
+/** Reads only. */
+function stripOf(el: HTMLElement): Strip {
+  if (!slides(el)) return NONE;
   const box = el.getBoundingClientRect(), k = box.height / el.offsetHeight || 1; // (the interface's own scale)
   const foot = box.top + (el.clientTop + el.clientHeight) * k, line = foot - STRIP * k;
   const least = line - Math.min(ROW, el.clientHeight / 4) * k, rows: Span[] = [];
   rowsIn(el, headLeast(line, least), line, ROW * k, rows);
-  return Math.ceil((foot - stopAt(line, rows, least)) / k);
+  const stops = stopsAt(line, rows, least).map((s) => ({ ...s, high: Math.ceil((foot - s.at) / k) }));
+  const high = Math.max(...stops.map((s) => s.high));
+  if (stops.every((s) => s.high === high)) return { high };
+  // (from the strip's own left edge, which is the sheet's inside its padding; 30px: the ground it has at its sides)
+  const from = box.left + (el.clientLeft + parseFloat(getComputedStyle(el).paddingLeft)) * k;
+  const steps = stops.flatMap((s, i) => {
+    const edge = (a: Stop, b: Stop) => `${Math.round(((a.right + b.left) / 2 - from) / k)}px`;
+    const y = `${high - s.high}px`;
+    return [`${i ? edge(stops[i - 1], s) : '-30px'} ${y}`, `${i < stops.length - 1 ? edge(s, stops[i + 1]) : 'calc(100% + 30px)'} ${y}`];
+  });
+  return { high, cut: `polygon(${steps.join(', ')}, calc(100% + 30px) 100%, -30px 100%)` };
 }
-const heights = new WeakMap<HTMLElement, number>();
-function lay(el: HTMLElement, strip: number) {
-  if (strip === (heights.get(el) ?? 0)) return;
-  heights.set(el, strip);
-  if (strip) el.style.setProperty('--below', `${strip}px`);
-  el.toggleAttribute('data-below', strip > 0);
+const strips = new WeakMap<HTMLElement, Strip>();
+function lay(el: HTMLElement, strip: Strip) {
+  const { high, cut } = strips.get(el) ?? NONE;
+  if (strip.high === high && strip.cut === cut) return;
+  strips.set(el, strip);
+  if (strip.high) el.style.setProperty('--below', `${strip.high}px`);
+  if (strip.cut) el.style.setProperty('--below-cut', strip.cut);
+  else if (cut) el.style.removeProperty('--below-cut');
+  el.toggleAttribute('data-below', strip.high > 0);
 }
 
 /** Watches the windows laid on an element, now and later; set by the first `watchMore`. */
@@ -103,7 +138,7 @@ export function watchMore(root: HTMLElement) {
 function start(): (at: HTMLElement) => void {
   // (all that is read, then all that is written)
   const seen = new ResizeObserver((list) =>
-    list.map(({ target }) => [target as HTMLElement, target.clientHeight ? stripOf(target as HTMLElement) : 0] as const).forEach(([el, strip]) => {
+    list.map(({ target }) => [target as HTMLElement, target.clientHeight ? stripOf(target as HTMLElement) : NONE] as const).forEach(([el, strip]) => {
       if (!el.isConnected) seen.unobserve(el);
       lay(el, strip);
     }),
@@ -125,15 +160,16 @@ function start(): (at: HTMLElement) => void {
   const on = { capture: true, passive: true };
   document.addEventListener('scroll', (e) => {
     const el = sheet(e);
-    if (el && slides(el) !== !!heights.get(el)) lay(el, stripOf(el));
+    if (el && slides(el) !== !!strips.get(el)?.high) lay(el, stripOf(el));
   }, on);
   document.addEventListener('scrollend', (e) => { const el = sheet(e); if (el) lay(el, stripOf(el)); }, on);
   document.addEventListener('toggle', (e) => { const el = (e.target as Element).closest?.(SHEETS); if (el) again(el); }, on);
   // the strip is part of the sheet itself (drawn by css): a click on it turns to the next page
   document.addEventListener('click', (e) => {
     const el = sheet(e);
-    if (!el || !heights.get(el)) return;
-    const box = el.getBoundingClientRect(), k = box.height / el.offsetHeight || 1, strip = heights.get(el) ?? STRIP;
+    const strip = el && strips.get(el)?.high;
+    if (!el || !strip) return;
+    const box = el.getBoundingClientRect(), k = box.height / el.offsetHeight || 1;
     if (e.clientY < box.bottom - strip * k) return;
     e.stopPropagation();
     el.scrollBy({ top: el.clientHeight - strip - STRIP, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
