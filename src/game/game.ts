@@ -333,6 +333,8 @@ export interface Monster {
   stompOff?: number;
   roseHp?: number;
   stomps?: number;
+  /** Called up at a place (wild/wake.ts): which, and until when it stays with nobody at it. The server's own. */
+  woken?: { place: string; until: number };
 }
 
 /**

@@ -204,13 +204,25 @@ export function pilferTaken(_g: Game, m: Monster): number {
 
 /** Struck quiet, it runs; struck running, it runs on; cornered (it has run, and not lost its target since), it fights. */
 export function pilferHit(g: Game, m: Monster, _src: Ref): void {
+  if (m.woken) return;
   holeOf(g, m);
   if (m.hp <= 0) return;
   if (m.fleeUntil !== undefined) m.target = null;
   else if (!m.bolts) run(g, m);
 }
 
+/** One called up at a place (wild/wake.ts) has no hole to run to: cornered from the first, it turns on whoever is nearest. */
+function standsItsGround(g: Game, m: Monster): boolean {
+  m.bolts = 1;
+  if (!m.target) {
+    m.target = inItsWay(g, m, null);
+    if (m.target) g.floatSeen(m.x, m.y - 0.9 * m.size, 'cornered!', '#ff9a4a');
+  }
+  return false;
+}
+
 export function pilferTick(g: Game, m: Monster, dt: number): boolean {
+  if (m.woken) return standsItsGround(g, m);
   const den = holeOf(g, m);
   if (m.findAt !== undefined && g.now >= m.findAt) {
     m.findAt = undefined;
@@ -297,6 +309,7 @@ export function pilferTick(g: Game, m: Monster, dt: number): boolean {
 
 /** Where an adventurer after it goes: one who has marked it running, to the mouth of the hole it runs to, or stays by the other if they stand there (so two of them hold both); the others at the beast (null). Coming near one that has not run yet sets it off. */
 export function cutOff(g: Game, who: { id: string; x: number; y: number }, m: Monster, wits: number): { x: number; y: number } | null {
+  if (m.woken) return null;
   holeOf(g, m);
   if (m.fleeUntil === undefined) {
     if (m.target || denned(m) || dist(who.x, who.y, m.x, m.y) > PILFER_WARY) return null;
@@ -313,7 +326,7 @@ export function cutOff(g: Game, who: { id: string; x: number; y: number }, m: Mo
 
 /** Killed with its find in its jaws: it is left for one paid player, as it was settled when it was picked up (`PILFER_FINDS`; `PILFER_GEAR`). */
 export function pilferDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]): void {
-  holeOf(g, m);
+  if (!m.woken) holeOf(g, m);
   if (!m.carrying || !pay.length) return;
   const { a } = pay.find((p) => p.a.ref === killer) ?? pay[0];
   if (m.find === undefined) pickUp(g, m);

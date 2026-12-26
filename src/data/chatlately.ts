@@ -408,6 +408,24 @@ const WILD_TALK: Record<string, Talk> = {
       'A who taught {p} that tune?|B nobody. it is never the same tune|A then who is out there making them up?|B yes. that',
     ],
   },
+  /** ...has just put a hand in one of the three doors of the sett. */
+  door: {
+    slots: 'p',
+    one: ['{p} has an arm down a hole in that bank. up to the shoulder', 'three doors and {p} still did not knock', '{p} is reading a hole in the ground. reading it. lips moving'],
+    many: [
+      'A which door did {p} take?|B I was not looking|A you were|B I was looking at the other two. in case',
+      'A who digs three doors?|B somebody who gets visitors|A like {p}|B like {p}',
+    ],
+  },
+  /** ...has just counted the cairns of the row, with a hand on one. */
+  count: {
+    slots: 'p',
+    one: ['I made it seven. {p} is counting them again. I am not stopping', '{p} just said good morning to a cairn. best to be polite', 'six on the map, {p}. SIX. come away from there'],
+    many: [
+      'A how many did {p} get?|B seven|A and you?|B I got as far as four and it was looking at me',
+      'A {p} touched one|B which one|A does it matter?|B it matters to one of them',
+    ],
+  },
   /** ...has just lit the wreckers' lamp. */
   lit: {
     slots: 'p',

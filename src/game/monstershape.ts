@@ -52,7 +52,7 @@ class Body implements Whole {
   breathAt: Whole['breathAt']; stalkedBy: Whole['stalkedBy']; den: Whole['den']; carrying: Whole['carrying'];
   den2: Whole['den2']; find: Whole['find']; gleam: Whole['gleam']; runTo: Whole['runTo'];
   dennedUntil: Whole['dennedUntil']; findAt: Whole['findAt']; heaped: Whole['heaped']; upAt: Whole['upAt'];
-  stompOff: Whole['stompOff']; roseHp: Whole['roseHp']; stomps: Whole['stomps'];
+  stompOff: Whole['stompOff']; roseHp: Whole['roseHp']; stomps: Whole['stomps']; woken: Whole['woken'];
   constructor(m: Monster) {
     this.x = m.x; this.y = m.y; this.hp = m.hp; this.maxHp = m.maxHp; this.def = m.def; this.target = m.target;
     this.atkTimer = m.atkTimer; this.flash = m.flash; this.wanderAt = m.wanderAt; this.wx = m.wx; this.wy = m.wy;
@@ -93,7 +93,7 @@ class Body implements Whole {
     this.breathAt = m.breathAt; this.stalkedBy = m.stalkedBy; this.den = m.den; this.carrying = m.carrying;
     this.den2 = m.den2; this.find = m.find; this.gleam = m.gleam; this.runTo = m.runTo;
     this.dennedUntil = m.dennedUntil; this.findAt = m.findAt; this.heaped = m.heaped; this.upAt = m.upAt;
-    this.stompOff = m.stompOff; this.roseHp = m.roseHp; this.stomps = m.stomps;
+    this.stompOff = m.stompOff; this.roseHp = m.roseHp; this.stomps = m.stomps; this.woken = m.woken;
   }
 }
 
