@@ -143,12 +143,12 @@ describe("the season's work: the window", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('from the top: what it is, my marks, the four bars, the boon, one main button, the crew', () => {
+  it('from the top: what it is, one main button, my marks, the four bars, the boon, the crew', () => {
     const g = game({ log_pine: 14, hide: 5 });
     stand();
     vi.mocked(spareGoods).mockReturnValue([{ mat: 'log_pine', n: 14, pts: 14 }, { mat: 'hide', n: 5, pts: 5 }]);
     const t = says(g);
-    const order = ['The Green Arch', 'A tall arch', '2 of 3 raised', 'The crown is ready at 80% of all goods.', 'Last load: Maren', '0 marks. The ribbon at 25.', 'Wood 61%', 'Herbs 60%', 'Hides 44%', 'Food 58%', 'Everyone gathers wood with +6% xp while the crew has goods.', 'Next, +10% once the crown is raised and the goods are at 65%.', 'Give what you can spare +19 marks', 'Takes 14 pine logs and 5 rough hides.', '11,000 gold in the chest', 'Call the crew', 'Or one good at a time'];
+    const order = ['The Green Arch', 'A tall arch', '2 of 3 raised', 'The crown is ready at 80% of all goods.', 'Last load: Maren', 'Give what you can spare +19 marks', 'Takes 14 pine logs and 5 rough hides.', '0 marks. The ribbon at 25.', 'Wood 61%', 'Herbs 60%', 'Hides 44%', 'Food 58%', 'Everyone gathers wood with +6% xp while the crew has goods.', 'Next, +10% once the crown is raised and the goods are at 65%.', '11,000 gold in the chest', 'Call the crew', 'Or one good at a time'];
     const at = order.map((w) => t.indexOf(w));
     expect(at, t).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));

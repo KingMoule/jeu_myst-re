@@ -16,9 +16,9 @@ import { goodCell, rowHtml, sectHtml } from './kit/kit';
 import { keepTogether } from './text';
 
 /**
- * The season's work in the Yard's window (docs/design/works2.md section 7). From the top: what it is and how far it is, my
- * marks and ribbons, the four bars with what my bags would add, the boon, "Give what you can spare", the crew and its chest,
- * then one good at a time. Its buttons go through ops.ts `act`: 'giveSeason', 'giveSeasonGood', 'callCrew', 'takeRope'.
+ * The season's work in the Yard's window (docs/design/works2.md section 7). From the top: what it is and how far it is,
+ * what can be done now (a lit crew button, "Give what you can spare": both above the fold at 720 px), my marks and ribbons,
+ * the four bars with what my bags would add, the boon, the crew and its chest, then one good at a time. Its buttons go through ops.ts `act`: 'giveSeason', 'giveSeasonGood', 'callCrew', 'takeRope'.
  * On a realm it says nothing of the season's turn (3.7): only solo has `SeasonWorkView.left`.
  */
 
@@ -242,7 +242,7 @@ export function seasonWorkHtml(g: Game): string {
   return `<section class="sw" data-season="${v.def.season}" aria-label="The ${v.def.name}"><details${foldOpen(g, v) ? ' open' : ''}>
     <summary role="button" data-sw-fold="1"><span class="title sect">The ${v.def.name}<span class="sw-short">${short}</span></span></summary>
     <div class="sw-head">${seasonWorkSvg(v.def.id, v.raised, v.ready)}<div class="k-main"><div class="sw-what">${SEASON_WORK_DESC[v.def.id] ?? ''} <span class="dim">Everyone's goods go in together, and a crew raises it in three stages.</span> <span class="k-tag${v.raised >= 3 ? ' gold' : ''}">${tag}</span></div>
-    ${stateHtml(v)}</div></div>${marksHtml(g, v)}${barsHtml(v, mine)}${boonHtml(v)}${giveHtml(g, v, mine, !crew.lit)}${crew.html}${singlesHtml(mine)}
+    ${stateHtml(v)}</div></div>${crew.lit ? crew.html : ''}${giveHtml(g, v, mine, !crew.lit)}${marksHtml(g, v)}${barsHtml(v, mine)}${boonHtml(v)}${crew.lit ? '' : crew.html}${singlesHtml(mine)}
     ${left === undefined ? '' : `<div class="fs-xs dim">It stands ${waitWords(left)} more, then the next work is staked out. Ribbons are kept.</div>`}</details></section>`;
 }
 

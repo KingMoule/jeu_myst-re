@@ -28,7 +28,7 @@ const slides = (el: HTMLElement) => {
 /**
  * Where a sheet stops: at `line`, or higher, over the rows that would be cut there. Rows side by side may be of unequal
  * heights: a stop above `least` would hide too much, so the last one within it is kept. A heading with none of its rows
- * over the stop goes below with them, for which the stop may go up by half as much again.
+ * over the stop goes below with them, for which the stop may go up by three quarters as much again (a title, a table's head and a row of two lines).
  */
 export function stopAt(line: number, rows: readonly Span[], least: number): number {
   const beside = (a: Span, b: Span) => a.left !== undefined && b.left !== undefined && (a.left >= b.right! || b.left >= a.right!);
@@ -44,8 +44,10 @@ export function stopAt(line: number, rows: readonly Span[], least: number): numb
     at = to;
   }
 }
-const headLeast = (line: number, least: number) => least - (line - least) / 2;
+const headLeast = (line: number, least: number) => least - (line - least) * 0.75;
 
+/** What only holds rows: a short table is not one row (cut at its second, it took its head and its title below with it). */
+const HOLDERS = 'table, tbody, ul, ol, dl';
 /** The rows and lines of text of `el` between two heights: what is low enough is a row, what is taller is looked into. */
 function rowsIn(el: Element, from: number, to: number, tall: number, out: Span[]) {
   for (let n = el.firstChild; n; n = n.nextSibling) {
@@ -53,7 +55,7 @@ function rowsIn(el: Element, from: number, to: number, tall: number, out: Span[]
       const r = n.getBoundingClientRect();
       const none = !r.height && !r.width; // (`display: contents`, or not shown)
       if (!none && (r.bottom <= from || r.top >= to)) continue;
-      if (none || r.height > tall) rowsIn(n, from, to, tall, out);
+      if (none || r.height > tall || n.matches(HOLDERS)) rowsIn(n, from, to, tall, out);
       else out.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right, head: n.matches(HEADS) });
     } else if (n.nodeType === Node.TEXT_NODE && n.nodeValue!.trim()) {
       const range = document.createRange();

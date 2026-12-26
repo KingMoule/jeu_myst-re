@@ -28,6 +28,7 @@ describe('a sheet that goes on below', () => {
     expect(stopAt(270, list, 200), 'its rows are below: it goes with them').toBe(224);
     expect(stopAt(290, list, 200), 'one of its rows shows: it stays').toBe(278);
     expect(stopAt(270, [{ top: 196, bottom: 222, head: true }, { top: 222, bottom: 250, head: true }, ...rows(250, 28, 8)], 210), 'nor two of them').toBe(196);
+    expect(stopAt(584, [{ top: 459, bottom: 497, head: true }, { top: 505, bottom: 535, head: true }, { top: 538, bottom: 586 }], 512), 'a title and the head of its table go with a first row of two lines').toBe(459);
     expect(stopAt(270, [{ top: 100, bottom: 126, head: true }, { top: 126, bottom: 400 }], 200), 'but no more than a little higher').toBe(270);
   });
   it('a row of the next column does not keep a heading company', () => {

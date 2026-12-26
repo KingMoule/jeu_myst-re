@@ -20,6 +20,11 @@ export const goodIcon = (id: string): string => matIcon(id);
 /** The picture of a piece of gear (its base's id), in what its tier is made of. With its name, a named piece has its own picture. */
 export const gearIcon = (base: string, tier?: number, name?: string): string => gearPicture(base, tier, name);
 
+/** A name in its rarity: black letters on its colour's own slip; plain below Uncommon. `name` is plain text; `r` a cell's class (`r2`, `uq`). */
+export const slipHtml = (name: string, r: string | number): string => `<span class="k-slip ${typeof r === 'number' ? `r${r}` : r}">${escapeHtml(name)}</span>`;
+/** A piece's name, on the slip its cell has the colour of. */
+export const gearName = (it: Item): string => slipHtml(it.name, it.uniqueId ? 'uq' : it.setId ? 'st' : it.rarity);
+
 // ---- cells
 export interface CellOpts {
   /** Its tooltip (`ui.regTip`). */

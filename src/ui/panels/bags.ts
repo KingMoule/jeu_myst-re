@@ -10,10 +10,9 @@ import { collectorPrice, nearCollector, shelfBlock } from '../../game/lore';
 import { itemValue, vendorPrice } from '../../game/loot';
 import { bagSize } from '../../game/inventory';
 import { LISTING_TAX } from '../../game/market';
-import { itemColor } from '../../game/sets';
 import { nearCroft, storeRoom } from '../../game/homestead';
 import { holdChoices, holdOff } from '../kit/holdings';
-import { bindCells, type Choice, emptyCell, filterHtml, findHtml, gearCell, goodCell, keepFocus, rowHtml, sectHtml, winHead } from '../kit/kit';
+import { bindCells, type Choice, emptyCell, filterHtml, findHtml, gearCell, gearName, goodCell, keepFocus, rowHtml, sectHtml, winHead } from '../kit/kit';
 import { $ } from './shared';
 import type { UI } from '../ui';
 import { signs } from '../kit/signs';
@@ -45,10 +44,10 @@ export function bagsFilter(inv: readonly (InvEntry | null)[], pick: string, type
   const words = find ? typed : '';
   return { choices, find, pick: on, typed: words, off: inv.map((e) => !!e && holdOff(e, on, words)) };
 }
-/** The thing a dialog is about, as a row: its cell (with its count) and its name in its rarity's colour. */
+/** The thing a dialog is about, as a row: its cell (with its count) and its name on its rarity's slip. */
 export function thingRow(e: InvEntry): string {
   const pic = e.kind === 'item' ? gearCell(e.item) : goodCell(e.id, e.qty);
-  const name = e.kind === 'item' ? `<span style="color:${itemColor(e.item)}">${escapeHtml(e.item.name)}</span>` : escapeHtml(MAT[e.id].name);
+  const name = e.kind === 'item' ? gearName(e.item) : escapeHtml(MAT[e.id].name);
   return rowHtml({ pic, name, state: 'bg-thing' });
 }
 
