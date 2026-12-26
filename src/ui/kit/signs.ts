@@ -47,7 +47,7 @@ export const SIGNS: Readonly<Record<string, string>> = {
   '🐓': 'hen#c87840', '🐝': 'bee#f0b83c', '🐗': 'boarhead~#c88a80#7a5a48', '🐺': 'wolfhead#8a90a0', '🐉': 'drakehead#5ca86c', '🦌': 'antlers#d8b88c',
   '🌼': 'flower#f0c84a', '🍃': 'leafblade#7cb84c',
   // keepsakes, and what is done to a piece
-  '🗂': 'sheet#d8cfae', '🟢': 'orb:glass#58b878', '🥄': 'spoon#b8c0cc', '🎗': 'strap#a8683c', '⬆': 'raise#f0c04c', '🔻': 'mappin#d04c40',
+  '🗂': 'sheet#d8cfae', '🟢': 'orb:glass#58b878', '🥄': 'spoon#b8c0cc', '🎗': 'strap#a8683c', '❎': 'tile/cross#c8a878', '⬆': 'raise#f0c04c', '🔻': 'mappin#d04c40',
 };
 
 /** By the node's id (game/attune.ts): the family's own weapon or tool wherever the node changes how it is used. */

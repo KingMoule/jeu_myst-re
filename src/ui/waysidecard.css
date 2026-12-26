@@ -1,2 +1,13 @@
 /* The first lands' cards (waysidecard.ts): a resident's place and leaf (leafcard.css), whose .tf-answer rows they use (townsfolk.css). */
 #wayside .tf-line { margin-bottom: 8px; overflow-wrap: anywhere; }
+/* a place's acts: what it gives across the row, and under it what it takes beside the button that takes it */
+#wayside .wp-gain { font-weight: 700; }
+#wayside .wp-do { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#wayside .wp-cost .mat-ic { width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px; }
+#wayside .wp-all { padding: 6px 4px; line-height: 1.3; border-top: 1px solid var(--rule); }
+#wayside .wp-all + .recipe { border-top: 0; }
+#wayside .wp-all + .wp-all { border-top: 0; padding-top: 0; }
+/* where no act takes a thing, its button stands on the row itself */
+#wayside .wp-free .tf-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; }
+#wayside .wp-free .wp-gain { flex: 1 1 0; font-weight: 400; }
+#wayside .wp-free .bad { flex-basis: 100%; }
