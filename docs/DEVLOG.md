@@ -4342,4 +4342,5 @@ Adventurers wish for what can be had:
 - The card says Lv 5-14, measured on the live seed; the spec said 7-17. On seeds 2 and 42 the ground is softer (3-6, 1-4): the text is right on the live seed only.
 - The gate, on a live trial host with two pages: three OUTs at once take one gold, repeated BACKs pay once, before and after a restart; old realm data loads, whoever stands on the hut's tile wakes in town.
 - Solo's simhash unmoved. Pins moved for the new rows: `TOWN_BOOK` 839 to 887, `chatlately` 57 to 58, first lands 7 to 8.
+- `l2-talk` waited 60 ms after the sender's ack for another player's line; it now waits for the line itself (failed once on GitHub, on a loaded runner).
 - Not checked: the haul step walked for real, the taper step and the claim on a live server, the next day's reset there, 2D of the card.

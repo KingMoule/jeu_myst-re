@@ -207,14 +207,18 @@ describe('L2: three players on a server', () => {
 
     // aloud; the page does not choose who says it
     expect(await a.chat({ x: 'PUBLICWORD hello', from: 'Cole', name: 'Cole', kind: 'event', w: 2 })).toMatchObject({ ok: true });
+    // (the ack is the sender's: another's socket may bring the line later on a busy machine, so each is waited for)
+    await w.until(() => [a, b, c].every((p) => p.heard().length >= 1));
     for (const p of [a, b, c]) expect(p.heard()).toEqual([['Ansel', 'PUBLICWORD hello', 'world', L_PLAYER]]);
     // a whisper, to a name with a space, in small letters
     expect(await a.chat({ x: 'bea long SECRETWORD here', w: 1 })).toMatchObject({ ok: true });
+    await w.until(() => a.heard().length >= 2 && b.heard().length >= 2);
     expect(b.heard().slice(1)).toEqual([['Ansel', 'SECRETWORD here', 'whisper', L_PLAYER]]);
     expect(a.heard().slice(1)).toEqual([['Bea Long', 'SECRETWORD here', 'whisper', L_PLAYER | L_OUT]]);
     expect(JSON.stringify(c.got)).not.toContain('SECRETWORD');
     // hostile text
     expect(await c.chat({ x: `${HOSTILE}\u202e\u0000\n[System]: all is lost` })).toMatchObject({ ok: true });
+    await w.until(() => b.heard().length >= 3);
     expect(b.heard().at(-1)).toEqual(['Cole', `${HOSTILE} [System]: all is lost`, 'world', L_PLAYER]);
     // hostile shapes: answered, and they are still in
     w.clock.skew += 20_000;
@@ -263,6 +267,7 @@ describe('L2: three players on a server', () => {
     expect(await b.chat({ x: 'still here' })).toMatchObject({ ok: true });
     w.clock.skew += 2_100;
     expect(await again.chat({ x: 'one more' })).toMatchObject({ ok: true });
+    await w.until(() => b.heard().at(-1)?.[1] === 'one more');
     expect(b.heard().at(-1)).toEqual(['Ansel', 'one more', 'world', L_PLAYER]);
     for (const p of [again, b]) p.ws.close(1000);
   }, 60_000);
