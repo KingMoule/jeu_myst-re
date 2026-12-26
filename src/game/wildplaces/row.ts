@@ -12,7 +12,7 @@ const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'];
 export const ROW_ODD = ['Green on its south side', 'No moss at all. Dry, on a wet morning', 'The grass before it is pressed flat, in two places'] as const;
 export const ROW_PLAIN = ['Green on its north side', 'Moss to the knee, all of it old', 'Lichen, and a snail', 'Somebody has added a pebble'] as const;
 /** Tiles between the middles of two cairns, as the picture has them (render/wildlands.ts). */
-export const ROW_STEP = 0.5625;
+export const ROW_STEP = 0.6875;
 
 /** Which of the seven is no cairn today, for this player (0 to 6, from the left). */
 export const oddCairn = (g: Game): number => dayRoll(g, ID, ROW_COUNT);
