@@ -106,4 +106,6 @@ export const THORN = {
   /** Passers-by: from how near (tiles), and how many swaps of theirs the whole realm sees in a day. */
   near: 12,
   folkADay: 6,
+  /** They hang nothing worth more: what hangs never falls in worth, and six pegs at the top would shut the tree to a player's goods. */
+  folkMost: 12,
 } as const;

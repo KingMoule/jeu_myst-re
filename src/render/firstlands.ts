@@ -12,7 +12,7 @@ import { thornPegs } from '../game/firstlands/thorn';
 import type { Game } from '../game/game';
 import { secondSack } from '../game/places';
 import type { PlaceSite } from '../game/world';
-import { fromMatrix, type Palette } from './sprites';
+import { fromMatrix, paintMatrix, type Palette } from './sprites';
 import { thornFamily, thornRows } from './thorn';
 import { WILD_HEIGHT, WILD_LOOKS, wildLook } from './wildlands';
 
@@ -286,9 +286,30 @@ export function landPicture(kind: LandKind, look: string): HTMLCanvasElement {
   let of = MADE.get(kind);
   if (!of) MADE.set(kind, (of = new Map()));
   let c = of.get(look);
-  if (!c) of.set(look, (c = fromMatrix(`land:${kind}:${look}`, looksOf(kind)[look] ?? (() => thornRows(look.split(','))), PAL)));
+  // (what is not in the list is the thorn in one of its many sets of goods: kept by HUNG, not for good)
+  const rows = looksOf(kind)[look];
+  if (!c && !rows) return keepFew(HUNG, look, () => paintMatrix(thornRows(look.split(',')), PAL, 'rgba(20,14,10,0.9)', false));
+  if (!c) of.set(look, (c = fromMatrix(`land:${kind}:${look}`, rows, PAL)));
   return c;
 }
+/** The thorn's pictures, whole and near, by what hangs on it: the last few sets of goods, so that days of swaps leave no pile. */
+export const HUNG_MOST = 6;
+const HUNG = new Map<string, HTMLCanvasElement>(), NEAR = new Map<string, HTMLCanvasElement>();
+const gone: HTMLCanvasElement[] = [];
+/** The picture of a look, painted if it is not kept; past HUNG_MOST the one painted longest ago goes. */
+function keepFew(of: Map<string, HTMLCanvasElement>, look: string, paint: () => HTMLCanvasElement): HTMLCanvasElement {
+  let c = of.get(look);
+  if (c) return c;
+  if (of.size >= HUNG_MOST) {
+    const [old, spr] = of.entries().next().value!;
+    of.delete(old);
+    gone.push(spr);
+  }
+  of.set(look, (c = paint()));
+  return c;
+}
+/** After a frame: the next picture let go of, for the 3D view to free its models (`World3D.forget`); undefined: none. */
+export const sweepHung = (): HTMLCanvasElement | undefined => gone.pop();
 
 /** How high (tiles) each stands: the plate goes above it. */
 export const LAND_HEIGHT: Record<FirstKind, number> = { gauge: 1.9, weir: 1.65, sack: 2.4, bowl: 1.4, knock: 2.0, rub: 2.65, rows: 1.25, hut: 2.15, thorn: 3.35 };
@@ -334,11 +355,8 @@ function thornLook(pegs: readonly { id: string }[]): string {
 /** 3D: the thorn's trunk and hanging things alone, laid over the tree at a depth of their own. */
 export function thornNear(g: Game): HTMLCanvasElement {
   const look = thornLook(thornPegs(g));
-  let c = NEAR.get(look);
-  if (!c) NEAR.set(look, (c = fromMatrix(`land:thorn:${look}:near`, thornRows(look.split(','), true), PAL, 'rgba(0,0,0,0)')));
-  return c;
+  return keepFew(NEAR, look, () => paintMatrix(thornRows(look.split(','), true), PAL, 'rgba(0,0,0,0)', false));
 }
-const NEAR = new Map<string, HTMLCanvasElement>();
 const DARK = { none: 'none', out: 'out', struck: 'struck' } as const, LIT = { none: 'nonel', out: 'outl', struck: 'struckl' } as const;
 const SWUNG = ['-2', '-1', '0', '1'], SWUNG_TWO = ['-2b', '-1b', '0b', '1b'];
 

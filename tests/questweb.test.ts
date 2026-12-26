@@ -6,7 +6,7 @@ import { MAT } from '../src/data/items';
 import { WARE } from '../src/data/kiln';
 import { PLACE } from '../src/data/places';
 import { QUEST_BY_ID } from '../src/data/questchat';
-import { QUEST, STAND_INS, type QuestDef } from '../src/data/quests';
+import { QUEST, REALM_CLOSED_QUESTS, REALM_QUEST, STAND_INS, type QuestDef } from '../src/data/quests';
 import { WEB_QUESTS, WEB_THREADS } from '../src/data/questweb';
 import { xpForLevel, type SkillId } from '../src/data/skills';
 import { PERSON, type PersonId } from '../src/data/townsfolk';
@@ -15,6 +15,7 @@ import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { clayCut } from '../src/game/kiln';
 import { fireAt } from '../src/game/kilnfire';
 import { MONSTER } from '../src/data/monsters';
+import { REALM2_PLACES, REALM2_REGIONS } from '../src/data/realm2';
 import { REALM_OPEN } from '../src/data/realmclosed';
 import { noteBeast } from '../src/game/beastlore';
 import type { Monster } from '../src/game/game';
@@ -99,16 +100,23 @@ describe('where the blue clay is', () => {
   for (const [name, make] of WORLDS)
     it(`${name}: the words of the step and of both hints say where that world has it`, () => {
       const g = make(30, 22);
-      const where = g.chunked ? 'beside a Trout Run in the Greenwood, far east of Brindlehollow' : 'by the pool west of Thistledown Croft, just before the fen';
+      const where = g.chunked ? 'beside a Trout Run in Briarholt, far east of Brindlehollow' : 'by the pool west of Thistledown Croft, just before the fen';
       const straw = defOf(g, STRAW)!;
       for (const s of [straw.steps[0].text, straw.nudges![0], defOf(g, SMELL)!.nudges![1]]) {
         expect(s).toContain(`dug ${where}.`);
         expect(s.length).toBeLessThanOrEqual(s === straw.steps[0].text ? 100 : 230);
       }
       expect(straw.nudges![1]).toBe(row(STRAW).nudges![1]);
-      expect(defOf(g, SMELL)!.nudges![0]).toBe(row(SMELL).nudges![0]);
+      expect(defOf(g, SMELL)!.nudges![0]).toBe(g.chunked ? row(SMELL).nudges![0].replace('the Greenwood', 'Brindle Vale') : row(SMELL).nudges![0]);
     });
-  it('the realm: the nearest is as the words say, a Trout Run of the Greenwood, east of the town', () => {
+  it('the realm: no hint of an open quest sends anyone to the Greenwood, a land it does not have', () => {
+    const says = Object.values(REALM_QUEST).filter((q) => !REALM_CLOSED_QUESTS.has(q.id)).flatMap((q) => [...(q.nudges ?? []), ...q.steps.map((s) => s.text)].map((t) => `${q.id}: ${t}`));
+    expect(says.length).toBeGreaterThan(100);
+    expect(says.filter((t) => t.includes('Greenwood'))).toEqual([]);
+    for (const site of ['gw_beetree', 'gw_cairn', 'gw_lookout']) expect(REALM2_PLACES.find((p) => p.id === site)?.land, site).toBe('A');
+    expect(REALM2_REGIONS.find((r) => r.id === 'A')!.name).toBe('Brindle Vale');
+  });
+  it('the realm: the nearest is as the words say, a Trout Run of Briarholt, east of the town', () => {
     const w = buildHarnessWorld(harnessRealm());
     const hub = w.big.plan.hub('brindlehollow')!;
     const cuts = w.big
@@ -116,7 +124,7 @@ describe('where the blue clay is', () => {
       .filter((n) => clayCut(w.big, n)?.clay === 'clay_blue')
       .sort((a, b) => Math.hypot(a.x - hub.x, a.y - hub.y) - Math.hypot(b.x - hub.x, b.y - hub.y));
     const [near] = cuts;
-    expect([near.def.id, w.zoneAt(near.x, near.y)]).toEqual(['fish_trout', 1]);
+    expect([near.def.id, w.landAt!(near.x, near.y)]).toEqual(['fish_trout', 'Briarholt']);
     expect(near.x - hub.x).toBeGreaterThan(3 * Math.abs(near.y - hub.y));
   });
 });

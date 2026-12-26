@@ -244,6 +244,14 @@ describe('passers-by', () => {
     expect(ensurePlaces({ places: cap } as Parameters<typeof ensurePlaces>[0]).passers!.who).toHaveLength(THORN.folkADay);
   }, 30_000);
 
+  it('hangs nothing dear, whatever its bag holds: the pegs stay in reach of a player\'s goods', () => {
+    const g = { s: {} } as unknown as Game;
+    const has = (id: string) => ({ bag: { [id]: 5 }, beliefs: { [id]: 0.1 } }) as unknown as AgentState;
+    const dear = MATERIALS.filter((m) => thornTakes(m.id) && m.baseValue > THORN.folkMost), plain = MATERIALS.filter((m) => thornTakes(m.id) && m.baseValue === THORN.folkMost);
+    expect([dear.length > 0, plain.length > 0, THORN.folkMost < MAT.leather_barktan.baseValue]).toEqual([true, true, true]);
+    for (const m of dear) expect(passerSwap(g, has(m.id)), m.id).toBeNull();
+    for (const m of plain) expect(passerSwap(g, has(m.id))?.hang, m.id).toBe(m.id);
+  });
   it('takes what they are after even at a loss, and never hangs it', () => {
     const g = player(1);
     const a = g.s.agents[0];

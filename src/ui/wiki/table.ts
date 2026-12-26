@@ -249,5 +249,5 @@ export function tableHtml(t: Table, s: TableState = {}): string {
     return on.length ? `<span class="p${Math.min(...on.map(({ c }) => c.p ?? 1))}">${escapeHtml(line)}</span>` : '';
   });
   const notes = [...lines.map(noteOf), ...marks, ...dashes].filter(Boolean);
-  return `<div class="wp-tw${cols.length < 4 ? ' few' : ''}">${over}<table${cls('wp-t', cols.length > 6 && 'many', cols.length > 4 && takes.length > 0 && 'full')}${s.by ? ` aria-labelledby="${escapeHtml(s.by)}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}${notes.length ? `<p class="wp-note">${notes.join(' ')}</p>` : ''}</div>`;
+  return `<div class="wp-tw${cols.length < 4 ? ' few' : ''}">${over}<table${cls('wp-t', cols.length > 6 && 'many')}${s.by ? ` aria-labelledby="${escapeHtml(s.by)}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}${notes.length ? `<p class="wp-note">${notes.join(' ')}</p>` : ''}</div>`;
 }

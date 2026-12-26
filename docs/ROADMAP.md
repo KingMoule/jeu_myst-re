@@ -23,9 +23,9 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   so neither stands towards an empty road; a woken Cairnback pulled over 13 tiles away heals whole; a fit player idling by keeps a beast up and the act shut; another's card does not show that one is up;
   the tenant is easy for a 20 (24 of 24, 3-4.5 s); the row's card needs "More" at 1280 once its rows carry a reason.
 - [ ] Low by 3D night still: the golem (edge 10; more light does not help, its outline only rises to the ash's tone: an edge drawn at night only). The snowheaver by DAY (edge 8.7, 52 % lost).
-- [ ] Realm quests: `q_bread_bristles` 4 and `q_held_to_straw` 0 still say "the Greenwood" in their text; "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
-- [ ] Menus, left of v0.266.1: the book's gap beside the box comes from `.wp-sec.whole { min-width: 560px }` (`ui/wiki/page.css`): at 1280 only about 454 px are free there, so the section drops and leaves 178 px on
-  `gear.sword`, `axe`, `bow`, `staff`, 153 on `boots` and `ring`. Let those tables fit in 450 px or put a short section first; softening `LAST` does not help.
+- [ ] Realm words: the season rites' and the week's riddle's hints (`data/questrites.ts`) and `gw_lookout`'s toast and hint (`places.ts`) still say "the Greenwood", which the realm does not have (Brindle Vale there; quests are done, `REALM_WORDS`);
+  `q_bread_bristles` too, shut there for now. "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).
+- [ ] Menus, left of v0.266.1 (the book's gap beside the box is closed). At 1280 a table of makings beside the box leaves out Item level.
   Not tried: interface scale 125 %, a real screen reader, stations other than the forge, book pages other than goods.
 - [ ] Tests near their limit on a loaded machine: `wild-pilfer` (line 273, 30 s; timed out once in five agents' company), `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
 - [ ] Items 2: bring the solo processor cost down before waves 3-4 go in. `feat/n26-bookcpu` (2d88e7ca, pushed, not released): exact (all three hashes equal), `wantWares` 10-15 % and `aimRow` 20 % cheaper a call,
@@ -345,7 +345,7 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   Rimebell she asks for; "Far Pour" is the weakest name of the set.
   Still open: Ash Golem, Rime Troll and the other late beasts by name (the realm has no Whitewold), a riddle round the four sides of the walls,
   `into: 'lamps'`, `lay` early, `rift`; the watch list of section 10.
-- [ ] First lands, the hut: the window goes dark once the quest is claimed (`hutLit`): wanted? The BACK toast says the tonics stood on the sill though full bags sent them to the mailbox; the card's levels are typed for the live
+- [ ] First lands, the hut: the BACK toast says the tonics stood on the sill though full bags sent them to the mailbox; the card's levels are typed for the live
   seed; the struck mark's picture is an upright cross (the kit has no slanted strike). Never pressed on a live page: the taper, the claim, the next day.
 - [ ] Beasts walk in a straight line and stick behind one solid tile (`updateMonsters`, `game.ts`): at the hut two wolves stand there without a bite, and take the clicks meant for its card.
   Built and set aside: `feat/n30-stuck` (b09a8661, pushed; `game/skirt.ts`, `tests/stuck.test.ts`): one hand on the wall, tick +3 to 5 %, price level within 0.5 % over six worlds, median purse lower in five of six, combat xp a little lower.
@@ -353,7 +353,8 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   Decide first (game-designer): on the realm only, or a shorter chase round things, or haunts moved off the walks; then measure the walks of the first hours the same way on both worlds. Bosses are left out of it.
 - [ ] The Slagyoke on wooded ground: in about 8 of 22 fights at one haunt `planRun` (`game/wild/yoked.ts`) finds no room and the pair fights as two plain beasts: a shorter lane as a fallback? A bow or staff that keeps away loses nothing to it.
 - [ ] First lands, next: what is left of the plan (the plank, the shingle, the bed, the rub's boar; `q_other_glove` was meant to follow `q_row_walked` and now follows `q_button_short`); what its "Watch after release" list shows; the lake's far bank.
-  The Thorn: its pictures (`MADE`, `NEAR`, `render/firstlands.ts`) are kept for good, one more for each new set of goods: cap them.
+- [ ] The Thorn only climbs: worth on a peg never falls. Adventurers now stop at 12, but players can still take all six past 16 in weeks, which shuts `q_other_glove`'s first step (Barktan Leather), and once most pegs are at 12 few
+  adventurers find a swap. Decide (game-designer): one peg back to its first good at the day's turn? Also: the card's `swap:<id>` picks what to hang when pressed, so a dearer good may go than the one shown if that was sold meanwhile.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
 - [ ] Beast drops: read a week of play data (hours by kind, essence price, Undertooth sales) before another change of the rows; the bench is a coarse sieve, use at least eight fresh seeds.
 - [ ] Company: open it. Before: the pay gate of §2.5 run again with the one-party rule; a look on screen at the named beast and the board slate, the wardens' card in 2D; a stranger's scratch cuts a pair from 1.30 to 0.60 each (decide); at level 8 only 0-2 of ten have a reason to come.

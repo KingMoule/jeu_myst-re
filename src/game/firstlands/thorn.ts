@@ -87,7 +87,9 @@ export const thorn: LandHandler = {
       else if (!offer) row.why = 'Nothing you carry is worth as much.';
       rows.push(row);
     }
-    if (g.p.quests?.a[QUEST]?.s === TAPER_STEP) {
+    // (set aside, the quest keeps its step but burns nothing and counts nothing)
+    const run = g.p.quests?.a[QUEST];
+    if (run?.s === TAPER_STEP && !run.x) {
       const light: LandActRow = { act: 'taper', label: 'Light a taper', cost: goods(TAPER, 1), gain: 'A little longer to look' };
       if (timeOfDay(dayPhase(g.wallClock())).part !== 'Dusk') light.why = `Six pegs, and all of them what they seem. Dusk is in ${Math.max(1, Math.ceil(msUntilPart(g.wallClock(), ['Dusk']) / 60_000))} min.`;
       else if (carried(g, TAPER) < 1) light.why = 'The light is going, and you carry no Tallow Taper.';
@@ -136,7 +138,7 @@ export function passerSwap(g: Game, a: AgentState): { take: string; hang: string
   let best: { take: string; hang: string } | null = null;
   let most = -Infinity;
   for (const own in a.bag) {
-    if (!(a.bag[own] >= 1) || own === after || !thornTakes(own)) continue;
+    if (!(a.bag[own] >= 1) || own === after || !thornTakes(own) || MAT[own].baseValue > THORN.folkMost) continue;
     for (const { id } of pegs) {
       if (id === own || MAT[own].baseValue < MAT[id].baseValue) continue;
       const gain = worth(id) - worth(own) + (id === after ? 1000 : 0);

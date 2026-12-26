@@ -4387,3 +4387,15 @@ Adventurers wish for what can be had:
 - `qa_chatparty_hunt` looked for "NaN" in any case and met a guild called Covenant; it now looks for it as it is spelled.
 - Set aside: beasts that walk round small things (`feat/n30-stuck`). It works, but the solo walk to the quiet run kills 10 of 16 anglers of level 15 without armour (0 of 16 before): husks of 22 had stood behind a tile there.
 - Not checked: a beast at the water's edge, adventurers against a pair.
+
+## v0.270.1 — Polish: where it says it is
+- The Marchbook at 1280: a table of what a piece takes stands beside the infobox (454 px) instead of dropping under it: the gap of 150 to 180 px on `gear.sword`, `boots`, `ring` and their kin is gone. Item level is left out
+  while the table is that narrow; the table under the box still has it.
+- Realm quests: hints and steps no longer send anyone to "the Greenwood", which the realm does not have (`REALM_WORDS`): the blue clay is in Briarholt, the lookout, the cairn and the Bee Tree in Brindle Vale. A test holds it for
+  every quest open there. The season rites and the week's riddle still say it (roadmap).
+- The Thorn's pictures are capped at six sets, whole and near, and their models leave the graphics card (`sweepHung`).
+- The hut's window stays lit for whoever finished `q_one_gold_down`.
+- Bug hunt in v0.270.0. Mended: the thorn and the hut offered their quest's taper with the quest set aside; it burned for nothing. On the realm, whoever wounded a beast and lost is forgotten however it healed (a mender, its own bites),
+  not only by rest (`updateMonsters`). New scenarios (`qa_thorn`): the day's turn, full bags, a good sold meanwhile, a restart, ten days of adventurers' swaps with no good made or lost.
+- Adventurers hang nothing worth over 12 on the Thorn (`THORN.folkMost`): in a probe of 15 days every peg had climbed to 20, the most that may hang, which shut the tree and its quest. What is left of it: roadmap.
+- Not checked: the thorn's swaps on a live page since the cap, the Marchbook at other widths than 1280 (nothing in between was measured).
