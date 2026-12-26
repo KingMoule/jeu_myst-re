@@ -4333,3 +4333,13 @@ Adventurers wish for what can be had:
 - Realm adventurers no longer save up for what the realm does not have (`notToBeHad`, `sim.ts`): a realm of 250 held up to 11 dead wishes on day 12.5 (one seed), none at any count up to day 9.5 now. A seasonal
   good may be wished for in its season; the wish goes when the season turns. Pins and solo's hash unmoved.
 - Not checked: frame cost at the two places, a quest pin on a live page's map, the night light in motion.
+
+## vNEXT — One gold down
+- Priority served: content between the first hour and the middle levels, on the realm. The first lands' second night begins (`docs/design/first-lands.md` §2 row 10, §4): the Toll-Keeper's Hut (`fl_hut`,
+  `game/firstlands/hut.ts`): one gold puts a mark under OUT, five kills of what hunts there bring it BACK, paid once a day; a death strikes it through. The server counts, each player their own.
+- Quest `q_one_gold_down`, seven steps, with its keepsake. A death keeps the quest's kills.
+- The goal marker finds a first land a step names while its chunk sleeps (`withLand`, `goaltarget.ts`): seen from town it pointed nowhere before. The server's viewer now sends a player's `best`.
+- The card says Lv 5-14, measured on the live seed; the spec said 7-17. On seeds 2 and 42 the ground is softer (3-6, 1-4): the text is right on the live seed only.
+- The gate, on a live trial host with two pages: three OUTs at once take one gold, repeated BACKs pay once, before and after a restart; old realm data loads, whoever stands on the hut's tile wakes in town.
+- Solo's simhash unmoved. Pins moved for the new rows: `TOWN_BOOK` 839 to 887, `chatlately` 57 to 58, first lands 7 to 8.
+- Not checked: the haul step walked for real, the taper step and the claim on a live server, the next day's reset there, 2D of the card.

@@ -343,7 +343,9 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   Rimebell she asks for; "Far Pour" is the weakest name of the set.
   Still open: Ash Golem, Rime Troll and the other late beasts by name (the realm has no Whitewold), a riddle round the four sides of the walls,
   `into: 'lamps'`, `lay` early, `rift`; the watch list of section 10.
-- [ ] First lands, next: the other six quests of the plan; what its "Watch after release" list shows; the lake's far bank.
+- [ ] First lands, the hut: wolves reach it, a Lv 3 dies there in about 5 s with the card open (a warning before one is in it?); both rows of its card show one icon (`waysidecard.ts:33`); its plate repeats the
+  card's line; `ks_struck_mark` and `ks_blank_label` look alike; the window is lit only on the quest's last steps; the card's levels are typed for the live seed.
+- [ ] First lands, next: the other five quests of the plan (the plank, the thorn, the shingle, the bed, the rub's boar); what its "Watch after release" list shows; the lake's far bank.
 - [ ] First lands (QA): goods given by a place have no ledger line; the solo game also gives the new first-Rootgrubber reward (src/game/places.ts), decide whether it should.
 - [ ] Beast drops: read a week of play data (hours by kind, essence price, Undertooth sales) before another change of the rows; the bench is a coarse sieve, use at least eight fresh seeds.
 - [ ] Company: open it. Before: the pay gate of §2.5 run again with the one-party rule; a look on screen at the named beast and the board slate, the wardens' card in 2D; a stranger's scratch cuts a pair from 1.30 to 0.60 each (decide); at level 8 only 0-2 of ten have a reason to come.
