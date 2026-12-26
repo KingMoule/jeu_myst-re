@@ -238,7 +238,10 @@ export class Marchbook {
       new ResizeObserver(([{ target }]) => {
         const sheet = target as HTMLElement;
         // (its whole width: a scroll bar that comes or goes with the page's height must not ask again)
-        if (sheet.offsetWidth !== was && (was = sheet.offsetWidth)) settle(sheet);
+        if (sheet.offsetWidth === was || !(was = sheet.offsetWidth)) return;
+        settle(sheet);
+        // (kit/more.ts has measured the sheet before this: once more, as when something in it unfolds)
+        requestAnimationFrame(() => sheet.dispatchEvent(new Event('toggle')));
       }).observe(this.part('.mb-page'));
     }
     window.addEventListener('keydown', (e) => this.slash(e), true);
