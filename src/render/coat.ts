@@ -8,7 +8,7 @@
  */
 import { ACCENT, type Easel, roll, solidAt } from './icons/accents';
 import type { AccentName } from './icons/marks';
-import { MATS, type IconMat, type MatName, ramp, type Rgb } from './icons/materials';
+import { LIGHT, MATS, mix, type IconMat, type MatName, ramp, type Rgb } from './icons/materials';
 
 export interface Coat {
   /** What each palette letter is made of. A letter left out keeps its flat colour (eyes, glass, flame). */
@@ -16,6 +16,9 @@ export interface Coat {
   accents?: readonly AccentName[];
   /** Added to the light of every pixel with an open side: under 0 a dark edge (on snow), over 0 a pale one (on mud). */
   rim?: number;
+  /** How far the edge the moon finds (its open tops and sides, never its foot) goes towards the light's own cream, 0 to
+   * 1: `rim` stops at the palest its paint has, and a dark paint has none pale enough for a dark ground. */
+  pale?: number;
   /** How far its light and shade stand apart, times the usual: more for what is of one colour with its ground. */
   depth?: number;
   /** Varies the grain of two alike. */
@@ -41,6 +44,7 @@ export function putOn(coat: Coat, rgb: Int32Array, letters: readonly string[], w
     const up = solidAt(e, x, y - 1), left = solidAt(e, x - 1, y), down = solidAt(e, x, y + 1), right = solidAt(e, x + 1, y);
     v += (up ? 0 : 1) + (left ? 0 : 0.4) - (down ? 0 : 0.8) - (right ? 0 : 0.5) + (up && left && down && right ? 0 : (coat.rim ?? 0));
     rgb[i] = paints[Math.max(0, Math.min(m.shiny ? 5 : 4, Math.round(v)))];
+    if (coat.pale && !(up && left && right)) rgb[i] = mix(rgb[i], LIGHT, coat.pale);
   }
   if (body) for (const a of coat.accents ?? []) ACCENT[a](e, sd, body);
 }

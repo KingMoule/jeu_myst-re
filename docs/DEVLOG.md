@@ -4276,3 +4276,12 @@ Quests on the realm know where they are:
 - The Answering Reeds: no beast starts a fight within 6 tiles (`still`, `quietGround`); a hero of 14 at rest died 2, 6 and 6 times in 180 s there, now none. No spawner moved.
 - `q_crate_off_gullwick`'s hunt marks the nearest lair (`{ haunt }`), still about 148 tiles from the lamp.
 - Solo's simhash unchanged. Tests: `realmquest`. Not checked: a live home server, the map in classic 2D, a beast struck from inside the clearing.
+
+## v0.265.1 — Polish: found in the dark, and found again
+- The Cairnback has a pale edge on its stones once it is up (3D night bench, idle: edge 10.7 to 18.4, the middle beast 15); as a heap it is drawn as before. New: `pale` in a
+  coat, and a coat of its own for one frame (`look:frame`, `render/coats.ts`).
+- The Whinhare and the Mossweaver take more of the light foes have near the player at night (`foeMost`; edge close by 12 to 23 and 9 to 16, at the light's end they stay low).
+  Day and 2D unchanged: a pale rim was tried on them first and hurt them by day. Still low by night, idle: wraith 9, stalker 9, siltcoil 9, snowheaver 10, golem 10.
+- The posted hunt, tried on a trial home server in a page (taken in 3D and 2D, a death, a kill, the pin on the 2D map). Mended: the pin comes back after a reload (`repinHunt`) and after a
+  death at the beast (`repinFallen`); a hunt refused for what is owed is no longer pinned and says why. 17 scenario tests (`wildhunt-play`): deaths, sharing, the slot's turn, a restart, full bags.
+- Not checked: "Collect" pressed in a page, the hunt's fight in 3D, the way back after a death in a page (tests only), the night light in motion.

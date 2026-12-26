@@ -23,6 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
+  { v: '0.265.1', lines: ['After dark, a few shapes in the wilds are easier to tell from the ground.', 'A road once shown to you is not so easily lost.'] },
   { v: '0.265.0', lines: ['The boards have a new kind of errand, for those who like the long way round.', 'When someone sends you far away, it is easier to tell which way far is.'] },
   { v: '0.264.4', lines: ['What you open sits easier under the hand, even without a mouse.'] },
   { v: '0.264.3', lines: ['A voice out on the shore can be answered properly now, and is easier to find.'] },

@@ -26,7 +26,7 @@ import { STRIDES, boulderSprite, cragSprite, fromMatrix, hasPicture, headroom, h
 import { CROWD_CAP, LINE_REST, PAL_PRIO, PARTY_PRIO, RESIDENT_NAME, RESIDENT_PRIO, TAG_RADIUS, crowdCap, crowdTagged, lineRest, palsOf, plainBody, secondLine, takeLifted, takeLine, takePlace } from './crowdlod';
 import { townUnder } from '../game/townpick';
 import { HELD_FROM, HELD_RANK, FRONT_NEAR, crowdFar, crowdReach, drawBack, easeSign, houseFronts, liftOver, nameGap, onRects } from './nameroom';
-import { FOUND, FOUND_FOE, foundLight, foundMost, foundSpark, glintInk, glintLevel, glintOf, type Ink } from './nightglint';
+import { FOUND, foeMost, foundLight, foundMost, foundSpark, glintInk, glintLevel, glintOf, type Ink } from './nightglint';
 import { LabelSpace, clearHud, clearShift, holdName, labelOpacity, slideClear } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
@@ -5955,7 +5955,7 @@ export class Renderer implements Host3D {
     // (near the player the night does not swallow a foe either: a little light in 3D; in 2D its ink outline tells it, and light
     // would only grey that, but for the one that is as black as the ink)
     if (this.night > 0 && !m.boss && form >= 1 && (this.three || m.def.id === 'ember_skulk'))
-      this.lit = foundLight(this.night, Math.hypot(m.x - this.g.p.x, m.y - this.g.p.y), this.three ? foundMost(m.def.color) * FOUND_FOE : FOUND);
+      this.lit = foundLight(this.night, Math.hypot(m.x - this.g.p.x, m.y - this.g.p.y), this.three ? foeMost(m.def.id, m.def.color) : FOUND);
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift, bent);
     this.lit = 1;
     if (this.night > 0.35 && !m.boss && form >= 1) this.nightGlint(m, spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, lift, bent);
