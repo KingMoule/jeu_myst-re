@@ -338,7 +338,7 @@ const HIDDEN_VOX: VoxelOpts = { maxHalf: 4 };
 const hiddenPulse = (t: number, x: number) => 0.5 + 0.5 * Math.sin(t * 1.1 + x);
 const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 }, hive: { maxHalf: 4 }, pool: { maxHalf: 2 }, sett: { maxHalf: 7 }, cairnrow: { maxHalf: 4 } };
 /** The size of a place's ground shadow. */
-const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2, pool: 1.0, sett: 2.2, cairnrow: 1.6 };
+const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2, pool: 1.0, sett: 2.2, cairnrow: 1.6, hut: 2.4 };
 /** A landmark's omen motes (3D): per second while its threat is abroad (before the quality scale), and their colours. */
 const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
@@ -3982,6 +3982,7 @@ export class Renderer implements Host3D {
       case 'knock':
       case 'rub':
       case 'rows':
+      case 'hut':
       case 'reeds':
       case 'wrecklamp':
       case 'sett':

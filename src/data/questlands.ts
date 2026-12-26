@@ -219,15 +219,15 @@ export const LAND_QUESTS: QuestDef[] = [
     sites: ['fl_hut'],
     zones: LAND_ZONES,
     gloss: [
-      'If you fall while your mark is OUT, it is struck through. Pay another gold for a new one: what you have brought down for this quest still counts.',
-      'BACK wants 5 wolves, bandits or snagroots brought down since your last OUT.',
+      'Struck through: you fell while OUT. Another gold buys a new mark, and your kills here still count.',
+      'Under BACK: it wants 5 wolves, bandits or snagroots brought down since your last OUT.',
       "Keepsake: it hangs on your croft's wall.",
       CHEST_LINE,
     ],
     clue: '"The board at the old hut says fourteen out," said Tib. "And fewer back," said Wilf. "Somebody should count again." "Somebody who comes back." "He means you," said Tib. "I mean somebody careful."',
     steps: [
       {
-        text: "Pay the gold and put your mark under OUT, at the Toll-Keeper's Hut, east of town, out of Bridge Gate.",
+        text: "Pay the gold and put your mark under OUT, at the Toll-Keeper's Hut, east out of Bridge Gate.",
         sys: 'place',
         goal: { act: 'use', id: 'fl_hut', n: 1, extra: 'out' },
         mark: 'zone',
@@ -251,7 +251,7 @@ export const LAND_QUESTS: QuestDef[] = [
         mark: 'zone',
       },
       {
-        text: 'Mend what the road has: lay 6 Fieldstone Blocks on the Brindle Waystone, or carry a parcel to Hollin Cross.',
+        text: 'Mend the road: lay 6 Fieldstone Blocks on the Brindle Waystone, or carry a parcel to Hollin Cross.',
         sys: 'yard',
         goal: { any: [{ act: 'lay', id: 'blk_field', n: 6 }, { act: 'haul', id: 'hollin_cross', n: 1 }] },
         mark: { station: 'yard' },

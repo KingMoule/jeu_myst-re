@@ -1,6 +1,8 @@
 // Ticket D (docs/design/first-lands.md §2 "What is drawn", §3): the first lands and the waysiders drawn, by state and by pose.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { FIRST_LANDS, SACK } from '../src/data/firstlands';
+import { LAND } from '../src/data/lands';
 import { WAYSIDERS, WAYSIDE_IDS, type WaysidePose } from '../src/data/waysiders';
 import type { Game } from '../src/game/game';
 import { secondSack } from '../src/game/places';
@@ -34,6 +36,11 @@ describe('the seven places', () => {
       sizes.add(`${all[0].width}x${all[0].height}`);
     }
     expect(sizes.size).toBe(FIRST_LANDS.length);
+  });
+  it('each kind is a piece the renderer knows how to draw', () => {
+    // (a kind without its case is a name plate over bare grass, and no other test sees it)
+    const drawn = readFileSync('src/render/renderer.ts', 'utf8').match(/case 'lookout':\n[^]*?return this\.drawPlace/)![0];
+    for (const { kind } of Object.values(LAND)) expect(drawn, kind).toContain(`case '${kind}':`);
   });
   it('shows what this player did there', () => {
     const wall = 1e9 * 1000, places = { d: {} as Record<string, number>, n: {} as Record<string, number>, seen: [], found: [] };

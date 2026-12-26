@@ -213,6 +213,14 @@ Format and rules of `quests2.md`. One-time. Levels are Combat. `needs` are real 
 | 7 | Ask the wardens, that same hour, how many lights they counted. | `talk gate_wardens` 1, `when` Night |
 - **Goes wrong**: dying after OUT (the mark is struck through; pay another gold: the kills stay); wolves come in twos, bandits shield (the card says "Lv 7-17. Bring food.": the nearer the Stair, the harder); BACK needs 5 of them **since your OUT**, any kind; Night runs out between 6 and 7 (the walk is 25 s; 7 may be done any Night).
 - **Reward**: 260g, 500 Combat xp, reward chest, title "Came Back", keepsake `ks_struck_mark` "A Struck-Out Mark". **Their end**: "T: One light. W: Two." He has the shutters closed. **New question**, never answered here.
+- **As built** (wave N, shipped with row 10 of §2; `src/game/firstlands/hut.ts`, `tests/fl-hut.test.ts`, `tests/questhut.test.ts`):
+  - The hint says **Lv 5-14**, not 7-17: measured on the live seed 1122 (spawners past the hut, up to where Hollin Cross's ground begins). On seeds 2 and 42 the ground there is softer than it says.
+  - No spot suits on seeds 2 and 42 under §2c alone, so the row is marked `sure`: a second pass drops the wish for a road close by, a third looks through the whole chunk; both keep the walkable, reachable and clear-of-haunts parts. The live seed does not use it.
+  - "What hunts there" is wolves, bandits and snagroots above ground; what falls while `g.delve` is set does not count.
+  - The board starts chalked at OUT 14, BACK 11, and counts everyone's on top (saved with the realm, `places.toll`).
+  - BACK pays its 2 tonics once a realm day. A quest that asks for OUT or BACK is never held back by the day.
+  - After a struck mark the board wants a fresh 5; the quest's own kill steps keep their count.
+  - Step 6 is the act `taper`, a third button on the card, there only while that step is open.
 
 **`q_two_waters`**. *"The Vale's fish and the far side's fish. Never met. Same water, if you follow it. I'd like them on one table before I'm too old to sit at it."*
 1 any: `gather fish_trout` 8 / `buy fish_trout` 8 `book` (the nearest shoal is in Briarholt, 235 tiles E). 2 `cook food_trout` 6. 3 `haul lampwrights_landing` 1. 4 any: `gather herb_mirewort` 6 / `buy herb_mirewort` 6 `book`. 5 `give food_trout` 4 `innkeeper`, into the pot. 6 `use fl_plank` 1, `when` Dawn, takes 1 `food_trout`. 7 `talk weirkeeper`.
