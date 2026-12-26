@@ -195,6 +195,9 @@ export function thornPass(g: Game, a: AgentState): boolean {
   const who = was?.d === day ? was.who : [];
   if (who.length >= THORN.folkADay) return ((rt.next = (day + 1) * RUIN_DAY), false);
   if (who.includes(a.id)) return false;
+  // (pegs from before the day was kept with them: counted from now, or a tree that had shut would stay so)
+  const p = g.s.places;
+  if (p?.pegs && p.pegDay === undefined) p.pegDay = day;
   const swap = passerSwap(g, a);
   if (!swap) return false;
   const from = pegOf(thornPegs(g), swap.take);

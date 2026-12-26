@@ -287,6 +287,16 @@ describe('passers-by', () => {
     [a.bag, a.beliefs] = [{ log_oak: 9 }, { log_oak: 1 }];
     s.pegs = THORN.pegs.map((id, i) => ({ id: i < 2 ? 'log_oak' : id, by: '' }));
     expect(passerSwap(g, a)).toBeNull();
+    // (a tree shut before the day was kept with its pegs: whoever stops there starts the count, and it opens again)
+    s.pegs = THORN.pegs.map(() => ({ id: 'leather_barktan', by: '' }));
+    for (let t = 0; t < 600; t++) {
+      g.s.time += 1;
+      [a.x, a.y, a.hp] = [at.x + 2, at.y, 50];
+      expect(thornPass(g, a)).toBe(false);
+    }
+    expect(s.pegDay).toBe(realmDay(g.now));
+    tomorrow(g);
+    expect(passerSwap(g, a)).not.toBeNull();
     for (let d = 0; d < 8; d++) {
       tomorrow(g);
       g.s.time += 3000;

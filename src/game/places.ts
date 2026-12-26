@@ -538,7 +538,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
         // the first climb: the forest's corners show from up here, and stay marked on the map
         for (const p of g.world.places ?? []) if (!p.realm && placeZone(placeDef(p)) === 1) mark(save, p.id, false);
         g.system(PLACE_LORE[site.id], '#e8d8a8');
-        g.toast('From the top you can see the woods for miles. Its hidden corners are now marked on your map (M).', '#e8d8a8');
+        g.toast('From the top you can see the woods for miles. Their hidden corners are now marked on your map (M).', '#e8d8a8');
       }
       for (const line of lookoutView(g, site)) g.system(line, '#cfe0f0');
       seasonNote(g, site.id);
