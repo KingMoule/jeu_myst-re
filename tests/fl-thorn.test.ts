@@ -15,7 +15,7 @@ import { recSites } from '../src/game/realm/chunkstore';
 import { firstLandChunk } from '../src/game/realm/firstlands';
 import { realm2Plan } from '../src/game/realm/plan';
 import { townOf } from '../src/game/realm/town';
-import { untilNextDay } from '../src/game/ruins';
+import { realmDay, untilNextDay } from '../src/game/ruins';
 import { newGame } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
 import { peopled } from './r2live-kit';
@@ -98,20 +98,32 @@ describe('a swap', () => {
     }
   });
 
-  it('is never worth less, whatever is hung for however long', () => {
+  it('is never worth less for a swap; the dearest are claimed at each turn of the day, so that it never shuts', () => {
     const g = player();
-    let was = value(g);
-    const first = was.reduce((s, v) => s + v, 0);
+    const first = value(g);
     for (let i = 0; i < 40; i++) {
+      const was = value(g);
       for (const m of MATERIALS) if (thornTakes(m.id)) g.p.inv[i % 5] = { kind: 'mat', id: MATERIALS.filter((x) => thornTakes(x.id))[(i * 7) % 60].id, qty: 1 };
       const open = landCard(g, ID)!.acts.filter((a) => !a.why);
       if (open.length) expect(landAct(g, ID, open[i % open.length].act)).toBe(true);
-      const now = value(g);
-      now.forEach((v, k) => expect(v).toBeGreaterThanOrEqual(was[k]));
-      was = now;
+      value(g).forEach((v, k) => expect(v).toBeGreaterThanOrEqual(was[k]));
+      tomorrow(g);
+      value(g).forEach((v, k) => expect(v).toBeGreaterThanOrEqual(first[k]));
+    }
+    // all six as dear as may hang: two a night go back to what hung there at first, and whose the others were is kept
+    const dear = MATERIALS.filter((m) => thornTakes(m.id)).sort((a, b) => b.baseValue - a.baseValue)[0].id;
+    const s = ensurePlaces(g.s);
+    [s.pegs, s.pegDay] = [THORN.pegs.map(() => ({ id: dear, by: 'Una' })), realmDay(g.now)];
+    const kept = JSON.stringify(s);
+    for (const left of [6, 4, 2, 0, 0]) {
+      expect(thornPegs(g).filter((p) => p.id === dear && p.by === 'Una')).toHaveLength(left);
+      expect(thornPegs(g).filter((p, i) => p.id === THORN.pegs[i] && !p.by)).toHaveLength(6 - left);
       tomorrow(g);
     }
-    expect(was.reduce((s, v) => s + v, 0)).toBeGreaterThan(first);
+    // (looking changes nothing that is saved; a list from before the day was kept stays as it is until a swap)
+    expect(JSON.stringify(s)).toBe(kept);
+    delete s.pegDay;
+    expect(thornPegs(g).every((p) => p.id === dear)).toBe(true);
   });
 
   it('with full bags, what does not fit waits in the mailbox', () => {
@@ -171,7 +183,7 @@ describe('the pegs are the realm\'s', () => {
       expect(bags(g)).toEqual({ ore_iron: 1 });
       expect(landCard(g, ID)!.acts.every((a) => !/today/.test(a.why ?? ''))).toBe(true);
       expect(row(g, 'swap:log_oak')).toMatchObject({ gain: `Hung by ${name}` });
-      expect(sitesFor(g)).toMatchObject({ places: { pegs: thornPegs(g) } });
+      expect(sitesFor(g)).toMatchObject({ places: { pegs: thornPegs(g), pegDay: realmDay(g.now) } });
       expect(landAct(g, ID, 'swap:log_oak')).toBe(true);
       expect(bags(g)).toEqual({ log_oak: 1 });
     });

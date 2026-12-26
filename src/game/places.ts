@@ -208,6 +208,8 @@ export interface PlacesSave {
   toll?: { out: number; back: number };
   /** The realm's too: what hangs on the six pegs of the Lost-and-Found Thorn, and who hung it ('': nobody remembers). */
   pegs?: { id: string; by: string }[];
+  /** The realm's: the realm day of the last swap there (thorn.ts `thornPegs`: the dearest are claimed overnight). */
+  pegDay?: number;
   /** The realm's: the adventurers (ids) who swapped at that thorn on realm day `d`, THORN.folkADay at most. */
   passers?: { d: number; who: string[] };
 }
@@ -290,6 +292,7 @@ export function ensurePlaces(s: Pick<PlayerWorld, 'places'>): PlacesSave {
     if (pegs) p.pegs = pegs;
     else delete p.pegs;
   }
+  if (p.pegDay !== undefined && !(p.pegs && Number.isSafeInteger(p.pegDay) && p.pegDay >= 0)) delete p.pegDay;
   const w = p.passers;
   if (w !== undefined && !(w && typeof w === 'object' && Number.isInteger(w.d) && Array.isArray(w.who) && w.who.length <= THORN.folkADay && w.who.every((id) => typeof id === 'string'))) delete p.passers;
   return p;
@@ -535,7 +538,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
         // the first climb: the forest's corners show from up here, and stay marked on the map
         for (const p of g.world.places ?? []) if (!p.realm && placeZone(placeDef(p)) === 1) mark(save, p.id, false);
         g.system(PLACE_LORE[site.id], '#e8d8a8');
-        g.toast('From the top you can see the Greenwood for miles. Its hidden corners are now marked on your map (M).', '#e8d8a8');
+        g.toast('From the top you can see the woods for miles. Its hidden corners are now marked on your map (M).', '#e8d8a8');
       }
       for (const line of lookoutView(g, site)) g.system(line, '#cfe0f0');
       seasonNote(g, site.id);

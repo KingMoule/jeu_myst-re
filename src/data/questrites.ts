@@ -36,7 +36,7 @@ export const RITES: RiteDef[] = [
     found: 'Posted on the Contract Board in the Sapwake',
     clue: 'Bring the bees a little light when the trunks run loud.',
     nudges: [
-      'The woods hum when the sap runs. Bees keep a split oak in the Greenwood, and a candle is a little light.',
+      'The woods hum when the sap runs. Bees keep a split oak in the woods outside Brindlehollow, and a candle is a little light.',
       'Gather 3 Sapgold Beads, brew a Sapwake Tonic, then take comb at the Bee Tree with a Tallow Taper in your pack.',
     ],
     steps: [
@@ -61,13 +61,13 @@ export const RITES: RiteDef[] = [
         take: true,
         miss: {
           items: 'The bees hum and do not let you near. They want a little light first: a Tallow Taper.',
-          place: 'The comb you want is at the Bee Tree, the split oak in the Greenwood.',
+          place: 'The comb you want is at the Bee Tree, the split oak in the woods outside Brindlehollow.',
         },
         mark: { spot: 'gw_beetree' },
       },
     ],
     reward: { gold: 160, thread: 'sapwake' },
-    journal: 'The bees took the taper like a gift and let you have the comb. The Greenwood hums a little warmer, and the Sapwake knows your hands.',
+    journal: 'The bees took the taper like a gift and let you have the comb. The woods hum a little warmer, and the Sapwake knows your hands.',
   },
   {
     id: 'rt_cinderwane',
@@ -103,13 +103,13 @@ export const RITES: RiteDef[] = [
         miss: {
           time: 'The stones are only warm from the day. The shard waits for the red sky.',
           items: 'The cairn has a gap in its top stones, shaped for something warm. A Kilnglass Shard, perhaps.',
-          place: 'The road\'s stones are at the Wayfarer\'s Cairn, on the Greenwood road.',
+          place: 'The road\'s stones are at the Wayfarer\'s Cairn, by the road outside Brindlehollow.',
         },
         mark: { spot: 'gw_cairn' },
       },
     ],
     reward: { gold: 160, thread: 'cinderwane' },
-    journal: 'The shard sat among the cairn\'s stones and held its warmth into the night. Travellers on the Greenwood road will find it there, and wonder who was kind.',
+    journal: 'The shard sat among the cairn\'s stones and held its warmth into the night. Travellers on that road will find it there, and wonder who was kind.',
   },
   {
     id: 'rt_greyrun',
@@ -118,7 +118,7 @@ export const RITES: RiteDef[] = [
     found: 'Posted on the Contract Board in the Greyrun',
     clue: 'Show the mist one of its own pearls from the top of the world, when the day is new.',
     nudges: [
-      'The mist fills the valleys, and only one place in the Greenwood stands above it. The day is new at Dawn.',
+      'The mist fills the valleys, and only one place in the woods outside Brindlehollow stands above it. The day is new at Dawn.',
       'Gather 3 Mistpearls, brew a Greyrun Veil, then show a Mistpearl from the Old Lookout at Dawn.',
     ],
     steps: [
@@ -145,7 +145,7 @@ export const RITES: RiteDef[] = [
         miss: {
           time: 'The mist lies thick and shows you nothing. It lifts a little when the day is new.',
           items: 'From up here the mist looks back at you, waiting. It would like one of its own pearls.',
-          place: 'The highest point in the Greenwood is the Old Lookout. Climb it.',
+          place: 'The highest point in the woods outside Brindlehollow is the Old Lookout. Climb it.',
         },
         mark: { spot: 'gw_lookout' },
       },
@@ -160,7 +160,7 @@ export const RITES: RiteDef[] = [
     found: 'Posted on the Contract Board in the Stillwhite',
     clue: 'Lay a bloom where the hollow keeps its secrets, when the town\'s windows are lit.',
     nudges: [
-      'Frost keeps the old things still. A rotten stump in the Greenwood has something wedged inside, and the lit windows mean Night.',
+      'Frost keeps the old things still. A rotten stump in the woods outside Brindlehollow has something wedged inside, and the lit windows mean Night.',
       'Gather 3 Frostcap Blooms, brew a Stillwhite Cordial, then lay a Frostcap Bloom in the Hollow Stump at Night.',
     ],
     steps: [
@@ -187,7 +187,7 @@ export const RITES: RiteDef[] = [
         miss: {
           time: 'The stump is a dark lump in a bright day. The frost keeps its hollows for the night.',
           items: 'The hollow wants a gift of its own kind: a Frostcap Bloom, kept cold.',
-          place: 'The hollow you want is the Hollow Stump, in the Greenwood.',
+          place: 'The hollow you want is the Hollow Stump, in the woods outside Brindlehollow.',
         },
         mark: { spot: 'gw_cache' },
       },
@@ -213,7 +213,7 @@ export interface RiddleSite {
   /** Combat levels it suits. */
   band: [number, number];
   via: string[];
-  /** Said in nudge 1, in place of the name ("a road marker in the Greenwood"). */
+  /** Said in nudge 1, in place of the name ("a road marker in the woods outside Brindlehollow"). */
   hint: string;
   /** What it may ask for. */
   items: { item: string; via: string[]; hint: string }[];
@@ -225,11 +225,11 @@ export const RIDDLE_SITES: RiddleSite[] = [
   {
     place: 'gw_cairn',
     band: [6, 24],
-    via: ['where wayfarers leave a stone for the road', 'at the heap of stones by the Greenwood road'],
-    hint: 'a road marker in the Greenwood, where travellers lay a stone',
+    via: ['where wayfarers leave a stone for the road', 'at the heap of stones by the woodland road'],
+    hint: 'a road marker in the woods outside Brindlehollow, where travellers lay a stone',
     items: [
       { item: 'herb_dawnpetal', via: ['a flower that wakes with the day', 'a bloom the first light opens'], hint: 'a herb from the meadows' },
-      { item: 'hide', via: ['the skin of a thing that lost a fight', 'a hide with the wolf still in it'], hint: 'a drop from the Greenwood\'s beasts' },
+      { item: 'hide', via: ['the skin of a thing that lost a fight', 'a hide with the wolf still in it'], hint: 'a drop from the beasts of the woods outside Brindlehollow' },
       { item: 'log_pine', via: ['a length of pale forest timber', 'a log of the tree that grows everywhere'], hint: 'felled with an axe' },
     ],
   },
@@ -237,7 +237,7 @@ export const RIDDLE_SITES: RiddleSite[] = [
     place: 'gw_beetree',
     band: [6, 30],
     via: ['to the split oak where the wild bees hum', 'where the bees keep their comb'],
-    hint: 'a hollow tree in the Greenwood full of bees',
+    hint: 'a hollow tree in the woods outside Brindlehollow, full of bees',
     items: [
       { item: 'gift_taper', via: ['a little light made of tallow', 'a slow flame rolled around a wick'], hint: 'something to light the way' },
       { item: 'beeswax', via: ['what the bees seal their cells with', 'a pale wax with a honey smell'], hint: 'it comes from a hive' },
@@ -297,11 +297,11 @@ export const RIDDLE_SITES: RiddleSite[] = [
   {
     place: 'gw_lookout',
     band: [14, 30],
-    via: ['to the top of the longest ladder in the Greenwood', 'up where the whole Greenwood lies below you'],
-    hint: 'a high watch platform in the Greenwood',
+    via: ['to the top of the longest ladder in the woods', 'up where the whole forest lies below you'],
+    hint: 'a high watch platform in the woods outside Brindlehollow',
     items: [
       { item: 'blk_slate', via: ['a dark slab that rings when you set it down', 'marsh stone cut true enough to build on'], hint: 'dressed at the Mason\'s Yard from the dark stone of the Mirefen crags' },
-      { item: 'st_fieldstone', via: ['a grey lump with the lichen still on it', 'a chip of whatever the ram last ran into'], hint: 'prised off a Greenwood crag, or left by a ram' },
+      { item: 'st_fieldstone', via: ['a grey lump with the lichen still on it', 'a chip of whatever the ram last ran into'], hint: 'prised off a woodland crag, or left by a ram' },
     ],
     since: 3,
   },
@@ -309,7 +309,7 @@ export const RIDDLE_SITES: RiddleSite[] = [
     place: 'gw_cache',
     band: [14, 30],
     via: ['to the dead tree where a poacher hid his sack', 'where a felled tree left an empty cup of wood'],
-    hint: 'what is left of a felled tree in the Greenwood, empty inside',
+    hint: 'what is left of a felled tree in the woods outside Brindlehollow, empty inside',
     items: [
       { item: 'crop_moonbarley', via: ['a pale grain that ripens on clear nights', 'an ear of grain the moon looks after'], hint: 'grown from seed in a Tilled Field' },
       { item: 'trap_mirevole', via: ['dark meat that smells of peat', 'lean meat from a snare set in the marsh'], hint: 'caught in a snare in the Mirefen' },

@@ -35,8 +35,35 @@ export function thornTakes(id: string): boolean {
 }
 
 const starters = (): Peg[] => THORN.pegs.map((id) => ({ id, by: '' }));
-/** What hangs there now: always six, in the order of the pegs. Not to be written to. */
-export const thornPegs = (g: Game): Peg[] => g.s.places?.pegs ?? starters();
+/** The pegs as the turns of the day left them, by the saved list they come from (the list a swap replaces, never edits). */
+const FALLEN = new WeakMap<Peg[], { days: number; pegs: Peg[] }>();
+/**
+ * What hangs there now: always six, in the order of the pegs. Not to be written to. At each turn of the realm's day the
+ * THORN.claimed dearest are gone, back to what hung there at first: a swap only ever makes a peg dearer, and six dear ones
+ * would shut the tree. Worked out from the day of the last swap, so nothing need run at midnight and the page agrees.
+ */
+export function thornPegs(g: Game): Peg[] {
+  const { pegs, pegDay } = g.s.places ?? {};
+  if (!pegs) return starters();
+  const days = pegDay === undefined ? 0 : Math.min(realmDay(g.now) - pegDay, THORN.pegs.length);
+  if (days <= 0) return pegs;
+  let was = FALLEN.get(pegs);
+  if (was?.days !== days) FALLEN.set(pegs, (was = { days, pegs: claim(pegs, days * THORN.claimed) }));
+  return was.pegs;
+}
+/** The `n` dearest go back to their first good, whichever stand above it. */
+function claim(pegs: readonly Peg[], n: number): Peg[] {
+  const out = [...pegs];
+  const first = starters();
+  for (; n > 0; n--) {
+    let top = -1;
+    for (let i = 0; i < out.length; i++)
+      if (MAT[out[i].id].baseValue > MAT[first[i].id].baseValue && (top < 0 || MAT[out[i].id].baseValue > MAT[out[top].id].baseValue)) top = i;
+    if (top < 0) break;
+    out[top] = first[top];
+  }
+  return out;
+}
 /** A save's pegs, mended one by one (places.ts `ensurePlaces`); undefined: nothing of them can be read. */
 export function mendPegs(v: unknown): Peg[] | undefined {
   if (!Array.isArray(v)) return undefined;
@@ -54,8 +81,10 @@ function pegOf(pegs: readonly Peg[], id: string): number {
 }
 /** The good on a peg changes. The only writer: what goes up is never worth less than what comes down. */
 function hang(g: Game, i: number, id: string, by: string): void {
+  const pegs = [...thornPegs(g)];
+  pegs[i] = { id, by };
   const s = ensurePlaces(g.s);
-  (s.pegs ??= starters())[i] = { id, by };
+  [s.pegs, s.pegDay] = [pegs, realmDay(g.now)];
 }
 
 /** What the player would hang for it: the least they carry that is worth as much. */
