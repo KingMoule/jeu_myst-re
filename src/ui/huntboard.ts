@@ -2,9 +2,10 @@
 // what the player is owed for those they slew. Taking it pins the way there, and on to the far town.
 import { escapeHtml, fmtDuration, fmtNum } from '../core/util';
 import { MONSTER } from '../data/monsters';
+import { HUNT_DUE_MAX } from '../data/wildlands';
 import type { Game } from '../game/game';
 import { act } from '../game/ops';
-import { huntEnds, huntHub, type HuntPosting } from '../game/realm/wildhunt';
+import { huntEnds, huntHub, openHunt, type HuntPosting } from '../game/realm/wildhunt';
 import { plainCell, rowHtml, sectHtml, tagHtml } from './kit/kit';
 import { whoWhen } from './needsboard';
 import { coinHtml } from './text';
@@ -51,14 +52,24 @@ function postingHtml(h: HuntPosting, took: boolean, left: number): string {
   });
 }
 
-/** The arrow leads to its ground, then to the town that pays. The page's own; a reload loses it, any board gives it again. */
-function pinHunt(g: Game, h: HuntPosting): void {
+/** The arrow leads to its ground, then to the town that pays. The page's own: nothing is saved of it (`repinHunt`). */
+function leadToHunt(g: Game, h: HuntPosting): boolean {
   const { guide } = g.world;
-  if (!guide) return;
+  if (!guide) return false;
   guide.setTarget(h.to);
   guide.setGround?.({ x: h.x, y: h.y, name: h.name, band: [h.level, h.level] });
   guide.update(g.p.x, g.p.y, g.now);
-  g.toast(`Pinned: ${h.name}, then ${h.toName}. Follow the gold arrow.`);
+  return true;
+}
+
+function pinHunt(g: Game, h: HuntPosting): void {
+  if (leadToHunt(g, h)) g.toast(`Pinned: ${h.name}, then ${h.toName}. Follow the gold arrow.`);
+}
+
+/** A page just opened: the arrow leads again to the hunt its player has taken, while it can still be slain. */
+export function repinHunt(g: Game): void {
+  const h = openHunt(g);
+  if (h && g.s.contracts.wildHunt?.took === h.slot) leadToHunt(g, h);
 }
 
 export function bindHuntBoard(el: HTMLElement, g: Game, done: () => void): void {
@@ -68,7 +79,9 @@ export function bindHuntBoard(el: HTMLElement, g: Game, done: () => void): void 
         const h = g.s.contracts.hunt;
         if (b.dataset.hunt === 'collect') act(g, 'collectHunt');
         else if (h && !h.by) {
-          const r = b.dataset.hunt === 'take' ? act(g, 'takeHunt') : 'ok';
+          // (a page has its answer before the realm's: what is owed is asked of its own copy first)
+          const owed = (g.s.contracts.wildHunt?.due?.length ?? 0) >= HUNT_DUE_MAX;
+          const r = b.dataset.hunt !== 'take' ? 'ok' : owed ? 'owed' : act(g, 'takeHunt');
           if (r === 'ok') pinHunt(g, h);
           else g.toast(r === 'owed' ? 'Collect what you are owed first.' : 'That hunt has come down.', 'var(--soft)');
         }
