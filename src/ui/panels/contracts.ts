@@ -14,6 +14,7 @@ import { countMat } from '../../game/inventory';
 import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, sponsorBlock, sponsorName, sponsorWait } from '../../game/gatherings';
 import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, gearTitle, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearReward, playerReward, repOf, repTier, type Contract, type GearContract } from '../../game/contracts';
 import { NEEDS_ABOUT, bindNeedsBoard, haveHtml, needsBoardHtml, readyNeeds, whoWhen } from '../needsboard';
+import { bindHuntBoard, huntBoardHtml } from '../huntboard';
 import { $ } from './shared';
 import type { UI } from '../ui';
 import { signs } from '../kit/signs';
@@ -263,6 +264,7 @@ export function renderContracts(ui: UI) {
     boardHead(sub),
     `${tabs}${can.length ? `<div class="card on-chalk ct-ready">${list('You can fill now', can)}</div>` : ''}${list('Contracts', rows(rest))}${open.length || gear.ready.length ? '' : emptyHtml('📜', 'The board is bare. New contracts go up every few minutes.')}
      ${list('Gear orders', gear.rest)}
+     ${huntBoardHtml(g)}
      ${grandHtml(ui)}
      ${gatheringHtml(ui)}
      ${needsBoardHtml(g, true)}
@@ -280,6 +282,10 @@ export function renderContracts(ui: UI) {
   const about = el.querySelector<HTMLDetailsElement>('#cabout');
   if (about) about.ontoggle = () => (view.about = about.open);
   bindNeedsBoard(el, g, () => {
+    ui.hideTip();
+    ui.dirty.station = true;
+  });
+  bindHuntBoard(el, g, () => {
     ui.hideTip();
     ui.dirty.station = true;
   });

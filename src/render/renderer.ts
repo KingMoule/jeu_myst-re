@@ -48,8 +48,7 @@ import { drawnAside, HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover,
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
-import { clayCut, clayDug, digTime, withClay, type ClayCut } from '../game/kiln';
-import { lookSpots } from '../game/look';
+import { clayCut, clayDug, digTime, type ClayCut } from '../game/kiln';
 import { fireAt, kilnWind } from '../game/kilnfire';
 import { CUT_HOLDS, WARE } from '../data/kiln';
 import { KILN_OPEN } from '../data/kilnopen';
@@ -310,7 +309,7 @@ import { drawPoolGround, poolRope } from './keepingpool';
 import { nightInk } from './nightink';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutBead, lookoutLamp, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
-import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lampHung, lampLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, thirdLight, usedToday } from '../game/places';
+import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lampHung, lampLit, lanternLit, placeOmen, placeSeen, placeSpent, thirdLight, usedToday } from '../game/places';
 import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
 import { OUTPOST_NAME, SCORCH_ID, SCORCH_NAME } from '../data/outpost';
@@ -347,9 +346,9 @@ const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), ne
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, markAnchor, houseStyle, houseWindows, serviceLabel, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
-import { avoidRects, canReach, covered, edgePoint, findTarget, markerQuiet, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
-import { markerSpec, shownTitle } from '../game/quests';
-import { NODE_DEF } from '../data/items';
+import { avoidRects, covered, edgePoint, markerQuiet, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
+import { markerTarget, shownMarker } from '../game/goaltarget';
+import { shownTitle } from '../game/quests';
 import { ROLE_INFO } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
@@ -4675,11 +4674,11 @@ export class Renderer implements Host3D {
     const g = this.g;
     const m = this.gm;
     // one marker: the guided goal's, else the pinned quest's (quests.ts markerSpec, the coexistence rule)
-    const goal = !g.delve && (pageGoals.way || pageGoals.look || g.s.settings.goalMarker !== false) ? markerSpec(g) : null;
+    const goal = shownMarker(g);
     if (this.t >= m.at || (goal?.key ?? '') !== m.key) {
       m.at = this.t + 0.4;
       const key = goal?.key ?? '';
-      const found = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: lookSpots(g, pageGoals.way ? null : pageGoals.look, withClay(g, goal.spec, markerSpots(g.world))), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH, reach: (x, y) => canReach(g.world, x, y) }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const found = goal?.spec ? markerTarget(g, goal.spec) : null;
       // out of a walled town the way is by a gate
       const w = g.world;
       const tgt = found && throughGate(found, g.p.x, g.p.y, w.gates, w.inWalls && ((x, y) => w.inWalls!(x, y)));

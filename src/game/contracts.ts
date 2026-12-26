@@ -14,6 +14,7 @@ import { awayRep, tellSeller } from './mail';
 import type { Gathering, GatheringLog } from './gatherings';
 import type { NeedsState } from './needs';
 import { AFTERMATH, AFTERMATH_COLOR, AFTERMATH_FILL, AFTERMATH_LOOK, type AftermathKind } from '../data/aftermath';
+import type { HuntOwn, HuntPosting } from './realm/wildhunt';
 
 /**
  * Town Contracts: townsfolk post requests for low-tier goods on the Contract Board.
@@ -113,6 +114,9 @@ export interface ContractsState {
   aftermathAt?: number;
   aftermaths?: number;
   aftermathFilled?: number;
+  /** The posted hunt (realm/wildhunt.ts; a server realm only), and the player's own part of it. Optional. */
+  hunt?: HuntPosting;
+  wildHunt?: HuntOwn;
 }
 
 /** A patron's order for a piece of equipment: any item of `base`, at least `minIlvl` and `minRarity`. */

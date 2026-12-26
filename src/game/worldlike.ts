@@ -147,6 +147,15 @@ export interface GameWorld extends WorldLike {
    * search): `zoneAt` makes the tile's chunk, seconds of work over the whole realm.
    */
   farZoneAt?(x: number, y: number): number;
+  /** A chunked realm only: the name of the land at (x, y), a town's yard or not, by the plan; '' at sea. */
+  landAt?(x: number, y: number): string;
+  /** A chunked realm only: its open lands of these zones, with the levels they are for (by the plan). */
+  landsOf?(zones: readonly number[]): { name: string; band: readonly [number, number] }[];
+  /**
+   * A chunked realm only: the nearest lair of a kind of monster of one land, as far as it is known; at most one sleeping
+   * chunk is read a call, so the first asks may say null or a farther one.
+   */
+  hauntNear?(kind: string, x: number, y: number): { x: number; y: number } | null;
 }
 
 /** A planned town where it stands: the plan's offsets count from the hub's middle tile (x, y). */

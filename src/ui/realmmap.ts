@@ -46,6 +46,9 @@ import {
   type UnwovenLand,
 } from './realmmapdata';
 import { unstirred } from '../game/wild/cairn';
+import { edgePoint, type GoalTarget } from '../game/goalmarker';
+import { markerTarget, shownMarker } from '../game/goaltarget';
+import { dart } from '../render/dart';
 import { signs } from './kit/signs';
 import { dress } from './cut/sheets';
 import { realmmap as realmmapSheet } from './cut/sheets/realmmap';
@@ -973,6 +976,7 @@ export class RealmMap {
     this.drawHubs(detail);
     this.drawLabels(detail);
     this.drawYou();
+    this.drawGoal();
     this.drawScale();
   }
 
@@ -1292,6 +1296,55 @@ export class RealmMap {
    * unwoven land's turn and its work's progress), then, closer in, crossings, beacon sites, districts' bands, elites
    * and places. A name that finds no free spot is left out (it shows when you zoom in).
    */
+  /** What the one goal marker points at (goaltarget.ts, as on the small map), looked for twice a second at most. */
+  private goalAt(): GoalTarget | null {
+    const now = performance.now();
+    const m = shownMarker(this.g);
+    const key = m?.key ?? '';
+    if (now >= this.goal.next || key !== this.goal.key) this.goal = { key, next: now + 500, tgt: m?.spec ? markerTarget(this.g, m.spec) : null };
+    return this.goal.tgt;
+  }
+  private goal: { key: string; next: number; tgt: GoalTarget | null } = { key: '', next: 0, tgt: null };
+
+  private goalPin(): GoalPin | null {
+    const t = this.goalAt();
+    if (!t) return null;
+    const [x, y] = this.toScreen(t.x, t.y);
+    return goalPinAt(x, y, this.W, this.H);
+  }
+
+  /** The goal: the small map's gold pin, its point on the place; beyond the view, a dart at the rim pointing there. */
+  private drawGoal() {
+    const pin = this.goalPin();
+    if (!pin) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(pin.x, pin.y);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = SOOT;
+    ctx.fillStyle = GOLD;
+    if (pin.turn !== null) {
+      ctx.rotate(pin.turn);
+      dart(ctx, PIN_R * 1.7);
+    } else {
+      const u = pin.up;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-PIN_R * 0.9, u * PIN_R * 1.5);
+      ctx.arc(0, u * PIN_R * 1.8, PIN_R, Math.PI - u * 0.3, u * 0.3, u > 0);
+      ctx.closePath();
+    }
+    // (black, chalk, black: it reads on the paper, on the fog and on a hub's own mark)
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = CHALK;
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+    ctx.fill();
+    if (pin.turn === null) blot(ctx, SOOT, 0, pin.up * PIN_R * 1.8, PIN_R * 0.38);
+    ctx.restore();
+  }
+
   private drawLabels(detail: number) {
     const ctx = this.ctx;
     const L = new Labels(ctx, this.W, this.H);
@@ -1305,6 +1358,12 @@ export class RealmMap {
       const [x, y] = this.toScreen(h.x + 0.5, h.y + 0.5);
       const r = this.hubRadius(h, detail) + 2;
       L.reserve(x - r, y - r, 2 * r, 2 * r);
+    }
+    // the goal and its name before any other: it is what one opens the map for
+    const pin = this.goalPin();
+    if (pin) {
+      L.reserve(pin.box[0], pin.box[1], pin.box[2], pin.box[3]);
+      L.put(this.goal.tgt!.label, pin.x, pin.y, 14, GOLD, 'bold', 0, LETTERS, pin.names, true);
     }
     // hubs: the capital and the starts first; unwoven hubs after the lands' names
     const hubName = (h: HubInfo) => {
@@ -1447,6 +1506,42 @@ export class RealmMap {
 }
 
 // ------------------------------------------------------------------ helpers
+
+/** The goal pin's head (px), and how far inside the rim it is held. */
+const PIN_R = 9;
+const PIN_PAD = 26;
+export interface GoalPin {
+  x: number;
+  y: number;
+  /** The way a dart points (radians) when the place is beyond the view; null: the pin stands on it. */
+  turn: number | null;
+  /** The pin stands over its place (-1), or hangs under it by the top rim (1). */
+  up: -1 | 1;
+  /** The box it fills: x, y, w, h. */
+  box: [number, number, number, number];
+  /** Where its name may go, from (x, y), the best first. */
+  names: (number | string)[][];
+}
+/** Where the goal is drawn on a w x h map, its place at (x, y) on the screen: always inside the view. */
+export function goalPinAt(x: number, y: number, w: number, h: number): GoalPin {
+  const left = (dx: number, dy: number) => [dx, dy, 'left'];
+  const right = (dx: number, dy: number) => [dx, dy, 'right'];
+  if (x < 4 || y < 4 || x > w - 4 || y > h - 4) {
+    const [ex, ey] = edgePoint(w / 2, h / 2, x - w / 2, y - h / 2, w, h, PIN_PAD) ?? [w / 2, h / 2];
+    const r = PIN_R * 1.7 + 4;
+    const over: (number | string)[] = [0, -r - 8];
+    const under: (number | string)[] = [0, r + 8];
+    const sides = ex > w / 2 ? [right(-r - 4, 0), right(PIN_R, -r - 8), right(PIN_R, r + 8)] : [left(r + 4, 0), left(-PIN_R, -r - 8), left(-PIN_R, r + 8)];
+    const flat = ey < h / 2 ? [under, over] : [over, under];
+    const rim = Math.abs(ex - w / 2) >= w / 2 - PIN_PAD - 1;
+    return { x: ex, y: ey, turn: Math.atan2(y - ey, x - ex), up: -1, box: [ex - r, ey - r, 2 * r, 2 * r], names: rim ? sides : [...flat, ...sides] };
+  }
+  const tall = PIN_R * 2.8 + 4;
+  const up = y > tall + 14 ? -1 : 1;
+  const mid = up * PIN_R * 1.8;
+  const beside = x > w / 2 ? [right(-PIN_R - 7, mid), left(PIN_R + 7, mid)] : [left(PIN_R + 7, mid), right(-PIN_R - 7, mid)];
+  return { x, y, turn: null, up, box: [x - PIN_R - 4, up < 0 ? y - tall : y, 2 * PIN_R + 8, tall], names: [...beside, [0, up * (tall + 9)], [0, -up * 13]] };
+}
 
 /** Crossings named at the realm zoom (the ones over barriers; land roads show from the Land zoom). */
 const REALM_CROSSING_MAJOR = new Set(['brindle_bridge', 'old_span', 'ferrymans_bell', 'heronford', 'hoarbridge', 'fellstair', 'cinder_notch_s', 'cinder_notch_n', 'smokestair_s', 'smokestair_n', 'scald_ladder', 'threadbridge']);

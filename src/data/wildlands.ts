@@ -28,11 +28,13 @@ export type WildKind = 'reeds' | 'wrecklamp';
 
 export interface WildLand extends LandDef {
   kind: WildKind;
+  /** Tiles round it where no beast starts a fight (they strike back all the same): its act asks for all of one's attention. */
+  still?: number;
 }
 
 /** Where each stands: its row of REALM2_PLACES (realm2.ts), under the same id. */
 export const WILD_LANDS: readonly WildLand[] = [
-  { id: 'wl_reeds', kind: 'reeds', name: 'The Answering Reeds', zone: 2, opens: 'card', hint: 'Three cut reeds in the bank. Click to blow one', spent: 'Quiet. It has sung enough for today' },
+  { id: 'wl_reeds', kind: 'reeds', name: 'The Answering Reeds', zone: 2, still: 6, opens: 'card', hint: 'Three cut reeds in the bank. Click to blow one', spent: 'Quiet. It has sung enough for today' },
   { id: 'wl_lamp', kind: 'wrecklamp', name: "The Wreckers' Lamp", opens: 'card', hint: 'A lamp where no harbour ever was. Click to look at it', spent: 'Burning. Whatever sees it will be in by Dawn' },
 ];
 
@@ -58,3 +60,45 @@ export const LAMP_FINDS: readonly { upTo: number; id: string; qty: number }[] = 
   { upTo: 80, id: 'fish_eel', qty: 4 },
   { upTo: 100, id: 'cur_coin', qty: 2 },
 ];
+
+// ---- the posted hunt (docs/design/wild2.md, "Release 2, slice 1"): one named wild beast at a time, on the Contract Boards.
+
+/** A road one kind may be hunted along: its two ends (REALM2_HUBS), and the road nodes it goes by where the short way misses the kind's land. */
+export interface HuntWay {
+  kind: string;
+  ends: readonly [string, string];
+  via?: readonly string[];
+}
+/** Never read back from a save (a posting keeps what it says), so a row may be tuned at any release. */
+export const HUNT_WAYS: readonly HuntWay[] = [
+  // (the two are neighbours: the way goes round by the heath, whose far side is a hare's)
+  { kind: 'whinhare', ends: ['gullwick', 'beaconhold'], via: ['C2'] },
+  { kind: 'whinhare', ends: ['gullwick', 'beaconhold'], via: ['C3'] },
+  { kind: 'filchbrock', ends: ['hollin_cross', 'scorchwell'] },
+  { kind: 'filchbrock', ends: ['brindlehollow', 'scorchwell'] },
+  { kind: 'filchbrock', ends: ['hollin_cross', 'lampwrights_landing'] },
+  // (along the ridge itself: the shore road is shorter and meets none)
+  { kind: 'cairnback', ends: ['scorchwell', 'beaconhold'], via: ['H1', 'H2', 'H3', 'H4', 'H5'] },
+];
+/** Seconds of the realm's clock a posting stays up. Each of the kinds has one of any three. */
+export const HUNT_SLOT = 8 * 3600;
+/** No adventurer sets out for one before it has been up this long, or while a player who is on has taken it. */
+export const HUNT_HEAD_START = 2 * 3600;
+/** The pay: gold for each of the beast's levels (as a bounty's), and more by this share of it for each 1000 tiles of road, up to a half. */
+export const HUNT_GOLD_PER_LEVEL = 22;
+export const HUNT_ROAD_SHARE = 0.4;
+export const HUNT_ROAD_CAP = 0.5;
+/** Affixes it may have: none that makes it faster (nobody would catch a hare) or that makes the fight twice as long. */
+export const HUNT_MODS = ['frenzied', 'vampiric'] as const;
+export const HUNT_COLOR = '#e8c46a';
+/** Pays a player may be owed at once: at this many they take no other before they have collected. */
+export const HUNT_DUE_MAX = 4;
+/** What an adventurer says who really slew it. {mob} its name, {spot} where. */
+export const HUNT_LINES = [
+  '{mob} is down, {spot}. The board can take its paper off.',
+  'Found {mob} {spot}. It found me first, but I finished it.',
+  "That's {mob} dealt with, {spot}. I'm walking the rest of the road slowly.",
+] as const;
+
+/** Is a wild beast posted on a realm's Contract Boards (game/realm/wildhunt.ts)? Off only for pins older than it (tests/before-hunt.ts). */
+export const WILD_HUNT = { on: true };

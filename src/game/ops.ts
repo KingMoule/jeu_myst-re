@@ -21,6 +21,7 @@ import type { Station } from './world';
 import { pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type GatherGroup, type WeaponFamily } from './attune';
 import { barterBuy, barterSell } from './campbarter';
 import { sponsorCaravan } from './caravans';
+import { collectHunt, takeHunt } from './realm/wildhunt';
 import { grandDeliver, playerGearHandIn, playerHandIn, setPlayerTitle } from './contracts';
 import { inviteAlly } from './delveallies';
 import { beginDelve } from './dungeon';
@@ -309,6 +310,8 @@ export const OPS = {
   resetGatherAttunements: { args: ['enum:hew|wild'], run: (g: Game, k: GatherGroup) => resetGatherAttunements(g, k), ok: (r: boolean) => (r ? null : 'gold'), sent: true },
   setPlayerTitle: { args: ['id'], run: (g: Game, id: string) => setPlayerTitle(g, id), at: BOARD, ok: truthy, sent: true },
   playerHandIn: { args: ['idx'], run: (g: Game, id: number) => playerHandIn(g, id), at: BOARD, ok: okWord, sent: 'ok' },
+  takeHunt: { args: [], run: (g: Game) => takeHunt(g), at: BOARD, ok: okWord, sent: 'ok' },
+  collectHunt: { args: [], run: (g: Game) => collectHunt(g), at: BOARD, ok: okWord, sent: 'ok' },
   playerGearHandIn: { args: ['idx'], run: (g: Game, id: number) => playerGearHandIn(g, id), at: BOARD, ok: okWord, sent: 'ok' },
   grandDeliver: { args: ['id'], run: (g: Game, mat: string) => grandDeliver(g, mat), at: BOARD, ok: (r: string) => (r === 'ok' || r === 'done' ? null : r), sent: 'ok' },
   playerFill: { args: ['idx'], run: (g: Game, id: number) => playerFill(g, id), at: BOARD, ok: okWord, sent: 'ok' },

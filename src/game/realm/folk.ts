@@ -30,6 +30,7 @@ import { Band } from './band';
 import type { BandBodies, Drawn, Order } from './bandkit';
 import { CHUNK } from './chunk';
 import { CN } from './chunkstore';
+import { huntErrand, huntPrey } from './wildhunt';
 import { FolkTalk } from '../chatfolk';
 import { COMPANY, CROWD, LIVE_OUT, LIVE_R, PLANS_PER_TICK, type Act, type Body, type FolkLink } from './folkkit';
 import type { RealmSite } from './content';
@@ -1096,6 +1097,10 @@ export class Folk implements FolkLink, BandBodies {
 
   /** A spawner of their level; none anywhere: the district whose highest is the nearest under them. */
   private fightGround(a: AgentState, cl: number): Spot | null {
+    // (the board's posted beast, for the one who goes out for it: no dice)
+    const posted = huntErrand(this.g, a.id, cl);
+    const by = posted && this.stand(posted);
+    if (by) return { at: by, yields: '' };
     const open = this.open();
     const fit = (s: Holding['haunts'][number]) => suits(s.level, cl) && !wildAbed(this.g, s.def);
     let has = open.filter((d) => this.holding(d).haunts.some(fit));
@@ -1655,7 +1660,7 @@ export class Folk implements FolkLink, BandBodies {
     let best: Monster | null = null;
     let bd = FOE_R;
     for (const m of this.g.monsters) {
-      if (m.dead || m.boss || m.elite || m.level > most || (m.def.wild && wildLeave(this.g, m))) continue;
+      if (m.dead || m.boss || (m.elite && !huntPrey(this.g, a.id, m)) || m.level > most || (m.def.wild && wildLeave(this.g, m))) continue;
       const d = dist(a.x, a.y, m.x, m.y);
       if (d > bd || !this.unclaimed(a, m) || this.byPlayer(m)) continue;
       best = m;

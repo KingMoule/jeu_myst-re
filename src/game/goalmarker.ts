@@ -2,7 +2,7 @@
 // Pure: everything it needs comes in as plain data, so it is easy to test and cheap to call a few times a second.
 import { GOAL_ORDER, REALM_CLOSED_GOALS, goalOpen, goalText, type Goal } from './goals';
 import { KILN_OPEN } from '../data/kilnopen';
-import { ZONES } from '../data/monsters';
+import { MONSTER, ZONES } from '../data/monsters';
 import { unstirred } from './wild/cairn';
 import type { Station } from './world';
 import type { GameWorld } from './worldlike';
@@ -10,9 +10,11 @@ import type { PlayerAction } from './game';
 
 /**
  * What a goal points at in the world: a spot is one of MarkerWorld.spots by kind (a place, a warren, the Stair); a
- * zone is a whole land (a quest step's 'zone' mark: "somewhere in the Mirefen"), pointed at only from outside it.
+ * zone is a whole land (a quest step's 'zone' mark: "somewhere in the Mirefen"), pointed at only from outside it; on a
+ * chunked realm, only its `lands` of those families. A haunt is where a kind of monster lives: the nearest one about, else
+ * the lair the spots give for it (`haunt:<kind>`, haunts.ts).
  */
-export type GoalTargetSpec = { node: string } | { station: string } | { monster: true; near?: string } | { spot: string } | { zone: number[] };
+export type GoalTargetSpec = { node: string } | { station: string } | { monster: true; near?: string } | { spot: string } | { haunt: string } | { zone: number[]; lands?: readonly string[] };
 
 /** Goals with a meaningful world target. Goals not listed here (levels, gold, gear slots...) show no marker. */
 export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
@@ -128,6 +130,8 @@ export interface MarkerWorld {
   spots?: readonly MarkerSpot[];
   /** The zone of a tile (for 'zone' specs; without it they find nothing). */
   zoneAt?: (x: number, y: number) => number;
+  /** A chunked realm: the land of a tile by name (GameWorld.landAt), for a 'zone' spec with `lands` and its label. */
+  landAt?: (x: number, y: number) => string;
   /** Map size in tiles, for the 'zone' search (default 200 x 200). */
   mapW?: number;
   mapH?: number;
@@ -192,7 +196,17 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
     const x = st.x + 0.5, y = st.y + 0.5;
     return { x, y, kind: 'station', label: st.name, ref: st.id, dist: d(x, y) };
   }
-  if ('zone' in spec) return findZone(spec.zone, w);
+  if ('zone' in spec) return findZone(spec.zone, w, spec.lands);
+  if ('haunt' in spec) {
+    const name = MONSTER[spec.haunt]?.name;
+    let near: GoalTarget | null = null;
+    for (const m of w.monsters) {
+      if (m.dead || m.elite || m.name !== name) continue;
+      const dd = d(m.x, m.y);
+      if (!near || dd < near.dist) near = { x: m.x, y: m.y, kind: 'monster', label: m.name, ref: '', dist: dd };
+    }
+    return near ?? findTarget({ spot: `haunt:${spec.haunt}` }, w, nodeName);
+  }
   if ('spot' in spec) {
     let best: GoalTarget | null = null;
     for (const p of w.spots ?? []) {
@@ -272,17 +286,21 @@ export function zoneLabel(z: number): string {
   return /^the /i.test(n) || z === 0 ? n : `the ${n}`;
 }
 
+/** A realm's land as a place in a sentence ("the Mirefen", "Brindle Vale"). */
+export const landLabel = (name: string): string => (/^(the |sallowmere levels|mirefen|wrackline|ashen reach|kilnback ridges|whitewold|clinkerlands)/i.test(name) ? `the ${name.replace(/^the /i, '')}` : name);
+
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /**
  * A 'zone' target: null while the player stands in one of the zones (the step is somewhere around them, the marker
  * keeps quiet), else the nearest point a few tiles inside the nearest of them (a coarse grid search, at most ~6.4k looks).
  */
-function findZone(zones: readonly number[], w: MarkerWorld): GoalTarget | null {
-  const at = w.zoneAt;
-  if (!at || !zones.length || zones.includes(at(w.px, w.py))) return null;
+function findZone(zones: readonly number[], w: MarkerWorld, lands?: readonly string[]): GoalTarget | null {
+  const at = w.zoneAt, land = w.landAt;
+  const meant = (x: number, y: number) => zones.includes(at!(x, y)) && (!lands || !land || lands.includes(land(x, y)));
+  if (!at || !zones.length || meant(w.px, w.py)) return null;
   const W = w.mapW ?? 200, H = w.mapH ?? 200;
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && zones.includes(at(x, y));
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && meant(x, y);
   // a bigger map gets a coarser grid: never more than ~80 x 80 looks
   const step = Math.max(ZONE_STEP, Math.ceil(Math.max(W, H) / 80));
   let best: GoalTarget | null = null;
@@ -291,7 +309,7 @@ function findZone(zones: readonly number[], w: MarkerWorld): GoalTarget | null {
     for (let x = step / 2; x < W; x += step) {
       if (!inside(x, y)) continue;
       const dd = Math.hypot(x - w.px, y - w.py);
-      const t: GoalTarget = { x, y, kind: 'zone', label: cap(zoneLabel(at(x, y))), ref: String(at(x, y)), dist: dd };
+      const t: GoalTarget = { x, y, kind: 'zone', label: cap(land ? landLabel(land(x, y)) : zoneLabel(at(x, y))), ref: String(at(x, y)), dist: dd };
       if (!edge || dd < edge.dist) edge = t;
       // aim a little way in: the ground ZONE_DEPTH tiles further along the same ray is still this land
       const k = (dd + ZONE_DEPTH) / (dd || 1);

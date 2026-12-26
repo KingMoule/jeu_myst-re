@@ -4260,3 +4260,19 @@
   slip everywhere (`slipHtml`, `gearName`, `kit.ts`); the riddle card has its X; level and count stand clear in a bag cell.
 - The keyboard alone opens, moves, acts and closes in bags, crafting, market, questbook and Contract Board; focus stays in a window when the pressed control goes.
   No unit test holds it: it was pressed in a page only. Recipes one cannot make are still out of its reach.
+
+## v0.265.0 — A reason to set out
+- Priority served: content at every stage, on the realm. The wild's release 2, first slice (`docs/design/wild2.md`; `game/realm/wildhunt.ts`, `ui/huntboard.ts`): every 8 hours the
+  Contract Board posts one named, tougher wild beast at a spot between two towns; taken at any board, paid at the far one, once per posting per player. What is owed does not lapse.
+- Beaten to it: the card says by whom and when the next goes up, and the slot is free. Adventurers of the level go too, only on ground a player keeps awake, with one line from the real kill.
+- Pay over 30 slots of two seeds: levels 4-12 about 115-400 g, 18-22 450-660 g, 42-51 1390-1720 g. Its choice has its own dice; solo and its hashes are unchanged.
+- Saves: optional fields only. Tests: `wildhunt`; the two host pins older than it leave it out (`tests/before-hunt.ts`).
+- The gate found a hunt that one player walking away could freeze for all, and a fight wiped at the turn of the slot: both mended. Pressed in a page once: take, slay, collect. The pin on the way is lost on a reload; the board gives it back.
+
+Quests on the realm know where they are:
+- A 'zone' step names and marks the realm's own land (`stepLands`, `quests.ts`), from its quest's levels and what its words name; a place named openly is marked itself.
+- A step whose place is meant to be found (17 quests) stays silent: no name, no marker, no lands on its card (`stepHides`). Before, a wrong solo land stood there.
+- The realm map shows the tracked quest's pin at every zoom, a dart at the rim when it is out of view. Map and world arrow share `game/goaltarget.ts`.
+- The Answering Reeds: no beast starts a fight within 6 tiles (`still`, `quietGround`); a hero of 14 at rest died 2, 6 and 6 times in 180 s there, now none. No spawner moved.
+- `q_crate_off_gullwick`'s hunt marks the nearest lair (`{ haunt }`), still about 148 tiles from the lamp.
+- Solo's simhash unchanged. Tests: `realmquest`. Not checked: a live home server, the map in classic 2D, a beast struck from inside the clearing.
