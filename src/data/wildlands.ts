@@ -47,7 +47,7 @@ export const REED_FINDS: readonly { upTo: number; id: string; qty: number }[] = 
   { upTo: 100, id: 'hide', qty: 2 },
 ];
 
-/** What a pilferer has in its jaws (docs/design/wild2.md §2.2; by a hash of the beast and the minute, out of 100). */
+/** What a pilferer has in its jaws (docs/design/wild2.md §2.2; by a hash of the beast and the minute it found it, out of 100). */
 export const PILFER_FINDS: readonly { upTo: number; id: string; qty: number }[] = [
   { upTo: 45, id: 'honeycomb', qty: 1 },
   { upTo: 80, id: 'fish_bream', qty: 1 },

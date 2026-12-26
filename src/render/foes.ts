@@ -274,7 +274,8 @@ export const HARE_ROWS: string[][] = [
   ['................', '................', '................', '................', '................', '................', '.....nnaac......', '...ccccccaaccc..', '.acHHHHcccccHecc', '.aacccccccccccn.', '..cCCccccccaa...', '.llC.....CC.ll..', 'll...........ll.', '................'],
 ];
 // a filcher of the brakes: low and broad, a pale stripe from its nose down its whole back, a skirt of fur to its claws.
-// 0-1 walking; 2 walking with something bright in its jaws; 3 cornered: its back up, teeth shown
+// 0-1 walking; 2 walking with a dull bundle in its jaws; 3 cornered: its back up, teeth shown; 4-5 as 2 and 3, a gleaming
+// thing in its jaws (y Y)
 const BROCK_TOP = [
   '................',
   '................',
@@ -287,26 +288,24 @@ const BROCK_TOP = [
   'aHcccccccCaeaaa.',
   '.ccccccccCCCnaan',
 ];
+const BROCK_UP = [
+  '................',
+  '.....a..a.......',
+  '..a.aa.aa.a.....',
+  '..aaaaaaaaa.....',
+  '..aaHHHHaaa.....',
+  '..aHcccccHaa....',
+  '.aHccccccccaac..',
+  '.aHcccccccHaaa..',
+  '.accccccccHeaaan',
+];
 export const BROCK_ROWS: string[][] = [
   [...BROCK_TOP, 'CcccCcCccCCaaa..', 'wcCwcCwccCwC....', '.CnnC.CCCnnC....', '..kkk....kkk....'],
   [...BROCK_TOP, 'CcccCcCccCCaaa..', 'wcCwcCwccCwC....', 'Cnn.C.CC.CnnC...', 'kkk.......kkk...'],
-  [...BROCK_TOP.slice(0, 9), '.ccccccccCCCnaan', 'CcccCcCccCCaakrr', 'wcCwcCwccCwC.rkr', '.CnnC.CCCnnC..r.', '..kkk....kkk....'],
-  [
-    '................',
-    '.....a..a.......',
-    '..a.aa.aa.a.....',
-    '..aaaaaaaaa.....',
-    '..aaHHHHaaa.....',
-    '..aHcccccHaa....',
-    '.aHccccccccaac..',
-    '.aHcccccccHaaa..',
-    '.accccccccHeaaan',
-    'aacccccccccnkskk',
-    'a.cCccccccCCss..',
-    '..CwcCwCcwCCkkk.',
-    '..Cnn..C.CnnC...',
-    '..kkk....kkk....',
-  ],
+  [...BROCK_TOP.slice(0, 9), '.ccccccccCCCnaan', 'CcccCcCccCCaanbb', 'wcCwcCwccCwC.bsb', '.CnnC.CCCnnC.bbb', '..kkk....kkk....'],
+  [...BROCK_UP, 'aacccccccccnkskk', 'a.cCccccccCCss..', '..CwcCwCcwCCkkk.', '..Cnn..C.CnnC...', '..kkk....kkk....'],
+  [...BROCK_TOP.slice(0, 9), '.ccccccccCCCnaaY', 'CcccCcCccCCaayYy', 'wcCwcCwccCwC.yYY', '.CnnC.CCCnnC..yy', '..kkk....kkk....'],
+  [...BROCK_UP, 'aacccccccccnkYyk', 'a.cCccccccCCsyYy', '..CwcCwCcwCCkkyy', '..Cnn..C.CnnC...', '..kkk....kkk....'],
 ];
 // a walker of the ridges: a heap of stones under one flat slab, up on bent knees. 0-1 walking; 2 heaped, round and
 // dull as the stones about it (no eyes: a seam under the slab and its lichen tell); 3 getting up: the slab tips, a foot
