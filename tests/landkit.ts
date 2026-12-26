@@ -16,7 +16,7 @@ import { mine, refOf } from '../src/game/actor';
 import type { Game } from '../src/game/game';
 import { knowsRecipe } from '../src/game/contracts';
 import { keepsakeEarned } from '../src/game/homestead';
-import { addMat, countMat } from '../src/game/inventory';
+import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { newQuestSave, questStatus } from '../src/game/quests';
 import { questFor } from '../src/game/townanswers/quests';
 import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
@@ -137,7 +137,7 @@ export class Hand {
     expect(this.op('craftStart', rcp.id, times).err).toBeNull();
     for (let i = 0; i < 3000 && this.me((g) => g.action?.type === 'craft'); i++) tick();
   }
-  /** One unit cut from a node near the weir's bank, or anywhere the realm holds one awake; `from`: the good its node is known by. */
+  /** One unit cut (what luck adds is put away) from a node near the weir's bank, or anywhere the realm holds one awake; `from`: the good its node is known by. */
   gather(mat: string, from = mat) {
     const had = this.has(mat);
     const n = this.me((g) => {
@@ -151,6 +151,8 @@ export class Hand {
     expect(o.host.intent(this.pid, { t: 'gather', x: n.x, y: n.y })).toBeNull();
     for (let i = 0; i < 1500 && this.has(mat) === had; i++) tick();
     expect(this.has(mat)).toBeGreaterThan(had);
+    // (a season's luck cuts a second one now and then, and which cut has it hangs on how fast the machine makes its chunks)
+    this.me((g) => void removeMat(g.p.inv, mat, this.has(mat) - had - 1));
     this.put(spot[0] + 0.5, spot[1] + 0.5);
   }
   /** `n` clean swings at the sack: in while the ring shows, a step out as it lands. `lazy`: this one stays in. */

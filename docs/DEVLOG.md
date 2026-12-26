@@ -4320,3 +4320,5 @@ Adventurers wish for what can be had:
   the older daily places roll differently once, at this release; solo is unchanged. And `placeAt` knew one column of tiles, so the outer holes and cairns took no click (`WIDE`).
 - Fights, 24 each in ordinary gear: a 20 beats the tenant in 3-4.5 s; a 48 beats the Cairnback in 7.5-10.5 s with 44-73 % of its life left on average. Solo's simhash unchanged; no pin moved.
 - Not checked: two pages on one live server (several players in tests only), whether adventurers join in, frame cost.
+- The deploy of v0.266.1 failed on a test, not on the game: `questwild` counted logs exactly, and a season's lucky second log depends on the dice, which shift when a slow machine makes its chunks later
+  (`server/realm.ts`, the jobs' budget is in real time). `landkit`'s `gather` now puts the luck away, as its name says; the 13 seeds that failed pass.
