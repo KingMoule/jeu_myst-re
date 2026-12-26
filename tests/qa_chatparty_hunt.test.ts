@@ -67,6 +67,6 @@ describe('hunt v0.163-v0.165: chat director + parties over a long run', () => {
     }
     const g2 = new Game(migrate(JSON.parse(saveJson(g.s))), SEED);
     for (let i = 0; i < 300; i++) g2.update(0.1);
-    for (const l of said) expect(l).not.toMatch(/\{[a-z]+\}|undefined|NaN/i);
+    for (const l of said) expect(l).not.toMatch(/\{[a-zA-Z]+\}|undefined|NaN/); // (NaN as it is spelled: a guild may well be a Covenant)
   });
 });
