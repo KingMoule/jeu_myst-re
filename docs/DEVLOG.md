@@ -4277,7 +4277,7 @@ Quests on the realm know where they are:
 - `q_crate_off_gullwick`'s hunt marks the nearest lair (`{ haunt }`), still about 148 tiles from the lamp.
 - Solo's simhash unchanged. Tests: `realmquest`. Not checked: a live home server, the map in classic 2D, a beast struck from inside the clearing.
 
-## vNEXT — Polish: found in the dark, and found again
+## v0.265.1 — Polish: found in the dark, and found again
 - The Cairnback has a pale edge on its stones once it is up (3D night bench, idle: edge 10.7 to 18.4, the middle beast 15); as a heap it is drawn as before. New: `pale` in a
   coat, and a coat of its own for one frame (`look:frame`, `render/coats.ts`).
 - The Whinhare and the Mossweaver take more of the light foes have near the player at night (`foeMost`; edge close by 12 to 23 and 9 to 16, at the light's end they stay low).
