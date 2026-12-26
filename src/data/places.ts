@@ -348,6 +348,12 @@ export const THORN_LINES: readonly string[] = [
   'One {hung} for one {took} at the thorn. No talk, no tax.',
   'The thorn had {took}. It has {hung} now. Do not tell Sabeth what I gave.',
 ];
+/** The same, of a good whose peg still says who hung it. */
+export const THORN_FROM: readonly string[] = [
+  '{took} off the thorn. {by} hung it. I owe {by} a nod.',
+  'Whoever {by} is, they left {took} on the thorn. It is mine now, and my {hung} is up.',
+  'Hung {hung} on the thorn, took what {by} left. {took}. Fair.',
+];
 
 /** Adventurers stopping at a place: each line follows a real visit. */
 export const PLACE_LINES: Record<string, string[]> = {

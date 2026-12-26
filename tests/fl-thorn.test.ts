@@ -246,10 +246,13 @@ describe('passers-by', () => {
     const g = player(12);
     g.s.time += untilNextDay(g.now) + 1;
     const who = g.s.agents.slice(0, 12);
-    who.forEach((a, i) => ((a.bag = { [i % 2 ? 'log_oak' : 'leather_barktan']: 2, ore_cobalt: 1, gift_taper: 1 }), (a.beliefs = {}), delete a.goal));
+    // (dearer than anything there at first, and of several kinds: no more than two alike go up)
+    const EVEN = MATERIALS.filter((m) => thornTakes(m.id) && m.baseValue >= 10 && m.baseValue <= THORN.folkMost).slice(0, 4).map((m) => m.id);
+    expect(EVEN).toHaveLength(4);
+    who.forEach((a, i) => ((a.bag = { [EVEN[i % EVEN.length]]: 2, ore_cobalt: 1, gift_taper: 1 }), (a.beliefs = {}), delete a.goal));
     // (at the catalogue's prices none of them gains: nothing is swapped)
     expect(passBy(g, who, 600)).toBe(0);
-    for (const a of who) a.beliefs = { log_oak: 2, leather_barktan: 2 };
+    for (const a of who) a.beliefs = Object.fromEntries(EVEN.map((id) => [id, 0.5]));
     const before = held(g, who);
     const was = value(g);
     const n = passBy(g, who, 80_000);
@@ -272,6 +275,34 @@ describe('passers-by', () => {
     expect([dear.length > 0, plain.length > 0, THORN.folkMost < MAT.leather_barktan.baseValue]).toEqual([true, true, true]);
     for (const m of dear) expect(passerSwap(g, has(m.id)), m.id).toBeNull();
     for (const m of plain) expect(passerSwap(g, has(m.id))?.hang, m.id).toBe(m.id);
+  });
+  it('hangs no third of a kind, and always names the player whose good they take', () => {
+    const g = player(1);
+    const a = g.s.agents[0];
+    const s = ensurePlaces(g.s);
+    const at = g.world.placeSpot!(ID, true)!;
+    const said: string[] = [];
+    g.sim.queueLine = ((_who: string, text: string) => void said.push(text)) as typeof g.sim.queueLine;
+    a.online = true;
+    [a.bag, a.beliefs] = [{ log_oak: 9 }, { log_oak: 1 }];
+    s.pegs = THORN.pegs.map((id, i) => ({ id: i < 2 ? 'log_oak' : id, by: '' }));
+    expect(passerSwap(g, a)).toBeNull();
+    for (let d = 0; d < 8; d++) {
+      tomorrow(g);
+      g.s.time += 3000;
+      s.pegs = THORN.pegs.map((id) => ({ id, by: g.p.name }));
+      delete s.pegDay;
+      said.length = 0;
+      for (let t = 0; t < 600; t++) {
+        g.s.time += 1;
+        [a.x, a.y, a.hp] = [at.x + 2, at.y, 50];
+        if (thornPass(g, a)) break;
+      }
+      expect(s.passers?.who).toEqual([a.id]);
+      expect(said).toHaveLength(1);
+      expect(said[0]).toContain(g.p.name);
+      expect(said[0]).not.toMatch(/[{}]/);
+    }
   });
   it('takes what they are after even at a loss, and never hangs it', () => {
     const g = player(1);

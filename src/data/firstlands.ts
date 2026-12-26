@@ -110,4 +110,6 @@ export const THORN = {
   folkMost: 12,
   /** At each turn of the realm's day the dearest so many are claimed, and what hung there at first is back. */
   claimed: 2,
+  /** Passers-by hang no more than so many of one good. */
+  alike: 2,
 } as const;

@@ -9,7 +9,7 @@ import type { GameWorld } from './worldlike';
 import type { Payee } from './shares';
 import { cairnHit, cairnHours, cairnTaken, cairnTick, heaped } from './wild/cairn';
 import { cutOff, denned, pilferDeath, pilferHit, pilferTaken, pilferTick } from './wild/pilfer';
-import { wokenTick } from './wild/wake';
+import { wokenDeath, wokenTick } from './wild/wake';
 import { yokedDeath, yokedHit, yokedTaken, yokedTick } from './wild/yoked';
 import { stalk, waryDeath, waryHit, waryTaken, waryTick } from './wild/wary';
 
@@ -70,6 +70,7 @@ export function wildHit(g: Game, m: Monster, src: Ref, fresh: boolean): void {
 
 /** It has fallen, and `pay` have been paid (as onRegionalDeath). */
 export function wildDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]): void {
+  if (m.woken) wokenDeath(g, m, killer, pay);
   if (m.def.behavior === 'pilfer') pilferDeath(g, m, killer, pay);
   else if (m.def.behavior === 'wary') waryDeath(g, m, pay);
   else if (m.def.behavior === 'yoked') yokedDeath(g, m);

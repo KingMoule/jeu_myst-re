@@ -4,8 +4,9 @@
 import { RNG } from '../../core/rng';
 import { THORN } from '../../data/firstlands';
 import { MAT } from '../../data/items';
-import { THORN_LINES } from '../../data/places';
+import { THORN_FROM, THORN_LINES } from '../../data/places';
 import { dayPhase, timeOfDay } from '../../render/daylight';
+import { charOf } from '../actor';
 import type { Game } from '../game';
 import type { LandActRow, LandHandler } from '../firstlands';
 import { ensurePlaces, placeSay, placeSite } from '../places';
@@ -168,6 +169,8 @@ export function passerSwap(g: Game, a: AgentState): { take: string; hang: string
   let most = -Infinity;
   for (const own in a.bag) {
     if (!(a.bag[own] >= 1) || own === after || !thornTakes(own) || MAT[own].baseValue > THORN.folkMost) continue;
+    // (no third of a kind: six pegs that are all alike are no choice to anybody)
+    if (pegs.filter((p) => p.id === own).length >= THORN.alike) continue;
     for (const { id } of pegs) {
       if (id === own || MAT[own].baseValue < MAT[id].baseValue) continue;
       const gain = worth(id) - worth(own) + (id === after ? 1000 : 0);
@@ -194,13 +197,17 @@ export function thornPass(g: Game, a: AgentState): boolean {
   if (who.includes(a.id)) return false;
   const swap = passerSwap(g, a);
   if (!swap) return false;
-  hang(g, pegOf(thornPegs(g), swap.take), swap.hang, a.name);
+  const from = pegOf(thornPegs(g), swap.take);
+  const { by } = thornPegs(g)[from];
+  hang(g, from, swap.hang, a.name);
   if ((a.bag[swap.hang] -= 1) <= 0) delete a.bag[swap.hang];
   g.ledgerGoods('out', 'firstlands', swap.hang, 1);
   g.giveMat(a.id, swap.take, 1);
   g.ledgerGoods('in', 'firstlands', swap.take, 1);
   ensurePlaces(g.s).passers = { d: day, who: [...who, a.id] };
   rt.next = g.now + rt.r.range(...REST);
-  if (rt.r.chance(TELLS)) placeSay(g, a, rt.r.pick(THORN_LINES).replace('{hung}', MAT[swap.hang].name).replace('{took}', MAT[swap.take].name));
+  // (what a player hung is always spoken of, with their name; another adventurer's now and then)
+  const player = g.roster.some((p) => charOf(g, p).name === by);
+  if (player || rt.r.chance(TELLS)) placeSay(g, a, rt.r.pick(by && by !== a.name ? THORN_FROM : THORN_LINES).replaceAll('{by}', () => by).replace('{hung}', MAT[swap.hang].name).replace('{took}', MAT[swap.take].name));
   return true;
 }
