@@ -23,6 +23,8 @@ export const PILFER_ROAM = 8;
 export const PILFER_RUN = 1.75;
 /** Whoever stands this near its hole, or this near the line it runs, has cut it off. */
 export const PILFER_CUT = 1.6;
+/** Cut off by one it may not fight, or stuck, it turns on the nearest it may within this of it, and on nobody farther (out of a bow's reach by a little). */
+export const PILFER_TURN = 12;
 /** Seconds it stays under; seconds until it has found something new to carry. */
 export const DEN_TIME = 20;
 export const FIND_TIME = 45;
@@ -138,12 +140,13 @@ function inTheWay(m: Monster, den: Hole, x: number, y: number): boolean {
 const foe = (g: Game, a: Actor, m: Monster): boolean => g.engageable(a, m) || (m.contrib.has(a.ref) && g.fitToFight(a, m));
 
 /**
- * The nearest to `m` of those in its way to `den` (null: anywhere at all): a player it may turn on (`all`: one who only
+ * The nearest to `m` of those in its way to `den` (null: anywhere within PILFER_TURN of it): a player it may turn on (`all`: one who only
  * stands there on quiet ground too), or an adventurer whose target it is. Null: nobody.
  */
 function inItsWay(g: Game, m: Monster, den: Hole | null, all = false): Ref | null {
   let best: Ref | null = null;
-  let bd = Infinity;
+  // (whoever is in its way is no farther from it than the hole and PILFER_CUT more: the rest are not looked at twice)
+  let bd = den ? dist(m.x, m.y, den[0], den[1]) + PILFER_CUT + 0.01 : PILFER_TURN;
   const roster = g.roster;
   for (let i = 0; i < roster.length; i++) {
     const c = charOf(g, roster[i]);

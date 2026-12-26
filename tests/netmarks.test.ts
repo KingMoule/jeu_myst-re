@@ -246,6 +246,25 @@ describe("the realm's page draws every mark the server judges by", () => {
     s.frame(near);
     expect(s.m.dennedUntil).toBeDefined();
     expect([s.seen()!.gleam, !!s.seen()!.carrying, s.seen()!.dennedUntil !== undefined]).toEqual([undefined, false, true]);
+    // a page that opens now is told the same, and one that opens when it is out with another gleaming find sees that
+    const late = () => {
+      const v = new RealmView();
+      v.apply(JSON.parse(JSON.stringify({ t: 'snap', d: viewer(s.h, WICK).snap() })));
+      return v.monsters.get(s.m.id)!;
+    };
+    let l = late();
+    expect([l.gleam, !!l.carrying, l.dennedUntil !== undefined, l.den, l.den2]).toEqual([undefined, false, true, s.seen()!.den, s.seen()!.den2]);
+    s.m.dennedUntil = s.g.now;
+    s.m.findAt = undefined;
+    const far = { x: s.m.den![0] - 12, y: s.m.den![1] };
+    s.frame(far);
+    s.frame(far);
+    expect([s.m.dennedUntil, s.seen()!.dennedUntil, s.seen()!.gleam]).toEqual([undefined, undefined, undefined]);
+    s.m.carrying = s.m.gleam = true; // (what `pickUp` says of a find that is gear)
+    s.frame(far);
+    l = late();
+    expect([s.seen()!.gleam, posed(s.seen()!, s.page.now, 0)]).toEqual([true, 4]);
+    expect([l.gleam, l.carrying, l.find, l.den2]).toEqual([true, true, undefined, s.seen()!.den2]);
   });
 
   it('covers every kind with a trick on the ground', () => {
