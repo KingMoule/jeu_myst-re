@@ -26,7 +26,8 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
 - [ ] Menus, left of v0.264's critics: a box beside a table can still show a cut row above "More" ("Held" on Webmend Salve at 1280); goods pages at 1920 not sampled, `blk_field` has a tall strip;
   recipes one cannot make are out of the keyboard's reach; the keyboard's paths have no test.
 - [ ] Tests near their limit on a loaded machine: `works` (offline masons), `seasons` (catch-up over several), `wikilistgoods` (15 ms for the list of goods).
-- [ ] Items 2: bring the solo processor cost down before waves 3-4 go in.
+- [ ] Items 2: bring the solo processor cost down before waves 3-4 go in. `feat/n26-bookcpu` (2d88e7ca, pushed, not released): exact (all three hashes equal), `wantWares` 10-15 % and `aimRow` 20 % cheaper a call,
+  no gain shown on a whole catch-up (busy machine). No hot spot is left in the book. Measure it on a quiet machine, 3 seeds x 3 runs in turn, then release or drop; `driftBeliefs` (5 %) grows with the goods.
 - [ ] Items 2: measure the adventurers' craft xp over a longer run (lower in short ones since wave 2).
 - [ ] Items 2, waves 3-4 (`feat/j-items3`, quests and texts joined), after a panel has seen wave 2 played. Still open there: realm coin x1.042 on one seed (limit 1.05: run more), processor not
   measured side by side, 53 of 169 realm rows never made; the tests named in `.claude/rules/simulation.md` "What breaks from afar" not run.
