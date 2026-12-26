@@ -18,7 +18,7 @@ export const SHAPE_CRY: Record<MonsterShape, Cry> = {
   boss: ['rumble', 60], colossus: ['rumble', 52], horror: ['moan', 98], brute: ['grunt', 74], bird: ['caw', 640], crawler: ['chitter', 2900], treeling: ['creak', 52],
   serpent: ['hiss', 3300], shell: ['puff', 420], wisp: ['chime', 1320], ram: ['bleat', 305], captain: ['mutter', 104], urchin: ['chitter', 1900], crab: ['chitter', 1250],
   stag: ['bellow', 158], bear: ['grunt', 62], snapper: ['creak', 78], pike: ['blub', 160], moth: ['flutter', 1050], newt: ['croak', 84], salamander: ['hiss', 2300], warlord: ['mutter', 146],
-  hare: ['yip', 1180], brock: ['snuffle', 420], cairn: ['rumble', 70],
+  hare: ['yip', 1180], brock: ['snuffle', 420], cairn: ['rumble', 70], yoke: ['grunt', 0.7],
 };
 export const KIND_CRY: Readonly<Record<string, Cry>> = {
   wolf: ['howl', 330], stalker: ['howl', 262], drift_lurker: ['howl', 292], thicket_whelp: ['yip', 560], kindlehound: ['yip', 430], cinder_mole: ['snuffle', 760],

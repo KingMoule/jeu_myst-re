@@ -1,6 +1,6 @@
 import { beastRows } from './itembook';
 
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab' | 'stag' | 'bear' | 'snapper' | 'pike' | 'moth' | 'newt' | 'salamander' | 'warlord' | 'hare' | 'brock' | 'cairn';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab' | 'stag' | 'bear' | 'snapper' | 'pike' | 'moth' | 'newt' | 'salamander' | 'warlord' | 'hare' | 'brock' | 'cairn' | 'yoke';
 
 /**
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
@@ -44,7 +44,7 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * whoever moves meanwhile; `pilfer` ones run for their hole with what they carry: cut them off; `cairn` ones are a heap of
  * stones by day, and hunt by night.
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup' | 'lunge' | 'dust' | 'thrum' | 'ringfire' | 'banner' | 'wary' | 'pilfer' | 'cairn';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup' | 'lunge' | 'dust' | 'thrum' | 'ringfire' | 'banner' | 'wary' | 'pilfer' | 'cairn' | 'yoked';
 
 /** A good a beast may leave. `own`: only players get the row (what gatherers bring; monster-lore.md §3.1). */
 export interface DropRow {
@@ -200,6 +200,8 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   // land E, the deep wood: the badger with something in its jaws. Land H: the odd cairn
   { id: 'filchbrock', name: 'Filchbrock', shape: 'brock', color: '#6d675c', accent: '#ece4d0', zone: 2, levelOffset: 4, hpMul: 1.0, dmgMul: 1.15, speed: 2.2, aggro: 0, behavior: 'pilfer', wild: true, realm: 'realm2', region: 'E', band: [16, 28], lore: 'It is carrying something home. It has been carrying something home all its life.', drops: [{ id: 'hide', chance: 0.5, min: 1, max: 2 }, { id: 'herb_mirewort', chance: 0.1, min: 1, max: 1, own: true }], lean: ['gauntlets'], size: 0.95 },
   { id: 'cairnback', name: 'Cairnback', shape: 'cairn', color: '#7c7c79', accent: '#b9c4a0', zone: 3, levelOffset: 13, hpMul: 1.9, dmgMul: 1.35, speed: 1.7, aggro: 0, behavior: 'cairn', wild: true, realm: 'realm2', region: 'H', band: [40, 52], lore: 'By day it marks the way. By night it is the reason you need the way marked.', drops: [{ id: 'cinder', chance: 0.44, min: 1, max: 2 }, { id: 'st_fieldstone', chance: 0.3, min: 1, max: 2, own: true }, { id: 'ore_cobalt', chance: 0.08, min: 1, max: 1, own: true }], lean: ['shield'], carry: 'u_cairnward', size: 1.3 },
+  // land G: two old draught beasts nobody ever came to unhitch
+  { id: 'slagyoke', name: 'Slagyoke', shape: 'yoke', color: '#5b4a40', accent: '#9a8f86', zone: 3, levelOffset: 8, hpMul: 1.45, dmgMul: 1.2, speed: 2.1, aggro: 5, behavior: 'yoked', wild: true, realm: 'realm2', region: 'G', band: [30, 42], lore: 'They were hitched for a day of hauling. Nobody has come to say the day is over.', drops: [{ id: 'hide', chance: 0.5, min: 1, max: 3 }, { id: 'bar_cobalt', chance: 0.05, min: 1, max: 1, own: true }], lean: ['greaves'], size: 1.35 },
 ];
 
 /**
@@ -293,6 +295,7 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   wary: 'Bolts from whatever moves while its ears are up: stand still until they drop. Struck grazing, it leaves more',
   pilfer: 'Runs for its hole with what it carries: stand in its way and it has to fight, unless there is a second hole. A find that gleams is gear',
   cairn: 'A heap of stones by day: blows half glance off, and enough of them get it up. Up, it stamps: step out of the ring',
+  yoked: 'Runs with its mate, a chain taut between them: put something solid in its way',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 
