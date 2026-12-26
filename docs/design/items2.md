@@ -981,6 +981,10 @@ Beside `origin/main` at v0.253.1, same seeds (7, 11, 13) and hours, the means; 1
 (1.24, 1.06, 1.19); pairs run three times over, in turn, on seeds 7, 11, 13 and 17 said x1.08 on each seed's least (in the table) and x1.05 on its middle one; six seeds before the
 last changes, x1.066. Take the least of three runs in turn, never one pair. Next to nothing is left under 1.10 for waves 3 and 4: they need the cost brought down first.
 
+**A first cut, measured alone on the cloud's machine (26 December, this branch).** Solo catch-up of 24 h, process time, least of three in turn, ms, before and after: seed 7 5969 and 5708, seed 11 6617 and 6864,
+seed 13 6218 and 5779: x0.976 in the mean, one seed the wrong way, and runs of one build differ by up to 22 %. Not proven, so not released; the rolls are the same. Cheaper looks at the book are not
+enough: the next cut is in how often adventurers look at it, or in `driftBeliefs`.
+
 **What was changed to get here.** Whoever had a bid standing for a good of the book to use bid for it again at each visit (`bookWants`); no more. Adventurers find Gourd Snow at
 1 in 28 and an Owl Pellet at 1 in 30. The two rows of Gourd Ice at Cooking 46, in threes; the Rimesaw at Smithing 46, and a second row of it at Woodcraft 46. Two new rows:
 `wood_snowtile` (Woodcraft 40) for the Winter Tile, which only high Stonewrights made, and `brew_whitemask_pearl` (Alchemy 47), a use for the Night Pearl. Camp-only elites: a whole kill
