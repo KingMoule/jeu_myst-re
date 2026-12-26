@@ -38,6 +38,7 @@ import { atSeasonSite, seasonSiteUnder } from './worksite';
 import { History } from './history';
 import { GOALS, goalOpen } from './goals';
 import { onAct, tickQuests } from './quests';
+import { hutFell, hutKill } from './firstlands/hut';
 import { tallyKill } from './tally';
 import { hookQuestTalk } from './questtalk';
 import { noticesTick } from './notices';
@@ -1370,7 +1371,7 @@ export class Game {
     const credited = pay.length > 0;
     this.fallen = credited ? fallOf(this, m) : null;
     try {
-      for (const { a, w, got } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), got ? rewardCounted(this, m, w, got) : this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), this.act('kill', m.def.id, 1, kind)));
+      for (const { a, w, got } of pay) this.withActor(a, () => (teleKill(this, m), noteBeast(this, m), got ? rewardCounted(this, m, w, got) : this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), tallyKill(this, m), hutKill(this, m), this.act('kill', m.def.id, 1, kind)));
       if (below && this.delve) onDelveKill(this, m, credited);
       if (m.elite) onEliteDeath(this, m, killer, pay);
       if (m.def.regional) onRegionalDeath(this, m, killer, pay);
@@ -1555,6 +1556,7 @@ export class Game {
     playerWear(this, 'death');
     this.p.stats.deaths++;
     teleDeath(this, src);
+    hutFell(this);
     // in town, or by the stockade's watchfire once found if it is the nearer (outpost.ts)
     const wake = respawnPoint(this);
     this.p.x = wake.x;

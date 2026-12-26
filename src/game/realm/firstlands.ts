@@ -42,11 +42,11 @@ export function stampFirstLands(ctx: Pick<ContentCtx, 'plan' | 'c' | 'reach' | '
   const wet = (k: number) => c.tiles[k] === T.WATER || c.tiles[k] === T.DEEP;
   const near = (list: readonly { x: number; y: number }[], x: number, y: number, r: number) => list.some((a) => (a.x - x) * (a.x - x) + (a.y - y) * (a.y - y) < r * r);
   const districts = plan.districts();
-  const suits = (def: FirstLand, i: number, j: number): boolean => {
+  const suits = (def: FirstLand, i: number, j: number, by: FirstLand['by'] | null = def.by): boolean => {
     if (i < 4 || j < 4 || i >= CH - 4 || j >= CH - 4) return false;
     const k = j * CH + i;
     const d = districts[c.district[k] - 1];
-    if (!area[k] || !d || d.pocket || d.region !== hub.region) return false;
+    if (!area[k] || !d || (d.pocket && !def.sure) || d.region !== hub.region) return false;
     for (let b = -def.clear; b <= def.clear; b++)
       for (let a = -def.clear; a <= def.clear; a++) {
         const v = (j + b) * CH + i + a;
@@ -56,14 +56,14 @@ export function stampFirstLands(ctx: Pick<ContentCtx, 'plan' | 'c' | 'reach' | '
     const y = y0 + j;
     if (near(c.camps, x, y, 8) || near(c.sites, x, y, 6) || near(c.warrens, x, y, 2)) return false;
     if (near(c.spawners, x, y, 3.5) || near(c.spawners.filter((s) => s.level >= HARD), x, y, 6)) return false;
-    if (!def.by) return true;
-    const r = def.by === 'road' ? 6 : 4;
+    if (!by) return true;
+    const r = by === 'road' ? 6 : 4;
     for (let b = -r; b <= r; b++)
       for (let a = -r; a <= r; a++) {
         const ii = i + a;
         const jj = j + b;
         const inside = ii >= 0 && jj >= 0 && ii < CH && jj < CH;
-        if (def.by === 'road' ? (inside ? roads[jj * CH + ii] : ctx.onRoad(x + a, y + b)) : inside && wet(jj * CH + ii)) return true;
+        if (by === 'road' ? (inside ? roads[jj * CH + ii] : ctx.onRoad(x + a, y + b)) : inside && wet(jj * CH + ii)) return true;
       }
     return false;
   };
@@ -81,12 +81,13 @@ export function stampFirstLands(ctx: Pick<ContentCtx, 'plan' | 'c' | 'reach' | '
     return null;
   };
   for (const def of lands) {
-    const spot = find(def.at, REACH, (i, j) => suits(def, i, j));
+    let spot = find(def.at, REACH, (i, j) => suits(def, i, j));
+    if (!spot && def.sure) spot = find(def.at, REACH, (i, j) => suits(def, i, j, null)) ?? find(def.at, CH, (i, j) => suits(def, i, j, null));
     if (!spot) continue; // (no such ground on this seed: what asks for it is not offered)
     const k = spot[1] * CH + spot[0];
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) c.decor[k + b * CH + a] = 0;
-    c.solid[k] = 1;
-    reach[k] = 0;
+    // (the hut is three tiles wide: `clear` 2 leaves a way round either end)
+    for (const a of def.kind === 'hut' ? [-1, 0, 1] : [0]) (c.solid[k + a] = 1), (reach[k + a] = 0);
     const x = x0 + spot[0];
     const y = y0 + spot[1];
     c.sites.push({ id: def.id, kind: 'place', x, y, region: hub.region, ref: def.id, pieces: [[x, y]] });

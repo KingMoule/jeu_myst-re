@@ -6,6 +6,7 @@ import { LAND, type LandKind } from '../data/lands';
 import type { WildKind } from '../data/wildlands';
 import { doneToday, landNum } from '../game/firstlands/common';
 import { rowsShown } from '../game/firstlands/daily';
+import { hutLit, hutMark } from '../game/firstlands/hut';
 import { dawnsAt } from '../game/firstlands/weir';
 import type { Game } from '../game/game';
 import { secondSack } from '../game/places';
@@ -214,6 +215,47 @@ export const rowsRows = (n: number, pulled: boolean): string[] =>
     }
   });
 
+export type HutLook = 'none' | 'out' | 'struck';
+/** The toll hut: roofless walls, a door gone and an empty window; the toll bar broken before it; the board, OUT and BACK, with this player's mark. */
+export const hutRows = (mark: HutLook, lit = false): string[] =>
+  paint(48, 36, (p) => {
+    // the walls, their top as the weather left it
+    const top = [9, 9, 10, 10, 8, 8, 9, 13, 14, 14, 12, 12, 11, 15, 16, 16, 15, 13, 13, 12, 10, 10, 9, 8, 7, 7, 8, 8];
+    top.forEach((y, x) => {
+      for (let j = y; j < 36; j++) p(x, j, 1, 1, j === y ? 'H' : j % 4 === 3 || (x + (j >> 2) * 3) % 7 === 0 ? 's' : 'S');
+    });
+    for (const [x, y, w] of [[0, 9, 4], [10, 12, 3], [21, 10, 3], [0, 34, 6], [23, 33, 5]] as const) p(x, y, w, 2, 'm'), p(x, y, w - 1, 1, 'M');
+    // two rafters are all of the roof
+    for (let i = 0; i < 10; i++) (p(2 + i, 9 - i, 2, 2, 't'), p(2 + i, 9 - i, 1, 1, 'T'));
+    for (let i = 0; i < 6; i++) p(24 - i, 7 - i, 2, 2, 't');
+    // the window
+    p(3, 17, 10, 11, 't');
+    p(4, 18, 8, 9, lit ? 'b' : 'x');
+    p(2, 27, 12, 2, 'H');
+    p(6, 26, 4, 1, 'b');
+    if (lit) (p(5, 19, 6, 6, 'B'), p(7, 23, 2, 3, 'c'), p(7, 20, 2, 3, 'j'));
+    // the door, gone
+    p(16, 17, 9, 19, 't');
+    p(17, 19, 7, 17, 'x');
+    p(17, 34, 7, 2, 'o');
+    // the board
+    p(37, 24, 3, 12, 't');
+    p(37, 24, 1, 12, 'T');
+    p(29, 5, 19, 20, 'k');
+    p(30, 6, 17, 18, 'w');
+    p(30, 6, 17, 1, 'T');
+    p(38, 7, 1, 16, 'k');
+    p(31, 8, 6, 2, 'c');
+    p(40, 8, 6, 2, 'c');
+    for (let i = 0; i < 6; i++) p(31 + (i % 3) * 2, 12 + (i > 2 ? 4 : 0), 1, 3, 'c');
+    for (let i = 0; i < 4; i++) p(40 + (i % 3) * 2, 12 + (i > 2 ? 4 : 0), 1, 3, 'c');
+    if (mark !== 'none') p(33, 20, 2, 3, 'B');
+    if (mark === 'struck') p(31, 21, 6, 1, 'r');
+    // the toll bar, down and broken
+    for (let i = 0; i < 6; i++) p(29 + i * 3, 31 + (i > 3 ? 1 : 0), 3, 3, i % 2 ? 'c' : 'r');
+    p(27, 29, 3, 7, 'k');
+  });
+
 /** Where the sack hangs by the wall clock: it strikes at every whole `SACK.every` seconds, and is drawn back while the ring shows. */
 export function sackSwing(wallMs: number): number {
   const u = (wallMs / 1000) % SACK.every, left = SACK.every - u;
@@ -230,6 +272,7 @@ export const LAND_LOOKS: Record<FirstKind, Record<string, () => string[]>> = {
   knock: { stone: knockRows },
   rub: { oak: rubRows },
   rows: Object.fromEntries([2, 3, 4, 5].flatMap((n) => [[`${n}`, () => rowsRows(n, false)], [`${n}p`, () => rowsRows(n, true)]])),
+  hut: Object.fromEntries((['none', 'out', 'struck'] as const).flatMap((m) => [[m, () => hutRows(m)], [`${m}l`, () => hutRows(m, true)]])),
 };
 const looksOf = (kind: LandKind) => LAND_LOOKS[kind as FirstKind] ?? WILD_LOOKS[kind as WildKind];
 const MADE = new Map<string, Map<string, HTMLCanvasElement>>();
@@ -242,7 +285,7 @@ export function landPicture(kind: LandKind, look: string): HTMLCanvasElement {
 }
 
 /** How high (tiles) each stands: the plate goes above it. */
-export const LAND_HEIGHT: Record<FirstKind, number> = { gauge: 1.9, weir: 1.65, sack: 2.4, bowl: 1.4, knock: 2.0, rub: 2.65, rows: 1.25 };
+export const LAND_HEIGHT: Record<FirstKind, number> = { gauge: 1.9, weir: 1.65, sack: 2.4, bowl: 1.4, knock: 2.0, rub: 2.65, rows: 1.25, hut: 2.15 };
 
 const FULL = ['full0', 'full1'], OPEN = ['open0', 'open1'], PLAIN = ['2', '3', '4', '5'], PULLED = ['2p', '3p', '4p', '5p'];
 /** What a place shows this player now. */
@@ -265,8 +308,11 @@ function lookOf(g: Game, id: string, kind: FirstKind, t: number): string {
       return 'oak';
     case 'rows':
       return (doneToday(g, id) ? PULLED : PLAIN)[Math.max(ROWS.least, Math.min(ROWS.most, rowsShown(g))) - ROWS.least];
+    case 'hut':
+      return (hutLit(g) ? LIT : DARK)[hutMark(g).at];
   }
 }
+const DARK = { none: 'none', out: 'out', struck: 'struck' } as const, LIT = { none: 'nonel', out: 'outl', struck: 'struckl' } as const;
 const SWUNG = ['-2', '-1', '0', '1'], SWUNG_TWO = ['-2b', '-1b', '0b', '1b'];
 
 export function landSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement {

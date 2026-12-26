@@ -6,6 +6,7 @@
 import { LAND_PLATE_NEAR } from '../data/firstlands';
 import { LAND, type LandDef, type LandKind } from '../data/lands';
 import { bowl, gauge, rows } from './firstlands/daily';
+import { hut } from './firstlands/hut';
 import { knock } from './firstlands/knock';
 import { rub } from './firstlands/rub';
 import { sack } from './firstlands/sack';
@@ -52,6 +53,7 @@ export const LAND_HANDLERS: Readonly<Record<LandKind, LandHandler>> = {
   get knock() { return knock; },
   get rub() { return rub; },
   get rows() { return rows; },
+  get hut() { return hut; },
   // the wild between the towns (docs/design/wild2.md)
   get reeds() { return reeds; },
   get wrecklamp() { return lamp; },
