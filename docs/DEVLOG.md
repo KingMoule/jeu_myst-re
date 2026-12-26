@@ -4310,3 +4310,15 @@ Adventurers wish for what can be had:
   a sum owed at a town the map has no more is paid at any board (`paidHere`). "Collect" was pressed in a page on a trial host: gold, toast and card are right.
 - No defect found in the Filchbrock's two holes on a host (deaths, log-offs, sleep, restart in mid-run), the realm's quest pins, dead wishes in old saves. 40 awake: 38 us a tick against 16 with none, two adventurers online.
 - Not checked: a restart while the Filchbrock is down its hole, a quest pin on the map of a live page, the tick on a full realm.
+
+## v0.267.0 — Look before you knock
+- Priority served: content at the middle and late levels, on the realm. The wild's release 2, two places (`docs/design/wild2.md`; `game/wildplaces/sett.ts`, `row.ts`), one try each a realm day, each player's own.
+- The Three-Door Sett (land E, off Hollin Cross): three holes, a sign at each; a tenant (a Filchbrock of 18-24, cornered at once), nothing, or a hoard of about 21-30 g with a claw 10 times in 100.
+- The Miscounted Row (land H, off Beaconhold): seven cairns, one that is none: a Cairnback of 46-50 gets up at 70 % life, by day too. The spec said 42-46; its ground is 47-52 on all three seeds.
+- `wakeWild` (`game/wild/wake.ts`): one beast up a place, never saved, no spawner, gone unpaid after 40 s with nobody at it. More than 12 levels above the player: the act refuses and the day is kept.
+- The gate found two blockers, both mended. `dayRoll` hashed the actor's ref, which differs between page and server, so the card's clue lied on a server; it no longer does. On the server
+  the older daily places roll differently once, at this release; solo is unchanged. And `placeAt` knew one column of tiles, so the outer holes and cairns took no click (`WIDE`).
+- Fights, 24 each in ordinary gear: a 20 beats the tenant in 3-4.5 s; a 48 beats the Cairnback in 7.5-10.5 s with 44-73 % of its life left on average. Solo's simhash unchanged; no pin moved.
+- Not checked: two pages on one live server (several players in tests only), whether adventurers join in, frame cost.
+- The deploy of v0.266.1 failed on a test, not on the game: `questwild` counted logs exactly, and a season's lucky second log depends on the dice, which shift when a slow machine makes its chunks later
+  (`server/realm.ts`, the jobs' budget is in real time). `landkit`'s `gather` now puts the luck away, as its name says; the 13 seeds that failed pass.

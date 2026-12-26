@@ -3,7 +3,7 @@ import { MAT } from '../../data/items';
 import type { LandDef } from '../../data/lands';
 import { qtyName } from '../contracts';
 import { countMat, removeMat } from '../inventory';
-import { refOf } from '../actor';
+import { SOLO_REF } from '../actor';
 import type { Game } from '../game';
 import { ensurePlaces } from '../places';
 import { mine } from '../actor';
@@ -45,10 +45,13 @@ export function take(g: Game, id: string, qty: number): void {
 export function give(g: Game, id: string, qty: number): void {
   g.giveFound('firstlands', id, qty);
 }
-/** A number of the player's own for the day, 0 to n - 1: no rng, the same whenever it is asked. */
+/**
+ * A number of the player's own for the day, 0 to n - 1: no rng, the same whenever it is asked. Not by their ref: a page
+ * of the server calls its player 'player' and the server `p:<n>`, and what a card shows must be what the act then finds.
+ */
 export function dayRoll(g: Game, id: string, n: number): number {
   let h = 0x811c9dc5;
-  for (const ch of `${refOf(g)}|${g.p.name}|${id}|${realmDay(g.now)}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+  for (const ch of `${SOLO_REF}|${g.p.name}|${id}|${realmDay(g.now)}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
   h ^= h >>> 15;
   return ((Math.imul(h, 0x2c1b3c6d) ^ (h >>> 12)) >>> 0) % n;
 }

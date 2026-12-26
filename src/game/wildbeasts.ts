@@ -9,6 +9,7 @@ import type { GameWorld } from './worldlike';
 import type { Payee } from './shares';
 import { cairnHit, cairnHours, cairnTaken, cairnTick, heaped } from './wild/cairn';
 import { cutOff, denned, pilferDeath, pilferHit, pilferTaken, pilferTick } from './wild/pilfer';
+import { wokenTick } from './wild/wake';
 import { stalk, waryDeath, waryHit, waryTaken, waryTick } from './wild/wary';
 
 const STILL = new Map(WILD_LANDS.flatMap((d) => (d.still ? [[d.id, d.still] as const] : [])));
@@ -23,6 +24,7 @@ export function stillAt(w: Pick<GameWorld, 'places'>, x: number, y: number): boo
 
 /** Per frame, before the ordinary chase and wander. True: it owned the frame. */
 export function wildTick(g: Game, m: Monster, dt: number): boolean {
+  if (m.woken && wokenTick(g, m)) return true;
   switch (m.def.behavior) {
     case 'wary':
       return waryTick(g, m, dt);

@@ -18,7 +18,9 @@ open line. Older shipped items: `docs/archive/roadmap-done.md`. Some lines are o
   1. The posted hunt: done. Left: whoever dealt over 30 % of a beast's health and lost is still paid when another kills it much later (`game.ts`, contributors kept after a full heal; mending it moves solo's hash);
   a hare's spot can be 30 tiles from a hub; what the critics say of it once played.
   2. The Filchbrock's find and its second hole: done. Left: a try on a live server; an archer alone never gets its find (0 %, since release 1), one with a sword 11 % against two holes.
-  3. The Slagyoke. 4. The Three-Door Sett. 5. The Miscounted Row. For all three, the two roads that have nothing come first.
+  3. The Slagyoke, on the two roads that have nothing first. 4. The Three-Door Sett and the Miscounted Row: done. Left: a try by two pages on one live server; the site picker knows no side,
+  so neither stands towards an empty road; a woken Cairnback pulled over 13 tiles away heals whole; a fit player idling by keeps a beast up and the act shut; another's card does not show that one is up;
+  the tenant is easy for a 20 (24 of 24, 3-4.5 s); the row's card needs "More" at 1280 once its rows carry a reason.
 - [ ] Realm adventurers may wish for goods that are closed there (`absentGoods`: sigil parts, another season's goods): `pickGoal` does not ask. Not measured; mending it moves the realm's pins.
 - [ ] Low by 3D night still (idle, edge 9-10 against 15 for the middle beast): wraith, stalker, siltcoil, snowheaver, golem. `foeMost` (`nightglint.ts`) or `pale` in a coat, whichever leaves the day alone.
 - [ ] Realm quests: `q_bread_bristles` 4 and `q_held_to_straw` 0 still say "the Greenwood" in their text; "Briarholt" and "the Briarholt" both occur (`landLabel`, `goalmarker.ts`).

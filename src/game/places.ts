@@ -314,13 +314,16 @@ export const harpWhole = (g: Game): boolean => placeStage(g, 'ww_harp') >= HARP_
 export const lanternLit = (g: Game): boolean => placeStage(g, 'mf_lantern') >= LANTERN_STAGES;
 
 /** How many tiles above its own a place's piece stands (a click there picks it too). */
-const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1, pool: 1 };
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1, pool: 1, sett: 1, cairnrow: 1 };
+/** How many tiles to either side of its own a wide piece stands (render/wildlands.ts: 58 and 75 pixels). */
+const WIDE: Partial<Record<string, number>> = { sett: 1, cairnrow: 2 };
 
-/** The place whose piece stands at tile (tx, ty), if any (the lookout is tall: its upper tiles count too). */
+/** The place whose piece stands at tile (tx, ty), if any (the lookout is tall, a row is wide: all their tiles count). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {
   for (const p of sites(g)) {
-    const tall = TALL[placeDef(p)?.kind ?? ''] ?? 0;
-    if (p.x === tx && ty <= p.y && ty >= p.y - tall) return p;
+    const kind = placeDef(p)?.kind ?? '';
+    const tall = TALL[kind] ?? 0;
+    if (Math.abs(p.x - tx) <= (WIDE[kind] ?? 0) && ty <= p.y && ty >= p.y - tall) return p;
   }
   return undefined;
 }
