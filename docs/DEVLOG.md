@@ -4379,8 +4379,8 @@ Adventurers wish for what can be had:
 - Solo's simhash unmoved. Pins moved for new rows: `TOWN_BOOK` 887 to 919, `chatlately` 58 to 59, first lands 8 to 9.
 - The gate, two pages on a trial host: one swaps, both see the peg and the name change, the day's second is refused, 0 page errors. Hostile act ids are refused.
 - Not checked: the tree in motion, the haul step walked for real, how long four Barktan Leather take to sell on a live realm.
-
-## vNEXT — Bug hunt: who gets paid
+- The page tells the server which quests were seen, 64 at most; this quest is the 65th, and a player who had seen all would have been refused (`LIST_MOST`, `ops.ts`: 256, as the save keeps).
+- Bug hunt in v0.269.0:
 - On the realm, whoever wounded a beast and lost is no longer paid once it has healed whole (`updateMonsters`). Solo and bosses keep the old rule; solo's hash unmoved.
 - 11 scenarios for the Slagyoke on the realm host (`qa_yoked`): a death, a leaver, a restart or the leash's end in mid-run, both felled at once, two players with one each. None broken. 279 solo fights at 36 with three weapons: all won, no softlock.
 - The hut's taper, claim and next day pressed on a live page of a trial host: right.

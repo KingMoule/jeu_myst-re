@@ -448,6 +448,8 @@ export function act<K extends OpName>(g: Game, op: K, ...args: Tail<Run<K>>): Re
   return (OPS[op].run as (g: Game, ...a: unknown[]) => ReturnType<Run<K>>)(g, ...args);
 }
 
+/** The longest list of quests and notices an op takes: well over all there are (65 in v0.270.0, one more than the 64 it was). */
+const LIST_MOST = 256;
 const ID = /^[A-Za-z0-9_:.-]{1,64}$/;
 const isQuest = (v: unknown): v is string => typeof v === 'string' && (Object.prototype.hasOwnProperty.call(QUEST, v) || isNotice(v));
 const isMat = (v: unknown): v is string => typeof v === 'string' && Object.prototype.hasOwnProperty.call(MAT, v);
@@ -486,7 +488,7 @@ function argOf(kind: string, v: unknown, g: Game): { v: unknown } | undefined {
     case 'mat':
       return isMat(v) ? { v } : undefined;
     case 'quests':
-      return Array.isArray(v) && v.length <= 64 && v.every(isQuest) && new Set(v).size === v.length ? { v: [...v] } : undefined;
+      return Array.isArray(v) && v.length <= LIST_MOST && v.every(isQuest) && new Set(v).size === v.length ? { v: [...v] } : undefined;
   }
   return undefined;
 }

@@ -183,17 +183,17 @@ describe('Q10: phase 2 quests through the realm server (port 0)', () => {
     }
 
     const all = [...Object.keys(QUEST), ...NOTICES];
-    expect(all.length).toBeLessThanOrEqual(64);
+    expect(all.length).toBeLessThanOrEqual(256);
     expect(opArgs(OPS.questSeen, [all], g)).toEqual([all]);
-    const lists: unknown[] = [[WEEK_ID, WEEK_ID], [WEEK_ID, 'constructor'], ['__proto__'], ['toString'], ['rq_week_3'], ['rt_'], [''], [7], [{}], [null], [[WEEK_ID]], ['a'.repeat(5000)], Array(65).fill(WEEK_ID)];
+    const lists: unknown[] = [[WEEK_ID, WEEK_ID], [WEEK_ID, 'constructor'], ['__proto__'], ['toString'], ['rq_week_3'], ['rt_'], [''], [7], [{}], [null], [[WEEK_ID]], ['a'.repeat(5000)], Array(257).fill(WEEK_ID)];
     lists.forEach((l, i) => expect(opArgs(OPS.questSeen, [l], g), `list #${i}`).toBeNull());
     for (const v of [WEEK_ID, 7, true, {}, { length: 1, 0: WEEK_ID }, null, undefined]) expect(opArgs(OPS.questSeen, [v], g), `not a list: ${JSON.stringify(v)}`).toBeNull();
     expect(opArgs(OPS.questSeen, [[WEEK_ID], 1], g), 'an extra argument').toBeNull();
-    // the cap alone: this build has fewer than 65 ids, so lend it some (64 distinct known ids fit, 65 do not)
-    const lent = Array.from({ length: 65 }, (_, i) => `q_cap_${i}`);
+    // the cap alone: this build has fewer than 257 ids, so lend it some (256 distinct known ids fit, 257 do not)
+    const lent = Array.from({ length: 257 }, (_, i) => `q_cap_${i}`);
     try {
       for (const id of lent) QUEST[id] = QUEST.q_red_hour;
-      expect(opArgs(OPS.questSeen, [lent.slice(0, 64)], g)).not.toBeNull();
+      expect(opArgs(OPS.questSeen, [lent.slice(0, 256)], g)).not.toBeNull();
       expect(opArgs(OPS.questSeen, [lent], g)).toBeNull();
     } finally {
       for (const id of lent) delete QUEST[id];
